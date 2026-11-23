@@ -32,7 +32,7 @@ import (
 const (
 	maxSkew    = 60 * time.Second
 	replayTTL  = 10 * time.Minute
-	maxBody    = 1 << 20
+	maxBody    = 8 << 20 // files.write carries up to 5 MiB of content
 	maxReqIDLn = 64
 )
 
@@ -186,6 +186,21 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"database.create":          bind(b.DatabaseCreate),
 		"database.delete":          bind(b.DatabaseDelete),
 		"database.rotate_password": bind(b.DatabaseRotatePassword),
+		"platform.cell.ensure":     bind(b.PlatformCellEnsure),
+		"platform.cell.status":     bind(b.PlatformCellStatus),
+		"ingress.tunnel.set":       bind(b.IngressTunnelSet),
+		"ingress.tunnel.status":    bind(b.IngressTunnelStatus),
+		"files.list":               bind(b.FilesList),
+		"files.stat":               bind(b.FilesStat),
+		"files.read":               bind(b.FilesRead),
+		"files.write":              bind(b.FilesWrite),
+		"files.mkdir":              bind(b.FilesMkdir),
+		"files.delete":             bind(b.FilesDelete),
+		"files.move":               bind(b.FilesMove),
+		"files.copy":               bind(b.FilesCopy),
+		"files.chmod":              bind(b.FilesChmod),
+		"files.extract":            bind(b.FilesExtract),
+		"files.compress":           bind(b.FilesCompress),
 	}
 	for name := range ops.Specs {
 		if h.run[name] == nil {

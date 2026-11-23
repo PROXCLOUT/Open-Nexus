@@ -1,0 +1,91 @@
+// Package hostexec is the ONLY place in nexusd that may start a host process
+// (reviewed exception to the N4 "no os/exec" build test, see
+// internal/nosh). It is an allowlist: a call names an exact binary and an
+// argv that must match one of a few fixed shapes (literal words or a
+// narrow regular expression per position). There is no shell, the
+// environment is replaced by a fixed one, stdin is data only.
+//
+// Why exec at all: nexusd's own nftables table and the cloudflared restart
+// and "cloudflared --version" are the only host actions that have no stable stdlib API (nftables
+// would need a netlink implementation; D-Bus would need a client library).
+// Everything inside cells goes through the Incus REST API, never through
+// this package.
+package hostexec
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+)
+
+// Runner runs an allowlisted host command. Tests use a recording fake.
+type Runner interface {
+	Run(ctx context.Context, bin string, args []string, stdin []byte) (stdout []byte, err error)
+}
+
+// Nft and Systemctl are the only allowlisted binaries.
+const (
+	Nft         = "/usr/sbin/nft"
+	Systemctl   = "/usr/bin/systemctl"
+	Cloudflared = "/usr/bin/cloudflared"
+)
+
+// Unit is the cloudflared service installed by scripts/host-setup.sh.
+const Unit = "cloudflared.service"
+
+// pos is one argv position: a literal, or a regular expression (anchored).
+type pos struct {
+	lit string
+	re  *regexp.Regexp
+}
+
+func lit(s string) pos { return pos{lit: s} }
+
+func (p pos) match(a string) bool {
+	if p.re != nil {
+		return p.re.MatchString(a)
+	}
+	return p.lit == a
+}
+
+// allow maps a binary to its permitted argv shapes.
+var allow = map[string][][]pos{
+	Nft: {
+		{lit("-f"), lit("-")},                                        // apply a script from stdin (generated from typed values only)
+		{lit("-c"), lit("-f"), lit("-")},                             // dry check
+		{lit("list"), lit("table"), lit("inet"), lit("opennexus")},   // read back
+		{lit("list"), lit("ruleset")},                                // read only
+		{lit("delete"), lit("table"), lit("inet"), lit("opennexus")}, // uninstall
+	},
+	Systemctl: {
+		{pos{re: regexp.MustCompile(`^(restart|start|stop|enable|disable|is-active)$`)}, lit(Unit)},
+		{lit("daemon-reload")},
+	},
+	Cloudflared: {
+		{lit("--version")},
+	},
+}
+
+// ErrNotAllowed is returned for every call outside the allowlist.
+var ErrNotAllowed = errors.New("hostexec: command not on the allowlist")
+
+// Check reports whether bin with args is allowed.
+func Check(bin string, args []string) error {
+	for _, shape := range allow[bin] {
+		if len(shape) != len(args) {
+			continue
+		}
+		ok := true
+		for i, p := range shape {
+			if !p.match(args[i]) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s %v", ErrNotAllowed, bin, args)
+}

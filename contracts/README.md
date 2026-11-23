@@ -4,7 +4,7 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 
 | Datei | Zwischen | Inhalt |
 |---|---|---|
-| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway, globale Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Integrationen und Dienstkonten, Metriken, DNS, Zertifikate, Mail, Laufzeiten mit Dateimanager/Terminal/SSH, Erweiterungsbibliothek, Ingress) — einzige Quelle; UI-Typen werden daraus generiert |
+| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway, globale Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Integrationen und Dienstkonten, Metriken, DNS, Zertifikate, Mail, Laufzeiten mit Dateimanager/Terminal/SSH, Erweiterungsbibliothek, Ingress, WAF, Einbruchsabwehr, Schadsoftware-Scan, WordPress-Toolkit, Sicherungsziele und -richtlinien, Überwachung, Schwachstellen, Sicherheits-Lagezentrum) — einzige Quelle; UI-Typen werden daraus generiert |
 | [nexusd-ops.md](nexusd-ops.md) | Control Plane ↔ nexusd (je Node) | Signierte, typisierte Host-Operationen mit Akteur und zweiter Signatur; Quarantäne, Ausgangssperre, Compose-Prüfung, Ereignisstrom; Node verbinden; Zellen-Umzug; Plattform-Zellen (`p-edge|dns|mail|ssh`), Edge-/DNS-/Mail-/Ingress-Operationen, Laufzeiten, Pakete, Dateien, Terminal, SSH-Gateway, feste Argumentvektoren |
 | [update-feed.md](update-feed.md) | Update-Server ↔ Control Plane | Signierter Update-Feed, Kanäle, Benachrichtigung |
 | [events.md](events.md) | Control Plane intern, Webhooks, Automatisierungen | Ereigniskatalog: eine Liste für Benachrichtigungen, Webhooks und Automatisierungs-Auslöser |
@@ -18,6 +18,7 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 | [capacity.md](capacity.md) | UI ↔ Control Plane | Kapazitätszuteilung je Node: zuteilbar, zugeteilt, genutzt; Was-wäre-wenn-Vorschau, Warnungen, Überschreiten nur per Ausnahme, anonymisierte Kundensicht |
 | [support-access.md](support-access.md) | UI/CLI ↔ Control Plane | Support-Freigaben und „Als Kunde ansehen“ (Impersonation): Ablauf, Modi `view`/`act`, nie mehr Rechte als der Zielbenutzer, verbotene Aktionen, Audit, Einstellungen |
 | [software-and-bulk.md](software-and-bulk.md) | UI/CLI ↔ Control Plane | Update-Center (N12), Sammelaktionen (Plan, Eltern-/Kind-Jobs), globale Einstellungen |
+| [security-ops.md](security-ops.md) | UI/CLI ↔ Control Plane ↔ nexusd | Sicherheits-Betrieb ([ADR-0016](../docs/decisions/adr-0016-security-ops-stack.md)): Fähigkeiten, WAF (Coraza/CRS, eigene SecLang-Regeln), Einbruchsabwehr (CrowdSec/Fail2Ban), ClamAV-/YARA-Scan mit Berichtsschema, Messwerten und Anpassung, Ressourcenhinweise, WordPress, Sicherungsziele (restic, 3-2-1), Überwachung, CVE-Abgleich, Lagezentrum (Karte, Live-Strom, Lagebericht) |
 | [error-states.md](error-states.md) | Control Plane, UI | Fehlerzustände: Ursache, Beleg, nächster Schritt (`diagnosis`) |
 
 ## Konventionen der API

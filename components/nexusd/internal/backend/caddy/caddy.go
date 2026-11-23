@@ -1,8 +1,11 @@
 // Package caddy manages routes through the Caddy admin API.
 //
-// UNTESTED SKELETON: written against the documented admin API, never run
-// against a real Caddy. It assumes a Caddy config with an HTTP server named
-// "nexus" and services reachable as <cell>-<service>.incus.
+// It assumes the Caddy config written by the incus backend for the platform
+// edge cell: an HTTP server named "nexus". Upstreams are "<cell address>:<port>"
+// (computed by the caller). The admin API of the edge cell is reached through
+// a unix socket on the host ("unix:/path") and is not reachable from any
+// cell. Written against the documented admin API; covered by tests against
+// a mock, not yet run against a real Caddy.
 package caddy
 
 import (
@@ -11,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,6 +36,13 @@ type Client struct {
 
 // New returns a client for the admin API at base, e.g. http://127.0.0.1:2019.
 func New(base string) *Client {
+	if sock, ok := strings.CutPrefix(base, "unix:"); ok {
+		return &Client{base: "http://localhost:2019", http: &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return (&net.Dialer{}).DialContext(ctx, "unix", sock)
+			},
+		}}}
+	}
 	return &Client{base: strings.TrimRight(base, "/"), http: &http.Client{Timeout: 10 * time.Second}}
 }
 
@@ -49,6 +60,7 @@ func (c *Client) do(ctx context.Context, method, path string, in, out any) (int,
 		return 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Host = "localhost:2019" // the admin API only accepts its own origin
 	resp, err := c.http.Do(req)
 	if err != nil {
 		return 0, err
@@ -77,13 +89,12 @@ type caddyRoute struct {
 	} `json:"handle"`
 }
 
-// Set replaces the route for a.Host. TLS stays "pending": certificate status
-// is not queried yet.
-func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs) (ops.Route, error) {
+// Set replaces the route for a.Host; tls is reported as given (the caller
+// knows whether TLS terminates at a tunnel edge).
+func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs, upstream, tls string) (ops.Route, error) {
 	id := routeID(a.Cell, a.Service, a.Host)
-	upstream := fmt.Sprintf("%s-%s.incus:%d", a.Cell, a.Service, a.Port) // service-aware: <cell>-<service>
 	// A moved route (other cell/service for the same host) must replace the old one.
-	if old, err := c.List(ctx); err == nil {
+	if old, err := c.List(ctx, "pending"); err == nil {
 		for _, r := range old {
 			if r.Host == a.Host && routeID(r.Cell, r.Service, r.Host) != id {
 				c.do(ctx, http.MethodDelete, "/id/"+routeID(r.Cell, r.Service, r.Host), nil, nil)
@@ -107,7 +118,7 @@ func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs) (ops.Route, error)
 	if err != nil {
 		return ops.Route{}, err
 	}
-	return ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: "pending"}, nil
+	return ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: tls}, nil
 }
 
 // routeID encodes cell, service and host: "nexus-route.<cell>.<service>.<host>".
@@ -116,7 +127,7 @@ func routeID(cell, service, host string) string { return idPrefix + cell + "." +
 
 // Delete removes the route for host.
 func (c *Client) Delete(ctx context.Context, host string) error {
-	routes, err := c.List(ctx)
+	routes, err := c.List(ctx, "pending")
 	if err != nil {
 		return err
 	}
@@ -130,7 +141,7 @@ func (c *Client) Delete(ctx context.Context, host string) error {
 }
 
 // List returns the routes managed by nexusd (identified by @id prefix).
-func (c *Client) List(ctx context.Context) ([]ops.Route, error) {
+func (c *Client) List(ctx context.Context, tls string) ([]ops.Route, error) {
 	var raw []caddyRoute
 	if _, err := c.do(ctx, http.MethodGet, routesPath, nil, &raw); err != nil {
 		return nil, err
@@ -148,7 +159,7 @@ func (c *Client) List(ctx context.Context) ([]ops.Route, error) {
 		if !ok || len(parts) != 3 {
 			continue
 		}
-		out = append(out, ops.Route{Host: r.Match[0].Host[0], Cell: parts[0], Service: parts[1], Port: p, TLS: "pending"})
+		out = append(out, ops.Route{Host: r.Match[0].Host[0], Cell: parts[0], Service: parts[1], Port: p, TLS: tls})
 	}
 	return out, nil
 }

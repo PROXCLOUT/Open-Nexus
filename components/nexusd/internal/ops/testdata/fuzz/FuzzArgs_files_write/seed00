@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"cell\":\"c-01h00000000000000000000001\",\"service\":null,\"path\":\"/www/index.html\",\"content\":\"<h1>hi</h1>\\n\",\"expectedMtime\":null,\"mode\":\"0644\",\"overwrite\":false}")

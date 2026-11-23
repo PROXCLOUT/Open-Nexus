@@ -77,6 +77,21 @@ var seedArgs = map[string][]string{
 	"database.create":          {`{"cell":` + fc + `,"service":` + fs + `,"label":"DB","engine":"postgres","version":"16","database":"shop"}`},
 	"database.delete":          {`{"cell":` + fc + `,"service":` + fs + `}`},
 	"database.rotate_password": {`{"cell":` + fc + `,"service":` + fs + `}`},
+	"platform.cell.ensure":     {`{"role":"edge","version":"1.0.0","image":{"digest":"sha256:` + strings.Repeat("a", 64) + `"},"limits":null}`},
+	"platform.cell.status":     {`{}`, `{"role":"mail"}`},
+	"ingress.tunnel.set":       {`{"enabled":true,"tunnelToken":"abcdefghijklmnopqrstuvwxyz0123456789==","originUrl":"http://127.0.0.1:18080"}`, `{"enabled":false,"originUrl":"http://127.0.0.1:18080"}`},
+	"ingress.tunnel.status":    {`{}`},
+	"files.list":               {`{"cell":` + fc + `,"service":null,"path":"/","limit":100}`},
+	"files.stat":               {`{"cell":` + fc + `,"service":` + fs + `,"path":"/www/index.php"}`},
+	"files.read":               {`{"cell":` + fc + `,"service":null,"path":"/www/index.php","maxBytes":65536}`},
+	"files.write":              {`{"cell":` + fc + `,"service":null,"path":"/www/index.html","content":"<h1>hi</h1>\n","expectedMtime":null,"mode":"0644","overwrite":false}`},
+	"files.move":               {`{"cell":` + fc + `,"service":null,"from":["/a.txt"],"to":"/b.txt","overwrite":false}`},
+	"files.copy":               {`{"cell":` + fc + `,"service":null,"from":["/a.txt"],"to":"/b.txt","overwrite":true,"recursive":true}`},
+	"files.delete":             {`{"cell":` + fc + `,"service":null,"paths":["/old.txt"],"recursive":true}`},
+	"files.mkdir":              {`{"cell":` + fc + `,"service":null,"path":"/www/new","parents":true}`},
+	"files.chmod":              {`{"cell":` + fc + `,"service":null,"paths":["/a.txt"],"mode":"0640","recursive":false}`},
+	"files.extract":            {`{"cell":` + fc + `,"service":null,"archive":"/a.zip","target":"/www","format":"zip","limits":{"maxBytes":1048576,"maxFiles":1000}}`},
+	"files.compress":           {`{"cell":` + fc + `,"service":null,"paths":["/www"],"target":"/www.tar.gz","format":"tar.gz"}`},
 }
 
 // Generic hostile seeds, tried against every op.
@@ -86,13 +101,19 @@ var hostileSeeds = []string{
 	`{"env":{"A":1}}`, `{"allow":[null]}`, `{"spec":null}`,
 }
 
+// validationCodes are the further codes an argument decoder may answer.
+var validationCodes = map[string]bool{
+	CodePlatformRoleInvalid: true, CodeIngressOrigin: true, CodeFilesPathInvalid: true, CodeFilesPathDenied: true,
+	CodeFilesModeInvalid: true, CodeFilesTooLarge: true,
+}
+
 // forbidden are characters that must never survive validation in
 // identifier-like fields: shell metacharacters and control characters.
 const forbidden = ";&|$`<>\\\"'"
 
 // freeText are the fields that may carry arbitrary (but never executed)
 // text; everything else is identifier-like.
-var freeText = map[string]bool{"label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true}
+var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true}
 
 func walk(t *testing.T, key string, v any) {
 	switch x := v.(type) {
@@ -119,7 +140,7 @@ func checkArgs(t *testing.T, op string, data []byte) {
 	spec := Specs[op]
 	args, e := spec.Decode(data)
 	if e != nil {
-		if e.Code != CodeArgsInvalid && e.Code != CodeOpInvalid && e.Code != CodePort25Forbidden && e.Code != CodeEgressInvalid {
+		if e.Code != CodeArgsInvalid && e.Code != CodeOpInvalid && e.Code != CodePort25Forbidden && e.Code != CodeEgressInvalid && !validationCodes[e.Code] {
 			t.Fatalf("unexpected error code %q", e.Code)
 		}
 		return

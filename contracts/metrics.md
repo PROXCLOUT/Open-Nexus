@@ -65,3 +65,7 @@ Metriken bestehen nur aus Zahlen, Zeitstempeln und festen Bezeichnern (`c-<ulid>
 ## i18n
 
 `metrics.metric.<name>` (je `.simple`), `metrics.unit.<einheit>`, `metrics.range.<…>`, `metrics.scope.<bereich>`, `metrics.limit_line` ([i18n.md](i18n.md)).
+
+## Live-Auslastung (`GET /metrics/live`)
+
+Server-Sent Events für Übersichten: alle `intervalSeconds` (Standard 5) ein `sample` je Bereich mit aktuellem Wert, Grenze, Prozent und Status (`ok` · `warning` ab `warnAtPct` aus den Kapazitätseinstellungen · `critical` ab 95 %). Ohne `ids` bekommen Betreiber alle Nodes. Höchstens 3 Verbindungen je Benutzer (Fehler `metrics.live_limit`, 429). Fallback ohne SSE: `GET /metrics/summary` im gleichen Takt.

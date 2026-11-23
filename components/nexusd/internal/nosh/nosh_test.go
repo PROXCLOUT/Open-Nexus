@@ -7,11 +7,19 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 )
+
+// execException is the single reviewed place that may import os/exec and
+// start a process: the allowlist runner (see internal/hostexec). Everything
+// else stays forbidden; TestHostexecIsNarrow pins the exception itself.
+var execException = filepath.Join("internal", "hostexec", "run.go")
+
+func isException(path string) bool { return strings.HasSuffix(path, execException) }
 
 // TestNoShellAnywhere parses every Go source of the module (tests included)
 // and fails on os/exec, process-starting calls and shell command strings.
@@ -30,7 +38,7 @@ func TestNoShellAnywhere(t *testing.T) {
 		}
 		for _, imp := range f.Imports {
 			p, _ := strconv.Unquote(imp.Path.Value)
-			if p == "os/exec" || p == "plugin" {
+			if (p == "os/exec" && !isException(path)) || p == "plugin" {
 				t.Errorf("%s imports %s", path, p)
 			}
 		}
@@ -41,6 +49,9 @@ func TestNoShellAnywhere(t *testing.T) {
 					call := id.Name + "." + x.Sel.Name
 					switch call {
 					case "os.StartProcess", "syscall.Exec", "syscall.ForkExec", "syscall.StartProcess", "exec.Command", "exec.CommandContext":
+						if isException(path) && call == "exec.CommandContext" {
+							return true
+						}
 						t.Errorf("%s: %s", fset.Position(x.Pos()), call)
 					}
 				}
@@ -66,5 +77,21 @@ func TestNoShellAnywhere(t *testing.T) {
 	}
 	if files < 20 {
 		t.Fatalf("scanned only %d files: wrong root?", files)
+	}
+}
+
+// TestHostexecIsNarrow: the exception file starts exactly one kind of process
+// (exec.CommandContext), only after hostexec.Check, and never names a shell.
+func TestHostexecIsNarrow(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", execException))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	if strings.Count(s, "exec.CommandContext(") != 1 || !strings.Contains(s, "Check(bin, args)") {
+		t.Fatal("run.go must contain exactly one exec.CommandContext call, guarded by Check")
+	}
+	if strings.Index(s, "Check(bin, args)") > strings.Index(s, "exec.CommandContext(") {
+		t.Fatal("the allowlist check must come before the process start")
 	}
 }
