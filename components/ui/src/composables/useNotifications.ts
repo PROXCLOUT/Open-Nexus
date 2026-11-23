@@ -1,12 +1,13 @@
 import { computed, ref } from 'vue'
-import { api, unwrap } from './useApi'
+import { api, unwrap, query } from './useApi'
 import type { Notification } from '@/api/types'
 
 const items = ref<Notification[]>([])
 const unread = computed(() => items.value.filter((n) => !n.readAt))
 
 async function refresh() {
-  items.value = await unwrap(api.GET('/notifications'))
+  const page = await unwrap(api.GET('/notifications', { params: { query: query({ perPage: 20, sort: '-createdAt' }) } }))
+  items.value = page.items
 }
 
 async function markRead(id: string) {

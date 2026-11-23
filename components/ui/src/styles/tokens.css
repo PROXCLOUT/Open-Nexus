@@ -1,0 +1,135 @@
+/* Design tokens. Light is the base; dark is selected (not inverted) and can be forced with data-theme. */
+:root {
+  color-scheme: light;
+
+  /* Neutrals */
+  --bg: #f6f6f4;
+  --surface: #fcfcfb;
+  --surface-2: #f0f0ed;
+  --surface-3: #e6e6e2;
+  --border: #dcdcd6;
+  --border-strong: #b9b9b1;
+  --text: #16181d;
+  --text-2: #4a4f58;
+  --text-3: #5d636d;
+
+  /* One accent. --accent is for text/links/focus, --accent-fill for solid buttons. */
+  --accent: #1a5fb4;
+  --accent-fill: #1a5fb4;
+  --on-accent: #ffffff;
+  --accent-soft: #e6effa;
+
+  /* Status (text-safe tones; icons and labels always accompany them) */
+  --ok: #006300;
+  --warn: #8a5a00;
+  --danger: #b3261e;
+  --info: #1a5fb4;
+
+  /* Data visualisation (validated palette, slot 1 + status fills) */
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --viz-track: #cde2fb;
+  --viz-ok: #0ca30c;
+  --viz-warn: #fab219;
+  --viz-danger: #d03b3b;
+  --viz-grid: #e1e0d9;
+
+  /* Spacing, radius, type */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --radius-s: 6px;
+  --radius: 10px;
+  --radius-l: 14px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --fs-s: 0.8125rem;
+  --fs: 0.9375rem;
+  --fs-l: 1.125rem;
+  --fs-xl: 1.5rem;
+  --touch: 2.75rem; /* 44px */
+  --control-h: 2.5rem;
+
+  /* Elevation */
+  --shadow-1: 0 1px 2px rgb(16 20 30 / 0.06);
+  --shadow-2: 0 8px 24px rgb(16 20 30 / 0.12), 0 2px 6px rgb(16 20 30 / 0.06);
+  --scrim: rgb(10 12 18 / 0.5);
+
+  --sidebar-w: 15rem;
+  --sidebar-w-collapsed: 4.25rem;
+  --topbar-h: 3.5rem;
+  --focus: #1a5fb4;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121211;
+    --surface: #1a1a19;
+    --surface-2: #232321;
+    --surface-3: #2e2e2b;
+    --border: #34342f;
+    --border-strong: #55554e;
+    --text: #f0efec;
+    --text-2: #c3c2b7;
+    --text-3: #a7a69b;
+    --accent: #78b0f5;
+    --accent-fill: #4a90e8;
+    --on-accent: #0b1220;
+    --accent-soft: #1b2a3e;
+    --ok: #4cc664;
+    --warn: #f2b535;
+    --danger: #ff8a84;
+    --info: #78b0f5;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --viz-track: #1f3550;
+    --viz-ok: #0ca30c;
+    --viz-warn: #fab219;
+    --viz-danger: #d03b3b;
+    --viz-grid: #2c2c2a;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+    --shadow-2: 0 8px 24px rgb(0 0 0 / 0.5);
+    --scrim: rgb(0 0 0 / 0.6);
+    --focus: #9cc5f8;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121211;
+  --surface: #1a1a19;
+  --surface-2: #232321;
+  --surface-3: #2e2e2b;
+  --border: #34342f;
+  --border-strong: #55554e;
+  --text: #f0efec;
+  --text-2: #c3c2b7;
+  --text-3: #a7a69b;
+  --accent: #78b0f5;
+  --accent-fill: #4a90e8;
+  --on-accent: #0b1220;
+  --accent-soft: #1b2a3e;
+  --ok: #4cc664;
+  --warn: #f2b535;
+  --danger: #ff8a84;
+  --info: #78b0f5;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --viz-track: #1f3550;
+  --viz-ok: #0ca30c;
+  --viz-warn: #fab219;
+  --viz-danger: #d03b3b;
+  --viz-grid: #2c2c2a;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 8px 24px rgb(0 0 0 / 0.5);
+  --scrim: rgb(0 0 0 / 0.6);
+  --focus: #9cc5f8;
+}

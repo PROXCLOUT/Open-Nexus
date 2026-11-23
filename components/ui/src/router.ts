@@ -1,67 +1,82 @@
-import { createRouter, createWebHistory } from 'vue-router'
-import { useAuth, type ViewName } from '@/composables/useAuth'
-import AppShell from '@/components/AppShell.vue'
+import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { useAuth } from '@/composables/useAuth'
+import { hasAnyCapability } from '@/nav'
+import AppShell from '@/components/layout/AppShell.vue'
 
-const view = (name: ViewName) => ({ view: name })
+declare module 'vue-router' {
+  interface RouteMeta {
+    public?: boolean
+    /** i18n key of the page title (breadcrumb) */
+    title?: string
+    parent?: { label: string; to: string }
+    /** Detail page: last breadcrumb shows the entity name */
+    detail?: boolean
+    /** Page needs at least one of these capabilities */
+    capabilities?: string[]
+    /** What the assistant receives as context (`:id` of the route) */
+    context?: 'service' | 'subscription'
+  }
+}
 
-export const router = createRouter({
-  history: createWebHistory(),
-  routes: [
-    { path: '/login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
-    {
-      path: '/studio', component: AppShell, props: view('studio'),
-      children: [
-        { path: '', component: () => import('@/views/studio/OverviewView.vue') },
-        { path: 'websites', component: () => import('@/views/studio/WebsitesView.vue') },
-        { path: 'websites/new', component: () => import('@/views/studio/WebsiteWizard.vue') },
-        { path: 'domains', component: () => import('@/views/studio/DomainsView.vue') },
-        { path: 'domains/new', component: () => import('@/views/studio/DomainWizard.vue') },
-        { path: 'restore', component: () => import('@/views/studio/RestoreView.vue') },
-        { path: 'help', component: () => import('@/views/studio/HelpView.vue') },
-      ],
-    },
-    {
-      path: '/workbench', component: AppShell, props: view('workbench'),
-      children: [
-        { path: '', component: () => import('@/views/workbench/ProjectsView.vue') },
-        { path: 'projects/:projectId', component: () => import('@/views/workbench/ProjectView.vue'), props: true },
-        { path: 'sites/:siteId', component: () => import('@/views/workbench/SiteView.vue'), props: true },
-      ],
-    },
-    {
-      path: '/operator', component: AppShell, props: view('operator'),
-      children: [
-        { path: '', redirect: '/operator/nodes' },
-        { path: 'nodes', component: () => import('@/views/operator/NodesView.vue') },
-        { path: 'cells', component: () => import('@/views/operator/CellsView.vue') },
-        { path: 'jobs', component: () => import('@/views/operator/JobsView.vue') },
-        { path: 'requests', component: () => import('@/views/operator/RequestsView.vue') },
-        { path: 'audit', component: () => import('@/views/operator/AuditView.vue') },
-        { path: 'updates', component: () => import('@/views/operator/UpdatesView.vue') },
-      ],
-    },
-    {
-      // Personal settings, reachable from the user menu in every view; the shell shows the user's first view
-      path: '/settings', component: AppShell, props: () => ({ view: useAuth().defaultView.value }),
-      children: [
-        { path: 'notifications', component: () => import('@/views/settings/NotificationSettingsView.vue') },
-      ],
-    },
-    { path: '/:rest(.*)*', component: () => import('@/views/NotFoundView.vue') },
-  ],
-})
+const page = (file: () => Promise<unknown>, meta: RouteRecordRaw['meta'], path: string, props = false): RouteRecordRaw =>
+  ({ path, component: file, meta, props } as RouteRecordRaw)
+
+
+function detailOf(parent: { label: string; to: string }, caps: string[], context?: 'service' | 'subscription') {
+  return { title: parent.label, parent, detail: true, capabilities: caps, context }
+}
+
+const customers = { label: 'nav.customers', to: '/customers' }
+const subscriptions = { label: 'nav.subscriptions', to: '/subscriptions' }
+const services = { label: 'nav.services', to: '/services' }
+const automations = { label: 'nav.automations', to: '/automations' }
+
+export const routes: RouteRecordRaw[] = [
+  { path: '/login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
+  {
+    path: '/',
+    component: AppShell,
+    children: [
+      page(() => import('@/views/OverviewView.vue'), { title: 'nav.overview' }, ''),
+      page(() => import('@/views/customers/CustomersView.vue'), { title: 'nav.customers', capabilities: ['customer.create'] }, 'customers'),
+      page(() => import('@/views/customers/CustomerView.vue'), detailOf(customers, ['customer.create']), 'customers/:id', true),
+      page(() => import('@/views/subscriptions/SubscriptionsView.vue'), { title: 'nav.subscriptions', capabilities: ['subscription.read'] }, 'subscriptions'),
+      page(() => import('@/views/subscriptions/SubscriptionView.vue'), detailOf(subscriptions, ['subscription.read'], 'subscription'), 'subscriptions/:id', true),
+      page(() => import('@/views/services/ServicesView.vue'), { title: 'nav.services', capabilities: ['service.read'] }, 'services'),
+      page(() => import('@/views/services/NewServiceView.vue'), { title: 'services.new', parent: services, capabilities: ['service.manage'] }, 'services/new'),
+      page(() => import('@/views/services/ServiceView.vue'), detailOf(services, ['service.read'], 'service'), 'services/:id', true),
+      page(() => import('@/views/domains/DomainsView.vue'), { title: 'nav.domains', capabilities: ['domain.read'] }, 'domains'),
+      { path: 'domains/:id', redirect: '/domains' },
+      page(() => import('@/views/backups/BackupsView.vue'), { title: 'nav.backups', capabilities: ['backup.read'] }, 'backups'),
+      page(() => import('@/views/automations/AutomationsView.vue'), { title: 'nav.automations', capabilities: ['automation.read'] }, 'automations'),
+      page(() => import('@/views/automations/AutomationView.vue'), { title: 'automations.new', parent: automations, capabilities: ['automation.manage'] }, 'automations/new', true),
+      page(() => import('@/views/automations/AutomationView.vue'), detailOf(automations, ['automation.read']), 'automations/:id', true),
+      page(() => import('@/views/automations/AutomationView.vue'), detailOf(automations, ['automation.read']), 'automations/:id/runs/:runId', true),
+      { path: 'approvals', redirect: '/automations?tab=approvals' },
+      page(() => import('@/views/ai/AiView.vue'), { title: 'nav.ai', capabilities: ['ai.use', 'ai.manage'] }, 'ai'),
+      page(() => import('@/views/system/PlansView.vue'), { title: 'nav.plans', capabilities: ['serviceplan.manage'] }, 'plans'),
+      page(() => import('@/views/system/ServersView.vue'), { title: 'nav.servers', capabilities: ['node.manage'] }, 'system/nodes'),
+      { path: 'system/cells', redirect: '/system/nodes?tab=cells' },
+      { path: 'system/ai', redirect: '/ai' },
+      page(() => import('@/views/system/UpdatesView.vue'), { title: 'nav.updates', capabilities: ['system.update'] }, 'system/updates'),
+      page(() => import('@/views/system/AuditView.vue'), { title: 'nav.audit', capabilities: ['system.read'] }, 'system/audit'),
+      page(() => import('@/views/help/HelpView.vue'), { title: 'nav.help', capabilities: ['help.read'] }, 'help'),
+      page(() => import('@/views/settings/NotificationSettingsView.vue'), { title: 'settings.notifications.title' }, 'settings/notifications'),
+    ],
+  },
+  { path: '/:rest(.*)*', component: () => import('@/views/NotFoundView.vue'), meta: { public: true } },
+]
+
+export const router = createRouter({ history: createWebHistory(), routes })
 
 router.beforeEach(async (to) => {
   const auth = useAuth()
-  if (to.meta.public) return auth.token.value ? '/' : true
+  if (to.meta.public) return to.path === '/login' && auth.token.value ? '/' : true
   if (!auth.token.value) return { path: '/login', query: { redirect: to.fullPath } }
   if (!auth.me.value) {
     try { await auth.fetchMe() } catch { auth.clearSession(); return '/login' }
   }
-  if (to.path === '/') return `/${auth.defaultView.value}`
-  const first = to.path.split('/')[1] as ViewName
-  if (['studio', 'workbench', 'operator'].includes(first) && !auth.views.value.includes(first)) {
-    return `/${auth.defaultView.value}`
-  }
+  const needed = to.matched.flatMap((r) => r.meta.capabilities ?? [])
+  if (needed.length && !hasAnyCapability(auth.capabilities.value, needed)) return '/'
   return true
 })

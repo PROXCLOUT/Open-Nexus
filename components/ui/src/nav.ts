@@ -1,23 +1,65 @@
-import type { ViewName } from './composables/useAuth'
+import type { Component } from 'vue'
+import {
+  Users, Package, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard,
+} from 'lucide-vue-next'
 
-export interface NavItem { to: string; label: string }
+export type NavGroupId = 'hosting' | 'automation' | 'system'
 
-// Studio stays at five entries (max. seven); areas without an API (mail, files, billing) are hidden.
-export const NAV: Record<ViewName, NavItem[]> = {
-  studio: [
-    { to: '/studio', label: 'studio.nav.overview' },
-    { to: '/studio/websites', label: 'studio.nav.websites' },
-    { to: '/studio/domains', label: 'studio.nav.domains' },
-    { to: '/studio/restore', label: 'studio.nav.restore' },
-    { to: '/studio/help', label: 'studio.nav.help' },
-  ],
-  workbench: [{ to: '/workbench', label: 'workbench.nav.projects' }],
-  operator: [
-    { to: '/operator/nodes', label: 'operator.nav.nodes' },
-    { to: '/operator/cells', label: 'operator.nav.cells' },
-    { to: '/operator/jobs', label: 'operator.nav.jobs' },
-    { to: '/operator/requests', label: 'operator.nav.requests' },
-    { to: '/operator/audit', label: 'operator.nav.audit' },
-    { to: '/operator/updates', label: 'operator.nav.updates' },
-  ],
+export interface NavItem {
+  id: string
+  to: string
+  icon: Component
+  /** i18n key of the label */
+  label: string
+  group: NavGroupId
+  /** Visible when the user holds at least one of these capabilities ('authenticated' = always). */
+  capabilities: string[]
+  /** Second key of the `g <key>` shortcut */
+  shortcut: string
+}
+
+// Binding table: ADR-0007. Visibility derives from capabilities of GET /me, never from role names.
+export const NAV: NavItem[] = [
+  { id: 'overview', to: '/', icon: LayoutDashboard, label: 'nav.overview', group: 'hosting', capabilities: ['authenticated'], shortcut: 'o' },
+  { id: 'customers', to: '/customers', icon: Users, label: 'nav.customers', group: 'hosting', capabilities: ['customer.create'], shortcut: 'c' },
+  { id: 'subscriptions', to: '/subscriptions', icon: Package, label: 'nav.subscriptions', group: 'hosting', capabilities: ['subscription.read'], shortcut: 'a' },
+  { id: 'services', to: '/services', icon: Boxes, label: 'nav.services', group: 'hosting', capabilities: ['service.read'], shortcut: 's' },
+  { id: 'domains', to: '/domains', icon: Globe, label: 'nav.domains', group: 'hosting', capabilities: ['domain.read'], shortcut: 'd' },
+  { id: 'backups', to: '/backups', icon: DatabaseBackup, label: 'nav.backups', group: 'hosting', capabilities: ['backup.read'], shortcut: 'b' },
+  { id: 'automations', to: '/automations', icon: Workflow, label: 'nav.automations', group: 'automation', capabilities: ['automation.read'], shortcut: 'w' },
+  { id: 'ai', to: '/ai', icon: Sparkles, label: 'nav.ai', group: 'automation', capabilities: ['ai.use', 'ai.manage'], shortcut: 'k' },
+  { id: 'plans', to: '/plans', icon: Layers, label: 'nav.plans', group: 'system', capabilities: ['serviceplan.manage'], shortcut: 'p' },
+  { id: 'servers', to: '/system/nodes', icon: Server, label: 'nav.servers', group: 'system', capabilities: ['node.manage'], shortcut: 'v' },
+  { id: 'updates', to: '/system/updates', icon: RefreshCw, label: 'nav.updates', group: 'system', capabilities: ['system.update'], shortcut: 'u' },
+  { id: 'audit', to: '/system/audit', icon: ScrollText, label: 'nav.audit', group: 'system', capabilities: ['system.read'], shortcut: 'l' },
+  { id: 'help', to: '/help', icon: LifeBuoy, label: 'nav.help', group: 'system', capabilities: ['help.read'], shortcut: 'h' },
+]
+
+export const GROUP_LABEL: Record<NavGroupId, string> = {
+  hosting: 'nav.group.hosting',
+  automation: 'nav.group.automation',
+  system: 'nav.group.system',
+}
+
+export function hasCapability(capabilities: readonly string[], needed: string): boolean {
+  return needed === 'authenticated' || capabilities.includes(needed)
+}
+
+export function hasAnyCapability(capabilities: readonly string[], needed: readonly string[]): boolean {
+  return needed.some((c) => hasCapability(capabilities, c))
+}
+
+/** Items the user may see, in table order. */
+export function visibleNav(capabilities: readonly string[]): NavItem[] {
+  return NAV.filter((item) => hasAnyCapability(capabilities, item.capabilities))
+}
+
+export interface NavGroup { id: NavGroupId; label: string; items: NavItem[] }
+
+/** Visible items grouped for the sidebar; empty groups disappear. */
+export function groupedNav(capabilities: readonly string[]): NavGroup[] {
+  const items = visibleNav(capabilities)
+  return (['hosting', 'automation', 'system'] as const)
+    .map((id) => ({ id, label: GROUP_LABEL[id], items: items.filter((i) => i.group === id) }))
+    .filter((g) => g.items.length > 0)
 }

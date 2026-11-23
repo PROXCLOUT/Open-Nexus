@@ -3,22 +3,25 @@ import { api, getToken, setToken, setUnauthorizedHandler } from '@/api/client'
 import { setLocale, isLocale } from '@/i18n'
 import { unwrap } from './useApi'
 import { useNotifications } from './useNotifications'
+import { usePrefs } from './usePrefs'
+import { groupedNav, hasAnyCapability, hasCapability } from '@/nav'
 import type { Locale, Me } from '@/api/types'
-
-export type ViewName = 'studio' | 'workbench' | 'operator'
 
 const me = ref<Me | null>(null)
 const token = ref(getToken())
+const { simpleMode } = usePrefs()
 
-const views = computed<ViewName[]>(() => {
-  const m = me.value
-  if (!m) return []
-  const list: ViewName[] = []
-  if (m.capabilities.includes('system.read')) list.push('operator')
-  if (m.memberships.some((x) => x.role === 'developer' || x.role === 'admin')) list.push('workbench')
-  if (m.memberships.length > 0 || list.length === 0) list.push('studio')
-  return list
-})
+const capabilities = computed(() => me.value?.capabilities ?? [])
+const navGroups = computed(() => groupedNav(capabilities.value))
+const isOperator = computed(() => capabilities.value.includes('system.read'))
+/** Technical users may see deployments, logs and environment; others get plain-language pages. */
+const isTechnical = computed(() => isOperator.value || capabilities.value.includes('service.env.read'))
+/** Customer mode: plain language, no technical tabs. Technical users can opt in via the user menu. */
+const simple = computed(() => !isTechnical.value || simpleMode.value)
+
+function can(...needed: string[]): boolean {
+  return hasAnyCapability(capabilities.value, needed)
+}
 
 async function fetchMe() {
   me.value = await unwrap(api.GET('/me'))
@@ -54,6 +57,8 @@ async function changeLocale(locale: Locale) {
 
 setUnauthorizedHandler(clearSession)
 
+export { hasCapability }
+
 export function useAuth() {
-  return { me, token, views, defaultView: computed(() => views.value[0]), fetchMe, login, logout, clearSession, changeLocale }
+  return { me, token, capabilities, navGroups, isOperator, isTechnical, simple, can, fetchMe, login, logout, clearSession, changeLocale }
 }

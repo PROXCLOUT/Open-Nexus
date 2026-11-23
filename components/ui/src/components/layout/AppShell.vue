@@ -1,0 +1,139 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { Menu, Search, Sparkles, PanelLeftClose, PanelLeftOpen, Hexagon } from 'lucide-vue-next'
+import { useAuth } from '@/composables/useAuth'
+import { usePrefs } from '@/composables/usePrefs'
+import { useDialogs } from '@/composables/useDialogs'
+import { useShortcuts } from '@/composables/useShortcuts'
+import { useCrumbState } from '@/composables/useCrumbs'
+import IconButton from '@/components/ui/IconButton.vue'
+import Breadcrumbs, { type Crumb } from '@/components/ui/Breadcrumbs.vue'
+import Drawer from '@/components/ui/Drawer.vue'
+import PlanConfirm from '@/components/ui/PlanConfirm.vue'
+import SecretDialog from '@/components/ui/SecretDialog.vue'
+import ToastHost from '@/components/ui/ToastHost.vue'
+import SidebarNav from './SidebarNav.vue'
+import NotificationBell from './NotificationBell.vue'
+import UserMenu from './UserMenu.vue'
+import CommandPalette from './CommandPalette.vue'
+import AssistantPanel from './AssistantPanel.vue'
+
+const { t } = useI18n()
+const route = useRoute()
+const router = useRouter()
+const { navGroups } = useAuth()
+const { sidebarCollapsed, assistantOpen } = usePrefs()
+const { planDialog, secretDialog, paletteOpen, closePlan, closeSecrets } = useDialogs()
+const { detailTitle, clear } = useCrumbState()
+
+// Responsive: sidebar is a drawer below 900px, the assistant a side drawer below 1180px.
+const narrow = ref(false)
+const medium = ref(false)
+const navOpen = ref(false)
+let mqs: MediaQueryList[] = []
+function sync() {
+  narrow.value = mqs[0]?.matches ?? false
+  medium.value = mqs[1]?.matches ?? false
+}
+onMounted(() => {
+  mqs = [window.matchMedia('(max-width: 899px)'), window.matchMedia('(max-width: 1179px)')]
+  mqs.forEach((m) => m.addEventListener('change', sync))
+  sync()
+})
+onUnmounted(() => mqs.forEach((m) => m.removeEventListener('change', sync)))
+
+useShortcuts({
+  palette: () => { paletteOpen.value = true },
+  go: (to) => { void router.push(to) },
+  allowed: () => new Set(navGroups.value.flatMap((g) => g.items.map((i) => i.id))),
+})
+
+watch(() => route.fullPath, () => { navOpen.value = false })
+router.afterEach(() => clear())
+
+const crumbs = computed<Crumb[]>(() => {
+  const list: Crumb[] = [{ label: t('nav.overview'), to: '/' }]
+  const m = route.meta as { title?: string; parent?: { label: string; to: string }; detail?: boolean }
+  if (m.parent) list.push({ label: t(m.parent.label), to: m.parent.to })
+  if (m.title && route.path !== '/') list.push({ label: m.detail ? detailTitle.value || t('common.loading') : t(m.title) })
+  return list
+})
+watch(crumbs, (c) => { document.title = `${c[c.length - 1]?.label ?? ''} · ${t('app.name')}` }, { immediate: true })
+
+const showAssistantAside = computed(() => assistantOpen.value && !medium.value)
+const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
+</script>
+
+<template>
+  <div class="shell" :class="{ collapsed: sidebarCollapsed && !narrow, 'with-asst': showAssistantAside }">
+    <a class="skip-link" href="#main">{{ t('common.skip_to_content') }}</a>
+
+    <aside v-if="!narrow" class="side">
+      <div class="brand"><Hexagon :size="22" aria-hidden="true" class="logo" /><span v-if="!sidebarCollapsed" class="name">{{ t('app.name') }}</span></div>
+      <div class="scroll"><SidebarNav :collapsed="sidebarCollapsed" /></div>
+      <div class="fold">
+        <IconButton :icon="sidebarCollapsed ? PanelLeftOpen : PanelLeftClose" :label="sidebarCollapsed ? t('nav.expand') : t('nav.collapse')" @click="sidebarCollapsed = !sidebarCollapsed" />
+      </div>
+    </aside>
+    <Drawer v-if="narrow && navOpen" :title="t('app.name')" side="left" @close="navOpen = false">
+      <SidebarNav @navigate="navOpen = false" />
+    </Drawer>
+
+    <div class="col">
+      <header class="top">
+        <IconButton v-if="narrow" :icon="Menu" :label="t('nav.open_menu')" @click="navOpen = true" />
+        <button type="button" class="search" @click="paletteOpen = true">
+          <Search :size="16" aria-hidden="true" />
+          <span class="ph">{{ t('palette.placeholder') }}</span>
+          <kbd class="keys">{{ 'Ctrl K' }}</kbd>
+        </button>
+        <div class="tools">
+          <IconButton :icon="Sparkles" :label="t('assistant.toggle')" :pressed="assistantOpen" @click="assistantOpen = !assistantOpen" />
+          <NotificationBell />
+          <UserMenu />
+        </div>
+      </header>
+      <main id="main" class="main" tabindex="-1">
+        <Breadcrumbs :items="crumbs" class="crumbs" />
+        <RouterView />
+      </main>
+    </div>
+
+    <aside v-if="showAssistantAside" class="asst"><AssistantPanel /></aside>
+    <Drawer v-if="showAssistantDrawer" :title="t('assistant.title')" side="right" @close="assistantOpen = false"><AssistantPanel drawer /></Drawer>
+
+    <CommandPalette v-if="paletteOpen" @close="paletteOpen = false" />
+    <PlanConfirm v-if="planDialog" :title="planDialog.title" :request="planDialog.request" :initial-plan="planDialog.initialPlan" @close="closePlan" @done="(j) => planDialog?.onDone?.(j)" />
+    <SecretDialog v-if="secretDialog" :title="secretDialog.title" :secrets="secretDialog.secrets" :text="secretDialog.text" @close="closeSecrets" />
+    <ToastHost />
+  </div>
+</template>
+
+<style scoped>
+.shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100dvh; }
+.shell.collapsed { grid-template-columns: var(--sidebar-w-collapsed) minmax(0, 1fr); }
+.shell.with-asst { grid-template-columns: var(--sidebar-w) minmax(0, 1fr) 24rem; }
+.shell.collapsed.with-asst { grid-template-columns: var(--sidebar-w-collapsed) minmax(0, 1fr) 24rem; }
+@media (max-width: 899px) { .shell, .shell.collapsed { grid-template-columns: minmax(0, 1fr); } }
+.side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
+.brand { display: flex; align-items: center; gap: var(--sp-3); height: var(--topbar-h); padding: 0 var(--sp-4); border-bottom: 1px solid var(--border); font-weight: 700; flex: none; }
+.collapsed .brand { justify-content: center; padding: 0; }
+.logo { color: var(--accent); flex: none; }
+.scroll { flex: 1; overflow-y: auto; }
+.fold { padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--border); display: flex; }
+.collapsed .fold { justify-content: center; }
+.col { min-width: 0; display: flex; flex-direction: column; }
+.top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--sp-3); height: var(--topbar-h); padding: 0 var(--sp-4); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.search { flex: 1; max-width: 30rem; display: flex; align-items: center; gap: var(--sp-2); min-height: 2.5rem; padding: 0 var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-2); color: var(--text-2); cursor: pointer; text-align: left; min-width: 0; }
+.search:hover { border-color: var(--text-3); }
+.ph { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.keys { display: none; }
+@media (min-width: 720px) { .keys { display: inline; } }
+.tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-1); }
+.main { padding: var(--sp-4) var(--sp-5) var(--sp-7); width: 100%; max-width: 86rem; margin: 0 auto; min-width: 0; outline: none; }
+.crumbs { margin-bottom: var(--sp-3); display: block; }
+@media (max-width: 600px) { .main { padding: var(--sp-3) var(--sp-4) var(--sp-6); } .top { padding: 0 var(--sp-2); gap: var(--sp-1); } }
+.asst { position: sticky; top: 0; height: 100dvh; border-left: 1px solid var(--border); background: var(--surface); min-height: 0; }
+</style>

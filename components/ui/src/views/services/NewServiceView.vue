@@ -1,0 +1,175 @@
+<script setup lang="ts">
+import { computed, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { Globe, GitBranch, Container, Database, LayoutGrid, ArrowLeft, ArrowRight } from 'lucide-vue-next'
+import { api, errorMessage, unwrap, useLoad, query } from '@/composables/useApi'
+import { allSubscriptions, invalidateSubscriptions } from '@/api/lists'
+import PageHeader from '@/components/domain/PageHeader.vue'
+import LoadState from '@/components/domain/LoadState.vue'
+import Card from '@/components/ui/Card.vue'
+import Button from '@/components/ui/Button.vue'
+import TextField from '@/components/ui/TextField.vue'
+import SelectField from '@/components/ui/SelectField.vue'
+import Switch from '@/components/ui/Switch.vue'
+import WebsiteFields from './kinds/WebsiteFields.vue'
+import GitFields from './kinds/GitFields.vue'
+import ImageFields from './kinds/ImageFields.vue'
+import DatabaseFields from './kinds/DatabaseFields.vue'
+import JobProgress from '@/components/ui/JobProgress.vue'
+import type { Job, S } from '@/api/types'
+
+type Kind = 'website' | 'git' | 'image' | 'database' | 'catalog'
+const { t, te } = useI18n()
+const route = useRoute()
+const router = useRouter()
+
+const step = ref(1)
+const kind = ref<Kind>('website')
+const subscriptionId = ref(String(route.query.subscription ?? ''))
+const name = ref('')
+const busy = ref(false)
+const error = ref('')
+const jobId = ref('')
+const createdId = ref('')
+
+const { data: subs, loading, error: loadError, reload } = useLoad(() => allSubscriptions(true))
+const subOptions = computed(() => (subs.value ?? []).filter((s) => s.status === 'active').map((s) => ({ value: s.id, label: s.name })))
+
+const kinds: { id: Kind; icon: typeof Globe }[] = [
+  { id: 'website', icon: Globe }, { id: 'git', icon: GitBranch }, { id: 'image', icon: Container }, { id: 'database', icon: Database }, { id: 'catalog', icon: LayoutGrid },
+]
+
+
+const forms = reactive({
+  web: { runtime: 'static' as S['WebsiteRuntime'], documentRoot: '/', gitUrl: '', gitBranch: 'main' },
+  git: { url: '', branch: 'main', build: 'auto' as 'auto' | 'dockerfile' | 'compose', port: '8080', health: '/' },
+  image: { image: '', tag: 'latest', port: '8080', health: '/' },
+  db: { engine: 'mariadb' as S['DatabaseEngine'], version: '11', databaseName: '' },
+})
+
+// Catalog
+const catalogQ = ref('')
+const catalogList = useLoad(async () => (await unwrap(api.GET('/catalog', { params: { query: query({ perPage: 100, sort: 'name', q: catalogQ.value || undefined }) } }))).items)
+const chosen = ref<S['CatalogItem']>()
+const inputs = reactive<Record<string, string | number | boolean>>({})
+function choose(item: S['CatalogItem']) {
+  chosen.value = item
+  for (const k of Object.keys(inputs)) delete inputs[k]
+  for (const f of item.inputs) inputs[f.key] = f.default ?? (f.type === 'bool' ? false : '')
+  if (!name.value) name.value = item.id
+}
+const labelOf = (f: S['CatalogInputField']) => (f.labelKey && te(f.labelKey) ? t(f.labelKey) : te(`catalog.${chosen.value?.id}.input.${f.key}`) ? t(`catalog.${chosen.value?.id}.input.${f.key}`) : f.key)
+
+function body(): S['ServiceInput'] {
+  const base = { name: name.value.trim() }
+  if (kind.value === 'website') return { ...base, kind: 'website', website: { runtime: forms.web.runtime, documentRoot: forms.web.documentRoot, ...(forms.web.gitUrl ? { source: { type: 'git' as const, url: forms.web.gitUrl, branch: forms.web.gitBranch } } : {}) } }
+  if (kind.value === 'git') return { ...base, kind: 'app', app: { source: { type: 'git', url: forms.git.url, branch: forms.git.branch }, build: forms.git.build, dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.git.port), healthCheckPath: forms.git.health } }
+  if (kind.value === 'image') return { ...base, kind: 'app', app: { source: { type: 'image', image: forms.image.image, tag: forms.image.tag }, build: 'auto', dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.image.port), healthCheckPath: forms.image.health } }
+  if (kind.value === 'database') return { ...base, kind: 'database', database: { engine: forms.db.engine, version: forms.db.version, ...(forms.db.databaseName ? { databaseName: forms.db.databaseName } : {}) } }
+  return { ...base, kind: 'catalog', catalog: { catalogId: chosen.value?.id ?? '', inputs: { ...inputs } } }
+}
+
+const configValid = computed(() => {
+  if (!subscriptionId.value || name.value.trim().length < 2) return false
+  if (kind.value === 'git') return !!forms.git.url && !!forms.git.port
+  if (kind.value === 'image') return !!forms.image.image && !!forms.image.port
+  if (kind.value === 'catalog') return !!chosen.value && chosen.value.inputs.every((f) => !f.required || inputs[f.key] !== '')
+  return true
+})
+
+async function create() {
+  busy.value = true
+  error.value = ''
+  try {
+    const job = (await unwrap(api.POST('/subscriptions/{subscriptionId}/services', { params: { path: { subscriptionId: subscriptionId.value } }, body: body() }))) as Job
+    jobId.value = job.id
+    createdId.value = job.resource?.id ?? ''
+    invalidateSubscriptions()
+    step.value = 3
+  } catch (e) {
+    error.value = errorMessage(e)
+  } finally {
+    busy.value = false
+  }
+}
+function done(job: Job) {
+  if (job.status === 'succeeded') void router.push(`/services/${job.resource?.id ?? createdId.value}`)
+}
+</script>
+
+<template>
+  <PageHeader :title="t('services.new')" :subtitle="t('common.step', { current: step, total: 3 })" />
+  <LoadState :loading="loading" :error="loadError" :ready="!!subs" @retry="reload">
+    <div class="stack wiz">
+      <Card v-if="step === 1" :title="t('services.wizard.choose')">
+        <div class="kinds" role="radiogroup" :aria-label="t('services.wizard.choose')">
+          <label v-for="k in kinds" :key="k.id" class="kind" :class="{ on: kind === k.id }">
+            <input v-model="kind" type="radio" name="kind" :value="k.id" class="sr-only" />
+            <component :is="k.icon" :size="24" aria-hidden="true" />
+            <strong>{{ t(`services.wizard.kind_${k.id}`) }}</strong>
+            <span class="small muted">{{ t(`services.wizard.kind_${k.id}_hint`) }}</span>
+          </label>
+        </div>
+        <div class="foot"><Button variant="primary" :icon="ArrowRight" @click="step = 2">{{ t('common.next') }}</Button></div>
+      </Card>
+
+      <Card v-else-if="step === 2" :title="t(`services.wizard.kind_${kind}`)">
+        <form class="form" @submit.prevent="create">
+          <div class="form-row">
+            <SelectField v-model="subscriptionId" :label="t('services.subscription')" :options="subOptions" :empty="t('common.choose')" required />
+            <TextField v-model="name" :label="t('services.name')" :hint="t('services.name_hint')" required />
+          </div>
+
+          <WebsiteFields v-if="kind === 'website'" :form="forms.web" />
+          <GitFields v-if="kind === 'git'" :form="forms.git" />
+          <ImageFields v-if="kind === 'image'" :form="forms.image" />
+          <DatabaseFields v-if="kind === 'database'" :form="forms.db" />
+
+          <template v-if="kind === 'catalog'">
+            <TextField v-model="catalogQ" :label="t('table.search')" @update:model-value="catalogList.reload()" />
+            <LoadState :loading="catalogList.loading.value" :error="catalogList.error.value" :ready="!!catalogList.data.value">
+              <div class="cat">
+                <button v-for="c in catalogList.data.value" :key="c.id" type="button" class="card-item" :class="{ on: chosen?.id === c.id }" :aria-pressed="chosen?.id === c.id" @click="choose(c)">
+                  <strong>{{ c.name }}</strong>
+                  <span class="small muted">{{ t(`catalog.category.${c.category}`) }} · {{ c.version }}</span>
+                  <span class="small">{{ te(c.descriptionKey) ? t(c.descriptionKey) : '' }}</span>
+                </button>
+              </div>
+            </LoadState>
+            <template v-if="chosen">
+              <template v-for="f in chosen.inputs" :key="f.key">
+                <Switch v-if="f.type === 'bool'" :model-value="Boolean(inputs[f.key])" :label="labelOf(f)" @update:model-value="inputs[f.key] = $event" />
+                <SelectField v-else-if="f.type === 'select'" :model-value="String(inputs[f.key])" :label="labelOf(f)" :options="(f.options ?? []).map((o) => ({ value: o, label: o }))" :required="f.required" @update:model-value="inputs[f.key] = $event" />
+                <TextField v-else :model-value="String(inputs[f.key])" :type="f.type === 'secret' ? 'password' : f.type === 'int' ? 'number' : f.type === 'email' ? 'email' : 'text'" :label="labelOf(f)" :required="f.required" :autocomplete="f.type === 'secret' ? 'new-password' : undefined" @update:model-value="inputs[f.key] = f.type === 'int' ? Number($event) : $event" />
+              </template>
+            </template>
+          </template>
+
+          <p v-if="error" class="err" role="alert">{{ error }}</p>
+          <div class="foot">
+            <Button variant="ghost" :icon="ArrowLeft" @click="step = 1">{{ t('common.back') }}</Button>
+            <Button type="submit" variant="primary" :busy="busy" :disabled="!configValid">{{ t('services.wizard.create') }}</Button>
+          </div>
+        </form>
+      </Card>
+
+      <Card v-else :title="t('services.wizard.creating')">
+        <JobProgress :job-id="jobId" @done="done" />
+      </Card>
+    </div>
+  </LoadState>
+</template>
+
+<style scoped>
+.wiz { max-width: 56rem; }
+.kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--sp-3); }
+.kind { display: grid; gap: var(--sp-1); align-content: start; padding: var(--sp-4); border: 1px solid var(--border-strong); border-radius: var(--radius-l); cursor: pointer; background: var(--surface); }
+.kind:hover { border-color: var(--text-3); }
+.kind.on, .kind:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.kind:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.foot { display: flex; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-4); }
+.cat { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--sp-3); max-height: 22rem; overflow: auto; padding: 2px; }
+.card-item { display: grid; gap: 0.2rem; text-align: left; padding: var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); cursor: pointer; align-content: start; }
+.card-item.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+</style>

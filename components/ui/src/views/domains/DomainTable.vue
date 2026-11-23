@@ -1,0 +1,115 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { Globe, Plus, ShieldCheck, Trash2, Link2 } from 'lucide-vue-next'
+import { api, unwrap, query, errorMessage } from '@/composables/useApi'
+import { useTable } from '@/composables/useTable'
+import { useAuth } from '@/composables/useAuth'
+import { useDialogs } from '@/composables/useDialogs'
+import { useJobAction } from '@/composables/useJobAction'
+import { useToasts } from '@/composables/useToasts'
+import { allServices } from '@/api/lists'
+import ListView from '@/components/domain/ListView.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
+import Button from '@/components/ui/Button.vue'
+import SelectField from '@/components/ui/SelectField.vue'
+import FormDialog from '@/components/ui/FormDialog.vue'
+import DomainWizard from './DomainWizard.vue'
+import type { Domain } from '@/api/types'
+
+/** Domains across subscriptions or of one subscription; add wizard, verify, re-target, delete (plan). */
+const props = defineProps<{ subscriptionId?: string; serviceId?: string }>()
+const { t } = useI18n()
+const route = useRoute()
+const { can, simple } = useAuth()
+const { confirmPlan } = useDialogs()
+const { run } = useJobAction()
+const { push } = useToasts()
+
+const filters = ref<Record<string, string>>({ verification: '' })
+const table = useTable<Domain>(async (p) => {
+  if (!props.subscriptionId) return unwrap(api.GET('/domains', { params: { query: query(p) } }))
+  // The API cannot filter by service; the service tab narrows the subscription's domains on the client.
+  const res = await unwrap(api.GET('/subscriptions/{subscriptionId}/domains', { params: { path: { subscriptionId: props.subscriptionId }, query: query(props.serviceId ? { ...p, perPage: 100 } : p) } }))
+  if (!props.serviceId) return res
+  const items = res.items.filter((d) => d.serviceId === props.serviceId)
+  return { ...res, items, total: items.length }
+}, { sort: 'hostname', filters })
+const adding = ref(route.query.new === '1')
+const serviceNames = ref(new Map<string, string>())
+onMounted(async () => {
+  try { serviceNames.value = new Map((await allServices()).map((s) => [s.id, s.name])) } catch { /* targets show without names */ }
+})
+
+const columns = computed(() => [
+  { key: 'hostname', label: t('domains.hostname'), sortable: true },
+  { key: 'serviceId', label: t('domains.service'), hideSmall: true },
+  { key: 'verification', label: t('domains.verification') },
+  { key: 'certificate', label: t('domains.certificate'), hideSmall: true },
+  ...(can('domain.manage') ? [{ key: 'actions', label: t('common.actions'), align: 'end' as const }] : []),
+])
+
+function verify(d: Domain) { void run(() => unwrap(api.POST('/domains/{domainId}/verify', { params: { path: { domainId: d.id } } })), t('domains.verify_done'), () => table.reload()) }
+function remove(d: Domain) {
+  confirmPlan({
+    title: t('domains.delete_title', { hostname: d.hostname }),
+    request: (confirm) => api.DELETE('/domains/{domainId}', { params: { path: { domainId: d.id } }, body: { confirm } }),
+    onDone: () => { push(t('domains.deleted')); void table.reload() },
+  })
+}
+
+// Re-target: choose another service of the subscription
+const retarget = ref<Domain | null>(null)
+const choices = ref<{ value: string; label: string }[]>([])
+const newService = ref('')
+const rtError = ref('')
+async function openRetarget(d: Domain) {
+  retarget.value = d
+  newService.value = d.serviceId ?? ''
+  rtError.value = ''
+  const res = await unwrap(api.GET('/subscriptions/{subscriptionId}/services', { params: { path: { subscriptionId: d.subscriptionId }, query: query({ perPage: 100 }) } })).catch(() => null)
+  choices.value = (res?.items ?? []).filter((s) => s.kind !== 'database').map((s) => ({ value: s.id, label: s.name }))
+}
+async function saveRetarget() {
+  if (!retarget.value) return
+  try {
+    await unwrap(api.PATCH('/domains/{domainId}', { params: { path: { domainId: retarget.value.id } }, body: { serviceId: newService.value || null } }))
+    retarget.value = null
+    push(t('domains.updated'))
+    void table.reload()
+  } catch (e) { rtError.value = errorMessage(e) }
+}
+</script>
+
+<template>
+  <ListView :table="table" :columns="columns" :row-key="(d) => d.id" :caption="t('domains.title')" :empty-title="simple ? t('domains.empty.simple') : t('domains.empty')" :empty-text="simple ? t('domains.empty_hint.simple') : t('domains.empty_hint')" :empty-icon="Globe" :filtered="!!filters.verification">
+    <template #filters>
+      <SelectField v-model="filters.verification" class="flt" :label="t('domains.verification')" :empty="t('common.all')" :options="['pending', 'verified', 'failed'].map((v) => ({ value: v, label: t(`status.verification.${v}`) }))" />
+    </template>
+    <template v-if="can('domain.manage')" #actions><Button variant="primary" :icon="Plus" @click="adding = true">{{ t('domains.add') }}</Button></template>
+    <template v-if="can('domain.manage')" #empty-action><Button variant="primary" :icon="Plus" @click="adding = true">{{ t('domains.add') }}</Button></template>
+    <template #cell-hostname="{ row }"><strong>{{ row.hostname }}</strong></template>
+    <template #cell-serviceId="{ row }">
+      <RouterLink v-if="row.serviceId" :to="`/services/${row.serviceId}`">{{ serviceNames.get(row.serviceId) ?? t('domains.service') }}</RouterLink>
+      <span v-else class="muted">{{ t('domains.no_service') }}</span>
+    </template>
+    <template #cell-verification="{ row }"><StatusBadge kind="verification" :value="row.verification.status" /></template>
+    <template #cell-certificate="{ row }"><StatusBadge kind="certificate" :value="row.certificate" /></template>
+    <template #cell-actions="{ row }">
+      <div class="row end">
+        <Button v-if="row.verification.status !== 'verified'" size="s" variant="ghost" :icon="ShieldCheck" @click="verify(row)">{{ t('domains.check_now') }}</Button>
+        <Button size="s" variant="ghost" :icon="Link2" @click="openRetarget(row)">{{ t('domains.change_service') }}</Button>
+        <Button size="s" variant="ghost" :icon="Trash2" @click="remove(row)">{{ t('common.delete') }}</Button>
+      </div>
+    </template>
+  </ListView>
+  <DomainWizard v-if="adding" :subscription-id="subscriptionId" :service-id="serviceId" @close="adding = false" @changed="table.reload()" />
+  <FormDialog v-if="retarget" :title="t('domains.change_service')" :error="rtError" size="s" @close="retarget = null" @submit="saveRetarget">
+    <SelectField v-model="newService" :label="t('domains.service')" :options="choices" :empty="t('domains.no_service')" />
+  </FormDialog>
+</template>
+
+<style scoped>
+.flt { min-width: 10rem; }
+</style>

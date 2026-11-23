@@ -1,15 +1,12 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { NAV, GROUP_LABEL } from '../nav'
 
 const SRC = join(__dirname, '..')
 const locales = ['de', 'en', 'fr', 'es']
-const load = (l: string) => JSON.parse(readFileSync(join(SRC, 'i18n', `${l}.json`), 'utf8'))
-
-function flatten(obj: Record<string, unknown>, prefix = ''): string[] {
-  return Object.entries(obj).flatMap(([k, v]) =>
-    typeof v === 'object' && v !== null ? flatten(v as Record<string, unknown>, `${prefix}${k}.`) : [`${prefix}${k}`])
-}
+// Message files are flat: { "area.key": "text" } (vue-i18n flatJson), so `x` and `x.simple` can coexist.
+const load = (l: string): Record<string, string> => JSON.parse(readFileSync(join(SRC, 'i18n', `${l}.json`), 'utf8'))
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
@@ -19,17 +16,29 @@ function walk(dir: string): string[] {
 }
 
 const vueFiles = walk(SRC).filter((f) => f.endsWith('.vue'))
-const keys = new Set(flatten(load('de')))
+const keys = new Set(Object.keys(load('de')))
+const params = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
 
 describe('locale files', () => {
-  const source = flatten(load('de')).sort()
+  const source = Object.keys(load('de')).sort()
   for (const l of locales.filter((x) => x !== 'de')) {
     it(`${l}.json has exactly the keys of de.json`, () => {
-      expect(flatten(load(l)).sort()).toEqual(source)
+      expect(Object.keys(load(l)).sort()).toEqual(source)
+    })
+    it(`${l}.json uses the same {parameters} as de.json`, () => {
+      const de = load('de')
+      const other = load(l)
+      const bad = source.filter((k) => JSON.stringify(params(de[k])) !== JSON.stringify(params(other[k])))
+      expect(bad).toEqual([])
     })
   }
   it('en.json has no empty values', () => {
-    expect(flatten(load('en')).filter((k) => k.split('.').reduce((o, p) => o[p], load('en')) === '')).toEqual([])
+    expect(Object.entries(load('en')).filter(([, v]) => v === '').map(([k]) => k)).toEqual([])
+  })
+  it('messages contain no characters that vue-i18n treats as syntax', () => {
+    const bad: string[] = []
+    for (const l of locales) for (const [k, v] of Object.entries(load(l))) if (/[|@]/.test(v)) bad.push(`${l}:${k}`)
+    expect(bad).toEqual([])
   })
 })
 
@@ -42,6 +51,22 @@ describe('translation keys used in code', () => {
       }
     }
     expect(missing).toEqual([])
+  })
+
+  it('every navigation label and group label exists', () => {
+    const labels = [...NAV.map((n) => n.label), ...Object.values(GROUP_LABEL)]
+    expect(labels.filter((k) => !keys.has(k))).toEqual([])
+  })
+
+  it('every status family value used by StatusBadge has a text', () => {
+    const values = ['active', 'online', 'healthy', 'ready', 'succeeded', 'verified', 'passed', 'running', 'queued', 'failed', 'error', 'offline', 'pending', 'suspended', 'stopped', 'waiting_approval', 'rolled_back']
+    expect(values.filter((v) => !keys.has(`status.common.${v}`))).toEqual([])
+  })
+
+  it('simple-mode variants exist in every language wherever a `.simple` key is declared', () => {
+    const simple = [...keys].filter((k) => k.endsWith('.simple'))
+    expect(simple.length).toBeGreaterThan(10)
+    for (const k of simple) expect(keys.has(k.replace(/\.simple$/, ''))).toBe(true)
   })
 })
 
@@ -60,6 +85,11 @@ describe('templates', () => {
         .replace(/&[a-z#0-9]+;/g, ' ')
       for (const m of text.matchAll(/[A-Za-zÄÖÜäöüß]{2,}/g)) offenders.push(`${file}: text "${m[0]}"`)
     }
+    expect(offenders).toEqual([])
+  })
+
+  it('never use v-html (logs and AI output are data, not markup)', () => {
+    const offenders = vueFiles.filter((f) => /v-html/.test(readFileSync(f, 'utf8')))
     expect(offenders).toEqual([])
   })
 })
