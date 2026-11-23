@@ -65,6 +65,10 @@ final class RealNexusdTest extends ApiTestCase
 
     protected function setUp(): void
     {
+        foreach (['NEXUS_ORIGIN' => 'https://panel.example.test', 'NEXUS_RP_ID' => 'panel.example.test'] as $n => $v) { // the approvers of the node know this panel
+            $_ENV[$n] = $_SERVER[$n] = $v;
+            putenv($n.'='.$v);
+        }
         $_ENV['NEXUSD_URL'] = $_SERVER['NEXUSD_URL'] = 'http://127.0.0.1:'.self::$port;
         putenv('NEXUSD_URL='.$_ENV['NEXUSD_URL']);
         parent::setUp();
@@ -153,5 +157,59 @@ final class RealNexusdTest extends ApiTestCase
         self::assertSame('running', $this->cells()[$environment['cellId']]['state']);
         self::assertSame('active', $this->api('GET', '/projects/'.$project['id'], $owner)['status']);
         self::assertSame('active', $this->em->find(Environment::class, $environment['id'])->getStatus());
+    }
+
+    /**
+     * The second signature end to end against the real nexusd: the control plane stores the challenge, a (software) passkey registered as approver on the node signs it,
+     * nexusd verifies. Operation, target and `notAfter` are bound; a signature for another target, another operation or a stretched deadline is refused, and so is a replay.
+     */
+    public function testSecondSignatureIsBoundToOperationTargetAndDeadlineAtTheRealNexusd(): void
+    {
+        $owner = $this->user('approver@example.test');
+        $environment = $this->environment($this->customer('Approve GmbH', $owner), 'one');
+        $other = $this->environment($this->customer('Other GmbH', $this->user('o2@example.test')), 'two');
+        try {
+            $this->nexusd()->call('host.health');
+        } catch (NexusdException $e) {
+            self::markTestSkipped("the nexusd of this branch does not accept the control plane's requests yet ({$e->errorCode})");
+        }
+        $key = $this->authenticator($owner);
+        file_put_contents(self::$dir.'/approvers.json', json_encode([['name' => 'Test', 'credentialId' => $key->credentialId, 'publicKey' => $key->publicKeyPem(), 'rpId' => $key->rpId, 'origin' => $key->origin]]));
+        $approvals = static::getContainer()->get(\App\Auth\Approvals::class);
+        $envelope = fn (string $op, array $target, string $cell): array => $approvals->envelope(\App\Api\Body::of(['approval' => $key->approve($this, $owner, $op, $target)]), $owner, $op, $cell);
+        $purge = fn (array $approval, string $cell) => $this->nexusd()->call('cell.purge', ['name' => $cell], null, $approval);
+        $code = static function (callable $run): string {
+            try {
+                $run();
+            } catch (NexusdException $e) {
+                return $e->errorCode;
+            }
+
+            return 'accepted';
+        };
+        $this->nexusd()->call('cell.delete', ['name' => $environment->cellId()]);
+        $this->nexusd()->call('cell.delete', ['name' => $other->cellId()]);
+        $target = ['type' => 'environment', 'id' => $environment->getId()];
+
+        // the right signature passes the approval check (the grace period of the real nexusd then stops the purge itself)
+        $good = $envelope('cell.purge', $target, $environment->cellId());
+        self::assertSame('cell.grace_period_active', $code(fn () => $purge($good, $environment->cellId())));
+        self::assertSame('approval.invalid', $code(fn () => $purge($good, $environment->cellId())), 'a replay of the same nonce');
+        // another target
+        $forOne = $envelope('cell.purge', $target, $environment->cellId());
+        self::assertSame('approval.invalid', $code(fn () => $purge($forOne, $other->cellId())), 'a signature for one cell does not purge another');
+        // a stretched deadline: notAfter is part of the challenge
+        $stretched = $envelope('cell.purge', $target, $environment->cellId());
+        $stretched['notAfter'] = gmdate('Y-m-d\TH:i:s\Z', time() + 600);
+        self::assertSame('approval.invalid', $code(fn () => $purge($stretched, $environment->cellId())));
+        self::assertSame('approval.required', $code(fn () => $this->nexusd()->call('cell.purge', ['name' => $environment->cellId()])));
+        // another operation: the control plane does not even relay it
+        $decommission = $key->approve($this, $owner, 'cell.purge', $target);
+        try {
+            $approvals->fromAssertion($decommission, $owner, 'snapshot.delete', $environment->cellId().'/snap-1');
+            self::fail('an assertion made for another operation must be refused');
+        } catch (\App\Api\ProblemException $e) {
+            self::assertSame('approval.invalid', $e->errorCode);
+        }
     }
 }

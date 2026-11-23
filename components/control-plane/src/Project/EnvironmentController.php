@@ -11,6 +11,7 @@ use App\Api\Page;
 use App\Api\Plan;
 use App\Api\ProblemException;
 use App\Audit\Audit;
+use App\Auth\Approvals;
 use App\Entity\Environment;
 use App\Entity\Job;
 use App\Entity\Project;
@@ -38,6 +39,7 @@ final class EnvironmentController extends ApiController
         private readonly CellLifecycle $lifecycle,
         private readonly Cells $cells,
         private readonly Audit $audit,
+        private readonly Approvals $approvals,
     ) {
     }
 
@@ -151,7 +153,7 @@ final class EnvironmentController extends ApiController
         return $this->planOrJob(
             $request,
             new Plan('environment.purge', [['plan.purge_environment', ['name' => $environment->getName()]], 'plan.second_signature'], true),
-            fn () => $this->job('environment.purge', $user, $environment, ['approval' => Body::from($request)->approval()]),
+            fn () => $this->job('environment.purge', $user, $environment, ['approval' => $this->approvals->envelope(Body::from($request), $user, 'cell.purge', $environment->cellId())]),
         );
     }
 

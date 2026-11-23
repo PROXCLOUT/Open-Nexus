@@ -12,6 +12,7 @@ use App\Api\Page;
 use App\Api\Plan;
 use App\Api\ProblemException;
 use App\Audit\Audit;
+use App\Auth\Approvals;
 use App\Entity\Environment;
 use App\Entity\Isolation;
 use App\Entity\Job;
@@ -45,6 +46,7 @@ final class ProjectController extends ApiController
         private readonly JobQueue $jobs,
         private readonly CellLifecycle $lifecycle,
         private readonly Audit $audit,
+        private readonly Approvals $approvals,
     ) {
     }
 
@@ -148,11 +150,12 @@ final class ProjectController extends ApiController
         $project = $this->access->load(Project::class, $projectId);
         $project->isPendingDeletion() || throw ProblemException::conflict('project.not_pending_deletion');
         ($project->getPurgeAfter() ?? new \DateTimeImmutable()) > new \DateTimeImmutable() && throw ProblemException::conflict('project.grace_period_active');
+        $cells = count($this->lifecycle->environments($project, ['pending_deletion']));
 
         return $this->planOrJob(
             $request,
-            new Plan('project.purge', [['plan.purge_project', ['name' => $project->getName()]], 'plan.second_signature'], true),
-            fn () => $this->job('project.purge', $user, $project, ['approval' => Body::from($request)->approval()]),
+            new Plan('project.purge', [['plan.purge_project', ['name' => $project->getName()]], $cells > 1 ? ['plan.second_signature_per_cell', ['cells' => $cells]] : 'plan.second_signature'], true),
+            fn () => $this->job('project.purge', $user, $project, ['approvals' => $this->approvals->forCells(Body::from($request), $user, array_map(static fn (Environment $e) => $e->cellId(), $this->lifecycle->environments($project, ['pending_deletion'])))]),
         );
     }
 

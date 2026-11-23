@@ -21,7 +21,7 @@ final class SeedTest extends ApiTestCase
         self::assertSame(['Business', 'Developer', 'Starter'], array_map(static fn (ServicePlan $p) => $p->getName(), $this->em->getRepository(ServicePlan::class)->findBy([], ['name' => 'ASC'])));
         self::assertCount(2, $this->em->getRepository(Customer::class)->findAll());
 
-        $kunde = $this->login('kunde@example.test', 'kunde');
+        $kunde = $this->signIn('kunde@example.test', 'kunde');
         $subscriptions = $this->get('/subscriptions', $kunde)['items'];
         self::assertSame(['Bäckerei Müller', 'active', 'Starter', 1], [$subscriptions[0]['name'], $subscriptions[0]['status'], $subscriptions[0]['planName'], $subscriptions[0]['projectCount']]);
         $projects = $this->get('/projects', $kunde)['items'];
@@ -34,7 +34,7 @@ final class SeedTest extends ApiTestCase
         self::assertCount(2, $domains); // platform address and the customer's own, still unverified
         self::assertContains('pending', array_column(array_column($domains, 'verification'), 'status'));
 
-        $dev = $this->login('dev@example.test', 'dev');
+        $dev = $this->signIn('dev@example.test', 'dev');
         $agency = $this->get('/subscriptions', $dev)['items'][0];
         self::assertSame(['Agentur Shop', 'Developer'], [$agency['name'], $agency['planName']]);
         $shop = $this->get("/subscriptions/{$agency['id']}/projects", $dev)['items'][0];
@@ -45,11 +45,11 @@ final class SeedTest extends ApiTestCase
         self::assertSame(['shop' => 'online', 'shop-db' => 'online'], array_column($this->get("/services?environmentId={$production}", $dev)['items'], 'status', 'name'));
         $clone = array_column($this->get("/services?environmentId={$staging}", $dev)['items'], 'status', 'name');
         self::assertSame(['shop', 'shop-db'], array_keys($clone));
-        self::assertSame('operator', $this->get('/me', $this->login('admin@example.test', 'admin'))['memberships'][0]['role']);
+        self::assertSame('operator', $this->get('/me', $this->signIn('admin@example.test', 'admin'))['memberships'][0]['role']);
     }
 
     /** @return array<string, string> request headers of a signed-in demo user */
-    private function login(string $email, string $password): array
+    private function signIn(string $email, string $password): array
     {
         return ['HTTP_AUTHORIZATION' => 'Bearer '.$this->api('POST', '/auth/login', null, ['email' => $email, 'password' => $password])['token']];
     }

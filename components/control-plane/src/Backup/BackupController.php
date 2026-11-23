@@ -11,6 +11,7 @@ use App\Api\Op;
 use App\Api\Page;
 use App\Api\Plan;
 use App\Api\ProblemException;
+use App\Auth\Approvals;
 use App\Entity\Backup;
 use App\Entity\Environment;
 use App\Entity\Job;
@@ -31,6 +32,7 @@ final class BackupController extends ApiController
         private readonly EntityManagerInterface $em,
         private readonly Access $access,
         private readonly JobQueue $jobs,
+        private readonly Approvals $approvals,
         private readonly RestoreImpact $impact,
     ) {
     }
@@ -78,7 +80,7 @@ final class BackupController extends ApiController
         return $this->planOrJob(
             $request,
             new Plan('backup.delete', [['plan.delete_backup', ['label' => $backup->getLabel()]], 'plan.second_signature'], true),
-            fn () => $this->job('backup.delete', $user, $backup, ['approval' => Body::from($request)->approval()]),
+            fn () => $this->job('backup.delete', $user, $backup, ['approval' => $backup->getNexusdId() === null ? null : $this->approvals->envelope(Body::from($request), $user, 'snapshot.delete', $backup->getEnvironment()->cellId().'/'.$backup->getNexusdId())]),
         );
     }
 

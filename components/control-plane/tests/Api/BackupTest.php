@@ -110,16 +110,16 @@ final class BackupTest extends ApiTestCase
         self::assertSame('running', $this->nexusd->cells[$this->environment->cellId()]['state'], 'the live cell is untouched');
 
         // the last verified backup is protected, others are not; deleting needs the second signature
-        $this->api('DELETE', '/backups/'.$backup['id'], $this->owner, ['confirm' => true] + $this->approval());
+        $this->api('DELETE', '/backups/'.$backup['id'], $this->owner, ['confirm' => true]);
         $this->assertProblem(409, 'backup.last_verified');
         $plan = $this->api('DELETE', '/backups/'.$other['id'], $this->owner);
         self::assertTrue($plan['destructive']);
         self::assertContains('plan.second_signature', array_column($plan['steps'], 'key'));
         $this->api('DELETE', '/backups/'.$other['id'], $this->owner, ['confirm' => true]);
         $this->assertProblem(403, 'approval.required');
-        $this->api('DELETE', '/backups/'.$other['id'], $this->owner, ['confirm' => true] + $this->approval());
+        $this->api('DELETE', '/backups/'.$other['id'], $this->owner, ['confirm' => true] + $this->approval($this->owner, 'snapshot.delete', ['type' => 'backup', 'id' => $other['id']]));
         self::assertSame(202, $this->statusCode());
-        self::assertSame('cred-1', $this->nexusd->approvals[array_search('snapshot.delete', $this->nexusd->log, true)]['credentialId'], 'the assertion reaches nexusd unchanged');
+        self::assertSame($this->authenticator($this->owner)->credentialId, $this->nexusd->approvals[array_search('snapshot.delete', $this->nexusd->log, true)]['credentialId'], 'the assertion reaches nexusd unchanged');
         self::assertCount(1, $this->items('/backups', $this->owner)); // the proven backup remains
     }
 

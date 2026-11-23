@@ -176,7 +176,7 @@ final class NodeTest extends ApiTestCase
         $this->api('POST', "/projects/{$environment->projectId()}/move", $operator, ['nodeId' => $this->local->getId(), 'confirm' => true]);
         $this->api('DELETE', '/system/nodes/'.$worker->getId(), $operator, ['confirm' => true]);
         $this->assertProblem(403, 'approval.required'); // removing a server needs a human's second signature
-        $this->api('DELETE', '/system/nodes/'.$worker->getId(), $operator, ['confirm' => true] + $this->approval());
+        $this->api('DELETE', '/system/nodes/'.$worker->getId(), $operator, ['confirm' => true] + $this->approval($operator, 'node.decommission', ['type' => 'node', 'id' => $worker->getId()]));
         self::assertSame(202, $this->statusCode());
         self::assertSame(1, $this->fleet->at($worker->getEndpoint())->count('node.decommission'));
         $this->api('GET', '/system/nodes/'.$worker->getId(), $operator);

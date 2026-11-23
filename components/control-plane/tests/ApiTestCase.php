@@ -32,6 +32,8 @@ abstract class ApiTestCase extends WebTestCase
     protected FakeNexusd $nexusd;
     protected Node $local;
     protected string $feedDir;
+    /** `api()` sends a fresh `X-Nexus-Reauth` with every change; tests of the re-authentication itself switch it off */
+    protected bool $autoReauth = true;
     private \OpenSSLAsymmetricKey $feedKey;
 
     protected function setUp(): void
@@ -158,25 +160,72 @@ abstract class ApiTestCase extends WebTestCase
         $this->em->flush();
     }
 
-    /** The `approval` of a confirmed `x-approval` operation (the passkey assertion of a person); nexusd verifies it, the fake only wants it present */
-    protected function approval(): array
+    /**
+     * The `approval` of a confirmed `x-approval` operation, as the browser sends it: the assertion of a registered passkey over the challenge of
+     * `POST /auth/approval-challenge` for exactly this operation and target. The fake nexusd only wants it present; the real one verifies it.
+     *
+     * @param string $op     nexusd operation (`cell.purge`, `snapshot.delete`, `node.decommission`)
+     * @param array{type: string, id: string} $target
+     */
+    protected function approval(User $as, string $op, array $target): array
     {
-        return ['approval' => ['optionsId' => 'opt-1', 'credential' => ['id' => 'cred-1', 'response' => ['clientDataJSON' => 'Y2Q', 'authenticatorData' => 'YWQ', 'signature' => 'c2ln']], 'nonce' => 'nonce-1', 'notAfter' => '2030-01-01T00:00:00Z']];
+        return ['approval' => $this->authenticator($as)->approve($this, $as, $op, $target)];
+    }
+
+    /** One software passkey per user (a test authenticator): registered on first use */
+    protected function authenticator(User $user, int $alg = \App\Auth\WebAuthn::ES256): Support\TestAuthenticator
+    {
+        return $this->authenticators[$user->getEmail()] ??= Support\TestAuthenticator::register($this, $user, $alg);
+    }
+
+    /** @var array<string, Support\TestAuthenticator> */
+    private array $authenticators = [];
+
+    /** Sends a request with a given bearer token (impersonation, personal tokens, sessions) @return array<string, mixed> */
+    public function apiWithToken(string $method, string $path, string $token, array $body = [], array $headers = []): array
+    {
+        return $this->rawApi($method, $path, $body, $headers + ['HTTP_AUTHORIZATION' => 'Bearer '.$token]);
+    }
+
+    public function webauthn(): \App\Auth\WebAuthn
+    {
+        return static::getContainer()->get(\App\Auth\WebAuthn::class);
+    }
+
+    /** Signs in and returns the bearer token */
+    public function login(User $user, string $password = 'pw'): string
+    {
+        $login = $this->rawApi('POST', '/auth/login', ['email' => $user->getEmail(), 'password' => $password]);
+        if (($login['mfaRequired'] ?? false) === true) { // a user with a registered test passkey answers the second step with it
+            $key = $this->authenticators[$user->getEmail()] ?? null;
+            $key !== null && isset($login['passkeyOptions']) || throw new \LogicException('MFA required, but the user has no test passkey: use the token of the MFA step');
+            $login = $this->rawApi('POST', '/auth/mfa/verify', ['challengeId' => $login['challengeId'], 'method' => 'passkey', 'optionsId' => $login['passkeyOptions']['optionsId'], 'credential' => $key->assertion($login['passkeyOptions']['publicKey']['challenge'])]);
+        }
+
+        return $login['token'] ?? '';
+    }
+
+    /** `X-Nexus-Reauth` for a session token */
+    public function reauthHeader(string $token, string $password = 'pw'): array
+    {
+        return ['HTTP_X_NEXUS_REAUTH' => $this->apiWithToken('POST', '/auth/reauth', $token, ['method' => 'password', 'password' => $password])['reauthToken'] ?? ''];
     }
 
     /** @return array<string, mixed> decoded JSON */
-    protected function api(string $method, string $path, ?User $as = null, array $body = [], array $headers = []): array
+    public function api(string $method, string $path, ?User $as = null, array $body = [], array $headers = []): array
     {
         $server = $headers;
         if ($as !== null) {
-            $login = $this->rawApi('POST', '/auth/login', ['email' => $as->getEmail(), 'password' => 'pw']);
-            $server['HTTP_AUTHORIZATION'] = 'Bearer '.$login['token'];
+            $server['HTTP_AUTHORIZATION'] = 'Bearer '.$this->login($as);
+            if ($this->autoReauth && $method !== 'GET' && !isset($headers['HTTP_X_NEXUS_REAUTH'])) { // changes of consequence need a fresh proof of the person (x-reauth)
+                $server += $this->reauthHeader(substr($server['HTTP_AUTHORIZATION'], 7));
+            }
         }
 
         return $this->rawApi($method, $path, $body, $server);
     }
 
-    private function rawApi(string $method, string $path, array $body = [], array $server = []): array
+    public function rawApi(string $method, string $path, array $body = [], array $server = []): array
     {
         $this->client->request($method, (str_starts_with($path, '/ai/') ? '' : '/api/v1').$path, server: $server + ['CONTENT_TYPE' => 'application/json'], content: $body === [] ? '' : json_encode($body));
 

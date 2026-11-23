@@ -14,10 +14,6 @@ use App\Api\ProblemException;
  */
 final class ReservedNotAvailableController
 {
-    #[Op('GET', '/impersonations', 'listImpersonations', 'support.impersonate')]
-    #[Op('POST', '/impersonations', 'createImpersonation', 'support.impersonate')]
-    #[Op('GET', '/impersonations/current', 'getCurrentImpersonation', 'authenticated')]
-    #[Op('DELETE', '/impersonations/{impersonationId}', 'endImpersonation', 'authenticated')]
     #[Op('GET', '/system/nodes/{nodeId}/capacity', 'getNodeCapacity', 'system.read')]
     #[Op('POST', '/capacity/preview', 'previewCapacity', 'subscription.limits | project.manage | project.move | subscription.create | project.create (je nach change)')]
     #[Op('GET', '/system/integrations', 'listIntegrations', 'integration.read')]

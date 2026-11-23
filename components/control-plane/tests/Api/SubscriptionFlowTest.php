@@ -366,7 +366,7 @@ final class SubscriptionFlowTest extends ApiTestCase
         $this->em->getConnection()->executeStatement('UPDATE projects SET purge_after = ?', [$past]);
         $this->em->getConnection()->executeStatement('UPDATE environments SET purge_after = ?', [$past]);
         $this->nexusd->cells[$environment->cellId()]['purgeAfter'] = '2020-01-01T00:00:00Z';
-        $this->api('POST', "/projects/{$environment->projectId()}/purge", $operator, ['confirm' => true] + $this->approval());
+        $this->api('POST', "/projects/{$environment->projectId()}/purge", $operator, ['confirm' => true] + $this->approval($operator, 'cell.purge', ['type' => 'project', 'id' => $environment->projectId()]));
         self::assertSame(202, $this->statusCode());
         self::assertArrayNotHasKey($environment->cellId(), $this->nexusd->cells);
         $this->api('GET', $path, $operator);

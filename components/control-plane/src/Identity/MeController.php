@@ -8,9 +8,14 @@ use App\Api\Body;
 use App\Api\LocaleResolver;
 use App\Api\Op;
 use App\Api\ProblemException;
+use App\Auth\Authentication;
+use App\Entity\SupportAccess;
 use App\Entity\User;
+use App\Entity\Wire;
 use App\Security\Capabilities;
 use App\Security\Role;
+use App\Security\SecuritySettings;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,8 +23,12 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 final class MeController
 {
-    public function __construct(private readonly EntityManagerInterface $em)
-    {
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly SecuritySettings $settings,
+        private readonly Authentication $auth,
+        private readonly RequestStack $requests,
+    ) {
     }
 
     #[Op('GET', '/me', 'getMe')]
@@ -59,12 +68,23 @@ final class MeController
             } + ['capabilities' => Capabilities::forRole($m->getRole())];
         }
 
+        $required = $this->settings->mfaRequirementFor($user);
+        $impersonation = $this->requests->getCurrentRequest()?->attributes->get('_impersonation');
+
         return [
             'id' => $user->getId(),
             'email' => $user->getEmail(),
             'name' => $user->getName(),
             'locale' => $user->getLocale(),
             'memberships' => $memberships,
+            'security' => ['mfaEnabled' => $this->auth->hasSecondFactor($user), 'mfaRequired' => $required['required'], 'passkeys' => count($this->auth->passkeys($user))],
+            'impersonation' => $impersonation instanceof SupportAccess ? [
+                'id' => $impersonation->getId(),
+                'mode' => $impersonation->getMode(),
+                'expiresAt' => Wire::iso($impersonation->getExpiresAt()),
+                'reason' => $impersonation->getReason(),
+                'operator' => ['id' => $impersonation->getOperator()?->getId(), 'name' => $impersonation->getOperator()?->getName()],
+            ] : null,
             'capabilities' => $user->isOperator() ? Capabilities::forRole(Role::Operator) : [],
         ];
     }

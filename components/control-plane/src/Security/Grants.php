@@ -11,13 +11,26 @@ final readonly class Grants
      * @param array<string, Role> $customers     customer id => owner|admin
      * @param array<string, Role> $subscriptions subscription id => developer|editor|readonly
      */
-    public function __construct(public bool $operator, public array $customers, public array $subscriptions)
-    {
+    public function __construct(
+        public bool $operator,
+        public array $customers,
+        public array $subscriptions,
+        /** @var list<string>|null personal API token: only these capabilities (a subset of what the roles grant) */
+        public ?array $allowed = null,
+        /** personal API token bound to one project: nothing of other projects */
+        public ?string $projectId = null,
+    ) {
     }
 
     /** Without a subject: held anywhere (the result is then restricted to what the user may see). */
     public function has(string $capability, ?Scoped $subject = null): bool
     {
+        if ($this->allowed !== null && !in_array($capability, $this->allowed, true)) {
+            return false;
+        }
+        if ($subject instanceof InProject && $this->projectId !== null && $subject->projectId() !== $this->projectId) {
+            return false;
+        }
         if ($this->operator) {
             return true;
         }
@@ -34,6 +47,10 @@ final readonly class Grants
     /** Hidden resources answer 404, visible but forbidden ones 403. */
     public function canSee(Scoped $subject): bool
     {
+        if ($subject instanceof InProject && $this->projectId !== null && $subject->projectId() !== $this->projectId) {
+            return false;
+        }
+
         return $this->operator || $this->rolesAt($subject) !== [];
     }
 

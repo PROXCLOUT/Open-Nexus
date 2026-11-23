@@ -10,6 +10,13 @@ parameters:
     env(NEXUS_UPDATE_PUBKEY): ''
     env(NEXUS_UPDATE_MAX_AGE_DAYS): '14'
     env(NEXUS_BASE_DOMAIN): 'nexus.localhost'
+    # WebAuthn relying party (passkeys, second signature): default derived from DEFAULT_URI
+    env(NEXUS_RP_ID): ''
+    env(NEXUS_ORIGIN): ''
+    # contracts/openapi.yaml: the source of the x-reauth / x-content / x-approval flags (default: ../../contracts/openapi.yaml)
+    env(NEXUS_OPENAPI): ''
+    # Ed25519 private key (PKCS#8 PEM) that signs the audit checkpoints; dev/test create one in var/audit.key, production must provide one
+    env(NEXUS_AUDIT_KEY): ''
     env(NEXUS_PUBLIC_IPV4): ''
     env(NEXUS_PUBLIC_IPV6): ''
     env(NEXUS_EDGE_HOSTNAME): ''
@@ -76,3 +83,11 @@ when@test:
         App\Tests\Support\FakeDnsResolver:
             public: true
         App\Domain\DnsResolver: '@App\Tests\Support\FakeDnsResolver'
+        # the receiver of the audit copy outside the server
+        App\Tests\Support\FakeAuditReceiver:
+            public: true
+        App\Audit\HttpsExportTransport:
+            autowire: true
+            autoconfigure: true
+            arguments:
+                $http: '@App\Tests\Support\FakeAuditReceiver'

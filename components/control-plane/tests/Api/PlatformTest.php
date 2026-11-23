@@ -78,8 +78,8 @@ final class PlatformTest extends ApiTestCase
 
         $audit = $this->items('/system/audit?action=backup.*', $operator);
         self::assertCount(2, $audit);
-        self::assertSame($mine->getEmail(), $this->items("/system/audit?subscriptionId={$subscription->getId()}", $operator)[0]['actor']);
-        self::assertSame([], $this->items('/system/audit?actor=nobody', $operator));
+        self::assertSame($mine->getId(), $this->items("/system/audit?subscriptionId={$subscription->getId()}", $operator)[0]['actor']['id']);
+        self::assertSame([], $this->items('/system/audit?actorId=nobody', $operator));
         $this->api('GET', '/system/audit?from=yesterday-ish', $operator);
         self::assertSame(422, $this->statusCode());
     }
@@ -138,7 +138,7 @@ final class PlatformTest extends ApiTestCase
         $owner = $this->user('owner@example.test');
         $customer = $this->customer('Demo', $owner);
 
-        foreach ([['GET', '/branding'], ['POST', '/signup'], ['GET', '/signup/plans'], ['POST', '/billing/webhooks/stripe'], ['POST', '/auth/mfa/verify']] as [$method, $path]) {
+        foreach ([['GET', '/branding'], ['POST', '/signup'], ['GET', '/signup/plans'], ['POST', '/billing/webhooks/stripe'], ['POST', '/signup/verify']] as [$method, $path]) {
             $this->api($method, $path);
             $this->assertProblem(501, 'feature.not_available', "public {$method} {$path}");
         }
@@ -146,7 +146,7 @@ final class PlatformTest extends ApiTestCase
             $this->api($method, $path, $owner);
             self::assertSame(403, $this->statusCode(), "owner {$method} {$path}: capability first");
         }
-        foreach ([['GET', '/system/settings'], ['GET', '/security/overview'], ['GET', "/customers/{$customer->getId()}/billing"], ['POST', '/auth/reauth'], ['GET', '/bulk/operations']] as [$method, $path]) {
+        foreach ([['GET', '/system/settings'], ['GET', '/security/threat-map'], ['GET', "/customers/{$customer->getId()}/billing"], ['GET', '/waf/events'], ['GET', '/bulk/operations']] as [$method, $path]) {
             $this->api($method, $path, $method === 'GET' && str_starts_with($path, '/system') ? $operator : $owner);
             $this->assertProblem(501, 'feature.not_available', "{$method} {$path}");
         }
