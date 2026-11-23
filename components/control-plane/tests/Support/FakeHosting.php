@@ -60,6 +60,9 @@ final class FakeHosting
             str_starts_with($op, 'platform.') => $this->platform($op, $args),
             str_starts_with($op, 'dns.') => $this->dns($op, $args),
             str_starts_with($op, 'edge.') => $this->edge($op, $args),
+            str_starts_with($op, 'files.') => $this->filesOp($op, $args),
+            $op === 'terminal.open' => $this->terminal($args),
+            str_starts_with($op, 'ssh.') => $this->ssh($op, $args),
             default => [], // other areas: empty result until they are implemented
         };
     }
@@ -146,6 +149,135 @@ final class FakeHosting
                 return [];
             default:
                 return [];
+        }
+    }
+
+    /** Puts a file into the fake cell (tests): `$cell`, `$service` null = environment */
+    public function put(string $cell, ?string $service, string $path, string $content, string $type = 'file'): void
+    {
+        $this->files[$cell][$service ?? '-'][$path] = ['type' => $type, 'content' => $content, 'size' => strlen($content), 'mtime' => $this->time(), 'mode' => '0644', 'owner' => 'app'];
+    }
+
+    private function time(): string
+    {
+        return gmdate('Y-m-d\TH:i:s\Z', 1_800_000_000 + ++$this->counter);
+    }
+
+    /** @return array<string, mixed> */
+    private function filesOp(string $op, array $args): array
+    {
+        $bucket = &$this->files[$args['cell']][$args['service'] ?? '-'];
+        $bucket ??= [];
+        $path = $args['path'] ?? null;
+        switch ($op) {
+            case 'files.list':
+                $prefix = rtrim($path, '/').'/';
+                $entries = [];
+                foreach ($bucket as $p => $f) {
+                    if (str_starts_with($p, $prefix) && !str_contains(substr($p, strlen($prefix)), '/')) {
+                        $entries[] = ['name' => substr($p, strlen($prefix)), 'type' => $f['type'], 'size' => $f['size'], 'mtime' => $f['mtime'], 'mode' => $f['mode'], 'owner' => $f['owner'], 'linkTarget' => null];
+                    }
+                }
+
+                return ['entries' => $entries, 'truncated' => false];
+            case 'files.stat':
+                isset($bucket[$path]) || throw new NexusdException('files.not_found', 404);
+
+                return array_intersect_key($bucket[$path], array_flip(['type', 'size', 'mtime', 'mode', 'owner']));
+            case 'files.read':
+                isset($bucket[$path]) || throw new NexusdException('files.not_found', 404);
+                $f = $bucket[$path];
+                $binary = str_contains($f['content'], "\0");
+
+                return ['content' => $binary || $f['size'] > $args['maxBytes'] ? null : $f['content'], 'binary' => $binary, 'size' => $f['size'], 'mtime' => $f['mtime']];
+            case 'files.write':
+                $exists = isset($bucket[$path]);
+                if ($exists && $args['expectedMtime'] === null && !$args['overwrite']) {
+                    throw new NexusdException('files.exists', 409);
+                }
+                if ($exists && $args['expectedMtime'] !== null && $args['expectedMtime'] !== $bucket[$path]['mtime']) {
+                    throw new NexusdException('files.conflict', 409);
+                }
+                $this->put($args['cell'], $args['service'], $path, $args['content']);
+
+                return ['mtime' => $bucket[$path]['mtime'], 'size' => strlen($args['content'])];
+            case 'files.mkdir':
+                $this->put($args['cell'], $args['service'], $path, '', 'dir');
+
+                return [];
+            case 'files.move':
+                foreach ($args['from'] as $from) {
+                    isset($bucket[$from]) || throw new NexusdException('files.not_found', 404);
+                    $bucket[rtrim($args['to'], '/').'/'.basename($from)] = $bucket[$from];
+                    unset($bucket[$from]);
+                }
+
+                return ['moved' => count($args['from'])];
+            case 'files.copy':
+                foreach ($args['from'] as $from) {
+                    $bucket[rtrim($args['to'], '/').'/'.basename($from)] = $bucket[$from] ?? throw new NexusdException('files.not_found', 404);
+                }
+
+                return ['copied' => count($args['from']), 'bytes' => 1];
+            case 'files.delete':
+                $n = 0;
+                foreach ($args['paths'] as $p) {
+                    foreach (array_keys($bucket) as $existing) {
+                        if ($existing === $p || str_starts_with($existing, rtrim($p, '/').'/')) {
+                            unset($bucket[$existing]);
+                            ++$n;
+                        }
+                    }
+                }
+
+                return ['deleted' => $n, 'bytes' => 0];
+            case 'files.chmod':
+                foreach ($args['paths'] as $p) {
+                    isset($bucket[$p]) && $bucket[$p]['mode'] = $args['mode'];
+                }
+
+                return ['changed' => count($args['paths'])];
+            case 'files.extract':
+                isset($bucket[$args['archive']]) || throw new NexusdException('files.not_found', 404);
+                str_contains($bucket[$args['archive']]['content'], '../') && throw new NexusdException('files.archive_unsafe', 400);
+                $this->put($args['cell'], $args['service'], rtrim($args['target'], '/').'/extracted.txt', 'x');
+
+                return ['files' => 1, 'bytes' => 1];
+            case 'files.compress':
+                $this->put($args['cell'], $args['service'], $args['target'], 'archive');
+
+                return ['bytes' => 7];
+            default: // files.download.prepare
+                isset($bucket[$path]) || throw new NexusdException('files.not_found', 404);
+
+                return ['ticket' => $this->next('tk-'), 'size' => $bucket[$path]['size'], 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 60)];
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function terminal(array $args): array
+    {
+        $this->terminals[] = $args;
+
+        return ['ticket' => $this->next('term-'), 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 60)];
+    }
+
+    /** @return array<string, mixed> */
+    private function ssh(string $op, array $args): array
+    {
+        switch ($op) {
+            case 'ssh.user.set':
+                $this->sshUsers[$args['cell'].'/'.$args['login']] = $args;
+
+                return ['login' => $args['login'], 'fingerprints' => array_map(static fn (string $k) => 'SHA256:'.substr(hash('sha256', $k), 0, 20), $args['publicKeys']), 'state' => 'active'];
+            case 'ssh.user.delete':
+                unset($this->sshUsers[$args['cell'].'/'.$args['login']]);
+
+                return [];
+            default:
+                $this->sshGateway = $args;
+
+                return ['port' => $args['port'], 'hostKeyFingerprints' => ['SHA256:hostkeyfingerprint'], 'appliedAt' => '2026-01-01T00:00:00Z'];
         }
     }
 
