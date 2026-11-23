@@ -24,6 +24,9 @@ final class Version20261125000000 extends AbstractMigration
         $schema->dropTable('api_tokens');
         $schema->dropTable('audit_entries');
         $schema->getTable('subscriptions')->addColumn('security_settings', 'json', ['notnull' => false]);
+        $environments = $schema->getTable('environments');
+        $environments->addColumn('cell_name', 'string', ['length' => 40, 'notnull' => false]);
+        $environments->addColumn('status_before_quarantine', 'string', ['length' => 20, 'notnull' => false]);
         $t = $schema->createTable('api_tokens');
         $t->addColumn('id', 'string', ['length' => 26]);
         $t->addColumn('created_at', 'datetime_immutable');

@@ -83,3 +83,9 @@ when@test:
         App\Tests\Support\FakeDnsResolver:
             public: true
         App\Domain\DnsResolver: '@App\Tests\Support\FakeDnsResolver'
+        # the receiver of the audit copy outside the server
+        App\Tests\Support\FakeAuditReceiver:
+            public: true
+        App\Audit\HttpsExportTransport:
+            arguments:
+                $http: '@App\Tests\Support\FakeAuditReceiver'

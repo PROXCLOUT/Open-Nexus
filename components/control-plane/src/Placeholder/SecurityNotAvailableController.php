@@ -16,28 +16,6 @@ use App\Api\ProblemException;
 final class SecurityNotAvailableController
 {
     #[Op('POST', '/backups/{backupId}/download', 'downloadBackup', 'backup.manage')]
-    #[Op('GET', '/security/overview', 'getSecurityOverview', 'security.read')]
-    #[Op('GET', '/security/rules', 'listSecurityRules', 'security.read')]
-    #[Op('PUT', '/security/rules/{ruleId}/mode', 'setSecurityRuleMode', 'security.rules.manage')]
-    #[Op('GET', '/system/policy-exceptions', 'listPolicyExceptions', 'security.exceptions.manage')]
-    #[Op('POST', '/system/policy-exceptions', 'createPolicyException', 'security.exceptions.manage')]
-    #[Op('GET', '/system/policy-exceptions/{exceptionId}', 'getPolicyException', 'security.exceptions.manage')]
-    #[Op('DELETE', '/system/policy-exceptions/{exceptionId}', 'revokePolicyException', 'security.exceptions.manage')]
-    #[Op('GET', '/security/findings', 'listSecurityFindings', 'security.read')]
-    #[Op('GET', '/security/findings/{findingId}', 'getSecurityFinding', 'security.read')]
-    #[Op('POST', '/security/findings/{findingId}/acknowledge', 'acknowledgeFinding', 'security.manage')]
-    #[Op('POST', '/security/findings/{findingId}/resolve', 'resolveFinding', 'security.manage')]
-    #[Op('POST', '/security/findings/{findingId}/remediate', 'remediateFinding', 'security.manage')]
-    #[Op('POST', '/projects/{projectId}/quarantine', 'quarantineProject', 'security.quarantine')]
-    #[Op('POST', '/projects/{projectId}/quarantine/release', 'releaseProjectQuarantine', 'security.quarantine.release')]
-    #[Op('POST', '/subscriptions/{subscriptionId}/quarantine', 'quarantineSubscription', 'security.quarantine')]
-    #[Op('POST', '/subscriptions/{subscriptionId}/quarantine/release', 'releaseSubscriptionQuarantine', 'security.quarantine.release')]
-    #[Op('POST', '/system/nodes/{nodeId}/quarantine', 'quarantineNode', 'security.quarantine')]
-    #[Op('POST', '/system/nodes/{nodeId}/quarantine/release', 'releaseNodeQuarantine', 'security.quarantine.release')]
-    #[Op('GET', '/security/quarantines', 'listQuarantines', 'security.read')]
-    #[Op('GET', '/security/quarantines/{quarantineId}', 'getQuarantine', 'security.read')]
-    #[Op('POST', '/security/quarantines/{quarantineId}/decision', 'decideQuarantineRelease', 'security.quarantine.release')]
-    #[Op('GET', '/security/evidence', 'listEvidence', 'security.evidence.read')]
     #[Op('POST', '/security/evidence/{evidenceId}/download', 'downloadEvidence', 'security.evidence.read')]
     public function __invoke(): never
     {

@@ -25,6 +25,14 @@ class Environment implements InProject
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $statusBeforeDeletion = null;
 
+    /** The cell after a restore from quarantine (`cell.release` with a replacement): a new `c-<ulid>`; null = the cell named after the environment */
+    #[ORM\Column(length: 40, nullable: true)]
+    private ?string $cellName = null;
+
+    /** Status to return to when a quarantine ends */
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $statusBeforeQuarantine = null;
+
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $purgeAfter = null;
 
@@ -65,7 +73,30 @@ class Environment implements InProject
     /** The cell in nexusd: `c-<ulid of the environment>`, lower case (contracts/nexusd-ops.md "Namen und Kennungen") */
     public function cellId(): string
     {
-        return 'c-'.strtolower($this->id);
+        return $this->cellName ?? 'c-'.strtolower($this->id);
+    }
+
+    /** After a clean restore the replacement cell becomes the environment's cell (its own identifier stays; nothing is renamed, N14) */
+    public function replaceCell(string $name): void
+    {
+        $this->cellName = $name;
+    }
+
+    public function quarantine(): void
+    {
+        $this->statusBeforeQuarantine ??= $this->status;
+        $this->status = 'quarantined';
+    }
+
+    public function releaseQuarantine(): void
+    {
+        $this->status = $this->statusBeforeQuarantine ?? 'active';
+        $this->statusBeforeQuarantine = null;
+    }
+
+    public function isQuarantined(): bool
+    {
+        return $this->status === 'quarantined';
     }
 
     public function projectId(): string
