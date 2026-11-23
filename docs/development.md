@@ -10,7 +10,7 @@ Dieser Leitfaden beschreibt, wie der lauffähige Kern von OpenNexus OS lokal geb
 | PHP | 8.4 (Composer: `>=8.4`) | Control Plane |
 | Composer | 2.x | PHP-Abhängigkeiten |
 | Node.js | 20 LTS | UI (Vite, Vitest) |
-| make | beliebige Version | Build und Start von nexusd |
+| make | beliebige Version | Build und Start von nexusd, Build der CLI |
 
 Ohne Root-Rechte lassen sich die Werkzeuge nach `~/.local` installieren. `scripts/dev.sh` setzt `PATH` bereits auf `~/.local/bin`.
 
@@ -106,11 +106,25 @@ Zurücksetzen: Stack stoppen, `components/control-plane/var/data.db` löschen, `
 |---|---|---|
 | nexusd | `make -C components/nexusd test` | `go vet` und `go test ./...` |
 | Control Plane | `components/control-plane/bin/phpunit` | WebTestCase gegen SQLite, `sync://`-Transport und `FakeNexusd` |
+| CLI | `make -C components/cli test` | `go vet` und `go test ./...` gegen `httptest`-Server |
 | UI | `cd components/ui && npm test` | Vitest: Sprachdateien, Schlüsselgleichheit, keine festen Texte in Templates |
 
 Die Control-Plane-Tests decken unter anderem Login, Rechte, Projekt → Job → Zelle, Deploy mit `pre-deploy`-Snapshot, Plan-und-Bestätigen, Update-Prüfung und Reconciler ab. Es gibt noch keine Browser-End-to-End-Tests.
 
-Vor einem Commit: alle drei Befehle ausführen. `npm run build` prüft zusätzlich die Typen (`vue-tsc`).
+Vor einem Commit: alle Befehle der betroffenen Komponenten ausführen. `npm run build` prüft zusätzlich die Typen (`vue-tsc`).
+
+## CLI `nexus` gegen den Entwicklungsstack
+
+```sh
+make -C components/cli build                         # components/cli/bin/nexus
+export PATH="$PWD/components/cli/bin:$PATH"
+nexus login --server http://127.0.0.1:8080           # z. B. dev@example.test / dev
+nexus projects list
+nexus deploy Shop                                    # wartet auf den Job
+nexus rollback Shop <deploymentId>                   # Plan, dann Bestätigung (oder --yes)
+```
+
+Für einen zweiten Stack auf anderen Ports (z. B. `php -S 127.0.0.1:28080`, nexusd `--listen 127.0.0.1:27701`, API mit `NEXUSD_URL=http://127.0.0.1:27701`) genügt ein anderer `--server`; mit `XDG_CONFIG_HOME` bleibt die Konfiguration getrennt. Das CLI spricht nur die öffentliche API; Details: [components/cli/README.md](../components/cli/README.md).
 
 ## Update-Benachrichtigungen in der Entwicklung
 

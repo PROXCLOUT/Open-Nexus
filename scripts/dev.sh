@@ -41,6 +41,10 @@ Logins (email / password)
   agentur@example.test / agentur  (owner)
   dev@example.test     / dev      (developer)
 
+CLI (optional)
+  make -C components/cli build
+  components/cli/bin/nexus login --server http://127.0.0.1:8080
+
 Ctrl+C stops everything.
 MSG
 wait

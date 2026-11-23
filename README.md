@@ -99,6 +99,7 @@ Demo-Zugänge (E-Mail / Passwort, nur Entwicklung):
 | [components/nexusd](components/nexusd/README.md) | Host-Agent (Go) | Fake-Backend lauffähig; Incus/Caddy ungetestet |
 | [components/control-plane](components/control-plane/README.md) | API, Rechte, Soll-Zustand (Symfony) | Lauffähig (SQLite in Entwicklung) |
 | [components/ui](components/ui/README.md) | Studio · Workbench · Operator (Vue 3) | Lauffähig, vier Sprachen |
+| [components/cli](components/cli/README.md) | CLI `nexus` (Go, nur Standardbibliothek) | Lauffähig, vier Sprachen |
 | [components/os-image](components/os-image/README.md) | Unveränderliches OS-Image (mkosi, A/B) | geplant |
 | [components/connectors](components/connectors/README.md) | Fachsystem-Connectoren | geplant |
 | [scripts/dev.sh](scripts/dev.sh) | Startet den gesamten Entwicklungsstack | lauffähig |
