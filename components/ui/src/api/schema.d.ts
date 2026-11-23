@@ -1065,7 +1065,7 @@ export interface paths {
         put?: never;
         /**
          * Projekt endgültig löschen (Plan, dann bestätigen)
-         * @description Nur nach Ablauf von `purgeAfter` (`409 project.grace_period_active`). Löscht Zellen, Daten und Sicherungsverweise unwiderruflich (`cell.purge` mit zweiter Signatur). Offsite-Kopien bleiben nach Aufbewahrungsregel des Ziels. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Unumkehrbar (`x-approval`): `confirm: true` braucht zusätzlich `approval` (Passkey-Signatur eines berechtigten Menschen über `POST /auth/approval-challenge`); nexusd prüft sie selbst (`403 approval.required`, `403 approval.invalid`).
+         * @description Nur nach Ablauf von `purgeAfter` (`409 project.grace_period_active`). Löscht Zellen, Daten und Sicherungsverweise unwiderruflich (`cell.purge` mit zweiter Signatur). Offsite-Kopien bleiben nach Aufbewahrungsregel des Ziels. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Unumkehrbar (`x-approval`): `confirm: true` braucht zusätzlich `approval` (Passkey-Signatur eines berechtigten Menschen über `POST /auth/approval-challenge`); nexusd prüft sie selbst (`403 approval.required`, `403 approval.invalid`). **Mehrere Zellen:** Hat das Projekt mehr als eine zu löschende Umgebung (Zelle), braucht **jede Zelle ihre eigene** zweite Signatur (nexusd bindet sie an `cell.purge` + Zellname). `confirm: true` trägt dann `approvals`: eine `ApprovalAssertion` je Zelle (beliebige Reihenfolge; jede Challenge wird mit `op: cell.purge` und `target: {type: environment, id: <Umgebungs-ID>}` angelegt, die Control Plane leitet daraus den Zellnamen als Freigabe-Ziel ab; die Zuordnung der Assertions folgt dem Ziel der gespeicherten Challenge). Der Plan nennt dann statt `plan.second_signature` den Schritt `plan.second_signature_per_cell` (`cells`: Anzahl). Bei genau einer Zelle genügt weiter `approval`. Fehlt die Signatur einer Zelle: `403 approval.required` mit `params.cell`. Dasselbe gilt für jede künftige Aktion, die mehrere Zellen mit zweiter Signatur löscht.
          */
         post: operations["purgeProject"];
         delete?: never;
@@ -9643,7 +9643,10 @@ export interface components {
             }[];
             cpuCount?: number | null;
             memoryTotalMB?: number | null;
+            /** @description Aus der letzten Messung (`metrics.sample`), sonst `null` */
             memoryUsedMB?: number | null;
+            /** @description CPU-Nutzung des Nodes, 100 = ein voller Kern (Obergrenze Kernzahl × 100); `null` ohne frische Messung */
+            cpuPercent?: number | null;
             uptimeSeconds?: number | null;
             cells?: number;
             /** Format: date-time */
@@ -10718,7 +10721,8 @@ export interface components {
             op: string;
             target: {
                 /** @enum {string} */
-                type: "project" | "environment" | "backup" | "node" | "subscription";
+                type: "project" | "environment" | "backup" | "node" | "subscription" | "mailDomain" | "mailbox";
+                /** @description `mailDomain`: ID der Maildomain (Freigabe-Ziel `<mailCell>/<domain>`); `mailbox`: ID des Postfachs (`<mailCell>/<domain>/<localPart>`), jeweils für `op: mail.purge` */
                 id: string;
             };
         };
@@ -10743,6 +10747,10 @@ export interface components {
         };
         ConfirmApproval: components["schemas"]["Confirm"] & {
             approval?: components["schemas"]["ApprovalAssertion"];
+        };
+        ConfirmApprovals: components["schemas"]["Confirm"] & {
+            approval?: components["schemas"]["ApprovalAssertion"];
+            approvals?: components["schemas"]["ApprovalAssertion"][];
         };
         SessionDevice: {
             browser?: string | null;
@@ -18032,6 +18040,12 @@ export interface components {
                 "application/json": components["schemas"]["ConfirmApproval"];
             };
         };
+        /** @description Wie `ConfirmApproval`; bei mehreren Zellen mit zweiter Signatur je Zelle eine Assertion in `approvals` */
+        ConfirmApprovals: {
+            content: {
+                "application/json": components["schemas"]["ConfirmApprovals"];
+            };
+        };
     };
     headers: never;
     pathItems: never;
@@ -19877,7 +19891,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: components["requestBodies"]["ConfirmApproval"];
+        requestBody?: components["requestBodies"]["ConfirmApprovals"];
         responses: {
             200: components["responses"]["PlanResponse"];
             202: components["responses"]["JobAccepted"];
