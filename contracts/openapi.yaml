@@ -4626,12 +4626,13 @@ components:
     # ───────── Me ─────────
     Membership:
       type: object
-      required: [scope, id, role]
+      required: [scope, id, role, capabilities]
       properties:
         scope: { type: string, enum: [platform, customer, subscription] }
         id: { type: [string, 'null'], description: 'Kunden- bzw. Abonnement-ID; null bei `platform`' }
         name: { type: [string, 'null'], description: 'Anzeigename der Ressource' }
         role: { $ref: '#/components/schemas/Role' }
+        capabilities: { type: array, items: { type: string }, description: 'Fähigkeiten, die diese Rolle im genannten Bereich gewährt (aus der Fähigkeiten-Matrix). Die UI bildet daraus die Navigation (Vereinigung über alle Mitgliedschaften); für einzelne Aktionen gelten weiterhin die `permissions` der Ressource.' }
     Me:
       type: object
       required: [id, email, name, locale, memberships, capabilities]
@@ -4642,7 +4643,7 @@ components:
         locale: { $ref: '#/components/schemas/Locale' }
         memberships: { type: array, items: { $ref: '#/components/schemas/Membership' } }
         security: { type: object, properties: { mfaEnabled: { type: boolean }, mfaRequired: { type: boolean }, passkeys: { type: integer } } }
-        capabilities: { type: array, items: { type: string }, description: 'Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten an Ressourcen stehen in deren `permissions`.' }
+        capabilities: { type: array, items: { type: string }, description: 'Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`.' }
 
     # ───────── Übersicht / Suche ─────────
     SubscriptionHealthSummary:
