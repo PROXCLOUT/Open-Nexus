@@ -177,9 +177,10 @@ func writeAtomic(path string, data []byte, mode os.FileMode) error {
 }
 
 // Challenge computes the expected WebAuthn challenge (base64url, unpadded):
-// SHA-256(op + "\n" + target + "\n" + nonce).
-func Challenge(op, target, nonce string) string {
-	sum := sha256.Sum256([]byte(op + "\n" + target + "\n" + nonce))
+// SHA-256(op + "\n" + target + "\n" + nonce + "\n" + notAfter). Binding notAfter
+// keeps the control plane from extending an approval it relays.
+func Challenge(op, target, nonce, notAfter string) string {
+	sum := sha256.Sum256([]byte(op + "\n" + target + "\n" + nonce + "\n" + notAfter))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
@@ -262,7 +263,7 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 	if cd.Origin != ap.Origin {
 		return nil, fail(ops.CodeApprovalInvalid, "origin does not match the approver")
 	}
-	want := Challenge(op, target, env.Nonce)
+	want := Challenge(op, target, env.Nonce, env.NotAfter)
 	if subtle.ConstantTimeCompare([]byte(strings.TrimRight(cd.Challenge, "=")), []byte(want)) != 1 {
 		return nil, fail(ops.CodeApprovalInvalid, "challenge does not bind this operation and target")
 	}

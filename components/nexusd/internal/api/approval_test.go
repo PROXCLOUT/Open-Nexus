@@ -69,16 +69,17 @@ func (p *passkey) register(t *testing.T, dir string) {
 
 // asrt describes one assertion; zero values mean "correct".
 type asrt struct {
-	op, target string
-	notAfter   time.Time
-	nonce      string
-	flags      byte   // 0 = UP|UV
-	rp, origin string // "" = registered ones
-	typ        string // "" = webauthn.get
-	challenge  string // "" = computed
-	count      *uint32
-	signWith   *passkey // sign with another key
-	envType    string
+	op, target  string
+	notAfter    time.Time
+	envNotAfter time.Time // envelope value differing from the signed one
+	nonce       string
+	flags       byte   // 0 = UP|UV
+	rp, origin  string // "" = registered ones
+	typ         string // "" = webauthn.get
+	challenge   string // "" = computed
+	count       *uint32
+	signWith    *passkey // sign with another key
+	envType     string
 }
 
 func (p *passkey) assertion(a asrt) string {
@@ -100,7 +101,7 @@ func (p *passkey) assertion(a asrt) string {
 		a.typ = "webauthn.get"
 	}
 	if a.challenge == "" {
-		a.challenge = approval.Challenge(a.op, a.target, a.nonce)
+		a.challenge = approval.Challenge(a.op, a.target, a.nonce, a.notAfter.UTC().Format(time.RFC3339))
 	}
 	if a.envType == "" {
 		a.envType = "webauthn"
@@ -127,10 +128,14 @@ func (p *passkey) assertion(a asrt) string {
 		d := sha256.Sum256(msg)
 		sig, _ = ecdsa.SignASN1(rand.Reader, signer.ec, d[:])
 	}
+	envNotAfter := a.notAfter
+	if !a.envNotAfter.IsZero() {
+		envNotAfter = a.envNotAfter // simulates a relay that rewrites the envelope after signing
+	}
 	b := base64.RawURLEncoding.EncodeToString
 	out, _ := json.Marshal(map[string]string{
 		"type": a.envType, "credentialId": p.cred, "clientDataJSON": b(cdj), "authenticatorData": b(ad), "signature": b(sig),
-		"nonce": a.nonce, "notAfter": a.notAfter.UTC().Format(time.RFC3339),
+		"nonce": a.nonce, "notAfter": envNotAfter.UTC().Format(time.RFC3339),
 	})
 	return string(out)
 }
@@ -197,6 +202,7 @@ func TestApprovalRejections(t *testing.T) {
 		{"expired", a.key.assertion(asrt{op: "snapshot.delete", target: target, notAfter: a.now.Add(-time.Second)}), "approval.invalid"},
 		{"more than 10 minutes", a.key.assertion(asrt{op: "snapshot.delete", target: target, notAfter: a.now.Add(11 * time.Minute)}), "approval.invalid"},
 		{"other target (wrong body)", a.key.assertion(asrt{op: "snapshot.delete", target: "c-01h00000000000000000000002/" + id, notAfter: na}), "approval.invalid"},
+		{"notAfter extended after signing", a.key.assertion(asrt{op: "snapshot.delete", target: target, notAfter: na, envNotAfter: na.Add(4 * time.Minute)}), "approval.invalid"},
 		{"other op", a.key.assertion(asrt{op: "cell.purge", target: target, notAfter: na}), "approval.invalid"},
 		{"foreign challenge", a.key.assertion(asrt{op: "snapshot.delete", target: target, notAfter: na, challenge: "AAAA"}), "approval.invalid"},
 		{"wrong rp id", a.key.assertion(asrt{op: "snapshot.delete", target: target, notAfter: na, rp: "evil.example.com"}), "approval.invalid"},

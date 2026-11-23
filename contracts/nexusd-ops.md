@@ -207,7 +207,7 @@ Die Control Plane allein darf nichts Unumkehrbares. Zerstörende Operationen mit
 Alle Binärfelder Base64url. **nexusd prüft sie selbst** und vertraut dabei nicht der Control Plane:
 
 1. `credentialId` gehört zu einem **registrierten Genehmiger** (`approvers` in der Node-Konfiguration, siehe unten), sonst `approval.unknown_credential`.
-2. `clientDataJSON`: `type` = `webauthn.get`, `origin` = konfigurierter `approver_origin`, `challenge` = Base64url(SHA-256(`op` + `"\n"` + Ziel + `"\n"` + `nonce`)); Ziel = die Kennung aus `args` (`cell`, `cell/id` bzw. `node` und Schlüssel-Fingerabdruck). So gilt die Signatur nur für diese Aktion auf diesem Ziel.
+2. `clientDataJSON`: `type` = `webauthn.get`, `origin` = konfigurierter `approver_origin`, `challenge` = Base64url(SHA-256(`op` + `"\n"` + Ziel + `"\n"` + `nonce` + `"\n"` + `notAfter`)) — `notAfter` exakt wie im Umschlag (RFC 3339), damit die Control Plane die Gültigkeit nicht verlängern kann; Ziel = die Kennung aus `args` (`cell`, `cell/id` bzw. `node` und Schlüssel-Fingerabdruck). So gilt die Signatur nur für diese Aktion auf diesem Ziel.
 3. `authenticatorData`: `rpIdHash` passt zur konfigurierten `rp_id`, Flags UP und UV gesetzt, `signCount` größer als der gemerkte (Schutz gegen geklonte Schlüssel).
 4. `signature` über `authenticatorData || SHA-256(clientDataJSON)` mit dem öffentlichen Schlüssel des Genehmigers.
 5. `notAfter` nicht überschritten (höchstens 10 Minuten), `nonce` noch nie verwendet (nexusd merkt sie).
@@ -237,6 +237,14 @@ nexusd führt ein **eigenes, nur anfügendes, per Prüfsumme verkettetes Protoko
 | Datenbanken | `database.create` auf einen belegten Service-Namen → `database.exists`; `workload.delete`/`deploy` auf eine Datenbank → `args.invalid` (dafür `database.delete`) |
 | Kennungen | Zellen `c-<ulid>`, Services `s-<ulid>`; Anzeigenamen nie als Schlüssel (N14) |
 | Health beim Start | `state: starting` meldet `health: unknown` |
+| Freigabe-Ziele (Challenge) | `cell.purge` → Zellname · `snapshot.delete` → `<cell>/<id>` · `node.decommission` → `node` · `host.keys.rotate` → `node/add:<fp,…>;remove:<fp,…>` (Fingerabdrücke sortiert, je 32 Hex-Zeichen von SHA-256 über das DER des Schlüssels) |
+| `signCount` | muss größer als der gemerkte Wert sein – außer beide sind 0 (Passkeys ohne Zähler) |
+| Genehmiger | `origin` und `rpId` je Genehmiger in `approvers.json` (kein globaler Wert) |
+| `GET /v1/events` | Antwort auf oberster Ebene `{ok, events, lastSeq, headHash}`; nur für Akteur `system:ingest` |
+| Abgelehnte Signaturen | `401` ohne `event` in der Antwort; nexusd schreibt `denied`-Ereignisse ins lokale Log (höchstens 30/min) |
+| Weitere Fehlercodes | `node.baseline_failed` (409), `node.isolated` (409; gesperrt: `cell.create|clone|import|release`, `build.run`), `snapshot.evidence_protected` (409), `cell.quarantined` (409 bei `cell.delete` einer Zelle in Quarantäne) |
+| Soft-Delete | `cell.undelete` ist bis zum tatsächlichen Purge möglich, nicht nur bis `purgeAfter` |
+| Compose-Prüfung beim Deploy | prüft die Compose-Datei aus der Quelle (Git) bzw. der Katalog-Vorlage; zusätzlich gelten absolute `devices`-Pfade und `driver_opts.device` als `compose.no_host_mounts`; nicht sicher lesbares YAML (Anker, Aliase, Merge-Keys, Duplikate, Tabs) → `args.invalid`, nie „keine Verstöße“ |
 
 ## Backends
 
