@@ -1,0 +1,400 @@
+package incus
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"os/user"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+)
+
+// Platform cells are cells the platform itself runs in: p-edge (Caddy),
+// later p-dns, p-mail, p-ssh. They have a fixed address (.2 edge, .3 dns,
+// .4 mail, .5 ssh), are NOT listed by cell.list and are NOT port isolated:
+// project cells can reach them, they reach project cells.
+//
+// TLS matrix (ingress):
+//
+//	tunnel (Cloudflare Tunnel)  TLS ends at the Cloudflare edge (their
+//	                            certificate; optionally a Cloudflare Origin CA
+//	                            certificate for "Full (strict)"). cloudflared
+//	                            (host) talks plain HTTP to 127.0.0.1:<port>,
+//	                            which is forwarded into the edge cell's port 80;
+//	                            the edge Caddy routes by Host header.
+//	                            Route.tls = active once a token is installed.
+//	direct (public IP)          Let's Encrypt with HTTP-01 / TLS-ALPN-01 in the
+//	                            edge Caddy. NOT implemented yet (edge.* ops);
+//	                            HTTP-01 is impossible behind a tunnel, DNS-01
+//	                            needs a Caddy build with a DNS provider module,
+//	                            which Debian's package does not have.
+
+const (
+	edgeName     = "p-edge"
+	projectUID   = 1000
+	edgeReadyMk  = "/var/lib/opennexus/edge-ready"
+	edgeCaddyCfg = "/etc/caddy/nexus.json"
+	edgeDropIn   = "/etc/systemd/system/caddy.service.d/10-opennexus.conf"
+)
+
+const edgeConfig = `{
+  "admin": {"listen": "127.0.0.1:2019"},
+  "apps": {"http": {"servers": {"nexus": {
+    "listen": [":80"],
+    "automatic_https": {"disable": true},
+    "routes": []
+  }}}}
+}
+`
+
+// The Debian unit runs "caddy run --config /etc/caddy/Caddyfile". Admin-API
+// changes would be lost at restart, so the drop-in uses our JSON config and
+// --resume (Caddy then prefers its autosaved config, i.e. the routes).
+const edgeDropInBody = `[Service]
+ExecStart=
+ExecStart=/usr/bin/caddy run --environ --resume --config /etc/caddy/nexus.json
+ExecReload=
+`
+
+// PlatformCellEnsure creates (once) and starts a platform cell p-<role>.
+// Idempotent. Role edge is provisioned (Caddy from Debian packages), mail is
+// created as a bare cell (member of the port-25 set), dns and ssh answer
+// "not implemented". The image digest is recorded but, without a signed
+// store on the development host, not verified (platform.image_unverified is
+// not enforced); the base image is the pinned Debian 13 image.
+func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsureArgs) (ops.PlatformCell, error) {
+	if a.Role == "dns" || a.Role == "ssh" {
+		return ops.PlatformCell{}, notImplemented("platform.cell.ensure role " + a.Role)
+	}
+	name := "p-" + a.Role
+	created := false
+	in, err := b.instance(ctx, name)
+	if err != nil {
+		if oe, ok := err.(*ops.Error); !ok || oe.Code != ops.CodeCellNotFound {
+			return ops.PlatformCell{}, err
+		}
+		lim := ops.Limits{CPU: 1, MemoryMB: 512, DiskGB: 4}
+		if a.Limits != nil {
+			lim = *a.Limits
+		}
+		if err := b.createInstance(ctx, instanceSpec{
+			Name: name, Label: "platform " + a.Role, Role: a.Role, IP: b.platformIP(a.Role), Limits: lim,
+			AdminProxy: a.Role == "edge",
+			Extra:      map[string]string{keyPlatVersion: a.Version, keyPlatDigest: a.Image.Digest},
+		}); err != nil {
+			return ops.PlatformCell{}, err
+		}
+		created = true
+		if in, err = b.instance(ctx, name); err != nil {
+			return ops.PlatformCell{}, err
+		}
+	}
+	changed := created || in.Config[keyPlatVersion] != a.Version || in.Config[keyPlatDigest] != a.Image.Digest
+	if !created && changed {
+		if err := b.patchConfig(ctx, name, map[string]string{keyPlatVersion: a.Version, keyPlatDigest: a.Image.Digest}); err != nil {
+			return ops.PlatformCell{}, err
+		}
+	}
+	if in.Status != "Running" {
+		if _, err := b.action(ctx, name, "start"); err != nil {
+			return ops.PlatformCell{}, err
+		}
+		changed = true
+	}
+	if a.Role == "edge" {
+		if err := b.provisionEdge(ctx); err != nil {
+			return ops.PlatformCell{}, err
+		}
+	}
+	return ops.PlatformCell{Cell: name, Role: a.Role, Version: a.Version, ImageDigest: a.Image.Digest, State: "running", Changed: changed}, nil
+}
+
+// PlatformCellStatus lists platform cells (read only).
+func (b *Backend) PlatformCellStatus(ctx context.Context, a ops.PlatformCellStatusArgs) (ops.PlatformCellStatusResult, error) {
+	all, err := b.instances(ctx)
+	if err != nil {
+		return ops.PlatformCellStatusResult{}, err
+	}
+	res := ops.PlatformCellStatusResult{Cells: []ops.PlatformCellState{}}
+	for _, in := range all {
+		role := in.Config[keyRole]
+		if role == "" || (a.Role != "" && a.Role != role) {
+			continue
+		}
+		st := ops.PlatformCellState{Cell: in.Name, Role: role, Version: in.Config[keyPlatVersion], State: "stopped", Health: "unknown"}
+		if in.Status == "Running" {
+			st.State = "running"
+			if role == "edge" {
+				if _, err := b.caddy.List(ctx, "pending"); err == nil {
+					st.Health = "healthy"
+				} else {
+					st.Health = "unhealthy"
+				}
+			}
+		}
+		res.Cells = append(res.Cells, st)
+	}
+	sort.Slice(res.Cells, func(i, j int) bool { return res.Cells[i].Cell < res.Cells[j].Cell })
+	return res, nil
+}
+
+// provisionEdge installs Caddy from Debian packages inside the edge cell
+// (apt inside a cell is allowed) and writes the fixed configuration.
+func (b *Backend) provisionEdge(ctx context.Context) error {
+	if r, err := b.exec(ctx, edgeName, []string{"/usr/bin/test", "-f", edgeReadyMk}, execOpts{}); err == nil && r.Code == 0 {
+		return nil
+	}
+	if err := b.waitNetwork(ctx, edgeName); err != nil {
+		return err
+	}
+	env := execOpts{Env: map[string]string{"DEBIAN_FRONTEND": "noninteractive"}}
+	steps := [][]string{
+		{"/usr/bin/apt-get", "update", "-q"},
+		{"/usr/bin/apt-get", "install", "-y", "-q", "--no-install-recommends", "caddy", "ca-certificates"},
+	}
+	for _, argv := range steps {
+		if _, err := b.run(ctx, edgeName, argv, env); err != nil {
+			return err
+		}
+	}
+	if err := b.putFile(ctx, edgeName, edgeCaddyCfg, []byte(edgeConfig), "0644", 0, 0); err != nil {
+		return err
+	}
+	if _, err := b.run(ctx, edgeName, []string{"/usr/bin/mkdir", "-p", filepath.Dir(edgeDropIn), filepath.Dir(edgeReadyMk)}, execOpts{}); err != nil {
+		return err
+	}
+	if err := b.putFile(ctx, edgeName, edgeDropIn, []byte(edgeDropInBody), "0644", 0, 0); err != nil {
+		return err
+	}
+	for _, argv := range [][]string{
+		{"/usr/bin/systemctl", "daemon-reload"},
+		{"/usr/bin/systemctl", "enable", "caddy"},
+		{"/usr/bin/systemctl", "restart", "caddy"},
+	} {
+		if _, err := b.run(ctx, edgeName, argv, execOpts{}); err != nil {
+			return err
+		}
+	}
+	if !waitFor(ctx, 30*time.Second, time.Second, func() bool { _, err := b.caddy.List(ctx, "pending"); return err == nil }) {
+		return ops.Errorf(ops.CodeBackend, "edge Caddy admin API does not answer on %s", b.AdminSocket)
+	}
+	_, err := b.run(ctx, edgeName, []string{"/usr/bin/touch", edgeReadyMk}, execOpts{})
+	return err
+}
+
+// waitNetwork waits until the cell resolves a Debian mirror name.
+func (b *Backend) waitNetwork(ctx context.Context, cell string) error {
+	ok := waitFor(ctx, 90*time.Second, 2*time.Second, func() bool {
+		r, err := b.exec(ctx, cell, []string{"/usr/bin/getent", "hosts", "deb.debian.org"}, execOpts{})
+		return err == nil && r.Code == 0
+	})
+	if !ok {
+		return ops.Errorf(ops.CodeBackend, "cell %s has no network (DNS for deb.debian.org does not resolve; check the host firewall and the bridge)", cell)
+	}
+	return nil
+}
+
+func (b *Backend) tokenPath() string { return filepath.Join(b.CloudflaredDir, "token") }
+
+// tlsState: with a tunnel token installed the certificate is the Cloudflare
+// edge's (TLS ends there, origin traffic is plain HTTP on loopback).
+func (b *Backend) tlsState() string {
+	if _, err := os.Stat(b.tokenPath()); err == nil {
+		return "active"
+	}
+	return "pending"
+}
+
+func (b *Backend) edgeReady(ctx context.Context) (instance, error) {
+	in, err := b.instance(ctx, edgeName)
+	if err != nil || in.Status != "Running" {
+		return in, ops.Errorf(ops.CodeBackend, "the edge cell is not running: run platform.cell.ensure {role: edge} first")
+	}
+	return in, nil
+}
+
+func svcKey(service string) string { return keySvcPre + service }
+
+// RouteSet points a hostname at <cell address>:<port> in the edge Caddy.
+func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, error) {
+	in, err := b.instance(ctx, a.Cell)
+	if err != nil {
+		return ops.Route{}, err
+	}
+	if in.Config[svcKey(a.Service)] == "" {
+		return ops.Route{}, ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", a.Service, a.Cell)
+	}
+	if _, err := b.edgeReady(ctx); err != nil {
+		return ops.Route{}, err
+	}
+	return b.caddy.Set(ctx, a, fmt.Sprintf("%s:%d", in.Config[keyIP], a.Port), b.tlsState())
+}
+
+// RouteDelete removes a route from the edge Caddy.
+func (b *Backend) RouteDelete(ctx context.Context, a ops.RouteDeleteArgs) (ops.Empty, error) {
+	if _, err := b.edgeReady(ctx); err != nil {
+		return ops.Empty{}, err
+	}
+	return ops.Empty{}, b.caddy.Delete(ctx, a.Host)
+}
+
+// RouteList lists the routes of the edge Caddy.
+func (b *Backend) RouteList(ctx context.Context, _ ops.NoArgs) (ops.RouteList, error) {
+	if in, err := b.instance(ctx, edgeName); err != nil || in.Status != "Running" {
+		return ops.RouteList{Routes: []ops.Route{}}, nil
+	}
+	r, err := b.caddy.List(ctx, b.tlsState())
+	return ops.RouteList{Routes: r}, err
+}
+
+// IngressTunnelSet configures the Cloudflare Tunnel (remotely managed: the
+// control plane publishes hostnames through the Cloudflare API, nexusd does
+// not). It
+//   - forwards 127.0.0.1:<port> of the host to port 80 of the edge cell (an
+//     Incus proxy device; loopback only, nothing is exposed),
+//   - stores the token in /etc/cloudflared/token (0600, owner cloudflared; the
+//     value is never returned, logged or put into an event or error),
+//   - enables/starts or stops cloudflared.service through the hostexec
+//     allowlist (the contract prefers systemd D-Bus; there is no D-Bus
+//     client in the standard library).
+func (b *Backend) IngressTunnelSet(ctx context.Context, a ops.IngressTunnelSetArgs) (ops.TunnelStatus, error) {
+	port, err := a.OriginPort()
+	if err != nil {
+		return ops.TunnelStatus{}, err
+	}
+	if _, err := b.edgeReady(ctx); err != nil {
+		return ops.TunnelStatus{}, err
+	}
+	if !a.Enabled {
+		if err := b.setDevice(ctx, edgeName, "ingress", nil); err != nil {
+			return ops.TunnelStatus{}, err
+		}
+		_, _ = b.Exec.Run(ctx, hostexec.Systemctl, []string{"stop", hostexec.Unit}, nil)
+		_, _ = b.Exec.Run(ctx, hostexec.Systemctl, []string{"disable", hostexec.Unit}, nil)
+		st := b.tunnelStatus(ctx)
+		st.Enabled = false
+		return st, nil
+	}
+	if a.TunnelToken == "" {
+		if _, err := os.Stat(b.tokenPath()); err != nil {
+			return ops.TunnelStatus{}, ops.Errorf(ops.CodeArgsInvalid, "tunnelToken is required to enable the tunnel the first time")
+		}
+	} else if err := b.writeToken(a.TunnelToken); err != nil {
+		// the error text never contains the token (only the failing step)
+		return ops.TunnelStatus{}, ops.Errorf(ops.CodeBackend, "cannot store the tunnel token: %v", errors.Unwrap(err))
+	}
+	if err := b.setDevice(ctx, edgeName, "ingress", map[string]string{
+		"type": "proxy", "bind": "host", "listen": fmt.Sprintf("tcp:127.0.0.1:%d", port), "connect": "tcp:127.0.0.1:80",
+	}); err != nil {
+		return ops.TunnelStatus{}, err
+	}
+	for _, verb := range []string{"enable", "restart"} {
+		if _, err := b.Exec.Run(ctx, hostexec.Systemctl, []string{verb, hostexec.Unit}, nil); err != nil {
+			return ops.TunnelStatus{}, ops.Errorf(ops.CodeBackend, "systemctl %s cloudflared failed", verb)
+		}
+	}
+	st := b.tunnelStatus(ctx)
+	st.Enabled = true
+	return st, nil
+}
+
+// writeToken replaces the token file atomically: 0600, owned by the
+// cloudflared user when that user exists.
+func (b *Backend) writeToken(token string) error {
+	if err := os.MkdirAll(b.CloudflaredDir, 0o750); err != nil {
+		return fmt.Errorf("mkdir: %w", os.ErrPermission)
+	}
+	tmp := b.tokenPath() + ".tmp"
+	if err := os.WriteFile(tmp, []byte(token+"\n"), 0o600); err != nil {
+		return fmt.Errorf("write: %w", os.ErrPermission)
+	}
+	if u, err := user.Lookup("cloudflared"); err == nil {
+		uid, _ := strconv.Atoi(u.Uid)
+		gid, _ := strconv.Atoi(u.Gid)
+		_ = os.Chown(tmp, uid, gid)
+	}
+	if err := os.Rename(tmp, b.tokenPath()); err != nil {
+		return fmt.Errorf("rename: %w", os.ErrPermission)
+	}
+	return nil
+}
+
+// tunnelStatus reads systemd state, the cloudflared readiness endpoint and the version.
+func (b *Backend) tunnelStatus(ctx context.Context) ops.TunnelStatus {
+	st := ops.TunnelStatus{State: "stopped"}
+	out, _ := b.Exec.Run(ctx, hostexec.Systemctl, []string{"is-active", hostexec.Unit}, nil)
+	switch strings.TrimSpace(string(out)) {
+	case "active":
+		st.State = "connecting"
+		cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		if req, err := http.NewRequestWithContext(cctx, http.MethodGet, b.MetricsURL+"/ready", nil); err == nil {
+			if resp, err := http.DefaultClient.Do(req); err == nil {
+				var ready struct {
+					ReadyConnections int `json:"readyConnections"`
+				}
+				_ = json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&ready)
+				resp.Body.Close()
+				st.Connections = ready.ReadyConnections
+				if ready.ReadyConnections > 0 {
+					st.State = "connected"
+				}
+			}
+		}
+	case "activating", "reloading":
+		st.State = "connecting"
+	case "failed":
+		st.State = "error"
+	}
+	if v, err := b.Exec.Run(ctx, hostexec.Cloudflared, []string{"--version"}, nil); err == nil {
+		if f := strings.Fields(string(v)); len(f) >= 3 && f[0] == "cloudflared" {
+			st.Version = f[2]
+		}
+	}
+	return st
+}
+
+// IngressTunnelStatus reports the tunnel state (read only).
+func (b *Backend) IngressTunnelStatus(ctx context.Context, _ ops.NoArgs) (ops.TunnelStatusResult, error) {
+	st := b.tunnelStatus(ctx)
+	return ops.TunnelStatusResult{State: st.State, Connections: st.Connections, Version: st.Version}, nil
+}
+
+// setDevice adds, replaces or (dev == nil) removes one device of an instance.
+func (b *Backend) setDevice(ctx context.Context, name, key string, dev map[string]string) error {
+	var cur map[string]any
+	if err := b.do(ctx, http.MethodGet, "/1.0/instances/"+url.PathEscape(name), nil, &cur); err != nil {
+		return err
+	}
+	devices, _ := cur["devices"].(map[string]any)
+	if devices == nil {
+		devices = map[string]any{}
+	}
+	if dev == nil {
+		if _, ok := devices[key]; !ok {
+			return nil
+		}
+		delete(devices, key)
+	} else {
+		devices[key] = dev
+	}
+	body := map[string]any{}
+	for _, k := range []string{"architecture", "config", "ephemeral", "profiles", "stateful", "description"} {
+		if v, ok := cur[k]; ok {
+			body[k] = v
+		}
+	}
+	body["devices"] = devices
+	return b.do(ctx, http.MethodPut, "/1.0/instances/"+url.PathEscape(name), body, nil)
+}

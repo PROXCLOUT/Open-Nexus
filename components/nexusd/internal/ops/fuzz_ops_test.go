@@ -4,11 +4,81 @@ package ops
 
 import "testing"
 
-func FuzzArgs_host_info(f *testing.F) { fuzzOp(f, "host.info") }
+func FuzzArgs_build_run(f *testing.F) { fuzzOp(f, "build.run") }
+
+func FuzzArgs_cell_clone(f *testing.F) { fuzzOp(f, "cell.clone") }
+
+func FuzzArgs_cell_compare(f *testing.F) { fuzzOp(f, "cell.compare") }
+
+func FuzzArgs_cell_create(f *testing.F) { fuzzOp(f, "cell.create") }
+
+func FuzzArgs_cell_delete(f *testing.F) { fuzzOp(f, "cell.delete") }
+
+func FuzzArgs_cell_egress_set(f *testing.F) { fuzzOp(f, "cell.egress.set") }
+
+func FuzzArgs_cell_export(f *testing.F) { fuzzOp(f, "cell.export") }
+
+func FuzzArgs_cell_import(f *testing.F) { fuzzOp(f, "cell.import") }
+
+func FuzzArgs_cell_list(f *testing.F) { fuzzOp(f, "cell.list") }
+
+func FuzzArgs_cell_purge(f *testing.F) { fuzzOp(f, "cell.purge") }
+
+func FuzzArgs_cell_quarantine(f *testing.F) { fuzzOp(f, "cell.quarantine") }
+
+func FuzzArgs_cell_release(f *testing.F) { fuzzOp(f, "cell.release") }
+
+func FuzzArgs_cell_start(f *testing.F) { fuzzOp(f, "cell.start") }
+
+func FuzzArgs_cell_stop(f *testing.F) { fuzzOp(f, "cell.stop") }
+
+func FuzzArgs_cell_undelete(f *testing.F) { fuzzOp(f, "cell.undelete") }
+
+func FuzzArgs_cell_update_limits(f *testing.F) { fuzzOp(f, "cell.update_limits") }
+
+func FuzzArgs_compose_check(f *testing.F) { fuzzOp(f, "compose.check") }
+
+func FuzzArgs_database_create(f *testing.F) { fuzzOp(f, "database.create") }
+
+func FuzzArgs_database_delete(f *testing.F) { fuzzOp(f, "database.delete") }
+
+func FuzzArgs_database_rotate_password(f *testing.F) { fuzzOp(f, "database.rotate_password") }
+
+func FuzzArgs_files_chmod(f *testing.F) { fuzzOp(f, "files.chmod") }
+
+func FuzzArgs_files_compress(f *testing.F) { fuzzOp(f, "files.compress") }
+
+func FuzzArgs_files_copy(f *testing.F) { fuzzOp(f, "files.copy") }
+
+func FuzzArgs_files_delete(f *testing.F) { fuzzOp(f, "files.delete") }
+
+func FuzzArgs_files_extract(f *testing.F) { fuzzOp(f, "files.extract") }
+
+func FuzzArgs_files_list(f *testing.F) { fuzzOp(f, "files.list") }
+
+func FuzzArgs_files_mkdir(f *testing.F) { fuzzOp(f, "files.mkdir") }
+
+func FuzzArgs_files_move(f *testing.F) { fuzzOp(f, "files.move") }
+
+func FuzzArgs_files_read(f *testing.F) { fuzzOp(f, "files.read") }
+
+func FuzzArgs_files_stat(f *testing.F) { fuzzOp(f, "files.stat") }
+
+func FuzzArgs_files_write(f *testing.F) { fuzzOp(f, "files.write") }
 
 func FuzzArgs_host_health(f *testing.F) { fuzzOp(f, "host.health") }
 
+func FuzzArgs_host_info(f *testing.F) { fuzzOp(f, "host.info") }
+
+func FuzzArgs_host_keys_rotate(f *testing.F) { fuzzOp(f, "host.keys.rotate") }
+
+func FuzzArgs_ingress_tunnel_set(f *testing.F) { fuzzOp(f, "ingress.tunnel.set") }
+
+func FuzzArgs_ingress_tunnel_status(f *testing.F) { fuzzOp(f, "ingress.tunnel.status") }
+
 func FuzzArgs_node_baseline(f *testing.F) { fuzzOp(f, "node.baseline") }
+
+func FuzzArgs_node_decommission(f *testing.F) { fuzzOp(f, "node.decommission") }
 
 func FuzzArgs_node_info(f *testing.F) { fuzzOp(f, "node.info") }
 
@@ -16,78 +86,38 @@ func FuzzArgs_node_isolate(f *testing.F) { fuzzOp(f, "node.isolate") }
 
 func FuzzArgs_node_release(f *testing.F) { fuzzOp(f, "node.release") }
 
-func FuzzArgs_node_decommission(f *testing.F) { fuzzOp(f, "node.decommission") }
+func FuzzArgs_platform_cell_ensure(f *testing.F) { fuzzOp(f, "platform.cell.ensure") }
 
-func FuzzArgs_host_keys_rotate(f *testing.F) { fuzzOp(f, "host.keys.rotate") }
-
-func FuzzArgs_system_update_apply(f *testing.F) { fuzzOp(f, "system.update.apply") }
-
-func FuzzArgs_cell_create(f *testing.F) { fuzzOp(f, "cell.create") }
-
-func FuzzArgs_cell_clone(f *testing.F) { fuzzOp(f, "cell.clone") }
-
-func FuzzArgs_cell_update_limits(f *testing.F) { fuzzOp(f, "cell.update_limits") }
-
-func FuzzArgs_cell_delete(f *testing.F) { fuzzOp(f, "cell.delete") }
-
-func FuzzArgs_cell_undelete(f *testing.F) { fuzzOp(f, "cell.undelete") }
-
-func FuzzArgs_cell_purge(f *testing.F) { fuzzOp(f, "cell.purge") }
-
-func FuzzArgs_cell_start(f *testing.F) { fuzzOp(f, "cell.start") }
-
-func FuzzArgs_cell_stop(f *testing.F) { fuzzOp(f, "cell.stop") }
-
-func FuzzArgs_cell_list(f *testing.F) { fuzzOp(f, "cell.list") }
-
-func FuzzArgs_cell_egress_set(f *testing.F) { fuzzOp(f, "cell.egress.set") }
-
-func FuzzArgs_cell_quarantine(f *testing.F) { fuzzOp(f, "cell.quarantine") }
-
-func FuzzArgs_cell_compare(f *testing.F) { fuzzOp(f, "cell.compare") }
-
-func FuzzArgs_cell_release(f *testing.F) { fuzzOp(f, "cell.release") }
-
-func FuzzArgs_cell_export(f *testing.F) { fuzzOp(f, "cell.export") }
-
-func FuzzArgs_cell_import(f *testing.F) { fuzzOp(f, "cell.import") }
-
-func FuzzArgs_route_set(f *testing.F) { fuzzOp(f, "route.set") }
+func FuzzArgs_platform_cell_status(f *testing.F) { fuzzOp(f, "platform.cell.status") }
 
 func FuzzArgs_route_delete(f *testing.F) { fuzzOp(f, "route.delete") }
 
 func FuzzArgs_route_list(f *testing.F) { fuzzOp(f, "route.list") }
 
+func FuzzArgs_route_set(f *testing.F) { fuzzOp(f, "route.set") }
+
 func FuzzArgs_snapshot_create(f *testing.F) { fuzzOp(f, "snapshot.create") }
-
-func FuzzArgs_snapshot_list(f *testing.F) { fuzzOp(f, "snapshot.list") }
-
-func FuzzArgs_snapshot_diff(f *testing.F) { fuzzOp(f, "snapshot.diff") }
-
-func FuzzArgs_snapshot_restore(f *testing.F) { fuzzOp(f, "snapshot.restore") }
 
 func FuzzArgs_snapshot_delete(f *testing.F) { fuzzOp(f, "snapshot.delete") }
 
-func FuzzArgs_build_run(f *testing.F) { fuzzOp(f, "build.run") }
+func FuzzArgs_snapshot_diff(f *testing.F) { fuzzOp(f, "snapshot.diff") }
 
-func FuzzArgs_compose_check(f *testing.F) { fuzzOp(f, "compose.check") }
+func FuzzArgs_snapshot_list(f *testing.F) { fuzzOp(f, "snapshot.list") }
+
+func FuzzArgs_snapshot_restore(f *testing.F) { fuzzOp(f, "snapshot.restore") }
+
+func FuzzArgs_system_update_apply(f *testing.F) { fuzzOp(f, "system.update.apply") }
+
+func FuzzArgs_workload_delete(f *testing.F) { fuzzOp(f, "workload.delete") }
 
 func FuzzArgs_workload_deploy(f *testing.F) { fuzzOp(f, "workload.deploy") }
 
 func FuzzArgs_workload_logs(f *testing.F) { fuzzOp(f, "workload.logs") }
 
-func FuzzArgs_workload_start(f *testing.F) { fuzzOp(f, "workload.start") }
-
-func FuzzArgs_workload_stop(f *testing.F) { fuzzOp(f, "workload.stop") }
-
 func FuzzArgs_workload_restart(f *testing.F) { fuzzOp(f, "workload.restart") }
+
+func FuzzArgs_workload_start(f *testing.F) { fuzzOp(f, "workload.start") }
 
 func FuzzArgs_workload_status(f *testing.F) { fuzzOp(f, "workload.status") }
 
-func FuzzArgs_workload_delete(f *testing.F) { fuzzOp(f, "workload.delete") }
-
-func FuzzArgs_database_create(f *testing.F) { fuzzOp(f, "database.create") }
-
-func FuzzArgs_database_delete(f *testing.F) { fuzzOp(f, "database.delete") }
-
-func FuzzArgs_database_rotate_password(f *testing.F) { fuzzOp(f, "database.rotate_password") }
+func FuzzArgs_workload_stop(f *testing.F) { fuzzOp(f, "workload.stop") }

@@ -13,9 +13,12 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
+	"os/user"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -58,12 +61,18 @@ func env(name, def string) string {
 
 func serve(args []string) error {
 	fs := flag.NewFlagSet("nexusd", flag.ExitOnError)
-	listen := fs.String("listen", env("NEXUSD_LISTEN", "127.0.0.1:7701"), "listen address, host:port or unix:/path")
+	listen := fs.String("listen", env("NEXUSD_LISTEN", "127.0.0.1:7701"), "listen address(es), comma separated: host:port or unix:/path")
+	socketGroup := fs.String("socket-group", env("NEXUSD_SOCKET_GROUP", ""), "group that owns unix sockets (mode 0660); empty: leave the group of the process")
 	be := fs.String("backend", env("NEXUSD_BACKEND", "fake"), "backend: fake | incus")
 	stateDir := fs.String("state-dir", env("NEXUSD_STATE_DIR", "/var/lib/nexusd"), "state directory (fake backend)")
 	keysPath := fs.String("trusted-keys", env("NEXUSD_TRUSTED_KEYS", "/etc/nexusd/trusted-keys.pem"), "PEM file with trusted Ed25519 public keys")
 	incusSock := fs.String("incus-socket", env("NEXUSD_INCUS_SOCKET", "/var/lib/incus/unix.socket"), "Incus unix socket")
-	caddyAdmin := fs.String("caddy-admin", env("NEXUSD_CADDY_ADMIN", "http://127.0.0.1:2019"), "Caddy admin API URL")
+	caddyAdmin := fs.String("caddy-admin", env("NEXUSD_CADDY_ADMIN", "unix:/run/nexusd/caddy-admin.sock"), "Caddy admin API of the edge cell: http://host:port or unix:/path")
+	pool := fs.String("pool", env("NEXUSD_POOL", "default"), "Incus storage pool for cells")
+	network := fs.String("network", env("NEXUSD_NETWORK", "nexusbr0"), "Incus bridge for cells")
+	subnet := fs.String("subnet", env("NEXUSD_SUBNET", "10.77.0.0/24"), "subnet of the cell bridge (.1 is the gateway)")
+	cfDir := fs.String("cloudflared-dir", env("NEXUSD_CLOUDFLARED_DIR", "/etc/cloudflared"), "cloudflared configuration directory")
+	imgFP := fs.String("image-fingerprint", env("NEXUSD_IMAGE_FINGERPRINT", ""), "expected fingerprint of images:debian/13 (empty: pin on first use)")
 	approvers := fs.String("approvers", env("NEXUSD_APPROVERS", "/etc/nexusd/approvers.json"), "registered approvers (second signature, N5)")
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
 	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
@@ -112,15 +121,30 @@ func serve(args []string) error {
 	case "incus":
 		ib := incus.New(*incusSock, *caddyAdmin)
 		ib.NodeDir, ib.Mode = *stateDir, *mode
+		sp, perr := netip.ParsePrefix(*subnet)
+		if perr != nil || !sp.Addr().Is4() || sp.Bits() > 28 {
+			return fmt.Errorf("--subnet %q: want an IPv4 prefix of at most /28", *subnet)
+		}
+		ib.Pool, ib.Network, ib.Subnet, ib.CloudflaredDir, ib.ImageFingerprint = *pool, *network, sp, *cfDir, *imgFP
+		if err := ib.Validate(); err != nil {
+			return err
+		}
+		if err := ib.RestoreFirewall(context.Background()); err != nil {
+			return fmt.Errorf("restoring the cell firewall: %w", err)
+		}
 		incus.PurgeGrace = *purgeGrace
 		b = ib
 	default:
 		return fmt.Errorf("unknown backend %q", *be)
 	}
 
-	ln, err := listenOn(*listen)
-	if err != nil {
-		return err
+	var lns []net.Listener
+	for _, addr := range strings.Split(*listen, ",") {
+		ln, err := listenOn(strings.TrimSpace(addr), *socketGroup)
+		if err != nil {
+			return err
+		}
+		lns = append(lns, ln)
 	}
 	h, err := api.New(b, keys, log, api.Options{
 		StateDir: *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
@@ -162,8 +186,14 @@ func serve(args []string) error {
 	}()
 
 	log.Info("nexusd started", "listen", *listen, "backend", *be, "trustedKeys", len(keys))
-	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
-		return err
+	errc := make(chan error, len(lns))
+	for _, ln := range lns {
+		go func(ln net.Listener) { errc <- srv.Serve(ln) }(ln)
+	}
+	for range lns {
+		if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
 	}
 	return nil
 }
@@ -279,7 +309,7 @@ func eventsCmd(args []string) error {
 }
 
 // listenOn listens on TCP, or on a unix socket for "unix:/path".
-func listenOn(addr string) (net.Listener, error) {
+func listenOn(addr, group string) (net.Listener, error) {
 	path, isUnix := strings.CutPrefix(addr, "unix:")
 	if !isUnix {
 		return net.Listen("tcp", addr)
@@ -288,6 +318,18 @@ func listenOn(addr string) (net.Listener, error) {
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, err
+	}
+	if group != "" {
+		g, err := user.LookupGroup(group)
+		if err != nil {
+			ln.Close()
+			return nil, fmt.Errorf("socket group: %w", err)
+		}
+		gid, _ := strconv.Atoi(g.Gid)
+		if err := os.Chown(path, -1, gid); err != nil {
+			ln.Close()
+			return nil, err
+		}
 	}
 	return ln, os.Chmod(path, 0o660)
 }

@@ -1,0 +1,220 @@
+package incus
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+)
+
+// Egress control. nexusd owns ONE nftables table, "inet opennexus", and
+// rewrites it completely and atomically from the cell records (instance
+// config) on every change. The script is generated from typed values only
+// (netip addresses, port numbers, the validated bridge name) and handed to
+// `nft -f -` on stdin through hostexec; no value from an operation reaches
+// the script as free text.
+//
+// Why a text script and not nft's JSON: the rule set is small and fixed in
+// shape; the text form is reviewable at a glance and does not depend on
+// libnftables JSON details that cannot be verified without root. The safety
+// argument (fixed argv, stdin is data, typed inputs) is the same.
+//
+// Policy: fail closed. Traffic coming from the cell bridge that matches no
+// cell rule is dropped; connections from outside into the bridge are never
+// forwarded; port 25 is dropped for everyone except cells in the `mail`
+// set (platform cell with role mail).
+
+// privateRanges are never reachable from cells unless an allow entry names them
+// (management network, neighbours behind routers, link-local metadata).
+var privateRanges = "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8"
+
+// nftCell is one cell as the ruleset sees it.
+type nftCell struct {
+	IP    netip.Addr
+	Mode  string // default | strict
+	Allow []nftAllow
+	Mail  bool
+}
+
+// nftAllow is one resolved allow entry: destination prefixes and port list.
+type nftAllow struct {
+	Dst   []netip.Prefix
+	Ports []string // "443" or "8000-8100"
+}
+
+// buildRuleset renders the complete table. Pure function (tested).
+func buildRuleset(bridge string, cells []nftCell) string {
+	sort.Slice(cells, func(i, j int) bool { return cells[i].IP.Less(cells[j].IP) })
+	var mail []string
+	for _, c := range cells {
+		if c.Mail {
+			mail = append(mail, c.IP.String())
+		}
+	}
+	var s strings.Builder
+	s.WriteString("add table inet opennexus\ndelete table inet opennexus\n")
+	s.WriteString("table inet opennexus {\n\tset mail_cells {\n\t\ttype ipv4_addr\n")
+	if len(mail) > 0 {
+		fmt.Fprintf(&s, "\t\telements = { %s }\n", strings.Join(mail, ", "))
+	}
+	s.WriteString("\t}\n\tchain forward {\n\t\ttype filter hook forward priority -5; policy accept;\n")
+	s.WriteString("\t\tct state established,related accept\n")
+	fmt.Fprintf(&s, "\t\toifname %q ct state new drop\n", bridge)
+	fmt.Fprintf(&s, "\t\tiifname %q tcp dport 25 ip saddr != @mail_cells drop\n", bridge)
+	for _, c := range cells {
+		ip := c.IP.String()
+		if c.Mail {
+			fmt.Fprintf(&s, "\t\tiifname %q ip saddr %s tcp dport 25 accept\n", bridge, ip)
+		}
+		for _, a := range c.Allow {
+			if len(a.Dst) == 0 || len(a.Ports) == 0 {
+				continue
+			}
+			dst := make([]string, len(a.Dst))
+			for i, p := range a.Dst {
+				dst[i] = p.String()
+			}
+			fmt.Fprintf(&s, "\t\tiifname %q ip saddr %s ip daddr { %s } tcp dport { %s } accept\n", bridge, ip, strings.Join(dst, ", "), strings.Join(a.Ports, ", "))
+		}
+		if c.Mode != "strict" {
+			fmt.Fprintf(&s, "\t\tiifname %q ip saddr %s ip daddr != { %s } tcp dport { 80, 443 } accept\n", bridge, ip, privateRanges)
+			fmt.Fprintf(&s, "\t\tiifname %q ip saddr %s ip daddr != { %s } meta l4proto { tcp, udp } th dport 53 accept\n", bridge, ip, privateRanges)
+		}
+		fmt.Fprintf(&s, "\t\tiifname %q ip saddr %s drop\n", bridge, ip)
+	}
+	fmt.Fprintf(&s, "\t\tiifname %q drop\n\t}\n}\n", bridge)
+	return s.String()
+}
+
+// parseAllow resolves one "host:port" entry (see ops.ValidateEgressAllow).
+// Only IPv4 is enforced (the cell bridge has no IPv6). Wildcard hosts
+// (*.example.com) cannot be expressed in nftables: they are resolved on
+// their apex name, which is narrower than asked (fail closed, documented).
+// Ports containing 25 are dropped here as a second line of defence.
+func parseAllow(ctx context.Context, e string, lookup func(context.Context, string) ([]netip.Addr, error)) (nftAllow, bool) {
+	i := strings.LastIndexByte(e, ':')
+	if i <= 0 {
+		return nftAllow{}, false
+	}
+	host, port := e[:i], e[i+1:]
+	lo, hi := 0, 0
+	if _, err := fmt.Sscanf(port, "%d-%d", &lo, &hi); err != nil {
+		if _, err := fmt.Sscanf(port, "%d", &lo); err != nil {
+			return nftAllow{}, false
+		}
+		hi = lo
+	}
+	if lo < 1 || hi > 65535 || lo > hi || (lo <= 25 && hi >= 25) {
+		return nftAllow{}, false
+	}
+	a := nftAllow{Ports: []string{port}}
+	if strings.HasPrefix(host, "[") { // IPv6: not enforced
+		return nftAllow{}, false
+	}
+	if p, err := netip.ParsePrefix(host); err == nil && p.Addr().Is4() {
+		a.Dst = []netip.Prefix{p.Masked()}
+		return a, true
+	}
+	if ad, err := netip.ParseAddr(host); err == nil {
+		if !ad.Is4() {
+			return nftAllow{}, false
+		}
+		a.Dst = []netip.Prefix{netip.PrefixFrom(ad, 32)}
+		return a, true
+	}
+	host = strings.TrimPrefix(host, "*.")
+	addrs, err := lookup(ctx, host)
+	if err != nil {
+		return nftAllow{}, false
+	}
+	for _, ad := range addrs {
+		if ad.Is4() {
+			a.Dst = append(a.Dst, netip.PrefixFrom(ad, 32))
+		}
+	}
+	return a, len(a.Dst) > 0
+}
+
+func defaultLookup(ctx context.Context, host string) ([]netip.Addr, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	return net.DefaultResolver.LookupNetIP(ctx, "ip4", host)
+}
+
+// applyNft rewrites the nexusd table from the current instances.
+func (b *Backend) applyNft(ctx context.Context) error {
+	all, err := b.instances(ctx)
+	if err != nil {
+		return err
+	}
+	var cells []nftCell
+	for _, in := range all {
+		ip, perr := netip.ParseAddr(in.Config[keyIP])
+		if perr != nil {
+			continue
+		}
+		c := nftCell{IP: ip, Mode: "default", Mail: in.Config[keyRole] == "mail"}
+		eg := in.egress()
+		c.Mode = eg.Mode
+		for _, e := range eg.Allow {
+			if a, ok := parseAllow(ctx, e, b.lookup); ok {
+				c.Allow = append(c.Allow, a)
+			}
+		}
+		cells = append(cells, c)
+	}
+	script := []byte(buildRuleset(b.Network, cells))
+	if _, err = b.Exec.Run(ctx, hostexec.Nft, []string{"-f", "-"}, script); err != nil {
+		return err
+	}
+	// Persist what was applied: cells autostart at boot, possibly before
+	// anybody asks nexusd for anything. RestoreFirewall (called at nexusd
+	// start, and nexusd.service is ordered before incus.service) loads this
+	// file without needing Incus.
+	return os.WriteFile(b.firewallFile(), script, 0o600)
+}
+
+func (b *Backend) firewallFile() string { return filepath.Join(b.NodeDir, "nft-opennexus.nft") }
+
+// RestoreFirewall re-applies the last applied ruleset (no-op on a fresh host).
+func (b *Backend) RestoreFirewall(ctx context.Context) error {
+	script, err := os.ReadFile(b.firewallFile())
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	_, err = b.Exec.Run(ctx, hostexec.Nft, []string{"-f", "-"}, script)
+	return err
+}
+
+// CellEgressSet stores the policy in the instance and re-applies the table.
+func (b *Backend) CellEgressSet(ctx context.Context, a ops.CellEgressSetArgs) (ops.EgressResult, error) {
+	in, err := b.instance(ctx, a.Name)
+	if err != nil {
+		return ops.EgressResult{}, err
+	}
+	if in.Config[keyIP] == "" {
+		return ops.EgressResult{}, ops.Errorf(ops.CodeBackend, "cell '%s' has no address", a.Name)
+	}
+	allow := a.Allow
+	if allow == nil {
+		allow = []string{}
+	}
+	if err := b.patchConfig(ctx, a.Name, map[string]string{keyEgress: mustJSON(ops.Egress{Mode: a.Mode, Allow: allow})}); err != nil {
+		return ops.EgressResult{}, err
+	}
+	if err := b.applyNft(ctx); err != nil {
+		return ops.EgressResult{}, err
+	}
+	return ops.EgressResult{Name: a.Name, Mode: a.Mode, Allow: allow, AppliedAt: time.Now().UTC().Format(time.RFC3339)}, nil
+}

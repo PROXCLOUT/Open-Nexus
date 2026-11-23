@@ -72,8 +72,15 @@ func (e *Error) Error() string { return e.Code + ": " + e.Message }
 // Status maps the error code to its HTTP status.
 func (e *Error) Status() int {
 	switch e.Code {
-	case CodeOpInvalid, CodeArgsInvalid, CodePort25Forbidden, CodeEgressInvalid, CodePolicyViolation, CodeEventsAfterInvalid:
+	case CodeOpInvalid, CodeArgsInvalid, CodePort25Forbidden, CodeEgressInvalid, CodePolicyViolation, CodeEventsAfterInvalid,
+		CodePlatformRoleInvalid, CodeIngressOrigin, CodeFilesPathInvalid, CodeFilesArchiveUnsafe, CodeFilesModeInvalid:
 		return 400
+	case CodeFilesPathDenied:
+		return 403
+	case CodeFilesTooLarge:
+		return 413
+	case CodeFilesNotText:
+		return 415
 	case CodeActorInvalid:
 		return 401
 	case CodeApprovalRequired, CodeApprovalInvalid, CodeApprovalUnknownCred:
@@ -82,7 +89,8 @@ func (e *Error) Status() int {
 		return 429
 	case CodeCellExists, CodeRequestConflict, CodeWorkloadBusy, CodeDatabaseExists, CodeNodeNotJoined,
 		CodeCellQuarantined, CodeCellNotQuarantined, CodeCellPendingDeletion, CodeCellNotPending,
-		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeIsolated, CodeEvidenceProtected:
+		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeIsolated, CodeEvidenceProtected,
+		CodePlatformCellProtected, CodeFilesConflict, CodeFilesExists:
 		return 409
 	}
 	switch {

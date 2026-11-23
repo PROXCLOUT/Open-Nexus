@@ -1,0 +1,283 @@
+package incus
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
+)
+
+// mockIncus is a small stateful imitation of the Incus REST API over a unix
+// socket: instances, state, exec with recorded output, files, images,
+// snapshots. It is as faithful as the Incus documentation allows; it is not
+// Incus (no real host was available while writing this).
+type mockIncus struct {
+	mu        sync.Mutex
+	t         *testing.T
+	instances map[string]map[string]any // name -> {name,status,type,config,expanded_devices,created_at}
+	posts     []map[string]any          // bodies of POST /1.0/instances
+	imagePost int
+	images    map[string]bool
+	files     map[string][]byte // cell + "\x00" + path
+	fileHdr   map[string]http.Header
+	execs     [][]string
+	execOpts  []map[string]any
+	snaps     map[string][]string
+	outputs   map[string]string
+	nextOp    int
+	puts      []map[string]any
+	opm       map[string]any
+	// exec decides code and stdout for an argv (default: 0, "")
+	exec func(argv []string) (int, string)
+}
+
+func newMock(t *testing.T) (*mockIncus, *Backend) {
+	t.Helper()
+	m := &mockIncus{t: t, instances: map[string]map[string]any{}, images: map[string]bool{}, files: map[string][]byte{},
+		fileHdr: map[string]http.Header{}, snaps: map[string][]string{}, outputs: map[string]string{}, opm: map[string]any{}}
+	dir, err := os.MkdirTemp("", "nxinc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	sock := filepath.Join(dir, "u.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(m.serve)}
+	go srv.Serve(ln)
+	t.Cleanup(func() { srv.Close() })
+
+	b := New(sock, "unix:"+filepath.Join(dir, "caddy.sock"))
+	b.NodeDir = dir
+	b.CloudflaredDir = filepath.Join(dir, "cloudflared")
+	b.Exec = &hostexec.Fake{}
+	b.lookup = func(_ context.Context, host string) ([]netip.Addr, error) {
+		if host == "api.example.com" {
+			return []netip.Addr{netip.MustParseAddr("203.0.113.7")}, nil
+		}
+		return nil, fmt.Errorf("no such host")
+	}
+	b.sleep = func(time.Duration) {}
+	b.wait, b.poll = 50*time.Millisecond, 5*time.Millisecond
+	return m, b
+}
+
+func sync_(w http.ResponseWriter, meta any) {
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"type": "sync", "status": "Success", "status_code": 200, "metadata": meta})
+}
+
+func fail(w http.ResponseWriter, code int, msg string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(map[string]any{"type": "error", "error": msg, "error_code": code})
+}
+
+func (m *mockIncus) async(w http.ResponseWriter, opMeta any) {
+	m.nextOp++
+	id := fmt.Sprintf("op%d", m.nextOp)
+	m.opMeta(id, opMeta)
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	json.NewEncoder(w).Encode(map[string]any{"type": "async", "status": "Operation created", "status_code": 100,
+		"operation": "/1.0/operations/" + id, "metadata": map[string]any{"id": id}})
+}
+
+func (m *mockIncus) opMeta(id string, meta any) { m.opm[id] = meta }
+
+func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p := r.URL.Path
+	switch {
+	case p == "/1.0":
+		sync_(w, map[string]any{})
+	case strings.HasPrefix(p, "/1.0/operations/") && strings.HasSuffix(p, "/wait"):
+		id := strings.TrimSuffix(strings.TrimPrefix(p, "/1.0/operations/"), "/wait")
+		meta := m.opm[id]
+		sync_(w, map[string]any{"status_code": 200, "metadata": meta})
+	case p == "/1.0/images" && r.Method == "POST":
+		m.imagePost++
+		m.images["fp-debian13-0123456789abcdef"] = true
+		m.async(w, map[string]any{"fingerprint": "fp-debian13-0123456789abcdef"})
+	case strings.HasPrefix(p, "/1.0/images/"):
+		if m.images[strings.TrimPrefix(p, "/1.0/images/")] {
+			sync_(w, map[string]any{})
+		} else {
+			fail(w, 404, "not found")
+		}
+	case p == "/1.0/instances" && r.Method == "POST":
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		m.posts = append(m.posts, body)
+		name := body["name"].(string)
+		cfg := map[string]string{}
+		for k, v := range body["config"].(map[string]any) {
+			cfg[k] = v.(string)
+		}
+		root := map[string]string{}
+		if d, ok := body["devices"].(map[string]any); ok {
+			for k, v := range d["root"].(map[string]any) {
+				root[k] = v.(string)
+			}
+		}
+		m.instances[name] = map[string]any{"name": name, "status": "Stopped", "type": body["type"], "config": cfg,
+			"expanded_devices": map[string]any{"root": root}, "devices": body["devices"], "created_at": time.Now().UTC().Format(time.RFC3339)}
+		m.async(w, nil)
+	case p == "/1.0/instances" && r.Method == "GET":
+		list := []any{}
+		for _, in := range m.instances {
+			list = append(list, in)
+		}
+		sync_(w, list)
+	case strings.HasPrefix(p, "/1.0/instances/"):
+		m.instancePath(w, r, strings.TrimPrefix(p, "/1.0/instances/"))
+	default:
+		fail(w, 404, "no such mock route: "+r.Method+" "+p)
+	}
+}
+
+func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest string) {
+	name, sub, _ := strings.Cut(rest, "/")
+	in, ok := m.instances[name]
+	if !ok {
+		fail(w, 404, "Instance not found")
+		return
+	}
+	switch {
+	case sub == "" && r.Method == "GET":
+		sync_(w, in)
+	case sub == "" && r.Method == "PATCH":
+		var body map[string]map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		cfg := in["config"].(map[string]string)
+		for k, v := range body["config"] {
+			cfg[k] = v.(string)
+		}
+		if root, ok := body["devices"]["root"].(map[string]any); ok {
+			e := map[string]string{}
+			for k, v := range root {
+				e[k] = v.(string)
+			}
+			in["expanded_devices"] = map[string]any{"root": e}
+		}
+		m.async(w, nil)
+	case sub == "" && r.Method == "PUT":
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		cfg := map[string]string{}
+		for k, v := range body["config"].(map[string]any) {
+			cfg[k] = v.(string)
+		}
+		in["config"] = cfg
+		in["devices"] = body["devices"]
+		m.puts = append(m.puts, body)
+		m.async(w, nil)
+	case sub == "" && r.Method == "DELETE":
+		delete(m.instances, name)
+		m.async(w, nil)
+	case sub == "state" && r.Method == "PUT":
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		if body["action"] == "start" {
+			in["status"] = "Running"
+		} else {
+			in["status"] = "Stopped"
+		}
+		m.async(w, nil)
+	case sub == "exec" && r.Method == "POST":
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		var argv []string
+		for _, a := range body["command"].([]any) {
+			argv = append(argv, a.(string))
+		}
+		m.execs = append(m.execs, append([]string{name}, argv...))
+		m.execOpts = append(m.execOpts, body)
+		code, out := 0, ""
+		if m.exec != nil {
+			code, out = m.exec(argv)
+		}
+		key := fmt.Sprintf("/1.0/instances/%s/logs/exec-output/o%d", name, len(m.execs))
+		m.outputs[key+".stdout"] = out
+		m.outputs[key+".stderr"] = ""
+		m.async(w, map[string]any{"return": code, "output": map[string]string{"1": key + ".stdout", "2": key + ".stderr"}})
+	case strings.HasPrefix(sub, "logs/exec-output/"):
+		key := "/1.0/instances/" + name + "/" + sub
+		if r.Method == "DELETE" {
+			delete(m.outputs, key)
+			sync_(w, nil)
+			return
+		}
+		io.WriteString(w, m.outputs[key])
+	case sub == "files":
+		key := name + "\x00" + r.URL.Query().Get("path")
+		if r.Method == "POST" {
+			data, _ := io.ReadAll(r.Body)
+			m.files[key] = data
+			m.fileHdr[key] = r.Header.Clone()
+			sync_(w, nil)
+			return
+		}
+		if d, ok := m.files[key]; ok {
+			w.Write(d)
+			return
+		}
+		fail(w, 404, "not found")
+	case sub == "snapshots" && r.Method == "POST":
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		m.snaps[name] = append(m.snaps[name], body["name"].(string))
+		m.async(w, nil)
+	case strings.HasPrefix(sub, "snapshots") && r.Method == "GET":
+		list := []any{}
+		for _, s := range m.snaps[name] {
+			list = append(list, map[string]any{"name": name + "/" + s, "created_at": time.Now().UTC().Format(time.RFC3339), "size": 1})
+		}
+		sync_(w, list)
+	default:
+		fail(w, 404, "no such mock instance route: "+r.Method+" "+sub)
+	}
+}
+
+func (m *mockIncus) lastPost() map[string]any { return m.posts[len(m.posts)-1] }
+
+// execLog returns "cell argv..." lines.
+func (m *mockIncus) execLog() []string {
+	out := make([]string, len(m.execs))
+	for i, e := range m.execs {
+		out[i] = strings.Join(e, " ")
+	}
+	return out
+}
+
+func (m *mockIncus) saw(sub string) bool {
+	for _, l := range m.execLog() {
+		if strings.Contains(l, sub) {
+			return true
+		}
+	}
+	return false
+}
+
+// healthServer answers GET with the given status and returns a URL builder.
+func healthServer(t *testing.T, status *int) func(string, int, string) string {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(*status) }))
+	t.Cleanup(srv.Close)
+	return func(_ string, _ int, p string) string { return srv.URL + p }
+}

@@ -1,0 +1,81 @@
+package incus
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+)
+
+// imagePin records which image "images:debian/13" resolved to. New cells are
+// always created from the fingerprint, never from the moving alias, so two
+// cells created on different days start from the same base unless the
+// operator re-pins deliberately (delete incus-images.json).
+type imagePin struct {
+	Alias       string `json:"alias"`
+	Server      string `json:"server"`
+	Fingerprint string `json:"fingerprint"`
+	PinnedAt    string `json:"pinnedAt"`
+}
+
+func (b *Backend) pinPath() string { return filepath.Join(b.NodeDir, "incus-images.json") }
+
+func (b *Backend) readPins() map[string]imagePin {
+	pins := map[string]imagePin{}
+	if data, err := os.ReadFile(b.pinPath()); err == nil {
+		_ = json.Unmarshal(data, &pins)
+	}
+	return pins
+}
+
+// baseImage returns the pinned fingerprint of the Debian 13 base image,
+// importing it from the image server on first use.
+func (b *Backend) baseImage(ctx context.Context, vm bool) (string, error) {
+	typ := "container"
+	if vm {
+		typ = "virtual-machine"
+	}
+	pins := b.readPins()
+	if p, ok := pins[typ]; ok {
+		err := b.do(ctx, http.MethodGet, "/1.0/images/"+url.PathEscape(p.Fingerprint), nil, nil)
+		if err == nil {
+			return p.Fingerprint, nil
+		}
+		if se, ok := err.(*statusError); !ok || se.status != http.StatusNotFound {
+			return "", err
+		}
+		// the cached image was pruned: fall through and import again; the
+		// pin is replaced (and says so in the file)
+	}
+	var meta struct {
+		Fingerprint string `json:"fingerprint"`
+	}
+	body := map[string]any{
+		"source": map[string]any{
+			"type": "image", "mode": "pull", "server": imageServer, "protocol": "simplestreams",
+			"alias": imageAlias, "image_type": typ,
+		},
+		"auto_update": false,
+	}
+	if err := b.do(ctx, http.MethodPost, "/1.0/images", body, &meta); err != nil {
+		return "", fmt.Errorf("importing images:%s: %w", imageAlias, err)
+	}
+	if len(meta.Fingerprint) < 12 {
+		return "", ops.Errorf(ops.CodeBackend, "image import returned no fingerprint")
+	}
+	if b.ImageFingerprint != "" && meta.Fingerprint != b.ImageFingerprint {
+		return "", ops.Errorf(ops.CodeBackend, "images:%s resolved to %s, expected %s", imageAlias, meta.Fingerprint, b.ImageFingerprint)
+	}
+	pins[typ] = imagePin{Alias: imageAlias, Server: imageServer, Fingerprint: meta.Fingerprint, PinnedAt: time.Now().UTC().Format(time.RFC3339)}
+	data, _ := json.MarshalIndent(pins, "", "  ")
+	if err := os.WriteFile(b.pinPath(), data, 0o600); err != nil {
+		return "", err
+	}
+	return meta.Fingerprint, nil
+}

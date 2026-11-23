@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"enabled\":true,\"tunnelToken\":\"abcdefghijklmnopqrstuvwxyz0123456789==\",\"originUrl\":\"http://127.0.0.1:18080\"}")
