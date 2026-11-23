@@ -1,0 +1,63 @@
+# Handbuch: Seitenübersicht
+
+Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassung und Stand. Diese Seite wird von `scripts/build-docs.mjs` erzeugt.
+
+> Stand: generiert aus den Handbuchseiten.
+
+## Kunden
+
+- [Benachrichtigungen](kunden/benachrichtigungen.md) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Benachrichtigungen im Panel und Ruhezeiten]: Welche Meldungen Sie bekommen, wie Sie sie einstellen und wann Sie nachts in Ruhe gelassen werden.
+- [Domain verbinden](kunden/domain-verbinden.md) [Stand: verfügbar (Entwicklungsstand)]: So verbinden Sie eine eigene Adresse wie www.ihre-firma.de mit Ihrer Website.
+- [Erste Schritte](kunden/erste-schritte.md) [Stand: verfügbar (Entwicklungsstand)]: So melden Sie sich zum ersten Mal an, finden sich im Panel zurecht und legen Ihre erste Website an.
+- [Hilfe anfordern](kunden/hilfe-anfordern.md) [Stand: verfügbar (Entwicklungsstand)]: So schicken Sie eine Anfrage an den Betreiber, die den technischen Kontext gleich mitliefert.
+- [KI nutzen](kunden/ki-nutzen.md) [Stand: in Umsetzung]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
+- [Rechnungen und Zahlung](kunden/rechnungen-und-zahlung.md) [Stand: in Umsetzung]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
+- [Sicherheit](kunden/sicherheit.md) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
+- [Sicherungen und Zeitreise](kunden/sicherungen-und-zeitreise.md) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
+- [Team einladen](kunden/team-einladen.md) [Stand: verfügbar (Entwicklungsstand)]: So laden Sie Kollegen oder Dienstleister ein, mit einer Rolle, die genau zu ihrer Aufgabe passt.
+- [Übersicht verstehen](kunden/uebersicht-verstehen.md) [Stand: verfügbar (Entwicklungsstand)]: Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht.
+- [Website anlegen](kunden/website-anlegen.md) [Stand: verfügbar (Entwicklungsstand)]: So legen Sie eine Website an, die sofort unter einer Plattform-Adresse erreichbar ist.
+
+## Betreiber (Admin)
+
+- [Abrechnung mit Stripe](admin/abrechnung-stripe.md) [Stand: in Umsetzung]: Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern.
+- [Automatisierungen](admin/automatisierungen.md) [Stand: in Umsetzung]: Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren.
+- [Benachrichtigungen und Webhooks](admin/benachrichtigungen-und-webhooks.md) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Webhooks, Ruhezeiten und die Wiederholung von Zustellungen]: Wie Meldungen an Personen und Fremdsysteme verteilt werden, welche Empfänger es gibt und wie Sie einen Webhook sicher prüfen.
+- [Fehlerbehebung](admin/fehlerbehebung.md) [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]: Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes.
+- [Globale Einstellungen](admin/globale-einstellungen.md) [Stand: in Umsetzung]: Die plattformweiten Einstellungen, nach Bereichen geordnet, und wo Sie sie heute setzen.
+- [Installation und Ersteinrichtung](admin/installation-und-ersteinrichtung.md) [Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack]: Wie Sie OpenNexus OS heute lokal in Betrieb nehmen und wie die Installation als fertiges Image später aussehen soll.
+- [KI verwalten](admin/ki-verwalten.md) [Stand: in Umsetzung]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
+- [Kunden und Abonnements](admin/kunden-und-abonnements.md) [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]: So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder.
+- [Protokoll und Audit](admin/protokoll-und-audit.md) [Stand: verfügbar (Entwicklungsstand) für das Anzeigen des Protokolls]: Was im Protokoll steht, was niemals hineinkommt, wie die Prüfsummen-Kette funktioniert und wie Sie eine Kopie außerhalb des Servers einrichten.
+- [Server verbinden](admin/server-verbinden.md) [Stand: verfügbar (Entwicklungsstand) für den Beitrittsablauf und die Verwaltung der Server]: So nehmen Sie einen weiteren Server in Ihren Verbund auf. Es braucht keinen SSH-Zugang.
+- [Servicepläne und Limits](admin/serviceplaene-und-limits.md) [Stand: verfügbar (Entwicklungsstand) für Servicepläne, Limits und Obergrenzen]: Wie Sie Servicepläne als Vorlagen anlegen, welche Limits sie setzen und wie die Decke funktioniert.
+- [Sicherheit](admin/sicherheit.md) [Stand: in Umsetzung]: Wie die Festung aufgebaut ist, welche Regeln gelten, wie Befunde, Quarantäne und Ausnahmen funktionieren und was Sie als Betreiber tun müssen.
+- [Store und Erweiterungen](admin/store-und-erweiterungen.md) [Stand: in Umsetzung]: Wie der Store aufgebaut ist, was Vorlagen und Erweiterungen unterscheidet und wie Sie Vertrauen, Updates und Entfernen steuern.
+- [Updates und Wartung](admin/updates-und-wartung.md) [Stand: in Umsetzung]: Wie Sie Updates für die Plattform prüfen, einspielen, verschieben und automatisch im Wartungsfenster erlauben.
+- [Welt-Übersicht](admin/welt-uebersicht.md) [Stand: in Umsetzung]: Die Welt-Übersicht zeigt Ihnen, wie Server, Zellen und Abonnements zusammenhängen.
+
+## Entwickler
+
+- [API](entwickler/api.md) [Stand: verfügbar (Entwicklungsstand) für Anmeldung, Tokens, Listen, Aufträge, Benachrichtigungen und Webhooks]: So sprechen Sie die öffentliche REST-API an: Anmeldung, Tokens, Plan-und-Bestätigen, Listen, Fehler und Webhooks prüfen.
+- [CLI `nexus`](entwickler/cli.md) [Stand: verfügbar (Entwicklungsstand)]: Die Kommandozeile für OpenNexus OS: anmelden, Services deployen, Logs verfolgen, Sicherungen anlegen.
+- [Datenbanken](entwickler/datenbanken.md) [Stand: verfügbar (Entwicklungsstand) für MariaDB und PostgreSQL als Service, Passwort-Erneuerung und Sicherungen mit Konsistenz]: Wie Sie eine Datenbank als eigenen Service anlegen, sie mit Ihrer Anwendung verbinden und Passwörter erneuern.
+- [KI-Gateway](entwickler/ki-gateway.md) [Stand: in Umsetzung]: Wie Sie die Ihrem Abonnement zugewiesenen KI-Modelle aus eigenen Programmen nutzen, über eine Schnittstelle im OpenAI-Format.
+- [Logs und Diagnose](entwickler/logs-und-diagnose.md) [Stand: verfügbar (Entwicklungsstand) für Logs, Gesundheit und Fehlerzustände mit nächstem Schritt]: Wie Sie Logzeilen lesen, den Zustand eines Services prüfen und die Diagnose durch die KI nutzen.
+- [Projekte und Umgebungen](entwickler/projekte-und-umgebungen.md) [Stand: in Umsetzung]: Wie Ihre Anwendungen im Panel organisiert sind: Abonnement, Projekt, Umgebung und die Dienste darin.
+- [Services deployen](entwickler/services-deployen.md) [Stand: verfügbar (Entwicklungsstand) für Deployments aus Git und Images, Verlauf, Logs, Start, Stopp, Neustart und Rollback]: Wie Sie Ihre Anwendung aus Git, aus einem Dockerfile, aus Compose oder aus einem Image ausrollen, prüfen lassen und bei Bedarf zurücksetzen.
+- [Staging und Vorschau](entwickler/staging-und-vorschau.md) [Stand: in Umsetzung]: Wie Sie Änderungen gefahrlos testen: in einer Testkopie der Produktion (Staging) und in einer kurzlebigen Umgebung pro Branch (Vorschau).
+- [Umgebungsvariablen und Secrets](entwickler/umgebungsvariablen-und-secrets.md) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie Konfiguration und Zugangsdaten an einen Service übergeben, ohne dass sie in Protokollen, im Repository oder in der Oberfläche auftauchen.
+
+## Betrieb
+
+- [Architektur](betrieb/architektur.md) [Stand: verfügbar (Entwicklungsstand) für Control Plane, API, Agent mit Fake-Backend und die Oberfläche]: Wie die Teile von OpenNexus OS zusammenspielen: Oberfläche, API, Verwaltung, Agent, Zellen und Ereignisse.
+- [Datensicherung und Wiederherstellung](betrieb/datensicherung-und-wiederherstellung.md) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Restore-Tests und Aufbewahrung]: Wie Sicherungen entstehen, wann eine Sicherung als verlässlich gilt, wie Aufbewahrung und Kopie außerhalb des Servers zusammenhängen und wie Sie eine Wiederherstellung durchführen.
+- [Entwicklungsumgebung](betrieb/entwicklungsumgebung.md) [Stand: verfügbar (Entwicklungsstand)]: So richten Sie OpenNexus OS lokal ein, starten den Entwicklungsstack, führen die Tests aus und arbeiten vertragsorientiert.
+- [Mehrere Server](betrieb/mehrere-server.md) [Stand: verfügbar (Entwicklungsstand) für Beitritt, Rollen, Platzierung, Leeren und Umzug über das Fake-Backend]: Wie mehrere Server zu einem Verbund werden, wie Rollen, Platzierung und Umzug funktionieren und was Multi-Node im Ziel bedeutet.
+- [Sicherheitsmodell](betrieb/sicherheitsmodell.md) [Stand: in Umsetzung]: Die Zusammenfassung der Festung: drei Schichten, feste Regeln und die Anforderungen N1 bis N14, mit Verweisen auf die Quellen.
+
+## Nachschlagen
+
+- [Glossar](glossar.md): Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt ist, steht der Verweis am Ende.
+- [Häufige Fragen (FAQ)](faq.md): Kurze Antworten auf die Fragen, die am häufigsten gestellt werden. Für Details folgen Sie dem Verweis.
+

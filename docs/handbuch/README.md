@@ -2,6 +2,8 @@
 
 Dieses Handbuch erklärt, wie Sie OpenNexus OS nutzen, betreiben und technisch verstehen. Es richtet sich an Kunden, Betreiber (Hoster und Selbsthoster), Entwickler und technische Admins.
 
+> Stand: laufend gepflegt. Maßgeblich ist die Stand-Kennzeichnung auf jeder Seite.
+
 > **Wichtig:** OpenNexus OS ist in Entwicklung. Viele Funktionen sind bereits lauffähig, andere sind noch in Arbeit oder geplant. Jede Seite und jeder Abschnitt zeigt deshalb seinen Stand. Was hier nicht als verfügbar markiert ist, dürfen Sie nicht als fertig annehmen.
 
 ## Stand-Kennzeichnung

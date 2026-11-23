@@ -8,10 +8,14 @@
     "gen:api": "openapi-typescript ../../contracts/openapi.yaml -o src/api/schema.d.ts",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "docs": "node ../../scripts/build-docs.mjs",
+    "prebuild": "npm run docs",
+    "pretest": "npm run docs"
   },
   "dependencies": {
     "lucide-vue-next": "^1.0.0",
+    "minisearch": "^7.2.0",
     "openapi-fetch": "^0.17.0",
     "vue": "^3.5.46",
     "vue-i18n": "^11.4.23",
@@ -20,10 +24,12 @@
   "devDependencies": {
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.11",
+    "marked": "^18.2.1",
     "openapi-typescript": "^7.13.0",
     "typescript": "~5.9",
     "vite": "^8.3.8",
     "vitest": "^5.1.1",
-    "vue-tsc": "^3.3.14"
+    "vue-tsc": "^3.3.14",
+    "yaml": "^2.9.1"
   }
 }

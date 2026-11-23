@@ -47,3 +47,4 @@ coverage/
 
 # Agent worktrees / local Claude state
 .claude/
+components/ui/public/docs/
