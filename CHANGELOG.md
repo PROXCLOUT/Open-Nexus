@@ -9,6 +9,9 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Hinzugefügt
 
+- Benachrichtigungszustellung ([contracts/webhooks.md](contracts/webhooks.md)): E-Mail (Symfony Mailer, Text und HTML in der Sprache des Empfängers, de/en/fr/es) und Webhooks (CloudEvents 1.0, `X-Nexus-Signature` HMAC-SHA256, 5 s Zeitlimit, Wiederholung mit Backoff, SSRF-Schutz) per Messenger; persönliche Einstellungen mit Mindest-Schweregrad und Ruhezeiten (`critical` umgeht sie); Webhooks je Projekt und plattformweit, Secret nur bei der Erstellung sichtbar; Push bewusst offen
+- Automatische Sicherheitsupdates im Wartungsfenster: `GET/PUT /system/maintenance`, Befehl `nexus:maintenance:run`, Notifications `update.auto_scheduled` und `maintenance.scheduled` (Kunden), Akteur `system` im Audit-Log; Abschnitt „Wartung“ in der Operator-Sicht
+- UI: Einstellungsseite „Benachrichtigungen“ im Benutzermenü, Webhook-Verwaltung in Workbench und Operator
 - Verbindliche Verträge in `contracts/`: öffentliche REST-API v1 (OpenAPI), signierte nexusd-Operationen, signierter Update-Feed, Mehrsprachigkeitsregeln
 - nexusd (Go, nur Standardbibliothek): signierte, typisierte Operationen mit Replay-Schutz; Fake-Backend lauffähig, Incus- und Caddy-Backends als ungetestete Gerüste
 - Control Plane (Symfony 8.1, PHP 8.4, Doctrine, Messenger auf DB-Queue): alle 33 API-Operationen, Rollen und Fähigkeiten, Plan-und-Bestätigen, Jobs, Audit, Reconciler (meldet nur Drift), Update-Prüfung mit Benachrichtigung und Einspielen

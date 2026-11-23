@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Notification\Delivery;
+
+/**
+ * SSRF guard for webhook targets: https only, and no address in a private, loopback, link-local or reserved range.
+ * Delivery connects to the vetted IP (no second DNS lookup), so DNS rebinding cannot slip past the check.
+ */
+final readonly class UrlGuard
+{
+    /** @param bool $allowPrivate development only: permits http and private targets (NEXUS_WEBHOOK_ALLOW_PRIVATE, ignored when not in debug) */
+    public function __construct(private bool $allowPrivate = false, private ?\Closure $resolver = null)
+    {
+    }
+
+    /**
+     * @return array{host: string, ips: list<string>} host as written in the URL, addresses it may be reached at
+     *
+     * @throws UnsafeWebhookUrl
+     */
+    public function check(string $url): array
+    {
+        $parts = parse_url($url);
+        if ($parts === false || !isset($parts['scheme'], $parts['host']) || isset($parts['user']) || isset($parts['pass'])) {
+            throw new UnsafeWebhookUrl('host');
+        }
+        $scheme = strtolower($parts['scheme']);
+        if ($scheme !== 'https' && !($this->allowPrivate && $scheme === 'http')) {
+            throw new UnsafeWebhookUrl('scheme');
+        }
+        $host = trim($parts['host'], '[]');
+        $ips = filter_var($host, FILTER_VALIDATE_IP) !== false ? [$host] : $this->resolve($host);
+        if ($ips === []) {
+            throw new UnsafeWebhookUrl('unresolvable');
+        }
+        foreach ($ips as $ip) {
+            if (!$this->allowPrivate && !self::isPublic($ip)) {
+                throw new UnsafeWebhookUrl('private');
+            }
+        }
+
+        return ['host' => $host, 'ips' => $ips];
+    }
+
+    public static function isPublic(string $ip): bool
+    {
+        $packed = inet_pton($ip);
+        if ($packed === false) {
+            return false;
+        }
+        if (strlen($packed) === 16 && str_starts_with($packed, str_repeat("\0", 10)."\xff\xff")) { // IPv4-mapped IPv6
+            return self::isPublic(inet_ntop(substr($packed, 12)));
+        }
+        if (strlen($packed) === 4 && ord($packed[0]) === 100 && (ord($packed[1]) & 0xC0) === 64) { // 100.64.0.0/10 carrier-grade NAT
+            return false;
+        }
+
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    /** @return list<string> */
+    private function resolve(string $host): array
+    {
+        if ($this->resolver !== null) {
+            return ($this->resolver)($host);
+        }
+        $ips = [];
+        foreach (@dns_get_record($host, DNS_A | DNS_AAAA) ?: [] as $record) {
+            $ips[] = $record['ip'] ?? $record['ipv6'] ?? null;
+        }
+
+        return array_values(array_filter($ips));
+    }
+}

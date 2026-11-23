@@ -8,6 +8,7 @@ import Badge from '@/components/Badge.vue'
 import Button from '@/components/Button.vue'
 import Advanced from '@/components/Advanced.vue'
 import PlanConfirm from '@/components/PlanConfirm.vue'
+import MaintenanceSettings from '@/components/MaintenanceSettings.vue'
 import type { Channel, UpdateStatus } from '@/api/types'
 
 const { t, d, locale } = useI18n()
@@ -72,6 +73,8 @@ function applied() {
       <div class="row"><Button v-if="canUpdate" variant="primary" @click="applying = true">{{ t('operator.updates.apply') }}</Button></div>
     </section>
     <p v-else class="card" role="status">{{ t('operator.updates.up_to_date') }}</p>
+
+    <MaintenanceSettings :editable="canUpdate" />
 
     <Advanced><pre class="mono">{{ JSON.stringify(status, null, 2) }}</pre></Advanced>
   </template>

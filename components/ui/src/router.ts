@@ -39,6 +39,13 @@ export const router = createRouter({
         { path: 'updates', component: () => import('@/views/operator/UpdatesView.vue') },
       ],
     },
+    {
+      // Personal settings, reachable from the user menu in every view; the shell shows the user's first view
+      path: '/settings', component: AppShell, props: () => ({ view: useAuth().defaultView.value }),
+      children: [
+        { path: 'notifications', component: () => import('@/views/settings/NotificationSettingsView.vue') },
+      ],
+    },
     { path: '/:rest(.*)*', component: () => import('@/views/NotFoundView.vue') },
   ],
 })

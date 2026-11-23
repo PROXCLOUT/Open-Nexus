@@ -41,6 +41,24 @@ Jeder Fehler (Signatur, Form, veraltet, fehlerhafte Release) → Feed wird verwo
 5. **Einspielen** — `POST /api/v1/system/updates/apply` ohne `confirm` liefert den Plan (Body `{"version"}` optional); mit `{"confirm": true, "version": "<Version aus dem Plan>"}` startet ein Job. `version` ist Pflicht und muss der aktuell verfügbaren Version entsprechen, sonst `409 update.version_changed` (der Betreiber bestätigt nur, was er gesehen hat) → nexusd `system.update.apply`.
    Erfolg/Fehlschlag erzeugt `update.applied` bzw. `update.failed`.
 
-Kanäle wechseln: `PUT /api/v1/system/updates/channel`. Sicherheitsupdates werden laut Konzept automatisch im Wartungsfenster eingespielt — **nicht Teil dieses Durchgangs** (nur Benachrichtigung + manuelles Einspielen).
+Kanäle wechseln: `PUT /api/v1/system/updates/channel`.
 
-Weitere Zustellwege (E-Mail, Push, Webhook, Ruhezeiten) folgen; die Notification-Struktur (Schlüssel + Parameter) ist dafür schon sprachneutral.
+## Automatische Sicherheitsupdates im Wartungsfenster
+
+Sicherheitsupdates (`security: true` in der verfügbaren Version) werden laut Konzept automatisch im Wartungsfenster eingespielt. Einstellungen (nur Betreiber): `GET/PUT /api/v1/system/maintenance`
+
+```json
+{ "window": { "weekday": null, "start": "03:00", "durationMinutes": 60, "timezone": "Europe/Berlin" }, "autoApplySecurity": true }
+```
+
+`weekday`: ISO 1 (Montag) bis 7 (Sonntag), `null` = täglich. Das Fenster darf über Mitternacht gehen. Standard: täglich 03:00, 60 Minuten, UTC, `autoApplySecurity: true`. Nur Sicherheitsupdates werden automatisch eingespielt; normale Updates bleiben manuell.
+
+Befehl `bin/console nexus:maintenance:run` (alle paar Minuten per Timer; prüft zuerst den Feed wie `nexus:updates:check`):
+
+1. Gibt es kein Sicherheitsupdate oder ist `autoApplySecurity` aus: nichts tun.
+2. **Ankündigung** (einmal je Version, idempotent): Notification `update.auto_scheduled` `{version, start}` (`info`, Zielgruppe `operator`) sowie je Projekt `maintenance.scheduled` `{start}` (`info`, Zielgruppe `customer`, Studio zeigt sie; E-Mail an die Inhaber). `start` ist der Beginn des laufenden oder nächsten Fensters (UTC, RFC 3339).
+3. **Einspielen**: liegt „jetzt“ im Fenster und gibt es für diese Version noch keinen `system.update`-Job (auch keinen fehlgeschlagenen: wiederholen entscheidet der Betreiber), wird derselbe Job wie beim manuellen Einspielen angelegt, Akteur `system`. Der Plan (`plan.apply_update`, `plan.reboot_required`) steht im Audit-Log als Eintrag `system.update.auto`; Ergebnis wie gewohnt `update.applied` bzw. `update.failed`.
+
+Das Ändern der Einstellungen steht im Audit-Log (`system.maintenance.update`).
+
+Weitere Zustellwege (E-Mail, Webhook, Ruhezeiten; Push folgt) sind in [webhooks.md](webhooks.md) beschrieben.

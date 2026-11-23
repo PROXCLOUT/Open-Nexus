@@ -26,7 +26,7 @@ fi
 # Fresh generatedAt + signature, so the dev update feed never goes stale
 php bin/console nexus:dev:sign-feed >>"$LOGS/setup.log" 2>&1
 start api php -S 127.0.0.1:8080 -t public
-start worker php bin/console messenger:consume async
+start worker php bin/console messenger:consume async delivery
 start ui npm --prefix "$ROOT/components/ui" run dev
 
 cat <<MSG

@@ -83,7 +83,8 @@
     "failed": "The update to version {version} failed (code: {code}).",
     "feed_invalid": "The update feed for the {channel} channel is invalid or unsigned and was discarded.",
     "none_available": "No update is available.",
-    "version_changed": "The available version has changed. Please review the plan again."
+    "version_changed": "The available version has changed. Please review the plan again.",
+    "auto_scheduled": "Security update {version} will be applied automatically in the maintenance window starting {start}."
   },
   "cell": {
     "drift": "Cell {name} differs from its desired state.",
@@ -412,6 +413,27 @@
       "apply_title": "Apply update",
       "applied": "The update was applied.",
       "up_to_date": "The system is up to date."
+    },
+    "maintenance": {
+      "title": "Maintenance",
+      "intro": "Security updates are applied automatically in the maintenance window. Customers are notified in advance.",
+      "auto": "Apply security updates automatically",
+      "weekday": "Weekday",
+      "daily": "Daily",
+      "start": "Start",
+      "duration": "Duration (minutes)",
+      "timezone": "Time zone",
+      "save": "Save maintenance window",
+      "saved": "Maintenance window saved.",
+      "days": {
+        "1": "Monday",
+        "2": "Tuesday",
+        "3": "Wednesday",
+        "4": "Thursday",
+        "5": "Friday",
+        "6": "Saturday",
+        "7": "Sunday"
+      }
     }
   },
   "notification": {
@@ -432,5 +454,44 @@
   },
   "op": {
     "invalid": "Invalid host operation."
+  },
+  "settings": {
+    "notifications": {
+      "menu": "Notifications",
+      "title": "Notifications",
+      "intro": "Choose how and when we notify you.",
+      "email": "E-mail",
+      "email_enabled": "Send notifications by e-mail",
+      "min_severity": "From importance",
+      "quiet": "Quiet hours",
+      "quiet_enabled": "Use quiet hours",
+      "quiet_hint": "During this time only critical messages are sent immediately. Everything else follows when quiet hours end.",
+      "from": "From",
+      "to": "To",
+      "timezone": "Time zone",
+      "save": "Save",
+      "saved": "Settings saved.",
+      "push": "Push notifications are not available yet."
+    }
+  },
+  "webhook": {
+    "title": "Webhooks",
+    "system_title": "Platform webhooks",
+    "empty": "No webhooks yet.",
+    "intro": "We send matching events as a signed HTTPS request to your address.",
+    "url": "Address (https)",
+    "events": "Events",
+    "events_hint": "Key or prefix, comma separated, e.g. update.*",
+    "add": "Add webhook",
+    "delete": "Remove",
+    "secret_title": "Secret key",
+    "secret_once": "Copy this key now. It is shown only this once.",
+    "secret_close": "Understood, key saved",
+    "last_ok": "Last delivered: {date}",
+    "last_failed": "Last failed ({error}): {date}",
+    "never": "Nothing delivered yet",
+    "not_found": "Webhook not found.",
+    "url_forbidden": "This address is not allowed (https only, no internal addresses).",
+    "limit_reached": "The maximum number of webhooks has been reached."
   }
 }

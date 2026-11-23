@@ -83,7 +83,8 @@
     "failed": "Das Update auf Version {version} ist fehlgeschlagen (Code: {code}).",
     "feed_invalid": "Der Update-Feed für den Kanal {channel} ist ungültig oder nicht signiert und wurde verworfen.",
     "none_available": "Es ist kein Update verfügbar.",
-    "version_changed": "Die verfügbare Version hat sich geändert. Bitte prüfen Sie den Plan erneut."
+    "version_changed": "Die verfügbare Version hat sich geändert. Bitte prüfen Sie den Plan erneut.",
+    "auto_scheduled": "Das Sicherheitsupdate {version} wird automatisch im Wartungsfenster ab {start} eingespielt."
   },
   "cell": {
     "drift": "Die Zelle {name} weicht vom Soll-Zustand ab.",
@@ -412,6 +413,27 @@
       "apply_title": "Update einspielen",
       "applied": "Das Update wurde eingespielt.",
       "up_to_date": "Das System ist auf dem neuesten Stand."
+    },
+    "maintenance": {
+      "title": "Wartung",
+      "intro": "Sicherheitsupdates werden automatisch im Wartungsfenster eingespielt. Kunden erhalten vorab einen Hinweis.",
+      "auto": "Sicherheitsupdates automatisch einspielen",
+      "weekday": "Wochentag",
+      "daily": "Täglich",
+      "start": "Beginn",
+      "duration": "Dauer (Minuten)",
+      "timezone": "Zeitzone",
+      "save": "Wartungsfenster speichern",
+      "saved": "Wartungsfenster gespeichert.",
+      "days": {
+        "1": "Montag",
+        "2": "Dienstag",
+        "3": "Mittwoch",
+        "4": "Donnerstag",
+        "5": "Freitag",
+        "6": "Samstag",
+        "7": "Sonntag"
+      }
     }
   },
   "notification": {
@@ -432,5 +454,44 @@
   },
   "op": {
     "invalid": "Ungültige Host-Operation."
+  },
+  "settings": {
+    "notifications": {
+      "menu": "Benachrichtigungen",
+      "title": "Benachrichtigungen",
+      "intro": "Legen Sie fest, wie und wann wir Sie benachrichtigen.",
+      "email": "E-Mail",
+      "email_enabled": "Benachrichtigungen per E-Mail senden",
+      "min_severity": "Ab Wichtigkeit",
+      "quiet": "Ruhezeiten",
+      "quiet_enabled": "Ruhezeiten verwenden",
+      "quiet_hint": "In dieser Zeit senden wir nur kritische Nachrichten sofort. Alles andere folgt nach dem Ende der Ruhezeit.",
+      "from": "Von",
+      "to": "Bis",
+      "timezone": "Zeitzone",
+      "save": "Speichern",
+      "saved": "Einstellungen gespeichert.",
+      "push": "Push-Benachrichtigungen sind noch nicht verfügbar."
+    }
+  },
+  "webhook": {
+    "title": "Webhooks",
+    "system_title": "Webhooks der Plattform",
+    "empty": "Noch keine Webhooks.",
+    "intro": "Wir senden passende Ereignisse als signierte HTTPS-Anfrage an Ihre Adresse.",
+    "url": "Adresse (https)",
+    "events": "Ereignisse",
+    "events_hint": "Schlüssel oder Präfix, durch Komma getrennt, z. B. update.*",
+    "add": "Webhook hinzufügen",
+    "delete": "Entfernen",
+    "secret_title": "Geheimer Schlüssel",
+    "secret_once": "Kopieren Sie diesen Schlüssel jetzt. Er wird nur dieses eine Mal angezeigt.",
+    "secret_close": "Verstanden, Schlüssel gespeichert",
+    "last_ok": "Zuletzt zugestellt: {date}",
+    "last_failed": "Zuletzt fehlgeschlagen ({error}): {date}",
+    "never": "Noch nichts zugestellt",
+    "not_found": "Webhook nicht gefunden.",
+    "url_forbidden": "Diese Adresse ist nicht erlaubt (nur https, keine internen Adressen).",
+    "limit_reached": "Die maximale Anzahl an Webhooks ist erreicht."
   }
 }

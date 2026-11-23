@@ -6,6 +6,9 @@ parameters:
     env(NEXUS_UPDATE_PUBKEY): ''
     env(NEXUS_UPDATE_MAX_AGE_DAYS): '14'
     env(NEXUS_BASE_DOMAIN): 'nexus.localhost'
+    env(MAILER_FROM): 'nexus@localhost'
+    # Development only: lets webhooks target http and private addresses (ignored in prod)
+    env(NEXUS_WEBHOOK_ALLOW_PRIVATE): '0'
 
 services:
     _defaults:
@@ -32,6 +35,10 @@ services:
             $pubkey: '%env(NEXUS_UPDATE_PUBKEY)%'
             $maxAgeDays: '%env(int:NEXUS_UPDATE_MAX_AGE_DAYS)%'
 
+    App\Notification\Delivery\UrlGuard:
+        arguments:
+            $allowPrivate: '%env(bool:NEXUS_WEBHOOK_ALLOW_PRIVATE)%'
+
     App\Project\SiteCreator:
         arguments:
             $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
@@ -40,6 +47,12 @@ services:
         arguments:
             $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
             $panelUri: '%env(DEFAULT_URI)%'
+
+when@prod:
+    services:
+        App\Notification\Delivery\UrlGuard:
+            arguments:
+                $allowPrivate: false
 
 when@test:
     services:

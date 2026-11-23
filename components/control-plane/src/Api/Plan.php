@@ -14,6 +14,12 @@ final readonly class Plan
     {
     }
 
+    /** Same plan for the manual and the automatic system update */
+    public static function systemUpdate(string $version): self
+    {
+        return new self('system.update', [['plan.apply_update', ['version' => $version]], 'plan.reboot_required']);
+    }
+
     public function toArray(): array
     {
         return [

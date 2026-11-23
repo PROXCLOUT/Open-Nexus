@@ -83,7 +83,8 @@
     "failed": "La actualización a la versión {version} ha fallado (código: {code}).",
     "feed_invalid": "El feed de actualizaciones del canal {channel} no es válido o no está firmado, y se ha descartado.",
     "none_available": "No hay ninguna actualización disponible.",
-    "version_changed": "La versión disponible ha cambiado. Revise el plan de nuevo."
+    "version_changed": "La versión disponible ha cambiado. Revise el plan de nuevo.",
+    "auto_scheduled": "La actualización de seguridad {version} se aplicará automáticamente en la ventana de mantenimiento a partir de {start}."
   },
   "cell": {
     "drift": "La celda {name} no coincide con el estado previsto.",
@@ -431,6 +432,66 @@
       "apply_title": "Instalar actualización",
       "applied": "La actualización se ha instalado.",
       "up_to_date": "El sistema está actualizado."
+    },
+    "maintenance": {
+      "title": "Mantenimiento",
+      "intro": "Las actualizaciones de seguridad se aplican automáticamente en la ventana de mantenimiento. Los clientes reciben un aviso previo.",
+      "auto": "Aplicar automáticamente las actualizaciones de seguridad",
+      "weekday": "Día de la semana",
+      "daily": "Todos los días",
+      "start": "Inicio",
+      "duration": "Duración (minutos)",
+      "timezone": "Zona horaria",
+      "save": "Guardar ventana de mantenimiento",
+      "saved": "Ventana de mantenimiento guardada.",
+      "days": {
+        "1": "lunes",
+        "2": "martes",
+        "3": "miércoles",
+        "4": "jueves",
+        "5": "viernes",
+        "6": "sábado",
+        "7": "domingo"
+      }
     }
+  },
+  "settings": {
+    "notifications": {
+      "menu": "Notificaciones",
+      "title": "Notificaciones",
+      "intro": "Defina cómo y cuándo le avisamos.",
+      "email": "Correo electrónico",
+      "email_enabled": "Enviar notificaciones por correo electrónico",
+      "min_severity": "Desde la importancia",
+      "quiet": "Horas de silencio",
+      "quiet_enabled": "Usar horas de silencio",
+      "quiet_hint": "Durante este tiempo solo se envían de inmediato los mensajes críticos. Todo lo demás llega al terminar las horas de silencio.",
+      "from": "Desde",
+      "to": "Hasta",
+      "timezone": "Zona horaria",
+      "save": "Guardar",
+      "saved": "Configuración guardada.",
+      "push": "Las notificaciones push aún no están disponibles."
+    }
+  },
+  "webhook": {
+    "title": "Webhooks",
+    "system_title": "Webhooks de la plataforma",
+    "empty": "Aún no hay webhooks.",
+    "intro": "Enviamos los eventos correspondientes como una solicitud HTTPS firmada a su dirección.",
+    "url": "Dirección (https)",
+    "events": "Eventos",
+    "events_hint": "Clave o prefijo, separados por comas, p. ej. update.*",
+    "add": "Añadir webhook",
+    "delete": "Eliminar",
+    "secret_title": "Clave secreta",
+    "secret_once": "Copie esta clave ahora. Solo se muestra esta vez.",
+    "secret_close": "Entendido, clave guardada",
+    "last_ok": "Última entrega: {date}",
+    "last_failed": "Último fallo ({error}): {date}",
+    "never": "Aún no se ha entregado nada",
+    "not_found": "Webhook no encontrado.",
+    "url_forbidden": "Esta dirección no está permitida (solo https, sin direcciones internas).",
+    "limit_reached": "Se ha alcanzado el número máximo de webhooks."
   }
 }

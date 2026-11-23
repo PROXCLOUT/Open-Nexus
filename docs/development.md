@@ -86,7 +86,7 @@ Die Datenbank (`components/control-plane/var/data.db`) legt `scripts/dev.sh` bei
 scripts/dev.sh
 ```
 
-Das Skript startet nexusd (Fake-Backend), die PHP-API, den Worker (`messenger:consume async`) und den Vite-Dev-Server. Beim ersten Lauf werden Migrationen ausgeführt und `nexus:dev:seed` aufgerufen. Logs liegen unter `.dev/logs/`.
+Das Skript startet nexusd (Fake-Backend), die PHP-API, den Worker (`messenger:consume async delivery`) und den Vite-Dev-Server. Beim ersten Lauf werden Migrationen ausgeführt und `nexus:dev:seed` aufgerufen. Logs liegen unter `.dev/logs/`.
 
 | Dienst | Adresse |
 |---|---|
@@ -162,4 +162,4 @@ Regeln: [contracts/i18n.md](../contracts/i18n.md). Ablauf für z. B. `it`:
 
 - Die Backends `incus` und Caddy in nexusd sind ungetestete Gerüste; lauffähig ist nur `fake`.
 - PostgreSQL ist als Zielsystem vorgesehen, getestet wird auf SQLite.
-- Passkeys, Rate-Limiting beim Login, Benachrichtigungszustellung per E-Mail/Push/Webhook sowie automatische Sicherheitsupdates fehlen. Vollständige Liste: [components/control-plane/README.md](../components/control-plane/README.md).
+- Passkeys und Push-Benachrichtigungen fehlen (E-Mail, Webhooks, Ruhezeiten und automatische Sicherheitsupdates im Wartungsfenster sind umgesetzt, siehe [contracts/webhooks.md](../contracts/webhooks.md)). Vollständige Liste: [components/control-plane/README.md](../components/control-plane/README.md).

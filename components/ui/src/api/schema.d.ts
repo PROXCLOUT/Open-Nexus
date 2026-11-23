@@ -495,6 +495,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/notification-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eigene Benachrichtigungseinstellungen */
+        get: operations["getNotificationSettings"];
+        /**
+         * Eigene Benachrichtigungseinstellungen setzen
+         * @description `webhooks` in der Antwort ist nur lesbar (siehe Webhook-Endpunkte) und wird im Request ignoriert. `quietHours: null` schaltet Ruhezeiten aus. Kritische Benachrichtigungen ignorieren Ruhezeiten.
+         */
+        put: operations["setNotificationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        /** Webhooks eines Projekts (Fähigkeit project.manage) */
+        get: operations["listProjectWebhooks"];
+        put?: never;
+        /**
+         * Webhook anlegen (Fähigkeit project.manage)
+         * @description Das Secret steht nur in dieser Antwort. Nur https; private, Loopback- und reservierte Ziele werden mit `webhook.url_forbidden` abgelehnt (422). Format: contracts/webhooks.md.
+         */
+        post: operations["createProjectWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/webhooks/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Webhook löschen */
+        delete: operations["deleteProjectWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plattformweite Webhooks (system.read) */
+        get: operations["listSystemWebhooks"];
+        put?: never;
+        /**
+         * Plattformweiten Webhook anlegen (system.update)
+         * @description Erhält passende Ereignisse aller Projekte und des Betriebs. Sonst wie der Projekt-Webhook.
+         */
+        post: operations["createSystemWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/webhooks/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Plattformweiten Webhook löschen (system.update) */
+        delete: operations["deleteSystemWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wartungsfenster und Auto-Update-Einstellung (system.read) */
+        get: operations["getMaintenance"];
+        /** Wartungsfenster setzen (system.update) */
+        put: operations["setMaintenance"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -639,6 +761,78 @@ export interface components {
             /** @enum {string} */
             stream?: "stdout" | "stderr" | "system";
             text?: string;
+        };
+        /** @description null = keine Ruhezeiten. Kritisch wird immer sofort gesendet. */
+        QuietHours: null | {
+            /** @example 22:00 */
+            start: string;
+            /** @example 07:00 */
+            end: string;
+            /**
+             * @description IANA-Zeitzone
+             * @example Europe/Berlin
+             */
+            timezone: string;
+        };
+        EmailSettings: {
+            enabled: boolean;
+            /** @enum {string} */
+            minSeverity: "info" | "warning" | "critical";
+        };
+        NotificationSettings: {
+            email: components["schemas"]["EmailSettings"];
+            quietHours: components["schemas"]["QuietHours"];
+            /** @description Nur lesbar: Webhooks, die der Benutzer verwalten darf */
+            webhooks: components["schemas"]["Webhook"][];
+        };
+        NotificationSettingsInput: {
+            email: components["schemas"]["EmailSettings"];
+            quietHours: components["schemas"]["QuietHours"];
+        };
+        Webhook: {
+            id: string;
+            /** @description null = plattformweit */
+            projectId: string | null;
+            /** Format: uri */
+            url: string;
+            /** @description Schlüssel (update.applied), Präfix (update.*) oder * */
+            events: string[];
+            /** Format: date-time */
+            createdAt: string;
+            lastDelivery?: {
+                /** Format: date-time */
+                at?: string;
+                ok?: boolean;
+                httpStatus?: number | null;
+                /** @description Technischer Code, z. B. timeout, http_500, url_forbidden */
+                error?: string | null;
+                consecutiveFailures?: number;
+            } | null;
+        };
+        WebhookInput: {
+            /** @description https://… */
+            url: string;
+            events: string[];
+        };
+        WebhookCreated: components["schemas"]["Webhook"] & {
+            /** @description HMAC-Schlüssel, nur bei der Erstellung sichtbar */
+            secret: string;
+        };
+        Maintenance: {
+            window: {
+                /** @description ISO: 1 = Montag … 7 = Sonntag; null = täglich */
+                weekday: number | null;
+                /** @example 03:00 */
+                start: string;
+                durationMinutes: number;
+                /** @example Europe/Berlin */
+                timezone: string;
+            };
+            /**
+             * @description Sicherheitsupdates automatisch im Fenster einspielen
+             * @default true
+             */
+            autoApplySecurity: boolean;
         };
         Notification: {
             id: string;
@@ -1626,6 +1820,234 @@ export interface operations {
             403: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
             409: components["responses"]["Problem"];
+        };
+    };
+    getNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Einstellungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+        };
+    };
+    setNotificationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            422: components["responses"]["Problem"];
+        };
+    };
+    listProjectWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"][];
+                };
+            };
+        };
+    };
+    createProjectWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookCreated"];
+                };
+            };
+            403: components["responses"]["Problem"];
+            422: components["responses"]["Problem"];
+        };
+    };
+    deleteProjectWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    listSystemWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"][];
+                };
+            };
+        };
+    };
+    createSystemWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookCreated"];
+                };
+            };
+            422: components["responses"]["Problem"];
+        };
+    };
+    deleteSystemWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["Problem"];
+        };
+    };
+    getMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Einstellungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Maintenance"];
+                };
+            };
+        };
+    };
+    setMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Maintenance"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Maintenance"];
+                };
+            };
+            422: components["responses"]["Problem"];
         };
     };
 }

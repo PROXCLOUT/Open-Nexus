@@ -62,14 +62,14 @@ bin/console nexus:dev:seed                     # Demo-Benutzer und -Projekte
 cd ../nexusd && make run-dev                   # 127.0.0.1:7701, Schlüssel ../nexusd/.dev/nexusd-client.key
 
 php -S 127.0.0.1:8080 -t public                # API
-bin/console messenger:consume async -vv        # Worker (Jobs!), in einem dritten Terminal
+bin/console messenger:consume async delivery -vv # Worker (Jobs und Zustellung!), in einem dritten Terminal
 ```
 
 Ohne Worker bleiben Projekte im Status `provisioning`. Prüfen: `curl localhost:8080/api/v1/health`.
 
 Demo-Zugänge (nur Entwicklung): `admin@example.test`/`admin` (Operator), `kunde@example.test`/`kunde` (Inhaber „Bäckerei Müller“), `agentur@example.test`/`agentur` (Inhaber „Agentur Shop“), `dev@example.test`/`dev` (Entwickler auf „Agentur Shop“).
 
-Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Benutzer, z. B. `messenger:consume async --time-limit=3600` und stündlich `nexus:updates:check` sowie `nexus:reconcile`.
+Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Benutzer, z. B. `messenger:consume async delivery --time-limit=3600` (Jobs sowie Mail-/Webhook-Zustellung), stündlich `nexus:updates:check` und `nexus:reconcile`, alle paar Minuten `nexus:maintenance:run`.
 
 ## Umgebungsvariablen
 
@@ -84,6 +84,9 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `NEXUS_UPDATE_PUBKEY` | nur dev/test (`.env.dev`, `.env.test`) | **In Produktion Pflicht**, kein Standardwert; ohne Wert verweigert der UpdateChecker den Dienst. PEM-Text oder Pfad |
 | `NEXUS_UPDATE_MAX_AGE_DAYS` | `14` | Feeds mit älterem `generatedAt` werden verworfen; je Kanal gilt zusätzlich: nie älter als der zuletzt gesehene Feed |
 | `NEXUS_BASE_DOMAIN` | `nexus.localhost` | Standardadresse neuer Websites: `<site>.<projekt>.<domain>` |
+| `MAILER_DSN` | `null://null` (Entwicklung: verwirft Mails) | Symfony-Mailer-DSN für Benachrichtigungs-E-Mails, z. B. `smtp://user:pw@mail.example.org:587` |
+| `MAILER_FROM` | `nexus@localhost` | Absenderadresse |
+| `NEXUS_WEBHOOK_ALLOW_PRIVATE` | `0` | **Nur Entwicklung:** erlaubt Webhooks an `http`/private Adressen (in `prod` wirkungslos) |
 
 ## Befehle
 
@@ -92,9 +95,16 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `nexus:user:create <email> <name> [--operator] [--locale=de] [--password=…]` | Benutzer anlegen (Passwort wird sonst abgefragt) |
 | `nexus:dev:seed` | Demo-Daten, idempotent, nicht in `prod` |
 | `nexus:updates:check` | Feed prüfen, Signatur verifizieren, einmal je Version benachrichtigen (stündlich) |
+| `nexus:maintenance:run` | Sicherheitsupdate im Wartungsfenster automatisch einspielen, Ankündigung an Betreiber und Projektinhaber (alle paar Minuten); siehe [contracts/update-feed.md](../../contracts/update-feed.md) |
 | `nexus:reconcile` | Soll (Projekte) gegen `cell.list`; neue Abweichung → Notification `cell.drift`; löscht abgelaufene API-Tokens |
 | `nexus:dev:sign-feed` | Dev-Feeds mit frischem `generatedAt` neu signieren (`scripts/dev.sh` ruft es bei jedem Start auf). Privater Dev-Schlüssel `var/dev-update.key` (gitignoriert, wird bei Bedarf erzeugt; dann `fixtures/update-feed/dev-update.pub` mit committen), nie produktiv verwenden |
-| `messenger:consume async` | Worker für Jobs |
+| `messenger:consume async delivery` | Worker für Jobs (`async`) sowie E-Mail- und Webhook-Zustellung (`delivery`, eigene Queue) |
+
+## Benachrichtigungszustellung
+
+Nach dem Anlegen einer Notification (`Notifier`) verteilt `Dispatcher` sie als Messenger-Nachrichten: E-Mail (Symfony Mailer, Text und HTML in der Sprache des Empfängers aus `translations/messages.*.yaml`, Schlüssel `notification.<schlüssel>.subject/.body`) und Webhooks (CloudEvents, HMAC-Signatur, SSRF-Schutz, Wiederholung mit Backoff). Persönliche Einstellungen (`GET/PUT /me/notification-settings`) bestimmen Mindest-Schweregrad und Ruhezeiten; `critical` umgeht Ruhezeiten. Idempotenz über die Tabelle `notification_deliveries`. Push ist nicht umgesetzt. Format und Signatur: [contracts/webhooks.md](../../contracts/webhooks.md).
+
+Webhook-Secrets liegen im Klartext in der Datenbank (sie werden zum Signieren gebraucht); Datenbankzugriff ist daher schützenswert. **Nächster Schritt:** Verschlüsselung mit einem Schlüssel außerhalb der Datenbank.
 
 ## Anmeldung und Tokens
 
