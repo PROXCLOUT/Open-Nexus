@@ -38,8 +38,8 @@ final readonly class NodeMonitor
 
                 return;
             }
-            if (($info['joined'] ?? true) === false) {
-                return; // not joined yet (worker still setting up): try again next time
+            if (($info['mode'] ?? 'standalone') === 'worker' && ($info['joined'] ?? true) === false) {
+                return; // worker not joined yet (still setting up): try again next time; a standalone node never "joins"
             }
             $info['health'] = $client->call('host.health');
         } catch (NexusdException) {

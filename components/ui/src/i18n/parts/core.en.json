@@ -84,5 +84,16 @@
   "plan.delete_webhook": "The webhook {url} is deleted.",
   "plan.delete_automation": "The automation {name} is deleted.",
   "plan.reject_open_approvals": "{count} open approvals are rejected.",
-  "plan.apply_update": "Version {version} is applied."
+  "plan.apply_update": "Version {version} is applied.",
+  "job.type.project.create": "Create project",
+  "job.type.project.delete": "Delete project (mark)",
+  "job.type.project.undelete": "Restore project",
+  "job.type.project.purge": "Purge project",
+  "job.type.project.move": "Move project to another server",
+  "job.type.environment.create": "Set up environment",
+  "job.type.environment.delete": "Delete environment (mark)",
+  "job.type.environment.undelete": "Restore environment",
+  "job.type.environment.purge": "Purge environment",
+  "job.type.environment.promote": "Promote staging to production",
+  "job.type.domain.route": "Route domain"
 }

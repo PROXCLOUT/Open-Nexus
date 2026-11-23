@@ -84,5 +84,16 @@
   "plan.delete_webhook": "Der Webhook {url} wird gelöscht.",
   "plan.delete_automation": "Die Automatisierung {name} wird gelöscht.",
   "plan.reject_open_approvals": "{count} offene Freigaben werden abgelehnt.",
-  "plan.apply_update": "Version {version} wird eingespielt."
+  "plan.apply_update": "Version {version} wird eingespielt.",
+  "job.type.project.create": "Projekt anlegen",
+  "job.type.project.delete": "Projekt löschen (markieren)",
+  "job.type.project.undelete": "Projekt wiederherstellen",
+  "job.type.project.purge": "Projekt endgültig löschen",
+  "job.type.project.move": "Projekt auf anderen Server verschieben",
+  "job.type.environment.create": "Umgebung einrichten",
+  "job.type.environment.delete": "Umgebung löschen (markieren)",
+  "job.type.environment.undelete": "Umgebung wiederherstellen",
+  "job.type.environment.purge": "Umgebung endgültig löschen",
+  "job.type.environment.promote": "Staging in Produktion übernehmen",
+  "job.type.domain.route": "Domain verbinden"
 }
