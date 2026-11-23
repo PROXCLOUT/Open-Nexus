@@ -36,12 +36,14 @@ Aufrufer SOLLTEN die `requestId` pro logischem Schritt deterministisch ableiten 
 { "ok": false, "error": { "code": "cell.not_found", "message": "cell 'p-shop' not found" } }
 ```
 
+Neue Fehlercodes dieser Operationen: `service.not_found` (404), `workload.busy` (409), `database.exists` (409), `database.not_found` (404), `export.not_found` (404), `node.not_joined` (409).
+
 `error.code` ist ein stabiler Schlüssel (siehe [i18n.md](i18n.md)); `message` ist nur für Logs (Englisch).
 HTTP-Status: 200 bei `ok`, 400 Validierung, 401 Signatur, 404 unbekannte Ressource, 409 Konflikt, 500 Backend.
 
 ## Namen
 
-Zellnamen: `^[a-z][a-z0-9-]{0,39}[a-z0-9]$` (2–41 Zeichen, kein Bindestrich am Ende). Hostnamen: gültiger DNS-Name in Kleinbuchstaben. `source.git`: nur `https://…` oder `ssh://…` mit Host (kein `file:`, `ext::`, lokale Pfade, kein führendes `-`); `source.ref`: nicht leer, kein führendes `-`, keine Leerzeichen/Steuerzeichen, kein `..`.
+Zellnamen: `^[a-z][a-z0-9-]{0,39}[a-z0-9]$` (2–41 Zeichen, kein Bindestrich am Ende). **Servicenamen** (`service`, ein Service innerhalb einer Zelle) haben dieselbe Regel und sind nur innerhalb ihrer Zelle eindeutig. Ein Abonnement ist eine Zelle, jeder Service des Abonnements ein `service` in dieser Zelle. Hostnamen: gültiger DNS-Name in Kleinbuchstaben. `source.git`: nur `https://…` oder `ssh://…` mit Host (kein `file:`, `ext::`, lokale Pfade, kein führendes `-`); `source.ref`: nicht leer, kein führendes `-`, keine Leerzeichen/Steuerzeichen, kein `..`.
 
 ## Operationen
 
@@ -53,22 +55,68 @@ Zellnamen: `^[a-z][a-z0-9-]{0,39}[a-z0-9]$` (2–41 Zeichen, kein Bindestrich am
 | `cell.delete` | `{name}` | `{}` |
 | `cell.start` / `cell.stop` | `{name}` | `Cell` |
 | `cell.list` | – | `{cells:[Cell]}` |
-| `route.set` | `{host, cell, port}` | `Route` |
+| `route.set` | `{host, cell, service, port}` | `Route` |
 | `route.delete` | `{host}` | `{}` |
 | `route.list` | – | `{routes:[Route]}` |
 | `snapshot.create` | `{cell, label}` | `Snapshot` |
 | `snapshot.list` | `{cell}` | `{snapshots:[Snapshot]}` |
 | `snapshot.restore` | `{cell, id}` | `{}` |
 | `snapshot.delete` | `{cell, id}` | `{}` |
-| `workload.deploy` | `{cell, runtime:"static"\|"php"\|"php-legacy"\|"compose", source:{git, ref}\|null}` | `{revision, startedAt, finishedAt}` |
-| `workload.logs` | `{cell, lines (1–1000)}` | `{lines:[{time, stream, text}]}` |
+| `cell.export` | `{name, snapshotId}` | `{exportId, sizeBytes, sha256, transferToken, expiresAt}` |
+| `cell.import` | `{name, isolation, limits:{cpu, memoryMB, diskGB}, from:{address, exportId, transferToken, sha256}}` | `Cell` |
+| `workload.deploy` | `{cell, service, kind, runtime, source:{git, ref}\|null, image:{name, tag}\|null, catalog:{id, inputs}\|null, port (1–65535)\|null, env:{KEY:value}}` | `{revision, startedAt, finishedAt}` |
+| `workload.logs` | `{cell, service, lines (1–1000)}` | `{lines:[{time, stream, text}]}` |
+| `workload.start` / `workload.stop` / `workload.restart` | `{cell, service}` | `WorkloadStatus` |
+| `workload.status` | `{cell, service}` | `WorkloadStatus` |
+| `workload.delete` | `{cell, service, purgeData:bool}` | `{}` |
+| `database.create` | `{cell, service, engine:"mariadb"\|"postgres", version, database}` | `{host, port, database, username, password}` |
+| `database.delete` | `{cell, service}` | `{}` |
+| `database.rotate_password` | `{cell, service}` | `{password, rotatedAt}` |
+| `node.info` | – | `NodeInfo` |
 | `system.update.apply` | `{version}` | `{previous, staged, rebootRequired}` |
+
+### workload.* und database.*
+
+`kind` ist `website`, `app` oder `catalog` (Datenbanken laufen über `database.*`, nicht über `workload.deploy`). Pflichtfelder von `workload.deploy` je Art; alle nicht genannten Felder müssen `null` sein (sonst `op.invalid`):
+
+| `kind` | `runtime` | Quelle | weitere Felder |
+|---|---|---|---|
+| `website` | `static`, `php`, `php-legacy` | `source` oder `null` (leere Website) | `port` = `null` (vom Edge direkt bzw. vom Runtime-Image bestimmt) |
+| `app` | `dockerfile`, `compose`, `auto` (nexusd erkennt Dockerfile bzw. Compose-Datei) oder `image` | `source` (Git) bei `dockerfile`/`compose`/`auto`; `image` bei `image` | `port` Pflicht |
+| `catalog` | `compose` | `catalog:{id, inputs}` | `port` Pflicht |
+
+- `env` enthält die Umgebung des Services (inkl. Geheimnisse) im signierten Body und wird in der Zelle abgelegt; nexusd schreibt sie nie in Logs oder Antworten.
+- `workload.deploy` ist idempotent über `requestId` und ersetzt die laufende Revision (Neustart mit neuer Revision). Ein zweites `deploy` für denselben `service` während eines laufenden: `workload.busy` (409).
+- `workload.delete` entfernt Container und Konfiguration des Services; mit `purgeData: true` auch dessen Daten im Zellen-Dataset. Datenbanken werden mit `database.delete` entfernt (immer inklusive Daten).
+- `database.create` legt Datenbankdienst, Datenbank und Benutzer in der Zelle an und erzeugt ein Passwort; die Antwort ist die **einzige** Stelle, an der nexusd das Passwort ausgibt. Die Control Plane speichert es verschlüsselt und leitet es als verwaltete Umgebungsvariable an Services weiter. `host` ist der Servicename (nur innerhalb der Zelle auflösbar). `database.rotate_password` setzt ein neues Passwort und startet den Datenbankdienst nicht neu.
+- `workload.status`/`start`/`stop`/`restart` gelten für `workload.*`-Services und Datenbanken gleichermaßen.
+
+### Node verbinden und mehrere nexusd
+
+Die Control Plane spricht mit **einer nexusd-Instanz je Node**. Der lokale Node (auf dem die Control Plane läuft) nutzt den Unix-Socket (`NEXUS_NEXUSD_URL`), jeder verbundene Worker eine HTTP-URL im WireGuard-Netz (`http://<wg-ip>:7701`, gespeichert als `Node.address`; nexusd lauscht dort nur auf der WireGuard-Schnittstelle). Die Anfragen werden mit demselben Control-Plane-Schlüssel signiert (Abschnitt „Anfrage“); jeder Node hat die öffentlichen Schlüssel der Control Plane in `trusted_keys`. `requestId`-Idempotenz gilt je Instanz; die Control Plane leitet `requestId` aus `<jobId>:<step>` ab, Schritte gegen verschiedene Nodes haben dadurch verschiedene Schritte. Zellnamen sind plattformweit eindeutig (= `slug` des Abonnements); der Platzierungs-Soll steht in der Control Plane (`Subscription.nodeId`), nexusd kennt nur seine eigenen Zellen.
+
+Ablauf „Node verbinden“ (ohne SSH, [ADR-0003](../docs/decisions/adr-0003-agent-not-ssh.md)):
+
+1. Betreiber erzeugt ein Einmal-Token (`POST /api/v1/system/nodes/join-tokens`: Rollen, Ablauf, Standard 60 min). Die Antwort enthält Token und Installationsbefehl einmalig; gespeichert wird nur der Hash.
+2. Auf dem neuen Server (gleiches Image im Modus „Worker“) läuft `nexusd join --panel <https-url> --token <token>`. Das ist ein lokales Kommando, **keine** signierte Operation. nexusd erzeugt lokal ein Ed25519-Schlüsselpaar (Identität) und ein WireGuard-Paar; private Schlüssel verlassen den Node nie.
+3. nexusd ruft `POST /api/v1/nodes/register` (TLS zur Control Plane, ohne Bearer) mit Token, öffentlichem Ed25519-Schlüssel, öffentlichem WireGuard-Schlüssel, optional Endpoint und Host-Infos.
+4. Die Control Plane verbraucht das Token atomar (einmalig, nicht abgelaufen), legt den Node an (Status `joining`), **fügt den öffentlichen Ed25519-Schlüssel des Nodes zur Liste vertrauter Node-Identitäten hinzu**, vergibt eine WireGuard-Adresse und antwortet mit WireGuard-Konfiguration, dem öffentlichen Control-Plane-Schlüssel und der Adresse, auf der nexusd lauschen soll.
+5. nexusd konfiguriert WireGuard, trägt den Control-Plane-Schlüssel in `trusted_keys` ein (einziger Moment, in dem Vertrauen über TLS statt über Signatur entsteht) und startet den Listener auf der WireGuard-Adresse.
+6. Die Control Plane ruft `node.info` über WireGuard auf, vergleicht `publicKey` mit dem registrierten Schlüssel (Pinning; Abweichung: Node bleibt `joining`, Ereignis `node.offline` mit `reason: key_mismatch`), setzt den Node auf `online` und löst `node.joined` aus. Danach pollt die Control Plane `host.health` regelmäßig; keine Antwort über 3 Intervalle → `offline` und `node.offline`.
+
+`node.info` liefert die Identität des Hosts. Als einzige Operation darf sie auch ein noch nicht verbundener Worker beantworten (nur gegenüber dem Schlüssel, der beim `join` eingetragen wurde).
+
+### Zellen-Umzug
+
+`subscription.move` nutzt `snapshot.create` auf dem Quell-Node, `cell.export` (Quell-nexusd stellt den Snapshot als Datenstrom unter `GET /v1/exports/{exportId}` bereit; Header `X-Nexus-Transfer-Token`, Einmal-Token, Ablauf 1 h, nur über WireGuard), `cell.import` auf dem Ziel (zieht den Strom, prüft `sha256`, legt Zelle an), `route.set` auf dem Ziel, `route.delete`/`cell.delete` auf der Quelle. `GET /v1/exports/{exportId}` ist die einzige nicht über `POST /v1/ops` laufende Datenverbindung und die einzige Ausnahme von der Signaturpflicht (Autorisierung durch das Transfer-Token).
 
 Typen:
 
 ```text
 Cell     {name, state:"running"|"stopped"|"sleeping", isolation, limits:{cpu, memoryMB, diskGB}, createdAt}
-Route    {host, cell, port, tls:"pending"|"active"}
+Route    {host, cell, service, port, tls:"pending"|"active"}
+WorkloadStatus {service, kind:"website"|"app"|"catalog"|"database", state:"running"|"stopped"|"starting"|"failed"|"absent", health:"healthy"|"unhealthy"|"unknown", revision, startedAt, restarts}
+NodeInfo {hostname, version, channel, backend, publicKey (Ed25519, SPKI-PEM), wireguardPublicKey, mode:"standalone"|"worker", joined:bool, cpuCount, memoryTotalMB, uptimeSeconds}
 Snapshot {id, cell, label, createdAt, sizeBytes}
 ```
 

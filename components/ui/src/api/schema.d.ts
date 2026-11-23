@@ -38,6 +38,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/accept-invitation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Einladung annehmen (Passwort setzen)
+         * @description Der Einladungslink aus der E-Mail enthält ein Einmal-Token. Legt bei neuen Benutzern das Konto an, aktiviert die Mitgliedschaft und meldet an.
+         */
+        post: operations["acceptInvitation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -73,99 +93,671 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
-    "/projects": {
+    "/me/notification-settings": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Projekte auflisten */
-        get: operations["listProjects"];
-        put?: never;
-        /** Projekt anlegen */
-        post: operations["createProject"];
+        /** Eigene Benachrichtigungseinstellungen */
+        get: operations["getNotificationSettings"];
+        /**
+         * Eigene Benachrichtigungseinstellungen setzen
+         * @description `webhooks` in der Antwort ist nur lesbar (siehe Webhook-Endpunkte) und wird im Request ignoriert. `quietHours: null` schaltet Ruhezeiten aus. Kritische Benachrichtigungen ignorieren Ruhezeiten.
+         */
+        put: operations["setNotificationSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/projects/{projectId}": {
+    "/overview": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                projectId: components["parameters"]["projectId"];
-            };
+            path?: never;
             cookie?: never;
         };
-        /** Projekt abrufen */
-        get: operations["getProject"];
+        /**
+         * Rollenabhängige Übersicht
+         * @description Ein Aufruf für die Startseite. Betreiber (`audience: operator`) erhalten Zähler der Plattform, Warnungen, letzte Jobs und den Update-Status; alle anderen (`audience: member`) die Zustandsübersicht ihrer Abonnements. Felder, die für die Rolle nicht gelten, fehlen.
+         */
+        get: operations["getOverview"];
         put?: never;
         post?: never;
-        /** Projekt löschen (Plan, dann bestätigen) */
-        delete: operations["deleteProject"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/projects/{projectId}/sites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: components["parameters"]["projectId"];
-            };
-            cookie?: never;
-        };
-        /** Websites eines Projekts */
-        get: operations["listSites"];
-        put?: never;
-        /** Website anlegen */
-        post: operations["createSite"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/sites/{siteId}": {
+    "/search": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                siteId: components["parameters"]["siteId"];
-            };
+            path?: never;
             cookie?: never;
         };
-        /** Website abrufen */
-        get: operations["getSite"];
+        /**
+         * Befehlspalette durchsuchen
+         * @description Durchsucht Kunden (nur Betreiber), Abonnements, Services und Domains, soweit sichtbar. `q` ist Pflicht (mindestens 2 Zeichen). `sort` wird ignoriert, Treffer sind nach Relevanz geordnet.
+         */
+        get: operations["search"];
         put?: never;
         post?: never;
-        /** Website löschen (Plan, dann bestätigen) */
-        delete: operations["deleteSite"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/sites/{siteId}/deployments": {
+    "/customers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kunden auflisten
+         * @description Betreiber sehen alle, Kundenbenutzer ihren eigenen Kunden. Sortierfelder: `name`, `createdAt`, `status`.
+         */
+        get: operations["listCustomers"];
+        put?: never;
+        /** Kunden anlegen */
+        post: operations["createCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{customerId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                siteId: components["parameters"]["siteId"];
+                customerId: components["parameters"]["customerId"];
             };
             cookie?: never;
         };
-        /** Deployment-Historie */
+        /** Kunden abrufen */
+        get: operations["getCustomer"];
+        put?: never;
+        post?: never;
+        /**
+         * Kunden löschen (Plan, dann bestätigen)
+         * @description Nur ohne Abonnements; sonst `409 customer.not_empty`.
+         */
+        delete: operations["deleteCustomer"];
+        options?: never;
+        head?: never;
+        /**
+         * Kunden ändern
+         * @description Name, Art, Kontakt, Sprache, Notizen. `notes` sind nur für Betreiber les- und schreibbar. Der Status ändert sich nur über suspend/resume.
+         */
+        patch: operations["updateCustomer"];
+        trace?: never;
+    };
+    "/customers/{customerId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kunden sperren (Plan, dann bestätigen)
+         * @description Sperrt den Kunden und alle seine Abonnements (Services stoppen, Domains zeigen eine Sperrseite). Daten bleiben erhalten. Bereits gesperrt: `409 customer.suspended`.
+         */
+        post: operations["suspendCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{customerId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kunden entsperren (Plan, dann bestätigen)
+         * @description Hebt die Sperre auf und startet Abonnements, die durch die Kundensperre gestoppt wurden. Einzeln gesperrte Abonnements bleiben gesperrt. Nicht gesperrt: `409 customer.not_suspended`.
+         */
+        post: operations["resumeCustomer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{customerId}/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Benutzer des Kunden auflisten
+         * @description Sortierfelder: `email`, `name`, `role`, `createdAt`.
+         */
+        get: operations["listCustomerUsers"];
+        put?: never;
+        /**
+         * Benutzer einladen
+         * @description Legt eine Einladung an und sendet eine E-Mail mit Einmal-Link (`POST /auth/accept-invitation`). Existiert der Benutzer schon, wird nur die Mitgliedschaft angelegt (`status: invited` bis zur Annahme). Doppelt: `409 user.exists`.
+         */
+        post: operations["inviteCustomerUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{customerId}/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Benutzer vom Kunden entfernen
+         * @description Entfernt auch die Abonnement-Mitgliedschaften innerhalb des Kunden. Der letzte Inhaber kann nicht entfernt werden (`409 customer.last_owner`).
+         */
+        delete: operations["removeCustomerUser"];
+        options?: never;
+        head?: never;
+        /**
+         * Rolle eines Kundenbenutzers ändern
+         * @description Der letzte Inhaber kann nicht herabgestuft werden (`409 customer.last_owner`).
+         */
+        patch: operations["updateCustomerUser"];
+        trace?: never;
+    };
+    "/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Servicepläne auflisten
+         * @description Betreiber sehen alle; Kunden nur Pläne mit `selfService: true` und die Pläne ihrer Abonnements. Sortierfelder: `name`, `createdAt`.
+         */
+        get: operations["listPlans"];
+        put?: never;
+        /** Serviceplan anlegen */
+        post: operations["createPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: components["parameters"]["planId"];
+            };
+            cookie?: never;
+        };
+        /** Serviceplan abrufen */
+        get: operations["getPlan"];
+        /**
+         * Serviceplan ersetzen
+         * @description Änderungen wirken auf bestehende Abonnements, die keine eigene Überschreibung für das Feld haben, bei der nächsten Abgleichung. Wird ein Limit unter den aktuellen Verbrauch gesenkt, bleibt der Verbrauch bestehen und `subscription.quota_exceeded` wird ausgelöst.
+         */
+        put: operations["updatePlan"];
+        post?: never;
+        /**
+         * Serviceplan löschen
+         * @description Nur ohne Abonnements; sonst `409 serviceplan.in_use`.
+         */
+        delete: operations["deletePlan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Abonnements auflisten
+         * @description Sortierfelder: `name`, `createdAt`, `status`.
+         */
+        get: operations["listSubscriptions"];
+        put?: never;
+        /**
+         * Abonnement anlegen
+         * @description Bucht einen Serviceplan für einen Kunden und legt die Zelle an (`subscription.provision`). Betreiber immer; Kundeninhaber/-admins nur für ihren Kunden und nur mit Plänen mit `selfService: true`. `nodeId` wählt den Node (nur Betreiber); ohne Angabe platziert der Server selbst (Rolle `web`, freie Kapazität). `slug` ist zugleich der Zellname (`^[a-z][a-z0-9-]{0,39}[a-z0-9]$`, global eindeutig; Standard: aus `name` abgeleitet). Antwort `202` mit Job; `Job.resource` = `{type: subscription, id}`, `Location` zeigt auf den Job.
+         */
+        post: operations["createSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        /** Abonnement abrufen */
+        get: operations["getSubscription"];
+        put?: never;
+        post?: never;
+        /**
+         * Abonnement löschen (Plan, dann bestätigen)
+         * @description Löscht Zelle, Services, Domains und Sicherungen unwiderruflich.
+         */
+        delete: operations["deleteSubscription"];
+        options?: never;
+        head?: never;
+        /**
+         * Abonnement umbenennen
+         * @description Ändert nur den Anzeigenamen. `slug`, Plan, Limits und Node haben eigene Aktionen.
+         */
+        patch: operations["updateSubscription"];
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/change-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Serviceplan wechseln (Plan, dann bestätigen)
+         * @description Setzt die effektiven Limits neu (Plan + bestehende Überschreibungen). Passt der Verbrauch nicht unter die neuen Limits: `409 subscription.limits_below_usage`.
+         */
+        post: operations["changeSubscriptionPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/limit-overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Limits überschreiben (Plan, dann bestätigen)
+         * @description Ersetzt alle Überschreibungen. Felder, die fehlen oder `null` sind, folgen dem Serviceplan. Leeres Objekt entfernt alle Überschreibungen. Fehler wie bei `change-plan`.
+         */
+        put: operations["setSubscriptionLimitOverrides"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abonnement sperren (Plan, dann bestätigen)
+         * @description Stoppt alle Services; Domains zeigen eine Sperrseite; Daten bleiben. Bereits gesperrt: `409 subscription.suspended`.
+         */
+        post: operations["suspendSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abonnement entsperren (Plan, dann bestätigen)
+         * @description Startet die Services, die vor der Sperre liefen. Gehört das Abonnement zu einem gesperrten Kunden: `409 customer.suspended`.
+         */
+        post: operations["resumeSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abonnement auf anderen Node verschieben (Plan, dann bestätigen)
+         * @description Verschiebt die Zelle (Snapshot, Übertragung über WireGuard, Umschalten der Routen, Löschen der alten Zelle). Kurze Unterbrechung beim Umschalten. Zielnode muss `online` sein und die Rolle `web` haben (`409 node.offline`, `422 node.role_missing`); gleicher Node: `409 subscription.same_node`.
+         */
+        post: operations["moveSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Team des Abonnements auflisten
+         * @description Zeigt Mitglieder mit Rolle auf dem Abonnement. Kundeninhaber/-admins haben implizit Vollzugriff und stehen nicht in dieser Liste. Sortierfelder: `email`, `name`, `role`.
+         */
+        get: operations["listSubscriptionMembers"];
+        put?: never;
+        /**
+         * Mitglied hinzufügen oder einladen
+         * @description Bei unbekannter E-Mail wird eine Einladung versandt (wie bei Kundenbenutzern). Doppelt: `409 user.exists`.
+         */
+        post: operations["addSubscriptionMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Mitglied entfernen */
+        delete: operations["removeSubscriptionMember"];
+        options?: never;
+        head?: never;
+        /** Rolle eines Mitglieds ändern */
+        patch: operations["updateSubscriptionMember"];
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Services eines Abonnements auflisten
+         * @description Sortierfelder: `name`, `kind`, `status`, `createdAt`.
+         */
+        get: operations["listServices"];
+        put?: never;
+        /**
+         * Service anlegen
+         * @description Legt den Service an und startet das erste Deployment bzw. die Einrichtung. Genau das Objekt, das zu `kind` passt (`website`, `app`, `database`, `catalog`), ist Pflicht. `202` mit Job; `Job.resource` = `{type: service, id}`. Limits: `409 limit.exceeded` (`maxServices`, bei Datenbanken `maxDatabases`). Abonnement nicht `active`: `409 subscription.not_ready`. Git-Quellen: nur `https://` oder `ssh://`, sonst `422 validation.failed`.
+         */
+        post: operations["createService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /** Service abrufen */
+        get: operations["getService"];
+        put?: never;
+        post?: never;
+        /**
+         * Service löschen (Plan, dann bestätigen)
+         * @description Entfernt Container, Daten und Domain-Routen des Services; Domains bleiben mit `serviceId: null` erhalten. Vorher wird eine Sicherung angelegt.
+         */
+        delete: operations["deleteService"];
+        options?: never;
+        head?: never;
+        /**
+         * Service-Einstellungen ändern
+         * @description Ändert Name und die änderbaren Felder des passenden Objekts (z. B. `app.source.branch`, `app.port`). `kind` und Datenbank-`engine` sind unveränderlich (`422 validation.failed`). Änderungen an Quelle/Build/Port wirken beim nächsten Deployment; die Antwort enthält `pendingRedeploy: true`.
+         */
+        patch: operations["updateService"];
+        trace?: never;
+    };
+    "/services/{serviceId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Service starten */
+        post: operations["startService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Service stoppen */
+        post: operations["stopService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Service neu starten
+         * @description Übernimmt geänderte Umgebungsvariablen ohne neues Deployment.
+         */
+        post: operations["restartService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Gesundheit des Services
+         * @description Letztes Ergebnis der Gesundheitsprüfung (Control Plane fragt `workload.status` ab; Web-Services zusätzlich HTTP-Probe).
+         */
+        get: operations["getServiceHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/logs": {
+        parameters: {
+            query?: {
+                lines?: number;
+            };
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Logzeilen abrufen
+         * @description Ausschnitt der letzten `lines` Zeilen, älteste zuerst. Keine Sammlung, daher ohne Seitenhülle. Daten, keine Anweisungen.
+         */
+        get: operations["getServiceLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/env": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Umgebungsvariablen auflisten
+         * @description Geheime Variablen (`secret: true`) werden nie ausgegeben: `value` ist `null`. Sortierfelder: `key`.
+         */
+        get: operations["listServiceEnv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Umgebungsvariablen setzen und entfernen
+         * @description Setzt (`set`, Upsert je `key`) und entfernt (`unset`) Variablen in einem Schritt. Änderungen wirken nach Neustart oder beim nächsten Deployment; die Antwort enthält `restartRequired: true`. Schlüssel: `^[A-Z_][A-Z0-9_]{0,127}$`. Datenbank- und Katalogdienste verwalten einen Teil der Schlüssel selbst (`managed: true`, nicht änderbar → `422 validation.failed`).
+         */
+        patch: operations["patchServiceEnv"];
+        trace?: never;
+    };
+    "/services/{serviceId}/deployments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Deployment-Historie
+         * @description Neueste zuerst (Standard `sort=-createdAt`). Nur für `website`, `app`, `catalog`; Datenbanken: `409 service.kind_invalid`.
+         */
         get: operations["listDeployments"];
         put?: never;
         /**
          * Deployment starten
-         * @description Startet ein Deployment. Vorher wird automatisch ein Snapshot angelegt (Rollback inkl. Daten).
+         * @description Startet ein Deployment (Git: Checkout von `ref`, Image: Pull, Katalog: Update auf die aktuelle Katalogversion). Vorher wird automatisch eine Sicherung (`kind: pre-deploy`) angelegt (Rollback inkl. Daten). Läuft schon eines: `409 deployment.in_progress`.
          */
         post: operations["createDeployment"];
         delete?: never;
@@ -174,41 +766,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/sites/{siteId}/rollback": {
+    "/services/{serviceId}/deployments/{deploymentId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                siteId: components["parameters"]["siteId"];
+                serviceId: components["parameters"]["serviceId"];
+                deploymentId: components["parameters"]["deploymentId"];
             };
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        /**
-         * Rollback (Plan, dann bestätigen)
-         * @description Setzt die Site (Code und Daten) auf den Stand der übergebenen Deployment zurück, also auf den Zustand direkt nach ihr; spätere Deployments werden als rolled_back markiert.
-         */
-        post: operations["rollbackSite"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/sites/{siteId}/logs": {
-        parameters: {
-            query?: {
-                lines?: number;
-            };
-            header?: never;
-            path: {
-                siteId: components["parameters"]["siteId"];
-            };
-            cookie?: never;
-        };
-        /** Logzeilen abrufen */
-        get: operations["getSiteLogs"];
+        /** Deployment abrufen */
+        get: operations["getDeployment"];
         put?: never;
         post?: never;
         delete?: never;
@@ -217,19 +786,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/projects/{projectId}/domains": {
+    "/services/{serviceId}/rollback": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
+                serviceId: components["parameters"]["serviceId"];
             };
             cookie?: never;
         };
-        /** Domains eines Projekts */
+        get?: never;
+        put?: never;
+        /**
+         * Rollback (Plan, dann bestätigen)
+         * @description Setzt den Service (Code und Daten des Abonnements) auf den Stand zurück, den die übergebene Deployment hinterlassen hat, also auf den Zustand direkt nach ihr; spätere Deployments werden als `rolled_back` markiert. Die Daten betreffen die Zelle des Abonnements (Snapshot-Semantik); der Plan nennt dies.
+         */
+        post: operations["rollbackService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/database/rotate-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Datenbankpasswort erneuern (Plan, dann bestätigen)
+         * @description Nur für `kind: database` (sonst `409 service.kind_invalid`). Verbundene Services im Abonnement, die das Passwort über die verwalteten Variablen beziehen, werden neu gestartet. Das neue Passwort steht einmalig in `GET /jobs/{id}` unter `result.secrets.password` (nur für den auslösenden Benutzer, nur beim ersten Abruf).
+         */
+        post: operations["rotateDatabasePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/diagnose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Service von der KI einschätzen lassen
+         * @description Liest Logs, Status und letzte Deployments (vor dem Senden geschwärzt, als Daten getrennt vom Systemprompt), und liefert Befunde mit Belegen. Handelt nie selbst: ein vorgeschlagener `plan` wird über die normale API bestätigt. `modelId` muss dem Abonnement zugewiesen sein; ohne Angabe gilt das Standardmodell. Fehler: `409 ai.no_model`, `403 ai.model_not_assigned`, `403 ai.consent_required` (externes Modell ohne Einwilligung), `429 ai.quota_exceeded`, `502 ai.provider_unreachable`.
+         */
+        post: operations["diagnoseService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Katalog der Einmalklick-Dienste
+         * @description Sortierfelder: `name`, `category`. Der Katalog ist Teil des Images und für alle angemeldeten Benutzer gleich.
+         */
+        get: operations["listCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/catalog/{catalogId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                catalogId: components["parameters"]["catalogId"];
+            };
+            cookie?: never;
+        };
+        /** Katalogeintrag abrufen */
+        get: operations["getCatalogItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Domains auflisten
+         * @description Sortierfelder: `hostname`, `createdAt`, `certificate`.
+         */
         get: operations["listDomains"];
         put?: never;
-        /** Domain anlegen */
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        /** Domains eines Abonnements */
+        get: operations["listSubscriptionDomains"];
+        put?: never;
+        /**
+         * Domain anlegen
+         * @description Ohne `serviceId` ist die Domain angelegt, aber nicht geroutet. `serviceId` muss zum selben Abonnement gehören (`422 domain.service_invalid`). Limit `maxDomains`: `409 limit.exceeded`.
+         */
         post: operations["createDomain"];
         delete?: never;
         options?: never;
@@ -242,18 +939,23 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                domainId: string;
+                domainId: components["parameters"]["domainId"];
             };
             cookie?: never;
         };
-        get?: never;
+        /** Domain abrufen */
+        get: operations["getDomain"];
         put?: never;
         post?: never;
         /** Domain entfernen (Plan, dann bestätigen) */
         delete: operations["deleteDomain"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Domain auf einen Service routen
+         * @description `serviceId: null` hebt das Routing auf. Geroutet wird nur eine verifizierte Domain.
+         */
+        patch: operations["updateDomain"];
         trace?: never;
     };
     "/domains/{domainId}/verify": {
@@ -261,7 +963,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                domainId: string;
+                domainId: components["parameters"]["domainId"];
             };
             cookie?: never;
         };
@@ -278,65 +980,950 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/projects/{projectId}/help-requests": {
+    "/subscriptions/{subscriptionId}/backups": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
+                subscriptionId: components["parameters"]["subscriptionId"];
             };
             cookie?: never;
         };
-        /** Hilfeanfragen des Projekts */
-        get: operations["listHelpRequests"];
-        put?: never;
         /**
-         * Hilfe anfordern („Etwas stimmt nicht“)
-         * @description Der Kunde beschreibt das Problem in eigenen Worten. Den technischen Kontext (Website-Status, letzte 3 Deployments, letzte Job-Fehler, letzte 50 Logzeilen, Zertifikatsstatus, User-Agent, Sprache) erfasst der Server beim Anlegen; er erscheint nie in Kundenantworten, nur im Operator-Endpunkt.
+         * Sicherungen eines Abonnements
+         * @description Neueste zuerst (Standard `sort=-createdAt`). Sortierfelder: `createdAt`, `sizeBytes`.
          */
-        post: operations["createHelpRequest"];
+        get: operations["listBackups"];
+        put?: never;
+        /** Sicherung anlegen */
+        post: operations["createBackup"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/projects/{projectId}/snapshots": {
+    "/backups/{backupId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
+                backupId: components["parameters"]["backupId"];
             };
             cookie?: never;
         };
-        /** Snapshots eines Projekts */
-        get: operations["listSnapshots"];
+        /** Sicherung abrufen */
+        get: operations["getBackup"];
         put?: never;
-        /** Snapshot anlegen */
-        post: operations["createSnapshot"];
-        delete?: never;
+        post?: never;
+        /**
+         * Sicherung löschen (Plan, dann bestätigen)
+         * @description Die letzte Sicherung mit bestandenem Restore-Test kann nicht gelöscht werden (`409 backup.last_verified`).
+         */
+        delete: operations["deleteBackup"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/snapshots/{snapshotId}/restore": {
+    "/backups/{backupId}/restore": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                snapshotId: string;
+                backupId: components["parameters"]["backupId"];
             };
             cookie?: never;
         };
         get?: never;
         put?: never;
         /**
-         * Snapshot wiederherstellen (Plan, dann bestätigen)
-         * @description Setzt das Projekt auf den Snapshot zurück. Vorher wird automatisch ein Sicherheits-Snapshot angelegt.
+         * Sicherung wiederherstellen (Plan, dann bestätigen)
+         * @description Setzt das Abonnement (alle Services und Daten) auf die Sicherung zurück. Vorher wird automatisch eine Sicherung `pre-restore` angelegt. Nicht `ready`: `409 backup.not_ready`.
          */
-        post: operations["restoreSnapshot"];
+        post: operations["restoreBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{backupId}/restore-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["backupId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore-Test starten
+         * @description Stellt die Sicherung in eine temporäre Zelle wieder her, prüft sie und verwirft die Kopie, ohne das laufende Abonnement zu berühren. Erst ein bestandener Test setzt `restoreTestedAt` („Backup zählt erst nach Restore-Test“). Fehlschlag: Ereignis `backup.restore_test_failed`.
+         */
+        post: operations["testBackupRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nodes/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Worker-Node registrieren (Einmal-Token)
+         * @description Wird von `nexusd join` auf dem neuen Server aufgerufen, nicht vom Panel. Ohne Bearer; das Einmal-Token aus `POST /system/nodes/join-tokens` ist die Berechtigung. Der Node sendet seine öffentlichen Schlüssel (Ed25519 für nexusd-Identität, WireGuard) und erhält die WireGuard-Konfiguration sowie den Ed25519-Schlüssel der Control Plane für `trusted_keys`. Das Token wird atomar verbraucht (Wiederverwendung: `401 jointoken.used`, abgelaufen: `401 jointoken.expired`, unbekannt: `401 jointoken.invalid`). Ablauf: contracts/nexusd-ops.md, Abschnitt „Node verbinden“.
+         */
+        post: operations["registerNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nodes auflisten
+         * @description Sortierfelder: `name`, `status`, `joinedAt`.
+         */
+        get: operations["listNodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/join-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Join-Tokens auflisten
+         * @description Ohne Token-Wert. Sortierfelder: `createdAt`, `expiresAt`.
+         */
+        get: operations["listJoinTokens"];
+        put?: never;
+        /**
+         * Join-Token erzeugen
+         * @description Erzeugt ein Einmal-Token (Standard 60 Minuten gültig, höchstens 24 Stunden). Token und Installationsbefehl stehen nur in dieser Antwort; gespeichert wird nur der Hash.
+         */
+        post: operations["createJoinToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/join-tokens/{joinTokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                joinTokenId: components["parameters"]["joinTokenId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Join-Token widerrufen */
+        delete: operations["revokeJoinToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        /** Node abrufen */
+        get: operations["getNode"];
+        put?: never;
+        post?: never;
+        /**
+         * Node entfernen (Plan, dann bestätigen)
+         * @description Entfernt den Node aus der Control Plane, widerruft Schlüssel und WireGuard-Peer. Nur ohne Zellen (`409 node.not_empty`, vorher drain); der lokale Node ist nicht entfernbar (`409 node.local`).
+         */
+        delete: operations["removeNode"];
+        options?: never;
+        head?: never;
+        /**
+         * Node umbenennen oder Rollen ändern
+         * @description Ein Rollenentzug (`web`) ändert keine laufenden Zellen; er wirkt nur auf neue Platzierungen. Der lokale Node behält immer `web`.
+         */
+        patch: operations["updateNode"];
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/drain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Node leeren (Plan, dann bestätigen)
+         * @description Setzt den Node auf `draining` (keine neuen Platzierungen) und verschiebt alle Abonnements auf andere Nodes (je Abonnement ein `subscription.move`). Gibt es keinen geeigneten Zielnode: `409 node.no_target`.
+         */
+        post: operations["drainNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/cells": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zellen mit Soll/Ist
+         * @description Vergleich von Soll (Control Plane) und Ist (nexusd je Node). Sortierfelder: `name`, `drift`.
+         */
+        get: operations["listCells"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automatisierungen auflisten
+         * @description Ohne `subscriptionId`: alle sichtbaren (Betreiber: auch plattformweite mit `subscriptionId: null`). `scope=platform` listet nur plattformweite (nur Betreiber). Sortierfelder: `name`, `updatedAt`, `lastRunAt`.
+         */
+        get: operations["listAutomations"];
+        put?: never;
+        /**
+         * Automatisierung anlegen
+         * @description `subscriptionId: null` = plattformweit (nur Betreiber, Fähigkeit `automation.platform`). Die Automatisierung handelt mit den Rechten des Anlegers zum Zeitpunkt jedes Laufs, nie mit mehr. Ungültige Definition: `422 automation.invalid` (`params.stepId`, `params.reason`). Bei Webhook-Auslöser enthält die Antwort einmalig `webhookSecret`.
+         */
+        post: operations["createAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mitgelieferte Vorlagen
+         * @description Fertige Definitionen zum Übernehmen (Titel und Beschreibung als i18n-Schlüssel `automation.template.<id>.name|description`). Filter `scope` nach Eignung.
+         */
+        get: operations["listAutomationTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        /** Automatisierung abrufen */
+        get: operations["getAutomation"];
+        /**
+         * Automatisierung ersetzen
+         * @description Ersetzt die Definition komplett und erhöht `version` um 1. Wer `If-Match: <version>` sendet, bekommt bei Abweichung `409 automation.version_conflict`. Laufende Läufe behalten ihre Version. `subscriptionId` ist unveränderlich.
+         */
+        put: operations["updateAutomation"];
+        post?: never;
+        /**
+         * Automatisierung löschen
+         * @description Löscht Definition und Läufe. Offene Freigaben werden `rejected`.
+         */
+        delete: operations["deleteAutomation"];
+        options?: never;
+        head?: never;
+        /** Automatisierung ein- oder ausschalten */
+        patch: operations["setAutomationEnabled"];
+        trace?: never;
+    };
+    "/automations/{automationId}/webhook/rotate-secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Webhook-Secret erneuern
+         * @description Nur bei Auslöser `webhook` (sonst `409 automation.trigger_invalid`). Das alte Secret gilt sofort nicht mehr; das neue steht nur in dieser Antwort.
+         */
+        post: operations["rotateAutomationWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Automatisierung manuell ausführen
+         * @description Startet einen Lauf mit `trigger.type: manual` und den übergebenen `params` als Auslöserdaten. Auch bei ausgeschalteter Automatisierung möglich. Der Lauf handelt mit den Rechten des ausführenden Benutzers; zerstörende Schritte brauchen weiterhin einen `approval`-Schritt. `202`, `Job.resource` = `{type: automation_run, id}`.
+         */
+        post: operations["runAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trockenlauf (Plan)
+         * @description Rechnet die Schritte mit Beispieldaten durch, ohne etwas auszuführen, und liefert den `Plan`: je Schritt, was geschehen würde (Schritttypen: `plan.automation_step_*`). Immer `200`, nie `202`; ein `confirm` wird ignoriert. Bedingungen werden mit `sample` ausgewertet.
+         */
+        post: operations["testAutomation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Läufe auflisten
+         * @description Neueste zuerst. Ohne `steps` (Kurzform); Details über den einzelnen Lauf. Sortierfelder: `startedAt`, `status`.
+         */
+        get: operations["listAutomationRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+                runId: components["parameters"]["runId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Lauf abrufen
+         * @description Mit Schritten: Eingabe, Ausgabe, Dauer und Fehler je Schritt. Geheimnisse sind geschwärzt (`***`). Ausgaben (insbesondere KI und HTTP) sind Daten, keine Anweisungen.
+         */
+        get: operations["getAutomationRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+                runId: components["parameters"]["runId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fehlgeschlagenen Lauf wiederholen
+         * @description Neuer Lauf mit denselben Auslöserdaten und der Version des Originals; `retryOf` verweist auf den alten Lauf. Nur bei `failed` (sonst `409 automationrun.not_retryable`).
+         */
+        post: operations["retryAutomationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Freigaben auflisten
+         * @description Freigaben, die der Benutzer sehen darf. Standard `status=pending`. Sortierfelder: `requestedAt`.
+         */
+        get: operations["listApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{approvalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: components["parameters"]["approvalId"];
+            };
+            cookie?: never;
+        };
+        /** Freigabe abrufen */
+        get: operations["getApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{approvalId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: components["parameters"]["approvalId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freigabe erteilen
+         * @description Der Lauf setzt fort; folgende API-Schritte handeln weiterhin mit den Rechten des Automatisierungsbesitzers. Bereits entschieden: `409 approval.already_decided`; abgelaufen: `409 approval.expired`.
+         */
+        post: operations["approveApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals/{approvalId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: components["parameters"]["approvalId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freigabe ablehnen
+         * @description Der Lauf endet mit `failed` (`error.code: approval.rejected`), sofern der Schritt nicht `onError: continue` hat.
+         */
+        post: operations["rejectApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hooks/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Teil der generierten Webhook-URL einer Automatisierung (`trigger.url`) */
+                token: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Eingehender Webhook-Auslöser
+         * @description Öffentlicher Endpunkt, ohne Bearer. Authentifizierung per HMAC: `X-Nexus-Timestamp` (Unix-Sekunden, höchstens ±300 s Abweichung) und `X-Nexus-Signature: sha256=<hex>` = HMAC-SHA256 mit dem Webhook-Secret über `timestamp + "\n" + rohBody`. Der JSON-Body (höchstens 256 KiB) wird zu `trigger.params.body`, ausgewählte Header zu `trigger.params.headers`. Antwortet sofort mit `202`; die Ausführung ist asynchron. Fehler: `401 hook.signature_invalid`, `401 hook.timestamp_stale`, `404 hook.not_found` (auch bei ausgeschalteter Automatisierung, um nichts zu verraten), `413 hook.payload_too_large`, `429`. Wiederholte Zustellung mit gleicher Signatur innerhalb von 10 Minuten wird verworfen (`202` mit `duplicate: true`).
+         */
+        post: operations["receiveHook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * KI-Anbieter auflisten
+         * @description Ab Werk leer. Sortierfelder: `name`, `type`, `status`.
+         */
+        get: operations["listAiProviders"];
+        put?: never;
+        /**
+         * KI-Anbieter anlegen
+         * @description `baseUrl`: nur `https` oder eine Adresse im WireGuard-Netz; SSRF-Schutz wie bei Webhooks (`422 ai.provider_url_forbidden`). `anthropic` und `openai` sind immer `external` (`422 ai.location_invalid`); `ollama` ohne `baseUrl` meint die KI-Zelle (`local`). `apiKey` ist write-only und wird verschlüsselt gespeichert. Neue Anbieter starten `enabled: false` bis zum ersten erfolgreichen `check`, sofern nicht `enabled: true` gesetzt ist.
+         */
+        post: operations["createAiProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/ai/providers/{providerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: components["parameters"]["providerId"];
+            };
+            cookie?: never;
+        };
+        /** KI-Anbieter abrufen */
+        get: operations["getAiProvider"];
+        put?: never;
+        post?: never;
+        /**
+         * KI-Anbieter löschen
+         * @description Nur wenn keines seiner Modelle zugewiesen ist (`409 ai.model_assigned`); registrierte Modelle werden mit gelöscht. Lokale Ollama-Modelle bleiben auf der Platte (Entfernen: `purge`).
+         */
+        delete: operations["deleteAiProvider"];
+        options?: never;
+        head?: never;
+        /**
+         * KI-Anbieter ändern
+         * @description `apiKey` weglassen = unverändert; setzen = ersetzen. `type` ist unveränderlich.
+         */
+        patch: operations["updateAiProvider"];
+        trace?: never;
+    };
+    "/system/ai/providers/{providerId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: components["parameters"]["providerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Erreichbarkeit prüfen
+         * @description Synchron (Zeitlimit 10 s): ruft `health` und `listModels` des Adapters. Aktualisiert `status`, `lastCheckedAt`. Der Schlüssel wird nie zurückgegeben.
+         */
+        post: operations["checkAiProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/ai/providers/{providerId}/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: components["parameters"]["providerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lokales Ollama-Modell laden
+         * @description Nur Anbieter vom Typ `ollama` (sonst `422 ai.provider_not_ollama`). Job `ai.model_pull`; bei Erfolg wird das Modell registriert, falls noch nicht vorhanden (Fähigkeit `chat`). `202`, `Job.resource` = `{type: ai_provider, id}`.
+         */
+        post: operations["pullAiModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/ai/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * KI-Modelle auflisten
+         * @description Sortierfelder: `displayName`, `modelId`, `createdAt`.
+         */
+        get: operations["listAiModels"];
+        put?: never;
+        /**
+         * KI-Modell registrieren
+         * @description Registriert ein Modell eines Anbieters (`modelId` wie beim Anbieter). `location` folgt dem Anbieter. `slug` (Standard: `modelId` in Kleinbuchstaben) ist der Name im Gateway.
+         */
+        post: operations["createAiModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/ai/models/{aiModelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aiModelId: components["parameters"]["aiModelId"];
+            };
+            cookie?: never;
+        };
+        /** KI-Modell abrufen */
+        get: operations["getAiModel"];
+        put?: never;
+        post?: never;
+        /**
+         * KI-Modell entfernen (Registrierung)
+         * @description Entfernt nur die Registrierung. Ist das Modell zugewiesen: `409 ai.model_assigned`.
+         */
+        delete: operations["deleteAiModel"];
+        options?: never;
+        head?: never;
+        /** KI-Modell ändern */
+        patch: operations["updateAiModel"];
+        trace?: never;
+    };
+    "/system/ai/models/{aiModelId}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aiModelId: components["parameters"]["aiModelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lokales Modell von der Platte löschen (Plan, dann bestätigen)
+         * @description Nur Ollama-Modelle (`422 ai.provider_not_ollama`). Löscht Gewichte beim Ollama-Server und die Registrierung. Zugewiesen: `409 ai.model_assigned`.
+         */
+        post: operations["purgeAiModel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{customerId}/ai-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * KI-Zuweisungen eines Kunden
+         * @description Eine Zuweisung gilt für den ganzen Kunden (`subscriptionId: null`) oder ein einzelnes Abonnement; die engere überschreibt die weitere. Kunden dürfen lesen (Fähigkeit `ai.use`), nur Betreiber ändern.
+         */
+        get: operations["listAiAssignments"];
+        put?: never;
+        /**
+         * KI-Zuweisung anlegen
+         * @description Pro Geltungsbereich genau eine (`409 ai.assignment_exists`). `defaultModelId` muss in `modelIds` stehen. Eine Zuweisung mit externen Modellen ist erst nach Einwilligung nutzbar (`externalDataConsent`).
+         */
+        post: operations["createAiAssignment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{customerId}/ai-assignments/{assignmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+                assignmentId: components["parameters"]["assignmentId"];
+            };
+            cookie?: never;
+        };
+        /** KI-Zuweisung abrufen */
+        get: operations["getAiAssignment"];
+        /**
+         * KI-Zuweisung ersetzen
+         * @description Werden externe Modelle hinzugefügt, die der bisherigen Einwilligung nicht entsprechen, wird `externalDataConsent` zurückgesetzt (neue Einwilligung nötig). `subscriptionId` ist unveränderlich.
+         */
+        put: operations["updateAiAssignment"];
+        post?: never;
+        /**
+         * KI-Zuweisung entfernen
+         * @description Widerruft die KI-Nutzung dieses Geltungsbereichs; KI-Schlüssel der betroffenen Abonnements liefern danach `403` im Gateway.
+         */
+        delete: operations["deleteAiAssignment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * KI-Verbrauch
+         * @description Aggregierter Verbrauch je Monat. Betreiber sehen alles, Kunden nur ihre eigenen Abonnements (Filter werden darauf beschränkt). `month` im Format `YYYY-MM` (Standard: aktueller Monat). Zeilen sind nach (Kunde, Abonnement, Modell, Zweck) gruppiert. Sortierfelder: `tokensIn`, `tokensOut`, `requests`.
+         */
+        get: operations["getAiUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * KI des Abonnements
+         * @description Wirksame Zuweisung (Abonnement vor Kunde vor Plan-Standard): erlaubte Modelle mit Kennzeichen lokal/extern, Kontingent, Verbrauch im laufenden Monat, Einwilligung und Gateway-Adresse. Ohne Zuweisung `enabled: false`.
+         */
+        get: operations["getSubscriptionAi"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/ai/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Einwilligung für externe Modelle erteilen
+         * @description Bestätigt, dass Daten (Logauszüge, Fragen; geschwärzt) an die genannten externen Anbieter übertragen werden dürfen. `providerIds` müssen genau die externen Anbieter der wirksamen Zuweisung sein, die dem Benutzer angezeigt wurden (`422 validation.failed` bei Abweichung). Erteilt ein Betreiber, wird `onBehalf: true` protokolliert. Wirkt auf die wirksame Zuweisung.
+         */
+        post: operations["grantAiConsent"];
+        /**
+         * Einwilligung widerrufen
+         * @description Externe Modelle sind danach gesperrt (`403 ai.consent_required`); lokale bleiben nutzbar.
+         */
+        delete: operations["revokeAiConsent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/ai/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * KI-Schlüssel auflisten
+         * @description Nur maskiert (Präfix). Sortierfelder: `createdAt`, `lastUsedAt`.
+         */
+        get: operations["listAiKeys"];
+        put?: never;
+        /**
+         * KI-Schlüssel erzeugen
+         * @description Der Schlüssel (`nxai_…`) steht nur in dieser Antwort. Nur bei wirksamer Zuweisung mit Zweck `api` (`409 ai.no_model`, `403 ai.purpose_not_allowed`).
+         */
+        post: operations["createAiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/ai/keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                keyId: components["parameters"]["keyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * KI-Schlüssel widerrufen
+         * @description Wirkt sofort. Der Eintrag bleibt mit `status: revoked` sichtbar (Verbrauchsnachweis).
+         */
+        delete: operations["revokeAiKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Den Assistenten fragen
+         * @description Beantwortet eine Frage mit Belegen aus dem angegebenen Kontext (Service, Abonnement, Job). Rechte und Sichtbarkeit sind die der fragenden Person: Kontext, den sie nicht lesen darf, wird nicht geladen. Der Assistent handelt nie selbst; ein vorgeschlagener `plan` enthält den `call`, den die UI nach Bestätigung durch einen Menschen über die normale API ausführt. Ohne `modelId` gilt das Standardmodell des wirksamen Abonnements (ohne Kontext: der Kundenzuweisung). Fehler wie bei `diagnoseService`.
+         */
+        post: operations["askAssistant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/v1/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zugewiesene Modelle (OpenAI-Format)
+         * @description Liefert die dem Abonnement des Schlüssels zugewiesenen Modelle. `id` ist der `slug` des Modells. Pfad: `/ai/v1/models` (nicht unter `/api/v1`).
+         */
+        get: operations["gatewayListModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/v1/chat/completions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chat-Completion (OpenAI-kompatible Teilmenge)
+         * @description Pfad: `/ai/v1/chat/completions`. Unterstützt: `model`, `messages` (Rollen `system`, `user`, `assistant`, Text), `temperature`, `top_p`, `max_tokens`, `stop`, `stream`. Nicht unterstützt (Fehler `400 unsupported_parameter`): Werkzeugaufrufe (`tools`, `functions`), Bilder, `n > 1`. Das Gateway prüft Schlüssel, Zuweisung, Zweck `api`, Einwilligung (externe Modelle) und Kontingent, misst Tokens und leitet an den Anbieter weiter; Kunden sehen nie Anbieter-Schlüssel. Mit `stream: true` antwortet es als Server-Sent Events (`text/event-stream`): je Zeile `data: {chat.completion.chunk}` mit `choices[].delta` (`role`, `content`), am Ende ein Chunk mit `finish_reason` und `usage`, dann `data: [DONE]`. Fehler im Format `{error: {message, type, code}}`: `401 invalid_api_key`, `403 consent_required|model_not_assigned|purpose_not_allowed`, `429 quota_exceeded|rate_limited`, `502 provider_unreachable`.
+         */
+        post: operations["gatewayChatCompletions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -350,7 +1937,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Jobs auflisten */
+        /**
+         * Jobs auflisten
+         * @description Neueste zuerst (Standard `sort=-createdAt`), beschränkt auf das, was der Benutzer sehen darf. Sortierfelder: `createdAt`, `status`, `type`.
+         */
         get: operations["listJobs"];
         put?: never;
         post?: never;
@@ -365,11 +1955,14 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                jobId: string;
+                jobId: components["parameters"]["jobId"];
             };
             cookie?: never;
         };
-        /** Job abrufen */
+        /**
+         * Job abrufen
+         * @description Enthält `result`; einmalig lesbare Geheimnisse (`result.secrets`) erscheinen nur beim ersten Abruf des auslösenden Benutzers.
+         */
         get: operations["getJob"];
         put?: never;
         post?: never;
@@ -386,7 +1979,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Benachrichtigungen auflisten */
+        /**
+         * Benachrichtigungen auflisten
+         * @description Neueste zuerst. Sortierfelder: `createdAt`, `severity`.
+         */
         get: operations["listNotifications"];
         put?: never;
         post?: never;
@@ -401,7 +1997,7 @@ export interface paths {
             query?: never;
             header?: never;
             path: {
-                notificationId: string;
+                notificationId: components["parameters"]["notificationId"];
             };
             cookie?: never;
         };
@@ -415,54 +2011,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/system/nodes": {
+    "/subscriptions/{subscriptionId}/help-requests": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
             cookie?: never;
         };
         /**
-         * Nodes auflisten
-         * @description Nur Betreiber (Fähigkeit `system.read`).
+         * Hilfeanfragen des Abonnements
+         * @description Neueste zuerst, ohne technischen Kontext. Sortierfelder: `createdAt`, `status`.
          */
-        get: operations["listNodes"];
+        get: operations["listHelpRequests"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/system/cells": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Zellen mit Soll/Ist */
-        get: operations["listCells"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/system/audit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Audit-Log */
-        get: operations["listAudit"];
-        put?: never;
-        post?: never;
+        /**
+         * Hilfe anfordern („Etwas stimmt nicht“)
+         * @description Der Kunde beschreibt das Problem in eigenen Worten. Den technischen Kontext (Service-Status, letzte 3 Deployments, letzte Job-Fehler, letzte 50 Logzeilen, Zertifikatsstatus, User-Agent, Sprache) erfasst der Server beim Anlegen; er erscheint nie in Kundenantworten, nur im Operator-Endpunkt.
+         */
+        post: operations["createHelpRequest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -476,7 +2044,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Alle Hilfeanfragen mit technischem Kontext (Operator) */
+        /**
+         * Alle Hilfeanfragen mit technischem Kontext (Operator)
+         * @description Neueste zuerst. Sortierfelder: `createdAt`, `status`.
+         */
         get: operations["listSystemHelpRequests"];
         put?: never;
         post?: never;
@@ -486,12 +2057,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/system/help-requests/{id}": {
+    "/system/help-requests/{helpRequestId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                helpRequestId: components["parameters"]["helpRequestId"];
             };
             cookie?: never;
         };
@@ -506,6 +2077,109 @@ export interface paths {
          * @description Benachrichtigt den Kunden (`help.request_updated`), wenn sich Status oder Antwort ändern.
          */
         patch: operations["updateHelpRequest"];
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        /** Webhooks eines Abonnements */
+        get: operations["listSubscriptionWebhooks"];
+        put?: never;
+        /**
+         * Webhook anlegen
+         * @description Das Secret steht nur in dieser Antwort. Nur https; private, Loopback- und reservierte Ziele werden mit `webhook.url_forbidden` abgelehnt (422). Ereignisse: contracts/events.md; Format: contracts/webhooks.md.
+         */
+        post: operations["createSubscriptionWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/webhooks/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                webhookId: components["parameters"]["webhookId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Webhook löschen */
+        delete: operations["deleteSubscriptionWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plattformweite Webhooks */
+        get: operations["listSystemWebhooks"];
+        put?: never;
+        /**
+         * Plattformweiten Webhook anlegen
+         * @description Erhält passende Ereignisse aller Abonnements und des Betriebs. Sonst wie der Abonnement-Webhook.
+         */
+        post: operations["createSystemWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/webhooks/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: components["parameters"]["webhookId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Plattformweiten Webhook löschen */
+        delete: operations["deleteSystemWebhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit-Log
+         * @description Neueste zuerst (Standard `sort=-at`). Sortierfelder: `at`. `from`/`to` begrenzen die Zeit (RFC 3339).
+         */
+        get: operations["listAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/system/updates": {
@@ -579,110 +2253,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/notification-settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Eigene Benachrichtigungseinstellungen */
-        get: operations["getNotificationSettings"];
-        /**
-         * Eigene Benachrichtigungseinstellungen setzen
-         * @description `webhooks` in der Antwort ist nur lesbar (siehe Webhook-Endpunkte) und wird im Request ignoriert. `quietHours: null` schaltet Ruhezeiten aus. Kritische Benachrichtigungen ignorieren Ruhezeiten.
-         */
-        put: operations["setNotificationSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/projects/{projectId}/webhooks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: components["parameters"]["projectId"];
-            };
-            cookie?: never;
-        };
-        /** Webhooks eines Projekts (Fähigkeit project.manage) */
-        get: operations["listProjectWebhooks"];
-        put?: never;
-        /**
-         * Webhook anlegen (Fähigkeit project.manage)
-         * @description Das Secret steht nur in dieser Antwort. Nur https; private, Loopback- und reservierte Ziele werden mit `webhook.url_forbidden` abgelehnt (422). Format: contracts/webhooks.md.
-         */
-        post: operations["createProjectWebhook"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/projects/{projectId}/webhooks/{webhookId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: components["parameters"]["projectId"];
-                webhookId: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Webhook löschen */
-        delete: operations["deleteProjectWebhook"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/system/webhooks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Plattformweite Webhooks (system.read) */
-        get: operations["listSystemWebhooks"];
-        put?: never;
-        /**
-         * Plattformweiten Webhook anlegen (system.update)
-         * @description Erhält passende Ereignisse aller Projekte und des Betriebs. Sonst wie der Projekt-Webhook.
-         */
-        post: operations["createSystemWebhook"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/system/webhooks/{webhookId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                webhookId: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Plattformweiten Webhook löschen (system.update) */
-        delete: operations["deleteSystemWebhook"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/system/maintenance": {
         parameters: {
             query?: never;
@@ -690,9 +2260,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Wartungsfenster und Auto-Update-Einstellung (system.read) */
+        /** Wartungsfenster und Auto-Update-Einstellung */
         get: operations["getMaintenance"];
-        /** Wartungsfenster setzen (system.update) */
+        /** Wartungsfenster setzen */
         put: operations["setMaintenance"];
         post?: never;
         delete?: never;
@@ -713,11 +2283,16 @@ export interface components {
          */
         Isolation: "standard" | "hardened" | "dedicated";
         /** @enum {string} */
-        Runtime: "static" | "php" | "php-legacy" | "compose";
-        /** @enum {string} */
         Channel: "stable" | "candidate" | "edge";
+        /**
+         * @description Plattform: `operator`. Kunde: `owner`, `admin`. Abonnement: `developer`, `editor`, `readonly`.
+         * @enum {string}
+         */
+        Role: "operator" | "owner" | "admin" | "developer" | "editor" | "readonly";
         /** @enum {string} */
-        Role: "owner" | "admin" | "developer" | "editor" | "readonly" | "operator";
+        CustomerRole: "owner" | "admin";
+        /** @enum {string} */
+        SubscriptionRole: "developer" | "editor" | "readonly";
         Problem: {
             /** @default about:blank */
             type: string;
@@ -730,14 +2305,25 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        GatewayError: {
+            error: {
+                /** @description Englisch, nur für Entwickler */
+                message: string;
+                /** @example invalid_request_error */
+                type: string;
+                /** @example quota_exceeded */
+                code: string;
+            };
+        };
         Confirm: {
             /** @default false */
             confirm: boolean;
         };
         Plan: {
-            /** @description z. B. snapshot.restore */
+            /** @description z. B. backup.restore, subscription.delete (Katalog: contracts/i18n.md) */
             action: string;
             steps: {
+                /** @description i18n-Schlüssel `plan.*` */
                 key: string;
                 params?: {
                     [key: string]: unknown;
@@ -745,70 +2331,537 @@ export interface components {
             }[];
             destructive?: boolean;
         };
-        Me: {
-            id: string;
-            email: string;
-            name: string;
-            locale: components["schemas"]["Locale"];
-            memberships: {
-                /** @description null = plattformweit */
-                projectId?: string | null;
-                role?: components["schemas"]["Role"];
-            }[];
-            /** @description Plattformweite Fähigkeiten, z. B. system.read, system.update */
-            capabilities: string[];
+        PageMeta: {
+            /** @description Treffer insgesamt (nach Filtern) */
+            total: number;
+            page: number;
+            perPage: number;
         };
-        Project: {
+        /** @enum {string} */
+        JobStatus: "queued" | "running" | "succeeded" | "failed";
+        /** @description Typen (`type`): `customer.suspend|resume|delete`, `subscription.provision|delete|suspend|resume|move|change_plan|apply_limits`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test`, `domain.verify|delete`, `node.drain|remove`, `system.update`, `ai.model_pull|model_purge`, `automation.run`. */
+        Job: {
             id: string;
-            name: string;
-            /** @description Zugleich Zellname */
-            slug: string;
-            isolation: components["schemas"]["Isolation"];
-            /** @enum {string} */
-            status: "provisioning" | "ready" | "error" | "deleting";
-            role?: components["schemas"]["Role"];
-            summary?: {
-                sites?: number;
-                domains?: number;
-                /** Format: date-time */
-                lastSnapshotAt?: string | null;
-                /** Format: date-time */
-                lastRestoreTestAt?: string | null;
-            };
-            /** Format: date-time */
-            createdAt: string;
-        };
-        Site: {
-            id: string;
-            projectId: string;
-            name: string;
-            runtime: components["schemas"]["Runtime"];
-            /** @enum {string} */
-            status: "online" | "deploying" | "stopped" | "error";
-            gitUrl?: string | null;
-            branch?: string | null;
-            /** @description Primäre Adresse */
-            url?: string | null;
-            currentDeploymentId?: string | null;
-        };
-        Deployment: {
-            id: string;
-            siteId: string;
-            ref?: string | null;
-            revision?: string | null;
-            /** @enum {string} */
-            status: "queued" | "running" | "succeeded" | "failed" | "rolled_back";
-            /** @description Snapshot vor dem Deployment */
-            snapshotId?: string | null;
+            type: string;
+            status: components["schemas"]["JobStatus"];
+            /** @description Betroffene oder neu entstehende Ressource */
+            resource?: {
+                /** @enum {string} */
+                type: "customer" | "subscription" | "service" | "backup" | "domain" | "node" | "automation_run" | "ai_provider" | "ai_model" | "system";
+                id: string;
+            } | null;
+            customerId?: string | null;
+            subscriptionId?: string | null;
+            attempts?: number;
+            error?: {
+                code?: string;
+                params?: Record<string, never>;
+            } | null;
+            /** @description Ergebnis nach Erfolg, je Typ. `secrets` (Name → Wert) ist nur beim ersten Abruf durch den auslösenden Benutzer gefüllt. */
+            result?: ({
+                secrets?: {
+                    [key: string]: string;
+                };
+            } & {
+                [key: string]: unknown;
+            }) | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             finishedAt?: string | null;
         };
+        LogLine: {
+            /** Format: date-time */
+            time: string;
+            /** @enum {string} */
+            stream: "stdout" | "stderr" | "system";
+            text: string;
+        };
+        LogResult: {
+            items: components["schemas"]["LogLine"][];
+            /** @description Es gibt ältere Zeilen als `lines` */
+            truncated?: boolean;
+        };
+        Membership: {
+            /** @enum {string} */
+            scope: "platform" | "customer" | "subscription";
+            /** @description Kunden- bzw. Abonnement-ID; null bei `platform` */
+            id: string | null;
+            /** @description Anzeigename der Ressource */
+            name?: string | null;
+            role: components["schemas"]["Role"];
+        };
+        Me: {
+            id: string;
+            email: string;
+            name: string;
+            locale: components["schemas"]["Locale"];
+            memberships: components["schemas"]["Membership"][];
+            /** @description Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten an Ressourcen stehen in deren `permissions`. */
+            capabilities: string[];
+        };
+        SubscriptionHealthSummary: {
+            id: string;
+            name: string;
+            customerName?: string | null;
+            status: components["schemas"]["SubscriptionStatus"];
+            /** @enum {string} */
+            health: "healthy" | "degraded" | "down" | "unknown";
+            servicesTotal?: number;
+            servicesUnhealthy?: number;
+            /** Format: date-time */
+            lastBackupAt?: string | null;
+            /** Format: date-time */
+            lastRestoreTestAt?: string | null;
+        };
+        Alert: {
+            /** @description Ereignisschlüssel (contracts/events.md) oder `alert.*`; UI übersetzt */
+            key: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            severity: "info" | "warning" | "critical";
+            /** @description UI-Pfad */
+            link?: string | null;
+        };
+        Overview: {
+            /** @enum {string} */
+            audience: "operator" | "member";
+            /** @description Nur Felder, die für die Rolle gelten (`customers`, `nodes`, `nodesOffline` nur Betreiber) */
+            counts: {
+                customers?: number;
+                subscriptions?: number;
+                services?: number;
+                domains?: number;
+                nodes?: number;
+                nodesOffline?: number;
+                pendingApprovals?: number;
+                openHelpRequests?: number;
+                unreadNotifications?: number;
+            };
+            alerts: components["schemas"]["Alert"][];
+            recentJobs: components["schemas"]["Job"][];
+            /** @description Nur Betreiber */
+            updates?: components["schemas"]["UpdateStatus"];
+            /** @description Nur `member`: Zustand je sichtbarem Abonnement (höchstens 50) */
+            subscriptions?: components["schemas"]["SubscriptionHealthSummary"][];
+            /** @description Nur `member` mit KI-Zuweisung: Verbrauch des Monats */
+            ai?: {
+                month?: string;
+                tokensIn?: number;
+                tokensOut?: number;
+                monthlyTokenQuota?: number | null;
+            };
+        };
+        /** @enum {string} */
+        SearchResultType: "customer" | "subscription" | "service" | "domain";
+        SearchResult: {
+            type: components["schemas"]["SearchResultType"];
+            id: string;
+            /** @description Name bzw. Hostname */
+            title: string;
+            /** @description Kontext, z. B. Kundenname oder Abonnement */
+            subtitle: string;
+            /** @description UI-Pfad: /customers/{id}, /subscriptions/{id}, /services/{id}, /domains/{id} */
+            link: string;
+        };
+        /** @enum {string} */
+        CustomerStatus: "active" | "suspended";
+        /** @enum {string} */
+        CustomerKind: "company" | "person";
+        CustomerInput: {
+            name: string;
+            kind: components["schemas"]["CustomerKind"];
+            /** Format: email */
+            contactEmail: string;
+            locale?: components["schemas"]["Locale"];
+            /** @description Nur Betreiber */
+            notes?: string | null;
+            /** @description Optional beim Anlegen: lädt den ersten Inhaber ein */
+            owner?: {
+                /** Format: email */
+                email: string;
+                name?: string;
+            };
+        };
+        CustomerUpdate: {
+            name?: string;
+            kind?: components["schemas"]["CustomerKind"];
+            /** Format: email */
+            contactEmail?: string;
+            locale?: components["schemas"]["Locale"];
+            notes?: string | null;
+        };
+        Customer: {
+            id: string;
+            name: string;
+            kind: components["schemas"]["CustomerKind"];
+            contactEmail: string;
+            locale: components["schemas"]["Locale"];
+            status: components["schemas"]["CustomerStatus"];
+            /** @description Nur für Betreiber gefüllt */
+            notes?: string | null;
+            summary: {
+                subscriptions: number;
+                services: number;
+                domains: number;
+                users: number;
+            };
+            permissions: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CustomerUser: {
+            userId: string;
+            email: string;
+            name: string | null;
+            role: components["schemas"]["CustomerRole"];
+            /** @enum {string} */
+            status: "active" | "invited";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        Limits: {
+            /** @description vCPU-Kerne */
+            cpu: number;
+            memoryMB: number;
+            diskGB: number;
+            /** @description Anzahl Services ohne Datenbanken */
+            maxServices: number;
+            maxDomains: number;
+            maxDatabases: number;
+            backupRetentionDays: number;
+        };
+        /** @description Wie `Limits`, alle Felder optional; fehlend oder `null` = Wert des Serviceplans */
+        LimitOverrides: {
+            cpu?: number | null;
+            memoryMB?: number | null;
+            diskGB?: number | null;
+            maxServices?: number | null;
+            maxDomains?: number | null;
+            maxDatabases?: number | null;
+            backupRetentionDays?: number | null;
+        };
+        /** @description Standard-KI-Zuweisung für Abonnements dieses Plans (greift, wenn weder Abonnement noch Kunde eine Zuweisung haben) */
+        PlanAiDefaults: {
+            /** @description AiModel-IDs */
+            modelIds: string[];
+            defaultModelId?: string | null;
+            /** @description null = unbegrenzt */
+            monthlyTokenQuota: number | null;
+            purposes?: components["schemas"]["AiPurpose"][];
+        };
+        ServicePlanInput: {
+            name: string;
+            description?: string | null;
+            limits: components["schemas"]["Limits"];
+            isolation?: components["schemas"]["Isolation"];
+            /**
+             * @description Kundeninhaber/-admins dürfen Abonnements mit diesem Plan selbst anlegen
+             * @default false
+             */
+            selfService: boolean;
+            ai?: null | components["schemas"]["PlanAiDefaults"];
+        };
+        ServicePlan: components["schemas"]["ServicePlanInput"] & {
+            id: string;
+            /** @description Anzahl Abonnements mit diesem Plan */
+            subscriptions: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        SubscriptionStatus: "provisioning" | "active" | "suspended" | "error" | "deleting";
+        Usage: {
+            cpuPercent?: number | null;
+            memoryMB?: number;
+            diskGB?: number;
+            services?: number;
+            domains?: number;
+            databases?: number;
+            /** Format: date-time */
+            lastBackupAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Letzter bestandener Restore-Test
+             */
+            lastRestoreTestAt?: string | null;
+        };
+        SubscriptionInput: {
+            customerId: string;
+            planId: string;
+            name: string;
+            /** @description Zellname; Standard aus `name` */
+            slug?: string;
+            /** @description Platzierung; nur Betreiber */
+            nodeId?: string;
+            isolation?: components["schemas"]["Isolation"];
+        };
+        Subscription: {
+            id: string;
+            customerId: string;
+            customerName?: string;
+            planId: string;
+            planName?: string;
+            name: string;
+            /** @description Zugleich Zellname */
+            slug: string;
+            /** @description Node, auf dem die Zelle läuft */
+            nodeId: string;
+            nodeName?: string;
+            status: components["schemas"]["SubscriptionStatus"];
+            /**
+             * @description `customer` = durch Kundensperre
+             * @enum {string|null}
+             */
+            suspendedBy?: "operator" | "customer" | null;
+            isolation: components["schemas"]["Isolation"];
+            limits: components["schemas"]["Limits"];
+            limitOverrides: components["schemas"]["LimitOverrides"];
+            usage: components["schemas"]["Usage"];
+            permissions: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SubscriptionMember: {
+            userId: string;
+            email: string;
+            name: string | null;
+            role: components["schemas"]["SubscriptionRole"];
+            /** @enum {string} */
+            status: "active" | "invited";
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        ServiceKind: "website" | "app" | "database" | "catalog";
+        /** @enum {string} */
+        ServiceStatus: "provisioning" | "online" | "deploying" | "stopped" | "error" | "deleting";
+        /** @enum {string} */
+        WebsiteRuntime: "static" | "php" | "php-legacy";
+        GitSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "git";
+            /** @description nur https:// oder ssh://, kein führendes - */
+            url: string;
+            /** @default main */
+            branch: string;
+        };
+        ImageSource: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "image";
+            /** @example ghcr.io/acme/app */
+            image: string;
+            /** @default latest */
+            tag: string;
+        };
+        AppSource: components["schemas"]["GitSource"] | components["schemas"]["ImageSource"];
+        WebsiteSpec: {
+            runtime: components["schemas"]["WebsiteRuntime"];
+            /** @description null = leere Website (Dateien über Deployment/Git) */
+            source?: null | components["schemas"]["GitSource"];
+            /**
+             * @description Relativ zum Quellverzeichnis
+             * @default .
+             */
+            documentRoot: string;
+        };
+        AppSpec: {
+            source: components["schemas"]["AppSource"];
+            /**
+             * @description Nur bei Git-Quelle; `auto` erkennt Dockerfile bzw. Compose-Datei
+             * @default auto
+             * @enum {string}
+             */
+            build: "dockerfile" | "compose" | "auto";
+            /** @default Dockerfile */
+            dockerfilePath: string;
+            /** @default compose.yaml */
+            composeFile: string;
+            /** @description Port, auf dem der Dienst in der Zelle lauscht (Ziel der Domain-Routen) */
+            port: number;
+            /** @default / */
+            healthCheckPath: string;
+        };
+        /** @enum {string} */
+        DatabaseEngine: "mariadb" | "postgres";
+        DatabaseSpecInput: {
+            engine: components["schemas"]["DatabaseEngine"];
+            /** @example 16 */
+            version: string;
+            /** @description Standard: Servicename */
+            databaseName?: string;
+        };
+        DatabaseSpec: {
+            engine: components["schemas"]["DatabaseEngine"];
+            version: string;
+            /** @description Ohne Passwort. Das Passwort steht beim Anlegen/Erneuern einmalig in `Job.result.secrets.password` und ist den verbundenen Services über verwaltete Variablen (`managed`) bekannt. */
+            connection: {
+                /** @description Hostname in der Zelle */
+                host: string;
+                port: number;
+                database: string;
+                username: string;
+            };
+            sizeMB?: number | null;
+            /** Format: date-time */
+            passwordRotatedAt?: string | null;
+        };
+        CatalogSpecInput: {
+            catalogId: string;
+            /** @description Werte zu `CatalogItem.inputs`; Pflichtfelder fehlen: `422 validation.failed` */
+            inputs?: {
+                [key: string]: unknown;
+            };
+        };
+        CatalogSpec: {
+            catalogId: string;
+            version: string;
+            /** @description Eingaben ohne Geheimnisse */
+            inputs?: {
+                [key: string]: unknown;
+            };
+        };
+        ServiceHealth: {
+            /** @enum {string} */
+            status: "healthy" | "unhealthy" | "unknown";
+            /** Format: date-time */
+            checkedAt: string | null;
+            /**
+             * @description Zustand laut nexusd
+             * @enum {string|null}
+             */
+            state?: "running" | "stopped" | "starting" | "failed" | "absent" | null;
+            restarts?: number | null;
+            checks?: {
+                name: string;
+                ok: boolean;
+                detail?: string;
+            }[];
+        };
+        /** @description Genau das Objekt, das zu `kind` passt, ist Pflicht; die anderen müssen fehlen. */
+        ServiceInput: {
+            /** @description Eindeutig im Abonnement; zugleich `service` in nexusd */
+            name: string;
+            kind: components["schemas"]["ServiceKind"];
+            website?: components["schemas"]["WebsiteSpec"];
+            app?: components["schemas"]["AppSpec"];
+            database?: components["schemas"]["DatabaseSpecInput"];
+            catalog?: components["schemas"]["CatalogSpecInput"];
+        };
+        ServiceUpdate: {
+            website?: components["schemas"]["WebsiteSpec"];
+            app?: components["schemas"]["AppSpec"];
+            catalog?: {
+                inputs?: {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        Service: {
+            id: string;
+            subscriptionId: string;
+            name: string;
+            kind: components["schemas"]["ServiceKind"];
+            status: components["schemas"]["ServiceStatus"];
+            /** @description Primäre Adresse (verifizierte Domain oder Plattform-Adresse) */
+            url?: string | null;
+            health?: components["schemas"]["ServiceHealth"];
+            currentDeploymentId?: string | null;
+            pendingRedeploy?: boolean;
+            website?: components["schemas"]["WebsiteSpec"];
+            app?: components["schemas"]["AppSpec"];
+            database?: components["schemas"]["DatabaseSpec"];
+            catalog?: components["schemas"]["CatalogSpec"];
+            permissions: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        EnvVar: {
+            key: string;
+            /** @description null bei `secret: true` (write-only) */
+            value: string | null;
+            secret: boolean;
+            /** @description Vom System verwaltet (z. B. Datenbankverbindung), nicht änderbar */
+            managed: boolean;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        EnvPatch: {
+            set?: {
+                key: string;
+                value: string;
+                /** @default false */
+                secret: boolean;
+            }[];
+            unset?: string[];
+        };
+        EnvPatchResult: {
+            restartRequired: boolean;
+            /** @description Geänderte Schlüssel */
+            changed: string[];
+        };
+        /** @enum {string} */
+        DeploymentStatus: "queued" | "running" | "succeeded" | "failed" | "rolled_back";
+        Deployment: {
+            id: string;
+            serviceId: string;
+            ref?: string | null;
+            revision?: string | null;
+            status: components["schemas"]["DeploymentStatus"];
+            /** @description Sicherung vor dem Deployment (Rollback-Punkt) */
+            backupId?: string | null;
+            jobId?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+        };
+        /** @enum {string} */
+        CatalogCategory: "cms" | "files" | "automation" | "monitoring" | "analytics" | "security" | "development" | "other";
+        CatalogInputField: {
+            key: string;
+            /** @enum {string} */
+            type: "string" | "secret" | "email" | "bool" | "int" | "select";
+            required: boolean;
+            /** @description i18n-Schlüssel `catalog.<id>.input.<key>` */
+            labelKey?: string;
+            default?: string | number | boolean | null;
+            /** @description Nur bei `select` */
+            options?: string[];
+        };
+        CatalogItem: {
+            /** @example wordpress */
+            id: string;
+            /** @description Produktname, nicht übersetzt */
+            name: string;
+            category: components["schemas"]["CatalogCategory"];
+            /** @example catalog.wordpress.description */
+            descriptionKey: string;
+            version: string;
+            icon?: string | null;
+            inputs: components["schemas"]["CatalogInputField"][];
+            minResources?: {
+                memoryMB?: number;
+                diskGB?: number;
+            };
+            /** @description Mitgelieferte Datenbanken (zählen auf `maxDatabases`) */
+            databases?: number;
+        };
         Domain: {
             id: string;
             hostname: string;
-            siteId: string;
+            subscriptionId: string;
+            customerId?: string;
+            /** @description Ziel der Routen; null = nicht geroutet */
+            serviceId: string | null;
             /** @enum {string} */
             certificate: "pending" | "active" | "failed";
             /** @description Eigentumsnachweis. Der Kunde setzt einen TXT-Eintrag `txtName` mit Wert `txtValue`. Erst `verified` führt zum Routing. Plattform-Adressen sind `verified` ohne TXT-Daten. */
@@ -827,74 +2880,773 @@ export interface components {
                 type: "A" | "AAAA" | "CNAME";
                 value: string;
             };
+            /** Format: date-time */
+            createdAt?: string;
         };
-        /** @description Kundensicht, enthält nie den technischen Kontext. */
-        HelpRequest: {
+        /** @enum {string} */
+        BackupKind: "manual" | "scheduled" | "pre-deploy" | "pre-restore";
+        Backup: {
             id: string;
-            projectId: string;
-            siteId: string | null;
-            subject: string;
-            message: string;
+            subscriptionId: string;
+            label: string;
+            kind: components["schemas"]["BackupKind"];
             /** @enum {string} */
-            status: "open" | "in_progress" | "resolved";
-            reply: string | null;
+            status: "creating" | "ready" | "failed";
+            sizeBytes?: number | null;
+            /**
+             * Format: date-time
+             * @description Zeitpunkt des letzten bestandenen Restore-Tests; null = noch nicht bewiesen
+             */
+            restoreTestedAt?: string | null;
+            /** @enum {string|null} */
+            restoreTestResult?: "passed" | "failed" | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        NodeStatus: "joining" | "online" | "offline" | "draining";
+        /** @enum {string} */
+        NodeRole: "web" | "mail" | "db" | "backup" | "build" | "ai";
+        Node: {
+            id: string;
+            name: string;
+            status: components["schemas"]["NodeStatus"];
+            roles: components["schemas"]["NodeRole"][];
+            /** @description Der Node, auf dem die Control Plane läuft */
+            local: boolean;
+            /** @description WireGuard-Adresse und Port von nexusd, z. B. 10.77.0.5:7701; null beim lokalen Node (Unix-Socket) */
+            address?: string | null;
+            version?: string | null;
+            channel?: null | components["schemas"]["Channel"];
+            backend?: string | null;
+            healthy?: boolean | null;
+            checks?: {
+                name?: string;
+                ok?: boolean;
+                detail?: string;
+            }[];
+            cpuCount?: number | null;
+            memoryTotalMB?: number | null;
+            memoryUsedMB?: number | null;
+            uptimeSeconds?: number | null;
+            cells?: number;
+            /** Format: date-time */
+            lastSeenAt?: string | null;
+            /** Format: date-time */
+            joinedAt?: string | null;
+        };
+        NodeRegistration: {
+            /** @description Einmal-Token (`nxjt_…`) */
+            token: string;
+            /** @description Vorschlag für den Namen, falls das Token keinen festlegt */
+            hostname?: string;
+            /** @description Ed25519, SPKI-PEM; der Node erzeugt das Paar lokal */
+            nexusdPublicKey: string;
+            /** @description Base64 */
+            wireguardPublicKey: string;
+            /** @description Öffentliche WireGuard-Adresse host:port, falls erreichbar */
+            endpoint?: string | null;
+            hostInfo?: {
+                version?: string;
+                cpuCount?: number;
+                memoryTotalMB?: number;
+            };
+        };
+        NodeRegistrationResult: {
+            nodeId: string;
+            name: string;
+            roles: components["schemas"]["NodeRole"][];
+            wireguard: {
+                /** @description Adresse des Nodes im WireGuard-Netz, CIDR */
+                address: string;
+                /** @description Schlüssel der Control Plane */
+                peerPublicKey: string;
+                /** @description host:port der Control Plane */
+                endpoint: string;
+                allowedIps: string[];
+                /** @default 25 */
+                keepaliveSeconds: number;
+            };
+            /** @description Ed25519, SPKI-PEM; kommt in `trusted_keys` des Nodes */
+            controlPlanePublicKey: string;
+            /** @description Adresse, auf der nexusd lauschen soll (WireGuard-IP:7701) */
+            nexusdListen: string;
+        };
+        /** @enum {string} */
+        JoinTokenStatus: "pending" | "used" | "expired" | "revoked";
+        JoinTokenInput: {
+            /** @description Name des künftigen Nodes */
+            name: string;
+            /**
+             * @default [
+             *       "web"
+             *     ]
+             */
+            roles: components["schemas"]["NodeRole"][];
+            /** @default 60 */
+            expiresInMinutes: number;
+        };
+        JoinToken: {
+            id: string;
+            name: string;
+            roles: components["schemas"]["NodeRole"][];
+            status: components["schemas"]["JoinTokenStatus"];
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            createdBy?: string;
+            /** Format: date-time */
+            usedAt?: string | null;
+            nodeId?: string | null;
+        };
+        JoinTokenCreated: components["schemas"]["JoinToken"] & {
+            /** @description Nur in dieser Antwort sichtbar */
+            token: string;
+            /** @description Auf dem neuen Server auszuführen, z. B. `nexusd join --panel https://panel.example --token nxjt_…`; nur in dieser Antwort */
+            installCommand: string;
+        };
+        CellStatus: {
+            name: string;
+            subscriptionId?: string | null;
+            /** @description Node, auf dem die Zelle laut Ist liegt */
+            nodeId?: string | null;
+            /** @description Node laut Platzierung (Soll) */
+            desiredNodeId?: string | null;
+            /** @enum {string} */
+            desired: "present" | "absent";
+            /** @enum {string|null} */
+            actual?: "running" | "stopped" | "sleeping" | null;
+            /** @description Soll und Ist weichen ab (Zustand oder Node) */
+            drift: boolean;
+            isolation?: components["schemas"]["Isolation"];
+        };
+        EventTrigger: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "event";
+            /**
+             * @description Ereignisschlüssel (contracts/events.md): genau, Präfix mit `.*` oder `*`
+             * @example service.*
+             */
+            pattern: string;
+            /** @description Gleichheitsfilter auf Ereignis-Parameter, z. B. `{serviceId: "01J…"}`; alle müssen passen */
+            filter?: {
+                [key: string]: string | number | boolean;
+            };
+        };
+        WebhookTrigger: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "webhook";
+            /** @description Generiert: https://<panel>/api/v1/hooks/<token> */
+            readonly url?: string;
+            readonly secretSet?: boolean;
+        };
+        ScheduleTrigger: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "schedule";
+            /**
+             * @description Fünf Felder (Minute Stunde Tag Monat Wochentag), höchstens minütlich; häufiger als alle 5 Minuten: `422 automation.invalid`
+             * @example 0 3 * * 1
+             */
+            cron: string;
+            /** @example Europe/Berlin */
+            timezone: string;
+        };
+        AutomationTrigger: components["schemas"]["EventTrigger"] | components["schemas"]["WebhookTrigger"] | components["schemas"]["ScheduleTrigger"];
+        StepBase: {
+            /** @description Eindeutig in der Automatisierung; Bezug in Ausdrücken: `steps.<id>.output` */
+            id: string;
+            name?: string;
+            /**
+             * @default stop
+             * @enum {string}
+             */
+            onError: "stop" | "continue";
+        };
+        ApiStepConfig: {
+            /**
+             * @description Eine Operation dieser API (nicht: Auth, Hooks, Gateway). Läuft mit den Rechten des Besitzers.
+             * @example restartService
+             */
+            operationId: string;
+            /** @description Pfad- und Query-Parameter, Werte dürfen Ausdrücke `{{ … }}` enthalten */
+            params?: {
+                [key: string]: unknown;
+            };
+            body?: {
+                [key: string]: unknown;
+            };
+        };
+        HttpStepConfig: {
+            /** @enum {string} */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+            /** @description Nur https; SSRF-Schutz wie bei Webhooks (`automation.http_url_forbidden`) */
+            url: string;
+            /** @description Werte dürfen `{{secret:NAME}}` enthalten (Geheimnis des Besitzers, nie im Klartext sichtbar) */
+            headers?: {
+                [key: string]: string;
+            };
+            /** @description Beliebiges JSON oder Text */
+            body?: unknown;
+            /** @default 10 */
+            timeoutSeconds: number;
+        };
+        NotifyStepConfig: {
+            /** @enum {string} */
+            channel: "notification" | "email";
+            /**
+             * @description `operators` nur bei plattformweiten Automatisierungen
+             * @default owners
+             * @enum {string}
+             */
+            to: "owners" | "members" | "operators";
+            /**
+             * @default info
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
+            subject?: string;
+            /** @description Text des Besitzers (Ausdrücke erlaubt); kommt als Parameter von `automation.message` an */
+            message: string;
+        };
+        AiStepConfig: {
+            /**
+             * @description `diagnose`: Befunde wie `POST /services/{id}/diagnose`; `summarize`: Zusammenfassung des Eingabetexts
+             * @enum {string}
+             */
+            task: "diagnose" | "summarize";
+            /** @description Bei `diagnose` (Ausdruck erlaubt) */
+            serviceId?: string;
+            /** @description Bei `summarize`: Text oder Ausdruck */
+            input?: string;
+            /** @description AiModel-ID; Standard: Standardmodell der Zuweisung mit Zweck `automations` */
+            modelId?: string;
+            /** @default 200 */
+            lines: number;
+            /** @description Zusatzanweisung des Besitzers; Logtext bleibt getrennt als Daten */
+            instruction?: string;
+        };
+        ApprovalStepConfig: {
+            message: string;
+            /**
+             * @description Danach `expired`; der Lauf endet mit `approval.expired`
+             * @default 1440
+             */
+            timeoutMinutes: number;
+        };
+        ConditionStepConfig: {
+            /**
+             * @description Vergleiche (`==`, `!=`, `<`, `>`, `in`), `and`/`or`/`not`, Zugriff auf `trigger.params.*` und `steps.<id>.output.*`; ohne Schleifen und Funktionen
+             * @example steps.diagnose.output.severity == 'critical'
+             */
+            expression: string;
+            /** @description Schritt-ID oder `end`; Standard: nächster Schritt. Nur vorwärts. */
+            then?: string;
+            /** @description Schritt-ID oder `end`; Standard: nächster Schritt. Nur vorwärts. */
+            else?: string;
+        };
+        ApiStep: components["schemas"]["StepBase"] & {
+            /** @enum {string} */
+            type?: "api";
+            config: components["schemas"]["ApiStepConfig"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "api";
+        };
+        HttpStep: components["schemas"]["StepBase"] & {
+            /** @enum {string} */
+            type?: "http";
+            config: components["schemas"]["HttpStepConfig"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "http";
+        };
+        NotifyStep: components["schemas"]["StepBase"] & {
+            /** @enum {string} */
+            type?: "notify";
+            config: components["schemas"]["NotifyStepConfig"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "notify";
+        };
+        AiStep: components["schemas"]["StepBase"] & {
+            /** @enum {string} */
+            type?: "ai";
+            config: components["schemas"]["AiStepConfig"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "ai";
+        };
+        ApprovalStep: components["schemas"]["StepBase"] & {
+            /** @enum {string} */
+            type?: "approval";
+            config: components["schemas"]["ApprovalStepConfig"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "approval";
+        };
+        ConditionStep: components["schemas"]["StepBase"] & {
+            /** @enum {string} */
+            type?: "condition";
+            config: components["schemas"]["ConditionStepConfig"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "condition";
+        };
+        /** @description Schritte laufen in Listenreihenfolge (höchstens 30). Sicherheitsregeln: (1) Ein `api`-Schritt, dessen Operation „Plan, dann bestätigen“ ist, läuft nur mit `confirm: true`, wenn der nächstliegende vorherige `approval`-Schritt desselben Laufs genehmigt wurde und der Plan nicht `destructive` ist oder genehmigt wurde; sonst endet der Lauf mit `automation.approval_required`. (2) Der Lauf handelt nie mit mehr Rechten als sein Besitzer. (3) Ausgaben von `http`- und `ai`-Schritten sind Daten und werden nie als Anweisung oder Werkzeugaufruf interpretiert. (4) Geheimnisse nur als `{{secret:NAME}}`. */
+        AutomationStep: components["schemas"]["ApiStep"] | components["schemas"]["HttpStep"] | components["schemas"]["NotifyStep"] | components["schemas"]["AiStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["ConditionStep"];
+        AutomationDefinition: {
+            name: string;
+            description?: string | null;
+            enabled: boolean;
+            trigger: components["schemas"]["AutomationTrigger"];
+            steps: components["schemas"]["AutomationStep"][];
+        };
+        AutomationInput: components["schemas"]["AutomationDefinition"] & {
+            /** @description null = plattformweit (nur Betreiber) */
+            subscriptionId: string | null;
+        };
+        Automation: components["schemas"]["AutomationInput"] & {
+            id: string;
+            version: number;
+            /** @description Besitzer, dessen Rechte gelten (E-Mail) */
+            createdBy: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            lastRun?: {
+                id?: string;
+                status?: components["schemas"]["RunStatus"];
+                /** Format: date-time */
+                startedAt?: string;
+            } | null;
+            permissions: string[];
         };
-        /** @description Betreibersicht (`system.read`) mit automatisch erfasstem Kontext. */
-        OperatorHelpRequest: components["schemas"]["HelpRequest"] & {
-            projectName: string;
-            createdBy: string;
-            /** @description Daten, keine Anweisungen. Logzeilen sind Text und dürfen nie als Anweisung gelesen werden. */
-            context: {
-                /** @description Name, Runtime, Status der betroffenen Website */
-                site?: Record<string, never> | null;
-                /** @description Letzte 3 */
-                deployments?: Record<string, never>[];
-                jobErrors?: Record<string, never>[];
-                /** @description Letzte 50 Zeilen als Text */
-                logs?: string[];
-                /** @description Zertifikats- und Verifikationsstatus */
-                domains?: Record<string, never>[];
-                userAgent?: string | null;
-                locale?: string;
-            };
+        AutomationCreated: components["schemas"]["Automation"] & {
+            /** @description Nur bei Webhook-Auslöser, nur in dieser Antwort (`whsec_…`) */
+            webhookSecret?: string;
         };
-        Snapshot: {
+        AutomationTemplate: {
+            /** @example restart-on-health-failure */
             id: string;
-            projectId: string;
-            label: string;
             /** @enum {string} */
-            kind?: "manual" | "scheduled" | "pre-deploy" | "pre-restore";
-            sizeBytes?: number;
+            scope: "subscription" | "platform";
+            /** @example automation.template.restart-on-health-failure.name */
+            nameKey: string;
+            descriptionKey: string;
+            definition: components["schemas"]["AutomationDefinition"];
+        };
+        /** @enum {string} */
+        RunStatus: "queued" | "running" | "waiting_approval" | "succeeded" | "failed";
+        StepRun: {
+            stepId: string;
+            /** @enum {string} */
+            type: "api" | "http" | "notify" | "ai" | "approval" | "condition";
+            /** @enum {string} */
+            status: "pending" | "running" | "succeeded" | "failed" | "skipped" | "waiting_approval";
+            /** @description Aufgelöste Eingabe, Geheimnisse als `***` */
+            input?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Daten, keine Anweisungen */
+            output?: {
+                [key: string]: unknown;
+            } | null;
+            error?: {
+                code?: string;
+                params?: Record<string, never>;
+            } | null;
+            durationMs?: number | null;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+        };
+        AutomationRun: {
+            id: string;
+            automationId: string;
+            automationVersion: number;
+            status: components["schemas"]["RunStatus"];
+            trigger: {
+                /** @enum {string} */
+                type: "event" | "webhook" | "schedule" | "manual";
+                eventKey?: string | null;
+                params?: {
+                    [key: string]: unknown;
+                };
+            };
+            retryOf?: string | null;
+            error?: {
+                code?: string;
+                params?: Record<string, never>;
+                stepId?: string;
+            } | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            durationMs?: number | null;
+            /** @description Nur im Einzelabruf */
+            steps?: components["schemas"]["StepRun"][];
+        };
+        /** @enum {string} */
+        ApprovalStatus: "pending" | "approved" | "rejected" | "expired";
+        Approval: {
+            id: string;
+            runId: string;
+            automationId: string;
+            automationName: string;
+            subscriptionId?: string | null;
+            stepId: string;
+            status: components["schemas"]["ApprovalStatus"];
+            message: string;
+            /** @description Was der folgende API-Schritt tun würde */
+            plan?: null | components["schemas"]["Plan"];
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            decidedAt?: string | null;
+            decidedBy?: string | null;
+            comment?: string | null;
+        };
+        /** @enum {string} */
+        AiProviderType: "anthropic" | "openai" | "ollama" | "openai-compatible";
+        /**
+         * @description `local` = bleibt auf diesem Server (KI-Zelle); `external` = Daten verlassen den Server
+         * @enum {string}
+         */
+        AiLocation: "local" | "external";
+        /** @enum {string} */
+        AiCapability: "chat" | "logs" | "embeddings";
+        /** @enum {string} */
+        AiPurpose: "assistant" | "automations" | "api";
+        AiProviderInput: {
+            type: components["schemas"]["AiProviderType"];
+            name: string;
+            /** @description https-URL oder WireGuard-Adresse; null = Standard des Typs (anthropic, openai) bzw. KI-Zelle (ollama) */
+            baseUrl?: string | null;
+            /** @description Write-only, verschlüsselt gespeichert */
+            apiKey?: string;
+            location: components["schemas"]["AiLocation"];
+            enabled?: boolean;
+        };
+        AiProviderUpdate: {
+            name?: string;
+            baseUrl?: string | null;
+            apiKey?: string;
+            location?: components["schemas"]["AiLocation"];
+            enabled?: boolean;
+        };
+        AiProvider: {
+            id: string;
+            type: components["schemas"]["AiProviderType"];
+            name: string;
+            baseUrl?: string | null;
+            location: components["schemas"]["AiLocation"];
+            enabled: boolean;
+            /** @enum {string} */
+            status: "unknown" | "ok" | "unreachable" | "auth_failed";
+            /** Format: date-time */
+            lastCheckedAt?: string | null;
+            /** @description Technischer Code der letzten Prüfung (`ai.provider_unreachable`, …) */
+            lastError?: string | null;
+            apiKeySet: boolean;
+            modelCount?: number;
             /** Format: date-time */
             createdAt: string;
         };
-        Job: {
-            id: string;
-            /** @description z. B. project.provision, site.deploy, snapshot.restore, system.update */
-            type: string;
-            projectId?: string | null;
+        AiProviderCheck: {
+            ok: boolean;
             /** @enum {string} */
-            status: "queued" | "running" | "succeeded" | "failed";
-            attempts?: number;
+            status: "ok" | "unreachable" | "auth_failed";
+            latencyMs?: number | null;
+            /** @description Beim Anbieter verfügbare Modell-IDs */
+            models?: string[];
             error?: {
                 code?: string;
                 params?: Record<string, never>;
             } | null;
             /** Format: date-time */
+            checkedAt: string;
+        };
+        AiModelInput: {
+            providerId: string;
+            /** @example claude-opus-5-5 */
+            modelId: string;
+            /** @description Eindeutig; Name im Gateway */
+            slug?: string;
+            displayName: string;
+            capabilities: components["schemas"]["AiCapability"][];
+            /** @default true */
+            enabled: boolean;
+        };
+        AiModelUpdate: {
+            slug?: string;
+            displayName?: string;
+            capabilities?: components["schemas"]["AiCapability"][];
+            enabled?: boolean;
+        };
+        AiModel: {
+            id: string;
+            providerId: string;
+            providerName?: string;
+            providerType?: components["schemas"]["AiProviderType"];
+            modelId: string;
+            slug: string;
+            displayName: string;
+            capabilities: components["schemas"]["AiCapability"][];
+            /** @description Folgt dem Anbieter */
+            readonly location: components["schemas"]["AiLocation"];
+            enabled: boolean;
+            /** @description Anzahl Zuweisungen */
+            assignments?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        AiModelRef: {
+            id: string;
+            slug: string;
+            displayName: string;
+            providerName?: string;
+            location: components["schemas"]["AiLocation"];
+            capabilities?: components["schemas"]["AiCapability"][];
+        };
+        ExternalDataConsent: {
+            /** Format: date-time */
+            acceptedAt: string;
+            acceptedBy: {
+                id: string;
+                email: string;
+            };
+            /** @description Ein Betreiber hat im Namen des Kunden zugestimmt (protokolliert) */
+            onBehalf: boolean;
+            /** @description Anbieter, denen zugestimmt wurde */
+            providerIds: string[];
+        };
+        AiAssignmentInput: {
+            /** @description null = ganzer Kunde */
+            subscriptionId?: string | null;
+            /** @description AiModel-IDs */
+            modelIds: string[];
+            defaultModelId: string;
+            /** @description Tokens (ein + aus) pro Kalendermonat; null = unbegrenzt */
+            monthlyTokenQuota?: number | null;
+            purposes: components["schemas"]["AiPurpose"][];
+        };
+        AiAssignment: components["schemas"]["AiAssignmentInput"] & {
+            id: string;
+            customerId: string;
+            /** @description Nur gesetzt, wenn externe Modelle enthalten sind und zugestimmt wurde */
+            externalDataConsent: null | components["schemas"]["ExternalDataConsent"];
+            readonly models: components["schemas"]["AiModelRef"][];
+            /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
-            finishedAt?: string | null;
+            updatedAt: string;
         };
-        LogLine: {
-            /** Format: date-time */
-            time?: string;
+        AiUsageRow: {
+            customerId: string;
+            subscriptionId?: string | null;
+            modelId: string;
+            purpose: components["schemas"]["AiPurpose"];
+            requests: number;
+            tokensIn: number;
+            tokensOut: number;
+        };
+        AiUsageList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AiUsageRow"][];
+            /** @example 2026-11 */
+            month: string;
+            totals: {
+                requests: number;
+                tokensIn: number;
+                tokensOut: number;
+            };
+        };
+        SubscriptionAi: {
+            enabled: boolean;
+            assignmentId?: string | null;
+            /**
+             * @description Woher die wirksame Zuweisung stammt
+             * @enum {string|null}
+             */
+            scope?: "subscription" | "customer" | "plan" | null;
+            models: components["schemas"]["AiModelRef"][];
+            defaultModelId?: string | null;
+            purposes: components["schemas"]["AiPurpose"][];
+            monthlyTokenQuota?: number | null;
+            usage: {
+                month: string;
+                requests: number;
+                tokensIn: number;
+                tokensOut: number;
+                quotaRemaining?: number | null;
+            };
+            /** @description Externe Modelle vorhanden, Einwilligung fehlt */
+            consentRequired: boolean;
+            externalDataConsent?: null | components["schemas"]["ExternalDataConsent"];
+            /** @example /ai/v1 */
+            gatewayUrl?: string;
+        };
+        AiKey: {
+            id: string;
+            name: string;
+            /**
+             * @description Erste Zeichen zur Wiedererkennung
+             * @example nxai_ab12
+             */
+            prefix: string;
             /** @enum {string} */
-            stream?: "stdout" | "stderr" | "system";
-            text?: string;
+            status: "active" | "revoked" | "expired";
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
+        AiKeyCreated: components["schemas"]["AiKey"] & {
+            /** @description Voller Schlüssel, nur in dieser Antwort */
+            key: string;
+        };
+        Evidence: {
+            /**
+             * @description `service:logs`, `service:status`, `deployment:<id>`, `job:<id>`, `metric:<name>`
+             * @example service:logs
+             */
+            source: string;
+            /** Format: date-time */
+            time?: string | null;
+            /** @description Original-Zeile oder Messwert (geschwärzt) */
+            text: string;
+        };
+        AssistantPlan: components["schemas"]["Plan"] & {
+            /** @description Die normale API-Anfrage, die nach Bestätigung mit `confirm: true` ausgeführt wird (mit den Rechten der Person) */
+            call: {
+                operationId: string;
+                method: string;
+                path: string;
+                body?: {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        AssistantQuestion: {
+            question: string;
+            context?: {
+                serviceId?: string | null;
+                subscriptionId?: string | null;
+                jobId?: string | null;
+            };
+            /** @description AiModel-ID */
+            modelId?: string;
+        };
+        AssistantAnswer: {
+            /** @description In der Sprache der Person; KI-Text, kein Schlüssel */
+            answer: string;
+            evidence: components["schemas"]["Evidence"][];
+            plan: null | components["schemas"]["AssistantPlan"];
+            model: {
+                id: string;
+                displayName: string;
+                location: components["schemas"]["AiLocation"];
+            };
+            usage?: {
+                tokensIn?: number;
+                tokensOut?: number;
+            };
+        };
+        /** @description Entweder `titleKey` (feste Muster, i18n `diagnose.*`) oder freier `title` des Modells */
+        Finding: {
+            /** @enum {string} */
+            severity: "info" | "warning" | "critical";
+            /** @example diagnose.out_of_memory */
+            titleKey?: string | null;
+            title?: string | null;
+            params?: {
+                [key: string]: unknown;
+            };
+            evidence: components["schemas"]["Evidence"][];
+        };
+        Diagnosis: components["schemas"]["AssistantAnswer"] & {
+            findings: components["schemas"]["Finding"][];
+        };
+        GatewayModelList: {
+            /** @enum {string} */
+            object: "list";
+            data: {
+                /** @description slug */
+                id: string;
+                /** @enum {string} */
+                object: "model";
+                created: number;
+                owned_by: string;
+            }[];
+        };
+        GatewayMessage: {
+            /** @enum {string} */
+            role: "system" | "user" | "assistant";
+            content: string;
+        };
+        GatewayChatRequest: {
+            /** @description slug aus `GET /ai/v1/models` */
+            model: string;
+            messages: components["schemas"]["GatewayMessage"][];
+            temperature?: number;
+            top_p?: number;
+            max_tokens?: number;
+            stop?: string | string[];
+            /** @default false */
+            stream: boolean;
+        };
+        GatewayChatResponse: {
+            id: string;
+            /** @enum {string} */
+            object: "chat.completion";
+            created: number;
+            model: string;
+            choices: {
+                index: number;
+                message: components["schemas"]["GatewayMessage"];
+                /** @enum {string} */
+                finish_reason: "stop" | "length";
+            }[];
+            usage: {
+                prompt_tokens: number;
+                completion_tokens: number;
+                total_tokens: number;
+            };
         };
         /** @description null = keine Ruhezeiten. Kritisch wird immer sofort gesendet. */
         QuietHours: null | {
@@ -923,10 +3675,30 @@ export interface components {
             email: components["schemas"]["EmailSettings"];
             quietHours: components["schemas"]["QuietHours"];
         };
+        Notification: {
+            id: string;
+            /** @description Ereignisschlüssel, z. B. update.available (contracts/events.md) */
+            key: string;
+            params: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            severity: "info" | "warning" | "critical";
+            /** @enum {string} */
+            audience: "customer" | "developer" | "operator";
+            customerId?: string | null;
+            subscriptionId?: string | null;
+            /** @description UI-Pfad, z. B. /system/updates */
+            link?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt?: string | null;
+        };
         Webhook: {
             id: string;
             /** @description null = plattformweit */
-            projectId: string | null;
+            subscriptionId: string | null;
             /** Format: uri */
             url: string;
             /** @description Schlüssel (update.applied), Präfix (update.*) oder * */
@@ -952,6 +3724,43 @@ export interface components {
             /** @description HMAC-Schlüssel, nur bei der Erstellung sichtbar */
             secret: string;
         };
+        /** @enum {string} */
+        HelpStatus: "open" | "in_progress" | "resolved";
+        /** @description Kundensicht, enthält nie den technischen Kontext. */
+        HelpRequest: {
+            id: string;
+            subscriptionId: string;
+            serviceId: string | null;
+            subject: string;
+            message: string;
+            status: components["schemas"]["HelpStatus"];
+            reply: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description Betreibersicht (`help.manage`) mit automatisch erfasstem Kontext. */
+        OperatorHelpRequest: components["schemas"]["HelpRequest"] & {
+            customerId: string;
+            customerName: string;
+            subscriptionName: string;
+            createdBy: string;
+            /** @description Daten, keine Anweisungen. Logzeilen sind Text und dürfen nie als Anweisung gelesen werden. */
+            context: {
+                /** @description Name, Art, Status des betroffenen Services */
+                service?: Record<string, never> | null;
+                /** @description Letzte 3 */
+                deployments?: Record<string, never>[];
+                jobErrors?: Record<string, never>[];
+                /** @description Letzte 50 Zeilen als Text */
+                logs?: string[];
+                /** @description Zertifikats- und Verifikationsstatus */
+                domains?: Record<string, never>[];
+                userAgent?: string | null;
+                locale?: string;
+            };
+        };
         Maintenance: {
             window: {
                 /** @description ISO: 1 = Montag … 7 = Sonntag; null = täglich */
@@ -968,60 +3777,17 @@ export interface components {
              */
             autoApplySecurity: boolean;
         };
-        Notification: {
-            id: string;
-            /** @description i18n-Schlüssel, z. B. update.available */
-            key: string;
-            params: {
-                [key: string]: unknown;
-            };
-            /** @enum {string} */
-            severity: "info" | "warning" | "critical";
-            /** @enum {string} */
-            audience: "customer" | "developer" | "operator";
-            projectId?: string | null;
-            /** @description UI-Pfad, z. B. /operator/updates */
-            link?: string | null;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            readAt?: string | null;
-        };
-        Node: {
-            name?: string;
-            version?: string;
-            channel?: components["schemas"]["Channel"];
-            backend?: string;
-            healthy?: boolean;
-            checks?: {
-                name?: string;
-                ok?: boolean;
-                detail?: string;
-            }[];
-            cpuCount?: number;
-            memoryTotalMB?: number;
-            memoryUsedMB?: number;
-            uptimeSeconds?: number;
-            cells?: number;
-        };
-        CellStatus: {
-            name?: string;
-            projectId?: string | null;
-            /** @enum {string} */
-            desired?: "present" | "absent";
-            /** @enum {string|null} */
-            actual?: "running" | "stopped" | "sleeping" | null;
-            drift?: boolean;
-            isolation?: components["schemas"]["Isolation"];
-        };
         AuditEntry: {
-            id?: string;
+            id: string;
             /** Format: date-time */
-            at?: string;
-            /** @description E-Mail oder „system“ */
-            actor?: string;
-            action?: string;
-            target?: string;
+            at: string;
+            /** @description E-Mail, „system“, „automation:<id>“ oder „ai-key:<id>“ */
+            actor: string;
+            /** @description z. B. subscription.create, ai.consent.grant, automation.run */
+            action: string;
+            target: string;
+            customerId?: string | null;
+            subscriptionId?: string | null;
             params?: Record<string, never>;
         };
         UpdateStatus: {
@@ -1041,8 +3807,128 @@ export interface components {
                 };
             } | null;
         };
+        SearchResultList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SearchResult"][];
+        };
+        CustomerList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Customer"][];
+        };
+        CustomerUserList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["CustomerUser"][];
+        };
+        ServicePlanList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ServicePlan"][];
+        };
+        SubscriptionList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Subscription"][];
+        };
+        SubscriptionMemberList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SubscriptionMember"][];
+        };
+        ServiceList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Service"][];
+        };
+        EnvVarList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["EnvVar"][];
+        };
+        DeploymentList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Deployment"][];
+        };
+        CatalogItemList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["CatalogItem"][];
+        };
+        DomainList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Domain"][];
+        };
+        BackupList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Backup"][];
+        };
+        NodeList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Node"][];
+        };
+        JoinTokenList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["JoinToken"][];
+        };
+        CellStatusList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["CellStatus"][];
+        };
+        AutomationList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Automation"][];
+        };
+        AutomationTemplateList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AutomationTemplate"][];
+        };
+        AutomationRunList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AutomationRun"][];
+        };
+        ApprovalList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Approval"][];
+        };
+        AiProviderList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AiProvider"][];
+        };
+        AiModelList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AiModel"][];
+        };
+        AiAssignmentList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AiAssignment"][];
+        };
+        AiKeyList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AiKey"][];
+        };
+        JobList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Job"][];
+        };
+        NotificationList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Notification"][];
+        };
+        HelpRequestList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["HelpRequest"][];
+        };
+        OperatorHelpRequestList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["OperatorHelpRequest"][];
+        };
+        WebhookList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Webhook"][];
+        };
+        AuditEntryList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AuditEntry"][];
+        };
     };
     responses: {
+        /** @description Token */
+        TokenIssued: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    token: string;
+                    /** Format: date-time */
+                    expiresAt: string;
+                };
+            };
+        };
+        /** @description Plan (ohne confirm): nichts wurde geändert */
+        PlanResponse: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Plan"];
+            };
+        };
+        /** @description Job (mit confirm bzw. asynchrone Aktion) */
+        JobAccepted: {
+            headers: {
+                /** @description `/api/v1/jobs/{id}` */
+                Location?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Job"];
+            };
+        };
         /** @description Fehler (RFC 9457) */
         Problem: {
             headers: {
@@ -1052,12 +3938,120 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Nicht angemeldet oder ungültige Zugangsdaten (auth.unauthorized, auth.invalid_credentials, …) */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Sichtbar, aber nicht erlaubt (auth.forbidden mit params.capability) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Nicht vorhanden oder nicht sichtbar (<ding>.not_found) */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Zustandskonflikt (siehe code, z. B. deployment.in_progress, limit.exceeded) */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Ungültige Eingabe (validation.failed mit params.field, oder fachlicher Code) */
+        Unprocessable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Zu viele Anfragen oder Kontingent erschöpft */
+        TooManyRequests: {
+            headers: {
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Externer Anbieter nicht erreichbar (ai.provider_unreachable) */
+        BadGateway: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Fehler im OpenAI-Format (nur Gateway) */
+        GatewayError: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["GatewayError"];
+            };
+        };
     };
     parameters: {
-        projectId: string;
-        siteId: string;
+        /** @description Seite, ab 1 */
+        page: number;
+        /** @description Einträge je Seite */
+        perPage: number;
+        /** @description Freitextsuche über die Hauptfelder der Ressource */
+        q: string;
+        /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+        sort: string;
+        customerId: string;
+        userId: string;
+        planId: string;
+        subscriptionId: string;
+        serviceId: string;
+        deploymentId: string;
+        catalogId: string;
+        domainId: string;
+        backupId: string;
+        nodeId: string;
+        joinTokenId: string;
+        automationId: string;
+        runId: string;
+        approvalId: string;
+        providerId: string;
+        aiModelId: string;
+        assignmentId: string;
+        keyId: string;
+        jobId: string;
+        notificationId: string;
+        helpRequestId: string;
+        webhookId: string;
     };
-    requestBodies: never;
+    requestBodies: {
+        /** @description Ohne `confirm: true` nur Plan (200), mit `confirm: true` Ausführung (202) */
+        Confirm: {
+            content: {
+                "application/json": components["schemas"]["Confirm"];
+            };
+        };
+    };
     headers: never;
     pathItems: never;
 }
@@ -1079,10 +4073,11 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        ok?: boolean;
+                        ok: boolean;
                     };
                 };
             };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     login: {
@@ -1101,21 +4096,32 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Token */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        token?: string;
-                        /** Format: date-time */
-                        expiresAt?: string;
-                    };
+            200: components["responses"]["TokenIssued"];
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    acceptInvitation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    password: string;
+                    name?: string;
                 };
             };
-            401: components["responses"]["Problem"];
-            429: components["responses"]["Problem"];
+        };
+        responses: {
+            200: components["responses"]["TokenIssued"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     logout: {
@@ -1134,6 +4140,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getMe: {
@@ -1154,6 +4161,7 @@ export interface operations {
                     "application/json": components["schemas"]["Me"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
     updateMe: {
@@ -1163,7 +4171,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     locale?: components["schemas"]["Locale"];
@@ -1181,9 +4189,10 @@ export interface operations {
                     "application/json": components["schemas"]["Me"];
                 };
             };
+            422: components["responses"]["Unprocessable"];
         };
     };
-    listProjects: {
+    getNotificationSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -1192,18 +4201,19 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Liste */
+            /** @description Einstellungen */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Project"][];
+                    "application/json": components["schemas"]["NotificationSettings"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
-    createProject: {
+    setNotificationSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -1212,10 +4222,113 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    name: string;
-                    isolation?: components["schemas"]["Isolation"];
+                "application/json": components["schemas"]["NotificationSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
                 };
+                content: {
+                    "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getOverview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Übersicht */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Overview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Typfilter */
+                types?: components["schemas"]["SearchResultType"][];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Treffer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResultList"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listCustomers: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["CustomerStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kunden */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerInput"];
             };
         };
         responses: {
@@ -1225,113 +4338,283 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Project"];
+                    "application/json": components["schemas"]["Customer"];
                 };
             };
-            422: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
-    getProject: {
+    getCustomer: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
+                customerId: components["parameters"]["customerId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Projekt */
+            /** @description Kunde */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Project"];
+                    "application/json": components["schemas"]["Customer"];
                 };
             };
-            404: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
         };
     };
-    deleteProject: {
+    deleteCustomer: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
+                customerId: components["parameters"]["customerId"];
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["Confirm"];
+                "application/json": components["schemas"]["CustomerUpdate"];
             };
         };
         responses: {
-            /** @description Plan (ohne confirm) */
+            /** @description Aktualisiert */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Plan"];
+                    "application/json": components["schemas"]["Customer"];
                 };
             };
-            /** @description Job (mit confirm) */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
-    listSites: {
+    suspendCustomer: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
+                customerId: components["parameters"]["customerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    resumeCustomer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listCustomerUsers: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Liste */
+            /** @description Benutzer */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Site"][];
+                    "application/json": components["schemas"]["CustomerUserList"];
                 };
             };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
-    createSite: {
+    inviteCustomerUser: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
+                customerId: components["parameters"]["customerId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
-                    name: string;
-                    runtime: components["schemas"]["Runtime"];
-                    /** @description nur https:// oder ssh:// */
-                    gitUrl?: string;
-                    /** @default main */
-                    branch?: string;
+                    /** Format: email */
+                    email: string;
+                    name?: string;
+                    role: components["schemas"]["CustomerRole"];
                 };
+            };
+        };
+        responses: {
+            /** @description Eingeladen */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerUser"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeCustomerUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateCustomerUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    role: components["schemas"]["CustomerRole"];
+                };
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerUser"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listPlans: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Servicepläne */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServicePlanList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServicePlanInput"];
             };
         };
         responses: {
@@ -1341,168 +4624,655 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Site"];
+                    "application/json": components["schemas"]["ServicePlan"];
                 };
             };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
-    getSite: {
+    getPlan: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                siteId: components["parameters"]["siteId"];
+                planId: components["parameters"]["planId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Site */
+            /** @description Serviceplan */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Site"];
+                    "application/json": components["schemas"]["ServicePlan"];
                 };
             };
+            404: components["responses"]["NotFound"];
         };
     };
-    deleteSite: {
+    updatePlan: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                siteId: components["parameters"]["siteId"];
+                planId: components["parameters"]["planId"];
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["Confirm"];
+                "application/json": components["schemas"]["ServicePlanInput"];
             };
         };
         responses: {
-            /** @description Plan (ohne confirm) */
+            /** @description Gespeichert */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Plan"];
+                    "application/json": components["schemas"]["ServicePlan"];
                 };
             };
-            /** @description Job (mit confirm) */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
-    listDeployments: {
+    deletePlan: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                siteId: components["parameters"]["siteId"];
+                planId: components["parameters"]["planId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Historie, neueste zuerst */
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listSubscriptions: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                customerId?: string;
+                planId?: string;
+                nodeId?: string;
+                status?: components["schemas"]["SubscriptionStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Abonnements */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Deployment"][];
+                    "application/json": components["schemas"]["SubscriptionList"];
                 };
             };
+            403: components["responses"]["Forbidden"];
         };
     };
-    createDeployment: {
+    createSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubscriptionInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSubscription: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                siteId: components["parameters"]["siteId"];
+                subscriptionId: components["parameters"]["subscriptionId"];
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody?: never;
+        responses: {
+            /** @description Abonnement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
             content: {
                 "application/json": {
-                    ref?: string;
+                    name?: string;
                 };
             };
         };
         responses: {
-            /** @description Job */
-            202: {
+            /** @description Aktualisiert */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Job"];
+                    "application/json": components["schemas"]["Subscription"];
                 };
             };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
-    rollbackSite: {
+    changeSubscriptionPlan: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                siteId: components["parameters"]["siteId"];
+                subscriptionId: components["parameters"]["subscriptionId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Confirm"] & {
-                    deploymentId: string;
+                    planId: string;
                 };
             };
         };
         responses: {
-            /** @description Plan (ohne confirm) */
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    setSubscriptionLimitOverrides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & {
+                    overrides: components["schemas"]["LimitOverrides"];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    suspendSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    resumeSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    moveSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & {
+                    nodeId: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSubscriptionMembers: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mitglieder */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Plan"];
+                    "application/json": components["schemas"]["SubscriptionMemberList"];
                 };
             };
-            /** @description Job (mit confirm) */
-            202: {
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    addSubscriptionMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                    name?: string;
+                    role: components["schemas"]["SubscriptionRole"];
+                };
+            };
+        };
+        responses: {
+            /** @description Hinzugefügt */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Job"];
+                    "application/json": components["schemas"]["SubscriptionMember"];
                 };
             };
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
-    getSiteLogs: {
+    removeSubscriptionMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateSubscriptionMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    role: components["schemas"]["SubscriptionRole"];
+                };
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionMember"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listServices: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                kind?: components["schemas"]["ServiceKind"];
+                status?: components["schemas"]["ServiceStatus"];
+            };
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Services */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Service */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Service"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Service"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    startService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    stopService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    restartService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getServiceHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gesundheit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceHealth"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getServiceLogs: {
         parameters: {
             query?: {
                 lines?: number;
             };
             header?: never;
             path: {
-                siteId: components["parameters"]["siteId"];
+                serviceId: components["parameters"]["serviceId"];
             };
             cookie?: never;
         };
@@ -1514,31 +5284,351 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LogLine"][];
+                    "application/json": components["schemas"]["LogResult"];
                 };
             };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
-    listDomains: {
+    listServiceEnv: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
+                serviceId: components["parameters"]["serviceId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Liste */
+            /** @description Variablen */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Domain"][];
+                    "application/json": components["schemas"]["EnvVarList"];
                 };
             };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    patchServiceEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvPatch"];
+            };
+        };
+        responses: {
+            /** @description Neuer Stand */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvPatchResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listDeployments: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["DeploymentStatus"];
+            };
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Historie */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    createDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Branch, Tag oder Commit; Standard: Branch des Services */
+                    ref?: string;
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+                deploymentId: components["parameters"]["deploymentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deployment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deployment"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rollbackService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & {
+                    deploymentId: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rotateDatabasePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    diagnoseService: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description AiModel-ID */
+                    modelId?: string;
+                    /** @default 200 */
+                    lines?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Einschätzung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diagnosis"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listCatalog: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                category?: components["schemas"]["CatalogCategory"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Katalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItemList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getCatalogItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                catalogId: components["parameters"]["catalogId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Eintrag */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDomains: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                customerId?: string;
+                verification?: "pending" | "verified" | "failed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Domains */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listSubscriptionDomains: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Domains */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DomainList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     createDomain: {
@@ -1546,7 +5636,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
+                subscriptionId: components["parameters"]["subscriptionId"];
             };
             cookie?: never;
         };
@@ -1554,7 +5644,7 @@ export interface operations {
             content: {
                 "application/json": {
                     hostname: string;
-                    siteId: string;
+                    serviceId?: string | null;
                 };
             };
         };
@@ -1568,8 +5658,10 @@ export interface operations {
                     "application/json": components["schemas"]["Domain"];
                 };
             };
-            409: components["responses"]["Problem"];
-            /** @description Ungültig oder reserviert (domain.reserved: Basisdomain, Panel-Host, localhost) */
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Ungültig oder reserviert (domain.reserved: Basisdomain, Panel-Host, localhost; domain.service_invalid) */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -1580,41 +5672,75 @@ export interface operations {
             };
         };
     };
-    deleteDomain: {
+    getDomain: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                domainId: string;
+                domainId: components["parameters"]["domainId"];
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["Confirm"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Plan (ohne confirm) */
+            /** @description Domain */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Plan"];
+                    "application/json": components["schemas"]["Domain"];
                 };
             };
-            /** @description Job (mit confirm) */
-            202: {
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    serviceId: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Job"];
+                    "application/json": components["schemas"]["Domain"];
                 };
             };
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     verifyDomain: {
@@ -1622,23 +5748,15 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                domainId: string;
+                domainId: components["parameters"]["domainId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Job */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             /** @description Bereits verifiziert (domain.already_verified) */
             409: {
                 headers: {
@@ -1650,89 +5768,45 @@ export interface operations {
             };
         };
     };
-    listHelpRequests: {
+    listBackups: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                kind?: components["schemas"]["BackupKind"];
+            };
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
+                subscriptionId: components["parameters"]["subscriptionId"];
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Neueste zuerst, ohne technischen Kontext */
+            /** @description Sicherungen */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HelpRequest"][];
+                    "application/json": components["schemas"]["BackupList"];
                 };
             };
-            404: components["responses"]["Problem"];
+            404: components["responses"]["NotFound"];
         };
     };
-    createHelpRequest: {
+    createBackup: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                projectId: components["parameters"]["projectId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    subject: string;
-                    message: string;
-                    siteId?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Angelegt */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HelpRequest"];
-                };
-            };
-            404: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-        };
-    };
-    listSnapshots: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: components["parameters"]["projectId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Liste, neueste zuerst */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Snapshot"][];
-                };
-            };
-        };
-    };
-    createSnapshot: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: components["parameters"]["projectId"];
+                subscriptionId: components["parameters"]["subscriptionId"];
             };
             cookie?: never;
         };
@@ -1744,58 +5818,128 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Job */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
-    restoreSnapshot: {
+    getBackup: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                snapshotId: string;
+                backupId: components["parameters"]["backupId"];
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["Confirm"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description Plan (ohne confirm) */
+            /** @description Sicherung */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Plan"];
+                    "application/json": components["schemas"]["Backup"];
                 };
             };
-            /** @description Job (mit confirm) */
-            202: {
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["backupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    restoreBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["backupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    testBackupRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["backupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    registerNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NodeRegistration"];
+            };
+        };
+        responses: {
+            /** @description Registriert */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Job"];
+                    "application/json": components["schemas"]["NodeRegistrationResult"];
                 };
             };
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
-    listJobs: {
+    listNodes: {
         parameters: {
             query?: {
-                projectId?: string;
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["NodeStatus"];
+                role?: components["schemas"]["NodeRole"];
             };
             header?: never;
             path?: never;
@@ -1803,15 +5947,1521 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Liste, neueste zuerst */
+            /** @description Nodes */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Job"][];
+                    "application/json": components["schemas"]["NodeList"];
                 };
             };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listJoinTokens: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["JoinTokenStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tokens */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinTokenList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createJoinToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinTokenInput"];
+            };
+        };
+        responses: {
+            /** @description Erzeugt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinTokenCreated"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeJoinToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                joinTokenId: components["parameters"]["joinTokenId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Widerrufen */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Node */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    roles?: components["schemas"]["NodeRole"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Node"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    drainNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listCells: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                nodeId?: string;
+                drift?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zellen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CellStatusList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listAutomations: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                scope?: "platform";
+                enabled?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Automatisierungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationCreated"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAutomationTemplates: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                scope?: "subscription" | "platform";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vorlagen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationTemplateList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Automatisierung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateAutomation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Erwartete `version` */
+                "If-Match"?: string;
+            };
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationDefinition"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setAutomationEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Automation"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    rotateAutomationWebhookSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Neues Secret */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Nur jetzt sichtbar (`whsec_…`) */
+                        secret: string;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    runAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    params?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    testAutomation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Beispiel-Auslöserdaten (`trigger.params`) */
+                    sample?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAutomationRuns: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["RunStatus"];
+            };
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Läufe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRunList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAutomationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+                runId: components["parameters"]["runId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lauf */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRun"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    retryAutomationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+                runId: components["parameters"]["runId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listApprovals: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["ApprovalStatus"];
+                subscriptionId?: string;
+                automationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Freigaben */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: components["parameters"]["approvalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Freigabe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    approveApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: components["parameters"]["approvalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    comment?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Entschieden */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rejectApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: components["parameters"]["approvalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    comment?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Entschieden */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Approval"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    receiveHook: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Nexus-Timestamp": number;
+                "X-Nexus-Signature": string;
+            };
+            path: {
+                /** @description Teil der generierten Webhook-URL einer Automatisierung (`trigger.url`) */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Angenommen */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accepted: boolean;
+                        runId?: string | null;
+                        duplicate?: boolean;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["Problem"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listAiProviders: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                type?: components["schemas"]["AiProviderType"];
+                location?: components["schemas"]["AiLocation"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Anbieter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProviderList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProviderInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvider"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: components["parameters"]["providerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Anbieter */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvider"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: components["parameters"]["providerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: components["parameters"]["providerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiProviderUpdate"];
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProvider"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    checkAiProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: components["parameters"]["providerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiProviderCheck"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    pullAiModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: components["parameters"]["providerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example llama3.2:3b */
+                    model: string;
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAiModels: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                providerId?: string;
+                location?: components["schemas"]["AiLocation"];
+                capability?: components["schemas"]["AiCapability"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modelle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAiModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiModelInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModel"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aiModelId: components["parameters"]["aiModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modell */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModel"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAiModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aiModelId: components["parameters"]["aiModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateAiModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aiModelId: components["parameters"]["aiModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiModelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModel"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    purgeAiModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aiModelId: components["parameters"]["aiModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAiAssignments: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zuweisungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAssignmentList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createAiAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAssignment"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+                assignmentId: components["parameters"]["assignmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zuweisung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAssignment"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateAiAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+                assignmentId: components["parameters"]["assignmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAssignment"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteAiAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+                assignmentId: components["parameters"]["assignmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAiUsage: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                customerId?: string;
+                subscriptionId?: string;
+                /** @description AiModel-ID */
+                modelId?: string;
+                month?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verbrauch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiUsageList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSubscriptionAi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description KI-Stand */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubscriptionAi"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    grantAiConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    providerIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Einwilligung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalDataConsent"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeAiConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Widerrufen */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAiKeys: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schlüssel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiKeyList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createAiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    /** Format: date-time */
+                    expiresAt?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Erzeugt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiKeyCreated"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeAiKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                keyId: components["parameters"]["keyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Widerrufen */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    askAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantQuestion"];
+            };
+        };
+        responses: {
+            /** @description Antwort */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    gatewayListModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Modelle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayModelList"];
+                };
+            };
+            401: components["responses"]["GatewayError"];
+            403: components["responses"]["GatewayError"];
+        };
+    };
+    gatewayChatCompletions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GatewayChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Antwort (application/json) oder Strom (text/event-stream, wenn stream: true) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GatewayChatResponse"];
+                    "text/event-stream": string;
+                };
+            };
+            400: components["responses"]["GatewayError"];
+            401: components["responses"]["GatewayError"];
+            403: components["responses"]["GatewayError"];
+            429: components["responses"]["GatewayError"];
+            502: components["responses"]["GatewayError"];
+        };
+    };
+    listJobs: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                customerId?: string;
+                status?: components["schemas"]["JobStatus"];
+                /** @description Jobtyp oder Präfix mit `*`, z. B. `service.*` */
+                type?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Jobs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getJob: {
@@ -1819,7 +7469,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                jobId: string;
+                jobId: components["parameters"]["jobId"];
             };
             cookie?: never;
         };
@@ -1834,12 +7484,22 @@ export interface operations {
                     "application/json": components["schemas"]["Job"];
                 };
             };
+            404: components["responses"]["NotFound"];
         };
     };
     listNotifications: {
         parameters: {
             query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
                 unread?: boolean;
+                subscriptionId?: string;
             };
             header?: never;
             path?: never;
@@ -1853,9 +7513,10 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Notification"][];
+                    "application/json": components["schemas"]["NotificationList"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
         };
     };
     markNotificationRead: {
@@ -1863,7 +7524,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                notificationId: string;
+                notificationId: components["parameters"]["notificationId"];
             };
             cookie?: never;
         };
@@ -1876,88 +7537,105 @@ export interface operations {
                 };
                 content?: never;
             };
+            404: components["responses"]["NotFound"];
         };
     };
-    listNodes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Nodes */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Node"][];
-                };
-            };
-        };
-    };
-    listCells: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Alle Zellen inkl. Soll/Ist */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CellStatus"][];
-                };
-            };
-        };
-    };
-    listAudit: {
+    listHelpRequests: {
         parameters: {
             query?: {
-                limit?: number;
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["HelpStatus"];
             };
             header?: never;
-            path?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Audit-Log, neueste zuerst */
+            /** @description Anfragen */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuditEntry"][];
+                    "application/json": components["schemas"]["HelpRequestList"];
                 };
             };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createHelpRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    subject: string;
+                    message: string;
+                    serviceId?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpRequest"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listSystemHelpRequests: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["HelpStatus"];
+                customerId?: string;
+                subscriptionId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Neueste zuerst */
+            /** @description Anfragen */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OperatorHelpRequest"][];
+                    "application/json": components["schemas"]["OperatorHelpRequestList"];
                 };
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     updateHelpRequest: {
@@ -1965,15 +7643,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: string;
+                helpRequestId: components["parameters"]["helpRequestId"];
             };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
-                    /** @enum {string} */
-                    status: "open" | "in_progress" | "resolved";
+                    status: components["schemas"]["HelpStatus"];
                     reply?: string;
                 };
             };
@@ -1988,7 +7665,208 @@ export interface operations {
                     "application/json": components["schemas"]["OperatorHelpRequest"];
                 };
             };
-            404: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSubscriptionWebhooks: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Webhooks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createSubscriptionWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookCreated"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteSubscriptionWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                webhookId: components["parameters"]["webhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSystemWebhooks: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Webhooks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createSystemWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookCreated"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteSystemWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                webhookId: components["parameters"]["webhookId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listAudit: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                actor?: string;
+                /** @description Aktion oder Präfix mit `*` */
+                action?: string;
+                customerId?: string;
+                subscriptionId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit-Log */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEntryList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     getUpdateStatus: {
@@ -2009,6 +7887,7 @@ export interface operations {
                     "application/json": components["schemas"]["UpdateStatus"];
                 };
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     checkUpdates: {
@@ -2029,6 +7908,7 @@ export interface operations {
                     "application/json": components["schemas"]["UpdateStatus"];
                 };
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     setUpdateChannel: {
@@ -2055,6 +7935,8 @@ export interface operations {
                     "application/json": components["schemas"]["UpdateStatus"];
                 };
             };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     applyUpdate: {
@@ -2072,210 +7954,11 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Plan (ohne confirm) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Plan"];
-                };
-            };
-            /** @description Job (mit confirm) */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
-            403: components["responses"]["Problem"];
-            404: components["responses"]["Problem"];
-            409: components["responses"]["Problem"];
-        };
-    };
-    getNotificationSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Einstellungen */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationSettings"];
-                };
-            };
-        };
-    };
-    setNotificationSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NotificationSettingsInput"];
-            };
-        };
-        responses: {
-            /** @description Gespeichert */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationSettings"];
-                };
-            };
-            422: components["responses"]["Problem"];
-        };
-    };
-    listProjectWebhooks: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: components["parameters"]["projectId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Liste */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Webhook"][];
-                };
-            };
-        };
-    };
-    createProjectWebhook: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: components["parameters"]["projectId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WebhookInput"];
-            };
-        };
-        responses: {
-            /** @description Angelegt */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebhookCreated"];
-                };
-            };
-            403: components["responses"]["Problem"];
-            422: components["responses"]["Problem"];
-        };
-    };
-    deleteProjectWebhook: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: components["parameters"]["projectId"];
-                webhookId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Gelöscht */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            404: components["responses"]["Problem"];
-        };
-    };
-    listSystemWebhooks: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Liste */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Webhook"][];
-                };
-            };
-        };
-    };
-    createSystemWebhook: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WebhookInput"];
-            };
-        };
-        responses: {
-            /** @description Angelegt */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WebhookCreated"];
-                };
-            };
-            422: components["responses"]["Problem"];
-        };
-    };
-    deleteSystemWebhook: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                webhookId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Gelöscht */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            404: components["responses"]["Problem"];
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getMaintenance: {
@@ -2296,6 +7979,7 @@ export interface operations {
                     "application/json": components["schemas"]["Maintenance"];
                 };
             };
+            403: components["responses"]["Forbidden"];
         };
     };
     setMaintenance: {
@@ -2320,7 +8004,8 @@ export interface operations {
                     "application/json": components["schemas"]["Maintenance"];
                 };
             };
-            422: components["responses"]["Problem"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }
