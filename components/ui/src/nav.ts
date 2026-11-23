@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard,
+  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit,
 } from 'lucide-vue-next'
 
 export type NavGroupId = 'hosting' | 'automation' | 'system'
@@ -30,6 +30,7 @@ export const NAV: NavItem[] = [
   { id: 'ai', to: '/ai', icon: Sparkles, label: 'nav.ai', group: 'automation', capabilities: ['ai.use', 'ai.manage'], shortcut: 'k' },
   // Reserved slot (next phase): hidden until the capability exists in GET /me.
   { id: 'security', to: '/security', icon: ShieldCheck, label: 'nav.security', group: 'system', capabilities: ['security.read'], shortcut: 'y' },
+  { id: 'world', to: '/world', icon: Orbit, label: 'nav.world', group: 'system', capabilities: ['system.read'], shortcut: 'e' },
   { id: 'plans', to: '/plans', icon: Layers, label: 'nav.plans', group: 'system', capabilities: ['serviceplan.manage'], shortcut: 'p' },
   { id: 'servers', to: '/system/nodes', icon: Server, label: 'nav.servers', group: 'system', capabilities: ['node.manage'], shortcut: 'v' },
   { id: 'updates', to: '/system/updates', icon: RefreshCw, label: 'nav.updates', group: 'system', capabilities: ['system.update'], shortcut: 'u' },
