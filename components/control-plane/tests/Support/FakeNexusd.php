@@ -56,9 +56,12 @@ final class FakeNexusd implements NexusdClientInterface
     /** Compose violations `compose.check` finds: list of [rule, service, path] */
     public array $violations = [];
     private int $counter = 0;
+    /** The hosting stack (platform cells, DNS, edge, mail, files, …) */
+    public readonly FakeHosting $hosting;
 
     public function __construct(public readonly FakeFleet $fleet, public readonly string $address)
     {
+        $this->hosting = new FakeHosting();
     }
 
     public function call(string $op, array $args = [], ?string $requestId = null, ?array $approval = null): array
@@ -120,7 +123,7 @@ final class FakeNexusd implements NexusdClientInterface
             'node.isolate' => $this->isolateNode($args),
             'node.release' => $this->releaseNode(),
             'node.baseline' => $this->baseline(),
-            default => [], // stub: operations nobody tests yet (hosting stack) answer an empty result
+            default => $this->hosting->handle($op, $args), // the hosting stack (FakeHosting); operations nobody tests yet answer an empty result
         };
         $this->emit($op, $args, $requestId, $approval);
 
