@@ -113,6 +113,24 @@ Listen: Suche, Filter, sortierbare Spalten, Statusbadges, Schnellaktionen, Seite
 
 Der **Assistent** ist ein Seitenpanel in jeder Seite (Symbol oben rechts, Palette). Er sendet den Seitenkontext (`route.meta.context` + `:id`) an `POST /assistant/ask`, zeigt Antwort, Belege (Monospace, Zeitstempel) und Modell-Badge. Vorschläge (`plan.call`) laufen über `PlanConfirm` und werden erst nach Bestätigung mit den Rechten der Person aufgerufen.
 
+## Kundenansicht
+
+Im Kunden-Modus (`useAuth().simple`, kein Betreiber) ersetzen Seiten aus `src/components/customer/` die technischen Ansichten. Der Wechsel passiert in kleinen `*Route.vue`-Wrappern, die der Router lädt (`HomeView`, `ServicesRoute`, `NewServiceRoute`, `DomainsRoute`, `SubscriptionsRoute`, `BackupsRoute`, `HelpRoute`); die technische Ansicht bleibt unverändert.
+
+Muster:
+
+- **Sätze statt Fachwörter.** Zustände sind ganze Sätze („Ihre Website ist online.“) in einer `StateCard` mit Symbol, Ton (nie Farbe allein) und **genau einer** Hauptaktion. Kundentexte liegen unter `cust.*`.
+- **Übersicht:** Begrüßung, ein Satz („Alles in Ordnung.“ oder was zuerst zu tun ist), die Karte „Ihr Hosting auf einen Blick“ (`HostingMap`: Website, Domain, Sicherung, Schutz, jeweils anklickbar), Zustandskarten nach Dringlichkeit, Schnellaktionen, einfache Messer (`Meter`) mit klaren Beschriftungen („3 von 10 GB belegt“).
+- **Geführte Abläufe** (`WizardShell`): Fortschritt, Überschrift mit Fokus bei jedem Schritt, `aria-live`-Ansage, Zurück/Weiter, auf dem Handy eine untere Aktionsleiste mit Safe-Area. Jeder Schritt hat eine `StepIntro` („Was passiert hier? / Danach:“). Erfolgsseiten sagen, was als Nächstes passiert.
+- **Erklärungen an jedem Feld:** `hint` (immer sichtbar), `help` (längerer Text hinter einem echten Knopf „Was ist das?“), `example` („Beispiel: …“) an `Field`, `TextField` und `SelectField`.
+- **Live-Visualisierungen:** `ProgressMap` (Stationen leuchten auf, wenn der echte Status fortschreitet: Weg der Domain bis online, „Was passiert jetzt?“ nach dem Anlegen), `SitePreview` (Vorschau beim Tippen), `TimeTravel` (Zeitleiste der Sicherungen, „Das bleibt / Das geht verloren“, Schritte aus dem Plan der API), `DataFlow` (KI: „Bleibt auf diesem Server“ gegen „Daten gehen an <Anbieter>“ im Einwilligungsdialog). Alles ist SVG/CSS mit Textalternative und beachtet `prefers-reduced-motion`.
+- **Leere Zustände** (`FriendlyEmpty`): Symbolgruppe, ein Satz, eine Aktion.
+- **Mobil zuerst:** 390 px ist ein vollwertiges Layout; Karten statt Tabellen, Ziele mindestens 44 px.
+- **Domain verbinden:** Anleitung ohne Anbieternamen (DNS-Bereich, Art/Name/Wert mit Kopierknöpfen, TXT/CNAME/A in Alltagssprache, „Mein Anbieter sieht anders aus“).
+- **KI:** `ModelCard` nennt den Standort als Satz; Einmalschlüssel erscheinen im `SecretDialog` mit der Anweisung „jetzt kopieren“.
+
+Bildschirmfotos: `scripts/screens-customer.mjs` und `scripts/screens-customer-flows.mjs` (Playwright; Umgebungsvariablen `PW`, `OUT`). Die Entwicklungs-API liefert für Nicht-Betreiber noch keine Fähigkeiten, die Skripte simulieren die Inhaber-Rolle.
+
 ## API-Lücken (gegenüber dem Panel-Konzept)
 
 - Keine globalen Sammlungen für **Services**, **Sicherungen** und **Hilfeanfragen der Kunden**: die UI fächert über `GET /subscriptions` auf und sucht/sortiert/blättert clientseitig (`src/api/lists.ts`). Gewünscht: `GET /services`, `GET /backups`, `GET /help-requests`.

@@ -9,14 +9,16 @@ withDefaults(defineProps<{
   disabled?: boolean
   icon?: Component
   to?: string
+  /** External link (opens in a new tab) */
+  href?: string
   type?: 'button' | 'submit'
 }>(), { variant: 'secondary', size: 'm', type: 'button' })
 </script>
 
 <template>
   <component
-    :is="to ? 'RouterLink' : 'button'" :to="to" :type="to ? undefined : type"
-    class="btn" :class="[`v-${variant}`, `s-${size}`, { busy }]" :disabled="to ? undefined : disabled || busy" :aria-busy="busy || undefined"
+    :is="to ? 'RouterLink' : href ? 'a' : 'button'" :to="to" :href="href" :target="href ? '_blank' : undefined" :rel="href ? 'noopener noreferrer' : undefined" :type="to || href ? undefined : type"
+    class="btn" :class="[`v-${variant}`, `s-${size}`, { busy }]" :disabled="to || href ? undefined : disabled || busy" :aria-busy="busy || undefined"
   >
     <Loader2 v-if="busy" :size="16" class="spin" aria-hidden="true" />
     <component :is="icon" v-else-if="icon" :size="16" aria-hidden="true" />
