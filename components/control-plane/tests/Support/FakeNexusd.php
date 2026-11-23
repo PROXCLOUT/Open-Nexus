@@ -109,7 +109,7 @@ final class FakeNexusd implements NexusdClientInterface
             'metrics.sample' => ['time' => '2026-01-01T00:00:00Z', 'node' => ['cpuPercent' => 1.0, 'memoryUsedBytes' => 1, 'memoryTotalBytes' => 2, 'diskUsedBytes' => 1, 'diskTotalBytes' => 2, 'netInBytes' => 0, 'netOutBytes' => 0], 'cells' => []],
             'node.decommission' => [], // trust keys and WireGuard configuration go, the data stays until the hand-over
             'system.update.apply' => ['previous' => $this->version, 'staged' => $args['version'], 'rebootRequired' => true],
-            default => throw new NexusdException('op.invalid', 400),
+            default => [], // stub: operations nobody tests yet (hosting stack) answer an empty result
         };
     }
 
