@@ -40,7 +40,7 @@ const columns = computed(() => [
 <template>
   <PageHeader v-if="!embedded" :title="t('projects.title')" :subtitle="simple ? t('projects.subtitle.simple') : t('projects.subtitle')" />
   <ListView
-    :table="table" :columns="columns" :row-key="(r) => r.id" :caption="t('projects.title')" :empty-icon="FolderKanban" :filtered="!!filters.status"
+    :table="table" :columns="columns" :row-key="(r) => r.id" :row-to="(r) => `/projects/${r.id}`" :caption="t('projects.title')" :empty-icon="FolderKanban" :filtered="!!filters.status"
     :empty-title="simple ? t('projects.empty.simple') : t('projects.empty')" :empty-text="simple ? t('projects.empty_hint.simple') : t('projects.empty_hint')"
   >
     <template #filters>

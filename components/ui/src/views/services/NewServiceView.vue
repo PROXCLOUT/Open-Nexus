@@ -42,8 +42,8 @@ const kinds: { id: Kind; icon: typeof Globe }[] = [
 
 
 const forms = reactive({
-  web: { runtime: 'static' as S['WebsiteRuntime'], documentRoot: '/', gitUrl: '', gitBranch: 'main' },
-  git: { url: '', branch: 'main', build: 'auto' as 'auto' | 'dockerfile' | 'compose', port: '8080', health: '/' },
+  web: { runtime: 'static' as S['WebsiteRuntime'], phpVersion: '8.3', documentRoot: '/', gitUrl: '', gitBranch: 'main' },
+  git: { url: '', branch: 'main', build: 'auto' as 'auto' | 'dockerfile' | 'compose', port: '8080', health: '/', runtime: 'container' as 'container' | 'node', nodeVersion: '22', installCommand: 'npm ci', buildCommand: 'npm run build', startCommand: 'npm start' },
   image: { image: '', tag: 'latest', port: '8080', health: '/' },
   db: { engine: 'mariadb' as S['DatabaseEngine'], version: '11', databaseName: '' },
 })
@@ -63,8 +63,8 @@ const labelOf = (f: S['CatalogInputField']) => (f.labelKey && te(f.labelKey) ? t
 
 function body(): S['ServiceInput'] {
   const base = { name: name.value.trim() }
-  if (kind.value === 'website') return { ...base, kind: 'website', website: { runtime: forms.web.runtime, documentRoot: forms.web.documentRoot, ...(forms.web.gitUrl ? { source: { type: 'git' as const, url: forms.web.gitUrl, branch: forms.web.gitBranch } } : {}) } }
-  if (kind.value === 'git') return { ...base, kind: 'app', app: { runtime: 'container' as const, source: { type: 'git', url: forms.git.url, branch: forms.git.branch }, build: forms.git.build, dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.git.port), healthCheck: { path: forms.git.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
+  if (kind.value === 'website') return { ...base, kind: 'website', website: { runtime: forms.web.runtime, documentRoot: forms.web.documentRoot, ...(forms.web.runtime !== 'static' ? { php: { version: forms.web.phpVersion as '8.1' | '8.2' | '8.3' | '8.4', workerMode: false, memoryLimit: '256M', uploadMaxFilesize: '64M', postMaxSize: '64M', maxExecutionTime: 30, maxInputVars: 1000 } } : {}), ...(forms.web.gitUrl ? { source: { type: 'git' as const, url: forms.web.gitUrl, branch: forms.web.gitBranch } } : {}) } }
+  if (kind.value === 'git') return { ...base, kind: 'app', app: { runtime: forms.git.runtime, ...(forms.git.runtime === 'node' ? { node: { version: forms.git.nodeVersion as '18' | '20' | '22' | '24', packageManager: 'npm' as const, installCommand: forms.git.installCommand, buildCommand: forms.git.buildCommand || null, startCommand: forms.git.startCommand, requireLockfile: true, workingDirectory: '.', nodeEnv: 'production' as const } } : {}), source: { type: 'git', url: forms.git.url, branch: forms.git.branch }, build: forms.git.build, dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.git.port), healthCheck: { path: forms.git.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
   if (kind.value === 'image') return { ...base, kind: 'app', app: { runtime: 'container' as const, source: { type: 'image', image: forms.image.image, tag: forms.image.tag }, build: 'auto', dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.image.port), healthCheck: { path: forms.image.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
   if (kind.value === 'database') return { ...base, kind: 'database', database: { engine: forms.db.engine, version: forms.db.version, ...(forms.db.databaseName ? { databaseName: forms.db.databaseName } : {}) } }
   return { ...base, kind: 'catalog', catalog: { catalogId: chosen.value?.id ?? '', inputs: { ...inputs } } }

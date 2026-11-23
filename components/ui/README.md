@@ -26,15 +26,27 @@ src/
   components/
     ui/         Design-System-Bausteine (siehe unten)
     domain/     ListView, PageHeader, LoadState, MembersPanel, WebhookManager, LocationBadge, EvidenceList, PlanSteps
-    layout/     AppShell, SidebarNav, NotificationBell, UserMenu, CommandPalette, AssistantPanel
+    layout/     AppShell, SidebarNav (GlobalNav, ContextNav, NavLink), NotificationBell, UserMenu, CommandPalette, AssistantPanel
   views/        OverviewView · customers/ · subscriptions/ · services/ (+ kinds/) · domains/ · backups/ ·
                 automations/ · ai/ · system/ (Pläne, Server, Updates, Protokoll) · help/ · settings/ · LoginView
   i18n/         de.json (Quelle), en.json, fr.json, es.json (flach: "bereich.ding": "Text")
-  nav.ts        Navigationstabelle mit Fähigkeiten und Kurzbefehlen
+  nav.ts        Navigationstabelle mit Fähigkeiten, Kurzbefehlen und Ebene (Haupt, Mehr, Fuß)
+  navContext.ts Kontextkonfiguration je Objekttyp (Bereiche, Zurück-Ziel)
   router.ts     Routen, Fähigkeitsprüfung je Route (meta.capabilities)
   styles/       tokens.css (Design-Tokens), base.css (Elemente, Hilfsklassen)
   tests/        i18n, Navigation, Tabelle/Sortierung/Seiten, PlanConfirm, Komponenten (SSR)
 ```
+
+## Seitenleiste: global und im Objekt
+
+Die Seitenleiste ist eine Funktion der Route (`SidebarNav`):
+
+- **Global** (kein Objekt): kurze Hauptliste (`tier: 'main'` in `nav.ts`, höchstens `MAIN_LIMIT` = 7 je Rolle; Betreiber 7, Kunde 6), darunter „Mehr“ mit den selten genutzten Bereichen (öffnet sich selbst, wenn die aktuelle Seite dort liegt; Zähler wandern auf „Mehr“). Im Fuß: Hilfe und Dokumentation (`/docs`, nur Betreiber und Entwickler, nicht in der einfachen Ansicht).
+- **Im Objekt** (Kunde, Abonnement, Projekt, Umgebung, Service): Routen tragen `meta.context` und `:id`/`:section?` (z. B. `projects/:id/:section?`). Die Seitenleiste zeigt oben **„← Zurück zu <Eltern>“** (Hierarchie Kunde → Abonnement → Projekt → Umgebung/Service; ohne bekannten oder erreichbaren Elternteil: die Liste), darunter Objektname und Status und die Bereiche des Objekts mit Zählern und Statuspunkten. **Eine Konfiguration je Objekttyp** in `src/navContext.ts` (Bereiche, Fähigkeiten, nur-erweitert); die Beschriftungen sind die früheren Tab-Texte (`projects.tab.*` usw.). Detailansichten melden Name, Status, Elternteil und Zähler über `useObjectContext`. `?tab=` bleibt als Altlink gültig und hat Vorrang vor dem Pfadabschnitt.
+- **Mobil:** dasselbe Schubfach, die „Zurück“-Schaltfläche ist groß; unter 900 px steht sie auch oberhalb der Seite statt der Brotkrumen, die Kopfleiste nennt den aktuellen Ort. Desktop behält die Brotkrumen.
+- Tastatur und Screenreader: echte Links, `aria-current`, benannte Navigation je Ebene, Ansage beim Wechsel; der Wechsel wird weich animiert und bei `prefers-reduced-motion` nicht.
+
+Hinweis zum Design: Dunkel ist Voreinstellung (`nexus.theme`), das helle Thema bleibt flach. Alles läuft über Tokens (`styles/tokens.css`: `--glass`, `--glow`, `--hl`, `--bg-texture`, `--mono-accent`).
 
 ## Navigation je Rolle
 

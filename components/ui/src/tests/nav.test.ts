@@ -21,7 +21,7 @@ describe('navigation by capability (ADR-0007)', () => {
   })
 
   it('customer owner sees the hosting areas but no operator areas', () => {
-    expect(ids(owner)).toEqual(['overview', 'subscriptions', 'projects', 'services', 'domains', 'backups', 'store', 'software', 'automations', 'ai', 'security', 'billing', 'help'])
+    expect(ids(owner)).toEqual(['overview', 'subscriptions', 'projects', 'services', 'domains', 'backups', 'store', 'software', 'automations', 'ai', 'security', 'billing', 'help', 'docs'])
   })
 
   it('developer matches the customer table row', () => {

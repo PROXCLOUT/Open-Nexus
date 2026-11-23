@@ -58,7 +58,7 @@ const shown = computed(() => open.value || (props.collapsed === true && inMore.v
 </template>
 
 <style scoped>
-.nav { display: grid; gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-2); align-content: start; }
+.nav { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-2); align-content: start; }
 ul { display: grid; gap: 2px; }
 .more { all: unset; box-sizing: border-box; width: 100%; position: relative; display: flex; align-items: center; gap: var(--sp-3); min-height: 2.5rem; padding: 0 var(--sp-3); border-radius: var(--radius); color: var(--text-2); font-weight: 500; cursor: pointer; transition: background var(--ease), color var(--ease); }
 .more:hover { background: var(--surface-2); color: var(--text); }

@@ -1,12 +1,19 @@
 <script setup lang="ts" generic="T">
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { parseSort } from '@/composables/useTable'
 
 export interface Column { key: string; label: string; sortable?: boolean; align?: 'end'; width?: string; hideSmall?: boolean }
 /** Optional checkbox column (bulk actions); see `useSelection`. */
 export interface RowSelection<R> { isSelected: (row: R) => boolean; toggle: (row: R) => void; togglePage: () => void; pageAll: { value: boolean }; pageSome: { value: boolean } }
-const props = defineProps<{ rows: T[]; columns: Column[]; rowKey: (row: T) => string; sort?: string; loading?: boolean; skeletonRows?: number; caption: string; selection?: RowSelection<T> }>()
+const props = defineProps<{ rows: T[]; columns: Column[]; rowKey: (row: T) => string; sort?: string; loading?: boolean; skeletonRows?: number; caption: string; selection?: RowSelection<T>; /** Row click opens this target (links and buttons inside the row keep their own action) */ rowTo?: (row: T) => string | undefined }>()
+const router = useRouter()
+function openRow(e: MouseEvent, row: T) {
+  const to = props.rowTo?.(row)
+  if (!to || (e.target as HTMLElement).closest('a, button, input, select, textarea, label')) return
+  void router.push(to)
+}
 const { t } = useI18n()
 const emit = defineEmits<{ sort: [field: string] }>()
 
@@ -45,9 +52,9 @@ function ariaSort(c: Column) {
           </tr>
         </template>
         <template v-else>
-          <tr v-for="row in rows" :key="rowKey(row)" :class="{ picked: selection?.isSelected(row) }">
+          <tr v-for="row in rows" :key="rowKey(row)" :class="{ picked: selection?.isSelected(row), clickable: !!rowTo?.(row) }" @click="openRow($event, row)">
             <td v-if="selection" class="sel"><input type="checkbox" :checked="selection.isSelected(row)" :aria-label="t('bulk.select_row')" @change="selection.toggle(row)" /></td>
-            <td v-for="c in columns" :key="c.key" :class="{ end: c.align === 'end', hide: c.hideSmall }">
+            <td v-for="c in columns" :key="c.key" :data-label="c.label" :class="{ end: c.align === 'end', hide: c.hideSmall }">
               <slot :name="`cell-${c.key}`" :row="row">{{ (row as Record<string, unknown>)[c.key] ?? '' }}</slot>
             </td>
           </tr>
@@ -64,6 +71,7 @@ thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); t
   height: 2.5rem; border-bottom: 1px solid var(--border); white-space: nowrap; }
 td { padding: 0.5rem var(--sp-4); border-bottom: 1px solid var(--border); vertical-align: middle; height: var(--row-h); transition: background var(--ease); }
 tbody tr:hover td { background: var(--surface-2); }
+tr.clickable { cursor: pointer; }
 tbody tr:last-child td { border-bottom: 0; }
 .end { text-align: right; }
 .sel { width: 2.75rem; padding-inline: var(--sp-3); }
@@ -76,5 +84,19 @@ th[aria-sort="ascending"], th[aria-sort="descending"] { color: var(--text); }
 .idle { opacity: 0.45; }
 .bar { display: block; height: 0.9rem; border-radius: var(--radius-s); background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
-@media (max-width: 700px) { .hide { display: none; } }
+/* Phones: rows become stacked cards (label above value), no horizontal scrolling. */
+@media (max-width: 700px) {
+  .hide { display: none; }
+  .wrap { overflow: visible; max-height: none; }
+  table, tbody { display: block; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  tbody tr { display: grid; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--border); }
+  tbody tr:last-child { border-bottom: 0; }
+  td { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); height: auto; padding: 0; border: 0; text-align: left; }
+  td.end { text-align: left; }
+  td::before { content: attr(data-label); flex: none; min-width: 6.5rem; font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); font-weight: 600; }
+  td:first-of-type::before, td.sel::before { display: none; }
+  tbody tr:hover td, tr.picked td { background: transparent; }
+  tr.picked { background: var(--accent-soft); }
+}
 </style>

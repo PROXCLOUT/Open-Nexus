@@ -44,10 +44,10 @@ const kind = computed(() => (config.value ? t(config.value.kind) : ''))
 </template>
 
 <style scoped>
-.ctx { display: grid; gap: var(--sp-3); padding: var(--sp-3) var(--sp-3) var(--sp-2); align-content: start; }
-.back { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.5rem; padding: 0 var(--sp-3); border-radius: var(--radius); color: var(--text-2); font-weight: 600; text-decoration: none; background: var(--surface-2); transition: background var(--ease), color var(--ease); }
+.ctx { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); padding: var(--sp-3) var(--sp-3) var(--sp-2); align-content: start; }
+.back { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.5rem; padding: 0.4rem var(--sp-3); border-radius: var(--radius); color: var(--text-2); font-weight: 600; text-decoration: none; background: var(--surface-2); transition: background var(--ease), color var(--ease); }
 .back:hover { background: var(--surface-3); color: var(--text); }
-.back span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; overflow-wrap: anywhere; }
 .large .back { min-height: 3.25rem; font-size: var(--fs-l); background: var(--accent-soft); color: var(--accent); }
 .collapsed .back { justify-content: center; padding: 0; min-height: var(--touch); }
 .obj { display: grid; gap: 0.15rem; padding: var(--sp-2) var(--sp-3) var(--sp-3); border-bottom: 1px solid var(--border); justify-items: start; }
