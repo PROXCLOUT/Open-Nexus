@@ -13,7 +13,7 @@ namespace App\Security;
 final class Capabilities
 {
     /** Not capabilities of a role: any signed-in user, no login (signature or one-time token), AI key */
-    public const META = ['authenticated', 'public', 'ai-key'];
+    public const META = ['authenticated', 'public', 'ai-key', 'agent'];
 
     private const MATRIX = [
         'customer.create' => 'o',
@@ -112,6 +112,33 @@ final class Capabilities
         'storesource.manage' => 'o',
         'ingress.read' => 'o',
         'ingress.manage' => 'o',
+        'waf.read' => 'oOADER',
+        'waf.manage' => 'oOAD',
+        'waf.system.read' => 'o',
+        'waf.system.manage' => 'o',
+        'ips.read' => 'o',
+        'ips.manage' => 'o',
+        'malware.read' => 'oOADE',
+        'malware.scan' => 'oOAD',
+        'malware.manage' => 'oOAD',
+        'malware.quarantine.manage' => 'oOAD',
+        'malware.system.read' => 'o',
+        'malware.system.manage' => 'o',
+        'wordpress.read' => 'oOADE',
+        'wordpress.manage' => 'oOAD',
+        'backuptarget.read' => 'o',
+        'backuptarget.manage' => 'o',
+        'monitor.read' => 'oOADER',
+        'monitor.manage' => 'oOAD',
+        'alert.read' => 'oOAD',
+        'alert.manage' => 'oOAD',
+        'monitor.system.manage' => 'o',
+        'vulnerability.read' => 'oOAD',
+        'vulnerability.manage' => 'oOAD',
+        'vulnerability.accept' => 'o',
+        'vulnerability.feed.read' => 'o',
+        'vulnerability.feed.manage' => 'o',
+        'security.ip.read' => 'o',
     ];
 
     /** A descriptive `x-capability` with several alternatives (`a | b (scope=…)`): checked per scope in code, not by the listener */
