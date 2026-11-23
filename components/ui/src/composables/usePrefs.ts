@@ -11,7 +11,7 @@ function write(key: string, value: string) {
 }
 
 const storedTheme = read('nexus.theme')
-const theme = ref<ThemeChoice>(storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : 'system')
+const theme = ref<ThemeChoice>(storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system' ? storedTheme : 'dark')
 const sidebarCollapsed = ref(read('nexus.sidebar') === 'collapsed')
 const density = ref<Density>(read('nexus.density') === 'compact' ? 'compact' : 'comfortable')
 // null = never chosen: the default depends on the role (see `simpleByDefault`) and is set after sign-in.

@@ -23,7 +23,7 @@ onMounted(() => el.value?.showModal())
 </template>
 
 <style scoped>
-dialog { margin: 0; height: 100dvh; max-height: 100dvh; width: min(22rem, 90vw); border: 0; padding: 0; background: var(--surface); color: var(--text); box-shadow: var(--shadow-2); }
+dialog { margin: 0; height: 100dvh; max-height: 100dvh; width: min(22rem, 90vw); border: 0; padding: 0; background: var(--glass); backdrop-filter: var(--glass-blur); color: var(--text); box-shadow: var(--shadow-2); }
 dialog[open] { display: flex; flex-direction: column; animation: slide 0.18s ease-out; }
 .side-left { margin-right: auto; }
 .side-right { margin-left: auto; }

@@ -13,7 +13,7 @@ defineProps<{ title?: string; flush?: boolean; tone?: 'danger' }>()
 </template>
 
 <style scoped>
-.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); box-shadow: var(--shadow-1); min-width: 0; overflow: clip; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); box-shadow: var(--hl), var(--shadow-1); min-width: 0; overflow: clip; }
 .t-danger { border-color: color-mix(in srgb, var(--danger) 55%, var(--border)); }
 .head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5) 0; flex-wrap: wrap; }
 .head h2 { font-size: var(--fs); letter-spacing: -0.005em; }
