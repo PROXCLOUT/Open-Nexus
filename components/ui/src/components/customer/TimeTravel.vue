@@ -40,7 +40,7 @@ watch(current, async (b) => {
   plan.value = undefined
   planFailed.value = false
   if (!b || !manage.value) return
-  try { plan.value = (await unwrap(api.POST('/backups/{backupId}/restore', { params: { path: { backupId: b.id } }, body: { confirm: false } }))) as Plan } catch { planFailed.value = true }
+  try { plan.value = (await unwrap(api.POST('/backups/{backupId}/restore', { params: { path: { backupId: b.id } }, body: { confirm: false, overwrite: false } }))) as Plan } catch { planFailed.value = true }
 })
 const stepText = (step: { key: string; params?: Record<string, unknown> }) => { const k = te(step.key) ? step.key : `plan.${step.key}`; const params: Record<string, unknown> = { ...step.params }; if (typeof params.at === 'string') params.at = formatDate(params.at); return te(k) ? t(k, params) : '' }
 const planSteps = computed(() => (plan.value?.steps ?? []).map(stepText).filter(Boolean))
@@ -59,7 +59,7 @@ function restore() {
   if (!b) return
   confirmPlan({
     title: t('cust.backup.confirm_title', { date: formatDate(b.createdAt) }),
-    request: (confirm) => api.POST('/backups/{backupId}/restore', { params: { path: { backupId: b.id } }, body: { confirm } }),
+    request: (confirm) => api.POST('/backups/{backupId}/restore', { params: { path: { backupId: b.id } }, body: { confirm, overwrite: false } }),
     initialPlan: plan.value,
     onDone: () => { push(t('backups.restored')); void reload() },
   })

@@ -5130,7 +5130,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Dienstkonten | `serviceaccount.not_found`, `serviceaccounttoken.not_found` (404), `serviceaccount.exists` (409), `serviceaccount.capability_not_allowed` (422), `serviceaccount.scope_invalid` (422), `serviceaccount.token_ttl_exceeded` (422, `params.max`), `serviceaccount.disabled` (401), `serviceaccount.human_approval_required` (403, `params.approvalId`, `params.planHash`) |
 | Kapazität | `capacity.exceeded` (422, `params.resource`, `params.over`; `params.nodeId` nur für Betreiber; Ausnahme: `/system/policy-exceptions`, `ruleId: capacity.allocatable`) |
 | Als Kunde ansehen | `impersonation.not_found` (404), `impersonation.expired` (401), `impersonation.pending_approval` (401), `impersonation.read_only` (403), `impersonation.forbidden_action` (403, `params.operationId`), `impersonation.forbidden_target` (403), `impersonation.disabled` (409), `impersonation.duration_invalid` (422, `params.max`) |
-| Metriken | `metrics.metric_unsupported` (422, `params.metric`, `params.scope`), `metrics.range_invalid` (422), `metrics.unavailable` (503) |
+| Metriken | `metrics.metric_unsupported` (422, `params.metric`, `params.scope`), `metrics.range_invalid` (422), `metrics.unavailable` (503), `metrics.live_limit` (429) |
 | DNS | `dnsprovider.not_found`, `dnszone.not_found`, `dnsrecord.not_found` (404), `dns.provider_in_use` (409), `dns.provider_auth_failed` (422), `dns.provider_unreachable` (502), `dns.zone_exists` (409), `dns.zone_in_use` (409, aktive Mail-Domains), `dns.domain_invalid` (422), `dns.record_invalid` (422, `params.field`, `params.reason`), `dns.record_conflict` (409), `dns.record_protected` (409, `params.reason`), `dns.dnssec_ds_present` (409), `dns.import_invalid` (422, `params.line`), `dns.check_rate_limited` (429) |
 | Zertifikate | `certificate.not_found` (404), `certificate.domain_unverified` (409), `certificate.wildcard_requires_dns01` (422), `certificate.challenge_unavailable` (422), `certificate.invalid` (422, `params.reason`: `key_mismatch`, `hostname_mismatch`, `expired`, `chain_incomplete`), `certificate.not_renewable` (409), `certificate.rate_limited` (429, `params.retryAfter`) |
 | Mail | `mailserver.not_found`, `maildomain.not_found`, `mailbox.not_found`, `mailalias.not_found`, `mailapppassword.not_found` (404), `mailserver.in_use` (409), `mail.domain_exists` (409), `mail.server_unavailable` (422), `mail.failover_unsupported` (409), `mail.quota_below_usage` (409), `mail.alias_conflict` (409), `mail.alias_loop` (422), `mail.password_policy` (422, `params.reason`), `mail.app_password_limit` (409), `mail.check_rate_limited` (429) |
@@ -5759,6 +5759,10 @@ Metriken bestehen nur aus Zahlen, Zeitstempeln und festen Bezeichnern (`c-<ulid>
 ## i18n
 
 `metrics.metric.<name>` (je `.simple`), `metrics.unit.<einheit>`, `metrics.range.<…>`, `metrics.scope.<bereich>`, `metrics.limit_line` (i18n.md (siehe contracts/i18n)).
+
+## Live-Auslastung (`GET /metrics/live`)
+
+Server-Sent Events für Übersichten: alle `intervalSeconds` (Standard 5) ein `sample` je Bereich mit aktuellem Wert, Grenze, Prozent und Status (`ok` · `warning` ab `warnAtPct` aus den Kapazitätseinstellungen · `critical` ab 95 %). Ohne `ids` bekommen Betreiber alle Nodes. Höchstens 3 Verbindungen je Benutzer (Fehler `metrics.live_limit`, 429). Fallback ohne SSE: `GET /metrics/summary` im gleichen Takt.
 
 # Seite: contracts/nexusd-ops (Quelle: contracts/nexusd-ops.md)
 
@@ -7350,6 +7354,7 @@ Verlaufsdaten für Diagramme: Zeitreihen und Kurzübersicht (contracts/metrics.m
 |---|---|---|---|---|---|
 | `getMetricSeries` | GET | `/metrics/series` | Zeitreihen für Diagramme | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
 | `getMetricSummary` | GET | `/metrics/summary` | Kurzübersicht mit Trend | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
+| `streamMetricsLive` | GET | `/metrics/live` | Live-Auslastung (SSE) | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
 
 ## Monitoring
 

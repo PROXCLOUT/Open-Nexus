@@ -1,0 +1,50 @@
+# Einstellungen: Sicherheit (Aufbewahrung, Herkunft, Lagebericht, Bedrohungskarte)
+settings.security.eventRetention.aggregateMonths.label|Aggregierte Zähler (Monate)|Aggregated counters (months)|Compteurs agrégés (mois)|Contadores agregados (meses)
+settings.security.eventRetention.aggregateMonths.hint|Wie lange Zähler nach Land, Regel und Ziel bleiben.|How long counters by country, rule and target are kept.|How long counters by country, rule and target are kept.|How long counters by country, rule and target are kept.
+settings.security.eventRetention.aggregateMonths.help|Enthält keine einzelnen IP-Adressen und darf deshalb länger gespeichert werden.|Contains no individual IP addresses and may therefore be kept longer.|Contains no individual IP addresses and may therefore be kept longer.|Contains no individual IP addresses and may therefore be kept longer.
+settings.security.eventRetention.aggregateMonths.example|13|13|13|13
+settings.security.eventRetention.ipLevelDays.label|Einzelne IP-Adressen (Tage)|Individual IP addresses (days)|Adresses IP individuelles (jours)|Direcciones IP individuales (días)
+settings.security.eventRetention.ipLevelDays.hint|Wie lange Ereignisse mit IP-Adresse bleiben.|How long events with an IP address are kept.|How long events with an IP address are kept.|How long events with an IP address are kept.
+settings.security.eventRetention.ipLevelDays.help|Betrifft WAF-Treffer, Sperren und Anmeldefehler. Kürzer ist datensparsamer.|Covers WAF hits, blocks and failed logins. Shorter is more privacy-friendly.|Covers WAF hits, blocks and failed logins. Shorter is more privacy-friendly.|Covers WAF hits, blocks and failed logins. Shorter is more privacy-friendly.
+settings.security.eventRetention.ipLevelDays.example|14|14|14|14
+settings.security.geoip.enabled.label|Herkunft nach Land|Origin by country|Origine par pays|Origen por país
+settings.security.geoip.enabled.hint|Zeigt, aus welchem Land Anfragen kommen.|Shows which country requests come from.|Shows which country requests come from.|Shows which country requests come from.
+settings.security.geoip.enabled.help|Ordnet IP-Adressen einem Land zu, ohne sie weiterzugeben. Aus: Herkunft bleibt unbekannt.|Maps IP addresses to a country without passing them on. Off: origin stays unknown.|Maps IP addresses to a country without passing them on. Off: origin stays unknown.|Maps IP addresses to a country without passing them on. Off: origin stays unknown.
+settings.security.geoip.enabled.example|an|an|an|an
+settings.security.geoip.source.label|Datenquelle für Herkunft|Origin data source|Source des données d'origine|Fuente de datos de origen
+settings.security.geoip.source.hint|Woher die Länderzuordnung stammt.|Where the country mapping comes from.|Where the country mapping comes from.|Where the country mapping comes from.
+settings.security.geoip.source.help|Die Datenbank wird lokal gespeichert, es werden keine Anfragen an Dritte gesendet.|The database is stored locally, no requests are sent to third parties.|The database is stored locally, no requests are sent to third parties.|The database is stored locally, no requests are sent to third parties.
+settings.security.geoip.source.example|dbip_lite|dbip_lite|dbip_lite|dbip_lite
+settings.security.geoip.updateMonthly.label|Monatlich aktualisieren|Update monthly|Mettre à jour chaque mois|Actualizar cada mes
+settings.security.geoip.updateMonthly.hint|Länderdatenbank regelmäßig erneuern.|Renew the country database regularly.|Renew the country database regularly.|Renew the country database regularly.
+settings.security.geoip.updateMonthly.help|Hält die Zuordnung aktuell. Aus: die Datenbank bleibt auf ihrem Stand.|Keeps the mapping current. Off: the database stays at its current state.|Keeps the mapping current. Off: the database stays at its current state.|Keeps the mapping current. Off: the database stays at its current state.
+settings.security.geoip.updateMonthly.example|an|an|an|an
+settings.security.situationReport.autoEveryMinutes.label|Automatisch alle (Minuten)|Automatically every (minutes)|Automatiquement toutes les (minutes)|Automáticamente cada (minutos)
+settings.security.situationReport.autoEveryMinutes.hint|Wie oft ein Lagebericht entsteht.|How often a situation report is produced.|How often a situation report is produced.|How often a situation report is produced.
+settings.security.situationReport.autoEveryMinutes.help|0 schaltet den automatischen Lagebericht aus.|0 turns the automatic situation report off.|0 turns the automatic situation report off.|0 turns the automatic situation report off.
+settings.security.situationReport.autoEveryMinutes.example|60|60|60|60
+settings.security.situationReport.cacheMinutes.label|Zwischenspeicher (Minuten)|Cache (minutes)|Cache (minutes)|Caché (minutos)
+settings.security.situationReport.cacheMinutes.hint|Wie lange ein Lagebericht wiederverwendet wird.|How long a situation report is reused.|How long a situation report is reused.|How long a situation report is reused.
+settings.security.situationReport.cacheMinutes.help|Spart Rechenzeit, wenn mehrere Personen denselben Bericht öffnen.|Saves compute when several people open the same report.|Saves compute when several people open the same report.|Saves compute when several people open the same report.
+settings.security.situationReport.cacheMinutes.example|15|15|15|15
+settings.security.situationReport.enabled.label|Lagebericht durch KI|AI situation report|Rapport de situation par IA|Informe de situación por IA
+settings.security.situationReport.enabled.hint|Fasst Sicherheitsereignisse verständlich zusammen.|Summarises security events in plain language.|Summarises security events in plain language.|Summarises security events in plain language.
+settings.security.situationReport.enabled.help|Nutzt ein Modell Ihrer Wahl. Ohne freigegebenes Modell bleibt die Funktion aus.|Uses a model of your choice. Without an approved model the feature stays off.|Uses a model of your choice. Without an approved model the feature stays off.|Uses a model of your choice. Without an approved model the feature stays off.
+settings.security.situationReport.enabled.example|an|an|an|an
+settings.security.situationReport.modelId.label|Modell für den Lagebericht|Model for the situation report|Modèle pour le rapport de situation|Modelo para el informe de situación
+settings.security.situationReport.modelId.hint|Welches KI-Modell den Bericht schreibt.|Which AI model writes the report.|Which AI model writes the report.|Which AI model writes the report.
+settings.security.situationReport.modelId.help|Ein lokales Modell hält alle Daten im eigenen Haus. Externe Modelle brauchen eine Freigabe.|A local model keeps all data in-house. External models need approval.|A local model keeps all data in-house. External models need approval.|A local model keeps all data in-house. External models need approval.
+settings.security.situationReport.modelId.example|local-llama|local-llama|local-llama|local-llama
+settings.security.situationReport.sendIpsToExternal.label|IP-Adressen an externe Modelle|IP addresses to external models|Adresses IP vers les modèles externes|Direcciones IP a modelos externos
+settings.security.situationReport.sendIpsToExternal.hint|Nur lokale Modelle dürfen IP-Adressen sehen.|Only local models may see IP addresses.|Only local models may see IP addresses.|Only local models may see IP addresses.
+settings.security.situationReport.sendIpsToExternal.help|Bei externen Modellen ist dies immer aus und lässt sich nicht einschalten.|For external models this is always off and cannot be turned on.|For external models this is always off and cannot be turned on.|For external models this is always off and cannot be turned on.
+settings.security.situationReport.sendIpsToExternal.example|aus|aus|aus|aus
+settings.security.threatMap.liveMaxEventsPerSecond.label|Live-Ereignisse pro Sekunde|Live events per second|Événements en direct par seconde|Eventos en vivo por segundo
+settings.security.threatMap.liveMaxEventsPerSecond.hint|Obergrenze für die Live-Karte.|Upper limit for the live map.|Upper limit for the live map.|Upper limit for the live map.
+settings.security.threatMap.liveMaxEventsPerSecond.help|Begrenzt die Darstellung, damit die Karte lesbar und schnell bleibt.|Limits the display so the map stays readable and fast.|Limits the display so the map stays readable and fast.|Limits the display so the map stays readable and fast.
+settings.security.threatMap.liveMaxEventsPerSecond.example|10|10|10|10
+settings.security.threatMap.minGroupSize.label|Mindestgröße einer Herkunftsgruppe|Minimum origin group size|Taille minimale d'un groupe d'origine|Tamaño mínimo de un grupo de origen
+settings.security.threatMap.minGroupSize.hint|Ab wann Kunden eine Herkunft sehen.|When customers see an origin.|When customers see an origin.|When customers see an origin.
+settings.security.threatMap.minGroupSize.help|Kleinere Gruppen erscheinen als „XX“, damit niemand identifizierbar wird.|Smaller groups appear as "XX" so nobody can be identified.|Smaller groups appear as "XX" so nobody can be identified.|Smaller groups appear as "XX" so nobody can be identified.
+settings.security.threatMap.minGroupSize.example|5|5|5|5
+settings.security.geoip.source.option.dbip_lite|DB-IP Lite (lokal)|DB-IP Lite (local)|DB-IP Lite (local)|DB-IP Lite (local)

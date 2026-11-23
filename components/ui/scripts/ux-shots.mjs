@@ -35,7 +35,7 @@ const domains = ['shop-mueller.example', 'www.shop-mueller.example', 'blog-ateli
 const backups = [0, 1, 2, 3, 4].map((i) => ({ id: `b${i + 1}`, subscriptionId: 's1', projectId: 'p1', environmentId: 'e1', serviceId: `sv${(i % 3) + 1}`, consistency: 'crash', label: `Nächtliche Sicherung ${i + 1}`, kind: i ? 'scheduled' : 'manual', status: i === 3 ? 'failed' : 'ready', sizeBytes: 120_000_000 * (i + 1), restoreTestedAt: i < 2 ? iso(-i - 1) : null, restoreTestResult: i < 2 ? 'passed' : null, createdAt: iso(-i - 1) }))
 const jobs = ['service.deploy', 'backup.create', 'service.restart'].map((type, i) => ({ id: `j${i}`, type, status: ['succeeded', 'running', 'failed'][i], resource: { type: 'service', id: 'sv1' }, createdAt: iso(-0.1 * (i + 1)) }))
 const plans = ['Start', 'Premium', 'Agentur', 'Business'].map((name, i) => ({ id: `pl${i + 1}`, name, description: 'Für kleine Projekte', isolation: 'hardened', securityTier: 'standard', limits, priceMonthlyCents: 900 * (i + 1), currency: 'EUR', visible: true, subscriptionCount: 3 + i, createdAt: iso(-300) }))
-const nodes = ['node-01', 'node-02'].map((name, i) => ({ id: `n${i + 1}`, name, status: i ? 'offline' : 'online', roles: ['cell-host'], local: !i, address: `10.0.0.${i + 1}`, version: '1.4.0', healthy: !i, cpuCount: 4, memoryTotalMB: 16384, memoryUsedMB: 6200, uptimeSeconds: 86400 * 12, cells: 7, lastSeenAt: iso(-0.001) }))
+const nodes = ['node-01', 'node-02'].map((name, i) => ({ id: `n${i + 1}`, name, status: i ? 'offline' : 'online', roles: ['cell-host'], local: !i, address: `10.0.0.${i + 1}`, version: '1.4.0', healthy: !i, cpuCount: 4, memoryTotalMB: 16384, memoryUsedMB: i ? 15800 : 6200, uptimeSeconds: 86400 * 12, cells: 7, lastSeenAt: iso(-0.001) }))
 const audit = Array.from({ length: 12 }, (_, i) => ({ schema_version: 1, event_id: `ev${i}`, seq: i + 1, prev_hash: 'a', hash: 'b', timestamp: iso(-i / 10), layer: 'control_plane', severity: 'info', category: 'resource', action: ['service.deploy', 'project.create', 'domain.verify'][i % 3], result: i === 4 ? 'failure' : 'success', actor: { type: 'user', id: 'u1' }, source: {}, request_id: `r${i}`, resource: { type: 'service', id: 'sv1' } }))
 const help = [{ id: 'h1', subscriptionId: 's1', serviceId: null, subject: 'Domain zeigt Zertifikatsfehler', message: 'Seit heute früh.', status: 'open', reply: null, createdAt: iso(-1), updatedAt: iso(-1) }]
 const providers = ['Lokales Modell', 'Anthropic'].map((name, i) => ({ id: `ai${i}`, type: i ? 'anthropic' : 'ollama', name, location: i ? 'external' : 'local', enabled: true, status: 'ok', apiKeySet: !!i, modelCount: 3, createdAt: iso(-30) }))
@@ -78,7 +78,11 @@ async function install(pg, role) {
     if (p === '/automations') return json(page(autom))
     if ((m = p.match(/^\/automations\/(\w+)$/))) return json(by(autom, m[1]))
     if (p === '/store') return json(page(store))
-    if (p === '/notifications') return json(page([]))
+    if (p === '/notifications') return json(page(role !== 'operator' ? [] : [
+      { id: 'nt1', key: 'events.node.offline', params: { name: 'node-02' }, severity: 'critical', audience: 'operator', link: '/system/nodes', createdAt: iso(-0.02) },
+      { id: 'nt2', key: 'events.domain.cert_failed', params: { hostname: 'praxis-keller.example' }, severity: 'warning', audience: 'operator', link: '/domains', createdAt: iso(-0.2) },
+      { id: 'nt3', key: 'events.update.available', params: { version: '1.5.0' }, severity: 'info', audience: 'operator', link: '/system/updates', createdAt: iso(-1.5) },
+    ]))
     return json(page([]))
   })
 }

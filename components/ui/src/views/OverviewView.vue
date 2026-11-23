@@ -2,7 +2,7 @@
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Users, Package, Boxes, Globe, Server, LifeBuoy, Workflow, CheckCircle2, AlertTriangle, XCircle, Info, ShieldCheck, RefreshCw, Sparkles, ChevronRight } from 'lucide-vue-next'
-import { api, unwrap, useLoad, query } from '@/composables/useApi'
+import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { usePolling } from '@/composables/usePolling'
 import { eventText, formatDate, jobTypeLabel, safeLink } from '@/utils/format'
@@ -15,13 +15,14 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
+import LiveCapacity from '@/components/domain/LiveCapacity.vue'
+import ActiveAlerts from '@/components/domain/ActiveAlerts.vue'
 import type { S } from '@/api/types'
 
 const { t } = useI18n()
 const { me, can, simple } = useAuth()
 
 const { data, loading, error, reload } = useLoad(() => unwrap(api.GET('/overview')))
-const nodes = useLoad(async () => (can('node.manage') ? (await unwrap(api.GET('/system/nodes', { params: { query: query({ perPage: 8, sort: 'name' }) } }))).items : []))
 usePolling(async () => { await reload() }, 30_000)
 
 const operator = computed(() => data.value?.audience === 'operator')
@@ -64,6 +65,10 @@ const attention = computed<Todo[]>(() => {
     <div v-if="data" class="stack">
       <!-- Operator: what needs action first, then inventory, capacity and the job timeline -->
       <template v-if="operator">
+        <div class="ops">
+          <LiveCapacity v-if="can('system.read')" />
+          <ActiveAlerts />
+        </div>
         <Card :title="t('overview.attention')" :tone="attention.some((a) => a.tone === 'danger') ? 'danger' : undefined">
           <template #actions><Badge v-if="attention.length" :tone="attention.some((a) => a.tone === 'danger') ? 'danger' : 'warn'">{{ attention.length }}</Badge></template>
           <p v-if="!attention.length" class="ok"><ShieldCheck :size="18" aria-hidden="true" /> {{ t('overview.all_good') }}</p>
@@ -89,23 +94,6 @@ const attention = computed<Todo[]>(() => {
         </div>
 
         <div class="layout-side">
-          <Card :title="t('overview.capacity')" flush>
-            <template #actions><Button to="/system/nodes" size="s" variant="ghost">{{ t('common.show_all') }}</Button></template>
-            <LoadState :loading="nodes.loading.value" :error="nodes.error.value" :ready="!!nodes.data.value">
-              <ul v-if="nodes.data.value?.length" class="plain nodes">
-                <li v-for="n in nodes.data.value" :key="n.id">
-                  <div class="n-head">
-                    <RouterLink to="/system/nodes" class="entity-link">{{ n.name }}</RouterLink>
-                    <span class="small muted">{{ t('servers.cells_count', { count: n.cells ?? 0 }) }}</span>
-                    <StatusBadge kind="node" :value="n.status" />
-                  </div>
-                  <Meter v-if="n.memoryTotalMB" :label="t('servers.memory')" :value="n.memoryUsedMB ?? 0" :max="n.memoryTotalMB" :text="`${Math.round(((n.memoryUsedMB ?? 0) / n.memoryTotalMB) * 100)} %`" />
-                </li>
-              </ul>
-              <EmptyState v-else :icon="Server" :title="t('servers.empty')" />
-            </LoadState>
-          </Card>
-
           <Card :title="t('overview.recent_jobs')">
             <p v-if="!data.recentJobs.length" class="muted">{{ t('overview.no_jobs') }}</p>
             <ol v-else class="plain timeline">
@@ -171,6 +159,8 @@ const attention = computed<Todo[]>(() => {
 </template>
 
 <style scoped>
+.ops { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; }
+@media (max-width: 1099px) { .ops { grid-template-columns: minmax(0, 1fr); } }
 .tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
 .ok { display: flex; align-items: center; gap: var(--sp-2); color: var(--ok); margin: 0; font-weight: 600; }
 .alert { display: flex; gap: var(--sp-2); align-items: flex-start; }
