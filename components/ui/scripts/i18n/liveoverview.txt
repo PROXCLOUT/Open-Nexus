@@ -1,0 +1,30 @@
+# Übersicht (Betreiber): Live-Auslastung und aktive Meldungen
+live.title|Live-Auslastung|Live utilisation|Utilisation en direct|Uso en vivo
+live.cpu|CPU|CPU|CPU|CPU
+live.memory|RAM|RAM|RAM|RAM
+live.disk|Festplatte|Disk|Disque|Disco
+live.level.warning|Warnung|Warning|Avertissement|Advertencia
+live.level.critical|Kritisch|Critical|Critique|Crítico
+live.none|keine Messung|no measurement|pas de mesure|sin medición
+live.offline|Offline|Offline|Hors ligne|Sin conexión
+live.mode.sse|Live|Live|En direct|En vivo
+live.mode.poll|alle 5 s|every 5 s|toutes les 5 s|cada 5 s
+live.trend|{label}: aktuell {value} %, Verlauf der letzten 5 Minuten|{label}: now {value} %, trend of the last 5 minutes|{label} : {value} % actuellement, tendance des 5 dernières minutes|{label}: ahora {value} %, tendencia de los últimos 5 minutos
+live.empty|Noch keine Server verbunden.|No servers connected yet.|Aucun serveur connecté pour l'instant.|Todavía no hay servidores conectados.
+live.error|Messwerte konnten nicht geladen werden.|Metrics could not be loaded.|Les mesures n'ont pas pu être chargées.|No se pudieron cargar las métricas.
+mon.title|Aktive Meldungen|Active alerts|Alertes actives|Alertas activas
+mon.filter.all|Alle|All|Toutes|Todas
+mon.filter.critical|Kritisch|Critical|Critique|Críticas
+mon.filter.monitoring|Monitoring|Monitoring|Supervision|Monitorización
+mon.filter.security|Sicherheit|Security|Sécurité|Seguridad
+mon.filter.updates|Updates|Updates|Mises à jour|Actualizaciones
+mon.filters|Meldungen filtern|Filter alerts|Filtrer les alertes|Filtrar alertas
+mon.ack|Quittieren|Acknowledge|Acquitter|Confirmar
+mon.ack_label|{text} quittieren|Acknowledge {text}|Acquitter {text}|Confirmar {text}
+mon.cause|Ursache ansehen|View cause|Voir la cause|Ver la causa
+mon.calm|Alles ruhig|All quiet|Tout est calme|Todo tranquilo
+mon.calm_hint|Keine offenen Meldungen.|No open alerts.|Aucune alerte ouverte.|Sin alertas abiertas.
+mon.sev.critical|Kritisch|Critical|Critique|Crítico
+mon.sev.warning|Warnung|Warning|Avertissement|Advertencia
+mon.sev.info|Hinweis|Info|Info|Información
+mon.error|Meldungen konnten nicht geladen werden.|Alerts could not be loaded.|Les alertes n'ont pas pu être chargées.|No se pudieron cargar las alertas.

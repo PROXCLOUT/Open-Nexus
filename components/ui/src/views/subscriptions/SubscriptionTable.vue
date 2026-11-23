@@ -70,7 +70,7 @@ defineExpose({ reload: () => table.reload() })
 
 <template>
   <BulkBar v-if="bulkOn" resource="subscriptions" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
-  <ListView :selection="bulkOn ? selection : undefined" :table="table" :columns="columns" :row-key="(s) => s.id" :caption="t('subscriptions.title')" :empty-title="t('subscriptions.empty')" :empty-text="t('subscriptions.empty_hint')" :empty-icon="Package" :filtered="!!filters.status">
+  <ListView :selection="bulkOn ? selection : undefined" :row-to="(r) => `/subscriptions/${r.id}`" :table="table" :columns="columns" :row-key="(s) => s.id" :caption="t('subscriptions.title')" :empty-title="t('subscriptions.empty')" :empty-text="t('subscriptions.empty_hint')" :empty-icon="Package" :filtered="!!filters.status">
     <template #filters>
       <SelectField v-model="filters.status" class="flt" :label="t('common.status')" :empty="t('common.all')" :options="statuses.map((s) => ({ value: s, label: t(`status.subscription.${s}`) }))" />
     </template>

@@ -67,7 +67,7 @@ function created(c: Customer) {
     <Button variant="primary" :icon="Plus" @click="creating = true">{{ t('customers.new') }}</Button>
   </PageHeader>
   <BulkBar v-if="bulkOn" resource="customers" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
-  <ListView :selection="bulkOn ? selection : undefined" :table="table" :columns="columns" :row-key="(c) => c.id" :caption="t('customers.title')" :empty-title="t('customers.empty')" :empty-text="t('customers.empty_hint')" :empty-icon="Users" :filtered="!!filters.status">
+  <ListView :selection="bulkOn ? selection : undefined" :row-to="(r) => `/customers/${r.id}`" :table="table" :columns="columns" :row-key="(c) => c.id" :caption="t('customers.title')" :empty-title="t('customers.empty')" :empty-text="t('customers.empty_hint')" :empty-icon="Users" :filtered="!!filters.status">
     <template #filters>
       <SelectField v-model="filters.status" class="flt" :label="t('common.status')" :empty="t('common.all')" :options="[{ value: 'active', label: t('status.customer.active') }, { value: 'suspended', label: t('status.customer.suspended') }]" />
     </template>

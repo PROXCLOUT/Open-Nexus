@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { ShieldAlert, Hourglass, Layers } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
-import { useCrumbTitle } from '@/composables/useCrumbs'
+import { useObjectContext } from '@/composables/useObjectContext'
 import { useTabQuery } from '@/composables/useTabQuery'
 import { formatDate } from '@/utils/format'
 import PageHeader from '@/components/domain/PageHeader.vue'
@@ -13,7 +13,6 @@ import LoadState from '@/components/domain/LoadState.vue'
 import ProjectBadge from '@/components/domain/ProjectBadge.vue'
 import EnvironmentList from '@/components/domain/EnvironmentList.vue'
 import EgressEditor from '@/components/domain/EgressEditor.vue'
-import Tabs from '@/components/ui/Tabs.vue'
 import Card from '@/components/ui/Card.vue'
 import Meter from '@/components/ui/Meter.vue'
 import ServiceTable from '@/views/services/ServiceTable.vue'
@@ -28,7 +27,13 @@ const router = useRouter()
 const { can, simple } = useAuth()
 
 const { data: project, loading, error, reload } = useLoad(() => unwrap(api.GET('/projects/{projectId}', { params: { path: { projectId: props.id } } })))
-useCrumbTitle(computed(() => project.value?.name))
+useObjectContext(computed(() => project.value ? {
+  name: project.value.name,
+  status: { badge: 'project' as const, kind: 'project', value: project.value.status },
+  parent: { type: 'subscription' as const, id: project.value.subscriptionId, name: project.value.subscriptionName ?? undefined },
+  counts: { environments: project.value.environmentCount, services: project.value.usage?.services ?? 0, domains: project.value.usage?.domains ?? 0 },
+  dots: project.value.quarantineId ? { settings: 'danger' as const } : undefined,
+} : null))
 
 const deleted = computed(() => project.value?.status === 'pending_deletion')
 // Services, domains and backups embed the shared lists, filtered to this project (`projectId`).
@@ -45,7 +50,6 @@ const TABS: { id: string; show: () => boolean; component?: Component; props: () 
 const allowed = computed(() => TABS.filter((x) => x.show()).map((x) => x.id))
 const tab = useTabQuery(allowed)
 const active = computed(() => TABS.find((x) => x.id === tab.value))
-const tabs = computed(() => allowed.value.map((x) => ({ id: x, label: t(`projects.tab.${x}`) })))
 
 const limitRows = computed(() => {
   const p = project.value
@@ -84,7 +88,6 @@ const limitRows = computed(() => {
         <RouterLink :to="{ query: { tab: 'settings' } }">{{ t('project.pending_open') }}</RouterLink>
       </p>
 
-      <Tabs v-model="tab" :items="tabs" :label="t('nav.projects')" />
 
       <div v-if="tab === 'overview'" class="layout-side">
         <Card :title="simple ? t('subscriptions.usage.simple') : t('subscriptions.usage')">

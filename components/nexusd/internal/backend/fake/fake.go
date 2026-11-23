@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
@@ -53,6 +54,9 @@ type state struct {
 
 // Backend is the fake backend.
 type Backend struct {
+	// Unsupported answers the real-hosting ops (platform cells, tunnel, files).
+	backend.Unsupported
+
 	mu      sync.Mutex
 	path    string
 	dir     string

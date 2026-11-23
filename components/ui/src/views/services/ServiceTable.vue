@@ -57,7 +57,7 @@ defineExpose({ reload: () => table.reload() })
 
 <template>
   <BulkBar v-if="bulkOn" resource="services" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
-  <ListView :selection="bulkOn ? selection : undefined" :table="table" :columns="columns" :row-key="(s) => s.id" :caption="t('services.title')" :empty-title="simple ? t('services.empty.simple') : t('services.empty')" :empty-text="simple ? t('services.empty_hint.simple') : t('services.empty_hint')" :empty-icon="Boxes" :filtered="!!filters.kind || !!filters.status">
+  <ListView :selection="bulkOn ? selection : undefined" :row-to="(r) => `/services/${r.id}`" :table="table" :columns="columns" :row-key="(s) => s.id" :caption="t('services.title')" :empty-title="simple ? t('services.empty.simple') : t('services.empty')" :empty-text="simple ? t('services.empty_hint.simple') : t('services.empty_hint')" :empty-icon="Boxes" :filtered="!!filters.kind || !!filters.status">
     <template #filters>
       <SelectField v-model="filters.kind" class="flt" :label="t('services.kind')" :empty="t('common.all')" :options="kinds.map((k) => ({ value: k, label: t(`services.kind_${k}`) }))" />
       <SelectField v-model="filters.status" class="flt" :label="t('common.status')" :empty="t('common.all')" :options="statuses.map((k) => ({ value: k, label: t(`status.service.${k}`) }))" />

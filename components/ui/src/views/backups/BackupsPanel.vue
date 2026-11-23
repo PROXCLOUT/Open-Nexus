@@ -43,7 +43,7 @@ function created(job: Job) {
 function restore(b: Backup) {
   confirmPlan({
     title: t('backups.restore_title', { date: formatDate(b.createdAt) }),
-    request: (confirm) => api.POST('/backups/{backupId}/restore', { params: { path: { backupId: b.id } }, body: { confirm } }),
+    request: (confirm) => api.POST('/backups/{backupId}/restore', { params: { path: { backupId: b.id } }, body: { confirm, overwrite: false } }),
     onDone: () => { push(t('backups.restored')); void table.reload() },
   })
 }

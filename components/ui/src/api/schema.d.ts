@@ -1903,7 +1903,7 @@ export interface paths {
         put?: never;
         /**
          * Sicherung wiederherstellen (Plan, dann bestätigen)
-         * @description Setzt das Abonnement (alle Services und Daten) auf die Sicherung zurück. Vorher wird automatisch eine Sicherung `pre-restore` angelegt. Nicht `ready`: `409 backup.not_ready`. `Plan.impact` nennt, was seit der Sicherung verloren geht (geänderte Dateien, neue Datenbankeinträge); der Plan enthält immer `plan.backup_before` (N2).
+         * @description Standard `mode: in_place`: setzt das Abonnement (alle Services und Daten) auf die Sicherung zurück; `mode: new_environment` stellt in eine neue Umgebung wieder her (Produktion unberührt), `mode: files` einzelne Dateien (`paths`, siehe `listBackupFiles`); optional `sourceTargetId` (restic-Ziel). Vorher wird automatisch eine Sicherung `pre-restore` angelegt. Nicht `ready`: `409 backup.not_ready`. `Plan.impact` nennt, was seit der Sicherung verloren geht (geänderte Dateien, neue Datenbankeinträge); der Plan enthält immer `plan.backup_before` (N2).
          */
         post: operations["restoreBackup"];
         delete?: never;
@@ -5471,6 +5471,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live-Auslastung (SSE)
+         * @description **Server-Sent Events** (`text/event-stream`) für Übersichten mit Live-Auslastung. Alle `intervalSeconds` (Standard 5, 2–60) ein Ereignis `sample` mit `MetricLiveSample`-JSON je angefragtem Bereich: aktueller Wert je Metrik, Grenze (falls vorhanden), Prozent und Status (`ok`, `warning` ab `warnAtPct` der Kapazitätseinstellungen, `critical` ab 95 %). Dazu `heartbeat` alle 20 s und `end` bei Token-Ablauf. Ohne `ids` liefert der Strom für Betreiber alle Nodes (`scope=node`). Berechtigungen wie `GET /metrics/series`. Höchstens 3 Verbindungen je Benutzer (`429 metrics.live_limit`). Clients ohne SSE nutzen `GET /metrics/summary` im gleichen Takt.
+         */
+        get: operations["streamMetricsLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dns/providers": {
         parameters: {
             query?: never;
@@ -6777,6 +6797,2068 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sites/{domainId}/waf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * WAF-Einstellungen einer Website
+         * @description Modus (`off`, `detect`, `block`), Paranoia-Stufe (1–4), CRS-Version und die Karte „Geschützt“ (`card`: Zustand und Zahl der abgewehrten Anfragen im Zeitraum) einer Domain. Kunden sehen `card.simpleKey` in einfacher Sprache und keine Regelnummern in der Kartenansicht; Entwickler sehen zusätzlich `crsVersion`, `paranoia`, Zahl der Ausnahmen und den wirksamen Wert samt Herkunft (`inheritedFrom`: `server` oder `site`). Der Wert ist die strengere Wahl aus Server-Boden (`/system/waf`) und Website-Einstellung (Decke-Prinzip).
+         */
+        get: operations["getSiteWaf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * WAF-Einstellungen einer Website ändern
+         * @description Teiländerung von `mode`, `paranoia`, `crsVersion` (`default` oder eine unter `availableCrsVersions` angebotene Version). Der Wechsel auf `off`, eine niedrigere Paranoia-Stufe als der Server-Boden (`settings.waf.minParanoia`) oder `mode: off` bei `settings.waf.allowSiteOff: false` wird abgelehnt (`422 waf.below_floor`, `422 waf.off_not_allowed`). `x-reauth` gilt nur beim Wechsel auf `off` (bedingt, Beschreibung der Operation). Jede Änderung wird auditiert (`waf.site.updated`); die Konfiguration wird über nexusd `waf.config.set` in die Edge-Zelle geschrieben (Job `waf.apply`, Ergebnis kommt als `202` zurück, wenn die Edge neu laden muss; sonst `200`).
+         */
+        patch: operations["updateSiteWaf"];
+        trace?: never;
+    };
+    "/sites/{domainId}/waf/exclusions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Regel-Ausnahmen einer Website
+         * @description Ausnahmen von CRS-Regeln für diese Website, jede mit Grund und Ablaufdatum. Sortierfelder: `createdAt`, `expiresAt`. Abgelaufene Ausnahmen bleiben mit `status: expired` sichtbar und sind nicht mehr wirksam.
+         */
+        get: operations["listWafExclusions"];
+        put?: never;
+        /**
+         * Regel-Ausnahme anlegen
+         * @description Nimmt eine CRS-Regel (`ruleId`, Zahl oder Bereich) oder ein Regel-Tag für einen Teil der Website aus (`target`: Pfad-Präfix und/oder Parameter, Cookie, Header). **Typisiert, kein freies SecLang:** die Control Plane erzeugt die Ausnahme (`ctl:ruleRemoveById`/`ctl:ruleRemoveTargetById`) selbst. `reason` (mindestens 20 Zeichen) und `expiresAt` (höchstens `settings.waf.exclusionMaxDays`, Standard 90 Tage) sind Pflicht. Eine Ausnahme verlängert sich nie von selbst. Regeln der Gruppe `critical` (Schweregrad `CRITICAL` mit RCE-/Injection-Kennzeichen) lassen sich nur für einen engen Pfad ausnehmen (`422 waf.exclusion_too_broad`). Auditiert (`waf.exclusion.created`).
+         */
+        post: operations["createWafExclusion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sites/{domainId}/waf/exclusions/{exclusionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+                exclusionId: components["parameters"]["exclusionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Regel-Ausnahme entfernen
+         * @description Stellt die Regel wieder her (Verschärfung, deshalb ohne Plan, sofort wirksam). Auditiert (`waf.exclusion.deleted`).
+         */
+        delete: operations["deleteWafExclusion"];
+        options?: never;
+        head?: never;
+        /**
+         * Regel-Ausnahme ändern
+         * @description Begründung, Ablaufdatum (nicht über `exclusionMaxDays` hinaus) oder `enabled` ändern. Die Regel selbst lässt sich nicht ändern; dafür löschen und neu anlegen.
+         */
+        patch: operations["updateWafExclusion"];
+        trace?: never;
+    };
+    "/system/waf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * WAF-Standards (Betreiber)
+         * @description Abschnitt `waf` der globalen Einstellungen (gleiche Daten wie `GET /system/settings/waf`): Standardmodus und -Paranoia neuer Websites, Boden (`minParanoia`, `allowSiteOff`), CRS-Version, Request-Body-Grenzen, Ausnahme-Höchstdauer, Protokollierung. Nur lesbare Felder: installierte CRS-Version, Coraza-Version, Regelanzahl, Stand.
+         */
+        get: operations["getSystemWaf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * WAF-Standards ändern (Betreiber)
+         * @description Teiländerung (Merge-Patch auf `changes`, `version` Pflicht, `409 settings.version_conflict`); gleiche Regeln wie `PATCH /system/settings/{section}` (bedingte erneute Bestätigung je Feld, `422 settings.invalid`). Standardwerte wirken nur auf Neues, **außer** dem Boden (`minParanoia`, `allowSiteOff`), der sofort für alle Websites gilt. WAF ab Werk an: `defaultMode` darf nicht `off` sein.
+         */
+        patch: operations["updateSystemWaf"];
+        trace?: never;
+    };
+    "/system/waf/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eigene WAF-Regeln (Betreiber)
+         * @description Von Admins geschriebene Regeln in SecLang (ModSecurity-kompatibel, ausgeführt von Coraza). Sortierfelder: `name`, `createdAt`, `updatedAt`.
+         */
+        get: operations["listWafCustomRules"];
+        put?: never;
+        /**
+         * Eigene WAF-Regel anlegen (Entwurf)
+         * @description Legt die Regel als `draft` an; sie ist **nie** sofort wirksam. Der Text wird beim Anlegen von der Edge-Zelle (Coraza) geprüft (`waf.config.set` mit `validateOnly`); Ergebnis steht in `validation`. Erst eine geprüfte Regel (`status: validated`, `validatedHash` = SHA-256 des Textes) lässt sich aktivieren (`POST …/activate`); jede Änderung des Textes setzt auf `draft` zurück. Regel-IDs im Bereich 9 000 000–9 999 999 (eigener Bereich, Kollision mit CRS `422 waf.rule_id_conflict`).
+         */
+        post: operations["createWafCustomRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/waf/rules/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SecLang prüfen
+         * @description Prüft einen Regeltext, **ohne etwas zu speichern oder zu aktivieren**: Syntax, nicht erlaubte Direktiven (`SecRuleEngine`, `SecAuditLogRelevantStatus`, `SecAuditLogDir`, `SecDataDir`, `SecTmpDir`, `Include`/`IncludeOptional` und alles, was Dateien liest oder schreibt: `exec`, `@inspectFile`, `@rsub` mit Datei, `SecRemoteRules`), Kollision mit CRS-IDs, Laufzeit-Kosten-Hinweise (regulärer Ausdruck mit Rücklauf- Risiko). Läuft in der Edge-Zelle (kein Parser in PHP). Antwort `200` immer; Fehler stehen in `errors`.
+         */
+        post: operations["validateWafCustomRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/waf/rules/dry-run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Regel gegen Beispielanfragen testen
+         * @description Spielt höchstens 50 **künstliche** Beispielanfragen (Methode, Pfad, Header, Text bis 8 KiB) gegen CRS plus die angegebene Regel in einer getrennten Coraza-Instanz der Edge-Zelle (`waf.config.set` mit `dryRun`). Die Live-Konfiguration bleibt unberührt. Ergebnis je Beispiel: ausgelöste Regeln, Aktion, Status. Es werden nie echte Kundenanfragen verwendet oder gespeichert.
+         */
+        post: operations["dryRunWafCustomRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/waf/rules/{wafRuleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wafRuleId: components["parameters"]["wafRuleId"];
+            };
+            cookie?: never;
+        };
+        /** Eigene WAF-Regel abrufen */
+        get: operations["getWafCustomRule"];
+        put?: never;
+        post?: never;
+        /**
+         * Eigene WAF-Regel löschen (Plan, dann bestätigen)
+         * @description Entfernt die Regel aus der Edge (wirkt auf alle betroffenen Websites; der Plan nennt Zahl der Websites).
+         */
+        delete: operations["deleteWafCustomRule"];
+        options?: never;
+        head?: never;
+        /**
+         * Eigene WAF-Regel ändern
+         * @description Änderung von `secLang` setzt eine aktive Regel **nicht** still zurück, sondern verlangt eine neue Prüfung: die bisher aktive Fassung bleibt aktiv, bis die neue geprüft und aktiviert ist (`activeVersion` vs. `draftVersion`).
+         */
+        patch: operations["updateWafCustomRule"];
+        trace?: never;
+    };
+    "/system/waf/rules/{wafRuleId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wafRuleId: components["parameters"]["wafRuleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Eigene WAF-Regel aktivieren (Plan, dann bestätigen)
+         * @description Nur für `status: validated` mit unverändertem `validatedHash` (`409 waf.rule_not_validated`). Wirkt auf Live-Verkehr: der Plan zeigt Zahl der Websites, Modus der Regel und den Rat, zuerst im Modus `detect` zu beobachten (`mode: detect` protokolliert nur). Danach `waf.apply`.
+         */
+        post: operations["activateWafCustomRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/waf/rules/{wafRuleId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wafRuleId: components["parameters"]["wafRuleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Eigene WAF-Regel deaktivieren
+         * @description Sofort wirksam (Schutzaktion in Gegenrichtung ist hier Lockerung nur der eigenen Regel; kein Plan, weil nichts zerstört wird; die Regel bleibt als `inactive` erhalten).
+         */
+        post: operations["deactivateWafCustomRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/waf/rule-catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * CRS-Regeln nachschlagen
+         * @description Regeln des installierten Core Rule Set (ID, Titel-Schlüssel, Kategorie, Paranoia-Stufe, Schweregrad) für die Auswahl bei Ausnahmen. Nur Metadaten des öffentlichen Regelwerks. Sortierfelder: `id`, `paranoia`.
+         */
+        get: operations["listWafRuleCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/waf/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Abgewehrte und erkannte Anfragen
+         * @description Zeit, Regel-ID, Meldung (Schlüssel), Pfad, IP, Aktion (`blocked`, `detected`, `allowed_by_exclusion`). Neueste zuerst; Sortierfelder: `time`. Kunden sehen nur ihren Bereich und **maskierte IP** (IPv4 /24, IPv6 /48); der volle Wert ist nur Betreibern in der Betreiber-Sicht zugänglich (`ip` bleibt auch dort maskiert, bis `?unmask=true` mit `x-reauth`-Prüfung und Audit gesetzt wird). **Keine Inhalte:** `uri` ist nur der Pfad (ohne Query, höchstens 256 Zeichen), nie Header, Cookies oder Text der Anfrage. Aufbewahrung: `settings.waf.eventRetentionDays` (Standard 30).
+         */
+        get: operations["listWafEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/waf/events/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * WAF-Zusammenfassung und Kennzahlen
+         * @description Aggregation über einen Zeitraum (`range`: `24h`, `7d`, `30d`): abgewehrt, erkannt, häufigste Regeln, Verlauf (Zeitfächer) und die Daten der Karte „Geschützt – 1.240 abgewehrt“ (`card`). Für Kunden ohne Regelnummern (`topCategories` mit i18n-Schlüsseln). Nur Zahlen.
+         */
+        get: operations["getWafSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/intrusion-prevention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Einbruchsabwehr: Einstellungen
+         * @description Abschnitt `intrusionPrevention` der globalen Einstellungen (gleiche Daten wie `GET /system/settings/intrusionPrevention`): aktive Engine (`crowdsec` Standard | `fail2ban`), Sperrdauer, Erlaubnisliste, Anmeldeschutz-Ziele, CrowdSec-Konsole (optional), Teilen von Signalen. Pro Node ist genau **eine** Engine aktiv („ein Werkzeug pro Aufgabe“).
+         */
+        get: operations["getIntrusionPrevention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Einbruchsabwehr: Einstellungen ändern
+         * @description Teiländerung (Merge-Patch). Die **Engine** wechselt nur über `POST /system/intrusion-prevention/engine` (Plan, dann bestätigen); `engine` in `changes` wird abgelehnt (`422 ips.use_switch_engine`). Die Erlaubnisliste ist ein Boden gegen Selbst-Aussperren: IPs des Betreibers (`security.operatorIpAllowlist`) und der Control-Plane-Verbindungen der Nodes sind immer erlaubt und nicht entfernbar. CrowdSec-Konsole: `console.enrollmentKey` ist write-only (Lesen zeigt `enrollmentKeySet`), `x-reauth`.
+         */
+        patch: operations["updateIntrusionPrevention"];
+        trace?: never;
+    };
+    "/system/intrusion-prevention/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Engine wechseln (Plan, dann bestätigen)
+         * @description Wechselt auf allen oder auf den angegebenen Nodes (`nodeIds`) die Engine. Der Plan nennt: Entscheidungen, die übernommen werden (manuelle Sperren und lokal erkannte, soweit die Zielengine sie abbilden kann), was entfällt (CrowdSec: gemeinschaftliche Sperrliste und Konsolen-Anbindung; Fail2Ban: Szenarien ohne gleichwertigen Jail), und kurze Schutzlücke (`plan.ips_gap_seconds`). Die alte Engine wird erst nach Gesundheitsprüfung der neuen abgeschaltet (nie zwei aktiv). `x-reauth`.
+         */
+        post: operations["switchIntrusionPreventionEngine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/intrusion-prevention/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Einbruchsabwehr: Zustand je Node
+         * @description Je Node: aktive Engine, Version, Gesundheit, Zahl aktiver Sperren, letzter Abgleich mit der gemeinschaftlichen Sperrliste (CrowdSec), Bouncer (Edge, nftables), Konsole angebunden. Nur lesend.
+         */
+        get: operations["getIntrusionPreventionStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/intrusion-prevention/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Szenarien bzw. Jails
+         * @description Einheitliche Sicht auf CrowdSec-**Szenarien** und Fail2Ban-**Jails** (`kind`): Kennung, Titel-Schlüssel, Quelle (Protokoll), Schwellen, aktiv. Sortierfelder: `id`, `enabled`.
+         */
+        get: operations["listIpsScenarios"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/intrusion-prevention/scenarios/{scenarioId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenarioId: components["parameters"]["scenarioId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Szenario bzw. Jail ändern
+         * @description `enabled`, Schwelle (`maxRetry`/`capacity`), Zeitfenster und Sperrdauer des Szenarios. Nur die von der Engine unterstützten Felder (`422 ips.field_unsupported`). Auditiert (`ips.scenario.updated`).
+         */
+        patch: operations["updateIpsScenario"];
+        trace?: never;
+    };
+    "/system/intrusion-prevention/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sperren (Entscheidungen)
+         * @description Aktive und abgelaufene Sperren: IP oder Bereich, Herkunft (`local` erkannt, `community` gemeinschaftliche Liste, `manual`, `console`), Szenario, Dauer, Ablauf. Sortierfelder: `createdAt`, `expiresAt`. Betreiber- Sicht; keine Kundeninhalte (IPs von Besuchern sind Betriebsdaten).
+         */
+        get: operations["listIpsDecisions"];
+        put?: never;
+        /**
+         * Manuell sperren
+         * @description Sperrt eine IP oder einen Bereich (`/32`–`/16` IPv4, `/128`–`/48` IPv6) für `durationSeconds` (höchstens `settings.intrusionPrevention.maxManualBanDays`). Eigene IP, Erlaubnisliste und Betreiber-Allowlist sind nicht sperrbar (`422 ips.target_protected`). Wirkt auf allen Nodes mit der aktiven Engine (nexusd `ips.ban`). Auditiert (`ips.decision.created`).
+         */
+        post: operations["createIpsDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/intrusion-prevention/decisions/{decisionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decisionId: components["parameters"]["decisionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sperre aufheben
+         * @description Hebt die Sperre auf (nexusd `ips.unban`). Bei Herkunft `community` bleibt die IP bis zum nächsten Abgleich frei, weitere Aufnahme verhindert die Erlaubnisliste. Sofort wirksam, ohne Plan: es wird nichts zerstört. Auditiert (`ips.decision.deleted`).
+         */
+        delete: operations["deleteIpsDecision"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/intrusion-prevention/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Einbruchsabwehr: Kennzahlen
+         * @description Zeitraum `range` (`24h`, `7d`, `30d`): neue Sperren je Herkunft, häufigste Szenarien, Verlauf, aktive Sperren, abgelehnte Verbindungen. Nur Zahlen.
+         */
+        get: operations["getIpsStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Schadsoftware: Übersicht
+         * @description Kurzübersicht des eigenen Bereichs: letzter Scan, Funde offen, Stand der Signaturen, nächster geplanter Scan, Zustand je Bereich (`clean`, `findings`, `never_scanned`, `unavailable`). Kunden sehen `summaryKey.simple` („Keine Schadsoftware gefunden.“). Betreiber zusätzlich den Zustand der Scanner-Nodes und Mail-Zählwerte (nur Zahlen, nie Nachrichteninhalte).
+         */
+        get: operations["getMalwareOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/scans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scans auflisten
+         * @description Neueste zuerst (Standard `sort=-createdAt`). Sortierfelder: `createdAt`, `finishedAt`, `infectedCount`. Kunden sehen nur eigene Bereiche.
+         */
+        get: operations["listMalwareScans"];
+        put?: never;
+        /**
+         * Scan starten (bei Quarantäne: Plan, dann bestätigen)
+         * @description Startet einen Scan auf Anforderung. `scope`: `project`, `environment`, `service` oder `node` (nur Betreiber, nur Dateien der Plattform selbst, nie Kundeninhalt). `paths`: Pfade innerhalb der Umgebung (Standard: Web- Wurzeln und Upload-Ordner); `exclude`: Ausschlüsse. Aktion `onFinding`: `report` (nur melden, startet sofort mit `202`) oder `quarantine_file` (verschiebt Fundstücke in die Quarantäne; **Plan, dann bestätigen**: ohne `confirm: true` `200` mit Plan, danach `202`). Scanner läuft in der Plattformzelle `p-scan` auf einem Node mit Rolle `scanner`, nur lesend auf einem Schnappschuss; ohne Scanner auf dem Node `409 malware.scanner_unavailable`. Beschränkung: höchstens ein laufender Scan je Umgebung (`409 malware.scan_running`).
+         */
+        post: operations["createMalwareScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/scans/{scanId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scanId: components["parameters"]["scanId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Scan abrufen
+         * @description Zustand und Kurzergebnis (Zähler, Dauer, Fortschritt). Die vollständigen Messwerte und Funde stehen im Bericht (`…/report`).
+         */
+        get: operations["getMalwareScan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/scans/{scanId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scanId: components["parameters"]["scanId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan abbrechen
+         * @description Bricht einen laufenden oder wartenden Scan sofort ab (zerstört nichts; bereits in Quarantäne verschobene Dateien bleiben dort). Ergebnis bis dahin im Bericht (`status: canceled`, `partial: true`).
+         */
+        post: operations["cancelMalwareScan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/scans/{scanId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scanId: components["parameters"]["scanId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Scan-Bericht mit Messwerten
+         * @description **Klarer Bericht und Messwerte** (Format und Anpassung: contracts/security-ops.md): Zahl geprüfter Dateien, Bytes, Dauer, Zahl Funde, Signaturstand (Version, Datum, Anzahl), verwendete Engines, übersprungene Dateien (zu groß, nicht lesbar, Zeitüberschreitung), Funde (Pfad, Signatur, Hash, Aktion, Quarantäne-ID), Trend gegenüber dem vorherigen Scan desselben Bereichs und Schwellenbewertung (`assessment`). Welche Felder und Abschnitte erscheinen, steuert die **Berichtsvorlage** (`settings.malware.report`); Kunden sehen immer die einfache Fassung (`summaryKey.simple`, ohne Signaturnamen als Hauptinformation). Enthält Dateipfade des Kunden (`x-content`): Betreiber brauchen eine aktive Support-Freigabe (`403 support.access_required`); der Betreiber-Überblick ohne Pfade steht in `getMalwareScan`.
+         */
+        get: operations["getMalwareScanReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/scans/{scanId}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scanId: components["parameters"]["scanId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Funde eines Scans
+         * @description Vollständige, seitenweise Liste der Funde (der Bericht enthält höchstens die ersten `settings.malware.report.maxFindingsInline`). Sortierfelder: `path`, `signature`, `size`. Enthält Pfade (`x-content`).
+         */
+        get: operations["listMalwareScanFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/scans/{scanId}/report/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scanId: components["parameters"]["scanId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Bericht exportieren (Link erzeugen)
+         * @description Erzeugt einen kurzlebigen Download-Link (höchstens 15 Minuten, Einmalnutzung) für `json`, `csv` (eine Zeile je Fund) oder `pdf` (nach Berichtsvorlage, Logo und Texte aus den Einstellungen). Der Export enthält dieselben Felder wie die Ansicht des Anfragenden. Ereignis `malware.report_exported`. `x-reauth`, weil Pfade des Kunden den Server verlassen.
+         */
+        post: operations["exportMalwareScanReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Geplante Scans
+         * @description Sortierfelder: `name`, `nextRunAt`, `lastRunAt`.
+         */
+        get: operations["listMalwareSchedules"];
+        put?: never;
+        /**
+         * Scan planen
+         * @description Zeitplan als Cron-Ausdruck (5 Felder, Zeitzone des Abonnements; höchstens einmal pro Stunde je Bereich), Bereich, Pfade (einschließen/ausschließen), größte Dateigröße, Aktion (`report` | `quarantine_file`), Empfänger der Benachrichtigung und Berichtsformat. `quarantine_file` im Zeitplan verlangt bewusst `autoQuarantineAcknowledged: true` (der Plan-Schritt entfällt bei geplanten Läufen, deshalb Zustimmung einmalig hier). Ruhige Zeiten: der Planer verteilt Läufe (Versatz `jitterMinutes`) und läuft mit niedriger Priorität.
+         */
+        post: operations["createMalwareSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/schedules/{scheduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: components["parameters"]["scheduleId"];
+            };
+            cookie?: never;
+        };
+        /** Geplanten Scan abrufen */
+        get: operations["getMalwareSchedule"];
+        put?: never;
+        post?: never;
+        /**
+         * Geplanten Scan löschen
+         * @description Löscht nur den Zeitplan; bisherige Scans und Berichte bleiben (Aufbewahrung `settings.malware.reportRetentionDays`). Sofort, ohne Plan.
+         */
+        delete: operations["deleteMalwareSchedule"];
+        options?: never;
+        head?: never;
+        /** Geplanten Scan ändern */
+        patch: operations["updateMalwareSchedule"];
+        trace?: never;
+    };
+    "/malware/schedules/{scheduleId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: components["parameters"]["scheduleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Geplanten Scan jetzt ausführen
+         * @description Startet den Zeitplan sofort mit seinen Einstellungen (Aktion `quarantine_file` nur bei `autoQuarantineAcknowledged`).
+         */
+        post: operations["runMalwareSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/quarantine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Isolierte Dateien
+         * @description Dateien, die der Scanner isoliert hat (liegen nicht mehr im Web-Pfad, sind nicht ausführbar und stehen in einem getrennten Datensatz außerhalb der Zelle). Nicht zu verwechseln mit der Quarantäne von Projekten und Nodes (`/security/quarantines`). Sortierfelder: `quarantinedAt`, `size`, `path`. Enthält Pfade (`x-content`).
+         */
+        get: operations["listMalwareQuarantine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/quarantine/{quarantineFileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quarantineFileId: components["parameters"]["quarantineFileId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Isolierte Datei abrufen
+         * @description Metadaten (nie der Dateiinhalt): Pfad, Größe, Hash, Signatur, Zeitpunkt, Scan, Ablauf der Aufbewahrung.
+         */
+        get: operations["getMalwareQuarantineFile"];
+        put?: never;
+        post?: never;
+        /**
+         * Isolierte Datei endgültig löschen (Plan, dann bestätigen)
+         * @description Löscht die isolierte Kopie unwiderruflich (Job `malware.quarantine_delete`). Danach ist nur noch die Sicherung des Kunden ein Weg zurück. Nach `quarantineRetentionDays` (Einstellungen, Standard 30) entfernt der Server isolierte Dateien selbst (`status: expired`). `x-reauth`.
+         */
+        delete: operations["deleteMalwareQuarantineFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/quarantine/{quarantineFileId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quarantineFileId: components["parameters"]["quarantineFileId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Isolierte Datei zurückholen (Plan, dann bestätigen)
+         * @description Stellt die Datei an ihrem ursprünglichen Pfad wieder her (nie ausführbar, wenn `keepNonExecutable: true`, Standard). Der Plan warnt, dass die Datei als Schadsoftware erkannt wurde (`plan.malware_restore_warning`) und nennt den Fundort. `addToAllowlist: true` trägt den Hash für diesen Bereich in die Erlaubnisliste ein (Fehlalarm; mit Grund und Ablauf). Rückholen in einen Pfad, der inzwischen existiert: `409 malware.restore_target_exists`. `x-reauth`.
+         */
+        post: operations["restoreMalwareQuarantineFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/allowlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Erlaubnisliste gegen Fehlalarme
+         * @description Dateien (SHA-256) oder Signaturen, die im Bereich nicht mehr als Fund zählen. Jeder Eintrag hat Grund und Ablauf (höchstens 365 Tage). Sortierfelder: `createdAt`, `expiresAt`.
+         */
+        get: operations["listMalwareAllowlist"];
+        put?: never;
+        /**
+         * Eintrag in die Erlaubnisliste
+         * @description Genau eines von `sha256` oder `signature` (`signature` nur Betreiber, Bereich `server`, weil sie viele Dateien betrifft). `reason` mindestens 20 Zeichen. Auditiert (`malware.allowlist.created`).
+         */
+        post: operations["createMalwareAllowlistEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/allowlist/{allowlistId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                allowlistId: components["parameters"]["allowlistId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Erlaubnisliste: Eintrag entfernen
+         * @description Verschärfung, sofort wirksam; die Datei zählt beim nächsten Scan wieder als Fund.
+         */
+        delete: operations["deleteMalwareAllowlistEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/malware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Schadsoftware-Scan: Einstellungen (Betreiber)
+         * @description Abschnitt `malware` der globalen Einstellungen (gleiche Daten wie `GET /system/settings/malware`): Engines (`clamav`, `yara`), Signaturquellen und Spiegel (freshclam), Ressourcenlimits (Arbeitsspeicher, Parallelität, Dateigrößen, Zeitüberschreitung), Mail-Scan (Rspamd + ClamAV in der Mail-Zelle), **anpassbare Berichtsvorlage** (Felder, Abschnitte, Logo, Texte, Formate) und **Schwellen für Warnungen**.
+         */
+        get: operations["getSystemMalware"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Schadsoftware-Scan: Einstellungen ändern (Betreiber)
+         * @description Teiländerung (Merge-Patch, `version` Pflicht). Engine-Schalter und Quellen: `x-reauth` (bedingt). Aktivieren der Rolle `scanner` auf einem Node ist keine Einstellung hier, sondern Knoten-Rolle (`PATCH /system/nodes/{nodeId}`), weil sie Arbeitsspeicher beansprucht (Kapazität, contracts/capacity.md).
+         */
+        patch: operations["updateSystemMalware"];
+        trace?: never;
+    };
+    "/system/malware/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Scanner: Zustand und Messwerte je Node
+         * @description Je Node mit Rolle `scanner` oder `mail`: Engine-Version, Signaturstand (Version, Datum, Anzahl), letzte Aktualisierung, **gemessener Arbeitsspeicher** (`memoryRssBytes`, Spitzenwert, Ladezeit der Signaturdatenbank), laufende Scans, Warteschlange. Die Zahlen sind die veröffentlichten Messwerte je Rolle (Begleitdokument 1, 4.6).
+         */
+        get: operations["getMalwareEngineStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/malware/signatures/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signaturen jetzt aktualisieren
+         * @description Stößt freshclam gegen den konfigurierten Spiegel an (Job `malware.signatures_update`), danach Neuladen der Engine ohne Ausfall von Scans. Ist der Stand älter als `settings.malware.signatures.maxAgeHours`, löst die Prüfung `malware.signatures_outdated` aus.
+         */
+        post: operations["updateMalwareSignatures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/wordpress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Erkannte WordPress-Installationen
+         * @description Gefundene Installationen der Umgebung: Pfad, Dienst, Version, Aktualisierungen, Zahl bekannter Schwachstellen und Härtungsstatus. Erkennung per nexusd `wp.inventory` (WP-CLI, nur lesend, Projektbenutzer). Sortierfelder: `path`, `version`. Kunden: einfache Fassung (`summaryKey.simple`: „WordPress ist aktuell.“).
+         */
+        get: operations["listWordpressInstalls"];
+        put?: never;
+        /**
+         * WordPress aus der Store-Vorlage installieren (Plan, dann bestätigen)
+         * @description Bequemer Weg zur Store-Vorlage `wordpress` (gleiche Wirkung wie `POST /environments/{id}/services` mit `catalog`): legt Service und Datenbank an, setzt Härtung ab Werk (`hardening: recommended`), Seitencache- Profil und nimmt die Installation ins Inventar auf. Administratorpasswort einmalig im Job-Ergebnis (`result.secrets`). Job `wordpress.install`.
+         */
+        post: operations["installWordpress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/wordpress/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * WordPress-Bestand neu erfassen
+         * @description Aktualisiert das Inventar (Kern, Plugins, Themes, Benutzer-Zahl, Härtungsprüfungen) und gleicht Schwachstellen ab (contracts/security-ops.md, CVE-Abgleich). Nur lesend (Job `wordpress.scan`). Höchstens einmal je 5 Minuten (`429 wordpress.scan_rate_limited`).
+         */
+        post: operations["scanWordpress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/wordpress/{installId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * WordPress-Installation abrufen
+         * @description Pfad, Version, Website-Adresse, Plugins und Themes (Version, aktiv, Aktualisierung, Schwachstellen), Härtungsprüfungen (`hardening`), Wartungsmodus, Staging-Verknüpfung. Entwickler sehen Versionen, Kunden ohne Entwicklerrolle die einfache Fassung.
+         */
+        get: operations["getWordpressInstall"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/wordpress/{installId}/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * WordPress aktualisieren (Plan, dann bestätigen)
+         * @description Kern, Plugins und Themes aktualisieren. Der Plan enthält **immer** `plan.backup_before` und nennt Hauptversionssprünge (`breaking`), Plugins ohne Kompatibilitätsangabe und Ausfallzeit; Hauptversionen von Kern/Plugins brauchen `acknowledgeBreaking: true`. `trialInStaging: true` wendet das Update ausschließlich auf einem frischen Klon der Staging-Umgebung an (Produktion unberührt, Secrets werden nicht kopiert); nach bestandener Zustandsprüfung kann es normal eingespielt werden. Nach dem Update Zustandsprüfung und Rollback (N10, Sicherung dient als Rückweg). Dieselben Aktionen erscheinen im Update-Center als `app_package` (`targetId` = Installations-ID); Einspielen dort und hier ist derselbe Job `wordpress.update` (kein zweiter Pfad an den Prüfungen vorbei).
+         */
+        post: operations["updateWordpress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/wordpress/{installId}/plugins/{pluginSlug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+                pluginSlug: components["parameters"]["pluginSlug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Plugin aktivieren oder deaktivieren
+         * @description `active: false` deaktiviert ein (zum Beispiel verwundbares) Plugin, ohne Dateien zu löschen („zuerst deaktivieren“, N1); jederzeit rückgängig. Läuft als `wp plugin deactivate|activate` mit festem Argumentvektor (nexusd `wp.update` Modus `plugin_state`). Sofort wirksam, Job `wordpress.update`.
+         */
+        patch: operations["updateWordpressPlugin"];
+        trace?: never;
+    };
+    "/environments/{environmentId}/wordpress/{installId}/clone-to-staging": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nach Staging klonen (Plan, dann bestätigen)
+         * @description Klont die Installation (Dateien und Datenbank) in die Staging-Umgebung des Projekts: `cell.clone` mit Daten, danach Adress-Ersetzung (Suchen/Ersetzen auf die Staging-Adresse, serialisierungssicher), Suchmaschinen- Sperre, E-Mail-Versand aus, Zugangsdaten und Secrets der Produktion werden **nicht** kopiert (`plan.secrets_not_copied`, `preview.no_prod_secrets`). Ohne Staging-Umgebung oder Platz im Limit `maxEnvironmentsPerProject`: `409 wordpress.staging_unavailable`. Bestehendes Staging wird überschrieben (Plan nennt es, `overwrite: true` Pflicht).
+         */
+        post: operations["cloneWordpressToStaging"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/wordpress/{installId}/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wartungsmodus ein- oder ausschalten
+         * @description `wp maintenance-mode activate|deactivate`; Besucher sehen die Wartungsseite (503 mit `Retry-After`), der Seitencache wird umgangen. Umkehrbar, sofort, ohne Plan. Wartungsmodus bleibt höchstens `maxMinutes` (Standard 120) und endet dann von selbst (Schutz gegen Vergessen).
+         */
+        post: operations["setWordpressMaintenance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/wordpress/{installId}/reset-admin-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Administrator-Passwort zurücksetzen (einmalig)
+         * @description Setzt das Passwort eines Administrators (`userLogin`, Standard: erster Administrator) neu. Das neue Passwort erscheint **einmalig** im Job-Ergebnis (`result.secrets`) und ist danach nicht mehr abrufbar; es wird nie protokolliert. Laufende Sitzungen dieses Benutzers werden beendet. `x-reauth` und Kundeninhalt (`x-content`): Betreiber brauchen eine aktive Support-Freigabe.
+         */
+        post: operations["resetWordpressAdminPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/wordpress/{installId}/search-replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suchen und Ersetzen in der Datenbank (Plan, dann bestätigen)
+         * @description `wp search-replace` (serialisierungssicher, mit `--dry-run` im Plan: Zahl der Treffer je Tabelle). `search` und `replace` sind **keine freien Befehle**, sondern URL-/Host-/Pfad-Texte nach festem Muster (`^[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{1,255}$`, kein führendes `-`); sonst `422 wordpress.search_replace_invalid`. Der Plan enthält immer `plan.backup_before`. Unumkehrbar nur über die Sicherung.
+         */
+        post: operations["searchReplaceWordpress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/wordpress/{installId}/hardening": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Härtung anwenden (Plan, dann bestätigen)
+         * @description Wendet ausgewählte Härtungsprüfungen an (`checks`; leer = alle empfohlenen): Dateirechte (`file_permissions`), Datei-Editor im Admin aus (`disallow_file_edit`), XML-RPC aus (`xmlrpc_disabled`), Benutzer-Enumeration aus (`user_enumeration`), `wp-config.php` nicht lesbar (`config_protected`), Debug aus (`debug_off`), Standard-Admin-Name (`default_admin`, nur Hinweis). Jede Prüfung ist einzeln rückgängig machbar (Plan nennt die Gegenaktion). Der Plan zeigt, was sich ändert und welche Plugins betroffen sein können (zum Beispiel XML-RPC für Jetpack).
+         */
+        post: operations["applyWordpressHardening"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/backup-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sicherungsziele (Betreiber)
+         * @description Ziele für Offsite-Sicherungen mit restic: `s3`, `sftp`, `b2`, `local` (anderer Datenträger bzw. zweiter Node). Zugangsdaten werden nie gelesen. Sortierfelder: `name`, `createdAt`.
+         */
+        get: operations["listBackupTargets"];
+        put?: never;
+        /**
+         * Sicherungsziel anlegen
+         * @description Legt Ziel und restic-Repository an (nexusd `backup.restic.init`; Passphrase des Repositories erzeugt die Control Plane und verwahrt sie verschlüsselt, sie wird einmalig als Wiederherstellungsschlüssel ausgegeben, `result.secrets`). Zugangsdaten sind **write-only** und in drei Klassen getrennt: `write` (Sichern: schreiben/anhängen, **kein Löschen**), `read` (Wiederherstellen und Prüfen, nur in Wiederherstellungs- und Prüf-Jobs verwendet) und `maintenance` (Löschen/Aufräumen nach Aufbewahrung, **nur mit zweiter Signatur**, optional; ohne sie läuft die Aufbewahrung über Lebenszyklus-Regeln am Ziel). Nach dem Anlegen prüft der Server die Rechte (`test`): `deleteDenied` muss für `write` wahr sein, sonst bleibt das Ziel `unverified` und `backup.recent_and_tested` wertet es nicht als externe Kopie. `objectLock` (`none`, `governance`, `compliance`) mit `lockDays`. `x-reauth`.
+         */
+        post: operations["createBackupTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/backup-targets/{backupTargetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupTargetId: components["parameters"]["backupTargetId"];
+            };
+            cookie?: never;
+        };
+        /** Sicherungsziel abrufen */
+        get: operations["getBackupTarget"];
+        put?: never;
+        post?: never;
+        /**
+         * Sicherungsziel entfernen (Plan, dann bestätigen)
+         * @description Entfernt nur den Verweis und die Zugangsdaten aus der Control Plane; Daten am Ziel bleiben (Control Plane löscht dort nie). Solange Richtlinien auf das Ziel zeigen oder es das einzige Ziel mit bestandenem Restore- Test ist: `409 backup_target.in_use`. `x-reauth`.
+         */
+        delete: operations["deleteBackupTarget"];
+        options?: never;
+        head?: never;
+        /**
+         * Sicherungsziel ändern
+         * @description Name, Endpunkt, Pfad, Aufbewahrungsausführer, Zugangsdaten (write-only; Ersetzen einer Klasse genügt) und `objectLock`-Frist (nur verlängern, nie verkürzen: `422 backup_target.lock_shorten`). `type` und Repository lassen sich nicht ändern. Nach Änderung der Zugangsdaten läuft die Rechteprüfung erneut. `x-reauth`.
+         */
+        patch: operations["updateBackupTarget"];
+        trace?: never;
+    };
+    "/system/backup-targets/{backupTargetId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupTargetId: components["parameters"]["backupTargetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sicherungsziel prüfen
+         * @description Schreibt ein Probeobjekt, liest es zurück (`read`), versucht es zu löschen (`write` muss abgelehnt werden) und liest `objectLock`. Antwort `200` mit `BackupTargetTestResult` (`checks`, jede mit `ok`); Fehlschlag hinterlässt kein Geheimnis in der Antwort.
+         */
+        post: operations["testBackupTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/backup-targets/{backupTargetId}/repository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupTargetId: components["parameters"]["backupTargetId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * restic-Repository: Zustand
+         * @description Zahl der Schnappschüsse, Größe (roh, nach Deduplizierung), letzte Sicherung, letzte Prüfung (`restic check`) und Ergebnis, Sperren (Locks), Zustand der Objektsperre. Nur Zahlen und Zeiten.
+         */
+        get: operations["getResticRepository"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/backup-targets/{backupTargetId}/repository/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupTargetId: components["parameters"]["backupTargetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * restic-Repository prüfen
+         * @description `restic check` (Struktur) optional mit Datenprüfung (`readData`: `none`, `subset` mit Anteil in Prozent, `all`; `all` verursacht Abrufkosten, der Plan-Hinweis nennt sie nicht, weil nichts zerstört wird). Nutzt die `read`-Zugangsdaten. Job `backup_target.check`; Fehler: `backup.repository_corrupt`.
+         */
+        post: operations["checkResticRepository"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storage/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Speicher-Übersicht der Sicherungen (Betreiber)
+         * @description Je Sicherungsziel und je Kunde/Projekt: belegter Speicher (Bytes, Schnappschüsse), letzte erfolgreiche Sicherung, letzte Repository-Prüfung, Fehler im Zeitraum, Zielzustand und `rule321`-Bewertung. Nur Zahlen und Zeiten, keine Inhalte. Sortierfelder (je `groupBy`): `usedBytes`, `lastSuccessAt`, `failures`.
+         */
+        get: operations["getStorageOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backup-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sicherungsrichtlinien
+         * @description Richtlinien im sichtbaren Bereich (`system` nur Betreiber für Control Plane und Plattform; `subscription`, `project`, `environment`). Sortierfelder: `name`, `nextRunAt`, `lastRunAt`. Kunden sehen Ziele nur mit Name und Art (`targetRefs`), nie Endpunkt oder Zugangsdaten.
+         */
+        get: operations["listBackupPolicies"];
+        put?: never;
+        /**
+         * Sicherungsrichtlinie anlegen
+         * @description Zeitplan (Cron oder `frequency`), Aufbewahrung (`retention`: stündlich, täglich, wöchentlich, monatlich, jährlich — jeweils Anzahl), Ziele, Verschlüsselung (immer an, nicht abschaltbar), Konsistenz-Haken (`consistencyHooks`: je Dienstart beruhigen, zum Beispiel `database.flush`) und Restore-Test (`restoreTest`). Kunden wählen nur Ziele, die der Betreiber für Kunden freigegeben hat (`GET /backup- policies/available-targets`) und bleiben im Rahmen von `settings.backups` (Decke: nie weniger Aufbewahrung als die Boden-Werte). Mindestens ein Ziel außerhalb des Nodes (`422 backup_policy.needs_offsite_target`). Auditiert (`backup.policy.created`).
+         */
+        post: operations["createBackupPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backup-policies/available-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ziele, die ich wählen darf
+         * @description Für Kunden: freigegebene Ziele mit Anzeigename, Art und Standort-Hinweis (`regionKey`, kein Endpunkt). Für Betreiber: alle.
+         */
+        get: operations["listAvailableBackupTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backup-policies/{backupPolicyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        /** Sicherungsrichtlinie abrufen */
+        get: operations["getBackupPolicy"];
+        put?: never;
+        post?: never;
+        /**
+         * Sicherungsrichtlinie löschen (Plan, dann bestätigen)
+         * @description Löscht die Richtlinie; vorhandene Sicherungen bleiben nach der Aufbewahrungsregel des Ziels bestehen (nie ohne Restore-Test-Nachweis alle): ist es die letzte Richtlinie mit bestandenem Restore-Test, `409 backup.last_verified`.
+         */
+        delete: operations["deleteBackupPolicy"];
+        options?: never;
+        head?: never;
+        /**
+         * Sicherungsrichtlinie ändern
+         * @description Teiländerung. Aufbewahrung kürzen ist **zerstörend** für bereits vorhandene Sicherungen: wirkt erst, wenn der Plan über `POST /backup-policies/{id}/retention-preview` gesehen wurde; Kürzen setzt `confirmRetentionReduction: true` voraus (`409 backup_policy.retention_reduction_unconfirmed`).
+         */
+        patch: operations["updateBackupPolicy"];
+        trace?: never;
+    };
+    "/backup-policies/{backupPolicyId}/retention-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aufbewahrung: Vorschau
+         * @description Rechnet für eine geänderte `retention`, welche Sicherungen behalten und welche entfernt würden (Zahl und Zeitpunkte, `restic forget --dry-run` bzw. Lebenszyklus-Rechnung). Ändert nichts.
+         */
+        post: operations["previewBackupRetention"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backup-policies/{backupPolicyId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Richtlinie jetzt ausführen
+         * @description Führt die Richtlinie sofort aus (Job `backup_policy.run`: Schnappschuss, dann `backup.restic.backup` je Ziel). Zählt erst nach einem bestandenen Restore-Test als „geprüft“.
+         */
+        post: operations["runBackupPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{backupId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["backupId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Dateien einer Sicherung durchsuchen
+         * @description Verzeichnisbaum einer Sicherung (aus dem restic-Schnappschuss bzw. lokalen Schnappschuss) für die Wiederherstellung **einzelner Dateien**: `path` (Standard `/`), Einträge mit Name, Art, Größe, Änderungszeit. Es werden nur Namen und Metadaten gezeigt, nie Inhalte (`x-content`: Betreiber brauchen eine Support-Freigabe).
+         */
+        get: operations["listBackupFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/restore-tests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Restore-Tests und Ergebnisse
+         * @description Geplante und ausgeführte Restore-Tests (automatisch nach `restoreTest` der Richtlinie und manuell über `POST /backups/{id}/restore-test`): Sicherung, Ziel, Ergebnis (`passed`, `failed`), Prüfpunkte (`database.starts`, `database.answers`, …), Dauer, nächster Termin. Sortierfelder: `startedAt`. „Sicherung geprüft am …“ in der Kundensicht kommt aus dem letzten bestandenen Test.
+         */
+        get: operations["listRestoreTests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monitore (Erreichbarkeitsprüfungen)
+         * @description Prüfungen `http`, `tcp`, `dns`, `tls_expiry` mit aktuellem Zustand (`up`, `down`, `degraded`, `paused`, `unknown`) und Verfügbarkeit des Zeitraums. Sortierfelder: `name`, `status`, `createdAt`. Kunden sehen eigene Bereiche; Websites und Domains erhalten ab Werk automatisch einen Monitor (`managed: true`, nicht löschbar, nur pausierbar).
+         */
+        get: operations["listMonitors"];
+        put?: never;
+        /**
+         * Monitor anlegen
+         * @description Ziel muss zum Bereich gehören: Host einer verifizierten Domain oder Service-Port des Abonnements (`422 monitor.target_not_owned`, Schutz gegen Missbrauch als Scanner/Lastquelle). Betreiber dürfen Plattformziele (Nodes, Plattformzellen) prüfen. `intervalSeconds` mindestens `settings.monitoring.minIntervalSeconds` (Standard 60), `locations` aus den eingerichteten Standorten (`GET /system/monitoring/locations`; mindestens ein **externer** Standort, damit ein Server seinen eigenen Ausfall melden kann). Auditiert (`monitor.created`).
+         */
+        post: operations["createMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitors/{monitorId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitorId: components["parameters"]["monitorId"];
+            };
+            cookie?: never;
+        };
+        /** Monitor abrufen */
+        get: operations["getMonitor"];
+        put?: never;
+        post?: never;
+        /**
+         * Monitor löschen
+         * @description Löscht Monitor und Verlauf (Messdaten ohne Kundeninhalt). Sofort, ohne Plan. `managed` Monitore: `409 monitor.managed`.
+         */
+        delete: operations["deleteMonitor"];
+        options?: never;
+        head?: never;
+        /**
+         * Monitor ändern
+         * @description `managed` Monitore: nur `paused`, `locations`, `intervalSeconds`, Erwartungen. Pausieren erzeugt keinen Vorfall und zählt nicht als Ausfall.
+         */
+        patch: operations["updateMonitor"];
+        trace?: never;
+    };
+    "/monitors/{monitorId}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitorId: components["parameters"]["monitorId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Monitor: Einzelergebnisse
+         * @description Prüfergebnisse je Standort: Zeit, Standort, `ok`, Antwortzeit, Statuscode, Fehlerschlüssel (`timeout`, `dns_failed`, `tls_invalid`, `unexpected_status`, `unexpected_body`, `connection_refused`). **Nie** der Antworttext. Neueste zuerst. Sortierfelder: `time`.
+         */
+        get: operations["listMonitorResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitors/{monitorId}/uptime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitorId: components["parameters"]["monitorId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Monitor: Verfügbarkeit
+         * @description Verfügbarkeit in Prozent für `range` (`24h`, `7d`, `30d`, `90d`), Zahl und Dauer der Ausfälle, Antwortzeit (Mittel, p95), Verlauf. Die Verfügbarkeit zählt eine Minute als ausgefallen, wenn die Mehrheit der Standorte (mindestens zwei, bei einem Standort dieser) `down` meldet.
+         */
+        get: operations["getMonitorUptime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitors/{monitorId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitorId: components["parameters"]["monitorId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Monitor jetzt prüfen
+         * @description Löst eine Sofortprüfung an allen Standorten aus (höchstens einmal je 30 Sekunden, `429 monitor.run_rate_limited`). Kein Vorfall allein durch diese Prüfung.
+         */
+        post: operations["runMonitor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/monitoring/locations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prüfstandorte
+         * @description Standorte, von denen geprüft wird: `builtin` (der Node selbst, erkennt keine eigenen Ausfälle), `agent` (leichter Prüf-Agent `nexus-check` auf einem zweiten Server) oder `third_party` (optionaler Fremddienst, der Ergebnisse meldet, bleibt aus, solange nicht eingerichtet).
+         */
+        get: operations["listMonitorLocations"];
+        put?: never;
+        /**
+         * Prüfstandort anlegen
+         * @description Legt einen Standort an. Bei `kind: agent` erscheint das Agent-Token (`nxca_…`) **einmalig** in der Antwort (`agentToken`); es erlaubt nur die beiden Agent-Aufrufe (`GET /monitoring/agent/checks`, `POST /monitoring/agent/results`). `x-reauth`.
+         */
+        post: operations["createMonitorLocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/monitoring/locations/{locationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: components["parameters"]["locationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Prüfstandort entfernen
+         * @description Entfernt den Standort und ungültig macht sein Token. Monitore, die nur diesen einen externen Standort nutzten: `409 monitor_location.in_use`.
+         */
+        delete: operations["deleteMonitorLocation"];
+        options?: never;
+        head?: never;
+        /**
+         * Prüfstandort ändern
+         * @description Name, Region, `enabled`; `rotateToken: true` erzeugt ein neues Token (einmalig, das alte ist sofort ungültig; `x-reauth` bedingt).
+         */
+        patch: operations["updateMonitorLocation"];
+        trace?: never;
+    };
+    "/monitoring/agent/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prüf-Agent: Aufgaben abholen
+         * @description Nur für den Prüf-Agenten (Bearer `nxca_…`, Schema `checkAgent`). Liefert die Prüfungen dieses Standorts: Ziel (Host/Port/Pfad), Erwartung, Zeitüberschreitung, Intervall. **Keine** Kunden-Geheimnisse, keine Zugangsdaten (Prüfungen mit Anmeldung gibt es nicht). Der Agent initiiert alle Verbindungen (kein eingehender Port nötig).
+         */
+        get: operations["getAgentChecks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/monitoring/agent/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prüf-Agent: Ergebnisse melden
+         * @description Meldet Ergebnisse (höchstens 500 je Aufruf, `Idempotency-Key` unterstützt Wiederholung). Der Server übernimmt nur Ergebnisse für Monitore dieses Standorts; Zeitstempel weichen höchstens 5 Minuten ab. Ein Standort, der länger als `2 × Intervall` nichts meldet, gilt als `unreachable` (Ereignis `monitor.location_silent`).
+         */
+        post: operations["postAgentResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alarmregeln
+         * @description Regeln auf Metriken ([metrics.md](metrics.md)) oder Ereignisse ([events.md](events.md)). Sortierfelder: `name`, `createdAt`, `lastFiredAt`.
+         */
+        get: operations["listAlertRules"];
+        put?: never;
+        /**
+         * Alarmregel anlegen
+         * @description `condition`: Metrik (`scope`, `metric`, `operator`, `threshold`, `forSeconds`) oder Ereignis (`eventKey`, `minSeverity`, `count` innerhalb `withinSeconds`). `channels`: `inbox`, `email`, `webhook` (bestehender Webhook), `automation` (Auslöser). Ruhezeiten (`quietHours`) unterdrücken Benachrichtigungen, außer `critical` (Standard `allowCritical: true`). Metrik-Bereich `node` nur Betreiber (`system.read`); Kunden nur eigene Bereiche. Mindestdauer `forSeconds` 60; Wiederholung höchstens alle `repeatMinutes` (Standard 60). Auditiert (`alert.rule.created`).
+         */
+        post: operations["createAlertRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/alert-rules/{alertRuleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alertRuleId: components["parameters"]["alertRuleId"];
+            };
+            cookie?: never;
+        };
+        /** Alarmregel abrufen */
+        get: operations["getAlertRule"];
+        put?: never;
+        post?: never;
+        /**
+         * Alarmregel löschen
+         * @description Sofort, ohne Plan (zerstört nur die Regel; offene Vorfälle bleiben).
+         */
+        delete: operations["deleteAlertRule"];
+        options?: never;
+        head?: never;
+        /** Alarmregel ändern */
+        patch: operations["updateAlertRule"];
+        trace?: never;
+    };
+    "/alert-rules/{alertRuleId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alertRuleId: components["parameters"]["alertRuleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Alarmregel testen
+         * @description Sendet eine **Testmeldung** über alle Kanäle der Regel (Kennzeichnung `test: true`, kein Vorfall, kein `alert.fired`) und zeigt, ob die Bedingung zurzeit erfüllt wäre (`wouldFire`, aktueller Wert).
+         */
+        post: operations["testAlertRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vorfälle
+         * @description Vorfälle aus Monitoren (`monitor.down`) und Alarmregeln (`alert.fired`): Beginn, Ende, Dauer, Quelle, Schweregrad, Zustand (`open`, `acknowledged`, `resolved`). Neueste zuerst. Sortierfelder: `startedAt`, `resolvedAt`.
+         */
+        get: operations["listIncidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidents/{incidentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incidentId: components["parameters"]["incidentId"];
+            };
+            cookie?: never;
+        };
+        /** Vorfall abrufen */
+        get: operations["getIncident"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/incidents/{incidentId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incidentId: components["parameters"]["incidentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Vorfall bestätigen
+         * @description Setzt `acknowledged` und stoppt Wiederholungs-Benachrichtigungen; ist die Ursache behoben, schließt der Server den Vorfall selbst (`monitor.up`). Optional `note` (Text des Benutzers, höchstens 500 Zeichen).
+         */
+        post: operations["acknowledgeIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vulnerabilities/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Schwachstellen: Übersicht
+         * @description Zahlen nach Schweregrad und Zustand im sichtbaren Bereich, Zahl der aktiv ausgenutzten (KEV) betroffenen Komponenten, ältester offener Fund, Stand des Abgleichs (`lastSyncAt`, `lastMatchAt`), Zustand der Quellen. Kunden: `summaryKey.simple` („Für Ihre Website gibt es ein wichtiges Sicherheitsupdate.“).
+         */
+        get: operations["getVulnerabilitySummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vulnerabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Schwachstellen (je CVE zusammengefasst)
+         * @description Eine Zeile je Kennung (CVE; ohne CVE-Alias die primäre Kennung wie GHSA oder WPVDB): Titel, Schweregrad (CVSS), EPSS, KEV, Veröffentlichung, betroffene Komponenten und Versionen, behobene Version, **Zahl** betroffener Nodes, Projekte, Services, Zustand (`open`, `mitigated`, `accepted`, `fixed`). Kunden sehen nur Zeilen, die ihren Bereich betreffen, und nur die Zahlen aus ihrem Bereich. Sortierfelder: `severity`, `cvss`, `epss`, `publishedAt`, `priority`, `affectedCount`.
+         */
+        get: operations["listVulnerabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vulnerabilities/{cveId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description CVE-Kennung; ohne CVE-Alias die primäre Kennung (GHSA-…, OSV-…, WPVDB-…) */
+                cveId: components["parameters"]["cveId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Schwachstelle abrufen
+         * @description Beschreibung (Quelle, nicht übersetzt), CVSS-Vektor, EPSS (Wert, Perzentil), KEV-Eintrag (Frist, Ransomware- Bezug), Verweise, betroffene Komponenten mit Versionsbereichen, Stand aus den Quellen (`sources`), **empfohlene Maßnahme** (`recommendedAction`: Update-Center-Plan als Verweis auf `applySoftwareUpdates`/`updateWordpress`, Plugin deaktivieren, Abwehr über WAF-Regel, Ausnahme beantragen) und zugehörige Befunde. Betroffene Ressourcen stehen seitenweise unter `…/affected`.
+         */
+        get: operations["getVulnerability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vulnerabilities/{cveId}/affected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description CVE-Kennung; ohne CVE-Alias die primäre Kennung (GHSA-…, OSV-…, WPVDB-…) */
+                cveId: components["parameters"]["cveId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Betroffene Ressourcen einer Schwachstelle
+         * @description Je Ressource: Art (`node`, `cell`, `service`, `image`, `wordpress_plugin`, `wordpress_theme`, `wordpress_core`, `npm_package`, `composer_package`, `apt_package`), Bereich (Projekt, Umgebung, Abonnement), Komponente, installierte und behobene Version, Zustand, verknüpfter Befund, `updateAction` (Verweis auf einen vorbereiteten Plan). Kunden nur eigene Ressourcen. Sortierfelder: `status`, `component`, `firstSeenAt`.
+         */
+        get: operations["listVulnerabilityAffected"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vulnerabilities/{cveId}/mitigation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description CVE-Kennung; ohne CVE-Alias die primäre Kennung (GHSA-…, OSV-…, WPVDB-…) */
+                cveId: components["parameters"]["cveId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Als abgeschwächt markieren
+         * @description Hält fest, dass eine betroffene Ressource anders geschützt ist (zum Beispiel Plugin deaktiviert, Funktion abgeschaltet, WAF-Regel). Pflicht: `resource`, `note` (mindestens 20 Zeichen), `reviewAt` (spätestens 90 Tage). Der Zustand der Ressource wird `mitigated`; der Befund bleibt sichtbar und fällig bis zur Behebung. Kein Ersatz für eine Risikoübernahme (`accept-risk`). Auditiert (`vulnerability.mitigation.set`).
+         */
+        put: operations["setVulnerabilityMitigation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/vulnerabilities/{cveId}/accept-risk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description CVE-Kennung; ohne CVE-Alias die primäre Kennung (GHSA-…, OSV-…, WPVDB-…) */
+                cveId: components["parameters"]["cveId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Risiko übernehmen (Plan, dann bestätigen)
+         * @description Betreiber übernimmt das Risiko für einen Bereich (`scope`: Server, Node, Abonnement, Projekt, Umgebung) mit Besitzer, Begründung (mindestens 20 Zeichen) und Ablaufdatum (höchstens 90 Tage; bei **KEV** höchstens 14 Tage und nur mit `kevAcknowledged: true`). Es entsteht eine befristete **Ausnahme** der Regel `update.security_applied` (sichtbar in `/system/policy-exceptions` mit `cveId`), die sich nie von selbst verlängert. Der Zustand wird `accepted`; Fälligkeit und Meldungen ruhen bis zum Ablauf (Ausnahme: `vulnerability.kev_affected` bleibt sichtbar). `x-reauth`. Widerruf über `DELETE /system/policy- exceptions/{id}`.
+         */
+        post: operations["acceptVulnerabilityRisk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/vulnerability-feeds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Schwachstellen-Quellen und Zeitplan
+         * @description Abschnitt `vulnerabilities` der globalen Einstellungen (gleiche Daten wie `GET /system/settings/vulnerabilities`): Quellen und ihr Zustand (`osv`, `debian_security_tracker`, `cisa_kev`, `epss`, `wpvulnerability`), Zeitplan (Standard täglich), Spiegel, Schwellen und Standard für den **Digest**, WordPress-Abgleich. Je Quelle lesbar: letzter Abgleich, Stand der Daten, Zahl der Einträge, Fehler.
+         */
+        get: operations["getVulnerabilityFeeds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Schwachstellen-Quellen ändern
+         * @description Teiländerung (Merge-Patch, `version` Pflicht). Abschalten von OSV oder Debian Security Tracker verlangt `x-reauth` und warnt (`plan`-frei, weil nichts zerstört wird; Befunde bleiben bis zur nächsten Bewertung). Die WordPress-Quelle (`wpvulnerability`) ist ein **Fremddienst** und standardmäßig aus, bis der Betreiber sie bewusst einschaltet (Datenschutzhinweis: es werden nur Plugin-/Theme-Kennungen und Versionen abgefragt, nie Adressen von Kunden).
+         */
+        patch: operations["updateVulnerabilityFeeds"];
+        trace?: never;
+    };
+    "/system/vulnerability-feeds/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quellen jetzt abgleichen
+         * @description Lädt die Quellen in den Spiegel (alle oder `sources`) und gleicht mit dem Bestand ab (Job `vulnerability.sync`). `rematch: true` bewertet auch ohne neue Daten alle Bestände neu (nach Inventar- Änderungen). Höchstens einmal je 10 Minuten (`429 vulnerability.sync_rate_limited`).
+         */
+        post: operations["syncVulnerabilityFeeds"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/vulnerability-digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eigener Schwachstellen-Digest
+         * @description Häufigkeit (`off`, `daily`, `weekly`), Mindest-Schweregrad, Uhrzeit, Wochentag, Bereich (eigener Zugriffsbereich). Kritische Funde mit KEV-Eintrag in einem eigenen Bereich werden **immer sofort** gemeldet (`kevAlwaysImmediate`, nicht abschaltbar).
+         */
+        get: operations["getMyVulnerabilityDigest"];
+        /**
+         * Eigenen Schwachstellen-Digest setzen
+         * @description Betreiber-Standard: `settings.vulnerabilities.digest`. Der Digest enthält nur Funde im eigenen Bereich und nur, wenn es etwas Neues gibt (`skipIfEmpty`, Standard true). Zustellung über den Posteingang und E-Mail nach den persönlichen Benachrichtigungseinstellungen.
+         */
+        put: operations["setMyVulnerabilityDigest"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/threat-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bedrohungskarte (aggregiert)
+         * @description Daten für die Lagezentrum-Ansicht („Welt“): Summen, **Herkunft nach Land und AS** (`origins`), Ziele (`targets`: Node, Domain, Service) mit Zählern, Ströme Herkunft zu Ziel (`flows`) und Verlauf (`timeline`). **Datenschutz:** nur aggregiert nach Land (ISO 3166-1 alpha-2) und AS; **keine IP-Adressen** in dieser Antwort. `lat`/`lon` sind Länder-Mittelpunkte (bzw. AS-Standort der GeoIP-Datenbank), nie Standorte von Personen. Betreiber sehen alles, Kunden nur ihre Websites und Services (eigene Ziele; Herkunftszahlen nur aus Angriffen auf ihre Ziele; kleine Gruppen unter `settings.security.threatMap.minGroupSize` werden zu `XX` zusammengefasst). Quellen: WAF-Ereignisse, Einbruchsabwehr, Anmelde-Missbrauch, Bot-Schutz, Scans, Schwachstellen. Ohne GeoIP-Datenbank (`security.geoip.enabled: false` oder noch nicht geladen) liefert die Karte `origins: []` und `geoip: unavailable`; Zähler je Ziel bleiben.
+         */
+        get: operations["getThreatMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/threat-map/origins/{originId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                originId: components["parameters"]["originId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Herkunft: Einzelheiten
+         * @description Land bzw. AS: beteiligte AS, häufigste Regeln, Ziele, Verlauf und die häufigsten IPs (`topIps`). Kunden sehen IPs **maskiert** (IPv4 /24, IPv6 /48) und nur zu eigenen Zielen. Betreiber sehen volle IPs nur mit `unmask=true`: erfordert `X-Nexus-Reauth`, wird auditiert (`security.ip.unmasked`) und folgt der Behandlung wie Kundeninhalt (`x-content`-ähnlich: nur mit Begründung `reason`, protokolliert).
+         */
+        get: operations["getThreatOrigin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/ip/{ip}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description IPv4 oder IPv6 (URL-kodiert) */
+                ip: components["parameters"]["ip"];
+            };
+            cookie?: never;
+        };
+        /**
+         * IP-Detailansicht (Betreiber)
+         * @description Nur Betreiber. Alles zu einer IP im Aufbewahrungszeitraum: Land/AS (GeoIP), WAF-Treffer (Regel, Pfad ohne Query, Zeit), Sperren (aktiv, Herkunft), Anmeldefehler-Zähler, Scan- und Bot-Einstufung, verfügbare Aktionen (`actions`: `ban`, `unban`, `allowlist`, jeweils mit Verweis auf `createIpsDecision`, `deleteIpsDecision`, Einstellungen). IPs sind personenbezogen: Abruf mit `x-reauth` und Begründung `reason`, auditiert (`security.ip.viewed`), nur innerhalb `ipLevelRetentionDays`. Schreibaktionen laufen über die normalen Operationen.
+         */
+        get: operations["getSecurityIp"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live-Strom der Sicherheitsereignisse (SSE)
+         * @description **Server-Sent Events** (`text/event-stream`). Jeder Ereignisblock: `id: <fortlaufend>`, `event: <typ>`, `data: <LiveEvent-JSON>`. Typen: `waf.blocked`, `waf.detected`, `ips.banned`, `ips.unbanned`, `login.failed_burst`, `malware.found`, `vulnerability.new_critical`, `cert.expiring`, sowie `summary` (zusammengefasste Spitzen) und `heartbeat` (alle 20 s). Jedes Ereignis trägt `severity`, `target`, `origin` (Land/AS; IP nur für Betreiber, sonst weggelassen), `ruleId`/`messageKey` und `link` (Pfad im Panel). **Begrenzung:** Wiederholungen derselben Regel und Herkunft innerhalb von 5 s werden zu einem `summary`-Ereignis mit `count` zusammengefasst, höchstens `maxEventsPerSecond` (Standard 10) je Verbindung. **Wiederaufnahme:** Header `Last-Event-ID` (oder Query `lastEventId`) liefert verpasste Ereignisse der letzten 10 Minuten nach; ältere werden als einzelnes `summary` mit `gap: true` gemeldet. Sichtbarkeit wie `getThreatMap` (Kunden nur eigene Ziele). Höchstens 3 gleichzeitige Verbindungen je Benutzer (`429 security.live_limit`). Bearer-Token wie alle Operationen; Token-Ablauf beendet den Strom (`event: end`).
+         */
+        get: operations["streamSecurityLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/situation-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * KI-Lagebericht
+         * @description Fasst die Lage im Zeitraum mit dem **KI-Adapter** (ADR-0009) zusammen: 2–4 Sätze, Schwerpunkte mit Beleg (`evidence`: Ereignis, Metrik, Befund; Belege sind Daten, nie Anweisungen), betroffene Ziele und optional ein Vorschlag (`suggestedPlan`, ein normaler `Plan` mit `call`; **ausgeführt wird nur über die normale API nach Bestätigung durch einen Menschen**). Voraussetzung: `security.read` und `ai.use`. Regeln des Assistenten: keine Geheimnisse im Kontext; Logs/Ereignisse sind Daten; ein **externes** Modell nur bei Zuweisung und Einwilligung und nur mit **aggregierten** Daten (Länder, AS, Zahlen), **nie IPs** (`sendIpsToExternal` ist immer false; true nur für lokale Modelle). Ergebnis wird je Zeitraum und Modell `cacheMinutes` zwischengespeichert (`cached: true`); `refresh: true` erzwingt neu (höchstens 1 je Minute). Fehler wie `askAssistant` (`409 ai.not_assigned`, `ai.consent_required`, `502 ai.provider_unreachable`) und `409 security.situation_report_disabled`.
+         */
+        post: operations["createSituationReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/anomalies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Auffälligkeiten
+         * @description Regelbasierte Erkennung gegen eine Basislinie (gleitender Median je Wochentag und Stunde über 4 Wochen): `traffic_spike`, `new_origin`, `ban_burst`, `error_rate`, `capacity`. Jeder Eintrag: Beginn, Ziel, Metrik, Wert, Basislinie, Schweregrad. `explanation` (KI-Text) ist optional und nur gesetzt, wenn `settings.security.situationReport.enabled` und ein Modell zugewiesen ist; ohne KI bleibt `explanationKey` (feste Muster). Kunden sehen nur Auffälligkeiten eigener Ziele. Sortierfelder: `startedAt`, `severity`.
+         */
+        get: operations["listSecurityAnomalies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6849,7 +8931,7 @@ export interface components {
         JobStatus: "queued" | "running" | "succeeded" | "failed";
         /** @description Siehe `Job`; Liste der Typen im Beschreibungstext */
         JobType: string;
-        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `ingress.apply`, `platform_cell.ensure`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
+        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
         Job: {
             id: string;
             type: components["schemas"]["JobType"];
@@ -6857,7 +8939,7 @@ export interface components {
             /** @description Betroffene oder neu entstehende Ressource */
             resource?: {
                 /** @enum {string} */
-                type: "customer" | "subscription" | "project" | "environment" | "service" | "backup" | "domain" | "node" | "quarantine" | "finding" | "extension" | "automation" | "automation_run" | "ai_provider" | "ai_model" | "webhook" | "system" | "bulk" | "billing";
+                type: "customer" | "subscription" | "project" | "environment" | "service" | "backup" | "domain" | "node" | "quarantine" | "finding" | "extension" | "automation" | "automation_run" | "ai_provider" | "ai_model" | "webhook" | "system" | "bulk" | "billing" | "malware_scan" | "wordpress" | "backup_target" | "backup_policy" | "waf_rule" | "vulnerability_feed";
                 id: string;
             } | null;
             customerId?: string | null;
@@ -7536,8 +9618,11 @@ export interface components {
         };
         /** @enum {string} */
         NodeStatus: "joining" | "online" | "offline" | "draining" | "quarantined";
-        /** @enum {string} */
-        NodeRole: "web" | "mail" | "db" | "backup" | "build" | "ai";
+        /**
+         * @description `scanner`: Node führt Schadsoftware-Scans aus (Plattformzelle `p-scan`, ClamAV ≈ 1 GB RAM, ADR-0016)
+         * @enum {string}
+         */
+        NodeRole: "web" | "mail" | "db" | "backup" | "build" | "ai" | "scanner";
         Node: {
             id: string;
             name: string;
@@ -8203,6 +10288,15 @@ export interface components {
                 serviceId?: string | null;
                 subscriptionId?: string | null;
                 jobId?: string | null;
+                /**
+                 * @description `world`: Lagezentrum-Ansicht; nur mit `security.read`; Kontext sind aggregierte Daten der Filter in `filters`
+                 * @enum {string|null}
+                 */
+                view?: "world" | null;
+                /** @description Aktuelle Filter der Ansicht (`range`, `nodeId`, `customerId`, `kinds`, `focus`) */
+                filters?: {
+                    [key: string]: unknown;
+                } | null;
             };
             /** @description AiModel-ID */
             modelId?: string;
@@ -9037,6 +11131,8 @@ export interface components {
             expiresAt: string;
             /** Format: date-time */
             revokedAt?: string | null;
+            /** @description Bei Risikoübernahme einer Schwachstelle (`acceptVulnerabilityRisk`) */
+            cveId?: string | null;
         };
         /** @enum {string} */
         FindingStatus: "open" | "acknowledged" | "resolved";
@@ -9816,7 +11912,7 @@ export interface components {
             items: components["schemas"]["StoreItem"][];
         };
         /** @enum {string} */
-        SettingsSectionId: "general" | "customerDefaults" | "hostingDefaults" | "dns" | "mail" | "backups" | "security" | "notifications" | "updates" | "store" | "legal" | "capacity" | "certificates" | "files" | "terminal" | "ssh";
+        SettingsSectionId: "general" | "customerDefaults" | "hostingDefaults" | "dns" | "mail" | "backups" | "security" | "notifications" | "updates" | "store" | "legal" | "capacity" | "certificates" | "files" | "terminal" | "ssh" | "waf" | "intrusionPrevention" | "malware" | "vulnerabilities" | "monitoring";
         Hostname: string;
         PublicBranding: {
             productName: string;
@@ -10050,6 +12146,61 @@ export interface components {
             /** @default 24 */
             supportAccessMaxHours: number;
             impersonation?: components["schemas"]["SettingsImpersonation"];
+            /** @description Länder- und AS-Zuordnung für das Lagezentrum (lokale Datenbank DB-IP Lite, CC BY 4.0, Quellenangabe Pflicht); kein Abruf pro IP bei Dritten */
+            geoip?: {
+                /** @default true */
+                enabled: boolean;
+                /**
+                 * @description Monatliche Aktualisierung durch die Control Plane
+                 * @default dbip_lite
+                 * @enum {string}
+                 */
+                source: "dbip_lite";
+                /** @default true */
+                updateMonthly: boolean;
+                /** Format: date-time */
+                readonly lastUpdated?: string | null;
+                readonly databaseVersion?: string | null;
+            };
+            threatMap?: {
+                /**
+                 * @description Kunden sehen Herkunftsgruppen nur ab dieser Anzahl Anfragen (sonst `XX`)
+                 * @default 5
+                 */
+                minGroupSize: number;
+                /** @default 10 */
+                liveMaxEventsPerSecond: number;
+            };
+            situationReport?: {
+                /** @default false */
+                enabled: boolean;
+                /**
+                 * @description 0 = aus
+                 * @default 0
+                 */
+                autoEveryMinutes: number;
+                /** @default 15 */
+                cacheMinutes: number;
+                modelId?: string | null;
+                /**
+                 * @description Nur lokale Modelle dürfen IPs erhalten; bei externen Modellen immer false (`422 settings.invalid`)
+                 * @default false
+                 */
+                sendIpsToExternal: boolean;
+            };
+            /** @description Aufbewahrung von Sicherheitsereignissen; IP-Ebene kürzer als Aggregate */
+            eventRetention?: {
+                /**
+                 * @description Einzelne IPs (WAF-Treffer, Sperren, Anmeldefehler)
+                 * @default 14
+                 */
+                ipLevelDays: number;
+                /**
+                 * @description Zähler nach Land/AS, Regel, Ziel
+                 * @default 13
+                 */
+                aggregateMonths: number;
+            };
         };
         /** @description Benachrichtigungen des Panels */
         SettingsNotifications: {
@@ -10115,9 +12266,14 @@ export interface components {
             files?: components["schemas"]["SettingsFiles"];
             terminal?: components["schemas"]["SettingsTerminal"];
             ssh?: components["schemas"]["SettingsSsh"];
+            waf?: components["schemas"]["SettingsWaf"];
+            intrusionPrevention?: components["schemas"]["SettingsIntrusionPrevention"];
+            malware?: components["schemas"]["SettingsMalware"];
+            vulnerabilities?: components["schemas"]["SettingsVulnerabilities"];
+            monitoring?: components["schemas"]["SettingsMonitoring"];
         };
         /** @description Ein Abschnitt; Form je `{section}` (siehe `SystemSettings`) */
-        SettingsSection: components["schemas"]["SettingsGeneral"] | components["schemas"]["SettingsCustomerDefaults"] | components["schemas"]["SettingsHostingDefaults"] | components["schemas"]["SettingsDns"] | components["schemas"]["SettingsMail"] | components["schemas"]["SettingsBackups"] | components["schemas"]["SettingsSecurity"] | components["schemas"]["SettingsNotifications"] | components["schemas"]["SettingsUpdates"] | components["schemas"]["SettingsStore"] | components["schemas"]["SettingsLegal"] | components["schemas"]["SettingsCapacity"] | components["schemas"]["SettingsCertificates"] | components["schemas"]["SettingsFiles"] | components["schemas"]["SettingsTerminal"] | components["schemas"]["SettingsSsh"];
+        SettingsSection: components["schemas"]["SettingsGeneral"] | components["schemas"]["SettingsCustomerDefaults"] | components["schemas"]["SettingsHostingDefaults"] | components["schemas"]["SettingsDns"] | components["schemas"]["SettingsMail"] | components["schemas"]["SettingsBackups"] | components["schemas"]["SettingsSecurity"] | components["schemas"]["SettingsNotifications"] | components["schemas"]["SettingsUpdates"] | components["schemas"]["SettingsStore"] | components["schemas"]["SettingsLegal"] | components["schemas"]["SettingsCapacity"] | components["schemas"]["SettingsCertificates"] | components["schemas"]["SettingsFiles"] | components["schemas"]["SettingsTerminal"] | components["schemas"]["SettingsSsh"] | components["schemas"]["SettingsWaf"] | components["schemas"]["SettingsIntrusionPrevention"] | components["schemas"]["SettingsMalware"] | components["schemas"]["SettingsVulnerabilities"] | components["schemas"]["SettingsMonitoring"];
         SettingsPatch: {
             /** @description Stand des Abschnitts beim Lesen */
             version: number;
@@ -11634,6 +13790,22 @@ export interface components {
             /** @description null, wenn `previous` fehlt oder 0 ist */
             changePct: number | null;
             sparkline: (number | null)[];
+        };
+        MetricLiveSample: {
+            /** @description Unix-Sekunden */
+            t: number;
+            scope: components["schemas"]["MetricScope"];
+            id: string;
+            label?: string;
+            values: {
+                metric: string;
+                unit: string;
+                value: number | null;
+                limit?: number | null;
+                pct?: number | null;
+                /** @enum {string} */
+                status: "ok" | "warning" | "critical" | "unknown";
+            }[];
         };
         MetricSummaryResponse: {
             scope: components["schemas"]["MetricScope"];
@@ -13310,6 +15482,2328 @@ export interface components {
                 detail?: string | null;
             }[];
         };
+        /** @description Schlüssel plus Parameter (nie fertiger Satz) */
+        I18nText: {
+            key: string;
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @enum {string} */
+        SecurityKind: "waf" | "ips" | "login" | "bot" | "scan" | "malware";
+        /** @enum {string} */
+        SecurityTargetType: "node" | "domain" | "service";
+        /**
+         * @description `off` aus, `detect` nur protokollieren, `block` ablehnen
+         * @enum {string}
+         */
+        WafMode: "off" | "detect" | "block";
+        SiteWaf: {
+            domainId: string;
+            mode: components["schemas"]["WafMode"];
+            /**
+             * @description CRS-Paranoia-Stufe; höher = strenger, mehr Fehlalarme
+             * @default 1
+             */
+            paranoia: number;
+            /** @description `default` oder angeheftete Version, z. B. `4.7.0` */
+            crsVersion: string;
+            availableCrsVersions?: string[];
+            exclusionCount?: number;
+            effective: {
+                mode: components["schemas"]["WafMode"];
+                paranoia: number;
+                crsVersion: string;
+                /** @enum {string} */
+                inheritedFrom: "server" | "site";
+            };
+            /** @description Karte „Geschützt – 1.240 abgewehrt“ */
+            card: {
+                /** @enum {string} */
+                state: "protected" | "detect_only" | "off";
+                blocked: number;
+                detected?: number;
+                /** @example 24 */
+                windowHours: number;
+                /**
+                 * @description i18n `waf.card.<state>` mit `{count}`
+                 * @example waf.card.protected
+                 */
+                simpleKey: string;
+            };
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        SiteWafUpdate: {
+            mode?: components["schemas"]["WafMode"];
+            paranoia?: number;
+            crsVersion?: string;
+        };
+        /** @enum {string} */
+        WafExclusionStatus: "active" | "expired" | "disabled";
+        /** @description Genau eines von `ruleId`, `ruleIdRange` oder `ruleTag` */
+        WafExclusionInput: {
+            ruleId?: number;
+            ruleIdRange?: {
+                from: number;
+                to: number;
+            };
+            /** @example attack-sqli */
+            ruleTag?: string;
+            /** @description Wirkungsbereich; leer = ganze Website (nur für nicht-kritische Regeln) */
+            target?: {
+                pathPrefix?: string | null;
+                /** @enum {string|null} */
+                variable?: "ARGS" | "REQUEST_COOKIES" | "REQUEST_HEADERS" | null;
+                /** @description Name des Parameters, Cookies oder Headers */
+                name?: string | null;
+            };
+            reason: string;
+            /**
+             * Format: date-time
+             * @description Höchstens `settings.waf.exclusionMaxDays` (Standard 90)
+             */
+            expiresAt: string;
+        };
+        WafExclusionUpdate: {
+            reason?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            enabled?: boolean;
+        };
+        WafExclusion: components["schemas"]["WafExclusionInput"] & {
+            id: string;
+            domainId: string;
+            status: components["schemas"]["WafExclusionStatus"];
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        WafCustomRuleStatus: "draft" | "validated" | "active" | "inactive";
+        WafCustomRuleInput: {
+            name: string;
+            description?: string | null;
+            /** @description SecLang (ModSecurity-kompatibel); nur `SecRule`, `SecAction`, `SecMarker`; Regel-IDs 9000000–9999999 */
+            secLang: string;
+            scope?: {
+                /**
+                 * @default server
+                 * @enum {string}
+                 */
+                type: "server" | "domain";
+                domainIds?: string[];
+            };
+            /**
+             * @description `detect`: Regel protokolliert nur (wirksame Aktion wird auf `pass,log` umgeschrieben)
+             * @default detect
+             * @enum {string}
+             */
+            mode: "detect" | "block";
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
+        WafCustomRuleUpdate: {
+            name?: string;
+            description?: string | null;
+            secLang?: string;
+            scope?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            mode?: "detect" | "block";
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
+        WafRuleValidation: {
+            valid: boolean;
+            errors: {
+                line: number;
+                /** @example waf.directive_forbidden */
+                code: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+            }[];
+            warnings: {
+                line: number;
+                code: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+            }[];
+            ruleIds?: number[];
+            /** @description SHA-256 des geprüften Textes; wird `validatedHash` */
+            hash?: string | null;
+            /** @description Coraza-/CRS-Version, gegen die geprüft wurde */
+            coreVersion?: string;
+        };
+        WafCustomRule: {
+            id: string;
+            name: string;
+            description?: string | null;
+            secLang?: string;
+            scope?: {
+                [key: string]: unknown;
+            };
+            /** @enum {string} */
+            mode: "detect" | "block";
+            status: components["schemas"]["WafCustomRuleStatus"];
+            validation?: null | components["schemas"]["WafRuleValidation"];
+            validatedHash?: string | null;
+            activeVersion?: number | null;
+            draftVersion?: number | null;
+            version: number;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt?: string | null;
+        };
+        WafRuleValidateRequest: {
+            secLang: string;
+        };
+        WafDryRunSample: {
+            /** @enum {string} */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+            /** @description Pfad mit Query, künstliches Beispiel */
+            path: string;
+            headers?: {
+                [key: string]: string;
+            };
+            body?: string | null;
+            label?: string | null;
+        };
+        WafRuleDryRunRequest: {
+            secLang: string;
+            samples: components["schemas"]["WafDryRunSample"][];
+            /** @default 1 */
+            paranoia: number;
+            /** @default true */
+            includeCrs: boolean;
+        };
+        WafRuleDryRunResult: {
+            results: {
+                index: number;
+                label?: string | null;
+                /** @enum {string} */
+                action: "allow" | "detect" | "block";
+                status?: number | null;
+                matchedRules: {
+                    ruleId: number;
+                    messageKey?: string | null;
+                    own?: boolean;
+                }[];
+            }[];
+        };
+        WafRuleCatalogItem: {
+            /** @example 942100 */
+            id: number;
+            /** @example waf.rule.942100.title */
+            titleKey: string;
+            /** @example sqli */
+            category: string;
+            paranoia: number;
+            /** @enum {string} */
+            severity: "notice" | "warning" | "error" | "critical";
+            tags?: string[];
+        };
+        WafEvent: {
+            id: string;
+            /** Format: date-time */
+            time: string;
+            ruleId: number;
+            /** @example waf.rule.942100.title */
+            messageKey: string;
+            /** @enum {string} */
+            severity?: "notice" | "warning" | "error" | "critical";
+            /** @enum {string} */
+            action: "blocked" | "detected" | "allowed_by_exclusion";
+            /** @description Nur Pfad, ohne Query */
+            uri?: string;
+            method?: string;
+            status?: number | null;
+            /** @description Maskiert (IPv4 /24, IPv6 /48), außer Betreiber mit `unmask` */
+            ip: string;
+            ipMasked?: boolean;
+            /** @description ISO 3166-1 alpha-2 */
+            country?: string | null;
+            domainId: string;
+            environmentId?: string;
+            subscriptionId?: string;
+        };
+        WafSummary: {
+            range: string;
+            blocked: number;
+            detected: number;
+            allowedByExclusion?: number;
+            topCategories?: {
+                category: string;
+                labelKey?: string;
+                count: number;
+            }[];
+            /** @description Nur Betreiber und Entwickler */
+            topRules?: {
+                ruleId: number;
+                count: number;
+            }[];
+            timeline: {
+                /** Format: date-time */
+                t: string;
+                blocked: number;
+                detected: number;
+            }[];
+            card: {
+                /** @enum {string} */
+                state: "protected" | "detect_only" | "off";
+                blocked: number;
+                windowHours?: number;
+                simpleKey: string;
+            };
+        };
+        /** @description WAF (Coraza + OWASP CRS). Ab Werk an; `defaultMode` nie `off`. */
+        SettingsWaf: {
+            readonly version?: number;
+            /**
+             * @default block
+             * @enum {string}
+             */
+            defaultMode: "detect" | "block";
+            /** @default 1 */
+            defaultParanoia: number;
+            /**
+             * @description Boden: Websites dürfen nicht darunter
+             * @default 1
+             */
+            minParanoia: number;
+            /**
+             * @description Websites dürfen die WAF abschalten (mit erneuter Bestätigung, auditiert)
+             * @default true
+             */
+            allowSiteOff: boolean;
+            /**
+             * @description `default` = mit dem Release gelieferte Version
+             * @default default
+             */
+            crsVersion: string;
+            /**
+             * @description Neue CRS-Patch-Versionen über das Update-Center (Sicherheitsstufe)
+             * @default true
+             */
+            crsAutoUpdate: boolean;
+            /** @default 1024 */
+            requestBodyLimitKb: number;
+            /**
+             * @description Uploads oberhalb werden nicht gescannt, nur begrenzt
+             * @default 128
+             */
+            uploadBodyLimitMb: number;
+            /** @default 90 */
+            exclusionMaxDays: number;
+            anomalyThreshold?: {
+                /** @default 5 */
+                inbound: number;
+                /** @default 4 */
+                outbound: number;
+            };
+            /** @default 30 */
+            eventRetentionDays: number;
+            spikeAlert?: {
+                /** @default true */
+                enabled: boolean;
+                /**
+                 * @description Vielfaches der Basislinie
+                 * @default 5
+                 */
+                factor: number;
+                /** @default 200 */
+                minBlockedPerHour: number;
+            };
+            readonly installedCrsVersion?: string | null;
+            readonly corazaVersion?: string | null;
+            readonly ruleCount?: number | null;
+        };
+        /** @enum {string} */
+        IpsEngine: "crowdsec" | "fail2ban";
+        /** @description Einbruchsabwehr: genau eine Engine je Node (CrowdSec Standard, Fail2Ban wählbar) */
+        SettingsIntrusionPrevention: {
+            readonly version?: number;
+            engine?: components["schemas"]["IpsEngine"];
+            /** @description Abweichende Engine je Node (nur über `switchIntrusionPreventionEngine`) */
+            readonly nodeEngines?: {
+                nodeId: string;
+                engine: components["schemas"]["IpsEngine"];
+            }[];
+            /** @default 14400 */
+            banDurationSeconds: number;
+            /** @default 30 */
+            maxManualBanDays: number;
+            allowlist?: {
+                cidr: string;
+                note?: string | null;
+            }[];
+            /**
+             * @description Anmeldeschutz: welche Dienste Missbrauch melden
+             * @default [
+             *       "web",
+             *       "login",
+             *       "ssh_gateway",
+             *       "mail",
+             *       "sftp"
+             *     ]
+             */
+            protectedServices: ("web" | "login" | "ssh_gateway" | "mail" | "sftp")[];
+            /**
+             * @description CrowdSec: gemeinschaftliche Sperrliste nutzen (nur Engine `crowdsec`)
+             * @default true
+             */
+            communityBlocklist: boolean;
+            /**
+             * @description CrowdSec: eigene Signale (anonymisierte IPs und Szenarien) teilen; aus, bis bewusst eingeschaltet
+             * @default false
+             */
+            shareSignals: boolean;
+            /** @description CrowdSec-Konsole (optional) */
+            console?: {
+                /** @default false */
+                enabled: boolean;
+                enrollmentKey?: string;
+                readonly enrollmentKeySet?: boolean;
+                /** Format: date-time */
+                readonly enrolledAt?: string | null;
+            };
+            /** @default 30 */
+            eventRetentionDays: number;
+            banSpikeAlert?: {
+                /** @default true */
+                enabled: boolean;
+                /** @default 100 */
+                bansPerHour: number;
+            };
+        };
+        IpsSwitchEngineRequest: {
+            engine: components["schemas"]["IpsEngine"];
+            /** @description Leer/fehlend = alle Nodes */
+            nodeIds?: string[];
+        };
+        IpsStatus: {
+            nodes: {
+                nodeId: string;
+                nodeName?: string;
+                engine: components["schemas"]["IpsEngine"];
+                version?: string | null;
+                healthy: boolean;
+                activeDecisions?: number;
+                /** Format: date-time */
+                lastCommunitySyncAt?: string | null;
+                bouncers?: ("edge" | "nftables")[];
+                consoleEnrolled?: boolean;
+                diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+            }[];
+        };
+        IpsScenario: {
+            /** @example crowdsecurity/http-probing */
+            id: string;
+            /** @enum {string} */
+            kind: "scenario" | "jail";
+            titleKey: string;
+            /** @example caddy */
+            source?: string;
+            enabled: boolean;
+            maxRetry?: number | null;
+            findTimeSeconds?: number | null;
+            banDurationSeconds?: number | null;
+            triggeredLast24h?: number;
+        };
+        IpsScenarioUpdate: {
+            enabled?: boolean;
+            maxRetry?: number;
+            findTimeSeconds?: number;
+            banDurationSeconds?: number;
+        };
+        IpsDecisionInput: {
+            /** @description IP oder CIDR */
+            target: string;
+            durationSeconds: number;
+            reason: string;
+            /** @description Leer = alle Nodes */
+            nodeIds?: string[];
+        };
+        IpsDecision: {
+            id: string;
+            target: string;
+            /** @enum {string} */
+            origin: "local" | "community" | "manual" | "console";
+            scenario?: string | null;
+            reason?: string | null;
+            nodeId?: string | null;
+            country?: string | null;
+            asn?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            active: boolean;
+            createdBy?: string | null;
+        };
+        IpsStats: {
+            range: string;
+            /** @description Je Herkunft */
+            newBans: {
+                [key: string]: number;
+            };
+            activeBans: number;
+            blockedConnections?: number;
+            topScenarios?: {
+                scenario: string;
+                count: number;
+            }[];
+            timeline?: {
+                /** Format: date-time */
+                t: string;
+                bans: number;
+            }[];
+        };
+        /** @enum {string} */
+        MalwareScopeType: "project" | "environment" | "service" | "node";
+        MalwareScope: {
+            type: components["schemas"]["MalwareScopeType"];
+            id: string;
+            name?: string | null;
+        };
+        /** @enum {string} */
+        MalwareAction: "report" | "quarantine_file";
+        /** @enum {string} */
+        MalwareReportFormat: "json" | "csv" | "pdf";
+        /** @enum {string} */
+        MalwareScanStatus: "queued" | "running" | "completed" | "failed" | "canceled";
+        MalwareScanInput: {
+            scope: components["schemas"]["MalwareScope"];
+            /** @description Pfade in der Umgebung; leer = Web-Wurzeln und Upload-Ordner */
+            paths?: string[];
+            /** @description Ausschlussmuster (Glob, keine regulären Ausdrücke) */
+            exclude?: string[];
+            /** @description Standard `settings.malware.limits.maxFileSizeMb` */
+            maxFileSizeMb?: number;
+            onFinding?: components["schemas"]["MalwareAction"];
+            /** @description Standard: alle eingeschalteten */
+            engines?: ("clamav" | "yara")[];
+            notify?: string[];
+            reportFormat?: components["schemas"]["MalwareReportFormat"];
+        };
+        MalwareScan: {
+            id: string;
+            scope: components["schemas"]["MalwareScope"];
+            subscriptionId?: string | null;
+            projectId?: string | null;
+            environmentId?: string | null;
+            /** @enum {string} */
+            trigger: "manual" | "schedule";
+            scheduleId?: string | null;
+            status: components["schemas"]["MalwareScanStatus"];
+            partial?: boolean;
+            onFinding: components["schemas"]["MalwareAction"];
+            progress?: {
+                filesScanned?: number;
+                percent?: number | null;
+            } | null;
+            filesScanned?: number | null;
+            infectedCount?: number | null;
+            durationSeconds?: number | null;
+            /** @description Kunden: `….simple` */
+            summaryKey?: null | components["schemas"]["I18nText"];
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+        };
+        /** @description Messwerte eines Scans (Schema in contracts/security-ops.md) */
+        MalwareMeasurements: {
+            filesScanned: number;
+            filesSkipped?: {
+                tooLarge?: number;
+                unreadable?: number;
+                excluded?: number;
+                timeout?: number;
+                archiveLimit?: number;
+            };
+            bytesScanned: number;
+            durationSeconds: number;
+            throughputMbPerSecond?: number | null;
+            infectedCount: number;
+            infectedFiles?: number;
+            quarantinedCount?: number;
+            errorCount?: number;
+            /** @description Gemessener Spitzenwert des Scanners während des Laufs */
+            peakMemoryBytes?: number | null;
+            cpuSeconds?: number | null;
+            queueSeconds?: number | null;
+        };
+        MalwareSignatureInfo: {
+            /** @enum {string} */
+            engine?: "clamav" | "yara";
+            engineVersion?: string;
+            /** @example 27501 */
+            signatureVersion?: string;
+            /** Format: date-time */
+            signatureDate?: string;
+            signatureCount?: number;
+            /** @example mirror */
+            source?: string;
+            ruleSets?: {
+                name?: string;
+                version?: string | null;
+                ruleCount?: number;
+            }[];
+        };
+        MalwareFinding: {
+            id: string;
+            path: string;
+            /** @example Php.Trojan.Agent */
+            signature: string;
+            /** @enum {string} */
+            engine: "clamav" | "yara";
+            /** @enum {string} */
+            severity?: "info" | "warning" | "critical";
+            sha256?: string;
+            sizeBytes?: number;
+            /** Format: date-time */
+            modifiedAt?: string | null;
+            /** @enum {string} */
+            action: "reported" | "quarantined" | "failed";
+            quarantineFileId?: string | null;
+            allowlisted?: boolean;
+            /** @description Verständliche Erklärung („Dieses Skript nimmt Befehle von außen entgegen“) */
+            explanationKey?: null | components["schemas"]["I18nText"];
+        };
+        MalwareTrend: {
+            previousScanId?: string | null;
+            filesScannedDelta?: number | null;
+            infectedDelta?: number | null;
+            durationDeltaSeconds?: number | null;
+            newFindings?: number;
+            resolvedFindings?: number;
+            /** @enum {string} */
+            direction?: "better" | "same" | "worse" | "unknown";
+        };
+        MalwareReport: {
+            scanId: string;
+            /** @enum {integer} */
+            schemaVersion?: 1;
+            /** Format: date-time */
+            generatedAt: string;
+            scope: components["schemas"]["MalwareScope"];
+            status: components["schemas"]["MalwareScanStatus"];
+            partial?: boolean;
+            paths?: string[];
+            /** Format: date-time */
+            startedAt?: string | null;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            measurements: components["schemas"]["MalwareMeasurements"];
+            signatures: components["schemas"]["MalwareSignatureInfo"][];
+            engines: ("clamav" | "yara")[];
+            findings: components["schemas"]["MalwareFinding"][];
+            findingsTotal: number;
+            trend?: null | components["schemas"]["MalwareTrend"];
+            /** @description Bewertung gegen die Schwellen der Einstellungen */
+            assessment: {
+                /** @enum {string} */
+                level: "ok" | "notice" | "warning" | "critical";
+                reasons?: components["schemas"]["I18nText"][];
+            };
+            /** @description Verwendete Berichtsvorlage (welche Felder enthalten sind) */
+            template?: {
+                id?: string;
+                fields?: string[];
+            };
+            summaryKey?: components["schemas"]["I18nText"];
+        };
+        MalwareReportExportRequest: {
+            format: components["schemas"]["MalwareReportFormat"];
+        };
+        MalwareScheduleBody: {
+            name?: string;
+            /** @default true */
+            enabled: boolean;
+            /**
+             * @description Fünf Felder, Zeitzone des Abonnements
+             * @example 30 3 * * 0
+             */
+            cron?: string;
+            scope?: components["schemas"]["MalwareScope"];
+            paths?: string[];
+            exclude?: string[];
+            maxFileSizeMb?: number;
+            onFinding?: components["schemas"]["MalwareAction"];
+            /** @default false */
+            autoQuarantineAcknowledged: boolean;
+            notify?: string[];
+            /**
+             * @default findings
+             * @enum {string}
+             */
+            notifyOn: "always" | "findings" | "never";
+            reportFormat?: components["schemas"]["MalwareReportFormat"];
+            /** @default 30 */
+            jitterMinutes: number;
+        };
+        MalwareScheduleInput: components["schemas"]["MalwareScheduleBody"] & Record<string, never>;
+        MalwareScheduleUpdate: components["schemas"]["MalwareScheduleBody"];
+        MalwareSchedule: components["schemas"]["MalwareScheduleBody"] & {
+            id: string;
+            /** Format: date-time */
+            nextRunAt?: string | null;
+            /** Format: date-time */
+            lastRunAt?: string | null;
+            lastScanId?: string | null;
+            lastStatus?: null | components["schemas"]["MalwareScanStatus"];
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        MalwareQuarantineFile: {
+            id: string;
+            scanId?: string;
+            subscriptionId?: string;
+            projectId?: string;
+            environmentId?: string;
+            path: string;
+            sizeBytes?: number;
+            sha256: string;
+            signature: string;
+            /** @enum {string} */
+            status: "quarantined" | "restored" | "deleted" | "expired";
+            /** Format: date-time */
+            quarantinedAt: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
+        MalwareRestoreRequest: {
+            /** @default true */
+            keepNonExecutable: boolean;
+            /** @default false */
+            addToAllowlist: boolean;
+            /** @description Pflicht bei `addToAllowlist` */
+            reason?: string;
+            /** Format: date-time */
+            allowlistExpiresAt?: string;
+        };
+        /** @description Genau eines von `sha256` oder `signature` */
+        MalwareAllowlistInput: {
+            sha256?: string;
+            signature?: string;
+            scope: {
+                /** @enum {string} */
+                type: "server" | "subscription" | "project" | "environment";
+                id?: string | null;
+            };
+            reason: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        MalwareAllowlistEntry: components["schemas"]["MalwareAllowlistInput"] & {
+            id: string;
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MalwareOverview: {
+            /** @enum {string} */
+            state: "clean" | "findings" | "never_scanned" | "unavailable";
+            summaryKey?: components["schemas"]["I18nText"];
+            lastScan?: null | components["schemas"]["MalwareScan"];
+            openFindings?: number;
+            quarantinedFiles?: number;
+            /** Format: date-time */
+            nextScheduledAt?: string | null;
+            signatures: {
+                /** Format: date-time */
+                date?: string | null;
+                outdated?: boolean;
+            };
+            /** @description Nur Betreiber: Zähler, nie Inhalte */
+            mail?: {
+                scanned?: number;
+                blocked?: number;
+                windowHours?: number;
+            } | null;
+            /** @description Nur Betreiber */
+            scanners?: {
+                nodeId?: string;
+                healthy?: boolean;
+            }[] | null;
+        };
+        MalwareSignaturesUpdateRequest: {
+            nodeIds?: string[];
+        };
+        MalwareEngineStatus: {
+            nodes: {
+                nodeId: string;
+                nodeName?: string;
+                roles: ("scanner" | "mail")[];
+                /** @example p-scan */
+                scannerCell?: string | null;
+                engines: components["schemas"]["MalwareSignatureInfo"][];
+                /** Format: date-time */
+                lastUpdateAt?: string | null;
+                memoryRssBytes?: number | null;
+                memoryPeakBytes?: number | null;
+                dbLoadSeconds?: number | null;
+                runningScans?: number;
+                queued?: number;
+                healthy?: boolean;
+            }[];
+        };
+        /** @description Schadsoftware-Scan: Engines, Signaturen, Grenzen, Berichtsvorlage, Schwellen */
+        SettingsMalware: {
+            readonly version?: number;
+            engines?: {
+                clamav?: {
+                    /** @default true */
+                    enabled: boolean;
+                };
+                yara?: {
+                    /** @default true */
+                    enabled: boolean;
+                    ruleSets?: {
+                        name: string;
+                        /** @enum {string} */
+                        source: "bundled" | "mirror";
+                        /** @default true */
+                        enabled: boolean;
+                    }[];
+                };
+            };
+            signatures?: {
+                /**
+                 * Format: uri
+                 * @description Eigener freshclam-Spiegel; leer = Node-Spiegel (Standard)
+                 */
+                mirrorUrl?: string | null;
+                /** @default 6 */
+                updateIntervalHours: number;
+                /**
+                 * @description Älter = `malware.signatures_outdated`
+                 * @default 48
+                 */
+                maxAgeHours: number;
+                /** @default false */
+                thirdPartySignatures: boolean;
+            };
+            limits?: {
+                /** @default 100 */
+                maxFileSizeMb: number;
+                /**
+                 * @description Höchste Menge je Datei inkl. entpackter Archive
+                 * @default 400
+                 */
+                maxScanSizeMb: number;
+                /**
+                 * @description Höchste Dateizahl je Archiv
+                 * @default 10000
+                 */
+                maxFiles: number;
+                /** @default 14400 */
+                scanTimeoutSeconds: number;
+                /**
+                 * @description Gleichzeitige Scans je Node
+                 * @default 2
+                 */
+                concurrency: number;
+                /**
+                 * @description Obergrenze der Scanner-Zelle; ClamAV braucht rund 1 GB nur für die Signaturen
+                 * @default 2048
+                 */
+                clamdMemoryLimitMb: number;
+                /**
+                 * @description Anteil der Node-CPU (niedrige Priorität)
+                 * @default 25
+                 */
+                cpuShare: number;
+                /**
+                 * @default idle
+                 * @enum {string}
+                 */
+                ioNiceClass: "idle" | "best_effort";
+                /**
+                 * @description Geplante Scans prüfen nur seit dem letzten Scan geänderte Dateien (voll alle `fullScanEveryDays`)
+                 * @default true
+                 */
+                scanOnlyChangedSince: boolean;
+                /** @default 7 */
+                fullScanEveryDays: number;
+            };
+            /** @description Mail: Rspamd + ClamAV in der Mail-Zelle */
+            mailScan?: {
+                /** @default true */
+                enabled: boolean;
+                /**
+                 * @default reject
+                 * @enum {string}
+                 */
+                action: "reject" | "quarantine" | "tag";
+                /** @default 25 */
+                maxMessageSizeMb: number;
+            };
+            /** @default 30 */
+            quarantineRetentionDays: number;
+            /** @default 180 */
+            reportRetentionDays: number;
+            /** @description Anpassbare Berichtsvorlage */
+            report?: {
+                /**
+                 * @default standard
+                 * @enum {string}
+                 */
+                templateId: "standard" | "compact" | "detailed" | "custom";
+                fields?: ("scope" | "paths" | "started_at" | "finished_at" | "duration" | "files_scanned" | "bytes_scanned" | "throughput" | "files_skipped" | "infected_count" | "quarantined_count" | "signature_version" | "signature_date" | "signature_count" | "engines" | "memory_peak" | "findings" | "trend" | "assessment" | "recommendations")[];
+                /** @default 200 */
+                maxFindingsInline: number;
+                /** @default false */
+                showSignatureNamesToCustomers: boolean;
+                pdf?: {
+                    /** Format: uri */
+                    logoUrl?: string | null;
+                    title?: string | null;
+                    footer?: string | null;
+                    /**
+                     * @default customer
+                     * @enum {string}
+                     */
+                    locale: "customer" | "de" | "en";
+                };
+                /**
+                 * @default [
+                 *       "json",
+                 *       "csv",
+                 *       "pdf"
+                 *     ]
+                 */
+                defaultFormats: components["schemas"]["MalwareReportFormat"][];
+            };
+            /** @description Bewertung und Warnungen */
+            thresholds?: {
+                /** @default 1 */
+                warnInfectedFiles: number;
+                /** @default 10 */
+                criticalInfectedFiles: number;
+                /**
+                 * @description Zu viele übersprungene Dateien = unvollständiger Scan
+                 * @default 10
+                 */
+                warnSkippedPercent: number;
+                /** @default 240 */
+                warnDurationMinutes: number;
+                /** @description Signaturmuster, die immer kritisch sind (z. B. `*Webshell*`) */
+                criticalSeverityRules?: string[];
+                /**
+                 * @default findings
+                 * @enum {string}
+                 */
+                notifyOn: "findings" | "warning" | "critical";
+            };
+        };
+        WordpressVuln: {
+            /** @example CVE-2025-1234 */
+            id: string;
+            severity: components["schemas"]["VulnerabilitySeverity"];
+            fixedIn?: string | null;
+            kev?: boolean;
+        };
+        WordpressComponent: {
+            slug: string;
+            name: string;
+            version: string;
+            active: boolean;
+            updateVersion?: string | null;
+            updateBreaking?: boolean;
+            /** @description Bis WordPress-Version getestet laut Plugin */
+            tested?: string | null;
+            autoUpdate?: boolean;
+            vulnerabilities?: components["schemas"]["WordpressVuln"][];
+        };
+        WordpressHardeningCheck: {
+            /** @enum {string} */
+            id: "file_permissions" | "disallow_file_edit" | "xmlrpc_disabled" | "user_enumeration" | "config_protected" | "debug_off" | "default_admin";
+            /** @enum {string} */
+            status: "ok" | "fail" | "unknown" | "not_applicable";
+            titleKey?: string;
+            detail?: null | components["schemas"]["I18nText"];
+            fixable?: boolean;
+        };
+        WordpressInstall: {
+            id: string;
+            environmentId: string;
+            serviceId: string;
+            /** @example /var/www/html */
+            path: string;
+            version: string;
+            updateVersion?: string | null;
+            siteUrl: string;
+            multisite?: boolean;
+            locale?: string;
+            phpVersion?: string | null;
+            maintenance?: {
+                enabled?: boolean;
+                /** Format: date-time */
+                endsAt?: string | null;
+            };
+            plugins?: components["schemas"]["WordpressComponent"][];
+            themes?: components["schemas"]["WordpressComponent"][];
+            updatesAvailable?: {
+                core?: boolean;
+                plugins?: number;
+                themes?: number;
+            };
+            vulnerabilityCounts?: {
+                critical?: number;
+                high?: number;
+                medium?: number;
+                low?: number;
+            };
+            hardening?: components["schemas"]["WordpressHardeningCheck"][];
+            stagingEnvironmentId?: string | null;
+            fromStoreTemplate?: boolean;
+            summaryKey?: components["schemas"]["I18nText"];
+            /** Format: date-time */
+            scannedAt?: string | null;
+        };
+        /** @description Mindestens eines von `core`, `plugins`, `themes` */
+        WordpressUpdateRequest: {
+            /** @default false */
+            core: boolean;
+            plugins?: string[];
+            themes?: string[];
+            /** @default false */
+            acknowledgeBreaking: boolean;
+            /** @default false */
+            trialInStaging: boolean;
+            planHash?: string;
+        };
+        WordpressPluginState: {
+            active: boolean;
+        };
+        WordpressCloneRequest: {
+            /** @default false */
+            overwrite: boolean;
+            /** @default true */
+            discourageIndexing: boolean;
+            /** @default true */
+            disableMail: boolean;
+        };
+        WordpressMaintenanceRequest: {
+            enabled: boolean;
+            /** @default 120 */
+            maxMinutes: number;
+        };
+        WordpressPasswordResetRequest: {
+            userLogin?: string;
+        };
+        WordpressSearchReplaceRequest: {
+            search: string;
+            replace: string;
+            /**
+             * @default prefix
+             * @enum {string}
+             */
+            tables: "prefix" | "all";
+            planHash?: string;
+        };
+        WordpressHardeningRequest: {
+            checks?: ("file_permissions" | "disallow_file_edit" | "xmlrpc_disabled" | "user_enumeration" | "config_protected" | "debug_off")[];
+        };
+        WordpressInstallRequest: {
+            siteTitle: string;
+            /** Format: email */
+            adminEmail: string;
+            /** @description Nicht `admin` (`422 wordpress.admin_name_forbidden`) */
+            adminUser?: string;
+            /** @default de_DE */
+            locale: string;
+            domainId?: string | null;
+            /**
+             * @default recommended
+             * @enum {string}
+             */
+            hardening: "none" | "recommended";
+        };
+        /** @enum {string} */
+        BackupTargetType: "s3" | "b2" | "azure" | "gcs" | "swift" | "sftp" | "rest" | "local" | "node" | "rclone";
+        /** @enum {string} */
+        S3Provider: "aws" | "cloudflare_r2" | "hetzner" | "wasabi" | "backblaze_s3" | "ionos" | "minio" | "garage" | "ceph" | "other";
+        /** @description Ergebnis der Rechteprüfung. N5: `delete` für die Alltags-Zugangsdaten muss `false` sein. */
+        BackupTargetCapabilities: {
+            write: boolean;
+            read: boolean;
+            delete: boolean;
+            /** @enum {string} */
+            objectLock: "none" | "governance" | "compliance" | "unknown";
+        };
+        /** @description Verbindung je `type`; nicht passende Felder müssen fehlen (`422 validation.failed`). Zugangsdaten stehen nie hier. */
+        BackupTargetConfig: {
+            provider?: components["schemas"]["S3Provider"];
+            /**
+             * Format: uri
+             * @description s3, swift, rest: Endpunkt-URL
+             */
+            endpoint?: string | null;
+            region?: string | null;
+            /** @description s3, b2, gcs */
+            bucket?: string | null;
+            /** @description Pfad-Präfix im Bucket/Container/Verzeichnis */
+            prefix?: string | null;
+            /**
+             * @description s3: Path-Style-Adressierung (viele selbst gehostete Dienste)
+             * @default false
+             */
+            pathStyle: boolean;
+            /** @description s3: z. B. STANDARD_IA */
+            storageClass?: string | null;
+            /** @description azure: Speicherkonto */
+            accountName?: string | null;
+            /** @description azure, swift */
+            container?: string | null;
+            /** @description sftp */
+            host?: string | null;
+            /** @default 22 */
+            port: number | null;
+            /** @description sftp */
+            username?: string | null;
+            /** @description sftp, local: Verzeichnis */
+            path?: string | null;
+            /** @description sftp: Pflicht (Fingerabdruck wird festgelegt, keine Vertrauen-beim-ersten-Mal-Verbindung) */
+            hostKeyFingerprint?: string | null;
+            /** @description rest: Server läuft im Nur-Anhängen-Modus */
+            appendOnly?: boolean;
+            /** @description node/local: zweiter Node (Replikation) */
+            nodeId?: string | null;
+            /**
+             * @description rclone: Art des Backends
+             * @enum {string|null}
+             */
+            rcloneBackend?: "webdav" | "nextcloud" | "dropbox" | "onedrive" | "gdrive" | "ftp" | null;
+        };
+        /** @description Write-only, nie lesbar. Klassen: `write` (Sichern, kein Löschen), `read` (Wiederherstellen, Prüfen), `maintenance` (Löschen/Aufräumen, nur mit zweiter Signatur). Inhalt je `type`: s3 `{accessKeyId, secretAccessKey}`, b2 `{keyId, applicationKey}`, azure `{accountKey|sasToken}`, gcs `{serviceAccountJson}`, swift `{username, password, projectId}`, sftp `{privateKey, passphrase?}`, rest `{username, password}`, rclone `{remoteConfig}`, local/node ohne Zugangsdaten. */
+        BackupTargetCredentials: {
+            write?: {
+                [key: string]: unknown;
+            };
+            read?: {
+                [key: string]: unknown;
+            };
+            maintenance?: {
+                [key: string]: unknown;
+            };
+        };
+        BackupTargetLimits: {
+            /** @description Begrenzung Hochladen (null = unbegrenzt) */
+            uploadKbps?: number | null;
+            downloadKbps?: number | null;
+            /** @default 5 */
+            connections: number;
+        };
+        BackupTargetBody: {
+            name?: string;
+            config?: components["schemas"]["BackupTargetConfig"];
+            credentials?: components["schemas"]["BackupTargetCredentials"];
+            /**
+             * @default none
+             * @enum {string}
+             */
+            objectLock: "none" | "governance" | "compliance";
+            /** @description Sperrfrist bei Objektsperre */
+            lockDays?: number | null;
+            /**
+             * @description `restic_forget` braucht `maintenance`-Zugangsdaten und zweite Signatur
+             * @default target_lifecycle
+             * @enum {string}
+             */
+            retentionExecutor: "target_lifecycle" | "restic_forget";
+            limits?: components["schemas"]["BackupTargetLimits"];
+            /**
+             * @description Kunden dürfen das Ziel in ihren Richtlinien wählen
+             * @default false
+             */
+            customerSelectable: boolean;
+            /**
+             * @description `additional`: nur als zusätzliches Ziel (Pflicht bei `rclone`)
+             * @default primary
+             * @enum {string}
+             */
+            usage: "primary" | "additional";
+            /** @description Kundentaugliche Ortsangabe (i18n-Schlüssel oder Text) */
+            regionKey?: string | null;
+            /** @description `[Geraten]` Schätzung, anbieterspezifisch */
+            monthlyCostEstimate?: {
+                currency?: string;
+                perGbMonth?: number;
+                perGbEgress?: number;
+            } | null;
+        };
+        BackupTargetInput: components["schemas"]["BackupTargetBody"] & {
+            type: components["schemas"]["BackupTargetType"];
+        };
+        BackupTargetUpdate: components["schemas"]["BackupTargetBody"];
+        BackupTarget: {
+            id: string;
+            name: string;
+            type: components["schemas"]["BackupTargetType"];
+            config: components["schemas"]["BackupTargetConfig"];
+            credentialsSet?: {
+                write?: boolean;
+                read?: boolean;
+                maintenance?: boolean;
+            };
+            /** @enum {string} */
+            objectLock?: "none" | "governance" | "compliance";
+            lockDays?: number | null;
+            /** @enum {string} */
+            retentionExecutor?: "target_lifecycle" | "restic_forget";
+            limits?: components["schemas"]["BackupTargetLimits"];
+            customerSelectable?: boolean;
+            /** @enum {string} */
+            usage?: "primary" | "additional";
+            /** @description true bei `rclone` (Warnung `backup_target.not_recommended`) */
+            notRecommendedForSystemBackups?: boolean;
+            /** @enum {string} */
+            status: "ok" | "degraded" | "unreachable" | "unverified";
+            capabilities: components["schemas"]["BackupTargetCapabilities"];
+            /** @description z. B. `backup_target.can_delete` mit Anleitung je Anbieter */
+            warnings?: components["schemas"]["I18nText"][];
+            usedBytes?: number | null;
+            snapshotCount?: number | null;
+            /** Format: date-time */
+            lastTestAt?: string | null;
+            /** Format: date-time */
+            lastSuccessAt?: string | null;
+            monthlyCostEstimate?: {
+                [key: string]: unknown;
+            } | null;
+            usedByPolicies?: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BackupTargetTestResult: {
+            ok: boolean;
+            checks: {
+                /** @enum {string} */
+                id: "reachable" | "write" | "read" | "delete_denied" | "object_lock" | "latency" | "throughput" | "host_key";
+                ok: boolean;
+                detail?: null | components["schemas"]["I18nText"];
+            }[];
+            capabilities: components["schemas"]["BackupTargetCapabilities"];
+            latencyMs?: number | null;
+            throughputMbPerSecond?: {
+                up?: number | null;
+                down?: number | null;
+            };
+            warnings?: components["schemas"]["I18nText"][];
+        };
+        ResticRepositoryStatus: {
+            targetId: string;
+            snapshotCount?: number;
+            rawBytes?: number;
+            storedBytes?: number;
+            /** Format: date-time */
+            lastBackupAt?: string | null;
+            /** Format: date-time */
+            lastCheckAt?: string | null;
+            /** @enum {string|null} */
+            lastCheckResult?: "passed" | "failed" | null;
+            locks?: number;
+            /** @enum {string} */
+            objectLock?: "none" | "governance" | "compliance" | "unknown";
+            /** Format: date-time */
+            passwordRotatedAt?: string | null;
+        };
+        ResticCheckRequest: {
+            /**
+             * @default none
+             * @enum {string}
+             */
+            readData: "none" | "subset" | "all";
+            /** @default 5 */
+            subsetPercent: number;
+        };
+        BackupRetention: {
+            /** @default 0 */
+            hourly: number;
+            /** @default 7 */
+            daily: number;
+            /** @default 4 */
+            weekly: number;
+            /** @default 6 */
+            monthly: number;
+            /** @default 0 */
+            yearly: number;
+        };
+        BackupConsistencyHook: {
+            /** @enum {string} */
+            serviceKind: "mariadb" | "postgres" | "valkey" | "files";
+            /** @enum {string} */
+            action: "flush_lock" | "checkpoint" | "snapshot_only";
+        };
+        BackupRestoreTestSchedule: {
+            /** @default true */
+            enabled: boolean;
+            /**
+             * @default weekly
+             * @enum {string}
+             */
+            frequency: "weekly" | "monthly";
+            /**
+             * @default random
+             * @enum {string}
+             */
+            sample: "latest" | "random";
+        };
+        /** @description 3-2-1: mindestens 3 Kopien, 2 Speicherorte/Medien, 1 außerhalb des Servers oder unveränderlich */
+        Rule321: {
+            satisfied: boolean;
+            copies: {
+                count?: number;
+                /** @default 3 */
+                required: number;
+                ok?: boolean;
+            };
+            mediaOrLocations: {
+                count?: number;
+                /** @default 2 */
+                required: number;
+                ok?: boolean;
+            };
+            offsiteOrImmutable: {
+                count?: number;
+                /** @default 1 */
+                required: number;
+                ok?: boolean;
+            };
+            explanation?: components["schemas"]["I18nText"];
+        };
+        BackupPolicyBody: {
+            name?: string;
+            /** @default true */
+            enabled: boolean;
+            scope?: {
+                /** @enum {string} */
+                type: "system" | "subscription" | "project" | "environment";
+                id?: string | null;
+            };
+            schedule?: {
+                cron?: string;
+                timezone?: string;
+            };
+            retention?: components["schemas"]["BackupRetention"];
+            targetIds?: string[];
+            consistencyHooks?: components["schemas"]["BackupConsistencyHook"][];
+            restoreTest?: components["schemas"]["BackupRestoreTestSchedule"];
+            /** @default false */
+            confirmRetentionReduction: boolean;
+        };
+        BackupPolicyInput: components["schemas"]["BackupPolicyBody"] & Record<string, never>;
+        BackupPolicyUpdate: components["schemas"]["BackupPolicyBody"];
+        BackupPolicy: {
+            id: string;
+            name: string;
+            enabled?: boolean;
+            scope: {
+                [key: string]: unknown;
+            };
+            schedule: {
+                [key: string]: unknown;
+            };
+            retention: components["schemas"]["BackupRetention"];
+            targetRefs: {
+                id: string;
+                name: string;
+                type: components["schemas"]["BackupTargetType"];
+                regionKey?: string | null;
+                status?: string;
+            }[];
+            consistencyHooks?: components["schemas"]["BackupConsistencyHook"][];
+            restoreTest?: components["schemas"]["BackupRestoreTestSchedule"];
+            /** @enum {string} */
+            status: "ok" | "failing" | "paused";
+            rule321: components["schemas"]["Rule321"];
+            /** Format: date-time */
+            lastRunAt?: string | null;
+            /** Format: date-time */
+            lastSuccessAt?: string | null;
+            /** Format: date-time */
+            nextRunAt?: string | null;
+            /** Format: date-time */
+            lastRestoreTestAt?: string | null;
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+        };
+        BackupRetentionPreviewRequest: {
+            retention: components["schemas"]["BackupRetention"];
+        };
+        BackupRetentionPreview: {
+            keep: number;
+            remove: number;
+            /** Format: date-time */
+            oldestKept?: string | null;
+            /** Format: date-time */
+            removeBefore?: string | null;
+            /** @description Wegen Objektsperre noch nicht löschbar */
+            lockedByObjectLock?: number;
+        };
+        AvailableBackupTarget: {
+            id: string;
+            name: string;
+            type: components["schemas"]["BackupTargetType"];
+            regionKey?: string | null;
+            immutable?: boolean;
+            /** @enum {string} */
+            usage?: "primary" | "additional";
+        };
+        /** @enum {string} */
+        RestoreMode: "in_place" | "new_environment" | "files";
+        RestoreBackupRequest: components["schemas"]["Confirm"] & {
+            mode?: components["schemas"]["RestoreMode"];
+            /** @description Bei `new_environment`: Name der neuen Umgebung (Limit `maxEnvironmentsPerProject`) */
+            targetEnvironmentName?: string;
+            /** @description Bei `files`: Pfade aus `listBackupFiles`; es wird vorher ein Schnappschuss angelegt, bestehende Dateien werden nicht überschrieben, sondern mit Endung `.restored` abgelegt, außer `overwrite: true` */
+            paths?: string[];
+            /** @default false */
+            overwrite: boolean;
+            /** @description Wiederherstellen aus diesem Ziel (restic) statt dem lokalen Schnappschuss */
+            sourceTargetId?: string | null;
+        };
+        BackupFileEntry: {
+            name: string;
+            /** @enum {string} */
+            type: "file" | "dir" | "symlink";
+            sizeBytes?: number | null;
+            /** Format: date-time */
+            modifiedAt?: string | null;
+        };
+        RestoreTest: {
+            id: string;
+            backupId: string;
+            policyId?: string | null;
+            targetId?: string | null;
+            environmentId?: string;
+            /** @enum {string} */
+            trigger?: "schedule" | "manual";
+            /** @enum {string} */
+            result: "running" | "passed" | "failed";
+            checks?: {
+                id: string;
+                ok: boolean;
+                detail?: string;
+            }[];
+            durationSeconds?: number | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            /** Format: date-time */
+            nextAt?: string | null;
+        };
+        StorageOverviewRow: {
+            /** @enum {string} */
+            groupType: "target" | "customer" | "project";
+            id: string;
+            name: string;
+            usedBytes: number;
+            snapshotCount?: number;
+            /** Format: date-time */
+            lastSuccessAt?: string | null;
+            /** Format: date-time */
+            lastCheckAt?: string | null;
+            failures?: number;
+            /** @enum {string} */
+            status?: "ok" | "degraded" | "unreachable" | "unverified" | "failing";
+            rule321?: null | components["schemas"]["Rule321"];
+        };
+        StorageOverview: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["StorageOverviewRow"][];
+            totals: {
+                usedBytes?: number;
+                targets?: number;
+                failingTargets?: number;
+                policiesViolatingRule321?: number;
+            };
+        };
+        /** @enum {string} */
+        MonitorType: "http" | "tcp" | "dns" | "tls_expiry";
+        /** @description Je `type`; Erwartung nie mit Geheimnissen */
+        MonitorSpec: {
+            /**
+             * Format: uri
+             * @description http (nur https oder http)
+             */
+            url?: string;
+            /**
+             * @default GET
+             * @enum {string}
+             */
+            method: "GET" | "HEAD";
+            /** @default true */
+            followRedirects: boolean;
+            /**
+             * @default [
+             *       200
+             *     ]
+             */
+            expectedStatus: number[];
+            /** @description Text, der in den ersten 64 KiB vorkommen muss; wird nie gespeichert */
+            expectedBody?: string | null;
+            /** @description tcp, dns, tls_expiry */
+            host?: string;
+            port?: number;
+            /** @enum {string} */
+            dnsRecordType?: "A" | "AAAA" | "CNAME" | "MX" | "TXT" | "NS";
+            expectedValue?: string | null;
+            /** @default 14 */
+            tlsWarnDays: number;
+            /** @default 10 */
+            timeoutSeconds: number;
+        };
+        MonitorBody: {
+            name?: string;
+            spec?: components["schemas"]["MonitorSpec"];
+            /** @default 60 */
+            intervalSeconds: number;
+            locations?: string[];
+            /** @default false */
+            paused: boolean;
+            /** @default 2 */
+            failuresBeforeDown: number;
+        };
+        MonitorInput: components["schemas"]["MonitorBody"] & {
+            type: components["schemas"]["MonitorType"];
+            scope: {
+                /** @enum {string} */
+                type: "domain" | "service" | "environment" | "node" | "platform";
+                id?: string | null;
+            };
+        };
+        MonitorUpdate: components["schemas"]["MonitorBody"];
+        Monitor: {
+            id: string;
+            name: string;
+            type: components["schemas"]["MonitorType"];
+            spec: components["schemas"]["MonitorSpec"];
+            scope?: {
+                [key: string]: unknown;
+            };
+            subscriptionId?: string | null;
+            environmentId?: string | null;
+            managed?: boolean;
+            /** @enum {string} */
+            status: "up" | "down" | "degraded" | "paused" | "unknown";
+            intervalSeconds: number;
+            locations: string[];
+            paused?: boolean;
+            failuresBeforeDown?: number;
+            uptime24h?: number | null;
+            /** Format: date-time */
+            lastCheckAt?: string | null;
+            /** Format: date-time */
+            lastChangeAt?: string | null;
+            summaryKey?: components["schemas"]["I18nText"];
+        };
+        MonitorResult: {
+            /** Format: date-time */
+            time: string;
+            locationId: string;
+            ok: boolean;
+            responseMs?: number | null;
+            statusCode?: number | null;
+            /** @enum {string|null} */
+            errorKey?: "timeout" | "dns_failed" | "tls_invalid" | "unexpected_status" | "unexpected_body" | "connection_refused" | "other" | null;
+            tlsDaysLeft?: number | null;
+        };
+        MonitorUptime: {
+            range: string;
+            uptimePercent: number | null;
+            outages?: number;
+            downSeconds?: number;
+            responseMs?: {
+                avg?: number | null;
+                p95?: number | null;
+            };
+            timeline?: {
+                /** Format: date-time */
+                t: string;
+                uptimePercent: number | null;
+                responseMs?: number | null;
+            }[];
+        };
+        /** @enum {string} */
+        MonitorLocationKind: "builtin" | "agent" | "third_party";
+        MonitorLocationInput: {
+            name: string;
+            kind: components["schemas"]["MonitorLocationKind"];
+            region?: string | null;
+            /** @default true */
+            enabled: boolean;
+            /** @description Nur `third_party`: Dienst und Eingangs-Token (write-only) */
+            thirdParty?: {
+                service?: string;
+                inboundToken?: string;
+            } | null;
+        };
+        MonitorLocationUpdate: {
+            name?: string;
+            region?: string | null;
+            enabled?: boolean;
+            /** @default false */
+            rotateToken: boolean;
+        };
+        MonitorLocation: {
+            id: string;
+            name: string;
+            kind: components["schemas"]["MonitorLocationKind"];
+            region?: string | null;
+            enabled: boolean;
+            /** @enum {string} */
+            status: "ok" | "silent" | "unreachable" | "unknown";
+            /** Format: date-time */
+            lastSeenAt?: string | null;
+            agentVersion?: string | null;
+            tokenPrefix?: string | null;
+            monitorCount?: number;
+            external?: boolean;
+        };
+        MonitorLocationCreated: components["schemas"]["MonitorLocation"] & {
+            /** @description Einmalig; `nxca_…` */
+            agentToken?: string | null;
+        };
+        AgentChecks: {
+            etag?: string;
+            checks: {
+                monitorId: string;
+                type: components["schemas"]["MonitorType"];
+                spec?: components["schemas"]["MonitorSpec"];
+                intervalSeconds: number;
+            }[];
+        };
+        AgentResultsBatch: {
+            results: {
+                monitorId: string;
+                /** Format: date-time */
+                time: string;
+                ok: boolean;
+                responseMs?: number | null;
+                statusCode?: number | null;
+                errorKey?: string | null;
+                tlsDaysLeft?: number | null;
+            }[];
+        };
+        /** @description Je `kind`: `metric` {scope, metric, operator, threshold, forSeconds}, `event` {eventKey, minSeverity, count, withinSeconds}, `monitor` {monitorId} */
+        AlertCondition: {
+            /** @enum {string} */
+            kind: "metric" | "event" | "monitor";
+            scope?: {
+                /** @enum {string} */
+                type?: "node" | "subscription" | "project" | "environment" | "service";
+                id?: string;
+            };
+            /** @enum {string} */
+            metric?: "cpu" | "memory" | "disk" | "net_in" | "net_out" | "requests" | "latency_p95" | "errors";
+            /** @enum {string} */
+            operator?: "gt" | "lt";
+            threshold?: number;
+            /** @default 300 */
+            forSeconds: number;
+            eventKey?: string;
+            /** @enum {string} */
+            minSeverity?: "info" | "warning" | "critical";
+            /** @default 1 */
+            count: number;
+            withinSeconds?: number;
+            monitorId?: string;
+        };
+        AlertChannel: {
+            /** @enum {string} */
+            type: "inbox" | "email" | "webhook" | "automation";
+            /** @description E-Mail-Adresse, Webhook-ID oder Automatisierungs-ID */
+            target?: string | null;
+        };
+        AlertQuietHours: {
+            enabled?: boolean;
+            timezone?: string;
+            from?: string;
+            to?: string;
+            days?: number[];
+            /** @default true */
+            allowCritical: boolean;
+        };
+        AlertRuleBody: {
+            name?: string;
+            /** @default true */
+            enabled: boolean;
+            condition?: components["schemas"]["AlertCondition"];
+            /**
+             * @default warning
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
+            channels?: components["schemas"]["AlertChannel"][];
+            quietHours?: null | components["schemas"]["AlertQuietHours"];
+            /** @default 60 */
+            repeatMinutes: number;
+            /** @description Besitzbereich; null = Betreiber */
+            subscriptionId?: string | null;
+        };
+        AlertRuleInput: components["schemas"]["AlertRuleBody"] & Record<string, never>;
+        AlertRuleUpdate: components["schemas"]["AlertRuleBody"];
+        AlertRule: components["schemas"]["AlertRuleBody"] & {
+            id: string;
+            /** @enum {string} */
+            state: "ok" | "firing" | "muted";
+            /** Format: date-time */
+            lastFiredAt?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        AlertRuleTestResult: {
+            sent: string[];
+            wouldFire: boolean;
+            currentValue?: number | null;
+            failed?: {
+                channel?: string;
+                code?: string;
+            }[];
+        };
+        IncidentAcknowledge: {
+            note?: string;
+        };
+        Incident: {
+            id: string;
+            /** @enum {string} */
+            sourceType: "monitor" | "alert_rule";
+            sourceId: string;
+            title?: components["schemas"]["I18nText"];
+            /** @enum {string} */
+            severity: "info" | "warning" | "critical";
+            /** @enum {string} */
+            state: "open" | "acknowledged" | "resolved";
+            subscriptionId?: string | null;
+            environmentId?: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            acknowledgedAt?: string | null;
+            acknowledgedBy?: string | null;
+            /** Format: date-time */
+            resolvedAt?: string | null;
+            durationSeconds?: number | null;
+            note?: string | null;
+            affectedLocations?: string[];
+        };
+        /** @description Überwachung: Standards und Grenzen */
+        SettingsMonitoring: {
+            readonly version?: number;
+            /** @default 60 */
+            minIntervalSeconds: number;
+            /** @default 50 */
+            maxMonitorsPerSubscription: number;
+            /**
+             * @description Jede geroutete Domain erhält einen Monitor
+             * @default true
+             */
+            autoMonitorDomains: boolean;
+            /** @default true */
+            requireExternalLocation: boolean;
+            /** @default 90 */
+            resultRetentionDays: number;
+            /** @default 2 */
+            defaultFailuresBeforeDown: number;
+            /** @default 14 */
+            tlsWarnDays: number;
+        };
+        /**
+         * @description CVSS-Stufen; `none` = unbewertet
+         * @enum {string}
+         */
+        VulnerabilitySeverity: "none" | "low" | "medium" | "high" | "critical";
+        /** @enum {string} */
+        VulnerabilityStatus: "open" | "mitigated" | "accepted" | "fixed";
+        /** @enum {string} */
+        VulnerabilityEcosystem: "debian" | "npm" | "packagist" | "oci" | "wordpress" | "go" | "pypi";
+        /** @enum {string} */
+        VulnerabilityPriority: "urgent" | "high" | "normal" | "low";
+        VulnerabilityComponentRef: {
+            ecosystem: components["schemas"]["VulnerabilityEcosystem"];
+            name: string;
+            /** @example < 2.4.1 */
+            affectedRange?: string;
+            fixedVersion?: string | null;
+            purl?: string | null;
+        };
+        Vulnerability: {
+            /**
+             * @description CVE; ohne CVE-Alias die primäre Kennung
+             * @example CVE-2025-12345
+             */
+            id: string;
+            aliases?: string[];
+            /** @description Quelltext, nicht übersetzt */
+            title: string;
+            severity: components["schemas"]["VulnerabilitySeverity"];
+            cvss?: {
+                score?: number;
+                vector?: string;
+                /** @enum {string} */
+                version?: "3.1" | "4.0";
+            } | null;
+            epss?: {
+                score?: number;
+                percentile?: number;
+                /** Format: date */
+                date?: string;
+            } | null;
+            kev?: boolean;
+            /** Format: date */
+            kevDueDate?: string | null;
+            priority?: components["schemas"]["VulnerabilityPriority"];
+            /** Format: date-time */
+            publishedAt?: string | null;
+            components: components["schemas"]["VulnerabilityComponentRef"][];
+            fixedVersion?: string | null;
+            status: components["schemas"]["VulnerabilityStatus"];
+            affected: {
+                nodes?: number;
+                projects?: number;
+                services?: number;
+                total?: number;
+            };
+            summaryKey?: components["schemas"]["I18nText"];
+        };
+        VulnerabilityRecommendedAction: {
+            /** @enum {string} */
+            kind: "software_update" | "wordpress_update" | "deactivate_plugin" | "waf_rule" | "accept_risk" | "none_available";
+            key?: string;
+            /** @description Normale API-Anfrage (Plan, dann bestätigen), nie ein verstecktes Kommando */
+            call?: null | {
+                operationId?: string;
+                method?: string;
+                path?: string;
+                body?: {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        VulnerabilityDetail: components["schemas"]["Vulnerability"] & {
+            description?: string;
+            references?: {
+                type?: string;
+                /** Format: uri */
+                url: string;
+            }[];
+            sources?: {
+                /** @enum {string} */
+                source: "osv" | "debian_security_tracker" | "cisa_kev" | "epss" | "wpvulnerability";
+                id?: string | null;
+                /** Format: date-time */
+                modifiedAt?: string | null;
+            }[];
+            recommendedActions?: components["schemas"]["VulnerabilityRecommendedAction"][];
+            findingIds?: string[];
+            exceptionId?: string | null;
+        };
+        VulnerabilityAffected: {
+            id: string;
+            cveId: string;
+            /** @enum {string} */
+            resourceType: "node" | "cell" | "service" | "image" | "wordpress_plugin" | "wordpress_theme" | "wordpress_core" | "npm_package" | "composer_package" | "apt_package";
+            resourceId?: string;
+            resourceName?: string | null;
+            scope?: {
+                subscriptionId?: string | null;
+                projectId?: string | null;
+                environmentId?: string | null;
+                nodeId?: string | null;
+            };
+            component: string;
+            installedVersion: string;
+            fixedVersion?: string | null;
+            status: components["schemas"]["VulnerabilityStatus"];
+            findingId?: string | null;
+            mitigation?: {
+                note?: string;
+                /** Format: date-time */
+                reviewAt?: string;
+                by?: string;
+            } | null;
+            updateAction?: null | components["schemas"]["VulnerabilityRecommendedAction"];
+            /** Format: date-time */
+            firstSeenAt?: string;
+            /** Format: date-time */
+            dueAt?: string | null;
+        };
+        VulnerabilitySummary: {
+            counts: {
+                critical?: number;
+                high?: number;
+                medium?: number;
+                low?: number;
+            };
+            byStatus?: {
+                [key: string]: number;
+            };
+            kevAffected?: number;
+            /** Format: date-time */
+            oldestOpenAt?: string | null;
+            /** Format: date-time */
+            lastSyncAt: string | null;
+            /** Format: date-time */
+            lastMatchAt?: string | null;
+            sources?: {
+                source?: string;
+                /** @enum {string} */
+                status?: "ok" | "stale" | "failed" | "disabled";
+            }[];
+            summaryKey?: components["schemas"]["I18nText"];
+        };
+        VulnerabilityMitigationRequest: {
+            resource: {
+                type: string;
+                id: string;
+            };
+            note: string;
+            /** Format: date-time */
+            reviewAt: string;
+        };
+        VulnerabilityRiskAcceptance: {
+            scope: {
+                type: components["schemas"]["ExceptionScopeType"];
+                id?: string | null;
+            };
+            ownerUserId?: string;
+            reason: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @default false */
+            kevAcknowledged: boolean;
+        };
+        VulnerabilitySyncRequest: {
+            sources?: ("osv" | "debian_security_tracker" | "cisa_kev" | "epss" | "wpvulnerability")[];
+            /** @default false */
+            rematch: boolean;
+        };
+        VulnerabilityDigestSettingsInput: {
+            /**
+             * @default daily
+             * @enum {string}
+             */
+            frequency: "off" | "daily" | "weekly";
+            /**
+             * @default high
+             * @enum {string}
+             */
+            minSeverity: "medium" | "high" | "critical";
+            /** @default 08:00 */
+            time: string;
+            /** @default 1 */
+            weekday: number;
+            /** @default true */
+            skipIfEmpty: boolean;
+        };
+        VulnerabilityDigestSettings: components["schemas"]["VulnerabilityDigestSettingsInput"] & {
+            /** @description Immer true */
+            readonly kevAlwaysImmediate?: boolean;
+            /** Format: date-time */
+            lastSentAt?: string | null;
+            /** Format: date-time */
+            nextAt?: string | null;
+        };
+        /** @description Schwachstellen-Feeds, Zeitplan, Spiegel, Digest-Standards */
+        SettingsVulnerabilities: {
+            readonly version?: number;
+            sources?: {
+                /** @enum {string} */
+                source: "osv" | "debian_security_tracker" | "cisa_kev" | "epss" | "wpvulnerability";
+                enabled: boolean;
+                /** Format: date-time */
+                readonly lastSyncAt?: string | null;
+                /** Format: date-time */
+                readonly dataDate?: string | null;
+                readonly entries?: number | null;
+                /** @enum {string} */
+                readonly status?: "ok" | "stale" | "failed" | "disabled";
+                readonly lastError?: string | null;
+            }[];
+            schedule?: {
+                /**
+                 * @default daily
+                 * @enum {string}
+                 */
+                frequency: "hourly" | "daily" | "weekly";
+                /** @default 03:30 */
+                time: string;
+                timezone?: string;
+            };
+            mirror?: {
+                /**
+                 * Format: uri
+                 * @description Eigener Spiegel; leer = Quellen direkt
+                 */
+                url?: string | null;
+                /**
+                 * @description Keine Verbindung nach außen; Spiegel wird manuell gespeist
+                 * @default false
+                 */
+                offline: boolean;
+            };
+            /** @default 24 */
+            inventoryIntervalHours: number;
+            priority?: {
+                /** @default true */
+                kevIsCritical: boolean;
+                /** @default 0.5 */
+                epssElevateAt: number;
+                /**
+                 * @description Debian-Einstufung `unimportant`/`no-dsa` nicht als offen führen
+                 * @default true
+                 */
+                ignoreUnimportantDebian: boolean;
+            };
+            wordpress?: {
+                /** @default false */
+                enabled: boolean;
+                /**
+                 * Format: uri
+                 * @default https://www.wpvulnerability.net
+                 */
+                apiBaseUrl: string;
+                /** @default 24 */
+                cacheHours: number;
+            };
+            digest?: {
+                /**
+                 * @default daily
+                 * @enum {string}
+                 */
+                defaultFrequency: "off" | "daily" | "weekly";
+                /**
+                 * @default high
+                 * @enum {string}
+                 */
+                defaultMinSeverity: "medium" | "high" | "critical";
+                readonly kevAlwaysImmediate?: boolean;
+            };
+            dueDays?: {
+                /** @default 1 */
+                critical: number;
+                /** @default 7 */
+                high: number;
+                /** @default 30 */
+                medium: number;
+                /**
+                 * @description 0 = 4 Stunden (`exploited`)
+                 * @default 0
+                 */
+                kev: number;
+            };
+        };
+        ThreatTotals: {
+            blocked?: number;
+            detected?: number;
+            bans?: number;
+            loginFailures?: number;
+            malwareFindings?: number;
+            criticalCves?: number;
+        };
+        ThreatOriginTopRule: {
+            ruleId: string;
+            count: number;
+        };
+        ThreatOrigin: {
+            /**
+             * @description Land (+ `-AS<nummer>`); `XX` = zusammengefasste kleine Gruppen
+             * @example DE-AS24940
+             */
+            id: string;
+            country: string;
+            asn?: number | null;
+            asnName?: string | null;
+            lat: number;
+            lon: number;
+            requests: number;
+            blocked: number;
+            bans: number;
+            topRules?: components["schemas"]["ThreatOriginTopRule"][];
+        };
+        ThreatTarget: {
+            type: components["schemas"]["SecurityTargetType"];
+            id: string;
+            label: string;
+            blocked: number;
+            detected: number;
+            bans: number;
+            cves?: {
+                critical?: number;
+                high?: number;
+            };
+            malware?: number;
+        };
+        ThreatFlow: {
+            originId: string;
+            targetType: components["schemas"]["SecurityTargetType"];
+            targetId: string;
+            kind: components["schemas"]["SecurityKind"];
+            count: number;
+        };
+        ThreatMap: {
+            /** Format: date-time */
+            generatedAt: string;
+            range: string;
+            /** @enum {string} */
+            geoip?: "ok" | "unavailable" | "outdated";
+            totals: components["schemas"]["ThreatTotals"];
+            origins: components["schemas"]["ThreatOrigin"][];
+            targets: components["schemas"]["ThreatTarget"][];
+            flows: components["schemas"]["ThreatFlow"][];
+            timeline: {
+                /** Format: date-time */
+                t: string;
+                blocked: number;
+                detected: number;
+                bans: number;
+            }[];
+            /** @description Letzte Ereignisse zum Füllen der Ansicht; danach `GET /security/live` */
+            recent?: components["schemas"]["LiveEvent"][];
+            /**
+             * @description Quellenangabe, muss angezeigt werden
+             * @example IP-Geolokalisierung: DB-IP Lite (CC BY 4.0), Karte: Natural Earth
+             */
+            attribution?: string;
+        };
+        ThreatOriginDetail: {
+            origin: components["schemas"]["ThreatOrigin"];
+            asns?: {
+                asn?: number;
+                name?: string;
+                requests?: number;
+                blocked?: number;
+            }[];
+            targets?: components["schemas"]["ThreatTarget"][];
+            timeline?: {
+                /** Format: date-time */
+                t?: string;
+                blocked?: number;
+                bans?: number;
+            }[];
+            topIps: {
+                ip: string;
+                masked: boolean;
+                count: number;
+                banned?: boolean;
+            }[];
+        };
+        SecurityIpDetail: {
+            ip: string;
+            country?: string | null;
+            asn?: number | null;
+            asnName?: string | null;
+            /** Format: date-time */
+            firstSeenAt?: string | null;
+            /** Format: date-time */
+            lastSeenAt?: string | null;
+            wafHits?: components["schemas"]["WafEvent"][];
+            bans?: components["schemas"]["IpsDecision"][];
+            loginFailures?: number;
+            /** @enum {string|null} */
+            classification?: "good_bot" | "bad_bot" | "scanner" | "brute_force" | "unknown" | null;
+            allowlisted?: boolean;
+            actions: {
+                /** @enum {string} */
+                id: "ban" | "unban" | "allowlist";
+                operationId?: string;
+                available?: boolean;
+                reasonKey?: string | null;
+            }[];
+        };
+        /** @description Nutzlast von `data:` im Strom `GET /security/live` */
+        LiveEvent: {
+            /** @enum {string} */
+            type: "waf.blocked" | "waf.detected" | "ips.banned" | "ips.unbanned" | "login.failed_burst" | "malware.found" | "vulnerability.new_critical" | "cert.expiring" | "summary" | "heartbeat" | "end";
+            /** Format: date-time */
+            time: string;
+            severity: components["schemas"]["Severity"];
+            target?: null | {
+                type: components["schemas"]["SecurityTargetType"];
+                id: string;
+                label: string;
+            };
+            origin?: null | {
+                country?: string | null;
+                asn?: number | null;
+                /** @description Nur für Betreiber */
+                ip?: string;
+            };
+            ruleId?: string | null;
+            messageKey?: string | null;
+            params?: {
+                [key: string]: unknown;
+            };
+            /** @description Bei `summary`: zusammengefasste Ereignisse */
+            count?: number;
+            /** @description Bei `summary`: Lücke nach Wiederaufnahme */
+            gap?: boolean;
+            link?: string | null;
+        };
+        SituationReportRequest: {
+            /**
+             * @default 24h
+             * @enum {string}
+             */
+            range: "1h" | "24h" | "7d" | "30d";
+            focus?: {
+                /** @enum {string} */
+                type: "node" | "domain" | "service" | "origin";
+                id: string;
+            } | null;
+            modelId?: string;
+            /** @default false */
+            refresh: boolean;
+        };
+        SituationReportHighlight: {
+            severity: components["schemas"]["Severity"];
+            /** @description KI-Text, in der Sprache der Person */
+            title: string;
+            explanation: string;
+            evidence: {
+                /** @enum {string} */
+                kind: "event" | "metric" | "finding";
+                ref: string;
+                /** Format: date-time */
+                time?: string | null;
+                text: string;
+            }[];
+            targets?: {
+                type: string;
+                id: string;
+            }[];
+            /** @description Wird nur über die normale API nach Bestätigung durch einen Menschen ausgeführt */
+            suggestedPlan?: null | components["schemas"]["AssistantPlan"];
+        };
+        SituationReport: {
+            /** Format: date-time */
+            generatedAt: string;
+            range?: string;
+            cached?: boolean;
+            model: {
+                id: string;
+                displayName?: string;
+                location: components["schemas"]["AiLocation"];
+            };
+            summary: string;
+            highlights: components["schemas"]["SituationReportHighlight"][];
+            /** @enum {string} */
+            confidence: "low" | "medium" | "high";
+            /**
+             * @description Was an das Modell ging (externe Modelle: immer `aggregated_only`)
+             * @enum {string}
+             */
+            dataNote?: "aggregated_only" | "includes_ips";
+        };
+        SecurityAnomaly: {
+            id: string;
+            /** @enum {string} */
+            kind: "traffic_spike" | "new_origin" | "ban_burst" | "error_rate" | "capacity";
+            severity: components["schemas"]["Severity"];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt?: string | null;
+            target: {
+                type: string;
+                id: string;
+                label?: string | null;
+            };
+            metric: string;
+            value: number;
+            baseline: number;
+            explanationKey?: null | components["schemas"]["I18nText"];
+            /** @description Optionaler KI-Text */
+            explanation?: string | null;
+        };
+        AlertRuleList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AlertRule"][];
+        };
+        AvailableBackupTargetList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AvailableBackupTarget"][];
+        };
+        BackupFileList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["BackupFileEntry"][];
+        };
+        BackupPolicyList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["BackupPolicy"][];
+        };
+        BackupTargetList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["BackupTarget"][];
+        };
+        IncidentList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Incident"][];
+        };
+        IpsDecisionList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["IpsDecision"][];
+        };
+        IpsScenarioList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["IpsScenario"][];
+        };
+        MalwareAllowlistList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MalwareAllowlistEntry"][];
+        };
+        MalwareFindingList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MalwareFinding"][];
+        };
+        MalwareQuarantineList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MalwareQuarantineFile"][];
+        };
+        MalwareScanList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MalwareScan"][];
+        };
+        MalwareScheduleList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MalwareSchedule"][];
+        };
+        MonitorList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Monitor"][];
+        };
+        MonitorLocationList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MonitorLocation"][];
+        };
+        MonitorResultList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MonitorResult"][];
+        };
+        RestoreTestList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["RestoreTest"][];
+        };
+        SecurityAnomalyList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SecurityAnomaly"][];
+        };
+        VulnerabilityList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Vulnerability"][];
+        };
+        VulnerabilityAffectedList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["VulnerabilityAffected"][];
+        };
+        WafEventList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["WafEvent"][];
+        };
+        WafExclusionList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["WafExclusion"][];
+        };
+        WafCustomRuleList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["WafCustomRule"][];
+        };
+        WafRuleCatalogList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["WafRuleCatalogItem"][];
+        };
+        WordpressInstallList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["WordpressInstall"][];
+        };
     };
     responses: {
         /** @description Token */
@@ -13503,6 +17997,27 @@ export interface components {
         terminalSessionId: string;
         packageId: string;
         storeSourceId: string;
+        exclusionId: string;
+        wafRuleId: string;
+        scenarioId: string;
+        decisionId: string;
+        scanId: string;
+        scheduleId: string;
+        quarantineFileId: string;
+        allowlistId: string;
+        installId: string;
+        backupTargetId: string;
+        backupPolicyId: string;
+        monitorId: string;
+        locationId: string;
+        alertRuleId: string;
+        incidentId: string;
+        originId: string;
+        pluginSlug: string;
+        /** @description CVE-Kennung; ohne CVE-Alias die primäre Kennung (GHSA-…, OSV-…, WPVDB-…) */
+        cveId: string;
+        /** @description IPv4 oder IPv6 (URL-kodiert) */
+        ip: string;
     };
     requestBodies: {
         /** @description Ohne `confirm: true` nur Plan (200), mit `confirm: true` Ausführung (202) */
@@ -16711,7 +21226,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: components["requestBodies"]["Confirm"];
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreBackupRequest"];
+            };
+        };
         responses: {
             200: components["responses"]["PlanResponse"];
             202: components["responses"]["JobAccepted"];
@@ -22707,6 +27226,33 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    streamMetricsLive: {
+        parameters: {
+            query?: {
+                scope?: components["schemas"]["MetricScope"];
+                ids?: string[];
+                metrics?: string;
+                intervalSeconds?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Messstrom (text/event-stream) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listDnsProviders: {
         parameters: {
             query?: {
@@ -25132,6 +29678,3387 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getSiteWaf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description WAF-Einstellungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteWaf"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateSiteWaf: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                domainId: components["parameters"]["domainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SiteWafUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteWaf"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWafExclusions: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: "active" | "expired" | "disabled";
+            };
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafExclusionList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createWafExclusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WafExclusionInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafExclusion"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteWafExclusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+                exclusionId: components["parameters"]["exclusionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWafExclusion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+                exclusionId: components["parameters"]["exclusionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WafExclusionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafExclusion"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSystemWaf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Abschnitt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsWaf"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateSystemWaf: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsWaf"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listWafCustomRules: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: "draft" | "validated" | "active" | "inactive";
+                scope?: "server" | "domain";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafCustomRuleList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createWafCustomRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WafCustomRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafCustomRule"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    validateWafCustomRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WafRuleValidateRequest"];
+            };
+        };
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafRuleValidation"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    dryRunWafCustomRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WafRuleDryRunRequest"];
+            };
+        };
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafRuleDryRunResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getWafCustomRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wafRuleId: components["parameters"]["wafRuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Regel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafCustomRule"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteWafCustomRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wafRuleId: components["parameters"]["wafRuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWafCustomRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wafRuleId: components["parameters"]["wafRuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WafCustomRuleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafCustomRule"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    activateWafCustomRule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                wafRuleId: components["parameters"]["wafRuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deactivateWafCustomRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wafRuleId: components["parameters"]["wafRuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listWafRuleCatalog: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                category?: string;
+                paranoia?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafRuleCatalogList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listWafEvents: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                domainId?: string;
+                environmentId?: string;
+                subscriptionId?: string;
+                from?: string;
+                to?: string;
+                ruleId?: number;
+                action?: "blocked" | "detected" | "allowed_by_exclusion";
+                /** @description Nur Betreiber: volle IP; erfordert `X-Nexus-Reauth` und wird auditiert (`waf.event.unmasked`) */
+                unmask?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafEventList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getWafSummary: {
+        parameters: {
+            query?: {
+                /** @description Zeitraum, Standard `24h` */
+                range?: "24h" | "7d" | "30d";
+                domainId?: string;
+                environmentId?: string;
+                subscriptionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zusammenfassung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WafSummary"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getIntrusionPrevention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Abschnitt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsIntrusionPrevention"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateIntrusionPrevention: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsIntrusionPrevention"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    switchIntrusionPreventionEngine: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["IpsSwitchEngineRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getIntrusionPreventionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zustand */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsStatus"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listIpsScenarios: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                enabled?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsScenarioList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateIpsScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scenarioId: components["parameters"]["scenarioId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IpsScenarioUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsScenario"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listIpsDecisions: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                nodeId?: string;
+                origin?: "local" | "community" | "manual" | "console";
+                active?: boolean;
+                ip?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsDecisionList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createIpsDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IpsDecisionInput"];
+            };
+        };
+        responses: {
+            /** @description Gesperrt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsDecision"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIpsDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decisionId: components["parameters"]["decisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aufgehoben */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getIpsStats: {
+        parameters: {
+            query?: {
+                range?: "24h" | "7d" | "30d";
+                nodeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kennzahlen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsStats"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMalwareOverview: {
+        parameters: {
+            query?: {
+                subscriptionId?: string;
+                projectId?: string;
+                environmentId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Übersicht */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareOverview"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listMalwareScans: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                scopeType?: "project" | "environment" | "service" | "node";
+                scopeId?: string;
+                subscriptionId?: string;
+                status?: "queued" | "running" | "completed" | "failed" | "canceled";
+                hasFindings?: boolean;
+                trigger?: "manual" | "schedule";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareScanList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMalwareScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["MalwareScanInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMalwareScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scanId: components["parameters"]["scanId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareScan"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelMalwareScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scanId: components["parameters"]["scanId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getMalwareScanReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scanId: components["parameters"]["scanId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bericht */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareReport"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listMalwareScanFindings: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                action?: "reported" | "quarantined" | "failed";
+                engine?: "clamav" | "yara";
+            };
+            header?: never;
+            path: {
+                scanId: components["parameters"]["scanId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareFindingList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    exportMalwareScanReport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                scanId: components["parameters"]["scanId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MalwareReportExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLink"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMalwareSchedules: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                scopeType?: "project" | "environment" | "service" | "node";
+                scopeId?: string;
+                enabled?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareScheduleList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMalwareSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MalwareScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareSchedule"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMalwareSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: components["parameters"]["scheduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zeitplan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareSchedule"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMalwareSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: components["parameters"]["scheduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateMalwareSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: components["parameters"]["scheduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MalwareScheduleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareSchedule"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runMalwareSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scheduleId: components["parameters"]["scheduleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listMalwareQuarantine: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                projectId?: string;
+                environmentId?: string;
+                status?: "quarantined" | "restored" | "deleted" | "expired";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareQuarantineList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getMalwareQuarantineFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quarantineFileId: components["parameters"]["quarantineFileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Datei */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareQuarantineFile"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMalwareQuarantineFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                quarantineFileId: components["parameters"]["quarantineFileId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    restoreMalwareQuarantineFile: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                quarantineFileId: components["parameters"]["quarantineFileId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["MalwareRestoreRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMalwareAllowlist: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                scopeType?: "server" | "subscription" | "project" | "environment";
+                scopeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareAllowlistList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMalwareAllowlistEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MalwareAllowlistInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareAllowlistEntry"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteMalwareAllowlistEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                allowlistId: components["parameters"]["allowlistId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSystemMalware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Abschnitt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsMalware"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateSystemMalware: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsMalware"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMalwareEngineStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zustand */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MalwareEngineStatus"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateMalwareSignatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MalwareSignaturesUpdateRequest"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listWordpressInstalls: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordpressInstallList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    installWordpress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["WordpressInstallRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    scanWordpress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getWordpressInstall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Installation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WordpressInstall"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateWordpress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["WordpressUpdateRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateWordpressPlugin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+                pluginSlug: components["parameters"]["pluginSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordpressPluginState"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    cloneWordpressToStaging: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["WordpressCloneRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setWordpressMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordpressMaintenanceRequest"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetWordpressAdminPassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WordpressPasswordResetRequest"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    searchReplaceWordpress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["WordpressSearchReplaceRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyWordpressHardening: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                installId: components["parameters"]["installId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["WordpressHardeningRequest"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listBackupTargets: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                type?: components["schemas"]["BackupTargetType"];
+                status?: "ok" | "degraded" | "unreachable" | "unverified";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTargetList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupTargetInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTarget"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupTargetId: components["parameters"]["backupTargetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ziel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTarget"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                backupTargetId: components["parameters"]["backupTargetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                backupTargetId: components["parameters"]["backupTargetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupTargetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTarget"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testBackupTarget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupTargetId: components["parameters"]["backupTargetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupTargetTestResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    getResticRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupTargetId: components["parameters"]["backupTargetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zustand */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResticRepositoryStatus"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    checkResticRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupTargetId: components["parameters"]["backupTargetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ResticCheckRequest"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getStorageOverview: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                /** @description Standard `target` */
+                groupBy?: "target" | "customer" | "project";
+                targetId?: string;
+                customerId?: string;
+                failingOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Übersicht */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageOverview"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listBackupPolicies: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                scopeType?: "system" | "subscription" | "project" | "environment";
+                scopeId?: string;
+                status?: "ok" | "failing" | "paused";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicyList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicy"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAvailableBackupTargets: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvailableBackupTargetList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Richtlinie */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicy"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupPolicyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicy"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewBackupRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRetentionPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Vorschau */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRetentionPreview"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listBackupFiles: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                path?: string;
+            };
+            header?: never;
+            path: {
+                backupId: components["parameters"]["backupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupFileList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listRestoreTests: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                backupId?: string;
+                policyId?: string;
+                environmentId?: string;
+                subscriptionId?: string;
+                result?: "passed" | "failed" | "running";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoreTestList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listMonitors: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                environmentId?: string;
+                domainId?: string;
+                type?: components["schemas"]["MonitorType"];
+                status?: "up" | "down" | "degraded" | "paused" | "unknown";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Monitor"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitorId: components["parameters"]["monitorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Monitor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Monitor"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitorId: components["parameters"]["monitorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitorId: components["parameters"]["monitorId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Monitor"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMonitorResults: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                from?: string;
+                to?: string;
+                locationId?: string;
+                ok?: boolean;
+            };
+            header?: never;
+            path: {
+                monitorId: components["parameters"]["monitorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorResultList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMonitorUptime: {
+        parameters: {
+            query?: {
+                range?: "24h" | "7d" | "30d" | "90d";
+            };
+            header?: never;
+            path: {
+                monitorId: components["parameters"]["monitorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verfügbarkeit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorUptime"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                monitorId: components["parameters"]["monitorId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Angenommen */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listMonitorLocations: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorLocationList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMonitorLocation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorLocationInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorLocationCreated"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteMonitorLocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locationId: components["parameters"]["locationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateMonitorLocation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                locationId: components["parameters"]["locationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MonitorLocationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorLocationCreated"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAgentChecks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aufgaben */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentChecks"];
+                };
+            };
+            /** @description Token ungültig */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    postAgentResults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentResultsBatch"];
+            };
+        };
+        responses: {
+            /** @description Angenommen */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Token ungültig */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listAlertRules: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                scopeType?: string;
+                state?: "ok" | "firing" | "muted";
+                enabled?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRuleInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alertRuleId: components["parameters"]["alertRuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Regel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alertRuleId: components["parameters"]["alertRuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alertRuleId: components["parameters"]["alertRuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRuleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testAlertRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                alertRuleId: components["parameters"]["alertRuleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRuleTestResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listIncidents: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                environmentId?: string;
+                state?: "open" | "acknowledged" | "resolved";
+                sourceType?: "monitor" | "alert_rule";
+                from?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncidentList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incidentId: components["parameters"]["incidentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vorfall */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acknowledgeIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incidentId: components["parameters"]["incidentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IncidentAcknowledge"];
+            };
+        };
+        responses: {
+            /** @description Bestätigt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Incident"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getVulnerabilitySummary: {
+        parameters: {
+            query?: {
+                subscriptionId?: string;
+                projectId?: string;
+                environmentId?: string;
+                nodeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Übersicht */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilitySummary"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listVulnerabilities: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                severity?: components["schemas"]["VulnerabilitySeverity"];
+                status?: components["schemas"]["VulnerabilityStatus"];
+                kev?: boolean;
+                epssMin?: number;
+                ecosystem?: components["schemas"]["VulnerabilityEcosystem"];
+                component?: string;
+                fixAvailable?: boolean;
+                subscriptionId?: string;
+                projectId?: string;
+                environmentId?: string;
+                nodeId?: string;
+                publishedSince?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getVulnerability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description CVE-Kennung; ohne CVE-Alias die primäre Kennung (GHSA-…, OSV-…, WPVDB-…) */
+                cveId: components["parameters"]["cveId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schwachstelle */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityDetail"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listVulnerabilityAffected: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["VulnerabilityStatus"];
+                resourceType?: string;
+                subscriptionId?: string;
+                projectId?: string;
+                nodeId?: string;
+            };
+            header?: never;
+            path: {
+                /** @description CVE-Kennung; ohne CVE-Alias die primäre Kennung (GHSA-…, OSV-…, WPVDB-…) */
+                cveId: components["parameters"]["cveId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityAffectedList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setVulnerabilityMitigation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description CVE-Kennung; ohne CVE-Alias die primäre Kennung (GHSA-…, OSV-…, WPVDB-…) */
+                cveId: components["parameters"]["cveId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VulnerabilityMitigationRequest"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityAffected"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    acceptVulnerabilityRisk: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description CVE-Kennung; ohne CVE-Alias die primäre Kennung (GHSA-…, OSV-…, WPVDB-…) */
+                cveId: components["parameters"]["cveId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["VulnerabilityRiskAcceptance"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getVulnerabilityFeeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Abschnitt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsVulnerabilities"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateVulnerabilityFeeds: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsVulnerabilities"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncVulnerabilityFeeds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["VulnerabilitySyncRequest"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getMyVulnerabilityDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Einstellungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityDigestSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMyVulnerabilityDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VulnerabilityDigestSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VulnerabilityDigestSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getThreatMap: {
+        parameters: {
+            query?: {
+                /** @description Zeitraum, Standard `24h`; alternativ `from` und `to` */
+                range?: "1h" | "24h" | "7d" | "30d";
+                from?: string;
+                to?: string;
+                nodeId?: string;
+                /** @description Nur Betreiber */
+                customerId?: string;
+                /** @description Komma-getrennt; Standard alle */
+                kinds?: ("waf" | "ips" | "login" | "bot" | "scan" | "malware")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Karte */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatMap"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getThreatOrigin: {
+        parameters: {
+            query?: {
+                /** @description Zeitraum, Standard `24h`; alternativ `from` und `to` */
+                range?: "1h" | "24h" | "7d" | "30d";
+                from?: string;
+                to?: string;
+                /** @description Nur Betreiber */
+                unmask?: boolean;
+                /** @description Pflicht bei `unmask=true` */
+                reason?: string;
+            };
+            header?: never;
+            path: {
+                originId: components["parameters"]["originId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Herkunft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreatOriginDetail"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSecurityIp: {
+        parameters: {
+            query?: {
+                reason?: string;
+                range?: "24h" | "7d" | "30d";
+            };
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description IPv4 oder IPv6 (URL-kodiert) */
+                ip: components["parameters"]["ip"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description IP */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityIpDetail"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    streamSecurityLive: {
+        parameters: {
+            query?: {
+                kinds?: string[];
+                nodeId?: string;
+                lastEventId?: string;
+                minSeverity?: "info" | "warning" | "critical";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ereignisstrom (text/event-stream) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createSituationReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SituationReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Lagebericht */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SituationReport"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listSecurityAnomalies: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                /** @description Zeitraum, Standard `24h`; alternativ `from` und `to` */
+                range?: "1h" | "24h" | "7d" | "30d";
+                from?: string;
+                to?: string;
+                kind?: "traffic_spike" | "new_origin" | "ban_burst" | "error_rate" | "capacity";
+                /** @description KI-Erklärung anfordern (verbraucht Kontingent) */
+                explain?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityAnomalyList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

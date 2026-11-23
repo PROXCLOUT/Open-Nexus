@@ -1,0 +1,25 @@
+# Kontextuelle Seitenleiste, Dokumentation, einheitliche Seitenmuster, "Bald verfügbar"
+nav.docs|Dokumentation|Documentation|Documentation|Documentación
+nav.more|Mehr|More|Plus|Más
+nav.ctx.back|Zurück zu {what}|Back to {what}|Retour à {what}|Volver a {what}
+nav.ctx.named|{kind} {name}|{kind} {name}|{kind} {name}|{kind} {name}
+nav.ctx.sections|Bereiche von {name}|Sections of {name}|Sections de {name}|Secciones de {name}
+nav.ctx.kind.customer|Kunde|Customer|Client|Cliente
+nav.ctx.kind.subscription|Abonnement|Subscription|Abonnement|Suscripción
+nav.ctx.kind.project|Projekt|Project|Projet|Proyecto
+nav.ctx.kind.environment|Umgebung|Environment|Environnement|Entorno
+nav.ctx.kind.service|Service|Service|Service|Servicio
+nav.ctx.dot_ok|in Ordnung|OK|en ordre|en orden
+nav.ctx.dot_warn|Achtung|Attention|Attention|Atención
+nav.ctx.dot_danger|Problem|Problem|Problème|Problema
+subscriptions.tab.projects|Projekte|Projects|Projets|Proyectos
+docs.placeholder.title|Die Dokumentation folgt|Documentation is coming|La documentation arrive|La documentación llegará pronto
+docs.placeholder.text|Hier erscheint die Dokumentation für Betreiber und Entwickler.|The documentation for operators and developers will appear here.|La documentation pour les opérateurs et les développeurs apparaîtra ici.|Aquí aparecerá la documentación para operadores y desarrolladores.
+soon.title|Bald verfügbar|Coming soon|Bientôt disponible|Próximamente
+soon.text|Diese Funktion ist in Vorbereitung und noch nicht freigeschaltet.|This feature is being prepared and is not available yet.|Cette fonction est en préparation et n'est pas encore disponible.|Esta función está en preparación y todavía no está disponible.
+list.filter_status|Status|Status|Statut|Estado
+list.filter_reset|Filter zurücksetzen|Reset filters|Réinitialiser les filtres|Restablecer filtros
+list.open|Öffnen|Open|Ouvrir|Abrir
+list.more_actions|Weitere Aktionen|More actions|Autres actions|Más acciones
+list.selected|{count} ausgewählt|{count} selected|{count} sélectionné(s)|{count} seleccionado(s)
+help.more|Mehr erfahren|Learn more|En savoir plus|Más información

@@ -84,5 +84,16 @@
   "plan.delete_webhook": "Se elimina el webhook {url}.",
   "plan.delete_automation": "Se elimina la automatización {name}.",
   "plan.reject_open_approvals": "Se rechazan {count} aprobaciones abiertas.",
-  "plan.apply_update": "Se aplica la versión {version}."
+  "plan.apply_update": "Se aplica la versión {version}.",
+  "job.type.project.create": "Crear proyecto",
+  "job.type.project.delete": "Eliminar proyecto (marcar)",
+  "job.type.project.undelete": "Restaurar proyecto",
+  "job.type.project.purge": "Eliminar proyecto definitivamente",
+  "job.type.project.move": "Mover proyecto a otro servidor",
+  "job.type.environment.create": "Configurar entorno",
+  "job.type.environment.delete": "Eliminar entorno (marcar)",
+  "job.type.environment.undelete": "Restaurar entorno",
+  "job.type.environment.purge": "Eliminar entorno definitivamente",
+  "job.type.environment.promote": "Promover staging a producción",
+  "job.type.domain.route": "Enrutar dominio"
 }

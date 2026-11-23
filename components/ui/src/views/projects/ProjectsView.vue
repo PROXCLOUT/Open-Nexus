@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { FolderKanban, Plus } from 'lucide-vue-next'
 import { api, unwrap, query } from '@/composables/useApi'
@@ -15,13 +15,18 @@ import ProjectCreateDialog from './ProjectCreateDialog.vue'
 import type { S } from '@/api/types'
 
 const { t } = useI18n()
+/** Standalone page, or embedded as a section of a subscription / customer (`subscriptionId` / `customerId`). `?subscriptionId=` filters the standalone page. */
+const props = defineProps<{ subscriptionId?: string; customerId?: string }>()
 const router = useRouter()
+const route = useRoute()
+const embedded = computed(() => !!props.subscriptionId || !!props.customerId)
+const subscriptionFilter = computed(() => props.subscriptionId ?? (typeof route.query.subscriptionId === 'string' ? route.query.subscriptionId : undefined))
 const { can, simple, isOperator } = useAuth()
 const filters = ref<Record<string, string>>({ status: '' })
 const creating = ref(false)
 const statuses = ['provisioning', 'active', 'suspended', 'quarantined', 'pending_deletion', 'error']
 
-const table = useTable<S['Project']>((p) => unwrap(api.GET('/projects', { params: { query: query(p) } })), { sort: 'name', filters })
+const table = useTable<S['Project']>((p) => unwrap(api.GET('/projects', { params: { query: query({ ...p, subscriptionId: subscriptionFilter.value, customerId: props.customerId }) } })), { sort: 'name', filters })
 const columns = computed(() => [
   { key: 'name', label: t('common.name'), sortable: true },
   { key: 'subscriptionName', label: t('projects.subscription'), hideSmall: true },
@@ -33,9 +38,9 @@ const columns = computed(() => [
 </script>
 
 <template>
-  <PageHeader :title="t('projects.title')" :subtitle="simple ? t('projects.subtitle.simple') : t('projects.subtitle')" />
+  <PageHeader v-if="!embedded" :title="t('projects.title')" :subtitle="simple ? t('projects.subtitle.simple') : t('projects.subtitle')" />
   <ListView
-    :table="table" :columns="columns" :row-key="(r) => r.id" :caption="t('projects.title')" :empty-icon="FolderKanban" :filtered="!!filters.status"
+    :table="table" :columns="columns" :row-key="(r) => r.id" :row-to="(r) => `/projects/${r.id}`" :caption="t('projects.title')" :empty-icon="FolderKanban" :filtered="!!filters.status"
     :empty-title="simple ? t('projects.empty.simple') : t('projects.empty')" :empty-text="simple ? t('projects.empty_hint.simple') : t('projects.empty_hint')"
   >
     <template #filters>

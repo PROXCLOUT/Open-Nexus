@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Pencil, PauseCircle, PlayCircle, Package, Boxes, Globe, Users } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
-import { useCrumbTitle } from '@/composables/useCrumbs'
+import { useObjectContext } from '@/composables/useObjectContext'
 import { useDialogs } from '@/composables/useDialogs'
 import { useTabQuery } from '@/composables/useTabQuery'
 import { useToasts } from '@/composables/useToasts'
@@ -14,7 +14,6 @@ import LoadState from '@/components/domain/LoadState.vue'
 import MembersPanel from '@/components/domain/MembersPanel.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import StatTile from '@/components/ui/StatTile.vue'
-import Tabs from '@/components/ui/Tabs.vue'
 import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import ImpersonateButton from '@/components/domain/ImpersonateButton.vue'
@@ -30,11 +29,14 @@ const { confirmPlan } = useDialogs()
 const { push } = useToasts()
 
 const { data: customer, loading, error, reload } = useLoad(() => unwrap(api.GET('/customers/{customerId}', { params: { path: { customerId: props.id } } })))
-useCrumbTitle(computed(() => customer.value?.name))
+useObjectContext(computed(() => customer.value ? {
+  name: customer.value.name,
+  status: { badge: 'status' as const, kind: 'customer', value: customer.value.status },
+  counts: { subscriptions: customer.value.summary.subscriptions, users: customer.value.summary.users },
+} : null))
 
 const allowed = computed(() => ['overview', 'subscriptions', 'users', ...(can('ai.assign') ? ['ai'] : []), 'notes'])
 const tab = useTabQuery(allowed)
-const tabs = computed(() => allowed.value.map((id) => ({ id, label: t(`customers.tab.${id}`) })))
 const editing = ref(false)
 
 const notes = ref<string | null>(null)
@@ -74,7 +76,6 @@ function toggle() {
           {{ customer.status === 'active' ? t('customers.suspend') : t('customers.resume') }}
         </Button>
       </PageHeader>
-      <Tabs v-model="tab" :items="tabs" :label="t('customers.title')" />
 
       <div v-if="tab === 'overview'" class="stack">
         <div class="grid">

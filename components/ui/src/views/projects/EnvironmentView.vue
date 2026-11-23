@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { Rocket, ShieldCheck, Trash2, Undo2, Flame, Copy } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
-import { useCrumbTitle } from '@/composables/useCrumbs'
+import { useObjectContext } from '@/composables/useObjectContext'
 import { useTabQuery } from '@/composables/useTabQuery'
 import { formatDate } from '@/utils/format'
 import PageHeader from '@/components/domain/PageHeader.vue'
@@ -15,7 +15,6 @@ import EgressEditor from '@/components/domain/EgressEditor.vue'
 import EnvironmentPromoteDialog from '@/components/domain/EnvironmentPromoteDialog.vue'
 import ComposeCheckDialog from '@/components/domain/ComposeCheckDialog.vue'
 import EnvironmentCreateDialog from '@/components/domain/EnvironmentCreateDialog.vue'
-import Tabs from '@/components/ui/Tabs.vue'
 import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import ServiceTable from '@/views/services/ServiceTable.vue'
@@ -29,7 +28,11 @@ const router = useRouter()
 const { can, simple } = useAuth()
 
 const { data: env, loading, error, reload } = useLoad(() => unwrap(api.GET('/environments/{environmentId}', { params: { path: { environmentId: props.id } } })))
-useCrumbTitle(computed(() => env.value?.name))
+useObjectContext(computed(() => env.value ? {
+  name: env.value.name,
+  status: { badge: 'project' as const, kind: 'environment', value: env.value.status },
+  parent: { type: 'project' as const, id: env.value.projectId },
+} : null))
 const { promoting, checking, creating, remove, undelete, purge } = useEnvironmentActions(() => { void reload() })
 
 const manage = computed(() => can('project.manage'))
@@ -43,7 +46,6 @@ const TABS: { id: string; show: () => boolean; component?: Component; props: () 
 const allowed = computed(() => TABS.filter((x) => x.show()).map((x) => x.id))
 const tab = useTabQuery(allowed)
 const active = computed(() => TABS.find((x) => x.id === tab.value))
-const tabs = computed(() => allowed.value.map((x) => ({ id: x, label: t(`environment.tab.${x}`) })))
 </script>
 
 <template>
@@ -70,7 +72,6 @@ const tabs = computed(() => allowed.value.map((x) => ({ id: x, label: t(`environ
           <Button v-else-if="env.kind !== 'production'" variant="ghost" :icon="Trash2" @click="remove(env)">{{ t('common.delete') }}</Button>
         </template>
       </PageHeader>
-      <Tabs v-model="tab" :items="tabs" :label="t('environment.title')" />
       <div v-if="tab === 'overview'" class="layout-side">
         <Card :title="t('environment.limits')">
           <dl class="kv">

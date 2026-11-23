@@ -1,0 +1,105 @@
+# OpenNexus OS
+
+> OpenNexus OS ist eine Hosting-Distribution mit Control Plane (PHP), Host-Agent nexusd (Go), Vue-Panel und öffentlicher REST-API. Das Modell lautet Kunde → Abonnement → Projekt → Umgebung → Services, Domains, Sicherungen; jedes Projekt läuft isoliert in einer eigenen Zelle. Gefährliche Aktionen folgen „Planen, dann bestätigen“, Geheimnisse werden nur einmal angezeigt. Das Handbuch ist deutsch; jede Seite beginnt mit einer Zusammenfassung und einer Stand-Zeile (verfügbar, in Umsetzung, geplant).
+
+Für Agenten: Zuerst das Glossar und die Konzepte lesen, dann die Anleitungen zur Zielgruppe. Den Stand einer Funktion immer der Stand-Zeile der Seite entnehmen. Der gesamte Inhalt in einer Datei: llms-full.txt. Als Claude-Skill: opennexus-skill.zip.
+
+## Start und Nachschlagen
+
+- [Handbuch OpenNexus OS](handbuch/README.md): Dieses Handbuch erklärt, wie Sie OpenNexus OS nutzen, betreiben und technisch verstehen. Es richtet sich an Kunden, Betreiber (Hoster und Selbsthoster), Entwickler und technische Admins. [Stand: laufend gepflegt]
+- [Handbuch: Seitenübersicht](handbuch/index.md): Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassung und Stand. Diese Seite wird von scripts/build-docs.mjs erzeugt. [Stand: generiert aus den Handbuchseiten]
+- [Häufige Fragen (FAQ)](handbuch/faq.md): Kurze Antworten auf die Fragen, die am häufigsten gestellt werden. Für Details folgen Sie dem Verweis. [Stand: verfügbar (Entwicklungsstand), soweit nicht anders angegeben]
+- [Glossar](handbuch/glossar.md): Die Begriffe in einfachen Worten. Wo ein Begriff technisch genauer festgelegt ist, steht der Verweis am Ende. [Stand: verfügbar (Entwicklungsstand)]
+
+## Kunden
+
+- [Benachrichtigungen](handbuch/kunden/benachrichtigungen.md): Welche Meldungen Sie bekommen, wie Sie sie einstellen und wann Sie nachts in Ruhe gelassen werden. [Stand: verfügbar (Entwicklungsstand) für E-Mail, Benachrichtigungen im Panel und Ruhezeiten]
+- [Domain verbinden](handbuch/kunden/domain-verbinden.md): So verbinden Sie eine eigene Adresse wie www.ihre-firma.de mit Ihrer Website. [Stand: verfügbar (Entwicklungsstand)]
+- [Erste Schritte](handbuch/kunden/erste-schritte.md): So melden Sie sich zum ersten Mal an, finden sich im Panel zurecht und legen Ihre erste Website an. [Stand: verfügbar (Entwicklungsstand)]
+- [Hilfe anfordern](handbuch/kunden/hilfe-anfordern.md): So schicken Sie eine Anfrage an den Betreiber, die den technischen Kontext gleich mitliefert. [Stand: verfügbar (Entwicklungsstand)]
+- [KI nutzen](handbuch/kunden/ki-nutzen.md): So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben. [Stand: in Umsetzung]
+- [Rechnungen und Zahlung](handbuch/kunden/rechnungen-und-zahlung.md): Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert. [Stand: in Umsetzung]
+- [Sicherheit](handbuch/kunden/sicherheit.md): So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen. [Stand: in Umsetzung]
+- [Sicherungen und Zeitreise](handbuch/kunden/sicherungen-und-zeitreise.md): So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her. [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]
+- [Team einladen](handbuch/kunden/team-einladen.md): So laden Sie Kollegen oder Dienstleister ein, mit einer Rolle, die genau zu ihrer Aufgabe passt. [Stand: verfügbar (Entwicklungsstand)]
+- [Übersicht verstehen](handbuch/kunden/uebersicht-verstehen.md): Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht. [Stand: verfügbar (Entwicklungsstand)]
+- [Website anlegen](handbuch/kunden/website-anlegen.md): So legen Sie eine Website an, die sofort unter einer Plattform-Adresse erreichbar ist. [Stand: verfügbar (Entwicklungsstand)]
+
+## Betreiber (Admin)
+
+- [Abrechnung mit Stripe](handbuch/admin/abrechnung-stripe.md): Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern. [Stand: in Umsetzung]
+- [Automatisierungen](handbuch/admin/automatisierungen.md): Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren. [Stand: in Umsetzung]
+- [Benachrichtigungen und Webhooks](handbuch/admin/benachrichtigungen-und-webhooks.md): Wie Meldungen an Personen und Fremdsysteme verteilt werden, welche Empfänger es gibt und wie Sie einen Webhook sicher prüfen. [Stand: verfügbar (Entwicklungsstand) für E-Mail, Webhooks, Ruhezeiten und die Wiederholung von Zustellungen]
+- [Fehlerbehebung](handbuch/admin/fehlerbehebung.md): Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes. [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]
+- [Globale Einstellungen](handbuch/admin/globale-einstellungen.md): Die plattformweiten Einstellungen, nach Bereichen geordnet, und wo Sie sie heute setzen. [Stand: in Umsetzung]
+- [Installation und Ersteinrichtung](handbuch/admin/installation-und-ersteinrichtung.md): Wie Sie OpenNexus OS heute lokal in Betrieb nehmen und wie die Installation als fertiges Image später aussehen soll. [Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack]
+- [KI verwalten](handbuch/admin/ki-verwalten.md): Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen. [Stand: in Umsetzung]
+- [Kunden und Abonnements](handbuch/admin/kunden-und-abonnements.md): So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder. [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]
+- [Protokoll und Audit](handbuch/admin/protokoll-und-audit.md): Was im Protokoll steht, was niemals hineinkommt, wie die Prüfsummen-Kette funktioniert und wie Sie eine Kopie außerhalb des Servers einrichten. [Stand: verfügbar (Entwicklungsstand) für das Anzeigen des Protokolls]
+- [Server verbinden](handbuch/admin/server-verbinden.md): So nehmen Sie einen weiteren Server in Ihren Verbund auf. Es braucht keinen SSH-Zugang. [Stand: verfügbar (Entwicklungsstand) für den Beitrittsablauf und die Verwaltung der Server]
+- [Servicepläne und Limits](handbuch/admin/serviceplaene-und-limits.md): Wie Sie Servicepläne als Vorlagen anlegen, welche Limits sie setzen und wie die Decke funktioniert. [Stand: verfügbar (Entwicklungsstand) für Servicepläne, Limits und Obergrenzen]
+- [Sicherheit](handbuch/admin/sicherheit.md): Wie die Festung aufgebaut ist, welche Regeln gelten, wie Befunde, Quarantäne und Ausnahmen funktionieren und was Sie als Betreiber tun müssen. [Stand: in Umsetzung]
+- [Store und Erweiterungen](handbuch/admin/store-und-erweiterungen.md): Wie der Store aufgebaut ist, was Vorlagen und Erweiterungen unterscheidet und wie Sie Vertrauen, Updates und Entfernen steuern. [Stand: in Umsetzung]
+- [Updates und Wartung](handbuch/admin/updates-und-wartung.md): Wie Sie Updates für die Plattform prüfen, einspielen, verschieben und automatisch im Wartungsfenster erlauben. [Stand: in Umsetzung]
+- [Welt-Übersicht](handbuch/admin/welt-uebersicht.md): Die Welt-Übersicht zeigt Ihnen, wie Server, Zellen und Abonnements zusammenhängen. [Stand: in Umsetzung]
+
+## Entwickler
+
+- [API](handbuch/entwickler/api.md): So sprechen Sie die öffentliche REST-API an: Anmeldung, Tokens, Plan-und-Bestätigen, Listen, Fehler und Webhooks prüfen. [Stand: verfügbar (Entwicklungsstand) für Anmeldung, Tokens, Listen, Aufträge, Benachrichtigungen und Webhooks]
+- [CLI `nexus`](handbuch/entwickler/cli.md): Die Kommandozeile für OpenNexus OS: anmelden, Services deployen, Logs verfolgen, Sicherungen anlegen. [Stand: verfügbar (Entwicklungsstand)]
+- [Datenbanken](handbuch/entwickler/datenbanken.md): Wie Sie eine Datenbank als eigenen Service anlegen, sie mit Ihrer Anwendung verbinden und Passwörter erneuern. [Stand: verfügbar (Entwicklungsstand) für MariaDB und PostgreSQL als Service, Passwort-Erneuerung und Sicherungen mit Konsistenz]
+- [KI-Gateway](handbuch/entwickler/ki-gateway.md): Wie Sie die Ihrem Abonnement zugewiesenen KI-Modelle aus eigenen Programmen nutzen, über eine Schnittstelle im OpenAI-Format. [Stand: in Umsetzung]
+- [Logs und Diagnose](handbuch/entwickler/logs-und-diagnose.md): Wie Sie Logzeilen lesen, den Zustand eines Services prüfen und die Diagnose durch die KI nutzen. [Stand: verfügbar (Entwicklungsstand) für Logs, Gesundheit und Fehlerzustände mit nächstem Schritt]
+- [Projekte und Umgebungen](handbuch/entwickler/projekte-und-umgebungen.md): Wie Ihre Anwendungen im Panel organisiert sind: Abonnement, Projekt, Umgebung und die Dienste darin. [Stand: in Umsetzung]
+- [Services deployen](handbuch/entwickler/services-deployen.md): Wie Sie Ihre Anwendung aus Git, aus einem Dockerfile, aus Compose oder aus einem Image ausrollen, prüfen lassen und bei Bedarf zurücksetzen. [Stand: verfügbar (Entwicklungsstand) für Deployments aus Git und Images, Verlauf, Logs, Start, Stopp, Neustart und Rollback]
+- [Staging und Vorschau](handbuch/entwickler/staging-und-vorschau.md): Wie Sie Änderungen gefahrlos testen: in einer Testkopie der Produktion (Staging) und in einer kurzlebigen Umgebung pro Branch (Vorschau). [Stand: in Umsetzung]
+- [Umgebungsvariablen und Secrets](handbuch/entwickler/umgebungsvariablen-und-secrets.md): Wie Sie Konfiguration und Zugangsdaten an einen Service übergeben, ohne dass sie in Protokollen, im Repository oder in der Oberfläche auftauchen. [Stand: verfügbar (Entwicklungsstand)]
+
+## Betrieb und Architektur
+
+- [Architektur](handbuch/betrieb/architektur.md): Wie die Teile von OpenNexus OS zusammenspielen: Oberfläche, API, Verwaltung, Agent, Zellen und Ereignisse. [Stand: verfügbar (Entwicklungsstand) für Control Plane, API, Agent mit Fake-Backend und die Oberfläche]
+- [Datensicherung und Wiederherstellung](handbuch/betrieb/datensicherung-und-wiederherstellung.md): Wie Sicherungen entstehen, wann eine Sicherung als verlässlich gilt, wie Aufbewahrung und Kopie außerhalb des Servers zusammenhängen und wie Sie eine Wiederherstellung durchführen. [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Restore-Tests und Aufbewahrung]
+- [Entwicklungsumgebung](handbuch/betrieb/entwicklungsumgebung.md): So richten Sie OpenNexus OS lokal ein, starten den Entwicklungsstack, führen die Tests aus und arbeiten vertragsorientiert. [Stand: verfügbar (Entwicklungsstand)]
+- [Mehrere Server](handbuch/betrieb/mehrere-server.md): Wie mehrere Server zu einem Verbund werden, wie Rollen, Platzierung und Umzug funktionieren und was Multi-Node im Ziel bedeutet. [Stand: verfügbar (Entwicklungsstand) für Beitritt, Rollen, Platzierung, Leeren und Umzug über das Fake-Backend]
+- [Sicherheitsmodell](handbuch/betrieb/sicherheitsmodell.md): Die Zusammenfassung der Festung: drei Schichten, feste Regeln und die Anforderungen N1 bis N14, mit Verweisen auf die Quellen. [Stand: in Umsetzung]
+
+## Verträge (Schnittstellen)
+
+- [Verträge (Contracts)](../contracts/README.md): Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier zuerst , dann im Code.
+- [Vertrag: Audit und Ereignisformat](../contracts/audit-events.md): Quelle: Begleitdokument 3.1 und 3.2. Ein Ereignisformat für alle Schichten; Control Plane und nexusd schreiben es, die API liefert es ( /system/audit , /subscriptions/{id}/audit ). Kunden-Benachrichtigungen ( events.md ) sind etwas anderes: sie werden aus Audit-Ereignissen abgeleitet, ersetzen sie aber nicht.
+- [Vertrag: Abrechnung (Billing-Connector)](../contracts/billing.md): Quelle: Gesamtkonzept Kapitel 10 (Connectoren, Zahlungsregeln), Begleitdokument 1 Kapitel 2.2 („Berechtigung und Zahlung“), ADR-0012 . Schnittstelle: Tag Billing in openapi.yaml ; Ereignisse: events.md .
+- [Vertrag: Kapazitätszuteilung](../contracts/capacity.md): Schemas: openapi.yaml ( GET /system/nodes/{nodeId}/capacity , POST /capacity/preview , Einstellungsabschnitt capacity ). Zweck: Überall, wo Limits gesetzt werden (Abonnement oder Projekt anlegen, Plan wechseln, Limit-Überschreibungen, Projekt auf anderen Node verschieben), zeigt die Oberfläche je Ressource einen gestapelten Balken: Systemreserve | andere Abonnements/Projekte | diese Auswahl | frei , dazu eine Marke der tatsächlichen Nutzung und Warnungen.
+- [Vertrag: Fehlerzustände (N13)](../contracts/error-states.md): Für jeden Fehlerzustand, den das System kennt , gibt es in der Oberfläche drei Dinge: Ursache in einem Satz , Beleg (Protokollzeile, Messwert) und einen nächsten Schritt mit Knopf. Die API liefert das als diagnosis ( ErrorDiagnosis in openapi.yaml ) an Jobs ( Job.diagnosis bei failed ), Deployments und Services ( status: error ).
+- [Vertrag: Ereigniskatalog](../contracts/events.md): Eine Liste für drei Verbraucher: Benachrichtigungen (Posteingang, E-Mail), ausgehende Webhooks ( webhooks.md ) und Auslöser von Automatisierungen ( trigger.type: event , ADR-0008 ). Ein Ereignis wird einmal ausgelöst und von allen drei Verbrauchern gelesen. Neues Ereignis = neue Zeile hier, Übersetzungen in allen vier Sprachen ( i18n.md ) und ein Test.
+- [Vertrag: Mehrsprachigkeit](../contracts/i18n.md): Regel: Server senden Schlüssel + Parameter , nie fertige Sätze. Übersetzt wird am Rand (UI, E-Mail-Vorlage).
+- [Vertrag: Integrationen und Dienstkonten](../contracts/integrations.md): Quelle: ADR-0013 . Schemas und Operationen: openapi.yaml , Tag Integrations . Fähigkeiten: integration.read|manage , serviceaccount.read|manage (nur Betreiber; Matrix in control-plane.md ). Ereignisse: events.md ; Audit: audit-events.md .
+- [Vertrag: Metriken (Verlaufsdiagramme)](../contracts/metrics.md): Schemas und Operationen: openapi.yaml , Tag Metrics ( GET /metrics/series , GET /metrics/summary ). Die Oberfläche zeichnet daraus Diagramme (uPlot): CPU, Speicher, Platte, Netzwerk, Anfragen, Antwortzeit, Fehler über die Zeit.
+- [Vertrag: nexusd-Operationen](../contracts/nexusd-ops.md): nexusd nimmt ausschließlich signierte, typisierte Operationen an. Kein Shell-Durchreichen, keine Geschäftslogik.
+- [Vertrag: Sicherheits-Betrieb (WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum)](../contracts/security-ops.md): Ergänzung zu openapi.yaml (Tags WAF , IntrusionPrevention , Malware , WordPress , BackupTargets , Monitoring , Vulnerabilities , sowie Security für das Lagezentrum) und nexusd-ops.md . Entscheidungen und Begründung: ADR-0016 . Quellen: Gesamtkonzept 7.1, 7.6, 7.9, 7.12, 12; Begleitdokument 1 (0, 2.1, 3.4, 4.5, 4.6, 5.5); Schwachstellen-Matrix (N1, N2, N5, N10, N12, N13).
+- [Vertrag: Feste Sicherheitsregeln](../contracts/security-rules.md): Quelle: Begleitdokument 3.3 („etwa 30 fest eingebaute, getestete Regeln plus eine Ausnahme-Tabelle“) und ADR-0010 . Die Regeln stehen im Code, nicht in einer Regelsprache; die API liefert sie nur lesend ( GET /security/rules ).
+- [Vertrag: Software-Update-Center, Sammelaktionen, globale Einstellungen](../contracts/software-and-bulk.md): Ergänzung zu openapi.yaml (Tags Software , Bulk , Settings ). Quelle: Gesamtkonzept 5.2, Begleitdokument 1 (4.5 Updates, 5 Store), Schwachstellen-Matrix N11/N12/N13.
+- [Vertrag: Support-Zugriff und „Als Kunde ansehen“](../contracts/support-access.md): Schemas und Operationen: openapi.yaml , Tag Security ( /subscriptions/{id}/support-access* , /impersonations* ). Grundlage: ADR-0011 , Begleitdokument 1 3.1. Es gibt zwei Wege, auf Kundendaten zuzugreifen; beide sind für den Kunden sichtbar und auditiert.
+- [Vertrag: Update-Feed und Update-Benachrichtigung](../contracts/update-feed.md): Ziel: Betreiber erfahren ohne Shell und in ihrer Sprache , dass ein Update bereitsteht — und spielen es per Plan-und-Bestätigen ein.
+- [Vertrag: Webhooks und Benachrichtigungszustellung](../contracts/webhooks.md): Jedes Ereignis des Ereigniskatalogs mit Zielgruppe wird als Benachrichtigung (Schlüssel + Parameter, siehe i18n.md ) wird nach dem Anlegen zentral verteilt ( App\Notification\Dispatcher , aufgerufen von Notifier ). Kanäle:
+- [API-Operationen](../contracts/openapi.yaml): Alle Operationen der öffentlichen REST-API ( /api/v1 ), nach Tag gruppiert. Generiert aus contracts/openapi.yaml ; die Quelle ist maßgeblich. [Stand: generiert aus dem Vertrag]
+
+## Optional
+
+- [Architecture Decision Records (ADRs)](decisions/README.md): Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgeschlagen · angenommen · abgelehnt · ersetzt.
+- [ADR-0001: Distribution statt Panel](decisions/adr-0001-distribution-not-panel.md): ADR-0001: Distribution statt Panel
+- [ADR-0002: Zelle pro Projekt inkl. eigener Container-Engine](decisions/adr-0002-cell-per-project.md): ADR-0002: Zelle pro Projekt inkl. eigener Container-Engine
+- [ADR-0003: Typisierter Agent statt SSH-Orchestrierung](decisions/adr-0003-agent-not-ssh.md): ADR-0003: Typisierter Agent statt SSH-Orchestrierung
+- [ADR-0004: Technologie-Stack (Kern)](decisions/adr-0004-tech-stack.md): ADR-0004: Technologie-Stack (Kern)
+- [ADR-XXXX: Titel](decisions/adr-0005-template.md): ADR-XXXX: Titel
+- [ADR-0006: Frontend Vue 3 + TypeScript, mehrsprachig per Schlüssel](decisions/adr-0006-frontend-vue-i18n.md): ADR-0006: Frontend Vue 3 + TypeScript, mehrsprachig per Schlüssel
+- [ADR-0007: Panel-Struktur Kunden → Abonnements → Domains + Services](decisions/adr-0007-panel-structure.md): ADR-0007: Panel-Struktur Kunden → Abonnements → Domains + Services
+- [ADR-0008: Eingebaute Automatisierungen (eigene Engine), n8n/Activepieces im Katalog](decisions/adr-0008-automation-engine.md): ADR-0008: Eingebaute Automatisierungen (eigene Engine), n8n/Activepieces im Katalog
+- [ADR-0009: KI-Anbieter, Modellzuweisung an Kunden, lokale Modelle](decisions/adr-0009-ai-adapter.md): ADR-0009: KI-Anbieter, Modellzuweisung an Kunden, lokale Modelle
+- [ADR-0010: Projekt-Ebene unter dem Abonnement; Festung vor KI und Automatisierungen](decisions/adr-0010-project-layer-fortress.md): ADR-0010: Projekt-Ebene unter dem Abonnement; Festung vor KI und Automatisierungen
+- [ADR-0011: Umgebung = Zelle, Store-Form, Identitäts- und Zugriffsmodell der Festung](decisions/adr-0011-environments-security-contracts.md): ADR-0011: Umgebung = Zelle, Store-Form, Identitäts- und Zugriffsmodell der Festung
+- [ADR-0012: Abrechnung als Connector (Stripe zuerst), generischer Billing-Vertrag](decisions/adr-0012-billing-stripe-connector.md): ADR-0012: Abrechnung als Connector (Stripe zuerst), generischer Billing-Vertrag
+- [ADR-0013: Integrationen (Admin-definierte, codefreie Connectoren)](decisions/adr-0013-integrations.md): ADR-0013: Integrationen (Admin-definierte, codefreie Connectoren)
+- [ADR-0014: Hosting-Stack (Mail, DNS, TLS, Ingress) und Entwicklungs-Host](decisions/adr-0014-hosting-stack-dev-host.md): ADR-0014: Hosting-Stack (Mail, DNS, TLS, Ingress) und Entwicklungs-Host
+- [ADR-0015: Erweiterungsbibliothek (Compose, npm, apt, sysext)](decisions/adr-0015-extension-library.md): ADR-0015: Erweiterungsbibliothek (Compose, npm, apt, sysext)
+- [ADR-0016: Sicherheits- und Betriebs-Stack (WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum)](decisions/adr-0016-security-ops-stack.md): ADR-0016: Sicherheits- und Betriebs-Stack (WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum)
+- [Offene Entscheidungen](decisions/open-decisions.md): Quelle: Gesamtkonzept Kapitel 20.

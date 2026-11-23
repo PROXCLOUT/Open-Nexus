@@ -60,6 +60,24 @@ type Backend interface {
 	NodeIsolate(context.Context, ops.NodeIsolateArgs) (ops.IsolateResult, error)
 	NodeRelease(context.Context, ops.NoArgs) (ops.NodeReleaseResult, error)
 	SystemUpdateApply(context.Context, ops.UpdateArgs) (ops.UpdateResult, error)
+
+	// Real hosting (platform cells, tunnel ingress, file manager). Backends
+	// that do not support them embed Unsupported.
+	PlatformCellEnsure(context.Context, ops.PlatformCellEnsureArgs) (ops.PlatformCell, error)
+	PlatformCellStatus(context.Context, ops.PlatformCellStatusArgs) (ops.PlatformCellStatusResult, error)
+	IngressTunnelSet(context.Context, ops.IngressTunnelSetArgs) (ops.TunnelStatus, error)
+	IngressTunnelStatus(context.Context, ops.NoArgs) (ops.TunnelStatusResult, error)
+	FilesList(context.Context, ops.FilesListArgs) (ops.FilesListResult, error)
+	FilesStat(context.Context, ops.FilesPathArgs) (ops.FilesStatResult, error)
+	FilesRead(context.Context, ops.FilesReadArgs) (ops.FilesReadResult, error)
+	FilesWrite(context.Context, ops.FilesWriteArgs) (ops.FilesWriteResult, error)
+	FilesMkdir(context.Context, ops.FilesMkdirArgs) (ops.Empty, error)
+	FilesDelete(context.Context, ops.FilesDeleteArgs) (ops.FilesDeletedResult, error)
+	FilesMove(context.Context, ops.FilesMoveArgs) (ops.FilesMovedResult, error)
+	FilesCopy(context.Context, ops.FilesCopyArgs) (ops.FilesCopiedResult, error)
+	FilesChmod(context.Context, ops.FilesChmodArgs) (ops.FilesChangedResult, error)
+	FilesExtract(context.Context, ops.FilesExtractArgs) (ops.FilesExtractedResult, error)
+	FilesCompress(context.Context, ops.FilesCompressArgs) (ops.FilesCompressedResult, error)
 }
 
 // Unsupported can be embedded by a backend scaffold: every fortress
@@ -134,4 +152,79 @@ func (Unsupported) NodeIsolate(context.Context, ops.NodeIsolateArgs) (ops.Isolat
 // NodeRelease is not implemented.
 func (Unsupported) NodeRelease(context.Context, ops.NoArgs) (ops.NodeReleaseResult, error) {
 	return ops.NodeReleaseResult{}, unsupported("node.release")
+}
+
+// PlatformCellEnsure is not implemented.
+func (Unsupported) PlatformCellEnsure(context.Context, ops.PlatformCellEnsureArgs) (ops.PlatformCell, error) {
+	return ops.PlatformCell{}, unsupported("platform.cell.ensure")
+}
+
+// PlatformCellStatus is not implemented.
+func (Unsupported) PlatformCellStatus(context.Context, ops.PlatformCellStatusArgs) (ops.PlatformCellStatusResult, error) {
+	return ops.PlatformCellStatusResult{}, unsupported("platform.cell.status")
+}
+
+// IngressTunnelSet is not implemented.
+func (Unsupported) IngressTunnelSet(context.Context, ops.IngressTunnelSetArgs) (ops.TunnelStatus, error) {
+	return ops.TunnelStatus{}, unsupported("ingress.tunnel.set")
+}
+
+// IngressTunnelStatus is not implemented.
+func (Unsupported) IngressTunnelStatus(context.Context, ops.NoArgs) (ops.TunnelStatusResult, error) {
+	return ops.TunnelStatusResult{}, unsupported("ingress.tunnel.status")
+}
+
+// FilesList is not implemented.
+func (Unsupported) FilesList(context.Context, ops.FilesListArgs) (ops.FilesListResult, error) {
+	return ops.FilesListResult{}, unsupported("files.list")
+}
+
+// FilesStat is not implemented.
+func (Unsupported) FilesStat(context.Context, ops.FilesPathArgs) (ops.FilesStatResult, error) {
+	return ops.FilesStatResult{}, unsupported("files.stat")
+}
+
+// FilesRead is not implemented.
+func (Unsupported) FilesRead(context.Context, ops.FilesReadArgs) (ops.FilesReadResult, error) {
+	return ops.FilesReadResult{}, unsupported("files.read")
+}
+
+// FilesWrite is not implemented.
+func (Unsupported) FilesWrite(context.Context, ops.FilesWriteArgs) (ops.FilesWriteResult, error) {
+	return ops.FilesWriteResult{}, unsupported("files.write")
+}
+
+// FilesMkdir is not implemented.
+func (Unsupported) FilesMkdir(context.Context, ops.FilesMkdirArgs) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("files.mkdir")
+}
+
+// FilesDelete is not implemented.
+func (Unsupported) FilesDelete(context.Context, ops.FilesDeleteArgs) (ops.FilesDeletedResult, error) {
+	return ops.FilesDeletedResult{}, unsupported("files.delete")
+}
+
+// FilesMove is not implemented.
+func (Unsupported) FilesMove(context.Context, ops.FilesMoveArgs) (ops.FilesMovedResult, error) {
+	return ops.FilesMovedResult{}, unsupported("files.move")
+}
+
+// FilesCopy is not implemented.
+func (Unsupported) FilesCopy(context.Context, ops.FilesCopyArgs) (ops.FilesCopiedResult, error) {
+	return ops.FilesCopiedResult{}, unsupported("files.copy")
+}
+
+// FilesChmod is not implemented.
+func (Unsupported) FilesChmod(context.Context, ops.FilesChmodArgs) (ops.FilesChangedResult, error) {
+	return ops.FilesChangedResult{}, unsupported("files.chmod")
+}
+
+// FilesExtract is not implemented.
+func (Unsupported) FilesExtract(context.Context, ops.FilesExtractArgs) (ops.FilesExtractedResult, error) {
+	return ops.FilesExtractedResult{}, unsupported("files.extract")
+}
+
+// FilesCompress is not implemented.
+func (Unsupported) FilesCompress(context.Context, ops.FilesCompressArgs) (ops.FilesCompressedResult, error) {
+	return ops.FilesCompressedResult{}, unsupported("files.compress")
 }

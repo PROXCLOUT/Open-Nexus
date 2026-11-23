@@ -4,7 +4,7 @@ Host-Agent — einziger privilegierter Prozess. Eine statische Go-Binärdatei, n
 
 | | |
 |---|---|
-| Status | Stufe 0 — `fake`-Backend lauffähig, `incus`/Caddy-Gerüst ungetestet |
+| Status | Stufe 0 — `fake`-Backend lauffähig; `incus`-Backend für den Entwicklungs-Host umgesetzt (gegen Mock getestet, noch nicht auf echtem Incus) |
 | Vertrag | [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md) (verbindlich) |
 | Architektur | [docs/architecture/agent-nexusd.md](../../docs/architecture/agent-nexusd.md) |
 
@@ -143,8 +143,8 @@ Ist der Node verbunden und weder `--listen` noch `NEXUSD_LISTEN` gesetzt, lausch
 | Backend | Status |
 |---|---|
 | `fake` | lauffähig, getestet; Zustand als JSON-Datei (atomar geschrieben), Routen sofort `tls: active`, `system.update.apply` simuliert den Neustart. Services mit eigenem Zustand und Logs (append-only Ringpuffer, 1000 Zeilen, echte Zeitstempel, neue Zeilen nur bei Ereignissen wie Deploy/Start/Stop — dadurch stabil für `logs -f`). Nach Deploy/Start 2 s `starting`, danach `running`/`healthy`. Datenbankpasswörter werden nur als Hash gespeichert. Exporte liegen im Speicher (JSON-Schnappschuss des Zellenzustands). |
-| `incus` | Gerüst, **ungetestet** bis Stufe 0 auf echtem Host; alle `workload.*`, `database.*`, `cell.export`/`cell.import` und `system.update.apply` liefern noch `backend.error` (`node.info` funktioniert) |
-| Caddy-Routen | Gerüst, **ungetestet**; erwartet einen Caddy-HTTP-Server `nexus`, Services erreichbar als `<zelle>-<service>.incus` |
+| `incus` | Zellen, Egress (nftables über `internal/hostexec`), Plattform-Edge (Caddy), Tunnel-Ingress, Workloads (static, php, Node.js), Dateimanager, Schnappschüsse; **nur gegen einen Incus-Mock getestet**, Abnahme = erster Lauf auf dem Host. Nicht umgesetzt: Datenbanken, Export/Import, Klonen, Quarantäne, Terminal, SSH-Gateway, DNS, Mail, `edge.*`, `runtime.*`, `package.*`. Siehe [docs/betrieb/entwicklungs-host.md](../../docs/betrieb/entwicklungs-host.md) |
+| Caddy-Routen | Caddy in der Plattformzelle `p-edge` (Debian-Paket), Admin-API über Unix-Socket auf dem Host; Upstream `<Zellenadresse>:<Port>` |
 
 ### Fehlerfall simulieren (nur Entwicklung)
 

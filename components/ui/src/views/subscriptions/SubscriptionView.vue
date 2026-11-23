@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { PauseCircle, PlayCircle, Users, Package, Boxes, Globe } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
-import { useCrumbTitle } from '@/composables/useCrumbs'
+import { useObjectContext } from '@/composables/useObjectContext'
 import { useDialogs } from '@/composables/useDialogs'
 import { useTabQuery } from '@/composables/useTabQuery'
 import { useToasts } from '@/composables/useToasts'
@@ -13,12 +13,12 @@ import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import MembersPanel from '@/components/domain/MembersPanel.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import Tabs from '@/components/ui/Tabs.vue'
 import Card from '@/components/ui/Card.vue'
 import Meter from '@/components/ui/Meter.vue'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
 import ServiceTable from '@/views/services/ServiceTable.vue'
+import ProjectsView from '@/views/projects/ProjectsView.vue'
 import DomainTable from '@/views/domains/DomainTable.vue'
 import BackupsPanel from '@/views/backups/BackupsPanel.vue'
 import SubscriptionAiPanel from '@/views/ai/SubscriptionAiPanel.vue'
@@ -33,11 +33,17 @@ const { confirmPlan } = useDialogs()
 const { push } = useToasts()
 
 const { data: sub, loading, error, reload } = useLoad(() => unwrap(api.GET('/subscriptions/{subscriptionId}', { params: { path: { subscriptionId: props.id } } })))
-useCrumbTitle(computed(() => sub.value?.name))
+useObjectContext(computed(() => sub.value ? {
+  name: sub.value.name,
+  status: { badge: 'status' as const, kind: 'subscription', value: sub.value.status },
+  parent: sub.value.customerId ? { type: 'customer' as const, id: sub.value.customerId, name: sub.value.customerName } : undefined,
+  counts: { projects: sub.value.projectCount, services: sub.value.usage.services ?? 0, domains: sub.value.usage.domains ?? 0 },
+} : null))
 
 // Tab configuration: add an entry (and a `subscriptions.tab.<id>` text) to add a tab. `overview` is rendered inline below.
 const TABS: { id: string; show: () => boolean; component?: Component; props: () => Record<string, unknown> }[] = [
   { id: 'overview', show: () => true, props: () => ({}) },
+  { id: 'projects', show: () => can('project.read'), component: ProjectsView, props: () => ({ subscriptionId: sub.value?.id }) },
   { id: 'services', show: () => true, component: ServiceTable, props: () => ({ subscriptionId: sub.value?.id }) },
   { id: 'domains', show: () => true, component: DomainTable, props: () => ({ subscriptionId: sub.value?.id }) },
   { id: 'backups', show: () => true, component: BackupsPanel, props: () => ({ subscriptionId: sub.value?.id }) },
@@ -49,7 +55,6 @@ const TABS: { id: string; show: () => boolean; component?: Component; props: () 
 const allowed = computed(() => TABS.filter((x) => x.show()).map((x) => x.id))
 const activeTab = computed(() => TABS.find((x) => x.id === tab.value))
 const tab = useTabQuery(allowed)
-const tabs = computed(() => allowed.value.map((x) => ({ id: x, label: t(`subscriptions.tab.${x}`) })))
 
 const limitRows = computed(() => {
   const s = sub.value
@@ -98,7 +103,6 @@ function toggle() {
         </Button>
         <Button v-if="can('service.manage')" variant="primary" :to="`/services/new?subscription=${sub.id}`">{{ t('services.new') }}</Button>
       </PageHeader>
-      <Tabs v-model="tab" :items="tabs" :label="t('subscriptions.title')" />
 
       <div v-if="tab === 'overview'" class="layout-side">
         <Card :title="simple ? t('subscriptions.usage.simple') : t('subscriptions.usage')">
@@ -114,7 +118,7 @@ function toggle() {
           <ul class="plain tree" :aria-label="t('subscriptions.map.aria')">
             <li><RouterLink v-if="sub.customerId" :to="`/customers/${sub.customerId}`" class="node"><Users :size="16" aria-hidden="true" /> {{ sub.customerName }}</RouterLink></li>
             <li class="l1"><span class="node here" aria-current="page"><Package :size="16" aria-hidden="true" /> {{ sub.name }}</span></li>
-            <li class="l2"><RouterLink :to="`/projects?subscriptionId=${sub.id}`" class="node"><FolderKanban :size="16" aria-hidden="true" /> {{ t('nav.projects') }} <span class="n">{{ sub.projectCount }}</span></RouterLink></li>
+            <li class="l2"><RouterLink :to="{ query: { tab: 'projects' } }" class="node"><FolderKanban :size="16" aria-hidden="true" /> {{ t('nav.projects') }} <span class="n">{{ sub.projectCount }}</span></RouterLink></li>
             <li class="l2"><RouterLink :to="{ query: { tab: 'services' } }" class="node"><Boxes :size="16" aria-hidden="true" /> {{ t('nav.services') }} <span class="n">{{ sub.usage.services ?? 0 }}</span></RouterLink></li>
             <li class="l2"><RouterLink :to="{ query: { tab: 'domains' } }" class="node"><Globe :size="16" aria-hidden="true" /> {{ t('nav.domains') }} <span class="n">{{ sub.usage.domains ?? 0 }}</span></RouterLink></li>
           </ul>

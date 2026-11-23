@@ -4,13 +4,12 @@ import { useI18n } from 'vue-i18n'
 import { Play, Square, RotateCw } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
-import { useCrumbTitle } from '@/composables/useCrumbs'
+import { useObjectContext } from '@/composables/useObjectContext'
 import { useJobAction } from '@/composables/useJobAction'
 import { useTabQuery } from '@/composables/useTabQuery'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import Tabs from '@/components/ui/Tabs.vue'
 import Button from '@/components/ui/Button.vue'
 import DomainTable from '@/views/domains/DomainTable.vue'
 import ServiceOverview from './ServiceOverview.vue'
@@ -25,7 +24,12 @@ const { can, simple } = useAuth()
 const { run } = useJobAction()
 
 const { data: service, loading, error, reload } = useLoad(() => unwrap(api.GET('/services/{serviceId}', { params: { path: { serviceId: props.id } } })))
-useCrumbTitle(computed(() => service.value?.name))
+useObjectContext(computed(() => service.value ? {
+  name: service.value.name,
+  status: { badge: 'status' as const, kind: 'service', value: service.value.status },
+  parent: { type: 'project' as const, id: service.value.projectId },
+  dots: service.value.status === 'error' ? { overview: 'danger' as const } : undefined,
+} : null))
 
 // Technical tabs only for technical users in the advanced view; databases have no deployments.
 const allowed = computed(() => {
@@ -41,7 +45,6 @@ const allowed = computed(() => {
   ]
 })
 const tab = useTabQuery(allowed)
-const tabs = computed(() => allowed.value.map((x) => ({ id: x, label: t(`services.tab.${x}`) })))
 
 function control(action: 'start' | 'stop' | 'restart') {
   const paths = { start: '/services/{serviceId}/start', stop: '/services/{serviceId}/stop', restart: '/services/{serviceId}/restart' } as const
@@ -62,7 +65,6 @@ function control(action: 'start' | 'stop' | 'restart') {
           </template>
         </template>
       </PageHeader>
-      <Tabs v-model="tab" :items="tabs" :label="t('services.title')" />
       <ServiceOverview v-if="tab === 'overview'" :service="service" @changed="reload" />
       <ServiceDeployments v-else-if="tab === 'deployments'" :service="service" @changed="reload" />
       <ServiceLogs v-else-if="tab === 'logs'" :service="service" />

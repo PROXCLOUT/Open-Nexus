@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuth } from '@/composables/useAuth'
 import { hasAnyCapability } from '@/nav'
 import AppShell from '@/components/layout/AppShell.vue'
+import type { ContextType } from '@/navContext'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -13,19 +14,21 @@ declare module 'vue-router' {
     detail?: boolean
     /** Page needs at least one of these capabilities */
     capabilities?: string[]
-    /** What the assistant receives as context (`:id` of the route) */
-    context?: 'service' | 'subscription' | 'project'
+    /** Object type of the route (`:id`): drives the contextual sidebar and what the assistant receives as context */
+    context?: ContextType
   }
 }
 
-const page = (file: () => Promise<unknown>, meta: RouteRecordRaw['meta'], path: string, props = false): RouteRecordRaw =>
+const page = (file: () => Promise<unknown>, meta: RouteRecordRaw['meta'], path: string, props: RouteRecordRaw['props'] = false): RouteRecordRaw =>
   ({ path, component: file, meta, props } as RouteRecordRaw)
 
 
-function detailOf(parent: { label: string; to: string }, caps: string[], context?: 'service' | 'subscription') {
+function detailOf(parent: { label: string; to: string }, caps: string[], context?: ContextType) {
   return { title: parent.label, parent, detail: true, capabilities: caps, context }
 }
 
+/** Object routes pass only `id`; `:section` is read by the sidebar and the view from the route. */
+const idOnly = (r: { params: Record<string, string | string[]> }) => ({ id: r.params.id })
 const customers = { label: 'nav.customers', to: '/customers' }
 const subscriptions = { label: 'nav.subscriptions', to: '/subscriptions' }
 const projects = { label: 'nav.projects', to: '/projects' }
@@ -40,12 +43,12 @@ export const routes: RouteRecordRaw[] = [
     children: [
       page(() => import('@/components/customer/HomeView.vue'), { title: 'nav.overview' }, ''),
       page(() => import('@/views/customers/CustomersView.vue'), { title: 'nav.customers', capabilities: ['customer.create'] }, 'customers'),
-      page(() => import('@/views/customers/CustomerView.vue'), detailOf(customers, ['customer.create']), 'customers/:id', true),
+      page(() => import('@/views/customers/CustomerView.vue'), detailOf(customers, ['customer.create'], 'customer'), 'customers/:id/:section?', idOnly),
       page(() => import('@/components/customer/SubscriptionsRoute.vue'), { title: 'nav.subscriptions', capabilities: ['subscription.read'] }, 'subscriptions'),
-      page(() => import('@/views/subscriptions/SubscriptionView.vue'), detailOf(subscriptions, ['subscription.read'], 'subscription'), 'subscriptions/:id', true),
+      page(() => import('@/views/subscriptions/SubscriptionView.vue'), detailOf(subscriptions, ['subscription.read'], 'subscription'), 'subscriptions/:id/:section?', idOnly),
       page(() => import('@/views/projects/ProjectsView.vue'), { title: 'nav.projects', capabilities: ['project.read'] }, 'projects'),
-      page(() => import('@/views/projects/ProjectView.vue'), detailOf(projects, ['project.read']), 'projects/:id', true),
-      page(() => import('@/views/projects/EnvironmentView.vue'), detailOf(projects, ['project.read']), 'environments/:id', true),
+      page(() => import('@/views/projects/ProjectView.vue'), detailOf(projects, ['project.read'], 'project'), 'projects/:id/:section?', idOnly),
+      page(() => import('@/views/projects/EnvironmentView.vue'), detailOf(projects, ['project.read'], 'environment'), 'environments/:id/:section?', idOnly),
       page(() => import('@/views/store/StoreView.vue'), { title: 'nav.store', capabilities: ['extension.read', 'extension.manage'] }, 'store'),
       page(() => import('@/views/store/StoreItemView.vue'), detailOf({ label: 'nav.store', to: '/store' }, ['extension.read', 'extension.manage']), 'store/:id', true),
       page(() => import('@/views/software/SoftwareView.vue'), { title: 'nav.software', capabilities: ['software.read'] }, 'software'),
@@ -58,7 +61,7 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/billing/BillingReturn.vue'), { title: 'nav.billing', parent: { label: 'nav.billing', to: '/billing' }, capabilities: ['billing.read'] }, 'billing/return'),
       page(() => import('@/components/customer/ServicesRoute.vue'), { title: 'nav.services', capabilities: ['service.read'] }, 'services'),
       page(() => import('@/components/customer/NewServiceRoute.vue'), { title: 'services.new', parent: services, capabilities: ['service.manage'] }, 'services/new'),
-      page(() => import('@/views/services/ServiceView.vue'), detailOf(services, ['service.read'], 'service'), 'services/:id', true),
+      page(() => import('@/views/services/ServiceView.vue'), detailOf(services, ['service.read'], 'service'), 'services/:id/:section?', idOnly),
       page(() => import('@/components/customer/DomainsRoute.vue'), { title: 'nav.domains', capabilities: ['domain.read'] }, 'domains'),
       { path: 'domains/:id', redirect: '/domains' },
       page(() => import('@/components/customer/BackupsRoute.vue'), { title: 'nav.backups', capabilities: ['backup.read'] }, 'backups'),
@@ -75,6 +78,8 @@ export const routes: RouteRecordRaw[] = [
       { path: 'system/ai', redirect: '/ai' },
       page(() => import('@/views/system/UpdatesView.vue'), { title: 'nav.updates', capabilities: ['system.update'] }, 'system/updates'),
       page(() => import('@/views/system/AuditView.vue'), { title: 'nav.audit', capabilities: ['system.read'] }, 'system/audit'),
+      page(() => import('@/views/docs/DocsView.vue'), { title: 'docs.title' }, 'docs'),
+      page(() => import('@/views/docs/DocsView.vue'), { title: 'docs.title' }, 'docs/:path(.*)'),
       page(() => import('@/components/customer/HelpRoute.vue'), { title: 'nav.help', capabilities: ['help.read'] }, 'help'),
       page(() => import('@/views/settings/NotificationSettingsView.vue'), { title: 'settings.notifications.title' }, 'settings/notifications'),
     ],

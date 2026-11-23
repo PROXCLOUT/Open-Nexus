@@ -84,7 +84,7 @@ Demo-Zugänge (E-Mail / Passwort, nur Entwicklung):
 |---|---|
 | [docs/README.md](docs/README.md) | Dokumentationsindex |
 | [docs/development.md](docs/development.md) | Entwicklungsumgebung, Tests, Arbeitsablauf |
-| [contracts/README.md](contracts/README.md) | Verbindliche Schnittstellen (API, nexusd, Update-Feed, i18n) |
+| [contracts/README.md](contracts/README.md) | Verbindliche Schnittstellen (API, nexusd, Update-Feed, i18n, Sicherheits-Betrieb: [security-ops.md](contracts/security-ops.md)) |
 | [docs/vision/gesamtkonzept.md](docs/vision/gesamtkonzept.md) | Vollständiges Gesamtkonzept v2.1 |
 | [docs/roadmap/stages.md](docs/roadmap/stages.md) | Stufen 0–5 und Fertig-Kriterien |
 | [docs/roadmap/first-30-days.md](docs/roadmap/first-30-days.md) | Erste 30 Tage |

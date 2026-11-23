@@ -2,11 +2,12 @@
 import { computed, onMounted, ref, useTemplateRef, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ScanEye, Search, Users, Package, FolderKanban, Boxes, Globe, Plus, Sun, Sparkles, CornerDownLeft } from 'lucide-vue-next'
+import { BookOpen, ScanEye, Search, Users, Package, FolderKanban, Boxes, Globe, Plus, Sun, Sparkles, CornerDownLeft } from 'lucide-vue-next'
 import { api, unwrap, query } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { usePrefs } from '@/composables/usePrefs'
 import { visibleNav } from '@/nav'
+import { docsCommands } from '@/components/docs/docsData'
 import Dialog from '@/components/ui/Dialog.vue'
 import { impersonateRequest } from '@/composables/useImpersonation'
 import { isImpersonating } from '@/api/impersonation'
@@ -17,12 +18,13 @@ interface Entry { id: string; label: string; hint: string; icon: Component; run:
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const router = useRouter()
-const { capabilities, can, isOperator } = useAuth()
+const { capabilities, can, isOperator, isTechnical } = useAuth()
 const { theme, assistantOpen } = usePrefs()
 
 const text = ref('')
 const active = ref(0)
 const remote = ref<S['SearchResult'][]>([])
+const docHits = ref<{ id: string; title: string; subtitle: string; to: string }[]>([])
 const input = useTemplateRef<HTMLInputElement>('input')
 const typeIcon = { customer: Users, subscription: Package, project: FolderKanban, service: Boxes, domain: Globe } as const
 
@@ -54,7 +56,8 @@ const results = computed<Entry[]>(() => {
       id: `imp-${r.id}`, label: t('palette.impersonate', { name: r.title }), hint: t('palette.action'), icon: ScanEye, group: 'actions' as const, run: () => { emit('close'); impersonateRequest.value = r.id },
     }))
     : []
-  return [...found, ...imp, ...acts].slice(0, 14)
+  const docs: Entry[] = docHits.value.map((d) => ({ id: d.id, label: d.title, hint: `${t('nav.docs')} · ${d.subtitle}`, icon: BookOpen, group: 'results' as const, run: () => go(d.to) }))
+  return [...found, ...docs, ...imp, ...acts].slice(0, 16)
 })
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -63,9 +66,10 @@ watch(text, (v) => {
   active.value = 0
   clearTimeout(timer)
   const q = v.trim()
-  if (q.length < 2) { remote.value = []; return }
+  if (q.length < 2) { remote.value = []; docHits.value = []; return }
   timer = setTimeout(async () => {
     const mine = ++seq
+    void docsCommands(q, isTechnical.value, 4).then((d) => { if (mine === seq) docHits.value = d }).catch(() => { docHits.value = [] })
     try {
       const res = await unwrap(api.GET('/search', { params: { query: query({ q, perPage: 8 }) } }))
       if (mine === seq) remote.value = res.items

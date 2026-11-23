@@ -112,6 +112,23 @@ Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E R
 | `security.exceptions.manage`, `security.quarantine`, `security.quarantine.release`, `security.evidence.read` | ✓ | – | – | – | – | – |
 | `support.access.manage` (Freigaben des Abonnements verwalten) | ✓ | ✓ | ✓ | – | – | – |
 | `system.read`, `system.update`, `node.manage`, `audit.manage` | ✓ | – | – | – | – | – |
+| `waf.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `waf.manage` (Modus, Ausnahmen der eigenen Websites; ADR-0016) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `waf.system.read`, `waf.system.manage` (WAF-Standards, eigene SecLang-Regeln) | ✓ | – | – | – | – | – |
+| `ips.read`, `ips.manage` (Einbruchsabwehr: CrowdSec/Fail2Ban) | ✓ | – | – | – | – | – |
+| `malware.read` | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| `malware.scan`, `malware.manage` (Scans, Zeitpläne, Erlaubnisliste) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `malware.quarantine.manage` (isolierte Dateien zurückholen/löschen) | ✓* | ✓ | ✓ | ✓ | – | – |
+| `malware.system.read`, `malware.system.manage` (Engines, Signaturen, Berichtsvorlage, Schwellen) | ✓ | – | – | – | – | – |
+| `wordpress.read` | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| `wordpress.manage` (Updates, Klon, Härtung, Passwort-Reset, Suchen/Ersetzen) | ✓* | ✓ | ✓ | ✓ | – | – |
+| `backuptarget.read`, `backuptarget.manage` (Sicherungsziele, restic-Repository, Speicher-Übersicht) | ✓ | – | – | – | – | – |
+| `monitor.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `monitor.manage`, `alert.read`, `alert.manage` | ✓ | ✓ | ✓ | ✓ | – | – |
+| `monitor.system.manage` (Prüfstandorte, Prüf-Agenten) | ✓ | – | – | – | – | – |
+| `vulnerability.read`, `vulnerability.manage` (Schwachstellen im eigenen Bereich, Abschwächung markieren) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `vulnerability.accept`, `vulnerability.feed.read`, `vulnerability.feed.manage` (Risiko übernehmen, Quellen) | ✓ | – | – | – | – | – |
+| `security.ip.read` (IP-Detailansicht im Lagezentrum) | ✓ | – | – | – | – | – |
 | `settings.read`, `settings.manage` (globale Einstellungen, `/system/settings`) | ✓ | – | – | – | – | – |
 | `software.read` (Updates im eigenen Bereich, Richtlinien lesen) | ✓ | ✓ | ✓ | ✓ | ✓ | – |
 | `software.update` (Software-Updates einspielen; Plattform nur über `system.update`) | ✓* | ✓ | ✓ | ✓ | – | – |
@@ -162,6 +179,14 @@ KI-Fähigkeiten und Datenschutzregeln: [ADR-0009](../decisions/adr-0009-ai-adapt
 | **Capacity** | Kapazitätsrechnung je Node ([capacity.md](../../contracts/capacity.md)): zuteilbar = Hardware × Überbuchung − Systemreserve, Summe der wirksamen Projektlimits, Vorschau (Was-wäre-wenn, Kunden anonymisiert), Prüfung `capacity.exceeded` mit Ausnahme `capacity.allocatable`, Ereignisse `capacity.warning|critical`; Einstellungsabschnitt `capacity` | Servers, Settings |
 | **Hosting** | DNS-Anbieter und Zonen (Adapter `DnsProvider`: `powerdns-local`, `cloudflare`, `hetzner`, `manual`; Sekundäre per AXFR/TSIG), Zertifikate (Caddy/ACME, Staging, eigene), Mail-Server/-Domains/-Postfächer (Adapter `MailEngine`: Postfix + Dovecot + Rspamd, Stalwart möglich; lokal, anderer Node, extern), Ingress (Cloudflare Tunnel oder direkt), Laufzeiten (PHP, Node.js), Dateimanager, Web-Terminal, SSH-Gateway; Plattformzellen `p-edge|p-dns|p-mail|p-ssh` über `platform.cell.ensure`; Control Plane = einzige Quelle des Soll-Zustands, Reconciler gleicht jeden Node ab ([ADR-0014](../decisions/adr-0014-hosting-stack-dev-host.md)) | DNS, Certificates, Mail, Runtimes, System (`/system/ingress`) |
 | **Library** | Erweiterungsbibliothek ([ADR-0015](../decisions/adr-0015-extension-library.md)): Pakete (npm, apt) nur in Zellen, Prüfung (OSV, Lizenz, Prüfsummen, Skripte aus), Spiegel je Node, Quellen, Vertrauensstufen | StoreSources, Store |
+| **WAF** | Coraza-/CRS-Modus je Website, typisierte Ausnahmen mit Ablauf, eigene SecLang-Regeln (Prüfung, Probelauf, Aktivierung), Ereignisse und Kennzahlen ([ADR-0016](../decisions/adr-0016-security-ops-stack.md), [security-ops.md](../../contracts/security-ops.md)) | WAF |
+| **IntrusionPrevention** | Adapter `IntrusionPrevention`: `crowdsec` (Standard) und `fail2ban`, genau eine Engine je Node; Szenarien/Jails, Sperren, Erlaubnisliste, Konsole (optional) | IntrusionPrevention |
+| **Malware** | ClamAV + YARA: Scans (Rolle `scanner`, Zelle `p-scan`), Zeitpläne, Berichte mit Messwerten (JSON/CSV/PDF), Quarantäne, Erlaubnisliste, Signatur-Updates; Mail-Scan über `p-mail` | Malware |
+| **WordPress** | WP-CLI-Toolkit: Inventar, Updates (Plan, Probelauf in Staging), Klon, Wartungsmodus, Härtung, Passwort-Reset, Suchen/Ersetzen, Installation aus der Vorlage | WordPress |
+| **BackupTargets** | restic-Ziele (S3 und andere; Adapter je `type`), Zugangsdaten-Klassen `write`/`read`/`maintenance` (write-only), Rechteprüfung, Richtlinien mit Aufbewahrung und 3-2-1-Bewertung, Restore-Tests, Speicher-Übersicht | BackupTargets, Backups |
+| **Monitoring** | Monitore mit externen Standorten (Prüf-Agent), Verfügbarkeit, Alarmregeln, Vorfälle | Monitoring |
+| **Vulnerabilities** | CVE-Abgleich: lokaler Spiegel (OSV, Debian Security Tracker, CISA KEV, EPSS, WPVulnerability), Inventare (`inventory.collect`), Befunde (`update.security_applied`), Risikoübernahme, Digest | Vulnerabilities |
+| **Security (Lagezentrum)** | Bedrohungskarte (Land/AS, ohne IPs), Live-Strom (SSE), Auffälligkeiten, KI-Lagebericht über den KI-Adapter, GeoIP (DB-IP Lite) | Security |
 | Notifications | Ereigniskatalog, Posteingang, E-Mail, ausgehende Webhooks ([events.md](../../contracts/events.md)) | Notifications, Webhooks |
 | Help | Hilfeanfragen mit technischem Kontext | Help |
 | System | Updates (nur Sicherheitskorrekturen automatisch, verschiebbar), Wartung, Jobs, Übersicht, Suche, Topologie (`/system/topology`) | System, Jobs, Overview, Search |

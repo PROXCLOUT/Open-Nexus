@@ -1,0 +1,99 @@
+# Einstellungen: DNS-Standard, Hosting-Standards, Mail-Hosting, Paketquellen (Store)
+settings.dns.defaultProviderId.label|Standard-DNS-Anbieter|Default DNS provider|Standard-DNS-Anbieter|Proveedor DNS predeterminado
+settings.dns.defaultProviderId.hint|Anbieter für neue DNS-Zonen.|Provider for new DNS zones.|Provider for new DNS zones.|Provider for new DNS zones.
+settings.dns.defaultProviderId.help|Neue Zonen werden bei diesem Anbieter angelegt. Leer lassen, wenn jede Zone einzeln zugewiesen wird.|New zones are created at this provider. Leave empty to assign each zone individually.|New zones are created at this provider. Leave empty to assign each zone individually.|New zones are created at this provider. Leave empty to assign each zone individually.
+settings.dns.defaultProviderId.example|cloudflare-main|cloudflare-main|cloudflare-main|cloudflare-main
+settings.dns.dnssecDefault.label|DNSSEC standardmäßig|DNSSEC by default|DNSSEC par défaut|DNSSEC predeterminado
+settings.dns.dnssecDefault.hint|Neue Zonen werden signiert.|New zones are signed.|New zones are signed.|New zones are signed.
+settings.dns.dnssecDefault.help|Schaltet DNSSEC für neue Zonen ein. Bestehende Zonen bleiben unverändert.|Turns DNSSEC on for new zones. Existing zones stay unchanged.|Turns DNSSEC on for new zones. Existing zones stay unchanged.|Turns DNSSEC on for new zones. Existing zones stay unchanged.
+settings.dns.dnssecDefault.example|an|an|an|an
+settings.hostingDefaults.defaultNodeVersion.label|Standard-Node.js-Version|Default Node.js version|Version Node.js par défaut|Versión de Node.js predeterminada
+settings.hostingDefaults.defaultNodeVersion.hint|Version für neue Node.js-Anwendungen.|Version for new Node.js applications.|Version for new Node.js applications.|Version for new Node.js applications.
+settings.hostingDefaults.defaultNodeVersion.help|Wirkt nur auf neue Anwendungen. Empfohlen ist die aktuelle Langzeitversion aus dem Store.|Only affects new applications. The current long-term version from the store is recommended.|Only affects new applications. The current long-term version from the store is recommended.|Only affects new applications. The current long-term version from the store is recommended.
+settings.hostingDefaults.defaultNodeVersion.example|22|22|22|22
+settings.hostingDefaults.defaultPhpEngine.label|Standard-PHP-Engine|Default PHP engine|Moteur PHP par défaut|Motor PHP predeterminado
+settings.hostingDefaults.defaultPhpEngine.hint|Ausführung für neue PHP-Websites.|How new PHP websites run.|How new PHP websites run.|How new PHP websites run.
+settings.hostingDefaults.defaultPhpEngine.help|PHP-FPM ist der bewährte Standard, FrankenPHP startet schneller und kann im Worker-Modus laufen, Apache mit FPM hilft bei alten .htaccess-Regeln.|PHP-FPM is the proven default, FrankenPHP starts faster and can run in worker mode, Apache with FPM helps with old .htaccess rules.|PHP-FPM is the proven default, FrankenPHP starts faster and can run in worker mode, Apache with FPM helps with old .htaccess rules.|PHP-FPM is the proven default, FrankenPHP starts faster and can run in worker mode, Apache with FPM helps with old .htaccess rules.
+settings.hostingDefaults.defaultPhpEngine.example|php-fpm|php-fpm|php-fpm|php-fpm
+settings.mail.mailRole.hosting.autoconfigEnabled.label|Mail-Autokonfiguration|Mail autoconfiguration|Configuration automatique du courrier|Autoconfiguración de correo
+settings.mail.mailRole.hosting.autoconfigEnabled.hint|Mailprogramme richten sich selbst ein.|Mail clients set themselves up.|Mail clients set themselves up.|Mail clients set themselves up.
+settings.mail.mailRole.hosting.autoconfigEnabled.help|Veröffentlicht Autoconfig-Einträge, damit Mailprogramme Server und Ports automatisch finden.|Publishes autoconfig entries so mail clients find servers and ports automatically.|Publishes autoconfig entries so mail clients find servers and ports automatically.|Publishes autoconfig entries so mail clients find servers and ports automatically.
+settings.mail.mailRole.hosting.autoconfigEnabled.example|an|an|an|an
+settings.mail.mailRole.hosting.defaultQuotaMB.label|Standard-Postfachgröße (MB)|Default mailbox size (MB)|Taille de boîte par défaut (Mo)|Tamaño de buzón predeterminado (MB)
+settings.mail.mailRole.hosting.defaultQuotaMB.hint|Speicher pro neuem Postfach.|Storage per new mailbox.|Storage per new mailbox.|Storage per new mailbox.
+settings.mail.mailRole.hosting.defaultQuotaMB.help|Gilt für neue Postfächer. Bestehende behalten ihre Größe.|Applies to new mailboxes. Existing ones keep their size.|Applies to new mailboxes. Existing ones keep their size.|Applies to new mailboxes. Existing ones keep their size.
+settings.mail.mailRole.hosting.defaultQuotaMB.example|1024|1024|1024|1024
+settings.mail.mailRole.hosting.defaultSendLimitPerHour.label|Sendelimit pro Stunde|Send limit per hour|Limite d'envoi par heure|Límite de envío por hora
+settings.mail.mailRole.hosting.defaultSendLimitPerHour.hint|Maximal versendete Mails je Postfach und Stunde.|Maximum mails sent per mailbox and hour.|Maximum mails sent per mailbox and hour.|Maximum mails sent per mailbox and hour.
+settings.mail.mailRole.hosting.defaultSendLimitPerHour.help|Schützt vor Missbrauch und Spamversand durch gekaperte Postfächer.|Protects against abuse and spam sent from compromised mailboxes.|Protects against abuse and spam sent from compromised mailboxes.|Protects against abuse and spam sent from compromised mailboxes.
+settings.mail.mailRole.hosting.defaultSendLimitPerHour.example|200|200|200|200
+settings.mail.mailRole.hosting.defaultServerId.label|Standard-Mailserver|Default mail server|Serveur de courrier par défaut|Servidor de correo predeterminado
+settings.mail.mailRole.hosting.defaultServerId.hint|Server für neue Postfächer.|Server for new mailboxes.|Server for new mailboxes.|Server for new mailboxes.
+settings.mail.mailRole.hosting.defaultServerId.help|Leer lassen, damit das System den Server automatisch wählt.|Leave empty so the system picks the server automatically.|Leave empty so the system picks the server automatically.|Leave empty so the system picks the server automatically.
+settings.mail.mailRole.hosting.defaultServerId.example|node-01|node-01|node-01|node-01
+settings.mail.mailRole.hosting.defaultSpamLevel.label|Spamfilter-Stufe|Spam filter level|Niveau du filtre antispam|Nivel del filtro antispam
+settings.mail.mailRole.hosting.defaultSpamLevel.hint|Wie streng neue Postfächer filtern.|How strictly new mailboxes filter.|How strictly new mailboxes filter.|How strictly new mailboxes filter.
+settings.mail.mailRole.hosting.defaultSpamLevel.help|Ausgewogen passt für die meisten. Streng erwischt mehr Spam, kann aber echte Mails aussortieren.|Balanced suits most. Strict catches more spam but may sort out real mail.|Balanced suits most. Strict catches more spam but may sort out real mail.|Balanced suits most. Strict catches more spam but may sort out real mail.
+settings.mail.mailRole.hosting.defaultSpamLevel.example|Ausgewogen|Ausgewogen|Ausgewogen|Ausgewogen
+settings.mail.mailRole.hosting.dmarcDefaultPolicy.label|DMARC-Richtlinie|DMARC policy|Politique DMARC|Política DMARC
+settings.mail.mailRole.hosting.dmarcDefaultPolicy.hint|Was mit gefälschten Mails passiert.|What happens to forged mail.|What happens to forged mail.|What happens to forged mail.
+settings.mail.mailRole.hosting.dmarcDefaultPolicy.help|Beginnen Sie mit „keine“ und beobachten Sie die Berichte. „Quarantäne“ und „ablehnen“ erst nutzen, wenn alles sauber läuft.|Start with "none" and watch the reports. Use "quarantine" and "reject" only when everything runs cleanly.|Start with "none" and watch the reports. Use "quarantine" and "reject" only when everything runs cleanly.|Start with "none" and watch the reports. Use "quarantine" and "reject" only when everything runs cleanly.
+settings.mail.mailRole.hosting.dmarcDefaultPolicy.example|none|none|none|none
+settings.mail.mailRole.hosting.engine.label|Mailserver-Software|Mail server software|Logiciel de serveur de courrier|Software del servidor de correo
+settings.mail.mailRole.hosting.engine.hint|Welche Software Mails verarbeitet.|Which software handles mail.|Which software handles mail.|Which software handles mail.
+settings.mail.mailRole.hosting.engine.help|Stalwart ist die moderne Standardwahl, Postfix mit Dovecot die klassische Kombination.|Stalwart is the modern default, Postfix with Dovecot is the classic combination.|Stalwart is the modern default, Postfix with Dovecot is the classic combination.|Stalwart is the modern default, Postfix with Dovecot is the classic combination.
+settings.mail.mailRole.hosting.engine.example|stalwart|stalwart|stalwart|stalwart
+settings.mail.mailRole.hosting.webmail.enabled.label|Webmail anbieten|Offer webmail|Proposer le webmail|Ofrecer webmail
+settings.mail.mailRole.hosting.webmail.enabled.hint|Postfächer im Browser öffnen.|Open mailboxes in the browser.|Open mailboxes in the browser.|Open mailboxes in the browser.
+settings.mail.mailRole.hosting.webmail.enabled.help|Zeigt Kunden einen Link zum Webmail an.|Shows customers a link to webmail.|Shows customers a link to webmail.|Shows customers a link to webmail.
+settings.mail.mailRole.hosting.webmail.enabled.example|an|an|an|an
+settings.mail.mailRole.hosting.webmail.url.label|Webmail-Adresse|Webmail address|Adresse du webmail|Dirección del webmail
+settings.mail.mailRole.hosting.webmail.url.hint|Wohin der Webmail-Link führt.|Where the webmail link leads.|Where the webmail link leads.|Where the webmail link leads.
+settings.mail.mailRole.hosting.webmail.url.help|Vollständige Adresse mit https://.|Full address starting with https://.|Full address starting with https://.|Full address starting with https://.
+settings.mail.mailRole.hosting.webmail.url.example|https://webmail.example.com|https://webmail.example.com|https://webmail.example.com|https://webmail.example.com
+settings.store.packages.allowedLicenses.label|Erlaubte Lizenzen|Allowed licenses|Licences autorisées|Licencias permitidas
+settings.store.packages.allowedLicenses.hint|Nur diese Lizenzen sind zulässig.|Only these licenses are permitted.|Only these licenses are permitted.|Only these licenses are permitted.
+settings.store.packages.allowedLicenses.help|Eine SPDX-Kennung pro Eintrag. Leer bedeutet die Standardliste mit permissiven Lizenzen.|One SPDX identifier per entry. Empty means the default list of permissive licenses.|One SPDX identifier per entry. Empty means the default list of permissive licenses.|One SPDX identifier per entry. Empty means the default list of permissive licenses.
+settings.store.packages.allowedLicenses.example|MIT, Apache-2.0|MIT, Apache-2.0|MIT, Apache-2.0|MIT, Apache-2.0
+settings.store.packages.aptEnabled.label|apt-Pakete erlauben|Allow apt packages|Autoriser les paquets apt|Permitir paquetes apt
+settings.store.packages.aptEnabled.hint|Systempakete über apt installieren.|Install system packages via apt.|Install system packages via apt.|Install system packages via apt.
+settings.store.packages.aptEnabled.help|Aus: Pakete aus der Distribution sind gesperrt.|Off: packages from the distribution are blocked.|Off: packages from the distribution are blocked.|Off: packages from the distribution are blocked.
+settings.store.packages.aptEnabled.example|an|an|an|an
+settings.store.packages.aptSnapshotMaxAgeDays.label|apt-Stand höchstens (Tage)|apt snapshot max age (days)|Âge max. de l'instantané apt (jours)|Antigüedad máx. de la instantánea apt (días)
+settings.store.packages.aptSnapshotMaxAgeDays.hint|Ab wann der Paketstand als alt gilt.|When the package snapshot counts as old.|When the package snapshot counts as old.|When the package snapshot counts as old.
+settings.store.packages.aptSnapshotMaxAgeDays.help|Ältere Paketstände zeigen einen Hinweis im Update-Center.|Older snapshots show a notice in the update center.|Older snapshots show a notice in the update center.|Older snapshots show a notice in the update center.
+settings.store.packages.aptSnapshotMaxAgeDays.example|90|90|90|90
+settings.store.packages.blockedLicenses.label|Gesperrte Lizenzen|Blocked licenses|Licences bloquées|Licencias bloqueadas
+settings.store.packages.blockedLicenses.hint|Diese Lizenzen werden abgelehnt.|These licenses are rejected.|These licenses are rejected.|These licenses are rejected.
+settings.store.packages.blockedLicenses.help|Eine SPDX-Kennung pro Eintrag. Gesperrte Lizenzen haben Vorrang vor erlaubten.|One SPDX identifier per entry. Blocked licenses take precedence over allowed ones.|One SPDX identifier per entry. Blocked licenses take precedence over allowed ones.|One SPDX identifier per entry. Blocked licenses take precedence over allowed ones.
+settings.store.packages.blockedLicenses.example|AGPL-3.0-only|AGPL-3.0-only|AGPL-3.0-only|AGPL-3.0-only
+settings.store.packages.blockSeverity.label|Sperren ab Schweregrad|Block from severity|Bloquer à partir de la gravité|Bloquear desde la gravedad
+settings.store.packages.blockSeverity.hint|Ab wann Pakete mit Befunden blockiert werden.|When packages with findings are blocked.|When packages with findings are blocked.|When packages with findings are blocked.
+settings.store.packages.blockSeverity.help|Pakete mit Sicherheitsbefunden ab dieser Stufe lassen sich nicht installieren.|Packages with security findings at this level or above cannot be installed.|Packages with security findings at this level or above cannot be installed.|Packages with security findings at this level or above cannot be installed.
+settings.store.packages.blockSeverity.example|critical|critical|critical|critical
+settings.store.packages.maxTransitivePackages.label|Höchstzahl abhängiger Pakete|Max transitive packages|Nombre max. de paquets dépendants|Máx. de paquetes dependientes
+settings.store.packages.maxTransitivePackages.hint|Obergrenze für mitinstallierte Pakete.|Upper limit for packages pulled in.|Upper limit for packages pulled in.|Upper limit for packages pulled in.
+settings.store.packages.maxTransitivePackages.help|Schützt vor Installationen mit unüberschaubar vielen Abhängigkeiten.|Protects against installs with an unmanageable number of dependencies.|Protects against installs with an unmanageable number of dependencies.|Protects against installs with an unmanageable number of dependencies.
+settings.store.packages.maxTransitivePackages.example|1000|1000|1000|1000
+settings.store.packages.minPackageAgeDays.label|Mindestalter neuer Versionen (Tage)|Minimum age of new versions (days)|Âge minimal des nouvelles versions (jours)|Edad mínima de versiones nuevas (días)
+settings.store.packages.minPackageAgeDays.hint|Frische Veröffentlichungen warten kurz.|Fresh releases wait briefly.|Fresh releases wait briefly.|Fresh releases wait briefly.
+settings.store.packages.minPackageAgeDays.help|Versionen, die jünger sind, zeigen im Plan einen Hinweis. Das schützt vor gekaperten Veröffentlichungen.|Younger versions show a notice in the plan. This protects against hijacked releases.|Younger versions show a notice in the plan. This protects against hijacked releases.|Younger versions show a notice in the plan. This protects against hijacked releases.
+settings.store.packages.minPackageAgeDays.example|7|7|7|7
+settings.store.packages.npmEnabled.label|npm-Pakete erlauben|Allow npm packages|Autoriser les paquets npm|Permitir paquetes npm
+settings.store.packages.npmEnabled.hint|Node.js-Pakete über npm installieren.|Install Node.js packages via npm.|Install Node.js packages via npm.|Install Node.js packages via npm.
+settings.store.packages.npmEnabled.help|Aus: npm-Pakete sind gesperrt.|Off: npm packages are blocked.|Off: npm packages are blocked.|Off: npm packages are blocked.
+settings.store.packages.npmEnabled.example|an|an|an|an
+settings.hostingDefaults.defaultPhpEngine.option.apache-fpm|Apache mit FPM|Apache with FPM|Apache with FPM|Apache with FPM
+settings.hostingDefaults.defaultPhpEngine.option.frankenphp|FrankenPHP|FrankenPHP|FrankenPHP|FrankenPHP
+settings.hostingDefaults.defaultPhpEngine.option.php-fpm|PHP-FPM|PHP-FPM|PHP-FPM|PHP-FPM
+settings.mail.mailRole.hosting.defaultSpamLevel.option.balanced|Ausgewogen|Balanced|Balanced|Balanced
+settings.mail.mailRole.hosting.defaultSpamLevel.option.relaxed|Locker|Relaxed|Relaxed|Relaxed
+settings.mail.mailRole.hosting.defaultSpamLevel.option.strict|Streng|Strict|Strict|Strict
+settings.mail.mailRole.hosting.dmarcDefaultPolicy.option.none|Keine (nur beobachten)|None (monitor only)|None (monitor only)|None (monitor only)
+settings.mail.mailRole.hosting.dmarcDefaultPolicy.option.quarantine|Quarantäne|Quarantine|Quarantine|Quarantine
+settings.mail.mailRole.hosting.dmarcDefaultPolicy.option.reject|Ablehnen|Reject|Reject|Reject
+settings.mail.mailRole.hosting.engine.option.postfix-dovecot|Postfix mit Dovecot|Postfix with Dovecot|Postfix with Dovecot|Postfix with Dovecot
+settings.mail.mailRole.hosting.engine.option.stalwart|Stalwart|Stalwart|Stalwart|Stalwart
+settings.store.packages.blockSeverity.option.critical|Kritisch|Critical|Critical|Critical
+settings.store.packages.blockSeverity.option.info|Hinweis|Info|Info|Info
+settings.store.packages.blockSeverity.option.warning|Warnung|Warning|Warning|Warning

@@ -1,55 +1,56 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuth } from '@/composables/useAuth'
-import { useNavCounts } from '@/composables/useNavCounts'
+import { navLayout } from '@/nav'
+import { contextOfRoute } from '@/navContext'
+import { useObjectState } from '@/composables/useObjectContext'
+import GlobalNav from './GlobalNav.vue'
+import ContextNav from './ContextNav.vue'
+import NavLink from './NavLink.vue'
 
-/** Grouped navigation derived from capabilities. `collapsed` shows icons only (labels stay available to screen readers and as tooltips). */
-defineProps<{ collapsed?: boolean }>()
+/**
+ * Sidebar = f(route): global level (short main list + "Mehr") or, inside an object (`meta.context`), the object's own
+ * sections with "← Zurück zu <Eltern>" on top. Help and docs stay at the foot on both levels.
+ */
+defineProps<{ collapsed?: boolean; large?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
 const { t } = useI18n()
 const route = useRoute()
-const { navGroups } = useAuth()
-const { badges } = useNavCounts()
+const { capabilities, simple } = useAuth()
+const { object } = useObjectState()
 
-function active(to: string) {
-  return to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(`${to}/`)
-}
+const context = computed(() => contextOfRoute(route))
+// Switching animation keyed by the object (not by section): moving between sections of one object does not animate.
+const key = computed(() => (context.value ? `${context.value.type}:${context.value.id}` : 'global'))
+const footer = computed(() => navLayout(capabilities.value, simple.value).footer)
+const active = (to: string) => route.path === to || route.path.startsWith(`${to}/`)
+const announce = computed(() => (context.value ? t('nav.ctx.sections', { name: object.value?.name ?? '' }) : t('common.navigation')))
 </script>
 
 <template>
-  <nav :aria-label="t('common.navigation')" class="nav" :class="{ collapsed }">
-    <section v-for="g in navGroups" :key="g.id" class="group">
-      <h2 class="gt" :class="{ sr: collapsed }">{{ t(g.label) }}</h2>
-      <ul class="plain">
-        <li v-for="item in g.items" :key="item.id">
-          <RouterLink :to="item.to" class="item" :class="{ on: active(item.to) }" :aria-current="active(item.to) ? 'page' : undefined" :title="collapsed ? t(item.label) : undefined" @click="emit('navigate')">
-            <component :is="item.icon" :size="18" aria-hidden="true" class="ic" />
-            <span class="lb" :class="{ 'sr-only': collapsed }">{{ t(item.label) }}</span>
-            <span v-if="badges[item.id]" class="count" :class="{ dot: collapsed }">
-              <span aria-hidden="true">{{ collapsed ? '' : badges[item.id] > 99 ? '99+' : badges[item.id] }}</span>
-              <span class="sr-only">{{ t('nav.badge', { count: badges[item.id] }) }}</span>
-            </span>
-          </RouterLink>
-        </li>
-      </ul>
-    </section>
-  </nav>
+  <div class="sb">
+    <Transition name="ctx" mode="out-in">
+      <ContextNav v-if="context" :key="key" :object="context" :collapsed="collapsed" :large="large" @navigate="emit('navigate')" />
+      <GlobalNav v-else key="global" :collapsed="collapsed" @navigate="emit('navigate')" />
+    </Transition>
+    <p class="sr-only" role="status" aria-live="polite">{{ announce }}</p>
+    <ul v-if="footer.length" class="plain foot">
+      <li v-for="item in footer" :key="item.id">
+        <NavLink :to="item.to" :icon="item.icon" :label="t(item.label)" :active="active(item.to)" :collapsed="collapsed" @navigate="emit('navigate')" />
+      </li>
+    </ul>
+  </div>
 </template>
 
 <style scoped>
-.nav { display: grid; gap: var(--sp-4); padding: var(--sp-3) var(--sp-3) var(--sp-4); }
-.gt { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); font-weight: 650; padding: 0 var(--sp-3) var(--sp-1); margin: 0; }
-.gt.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-ul { display: grid; gap: 2px; }
-.item { position: relative; display: flex; align-items: center; gap: var(--sp-3); min-height: 2.5rem; padding: 0 var(--sp-3); border-radius: var(--radius); color: var(--text-2); text-decoration: none; font-weight: 500; transition: background var(--ease), color var(--ease); }
-.item:hover { background: var(--surface-2); color: var(--text); }
-.item.on { background: var(--accent-soft); color: var(--accent); }
-.item.on::before { content: ''; position: absolute; left: -0.75rem; top: 0.5rem; bottom: 0.5rem; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
-.ic { flex: none; }
-.lb { flex: 1; min-width: 0; line-height: 1.25; }
-.count { flex: none; min-width: 1.35rem; padding: 0 0.4rem; border-radius: 999px; background: var(--accent-fill); color: var(--on-accent); font-size: var(--fs-xs); font-weight: 700; text-align: center; line-height: 1.35rem; font-variant-numeric: tabular-nums; }
-.collapsed .item { justify-content: center; padding: 0; min-height: var(--touch); }
-.collapsed .count.dot { position: absolute; top: 0.55rem; right: 0.7rem; min-width: 0.6rem; width: 0.6rem; height: 0.6rem; padding: 0; line-height: 0; border: 2px solid var(--surface); box-sizing: content-box; }
-.collapsed .group + .group { border-top: 1px solid var(--border); padding-top: var(--sp-3); }
+.sb { display: flex; flex-direction: column; min-height: 100%; }
+.sb > :first-child { flex: 1; }
+.foot { display: grid; gap: 2px; padding: var(--sp-2) var(--sp-3) var(--sp-3); border-top: 1px solid var(--border); }
+@media (prefers-reduced-motion: no-preference) {
+  .ctx-enter-active, .ctx-leave-active { transition: opacity 0.14s ease, transform 0.14s ease; }
+  .ctx-enter-from { opacity: 0; transform: translateX(0.75rem); }
+  .ctx-leave-to { opacity: 0; transform: translateX(-0.75rem); }
+}
 </style>
