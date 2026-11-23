@@ -5,8 +5,9 @@ Dieses Repository ist die **Dokumentations- und Konzeptbasis** von OpenNexus OS 
 ## Verbindliche Quellen
 
 1. [docs/vision/gesamtkonzept.md](docs/vision/gesamtkonzept.md) — Navigationskarte zum Konzept
-2. Thematische Docs unter `docs/` — verbindliche Ausarbeitung
-3. ADRs unter `docs/decisions/` — verbindliche Architekturentscheidungen
+2. [docs/vision/festung-build-store.md](docs/vision/festung-build-store.md) — verbindliches Begleitdokument (Sicherheit in drei Schichten, schlanker Build, Erweiterungs-Store)
+3. Thematische Docs unter `docs/` — verbindliche Ausarbeitung
+4. ADRs unter `docs/decisions/` — verbindliche Architekturentscheidungen
 4. [contracts/](contracts/README.md) — verbindliche Schnittstellen zwischen den Komponenten
 5. [docs/decisions/open-decisions.md](docs/decisions/open-decisions.md) — nicht stillschweigend entscheiden
 
