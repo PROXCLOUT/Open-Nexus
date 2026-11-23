@@ -1,23 +1,26 @@
 // Package incus implements the backend on top of the Incus REST API (unix
-// socket) and the Caddy admin API.
+// socket), the Caddy admin API of the platform edge cell and, for the host
+// firewall, the hostexec allowlist.
 //
-// UNTESTED SKELETON: compile-only until Stufe 0 on a real host. Operations
-// that are not implemented yet return backend.error.
+// It has been written without access to a real Incus (the development
+// machine had no root); request shapes are covered by tests against a mock
+// of the Incus API. First contact with a real host is the acceptance test
+// (docs/betrieb/entwicklungs-host.md).
 package incus
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -26,35 +29,66 @@ import (
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/caddy"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
 const (
-	baseImage   = "opennexus-base" // local image alias used for new cells
-	keyIsol     = "user.opennexus.isolation"
-	keyLabelPre = "user.opennexus.snapshot."
-	keyCellName = "user.opennexus.label"
-	keyPurge    = "user.opennexus.purge_after"
-	keyEgress   = "user.opennexus.egress"
+	keyIsol        = "user.opennexus.isolation"
+	keyLabelPre    = "user.opennexus.snapshot."
+	keyCellName    = "user.opennexus.label"
+	keyPurge       = "user.opennexus.purge_after"
+	keyEgress      = "user.opennexus.egress"
+	keyIP          = "user.opennexus.ip"
+	keyRole        = "user.opennexus.role" // platform cells: edge | sshgw | mail
+	keySvcPre      = "user.opennexus.svc."
+	keyPlatVersion = "user.opennexus.platform_version"
+	keyPlatDigest  = "user.opennexus.platform_digest"
+
+	imageServer = "https://images.linuxcontainers.org"
+	imageAlias  = "debian/13"
 )
 
-// Backend talks to Incus and Caddy.
+var bridgeName = regexp.MustCompile(`^[a-z][a-z0-9]{0,14}$`)
+
+// Backend talks to Incus, the edge Caddy and (through hostexec) nftables.
 type Backend struct {
-	// Unsupported answers the fortress operations that are not written yet
-	// (clone, quarantine, baseline, ...): backend.error until Stufe 0.
+	// Unsupported answers the operations that are not written yet
+	// (clone, quarantine, baseline, databases, ...): backend.error.
 	backend.Unsupported
 
 	http  *http.Client
 	caddy *caddy.Client
 
-	// NodeDir holds the node identity (keys, join state); Mode is
-	// "standalone" or "worker". Both are set by main.
+	// NodeDir holds the node identity (keys, join state) and the image pin;
+	// Mode is "standalone" or "worker". Both are set by main.
 	NodeDir string
 	Mode    string
+
+	// Host configuration (defaults set by New, flags in main).
+	Pool           string       // storage pool of the cells (default "default")
+	Network        string       // cell bridge (default "nexusbr0")
+	Subnet         netip.Prefix // cell bridge subnet (default 10.77.0.0/24; .1 gateway)
+	CloudflaredDir string       // default /etc/cloudflared
+	MetricsURL     string       // cloudflared readiness endpoint, default http://127.0.0.1:20241
+	AdminSocket    string       // host end of the edge Caddy admin proxy
+	// ImageFingerprint, if set, is the expected fingerprint of images:debian/13
+	// (refuse anything else); empty: the first pull is pinned (TOFU).
+	ImageFingerprint string
+
+	Exec   hostexec.Runner
+	lookup func(context.Context, string) ([]netip.Addr, error)
+	// healthURL builds the URL for deploy health checks (tests override it).
+	healthURL func(ip string, port int, p string) string
+	// sleep is the pause between observation steps; wait/poll bound the wait
+	// for the first healthy answer (tests shorten all three).
+	sleep      func(time.Duration)
+	wait, poll time.Duration
 }
 
-// New connects to the Incus unix socket and the Caddy admin API.
+// New connects to the Incus unix socket and the Caddy admin API
+// (http://host:port or unix:/path).
 func New(socket, caddyURL string) *Backend {
 	return &Backend{
 		http: &http.Client{Transport: &http.Transport{
@@ -62,58 +96,20 @@ func New(socket, caddyURL string) *Backend {
 				return (&net.Dialer{}).DialContext(ctx, "unix", socket)
 			},
 		}},
-		caddy: caddy.New(caddyURL),
+		caddy:          caddy.New(caddyURL),
+		Pool:           "default",
+		Network:        "nexusbr0",
+		Subnet:         netip.MustParsePrefix("10.77.0.0/24"),
+		CloudflaredDir: "/etc/cloudflared",
+		MetricsURL:     "http://127.0.0.1:20241",
+		AdminSocket:    strings.TrimPrefix(caddyURL, "unix:"),
+		Exec:           hostexec.Exec{},
+		lookup:         defaultLookup,
+		healthURL:      func(ip string, port int, p string) string { return fmt.Sprintf("http://%s:%d%s", ip, port, p) },
+		sleep:          time.Sleep,
+		wait:           60 * time.Second,
+		poll:           time.Second,
 	}
-}
-
-type statusError struct {
-	status int
-	msg    string
-}
-
-func (e *statusError) Error() string { return e.msg }
-
-type envelope struct {
-	Type      string          `json:"type"`
-	Error     string          `json:"error"`
-	Metadata  json.RawMessage `json:"metadata"`
-	Operation string          `json:"operation"`
-}
-
-// do performs an Incus call and waits for async operations. out may be nil.
-func (b *Backend) do(ctx context.Context, method, p string, in, out any) error {
-	var body io.Reader
-	if in != nil {
-		data, err := json.Marshal(in)
-		if err != nil {
-			return err
-		}
-		body = bytes.NewReader(data)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, "http://incus"+p, body)
-	if err != nil {
-		return err
-	}
-	resp, err := b.http.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	var env envelope
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&env); err != nil {
-		return fmt.Errorf("incus %s %s: %w", method, p, err)
-	}
-	if resp.StatusCode >= 400 || env.Type == "error" {
-		return &statusError{resp.StatusCode, fmt.Sprintf("incus %s %s: %s", method, p, env.Error)}
-	}
-	if env.Type == "async" {
-		// wait for completion; the operation URL is /1.0/operations/<id>
-		return b.do(ctx, http.MethodGet, env.Operation+"/wait?timeout=120", nil, nil)
-	}
-	if out != nil {
-		return json.Unmarshal(env.Metadata, out)
-	}
-	return nil
 }
 
 // mapNotFound turns an Incus 404 into the given op error.
@@ -128,6 +124,22 @@ func notImplemented(what string) error {
 	return ops.Errorf(ops.CodeBackend, "%s not implemented in incus backend", what)
 }
 
+// Validate checks the host configuration (names end up in the firewall script).
+func (b *Backend) Validate() error {
+	if !bridgeName.MatchString(b.Network) {
+		return fmt.Errorf("invalid bridge name %q", b.Network)
+	}
+	if !b.Subnet.IsValid() || !b.Subnet.Addr().Is4() {
+		return fmt.Errorf("invalid subnet")
+	}
+	return nil
+}
+
+func mustJSON(v any) string {
+	data, _ := json.Marshal(v)
+	return string(data)
+}
+
 type instance struct {
 	Name            string                       `json:"name"`
 	Status          string                       `json:"status"`
@@ -137,10 +149,24 @@ type instance struct {
 	ExpandedDevices map[string]map[string]string `json:"expanded_devices"`
 }
 
+func (i instance) egress() ops.Egress {
+	e := ops.Egress{Mode: "default", Allow: []string{}}
+	if raw := i.Config[keyEgress]; raw != "" {
+		_ = json.Unmarshal([]byte(raw), &e)
+		if e.Mode != "strict" {
+			e.Mode = "default"
+		}
+		if e.Allow == nil {
+			e.Allow = []string{}
+		}
+	}
+	return e
+}
+
 func (i instance) cell() ops.Cell {
 	c := ops.Cell{
 		Name: i.Name, Label: i.Config[keyCellName], State: "stopped", Isolation: i.Config[keyIsol],
-		Egress: ops.Egress{Mode: "default", Allow: []string{}}, CreatedAt: i.CreatedAt.UTC().Format(time.RFC3339),
+		Egress: i.egress(), CreatedAt: i.CreatedAt.UTC().Format(time.RFC3339),
 	}
 	if i.Status == "Running" {
 		c.State = "running"
@@ -158,8 +184,18 @@ func (i instance) cell() ops.Cell {
 
 func (b *Backend) instance(ctx context.Context, name string) (instance, error) {
 	var in instance
-	err := b.do(ctx, http.MethodGet, "/1.0/instances/"+url.PathEscape(name), nil, &in)
+	err := b.do(ctx, http.MethodGet, "/1.0/instances/"+url.PathEscape(name)+"?recursion=1", nil, &in)
 	return in, mapNotFound(err, ops.CodeCellNotFound, fmt.Sprintf("cell '%s' not found", name))
+}
+
+func (b *Backend) instances(ctx context.Context) ([]instance, error) {
+	var all []instance
+	err := b.do(ctx, http.MethodGet, "/1.0/instances?recursion=2", nil, &all)
+	return all, err
+}
+
+func (b *Backend) patchConfig(ctx context.Context, name string, cfg map[string]string) error {
+	return b.do(ctx, http.MethodPatch, "/1.0/instances/"+url.PathEscape(name), map[string]any{"config": cfg}, nil)
 }
 
 // HostInfo reports host data from /proc.
@@ -193,12 +229,78 @@ func (b *Backend) HostHealth(ctx context.Context, _ ops.NoArgs) (ops.HostHealth,
 		h.Checks = append(h.Checks, c)
 	}
 	add("incus", b.do(ctx, http.MethodGet, "/1.0", nil, nil))
-	_, err := b.caddy.List(ctx)
-	add("caddy", err)
+	if in, err := b.instance(ctx, "p-edge"); err == nil && in.Status == "Running" {
+		_, err := b.caddy.List(ctx, "pending")
+		add("edge-caddy", err)
+	} else {
+		h.Checks = append(h.Checks, ops.Check{Name: "edge-caddy", OK: true, Detail: "edge cell not created yet"})
+	}
 	return h, nil
 }
 
-// CellCreate creates and starts an instance from the base image.
+// instanceSpec describes one new instance (project cell or platform cell).
+type instanceSpec struct {
+	Name, Label, Isolation, Role string
+	IP                           string
+	Limits                       ops.Limits
+	VM                           bool
+	AdminProxy                   bool // edge: Caddy admin API on a host unix socket
+	Extra                        map[string]string
+}
+
+func (b *Backend) createInstance(ctx context.Context, sp instanceSpec) error {
+	fp, err := b.baseImage(ctx, sp.VM)
+	if err != nil {
+		return err
+	}
+	typ := "container"
+	if sp.VM {
+		typ = "virtual-machine"
+	}
+	nic := map[string]string{"type": "nic", "network": b.Network, "name": "eth0", "ipv4.address": sp.IP}
+	cfg := map[string]string{
+		"limits.cpu":    strconv.Itoa(sp.Limits.CPU),
+		"limits.memory": fmt.Sprintf("%dMiB", sp.Limits.MemoryMB),
+		// every container gets its own uid/gid range on the host (a break-out
+		// in one cell does not carry uid rights into another)
+		"security.idmap.isolated": "true",
+		"boot.autostart":          "true",
+		keyIP:                     sp.IP,
+		keyCellName:               sp.Label,
+	}
+	for k, v := range sp.Extra {
+		cfg[k] = v
+	}
+	if sp.Role != "" {
+		cfg[keyRole] = sp.Role
+	} else {
+		cfg[keyIsol] = sp.Isolation
+		// bridge port isolation: project cells cannot talk to each other,
+		// only to non-isolated ports (the edge cell, the gateway)
+		nic["security.port_isolation"] = "true"
+	}
+	devices := map[string]any{
+		"root": map[string]string{"type": "disk", "path": "/", "pool": b.Pool, "size": fmt.Sprintf("%dGiB", sp.Limits.DiskGB)},
+		"eth0": nic,
+	}
+	if sp.AdminProxy {
+		devices["admin"] = map[string]string{
+			"type": "proxy", "bind": "host", "listen": "unix:" + b.AdminSocket, "connect": "tcp:127.0.0.1:2019",
+			"mode": "0600", "uid": "0", "gid": "0",
+		}
+	}
+	body := map[string]any{
+		"name": sp.Name, "type": typ, "start": false,
+		"source":  map[string]any{"type": "image", "fingerprint": fp},
+		"config":  cfg,
+		"devices": devices,
+	}
+	return b.do(ctx, http.MethodPost, "/1.0/instances", body, nil)
+}
+
+// CellCreate creates and starts a project cell: a Debian 13 system container
+// (hardened/dedicated: virtual machine) from the pinned image, with limits,
+// a static address on the cell bridge and port isolation.
 func (b *Backend) CellCreate(ctx context.Context, a ops.CellCreateArgs) (ops.Cell, error) {
 	_, err := b.instance(ctx, a.Name)
 	if err == nil {
@@ -207,28 +309,51 @@ func (b *Backend) CellCreate(ctx context.Context, a ops.CellCreateArgs) (ops.Cel
 	if oe, ok := err.(*ops.Error); !ok || oe.Code != ops.CodeCellNotFound {
 		return ops.Cell{}, err // not "does not exist": do not create blindly
 	}
-	typ := "container"
-	if a.Isolation != "standard" {
-		typ = "virtual-machine"
+	ip, err := b.allocIP(ctx)
+	if err != nil {
+		return ops.Cell{}, err
 	}
-	body := map[string]any{
-		"name":   a.Name,
-		"type":   typ,
-		"source": map[string]any{"type": "image", "alias": baseImage},
-		"config": map[string]string{
-			"limits.cpu":    strconv.Itoa(a.Limits.CPU),
-			"limits.memory": fmt.Sprintf("%dMiB", a.Limits.MemoryMB),
-			keyIsol:         a.Isolation,
-			keyCellName:     a.Label,
-		},
-		"devices": map[string]any{"root": map[string]string{
-			"type": "disk", "path": "/", "pool": "default", "size": fmt.Sprintf("%dGiB", a.Limits.DiskGB),
-		}},
-	}
-	if err := b.do(ctx, http.MethodPost, "/1.0/instances", body, nil); err != nil {
+	if err := b.createInstance(ctx, instanceSpec{
+		Name: a.Name, Label: a.Label, Isolation: a.Isolation, IP: ip, Limits: a.Limits, VM: a.Isolation != "standard",
+	}); err != nil {
 		return ops.Cell{}, err
 	}
 	return b.CellStart(ctx, ops.CellRef{Name: a.Name})
+}
+
+// allocIP picks the lowest free host address from .10 on (.2-.9 are reserved
+// for platform cells). Operations are serialised by the api layer.
+func (b *Backend) allocIP(ctx context.Context) (string, error) {
+	all, err := b.instances(ctx)
+	if err != nil {
+		return "", err
+	}
+	used := map[string]bool{}
+	for _, in := range all {
+		used[in.Config[keyIP]] = true
+	}
+	base := b.Subnet.Masked().Addr()
+	ip := base
+	for i := 0; i < 10; i++ {
+		ip = ip.Next()
+	}
+	for b.Subnet.Contains(ip) && ip.Next().IsValid() && b.Subnet.Contains(ip.Next()) { // never the broadcast address
+		if !used[ip.String()] {
+			return ip.String(), nil
+		}
+		ip = ip.Next()
+	}
+	return "", ops.Errorf(ops.CodeBackend, "no free address in %s", b.Subnet)
+}
+
+// platformIP is the fixed address of a platform cell.
+func (b *Backend) platformIP(role string) string {
+	off := map[string]int{"edge": 2, "dns": 3, "mail": 4, "ssh": 5}[role]
+	ip := b.Subnet.Masked().Addr()
+	for i := 0; i < off; i++ {
+		ip = ip.Next()
+	}
+	return ip.String()
 }
 
 // PurgeGrace is the time between cell.delete and the earliest cell.purge.
@@ -253,20 +378,29 @@ func (b *Backend) CellDelete(ctx context.Context, a ops.CellRef) (ops.CellDelete
 }
 
 func (b *Backend) action(ctx context.Context, name, action string) (ops.Cell, error) {
-	if _, err := b.instance(ctx, name); err != nil {
-		return ops.Cell{}, err
-	}
-	err := b.do(ctx, http.MethodPut, "/1.0/instances/"+url.PathEscape(name)+"/state",
-		map[string]any{"action": action, "timeout": 60}, nil)
+	in, err := b.instance(ctx, name)
 	if err != nil {
 		return ops.Cell{}, err
 	}
-	in, err := b.instance(ctx, name)
+	if in.Config[keyPurge] != "" && action == "start" {
+		return ops.Cell{}, ops.Errorf(ops.CodeCellPendingDeletion, "cell '%s' is pending deletion", name)
+	}
+	if action == "start" && in.Config[keyIP] != "" {
+		// the firewall rules exist before the cell can send a single packet
+		if err := b.applyNft(ctx); err != nil {
+			return ops.Cell{}, err
+		}
+	}
+	err = b.do(ctx, http.MethodPut, "/1.0/instances/"+url.PathEscape(name)+"/state",
+		map[string]any{"action": action, "timeout": 60, "force": action == "stop"}, nil)
+	if err != nil {
+		return ops.Cell{}, err
+	}
+	in, err = b.instance(ctx, name)
 	return in.cell(), err
 }
 
-// CellStart starts an instance (refused while quarantined or pending deletion
-// is still to be implemented here, see the fake backend for the behaviour).
+// CellStart starts an instance.
 func (b *Backend) CellStart(ctx context.Context, a ops.CellRef) (ops.Cell, error) {
 	return b.action(ctx, a.Name, "start")
 }
@@ -274,6 +408,28 @@ func (b *Backend) CellStart(ctx context.Context, a ops.CellRef) (ops.Cell, error
 // CellStop stops an instance.
 func (b *Backend) CellStop(ctx context.Context, a ops.CellRef) (ops.Cell, error) {
 	return b.action(ctx, a.Name, "stop")
+}
+
+// CellUpdateLimits changes limits; for containers Incus applies them live.
+func (b *Backend) CellUpdateLimits(ctx context.Context, a ops.CellUpdateLimitsArgs) (ops.CellLimitsResult, error) {
+	in, err := b.instance(ctx, a.Name)
+	if err != nil {
+		return ops.CellLimitsResult{}, err
+	}
+	root := map[string]string{}
+	for k, v := range in.ExpandedDevices["root"] {
+		root[k] = v
+	}
+	root["size"] = fmt.Sprintf("%dGiB", a.Limits.DiskGB)
+	err = b.do(ctx, http.MethodPatch, "/1.0/instances/"+url.PathEscape(a.Name), map[string]any{
+		"config":  map[string]string{"limits.cpu": strconv.Itoa(a.Limits.CPU), "limits.memory": fmt.Sprintf("%dMiB", a.Limits.MemoryMB)},
+		"devices": map[string]any{"root": root},
+	}, nil)
+	if err != nil {
+		return ops.CellLimitsResult{}, err
+	}
+	in, err = b.instance(ctx, a.Name)
+	return ops.CellLimitsResult{Cell: in.cell(), Restarted: false}, err
 }
 
 // CellList lists instances that carry the nexusd isolation marker.
@@ -290,25 +446,6 @@ func (b *Backend) CellList(ctx context.Context, _ ops.NoArgs) (ops.CellList, err
 	}
 	sort.Slice(out.Cells, func(i, j int) bool { return out.Cells[i].Name < out.Cells[j].Name })
 	return out, nil
-}
-
-// RouteSet delegates to Caddy after checking the cell exists.
-func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, error) {
-	if _, err := b.instance(ctx, a.Cell); err != nil {
-		return ops.Route{}, err
-	}
-	return b.caddy.Set(ctx, a)
-}
-
-// RouteDelete delegates to Caddy.
-func (b *Backend) RouteDelete(ctx context.Context, a ops.RouteDeleteArgs) (ops.Empty, error) {
-	return ops.Empty{}, b.caddy.Delete(ctx, a.Host)
-}
-
-// RouteList delegates to Caddy.
-func (b *Backend) RouteList(ctx context.Context, _ ops.NoArgs) (ops.RouteList, error) {
-	r, err := b.caddy.List(ctx)
-	return ops.RouteList{Routes: r}, err
 }
 
 // SnapshotCreate creates an Incus snapshot; the label is kept in instance
@@ -400,42 +537,7 @@ func (b *Backend) checkSnapshot(ctx context.Context, a ops.SnapshotRef) error {
 	return ops.Errorf(ops.CodeSnapshotNotFound, "snapshot '%s' not found in cell '%s'", a.ID, a.Cell)
 }
 
-// Everything below is not implemented yet (UNTESTED SKELETON).
-
-// WorkloadDeploy is not implemented yet.
-func (b *Backend) WorkloadDeploy(context.Context, ops.DeployArgs) (ops.DeployResult, error) {
-	return ops.DeployResult{}, notImplemented("workload.deploy")
-}
-
-// WorkloadLogs is not implemented yet.
-func (b *Backend) WorkloadLogs(context.Context, ops.LogsArgs) (ops.LogsResult, error) {
-	return ops.LogsResult{}, notImplemented("workload.logs")
-}
-
-// WorkloadStart is not implemented yet.
-func (b *Backend) WorkloadStart(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error) {
-	return ops.WorkloadStatus{}, notImplemented("workload.start")
-}
-
-// WorkloadStop is not implemented yet.
-func (b *Backend) WorkloadStop(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error) {
-	return ops.WorkloadStatus{}, notImplemented("workload.stop")
-}
-
-// WorkloadRestart is not implemented yet.
-func (b *Backend) WorkloadRestart(context.Context, ops.RestartArgs) (ops.WorkloadStatus, error) {
-	return ops.WorkloadStatus{}, notImplemented("workload.restart")
-}
-
-// WorkloadStatus is not implemented yet.
-func (b *Backend) WorkloadStatus(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error) {
-	return ops.WorkloadStatus{}, notImplemented("workload.status")
-}
-
-// WorkloadDelete is not implemented yet.
-func (b *Backend) WorkloadDelete(context.Context, ops.WorkloadDeleteArgs) (ops.Empty, error) {
-	return ops.Empty{}, notImplemented("workload.delete")
-}
+// Not implemented in this backend (see docs): databases, export/import.
 
 // DatabaseCreate is not implemented yet.
 func (b *Backend) DatabaseCreate(context.Context, ops.DatabaseCreateArgs) (ops.DatabaseCreateResult, error) {
@@ -500,7 +602,10 @@ func (b *Backend) CellPurge(ctx context.Context, a ops.CellRef) (ops.Empty, erro
 	if t, err := time.Parse(time.RFC3339, after); err != nil || time.Now().Before(t) {
 		return ops.Empty{}, ops.Errorf(ops.CodeGracePeriodActive, "purge allowed after %s", after)
 	}
-	return ops.Empty{}, b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(a.Name), nil, nil)
+	if err := b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(a.Name), nil, nil); err != nil {
+		return ops.Empty{}, err
+	}
+	return ops.Empty{}, b.applyNft(ctx) // the address leaves the firewall table
 }
 
 // CellUndelete clears the deletion mark (UNTESTED).

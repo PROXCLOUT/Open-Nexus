@@ -1,0 +1,105 @@
+#!/usr/bin/env bash
+# OpenNexus OS - Entwicklungs-Host zurueckbauen (Gegenstueck zu host-setup.sh).
+#
+#   sudo bash scripts/host-uninstall.sh --dry-run
+#   sudo bash scripts/host-uninstall.sh [--purge-data --yes] [--remove-packages]
+#
+# Standard: Dienste, Konfiguration, Firewall-Tabellen, sudoers-Eintrag, Hilfsprogramm und
+# die Gruppe opennexus werden entfernt. Zellen, Speicherpool, Bruecke und Pakete BLEIBEN,
+# solange du es nicht ausdruecklich verlangst:
+#   --purge-data       loescht ALLE Zellen (inkl. p-*), die Bruecke, den Incus-Pool und
+#                      /var/lib/opennexus (auch pool.img). Nicht rueckgaengig. Braucht --yes.
+#   --remove-packages  entfernt incus, cloudflared und die Cloudflare-Paketquelle samt Schluessel
+#                      (nftables, btrfs-progs, curl, gnupg bleiben - sie sind allgemein nuetzlich).
+set -euo pipefail
+
+DRY_RUN=0
+PURGE=0
+YES=0
+RMPKG=0
+POOL_NAME="default"
+BRIDGE="nexusbr0"
+
+for a in "$@"; do
+  case "$a" in
+    --dry-run) DRY_RUN=1 ;;
+    --purge-data) PURGE=1 ;;
+    --yes) YES=1 ;;
+    --remove-packages) RMPKG=1 ;;
+    --pool-name=*) POOL_NAME="${a#*=}" ;;
+    --bridge=*) BRIDGE="${a#*=}" ;;
+    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unbekannte Option: $a" >&2; exit 2 ;;
+  esac
+done
+
+step() { printf '\n==> %s\n' "$*"; }
+note() { printf '    %s\n' "$*"; }
+die()  { printf 'FEHLER: %s\n' "$*" >&2; exit 1; }
+run()  { printf '    + %s\n' "$*"; [ "$DRY_RUN" = 1 ] || "$@"; }
+# try: wie run, aber ein Fehlschlag (z. B. "gibt es nicht mehr") bricht nicht ab
+try()  { printf '    + %s\n' "$*"; [ "$DRY_RUN" = 1 ] || "$@" || note "(ignoriert: Rueckgabewert $?)"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+[ "$(id -u)" = 0 ] || die "als root ausfuehren: sudo bash $0 ..."
+[ "$PURGE" = 0 ] || [ "$YES" = 1 ] || [ "$DRY_RUN" = 1 ] || die "--purge-data loescht alle Zellen und Daten unwiderruflich: zusaetzlich --yes angeben"
+[ "$DRY_RUN" = 1 ] && note "TROCKENLAUF: es wird nichts veraendert."
+
+step "Dienste anhalten und entfernen"
+for u in nexusd cloudflared opennexus-host-firewall; do
+  if systemctl list-unit-files "$u.service" 2>/dev/null | grep -q "$u.service"; then
+    try systemctl disable --now "$u.service"
+  fi
+  run rm -f "/etc/systemd/system/$u.service"
+done
+run systemctl daemon-reload
+
+step "Firewall-Tabellen entfernen"
+if have nft; then
+  try nft delete table inet opennexus_host
+  try nft delete table inet opennexus
+fi
+
+step "Dev-Komfort entfernen (falls installiert)"
+run rm -f /etc/sudoers.d/opennexus-dev-redeploy /usr/local/sbin/opennexus-dev-redeploy
+
+step "nexusd und Konfiguration entfernen"
+run rm -rf /usr/local/libexec/opennexus /etc/opennexus
+note "Zustand von nexusd (Ereignisprotokoll, Image-Pin) liegt in /var/lib/opennexus/nexusd - bleibt ohne --purge-data."
+run rm -f /etc/cloudflared/token
+
+if [ "$PURGE" = 1 ]; then
+  step "ALLE Zellen, Bruecke, Pool und Daten loeschen (--purge-data)"
+  if have incus; then
+    for n in $(incus list --format csv -c n 2>/dev/null | grep -E '^(c|p|b)-' || true); do
+      try incus delete --force "$n"
+    done
+    try incus network delete "$BRIDGE"
+    try incus storage delete "$POOL_NAME"
+  fi
+  if grep -qs ' /var/lib/opennexus/pool ' /etc/fstab; then
+    mountpoint -q /var/lib/opennexus/pool && try umount /var/lib/opennexus/pool
+    if [ "$DRY_RUN" = 1 ]; then note "wuerde den fstab-Eintrag fuer /var/lib/opennexus/pool entfernen"; else sed -i '\# /var/lib/opennexus/pool #d' /etc/fstab; fi
+    run systemctl daemon-reload
+  fi
+  run rm -rf /var/lib/opennexus
+else
+  note "Zellen, Pool, Bruecke und /var/lib/opennexus bleiben erhalten (--purge-data loescht sie)."
+fi
+
+step "Gruppe opennexus entfernen"
+if getent group opennexus >/dev/null; then try groupdel opennexus; else note "Gruppe existiert nicht"; fi
+if getent passwd cloudflared >/dev/null && [ "$RMPKG" = 1 ]; then try userdel cloudflared; fi
+
+if [ "$RMPKG" = 1 ]; then
+  step "Pakete und Paketquelle entfernen (--remove-packages)"
+  export DEBIAN_FRONTEND=noninteractive
+  try apt-get purge -y -q incus cloudflared
+  run rm -f /etc/apt/sources.list.d/cloudflared.list /usr/share/keyrings/cloudflare-main.gpg
+  try apt-get autoremove -y -q
+  run rm -rf /etc/cloudflared
+fi
+
+step "Fertig"
+[ "$DRY_RUN" = 1 ] && echo "    (Trockenlauf: nichts wurde veraendert.)"
+exit 0

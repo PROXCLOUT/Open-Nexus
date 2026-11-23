@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"role\":\"edge\",\"version\":\"1.0.0\",\"image\":{\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"limits\":null}")
