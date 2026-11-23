@@ -94,3 +94,7 @@ In Konzept und ADRs:
 ## Komponenten-READMEs
 
 Siehe [`../components/`](../components/) — je ein README für OS-Image, nexusd, Control Plane, UI und Connectoren.
+
+## Handbuch (Kunden, Betreiber, Entwickler)
+
+Benutzer- und Betriebsdokumentation in einfacher Sprache, mit Stand-Kennzeichnung pro Funktion: [Handbuch](handbuch/README.md). Einstieg für Kunden: [Erste Schritte](handbuch/kunden/erste-schritte.md), für Betreiber: [Installation und Ersteinrichtung](handbuch/admin/installation-und-ersteinrichtung.md), Begriffe: [Glossar](handbuch/glossar.md).

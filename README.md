@@ -124,3 +124,7 @@ Plesk (Hosting-Breite) · Coolify (Developer-Workflow) · Proxmox VE (Distributi
 ## Lizenz
 
 Geplant: **AGPL-3.0**. Marke und Name vor Festlegung prüfen — siehe [docs/governance/license-and-editions.md](docs/governance/license-and-editions.md).
+
+## Handbuch
+
+Für Kunden, Betreiber, Entwickler und technische Admins: [Handbuch OpenNexus OS](docs/handbuch/README.md). Es beschreibt den Stand jeder Funktion ehrlich und verweist auf die Verträge. Begriffe erklärt das [Glossar](docs/handbuch/glossar.md).
