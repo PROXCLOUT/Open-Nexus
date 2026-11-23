@@ -31,3 +31,5 @@ Das verbindliche Begleitdokument [Festung, schlanker Build und Erweiterungs-Stor
 - Vertrag und Code bekommen `/subscriptions/{id}/projects` und `/projects/{id}`. Services, Domains und Sicherungen hängen am Projekt (und an der Umgebung).
 - Die Navigation bekommt den Bereich „Sicherheit“ (Sicherheitszentrale, Befunde, Sitzungen).
 - Infrastruktur-Teile des Begleitdokuments (Image, dm-verity, nftables-Regeln am Host, sysext, TUF, bitgleicher Bau) gehören zu Stufe 0/1 auf echter Hardware. Die Software-Seite (nexusd-Operationen, Policies, Tests) wird jetzt vorbereitet.
+
+Präzisierung und weitere Entscheidungen (Umgebung = Zelle, Store, Support-Zugriff): [ADR-0011](adr-0011-environments-security-contracts.md).

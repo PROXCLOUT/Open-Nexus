@@ -4,18 +4,24 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 
 | Datei | Zwischen | Inhalt |
 |---|---|---|
-| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Services, Domains, Server, Automatisierungen, KI, KI-Gateway) — einzige Quelle; UI-Typen werden daraus generiert |
-| [nexusd-ops.md](nexusd-ops.md) | Control Plane ↔ nexusd (je Node) | Signierte, typisierte Host-Operationen; Node verbinden; Zellen-Umzug |
+| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway) — einzige Quelle; UI-Typen werden daraus generiert |
+| [nexusd-ops.md](nexusd-ops.md) | Control Plane ↔ nexusd (je Node) | Signierte, typisierte Host-Operationen mit Akteur und zweiter Signatur; Quarantäne, Ausgangssperre, Compose-Prüfung, Ereignisstrom; Node verbinden; Zellen-Umzug |
 | [update-feed.md](update-feed.md) | Update-Server ↔ Control Plane | Signierter Update-Feed, Kanäle, Benachrichtigung |
 | [events.md](events.md) | Control Plane intern, Webhooks, Automatisierungen | Ereigniskatalog: eine Liste für Benachrichtigungen, Webhooks und Automatisierungs-Auslöser |
 | [webhooks.md](webhooks.md) | Control Plane ↔ Kunden-Systeme | Zustellung: E-Mail, ausgehende Webhooks (CloudEvents, Signatur), Ruhezeiten; eingehende Webhooks (HMAC) |
 | [i18n.md](i18n.md) | alle | Mehrsprachigkeit: Schlüssel statt Text |
+| [security-rules.md](security-rules.md) | Control Plane, nexusd, UI | Die 31 festen Sicherheitsregeln (Schichten, Modi, Ausnahmen) |
+| [audit-events.md](audit-events.md) | Control Plane, nexusd | Versioniertes Ereignisformat, Prüfsummen-Kette, Schwärzen („nie protokolliert“), Kopie außerhalb |
+| [error-states.md](error-states.md) | Control Plane, UI | Fehlerzustände: Ursache, Beleg, nächster Schritt (`diagnosis`) |
 
 ## Konventionen der API
 
 - Basis `/api/v1`; das KI-Gateway für Kunden liegt bei `/ai/v1` (außerhalb, Bearer = KI-Schlüssel).
 - Alle Sammlungen: `page`, `perPage` (≤ 100), `q`, `sort` und Antwort `{items, total, page, perPage}`.
-- Zerstörende Aktionen: „Planen, dann bestätigen“ (`confirm`); Fehler: problem+json mit stabilem `code`.
+- Zerstörende Aktionen: „Planen, dann bestätigen“ (`confirm`); Fehler: problem+json mit stabilem `code`. Ausnahme (sofort wirksam, ohne Plan, weil sie nur Zugriff beenden und nichts zerstören): Sitzung beenden, andere Sitzungen beenden, API-Token widerrufen, Support-Freigabe widerrufen, Join-Token widerrufen; ebenso Löschen unbenutzter Pläne und Modellregistrierungen (nur bei 0 Verweisen). Projekte und Umgebungen werden zuerst nur markiert (`pending_deletion`).
+- Sicherheits-Erweiterungen je Operation: `x-reauth` (Header `X-Nexus-Reauth`), `x-content` (Support-Freigabe für Betreiber), `x-approval` (zweite Signatur, von nexusd geprüft); siehe [control-plane.md](../docs/architecture/control-plane.md).
+- Kennungen statt Namen: nexusd adressiert Zellen und Services nur über `c-<ulid>` bzw. `s-<ulid>`.
+- `AuditEvent` und WebAuthn-JSON behalten ihre vorgegebenen Schlüsselschreibweisen (snake_case bzw. W3C); alle anderen API-Objekte sind camelCase.
 - Jede Operation hat `x-capability` (nötige Fähigkeit); Zuordnung Rolle → Fähigkeit: [control-plane.md](../docs/architecture/control-plane.md).
 - Linting: `npx -y @redocly/cli@1 lint contracts/openapi.yaml` (nur Stilwarnungen erlaubt).
 

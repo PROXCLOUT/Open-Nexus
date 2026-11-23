@@ -1,0 +1,59 @@
+# Vertrag: Audit und Ereignisformat
+
+Quelle: [Begleitdokument](../docs/vision/festung-build-store.md) 3.1 und 3.2. Ein Ereignisformat für alle Schichten; Control Plane und nexusd schreiben es, die API liefert es (`/system/audit`, `/subscriptions/{id}/audit`). Kunden-Benachrichtigungen ([events.md](events.md)) sind etwas anderes: sie werden **aus** Audit-Ereignissen abgeleitet, ersetzen sie aber nicht.
+
+## Schema (Version 1)
+
+Schlüssel sind `snake_case`, weil die kanonische Form gehasht wird und an allen Orten (Control Plane, nexusd, Kopie außerhalb) byte-gleich sein muss. Schema: `AuditEvent` in [openapi.yaml](openapi.yaml).
+
+| Feld | Bedeutung |
+|---|---|
+| `schema_version` | `1`. Neue Pflichtfelder erhöhen die Version; alte Ereignisse bleiben lesbar |
+| `event_id` | `evt_<ulid>` (nexusd lokal: `nev_<ulid>`) |
+| `seq` | Fortlaufend, lückenlos je Kette |
+| `prev_hash` / `hash` | `hash = "sha256:" + hex(SHA-256(prev_hash + "\n" + kanonisches JSON ohne hash))`; kanonisch = Schlüssel sortiert, UTF-8, keine Leerzeichen. Das erste Ereignis hat `prev_hash: "sha256:" + 64 Nullen` |
+| `timestamp` | RFC 3339, UTC |
+| `layer` | `server` · `subscription` · `project` |
+| `severity` | `info` · `warning` · `critical` |
+| `category` | `authentication`, `access_control`, `configuration`, `resource`, `deployment`, `secret`, `backup`, `extension`, `ai`, `support`, `data_export`, `security`, `network`, `system`, `audit` |
+| `action` | Punktnotation, Substantiv zuerst: `project.member.role_changed`, `session.revoked`, `nexusd.cell.create` |
+| `result` | `success` · `failure` · `denied` |
+| `actor` | `{type, id, on_behalf_of}`; `type`: `user`, `automation`, `agent` (KI), `extension`, `support`, `system`. Handelt eine Automatisierung oder der Assistent für eine Person, steht diese in `on_behalf_of`; Support (Betreiber auf Kundeninhalten) trägt `on_behalf_of` = Kunden-Benutzer, der die Freigabe erteilte, bzw. die Freigabe-ID in `metadata.grant_id` |
+| `source` | `{ip, session_id, token_id}` |
+| `node_id`, `customer_id`, `subscription_id`, `project_id`, `environment` (`production`/`staging`/`preview`), `environment_id` | Bereich; `customer_id` entspricht `organization_id` des Begleitdokuments |
+| `resource` | `{type, id}` |
+| `request_id` | `req_<ulid>`, gleiche ID in Job, nexusd-`requestId` und Ereignissen |
+| `policy_id` | Regel-ID aus [security-rules.md](security-rules.md), falls eine Regel entschieden hat |
+| `metadata` | Nur Metadaten (Vorher/Nachher-Rollen, Mengen, Kennungen); nie Inhalte |
+
+## Was protokolliert wird
+
+Anmeldung und Rechteentscheidung (auch `denied`) · privilegierte Vorgänge · Änderungen an Regeln, Ausnahmen, Ausgangssperre, Rechten, Konfiguration · Anlegen und Löschen von Ressourcen (Markieren und Endgültig getrennt) · Deployments und Builds (mit Herkunft) · Lebenszyklus von Secrets und Tokens (nur Metadaten) · Sicherung, Download und Wiederherstellung · Installation, Update, Abschaltung, Entfernen von Erweiterungen · KI-Aktionen und Datenfreigaben · **Support-Freigabe und jede Nutzung** (`support_access.granted|used|revoked|expired`) · Notzugriff · Export und Löschung von Daten · Befunde und deren Behebung · Quarantäne, Beweiszugriff, Freigabe · Sitzungen, MFA, Passkeys, erneute Bestätigung · zweite Signaturen (`approval.verified|denied`) · Änderungen am Audit selbst (Export-Ziel, Prüfpunkte).
+
+## Schwärzen an der Quelle („nie protokolliert“)
+
+Die Schwärzung geschieht **beim Erzeugen** des Ereignisses, nicht erst bei der Anzeige. Niemals in `metadata`, Meldungen, Fehlertexten, Logs:
+
+- Passwörter, Wiederherstellungscodes, TOTP-Geheimnisse, vollständige Tokens und KI-Schlüssel (nur Präfix und ID), Webhook-Secrets, private Schlüssel;
+- Werte von Secrets und Umgebungsvariablen (nur Schlüsselname und `secret: bool`), Datenbankpasswörter, `.env`-Inhalte;
+- Sitzungs-Cookies, `Authorization`, `X-Nexus-Reauth`, `X-Nexus-Signature`, WebAuthn-Antworten (nur `credentialId`);
+- Kartendaten;
+- personenbezogene Inhalte ohne festgelegten Zweck (Mail-Inhalte, Dateiinhalte, Logzeilen, KI-Fragen und -Antworten; bei KI nur Modell, Token-Zahlen, Zweck).
+
+Technik: ein einziger Erzeuger `AuditEvent::create()` mit fester Liste erlaubter `metadata`-Schlüssel je `action` (Schema je Aktion); unbekannte Schlüssel werden verworfen. **Test im Build:** schleust eindeutige Test-Secrets (Passwort, Token, Env-Wert, Cookie) durch alle API-Wege und nexusd-Operationen und sucht sie in Audit, Anwendungsprotokoll, nexusd-Protokoll und Jobergebnissen; jeder Fund bricht den Build.
+
+## Manipulationssicherheit
+
+- Nur anfügen; eine einzige schreibende Identität (Audit-Dienst), Lesen und Verwalten getrennt (`system.read` bzw. `audit.manage`).
+- Fortlaufende `seq` und `prev_hash`-Kette; Lücken oder Brüche lösen `audit.chain_broken` aus (`GET /system/audit/verify`, Regel `audit.chain_intact`).
+- **Prüfpunkte:** regelmäßig (Standard stündlich) ein Ed25519-signierter Prüfpunkt `{seq, hash, at, keyId}` (`/system/audit/checkpoints`), zusätzlich an den Exportort geschrieben. Der Signaturschlüssel liegt nicht in der Anwendung (Schlüsselverwaltung: Stufe 1).
+- **Kopie außerhalb** (`/system/audit/export`): S3 mit Object Lock, SFTP oder https-Empfänger; Löschschutz wird geprüft (`POST …/export/test`), Zugangsdaten sind write-only und erlauben nur Schreiben. Ohne Kopie ist `audit.offsite_copy` nicht grün. Eine Kette allein beweist nichts, wenn der Angreifer Anwendung und Speicher kontrolliert: erst die Kopie mit eigenen Zugangsdaten macht Manipulation erkennbar.
+- nexusd führt eine eigene Kette ([nexusd-ops.md](nexusd-ops.md), „Ereignisstrom“); die Control Plane übernimmt sie unverändert.
+
+## Aufbewahrung
+
+Getrennt nach Audit, Systemprotokoll, Anwendungsprotokoll, Deployment-Protokoll, Metriken. Audit: Standard 12 Monate, `professional` 24 Monate, `enterprise` nach Vereinbarung; Anmeldeverlauf und IP-Adressen sind personenbezogen, Fristen vor dem Start rechtlich festlegen (offen, Begleitdokument Kapitel 11).
+
+## Kundensicht (`GET /subscriptions/{id}/audit`)
+
+Kunden sehen nur Ereignisse mit eigener `subscription_id`. Abweichungen gegenüber der Betreibersicht: `node_id` fehlt; `source.ip` und `session_id` nur bei Ereignissen eigener Benutzer; Ereignisse von `actor.type: support` und `system` erscheinen mit `actor.id` = Rollenbezeichnung (`support`, `system`) und der Freigabe-ID; `metadata` enthält nur Schlüssel, die als kundentauglich markiert sind (z. B. `previous_role`, `new_role`, `service`, `revision`, `grant_id`). Kein Ereignis anderer Kunden, auch nicht aggregiert.

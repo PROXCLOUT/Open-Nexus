@@ -17,30 +17,36 @@ Härte Grenze: PHP läuft **nie** als root. Geschäftslogik bleibt hier; privile
 
 ## Ressourcenmodell
 
-Verbindlich: [ADR-0007](../decisions/adr-0007-panel-structure.md). Ersetzt „Organisation → Projekt“. API: [contracts/openapi.yaml](../../contracts/openapi.yaml).
+Verbindlich: [ADR-0007](../decisions/adr-0007-panel-structure.md) (Kunden, Abonnements, Servicepläne), [ADR-0010](../decisions/adr-0010-project-layer-fortress.md) und [ADR-0011](../decisions/adr-0011-environments-security-contracts.md) (Projekt, Umgebung, Fortress). API: [contracts/openapi.yaml](../../contracts/openapi.yaml).
 
 ```text
-Serviceplan                 Vorlage: Limits (cpu, memoryMB, diskGB, maxServices, maxDomains, maxDatabases,
-                            backupRetentionDays), Isolation, optionale KI-Standards, selfService
+Serviceplan                 Vorlage: Limits (Decke), Isolation, Sicherheitsstufe, Build-Limits, optionale KI-Standards, selfService
 Kunde                       Firma oder Person; Kontakt, Sprache, Status aktiv/gesperrt
 ├── Benutzer                Rolle owner | admin
-└── Abonnement              Serviceplan + Überschreibungen = Zelle (slug = Zellname) auf einem Node
-    │                       Status provisioning | active | suspended | error | deleting
-    ├── Services            website | app | database | catalog (je: Status, Umgebungsvariablen, Logs)
-    │   └── Deployments     website/app/catalog; Rollback mit Sicherung vor jedem Deployment
-    ├── Domains             Eigentumsnachweis (TXT), Zertifikat, Routing auf einen Service
-    ├── Sicherungen         manuell | geplant | vor Deployment | vor Wiederherstellung; Restore-Test
+└── Abonnement              Plan + Überschreibungen = Decke (Limits, Sicherheitsstufe); Team; Sicherheitseinstellungen
+    │                       Berechtigungs-, Kontingent- und Abrechnungsgrenze, KEINE Zelle
     ├── Team                Rolle developer | editor | readonly
-    ├── Automatisierungen   Auslöser + Schritte; Läufe; Freigaben
-    └── KI                  wirksame Zuweisung, KI-Schlüssel für das Gateway, Verbrauch
+    ├── Support-Freigaben   befristete, sichtbare Zugriffsrechte des Betreibers auf Kundeninhalte
+    ├── Automatisierungen, KI (Zuweisung, Schlüssel, Verbrauch), Webhooks
+    └── Projekt             harte Isolationsgrenze, auf EINEM Node platziert; engere Limits; Ausgangssperre; Erweiterungen
+        └── Umgebung        production | staging | preview = eine eigene Zelle (c-<ulid>)
+            ├── Services    website | app | database | catalog; je Service: eigene Umgebungsvariablen/Secrets, Deployments
+            ├── Domains     Eigentumsnachweis, Zertifikat, Routing auf einen Service der Umgebung
+            └── Sicherungen manuell | geplant | vor Deployment | vor Wiederherstellung; Konsistenz; Restore-Test
 
-Plattform: Server (Nodes, Zellen), KI-Anbieter und -Modelle, Webhooks, Updates, Wartung, Protokoll
+Plattform: Server (Nodes, Zellen), Regeln und Ausnahmen, Befunde, Quarantänen, Audit, KI-Anbieter, Updates, Store
 ```
 
-- Eine Zelle je Abonnement ([ADR-0002](../decisions/adr-0002-cell-per-project.md) gilt unverändert); alle Services eines Abonnements laufen in dieser Zelle und sind dort über ihren Namen (`service` in nexusd) adressiert.
-- Platzierung: `Subscription.nodeId` ist der Soll-Node. Der Reconciler gleicht Soll und Ist je Node ab (`/system/cells`).
-- Effektive Limits = Serviceplan, überlagert mit `limitOverrides`. Sie werden bei Anlage von Services/Domains geprüft (`limit.exceeded`) und gemessen (`subscription.quota_exceeded`).
+Entscheidungen:
+
+- **Jede Umgebung ist eine eigene Zelle** (`c-<ulid der Umgebung>`). Staging ist ein Klon der Produktion (`cell.clone` aus einem Schnappschuss, Secrets werden nie kopiert), Vorschau gehört zu einem Branch. Dadurch erreicht Staging die Produktion nicht (kein gemeinsames Netz, eigene Secrets, eigenes Dataset). Alle Zellen eines Projekts liegen auf dem Node des Projekts; Umzug und Quarantäne gelten für das Projekt als Ganzes oder für einzelne Umgebungen.
+- **Kennungen statt Namen (N14):** nexusd kennt Zellen und Services nur über stabile, aus der ULID abgeleitete Namen; `name` und `slug` sind Anzeige und umbenennbar.
+- **Decken-Prinzip:** wirksame Limits und Regeln = Minimum aus Server, Abonnement, Projekt (und Umgebung). Projekte und Umgebungen dürfen nur enger sein (`limit.exceeds_ceiling`); Lockern nur per Ausnahme (`/system/policy-exceptions`). Die Summe der Zellen eines Abonnements wird gegen die Decke gemessen (`subscription.quota_exceeded`).
+- **Mitgliedschaft auf Projektebene** gibt es vorerst nicht (offen): Rollen gelten auf Kunde und Abonnement.
+- **Löschen ist Markieren:** Projekte und Umgebungen wechseln auf `pending_deletion` mit `purgeAfter` (Standard 7 Tage); endgültig nur `purge` mit zweiter Signatur (N5).
+- Platzierung: `Project.nodeId` ist der Soll-Node. Der Reconciler gleicht Soll und Ist je Node ab (`/system/cells`).
 - Wirksame KI-Zuweisung eines Abonnements: Zuweisung am Abonnement, sonst am Kunden, sonst Standard des Serviceplans, sonst keine (ab Werk).
+- **Store:** ein signierter Katalog (`/store`) mit `kind: template` (Einmalklick-Dienste, werden als Service `kind: catalog` angelegt) und `kind: extension` (Manifest, Klassen `declarative`, `connector`, `system`; Installation pro Projekt mit gepinnter Prüfsumme, Stufe 4, nur die Form ist festgelegt).
 
 ## Rollen und Fähigkeiten
 
@@ -48,41 +54,61 @@ Rollen sind Bündel von Fähigkeiten. Jede API-Operation nennt ihre Fähigkeit i
 
 | Geltungsbereich | Rolle | Bedeutung |
 |---|---|---|
-| Plattform | `operator` | Betreiber: alles |
+| Plattform | `operator` | Betreiber: Verwaltung aller Kunden, Server, Regeln; **kein Zugriff auf Kundeninhalte ohne Support-Freigabe** |
 | Kunde | `owner` | Inhaber: Vollzugriff auf den Kunden und alle seine Abonnements, Benutzerverwaltung |
 | Kunde | `admin` | wie `owner`, ohne Löschen von Abonnements und ohne Inhaberwechsel |
-| Abonnement | `developer` | Services, Deployments, Umgebung, Domains, Sicherungen, Automatisierungen, KI-Schlüssel |
+| Abonnement | `developer` | Projekte verwalten, Services, Deployments, Umgebung, Domains, Sicherungen, Erweiterungen, Automatisierungen, KI-Schlüssel |
 | Abonnement | `editor` | Inhalte: lesen, Logs, deployen, Services starten/stoppen |
 | Abonnement | `readonly` | lesen (ohne Logs und Geheimnis-Metadaten) |
 
-Fähigkeiten (`x-capability`):
+Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E Redakteur, R Nur-Lesen):
 
-| Fähigkeit | operator | owner | admin | developer | editor | readonly |
+| Fähigkeit | o | O | A | D | E | R |
 |---|---|---|---|---|---|---|
 | `customer.create`, `customer.suspend`, `customer.delete` | ✓ | – | – | – | – | – |
-| `customer.read`, `customer.update` | ✓ | ✓ | ✓ | – | – | – |
-| `customer.users.manage` | ✓ | ✓ | ✓ | – | – | – |
-| `serviceplan.read` | ✓ | ✓ (Selbstbedienungs- und eigene Pläne) | ✓ | – | – | – |
+| `customer.read`, `customer.update`, `customer.users.manage` | ✓ | ✓ | ✓ | – | – | – |
+| `serviceplan.read` | ✓ | ✓ | ✓ | – | – | – |
 | `serviceplan.manage` | ✓ | – | – | – | – | – |
 | `subscription.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `subscription.create` | ✓ | ✓ (Plan mit `selfService`) | ✓ (ebenso) | – | – | – |
-| `subscription.update`, `subscription.members.manage` | ✓ | ✓ | ✓ | – | – | – |
+| `subscription.create`, `subscription.update`, `subscription.members.manage` | ✓ | ✓ | ✓ | – | – | – |
 | `subscription.delete` | ✓ | ✓ | – | – | – | – |
-| `subscription.limits` (Plan wechseln, Überschreibungen, verschieben), `subscription.suspend` | ✓ | – | – | – | – | – |
-| `service.read`, `domain.read`, `backup.read`, `automation.read`, `help.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `service.logs`, `service.control`, `service.deploy` | ✓ | ✓ | ✓ | ✓ | ✓ | – |
-| `service.manage`, `service.env.read`, `service.env.write`, `domain.manage`, `backup.manage` | ✓ | ✓ | ✓ | ✓ | – | – |
+| `subscription.limits`, `subscription.suspend` | ✓ | – | – | – | – | – |
+| `subscription.security.manage` (Sicherheitseinstellungen) | ✓ | ✓ | ✓ | – | – | – |
+| `subscription.audit.read` (eigenes Audit) | ✓ | ✓ | ✓ | – | – | – |
+| `project.read`, `extension.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `project.create` | ✓ | ✓ | ✓ | – | – | – |
+| `project.manage` (ändern, Umgebungen, Ausgangssperre), `extension.manage` | ✓ | ✓ | ✓ | ✓ | – | – |
+| `project.delete` (markieren, wiederherstellen, endgültig) | ✓ | ✓ | – | – | – | – |
+| `project.move` | ✓ | – | – | – | – | – |
+| `service.read`, `domain.read`, `backup.read`, `automation.read`, `help.read`, `help.create` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `service.logs`, `service.control`, `service.deploy` | ✓* | ✓ | ✓ | ✓ | ✓ | – |
+| `service.manage`, `service.env.read`, `service.env.write`, `domain.manage`, `backup.manage` | ✓* | ✓ | ✓ | ✓ | – | – |
 | `automation.manage`, `approval.decide`, `webhook.manage` | ✓ | ✓ | ✓ | ✓ | – | – |
-| `automation.platform` | ✓ | – | – | – | – | – |
-| `help.create` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `help.manage` | ✓ | – | – | – | – | – |
+| `automation.platform`, `help.manage` | ✓ | – | – | – | – | – |
 | `ai.use`, `ai.usage.read` | ✓ | ✓ | ✓ | ✓ | ✓ (nur `assistant`) | – |
 | `ai.keys.manage` | ✓ | ✓ | ✓ | ✓ | – | – |
-| `ai.consent` | ✓ (im Namen des Kunden, protokolliert) | ✓ | ✓ | – | – | – |
+| `ai.consent` | ✓ (im Namen, protokolliert) | ✓ | ✓ | – | – | – |
 | `ai.manage`, `ai.assign` | ✓ | – | – | – | – | – |
-| `system.read`, `system.update`, `node.manage` | ✓ | – | – | – | – | – |
+| `security.read` (Übersicht, Regeln, Befunde, Quarantänen des eigenen Bereichs) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `security.manage` (Befunde bestätigen/schließen/beheben) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `security.rules.manage` (Regelmodus verschärfen; Serverebene nur Betreiber) | ✓ | ✓ | ✓ | – | – | – |
+| `security.exceptions.manage`, `security.quarantine`, `security.quarantine.release`, `security.evidence.read` | ✓ | – | – | – | – | – |
+| `support.access.manage` (Freigaben des Abonnements verwalten) | ✓ | ✓ | ✓ | – | – | – |
+| `system.read`, `system.update`, `node.manage`, `audit.manage` | ✓ | – | – | – | – | – |
 
-`authenticated` = jeder angemeldete Benutzer (Ergebnis ist auf Sichtbares beschränkt); `public` = ohne Bearer (Signatur bzw. Einmal-Token); `ai-key` = KI-Schlüssel eines Abonnements. Die Prüfung läuft in einer zentralen Stelle (`Access`), nicht in Controllern. Das Kontingent und die Einwilligung der KI werden zusätzlich im Gateway und im Assistenten geprüft.
+`✓*` = nur mit aktiver **Support-Freigabe**, wenn die Operation `x-content: true` trägt (Logs, Umgebungswerte, Datenbankpasswort-Rotation, KI-Diagnose, Backup- und Beweis-Download, technischer Kontext der Hilfeanfragen). Verwaltungsaktionen (sperren, Limits, löschen markieren, Quarantäne) bleiben ohne Freigabe möglich, sind aber auditiert.
+
+`authenticated` = jeder angemeldete Benutzer (Ergebnis ist auf Sichtbares beschränkt); `public` = ohne Bearer (Signatur, Einmal-Token, Anmeldung); `ai-key` = KI-Schlüssel eines Abonnements. Die Prüfung läuft in einer zentralen Stelle (`Access`), nicht in Controllern.
+
+### Erneute Bestätigung, Inhaltszugriff, zweite Signatur
+
+| Erweiterung | Bedeutung | Durchsetzung |
+|---|---|---|
+| `x-reauth: true` | sensible Aktion (Löschen, Rollenänderung, Token-/Schlüsselerzeugung, KI-Einwilligung, Quarantäne-Freigabe, Ausnahmen, Sicherheitseinstellungen, MFA-Änderungen, Audit-Ziel, Downloads) | Header `X-Nexus-Reauth` aus `POST /auth/reauth` (5 Minuten, an Benutzer und Sitzung gebunden); sonst `403 auth.reauth_required` |
+| `x-content: true` | Kundeninhalt | für Betreiber ohne Mitgliedschaft aktive `SupportAccessGrant` (Bereich, Inhaltstyp, ≤ 24 h) nötig; sonst `403 support.access_required`; jede Nutzung `support_access.used` |
+| `x-approval: true` | unumkehrbar (Projekt/Umgebung endgültig löschen, Sicherung löschen, Node entfernen) | `approval` mit Passkey-Signatur im `confirm`-Body; nexusd prüft sie selbst ([nexusd-ops.md](../../contracts/nexusd-ops.md)) |
+
+Anmeldung: `POST /auth/login` liefert bei MFA eine Challenge; Passkeys sind der Standard (WebAuthn-JSON), TOTP mit Wiederherstellungscodes der Rückfall. Sitzungen und Geräte sind einsehbar und einzeln widerrufbar (`/me/sessions`), der Anmeldeverlauf unter `/me/login-history`. IP-Freigabeliste je Abonnement ab Sicherheitsstufe `professional`. Sicherheitsstufen: [Begleitdokument 2.2](../vision/festung-build-store.md).
 
 KI-Fähigkeiten und Datenschutzregeln: [ADR-0009](../decisions/adr-0009-ai-adapter.md), [platform/ai.md](../platform/ai.md).
 
@@ -90,11 +116,15 @@ KI-Fähigkeiten und Datenschutzregeln: [ADR-0009](../decisions/adr-0009-ai-adapt
 
 | Modul | Verantwortung | API-Bereiche (Tags) |
 |---|---|---|
-| Identity | Anmeldung, Token, Einladungen, Mitgliedschaften, Fähigkeiten, Rate-Limit | Auth, Me |
+| Identity | Anmeldung, MFA, Passkeys, Sitzungen, erneute Bestätigung, zweite Signatur (Challenge), API-Tokens, Einladungen, Mitgliedschaften, Fähigkeiten, Rate-Limit | Auth, Me |
 | Customers | Kunden, Kundenbenutzer, Sperren | Customers |
 | Plans | Servicepläne | Plans |
-| Subscriptions | Abonnements, Limits, Team, Platzierung, Umzug | Subscriptions |
-| Services | Services, Deployments, Umgebung, Logs, Katalog | Services, Catalog |
+| Subscriptions | Abonnements, Limits (Decke), Team, Sicherheitseinstellungen | Subscriptions |
+| **Projects** | Projekte, Umgebungen (je eine Zelle), Platzierung, Umzug, Ausgangssperre, Klonen/Promoten, Löschen mit Karenzzeit | Projects, Environments |
+| Services | Services, Deployments (Zustandsprüfung, Herkunft), Umgebung, Logs, Compose-Prüfung | Services |
+| **Store** | signierter Katalog (Vorlagen, Erweiterungen), Installationen je Projekt | Store, Extensions |
+| **Security** | Regeln, Ausnahmen, Befunde, Quarantäne und Beweise, Support-Freigaben, Sicherheitsübersicht | Security |
+| **Audit** | Ereignisformat mit Prüfsummen-Kette, Prüfpunkte, Kopie außerhalb, Übernahme der nexusd-Ketten | Audit |
 | Domains | Domains, Nachweis, Routen | Domains |
 | Backups | Sicherungen, Aufbewahrung, Restore-Test | Backups |
 | **Nodes** | Server verbinden (Join-Tokens, Registrierung, WireGuard-Adressen), Node-Überwachung, Platzierung, Drain, Reconciler über alle Nodes | Servers |
@@ -102,7 +132,7 @@ KI-Fähigkeiten und Datenschutzregeln: [ADR-0009](../decisions/adr-0009-ai-adapt
 | **AI** | Anbieter, Modelle, Zuweisungen, Kontingent und Verbrauch, Schlüssel, Einwilligung, Assistent und Diagnose, KI-Gateway (`/ai/v1`); Adapter `AiProvider` (`anthropic`, `openai`, `ollama`, `openai-compatible`, Fake) | AiAdmin, Ai, AiGateway |
 | Notifications | Ereigniskatalog, Posteingang, E-Mail, ausgehende Webhooks ([events.md](../../contracts/events.md)) | Notifications, Webhooks |
 | Help | Hilfeanfragen mit technischem Kontext | Help |
-| System | Updates, Wartung, Audit, Jobs, Übersicht, Suche | System, Jobs, Overview, Search |
+| System | Updates (nur Sicherheitskorrekturen automatisch, verschiebbar), Wartung, Jobs, Übersicht, Suche, Topologie (`/system/topology`) | System, Jobs, Overview, Search |
 
 Regeln:
 
@@ -110,44 +140,6 @@ Regeln:
 - **Nodes:** Der Client für nexusd wird je Node aufgelöst (lokal Unix-Socket, Worker per WireGuard-URL). Jobs tragen den Ziel-Node aus der Platzierung. Bei `offline` Node schlagen Jobs mit `node.offline` fehl (Wiederholung mit Backoff), der Reconciler meldet Drift statt zu korrigieren.
 - **Automations:** Ein Lauf handelt mit den Rechten seines Besitzers; die Engine ruft die öffentliche API intern über dieselben Controller-Dienste mit dem Besitzer als Akteur (Audit-Akteur `automation:<id>`). Zerstörende Aktionen nur nach `approval`-Schritt. Logs und KI-Ausgaben werden nur als Daten weitergereicht.
 - **AI:** Der Assistent und der KI-Schritt der Automatisierungen laden Kontext nur mit den Rechten der fragenden Person bzw. des Besitzers, schwärzen ihn (Tokens, Passwörter, Schlüssel, E-Mail-Adressen) und trennen Daten von Anweisungen. Verbrauch wird je Anfrage gebucht; das Gateway prüft Schlüssel, Zuweisung, Zweck, Einwilligung und Kontingent in dieser Reihenfolge.
-
-## Komponenten
-
-| Komponente | Technik | Aufgabe |
-|---|---|---|
-| **Control Plane** | Symfony (modularer Monolith), PostgreSQL | Produktlogik, Rechte, Soll-Zustand, API, Jobs, Audit |
-| **Reconciler** | Teil der Control Plane | Vergleicht Soll und Ist, korrigiert, meldet Drift |
-| **Jobs** | Symfony Messenger auf PostgreSQL | Asynchron mit Status, Wiederholung, Idempotenz |
-| **UI** | Vue 3 + TypeScript | Ein Panel, Seitenleiste nach Rolle ([ADR-0007](../decisions/adr-0007-panel-structure.md)) |
-
-Härte Grenze: PHP läuft **nie** als root. Geschäftslogik bleibt hier; privilegierte Arbeit nur in [`nexusd`](agent-nexusd.md).
-
-**Kein RabbitMQ/Redis in der Control Plane:** `[Wahrscheinlich]` Wenige tausend Jobs/Tag — PostgreSQL als Queue reicht. Jeder Extra-Dienst muss gesichert und überwacht werden.
-
-## Ressourcenmodell
-
-```text
-Organisation
-└── Projekt                      ← Besitz-, Sicherheits-, Abrechnungsgrenze = Zelle(n)
-    ├── Umgebung (Produktion / Staging / Vorschau)
-    │   ├── Websites & Apps
-    │   ├── Domains & Routen
-    │   ├── Datenbanken
-    │   ├── Postfächer
-    │   ├── Speicher
-    │   ├── Geplante Aufgaben
-    │   └── Sicherungen
-    ├── Team & Rechte
-    └── Verknüpfungen (Dateien, Aufgaben, Verträge, Rechnungen)
-```
-
-## Rollen und Fähigkeiten
-
-Rollen = Bündel aus Fähigkeiten (lesen, Secrets lesen, deployen, schreiben, löschen, verwalten), vergeben auf Organisation, Projekt, Umgebung oder Ressource.
-
-Mitgeliefert: Inhaber, Admin, Entwickler, Redakteur, Buchhaltung, Nur-Lesen, Support (zeitlich begrenzt, protokolliert).
-
-KI-Fähigkeiten (`ki.nutzen`, `ki.inferenz`, `ki.trainieren`, `ki.daten.freigeben`, `ki.gpu`, `ki.modell.verwalten`) folgen demselben Schema — siehe [platform/ai.md](../platform/ai.md).
 
 ## Komponente
 

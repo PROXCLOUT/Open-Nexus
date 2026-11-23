@@ -128,21 +128,22 @@ Für einen zweiten Stack auf anderen Ports (z. B. `php -S 127.0.0.1:28080`, nexu
 
 ## Update-Benachrichtigungen in der Entwicklung
 
-Der Update-Feed liegt lokal unter `components/control-plane/fixtures/update-feed/` (Standard von `NEXUS_UPDATE_FEED`). Je Kanal gibt es `stable.json`, `candidate.json`, `edge.json` plus Signaturen `*.json.sig`. Der Public Key ist `dev-update.pub`.
+Der **signierte** Update-Feed liegt lokal unter `components/control-plane/var/update-feed/` (gitignoriert; Standard der Entwicklung: `NEXUS_UPDATE_FEED=var/update-feed` in `.env.dev`). Je Kanal gibt es dort `stable.json`, `candidate.json`, `edge.json` plus Signaturen `*.json.sig`. Die Dateien unter `components/control-plane/fixtures/update-feed/` sind die **unsignierten JSON-Vorlagen** (versioniert); der Public Key ist `dev-update.pub`.
 
 ```sh
 cd components/control-plane
+bin/console nexus:dev:sign-feed     # fixtures/ -> var/update-feed/: frisches generatedAt, Signatur mit dem Dev-Schlüssel
 bin/console nexus:updates:check     # Feed prüfen, Signatur verifizieren, Benachrichtigung anlegen (idempotent je Version)
 ```
 
-Ein Testszenario:
+`scripts/dev.sh` ruft `nexus:dev:sign-feed` bei jedem Start auf; versionierte Dateien bleiben dabei unberührt. Ein Testszenario:
 
-1. Eine neue Version in eine Feed-Datei eintragen (z. B. in `stable.json` ein Release `0.3.0` mit `"security": true`).
-2. Mit `bin/console nexus:dev:sign-feed` neu signieren. Der Befehl setzt `generatedAt` neu (Feeds älter als `NEXUS_UPDATE_MAX_AGE_DAYS` werden verworfen; `scripts/dev.sh` macht das bei jedem Start) und signiert mit dem privaten Dev-Schlüssel `var/dev-update.key` (gitignoriert, wird bei Bedarf erzeugt); er ist nie für Produktion gedacht.
+1. Eine neue Version in eine Vorlage unter `fixtures/update-feed/` eintragen (z. B. in `stable.json` ein Release `0.3.0` mit `"security": true`).
+2. `bin/console nexus:dev:sign-feed` ausführen. Der Befehl setzt `generatedAt` neu (Feeds älter als `NEXUS_UPDATE_MAX_AGE_DAYS` werden verworfen) und signiert mit dem privaten Dev-Schlüssel `var/dev-update.key` (gitignoriert, wird bei Bedarf erzeugt); er ist nie für Produktion gedacht.
 3. `bin/console nexus:updates:check` ausführen. Als Operator (`admin@example.test`) erscheint die Notification in der Glocke, bei Sicherheitsupdates zusätzlich das Banner.
-4. Einspielen über die Operator-Ansicht (Plan, dann Bestätigen) oder `POST /api/v1/system/updates/apply`.
+4. Einspielen über die Operator-Ansicht (Plan, dann Bestätigen) oder `POST /api/v1/system/updates/apply`. Automatisch eingespielt werden nur Sicherheitskorrekturen im Wartungsfenster; `POST /api/v1/system/updates/postpone` verschiebt das.
 
-Ungültige Signaturen verwerfen den Feed und erzeugen `update.feed_invalid`.
+Ungültige Signaturen verwerfen den Feed und erzeugen `update.feed_invalid`. Die Fixtures niemals direkt als `NEXUS_UPDATE_FEED` verwenden (sie sind unsigniert).
 
 ## Eine Sprache hinzufügen
 
@@ -156,7 +157,7 @@ Regeln: [contracts/i18n.md](../contracts/i18n.md). Ablauf für z. B. `it`:
 
 ## Vertragsorientierter Arbeitsablauf
 
-1. **Vertrag ändern:** `contracts/openapi.yaml` (bzw. `nexusd-ops.md`, `update-feed.md`, `i18n.md`).
+1. **Vertrag ändern:** `contracts/openapi.yaml` (bzw. `nexusd-ops.md`, `security-rules.md`, `audit-events.md`, `error-states.md`, `update-feed.md`, `i18n.md`, `events.md`).
 2. **UI-Typen neu erzeugen:** `cd components/ui && npm run gen:api` (schreibt `src/api/schema.d.ts`).
 3. **Control Plane implementieren:** Controller, Job-Aktion und Test. Neue Endpunkte müssen im OpenAPI-Vertrag stehen, bevor sie implementiert werden.
 4. **nexusd erweitern** (falls nötig): neue Operation mit festem Typ in `internal/ops`, Backend-Umsetzung, Test.

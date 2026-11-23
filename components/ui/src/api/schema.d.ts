@@ -30,8 +30,71 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Anmelden, Bearer-Token erhalten */
+        /**
+         * Anmelden: Bearer-Token oder MFA-Challenge
+         * @description Prüft Passwort (und IP-Freigabeliste der Abonnements, falls gesetzt: `403 auth.ip_not_allowed`). Hat der Benutzer MFA (oder verlangt sie die Sicherheitsstufe), antwortet der Server mit einer `MfaChallenge` statt eines Tokens; das Token gibt erst `POST /auth/mfa/verify`. Die Sitzung entsteht mit dem Token und erscheint in `GET /me/sessions`.
+         */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/mfa/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * MFA-Challenge beantworten
+         * @description Zweiter Schritt der Anmeldung. `method`: `totp` (6-stelliger Code), `recovery` (Einmal- Wiederherstellungscode, wird verbraucht) oder `passkey` (`credential` = WebAuthn-Assertion zu `passkeyOptions` der Challenge). Fehlversuche zählen zum Rate-Limit (`429 auth.too_many_attempts`).
+         */
+        post: operations["verifyMfa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/passkey/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * WebAuthn-Optionen für die Anmeldung mit Passkey
+         * @description Liefert `PublicKeyCredentialRequestOptionsJSON` (WebAuthn Level 3). Ohne `email` werden auffindbare Anmeldedaten (discoverable credentials) verlangt. Die Antwort ist für unbekannte E-Mail-Adressen nicht unterscheidbar (keine Benutzer-Aufzählung).
+         */
+        post: operations["getPasskeyLoginOptions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/passkey/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mit Passkey anmelden
+         * @description Prüft die Assertion (`AuthenticationResponseJSON`) zu `optionsId`. Ein Passkey mit Benutzerverifikation erfüllt MFA; es folgt keine Challenge. IP-Freigabeliste wie bei `login`.
+         */
+        post: operations["verifyPasskeyLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -75,6 +138,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/reauth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Erneut bestätigen (für sensible Aktionen)
+         * @description Bestätigt die Person erneut per `password`, `totp` oder `passkey` und liefert ein kurzlebiges `reauthToken` (5 Minuten, gebunden an Benutzer und Sitzung). Es wird als Header `X-Nexus-Reauth` an Operationen mit `x-reauth: true` gesendet und darf dort mehrfach verwendet werden, solange es gültig ist. Fehlversuche zählen zum Rate-Limit.
+         */
+        post: operations["reauth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/reauth/passkey-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * WebAuthn-Optionen für die erneute Bestätigung
+         * @description Nur Passkeys des angemeldeten Benutzers (`allowCredentials`).
+         */
+        post: operations["getReauthPasskeyOptions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/approval-challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Challenge für eine zweite Signatur (unumkehrbare Aktion)
+         * @description Für Operationen mit `x-approval: true`. Die Challenge bindet Aktion und Ziel (`op`, `target`); der Passkey signiert sie, die Antwort geht als `approval` in den `confirm`-Body. Die Control Plane reicht die Signatur unverändert an nexusd weiter, der sie selbst prüft ([nexusd-ops.md](nexusd-ops.md), „Zweite Signatur“). Nur Benutzer mit als Genehmiger registriertem Passkey (`403 approval.no_approver`).
+         */
+        post: operations["createApprovalChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -109,6 +232,281 @@ export interface paths {
         put: operations["setNotificationSettings"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eigene Sitzungen und Geräte
+         * @description Aktive Sitzungen mit Gerät, IP, letzter Aktivität; `current` markiert die aufrufende. Sortierfelder: `lastSeenAt`, `createdAt`.
+         */
+        get: operations["listMySessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Alle anderen Sitzungen beenden
+         * @description Beendet sofort alle Sitzungen außer der aufrufenden (Schutzaktion, daher ohne Plan). Ereignis `session.revoked`.
+         */
+        post: operations["revokeOtherSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["sessionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Eine Sitzung beenden
+         * @description Schutzaktion: wirkt sofort, ohne Plan (einfache Bestätigung in der UI genügt, siehe README „Löschen“). Die aktuelle Sitzung beenden entspricht `POST /auth/logout`.
+         */
+        delete: operations["revokeMySession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/login-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eigener Anmeldeverlauf
+         * @description Anmeldungen und Fehlversuche (IP, Gerät, Ergebnis). Aufbewahrung nach Sicherheitsstufe. Sortierfelder: `at`.
+         */
+        get: operations["listLoginHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/mfa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MFA-Status
+         * @description TOTP, Passkeys, übrige Wiederherstellungscodes und ob MFA für diesen Benutzer verlangt ist (`required`, `requiredBy`).
+         */
+        get: operations["getMfaStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/mfa/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * TOTP einrichten (Geheimnis erzeugen)
+         * @description Liefert Geheimnis und `otpauth://`-URI einmalig; TOTP gilt erst nach `verify`. Ein laufender Einrichtungsversuch wird ersetzt. Bereits aktiv: `409 mfa.already_enabled`.
+         */
+        post: operations["startTotpEnrollment"];
+        /**
+         * TOTP ausschalten
+         * @description Nicht möglich, wenn MFA für den Benutzer verlangt ist und kein Passkey vorhanden ist (`409 mfa.required`). Ereignis `mfa.disabled`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        delete: operations["disableTotp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/mfa/totp/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * TOTP bestätigen und einschalten
+         * @description Mit dem ersten gültigen Code. Beim ersten Einschalten enthält die Antwort einmalig 10 Wiederherstellungscodes. Ereignis `mfa.enabled`.
+         */
+        post: operations["verifyTotpEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/mfa/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wiederherstellungscodes neu erzeugen
+         * @description Macht die alten Codes ungültig; die neuen stehen nur in dieser Antwort. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["regenerateRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Eigene Passkeys */
+        get: operations["listPasskeys"];
+        put?: never;
+        /**
+         * Passkey registrieren (Abschluss)
+         * @description Prüft die Registrierungsantwort (`RegistrationResponseJSON`) zu `optionsId` aus `POST /me/passkeys/options`. Ereignis `passkey.registered`.
+         */
+        post: operations["registerPasskey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/passkeys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * WebAuthn-Optionen für die Registrierung
+         * @description Liefert `PublicKeyCredentialCreationOptionsJSON` (WebAuthn Level 3); `excludeCredentials` enthält die vorhandenen Passkeys. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["getPasskeyRegistrationOptions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/passkeys/{passkeyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                passkeyId: components["parameters"]["passkeyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Passkey entfernen
+         * @description Der letzte zweite Faktor kann nicht entfernt werden, wenn MFA verlangt ist (`409 mfa.required`). Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        delete: operations["deletePasskey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eigene API-Tokens
+         * @description Nur Präfix und Metadaten. Sortierfelder: `createdAt`, `expiresAt`, `lastUsedAt`.
+         */
+        get: operations["listApiTokens"];
+        put?: never;
+        /**
+         * API-Token erzeugen
+         * @description Persönliches Token für CLI und Skripte, gebunden an einen Bereich (Abonnement/Projekt) und eine Teilmenge der eigenen Fähigkeiten, kurzlebig (höchstens 90 Tage, Standard 30; Regel `token.max_ttl`). Der Wert steht nur in dieser Antwort. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["createApiToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/tokens/{tokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: components["parameters"]["tokenId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * API-Token widerrufen
+         * @description Schutzaktion, wirkt sofort.
+         */
+        delete: operations["revokeApiToken"];
         options?: never;
         head?: never;
         patch?: never;
@@ -286,8 +684,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Benutzer vom Kunden entfernen
-         * @description Entfernt auch die Abonnement-Mitgliedschaften innerhalb des Kunden. Der letzte Inhaber kann nicht entfernt werden (`409 customer.last_owner`).
+         * Benutzer vom Kunden entfernen (Plan, dann bestätigen)
+         * @description Entfernt auch die Abonnement-Mitgliedschaften innerhalb des Kunden und beendet dessen Sitzungen und Tokens für diesen Kunden; geteilte Secrets werden zur Rotation vorgemerkt (Regel `member.removed_rotates_secrets`). Der letzte Inhaber kann nicht entfernt werden (`409 customer.last_owner`). Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
          */
         delete: operations["removeCustomerUser"];
         options?: never;
@@ -362,7 +760,7 @@ export interface paths {
         put?: never;
         /**
          * Abonnement anlegen
-         * @description Bucht einen Serviceplan für einen Kunden und legt die Zelle an (`subscription.provision`). Betreiber immer; Kundeninhaber/-admins nur für ihren Kunden und nur mit Plänen mit `selfService: true`. `nodeId` wählt den Node (nur Betreiber); ohne Angabe platziert der Server selbst (Rolle `web`, freie Kapazität). `slug` ist zugleich der Zellname (`^[a-z][a-z0-9-]{0,39}[a-z0-9]$`, global eindeutig; Standard: aus `name` abgeleitet). Antwort `202` mit Job; `Job.resource` = `{type: subscription, id}`, `Location` zeigt auf den Job.
+         * @description Bucht einen Serviceplan für einen Kunden (`subscription.provision`). Ein Abonnement ist Berechtigungs-, Kontingent- und Abrechnungsgrenze, **keine** Zelle; Zellen gehören zu Umgebungen von Projekten (ADR-0010). Optional legt `initialProject` gleich das erste Projekt mit Produktionsumgebung an. Betreiber immer; Kundeninhaber/-admins nur für ihren Kunden und nur mit Plänen mit `selfService: true`. Antwort `202` mit Job; `Job.resource` = `{type: subscription, id}`, `Location` zeigt auf den Job.
          */
         post: operations["createSubscription"];
         delete?: never;
@@ -386,7 +784,7 @@ export interface paths {
         post?: never;
         /**
          * Abonnement löschen (Plan, dann bestätigen)
-         * @description Löscht Zelle, Services, Domains und Sicherungen unwiderruflich.
+         * @description Markiert alle Projekte als `pending_deletion` (Karenzzeit, danach `purge` mit zweiter Signatur); das Abonnement selbst wird `deleting`. Löschen ist zunächst nur Markieren (N5).
          */
         delete: operations["deleteSubscription"];
         options?: never;
@@ -411,7 +809,7 @@ export interface paths {
         put?: never;
         /**
          * Serviceplan wechseln (Plan, dann bestätigen)
-         * @description Setzt die effektiven Limits neu (Plan + bestehende Überschreibungen). Passt der Verbrauch nicht unter die neuen Limits: `409 subscription.limits_below_usage`.
+         * @description Setzt die effektiven Limits neu (Plan + bestehende Überschreibungen); die Zellen aller Umgebungen erhalten sie per `cell.update_limits`. Passt der Verbrauch nicht unter die neuen Limits: `409 subscription.limits_below_usage`.
          */
         post: operations["changeSubscriptionPlan"];
         delete?: never;
@@ -486,28 +884,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/subscriptions/{subscriptionId}/move": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                subscriptionId: components["parameters"]["subscriptionId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Abonnement auf anderen Node verschieben (Plan, dann bestätigen)
-         * @description Verschiebt die Zelle (Snapshot, Übertragung über WireGuard, Umschalten der Routen, Löschen der alten Zelle). Kurze Unterbrechung beim Umschalten. Zielnode muss `online` sein und die Rolle `web` haben (`409 node.offline`, `422 node.role_missing`); gleicher Node: `409 subscription.same_node`.
-         */
-        post: operations["moveSubscription"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/subscriptions/{subscriptionId}/members": {
         parameters: {
             query?: never;
@@ -547,7 +923,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Mitglied entfernen */
+        /**
+         * Mitglied entfernen (Plan, dann bestätigen)
+         * @description Beendet Sitzungen und Tokens des Mitglieds in diesem Abonnement und merkt geteilte Secrets zur Rotation vor. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
         delete: operations["removeSubscriptionMember"];
         options?: never;
         head?: never;
@@ -555,7 +934,30 @@ export interface paths {
         patch: operations["updateSubscriptionMember"];
         trace?: never;
     };
-    "/subscriptions/{subscriptionId}/services": {
+    "/subscriptions/{subscriptionId}/security-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        /** Sicherheitseinstellungen des Abonnements */
+        get: operations["getSubscriptionSecuritySettings"];
+        /**
+         * Sicherheitseinstellungen setzen
+         * @description Nur enger als die Obergrenze der Sicherheitsstufe (Decken-Prinzip): MFA-Pflicht, Sitzungsdauer, IP- Freigabeliste (ab Stufe `professional`, sonst `422 security.tier_required`), Support-Freigabe-Modus. Lockerung nur per Ausnahme (`409 security.loosening_forbidden`). `securityTier` ändert nur der Betreiber über den Plan. Wer sich mit der neuen Liste selbst aussperren würde: `422 security.ip_lockout`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        put: operations["setSubscriptionSecuritySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/projects": {
         parameters: {
             query?: never;
             header?: never;
@@ -565,14 +967,356 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Services eines Abonnements auflisten
-         * @description Sortierfelder: `name`, `kind`, `status`, `createdAt`.
+         * Projekte eines Abonnements
+         * @description Sortierfelder: `name`, `createdAt`, `status`.
+         */
+        get: operations["listSubscriptionProjects"];
+        put?: never;
+        /**
+         * Projekt anlegen
+         * @description Legt Projekt und Produktionsumgebung (eigene Zelle) an. `nodeId` wählt den Node (nur Betreiber); ohne Angabe platziert der Server (Rolle `web`, freie Kapazität, Wirksame Limits). `202` mit Job; `Job.resource` = `{type: project, id}`. Limits: `409 limit.exceeded` (`maxProjects`).
+         */
+        post: operations["createProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Projekte auflisten
+         * @description Alle sichtbaren Projekte. Sortierfelder: `name`, `createdAt`, `status`.
+         */
+        get: operations["listProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        /** Projekt abrufen */
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        /**
+         * Projekt löschen markieren (Plan, dann bestätigen)
+         * @description Löschen ist zunächst nur Markieren: alle Zellen werden gestoppt und ohne Netz auf `pending_deletion` gesetzt, `purgeAfter` nennt das Ende der Karenzzeit (Standard 7 Tage). Bis dahin: `POST /projects/{id}/undelete`. Endgültig nur mit `POST /projects/{id}/purge`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        delete: operations["deleteProject"];
+        options?: never;
+        head?: never;
+        /**
+         * Projekt ändern
+         * @description Name, `slug` (nur Anzeige/URL-Bezeichnung; Zellen und Services werden nie über Namen adressiert, Umbenennen bricht nichts), engere Limits (`limitOverrides`) und höhere Isolation. Alles nur enger als die Obergrenze des Abonnements (`409 limit.exceeds_ceiling`); Lockern per Ausnahme.
+         */
+        patch: operations["updateProject"];
+        trace?: never;
+    };
+    "/projects/{projectId}/undelete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gelöschtes Projekt wiederherstellen
+         * @description Nur in der Karenzzeit (`409 project.not_pending_deletion`). Zellen starten wieder.
+         */
+        post: operations["undeleteProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Projekt endgültig löschen (Plan, dann bestätigen)
+         * @description Nur nach Ablauf von `purgeAfter` (`409 project.grace_period_active`). Löscht Zellen, Daten und Sicherungsverweise unwiderruflich (`cell.purge` mit zweiter Signatur). Offsite-Kopien bleiben nach Aufbewahrungsregel des Ziels. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Unumkehrbar (`x-approval`): `confirm: true` braucht zusätzlich `approval` (Passkey-Signatur eines berechtigten Menschen über `POST /auth/approval-challenge`); nexusd prüft sie selbst (`403 approval.required`, `403 approval.invalid`).
+         */
+        post: operations["purgeProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Projekt auf anderen Node verschieben (Plan, dann bestätigen)
+         * @description Verschiebt alle Zellen des Projekts gemeinsam (Snapshot, Übertragung über WireGuard, Umschalten der Routen, Löschen der alten Zellen als Markierung). Kurze Unterbrechung beim Umschalten. Zielnode muss `online` sein und die Rolle `web` haben (`409 node.offline`, `422 node.role_missing`); gleicher Node: `409 project.same_node`.
+         */
+        post: operations["moveProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/egress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        /** Ausgangssperre des Projekts */
+        get: operations["getProjectEgress"];
+        /**
+         * Ausgangssperre des Projekts setzen
+         * @description Standard für alle Umgebungen des Projekts. `mode: default` erlaubt Web (80/443) und DNS, `strict` nur `allow` (`host:port`). **Port 25 ist nie erlaubt** (`422 egress.port25_forbidden`, auch nicht in Portbereichen oder `*`). Nur enger als die Obergrenze (`409 egress.loosening_forbidden`); Lockern nur per Ausnahme. Wirkt per `cell.egress.set`.
+         */
+        put: operations["setProjectEgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/environments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Umgebungen eines Projekts
+         * @description Sortierfelder: `kind`, `name`, `createdAt`.
+         */
+        get: operations["listEnvironments"];
+        put?: never;
+        /**
+         * Umgebung anlegen (Plan, dann bestätigen)
+         * @description `production` existiert immer. `staging` ist ein Klon der Produktion (Dateisystem und Datenbanken per `cell.clone`, aus einem Schnappschuss); `preview` gehört zu einem Branch und läuft ohne Produktionsdaten. **Secrets werden nie kopiert**: Schlüssel entstehen mit `missing: true`, Datenbankzugänge werden neu erzeugt (Regel `preview.no_prod_secrets`); Domains werden nicht übernommen. Jede Umgebung ist eine eigene Zelle (`202`, `Job.resource` = `{type: environment, id}`). Limit `maxEnvironmentsPerProject`: `409 limit.exceeded`.
+         */
+        post: operations["createEnvironment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /** Umgebung abrufen */
+        get: operations["getEnvironment"];
+        put?: never;
+        post?: never;
+        /**
+         * Umgebung löschen markieren (Plan, dann bestätigen)
+         * @description Wie beim Projekt nur Markieren (`pending_deletion`, `purgeAfter`). Die Produktionsumgebung ist nicht löschbar (`409 environment.production_protected`; Projekt löschen). Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        delete: operations["deleteEnvironment"];
+        options?: never;
+        head?: never;
+        /**
+         * Umgebung ändern
+         * @description Name, Ablaufzeit (Vorschau) und engere Zellen-Limits.
+         */
+        patch: operations["updateEnvironment"];
+        trace?: never;
+    };
+    "/environments/{environmentId}/undelete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Gelöschte Umgebung wiederherstellen */
+        post: operations["undeleteEnvironment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Umgebung endgültig löschen (Plan, dann bestätigen)
+         * @description Nur nach `purgeAfter` (`409 environment.grace_period_active`). Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Unumkehrbar (`x-approval`): `confirm: true` braucht zusätzlich `approval` (Passkey-Signatur eines berechtigten Menschen über `POST /auth/approval-challenge`); nexusd prüft sie selbst (`403 approval.required`, `403 approval.invalid`).
+         */
+        post: operations["purgeEnvironment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stand auf Produktion übernehmen (Plan, dann bestätigen)
+         * @description Übernimmt die Deployment-Stände (Commit bzw. Image-Prüfsumme, nicht Daten und nicht Secrets) der Umgebung auf die gleichnamigen Services der Produktion, als normales Deployment mit Zustandsprüfung. Nur `staging` oder `preview` (`409 environment.not_promotable`).
+         */
+        post: operations["promoteEnvironment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/egress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Ausgangssperre der Umgebung
+         * @description `inherited: true`, wenn keine eigene Regel gilt.
+         */
+        get: operations["getEnvironmentEgress"];
+        /**
+         * Ausgangssperre der Umgebung setzen
+         * @description Wie beim Projekt, nur enger als dessen Regel. `inherit: true` hebt die Eigenregel auf.
+         */
+        put: operations["setEnvironmentEgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/compose-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Compose-Datei gegen die Regeln prüfen (Trockenlauf)
+         * @description Wendet dieselben Regeln an wie das Deployment (`compose.*`, Ausnahmen der Umgebung berücksichtigt) und ändert nichts. nexusd prüft beim Deployment unabhängig noch einmal (`compose.check`).
+         */
+        post: operations["checkCompose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Services auflisten
+         * @description Alle sichtbaren Services, filterbar nach Kunde, Abonnement, Projekt und Umgebung. Sortierfelder: `name`, `kind`, `status`, `createdAt`.
          */
         get: operations["listServices"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         /**
          * Service anlegen
-         * @description Legt den Service an und startet das erste Deployment bzw. die Einrichtung. Genau das Objekt, das zu `kind` passt (`website`, `app`, `database`, `catalog`), ist Pflicht. `202` mit Job; `Job.resource` = `{type: service, id}`. Limits: `409 limit.exceeded` (`maxServices`, bei Datenbanken `maxDatabases`). Abonnement nicht `active`: `409 subscription.not_ready`. Git-Quellen: nur `https://` oder `ssh://`, sonst `422 validation.failed`.
+         * @description Legt den Service in dieser Umgebung an und startet das erste Deployment bzw. die Einrichtung. Genau das Objekt, das zu `kind` passt (`website`, `app`, `database`, `catalog`), ist Pflicht. `202` mit Job; `Job.resource` = `{type: service, id}`. Limits: `409 limit.exceeded` (`maxServices`, bei Datenbanken `maxDatabases`). Abonnement oder Umgebung nicht `active`: `409 environment.not_ready`. Git-Quellen: nur `https://` oder `ssh://`, sonst `422 validation.failed`. Verletzt Compose oder Einstellung eine Regel: `422 policy.violation` (`params.rules`).
          */
         post: operations["createService"];
         delete?: never;
@@ -694,6 +1438,8 @@ export interface paths {
         parameters: {
             query?: {
                 lines?: number;
+                /** @description Nur Zeilen ab diesem Zeitpunkt (RFC 3339); `lines` begrenzt weiterhin */
+                since?: string;
             };
             header?: never;
             path: {
@@ -725,7 +1471,7 @@ export interface paths {
         };
         /**
          * Umgebungsvariablen auflisten
-         * @description Geheime Variablen (`secret: true`) werden nie ausgegeben: `value` ist `null`. Sortierfelder: `key`.
+         * @description Variablen gehören **einem Service** (nie gemeinsam über Services oder Umgebungen). Geheime Variablen (`secret: true`) werden nie ausgegeben: `value` ist `null`; `missing: true` = noch ohne Wert (z. B. nach Klon). Sortierfelder: `key`.
          */
         get: operations["listServiceEnv"];
         put?: never;
@@ -735,7 +1481,7 @@ export interface paths {
         head?: never;
         /**
          * Umgebungsvariablen setzen und entfernen
-         * @description Setzt (`set`, Upsert je `key`) und entfernt (`unset`) Variablen in einem Schritt. Änderungen wirken nach Neustart oder beim nächsten Deployment; die Antwort enthält `restartRequired: true`. Schlüssel: `^[A-Z_][A-Z0-9_]{0,127}$`. Datenbank- und Katalogdienste verwalten einen Teil der Schlüssel selbst (`managed: true`, nicht änderbar → `422 validation.failed`).
+         * @description Setzt (`set`, Upsert je `key`) und entfernt (`unset`) Variablen in einem Schritt. Änderungen wirken nach Neustart oder beim nächsten Deployment; die Antwort enthält `restartRequired: true`. Schlüssel: `^[A-Z_][A-Z0-9_]{0,127}$`. Datenbank- und Katalogdienste verwalten einen Teil der Schlüssel selbst (`managed: true`, nicht änderbar → `422 validation.failed`). Bei Compose-Apps verlangt jede Variable `assignedTo` (Compose-Dienste); Standard ist keine gemeinsame Variable (N7).
          */
         patch: operations["patchServiceEnv"];
         trace?: never;
@@ -757,7 +1503,7 @@ export interface paths {
         put?: never;
         /**
          * Deployment starten
-         * @description Startet ein Deployment (Git: Checkout von `ref`, Image: Pull, Katalog: Update auf die aktuelle Katalogversion). Vorher wird automatisch eine Sicherung (`kind: pre-deploy`) angelegt (Rollback inkl. Daten). Läuft schon eines: `409 deployment.in_progress`.
+         * @description Startet ein Deployment (Git: Checkout von `ref`, Image: Pull, Katalog: Update auf die aktuelle Katalogversion). Vorher wird automatisch eine Sicherung (`kind: pre-deploy`) angelegt (Rollback inkl. Daten). Läuft schon eines: `409 deployment.in_progress`. Der Ablauf (N10): Build in Wegwerf-Zelle mit Limits → neue Version startet neben der alten → Zustandsprüfung (`healthCheck`, Standard: Antwort auf der Hauptroute) → Beobachtungszeit (`verifying`, Neustart-Schleifen zählen als Fehlschlag) → erst dann schaltet der Verkehr um. Bei Fehlschlag automatisches Zurücksetzen auf die alte Version; `Deployment.diagnosis` nennt die Ursache. Bei exklusivem Datenträger (`app.exclusiveVolume`) gibt es einen kurzen, vorher angekündigten Aussetzer. Verstößt Compose/Einstellung gegen Regeln: `422 policy.violation`.
          */
         post: operations["createDeployment"];
         delete?: never;
@@ -799,7 +1545,7 @@ export interface paths {
         put?: never;
         /**
          * Rollback (Plan, dann bestätigen)
-         * @description Setzt den Service (Code und Daten des Abonnements) auf den Stand zurück, den die übergebene Deployment hinterlassen hat, also auf den Zustand direkt nach ihr; spätere Deployments werden als `rolled_back` markiert. Die Daten betreffen die Zelle des Abonnements (Snapshot-Semantik); der Plan nennt dies.
+         * @description Setzt den Service (Code und Daten des Abonnements) auf den Stand zurück, den die übergebene Deployment hinterlassen hat, also auf den Zustand direkt nach ihr; spätere Deployments werden als `rolled_back` markiert. Die Daten betreffen die Zelle des Abonnements (Snapshot-Semantik); der Plan nennt dies. `Plan.impact` zeigt, was seit dem Zielpunkt verloren geht (N2).
          */
         post: operations["rollbackService"];
         delete?: never;
@@ -852,7 +1598,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/catalog": {
+    "/store": {
         parameters: {
             query?: never;
             header?: never;
@@ -860,10 +1606,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Katalog der Einmalklick-Dienste
-         * @description Sortierfelder: `name`, `category`. Der Katalog ist Teil des Images und für alle angemeldeten Benutzer gleich.
+         * Store: App-Vorlagen und Erweiterungen
+         * @description Ein signierter Katalog mit zwei Arten (`kind`): `template` = Einmalklick-Dienste (WordPress, Nextcloud, …), die als Service `kind: catalog` entstehen; `extension` = Erweiterungen mit Manifest (Klassen `declarative`, `connector`, `system`), die pro Projekt installiert werden. Sortierfelder: `name`, `category`.
          */
-        get: operations["listCatalog"];
+        get: operations["listStore"];
         put?: never;
         post?: never;
         delete?: never;
@@ -872,19 +1618,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/catalog/{catalogId}": {
+    "/store/{storeItemId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                catalogId: components["parameters"]["catalogId"];
+                storeItemId: components["parameters"]["storeItemId"];
             };
             cookie?: never;
         };
-        /** Katalogeintrag abrufen */
-        get: operations["getCatalogItem"];
+        /** Store-Eintrag abrufen */
+        get: operations["getStoreItem"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/extensions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Installierte Erweiterungen des Projekts
+         * @description Mit gepinnter Prüfsumme und verfügbarem Update. Sortierfelder: `name`, `installedAt`.
+         */
+        get: operations["listProjectExtensions"];
+        put?: never;
+        /**
+         * Erweiterung installieren (Plan, dann bestätigen)
+         * @description Der Plan nennt Rechte, Netzziele, Ressourcen und Vertrauensstufe. `acceptPermissions` muss genau `manifest.permissions` entsprechen (`422 extension.permissions_mismatch`). Klasse `system` ist nie pro Projekt installierbar (`422 extension.class_not_allowed`); Vertrauensstufe `community` nur deklarativ oder streng isoliert und mit Warnung. Die Version wird auf die Prüfsumme festgelegt.
+         */
+        post: operations["installExtension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/extensions/{installationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                installationId: components["parameters"]["installationId"];
+            };
+            cookie?: never;
+        };
+        /** Installierte Erweiterung abrufen */
+        get: operations["getExtensionInstallation"];
+        put?: never;
+        post?: never;
+        /**
+         * Erweiterung entfernen (Plan, dann bestätigen)
+         * @description Entfernen deaktiviert zuerst: Status `removed`, Daten der Erweiterung bleiben bis `dataRetainedUntil` (Standard 30 Tage) erhalten. Endgültig nur mit `POST …/purge`.
+         */
+        delete: operations["removeExtension"];
+        options?: never;
+        head?: never;
+        /**
+         * Erweiterung ein- oder ausschalten
+         * @description Ausschalten behält Daten. Auch in der Karenzzeit nach `remove` wieder einschaltbar (Rückweg, N1).
+         */
+        patch: operations["setExtensionEnabled"];
+        trace?: never;
+    };
+    "/projects/{projectId}/extensions/{installationId}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                installationId: components["parameters"]["installationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Erweiterung aktualisieren (Plan, dann bestätigen)
+         * @description Ändert die Version auf eine neue gepinnte Prüfsumme. Bei `permissionsChanged` (mehr Rechte oder neue Netzziele) ist das Update **nie automatisch**: der Plan zeigt die Unterschiede, `acceptPermissions` muss sie ausdrücklich bestätigen (`409 extension.permission_change_requires_consent`).
+         */
+        post: operations["updateExtension"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/extensions/{installationId}/purge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                installationId: components["parameters"]["installationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daten einer entfernten Erweiterung endgültig löschen
+         * @description Nur bei Status `removed` (`409 extension.not_removed`). Löscht die erhaltenen Daten unwiderruflich. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["purgeExtension"];
         delete?: never;
         options?: never;
         head?: never;
@@ -911,21 +1757,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/subscriptions/{subscriptionId}/domains": {
+    "/environments/{environmentId}/domains": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                subscriptionId: components["parameters"]["subscriptionId"];
+                environmentId: components["parameters"]["environmentId"];
             };
             cookie?: never;
         };
-        /** Domains eines Abonnements */
-        get: operations["listSubscriptionDomains"];
+        get?: never;
         put?: never;
         /**
          * Domain anlegen
-         * @description Ohne `serviceId` ist die Domain angelegt, aber nicht geroutet. `serviceId` muss zum selben Abonnement gehören (`422 domain.service_invalid`). Limit `maxDomains`: `409 limit.exceeded`.
+         * @description Ohne `serviceId` ist die Domain angelegt, aber nicht geroutet. `serviceId` muss zur selben Umgebung gehören (`422 domain.service_invalid`). Limit `maxDomains`: `409 limit.exceeded`. Produktionsdomains gehören nur zur Produktionsumgebung.
          */
         post: operations["createDomain"];
         delete?: never;
@@ -971,7 +1816,7 @@ export interface paths {
         put?: never;
         /**
          * Eigentumsnachweis jetzt prüfen (TXT-Eintrag)
-         * @description Startet die Prüfung sofort als Job. Erst nach erfolgreicher Prüfung wird die Domain geroutet (`route.set`). Plattform-Adressen (unter der Basisdomain) sind vorab verifiziert. Eine als `failed` markierte Domain wird dadurch wieder `pending` (neue 7-Tage-Frist).
+         * @description Startet die Prüfung sofort als Job (`domain.verify`). Erst nach erfolgreicher Prüfung wird die Domain geroutet (Job `domain.route`, `route.set`). Plattform-Adressen (unter der Basisdomain) sind vorab verifiziert. Eine als `failed` markierte Domain wird dadurch wieder `pending` (neue 7-Tage-Frist).
          */
         post: operations["verifyDomain"];
         delete?: never;
@@ -980,22 +1825,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/subscriptions/{subscriptionId}/backups": {
+    "/backups": {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                subscriptionId: components["parameters"]["subscriptionId"];
-            };
+            path?: never;
             cookie?: never;
         };
         /**
-         * Sicherungen eines Abonnements
+         * Sicherungen auflisten
          * @description Neueste zuerst (Standard `sort=-createdAt`). Sortierfelder: `createdAt`, `sizeBytes`.
          */
         get: operations["listBackups"];
         put?: never;
-        /** Sicherung anlegen */
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sicherung anlegen
+         * @description Sichert die Zelle der Umgebung. Laufende Datenbanken werden kurz beruhigt (je Dienstart ein Haken); ohne Haken gilt die Sicherung als `consistency: crash`.
+         */
         post: operations["createBackup"];
         delete?: never;
         options?: never;
@@ -1018,7 +1882,7 @@ export interface paths {
         post?: never;
         /**
          * Sicherung löschen (Plan, dann bestätigen)
-         * @description Die letzte Sicherung mit bestandenem Restore-Test kann nicht gelöscht werden (`409 backup.last_verified`).
+         * @description Die letzte Sicherung mit bestandenem Restore-Test kann nicht gelöscht werden (`409 backup.last_verified`). Entfernt nur Verweis und lokalen Schnappschuss: Das Sicherungsziel außerhalb erlaubt der Control Plane nur Schreiben, nie Löschen (Zugangsdaten write-only, N5); Offsite-Kopien laufen nach der Aufbewahrungsregel des Ziels ab. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Unumkehrbar (`x-approval`): `confirm: true` braucht zusätzlich `approval` (Passkey- Signatur eines berechtigten Menschen über `POST /auth/approval-challenge`); nexusd prüft sie selbst (`403 approval.required`, `403 approval.invalid`).
          */
         delete: operations["deleteBackup"];
         options?: never;
@@ -1039,7 +1903,7 @@ export interface paths {
         put?: never;
         /**
          * Sicherung wiederherstellen (Plan, dann bestätigen)
-         * @description Setzt das Abonnement (alle Services und Daten) auf die Sicherung zurück. Vorher wird automatisch eine Sicherung `pre-restore` angelegt. Nicht `ready`: `409 backup.not_ready`.
+         * @description Setzt das Abonnement (alle Services und Daten) auf die Sicherung zurück. Vorher wird automatisch eine Sicherung `pre-restore` angelegt. Nicht `ready`: `409 backup.not_ready`. `Plan.impact` nennt, was seit der Sicherung verloren geht (geänderte Dateien, neue Datenbankeinträge); der Plan enthält immer `plan.backup_before` (N2).
          */
         post: operations["restoreBackup"];
         delete?: never;
@@ -1061,10 +1925,559 @@ export interface paths {
         put?: never;
         /**
          * Restore-Test starten
-         * @description Stellt die Sicherung in eine temporäre Zelle wieder her, prüft sie und verwirft die Kopie, ohne das laufende Abonnement zu berühren. Erst ein bestandener Test setzt `restoreTestedAt` („Backup zählt erst nach Restore-Test“). Fehlschlag: Ereignis `backup.restore_test_failed`.
+         * @description Stellt die Sicherung in eine temporäre Zelle wieder her, prüft sie und verwirft die Kopie, ohne das laufende Abonnement zu berühren. Der Test prüft zusätzlich, dass Datenbanken starten und antworten (`checks`, N6). Erst ein bestandener Test setzt `restoreTestedAt` („Backup zählt erst nach Restore-Test“). Fehlschlag: Ereignis `backup.restore_test_failed`.
          */
         post: operations["testBackupRestore"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{backupId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: components["parameters"]["backupId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sicherung herunterladen (Link erzeugen)
+         * @description Erzeugt einen kurzlebigen Download-Link (höchstens 15 Minuten, Einmalnutzung, nur für diese Person). Ereignis `backup.downloaded`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Kundeninhalt (`x-content`): Betreiber (Plattformrolle, keine Mitgliedschaft) brauchen eine aktive Support-Freigabe (`403 support.access_required`); jeder Zugriff wird protokolliert (`support_access.used`).
+         */
+        post: operations["downloadBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sicherheitsübersicht
+         * @description Rollenabhängig: Betreiber sehen alle drei Schichten (Server, Abonnement, Projekt), Kunden nur die ihrer Abonnements und Projekte. Kein Sicherheitstheater: eine Schicht ist nur `ok`, wenn jede ihrer Prüfungen kürzlich (`freshnessMinutes`) bestanden hat; sonst `unknown`. Jede Zeile nennt Beleg (`evidence`) und Zeitpunkt (`checkedAt`).
+         */
+        get: operations["getSecurityOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Feste Regeln (Katalog)
+         * @description Rund 30 feste, getestete Regeln (Katalog: contracts/security-rules.md), nur lesbar. Der wirksame Modus ist das Strengste aus Server-, Abonnement- und Projektebene (Decken-Prinzip). Sortierfelder: `id`, `layer`.
+         */
+        get: operations["listSecurityRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/rules/{ruleId}/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: components["parameters"]["ruleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Modus einer Regel für einen Bereich setzen
+         * @description Überschreibt den Modus für Server (nur Betreiber), Abonnement oder Projekt. Es darf nur enger werden (`observe` < `warn` < `enforce` < `quarantine`, nur erlaubte Modi der Regel: `422 security.rule_mode_not_allowed`); Lockern: `409 security.loosening_forbidden`, nur per Ausnahme (`/system/policy-exceptions`).
+         */
+        put: operations["setSecurityRuleMode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/policy-exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ausnahmen von Regeln
+         * @description Sortierfelder: `createdAt`, `expiresAt`.
+         */
+        get: operations["listPolicyExceptions"];
+        put?: never;
+        /**
+         * Ausnahme anlegen (Plan, dann bestätigen)
+         * @description Lockern einer Regel für einen Bereich: mit Besitzer, Begründung (mindestens 20 Zeichen) und Ablaufdatum (höchstens 90 Tage, `422 exception.expiry_too_far`). Der Plan nennt die gelockerte Regel und den betroffenen Bereich; die Ausnahme wird protokolliert (`policy.exception_created`) und verlängert sich nie von selbst. Regeln mit `exceptionAllowed: false` (z. B. `egress.port25_blocked`) sind nicht ausnehmbar (`422 exception.not_allowed`). Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["createPolicyException"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/policy-exceptions/{exceptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exceptionId: components["parameters"]["exceptionId"];
+            };
+            cookie?: never;
+        };
+        /** Ausnahme abrufen */
+        get: operations["getPolicyException"];
+        put?: never;
+        post?: never;
+        /**
+         * Ausnahme widerrufen (Plan, dann bestätigen)
+         * @description Stellt die Regel wieder her (Verschärfung); verletzende Bestände erzeugen sofort Befunde.
+         */
+        delete: operations["revokePolicyException"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Befunde auflisten
+         * @description Betreiber sehen alle Schichten, Kunden nur eigene Befunde der Schichten Abonnement und Projekt, in einfacher Sprache (jeder `titleKey` hat eine Fassung `<schlüssel>.simple`; interne Belege fehlen). Gleiche Befunde werden zusammengefasst (`fingerprint`, `occurrences`). Sortierfelder: `severity`, `lastSeenAt`, `dueAt`, `createdAt`.
+         */
+        get: operations["listSecurityFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/findings/{findingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: components["parameters"]["findingId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Befund abrufen
+         * @description Was ist passiert, welche Schicht/Kunde/Projekt/Server, wie schwer, Beleg, empfohlene Maßnahmen, Zuständiger, Frist, aktiv ausgenutzt.
+         */
+        get: operations["getSecurityFinding"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/findings/{findingId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: components["parameters"]["findingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Befund zur Kenntnis nehmen
+         * @description Setzt `status: acknowledged` und den Zuständigen; die Frist läuft weiter. Befunde der Schicht Server: nur Betreiber.
+         */
+        post: operations["acknowledgeFinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/findings/{findingId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: components["parameters"]["findingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Befund als erledigt markieren
+         * @description Manuell, mit Notiz. Tritt der Zustand erneut auf, entsteht ein neuer Befund (Regel-Prüfung läuft weiter). Automatisch geklärte Befunde schließen sich selbst (`resolution: auto_cleared`).
+         */
+        post: operations["resolveFinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/findings/{findingId}/remediate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: components["parameters"]["findingId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Geführte Behebung (Plan, dann bestätigen)
+         * @description Führt eine empfohlene Maßnahme aus (Token erneuern, Sitzung beenden, Erweiterung abschalten, Port schließen, Deployment zurücksetzen, Zertifikat neu ausstellen, Zelle in Quarantäne). Läuft über dieselben Operationen wie manuell, mit den Rechten der Person; folgenreiche Maßnahmen sind `destructive` im Plan. Unbekannte oder nicht mehr gültige `actionId`: `409 finding.action_invalid`.
+         */
+        post: operations["remediateFinding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/quarantine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Projekt in Quarantäne (Plan, dann bestätigen)
+         * @description Schritte (`plan.quarantine_*`): Netz trennen und neutrale Wartungsseite, Zelle einfrieren, Schnappschuss von Dateisystem und (optional) Arbeitsspeicher als Beweis, Tokens und Sitzungen des Bereichs widerrufen, Secrets zur Rotation vormerken, Befund mit Zeitlinie erzeugen. `environmentIds` begrenzt auf einzelne Umgebungen. Bereits in Quarantäne: `409 quarantine.already_active`.
+         */
+        post: operations["quarantineProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/quarantine/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quarantäne aufheben (Plan, dann bestätigen)
+         * @description Stellt einen sauberen Stand aus `backupId` in neue Zellen wieder her (`cell.clone`), vergleicht ihn mit dem eingefrorenen Stand (`cell.compare`) und wartet auf die Freigabe (`POST /security/quarantines/{id}/decision`). Erst danach übernimmt die neue Zelle die Routen (`cell.release`). `inPlace: true` hebt nur die Sperre auf (Fehlalarm), ebenfalls mit Freigabe. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["releaseProjectQuarantine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/quarantine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abonnement in Quarantäne (Plan, dann bestätigen)
+         * @description Wie `POST /projects/{id}/quarantine` für alle Projekte des Abonnements; zusätzlich werden Sitzungen und Tokens aller Mitglieder dieses Abonnements widerrufen. Schritte: `plan.quarantine_*`.
+         */
+        post: operations["quarantineSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/quarantine/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Quarantäne aufheben (Plan, dann bestätigen)
+         * @description Startet die Wiederherstellung aller betroffenen Zellen aus einer sauberen Sicherung in neue Zellen und den Vergleich; die Freigabe erteilt danach eine berechtigte Person über `POST /security/quarantines/{id}/decision`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["releaseSubscriptionQuarantine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/quarantine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Node isolieren (Plan, dann bestätigen)
+         * @description Setzt alle Zellen des Nodes in Quarantäne (Beweissicherung je Zelle), trennt Nutzdatenverkehr, widerruft den WireGuard-Peer für alles außer der Verwaltungsverbindung und markiert den Node `quarantined` (keine neuen Platzierungen). nexusd-Operation `node.isolate`.
+         */
+        post: operations["quarantineNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/quarantine/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Node-Isolation aufheben (Plan, dann bestätigen)
+         * @description Nur nach bestandener Grundprüfung (`node.baseline`, `409 node.baseline_failed`) und Freigabe über `POST /security/quarantines/{id}/decision`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["releaseNodeQuarantine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/quarantines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quarantänen auflisten
+         * @description Kunden sehen nur Quarantänen ihrer Projekte (ohne Beweis-Details). Sortierfelder: `startedAt`.
+         */
+        get: operations["listQuarantines"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/quarantines/{quarantineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quarantineId: components["parameters"]["quarantineId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Quarantäne abrufen
+         * @description Mit Zeitlinie, Beweisen und dem Stand der Wiederherstellung.
+         */
+        get: operations["getQuarantine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/quarantines/{quarantineId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quarantineId: components["parameters"]["quarantineId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freigabe der Wiederherstellung entscheiden
+         * @description Nur bei `status: awaiting_approval` (`409 quarantine.not_awaiting_approval`). Die entscheidende Person muss berechtigt sein und bei Sicherheitsstufe `professional` und höher eine andere sein als die, die die Freigabe beantragt hat (`403 quarantine.approver_must_differ`). `approve: true` übernimmt die neue Zelle (`cell.release`), `false` verwirft sie; die Quarantäne bleibt aktiv. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["decideQuarantineRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Beweise auflisten (nur Metadaten)
+         * @description Schnappschüsse von Dateisystem und Arbeitsspeicher, Logauszüge. Liefert nie Inhalte; die gibt es nur über `download`. Sortierfelder: `createdAt`.
+         */
+        get: operations["listEvidence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/evidence/{evidenceId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evidenceId: components["parameters"]["evidenceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Beweis herunterladen (Link erzeugen)
+         * @description Kurzlebiger Einmal-Link (höchstens 15 Minuten) mit Prüfsumme. Speicherabbilder können Secrets enthalten: jede Nutzung ist protokolliert. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Kundeninhalt (`x-content`): Betreiber (Plattformrolle, keine Mitgliedschaft) brauchen eine aktive Support-Freigabe (`403 support.access_required`); jeder Zugriff wird protokolliert (`support_access.used`).
+         */
+        post: operations["downloadEvidence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/support-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Support-Freigaben des Abonnements
+         * @description Aktive und frühere Freigaben, jede Nutzung (`useCount`, `lastUsedAt`). Sortierfelder: `createdAt`, `expiresAt`.
+         */
+        get: operations["listSupportAccessGrants"];
+        put?: never;
+        /**
+         * Support-Zugriff auf Kundeninhalte freigeben
+         * @description Befristet (höchstens 24 Stunden), mit Begründung und Bereich. Inhaber/Admins geben selbst frei (`grantedBy.type: customer`, `status: active`); ein Betreiber kann sie im Störungsfall selbst anlegen (`grantedBy.type: operator`): `active` sofort und für den Kunden sichtbar, oder `pending` bis zur Freigabe, wenn `SecuritySettings.supportAccessRequiresApproval` gesetzt ist. Ereignis `support_access.granted`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["createSupportAccessGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/support-access/{grantId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                grantId: components["parameters"]["grantId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Von Betreiber beantragte Freigabe bestätigen
+         * @description Nur `status: pending`; die Frist beginnt mit der Bestätigung. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        post: operations["approveSupportAccessGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/support-access/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                grantId: components["parameters"]["grantId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Support-Freigabe widerrufen
+         * @description Schutzaktion, wirkt sofort (ohne Plan); laufende Zugriffe enden. Ereignis `support_access.revoked`.
+         */
+        delete: operations["revokeSupportAccessGrant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1168,7 +2581,7 @@ export interface paths {
         post?: never;
         /**
          * Node entfernen (Plan, dann bestätigen)
-         * @description Entfernt den Node aus der Control Plane, widerruft Schlüssel und WireGuard-Peer. Nur ohne Zellen (`409 node.not_empty`, vorher drain); der lokale Node ist nicht entfernbar (`409 node.local`).
+         * @description Entfernt den Node aus der Control Plane, widerruft Schlüssel und WireGuard-Peer (unumkehrbar: zweite Signatur). Nur ohne Zellen (`409 node.not_empty`, vorher drain); der lokale Node ist nicht entfernbar (`409 node.local`).
          */
         delete: operations["removeNode"];
         options?: never;
@@ -1193,7 +2606,7 @@ export interface paths {
         put?: never;
         /**
          * Node leeren (Plan, dann bestätigen)
-         * @description Setzt den Node auf `draining` (keine neuen Platzierungen) und verschiebt alle Abonnements auf andere Nodes (je Abonnement ein `subscription.move`). Gibt es keinen geeigneten Zielnode: `409 node.no_target`.
+         * @description Setzt den Node auf `draining` (keine neuen Platzierungen) und verschiebt alle Projekte auf andere Nodes (je Projekt ein `project.move`). Gibt es keinen geeigneten Zielnode: `409 node.no_target`.
          */
         post: operations["drainNode"];
         delete?: never;
@@ -1211,7 +2624,7 @@ export interface paths {
         };
         /**
          * Zellen mit Soll/Ist
-         * @description Vergleich von Soll (Control Plane) und Ist (nexusd je Node). Sortierfelder: `name`, `drift`.
+         * @description Vergleich von Soll (Control Plane) und Ist (nexusd je Node); Zellen sind über ihre Kennung (`c-<ulid>`) adressiert, Projekt und Umgebung stehen als Verweis dabei. Sortierfelder: `name`, `drift`.
          */
         get: operations["listCells"];
         put?: never;
@@ -1284,7 +2697,7 @@ export interface paths {
         put: operations["updateAutomation"];
         post?: never;
         /**
-         * Automatisierung löschen
+         * Automatisierung löschen (Plan, dann bestätigen)
          * @description Löscht Definition und Läufe. Offene Freigaben werden `rejected`.
          */
         delete: operations["deleteAutomation"];
@@ -1572,7 +2985,7 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * KI-Anbieter löschen
+         * KI-Anbieter löschen (Plan, dann bestätigen)
          * @description Nur wenn keines seiner Modelle zugewiesen ist (`409 ai.model_assigned`); registrierte Modelle werden mit gelöscht. Lokale Ollama-Modelle bleiben auf der Platte (Entfernen: `purge`).
          */
         delete: operations["deleteAiProvider"];
@@ -1744,7 +3157,7 @@ export interface paths {
         put: operations["updateAiAssignment"];
         post?: never;
         /**
-         * KI-Zuweisung entfernen
+         * KI-Zuweisung entfernen (Plan, dann bestätigen)
          * @description Widerruft die KI-Nutzung dieses Geltungsbereichs; KI-Schlüssel der betroffenen Abonnements liefern danach `403` im Gateway.
          */
         delete: operations["deleteAiAssignment"];
@@ -1861,8 +3274,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * KI-Schlüssel widerrufen
-         * @description Wirkt sofort. Der Eintrag bleibt mit `status: revoked` sichtbar (Verbrauchsnachweis).
+         * KI-Schlüssel widerrufen (Plan, dann bestätigen)
+         * @description Wirkt sofort nach Bestätigung. Der Eintrag bleibt mit `status: revoked` sichtbar (Verbrauchsnachweis).
          */
         delete: operations["revokeAiKey"];
         options?: never;
@@ -2037,6 +3450,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/help-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eigene Hilfeanfragen über alle Abonnements
+         * @description Kundensicht ohne technischen Kontext, beschränkt auf sichtbare Abonnements. Sortierfelder: `createdAt`, `status`.
+         */
+        get: operations["listAllHelpRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/help-requests": {
         parameters: {
             query?: never;
@@ -2046,7 +3479,7 @@ export interface paths {
         };
         /**
          * Alle Hilfeanfragen mit technischem Kontext (Operator)
-         * @description Neueste zuerst. Sortierfelder: `createdAt`, `status`.
+         * @description Neueste zuerst. Sortierfelder: `createdAt`, `status`. Der technische Kontext mit Logzeilen ist Kundeninhalt: ohne Support-Freigabe fehlen `context.logs` und die Deployment-Details (`context.restricted: true`).
          */
         get: operations["listSystemHelpRequests"];
         put?: never;
@@ -2115,7 +3548,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Webhook löschen */
+        /** Webhook löschen (Plan, dann bestätigen) */
         delete: operations["deleteSubscriptionWebhook"];
         options?: never;
         head?: never;
@@ -2155,7 +3588,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Plattformweiten Webhook löschen */
+        /** Plattformweiten Webhook löschen (Plan, dann bestätigen) */
         delete: operations["deleteSystemWebhook"];
         options?: never;
         head?: never;
@@ -2171,9 +3604,115 @@ export interface paths {
         };
         /**
          * Audit-Log
-         * @description Neueste zuerst (Standard `sort=-at`). Sortierfelder: `at`. `from`/`to` begrenzen die Zeit (RFC 3339).
+         * @description Manipulationssicher verkettetes Audit im Ereignisformat von contracts/audit-events.md. Neueste zuerst (Standard `sort=-seq`). Sortierfelder: `seq`, `timestamp`. `from`/`to` begrenzen die Zeit (RFC 3339).
          */
         get: operations["listAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/audit/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Prüfsummen-Kette prüfen
+         * @description Prüft `prev_hash`-Kette und Lücken im Bereich (Standard: seit dem letzten Prüfpunkt) und vergleicht den Kopf mit der Kopie außerhalb. Ein Bruch löst `audit.chain_broken` aus.
+         */
+        get: operations["verifyAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/audit/checkpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Signierte Prüfpunkte
+         * @description Regelmäßig signierte Prüfpunkte der Kette, auch an den Exportort geschrieben. Sortierfelder: `seq`.
+         */
+        get: operations["listAuditCheckpoints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit-Kopie außerhalb des Servers
+         * @description Zugangsdaten werden nie ausgegeben (`credentialsSet`).
+         */
+        get: operations["getAuditExport"];
+        /**
+         * Ziel der Audit-Kopie setzen
+         * @description S3 (Object Lock), SFTP oder https-Empfänger. Das Ziel muss löschgeschützt sein und eigene Zugangsdaten haben, die der Server nur zum Schreiben nutzt (`422 audit.export_not_delete_protected`). Zugangsdaten sind write-only. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         */
+        put: operations["setAuditExport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/audit/export/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Audit-Ziel prüfen
+         * @description Prüft Erreichbarkeit, Schreiben, Löschschutz und getrennte Zugangsdaten (Zeitlimit 15 s); schreibt einen Test-Prüfpunkt.
+         */
+        post: operations["testAuditExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Audit des eigenen Abonnements
+         * @description Nur Ereignisse im Bereich des Abonnements, in Kundensicht (Felder `node_id` und fremde `source.ip` fehlen, `metadata` nur Kundenfelder; Regeln in contracts/audit-events.md). Aufbewahrung nach Sicherheitsstufe. Filter wie `GET /system/audit`.
+         */
+        get: operations["listSubscriptionAudit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2247,6 +3786,47 @@ export interface paths {
          * @description Mit confirm=true ist version Pflicht und muss der aktuell verfügbaren Version entsprechen (sonst 409 update.version_changed).
          */
         post: operations["applyUpdate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/updates/postpone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Automatische Updates verschieben
+         * @description Verschiebt nur die automatische Anwendung; Hinweise bleiben. Der Betreiber kann den Kanal zusätzlich festhalten (`PUT /system/updates/channel`, Kanal wechselt nie von selbst). Vorher gibt es immer eine Ankündigung (`update.auto_scheduled`), danach einen Bericht (`update.applied`/`update.failed`). Automatisch nur Sicherheitskorrekturen im Wartungsfenster; nie neue Funktionen, nie Versionssprünge von Kunden- Laufzeiten oder Datenbanken.
+         */
+        post: operations["postponeUpdates"];
+        /** Verschiebung aufheben */
+        delete: operations["cancelUpdatePostponement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/topology": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Topologie für die Weltübersicht (Betreiber)
+         * @description Graph aus Knoten und Kanten über Server, Kunden, Abonnements, Projekte, Umgebungen, Services, Datenbanken, Domains, Sicherungsziele, KI-Anbieter, Webhooks, Automatisierungen und Erweiterungen. Knotenstatus: `ok` nur mit frischer Prüfung, sonst `unknown` (kein Sicherheitstheater). `parentId` bildet die Enthaltenseins-Hierarchie ab (`contains`-Kanten gibt es zusätzlich explizit). `depth` begrenzt die Tiefe ab den gefilterten Wurzeln (Standard 3, höchstens 6); der Graph ist auf 2000 Knoten begrenzt (`truncated: true`). Keine Inhalte, nur Kennungen, Anzeigenamen und Zahlen.
+         */
+        get: operations["getTopology"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2330,6 +3910,8 @@ export interface components {
                 };
             }[];
             destructive?: boolean;
+            /** @description Nur bei Wiederherstellung/Rollback: was verloren geht (N2) */
+            impact?: null | components["schemas"]["PlanImpact"];
         };
         PageMeta: {
             /** @description Treffer insgesamt (nach Filtern) */
@@ -2339,24 +3921,28 @@ export interface components {
         };
         /** @enum {string} */
         JobStatus: "queued" | "running" | "succeeded" | "failed";
-        /** @description Typen (`type`): `customer.suspend|resume|delete`, `subscription.provision|delete|suspend|resume|move|change_plan|apply_limits`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test`, `domain.verify|delete`, `node.drain|remove`, `system.update`, `ai.model_pull|model_purge`, `automation.run`. */
+        /** @description Siehe `Job`; Liste der Typen im Beschreibungstext */
+        JobType: string;
+        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
         Job: {
             id: string;
-            type: string;
+            type: components["schemas"]["JobType"];
             status: components["schemas"]["JobStatus"];
             /** @description Betroffene oder neu entstehende Ressource */
             resource?: {
                 /** @enum {string} */
-                type: "customer" | "subscription" | "service" | "backup" | "domain" | "node" | "automation_run" | "ai_provider" | "ai_model" | "system";
+                type: "customer" | "subscription" | "project" | "environment" | "service" | "backup" | "domain" | "node" | "quarantine" | "finding" | "extension" | "automation" | "automation_run" | "ai_provider" | "ai_model" | "webhook" | "system";
                 id: string;
             } | null;
             customerId?: string | null;
             subscriptionId?: string | null;
+            projectId?: string | null;
             attempts?: number;
             error?: {
                 code?: string;
                 params?: Record<string, never>;
             } | null;
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
             /** @description Ergebnis nach Erfolg, je Typ. `secrets` (Name → Wert) ist nur beim ersten Abruf durch den auslösenden Benutzer gefüllt. */
             result?: ({
                 secrets?: {
@@ -2397,6 +3983,11 @@ export interface components {
             name: string;
             locale: components["schemas"]["Locale"];
             memberships: components["schemas"]["Membership"][];
+            security?: {
+                mfaEnabled?: boolean;
+                mfaRequired?: boolean;
+                passkeys?: number;
+            };
             /** @description Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten an Ressourcen stehen in deren `permissions`. */
             capabilities: string[];
         };
@@ -2432,6 +4023,9 @@ export interface components {
             counts: {
                 customers?: number;
                 subscriptions?: number;
+                projects?: number;
+                openFindings?: number;
+                activeQuarantines?: number;
                 services?: number;
                 domains?: number;
                 nodes?: number;
@@ -2455,7 +4049,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        SearchResultType: "customer" | "subscription" | "service" | "domain";
+        SearchResultType: "customer" | "subscription" | "project" | "service" | "domain";
         SearchResult: {
             type: components["schemas"]["SearchResultType"];
             id: string;
@@ -2463,7 +4057,7 @@ export interface components {
             title: string;
             /** @description Kontext, z. B. Kundenname oder Abonnement */
             subtitle: string;
-            /** @description UI-Pfad: /customers/{id}, /subscriptions/{id}, /services/{id}, /domains/{id} */
+            /** @description UI-Pfad: /customers/{id}, /subscriptions/{id}, /projects/{id}, /services/{id}, /domains/{id} */
             link: string;
         };
         /** @enum {string} */
@@ -2522,6 +4116,7 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @description Obergrenze (Decke) des Abonnements, gilt summiert über alle Projekte und Umgebungen; Projekte und Umgebungen dürfen nur enger sein. */
         Limits: {
             /** @description vCPU-Kerne */
             cpu: number;
@@ -2532,6 +4127,14 @@ export interface components {
             maxDomains: number;
             maxDatabases: number;
             backupRetentionDays: number;
+            maxProjects: number;
+            /** @description Staging und Vorschau zusammen, ohne Produktion */
+            maxEnvironmentsPerProject: number;
+            /** @description Build-Zellen (Wegwerf, niedrige Priorität) */
+            buildCpu: number;
+            buildMemoryMB: number;
+            buildDiskGB: number;
+            buildTimeoutMinutes: number;
         };
         /** @description Wie `Limits`, alle Felder optional; fehlend oder `null` = Wert des Serviceplans */
         LimitOverrides: {
@@ -2542,6 +4145,12 @@ export interface components {
             maxDomains?: number | null;
             maxDatabases?: number | null;
             backupRetentionDays?: number | null;
+            maxProjects?: number | null;
+            maxEnvironmentsPerProject?: number | null;
+            buildCpu?: number | null;
+            buildMemoryMB?: number | null;
+            buildDiskGB?: number | null;
+            buildTimeoutMinutes?: number | null;
         };
         /** @description Standard-KI-Zuweisung für Abonnements dieses Plans (greift, wenn weder Abonnement noch Kunde eine Zuweisung haben) */
         PlanAiDefaults: {
@@ -2557,6 +4166,7 @@ export interface components {
             description?: string | null;
             limits: components["schemas"]["Limits"];
             isolation?: components["schemas"]["Isolation"];
+            securityTier?: components["schemas"]["SecurityTier"];
             /**
              * @description Kundeninhaber/-admins dürfen Abonnements mit diesem Plan selbst anlegen
              * @default false
@@ -2577,6 +4187,8 @@ export interface components {
             cpuPercent?: number | null;
             memoryMB?: number;
             diskGB?: number;
+            projects?: number;
+            environments?: number;
             services?: number;
             domains?: number;
             databases?: number;
@@ -2592,12 +4204,11 @@ export interface components {
             customerId: string;
             planId: string;
             name: string;
-            /** @description Zellname; Standard aus `name` */
-            slug?: string;
-            /** @description Platzierung; nur Betreiber */
-            nodeId?: string;
             isolation?: components["schemas"]["Isolation"];
+            /** @description Optional: legt gleich das erste Projekt mit Produktionsumgebung an */
+            initialProject?: components["schemas"]["ProjectInput"];
         };
+        /** @description Berechtigungs-, Kontingent- und Abrechnungsgrenze (Decke). Zellen gehören zu Umgebungen von Projekten, nicht zum Abonnement. */
         Subscription: {
             id: string;
             customerId: string;
@@ -2605,11 +4216,6 @@ export interface components {
             planId: string;
             planName?: string;
             name: string;
-            /** @description Zugleich Zellname */
-            slug: string;
-            /** @description Node, auf dem die Zelle läuft */
-            nodeId: string;
-            nodeName?: string;
             status: components["schemas"]["SubscriptionStatus"];
             /**
              * @description `customer` = durch Kundensperre
@@ -2617,9 +4223,11 @@ export interface components {
              */
             suspendedBy?: "operator" | "customer" | null;
             isolation: components["schemas"]["Isolation"];
+            securityTier: components["schemas"]["SecurityTier"];
             limits: components["schemas"]["Limits"];
             limitOverrides: components["schemas"]["LimitOverrides"];
             usage: components["schemas"]["Usage"];
+            projectCount: number;
             permissions: string[];
             /** Format: date-time */
             createdAt: string;
@@ -2687,8 +4295,28 @@ export interface components {
             composeFile: string;
             /** @description Port, auf dem der Dienst in der Zelle lauscht (Ziel der Domain-Routen) */
             port: number;
-            /** @default / */
-            healthCheckPath: string;
+            /** @description Zustandsprüfung (N10); ohne Angabe: Antwort `2xx/3xx` auf der Hauptroute `/` */
+            healthCheck?: {
+                /** @default / */
+                path: string;
+                /**
+                 * @description `2xx` oder Code
+                 * @default 2xx
+                 */
+                expectedStatus: string;
+                /** @default 5 */
+                timeoutSeconds: number;
+                /**
+                 * @description Beobachtungszeit nach bestandener Prüfung (Neustart-Schleifen = Fehlschlag)
+                 * @default 60
+                 */
+                observeSeconds: number;
+            };
+            /**
+             * @description Schreibt exklusiv auf einen Datenträger: kann nicht doppelt laufen, es gibt einen kurzen, vorher angekündigten Aussetzer (`plan.downtime_announced`)
+             * @default false
+             */
+            exclusiveVolume: boolean;
         };
         /** @enum {string} */
         DatabaseEngine: "mariadb" | "postgres";
@@ -2748,7 +4376,7 @@ export interface components {
         };
         /** @description Genau das Objekt, das zu `kind` passt, ist Pflicht; die anderen müssen fehlen. */
         ServiceInput: {
-            /** @description Eindeutig im Abonnement; zugleich `service` in nexusd */
+            /** @description Anzeigename, eindeutig in der Umgebung, jederzeit umbenennbar; nexusd adressiert den Service über die stabile Kennung `s-<ulid>` */
             name: string;
             kind: components["schemas"]["ServiceKind"];
             website?: components["schemas"]["WebsiteSpec"];
@@ -2768,9 +4396,13 @@ export interface components {
         Service: {
             id: string;
             subscriptionId: string;
+            projectId: string;
+            environmentId: string;
             name: string;
             kind: components["schemas"]["ServiceKind"];
             status: components["schemas"]["ServiceStatus"];
+            /** @description Bei `status: error` */
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
             /** @description Primäre Adresse (verifizierte Domain oder Plattform-Adresse) */
             url?: string | null;
             health?: components["schemas"]["ServiceHealth"];
@@ -2791,6 +4423,10 @@ export interface components {
             secret: boolean;
             /** @description Vom System verwaltet (z. B. Datenbankverbindung), nicht änderbar */
             managed: boolean;
+            /** @description Geheimnis ohne Wert (z. B. nach Klon der Umgebung); der Service startet erst, wenn alle Pflichtwerte gesetzt sind */
+            missing?: boolean;
+            /** @description Compose-Dienste, die die Variable erhalten; leer/fehlend bei Nicht-Compose. Standard bei Compose: keine gemeinsame Variable (N7) */
+            assignedTo?: string[];
             /** Format: date-time */
             updatedAt?: string;
         };
@@ -2800,6 +4436,7 @@ export interface components {
                 value: string;
                 /** @default false */
                 secret: boolean;
+                assignedTo?: string[];
             }[];
             unset?: string[];
         };
@@ -2808,8 +4445,11 @@ export interface components {
             /** @description Geänderte Schlüssel */
             changed: string[];
         };
-        /** @enum {string} */
-        DeploymentStatus: "queued" | "running" | "succeeded" | "failed" | "rolled_back";
+        /**
+         * @description `verifying` = Prüfung bestanden, Beobachtungszeit läuft; Verkehr schaltet erst nach `succeeded` um. `failed` mit automatischem Zurücksetzen auf die alte Version.
+         * @enum {string}
+         */
+        DeploymentStatus: "queued" | "running" | "verifying" | "succeeded" | "failed" | "rolled_back";
         Deployment: {
             id: string;
             serviceId: string;
@@ -2818,14 +4458,16 @@ export interface components {
             status: components["schemas"]["DeploymentStatus"];
             /** @description Sicherung vor dem Deployment (Rollback-Punkt) */
             backupId?: string | null;
+            health?: null | components["schemas"]["DeploymentHealth"];
+            provenance?: null | components["schemas"]["DeploymentProvenance"];
+            /** @description Bei `failed`/`rolled_back` */
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
             jobId?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             finishedAt?: string | null;
         };
-        /** @enum {string} */
-        CatalogCategory: "cms" | "files" | "automation" | "monitoring" | "analytics" | "security" | "development" | "other";
         CatalogInputField: {
             key: string;
             /** @enum {string} */
@@ -2837,16 +4479,23 @@ export interface components {
             /** @description Nur bei `select` */
             options?: string[];
         };
-        CatalogItem: {
+        /** @description Eintrag des signierten Store-Katalogs. `kind: template` = Einmalklick-Dienst (Felder `inputs`, `minResources`, `databases`; wird als Service `kind: catalog` angelegt, `catalogId` = `id`). `kind: extension` = Erweiterung (`manifest`; Installation pro Projekt). */
+        StoreItem: {
             /** @example wordpress */
             id: string;
+            kind: components["schemas"]["StoreKind"];
             /** @description Produktname, nicht übersetzt */
             name: string;
-            category: components["schemas"]["CatalogCategory"];
+            category: components["schemas"]["StoreCategory"];
             /** @example catalog.wordpress.description */
             descriptionKey: string;
             version: string;
             icon?: string | null;
+            trust: components["schemas"]["TrustLevel"];
+            publisher?: string | null;
+            channel?: components["schemas"]["Channel"];
+            digest?: string | null;
+            /** @description Nur `template`; sonst leer */
             inputs: components["schemas"]["CatalogInputField"][];
             minResources?: {
                 memoryMB?: number;
@@ -2854,11 +4503,15 @@ export interface components {
             };
             /** @description Mitgelieferte Datenbanken (zählen auf `maxDatabases`) */
             databases?: number;
+            /** @description Nur `extension` */
+            manifest?: null | components["schemas"]["ExtensionManifest"];
         };
         Domain: {
             id: string;
             hostname: string;
             subscriptionId: string;
+            projectId: string;
+            environmentId: string;
             customerId?: string;
             /** @description Ziel der Routen; null = nicht geroutet */
             serviceId: string | null;
@@ -2885,9 +4538,19 @@ export interface components {
         };
         /** @enum {string} */
         BackupKind: "manual" | "scheduled" | "pre-deploy" | "pre-restore";
+        /**
+         * @description `application` = Datenbanken wurden per Haken beruhigt; `crash` = absturzkonsistent (N6)
+         * @enum {string}
+         */
+        BackupConsistency: "application" | "crash";
         Backup: {
             id: string;
             subscriptionId: string;
+            projectId: string;
+            environmentId: string;
+            /** @description Bei `pre-deploy`: der Service */
+            serviceId?: string | null;
+            consistency: components["schemas"]["BackupConsistency"];
             label: string;
             kind: components["schemas"]["BackupKind"];
             /** @enum {string} */
@@ -2900,11 +4563,18 @@ export interface components {
             restoreTestedAt?: string | null;
             /** @enum {string|null} */
             restoreTestResult?: "passed" | "failed" | null;
+            /** @description Prüfpunkte des Tests, u. a. `database.starts`, `database.answers` */
+            restoreTestChecks?: {
+                /** @example database.answers */
+                id: string;
+                ok: boolean;
+                detail?: string;
+            }[];
             /** Format: date-time */
             createdAt: string;
         };
         /** @enum {string} */
-        NodeStatus: "joining" | "online" | "offline" | "draining";
+        NodeStatus: "joining" | "online" | "offline" | "draining" | "quarantined";
         /** @enum {string} */
         NodeRole: "web" | "mail" | "db" | "backup" | "build" | "ai";
         Node: {
@@ -3007,7 +4677,10 @@ export interface components {
             installCommand: string;
         };
         CellStatus: {
+            /** @description Zellkennung `c-<ulid>` */
             name: string;
+            environmentId?: string | null;
+            projectId?: string | null;
             subscriptionId?: string | null;
             /** @description Node, auf dem die Zelle laut Ist liegt */
             nodeId?: string | null;
@@ -3016,7 +4689,7 @@ export interface components {
             /** @enum {string} */
             desired: "present" | "absent";
             /** @enum {string|null} */
-            actual?: "running" | "stopped" | "sleeping" | null;
+            actual?: "running" | "stopped" | "sleeping" | "quarantined" | "pending_deletion" | null;
             /** @description Soll und Ist weichen ab (Zustand oder Node) */
             drift: boolean;
             isolation?: components["schemas"]["Isolation"];
@@ -3078,7 +4751,7 @@ export interface components {
              * @example restartService
              */
             operationId: string;
-            /** @description Pfad- und Query-Parameter, Werte dürfen Ausdrücke `{{ … }}` enthalten */
+            /** @description Pfad- und Query-Parameter. Werte dürfen Platzhalter enthalten: `{{trigger.<pfad>}}` (z. B. `{{trigger.params.serviceId}}`, `{{trigger.eventKey}}`) und `{{steps.<id>.output.<pfad>}}`; ein Wert, der nur aus einem Platzhalter besteht, behält den Typ, sonst wird Text eingesetzt. Geheimnisse nur als `{{secret:NAME}}`. */
             params?: {
                 [key: string]: unknown;
             };
@@ -3435,6 +5108,7 @@ export interface components {
         };
         AiModelRef: {
             id: string;
+            providerId: string;
             slug: string;
             displayName: string;
             providerName?: string;
@@ -3660,18 +5334,35 @@ export interface components {
              */
             timezone: string;
         };
+        /** @description Gegen Meldungsmüdigkeit: Sicherheitshinweise unterhalb der Schwelle kommen einmal täglich gesammelt; kritische immer sofort. */
+        SecurityDigest: {
+            /**
+             * @default daily
+             * @enum {string}
+             */
+            mode: "immediate" | "daily";
+            /** @default 08:00 */
+            dailyAt: string;
+            /**
+             * @default critical
+             * @enum {string}
+             */
+            immediateFrom: "info" | "warning" | "critical";
+        };
         EmailSettings: {
             enabled: boolean;
             /** @enum {string} */
             minSeverity: "info" | "warning" | "critical";
         };
         NotificationSettings: {
+            securityDigest?: components["schemas"]["SecurityDigest"];
             email: components["schemas"]["EmailSettings"];
             quietHours: components["schemas"]["QuietHours"];
             /** @description Nur lesbar: Webhooks, die der Benutzer verwalten darf */
             webhooks: components["schemas"]["Webhook"][];
         };
         NotificationSettingsInput: {
+            securityDigest?: components["schemas"]["SecurityDigest"];
             email: components["schemas"]["EmailSettings"];
             quietHours: components["schemas"]["QuietHours"];
         };
@@ -3688,6 +5379,7 @@ export interface components {
             audience: "customer" | "developer" | "operator";
             customerId?: string | null;
             subscriptionId?: string | null;
+            projectId?: string | null;
             /** @description UI-Pfad, z. B. /system/updates */
             link?: string | null;
             /** Format: date-time */
@@ -3759,6 +5451,8 @@ export interface components {
                 domains?: Record<string, never>[];
                 userAgent?: string | null;
                 locale?: string;
+                /** @description Kundeninhalt (Logs, Deployments) fehlt mangels Support-Freigabe */
+                restricted?: boolean;
             };
         };
         Maintenance: {
@@ -3777,25 +5471,22 @@ export interface components {
              */
             autoApplySecurity: boolean;
         };
-        AuditEntry: {
-            id: string;
-            /** Format: date-time */
-            at: string;
-            /** @description E-Mail, „system“, „automation:<id>“ oder „ai-key:<id>“ */
-            actor: string;
-            /** @description z. B. subscription.create, ai.consent.grant, automation.run */
-            action: string;
-            target: string;
-            customerId?: string | null;
-            subscriptionId?: string | null;
-            params?: Record<string, never>;
-        };
         UpdateStatus: {
             current: string;
             channel: components["schemas"]["Channel"];
             /** Format: date-time */
             lastCheckedAt?: string | null;
             feedValid?: boolean;
+            /**
+             * Format: date-time
+             * @description Automatische Anwendung ist bis dahin verschoben
+             */
+            postponedUntil?: string | null;
+            /**
+             * @description Es werden nie mehr als Sicherheitskorrekturen automatisch eingespielt
+             * @enum {string}
+             */
+            autoApply?: "security_only";
             available?: {
                 version?: string;
                 security?: boolean;
@@ -3806,6 +5497,1216 @@ export interface components {
                     [key: string]: string;
                 };
             } | null;
+        };
+        TokenBody: {
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @enum {string} */
+        MfaMethod: "totp" | "passkey" | "recovery";
+        /** @description Antwort von `login`, wenn ein zweiter Faktor nötig ist; es gibt noch kein Token. */
+        MfaChallenge: {
+            /** @enum {boolean} */
+            mfaRequired: true;
+            challengeId: string;
+            methods: components["schemas"]["MfaMethod"][];
+            /** @description Nur wenn `passkey` in `methods` */
+            passkeyOptions?: components["schemas"]["PasskeyRequestOptions"];
+            /**
+             * Format: date-time
+             * @description Challenge gilt 5 Minuten
+             */
+            expiresAt: string;
+        };
+        LoginResult: components["schemas"]["TokenBody"] | components["schemas"]["MfaChallenge"];
+        MfaVerifyInput: {
+            challengeId: string;
+            method: components["schemas"]["MfaMethod"];
+            /** @description Bei `totp` (6 Ziffern) und `recovery` */
+            code?: string;
+            /** @description Bei `passkey`: `passkeyOptions.optionsId` */
+            optionsId?: string;
+            /** @description Bei `passkey` */
+            credential?: components["schemas"]["AuthenticationResponseJSON"];
+        };
+        /** @description Base64url ohne Auffüllung (WebAuthn-JSON) */
+        Base64Url: string;
+        PublicKeyCredentialDescriptorJSON: {
+            /** @enum {string} */
+            type: "public-key";
+            id: components["schemas"]["Base64Url"];
+            transports?: ("usb" | "nfc" | "ble" | "internal" | "hybrid")[];
+        };
+        /** @description Antwort mit `PublicKeyCredentialRequestOptionsJSON` (W3C WebAuthn Level 3) unter `publicKey`; `optionsId` ist an die Challenge gebunden (einmalig, 5 Minuten). */
+        PasskeyRequestOptions: {
+            optionsId: string;
+            publicKey: {
+                challenge: components["schemas"]["Base64Url"];
+                timeout?: number;
+                rpId?: string;
+                allowCredentials?: components["schemas"]["PublicKeyCredentialDescriptorJSON"][];
+                /**
+                 * @default required
+                 * @enum {string}
+                 */
+                userVerification: "required" | "preferred" | "discouraged";
+            };
+        };
+        /** @description `PublicKeyCredentialCreationOptionsJSON` (W3C WebAuthn Level 3) unter `publicKey`. */
+        PasskeyCreationOptions: {
+            optionsId: string;
+            publicKey: {
+                challenge: components["schemas"]["Base64Url"];
+                rp: {
+                    id?: string;
+                    name: string;
+                };
+                user: {
+                    id: components["schemas"]["Base64Url"];
+                    name: string;
+                    displayName: string;
+                };
+                pubKeyCredParams: {
+                    /** @enum {string} */
+                    type: "public-key";
+                    /** @description COSE, z. B. -7 (ES256), -257 (RS256) */
+                    alg: number;
+                }[];
+                timeout?: number;
+                excludeCredentials?: components["schemas"]["PublicKeyCredentialDescriptorJSON"][];
+                authenticatorSelection?: {
+                    /** @enum {string} */
+                    authenticatorAttachment?: "platform" | "cross-platform";
+                    /** @enum {string} */
+                    residentKey?: "required" | "preferred" | "discouraged";
+                    /** @enum {string} */
+                    userVerification?: "required" | "preferred" | "discouraged";
+                };
+                /**
+                 * @default none
+                 * @enum {string}
+                 */
+                attestation: "none" | "indirect" | "direct" | "enterprise";
+            };
+        };
+        /** @description Ergebnis von `navigator.credentials.create()` (`RegistrationResponseJSON`). */
+        RegistrationResponseJSON: {
+            id: components["schemas"]["Base64Url"];
+            rawId: components["schemas"]["Base64Url"];
+            /** @enum {string} */
+            type: "public-key";
+            authenticatorAttachment?: string | null;
+            response: {
+                clientDataJSON: components["schemas"]["Base64Url"];
+                attestationObject: components["schemas"]["Base64Url"];
+                transports?: string[];
+            };
+            clientExtensionResults?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description Ergebnis von `navigator.credentials.get()` (`AuthenticationResponseJSON`). */
+        AuthenticationResponseJSON: {
+            id: components["schemas"]["Base64Url"];
+            rawId: components["schemas"]["Base64Url"];
+            /** @enum {string} */
+            type: "public-key";
+            authenticatorAttachment?: string | null;
+            response: {
+                clientDataJSON: components["schemas"]["Base64Url"];
+                authenticatorData: components["schemas"]["Base64Url"];
+                signature: components["schemas"]["Base64Url"];
+                userHandle?: null | components["schemas"]["Base64Url"];
+            };
+            clientExtensionResults?: {
+                [key: string]: unknown;
+            };
+        };
+        PasskeyAssertionInput: {
+            optionsId: string;
+            credential: components["schemas"]["AuthenticationResponseJSON"];
+        };
+        PasskeyRegistrationInput: {
+            optionsId: string;
+            name: string;
+            credential: components["schemas"]["RegistrationResponseJSON"];
+        };
+        ReauthInput: {
+            /** @enum {string} */
+            method: "password" | "totp" | "passkey";
+            /** @description Bei `password` */
+            password?: string;
+            /** @description Bei `totp` */
+            code?: string;
+            /** @description Bei `passkey` (aus `POST /auth/reauth/passkey-options`) */
+            optionsId?: string;
+            /** @description Bei `passkey` */
+            credential?: components["schemas"]["AuthenticationResponseJSON"];
+        };
+        ReauthToken: {
+            /** @description Als Header `X-Nexus-Reauth` senden */
+            reauthToken: string;
+            /**
+             * Format: date-time
+             * @description 5 Minuten
+             */
+            expiresAt: string;
+            /** @enum {string} */
+            method: "password" | "totp" | "passkey";
+        };
+        ApprovalChallengeInput: {
+            /**
+             * @description nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md)
+             * @example cell.purge
+             */
+            op: string;
+            target: {
+                /** @enum {string} */
+                type: "project" | "environment" | "backup" | "node" | "subscription";
+                id: string;
+            };
+        };
+        ApprovalChallenge: components["schemas"]["PasskeyRequestOptions"] & {
+            /**
+             * Format: date-time
+             * @description Entspricht `notAfter` der zweiten Signatur (höchstens 10 Minuten)
+             */
+            expiresAt: string;
+            /** @description SHA-256 über Operation, Ziel und Nonce; steckt in der Challenge */
+            digest: string;
+            /** @description Einmalwert; geht mit der Signatur an nexusd */
+            nonce: string;
+        };
+        /** @description Zweite Signatur eines Menschen; wird unverändert an nexusd gereicht, der sie selbst prüft. */
+        ApprovalAssertion: {
+            optionsId: string;
+            credential: components["schemas"]["AuthenticationResponseJSON"];
+            nonce?: string;
+            /** Format: date-time */
+            notAfter?: string;
+        };
+        ConfirmApproval: components["schemas"]["Confirm"] & {
+            approval?: components["schemas"]["ApprovalAssertion"];
+        };
+        SessionDevice: {
+            browser?: string | null;
+            os?: string | null;
+            label?: string | null;
+        };
+        Session: {
+            id: string;
+            current: boolean;
+            device: components["schemas"]["SessionDevice"];
+            ip: string;
+            /** @description ISO 3166-1 alpha-2, falls bekannt */
+            country?: string | null;
+            /** @enum {string} */
+            method?: "password" | "passkey" | "invitation";
+            /** @description Zweiter Faktor wurde in dieser Sitzung geprüft */
+            mfa: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        /** @enum {string} */
+        LoginResultKind: "success" | "failed" | "mfa_failed" | "blocked";
+        LoginEvent: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            result: components["schemas"]["LoginResultKind"];
+            /** @enum {string} */
+            method: "password" | "passkey" | "totp" | "recovery";
+            ip: string;
+            device: components["schemas"]["SessionDevice"];
+            sessionId?: string | null;
+            /** @description Fehlercode, z. B. `auth.invalid_credentials`, `auth.ip_not_allowed` */
+            reason?: string | null;
+        };
+        MfaStatus: {
+            totp: {
+                enabled: boolean;
+                /** Format: date-time */
+                enrolledAt?: string | null;
+            };
+            passkeys: number;
+            recoveryCodesRemaining: number;
+            required: boolean;
+            /**
+             * @description Woher die Pflicht stammt
+             * @enum {string|null}
+             */
+            requiredBy?: "tier" | "subscription" | null;
+        };
+        TotpEnrollment: {
+            enrollmentId: string;
+            /** @description Base32, nur in dieser Antwort */
+            secret: string;
+            otpauthUri: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        RecoveryCodes: {
+            /** @description Zehn Einmalcodes, nur in dieser Antwort */
+            codes: string[];
+            /** Format: date-time */
+            generatedAt: string;
+        };
+        TotpEnabled: {
+            enabled: boolean;
+            /** @description Nur beim ersten Einschalten */
+            recoveryCodes?: null | components["schemas"]["RecoveryCodes"];
+        };
+        Passkey: {
+            id: string;
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+            transports?: string[];
+            backedUp?: boolean | null;
+        };
+        ApiTokenInput: {
+            name: string;
+            /** @description Teilmenge der eigenen Fähigkeiten im gewählten Bereich */
+            capabilities: string[];
+            subscriptionId?: string | null;
+            /** @description Setzt `subscriptionId` voraus */
+            projectId?: string | null;
+            /** @default 30 */
+            expiresInDays: number;
+        };
+        ApiToken: {
+            id: string;
+            name: string;
+            /** @example nxt_ab12 */
+            prefix: string;
+            capabilities: string[];
+            subscriptionId?: string | null;
+            projectId?: string | null;
+            /** @enum {string} */
+            status: "active" | "revoked" | "expired";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+        };
+        ApiTokenCreated: components["schemas"]["ApiToken"] & {
+            /** @description Voller Wert, nur in dieser Antwort */
+            token: string;
+        };
+        SecretRotation: {
+            /** @description Nur jetzt sichtbar (`whsec_…`) */
+            secret: string;
+            /** Format: date-time */
+            rotatedAt: string;
+        };
+        DownloadLink: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            sha256: string;
+            sizeBytes?: number | null;
+        };
+        /**
+         * @description Sicherheitsstufe (Begleitdokument 2.2); Grundschutz ist in jeder Stufe enthalten
+         * @enum {string}
+         */
+        SecurityTier: "standard" | "professional" | "enterprise";
+        /** @enum {string} */
+        ProjectStatus: "provisioning" | "active" | "suspended" | "quarantined" | "pending_deletion" | "error" | "deleting";
+        /** @enum {string} */
+        EnvironmentKind: "production" | "staging" | "preview";
+        /** @enum {string} */
+        EnvironmentStatus: "provisioning" | "active" | "stopped" | "suspended" | "quarantined" | "pending_deletion" | "error" | "deleting";
+        CellLimits: {
+            cpu: number;
+            memoryMB: number;
+            diskGB: number;
+        };
+        ProjectInput: {
+            name: string;
+            /** @description Nur Anzeige und URL-Bezeichnung (änderbar, eindeutig im Abonnement); Zellen werden über die Kennung adressiert */
+            slug?: string;
+            /** @description Platzierung; nur Betreiber */
+            nodeId?: string;
+            isolation?: components["schemas"]["Isolation"];
+            limitOverrides?: components["schemas"]["LimitOverrides"];
+        };
+        ProjectUpdate: {
+            name?: string;
+            slug?: string;
+            isolation?: components["schemas"]["Isolation"];
+            limitOverrides?: components["schemas"]["LimitOverrides"];
+        };
+        /** @description Harte Isolationsgrenze: jede Umgebung des Projekts ist eine eigene Zelle auf dem Node des Projekts. Wirksame Limits = Minimum aus Server, Abonnement und Projekt. */
+        Project: {
+            id: string;
+            subscriptionId: string;
+            subscriptionName?: string;
+            customerId: string;
+            customerName?: string;
+            name: string;
+            slug: string;
+            nodeId: string;
+            nodeName?: string;
+            status: components["schemas"]["ProjectStatus"];
+            /** @enum {string|null} */
+            suspendedBy?: "operator" | "customer" | null;
+            /** @description Aktive Quarantäne */
+            quarantineId?: string | null;
+            /**
+             * Format: date-time
+             * @description Nur bei `pending_deletion`
+             */
+            purgeAfter?: string | null;
+            isolation: components["schemas"]["Isolation"];
+            limits: components["schemas"]["Limits"];
+            limitOverrides: components["schemas"]["LimitOverrides"];
+            usage?: components["schemas"]["Usage"];
+            environmentCount: number;
+            permissions: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        EnvironmentInput: {
+            /** @enum {string} */
+            kind: "staging" | "preview";
+            name: string;
+            /** @description Bei `preview`: Git-Branch */
+            branch?: string | null;
+            /** @description Standard: Produktionsumgebung; nur Umgebung desselben Projekts */
+            cloneFromId?: string | null;
+            /** @description Dateisystem und Datenbanken klonen; Standard bei `staging` true, bei `preview` false */
+            copyData?: boolean;
+            /**
+             * Format: date-time
+             * @description Nur `preview`; danach automatisch als gelöscht markiert
+             */
+            expiresAt?: string | null;
+            limits?: components["schemas"]["CellLimits"];
+        };
+        EnvironmentUpdate: {
+            name?: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            limits?: components["schemas"]["CellLimits"];
+        };
+        Environment: {
+            id: string;
+            projectId: string;
+            subscriptionId: string;
+            kind: components["schemas"]["EnvironmentKind"];
+            name: string;
+            branch?: string | null;
+            /** @description Kennung der Zelle (`c-<ulid>`, stabil, nie vom Namen abgeleitet) */
+            cellId: string;
+            status: components["schemas"]["EnvironmentStatus"];
+            clonedFromId?: string | null;
+            limits: components["schemas"]["CellLimits"];
+            usage?: components["schemas"]["Usage"];
+            /** Format: date-time */
+            expiresAt?: string | null;
+            /** Format: date-time */
+            purgeAfter?: string | null;
+            quarantineId?: string | null;
+            permissions: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        EgressMode: "default" | "strict";
+        EgressPolicyInput: {
+            mode?: components["schemas"]["EgressMode"];
+            /** @description `host:port` (Name, `*.name` oder IP/CIDR). Port 25 und Bereiche, die 25 enthalten, sind ungültig (`egress.port25_forbidden`). */
+            allow?: string[];
+            /** @description Nur bei Umgebungen: Eigenregel aufheben (dann `mode`/`allow` weglassen) */
+            inherit?: boolean;
+        };
+        EgressPolicy: {
+            mode: components["schemas"]["EgressMode"];
+            allow: string[];
+            /** @description Gilt von der höheren Ebene */
+            inherited: boolean;
+            effective: {
+                mode: components["schemas"]["EgressMode"];
+                allow: string[];
+                /**
+                 * @description Welche Ebene die Wirkung bestimmt
+                 * @enum {string}
+                 */
+                ceiling: "server" | "subscription" | "project";
+            };
+            /** Format: date-time */
+            updatedAt?: string | null;
+            updatedBy?: string | null;
+        };
+        ComposeCheckInput: {
+            /** @description Compose-Datei (YAML) */
+            compose: string;
+        };
+        PolicyViolation: {
+            /** @example compose.no_privileged */
+            ruleId: string;
+            /** @example security.rule.compose.no_privileged.title */
+            titleKey?: string;
+            /** @description Compose-Dienst */
+            service?: string | null;
+            /** @description Fundstelle, z. B. `services.web.privileged` */
+            path?: string | null;
+        };
+        ComposeCheckResult: {
+            ok: boolean;
+            violations: components["schemas"]["PolicyViolation"][];
+        };
+        QuarantineBody: {
+            reason: string;
+            /** @description Nur bei Projekten: auf Umgebungen begrenzen; Standard alle */
+            environmentIds?: string[];
+            evidence?: {
+                /**
+                 * @description Auch Arbeitsspeicher sichern
+                 * @default true
+                 */
+                memory: boolean;
+            };
+        };
+        QuarantineReleaseBody: {
+            /** @description Saubere Sicherung für die Wiederherstellung in neue Zellen; Pflicht außer bei `inPlace` */
+            backupId?: string;
+            /**
+             * @description Nur Sperre aufheben (Fehlalarm), keine Wiederherstellung
+             * @default false
+             */
+            inPlace: boolean;
+            comment?: string;
+        };
+        /** @enum {string} */
+        Severity: "info" | "warning" | "critical";
+        /** @enum {string} */
+        SecurityLayer: "server" | "subscription" | "project";
+        /**
+         * @description Beobachten < Warnen < Durchsetzen < Quarantäne (aufsteigend streng)
+         * @enum {string}
+         */
+        RuleMode: "observe" | "warn" | "enforce" | "quarantine";
+        SecurityRule: {
+            /** @example egress.port25_blocked */
+            id: string;
+            layer: components["schemas"]["SecurityLayer"];
+            /**
+             * @description Es gibt je eine Fassung `….simple` für Kunden
+             * @example security.rule.egress.port25_blocked.title
+             */
+            titleKey: string;
+            descriptionKey: string;
+            category?: components["schemas"]["AuditCategory"];
+            /**
+             * @description `preventive` greift bei der Aktion, `detective` ist eine wiederkehrende Prüfung mit Beleg
+             * @enum {string}
+             */
+            kind: "preventive" | "detective";
+            enforcedBy?: ("control_plane" | "nexusd" | "edge")[];
+            /** @description Nur `detective` */
+            checkIntervalMinutes?: number | null;
+            defaultMode: components["schemas"]["RuleMode"];
+            allowedModes: components["schemas"]["RuleMode"][];
+            effectiveMode: components["schemas"]["RuleMode"];
+            /**
+             * @description Ebene, die den wirksamen Modus bestimmt
+             * @enum {string|null}
+             */
+            effectiveFrom?: "server" | "subscription" | "project" | "default" | null;
+            exceptionAllowed: boolean;
+            activeExceptions?: number;
+        };
+        RuleModeInput: {
+            scope: {
+                type: components["schemas"]["SecurityLayer"];
+                /** @description Abonnement- bzw. Projekt-ID; bei `server` null */
+                id?: string | null;
+            };
+            mode: components["schemas"]["RuleMode"];
+        };
+        /** @enum {string} */
+        ExceptionStatus: "active" | "expired" | "revoked";
+        /** @enum {string} */
+        ExceptionScopeType: "server" | "node" | "subscription" | "project" | "environment";
+        PolicyExceptionBody: {
+            ruleId: string;
+            scope: {
+                type: components["schemas"]["ExceptionScopeType"];
+                id?: string | null;
+            };
+            reason: string;
+            /** @description Besitzer; Standard: der Anlegende */
+            ownerUserId?: string;
+            /**
+             * Format: date-time
+             * @description Höchstens 90 Tage
+             */
+            expiresAt: string;
+        };
+        PolicyException: {
+            id: string;
+            ruleId: string;
+            scope: {
+                type: components["schemas"]["ExceptionScopeType"];
+                id?: string | null;
+                name?: string | null;
+            };
+            reason: string;
+            owner: {
+                id: string;
+                email: string;
+            };
+            status: components["schemas"]["ExceptionStatus"];
+            createdBy?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            revokedAt?: string | null;
+        };
+        /** @enum {string} */
+        FindingStatus: "open" | "acknowledged" | "resolved";
+        RecommendedAction: {
+            /** @example token.rotate */
+            id: string;
+            /** @example finding.action.token_rotate */
+            key: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            requiresConfirm: boolean;
+            destructive: boolean;
+        };
+        SecurityFinding: {
+            id: string;
+            /** @description Gleiche Befunde (Regel, Bereich, Ressource) werden zusammengefasst */
+            fingerprint: string;
+            ruleId?: string | null;
+            /**
+             * @default rule
+             * @enum {string}
+             */
+            source: "rule" | "customer_report" | "operator" | "quarantine" | "extension";
+            layer: components["schemas"]["SecurityLayer"];
+            severity: components["schemas"]["Severity"];
+            status: components["schemas"]["FindingStatus"];
+            /** @description `finding.<ruleId>.title`; Kunden zeigen die Fassung `….simple` */
+            titleKey: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            /** @description Was ist passiert (Schlüssel + Parameter) */
+            whatHappened: {
+                key: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+            };
+            scope: {
+                layer: components["schemas"]["SecurityLayer"];
+                customerId?: string | null;
+                subscriptionId?: string | null;
+                projectId?: string | null;
+                environmentId?: string | null;
+                nodeId?: string | null;
+                resource?: {
+                    type?: string;
+                    id?: string;
+                } | null;
+            };
+            /** @description Beleg (Quelle, Zeit, Text); für Kunden auf kundentaugliche Belege beschränkt */
+            evidence?: components["schemas"]["Evidence"][];
+            recommendedActions: components["schemas"]["RecommendedAction"][];
+            owner?: {
+                /** @enum {string} */
+                type?: "user" | "role";
+                id?: string;
+                label?: string;
+            } | null;
+            /** Format: date-time */
+            dueAt?: string | null;
+            /** @description Wird aktiv ausgenutzt */
+            exploited: boolean;
+            occurrences: number;
+            quarantineId?: string | null;
+            acknowledgedBy?: string | null;
+            /** Format: date-time */
+            acknowledgedAt?: string | null;
+            resolvedBy?: string | null;
+            /** Format: date-time */
+            resolvedAt?: string | null;
+            /** @enum {string|null} */
+            resolution?: "manual" | "remediated" | "auto_cleared" | null;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            /** Format: date-time */
+            createdAt: string;
+            permissions?: string[];
+        };
+        /** @enum {string} */
+        CheckStatus: "ok" | "warning" | "critical" | "unknown" | "exception";
+        SecurityCheck: {
+            ruleId: string;
+            titleKey: string;
+            status: components["schemas"]["CheckStatus"];
+            mode: components["schemas"]["RuleMode"];
+            evidence?: null | components["schemas"]["Evidence"];
+            /** Format: date-time */
+            checkedAt: string | null;
+            findingId?: string | null;
+        };
+        SecurityLayerStatus: {
+            layer: components["schemas"]["SecurityLayer"];
+            /**
+             * @description `ok` nur, wenn alle Prüfungen kürzlich bestanden haben
+             * @enum {string}
+             */
+            status: "ok" | "warning" | "critical" | "unknown";
+            /**
+             * Format: date-time
+             * @description Älteste Prüfung der Schicht
+             */
+            checkedAt?: string | null;
+            checks: components["schemas"]["SecurityCheck"][];
+            openFindings: {
+                info: number;
+                warning: number;
+                critical: number;
+            };
+        };
+        SecurityOverview: {
+            /** Format: date-time */
+            generatedAt: string;
+            /** @description Ältere Prüfungen zählen als `unknown` */
+            freshnessMinutes: number;
+            scope?: {
+                subscriptionId?: string | null;
+                projectId?: string | null;
+            };
+            layers: components["schemas"]["SecurityLayerStatus"][];
+            activeQuarantines: number;
+            /** @description Aktive Ausnahmen im Bereich */
+            exceptions?: number;
+        };
+        /** @enum {string} */
+        QuarantineStatus: "active" | "restoring" | "comparing" | "awaiting_approval" | "released" | "failed";
+        /** @enum {string} */
+        QuarantineScopeType: "project" | "subscription" | "node";
+        QuarantineStep: {
+            /** Format: date-time */
+            at: string;
+            /** @example quarantine.step.network_cut */
+            key: string;
+            ok: boolean;
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        Quarantine: {
+            id: string;
+            scope: {
+                type: components["schemas"]["QuarantineScopeType"];
+                id: string;
+                name?: string | null;
+            };
+            environmentIds?: string[];
+            status: components["schemas"]["QuarantineStatus"];
+            reason: string;
+            /** @enum {string} */
+            trigger: "manual" | "rule";
+            ruleId?: string | null;
+            findingId?: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** @description Benutzer-ID oder `system` */
+            startedBy: string;
+            evidenceCount?: number;
+            timeline: components["schemas"]["QuarantineStep"][];
+            release?: {
+                requestedBy?: string;
+                /** Format: date-time */
+                requestedAt?: string;
+                backupId?: string | null;
+                inPlace?: boolean;
+                replacementCellIds?: string[];
+                /** @description Nur Pfade und Zahlen, nie Inhalte */
+                comparison?: {
+                    added?: number;
+                    removed?: number;
+                    modified?: number;
+                    truncated?: boolean;
+                } | null;
+                decidedBy?: string | null;
+                /** Format: date-time */
+                decidedAt?: string | null;
+                approved?: boolean | null;
+                comment?: string | null;
+            } | null;
+        };
+        QuarantineDecision: {
+            approve: boolean;
+            comment?: string;
+        };
+        /** @enum {string} */
+        EvidenceType: "filesystem_snapshot" | "memory_dump" | "log_extract";
+        EvidenceItem: {
+            id: string;
+            quarantineId: string;
+            findingId?: string | null;
+            type: components["schemas"]["EvidenceType"];
+            nodeId?: string;
+            cellId?: string | null;
+            sizeBytes?: number | null;
+            sha256: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            retentionUntil: string;
+        };
+        /** @enum {string} */
+        SupportGrantStatus: "pending" | "active" | "expired" | "revoked";
+        /** @enum {string} */
+        SupportContentType: "logs" | "env" | "database" | "backups" | "evidence";
+        SupportAccessGrantInput: {
+            scope: {
+                /** @enum {string} */
+                type: "subscription" | "project" | "environment";
+                /** @description Bei `subscription` die Abonnement-ID */
+                id?: string | null;
+            };
+            reason: string;
+            /** @description Höchstens 24 Stunden */
+            durationMinutes: number;
+            /** @description Standard: alle für den Bereich nötigen */
+            contentTypes?: components["schemas"]["SupportContentType"][];
+            /** @description Auf eine Person beschränken; Standard: Betreiberrolle */
+            granteeUserId?: string | null;
+        };
+        SupportAccessGrant: {
+            id: string;
+            subscriptionId: string;
+            scope: {
+                /** @enum {string} */
+                type: "subscription" | "project" | "environment";
+                id?: string | null;
+                name?: string | null;
+            };
+            reason: string;
+            contentTypes: components["schemas"]["SupportContentType"][];
+            status: components["schemas"]["SupportGrantStatus"];
+            grantedBy: {
+                /** @enum {string} */
+                type: "customer" | "operator";
+                id: string;
+                email?: string;
+            };
+            grantee?: {
+                id?: string;
+                email?: string;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Höchstens 24 Stunden nach Beginn
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            revokedAt?: string | null;
+            revokedBy?: string | null;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+            useCount: number;
+        };
+        SecuritySettingsInput: {
+            /** @enum {string} */
+            mfaRequirement?: "none" | "admins" | "all";
+            sessionMaxAgeHours?: number;
+            /** @description Leer = aus. Ab Stufe `professional`. */
+            ipAllowlist?: string[];
+            supportAccessRequiresApproval?: boolean;
+        };
+        SecuritySettings: {
+            securityTier: components["schemas"]["SecurityTier"];
+            /** @enum {string} */
+            mfaRequirement: "none" | "admins" | "all";
+            sessionMaxAgeHours: number;
+            ipAllowlist: string[];
+            supportAccessRequiresApproval: boolean;
+            /** @description Obergrenzen der Stufe (Decke); Werte darüber/darunter sind nicht setzbar */
+            limits: {
+                /** @enum {string} */
+                minMfaRequirement?: "none" | "admins" | "all";
+                maxSessionMaxAgeHours?: number;
+                ipAllowlistAvailable?: boolean;
+            };
+        };
+        AuditLayer: components["schemas"]["SecurityLayer"];
+        AuditSeverity: components["schemas"]["Severity"];
+        /** @enum {string} */
+        AuditCategory: "authentication" | "access_control" | "configuration" | "resource" | "deployment" | "secret" | "backup" | "extension" | "ai" | "support" | "data_export" | "security" | "network" | "system" | "audit";
+        /** @enum {string} */
+        AuditResult: "success" | "failure" | "denied";
+        /** @enum {string} */
+        AuditActorType: "user" | "automation" | "agent" | "extension" | "support" | "system";
+        /** @description Versioniertes Ereignisformat (Begleitdokument 3.1). Schlüssel bleiben snake_case: die kanonische Form wird gehasht und ist an allen Orten identisch. */
+        AuditEvent: {
+            /** @enum {integer} */
+            schema_version: 1;
+            /** @example evt_01J… */
+            event_id: string;
+            /** @description Fortlaufend ohne Lücken */
+            seq: number;
+            /** @example sha256:… */
+            prev_hash: string;
+            /** @description Hash dieses Ereignisses; nächstes Ereignis trägt ihn als `prev_hash` */
+            hash: string;
+            /** Format: date-time */
+            timestamp: string;
+            layer: components["schemas"]["AuditLayer"];
+            severity: components["schemas"]["AuditSeverity"];
+            category: components["schemas"]["AuditCategory"];
+            /** @example project.member.role_changed */
+            action: string;
+            result: components["schemas"]["AuditResult"];
+            actor: {
+                type: components["schemas"]["AuditActorType"];
+                id: string;
+                on_behalf_of?: string | null;
+            };
+            source: {
+                ip?: string | null;
+                session_id?: string | null;
+                token_id?: string | null;
+            };
+            node_id?: string | null;
+            customer_id?: string | null;
+            subscription_id?: string | null;
+            project_id?: string | null;
+            environment?: null | components["schemas"]["EnvironmentKind"];
+            environment_id?: string | null;
+            resource?: {
+                type?: string;
+                id?: string;
+            } | null;
+            /** @example req_01J… */
+            request_id: string;
+            policy_id?: string | null;
+            /** @description Nur Metadaten; geschwärzt an der Quelle (contracts/audit-events.md) */
+            metadata?: {
+                [key: string]: unknown;
+            };
+        };
+        AuditBreak: {
+            seq: number;
+            /** @enum {string} */
+            reason: "hash_mismatch" | "gap" | "duplicate" | "checkpoint_signature_invalid" | "offsite_mismatch";
+            expectedPrevHash?: string | null;
+            actualPrevHash?: string | null;
+        };
+        AuditVerification: {
+            ok: boolean;
+            fromSeq: number;
+            toSeq: number;
+            events: number;
+            /** Format: date-time */
+            checkedAt: string;
+            lastCheckpointSeq?: number | null;
+            brokenAt?: null | components["schemas"]["AuditBreak"];
+            offsite: {
+                ok: boolean;
+                lastExportedSeq?: number | null;
+                lagEvents: number;
+            };
+        };
+        AuditCheckpoint: {
+            id: string;
+            seq: number;
+            hash: string;
+            /** Format: date-time */
+            at: string;
+            keyId: string;
+            /** @description Ed25519, Base64 */
+            signature: string;
+            /** Format: date-time */
+            exportedAt?: string | null;
+        };
+        /** @enum {string} */
+        AuditExportType: "s3" | "sftp" | "https";
+        AuditExportInput: {
+            enabled: boolean;
+            type: components["schemas"]["AuditExportType"];
+            /** @description s3: endpoint, bucket, region, prefix; sftp: host, port, path, hostKeyFingerprint; https: url */
+            target: {
+                [key: string]: unknown;
+            };
+            /** @description Write-only. s3: accessKeyId + secretAccessKey; sftp: username + privateKey; https: bearerToken. Nur Schreibrechte, kein Löschen. */
+            credentials?: {
+                [key: string]: string;
+            };
+        };
+        AuditExportConfig: {
+            enabled: boolean;
+            type: components["schemas"]["AuditExportType"];
+            target: {
+                [key: string]: unknown;
+            };
+            credentialsSet: boolean;
+            deleteProtection: {
+                verified: boolean;
+                /** Format: date-time */
+                verifiedAt?: string | null;
+                retentionDays?: number | null;
+            };
+            lastExportedSeq?: number | null;
+            /** Format: date-time */
+            lastExportAt?: string | null;
+            lastError?: string | null;
+        };
+        AuditExportTestResult: {
+            ok: boolean;
+            checks: {
+                /** @enum {string} */
+                id: "reachable" | "write" | "delete_protected" | "credentials_write_only";
+                ok: boolean;
+                detail?: string;
+            }[];
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        /** @description Jeder bekannte Fehlerzustand: Ursache in einem Satz, Beleg, nächster Schritt (contracts/error-states.md). */
+        ErrorDiagnosis: {
+            /**
+             * @description Fehlerzustand-ID
+             * @example deployment.restart_loop
+             */
+            state: string;
+            /**
+             * @description Ursache in einem Satz (`….simple` für Kunden)
+             * @example error_state.deployment.restart_loop.cause
+             */
+            causeKey: string;
+            params?: {
+                [key: string]: unknown;
+            };
+            evidence: components["schemas"]["Evidence"][];
+            nextStep: {
+                /** @example service.rollback */
+                actionId: string;
+                /** @example error_state.deployment.restart_loop.next */
+                key: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+                /** @description Die API-Anfrage dazu (Plan, dann bestätigen) */
+                call?: {
+                    operationId?: string;
+                    method?: string;
+                    path?: string;
+                    body?: {
+                        [key: string]: unknown;
+                    };
+                } | null;
+            };
+        };
+        DeploymentHealth: {
+            checkPath: string;
+            /** @description Geforderte Beobachtungszeit */
+            observeSeconds?: number;
+            /** @description Bisher stabil beobachtet (Sekunden) */
+            observedFor?: number;
+            restarts: number;
+            /** @enum {string} */
+            status: "pending" | "passing" | "failing";
+        };
+        DeploymentProvenance: {
+            commit?: string | null;
+            /** @example sha256:… */
+            imageDigest?: string | null;
+            sbomRef?: string | null;
+            /** @enum {string} */
+            trigger: "manual" | "webhook" | "schedule" | "automation" | "rollback" | "promote";
+            actor: {
+                type: components["schemas"]["AuditActorType"];
+                id: string;
+                on_behalf_of?: string | null;
+            };
+        };
+        /** @description Was beim Zurückspielen verloren geht (N2): Änderungen seit dem gewählten Punkt. Zahlen, soweit messbar; sonst `null`. */
+        PlanImpact: {
+            /** Format: date-time */
+            since: string;
+            changedFiles?: number | null;
+            newFiles?: number | null;
+            removedFiles?: number | null;
+            /** @description Summe über Datenbanken, wenn messbar */
+            newDatabaseRows?: number | null;
+            databases?: {
+                serviceId: string;
+                engine: components["schemas"]["DatabaseEngine"];
+                newRows?: number | null;
+            }[];
+            /**
+             * @description Vor dem Zurückspielen entsteht immer eine Sicherung des jetzigen Stands
+             * @enum {boolean}
+             */
+            preRestoreBackup: true;
+        };
+        /** @enum {string} */
+        StoreKind: "template" | "extension";
+        /** @enum {string} */
+        StoreCategory: "cms" | "files" | "automation" | "monitoring" | "analytics" | "security" | "development" | "integration" | "other";
+        /** @enum {string} */
+        ExtensionClass: "declarative" | "connector" | "system";
+        /** @enum {string} */
+        TrustLevel: "official" | "verified" | "community";
+        /** @description Manifest einer Erweiterung (Begleitdokument 5.3). Dokumentformat mit eigenen Schlüsseln (`memory_mb`), signiert; Schema versioniert. */
+        ExtensionManifest: {
+            /** @example anbieter.name */
+            id: string;
+            name: string;
+            /** @example 1.2.3 */
+            version: string;
+            class: components["schemas"]["ExtensionClass"];
+            publisher: string;
+            source: {
+                repository: string;
+                commit: string;
+            };
+            /** @description SPDX */
+            license: string;
+            /** @example sha256:… */
+            digest: string;
+            compatibility: {
+                /** @example >=1.0 <2.0 */
+                opennexus?: string;
+                /** @example v1 */
+                api?: string;
+            };
+            /** @description Dieselben Fähigkeiten wie bei Tokens */
+            permissions: string[];
+            network?: {
+                egress?: string[];
+            };
+            resources?: {
+                memory_mb?: number;
+                cpu?: number;
+            };
+            provides?: {
+                cards?: string[];
+                events?: string[];
+            };
+            trust: components["schemas"]["TrustLevel"];
+            channel: components["schemas"]["Channel"];
+            /** @enum {string} */
+            support: "maintained" | "community" | "deprecated";
+        };
+        /** @enum {string} */
+        ExtensionStatus: "installing" | "active" | "disabled" | "removed" | "failed" | "revoked";
+        ExtensionUpdateAvailable: {
+            version: string;
+            digest: string;
+            /** @description Mehr Rechte oder neue Netzziele: Update nie automatisch */
+            permissionsChanged: boolean;
+            addedPermissions?: string[];
+            addedEgress?: string[];
+            security?: boolean;
+        };
+        ExtensionInstallation: {
+            id: string;
+            projectId: string;
+            /** @description null = projektweit */
+            environmentId?: string | null;
+            storeItemId: string;
+            name: string;
+            version: string;
+            /** @description Gepinnt; ändert sich nur durch bewusstes Update */
+            digest: string;
+            class: components["schemas"]["ExtensionClass"];
+            trust: components["schemas"]["TrustLevel"];
+            status: components["schemas"]["ExtensionStatus"];
+            grantedPermissions: string[];
+            egress?: string[];
+            updateAvailable?: null | components["schemas"]["ExtensionUpdateAvailable"];
+            /**
+             * Format: date-time
+             * @description Nach `remove`: bis dahin sind Daten erhalten
+             */
+            dataRetainedUntil?: string | null;
+            /** Format: date-time */
+            installedAt: string;
+            installedBy?: string;
+            permissions: string[];
+        };
+        ExtensionInstallBody: {
+            storeItemId: string;
+            /** @description Standard: aktuelle Version des Kanals */
+            version?: string;
+            environmentId?: string | null;
+            /** @description Muss genau `manifest.permissions` entsprechen */
+            acceptPermissions: string[];
+            acceptEgress?: string[];
+        };
+        ExtensionUpdateBody: {
+            /** @description Standard: die verfügbare Version */
+            toVersion?: string;
+            acceptPermissions?: string[];
+            acceptEgress?: string[];
+        };
+        /** @enum {string} */
+        TopologyNodeType: "server" | "project" | "environment" | "service" | "database" | "domain" | "backup_target" | "ai_provider" | "webhook" | "automation" | "customer" | "subscription" | "extension";
+        /** @enum {string} */
+        TopologyEdgeKind: "contains" | "routes_to" | "uses" | "replicates_to" | "sends_to" | "triggers";
+        /** @enum {string} */
+        TopologyStatus: "ok" | "warning" | "critical" | "unknown";
+        TopologyNode: {
+            id: string;
+            type: components["schemas"]["TopologyNodeType"];
+            /** @description Anzeigename */
+            label: string;
+            status: components["schemas"]["TopologyStatus"];
+            parentId?: string | null;
+            metrics?: {
+                /** @description Prozent */
+                cpu?: number | null;
+                /** @description Prozent */
+                memory?: number | null;
+                /** @description Prozent */
+                disk?: number | null;
+                requestsPerMin?: number | null;
+            };
+            /** @description UI-Pfad */
+            link: string;
+        };
+        TopologyEdge: {
+            id: string;
+            from: string;
+            to: string;
+            kind: components["schemas"]["TopologyEdgeKind"];
+            status: components["schemas"]["TopologyStatus"];
+            /** @description Anfragen pro Minute bzw. Byte/s je Art, falls messbar */
+            traffic?: number | null;
+        };
+        TopologyGraph: {
+            /** Format: date-time */
+            generatedAt: string;
+            truncated?: boolean;
+            nodes: components["schemas"]["TopologyNode"][];
+            edges: components["schemas"]["TopologyEdge"][];
         };
         SearchResultList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["SearchResult"][];
@@ -3833,9 +6734,6 @@ export interface components {
         };
         DeploymentList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["Deployment"][];
-        };
-        CatalogItemList: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["CatalogItem"][];
         };
         DomainList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["Domain"][];
@@ -3891,8 +6789,53 @@ export interface components {
         WebhookList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["Webhook"][];
         };
-        AuditEntryList: components["schemas"]["PageMeta"] & {
-            items: components["schemas"]["AuditEntry"][];
+        SessionList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Session"][];
+        };
+        LoginEventList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["LoginEvent"][];
+        };
+        PasskeyList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Passkey"][];
+        };
+        ApiTokenList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ApiToken"][];
+        };
+        ProjectList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Project"][];
+        };
+        EnvironmentList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Environment"][];
+        };
+        SecurityRuleList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SecurityRule"][];
+        };
+        PolicyExceptionList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["PolicyException"][];
+        };
+        SecurityFindingList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SecurityFinding"][];
+        };
+        QuarantineList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Quarantine"][];
+        };
+        EvidenceItemList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["EvidenceItem"][];
+        };
+        SupportAccessGrantList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SupportAccessGrant"][];
+        };
+        AuditEventList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AuditEvent"][];
+        };
+        AuditCheckpointList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["AuditCheckpoint"][];
+        };
+        ExtensionInstallationList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ExtensionInstallation"][];
+        };
+        StoreItemList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["StoreItem"][];
         };
     };
     responses: {
@@ -4027,7 +6970,21 @@ export interface components {
         subscriptionId: string;
         serviceId: string;
         deploymentId: string;
-        catalogId: string;
+        projectId: string;
+        environmentId: string;
+        sessionId: string;
+        passkeyId: string;
+        tokenId: string;
+        findingId: string;
+        exceptionId: string;
+        quarantineId: string;
+        evidenceId: string;
+        grantId: string;
+        installationId: string;
+        ruleId: string;
+        storeItemId: string;
+        /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+        reauth: string;
         domainId: string;
         backupId: string;
         nodeId: string;
@@ -4049,6 +7006,12 @@ export interface components {
         Confirm: {
             content: {
                 "application/json": components["schemas"]["Confirm"];
+            };
+        };
+        /** @description Wie `Confirm`; bei `confirm: true` zusätzlich `approval` (zweite Signatur, `x-approval`) */
+        ConfirmApproval: {
+            content: {
+                "application/json": components["schemas"]["ConfirmApproval"];
             };
         };
     };
@@ -4096,8 +7059,99 @@ export interface operations {
             };
         };
         responses: {
-            200: components["responses"]["TokenIssued"];
+            /** @description Token oder MFA-Challenge */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResult"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    verifyMfa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MfaVerifyInput"];
+            };
+        };
+        responses: {
+            /** @description Token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenBody"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPasskeyLoginOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Optionen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyRequestOptions"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    verifyPasskeyLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyAssertionInput"];
+            };
+        };
+        responses: {
+            /** @description Token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenBody"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -4141,6 +7195,81 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    reauth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReauthInput"];
+            };
+        };
+        responses: {
+            /** @description Token */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReauthToken"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getReauthPasskeyOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Optionen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyRequestOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createApprovalChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalChallengeInput"];
+            };
+        };
+        responses: {
+            /** @description Optionen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalChallenge"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getMe: {
@@ -4236,6 +7365,424 @@ export interface operations {
                 };
             };
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMySessions: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sitzungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Anzahl */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revoked: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    revokeMySession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["sessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Beendet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listLoginHistory: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                result?: components["schemas"]["LoginResultKind"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verlauf */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginEventList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getMfaStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MfaStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    startTotpEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Einrichtung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpEnrollment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    disableTotp: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ausgeschaltet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    verifyTotpEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enrollmentId: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Eingeschaltet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpEnabled"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    regenerateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Codes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listPasskeys: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Passkeys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    registerPasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasskeyRegistrationInput"];
+            };
+        };
+        responses: {
+            /** @description Registriert */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Passkey"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPasskeyRegistrationOptions: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Optionen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyCreationOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    deletePasskey: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                passkeyId: components["parameters"]["passkeyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listApiTokens: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tokens */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createApiToken: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApiTokenInput"];
+            };
+        };
+        responses: {
+            /** @description Erzeugt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiTokenCreated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeApiToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tokenId: components["parameters"]["tokenId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Widerrufen */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getOverview: {
@@ -4371,7 +7918,10 @@ export interface operations {
     deleteCustomer: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 customerId: components["parameters"]["customerId"];
             };
@@ -4487,7 +8037,10 @@ export interface operations {
     inviteCustomerUser: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 customerId: components["parameters"]["customerId"];
             };
@@ -4522,22 +8075,20 @@ export interface operations {
     removeCustomerUser: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 customerId: components["parameters"]["customerId"];
                 userId: components["parameters"]["userId"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: components["requestBodies"]["Confirm"];
         responses: {
-            /** @description Entfernt */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
@@ -4546,7 +8097,10 @@ export interface operations {
     updateCustomerUser: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 customerId: components["parameters"]["customerId"];
                 userId: components["parameters"]["userId"];
@@ -4720,7 +8274,7 @@ export interface operations {
                 sort?: components["parameters"]["sort"];
                 customerId?: string;
                 planId?: string;
-                nodeId?: string;
+                securityTier?: components["schemas"]["SecurityTier"];
                 status?: components["schemas"]["SubscriptionStatus"];
             };
             header?: never;
@@ -4787,7 +8341,10 @@ export interface operations {
     deleteSubscription: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 subscriptionId: components["parameters"]["subscriptionId"];
             };
@@ -4918,31 +8475,6 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    moveSubscription: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                subscriptionId: components["parameters"]["subscriptionId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["Confirm"] & {
-                    nodeId: string;
-                };
-            };
-        };
-        responses: {
-            200: components["responses"]["PlanResponse"];
-            202: components["responses"]["JobAccepted"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
     listSubscriptionMembers: {
         parameters: {
             query?: {
@@ -4979,7 +8511,10 @@ export interface operations {
     addSubscriptionMember: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 subscriptionId: components["parameters"]["subscriptionId"];
             };
@@ -5014,30 +8549,32 @@ export interface operations {
     removeSubscriptionMember: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 subscriptionId: components["parameters"]["subscriptionId"];
                 userId: components["parameters"]["userId"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: components["requestBodies"]["Confirm"];
         responses: {
-            /** @description Entfernt */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     updateSubscriptionMember: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 subscriptionId: components["parameters"]["subscriptionId"];
                 userId: components["parameters"]["userId"];
@@ -5065,6 +8602,633 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getSubscriptionSecuritySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Einstellungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecuritySettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setSubscriptionSecuritySettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecuritySettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecuritySettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSubscriptionProjects: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["ProjectStatus"];
+            };
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Projekte */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                customerId?: string;
+                subscriptionId?: string;
+                nodeId?: string;
+                status?: components["schemas"]["ProjectStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Projekte */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Projekt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectUpdate"];
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    undeleteProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Projekt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    purgeProject: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["ConfirmApproval"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    moveProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & {
+                    nodeId: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectEgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Richtlinie */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EgressPolicy"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setProjectEgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EgressPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EgressPolicy"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEnvironments: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                kind?: components["schemas"]["EnvironmentKind"];
+            };
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Umgebungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["EnvironmentInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Umgebung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Environment"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteEnvironment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Environment"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    undeleteEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Umgebung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Environment"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    purgeEnvironment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["ConfirmApproval"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    promoteEnvironment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & {
+                    /** @description Standard: alle Services mit Deployment */
+                    serviceIds?: string[];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getEnvironmentEgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Richtlinie */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EgressPolicy"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setEnvironmentEgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EgressPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EgressPolicy"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    checkCompose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComposeCheckInput"];
+            };
+        };
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComposeCheckResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listServices: {
         parameters: {
             query?: {
@@ -5076,13 +9240,15 @@ export interface operations {
                 q?: components["parameters"]["q"];
                 /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
                 sort?: components["parameters"]["sort"];
+                customerId?: string;
+                subscriptionId?: string;
+                projectId?: string;
+                environmentId?: string;
                 kind?: components["schemas"]["ServiceKind"];
                 status?: components["schemas"]["ServiceStatus"];
             };
             header?: never;
-            path: {
-                subscriptionId: components["parameters"]["subscriptionId"];
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -5096,7 +9262,7 @@ export interface operations {
                     "application/json": components["schemas"]["ServiceList"];
                 };
             };
-            404: components["responses"]["NotFound"];
+            403: components["responses"]["Forbidden"];
         };
     };
     createService: {
@@ -5104,7 +9270,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                subscriptionId: components["parameters"]["subscriptionId"];
+                environmentId: components["parameters"]["environmentId"];
             };
             cookie?: never;
         };
@@ -5147,7 +9313,10 @@ export interface operations {
     deleteService: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 serviceId: components["parameters"]["serviceId"];
             };
@@ -5188,7 +9357,15 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
+            /** @description Ungültig oder gegen Regeln (validation.failed, policy.violation mit params.rules) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     startService: {
@@ -5269,6 +9446,8 @@ export interface operations {
         parameters: {
             query?: {
                 lines?: number;
+                /** @description Nur Zeilen ab diesem Zeitpunkt (RFC 3339); `lines` begrenzt weiterhin */
+                since?: string;
             };
             header?: never;
             path: {
@@ -5408,6 +9587,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDeployment: {
@@ -5512,7 +9692,7 @@ export interface operations {
             502: components["responses"]["BadGateway"];
         };
     };
-    listCatalog: {
+    listStore: {
         parameters: {
             query?: {
                 /** @description Seite, ab 1 */
@@ -5523,7 +9703,11 @@ export interface operations {
                 q?: components["parameters"]["q"];
                 /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
                 sort?: components["parameters"]["sort"];
-                category?: components["schemas"]["CatalogCategory"];
+                kind?: components["schemas"]["StoreKind"];
+                category?: components["schemas"]["StoreCategory"];
+                class?: components["schemas"]["ExtensionClass"];
+                trust?: components["schemas"]["TrustLevel"];
+                channel?: components["schemas"]["Channel"];
             };
             header?: never;
             path?: never;
@@ -5531,24 +9715,24 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Katalog */
+            /** @description Store */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CatalogItemList"];
+                    "application/json": components["schemas"]["StoreItemList"];
                 };
             };
             401: components["responses"]["Unauthorized"];
         };
     };
-    getCatalogItem: {
+    getStoreItem: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                catalogId: components["parameters"]["catalogId"];
+                storeItemId: components["parameters"]["storeItemId"];
             };
             cookie?: never;
         };
@@ -5560,10 +9744,187 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CatalogItem"];
+                    "application/json": components["schemas"]["StoreItem"];
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    listProjectExtensions: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["ExtensionStatus"];
+            };
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Erweiterungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionInstallationList"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    installExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["ExtensionInstallBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getExtensionInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                installationId: components["parameters"]["installationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Erweiterung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionInstallation"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    removeExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                installationId: components["parameters"]["installationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    setExtensionEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                installationId: components["parameters"]["installationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExtensionInstallation"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateExtension: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                installationId: components["parameters"]["installationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["ExtensionUpdateBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    purgeExtension: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                projectId: components["parameters"]["projectId"];
+                installationId: components["parameters"]["installationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listDomains: {
@@ -5579,6 +9940,10 @@ export interface operations {
                 sort?: components["parameters"]["sort"];
                 subscriptionId?: string;
                 customerId?: string;
+                projectId?: string;
+                environmentId?: string;
+                /** @description Domains, die auf diesen Service routen */
+                serviceId?: string;
                 verification?: "pending" | "verified" | "failed";
             };
             header?: never;
@@ -5599,44 +9964,12 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    listSubscriptionDomains: {
-        parameters: {
-            query?: {
-                /** @description Seite, ab 1 */
-                page?: components["parameters"]["page"];
-                /** @description Einträge je Seite */
-                perPage?: components["parameters"]["perPage"];
-                /** @description Freitextsuche über die Hauptfelder der Ressource */
-                q?: components["parameters"]["q"];
-                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
-                sort?: components["parameters"]["sort"];
-            };
-            header?: never;
-            path: {
-                subscriptionId: components["parameters"]["subscriptionId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Domains */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DomainList"];
-                };
-            };
-            404: components["responses"]["NotFound"];
-        };
-    };
     createDomain: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                subscriptionId: components["parameters"]["subscriptionId"];
+                environmentId: components["parameters"]["environmentId"];
             };
             cookie?: never;
         };
@@ -5661,15 +9994,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            /** @description Ungültig oder reserviert (domain.reserved: Basisdomain, Panel-Host, localhost; domain.service_invalid) */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
+            422: components["responses"]["Unprocessable"];
         };
     };
     getDomain: {
@@ -5779,12 +10104,17 @@ export interface operations {
                 q?: components["parameters"]["q"];
                 /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
                 sort?: components["parameters"]["sort"];
+                customerId?: string;
+                subscriptionId?: string;
+                projectId?: string;
+                environmentId?: string;
+                /** @description Sicherungen, die vor einem Deployment dieses Services entstanden */
+                serviceId?: string;
                 kind?: components["schemas"]["BackupKind"];
+                consistency?: components["schemas"]["BackupConsistency"];
             };
             header?: never;
-            path: {
-                subscriptionId: components["parameters"]["subscriptionId"];
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -5798,7 +10128,7 @@ export interface operations {
                     "application/json": components["schemas"]["BackupList"];
                 };
             };
-            404: components["responses"]["NotFound"];
+            403: components["responses"]["Forbidden"];
         };
     };
     createBackup: {
@@ -5806,11 +10136,11 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                subscriptionId: components["parameters"]["subscriptionId"];
+                environmentId: components["parameters"]["environmentId"];
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     label?: string;
@@ -5850,13 +10180,16 @@ export interface operations {
     deleteBackup: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 backupId: components["parameters"]["backupId"];
             };
             cookie?: never;
         };
-        requestBody?: components["requestBodies"]["Confirm"];
+        requestBody?: components["requestBodies"]["ConfirmApproval"];
         responses: {
             200: components["responses"]["PlanResponse"];
             202: components["responses"]["JobAccepted"];
@@ -5898,6 +10231,785 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    downloadBackup: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                backupId: components["parameters"]["backupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLink"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getSecurityOverview: {
+        parameters: {
+            query?: {
+                subscriptionId?: string;
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Übersicht */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityOverview"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSecurityRules: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                layer?: components["schemas"]["SecurityLayer"];
+                mode?: components["schemas"]["RuleMode"];
+                /** @description Wirksamer Modus für dieses Abonnement */
+                subscriptionId?: string;
+                /** @description Wirksamer Modus für dieses Projekt */
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Regeln */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRuleList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setSecurityRuleMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ruleId: components["parameters"]["ruleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleModeInput"];
+            };
+        };
+        responses: {
+            /** @description Regel */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityRule"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPolicyExceptions: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                ruleId?: string;
+                status?: components["schemas"]["ExceptionStatus"];
+                scopeType?: components["schemas"]["ExceptionScopeType"];
+                scopeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ausnahmen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyExceptionList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createPolicyException: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["PolicyExceptionBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPolicyException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exceptionId: components["parameters"]["exceptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ausnahme */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyException"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    revokePolicyException: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exceptionId: components["parameters"]["exceptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSecurityFindings: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                layer?: components["schemas"]["SecurityLayer"];
+                severity?: components["schemas"]["Severity"];
+                status?: components["schemas"]["FindingStatus"];
+                customerId?: string;
+                subscriptionId?: string;
+                projectId?: string;
+                environmentId?: string;
+                nodeId?: string;
+                ruleId?: string;
+                exploited?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Befunde */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFindingList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSecurityFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: components["parameters"]["findingId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Befund */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acknowledgeFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: components["parameters"]["findingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Befund */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    resolveFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: components["parameters"]["findingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Befund */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFinding"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    remediateFinding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                findingId: components["parameters"]["findingId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & {
+                    /** @description Eine `id` aus `recommendedActions` des Befunds */
+                    actionId: string;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    quarantineProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["QuarantineBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    releaseProjectQuarantine: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["QuarantineReleaseBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    quarantineSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["QuarantineBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    releaseSubscriptionQuarantine: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["QuarantineReleaseBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    quarantineNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["QuarantineBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    releaseNodeQuarantine: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & components["schemas"]["QuarantineReleaseBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listQuarantines: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["QuarantineStatus"];
+                scopeType?: components["schemas"]["QuarantineScopeType"];
+                subscriptionId?: string;
+                projectId?: string;
+                nodeId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quarantänen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuarantineList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                quarantineId: components["parameters"]["quarantineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quarantäne */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quarantine"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    decideQuarantineRelease: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                quarantineId: components["parameters"]["quarantineId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuarantineDecision"];
+            };
+        };
+        responses: {
+            /** @description Quarantäne */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quarantine"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listEvidence: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                quarantineId?: string;
+                findingId?: string;
+                subscriptionId?: string;
+                projectId?: string;
+                type?: components["schemas"]["EvidenceType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Beweise */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceItemList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    downloadEvidence: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                evidenceId: components["parameters"]["evidenceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLink"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSupportAccessGrants: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["SupportGrantStatus"];
+            };
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Freigaben */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessGrantList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createSupportAccessGrant: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupportAccessGrantInput"];
+            };
+        };
+        responses: {
+            /** @description Freigabe */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessGrant"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    approveSupportAccessGrant: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                grantId: components["parameters"]["grantId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Freigabe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupportAccessGrant"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    revokeSupportAccessGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                grantId: components["parameters"]["grantId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Widerrufen */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     registerNode: {
@@ -6064,7 +11176,10 @@ export interface operations {
     removeNode: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 nodeId: components["parameters"]["nodeId"];
             };
@@ -6317,15 +11432,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: components["requestBodies"]["Confirm"];
         responses: {
-            /** @description Gelöscht */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
@@ -6377,10 +11487,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** @description Nur jetzt sichtbar (`whsec_…`) */
-                        secret: string;
-                    };
+                    "application/json": components["schemas"]["SecretRotation"];
                 };
             };
             403: components["responses"]["Forbidden"];
@@ -6760,15 +11867,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: components["requestBodies"]["Confirm"];
         responses: {
-            /** @description Gelöscht */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
@@ -7132,15 +12234,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: components["requestBodies"]["Confirm"];
         responses: {
-            /** @description Entfernt */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
@@ -7207,7 +12304,10 @@ export interface operations {
     grantAiConsent: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 subscriptionId: components["parameters"]["subscriptionId"];
             };
@@ -7293,7 +12393,10 @@ export interface operations {
     createAiKey: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
             path: {
                 subscriptionId: components["parameters"]["subscriptionId"];
             };
@@ -7334,15 +12437,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: components["requestBodies"]["Confirm"];
         responses: {
-            /** @description Widerrufen */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
@@ -7588,6 +12686,17 @@ export interface operations {
                     subject: string;
                     message: string;
                     serviceId?: string | null;
+                    /**
+                     * @description `security` = Verdacht melden: erzeugt zusätzlich einen Befund (Quelle `customer_report`)
+                     * @default general
+                     * @enum {string}
+                     */
+                    topic?: "general" | "security";
+                    /**
+                     * @description Gibt dem Betreiber für 24 Stunden Zugriff auf Inhalte des betroffenen Services frei (Support-Freigabe, widerrufbar)
+                     * @default false
+                     */
+                    grantSupportAccess?: boolean;
                 };
             };
         };
@@ -7603,6 +12712,39 @@ export interface operations {
             };
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAllHelpRequests: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                customerId?: string;
+                subscriptionId?: string;
+                status?: components["schemas"]["HelpStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Anfragen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpRequestList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     listSystemHelpRequests: {
@@ -7741,15 +12883,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: components["requestBodies"]["Confirm"];
         responses: {
-            /** @description Gelöscht */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
@@ -7819,15 +12956,10 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: components["requestBodies"]["Confirm"];
         responses: {
-            /** @description Gelöscht */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
@@ -7843,11 +12975,22 @@ export interface operations {
                 q?: components["parameters"]["q"];
                 /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
                 sort?: components["parameters"]["sort"];
-                actor?: string;
-                /** @description Aktion oder Präfix mit `*` */
-                action?: string;
                 customerId?: string;
                 subscriptionId?: string;
+                nodeId?: string;
+                layer?: components["schemas"]["AuditLayer"];
+                severity?: components["schemas"]["AuditSeverity"];
+                category?: components["schemas"]["AuditCategory"];
+                result?: components["schemas"]["AuditResult"];
+                /** @description Aktion oder Präfix mit `*` */
+                action?: string;
+                actorType?: components["schemas"]["AuditActorType"];
+                actorId?: string;
+                projectId?: string;
+                environment?: components["schemas"]["EnvironmentKind"];
+                resourceType?: string;
+                resourceId?: string;
+                requestId?: string;
                 from?: string;
                 to?: string;
             };
@@ -7863,10 +13006,185 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuditEntryList"];
+                    "application/json": components["schemas"]["AuditEventList"];
                 };
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    verifyAudit: {
+        parameters: {
+            query?: {
+                fromSeq?: number;
+                toSeq?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditVerification"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAuditCheckpoints: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Prüfpunkte */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCheckpointList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAuditExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Konfiguration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditExportConfig"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setAuditExport: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditExportInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditExportConfig"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testAuditExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditExportTestResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listSubscriptionAudit: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                layer?: components["schemas"]["AuditLayer"];
+                severity?: components["schemas"]["AuditSeverity"];
+                category?: components["schemas"]["AuditCategory"];
+                result?: components["schemas"]["AuditResult"];
+                /** @description Aktion oder Präfix mit `*` */
+                action?: string;
+                actorType?: components["schemas"]["AuditActorType"];
+                actorId?: string;
+                projectId?: string;
+                environment?: components["schemas"]["EnvironmentKind"];
+                resourceType?: string;
+                resourceId?: string;
+                requestId?: string;
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ereignisse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getUpdateStatus: {
@@ -7959,6 +13277,85 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    postponeUpdates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date-time
+                     * @description Höchstens 30 Tage; Sicherheitsupdates mit `security: true` und Exploit-Hinweis ausgenommen nach Ablauf
+                     */
+                    until: string;
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Neuer Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    cancelUpdatePostponement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Neuer Status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateStatus"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getTopology: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                nodeId?: string;
+                depth?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Graph */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopologyGraph"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     getMaintenance: {

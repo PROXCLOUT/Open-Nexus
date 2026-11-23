@@ -11,7 +11,7 @@
 
 - `key`: Punktnotation `bereich.ereignis`; passt zu Mustern wie `service.*` oder `*`.
 - `params`: sprachneutrale Werte, nie fertige Sätze. Namen sind **Anzeigewerte** (`service`, `subscription`, `customer`, `node`, `hostname`, `automation`); technische Details (`code`, `reason`, `detail`) nur für Betrieb/Entwickler anzeigen.
-- `ids`: IDs der betroffenen Ressourcen (`customerId`, `subscriptionId`, `serviceId`, `domainId`, `backupId`, `nodeId`, `automationId`, `runId`, `approvalId`). Sie stehen in Webhooks unter `data.ids`, in Automatisierungen als `trigger.params.<name>` (zusammen mit `params`; bei Namenskonflikt gewinnt `params`) und in der Benachrichtigung als `customerId`/`subscriptionId`.
+- `ids`: IDs der betroffenen Ressourcen (`customerId`, `subscriptionId`, `projectId`, `environmentId`, `serviceId`, `findingId`, `quarantineId`, `grantId`, `exceptionId`, `sessionId`, `extensionId`, `domainId`, `backupId`, `nodeId`, `automationId`, `runId`, `approvalId`). Sie stehen in Webhooks unter `data.ids`, in Automatisierungen als `trigger.params.<name>` (zusammen mit `params`; bei Namenskonflikt gewinnt `params`) und in der Benachrichtigung als `customerId`/`subscriptionId`.
 - `severity`: `info` | `warning` | `critical`.
 - **Zielgruppe** (`audience`): `operator` (Betreiber), `customer` (Inhaber/Admins des Kunden), `developer` (Mitglieder des Abonnements mit Fähigkeit `service.deploy`). Mehrere sind möglich. `–` heißt: **nur Ereignis**, keine Benachrichtigung (nur Webhooks und Automatisierungen).
 - **Sichtbarkeit:** Webhooks eines Abonnements und Automatisierungen eines Abonnements erhalten nur Ereignisse mit passender `subscriptionId`, nie Betreiber-Ereignisse ohne diese ID. Plattformweite Webhooks und Automatisierungen erhalten alle.
@@ -25,7 +25,8 @@
 | `update.applied` | `version`, `previous`, `rebootRequired` | `info` | operator | Job `system.update` | `/system/updates` |
 | `update.failed` | `version`, `code` | `critical` | operator | Job `system.update` | `/system/updates` |
 | `update.feed_invalid` | `channel`, `reason` | `warning` | operator | Update-Prüfung | `/system/updates` |
-| `update.auto_scheduled` | `version`, `start` | `info` | operator | Wartungsplaner | `/system/updates` |
+| `update.auto_scheduled` | `version`, `start` | `info` | operator | Wartungsplaner (Ankündigung vor dem Einspielen) | `/system/updates` |
+| `update.postponed` | `until` | `info` | operator | `POST /system/updates/postpone` | `/system/updates` |
 | `maintenance.scheduled` | `start` | `info` | customer (je Abonnement) | Wartungsplaner | `/subscriptions/{id}` |
 | `cell.drift` | `name`, `desired`, `actual` | `warning` | operator | Reconciler | `/system/cells` |
 | `node.joined` | `node` | `info` | operator | Node-Registrierung (Schritt 6, nexusd-ops.md) | `/system/nodes` |
@@ -45,7 +46,13 @@
 | `subscription.suspended` | `subscription` | `warning` | customer | Job `subscription.suspend` |
 | `subscription.resumed` | `subscription` | `info` | – | Job `subscription.resume` |
 | `subscription.deleted` | `subscription` | `info` | – | Job `subscription.delete` |
-| `subscription.moved` | `subscription`, `node` | `info` | – | Job `subscription.move` |
+| `project.created` | `project`, `subscription` | `info` | – | Job `project.create` |
+| `project.pending_deletion` | `project`, `purgeAfter` | `warning` | customer | Job `project.delete` (Markieren, Karenzzeit) |
+| `project.purged` | `project` | `info` | – | Job `project.purge` |
+| `project.moved` | `project`, `node` | `info` | – | Job `project.move` |
+| `environment.created` | `project`, `environment`, `kind` | `info` | – | Job `environment.create` |
+| `environment.promoted` | `project`, `environment` | `info` | developer | Job `environment.promote` |
+| `environment.pending_deletion` | `project`, `environment`, `purgeAfter` | `warning` | customer, developer | Job `environment.delete` |
 | `subscription.quota_exceeded` | `subscription`, `resource` (`cpu`, `memoryMB`, `diskGB`, `services`, `domains`, `databases`), `used`, `limit` | `warning` | customer, developer, operator | Messung / Limit-Prüfung (einmal je Ressource und 24 h) |
 | `subscription.ai_quota_warning` | `subscription`, `used`, `quota`, `month` | `warning` | customer, developer | KI-Gateway bei 80 % des Monatskontingents |
 | `subscription.ai_quota_exceeded` | `subscription`, `used`, `quota`, `month` | `critical` | customer, developer, operator | KI-Gateway bei 100 % (weitere Anfragen: `429 ai.quota_exceeded`) |
@@ -60,12 +67,14 @@
 | `service.health_recovered` | `service`, `subscription` | `info` | – | Gesundheitsprüfung | `/services/{id}` |
 | `service.deployed` | `service`, `subscription`, `revision` | `info` | developer | Job `service.deploy` | `/services/{id}` |
 | `service.deploy_failed` | `service`, `subscription`, `code` | `warning` | developer | Job `service.deploy` | `/services/{id}` |
+| `service.deploy_rolled_back` | `service`, `subscription`, `state` (Fehlerzustand, [error-states.md](error-states.md)) | `warning` | customer, developer | Job `service.deploy`: Prüfung oder Beobachtungszeit fehlgeschlagen, alte Version läuft weiter | `/services/{id}` |
 | `domain.verified` | `hostname` | `info` | customer | Job `domain.verify` | `/domains/{id}` |
 | `domain.verification_failed` | `hostname` | `warning` | customer | TXT-Nachweis nach 7 Tagen nicht gefunden | `/domains/{id}` |
 | `domain.certificate_failed` | `hostname` | `warning` | customer, developer | Edge (ACME) | `/domains/{id}` |
 | `backup.created` | `subscription`, `label`, `kind` | `info` | – | Job `backup.create` | `/subscriptions/{id}` |
 | `backup.failed` | `subscription`, `label`, `code` | `critical` | customer, developer, operator | Job `backup.create` | `/subscriptions/{id}` |
 | `backup.restore_test_failed` | `subscription`, `label`, `code` | `critical` | customer, developer, operator | Job `backup.restore_test` | `/subscriptions/{id}` |
+| `backup.crash_consistent` | `subscription`, `label` | `info` | developer | Job `backup.create` ohne Datenbank-Haken (`consistency: crash`) | `/backups` |
 | `backup.restore_tested` | `subscription`, `label` | `info` | – | Job `backup.restore_test` | `/subscriptions/{id}` |
 
 ## Hilfe, Automatisierungen
@@ -78,6 +87,41 @@
 | `approval.requested` | `automation`, `approval`, `message` | `info` | customer, developer (Abonnement), plattformweit `operator`; nur Benutzer mit Fähigkeit `approval.decide` | Schritt `approval` | `/approvals` |
 
 Zusätzlich löst die Automatisierungs-Engine selbst Ereignisse aus, auf die wiederum Automatisierungen hören dürfen: `automation.run_failed` (oben). Es gibt keine Ereignisse für erfolgreiche Läufe (Läufe sind über die API abrufbar); eine Automatisierung, die auf eigene Ereignisse lauscht, wird bei Rekursion nach Tiefe 3 abgebrochen (`automation.loop_detected`).
+
+## Sicherheit (Fortress)
+
+Zielgruppe `customer` gilt nur für Ereignisse mit Kundenbezug; Schicht-Server-Ereignisse (`audit.*`, `node.*`) sind nur `operator`. Kundentexte nutzen die einfache Fassung (`notification.<schlüssel>.body.simple`). Sicherheitsereignisse unterhalb der Schwelle `SecurityDigest.immediateFrom` kommen gesammelt als Tagesübersicht (`notification.security.digest.*`). Gleiche Befunde werden zusammengefasst (kein zweites `finding.created`, sondern `occurrences`). Jedes Ereignis steht zusätzlich im Audit ([audit-events.md](audit-events.md)).
+
+| Schlüssel | Parameter | Schweregrad | Zielgruppe | Ausgelöst von | Link |
+|---|---|---|---|---|---|
+| `finding.created` | `title` (Schlüssel), `severity`, `rule`, `scope` | wie Befund | operator; customer/developer bei Schicht Abonnement/Projekt | Regelprüfung, Kundenmeldung | `/security/findings/{id}` |
+| `finding.resolved` | `title`, `resolution` (`manual`, `remediated`, `auto_cleared`) | `info` | wie `finding.created` | Befund geschlossen | `/security/findings/{id}` |
+| `finding.overdue` | `title`, `dueAt` | `warning` | owner des Befunds, operator | Fristüberschreitung | `/security/findings/{id}` |
+| `policy.violation` | `rules` (Liste), `service`, `environment` | `warning` | developer | Deployment/Einstellung abgelehnt (Modus `enforce`) | `/services/{id}` |
+| `policy.exception_created` | `rule`, `scope`, `expiresAt` | `warning` | operator, customer (Bereich betroffen) | `POST /system/policy-exceptions` | `/system/policy-exceptions` |
+| `policy.exception_expired` | `rule`, `scope` | `info` | operator | Ablauf | `/system/policy-exceptions` |
+| `quarantine.started` | `scope`, `name`, `reason` | `critical` | operator; customer, developer (Bereich) | Job `quarantine.start` | `/security/quarantines/{id}` |
+| `quarantine.release_requested` | `scope`, `name` | `warning` | operator | Wiederherstellung fertig, wartet auf Freigabe | `/security/quarantines/{id}` |
+| `quarantine.released` | `scope`, `name` | `info` | operator; customer, developer | Freigabe erteilt | `/security/quarantines/{id}` |
+| `session.revoked` | `by` (`self`, `operator`, `quarantine`, `member_removed`), `device` | `info` | betroffener Benutzer | Sitzung beendet | `/me/sessions` |
+| `login.suspicious` | `ip`, `country`, `device` | `warning` | betroffener Benutzer | neues Gerät/Land, Fehlversuchsserie | `/me/login-history` |
+| `mfa.enabled` / `mfa.disabled` | – | `info` / `warning` | betroffener Benutzer; bei `disabled` auch customer-Inhaber | `/me/mfa` | `/me/security` |
+| `passkey.registered` | `name` | `info` | betroffener Benutzer | `registerPasskey` | `/me/security` |
+| `support_access.granted` | `scope`, `expiresAt`, `by` (`customer`, `operator`) | `warning` | customer (Inhaber/Admins) | `createSupportAccessGrant` | `/subscriptions/{id}/security` |
+| `support_access.used` | `scope`, `content` (Typ), `count` | `info` | customer (gesammelt je Freigabe, höchstens stündlich) | jede Nutzung (Audit einzeln) | `/subscriptions/{id}/security` |
+| `support_access.expired` / `support_access.revoked` | `scope` | `info` | customer | Ablauf bzw. Widerruf | `/subscriptions/{id}/security` |
+| `audit.chain_broken` | `seq`, `reason` | `critical` | operator | `verifyAudit`, Aufnahme nexusd-Kette | `/system/audit` |
+| `audit.export_failed` | `reason`, `lagEvents` | `warning` | operator | Export, 3 Fehlschläge in Folge | `/system/audit` |
+| `node.baseline_failed` | `node`, `checks` (Ids) | `critical` | operator | `node.baseline` | `/system/nodes` |
+| `node.quarantined` | `node`, `reason` | `critical` | operator | Job `node.quarantine` | `/system/nodes` |
+| `destructive.rate_limited` | `node`, `op` | `critical` | operator | nexusd-Ratenbegrenzung | `/system/nodes` |
+| `approval.denied` | `op`, `reason` | `critical` | operator | nexusd weist zweite Signatur ab | `/system/audit` |
+| `extension.update_available` | `extension`, `version`, `permissionsChanged` | `info` / `warning` | developer (Projekt) | Store-Überwachung | `/projects/{id}/extensions` |
+| `extension.security_advisory` | `extension`, `version` | `critical` | developer | Store-Überwachung | `/projects/{id}/extensions` |
+| `extension.revoked` | `extension`, `digest` | `critical` | developer, operator | zentraler Widerruf; Node schaltet ab | `/projects/{id}/extensions` |
+| `extension.removed` | `extension`, `dataRetainedUntil` | `info` | developer | `removeExtension` | `/projects/{id}/extensions` |
+
+Hinweise: `support_access.used` ist **nie unterdrückt** (nur gesammelt); für Kunden mit Stufe `enterprise` wird jede einzelne Nutzung als Ereignis zugestellt. Ereignisse der Schicht Server tragen keine `customerId`, daher erhalten Webhooks und Automatisierungen eines Abonnements sie nie.
 
 ## Benachrichtigungstext
 
