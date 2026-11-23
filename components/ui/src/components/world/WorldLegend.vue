@@ -35,7 +35,7 @@ const open = ref(typeof window === 'undefined' || (window.innerWidth >= 1280 && 
 </template>
 
 <style scoped>
-.legend { width: 17rem; border: 1px solid var(--w-line-strong); border-radius: 10px; background: var(--w-panel); color: var(--w-text); backdrop-filter: blur(8px); font-size: 0.78rem; }
+.legend { width: 17rem; border: 1px solid var(--w-line-strong); border-radius: 10px; background: var(--w-panel); color: var(--w-text); font-size: 0.78rem; }
 .head { display: flex; width: 100%; justify-content: space-between; align-items: center; min-height: 2.25rem; padding: 0 0.7rem; background: none; border: 0; color: inherit; font: inherit; font-weight: 600; cursor: pointer; border-radius: 10px; }
 .head:focus-visible { outline: 2px solid var(--w-focus); outline-offset: -2px; }
 .body { padding: 0 0.7rem 0.6rem; }

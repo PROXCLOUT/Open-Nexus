@@ -7,7 +7,7 @@ import { hash01, type Layout, type Placed } from './layout'
 import { STATUS_GLYPH, metricRows, shapeOf } from './meta'
 import WorldLegend from './WorldLegend.vue'
 
-const props = defineProps<{ nodes: TopoNode[]; edges: TopoEdge[]; layout: Layout; focusId: string | null; panelOpen: boolean }>()
+const props = defineProps<{ nodes: TopoNode[]; edges: TopoEdge[]; layout: Layout; focusId: string | null; panelOpen: boolean; badges?: Map<string, { waf: number; bans: number; cves: number; malware: number; certDays: number | null }> }>()
 const emit = defineEmits<{ focus: [id: string | null] }>()
 const { t } = useI18n()
 
@@ -287,6 +287,19 @@ function showLabel(n: TopoNode): boolean {
   if (n.type === 'ai' || n.type === 'webhook' || n.type === 'backup') return k > 0.4
   return k > 0.85
 }
+/** Badges (WAF hits, bans, CVEs, malware, certificate expiry) from the threat map; only non-zero values, servers always, others when zoomed in. */
+function badgeText(n: TopoNode): string {
+  const b = props.badges?.get(n.id)
+  if (!b || (n.type !== 'server' && view.value.k < 0.9 && props.focusId !== n.id)) return ''
+  const nf = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 })
+  const parts: string[] = []
+  if (b.waf) parts.push(`${t('cc.badge.waf')} ${nf.format(b.waf)}`)
+  if (b.bans) parts.push(`${t('cc.badge.bans')} ${nf.format(b.bans)}`)
+  if (b.cves) parts.push(`${t('cc.badge.cves')} ${b.cves}`)
+  if (b.malware) parts.push(`${t('cc.badge.malware')} ${b.malware}`)
+  if (b.certDays !== null && b.certDays < 30) parts.push(`${t('cc.badge.cert')} ${b.certDays} ${t('cc.badge.d')}`)
+  return parts.join(' · ')
+}
 const nodeLabel = (n: TopoNode) => `${n.label}, ${t(`world.type.${n.type}`)}, ${t(`world.status.${n.status}`)}`
 const tipRows = computed(() => (hoverNode.value ? metricRows(hoverNode.value, t as never, 4) : []))
 const tipStyle = computed(() => {
@@ -350,6 +363,7 @@ const NS = (n: TopoNode) => shapeOf(n.type, props.layout.pos.get(n.id)?.r ?? 10)
               <path :d="STATUS_GLYPH[n.status]" />
             </g>
             <text v-if="showLabel(n)" class="label" :class="{ strong: n.type === 'server' || n.type === 'internet' }" text-anchor="middle" :y="(pos.get(n.id)?.r ?? 10) + 15">{{ n.label }}</text>
+            <text v-if="badgeText(n)" class="nb" text-anchor="middle" :y="(pos.get(n.id)?.r ?? 10) + (showLabel(n) ? 32 : 15)">{{ badgeText(n) }}</text>
           </g>
         </g>
       </g>
@@ -420,9 +434,10 @@ const NS = (n: TopoNode) => shapeOf(n.type, props.layout.pos.get(n.id)?.r ?? 10)
 @keyframes pulse { 0%, 100% { transform: scale(0.9); opacity: 0.12; } 50% { transform: scale(1.35); opacity: 0.32; } }
 
 .label { fill: var(--w-text); font-size: calc(11px * var(--ik)); paint-order: stroke; stroke: var(--w-canvas-solid); stroke-width: calc(3.2px * var(--ik)); stroke-linejoin: round; pointer-events: none; font-family: var(--font); }
+.nb { fill: var(--w-warn); font-size: calc(9.5px * var(--ik)); paint-order: stroke; stroke: var(--w-canvas-solid); stroke-width: calc(3px * var(--ik)); pointer-events: none; font-family: var(--mono); }
 .label.strong { font-weight: 650; font-size: calc(12.5px * var(--ik)); }
 
-.tip { position: absolute; z-index: 5; width: 15.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--w-line-strong); border-radius: 10px; background: var(--w-panel); color: var(--w-text); box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); backdrop-filter: blur(8px); pointer-events: none; font-size: 0.8125rem; }
+.tip { position: absolute; z-index: 5; width: 15.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--w-line-strong); border-radius: 10px; background: var(--w-panel); color: var(--w-text); box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); pointer-events: none; font-size: 0.8125rem; }
 .tip-sub { color: var(--w-text-2); margin: 0.1rem 0 0.35rem; }
 .tip dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.75rem; margin: 0; }
 .tip dt { color: var(--w-text-2); }
@@ -430,7 +445,7 @@ const NS = (n: TopoNode) => shapeOf(n.type, props.layout.pos.get(n.id)?.r ?? 10)
 .tx-ok { color: var(--w-ok); } .tx-warning { color: var(--w-warn); } .tx-critical { color: var(--w-crit); } .tx-unknown { color: var(--w-unknown); }
 
 .zoom { position: absolute; left: 0.75rem; bottom: 0.75rem; display: flex; gap: 0.35rem; z-index: 4; }
-.zoom button { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 2.75rem; min-height: 2.75rem; justify-content: center; padding: 0 0.7rem; border: 1px solid var(--w-line-strong); border-radius: 10px; background: var(--w-panel); color: var(--w-text); cursor: pointer; font: inherit; font-size: 0.8125rem; backdrop-filter: blur(8px); }
+.zoom button { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 2.75rem; min-height: 2.75rem; justify-content: center; padding: 0 0.7rem; border: 1px solid var(--w-line-strong); border-radius: 10px; background: var(--w-panel); color: var(--w-text); cursor: pointer; font: inherit; font-size: 0.8125rem; }
 .zoom button:hover { border-color: var(--w-accent); color: var(--w-accent); }
 .zoom button:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 2px; }
 .legend { position: absolute; right: 0.75rem; bottom: 0.75rem; z-index: 3; }

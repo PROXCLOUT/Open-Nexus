@@ -1,0 +1,15 @@
+/* Command center: shared HUD building blocks (tokens come from styles/tokens.css; the standalone layout forces the dark theme). */
+.cc-page { position: absolute; inset: 0; overflow: auto; padding: var(--sp-4); display: grid; gap: var(--sp-4); align-content: start; scrollbar-width: thin; }
+.cc-grid { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.cc-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); box-shadow: var(--hl); padding: var(--sp-4); min-width: 0; }
+.cc-panel > h2, .cc-h { margin: 0 0 var(--sp-3); font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-2); display: flex; align-items: center; gap: var(--sp-2); }
+.cc-mono { font-family: var(--mono-accent); font-variant-numeric: tabular-nums; }
+.cc-muted { color: var(--text-2); }
+.cc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: center; min-height: 2.25rem; border-bottom: 1px solid var(--border); font-size: var(--fs-s); }
+.cc-row:last-child { border-bottom: 0; }
+.cc-link { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; text-align: left; min-height: 2rem; }
+.cc-link:hover { text-decoration: underline; }
+.cc-link:focus-visible, .cc-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.cc-status { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-s); }
+.cc-status.ok { color: var(--ok); } .cc-status.warning { color: var(--warn); } .cc-status.critical { color: var(--danger); } .cc-status.unknown { color: var(--text-2); }
+@media (max-width: 759px) { .cc-page { padding: var(--sp-3); gap: var(--sp-3); } }
