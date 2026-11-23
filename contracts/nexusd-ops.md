@@ -70,7 +70,7 @@ Kein Bestandteil verlässt sich auf einen Namen: Zellen, Services und Netze werd
 | Zelle (je Umgebung) | `c-<ulid>` | `<ulid>` = ULID der **Umgebung**, kleingeschrieben; Muster `^c-[0-9a-hjkmnp-tv-z]{26}$` (28 Zeichen) |
 | Service in der Zelle | `s-<ulid>` | `<ulid>` = ULID des Services; Muster `^s-[0-9a-hjkmnp-tv-z]{26}$` |
 | Build | `b-<ulid>` | Wegwerf-Zelle eines `build.run` |
-| Plattformzelle | `p-edge`, `p-dns`, `p-mail`, `p-ssh` | je Node höchstens eine je Rolle, nur über `platform.cell.ensure`; Muster `^p-(edge\|dns\|mail\|ssh)$` |
+| Plattformzelle | `p-edge`, `p-dns`, `p-mail`, `p-ssh` | je Node höchstens eine je Rolle, nur über `platform.cell.ensure`; Muster `^p-(edge\|dns\|mail\|ssh\|scan)$` (`scan` seit ADR-0016) |
 | Netze, Volumes, Container-Namen | abgeleitet von Zell- und Servicekennung | nie von Anzeigenamen |
 
 Menschliche Namen reisen nur als **Markierungen** (`label`, optional, höchstens 64 Zeichen, nur Anzeige und Logs) mit: `cell.create`, `workload.deploy`, `database.create` nehmen `label` an und geben es in Listen zurück; nexusd verwendet es nie zur Adressierung. Muster `^[A-Za-z0-9 ._-]{0,64}$`.
@@ -419,6 +419,107 @@ Dienste in Plattform- und Projektzellen werden über die **Incus-API** (`POST /1
 4. **Tunnel-Hostnamen** (Veröffentlichung über die Cloudflare-API) liegen bei der Control Plane, nicht bei nexusd; bei Ausfall der API bleiben bestehende Routen erhalten.
 5. **Terminal-Mitschnitt**: Speicherort, Aufbewahrung und Einsicht (Rechtsfrage) sind offen; Standard bleibt aus.
 6. **Gateway-Technik** (OpenSSH mit Zuordnungsschicht oder eigener Go-Proxy) ist Implementierungsentscheidung; der Vertrag fixiert nur Anmeldeverhalten, Schlüssel- und Chroot-Regeln.
+
+## Sicherheits-Betrieb: WAF, Einbruchsabwehr, Schadsoftware, WordPress, restic, Inventar (ADR-0016)
+
+Alle Operationen sind **additiv**, typisiert, idempotent über `requestId`, mit festem Argumentvektor und ohne freien Text, der an eine Shell gelangen könnte (N4); jede hat Schema und Zufallstest. Geheimnisse (restic-Passphrase, S3/B2/Azure/GCS/SFTP/rclone-Zugangsdaten, Konsolenschlüssel, WordPress-Passwörter) stehen nur im signierten Body, werden **pro Aufruf** übergeben, nur in einer Datei mit Modus 0600 im Arbeitsspeicher-Dateisystem (`tmpfs`) der ausführenden Zelle bzw. als Umgebung des einen Prozesses abgelegt, danach entfernt, und erscheinen **nie** in Antworten, Ereignissen, Logs oder Fehlermeldungen (Schwärzung an der Quelle, Test im Build). **Neue Plattformrolle `scan`:** Zelle `p-scan` (Muster jetzt `^p-(edge|dns|mail|ssh|scan)$`, je Node höchstens eine; nur auf Nodes mit Rolle `scanner`), ClamAV (`clamd`) und YARA; **ohne** Netz außer dem Signatur-Spiegel des Nodes; sie hängt Schnappschüsse von Projektzellen **nur lesend** unter `/scan/<cell>` ein und schreibt nie in Projektzellen. `platform.cell.ensure` akzeptiert `role: "scan"`; `platform.role.scan` in i18n.
+
+### WAF (Edge, Coraza in `p-edge`)
+
+| op | args | result |
+|---|---|---|
+| `waf.config.set` | `{sites:[{host, mode:"off"\|"detect"\|"block", paranoia (1–4), exclusions:[{ruleId?\|ruleIdRange?\|ruleTag?, target:{pathPrefix?, variable?, name?}, expiresAt}]}], crsVersion, anomalyThreshold:{inbound, outbound}, bodyLimits:{requestKb, uploadMb}, customRules:[{id, mode:"detect"\|"block", secLang (≤ 16 KiB), scope:{host\|null}}], validateOnly:bool, dryRun:{secLang, paranoia, includeCrs, samples:[{method, path, headers, body}]}\|null}` | `{applied:bool, hash, errors:[{ruleId\|null, line, code}], warnings, results\|null, coreVersion, reloadedAt}` |
+
+- Erzeugt die **gesamte** WAF-Konfiguration (Coraza-Direktiven `SecRuleEngine`, `SecAction` zur Paranoia, `ctl:ruleRemoveById` je Ausnahme, eigene Regeln) aus typisierten Feldern und lädt sie über die Caddy-Admin-API; Ausnahmen mit abgelaufenem `expiresAt` werden nie geschrieben. Ersetzt immer den Gesamtzustand; schlägt Prüfung oder Laden fehl, bleibt die **vorige Konfiguration aktiv** (`waf.apply_failed`, 409).
+- **SecLang nur von Admins** (`customRules[].secLang`): Verbotene Direktiven und Operatoren (`Include`, `IncludeOptional`, `SecRemoteRules`, `SecAuditLogDir`, `SecDataDir`, `SecTmpDir`, `SecRuleEngine`, `exec`, `@inspectFile`, Dateizugriff in `@rsub`, `SecRuleRemoveById` für CRS-IDs) lehnt nexusd ab (`waf.directive_forbidden`, 400), unabhängig von der Control Plane. IDs nur 9000000–9999999 (`waf.rule_id_conflict`).
+- `validateOnly` prüft in einer getrennten Coraza-Instanz, ohne zu laden; `dryRun` läuft in einer eigenen Instanz mit den künstlichen Beispielen (≤ 50, Body ≤ 8 KiB), ohne Wirkung auf den Verkehr, und liefert `results` je Beispiel. Ausgabe der Regeln (`messageKey`, ID) enthält nie den Anfrage-Inhalt.
+- WAF-Ereignisse (`blocked`/`detected`) liest die Control Plane aus dem Ereignisstrom (nur Zeit, Regel-ID, Host, Pfad **ohne Query**, Methode, Status, Quell-IP, Aktion); **kein** Header, Cookie oder Body wird je aus der Edge-Zelle übertragen oder gespeichert (Audit-Log der Coraza auf `RelevantOnly` mit Maskierung; Test im Build).
+
+### Einbruchsabwehr (CrowdSec | Fail2Ban in `p-edge`)
+
+Pro Node läuft **genau eine** Engine (`ips.config.set` erzwingt es: eine zweite wird zuerst gestoppt, `ips.engine_conflict`, 409). Sie liest die Edge-Logs, die Anmelde-Missbrauchsmeldungen der Control Plane (Zeitstempel, Quelle, Ergebnis) und die Logs der Plattformzellen `p-ssh` und `p-mail`; Sperren setzen der Edge-Bouncer (Caddy) und nftables auf dem Node (nur Eingang zu den veröffentlichten Ports aus `node.ports.set`).
+
+| op | args | result |
+|---|---|---|
+| `ips.config.set` | `{engine:"crowdsec"\|"fail2ban", scenarios:[{id, enabled, maxRetry?, findTimeSeconds?, banDurationSeconds?}], banDurationSeconds, allowlist:[cidr], communityBlocklist:bool, shareSignals:bool, console:{enrollmentKey?, enabled}\|null, protectedServices:[…]}` | `{engine, version, applied, scenarios:[{id, enabled}], consoleEnrolled:bool}` (Wechsel nur nach Gesundheitsprüfung der neuen Engine; Erlaubnisliste enthält immer Betreiber- und Control-Plane-Adressen: `ips.allowlist_required`) |
+| `ips.decisions.list` | `{active:bool, origin?, limit (1–1000), cursor?}` | `{decisions:[{id, target, origin, scenario, createdAt, expiresAt}], cursor}` (lesend) |
+| `ips.ban` | `{target:ip\|cidr, durationSeconds, reason}` | `{decisionId, expiresAt}` (`ips.target_protected` 400 für Erlaubnisliste, Betreiber-IP, Control-Plane-Adressen; `reason` Muster `^[A-Za-z0-9 ._,:-]{1,200}$`) |
+| `ips.unban` | `{decisionId}` | `{}` |
+
+### Schadsoftware (`p-scan`, Quarantäne)
+
+| op | args | result |
+|---|---|---|
+| `malware.scan.start` | `{scanId, cell, paths:[…] (relativ zur Zellenwurzel), exclude:[glob], maxFileSizeMb, maxScanSizeMb, maxFiles, timeoutSeconds, engines:["clamav"\|"yara"], onlyChangedSince?, concurrency}` | `{scanId, state:"running", snapshotId}` (legt einen **Schreibschutz-Schnappschuss** der Zelle an, hängt ihn nur lesend in `p-scan` ein; Pfade mit `..` oder außerhalb: `files.path_denied`; `malware.scanner_unavailable` 409 ohne `p-scan`) |
+| `malware.scan.status` | `{scanId}` | `{state:"queued"\|"running"\|"completed"\|"failed"\|"canceled", filesScanned, percent\|null}` (lesend) |
+| `malware.scan.report` | `{scanId, cursor?, limit (1–500)}` | `{measurements:{filesScanned, filesSkipped:{…}, bytesScanned, durationSeconds, infectedCount, peakMemoryBytes, cpuSeconds, errorCount}, signatures:[{engine, engineVersion, signatureVersion, signatureDate, signatureCount, ruleSets}], findings:[{path, signature, engine, sha256, sizeBytes, modifiedAt}], cursor}` (lesend; **nie Dateiinhalt**; Format: [security-ops.md](security-ops.md)) |
+| `malware.scan.cancel` | `{scanId}` | `{state}` |
+| `malware.signatures.update` | `{mirrorUrl?}` | `{clamav:{version, date, count}, yara:[{name, version, ruleCount}], changed:bool}` (freshclam gegen den Node-Spiegel oder angegebenen Spiegel, danach `clamd`-Neuladen ohne Scan-Abbruch; `malware.signature_source_invalid` 400) |
+| `malware.quarantine.move` | `{cell, path, sha256, scanId}` | `{quarantineId, movedAt}` (**in der Zelle**: Datei wird in einen eigenen, **nicht in die Zelle eingehängten** Datensatz `<cell>/.quarantine` verschoben, Rechte 0000, Eigentümer root, Pfad und Rechte werden gemerkt; stimmt `sha256` nicht, `malware.hash_mismatch` 409; zerstörend wirkt nur auf den Web-Pfad) |
+| `malware.quarantine.restore` | `{cell, quarantineId, keepNonExecutable:bool}` | `{path, restoredAt}` (`malware.restore_target_exists` 409; stellt Rechte ohne Ausführbarkeit wieder her, wenn `keepNonExecutable`) |
+| `malware.quarantine.delete` | `{cell, quarantineId}` | `{}` (zerstörend, Ratenbegrenzung; **ohne zweite Signatur**, weil nur die bereits isolierte Kopie entfällt; Aufbewahrungsablauf löst `delete` automatisch aus) |
+
+Mail-Scan läuft in `p-mail` (Rspamd-Antivirus-Modul gegen `clamd` in derselben Zelle; kein weiterer Aufruf): `mail.rspamd.set` (bestehend) wird um `antivirus:{enabled, action:"reject"\|"quarantine"\|"tag", maxMessageSizeMb}` erweitert (additiv).
+
+### WordPress (WP-CLI in Projektzellen)
+
+WP-CLI läuft **in der Projektzelle als Projektbenutzer** (nie als root, nie auf dem Host) im Verzeichnis der Installation; `--path` ist fest der erkannte, validierte Pfad (`^/[A-Za-z0-9._/-]{1,255}$`, ohne `..`). Kein `eval`, `shell`, `wp --exec`, `db query`, `package` oder Plugin-/Theme-Installation aus freien URLs: Updates holen Pakete aus dem Node-Spiegel (offizielle WordPress.org-Pakete mit Prüfsumme, Ausgangssperre `strict` für die Dauer, nur Spiegel). Argumente sind typisiert (Slug `^[a-z0-9][a-z0-9_-]{0,99}$`, Version `^[0-9A-Za-z.+_-]{1,40}$`).
+
+| op | args | result |
+|---|---|---|
+| `wp.inventory` | `{cell, service, paths?:[path]}` | `{installs:[{path, version, siteUrl, multisite, locale, plugins:[{slug, version, active, updateVersion\|null, tested\|null}], themes:[…], core:{updateVersion\|null}, hardening:[{id, status}], maintenance}], scannedAt}` (nur lesend; Erkennung per `wp-config.php`/`wp-includes/version.php`; höchstens 20 Installationen) |
+| `wp.update` | `{cell, service, path, mode:"core"\|"plugins"\|"themes"\|"plugin_state", core:{version}\|null, plugins:[slug], themes:[slug], state:{slug, active}\|null, dryRun:bool}` | `{updated:[{type, slug, from, to}], failed:[{slug, code}], dbUpdated:bool}` (`wp core update`, `wp plugin update`, `wp theme update`, `wp core update-db`, `wp plugin activate\|deactivate`; `dryRun` = `--dry-run`) |
+| `wp.clone` | `{cell, service, path, fromSnapshot, targetUrl, discourageIndexing:bool, disableMail:bool}` | `{searchReplaced:int, options:{blog_public, mail}}` (läuft in der **Ziel-Zelle** nach `cell.clone`: `wp search-replace` serialisierungssicher, `blog_public=0`, Mail-Plugin/`wp_mail`-Sperre; Secrets nicht kopiert) |
+| `wp.maintenance` | `{cell, service, path, enabled:bool}` | `{enabled}` (`wp maintenance-mode activate\|deactivate`) |
+| `wp.hardening` | `{cell, service, path, checks:[id], mode:"check"\|"apply"}` | `{results:[{id, status, changed:bool, undo}]}` (Dateirechte, `DISALLOW_FILE_EDIT` per `wp config set`, XML-RPC-Sperre als mu-Plugin-Datei mit festem Inhalt, Benutzer-Enumeration, `WP_DEBUG` aus) |
+| `wp.admin.reset_password` | `{cell, service, path, userLogin?}` | `{userLogin, password}` (`wp user reset-password --skip-email --porcelain`; das von WP-CLI erzeugte Passwort steht **nur im Ergebnis**, nie in Ereignis, Log oder Argumenten; danach `wp user session destroy --all`) |
+| `wp.search_replace` | `{cell, service, path, search, replace, tables:"prefix"\|"all", dryRun:bool}` | `{matches:int, replacements:int, perTable:[{table, count}]}` (`wp search-replace --skip-columns=guid --precise --report-changed-only`; `search`/`replace` Muster `^[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{1,255}$`, kein führendes `-`: `wp.argument_invalid` 400) |
+
+### restic (Sicherung auf Ziele)
+
+nexusd führt `restic` mit festem Argumentvektor **auf dem Node** aus (Host-Werkzeug des Images, in einer Hilfszelle ohne Zugang zu Kundendaten außer dem eingehängten Schnappschuss, nur das Zielnetz erreichbar). Das Repository wird pro Aufruf aus `target` (typisierte Verbindung) und `credentials` (nur die für die Operation nötige Klasse) zusammengesetzt; **Passphrase und Zugangsdaten gehen nie als Argument, nie in die Prozessliste** (nur `RESTIC_PASSWORD_FILE` und Umgebung des einen Prozesses auf `tmpfs`).
+
+| op | args | result |
+|---|---|---|
+| `backup.restic.init` | `{target:{type, config}, credentials:{write}, passphrase}` | `{repositoryId, version, created:bool}` (`restic init`; `backup.repository_exists` 409) |
+| `backup.restic.backup` | `{target, credentials:{write}, passphrase, cell, snapshotId, tags:[…], excludes:[glob], limits:{uploadKbps, downloadKbps, connections}, hooks:[…]}` | `{resticSnapshotId, filesNew, filesChanged, bytesAdded, bytesTotal, durationSeconds}` (`restic backup` **von einem Schreibschutz-Schnappschuss**; Konsistenz-Haken liefen vorher über `snapshot.create` mit `quiesce`) |
+| `backup.restic.check` | `{target, credentials:{read}, passphrase, readData:"none"\|"subset"\|"all", subsetPercent}` | `{ok, errors:int, packsChecked, durationSeconds}` (`restic check [--read-data-subset=<n>%\|--read-data]`) |
+| `backup.restic.restore` | `{target, credentials:{read}, passphrase, resticSnapshotId, to:{cell, mode:"in_place"\|"new_cell"\|"files", paths?:[…], overwrite:bool}}` | `{filesRestored, bytes, preRestoreSnapshotId\|null}` (`restic restore --target … [--include …]`; legt vorher `snapshot.restore`-Schnappschuss an, N2; Einzeldateien landen ohne `overwrite` mit Endung `.restored`) |
+| `backup.restic.forget` | `{target, credentials:{maintenance}, passphrase, policy:{hourly, daily, weekly, monthly, yearly}, prune:bool, dryRun:bool}` | `{removedSnapshots, keptSnapshots, reclaimedBytes}` (**2. Signatur**, zerstörend; nur wenn `retentionExecutor: restic_forget`; `dryRun` ohne zweite Signatur; bei Objektsperre nur nicht gesperrte Objekte, `backup.object_locked` meldet Rest) |
+| `backup.restic.status` | `{target, credentials:{read}, passphrase}` | `{snapshotCount, rawBytes, storedBytes, lastBackupAt, locks}` (lesend) |
+| `backup.target.test` | `{target, credentials:{write, read?}, probe:true}` | `{reachable, write, read, deleteDenied\|null, objectLock:"none"\|"governance"\|"compliance"\|"unknown", latencyMs, throughputMbPerSecond:{up, down}, hostKeyFingerprint?}` (schreibt ein Probeobjekt `nexus-probe-<ulid>`, liest es, versucht es mit den **Schreib**-Zugangsdaten zu löschen; die Probe wird, wenn löschbar, entfernt, bei Sperre bleibt sie bis zum Fristablauf) |
+
+Zieltypen und Zuordnung zu restic: `s3` → `s3:`-Backend (`provider` setzt Standardwerte wie Path-Style und Region), `b2` → `b2:`, `azure` → `azure:`, `gcs` → `gs:`, `swift` → `swift:`, `sftp` → `sftp:` (Host-Schlüssel-Abgleich gegen `hostKeyFingerprint`, **keine** Vertrauen-beim-ersten-Mal-Verbindung: `backup.host_key_mismatch` 409), `rest` → `rest:` (restic rest-server; `appendOnly` wird gemeldet, nicht erzwungen), `local`/`node` → Verzeichnis bzw. zweiter Node über die WireGuard-Verbindung (nexusd-zu-nexusd-Replikation von Repository-Dateien), `rclone` → `rclone:` mit **temporärer** `rclone.conf` auf `tmpfs` (nur zusätzliche Ziele; i18n-Warnung; Backends `webdav`, `nextcloud`, `dropbox`, `onedrive`, `gdrive`, `ftp`). Ungültige Kombinationen: `backup.target_invalid` (400).
+
+### Inventar für den Schwachstellen-Abgleich
+
+| op | args | result |
+|---|---|---|
+| `inventory.collect` | `{scope:"node"\|"cell"\|"platform_cell", cell?, role?, include:["apt","npm","composer","sbom","wordpress"]}` | `{collectedAt, components:[{ecosystem:"debian"\|"npm"\|"packagist"\|"oci"\|"wordpress"\|"go", name, version, purl, source:"apt"\|"npm_lock"\|"composer_lock"\|"sbom"\|"wp", path\|null, debianRelease\|null, sourcePackage\|null}], sbomRefs:[{kind:"image"\|"build", digest}], truncated:bool}` (nur lesend; höchstens 50 000 Komponenten) |
+
+- **apt:** `dpkg-query` mit festem Vektor (`["dpkg-query","-W","-f=${Package}\t${Version}\t${source:Package}\t${source:Version}\n"]`); **npm:** Lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`) im Arbeitsverzeichnis des Services werden gelesen und geparst (kein `npm`-Aufruf nötig; Eingabepfade wie `files.*` geprüft); **composer:** `composer.lock` ebenso; **sbom:** SBOM-Verweise (CycloneDX/SPDX) von Image und Build (`build.run` liefert `sbomRef`; für Compose-Vorlagen des Stores mit Image-Digest die im signierten Eintrag hinterlegte SBOM); **wordpress:** über `wp.inventory` (Kern, Plugins, Themes). Es werden nur Namen, Versionen und Pfade der Dateien übertragen, nie Inhalte.
+- `scope: "node"` liefert die Pakete des unveränderlichen Host-Images aus dessen SBOM (kein `apt` auf dem Host), `platform_cell` die der Plattformzellen (Image-SBOM).
+
+### Argumentvektoren (Ergänzung zur Tabelle „Erlaubte Befehle in Zellen“)
+
+| Zelle | Zweck | Argumentvektor |
+|---|---|---|
+| `p-edge` | WAF-Konfiguration prüfen | `["caddy","validate","--config","/etc/caddy/nexus.json"]` (bestehend; Coraza-Prüfung zusätzlich über die Admin-API) |
+| `p-edge` | CrowdSec | `["cscli","decisions","list","-o","json"]`, `["cscli","decisions","add","--ip","<ip>","--duration","<dauer>","--reason","<grund>"]`, `["cscli","decisions","add","--range","<cidr>","--duration","<dauer>","--reason","<grund>"]`, `["cscli","decisions","delete","--id","<id>"]`, `["cscli","scenarios","install","<scenario>"]` (nur aus dem signierten Hub-Spiegel), `["cscli","console","enroll","<schlüssel>"]` (Schlüssel aus der Datei, nicht als Argument: Variante `["cscli","console","enroll","--name","nexus-<node>","--file","/run/nexus/enroll.key"]`) |
+| `p-edge` | Fail2Ban | `["fail2ban-client","status"]`, `["fail2ban-client","set","<jail>","banip","<ip>"]`, `["fail2ban-client","set","<jail>","unbanip","<ip>"]`, `["fail2ban-client","reload"]`, `["fail2ban-client","get","<jail>","banned"]` |
+| `p-scan` | Signaturen | `["freshclam","--config-file=/etc/clamav/freshclam.conf"]`, `["clamdscan","--reload"]` |
+| `p-scan` | Scan | `["clamdscan","--fdpass","--multiscan","--no-summary","--infected","--file-list=/run/nexus/scan/<scanId>.list"]`, `["yr","scan","--recursive","--scan-list","/etc/yara/rules.yarc","/run/nexus/scan/<scanId>.list"]` (Dateiliste aus validierten Pfaden unter `/scan/<cell>`; **kein** Pfad als Shell-Argument) |
+| Projektzelle | WP-CLI | `["wp","--path=<pfad>","core","version"]`, `["wp","--path=<pfad>","plugin","list","--format=json"]`, `["wp","--path=<pfad>","theme","list","--format=json"]`, `["wp","--path=<pfad>","core","check-update","--format=json"]`, `["wp","--path=<pfad>","core","update","--version=<version>"]`, `["wp","--path=<pfad>","plugin","update","<slug>"]`, `["wp","--path=<pfad>","plugin","update","--all"]`, `["wp","--path=<pfad>","theme","update","<slug>"]`, `["wp","--path=<pfad>","core","update-db"]`, `["wp","--path=<pfad>","plugin","activate\|deactivate","<slug>"]`, `["wp","--path=<pfad>","maintenance-mode","activate\|deactivate"]`, `["wp","--path=<pfad>","search-replace","--skip-columns=guid","--precise","--report-changed-only","[--dry-run]","--","<suche>","<ersetze>"]`, `["wp","--path=<pfad>","config","set","DISALLOW_FILE_EDIT","true","--raw"]`, `["wp","--path=<pfad>","user","reset-password","<login>","--skip-email","--porcelain"]` (das neue Passwort erzeugt WP-CLI selbst und gibt es nur auf der Standardausgabe aus; nie als Argument), `["wp","--path=<pfad>","user","session","destroy","<login>","--all"]` (mit Benutzer = Projektbenutzer der Zelle, Ausgangssperre `strict`) |
+| Hilfszelle (restic) | Sicherung | `["restic","-r","<repo>","init"]`, `["restic","-r","<repo>","backup","--tag","<tag>","--exclude","<glob>","--limit-upload","<kbps>","--limit-download","<kbps>","--json","/snapshot"]`, `["restic","-r","<repo>","check","[--read-data-subset=<n>%\|--read-data]"]`, `["restic","-r","<repo>","restore","<id>","--target","<ziel>","[--include","<pfad>]"]`, `["restic","-r","<repo>","forget","--keep-hourly","<n>","--keep-daily","<n>","--keep-weekly","<n>","--keep-monthly","<n>","--keep-yearly","<n>","[--prune]","[--dry-run]"]`, `["restic","-r","<repo>","stats","--json"]`, `["restic","-r","<repo>","snapshots","--json"]` (Passphrase nur über `RESTIC_PASSWORD_FILE`; `<repo>` aus typisierten Werten; kein Vektor außerhalb dieser Zeilen) |
+
+Neue Fehlercodes: `waf.apply_failed` (409), `waf.directive_forbidden` (400), `waf.rule_id_conflict` (400), `ips.engine_conflict` (409), `ips.allowlist_required` (400), `ips.target_protected` (400), `malware.scanner_unavailable` (409), `malware.hash_mismatch` (409), `malware.restore_target_exists` (409), `malware.signature_source_invalid` (400), `wp.argument_invalid` (400), `wp.install_not_found` (404), `wp.cli_failed` (409, `params.code` gekürzt), `backup.repository_exists` (409), `backup.target_invalid` (400), `backup.host_key_mismatch` (409), `backup.object_locked` (409), `backup.repository_corrupt` (409), `inventory.truncated` (kein Fehler, Feld).
+
+### Offene Fragen (Sicherheits-Betrieb)
+
+1. **Nur-Lese-Einhängen von Schnappschüssen in `p-scan`** bei ZFS-Clone vs. direkter Snapshot-Mount: Implementierungsentscheidung; der Vertrag fixiert nur „nur lesend, kein Netz, kein Schreiben in Projektzellen“.
+2. **WordPress.org-Pakete aus dem Node-Spiegel** (Plugin-/Theme-Verzeichnis) brauchen eine Spiegelquelle und Signaturprüfung (Prüfsummen der API); bis dahin nur Core-Updates ohne Spiegel, Plugin-Updates `[Geraten]` über die offizielle API mit Prüfsumme.
+3. **CrowdSec-Szenarien** kommen aus einem **eigenen signierten Hub-Spiegel**, nicht live aus dem Hub; Pflege der Aktualisierung über das Update-Center.
+4. **Mail- und SSH-Sperren** (Logs aus `p-mail`, `p-ssh` in die Engine) sind für den ersten Schnitt `[Geraten]`; Pflicht bleibt das Edge-Ziel.
 
 ## Backends
 

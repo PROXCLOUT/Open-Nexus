@@ -237,3 +237,40 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 | `ssh.key_removed` | `environment`, `username`, `fingerprint` | `info` | customer | Schlüssel entfernt |
 
 Laufzeiten: EOL-Hinweise für PHP und Node.js nutzen die bestehenden Ereignisse `software.eol_approaching` und `software.eol_reached` (Komponenten `php`, `node`). Drift einer Plattformzelle: bestehendes `cell.drift`.
+
+## Sicherheits-Betrieb: WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum
+
+ADR-0016. Neue `ids`: `domainId`, `scanId`, `scheduleId`, `installId` (WordPress), `backupPolicyId`, `backupTargetId`, `monitorId`, `incidentId`, `alertRuleId`, `locationId`, `cveId` (Zeichenkette, CVE oder primäre Kennung). IPs in Parametern nur **maskiert** (`ipMasked`) für Kunden, nie in Ereignissen mit Zielgruppe `customer` im Klartext. Weiterer Hinweis: höchstens einmal je Bereich und Regel/Quelle und Stunde, wo „gedrosselt“ steht.
+
+| Schlüssel | Parameter | Schweregrad | Zielgruppe | Ausgelöst von | Link |
+|---|---|---|---|---|---|
+| `waf.attack_spike` | `domain`, `blocked`, `baseline`, `windowMinutes` | `warning` | customer, developer, operator | WAF-Zähler über `settings.waf.spikeAlert` (gedrosselt 1/h je Domain) | `/domains/{id}` |
+| `waf.rules_invalid` | `rule`, `reason` | `warning` | operator | eigene Regel lässt sich nach CRS-Update nicht mehr laden (Regel wird deaktiviert) | `/system/waf` |
+| `intrusion.ban_spike` | `node`, `bans`, `windowMinutes` | `warning` | operator | `settings.intrusionPrevention.banSpikeAlert` (gedrosselt 1/h) | `/system/intrusion-prevention` |
+| `intrusion.engine_unhealthy` | `node`, `engine` | `critical` | operator | Engine antwortet nicht | `/system/intrusion-prevention` |
+| `malware.found` | `scope`, `count`, `scan`, `signature` (nur Betreiber/Entwickler) | `critical` (ab Schwelle `warning`) | customer, developer, operator | Job `malware.scan` mit Funden (nicht erlaubnislistet) | `/malware/scans/{id}` |
+| `malware.scan_failed` | `scope`, `code` | `warning` | customer, developer, operator | Scan `failed` oder unvollständig über `warnSkippedPercent` | `/malware/scans/{id}` |
+| `malware.signatures_outdated` | `node`, `ageHours` | `warning` | operator | Signaturstand älter als `signatures.maxAgeHours` | `/system/malware` |
+| `malware.report_exported` | `scan`, `format` | `info` | – | `exportMalwareScanReport` | `/malware/scans/{id}` |
+| `wordpress.update_available` | `site`, `core`, `plugins`, `themes`, `security` | `info` (bei `security: true`: `warning`) | customer, developer | `wordpress.scan` (täglich gebündelt) | `/environments/{id}` |
+| `wordpress.vulnerable_plugin` | `site`, `plugin`, `version`, `severity`, `fixedIn`, `cveId` | `warning` (ab `high`: `critical`) | customer, developer | Abgleich mit Schwachstellen-Quellen | `/vulnerabilities/{cveId}` |
+| `backup.policy_failed` | `policy`, `target`, `code`, `consecutive` | `critical` | customer, developer, operator | Job `backup_policy.run` scheitert (bei 2. Fehlschlag in Folge, danach täglich) | `/backup-policies/{id}` |
+| `backup_target.unreachable` | `target`, `code` | `critical` | operator | Rechte-/Erreichbarkeitsprüfung oder Sicherung scheitert am Ziel | `/system/backup-targets/{id}` |
+| `backup_target.can_delete_warning` | `target`, `credentialClass` | `warning` | operator | `testBackupTarget`: Alltags-Zugangsdaten können löschen (N5) | `/system/backup-targets/{id}` |
+| `backup.rule321_violated` | `policy`, `missing` (`copies`, `locations`, `offsite`) | `warning` | customer (Bereich), developer, operator | Bewertung der Richtlinie, gedrosselt 1/Tag | `/backup-policies/{id}` |
+| `backup.restore_test_overdue` | `policy`, `days` | `warning` | developer, operator | kein bestandener Restore-Test innerhalb von 2 × Frequenz | `/restore-tests` |
+| `monitor.down` | `monitor`, `target`, `since`, `locations` | `critical` | customer, developer, operator (Plattformziele nur operator) | Mehrheit der Standorte meldet `down` (nach `failuresBeforeDown`) | `/incidents/{id}` |
+| `monitor.up` | `monitor`, `target`, `downSeconds` | `info` | wie `monitor.down` | Wiederherstellung | `/incidents/{id}` |
+| `monitor.tls_expiring` | `monitor`, `host`, `days` | `warning` | customer, developer | `tls_expiry`-Monitor | `/monitors/{id}` |
+| `monitor.location_silent` | `location`, `minutes` | `warning` | operator | Prüf-Agent meldet nicht | `/system/monitoring/locations` |
+| `alert.fired` | `rule`, `severity`, `value`, `threshold`, `scope` | wie Regel | je `channels` der Regel (Benachrichtigung nur an Kanäle der Regel) | Alarmregel erfüllt | `/incidents/{id}` |
+| `alert.resolved` | `rule`, `durationSeconds` | `info` | wie `alert.fired` | Bedingung wieder erfüllt | `/incidents/{id}` |
+| `vulnerability.new_critical` | `cveId`, `component`, `count`, `kev`, `epss` | `critical` | operator; customer/developer (Bereich betroffen) | Abgleich findet neue kritische Schwachstelle (KEV: auch bei Schweregrad `high`) | `/vulnerabilities/{cveId}` |
+| `vulnerability.kev_affected` | `cveId`, `component`, `count`, `dueDate` | `critical` | operator; customer/developer (Bereich betroffen) | betroffene Komponente mit Eintrag im CISA-KEV-Katalog; **immer sofort**, nie im Digest | `/vulnerabilities/{cveId}` |
+| `vulnerability.digest` | `new`, `critical`, `kev`, `fixed`, `period` | `info` | je Benutzer nach `GET /me/vulnerability-digest` | täglich/wöchentlich; entfällt ohne Neues (`skipIfEmpty`) | `/vulnerabilities` |
+| `vulnerability.feed_failed` | `source`, `code`, `hours` | `warning` | operator | Quelle länger als 2 Zyklen nicht abgleichbar | `/system/vulnerability-feeds` |
+| `vulnerability.risk_accepted` | `cveId`, `scope`, `expiresAt` | `warning` | operator, customer (Bereich) | `acceptVulnerabilityRisk` | `/system/policy-exceptions` |
+| `security.anomaly_detected` | `kind`, `target`, `metric`, `value`, `baseline` | `warning` (kritisch bei `capacity`/Ausfall) | operator; customer (eigene Ziele, Arten `traffic_spike`, `error_rate`) | Auffälligkeits-Erkennung (gedrosselt 1/h je Art und Ziel) | `/security/anomalies` |
+| `security.situation_report_ready` | `range`, `highlights`, `model` | `info` | operator | `autoEveryMinutes` oder `createSituationReport` (nur wenn automatisch erzeugt) | `/security/situation-report` |
+
+Hinweise: `waf.blocked`, `waf.detected`, `ips.banned`, `ips.unbanned`, `login.failed_burst`, `cert.expiring` sind **Typen des Live-Stroms** (`GET /security/live`, Schema `LiveEvent`), keine Benachrichtigungen; Hochfrequenz-Ereignisse erzeugen weder Posteingang noch Webhooks, nur die oben genannten Spitzen-Ereignisse. `cert.expiring` im Strom entspricht dem bestehenden `certificate.expiring`.
