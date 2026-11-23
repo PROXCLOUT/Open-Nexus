@@ -21,3 +21,5 @@ Jede Stufe endet mit einem System, das jemand wirklich benutzt.
 **Abweichung Concept v1.0:** Geschäfts-Integrationen hinter Mail und Importer — zuerst ohne Portal überzeugen.
 
 Nächster konkreter Plan: [first-30-days.md](first-30-days.md).
+
+Ideen ohne Stufe: [backlog.md](backlog.md).
