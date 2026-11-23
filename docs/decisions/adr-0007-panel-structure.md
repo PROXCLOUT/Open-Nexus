@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | angenommen |
+| Status | angenommen, teilweise ersetzt durch [ADR-0010](adr-0010-project-layer-fortress.md) (Projekt-Ebene) |
 | Datum | 2026-11-23 |
 | Konfidenz | `[Wahrscheinlich]` |
 | Ersetzt | Ressourcenmodell „Organisation → Projekt“ in [control-plane.md](../architecture/control-plane.md); drei getrennte Sichten aus [ADR-0006](adr-0006-frontend-vue-i18n.md) (Technik bleibt) |

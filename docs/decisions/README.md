@@ -14,6 +14,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | [0006](adr-0006-frontend-vue-i18n.md) | Frontend Vue 3, Mehrsprachigkeit per Schlüssel | angenommen |
 | [0007](adr-0007-panel-structure.md) | Panel-Struktur: Kunden → Abonnements → Domains + Services | angenommen |
 | [0008](adr-0008-automation-engine.md) | Eingebaute Automatisierungen, n8n/Activepieces im Katalog | angenommen |
+| [0010](adr-0010-project-layer-fortress.md) | Projekt-Ebene (Zelle pro Projekt) unter dem Abonnement; Festung vor KI/Automatisierung; Fable-Prüfer | angenommen |
 | [0009](adr-0009-ai-adapter.md) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Offene Produktfragen (noch keine ADR): [open-decisions.md](open-decisions.md).
