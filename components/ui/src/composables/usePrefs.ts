@@ -1,4 +1,4 @@
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 export type ThemeChoice = 'system' | 'light' | 'dark'
 export type Density = 'comfortable' | 'compact'
@@ -14,7 +14,14 @@ const storedTheme = read('nexus.theme')
 const theme = ref<ThemeChoice>(storedTheme === 'light' || storedTheme === 'dark' ? storedTheme : 'system')
 const sidebarCollapsed = ref(read('nexus.sidebar') === 'collapsed')
 const density = ref<Density>(read('nexus.density') === 'compact' ? 'compact' : 'comfortable')
-const simpleMode = ref(read('nexus.simple') === '1')
+// null = never chosen: the default depends on the role (see `simpleByDefault`) and is set after sign-in.
+const storedSimple = read('nexus.simple')
+const simplePref = ref<boolean | null>(storedSimple === '1' ? true : storedSimple === '0' ? false : null)
+const simpleDefault = ref(false)
+const simpleMode = computed<boolean>({
+  get: () => simplePref.value ?? simpleDefault.value,
+  set: (v) => { simplePref.value = v },
+})
 const assistantOpen = ref(false)
 
 export function applyTheme(choice: ThemeChoice) {
@@ -30,9 +37,9 @@ function applyDensity(d: Density) {
 }
 watch(density, (v) => { write('nexus.density', v); applyDensity(v) }, { immediate: true })
 watch(sidebarCollapsed, (v) => write('nexus.sidebar', v ? 'collapsed' : 'open'))
-watch(simpleMode, (v) => write('nexus.simple', v ? '1' : '0'))
+watch(simplePref, (v) => { if (v !== null) write('nexus.simple', v ? '1' : '0') })
 
 /** Per-viewer interface preferences (kept in the browser, never on the server). */
 export function usePrefs() {
-  return { theme, density, sidebarCollapsed, simpleMode, assistantOpen }
+  return { theme, density, sidebarCollapsed, simpleMode, simplePref, simpleDefault, assistantOpen }
 }

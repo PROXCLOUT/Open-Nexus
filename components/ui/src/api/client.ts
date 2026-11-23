@@ -1,8 +1,10 @@
 import createClient from 'openapi-fetch'
 import type { paths } from './schema'
+import { currentReauthToken, requestReauth } from './gate'
 
 const TOKEN_KEY = 'nexus.token'
 const BASE = '/api/v1'
+export const REAUTH_HEADER = 'X-Nexus-Reauth'
 
 export function getToken(): string | null {
   try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
@@ -18,7 +20,40 @@ export function setToken(token: string | null) {
 let onUnauthorized: () => void = () => {}
 export function setUnauthorizedHandler(fn: () => void) { onUnauthorized = fn }
 
-export const api = createClient<paths>({ baseUrl: BASE })
+/** A 401 on these calls means "wrong credentials / code", not an expired session. */
+const CREDENTIAL_CALLS = /\/auth\/(login|mfa\/verify|passkey\/verify|reauth|accept-invitation)$/
+
+/** True for the problem a sensitive operation answers when `X-Nexus-Reauth` is missing or expired. */
+export async function isReauthRequired(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false
+  try {
+    const body = (await response.clone().json()) as { code?: string }
+    return body.code === 'auth.reauth_required'
+  } catch { return false }
+}
+
+type FetchFn = (request: Request) => Promise<Response>
+
+/**
+ * Global reauth interceptor: when the server answers `403 auth.reauth_required`, the ReauthDialog asks for password,
+ * TOTP or passkey; the call is repeated once with `X-Nexus-Reauth`. A still valid token is sent along proactively,
+ * so one confirmation covers the next 5 minutes.
+ */
+export function withReauth(base: FetchFn, ask: () => Promise<string | null> = requestReauth, valid: () => string | null = currentReauthToken): FetchFn {
+  return async (request) => {
+    const retry = request.clone()
+    const token = valid()
+    if (token && !request.headers.has(REAUTH_HEADER)) request.headers.set(REAUTH_HEADER, token)
+    const response = await base(request)
+    if (!(await isReauthRequired(response))) return response
+    const fresh = await ask()
+    if (!fresh) return response
+    retry.headers.set(REAUTH_HEADER, fresh)
+    return base(retry)
+  }
+}
+
+export const api = createClient<paths>({ baseUrl: BASE, fetch: withReauth((r) => globalThis.fetch(r)) })
 
 api.use({
   onRequest({ request }) {
@@ -27,8 +62,7 @@ api.use({
     return request
   },
   onResponse({ request, response }) {
-    // A 401 on login itself means wrong credentials, not an expired session.
-    if (response.status === 401 && !request.url.endsWith('/auth/login')) onUnauthorized()
+    if (response.status === 401 && !CREDENTIAL_CALLS.test(new URL(request.url, 'http://x').pathname)) onUnauthorized()
     return response
   },
 })
@@ -44,7 +78,8 @@ export async function rawCall(method: string, path: string, body?: unknown) {
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const response = await fetch(BASE + clean, { method: method.toUpperCase(), headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  const send = withReauth((r) => globalThis.fetch(r))
+  const response = await send(new Request(BASE + clean, { method: method.toUpperCase(), headers, body: body === undefined ? undefined : JSON.stringify(body) }))
   if (response.status === 401) onUnauthorized()
   const text = await response.text()
   let parsed: unknown

@@ -4758,6 +4758,8 @@ export interface components {
             /** @description Anzeigename der Ressource */
             name?: string | null;
             role: components["schemas"]["Role"];
+            /** @description Fähigkeiten, die diese Rolle im genannten Bereich gewährt (aus der Fähigkeiten-Matrix). Die UI bildet daraus die Navigation (Vereinigung über alle Mitgliedschaften); für einzelne Aktionen gelten weiterhin die `permissions` der Ressource. */
+            capabilities: string[];
         };
         Me: {
             id: string;
@@ -4770,7 +4772,7 @@ export interface components {
                 mfaRequired?: boolean;
                 passkeys?: number;
             };
-            /** @description Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten an Ressourcen stehen in deren `permissions`. */
+            /** @description Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`. */
             capabilities: string[];
         };
         SubscriptionHealthSummary: {

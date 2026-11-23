@@ -7,6 +7,8 @@ import type { Plan } from '@/api/types'
 
 /** Plan steps as a small timeline (icon per kind of step; destructive steps are visually distinct). Steps arrive as i18n keys (`plan.x`). */
 const props = defineProps<{ plan: Plan }>()
+// With a structured `plan.impact` the loss is shown as a comparison (PlanImpact); the plain step would repeat it.
+const visible = computed(() => props.plan.steps.filter((s) => !(props.plan.impact && s.key === 'plan.impact')))
 const { t, te } = useI18n()
 
 const bare = (key: string) => key.replace(/^plan\./, '')
@@ -25,7 +27,7 @@ function icon(key: string) {
   if (k.startsWith('automation_')) return Workflow
   return ListChecks
 }
-const steps = computed<HowStep[]>(() => props.plan.steps.map((s, i) => ({
+const steps = computed<HowStep[]>(() => visible.value.map((s, i) => ({
   id: String(i), label: text(s), icon: icon(s.key), tone: props.plan.destructive && isDelete(s.key) ? 'danger' : undefined,
 })))
 </script>

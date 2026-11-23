@@ -5,13 +5,16 @@ import { unwrap } from './useApi'
 import { useNotifications } from './useNotifications'
 import { usePrefs } from './usePrefs'
 import { groupedNav, hasAnyCapability, hasCapability } from '@/nav'
-import type { Locale, Me } from '@/api/types'
+import { effectiveCapabilities, simpleByDefault } from '@/utils/caps'
+import { forgetReauthToken } from '@/api/gate'
+import type { Locale, Me, S } from '@/api/types'
 
 const me = ref<Me | null>(null)
 const token = ref(getToken())
-const { simpleMode } = usePrefs()
+const { simpleMode, simpleDefault } = usePrefs()
 
-const capabilities = computed(() => me.value?.capabilities ?? [])
+/** Union of platform capabilities and the capabilities of every membership: customers and developers navigate by these. */
+const capabilities = computed(() => effectiveCapabilities(me.value))
 const navGroups = computed(() => groupedNav(capabilities.value))
 const isOperator = computed(() => capabilities.value.includes('system.read'))
 /** Technical users may see deployments, logs and environment; others get plain-language pages. */
@@ -25,19 +28,41 @@ function can(...needed: string[]): boolean {
 
 async function fetchMe() {
   me.value = await unwrap(api.GET('/me'))
+  simpleDefault.value = simpleByDefault(me.value)
   if (isLocale(me.value.locale)) setLocale(me.value.locale)
 }
 
-async function login(email: string, password: string) {
-  const res = await unwrap(api.POST('/auth/login', { body: { email, password } }))
-  if (!res.token) throw new Error('missing token')
-  setToken(res.token)
-  token.value = res.token
+export type MfaChallenge = Extract<S['LoginResult'], { mfaRequired: true }>
+
+async function startSession(token_: string) {
+  setToken(token_)
+  token.value = token_
   await fetchMe()
+}
+
+/** Password step. Returns the MFA challenge when a second factor is needed (no session yet), otherwise signs in. */
+async function login(email: string, password: string): Promise<MfaChallenge | null> {
+  const res = await unwrap(api.POST('/auth/login', { body: { email, password } }))
+  if ('mfaRequired' in res) return res
+  await startSession(res.token)
+  return null
+}
+
+/** Second factor: TOTP code, recovery code or passkey credential. */
+async function verifyMfa(body: S['MfaVerifyInput']) {
+  const res = await unwrap(api.POST('/auth/mfa/verify', { body }))
+  await startSession(res.token)
+}
+
+/** Passwordless sign-in with a passkey (options from `POST /auth/passkey/options`). */
+async function loginWithPasskey(optionsId: string, credential: S['AuthenticationResponseJSON']) {
+  const res = await unwrap(api.POST('/auth/passkey/verify', { body: { optionsId, credential } }))
+  await startSession(res.token)
 }
 
 /** Forget the session locally (token already invalid or revoked). */
 function clearSession() {
+  forgetReauthToken()
   setToken(null)
   token.value = null
   me.value = null
@@ -60,5 +85,5 @@ setUnauthorizedHandler(clearSession)
 export { hasCapability }
 
 export function useAuth() {
-  return { me, token, capabilities, navGroups, isOperator, isTechnical, simple, can, fetchMe, login, logout, clearSession, changeLocale }
+  return { me, token, capabilities, navGroups, isOperator, isTechnical, simple, can, fetchMe, login, verifyMfa, loginWithPasskey, logout, clearSession, changeLocale }
 }

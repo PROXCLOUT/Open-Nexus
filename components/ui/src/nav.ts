@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit,
+  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit, FolderKanban, Store, Settings2, Receipt, PackageCheck,
 } from 'lucide-vue-next'
 
 export type NavGroupId = 'hosting' | 'automation' | 'system'
@@ -23,17 +23,22 @@ export const NAV: NavItem[] = [
   { id: 'overview', to: '/', icon: LayoutDashboard, label: 'nav.overview', group: 'hosting', capabilities: ['authenticated'], shortcut: 'o' },
   { id: 'customers', to: '/customers', icon: Users, label: 'nav.customers', group: 'hosting', capabilities: ['customer.create'], shortcut: 'c' },
   { id: 'subscriptions', to: '/subscriptions', icon: Package, label: 'nav.subscriptions', group: 'hosting', capabilities: ['subscription.read'], shortcut: 'a' },
+  { id: 'projects', to: '/projects', icon: FolderKanban, label: 'nav.projects', group: 'hosting', capabilities: ['project.read'], shortcut: 'j' },
   { id: 'services', to: '/services', icon: Boxes, label: 'nav.services', group: 'hosting', capabilities: ['service.read'], shortcut: 's' },
   { id: 'domains', to: '/domains', icon: Globe, label: 'nav.domains', group: 'hosting', capabilities: ['domain.read'], shortcut: 'd' },
   { id: 'backups', to: '/backups', icon: DatabaseBackup, label: 'nav.backups', group: 'hosting', capabilities: ['backup.read'], shortcut: 'b' },
+  { id: 'store', to: '/store', icon: Store, label: 'nav.store', group: 'hosting', capabilities: ['extension.read', 'extension.manage'], shortcut: 't' },
+  { id: 'software', to: '/software', icon: PackageCheck, label: 'nav.software', group: 'hosting', capabilities: ['software.read'], shortcut: 'f' },
   { id: 'automations', to: '/automations', icon: Workflow, label: 'nav.automations', group: 'automation', capabilities: ['automation.read'], shortcut: 'w' },
   { id: 'ai', to: '/ai', icon: Sparkles, label: 'nav.ai', group: 'automation', capabilities: ['ai.use', 'ai.manage'], shortcut: 'k' },
-  // Reserved slot (next phase): hidden until the capability exists in GET /me.
-  { id: 'security', to: '/security', icon: ShieldCheck, label: 'nav.security', group: 'system', capabilities: ['security.read'], shortcut: 'y' },
+  // Operators: security center; everyone else: their own account security (MFA, sessions, support access).
+  { id: 'security', to: '/security', icon: ShieldCheck, label: 'nav.security', group: 'system', capabilities: ['authenticated'], shortcut: 'y' },
   { id: 'world', to: '/world', icon: Orbit, label: 'nav.world', group: 'system', capabilities: ['system.read'], shortcut: 'e' },
   { id: 'plans', to: '/plans', icon: Layers, label: 'nav.plans', group: 'system', capabilities: ['serviceplan.manage'], shortcut: 'p' },
   { id: 'servers', to: '/system/nodes', icon: Server, label: 'nav.servers', group: 'system', capabilities: ['node.manage'], shortcut: 'v' },
   { id: 'updates', to: '/system/updates', icon: RefreshCw, label: 'nav.updates', group: 'system', capabilities: ['system.update'], shortcut: 'u' },
+  { id: 'billing', to: '/billing', icon: Receipt, label: 'nav.billing', group: 'system', capabilities: ['billing.read'], shortcut: 'r' },
+  { id: 'settings', to: '/system/settings', icon: Settings2, label: 'nav.settings', group: 'system', capabilities: ['settings.read'], shortcut: 'i' },
   { id: 'audit', to: '/system/audit', icon: ScrollText, label: 'nav.audit', group: 'system', capabilities: ['system.read'], shortcut: 'l' },
   { id: 'help', to: '/help', icon: LifeBuoy, label: 'nav.help', group: 'system', capabilities: ['help.read'], shortcut: 'h' },
 ]

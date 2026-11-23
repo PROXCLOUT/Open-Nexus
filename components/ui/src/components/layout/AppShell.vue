@@ -21,6 +21,9 @@ import NotificationBell from './NotificationBell.vue'
 import UserMenu from './UserMenu.vue'
 import CommandPalette from './CommandPalette.vue'
 import AssistantPanel from './AssistantPanel.vue'
+import ReauthDialog from './ReauthDialog.vue'
+import ApprovalDialog from './ApprovalDialog.vue'
+import { reauthPrompt, approvalPrompt } from '@/api/gate'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -110,8 +113,10 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
     <Drawer v-if="showAssistantDrawer" :title="t('assistant.title')" side="right" @close="assistantOpen = false"><AssistantPanel drawer /></Drawer>
 
     <CommandPalette v-if="paletteOpen" @close="paletteOpen = false" />
-    <PlanConfirm v-if="planDialog" :title="planDialog.title" :request="planDialog.request" :initial-plan="planDialog.initialPlan" @close="closePlan" @done="(j) => planDialog?.onDone?.(j)" />
+    <PlanConfirm v-if="planDialog" :title="planDialog.title" :request="planDialog.request" :initial-plan="planDialog.initialPlan" :approval="planDialog.approval" @close="closePlan" @done="(j) => planDialog?.onDone?.(j)" />
     <SecretDialog v-if="secretDialog" :title="secretDialog.title" :secrets="secretDialog.secrets" :text="secretDialog.text" @close="closeSecrets" />
+    <ReauthDialog v-if="reauthPrompt" :prompt="reauthPrompt" />
+    <ApprovalDialog v-if="approvalPrompt" :request="approvalPrompt" />
     <ToastHost />
   </div>
 </template>

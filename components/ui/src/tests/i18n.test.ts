@@ -6,7 +6,19 @@ import { NAV, GROUP_LABEL } from '../nav'
 const SRC = join(__dirname, '..')
 const locales = ['de', 'en', 'fr', 'es']
 // Message files are flat: { "area.key": "text" } (vue-i18n flatJson), so `x` and `x.simple` can coexist.
-const load = (l: string): Record<string, string> => JSON.parse(readFileSync(join(SRC, 'i18n', `${l}.json`), 'utf8'))
+const load = (l: string): Record<string, string> => {
+  const out: Record<string, string> = JSON.parse(readFileSync(join(SRC, 'i18n', `${l}.json`), 'utf8'))
+  // Feature areas: i18n/parts/<area>.<locale>.json, merged into the base file of the language.
+  const dir = join(SRC, 'i18n', 'parts')
+  try {
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(`.${l}.json`)).sort()) {
+      const part: Record<string, string> = JSON.parse(readFileSync(join(dir, f), 'utf8'))
+      for (const k of Object.keys(part)) if (k in out) throw new Error(`duplicate key ${k} (${f})`)
+      Object.assign(out, part)
+    }
+  } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e }
+  return out
+}
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
