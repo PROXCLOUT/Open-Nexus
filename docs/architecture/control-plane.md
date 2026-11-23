@@ -85,6 +85,9 @@ Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E R
 | `service.manage`, `service.env.read`, `service.env.write`, `domain.manage`, `backup.manage` | ✓* | ✓ | ✓ | ✓ | – | – |
 | `automation.manage`, `approval.decide`, `webhook.manage` | ✓ | ✓ | ✓ | ✓ | – | – |
 | `automation.platform`, `help.manage` | ✓ | – | – | – | – | – |
+| `support.impersonate` (Als Kunde ansehen, nur lesen), `support.impersonate.act` (handelnd) | ✓ | – | – | – | – | – |
+| `integration.read`, `integration.manage` (Integrationen, Routen, Aktionen, Zustellprotokoll, externe Kennungen; ADR-0013) | ✓ | – | – | – | – | – |
+| `serviceaccount.read`, `serviceaccount.manage` (Dienstkonten und deren Tokens) | ✓ | – | – | – | – | – |
 | `ai.use`, `ai.usage.read` | ✓ | ✓ | ✓ | ✓ | ✓ (nur `assistant`) | – |
 | `ai.keys.manage` | ✓ | ✓ | ✓ | ✓ | – | – |
 | `ai.consent` | ✓ (im Namen, protokolliert) | ✓ | ✓ | – | – | – |
@@ -132,6 +135,7 @@ KI-Fähigkeiten und Datenschutzregeln: [ADR-0009](../decisions/adr-0009-ai-adapt
 | **Projects** | Projekte, Umgebungen (je eine Zelle), Platzierung, Umzug, Ausgangssperre, Klonen/Promoten, Löschen mit Karenzzeit | Projects, Environments |
 | Services | Services, Deployments (Zustandsprüfung, Herkunft), Umgebung, Logs, Compose-Prüfung | Services |
 | **Store** | signierter Katalog (Vorlagen, Erweiterungen), Installationen je Projekt | Store, Extensions |
+| **Impersonation** (in Security) | „Als Kunde ansehen“ ([support-access.md](../../contracts/support-access.md)): Sitzung mit den Rechten des Zielbenutzers (nie mehr), `view`/`act`, feste Sperrliste von Operationen, Bestätigung des Kunden optional, Banner-Daten (`/impersonations/current`), Audit je Anfrage in `act` | Security |
 | **Security** | Regeln, Ausnahmen, Befunde, Quarantäne und Beweise, Support-Freigaben, Sicherheitsübersicht | Security |
 | **Audit** | Ereignisformat mit Prüfsummen-Kette, Prüfpunkte, Kopie außerhalb, Übernahme der nexusd-Ketten | Audit |
 | Domains | Domains, Nachweis, Routen | Domains |
@@ -139,6 +143,9 @@ KI-Fähigkeiten und Datenschutzregeln: [ADR-0009](../decisions/adr-0009-ai-adapt
 | **Nodes** | Server verbinden (Join-Tokens, Registrierung, WireGuard-Adressen), Node-Überwachung, Platzierung, Drain, Reconciler über alle Nodes | Servers |
 | **Automations** | Definitionen (versioniert), Auslöser (Ereignisse, eingehende Webhooks, Zeitplan), Läufe, Freigaben; Messenger-Queue | Automations, Webhooks (`/hooks`) |
 | **AI** | Anbieter, Modelle, Zuweisungen, Kontingent und Verbrauch, Schlüssel, Einwilligung, Assistent und Diagnose, KI-Gateway (`/ai/v1`); Adapter `AiProvider` (`anthropic`, `openai`, `ollama`, `openai-compatible`, Fake) | AiAdmin, Ai, AiGateway |
+| **Integrations** | admin-definierte Integrationen ([ADR-0013](../decisions/adr-0013-integrations.md), [integrations.md](../../contracts/integrations.md)): Verbindungen mit write-only Geheimnissen, eingehende Routen (Verifikation, Deduplizierung, Zustellprotokoll, asynchrone Verarbeitung), ausgehende Aktionen (logikfreie Vorlagen, SSRF-Schutz, Idempotenz), Ereignis-Abonnements, Datenkarten (Cache, Zeitlimit, nie seitenbrechend), `externalRefs`, SSO-Assertions (EdDSA, JWKS), Dienstkonten mit Tokens (Freigabe-Pflicht für Zerstörendes), Vorlagen; Notschalter und Auto-Abschaltung; Anbindung an Automatisierungen (`integration_route`, `integration_action`, `lookup_ref`) | Integrations |
+| **Metrics** | Zeitreihen und Kurzübersicht ([metrics.md](../../contracts/metrics.md)): Abfrageschicht über VictoriaMetrics (Produktion) bzw. lokalen Stichprobenspeicher (Entwicklung, nexusd `metrics.sample`), LTTB-Downsampling, Aufbewahrungsstufen, Schwellwert-Ereignis | Metrics |
+| **Capacity** | Kapazitätsrechnung je Node ([capacity.md](../../contracts/capacity.md)): zuteilbar = Hardware × Überbuchung − Systemreserve, Summe der wirksamen Projektlimits, Vorschau (Was-wäre-wenn, Kunden anonymisiert), Prüfung `capacity.exceeded` mit Ausnahme `capacity.allocatable`, Ereignisse `capacity.warning|critical`; Einstellungsabschnitt `capacity` | Servers, Settings |
 | Notifications | Ereigniskatalog, Posteingang, E-Mail, ausgehende Webhooks ([events.md](../../contracts/events.md)) | Notifications, Webhooks |
 | Help | Hilfeanfragen mit technischem Kontext | Help |
 | System | Updates (nur Sicherheitskorrekturen automatisch, verschiebbar), Wartung, Jobs, Übersicht, Suche, Topologie (`/system/topology`) | System, Jobs, Overview, Search |
@@ -160,3 +167,5 @@ Regeln:
 ## Komponente
 
 [components/control-plane/README.md](../../components/control-plane/README.md)
+
+**Integrationen und Metriken (Capability-Hinweise):** `GET /cards`, `POST /integrations/{id}/sso-link` sind `authenticated`; geprüft wird je Ressource die Sichtbarkeit und die `visibilityCapability` der Karte. `POST /hooks/i/{integrationKey}/{routeKey}` und `GET /integrations/sso/jwks` sind `public` (Route: Verifikation, Rate-Limit, Größe; JWKS: öffentlich). `GET /metrics/series|summary` prüfen je `scope`: `node` → `system.read`, `subscription` → `subscription.read`, `project`/`environment` → `project.read`, `service` → `service.read`. Dienstkonto-Tokens (`nxsa_…`) tragen nur eine Teilmenge der Fähigkeiten des Anlegers; Aktionen „Plan, dann bestätigen“ mit `confirm: true` verlangen dort die Freigabe eines Menschen (`403 serviceaccount.human_approval_required`).

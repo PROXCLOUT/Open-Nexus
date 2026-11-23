@@ -34,6 +34,21 @@ Anmeldung und Rechteentscheidung (auch `denied`) · privilegierte Vorgänge · �
 
 `settings.section.changed` (Abschnitt, Feldnamen, Vorher/Nachher ohne Geheimnisse; Kategorie `configuration`), `software.update.applied|failed|trial` (Komponente, von/nach, Ziel; `deployment`), `software.policy.changed` (`configuration`), `bulk.operation.started|finished|canceled` (Aktion, Anzahl, `bulk_id`; die Elementaktionen tragen zusätzlich `metadata.bulk_id` und erscheinen einzeln), `billing.*` (siehe [billing.md](billing.md); Kategorie `configuration`, Statusänderungen `system`, Akteur `system:billing`).
 
+## Aktionen der Integrationen und Dienstkonten
+
+Kategorie `extension` bzw. `secret`/`access_control` wie angegeben; Akteursregeln: Aufrufe über Dienstkonten haben `actor.type: extension`, `actor.id: sa_<id>`, `on_behalf_of` = Anleger des Dienstkontos, `source.token_id` = Token-ID. Eingehende Routen haben `actor.type: extension`, `actor.id: int_<integrationKey>`; die von einer Automatisierung ausgelösten Aktionen `actor.type: automation` mit `on_behalf_of` = Besitzer. `metadata` nur Kennungen, Codes, Mengen, Statuscodes, Dauer; nie Nutzlast, Header, URLs mit Query, Antworten.
+
+- `integration.created|updated|deleted|enabled|disabled|tested` (`enabled|disabled` mit `metadata.by: user|auto`), `integration.secret.set|generated|deleted` (nur Name; Kategorie `secret`), `integration.route.created|updated|deleted` (geänderte Feldnamen, bei `verification` nur Typ), `integration.action.created|updated|deleted|marked_safe`, `integration.subscription.created|updated|deleted`, `integration.card.created|updated|deleted` (Kategorie `configuration`);
+- `integration.delivery.received` (`route`, `status`, `duplicate`, `size_bytes`), `integration.delivery.rejected` (`route`, `reason`; `result: denied`), `integration.delivery.redelivered`, `integration.action.called` (`action`, `side_effects`, `http_status`, `duration_ms`, `result`; Kategorie `extension`), `integration.subscription.delivered` (`subscription_id`, `http_status`), `integration.sso.issued` (`path_prefix`, `scopes`, `jti`; Kategorie `authentication`), `integration.card.fetched` (nur bei Fehlern, `integration.card.failed`);
+- `external_ref.set|removed` (`resource_type`, `resource_id`, `integration_id`; nie die `externalId` im Klartext, nur Hash-Präfix);
+- `service_account.created|updated|deleted`, `service_account.token.created|revoked|expired` (Präfix und ID; Kategorie `secret`), `service_account.approval_requested` (Plan-Hash, wenn ein Dienstkonto eine zerstörende Aktion anfordert).
+
+Hohes Volumen: jede Zustellung und jeder Aufruf erzeugt ein Ereignis; die Rate ist durch Rate-Limits je Route/Integration/Token begrenzt. Abgewiesene Anfragen vor der Routenauflösung (unbekannter Schlüssel) werden nur gezählt, nicht einzeln auditiert.
+
+## Aktionen von „Als Kunde ansehen“
+
+`support.impersonation.requested|approved|denied|started|ended|expired|revoked` (Kategorie `support`; `metadata`: `impersonation_id`, `mode`, `target_user_id`, `duration_minutes`, `reason` als Text des Betreibers). In `act` trägt **jede Anfrage** der Sitzung `actor: {type: support, id: <operator>, on_behalf_of: <zielbenutzer>}` und `metadata.impersonation_id`; in `view` jede Anfrage auf `x-content`-Daten. Details: [support-access.md](support-access.md).
+
 ## Schwärzen an der Quelle („nie protokolliert“)
 
 Die Schwärzung geschieht **beim Erzeugen** des Ereignisses, nicht erst bei der Anzeige. Niemals in `metadata`, Meldungen, Fehlertexten, Logs:
@@ -41,6 +56,7 @@ Die Schwärzung geschieht **beim Erzeugen** des Ereignisses, nicht erst bei der 
 - Passwörter, Wiederherstellungscodes, TOTP-Geheimnisse, vollständige Tokens und KI-Schlüssel (nur Präfix und ID), Webhook-Secrets, private Schlüssel;
 - Werte von Secrets und Umgebungsvariablen (nur Schlüsselname und `secret: bool`), Datenbankpasswörter, `.env`-Inhalte;
 - Sitzungs-Cookies, `Authorization`, `X-Nexus-Reauth`, `X-Nexus-Signature`, WebAuthn-Antworten (nur `credentialId`);
+- Geheimnisse und Nutzlasten von Integrationen (Signatur-/Token-Header, `Authorization`, Query-Parameter von Aufrufen, Antworten des Fremdsystems), Dienstkonto-Tokens (`nxsa_`, nur Präfix);
 - Kartendaten; Zahlungsanbieter-Schlüssel (`sk_`, `rk_`, `pk_` nur als Präfix, `whsec_`), Webhook-Nutzlasten des Anbieters, SMTP-Passwörter und weitere Geheimnisse der globalen Einstellungen;
 - personenbezogene Inhalte ohne festgelegten Zweck (Mail-Inhalte, Dateiinhalte, Logzeilen, KI-Fragen und -Antworten; bei KI nur Modell, Token-Zahlen, Zweck).
 

@@ -2483,6 +2483,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/impersonations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Impersonationen auflisten (Betreiber)
+         * @description Alle Sitzungen „Als Kunde ansehen“, neueste zuerst. Ohne Token. Sortierfelder: `startedAt`, `expiresAt`, `status`. Kunden sehen sie in ihrer Support-Freigaben-Liste (`kind: impersonation`).
+         */
+        get: operations["listImpersonations"];
+        put?: never;
+        /**
+         * Als Kunde ansehen starten
+         * @description Startet eine befristete, sichtbare Sitzung als ein Kundenbenutzer. Der Token (`token`, einmalig) ist ein Bearer-Token der **imitierten Sitzung**: Fähigkeiten und Mitgliedschaften sind genau die des Zielbenutzers, nie mehr. `mode: view` = nur lesen (jede Nicht-GET-Anfrage: `403 impersonation.read_only`); `mode: act` braucht zusätzlich `support.impersonate.act` und, wenn `security.impersonation.requireCustomerApprovalForAct` gesetzt ist, die Bestätigung des Kunden (Antwort `202`, Status `pending_approval`; der Token ist bis dahin unwirksam, `401 impersonation.pending_approval`; Bestätigung über den Support-Freigaben-Ablauf: `POST /subscriptions/{subscriptionId}/support-access/{id}/approve`). Ziele mit Plattformrolle (Betreiber): `403 impersonation.forbidden_target`. Ausgeschaltet (`security.impersonation.enabled: false`): `409 impersonation.disabled`. Dauer höchstens `security.impersonation.maxMinutes`. Sensible Aktion: erfordert `X-Nexus-Reauth`. Ereignis `support.impersonation_started` (bzw. `_requested`). Immer verboten, auch in `act`: contracts/support-access.md („Verbotene Aktionen“).
+         */
+        post: operations["createImpersonation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/impersonations/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Laufende Impersonation (mit dem Impersonationstoken aufrufen)
+         * @description Liefert die Sitzung des Tokens samt `remainingSeconds` (für das Banner). Abgelaufen oder beendet: `401 impersonation.expired`. Mit einem normalen Token: `404 impersonation.not_found`.
+         */
+        get: operations["getCurrentImpersonation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/impersonations/{impersonationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                impersonationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Impersonation beenden
+         * @description Schutzaktion, wirkt sofort ohne Plan. Aufrufbar mit dem Impersonationstoken (beendet die eigene Sitzung) oder mit dem Token des startenden Betreibers (`support.impersonate`). Der Kunde beendet über `DELETE /subscriptions/{id}/support-access/{id}`. Ereignis `support.impersonation_ended`.
+         */
+        delete: operations["endImpersonation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/nodes/register": {
         parameters: {
             query?: never;
@@ -2591,6 +2657,48 @@ export interface paths {
          * @description Ein Rollenentzug (`web`) ändert keine laufenden Zellen; er wirkt nur auf neue Platzierungen. Der lokale Node behält immer `web`.
          */
         patch: operations["updateNode"];
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Kapazität eines Nodes (Zuteilung und Nutzung)
+         * @description Je Ressource: `total` (Hardware), `systemReserved` (für System, Control Plane, Metriken), `allocated` (Summe der wirksamen Limits aller Projekte auf dem Node), `used` (tatsächliche Nutzung), `overcommitRatio` (Einstellung `capacity.overcommit`), `allocatable` (= `total` × Verhältnis − `systemReserved`) und `status`: `ok` unter `warnAtPct` von `allocatable`, `warning` ab `warnAtPct` (Standard 80), `critical` ab 100 %. Betreiber. Siehe contracts/capacity.md.
+         */
+        get: operations["getNodeCapacity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/capacity/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Was-wäre-wenn: Kapazitätsvorschau für eine Änderung
+         * @description Rechnet eine geplante Änderung (neue Limits, anderer Plan, anderer Node, neues Abonnement/Projekt) gegen die Kapazität des Zielnodes, ohne etwas zu ändern. Pro Ressource: vorher/nachher zugeteilt, Anteil der Auswahl, Rest der anderen, Systemreserve, frei, tatsächliche Nutzung, Prozent danach, Status und Warnungen. Berechtigung: die Fähigkeit der zugrunde liegenden Änderung (`change.limits`/`change.planId` → `subscription.limits` bzw. `project.manage`; `change.targetNodeId` → `project.move`; neues Abonnement/Projekt → `subscription.create`/`project.create`). Kunden erhalten nur **aggregierte, anonymisierte** Zahlen („Server-Auslastung“) und nie Namen oder Einzelwerte anderer Kunden; `breakdown=true` (nur Betreiber, `system.read`) liefert die größten anderen Zuteilungen (Top 10) und „Rest“. Über 100 % der zuteilbaren Kapazität: Status `critical` mit Warnung `capacity.exceeded`; die Änderung selbst verlangt dann eine Ausnahme (`422 capacity.exceeded`).
+         */
+        post: operations["previewCapacity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/system/nodes/{nodeId}/drain": {
@@ -4631,6 +4739,738 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Integrationen auflisten
+         * @description Sortierfelder: `name`, `key`, `createdAt`, `lastCheckAt`. Filter `enabled`, `status`.
+         */
+        get: operations["listIntegrations"];
+        put?: never;
+        /**
+         * Integration anlegen
+         * @description Legt eine Integration an (ADR-0013). Mit `applyTemplate: true` und `templateId` werden Routen, Aktionen, Karten und Ereignis-Abonnements der Vorlage mit angelegt (alle ausgeschaltet, bis die Geheimnisse gesetzt sind). `baseUrl` nur https; SSRF-Prüfung wie bei Webhooks (`integration.url_forbidden`), bei jedem Aufruf wiederholt. `key` ist unveränderlich. Geheimnisse werden nie hier übergeben, sondern über `PUT /system/integrations/{integrationId}/secrets/{name}`; die Authentifizierung verweist nur per `secretRef` auf deren Namen.
+         */
+        post: operations["createIntegration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mitgelieferte Integrationsvorlagen
+         * @description Fertige Definitionen (Plane, Client-Portal), siehe contracts/integrations.md. Titel und Beschreibung als i18n-Schlüssel `integration.template.<id>.name|description`. Angaben, die sich nicht belegen lassen, sind in `unverified` aufgelistet.
+         */
+        get: operations["listIntegrationTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        /** Integration abrufen */
+        get: operations["getIntegration"];
+        /**
+         * Integration ersetzen
+         * @description Ersetzt die Definition (ohne Geheimnisse) und erhöht `version`. `If-Match: <version>` verhindert gleichzeitige Änderungen (`409 integration.version_conflict`). `key` ist unveränderlich. Bedingte erneute Bestätigung: `x-reauth` ist nur nötig, wenn `baseUrl`, `egressAllowlist` oder `auth` geändert werden (`403 auth.reauth_required`).
+         */
+        put: operations["updateIntegration"];
+        post?: never;
+        /**
+         * Integration löschen (Plan, dann bestätigen)
+         * @description Löscht Integration, Routen, Aktionen, Karten, Abonnements, Geheimnisse und Zustellprotokoll. Der Plan nennt Automatisierungen, die sie benutzen (`plan.integration_automations_broken`); diese werden ausgeschaltet. `externalRefs` bleiben als verwaiste Verweise erhalten und werden mitgelöscht.
+         */
+        delete: operations["deleteIntegration"];
+        options?: never;
+        head?: never;
+        /**
+         * Integration ein- oder ausschalten (Notschalter)
+         * @description Schaltet die Integration als Ganzes aus: eingehende Routen antworten ununterscheidbar `404 integration.hook_not_found`, ausgehende Aktionen, Abonnements und Karten ruhen. Wirkt sofort, ohne Plan (Schutzaktion).
+         */
+        patch: operations["setIntegrationEnabled"];
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verbindung testen
+         * @description Prüft Namensauflösung, SSRF-Regeln, TLS und Anmeldung (bei `oauth2_client_credentials` Token holen; sonst eine leichte GET-Anfrage an `baseUrl` bzw. `healthPath`). Schreibt keine Daten beim Fremdsystem. Ergebnis aktualisiert `status`. Fehler als `diagnosis` (contracts/error-states.md).
+         */
+        post: operations["testIntegration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Geheimnisse (nur Metadaten)
+         * @description Nur Name, `set`, Zeitpunkte und Verwendungen; nie der Wert, auch kein Präfix.
+         */
+        get: operations["listIntegrationSecrets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/secrets/{secretName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                secretName: components["parameters"]["integrationSecretName"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Geheimnis setzen oder erzeugen
+         * @description Write-only. `value` setzt den Wert; `generate: true` erzeugt einen zufälligen Wert (256 Bit) und zeigt ihn **einmalig** in der Antwort (für Absender-Secrets eingehender Routen). Sensible Aktion: erfordert `X-Nexus-Reauth`. Der Wert erscheint nie in Audit, Protokollen oder Läufen.
+         */
+        put: operations["setIntegrationSecret"];
+        post?: never;
+        /**
+         * Geheimnis entfernen
+         * @description Nur wenn nichts mehr darauf verweist (sonst `409 integration.secret_in_use`). Sensible Aktion: `X-Nexus-Reauth`.
+         */
+        delete: operations["deleteIntegrationSecret"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Eingehende Routen auflisten
+         * @description Sortierfelder: `key`, `lastDeliveryAt`.
+         */
+        get: operations["listIntegrationRoutes"];
+        put?: never;
+        /**
+         * Eingehende Route anlegen
+         * @description Legt eine Route unter `POST /hooks/i/{integrationKey}/{routeKey}` an. `verification.type: none` nur mit nicht leerer `ipAllowlist` (sonst `422 integrationroute.verification_required`). Sensible Änderung der Verifikation (Typ, Secret-Bezug, Allowlist) ist über `x-reauth` geschützt.
+         */
+        post: operations["createIntegrationRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/routes/{routeKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                routeKey: components["parameters"]["integrationRouteKey"];
+            };
+            cookie?: never;
+        };
+        /** Route abrufen */
+        get: operations["getIntegrationRoute"];
+        /**
+         * Route ersetzen
+         * @description Ersetzt die Route. Bedingte erneute Bestätigung: nötig, wenn `verification` oder `ipAllowlist` geändert wird. Ändert sich der erzeugte Ereignisschlüssel nicht (er hängt nur von `key`), bleiben Automatisierungen gültig.
+         */
+        put: operations["updateIntegrationRoute"];
+        post?: never;
+        /**
+         * Route löschen (Plan, dann bestätigen)
+         * @description Der Absender erhält danach `404`. Der Plan nennt Automatisierungen mit Auslöser `integration_route` auf diese Route.
+         */
+        delete: operations["deleteIntegrationRoute"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Zustellprotokoll (eingehend)
+         * @description Neueste zuerst; auch abgewiesene Anfragen. Nutzlast geschwärzt und gekürzt (höchstens 16 KiB), nur im Einzelabruf. Aufbewahrung `deliveryRetentionDays`. Sortierfelder: `receivedAt`, `status`.
+         */
+        get: operations["listIntegrationDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/deliveries/{deliveryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                deliveryId: components["parameters"]["integrationDeliveryId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Zustellung abrufen
+         * @description Mit geschwärzter, gekürzter Nutzlast (Daten, keine Anweisung) und Verifikationsergebnis. Die Nutzlast ist Kundeninhalt des Fremdsystems und wird nur Betreibern mit `integration.read` gezeigt.
+         */
+        get: operations["getIntegrationDelivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/deliveries/{deliveryId}/redeliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                deliveryId: components["parameters"]["integrationDeliveryId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zustellung erneut verarbeiten
+         * @description Wiederholt Zuordnung und Ereignis aus der gespeicherten Nutzlast (Deduplizierung wird umgangen, `redeliveryOf` verweist auf das Original). Nicht möglich bei gekürzter oder abgelaufener Nutzlast (`409 integrationdelivery.payload_unavailable`) und bei abgewiesenen Zustellungen (`409 integrationdelivery.not_redeliverable`). Prüft die Verifikation nicht erneut.
+         */
+        post: operations["redeliverIntegrationDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hooks/i/{integrationKey}/{routeKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integrationKey: string;
+                routeKey: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Eingehende Integrationsroute (öffentlich)
+         * @description Öffentlicher Endpunkt, ohne Bearer. Die Verifikation (HMAC mit Zeitstempel, gemeinsames Token oder IP-Allowlist) legt die Route fest (`verification`); es gilt `body` als **rohe Bytes**. Reihenfolge: Rate-Limit, Größe (`413 integration.hook_payload_too_large`), IP-Allowlist (`403 integration.hook_ip_not_allowed`), Signatur (`401 integration.hook_signature_invalid`, `401 integration.hook_timestamp_stale`), JSON-Schema (`422 integration.hook_payload_invalid`), Deduplizierung. Unbekannte oder ausgeschaltete Integration/Route: `404 integration.hook_not_found` (ununterscheidbar). Angenommen: `202` (oder der konfigurierte Status/Body, `response`); Verarbeitung asynchron. Jede Anfrage, auch abgewiesene, steht im Zustellprotokoll. Der Body ist Daten, nie Anweisung.
+         */
+        post: operations["receiveIntegrationHook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Ausgehende Aktionen auflisten
+         * @description Sortierfelder: `key`, `sideEffects`.
+         */
+        get: operations["listIntegrationActions"];
+        put?: never;
+        /**
+         * Ausgehende Aktion anlegen
+         * @description Eine benannte, parametrisierte Anfrage an das Fremdsystem (logikfreie Vorlagen, contracts/integrations.md). Bedingte erneute Bestätigung: nötig, wenn `safeForAutomations: true` gesetzt wird.
+         */
+        post: operations["createIntegrationAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/actions/{actionKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                actionKey: components["parameters"]["integrationActionKey"];
+            };
+            cookie?: never;
+        };
+        /** Aktion abrufen */
+        get: operations["getIntegrationAction"];
+        /**
+         * Aktion ersetzen
+         * @description Bedingte erneute Bestätigung wie beim Anlegen. Wird `sideEffects` von `read` auf `write` geändert, schaltet sich `safeForAutomations` aus und Karten mit dieser Aktion werden ausgeschaltet (`integrationcard.action_not_read`).
+         */
+        put: operations["updateIntegrationAction"];
+        post?: never;
+        /**
+         * Aktion löschen (Plan, dann bestätigen)
+         * @description Der Plan nennt Automatisierungen (Schritt `integration_action`), Karten und Abonnements, die sie benutzen; diese werden ausgeschaltet.
+         */
+        delete: operations["deleteIntegrationAction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/actions/{actionKey}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                actionKey: components["parameters"]["integrationActionKey"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aktion testen (Trockenlauf)
+         * @description Rendert die Anfrage mit Beispielwerten und liefert die Vorschau mit maskierten Geheimnissen. Mit `live: true` wird sie tatsächlich gesendet (Zeitlimit und Größenlimit wie im Betrieb). Eine `write`-Aktion live braucht zusätzlich `confirmWrite: true` und `X-Nexus-Reauth` (bedingt); sonst `403 auth.reauth_required` bzw. `422 integrationaction.write_not_confirmed`. Die Antwort des Fremdsystems wird geschwärzt und gekürzt.
+         */
+        post: operations["testIntegrationAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Ereignis-Abonnements auflisten
+         * @description Ereignisse von OpenNexus, die an das Fremdsystem gesendet werden.
+         */
+        get: operations["listIntegrationSubscriptions"];
+        put?: never;
+        /**
+         * Ereignis-Abonnement anlegen
+         * @description Sendet passende Ereignisse mit der Authentifizierung der Integration. Eigene Ereignisse der Integration (`integration.<key>.*`) sind ausgeschlossen (Schleifenschutz).
+         */
+        post: operations["createIntegrationSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/subscriptions/{integrationSubscriptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                integrationSubscriptionId: components["parameters"]["integrationSubscriptionId"];
+            };
+            cookie?: never;
+        };
+        /** Ereignis-Abonnement abrufen */
+        get: operations["getIntegrationSubscription"];
+        /** Ereignis-Abonnement ersetzen */
+        put: operations["updateIntegrationSubscription"];
+        post?: never;
+        /**
+         * Ereignis-Abonnement löschen
+         * @description Stoppt die Zustellung sofort; offene Wiederholungen werden verworfen.
+         */
+        delete: operations["deleteIntegrationSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        /** Datenkarten auflisten */
+        get: operations["listIntegrationCards"];
+        put?: never;
+        /**
+         * Datenkarte anlegen
+         * @description Die Karte nutzt eine **lesende** Aktion (`sideEffects: read`, sonst `422 integrationcard.action_not_read`).
+         */
+        post: operations["createIntegrationCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/integrations/{integrationId}/cards/{cardKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                cardKey: components["parameters"]["integrationCardKey"];
+            };
+            cookie?: never;
+        };
+        /** Datenkarte abrufen */
+        get: operations["getIntegrationCard"];
+        /** Datenkarte ersetzen */
+        put: operations["updateIntegrationCard"];
+        post?: never;
+        /** Datenkarte löschen */
+        delete: operations["deleteIntegrationCard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Datenkarten für eine Ressource
+         * @description Gerenderte Karten aller aktiven Integrationen für `placement` und `resourceId` (Kunde, Abonnement oder Projekt). Nur was der Betrachter sehen darf: die Ressource muss in seinem Bereich liegen und er braucht die `visibilityCapability` der Karte. Ruft die Aktion mit der Kennung aus `externalRefs` auf (Cache `cacheTtlSeconds`). Fehler im Fremdsystem machen nie die Seite kaputt: die Karte kommt mit `state: unavailable` (Text `integration.card.unreachable`), die Antwort bleibt `200`. Keine Karte, wenn die Ressource keinen Verweis auf die Integration hat.
+         */
+        get: operations["listCards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/{integrationId}/sso-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Einmal-Anmeldelink zum Portal (kurzlebig, signiert)
+         * @description Erzeugt eine URL zu einem erlaubten Pfad (`sso.allowedPaths`) des Fremdsystems mit einer signierten, höchstens 60 Sekunden gültigen Assertion (JWT, EdDSA; Prüfung: contracts/integrations.md, Schlüssel: `GET /integrations/sso/jwks`). Nur wenn der Betrachter die Ressource sehen darf, die Integration `sso.enabled` hat und `scopes` in `sso.allowedScopes` liegen (sonst `404`/`403`). Jede Ausstellung wird auditiert (`integration.sso.issued`).
+         */
+        post: operations["createIntegrationSsoLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/integrations/sso/jwks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Öffentliche Schlüssel der Assertions
+         * @description JWKS (Ed25519, `kid`, mehrere Schlüssel während der Rotation). Öffentlich, zwischenspeicherbar.
+         */
+        get: operations["getIntegrationSsoJwks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-refs/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Externe Kennung zu OpenNexus-Ressource auflösen
+         * @description Findet die Ressourcen, die mit `externalId` der Integration verknüpft sind (für eingehende Nutzlasten). `integrationId` darf die ULID oder der `key` sein. Eindeutig je (Integration, Ressourcenart, externalId); ohne `resourceType` können mehrere Arten treffen. Kein Treffer: leere Liste. Sortierfelder: `resourceType`.
+         */
+        get: operations["resolveExternalRef"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/external-refs/{resourceType}/{resourceId}/{integrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceType: components["parameters"]["externalRefResourceType"];
+                resourceId: components["parameters"]["externalRefResourceId"];
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Externe Kennung setzen
+         * @description Verknüpft die Ressource mit einer Kennung im Fremdsystem (`integrationId`: ULID oder `key`). Erscheint danach in `externalRefs` der Ressource. Doppelte (Integration, Art, externalId): `409 externalref.exists`. Auch als `api`-Schritt in Automatisierungen nutzbar.
+         */
+        put: operations["setExternalRef"];
+        post?: never;
+        /**
+         * Externe Kennung entfernen
+         * @description Wirkt sofort, ohne Plan: es wird nur eine Verknüpfung gelöst, nichts zerstört.
+         */
+        delete: operations["removeExternalRef"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/service-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dienstkonten auflisten
+         * @description Nicht-menschliche Identitäten für Fremdsysteme, die die OpenNexus-API aufrufen. Sortierfelder: `name`, `createdAt`, `lastUsedAt`.
+         */
+        get: operations["listServiceAccounts"];
+        put?: never;
+        /**
+         * Dienstkonto anlegen
+         * @description Fähigkeiten sind eine Teilmenge der eigenen und nie `serviceaccount.manage`, `approval.decide`, `audit.manage`, `support.*` (`422 serviceaccount.capability_not_allowed`). Der Bereich darf nicht größer sein als der eigene. Sensible Aktion: `X-Nexus-Reauth`.
+         */
+        post: operations["createServiceAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/service-accounts/{serviceAccountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceAccountId: components["parameters"]["serviceAccountId"];
+            };
+            cookie?: never;
+        };
+        /** Dienstkonto abrufen */
+        get: operations["getServiceAccount"];
+        /**
+         * Dienstkonto ersetzen
+         * @description Erweitern von Fähigkeiten, Bereich oder `tokenTtlMax` verlangt `X-Nexus-Reauth` (bedingt). Verkleinern wirkt sofort auch für bestehende Tokens.
+         */
+        put: operations["updateServiceAccount"];
+        post?: never;
+        /**
+         * Dienstkonto löschen (Plan, dann bestätigen)
+         * @description Widerruft alle Tokens. Der Plan nennt die Anzahl aktiver Tokens.
+         */
+        delete: operations["deleteServiceAccount"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/service-accounts/{serviceAccountId}/tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceAccountId: components["parameters"]["serviceAccountId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Tokens eines Dienstkontos (maskiert)
+         * @description Nur Präfix und Metadaten. Sortierfelder: `createdAt`, `expiresAt`, `lastUsedAt`.
+         */
+        get: operations["listServiceAccountTokens"];
+        put?: never;
+        /**
+         * Dienstkonto-Token erzeugen
+         * @description Der Wert (`nxsa_…`) steht nur in dieser Antwort. Ablauf ist Pflicht (`expiresInDays` ≤ `tokenTtlMax` ≤ 90, Regel `token.max_ttl`). Sensible Aktion: `X-Nexus-Reauth`. Ereignis `service_account.token_created`.
+         */
+        post: operations["createServiceAccountToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/service-accounts/{serviceAccountId}/tokens/{serviceAccountTokenId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceAccountId: components["parameters"]["serviceAccountId"];
+                serviceAccountTokenId: components["parameters"]["serviceAccountTokenId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Dienstkonto-Token widerrufen
+         * @description Schutzaktion, wirkt sofort ohne Plan. Ereignis `service_account.token_revoked`.
+         */
+        delete: operations["revokeServiceAccountToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/metrics/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zeitreihen für Diagramme
+         * @description Verlauf von CPU, Speicher, Platte, Netzwerk, Anfragen, Antwortzeit, Fehlern, KI-Tokens für einen Bereich. Zeitraum entweder `from`+`to` (RFC 3339) oder `range`; ohne beides `range=24h`. Der Server verkleinert **serverseitig** (LTTB), sodass keine Reihe mehr als `maxPoints` Punkte hat; `stepSeconds` ist der tatsächliche Abstand. Lücken sind `null`. `limit` ist die wirksame Obergrenze (Abonnement/Projekt, Decke), damit die Oberfläche die Grenzlinie zeichnen kann. Fähigkeit je `scope`: `node` → `system.read`; `subscription` → `subscription.read`; `project`/`environment` → `project.read`; `service` → `service.read`; Kunden nur eigene Bereiche (sonst `404`). Metriken enthalten nie Kundeninhalt (contracts/metrics.md). Nicht verfügbare Metrik des Bereichs: `422 metrics.metric_unsupported`; Zeitraum über der Aufbewahrung wird auf diese gekürzt (`truncated: true`).
+         */
+        get: operations["getMetricSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/metrics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kurzübersicht mit Trend
+         * @description Aktueller Wert, Wert der vorherigen gleich langen Periode, Änderung in Prozent und Mini-Verlauf (höchstens 30 Werte) für Übersichtsseiten. Berechtigungen wie `GET /metrics/series`. `range` Standard `24h`.
+         */
+        get: operations["getMetricSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4758,6 +5598,8 @@ export interface components {
             /** @description Anzeigename der Ressource */
             name?: string | null;
             role: components["schemas"]["Role"];
+            /** @description Fähigkeiten, die diese Rolle im genannten Bereich gewährt (aus der Fähigkeiten-Matrix). Die UI bildet daraus die Navigation (Vereinigung über alle Mitgliedschaften); für einzelne Aktionen gelten weiterhin die `permissions` der Ressource. */
+            capabilities: string[];
         };
         Me: {
             id: string;
@@ -4770,7 +5612,9 @@ export interface components {
                 mfaRequired?: boolean;
                 passkeys?: number;
             };
-            /** @description Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten an Ressourcen stehen in deren `permissions`. */
+            /** @description Nur gesetzt, wenn die Anfrage mit einem Impersonationstoken kommt; Fähigkeiten und Mitgliedschaften sind dann genau die des Zielbenutzers. */
+            impersonation?: null | components["schemas"]["MeImpersonation"];
+            /** @description Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`. */
             capabilities: string[];
         };
         SubscriptionHealthSummary: {
@@ -4873,6 +5717,7 @@ export interface components {
         };
         Customer: {
             id: string;
+            externalRefs?: components["schemas"]["ExternalRefs"];
             name: string;
             kind: components["schemas"]["CustomerKind"];
             contactEmail: string;
@@ -4996,6 +5841,7 @@ export interface components {
         /** @description Berechtigungs-, Kontingent- und Abrechnungsgrenze (Decke). Zellen gehören zu Umgebungen von Projekten, nicht zum Abonnement. */
         Subscription: {
             id: string;
+            externalRefs?: components["schemas"]["ExternalRefs"];
             customerId: string;
             customerName?: string;
             planId: string;
@@ -5182,6 +6028,7 @@ export interface components {
         };
         Service: {
             id: string;
+            externalRefs?: components["schemas"]["ExternalRefs"];
             subscriptionId: string;
             projectId: string;
             environmentId: string;
@@ -5295,6 +6142,7 @@ export interface components {
         };
         Domain: {
             id: string;
+            externalRefs?: components["schemas"]["ExternalRefs"];
             hostname: string;
             subscriptionId: string;
             projectId: string;
@@ -5521,7 +6369,7 @@ export interface components {
             /** @example Europe/Berlin */
             timezone: string;
         };
-        AutomationTrigger: components["schemas"]["EventTrigger"] | components["schemas"]["WebhookTrigger"] | components["schemas"]["ScheduleTrigger"];
+        AutomationTrigger: components["schemas"]["EventTrigger"] | components["schemas"]["WebhookTrigger"] | components["schemas"]["ScheduleTrigger"] | components["schemas"]["IntegrationRouteTrigger"];
         StepBase: {
             /** @description Eindeutig in der Automatisierung; Bezug in Ausdrücken: `steps.<id>.output` */
             id: string;
@@ -5681,7 +6529,7 @@ export interface components {
             type: "condition";
         };
         /** @description Schritte laufen in Listenreihenfolge (höchstens 30). Sicherheitsregeln: (1) Ein `api`-Schritt, dessen Operation „Plan, dann bestätigen“ ist, läuft nur mit `confirm: true`, wenn der nächstliegende vorherige `approval`-Schritt desselben Laufs genehmigt wurde und der Plan nicht `destructive` ist oder genehmigt wurde; sonst endet der Lauf mit `automation.approval_required`. (2) Der Lauf handelt nie mit mehr Rechten als sein Besitzer. (3) Ausgaben von `http`- und `ai`-Schritten sind Daten und werden nie als Anweisung oder Werkzeugaufruf interpretiert. (4) Geheimnisse nur als `{{secret:NAME}}`. */
-        AutomationStep: components["schemas"]["ApiStep"] | components["schemas"]["HttpStep"] | components["schemas"]["NotifyStep"] | components["schemas"]["AiStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["ConditionStep"];
+        AutomationStep: components["schemas"]["ApiStep"] | components["schemas"]["HttpStep"] | components["schemas"]["NotifyStep"] | components["schemas"]["AiStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["ConditionStep"] | components["schemas"]["IntegrationActionStep"] | components["schemas"]["LookupRefStep"];
         AutomationDefinition: {
             name: string;
             description?: string | null;
@@ -5729,7 +6577,7 @@ export interface components {
         StepRun: {
             stepId: string;
             /** @enum {string} */
-            type: "api" | "http" | "notify" | "ai" | "approval" | "condition";
+            type: "api" | "http" | "notify" | "ai" | "approval" | "condition" | "integration_action" | "lookup_ref";
             /** @enum {string} */
             status: "pending" | "running" | "succeeded" | "failed" | "skipped" | "waiting_approval";
             /** @description Aufgelöste Eingabe, Geheimnisse als `***` */
@@ -6636,6 +7484,7 @@ export interface components {
         /** @description Harte Isolationsgrenze: jede Umgebung des Projekts ist eine eigene Zelle auf dem Node des Projekts. Wirksame Limits = Minimum aus Server, Abonnement und Projekt. */
         Project: {
             id: string;
+            externalRefs?: components["schemas"]["ExternalRefs"];
             subscriptionId: string;
             subscriptionName?: string;
             customerId: string;
@@ -7084,8 +7933,23 @@ export interface components {
             /** @description Auf eine Person beschränken; Standard: Betreiberrolle */
             granteeUserId?: string | null;
         };
+        /** @description Freigabe oder Impersonation (`kind`). Impersonationen erscheinen in der Liste jedes Abonnements, in dem der Zielbenutzer Mitglied ist (`scope` = Abonnement, `contentTypes` leer, `grantedBy` = Betreiber, `grantee` = Betreiber; Status `pending` = `pending_approval`, `expired` auch für beendete). */
         SupportAccessGrant: {
             id: string;
+            /**
+             * @default grant
+             * @enum {string}
+             */
+            kind: "grant" | "impersonation";
+            /** @description Nur bei `kind: impersonation` */
+            impersonation?: {
+                /** @enum {string} */
+                mode?: "view" | "act";
+                targetUserId?: string;
+                targetName?: string;
+                operatorName?: string;
+                status?: components["schemas"]["ImpersonationStatus"];
+            } | null;
             subscriptionId: string;
             scope: {
                 /** @enum {string} */
@@ -7626,7 +8490,7 @@ export interface components {
             items: components["schemas"]["StoreItem"][];
         };
         /** @enum {string} */
-        SettingsSectionId: "general" | "customerDefaults" | "hostingDefaults" | "dns" | "mail" | "backups" | "security" | "notifications" | "updates" | "store" | "legal";
+        SettingsSectionId: "general" | "customerDefaults" | "hostingDefaults" | "dns" | "mail" | "backups" | "security" | "notifications" | "updates" | "store" | "legal" | "capacity";
         Hostname: string;
         PublicBranding: {
             productName: string;
@@ -7848,6 +8712,7 @@ export interface components {
             operatorIpAllowlist?: string[];
             /** @default 24 */
             supportAccessMaxHours: number;
+            impersonation?: components["schemas"]["SettingsImpersonation"];
         };
         /** @description Benachrichtigungen des Panels */
         SettingsNotifications: {
@@ -7907,9 +8772,10 @@ export interface components {
             updates: components["schemas"]["SettingsUpdates"];
             store: components["schemas"]["SettingsStore"];
             legal: components["schemas"]["SettingsLegal"];
+            capacity?: components["schemas"]["SettingsCapacity"];
         };
         /** @description Ein Abschnitt; Form je `{section}` (siehe `SystemSettings`) */
-        SettingsSection: components["schemas"]["SettingsGeneral"] | components["schemas"]["SettingsCustomerDefaults"] | components["schemas"]["SettingsHostingDefaults"] | components["schemas"]["SettingsDns"] | components["schemas"]["SettingsMail"] | components["schemas"]["SettingsBackups"] | components["schemas"]["SettingsSecurity"] | components["schemas"]["SettingsNotifications"] | components["schemas"]["SettingsUpdates"] | components["schemas"]["SettingsStore"] | components["schemas"]["SettingsLegal"];
+        SettingsSection: components["schemas"]["SettingsGeneral"] | components["schemas"]["SettingsCustomerDefaults"] | components["schemas"]["SettingsHostingDefaults"] | components["schemas"]["SettingsDns"] | components["schemas"]["SettingsMail"] | components["schemas"]["SettingsBackups"] | components["schemas"]["SettingsSecurity"] | components["schemas"]["SettingsNotifications"] | components["schemas"]["SettingsUpdates"] | components["schemas"]["SettingsStore"] | components["schemas"]["SettingsLegal"] | components["schemas"]["SettingsCapacity"];
         SettingsPatch: {
             /** @description Stand des Abschnitts beim Lesen */
             version: number;
@@ -8586,6 +9452,1035 @@ export interface components {
             /** Format: date-time */
             updatedAt?: string;
         };
+        /** @description Vom Betreiber geschriebener Text je Sprache; `de` ist Pflicht und Rückfall (anders als i18n-Schlüssel wird er nicht übersetzt). */
+        LocalizedText: {
+            de: string;
+            en?: string;
+            fr?: string;
+            es?: string;
+        };
+        /**
+         * @description Unveränderlich; Teil von URL, Ereignisschlüssel und Platzhaltern
+         * @example plane
+         */
+        IntegrationKey: string;
+        /** @enum {string} */
+        IntegrationState: "unknown" | "ok" | "error" | "disabled";
+        /**
+         * @description JSONPath nach RFC 9535, nur Lesezugriff (kein Filter mit Skripten)
+         * @example $.data.issue.id
+         */
+        JsonPath: string;
+        /** @enum {string} */
+        ExternalRefResourceType: "customer" | "subscription" | "project" | "service" | "domain";
+        /** @description Authentifizierung gegenüber dem Fremdsystem. Geheimnisse nur als Name (`secretRef`) eines mit `PUT …/secrets/{name}` gesetzten Geheimnisses. Pflichtfelder je `type`: `api_key` → `secretRef` + `in` + `name`; `bearer` → `secretRef`; `basic` → `username` + `secretRef`; `oauth2_client_credentials` → `tokenUrl`, `clientId`, `secretRef`; `hmac` → `algorithm`, `header`, `signedParts`, `secretRef`. Sonst `422 integration.auth_invalid` (`params.field`). */
+        IntegrationAuth: {
+            /** @enum {string} */
+            type: "none" | "api_key" | "bearer" | "basic" | "oauth2_client_credentials" | "hmac";
+            secretRef?: string;
+            /**
+             * @description Nur `api_key`
+             * @enum {string}
+             */
+            in?: "header" | "query";
+            /**
+             * @description Nur `api_key`: Header- oder Query-Name
+             * @example X-API-Key
+             */
+            name?: string;
+            /** @description Nur `basic` */
+            username?: string;
+            /** @description Nur `oauth2_client_credentials`; https, gleiche SSRF- und Allowlist-Regeln wie `baseUrl` */
+            tokenUrl?: string;
+            clientId?: string;
+            scopes?: string[];
+            /**
+             * @description Nur `hmac` (ausgehend signieren)
+             * @enum {string}
+             */
+            algorithm?: "hmac-sha256" | "hmac-sha512";
+            /** @description Nur `hmac`: Header der Signatur */
+            header?: string;
+            /** @description Nur `hmac`: signierte Teile in dieser Reihenfolge, getrennt durch Zeilenumbruch */
+            signedParts?: ("method" | "path" | "query" | "timestamp" | "body")[];
+            /**
+             * @default hex
+             * @enum {string}
+             */
+            signatureFormat: "hex" | "prefixed_hex" | "base64";
+        };
+        IntegrationRateLimit: {
+            /**
+             * @description Aufrufe an das Fremdsystem je Minute (alle Aktionen, Abonnements, Karten)
+             * @default 60
+             */
+            outboundPerMinute: number;
+            /**
+             * @description Standard je Route, überschreibbar
+             * @default 60
+             */
+            inboundPerMinute: number;
+        };
+        IntegrationSso: {
+            /** @default false */
+            enabled: boolean;
+            /** @description Zielpfade auf `baseUrl`; Platzhalter `*` nur am Ende */
+            allowedPaths?: string[];
+            allowedScopes?: string[];
+            /** @default 60 */
+            ttlSeconds: number;
+            /** @description `integration:<key>` */
+            readonly audience?: string;
+        };
+        IntegrationInput: {
+            key: components["schemas"]["IntegrationKey"];
+            name: string;
+            description?: string | null;
+            /** @description Vorlage, aus der die Integration stammt (nur Herkunft) */
+            templateId?: string | null;
+            /**
+             * @description Nur beim Anlegen: Routen, Aktionen, Karten, Abonnements der Vorlage mit anlegen (ausgeschaltet)
+             * @default false
+             */
+            applyTemplate: boolean;
+            /** @description https://…; Ziele in privaten/reservierten Bereichen: `422 integration.url_forbidden` */
+            baseUrl: string;
+            /**
+             * @description Pfad für den Verbindungstest (GET)
+             * @example /health
+             */
+            healthPath?: string | null;
+            /** @description Zusätzlich erlaubte Hostnamen (z. B. für `tokenUrl`, Weiterleitungen werden nie verfolgt). Leer = nur Host von `baseUrl`. */
+            egressAllowlist?: string[];
+            auth: components["schemas"]["IntegrationAuth"];
+            /** @description Statische Header an jeder Anfrage; Werte dürfen `{{secret:NAME}}` enthalten, nie `Authorization`/`Cookie` */
+            defaultHeaders?: {
+                [key: string]: string;
+            };
+            /** @default 10 */
+            timeoutSeconds: number;
+            rateLimit?: components["schemas"]["IntegrationRateLimit"];
+            /** @default 14 */
+            deliveryRetentionDays: number;
+            sso?: components["schemas"]["IntegrationSso"];
+            /**
+             * @description Aus, bis die Geheimnisse gesetzt und der Test erfolgreich ist (Standard)
+             * @default false
+             */
+            enabled: boolean;
+        };
+        IntegrationStatus: {
+            state: components["schemas"]["IntegrationState"];
+            /** Format: date-time */
+            lastCheckAt?: string | null;
+            /** Format: date-time */
+            lastSuccessAt?: string | null;
+            lastError?: {
+                /** @example integration.unreachable */
+                code?: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+                /** Format: date-time */
+                at?: string;
+            } | null;
+            consecutiveFailures: number;
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+        };
+        Integration: components["schemas"]["IntegrationInput"] & {
+            id: string;
+            version: number;
+            status: components["schemas"]["IntegrationStatus"];
+            /** @description Nur Metadaten */
+            secrets: components["schemas"]["IntegrationSecret"][];
+            counts: {
+                routes?: number;
+                actions?: number;
+                subscriptions?: number;
+                cards?: number;
+            };
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            permissions: string[];
+        };
+        IntegrationEnabledInput: {
+            enabled: boolean;
+        };
+        IntegrationList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Integration"][];
+        };
+        IntegrationTestResult: {
+            ok: boolean;
+            checks: {
+                /** @enum {string} */
+                name: "dns" | "ssrf" | "tls" | "auth" | "request";
+                ok: boolean;
+                code?: string | null;
+                httpStatus?: number | null;
+                durationMs?: number | null;
+            }[];
+            status: components["schemas"]["IntegrationStatus"];
+        };
+        IntegrationSecret: {
+            name: string;
+            set: boolean;
+            /** Format: date-time */
+            updatedAt?: string | null;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+            usedBy?: string[];
+        };
+        IntegrationSecretList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["IntegrationSecret"][];
+        };
+        IntegrationSecretInput: {
+            value?: string;
+            /**
+             * @description Statt `value`: zufälligen Wert erzeugen und einmalig zurückgeben
+             * @default false
+             */
+            generate: boolean;
+        };
+        IntegrationSecretResult: components["schemas"]["IntegrationSecret"] & {
+            /** @description Nur bei `generate: true`, nur in dieser Antwort */
+            value?: string;
+        };
+        IntegrationRouteVerification: {
+            /**
+             * @description `none` nur mit nicht leerer `ipAllowlist` der Route
+             * @enum {string}
+             */
+            type: "hmac" | "shared_token" | "none";
+            /** @description Name eines Geheimnisses der Integration (Pflicht außer bei `none`) */
+            secretRef?: string;
+            /**
+             * @default hmac-sha256
+             * @enum {string}
+             */
+            algorithm: "hmac-sha256" | "hmac-sha512";
+            /**
+             * @description Bei `hmac`: Header mit der Signatur; bei `shared_token`: Header mit dem Token
+             * @example X-Signature
+             */
+            signatureHeader?: string;
+            /**
+             * @description `hex`; `prefixed_hex` = `<signaturePrefix><hex>` (z. B. `sha256=<hex>`); `base64`
+             * @default prefixed_hex
+             * @enum {string}
+             */
+            signatureFormat: "hex" | "prefixed_hex" | "base64";
+            /**
+             * @description Nur bei `prefixed_hex`
+             * @default sha256=
+             */
+            signaturePrefix: string;
+            /**
+             * @description Womit die Signatur gebildet wird: roher Body, `<ts>.<body>` oder `<ts>\n<body>`
+             * @default body
+             * @enum {string}
+             */
+            signedPayload: "body" | "timestamp_dot_body" | "timestamp_newline_body";
+            /** @description Ohne Zeitstempel kein Replay-Schutz außer über `dedupeKeyPath` (Hinweis `integration.route.no_timestamp`) */
+            timestampHeader?: string | null;
+            /** @default 300 */
+            toleranceSeconds: number;
+        };
+        /** @description Aus der Nutzlast werden benannte Parameter des Ereignisses `integration.<integrationKey>.<routeKey>` gezogen. Logikfrei: nur Pfade, keine Ausdrücke. */
+        IntegrationRouteMapping: {
+            /** @description Name → JSONPath; fehlender Pfad = Parameter fehlt (kein Fehler), außer `required` */
+            params?: {
+                [key: string]: components["schemas"]["JsonPath"];
+            };
+            /** @description Parameternamen, die vorhanden sein müssen (sonst Zustellung `failed`, `integration.mapping_failed`) */
+            required?: string[];
+            /** @description Externe Kennungen in OpenNexus-IDs übersetzen (`GET /external-refs/resolve`); Ergebnis steht in `ids` des Ereignisses */
+            resolve?: {
+                /** @description Parametername mit der externen Kennung */
+                param: string;
+                resourceType: components["schemas"]["ExternalRefResourceType"];
+            }[];
+            /**
+             * @default info
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
+        };
+        IntegrationRouteResponse: {
+            /** @default 202 */
+            status: number;
+            /** @description Antwort-Vorlage (JSON oder Text), nur `{{body.<pfad>}}` (Nutzlast, z. B. Challenge-Echo), `{{delivery.id}}`, `{{route.key}}`; sonst `{accepted, deliveryId, duplicate}` */
+            body?: unknown;
+        };
+        IntegrationRouteInput: {
+            key: components["schemas"]["IntegrationKey"];
+            description?: string | null;
+            /** @default true */
+            enabled: boolean;
+            verification: components["schemas"]["IntegrationRouteVerification"];
+            ipAllowlist?: string[];
+            /** @description Eindeutige Kennung der Nachricht; sonst Hash von Body+Signatur */
+            dedupeKeyPath?: components["schemas"]["JsonPath"] | null;
+            /** @default 1440 */
+            dedupeWindowMinutes: number;
+            /** @default 262144 */
+            maxBodyBytes: number;
+            rateLimitPerMinute?: number | null;
+            /** @description JSON Schema (Draft 2020-12, ohne `$ref` nach außen); Verstoß: `422 integration.hook_payload_invalid` */
+            payloadSchema?: {
+                [key: string]: unknown;
+            } | null;
+            mapping?: components["schemas"]["IntegrationRouteMapping"];
+            response?: components["schemas"]["IntegrationRouteResponse"];
+        };
+        IntegrationRoute: components["schemas"]["IntegrationRouteInput"] & {
+            integrationId: string;
+            /** @example integration.plane.issue_updated */
+            readonly eventKey: string;
+            /** @description https://<panel>/api/v1/hooks/i/<integrationKey>/<routeKey> */
+            readonly url: string;
+            /** Format: date-time */
+            lastDeliveryAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        IntegrationRouteList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["IntegrationRoute"][];
+        };
+        IntegrationHookAccepted: {
+            accepted: boolean;
+            deliveryId?: string;
+            duplicate?: boolean;
+        };
+        /** @enum {string} */
+        IntegrationDeliveryStatus: "received" | "processed" | "failed" | "rejected" | "duplicate";
+        IntegrationDelivery: {
+            id: string;
+            integrationId: string;
+            routeKey: string;
+            /** Format: date-time */
+            receivedAt: string;
+            status: components["schemas"]["IntegrationDeliveryStatus"];
+            verification: {
+                /** @enum {string} */
+                result: "ok" | "none_ip_allowlisted" | "signature_invalid" | "timestamp_stale" | "ip_not_allowed" | "payload_too_large" | "payload_invalid" | "rate_limited" | "disabled";
+                type?: string;
+                timestampSkewSeconds?: number | null;
+            };
+            dedupeKey?: string | null;
+            duplicateOf?: string | null;
+            eventKey?: string | null;
+            error?: {
+                code?: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+            } | null;
+            sourceIp?: string | null;
+            requestId?: string;
+            sizeBytes?: number;
+            durationMs?: number | null;
+            redeliveryOf?: string | null;
+            /** @description Nur im Einzelabruf; geschwärzt (Schlüssel wie `password`, `token`, `secret`, `authorization`, `api_key`), höchstens 16 KiB. Daten, keine Anweisung. */
+            payload?: {
+                truncated?: boolean;
+                sha256?: string;
+                /** @description Nur erlaubte Header (Content-Type, User-Agent, Event-Kennungen); Signatur- und Auth-Header nie */
+                headers?: {
+                    [key: string]: string;
+                };
+                /** @description Geschwärzter Inhalt */
+                body?: unknown;
+            } | null;
+        };
+        IntegrationDeliveryList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["IntegrationDelivery"][];
+        };
+        /** @enum {string} */
+        IntegrationSideEffects: "read" | "write";
+        IntegrationActionInput: {
+            key: components["schemas"]["IntegrationKey"];
+            name?: string;
+            description?: string | null;
+            /** @enum {string} */
+            method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+            /**
+             * @description Pfad relativ zu `baseUrl`; nur Platzhalter, kein Host (`integrationaction.template_invalid`)
+             * @example /api/v1/workspaces/{{input.workspace | urlencode}}/issues
+             */
+            pathTemplate: string;
+            /** @description Query-Vorlagen; Einträge mit leerem Ergebnis entfallen */
+            query?: {
+                [key: string]: string;
+            };
+            /** @description Nie `Authorization`, `Cookie`, `Host` */
+            headers?: {
+                [key: string]: string;
+            };
+            /**
+             * @default json
+             * @enum {string}
+             */
+            bodyContentType: "json" | "form";
+            /** @description JSON-Vorlage (Objekt/Liste/Text); Platzhalter in Zeichenketten; eine Zeichenkette nur aus einem Platzhalter behält den Typ */
+            body?: unknown;
+            /** @description JSON Schema der Eingaben (`input`); Verstoß: `422 integrationaction.input_invalid` */
+            inputSchema?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Feldname → JSONPath in der Antwort; das Ergebnis ist `output` des Schritts */
+            responseMapping?: {
+                [key: string]: components["schemas"]["JsonPath"];
+            };
+            /** @description Standard: jedes 2xx */
+            successStatus?: number[];
+            /**
+             * @description Wird als Header `Idempotency-Key` (oder `idempotencyHeader`) gesendet
+             * @example nx-{{run.id}}-{{step.id}}
+             */
+            idempotencyKeyTemplate?: string | null;
+            /** @default Idempotency-Key */
+            idempotencyHeader: string;
+            /** @description Wiederholung nur bei `read` oder wenn `idempotencyKeyTemplate` gesetzt ist (`422 integrationaction.retry_unsafe`) */
+            retries?: {
+                /** @default 0 */
+                max: number;
+                /** @default 5 */
+                backoffSeconds: number;
+                on?: ("timeout" | "transport" | "http_5xx" | "http_429")[];
+            };
+            timeoutSeconds?: number;
+            /** @default 1048576 */
+            responseMaxBytes: number;
+            sideEffects: components["schemas"]["IntegrationSideEffects"];
+            /**
+             * @description Nur `write`: ohne vorgeschalteten `approval`-Schritt in Automatisierungen nutzbar; setzen verlangt `X-Nexus-Reauth`
+             * @default false
+             */
+            safeForAutomations: boolean;
+            /** @default true */
+            enabled: boolean;
+        };
+        IntegrationAction: components["schemas"]["IntegrationActionInput"] & {
+            integrationId: string;
+            /** Format: date-time */
+            lastCallAt?: string | null;
+            lastStatus?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        IntegrationActionList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["IntegrationAction"][];
+        };
+        IntegrationActionTestInput: {
+            /** @description Beispielwerte für `input` */
+            input?: {
+                [key: string]: unknown;
+            };
+            /** @default false */
+            live: boolean;
+            /**
+             * @description Bei `write` und `live` Pflicht
+             * @default false
+             */
+            confirmWrite: boolean;
+        };
+        RenderedRequest: {
+            method: string;
+            /** @description Mit gerenderten Query-Werten; Geheimnisse als `***` */
+            url: string;
+            headers?: {
+                [key: string]: string;
+            };
+            /** @description Gerendert; Geheimnisse als `***` */
+            body?: unknown;
+        };
+        IntegrationActionTestResult: {
+            live: boolean;
+            request: components["schemas"]["RenderedRequest"];
+            /** @description z. B. `integrationaction.missing_input`, `integrationaction.unmasked_secret_suspected` */
+            warnings?: {
+                code: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+            }[];
+            response?: {
+                httpStatus?: number;
+                durationMs?: number;
+                /** @description Geschwärzt, höchstens 4 KiB */
+                bodyExcerpt?: unknown;
+                /** @description Ergebnis von `responseMapping` */
+                output?: {
+                    [key: string]: unknown;
+                };
+            } | null;
+            error?: {
+                code?: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+            } | null;
+        };
+        IntegrationSubscriptionInput: {
+            name: string;
+            /** @default true */
+            enabled: boolean;
+            /**
+             * @description Genau, Präfix `.*` oder `*` (contracts/events.md); nie `integration.<key>.*` der eigenen Integration
+             * @example help.request_created
+             */
+            eventPattern: string;
+            /** @description Alle gesetzten müssen passen */
+            filter?: {
+                customerId?: string;
+                subscriptionId?: string;
+                /** @enum {string} */
+                minSeverity?: "info" | "warning" | "critical";
+                params?: {
+                    [key: string]: string | number | boolean;
+                };
+            };
+            /** @description Entweder `actionKey` (Aktion der Integration, `transform` liefert deren `input`) oder `rawPath` (POST an den Pfad, `transform` ist der JSON-Body; leer = CloudEvents wie bei Webhooks) */
+            target: {
+                actionKey?: string;
+                rawPath?: string;
+            };
+            /** @description Logikfreie Vorlage mit `{{event.key}}`, `{{event.params.<name>}}`, `{{event.ids.<name>}}`, `{{event.time}}`, `{{event.severity}}` */
+            transform?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        IntegrationSubscription: components["schemas"]["IntegrationSubscriptionInput"] & {
+            id: string;
+            integrationId: string;
+            lastDelivery?: {
+                /** Format: date-time */
+                at?: string;
+                ok?: boolean;
+                httpStatus?: number | null;
+                error?: string | null;
+                consecutiveFailures?: number;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        IntegrationSubscriptionList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["IntegrationSubscription"][];
+        };
+        /** @enum {string} */
+        IntegrationCardPlacement: "customer_overview" | "subscription_detail" | "project_detail";
+        IntegrationCardInput: {
+            key: components["schemas"]["IntegrationKey"];
+            title: components["schemas"]["LocalizedText"];
+            /**
+             * @default card
+             * @enum {string}
+             */
+            type: "card" | "list";
+            placement: components["schemas"]["IntegrationCardPlacement"];
+            /** @description Aktion mit `sideEffects: read` */
+            actionKey: string;
+            /** @description Eingaben der Aktion; Platzhalter `{{resource.id}}`, `{{resource.externalId}}`, `{{resource.name}}` */
+            actionInput?: {
+                [key: string]: unknown;
+            };
+            /** @default 60 */
+            cacheTtlSeconds: number;
+            /** @description Nur `list`: JSONPath der Elemente (höchstens 20 angezeigt) */
+            itemsPath?: components["schemas"]["JsonPath"] | null;
+            /** @description Bei `list` relativ zum Element */
+            fields: {
+                title: components["schemas"]["JsonPath"];
+                value?: components["schemas"]["JsonPath"];
+                status?: components["schemas"]["JsonPath"];
+                link?: components["schemas"]["JsonPath"];
+            };
+            /** @description Wert des Fremdsystems → Anzeige; Unbekanntes = `neutral` */
+            statusMap?: {
+                [key: string]: "ok" | "info" | "warning" | "critical" | "neutral";
+            };
+            /**
+             * @description Fähigkeit des Betrachters an der Ressource; Standard je Platzierung `customer.read` bzw. `subscription.read` bzw. `project.read`
+             * @example billing.read
+             */
+            visibilityCapability?: string;
+            /** @default true */
+            enabled: boolean;
+        };
+        IntegrationCard: components["schemas"]["IntegrationCardInput"] & {
+            integrationId: string;
+        };
+        IntegrationCardList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["IntegrationCard"][];
+        };
+        RenderedCard: {
+            integrationId: string;
+            integrationName: string;
+            cardKey: string;
+            /** @description In der Sprache des Betrachters aus `LocalizedText` */
+            title: string;
+            /** @enum {string} */
+            type: "card" | "list";
+            /**
+             * @description `stale` = zwischengespeicherter Wert wegen Fehler; `unavailable` = Text `integration.card.unreachable` anzeigen
+             * @enum {string}
+             */
+            state: "ok" | "stale" | "unavailable";
+            /** Format: date-time */
+            fetchedAt?: string | null;
+            items?: {
+                title: string;
+                value?: string | null;
+                /** @enum {string} */
+                status?: "ok" | "info" | "warning" | "critical" | "neutral";
+                /** @description Nur https auf Host von `baseUrl`/`egressAllowlist`, sonst weggelassen */
+                link?: string | null;
+            }[];
+            /** @description Hinweis auf `POST /integrations/{id}/sso-link`, wenn `sso.enabled` */
+            deepLink?: string | null;
+        };
+        RenderedCardList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["RenderedCard"][];
+        };
+        IntegrationSsoLinkInput: {
+            /** @description Muss zu `sso.allowedPaths` passen */
+            path: string;
+            scopes: string[];
+            resourceType?: components["schemas"]["ExternalRefResourceType"];
+            resourceId?: string;
+        };
+        IntegrationSsoLink: {
+            /** @description baseUrl + path + `?nx_sso=<JWT>`; einmal verwendbar (`jti`) */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        Jwks: {
+            keys: {
+                /** @enum {string} */
+                kty: "OKP";
+                /** @enum {string} */
+                crv: "Ed25519";
+                x: string;
+                kid: string;
+                /** @enum {string} */
+                use?: "sig";
+                /** @enum {string} */
+                alg?: "EdDSA";
+            }[];
+        };
+        ExternalRef: {
+            integrationId: string;
+            integrationKey: string;
+            externalId: string;
+            /** @description Link zur Entität im Fremdsystem (https) */
+            url?: string | null;
+            /** Format: date-time */
+            linkedAt?: string;
+        };
+        ExternalRefInput: {
+            externalId: string;
+            url?: string | null;
+        };
+        ExternalRefMatch: {
+            resourceType: components["schemas"]["ExternalRefResourceType"];
+            resourceId: string;
+            externalRef: components["schemas"]["ExternalRef"];
+        };
+        ExternalRefMatchList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ExternalRefMatch"][];
+        };
+        /** @description Verknüpfungen mit Fremdsystemen (Integrationen); nur für Benutzer mit `integration.read` gefüllt */
+        ExternalRefs: components["schemas"]["ExternalRef"][];
+        IntegrationTemplate: {
+            /** @example plane */
+            id: string;
+            /** @example integration.template.plane.name */
+            nameKey: string;
+            descriptionKey: string;
+            integration: components["schemas"]["IntegrationInput"];
+            routes?: components["schemas"]["IntegrationRouteInput"][];
+            actions?: components["schemas"]["IntegrationActionInput"][];
+            subscriptions?: components["schemas"]["IntegrationSubscriptionInput"][];
+            cards?: components["schemas"]["IntegrationCardInput"][];
+            /** @description Vorschläge; werden nie automatisch angelegt */
+            automations?: components["schemas"]["AutomationDefinition"][];
+            requiredSecrets: {
+                name: string;
+                labelKey: string;
+                /** @description Wert kann von OpenNexus erzeugt werden */
+                generate?: boolean;
+            }[];
+            /** @description Pfade der Vorlage, die nicht belegt sind und vor Umsetzung zu prüfen (`[Geraten]`) */
+            unverified?: string[];
+        };
+        IntegrationTemplateList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["IntegrationTemplate"][];
+        };
+        ServiceAccountScope: {
+            /** @enum {string} */
+            level: "platform" | "customers" | "subscriptions";
+            /** @description Kunden- bzw. Abonnement-IDs; leer nur bei `platform` */
+            ids?: string[];
+        };
+        ServiceAccountInput: {
+            name: string;
+            description?: string | null;
+            /** @description Optionale Zuordnung zur Integration (Anzeige, Audit) */
+            integrationId?: string | null;
+            capabilities: string[];
+            scope: components["schemas"]["ServiceAccountScope"];
+            /** @description Leer = keine Einschränkung (Hinweis in der Oberfläche); sonst `403 auth.ip_not_allowed` */
+            ipAllowlist?: string[];
+            /**
+             * @description Tage; Regel `token.max_ttl`
+             * @default 30
+             */
+            tokenTtlMax: number;
+            /**
+             * @description Je Token
+             * @default 120
+             */
+            rateLimitPerMinute: number;
+            /** @default true */
+            enabled: boolean;
+        };
+        ServiceAccount: components["schemas"]["ServiceAccountInput"] & {
+            id: string;
+            activeTokens: number;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+            /** @description Wird als `on_behalf_of` im Audit geführt */
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ServiceAccountList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ServiceAccount"][];
+        };
+        ServiceAccountTokenInput: {
+            name: string;
+            expiresInDays: number;
+            /** @description Tage vor Ablauf, an denen `service_account.token_expiring` ausgelöst wird; Standard 7 */
+            rotationReminderDays?: number | null;
+        };
+        ServiceAccountToken: {
+            id: string;
+            name: string;
+            /** @example nxsa_ab12 */
+            prefix: string;
+            /** @enum {string} */
+            status: "active" | "revoked" | "expired";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            rotationReminderAt?: string | null;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+            lastUsedIp?: string | null;
+        };
+        ServiceAccountTokenCreated: components["schemas"]["ServiceAccountToken"] & {
+            /** @description Voller Wert, nur in dieser Antwort */
+            token: string;
+        };
+        ServiceAccountTokenList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ServiceAccountToken"][];
+        };
+        IntegrationRouteTrigger: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "integration_route";
+            integrationKey: string;
+            routeKey: string;
+            /** @description Gleichheitsfilter auf die extrahierten Parameter; wie bei `event`. `trigger.eventKey` = `integration.<integrationKey>.<routeKey>`, `trigger.params` = Parameter + `ids`. */
+            filter?: {
+                [key: string]: string | number | boolean;
+            };
+        };
+        IntegrationActionStepConfig: {
+            integrationKey: string;
+            actionKey: string;
+            /** @description Eingaben (`input.*` der Aktion); Platzhalter `{{trigger.<pfad>}}`, `{{steps.<id>.output.<pfad>}}`. Ausgabe: `responseMapping` plus `httpStatus`. */
+            input?: {
+                [key: string]: unknown;
+            };
+        };
+        LookupRefStepConfig: {
+            integrationKey: string;
+            /** @description Ausdruck, z. B. `{{trigger.params.issueId}}` */
+            externalId: string;
+            resourceType?: components["schemas"]["ExternalRefResourceType"];
+        };
+        IntegrationActionStep: components["schemas"]["StepBase"] & {
+            /** @enum {string} */
+            type?: "integration_action";
+            config: components["schemas"]["IntegrationActionStepConfig"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "integration_action";
+        };
+        LookupRefStep: components["schemas"]["StepBase"] & {
+            /** @enum {string} */
+            type?: "lookup_ref";
+            config: components["schemas"]["LookupRefStepConfig"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "lookup_ref";
+        };
+        /** @enum {string} */
+        MetricScope: "node" | "subscription" | "project" | "environment" | "service";
+        /** @enum {string} */
+        MetricName: "cpu" | "memory" | "disk" | "net_in" | "net_out" | "requests" | "latency_p95" | "errors" | "ai_tokens";
+        MetricSeries: {
+            metric: components["schemas"]["MetricName"];
+            /**
+             * @description Einheiten je Metrik: contracts/metrics.md
+             * @enum {string}
+             */
+            unit: "percent" | "bytes" | "bytes_per_second" | "per_second" | "milliseconds" | "count";
+            /** @description `[unixSeconds, wert|null]`, aufsteigend, höchstens `maxPoints` */
+            points: [
+                number,
+                number | null
+            ][];
+            /** @description Über die **ungekürzten** Daten des Zeitraums berechnet */
+            summary: {
+                current: number | null;
+                min: number | null;
+                max: number | null;
+                avg: number | null;
+            };
+            /** @description Wirksame Obergrenze in `unit`, falls vorhanden */
+            limit?: number;
+        };
+        MetricSeriesResponse: {
+            scope: components["schemas"]["MetricScope"];
+            id: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            stepSeconds: number;
+            /** @description Zeitraum wurde auf die Aufbewahrung gekürzt */
+            truncated?: boolean;
+            series: components["schemas"]["MetricSeries"][];
+        };
+        MetricSummaryItem: {
+            metric: components["schemas"]["MetricName"];
+            unit: string;
+            current: number | null;
+            previous: number | null;
+            /** @description null, wenn `previous` fehlt oder 0 ist */
+            changePct: number | null;
+            sparkline: (number | null)[];
+        };
+        MetricSummaryResponse: {
+            scope: components["schemas"]["MetricScope"];
+            id: string;
+            range: string;
+            items: components["schemas"]["MetricSummaryItem"][];
+        };
+        /** @enum {string} */
+        CapacityResource: "cpu" | "memory" | "disk" | "build_cpu" | "build_memory";
+        /** @enum {string} */
+        CapacityStatus: "ok" | "warning" | "critical";
+        NodeCapacityResource: {
+            resource: components["schemas"]["CapacityResource"];
+            /**
+             * @description `cpu`, `build_cpu` in Kernen; `memory`, `build_memory` in MB; `disk` in GB
+             * @enum {string}
+             */
+            unit: "cores" | "MB" | "GB";
+            total: number;
+            systemReserved: number;
+            /** @description Summe der wirksamen Limits aller Projekte auf dem Node */
+            allocated: number;
+            /** @description Tatsächliche Nutzung (null ohne Messwerte) */
+            used: number | null;
+            overcommitRatio: number;
+            /** @description total × overcommitRatio − systemReserved */
+            allocatable: number;
+            status: components["schemas"]["CapacityStatus"];
+            /** @default 80 */
+            warnAtPct: number;
+        };
+        NodeCapacity: {
+            nodeId: string;
+            resources: components["schemas"]["NodeCapacityResource"][];
+        };
+        /** @description Zielnode: `nodeId`, sonst der Node des Projekts bzw. `change.targetNodeId`, sonst der Standard-Platzierungsnode. */
+        CapacityPreviewInput: {
+            nodeId?: string | null;
+            subscriptionId?: string | null;
+            projectId?: string | null;
+            /** @description Genau eine Änderungsart (oder leer = nur Bestand): `limits` (Teilobjekt von `Limits` bzw. Projekt-Limits), `planId`, `targetNodeId` */
+            change: {
+                limits?: {
+                    [key: string]: unknown;
+                };
+                planId?: string;
+                targetNodeId?: string;
+            };
+        };
+        CapacityWarning: {
+            /**
+             * @description Text `capacity.warning.<code>` (und `.simple`)
+             * @enum {string}
+             */
+            code: "capacity.near_limit" | "capacity.exceeded" | "capacity.no_measurements" | "capacity.build_pool_tight";
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        CapacityPreviewResource: {
+            resource: components["schemas"]["CapacityResource"];
+            /**
+             * @description Für Kunden `percent` (alle Werte als Anteil an der zuteilbaren Kapazität)
+             * @enum {string}
+             */
+            unit: "cores" | "MB" | "GB" | "percent";
+            allocatedBefore: number;
+            allocatedAfter: number;
+            /** @description Zuteilung dieses Elements nach der Änderung */
+            selection: number;
+            /** @description Zuteilungen aller anderen */
+            others: number;
+            systemReserved: number;
+            /** @description allocatable − allocatedAfter (kann negativ sein) */
+            free: number;
+            used: number | null;
+            /** @description allocatedAfter / allocatable in Prozent */
+            pctAfter: number;
+            status: components["schemas"]["CapacityStatus"];
+            warnings: components["schemas"]["CapacityWarning"][];
+            /** @description Nur Betreiber mit `breakdown=true`: Top 10 der anderen, Rest zusammengefasst (`rest: true`) */
+            breakdown?: {
+                subscriptionId?: string | null;
+                projectId?: string | null;
+                name?: string | null;
+                value: number;
+                rest?: boolean;
+            }[];
+        };
+        CapacityPreview: {
+            /** @description Für Kunden null */
+            nodeId: string | null;
+            anonymized: boolean;
+            resources: components["schemas"]["CapacityPreviewResource"][];
+        };
+        /** @description Kapazitätsplanung der Nodes (contracts/capacity.md); wirkt auf Vorschau, Warnungen und die Prüfung beim Zuteilen */
+        SettingsCapacity: {
+            readonly version?: number;
+            /** @description Überbuchungsfaktor je Ressource (Zuteilung darf Hardware × Faktor − Systemreserve erreichen) */
+            overcommit?: {
+                /** @default 4 */
+                cpu: number;
+                /** @default 1 */
+                memory: number;
+                /** @default 1 */
+                disk: number;
+            };
+            /** @default 80 */
+            warnAtPct: number;
+            /** @description Überschreibt die berechnete Systemreserve je Ressource (cpu in Kernen, memory in MB, disk in GB); null = Standard */
+            systemReserved?: {
+                cpu?: number | null;
+                memory?: number | null;
+                disk?: number | null;
+            };
+        };
+        /** @enum {string} */
+        ImpersonationStatus: "pending_approval" | "active" | "ended" | "expired" | "revoked" | "denied";
+        ImpersonationInput: {
+            targetUserId: string;
+            reason: string;
+            /** @enum {string} */
+            mode: "view" | "act";
+            /**
+             * @description Zusätzlich begrenzt durch `security.impersonation.maxMinutes`
+             * @default 30
+             */
+            durationMinutes: number;
+        };
+        Impersonation: {
+            id: string;
+            status: components["schemas"]["ImpersonationStatus"];
+            /** @enum {string} */
+            mode: "view" | "act";
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            endedAt?: string | null;
+            reason: string;
+            operator: {
+                id: string;
+                name: string;
+            };
+            target: {
+                userId: string;
+                name: string;
+                email: string;
+                customerId: string;
+                customerName: string;
+            };
+        };
+        ImpersonationCreated: components["schemas"]["Impersonation"] & {
+            /** @description Bearer-Token der imitierten Sitzung, nur in dieser Antwort; bei `pending_approval` bis zur Bestätigung unwirksam */
+            token: string;
+        };
+        ImpersonationCurrent: components["schemas"]["Impersonation"] & {
+            remainingSeconds: number;
+        };
+        ImpersonationList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Impersonation"][];
+        };
+        MeImpersonation: {
+            id: string;
+            /** @enum {string} */
+            mode: "view" | "act";
+            /** Format: date-time */
+            expiresAt: string;
+            reason: string;
+            operator: {
+                id: string;
+                name: string;
+            };
+        };
+        /** @description Als Kunde ansehen (contracts/support-access.md) */
+        SettingsImpersonation: {
+            /** @default true */
+            enabled: boolean;
+            /** @default 60 */
+            maxMinutes: number;
+            /** @default false */
+            requireCustomerApprovalForAct: boolean;
+            /**
+             * @description Standard an; Abschalten verlangt erneute Bestätigung und ist auditiert (die Sichtbarkeit in der Support-Liste bleibt immer)
+             * @default true
+             */
+            notifyCustomer: boolean;
+        };
     };
     responses: {
         /** @description Token */
@@ -8754,6 +10649,18 @@ export interface components {
         bulkId: string;
         /** @description Status-Token aus `POST /signup/verify` (geheim, 256 Bit) */
         signupToken: string;
+        /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+        integrationId: string;
+        integrationSecretName: string;
+        integrationRouteKey: string;
+        integrationActionKey: string;
+        integrationDeliveryId: string;
+        integrationSubscriptionId: string;
+        integrationCardKey: string;
+        serviceAccountId: string;
+        serviceAccountTokenId: string;
+        externalRefResourceType: components["schemas"]["ExternalRefResourceType"];
+        externalRefResourceId: string;
     };
     requestBodies: {
         /** @description Ohne `confirm: true` nur Plan (200), mit `confirm: true` Ausführung (202) */
@@ -12766,6 +14673,127 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listImpersonations: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                operatorId?: string;
+                targetUserId?: string;
+                customerId?: string;
+                status?: components["schemas"]["ImpersonationStatus"];
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Impersonationen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpersonationList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createImpersonation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImpersonationInput"];
+            };
+        };
+        responses: {
+            /** @description Gestartet */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpersonationCreated"];
+                };
+            };
+            /** @description Wartet auf Bestätigung des Kunden (`status: pending_approval`) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpersonationCreated"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCurrentImpersonation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Impersonation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpersonationCurrent"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    endImpersonation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                impersonationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Beendet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     registerNode: {
         parameters: {
             query?: never;
@@ -12973,6 +15001,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Node"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getNodeCapacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kapazität */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodeCapacity"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    previewCapacity: {
+        parameters: {
+            query?: {
+                /** @description Nur Betreiber: Aufschlüsselung der anderen Zuteilungen */
+                breakdown?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapacityPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Vorschau */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapacityPreview"];
                 };
             };
             403: components["responses"]["Forbidden"];
@@ -16254,6 +18336,1532 @@ export interface operations {
             };
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listIntegrations: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                enabled?: boolean;
+                status?: components["schemas"]["IntegrationState"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Integrationen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Integration"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listIntegrationTemplates: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Vorlagen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationTemplateList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Integration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Integration"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateIntegration: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Erwartete `version` */
+                "If-Match"?: string;
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Integration"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setIntegrationEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationEnabledInput"];
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Integration"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    testIntegration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationTestResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listIntegrationSecrets: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Geheimnisse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSecretList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setIntegrationSecret: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                secretName: components["parameters"]["integrationSecretName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationSecretInput"];
+            };
+        };
+        responses: {
+            /** @description Gesetzt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSecretResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIntegrationSecret: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                secretName: components["parameters"]["integrationSecretName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listIntegrationRoutes: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Routen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRouteList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createIntegrationRoute: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationRouteInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRoute"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getIntegrationRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                routeKey: components["parameters"]["integrationRouteKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Route */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRoute"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateIntegrationRoute: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                routeKey: components["parameters"]["integrationRouteKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationRouteInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationRoute"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIntegrationRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                routeKey: components["parameters"]["integrationRouteKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listIntegrationDeliveries: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                routeKey?: string;
+                status?: components["schemas"]["IntegrationDeliveryStatus"];
+            };
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zustellungen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationDeliveryList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getIntegrationDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                deliveryId: components["parameters"]["integrationDeliveryId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zustellung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationDelivery"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    redeliverIntegrationDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                deliveryId: components["parameters"]["integrationDeliveryId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Neue Zustellung angelegt */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationDelivery"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    receiveIntegrationHook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                integrationKey: string;
+                routeKey: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                } | unknown[];
+            };
+        };
+        responses: {
+            /** @description Konfigurierte Antwort der Route (`response.status`, `response.body`), z. B. Bestätigung einer Anbieter-Challenge */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Angenommen */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationHookAccepted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listIntegrationActions: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                sideEffects?: components["schemas"]["IntegrationSideEffects"];
+            };
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aktionen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationActionList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createIntegrationAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationActionInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationAction"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getIntegrationAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                actionKey: components["parameters"]["integrationActionKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aktion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationAction"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateIntegrationAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                actionKey: components["parameters"]["integrationActionKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationActionInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationAction"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIntegrationAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                actionKey: components["parameters"]["integrationActionKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    testIntegrationAction: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                actionKey: components["parameters"]["integrationActionKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationActionTestInput"];
+            };
+        };
+        responses: {
+            /** @description Vorschau / Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationActionTestResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    listIntegrationSubscriptions: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Abonnements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSubscriptionList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createIntegrationSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationSubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSubscription"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getIntegrationSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                integrationSubscriptionId: components["parameters"]["integrationSubscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Abonnement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSubscription"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateIntegrationSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                integrationSubscriptionId: components["parameters"]["integrationSubscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationSubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSubscription"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIntegrationSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                integrationSubscriptionId: components["parameters"]["integrationSubscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listIntegrationCards: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Karten */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationCardList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createIntegrationCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationCardInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationCard"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getIntegrationCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                cardKey: components["parameters"]["integrationCardKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Karte */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationCard"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateIntegrationCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                cardKey: components["parameters"]["integrationCardKey"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationCardInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationCard"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIntegrationCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+                cardKey: components["parameters"]["integrationCardKey"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listCards: {
+        parameters: {
+            query: {
+                placement: components["schemas"]["IntegrationCardPlacement"];
+                resourceId: string;
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Karten */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderedCardList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createIntegrationSsoLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IntegrationSsoLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntegrationSsoLink"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getIntegrationSsoJwks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description JWKS */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Jwks"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    resolveExternalRef: {
+        parameters: {
+            query: {
+                integrationId: string;
+                externalId: string;
+                resourceType?: components["schemas"]["ExternalRefResourceType"];
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Treffer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalRefMatchList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setExternalRef: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceType: components["parameters"]["externalRefResourceType"];
+                resourceId: components["parameters"]["externalRefResourceId"];
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExternalRefInput"];
+            };
+        };
+        responses: {
+            /** @description Gesetzt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalRef"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeExternalRef: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                resourceType: components["parameters"]["externalRefResourceType"];
+                resourceId: components["parameters"]["externalRefResourceId"];
+                /** @description ULID der Integration (bei `/external-refs/…` auch der `key`) */
+                integrationId: components["parameters"]["integrationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listServiceAccounts: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dienstkonten */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createServiceAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceAccountInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccount"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getServiceAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceAccountId: components["parameters"]["serviceAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dienstkonto */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccount"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateServiceAccount: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                serviceAccountId: components["parameters"]["serviceAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceAccountInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccount"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteServiceAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceAccountId: components["parameters"]["serviceAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listServiceAccountTokens: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                serviceAccountId: components["parameters"]["serviceAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tokens */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountTokenList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createServiceAccountToken: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                serviceAccountId: components["parameters"]["serviceAccountId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceAccountTokenInput"];
+            };
+        };
+        responses: {
+            /** @description Erzeugt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceAccountTokenCreated"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeServiceAccountToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceAccountId: components["parameters"]["serviceAccountId"];
+                serviceAccountTokenId: components["parameters"]["serviceAccountTokenId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Widerrufen */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMetricSeries: {
+        parameters: {
+            query: {
+                scope: components["schemas"]["MetricScope"];
+                id: string;
+                /** @description Kommagetrennt */
+                metrics: string;
+                from?: string;
+                to?: string;
+                range?: "1h" | "24h" | "7d" | "30d";
+                maxPoints?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zeitreihen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricSeriesResponse"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMetricSummary: {
+        parameters: {
+            query: {
+                scope: components["schemas"]["MetricScope"];
+                id: string;
+                metrics: string;
+                range?: "1h" | "24h" | "7d" | "30d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kurzübersicht */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricSummaryResponse"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
 }

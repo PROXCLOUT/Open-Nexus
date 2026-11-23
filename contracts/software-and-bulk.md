@@ -40,7 +40,7 @@ Ereignisse: [events.md](events.md#software-update-center). Jobs: `software.updat
 
 ## 3. Globale Einstellungen (`Settings`)
 
-- **Abschnitte:** `general`, `customerDefaults`, `hostingDefaults`, `dns`, `mail`, `backups`, `security`, `notifications`, `updates`, `store`, `legal`. Abrechnung bleibt eigener Bereich (`/system/billing`), erscheint in der UI aber im selben „Werkzeuge und Einstellungen“.
+- **Abschnitte:** `general`, `customerDefaults`, `hostingDefaults`, `dns`, `mail`, `backups`, `security`, `notifications`, `updates`, `store`, `legal`, `capacity` (Überbuchung, Warnschwelle, Systemreserve: [capacity.md](capacity.md)). Abrechnung bleibt eigener Bereich (`/system/billing`), erscheint in der UI aber im selben „Werkzeuge und Einstellungen“.
 - **Fähigkeiten:** `settings.read` (Betreiber lesen), `settings.manage` (ändern); Abrechnung `billing.manage`. Die UI zeigt Abschnitte, deren Fähigkeit fehlt, nicht.
 - **Standardwerte wirken nur auf Neues.** Bestehende Abonnements/Projekte/Services behalten ihre Werte; wer bestehende ändern will, nutzt eine Sammelaktion (`apply_settings`, `set_update_policy`, …). Ausnahmen mit sofortiger Wirkung: Sicherheitsboden (`security.*` gilt als Mindestmaß für alle), Aufbewahrung, Benachrichtigungen, Branding.
 - **Boden und Decke:** Sicherheitsstandards sind ein **Boden** (Abonnements dürfen nur strenger); `updates.customerAutoMax` ist eine **Decke**. `hostingDefaults` darf Cache, WAF und Bot-Schutz nicht ausschalten (Regeln ab Werk). `aiCrawlerDefault` (offene Entscheidung 8) ist konfigurierbar, Standard `slow`.

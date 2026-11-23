@@ -119,6 +119,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `database.delete` | `{cell, service}` | `{}` (zerstörend) |
 | `database.rotate_password` | `{cell, service}` | `{password, rotatedAt}` |
 | `node.info` | – | `NodeInfo` |
+| `metrics.sample` | `{cells?: [name]}` (leer = alle Zellen des Nodes) | `{time, node:{cpuPercent, memoryUsedBytes, memoryTotalBytes, diskUsedBytes, diskTotalBytes, netInBytes, netOutBytes}, cells:[{cell, cpuSeconds, memoryUsedBytes, memoryLimitBytes\|null, diskUsedBytes, diskLimitBytes\|null, netInBytes, netOutBytes, services:[{service, cpuSeconds, memoryUsedBytes, restarts}]}]}` (nur lesend; kumulative Zähler `*Bytes`/`cpuSeconds` seit Zellenstart, die Rate bildet der Aufrufer; keine Inhalte, siehe [metrics.md](metrics.md)) |
 | `node.isolate` | `{evidence:{memory:bool}}` | `{cells:[{name, snapshotId, memoryDumpRef\|null}], isolatedAt}` |
 | `node.release` | `{}` | `{releasedAt}` (nur nach bestandenem `node.baseline`, sonst `node.baseline_failed`) |
 | `node.decommission` | `{}` | `{}` (**2. Signatur**, zerstörend: löscht Vertrauensschlüssel und WireGuard-Konfiguration; Daten bleiben bis zur Übergabe) |

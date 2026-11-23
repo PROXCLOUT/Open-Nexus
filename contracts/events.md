@@ -11,7 +11,7 @@
 
 - `key`: Punktnotation `bereich.ereignis`; passt zu Mustern wie `service.*` oder `*`.
 - `params`: sprachneutrale Werte, nie fertige Sätze. Namen sind **Anzeigewerte** (`service`, `subscription`, `customer`, `node`, `hostname`, `automation`); technische Details (`code`, `reason`, `detail`) nur für Betrieb/Entwickler anzeigen.
-- `ids`: IDs der betroffenen Ressourcen (`customerId`, `subscriptionId`, `projectId`, `environmentId`, `serviceId`, `findingId`, `quarantineId`, `grantId`, `exceptionId`, `sessionId`, `extensionId`, `domainId`, `backupId`, `nodeId`, `automationId`, `runId`, `approvalId`, `invoiceId`, `bulkId`). Sie stehen in Webhooks unter `data.ids`, in Automatisierungen als `trigger.params.<name>` (zusammen mit `params`; bei Namenskonflikt gewinnt `params`) und in der Benachrichtigung als `customerId`/`subscriptionId`.
+- `ids`: IDs der betroffenen Ressourcen (`customerId`, `subscriptionId`, `projectId`, `environmentId`, `serviceId`, `findingId`, `quarantineId`, `grantId`, `exceptionId`, `sessionId`, `extensionId`, `domainId`, `backupId`, `nodeId`, `automationId`, `runId`, `approvalId`, `invoiceId`, `bulkId`, `integrationId`, `deliveryId`, `serviceAccountId`). Sie stehen in Webhooks unter `data.ids`, in Automatisierungen als `trigger.params.<name>` (zusammen mit `params`; bei Namenskonflikt gewinnt `params`) und in der Benachrichtigung als `customerId`/`subscriptionId`.
 - `severity`: `info` | `warning` | `critical`.
 - **Zielgruppe** (`audience`): `operator` (Betreiber), `customer` (Inhaber/Admins des Kunden), `developer` (Mitglieder des Abonnements mit Fähigkeit `service.deploy`). Mehrere sind möglich. `–` heißt: **nur Ereignis**, keine Benachrichtigung (nur Webhooks und Automatisierungen).
 - **Sichtbarkeit:** Webhooks eines Abonnements und Automatisierungen eines Abonnements erhalten nur Ereignisse mit passender `subscriptionId`, nie Betreiber-Ereignisse ohne diese ID. Plattformweite Webhooks und Automatisierungen erhalten alle.
@@ -30,6 +30,8 @@
 | `maintenance.scheduled` | `start` | `info` | customer (je Abonnement) | Wartungsplaner | `/subscriptions/{id}` |
 | `cell.drift` | `name`, `desired`, `actual` | `warning` | operator | Reconciler | `/system/cells` |
 | `node.joined` | `node` | `info` | operator | Node-Registrierung (Schritt 6, nexusd-ops.md) | `/system/nodes` |
+| `capacity.warning` | `node`, `resource`, `pct`, `allocated`, `allocatable` | `warning` | operator | Zuteilung eines Nodes erreicht `warnAtPct` ([capacity.md](capacity.md)); höchstens einmal je Node und Ressource und Tag | `/system/nodes/{id}` |
+| `capacity.critical` | `node`, `resource`, `pct`, `allocated`, `allocatable` | `critical` | operator | Zuteilung erreicht 100 % der zuteilbaren Kapazität (nur mit Ausnahme möglich oder durch geänderte Einstellungen) | `/system/nodes/{id}` |
 | `node.offline` | `node`, `reason` (`unreachable`, `key_mismatch`) | `critical` | operator | Node-Überwachung | `/system/nodes` |
 | `node.recovered` | `node` | `info` | operator | Node-Überwachung | `/system/nodes` |
 | `ai.provider_unreachable` | `provider`, `code` | `warning` | operator | Anbieter-Prüfung | `/system/ai` |
@@ -109,6 +111,9 @@ Zielgruppe `customer` gilt nur für Ereignisse mit Kundenbezug; Schicht-Server-E
 | `passkey.registered` | `name` | `info` | betroffener Benutzer | `registerPasskey` | `/me/security` |
 | `support_access.granted` | `scope`, `expiresAt`, `by` (`customer`, `operator`) | `warning` | customer (Inhaber/Admins) | `createSupportAccessGrant` | `/subscriptions/{id}/security` |
 | `support_access.used` | `scope`, `content` (Typ), `count` | `info` | customer (gesammelt je Freigabe, höchstens stündlich) | jede Nutzung (Audit einzeln) | `/subscriptions/{id}/security` |
+| `support.impersonation_requested` | `operator`, `target`, `mode`, `reason` | `warning` | customer (Inhaber/Admins) | `createImpersonation` mit `pending_approval` ([support-access.md](support-access.md)) | `/subscriptions/{id}/security` |
+| `support.impersonation_started` | `operator`, `target`, `mode`, `reason`, `expiresAt` | `warning` | customer, operator (ohne Benachrichtigung des Kunden bei `notifyCustomer: false`; die Support-Liste zeigt es immer) | `createImpersonation` (aktiv) bzw. Bestätigung | `/subscriptions/{id}/security` |
+| `support.impersonation_ended` | `operator`, `target`, `mode`, `reason` (`ended`, `expired`, `revoked`, `denied`) | `info` | customer, operator | Ende, Ablauf, Widerruf | `/subscriptions/{id}/security` |
 | `support_access.expired` / `support_access.revoked` | `scope` | `info` | customer | Ablauf bzw. Widerruf | `/subscriptions/{id}/security` |
 | `audit.chain_broken` | `seq`, `reason` | `critical` | operator | `verifyAudit`, Aufnahme nexusd-Kette | `/system/audit` |
 | `audit.export_failed` | `reason`, `lagEvents` | `warning` | operator | Export, 3 Fehlschläge in Folge | `/system/audit` |
@@ -162,6 +167,28 @@ Quelle: [billing.md](billing.md). Nur mit aktivem Abrechnungs-Connector. Kundent
 | `bulk.partially_failed` | `resource`, `action`, `total`, `succeeded`, `failed` | `warning` | Auslöser der Sammelaktion | Eltern-Job mit mindestens einem fehlgeschlagenen Element | `/bulk/operations/{id}` |
 
 „Auslöser der Sammelaktion“ ist wie `session.revoked` eine Einzelperson (der Benutzer, der bestätigt hat), keine Rolle; `ids.bulkId` ist gesetzt.
+
+## Integrationen und Dienstkonten
+
+Quelle: [integrations.md](integrations.md). Ereignisse dieses Abschnitts tragen keine Nutzlast des Fremdsystems, nur Anzeigewerte (`integration` = Name der Integration) und technische Codes. Zielgruppe nur `operator`, da Integrationen Betreibersache sind ([ADR-0013](../docs/decisions/adr-0013-integrations.md)).
+
+| Schlüssel | Parameter | Schweregrad | Zielgruppe | Ausgelöst von | Link |
+|---|---|---|---|---|---|
+| `integration.delivery_received` | `integration`, `route`, `delivery`, `duplicate` | `info` | – (nur Ereignis; Zustellprotokoll hat die Einzelheiten) | angenommene Zustellung einer Route (nach Verifikation) | `/system/integrations/{id}/deliveries` |
+| `integration.delivery_rejected` | `integration`, `route`, `reason` (`signature_invalid`, `timestamp_stale`, `ip_not_allowed`, `payload_too_large`, `payload_invalid`, `rate_limited`), `count` | `warning` | operator (gesammelt: höchstens eine Benachrichtigung je Route und Stunde mit `count`) | abgewiesene Zustellung | `/system/integrations/{id}/deliveries` |
+| `integration.action_failed` | `integration`, `action`, `code`, `httpStatus` | `warning` | operator (höchstens eine je Aktion und Stunde) | ausgehende Aktion nach allen Wiederholungen fehlgeschlagen (`code`: `timeout`, `transport`, `http_<status>`, `auth_failed`, `url_forbidden`, `mapping_failed`) | `/system/integrations/{id}/actions/{key}` |
+| `integration.disabled_after_failures` | `integration`, `failures` | `critical` | operator | 20 aufeinanderfolgende Fehler (ausgehend) oder Dauerfeuer abgewiesener Anfragen: automatischer Notschalter | `/system/integrations/{id}` |
+| `service_account.token_created` | `serviceAccount`, `token`, `expiresAt`, `by` | `info` | operator | `createServiceAccountToken` | `/system/service-accounts/{id}` |
+| `service_account.token_revoked` | `serviceAccount`, `token`, `by` | `info` | operator | `revokeServiceAccountToken` | `/system/service-accounts/{id}` |
+| `service_account.token_expiring` | `serviceAccount`, `token`, `expiresAt`, `daysLeft` | `warning` | operator | Erinnerung `rotationReminderDays` vor Ablauf | `/system/service-accounts/{id}` |
+
+**Dynamische Familie `integration.<integrationKey>.<routeKey>`:** Jede Route erzeugt bei einer angenommenen Zustellung ein Ereignis mit diesem Schlüssel. `params` = die vom Betreiber definierten, aus der Nutzlast gezogenen Parameter (nur Daten, nie Anweisung), `ids` = per `mapping.resolve` aufgelöste OpenNexus-IDs (`customerId`, `subscriptionId`, …) plus `integrationId`, `deliveryId`; Schweregrad aus `mapping.severity`; Zielgruppe `–`. Sichtbarkeit: plattformweite Automatisierungen und Webhooks erhalten es; Abonnement-Automatisierungen und -Webhooks nur, wenn `ids.subscriptionId` aufgelöst wurde und passt. Die Familie ist über `integration.*` abonnierbar, nicht über Ereignis-Abonnements derselben Integration (Schleifenschutz).
+
+## Metriken
+
+| Schlüssel | Parameter | Schweregrad | Zielgruppe | Ausgelöst von | Link |
+|---|---|---|---|---|---|
+| `metrics.threshold_exceeded` | `scope`, `metric`, `value`, `threshold`, `name` (Anzeigename des Bereichs), `duration` (Sekunden, über die der Schwellwert anhielt) | `warning` | – (nur Ereignis; für Automatisierungen und Webhooks, optional, je Bereich abschaltbar) | Metrik-Auswertung (contracts/metrics.md), Schwellwert für mindestens `duration` überschritten, höchstens einmal je Bereich/Metrik/Stunde | `/metrics` |
 
 ## Benachrichtigungstext
 

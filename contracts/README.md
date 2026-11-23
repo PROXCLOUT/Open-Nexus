@@ -4,7 +4,7 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 
 | Datei | Zwischen | Inhalt |
 |---|---|---|
-| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway, globale Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung) — einzige Quelle; UI-Typen werden daraus generiert |
+| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway, globale Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Integrationen und Dienstkonten, Metriken) — einzige Quelle; UI-Typen werden daraus generiert |
 | [nexusd-ops.md](nexusd-ops.md) | Control Plane ↔ nexusd (je Node) | Signierte, typisierte Host-Operationen mit Akteur und zweiter Signatur; Quarantäne, Ausgangssperre, Compose-Prüfung, Ereignisstrom; Node verbinden; Zellen-Umzug |
 | [update-feed.md](update-feed.md) | Update-Server ↔ Control Plane | Signierter Update-Feed, Kanäle, Benachrichtigung |
 | [events.md](events.md) | Control Plane intern, Webhooks, Automatisierungen | Ereigniskatalog: eine Liste für Benachrichtigungen, Webhooks und Automatisierungs-Auslöser |
@@ -13,6 +13,10 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 | [security-rules.md](security-rules.md) | Control Plane, nexusd, UI | Die 31 festen Sicherheitsregeln (Schichten, Modi, Ausnahmen) |
 | [audit-events.md](audit-events.md) | Control Plane, nexusd | Versioniertes Ereignisformat, Prüfsummen-Kette, Schwärzen („nie protokolliert“), Kopie außerhalb |
 | [billing.md](billing.md) | Control Plane ↔ Abrechnungs-Connector (Stripe zuerst) ↔ Zahlungsanbieter | Generischer Billing-Vertrag: Preise, Abonnement-Zustände, Mahnablauf, Webhook-Regeln, PCI SAQ-A, Selbstregistrierung ([ADR-0012](../docs/decisions/adr-0012-billing-stripe-connector.md)) |
+| [integrations.md](integrations.md) | Control Plane ↔ Fremdsysteme (Plane, Client-Portal, …) | Integrationen ([ADR-0013](../docs/decisions/adr-0013-integrations.md)): eingehende Routen (Verifikation, Deduplizierung, Zustellprotokoll), ausgehende Aktionen, Ereignis-Abonnements, Datenkarten, `externalRefs`, Portal-Anmeldung (JWT), Dienstkonten, Vorlagen, Sicherheit |
+| [metrics.md](metrics.md) | UI ↔ Control Plane ↔ Metrikspeicher | Verlaufsdaten für Diagramme: Metriken und Einheiten, Downsampling, Aufbewahrung, Quellen, Regel „keine Kundeninhalte“ |
+| [capacity.md](capacity.md) | UI ↔ Control Plane | Kapazitätszuteilung je Node: zuteilbar, zugeteilt, genutzt; Was-wäre-wenn-Vorschau, Warnungen, Überschreiten nur per Ausnahme, anonymisierte Kundensicht |
+| [support-access.md](support-access.md) | UI/CLI ↔ Control Plane | Support-Freigaben und „Als Kunde ansehen“ (Impersonation): Ablauf, Modi `view`/`act`, nie mehr Rechte als der Zielbenutzer, verbotene Aktionen, Audit, Einstellungen |
 | [software-and-bulk.md](software-and-bulk.md) | UI/CLI ↔ Control Plane | Update-Center (N12), Sammelaktionen (Plan, Eltern-/Kind-Jobs), globale Einstellungen |
 | [error-states.md](error-states.md) | Control Plane, UI | Fehlerzustände: Ursache, Beleg, nächster Schritt (`diagnosis`) |
 

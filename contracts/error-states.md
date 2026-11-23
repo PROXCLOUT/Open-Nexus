@@ -45,4 +45,17 @@ Regeln:
 | `audit.chain_broken` | Die Audit-Kette ist unterbrochen. | `seq`, Grund | Betreiber: Befund prüfen; Beweise sichern |
 | `update.failed` | Das Update ist fehlgeschlagen und wurde zurückgesetzt. | Fehlercode | später erneut; Hilfe |
 | `ai.provider_unreachable` | Der KI-Anbieter ist nicht erreichbar. | Anbieter, Code | `checkAiProvider` |
+| `integration.unreachable` | Das verbundene System antwortet nicht (Zeitüberschreitung oder Netzwerkfehler). | Host, Fehlercode, letzte erfolgreiche Antwort | `testIntegration`; Adresse prüfen → `updateIntegration` |
+| `integration.auth_failed` | Das verbundene System lehnt die Anmeldung ab (401/403). | HTTP-Status, Zeit (nie der Schlüssel) | Geheimnis erneuern → `setIntegrationSecret`; dann `testIntegration` |
+| `integration.url_forbidden` | Die Adresse zeigt auf ein nicht erlaubtes (privates/reserviertes) Ziel oder nicht auf die Allowlist. | Host, Regel | Adresse oder `egressAllowlist` ändern → `updateIntegration` |
+| `integration.route_verification_failing` | Eingehende Anfragen einer Route werden wiederholt abgewiesen (Signatur falsch oder Uhr weicht ab). | Zahl, `reason`, Zeitabweichung | Secret abgleichen → `setIntegrationSecret`; Zustellprotokoll ansehen |
+| `integration.disabled_after_failures` | Die Integration wurde nach wiederholten Fehlern automatisch ausgeschaltet. | Fehlerzahl, letzter Code | Ursache beheben, `testIntegration`, dann `setIntegrationEnabled` |
+| `integration.mapping_failed` | Aus der Nutzlast fehlt ein Pflichtfeld. | Parametername, Pfad | Zuordnung ändern → `updateIntegrationRoute`; `redeliverIntegrationDelivery` |
+| `integration.card_unavailable` | Eine Datenkarte konnte nicht geladen werden. | Aktion, Code | Karte zeigt „nicht erreichbar“; `testIntegrationAction` |
+| `service_account.token_expiring` | Ein Dienstkonto-Token läuft bald ab. | Ablaufdatum | neues Token → `createServiceAccountToken`, altes widerrufen |
+| `capacity.exceeded` | Die Zuteilung übersteigt die zuteilbare Kapazität des Servers. | Ressource, zugeteilt/zuteilbar, Überschuss (für Kunden nur Prozent) | Limit senken → `updateProject`; anderen Node prüfen → `previewCapacity`; Ausnahme beantragen → `createPolicyException` (Betreiber) |
+| `impersonation.expired` | Die Sitzung „Als Kunde ansehen“ ist abgelaufen oder beendet. | Ablaufzeit, Ende-Grund | zur Betreiberansicht zurück; bei Bedarf neu starten → `createImpersonation` |
+| `impersonation.read_only` | Die Ansicht ist schreibgeschützt. | Modus `view`, Anfrage | Modus `act` anfordern (neue Sitzung, ggf. Freigabe des Kunden) |
+| `impersonation.forbidden_action` | Diese Aktion ist in der Kundenansicht immer gesperrt (Zugangsdaten, Token, Zahlung, Löschen, Freigaben). | Aktion (`operationId`) | als Kunde selbst bzw. mit Betreiberrechten außerhalb der Kundenansicht erledigen |
+| `metrics.unavailable` | Es liegen keine Messwerte vor (Sammler oder Metrikspeicher nicht erreichbar). | letzter Messzeitpunkt | Betreiber: Metrikdienst prüfen; Anzeige zeigt Lücke, keine Nullwerte |
 | `unknown` | Unbekannter Fehler. | Fehlercode, `requestId` | `createHelpRequest` (Kontext wird beigelegt) |
