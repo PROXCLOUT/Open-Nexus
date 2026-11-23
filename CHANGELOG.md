@@ -15,6 +15,7 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 - UI (Vue 3 + TypeScript): Studio, Workbench und Operator; Glocke für Benachrichtigungen, Banner bei Sicherheitsupdates; Sprachen de, en, fr, es
 - `scripts/dev.sh` startet den gesamten Entwicklungsstack; Toolchain ohne root (Go, PHP 8.4, Composer, Node 20)
 - `docs/development.md`: Entwicklungsleitfaden
+- CLI `nexus` (Go, nur Standardbibliothek) in `components/cli`: Projekte, Websites, Deploy mit Warten auf den Job, Rollback, Logs (`-f`), Domains, Snapshots, Restore, Jobs, Benachrichtigungen, Betrieb und Updates; nur über die öffentliche API; Planen-dann-Bestätigen mit `--yes`, Tabellen oder `--json`, Sprachen de/en/fr/es, Exit-Codes 0–4
 - Verifizierter Ablauf (Integrationstest): Anmeldung, Projekt, Website, Deployment mit Snapshot vor dem Deployment, Rechteprüfung, signierter Update-Feed, Benachrichtigung, Plan, Einspielen 0.1.0 → 0.2.0, Benachrichtigung erledigt
 
 ### Entschieden

@@ -6,7 +6,7 @@ Quelle: Gesamtkonzept Kapitel 11.
 |---|---|
 | **REST-API** | Versioniert; OpenAPI ist Quelle; UI wird daraus generiert |
 | **Ereignisse** | Webhooks, CloudEvents, signiert, mit Wiederholung |
-| **CLI `nexus`** | Alles aus der API (`deploy`, `logs`, `restore`, …) |
+| **CLI `nexus`** | Alles aus der API (`deploy`, `logs`, `restore`, …) — lauffähig, siehe [components/cli](../../components/cli/README.md) |
 | **Projekt als Code** | `nexus.yaml`; Terraform/OpenTofu-Provider |
 | **MCP-Server** | Eingebaut — vierte Oberfläche |
 | **Standards** | OIDC, SCIM, ACME, S3, SFTP, IMAP/JMAP, Prometheus, OTel |
@@ -22,4 +22,4 @@ Quelle: Gesamtkonzept Kapitel 11.
 6. Eingebauter Assistent = **derselbe** Weg, kein Sonderzugang
 7. Logs/Fehler = Daten, keine Anweisungen (Prompt-Injection-Schutz)
 
-OpenAPI-Spezifikation und CLI folgen in Stufe 2; MCP in Stufe 4.
+OpenAPI-Spezifikation und CLI sind im Entwicklungsstand vorhanden (Stufe 2 baut sie aus); MCP folgt in Stufe 4.
