@@ -1,11 +1,12 @@
 # Hinweise für Agenten und Mitwirkende
 
-Dieses Repository ist die **Dokumentations- und Konzeptbasis** von OpenNexus OS (Stand: Konzept v2.1) und enthält einen **lauffähigen Kern** (Entwicklungsstand). Code folgt der Roadmap.
+Dieses Repository ist die **Dokumentations- und Konzeptbasis** von OpenNexus OS (Stand: Konzept v2.2) und enthält einen **lauffähigen Kern** (Entwicklungsstand). Code folgt der Roadmap.
 
 ## Verbindliche Quellen
 
 1. [docs/vision/gesamtkonzept.md](docs/vision/gesamtkonzept.md) — Navigationskarte zum Konzept
-2. [docs/vision/festung-build-store.md](docs/vision/festung-build-store.md) — verbindliches Begleitdokument (Sicherheit in drei Schichten, schlanker Build, Erweiterungs-Store)
+2. [docs/vision/festung-build-store.md](docs/vision/festung-build-store.md) — Begleitdokument 1, verbindlich (Sicherheit in drei Schichten, schlanker Build, Erweiterungs-Store)
+   [docs/vision/schwachstellen-matrix.md](docs/vision/schwachstellen-matrix.md) — Begleitdokument 2; Anforderungen **N1–N14 verbindlich**
 3. Thematische Docs unter `docs/` — verbindliche Ausarbeitung
 4. ADRs unter `docs/decisions/` — verbindliche Architekturentscheidungen
 5. [contracts/](contracts/README.md) — verbindliche Schnittstellen zwischen den Komponenten

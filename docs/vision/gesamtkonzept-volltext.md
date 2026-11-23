@@ -1,4 +1,4 @@
-> Kanonische Vollfassung des Konzepts v2.1 (23.11.2026).
+> Kanonische Vollfassung des Konzepts v2.2 (23.11.2026). Änderungen gegenüber v2.1 wurden gezielt eingespielt (Kopftabelle, 8.3, 10.3, 12); der übrige Text ist unverändert aus v2.1.
 > Navigierbare Aufteilung: [Dokumentationsindex](../README.md) · Kurzfassung: [gesamtkonzept.md](gesamtkonzept.md)
 
 # OpenNexus OS — Gesamtkonzept
@@ -8,7 +8,9 @@
 | | |
 |---|---|
 | Status | Vision + Architekturkonzept (führt „Project Blueprint" und „OpenNexus Product Concept v1.0" zusammen) |
-| Version | 2.1 (neu: eingebaute lokale KI in 7.11, Cache und Bot-Schutz als Standard in 7.12) |
+| Version | 2.2 (2.1: eingebaute lokale KI in 7.11, Cache und Bot-Schutz in 7.12 · 2.2: Abonnement-Ebene, Verweis auf Begleitdokument) |
+| Begleitdokument 1 | [„Festung, schlanker Build und Erweiterungs-Store"](festung-build-store.md) – verbindlich für Sicherheit (Kapitel 12), Image-Bau (Kapitel 5) und Connectoren/Erweiterungen (Kapitel 10) |
+| Begleitdokument 2 | [„Schwachstellen-Matrix Plesk und Coolify"](schwachstellen-matrix.md) – ordnet 36 bekannte Schwächen den Antworten in diesem Konzept zu; die Anforderungen N1–N14 daraus sind verbindlich (Stand v2.3) |
 | Datum | 23. November 2026 |
 | Arbeitsname | OpenNexus OS (Distribution) / OpenNexus (Plattform) |
 | Vorbilder | Plesk (Hosting-Breite), Coolify (Developer-Workflow), Proxmox VE (Distribution als Produkt) |
@@ -410,18 +412,21 @@ Grenzen, ehrlich:
 
 ```text
 Organisation
-└── Projekt                      ← Besitz-, Sicherheits-, Abrechnungsgrenze = Zelle(n)
-    ├── Umgebung (Produktion / Staging / Vorschau)
-    │   ├── Websites & Apps
-    │   ├── Domains & Routen
-    │   ├── Datenbanken
-    │   ├── Postfächer
-    │   ├── Speicher
-    │   ├── Geplante Aufgaben
-    │   └── Sicherungen
-    ├── Team & Rechte
-    └── Verknüpfungen (Dateien, Aufgaben, Verträge, Rechnungen)
+└── Abonnement                   ← Plan, Kontingente, Sicherheitsstufe, Limits
+    └── Projekt                  ← Besitz- und harte Sicherheitsgrenze = Zelle(n)
+        ├── Umgebung (Produktion / Staging / Vorschau)
+        │   ├── Websites & Apps
+        │   ├── Domains & Routen
+        │   ├── Datenbanken
+        │   ├── Postfächer
+        │   ├── Speicher
+        │   ├── Geplante Aufgaben
+        │   └── Sicherungen
+        ├── Team & Rechte
+        └── Verknüpfungen (Dateien, Aufgaben, Verträge, Rechnungen)
 ```
+
+Das Abonnement entspricht dem gleichnamigen Plesk-Objekt und wird beim Import eins zu eins übernommen. Server, Abonnement und Projekt sind zugleich die drei Sicherheitsschichten; Einzelheiten im Begleitdokument.
 
 Rollen sind Bündel aus Fähigkeiten (lesen, Secrets lesen, deployen, schreiben, löschen, verwalten), vergeben auf Organisation, Projekt, Umgebung oder einzelne Ressource. Mitgelieferte Rollen: Inhaber, Admin, Entwickler, Redakteur, Buchhaltung, Nur-Lesen, Support (zeitlich begrenzt, protokolliert).
 
@@ -506,6 +511,8 @@ Zwei Betriebsarten, pro Installation wählbar:
 
 ### 10.3 Connector-Vertrag
 
+Connectoren sind eine Klasse von Erweiterungen und kommen aus dem zentralen Erweiterungs-Store (Begleitdokument, Kapitel 5): signiert, einmal pro Node abgelegt, mit erklärten Rechten und Netzzielen.
+
 Ein Connector ist ein eigener Prozess in eigener Zelle, der einen festen Vertrag erfüllt:
 - **Liefert:** Karten und Listen für die Kundensicht (z. B. „Verträge", „Offene Rechnungen"), Deep-Links, Zustände.
 - **Empfängt:** Plattform-Ereignisse (`project.created`, `deployment.finished`, `quota.exceeded`).
@@ -564,6 +571,8 @@ Sicherheitsmodell:
 | **KI** | Daten nur nach Freigabe, Gelerntes pro Projekt getrennt und verschlüsselt, Training ohne Netz, signierte Modelle, Assistent ohne Secret-Zugriff (7.11) |
 | **Mail** | Eigene Zelle und IP, Versandlimits, Missbrauchserkennung, automatische Sperre |
 | **Nachvollziehbarkeit** | Unveränderliches Audit-Log, exportierbar |
+
+Diese Tabelle ist die Kurzfassung. Verbindlich sind die drei Schichten (Server, Abonnement, Projekt), das Ereignisformat, Quarantäne, Ausgangssperre und Prüfpunkte im Begleitdokument.
 
 Verantwortungsgrenze klar benennen: Die Plattform sichert System und Isolation. Ein veraltetes WordPress-Plugin bleibt unsicher; aber die Plattform erkennt es (Scan), meldet es verständlich, und der Schaden bleibt in der Zelle.
 
