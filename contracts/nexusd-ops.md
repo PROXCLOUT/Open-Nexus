@@ -122,6 +122,20 @@ Snapshot {id, cell, label, createdAt, sizeBytes}
 
 Zeitangaben: RFC 3339, UTC.
 
+## Klarstellungen (aus der Umsetzung, verbindlich)
+
+| Thema | Regel |
+|---|---|
+| `nexusd join` | Flag `--panel <Basis-URL ohne /api/v1>` (Alias `--control-plane`); `http://` nur mit `--insecure-dev`, sonst Abbruch vor jeder Anfrage |
+| Nicht beigetretener Worker | Hat noch keine vertrauten Schlüssel → beantwortet alles mit `401`. Nach dem Join antwortet ein Worker vor Abschluss der Einrichtung auf alles außer `node.info` mit `node.not_joined` (409) |
+| WireGuard | nexusd schreibt nur `wireguard.json`; das Basis-Image wendet es an (keine Hilfsprogramme in nexusd) |
+| Exporte | Nur über WireGuard erreichbar – erzwungen durch die Listen-Adresse, nicht durch nexusd selbst |
+| `cell.import.from.address` | `host:port` oder `http(s)://host:port`, ohne Pfad |
+| `route.set` für unbekannten Service | `service.not_found` (404) – erst deployen, dann routen |
+| Datenbanken | `database.create` auf einen belegten Service-Namen → `database.exists`; `workload.delete`/`deploy` auf eine Datenbank → `args.invalid` (dafür `database.delete`) |
+| Service-Namen | gleiche Regel wie Zellnamen (2–41 Zeichen) |
+| Health beim Start | `state: starting` meldet `health: unknown` |
+
 ## Backends
 
 | Backend | Zweck | Status |
