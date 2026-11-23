@@ -11,7 +11,6 @@ use App\Api\Page;
 use App\Api\Plan;
 use App\Api\ProblemException;
 use App\Audit\Audit;
-use App\Entity\AuditEntry;
 use App\Entity\User;
 use App\Job\JobQueue;
 use Doctrine\ORM\EntityManagerInterface;
@@ -29,33 +28,6 @@ final class SystemController extends ApiController
         private readonly Audit $audit,
         private readonly EntityManagerInterface $em,
     ) {
-    }
-
-    #[Op('GET', '/system/audit', 'listAudit', 'system.read')]
-    public function audit(Request $request): JsonResponse
-    {
-        $qb = $this->em->createQueryBuilder()->select('a')->from(AuditEntry::class, 'a');
-        foreach (['actor' => 'a.actor', 'customerId' => 'a.customerId', 'subscriptionId' => 'a.subscriptionId'] as $filter => $field) {
-            if (is_string($value = $request->query->get($filter))) {
-                $qb->andWhere("{$field} = :{$filter}")->setParameter($filter, $value);
-            }
-        }
-        if (is_string($action = $request->query->get('action'))) {
-            str_ends_with($action, '*')
-                ? $qb->andWhere('a.action LIKE :action')->setParameter('action', addcslashes(substr($action, 0, -1), '%_\\').'%')
-                : $qb->andWhere('a.action = :action')->setParameter('action', $action);
-        }
-        foreach (['from' => '>=', 'to' => '<='] as $bound => $operator) {
-            if (is_string($value = $request->query->get($bound))) {
-                try {
-                    $qb->andWhere("a.at {$operator} :{$bound}")->setParameter($bound, new \DateTimeImmutable($value));
-                } catch (\Exception) {
-                    throw ProblemException::invalid($bound, 'RFC 3339 time');
-                }
-            }
-        }
-
-        return $this->json(Page::from($request)->query($qb, 'a', ['a.actor', 'a.action', 'a.target'], ['at' => 'a.at'], '-at', static fn (AuditEntry $e) => $e->toArray()));
     }
 
     #[Op('GET', '/system/updates', 'getUpdateStatus', 'system.read')]

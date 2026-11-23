@@ -159,6 +159,12 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->grants;
     }
 
+    /** The request authenticates with a personal API token (restricted) or as an impersonated session: replaces the grants for this request; null = the roles of the memberships */
+    public function overrideGrants(?Grants $grants): void
+    {
+        $this->grants = $grants;
+    }
+
     public function isOperator(): bool
     {
         return $this->grants()->operator;

@@ -41,4 +41,23 @@ final class NexusdClient implements NexusdClientInterface
 
         return $data['result'] ?? [];
     }
+
+    public function events(int $after, int $limit = 500): array
+    {
+        $uri = '/v1/events?after='.max(0, $after).'&limit='.max(1, min(1000, $limit));
+        $timestamp = (string) time();
+        $actor = 'system:ingest';
+        try {
+            $response = $this->http->request('GET', $uri, ['headers' => ['X-Nexus-Timestamp' => $timestamp, 'X-Nexus-Actor' => $actor, 'X-Nexus-Signature' => $this->signer->sign($timestamp."\n".$actor."\n".$uri)]]);
+            $status = $response->getStatusCode(false);
+            $data = json_decode($response->getContent(false), true, flags: JSON_THROW_ON_ERROR);
+        } catch (\Throwable) {
+            throw new NexusdException('nexusd.unavailable');
+        }
+        if (($data['ok'] ?? false) !== true) {
+            throw new NexusdException($data['error']['code'] ?? 'nexusd.unavailable', $status, $data['error']['message'] ?? '');
+        }
+
+        return ['events' => $data['events'] ?? [], 'lastSeq' => (int) ($data['lastSeq'] ?? 0), 'headHash' => (string) ($data['headHash'] ?? '')];
+    }
 }

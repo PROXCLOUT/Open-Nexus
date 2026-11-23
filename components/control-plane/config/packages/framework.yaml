@@ -9,6 +9,11 @@ framework:
             policy: sliding_window
             limit: 5
             interval: '1 minute'
+        # WebAuthn options (public): creating a challenge is cheap but must not be a free flood
+        challenge:
+            policy: sliding_window
+            limit: 30
+            interval: '1 minute'
         # POST /nodes/register (public, one-time token) per client IP
         register:
             policy: sliding_window

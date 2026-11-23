@@ -17,4 +17,13 @@ interface NexusdClientInterface
      * @throws NexusdException
      */
     public function call(string $op, array $args = [], ?string $requestId = null, ?array $approval = null): array;
+
+    /**
+     * The event stream of the node's own audit chain (`GET /v1/events?after=<seq>`, actor `system:ingest`).
+     *
+     * @return array{events: list<array<string, mixed>>, lastSeq: int, headHash: string}
+     *
+     * @throws NexusdException
+     */
+    public function events(int $after, int $limit = 500): array;
 }

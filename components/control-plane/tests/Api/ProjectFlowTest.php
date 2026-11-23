@@ -138,7 +138,7 @@ final class ProjectFlowTest extends ApiTestCase
         $this->api('POST', "/environments/{$this->production->getId()}/services", $this->owner, ['name' => 'x', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
         $this->assertProblem(409, 'environment.not_ready');
 
-        $this->api('POST', $path.'/purge', $this->owner, ['confirm' => true] + $this->approval());
+        $this->api('POST', $path.'/purge', $this->owner, ['confirm' => true]);
         $this->assertProblem(409, 'project.grace_period_active');
 
         $restored = $this->api('POST', $path.'/undelete', $this->owner);
@@ -169,7 +169,7 @@ final class ProjectFlowTest extends ApiTestCase
         $this->assertProblem(403, 'approval.invalid');
         self::assertArrayHasKey($this->production->cellId(), $this->nexusd->cells);
 
-        $job = $this->api('POST', $path.'/purge', $this->owner, ['confirm' => true] + $this->approval());
+        $job = $this->api('POST', $path.'/purge', $this->owner, ['confirm' => true] + $this->approval($this->owner, 'cell.purge', ['type' => 'project', 'id' => $this->project->getId()]));
         self::assertSame(202, $this->statusCode());
         self::assertSame('succeeded', $job['status']);
         $purge = array_search('cell.purge', $this->nexusd->log, true);
@@ -278,7 +278,7 @@ final class ProjectFlowTest extends ApiTestCase
         self::assertSame('pending_deletion', $this->nexusd->cells[$staging['cellId']]['state']);
         self::assertSame('active', $this->api('GET', '/projects/'.$this->project->getId(), $this->owner)['status']);
 
-        $this->api('POST', "/environments/{$staging['id']}/purge", $this->owner, ['confirm' => true] + $this->approval());
+        $this->api('POST', "/environments/{$staging['id']}/purge", $this->owner, ['confirm' => true]);
         $this->assertProblem(409, 'environment.grace_period_active');
         $this->api('POST', "/environments/{$staging['id']}/undelete", $this->owner);
         self::assertSame('active', $this->api('GET', '/environments/'.$staging['id'], $this->owner)['status']);
@@ -286,7 +286,7 @@ final class ProjectFlowTest extends ApiTestCase
         $this->api('DELETE', '/environments/'.$staging['id'], $this->owner, ['confirm' => true]);
         $this->em->getConnection()->executeStatement('UPDATE environments SET purge_after = ? WHERE id = ?', [(new \DateTimeImmutable('-1 hour'))->format('Y-m-d H:i:s'), $staging['id']]);
         $this->nexusd->cells[$staging['cellId']]['purgeAfter'] = '2020-01-01T00:00:00Z';
-        $this->api('POST', "/environments/{$staging['id']}/purge", $this->owner, ['confirm' => true] + $this->approval());
+        $this->api('POST', "/environments/{$staging['id']}/purge", $this->owner, ['confirm' => true] + $this->approval($this->owner, 'cell.purge', ['type' => 'environment', 'id' => $staging['id']]));
         self::assertSame(202, $this->statusCode());
         self::assertArrayNotHasKey($staging['cellId'], $this->nexusd->cells);
         $this->api('GET', '/environments/'.$staging['id'], $this->owner);

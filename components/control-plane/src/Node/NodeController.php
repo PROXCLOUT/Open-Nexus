@@ -6,6 +6,7 @@ namespace App\Node;
 
 use App\Api\ApiController;
 use App\Api\Body;
+use App\Auth\Approvals;
 use App\Api\Op;
 use App\Api\Page;
 use App\Api\Plan;
@@ -34,6 +35,7 @@ final class NodeController extends ApiController
         private readonly NodeRegistration $registration,
         private readonly CellScanner $cells,
         private readonly JobQueue $jobs,
+        private readonly Approvals $approvals,
         #[Target('register')]
         private readonly RateLimiterFactoryInterface $registerLimiter,
         #[Autowire('%env(DEFAULT_URI)%')]
@@ -149,7 +151,7 @@ final class NodeController extends ApiController
         return $this->planOrJob(
             $request,
             new Plan('node.remove', [['plan.remove_node', ['name' => $node->getName()]], 'plan.second_signature'], true),
-            fn () => $this->jobs->enqueue('node.remove', $user, $node->getName(), ['nodeId' => $node->getId(), 'approval' => Body::from($request)->approval()], null, ['type' => 'node', 'id' => $node->getId()]),
+            fn () => $this->jobs->enqueue('node.remove', $user, $node->getName(), ['nodeId' => $node->getId(), 'approval' => $this->approvals->envelope(Body::from($request), $user, 'node.decommission', 'node')], null, ['type' => 'node', 'id' => $node->getId()]),
         );
     }
 

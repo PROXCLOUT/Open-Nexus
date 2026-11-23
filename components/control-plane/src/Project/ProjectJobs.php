@@ -48,7 +48,7 @@ final readonly class ProjectJobs implements JobAction
         match ($job->getType()) {
             'project.create' => $this->create($project, $job),
             'project.delete' => $this->lifecycle->markProject($project, $job),
-            'project.purge' => $this->purge($project, $payload['approval'] ?? null, $job),
+            'project.purge' => $this->purge($project, $payload['approvals'] ?? [], $job),
             'project.move' => $this->move($project, $this->node($payload['fromNodeId']), $this->node($payload['nodeId']), $job),
             default => $this->lifecycle->applyLimits($project, $job),
         };
@@ -89,10 +89,10 @@ final readonly class ProjectJobs implements JobAction
     }
 
     /** `cell.purge` per cell with the second signature, then the rows go; a deleted subscription goes with its last project. */
-    private function purge(Project $project, ?array $approval, Job $job): void
+    private function purge(Project $project, array $approvals, Job $job): void
     {
         foreach ($this->lifecycle->environments($project, ['pending_deletion']) as $environment) {
-            $this->lifecycle->purgeEnvironment($environment, $approval, $job);
+            $this->lifecycle->purgeEnvironment($environment, $approvals[$environment->cellId()] ?? null, $job);
         }
         $subscription = $project->getSubscription();
         $name = $project->getName();

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Update;
 
 use App\Audit\Audit;
-use App\Entity\AuditEntry;
+use App\Entity\AuditEvent;
 use App\Entity\Job;
 use App\Job\JobQueue;
 use App\Event\Events;
@@ -70,10 +70,10 @@ final class MaintenanceTest extends ApiTestCase
         self::assertSame('system', $jobs[0]->getActor());
         self::assertSame('succeeded', $jobs[0]->toArray()['status']);
 
-        $audit = $this->em->getRepository(AuditEntry::class)->findBy(['action' => 'system.update.auto']);
+        $audit = $this->em->getRepository(AuditEvent::class)->findBy(["action" => "system.update.auto"]);
         self::assertCount(1, $audit);
-        self::assertSame('system', $audit[0]->toArray()['actor']);
-        self::assertSame('plan.apply_update', $audit[0]->toArray()['params']['plan']['steps'][0]['key']);
+        self::assertSame("system", $audit[0]->toArray()["actor"]["type"]);
+        self::assertSame('plan.apply_update', $audit[0]->toArray()["metadata"]["plan"]["steps"][0]["key"]);
 
         $keys = array_column($this->items('/notifications', $operator), 'key');
         self::assertContains('update.auto_scheduled', $keys);

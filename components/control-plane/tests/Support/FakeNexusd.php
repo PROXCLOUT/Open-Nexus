@@ -40,6 +40,11 @@ final class FakeNexusd implements NexusdClientInterface
     public array $failures = [];
     /** id of the last restored snapshot */
     public ?string $restored = null;
+    /** @var list<array<string, mixed>> the node's own audit chain (`events()`) */
+    public array $eventLog = [];
+    /** What `node.baseline` reports; `node.release` refuses while it fails */
+    public bool $baselineOk = true;
+    public bool $isolated = false;
     /** Result of the next `workload.deploy` calls, merged over the default (e.g. outcome rolled_back, verified false, restarts 3); queue, one per call */
     public array $deploy = [];
     /** Result of `build.run` (merged over the default) */
@@ -75,7 +80,7 @@ final class FakeNexusd implements NexusdClientInterface
             throw new NexusdException('node.not_joined', 409);
         }
 
-        return match ($op) {
+        $result = match ($op) {
             'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 2, 'memoryTotalMB' => 1024, 'memoryUsedMB' => 100, 'backend' => 'fake'],
             'node.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'wireguardPublicKey' => '', 'mode' => 'standalone', 'joined' => $this->joined, 'cpuCount' => 2, 'memoryTotalMB' => 1024, 'uptimeSeconds' => 1],
             'host.health' => ['ok' => true, 'checks' => [['name' => 'fake', 'ok' => true, 'detail' => '']]],
@@ -109,8 +114,95 @@ final class FakeNexusd implements NexusdClientInterface
             'metrics.sample' => ['time' => '2026-01-01T00:00:00Z', 'node' => ['cpuPercent' => 1.0, 'memoryUsedBytes' => 1, 'memoryTotalBytes' => 2, 'diskUsedBytes' => 1, 'diskTotalBytes' => 2, 'netInBytes' => 0, 'netOutBytes' => 0], 'cells' => []],
             'node.decommission' => [], // trust keys and WireGuard configuration go, the data stays until the hand-over
             'system.update.apply' => ['previous' => $this->version, 'staged' => $args['version'], 'rebootRequired' => true],
+            'cell.quarantine' => $this->quarantine($args),
+            'cell.release' => $this->releaseCell($args),
+            'cell.compare' => ['added' => 1, 'removed' => 0, 'modified' => 2, 'truncated' => false, 'paths' => [['path' => '/app/index.php', 'change' => 'modified']]],
+            'node.isolate' => $this->isolateNode($args),
+            'node.release' => $this->releaseNode(),
+            'node.baseline' => $this->baseline(),
             default => [], // stub: operations nobody tests yet (hosting stack) answer an empty result
         };
+        $this->emit($op, $args, $requestId, $approval);
+
+        return $result;
+    }
+
+    /** The node's own event stream (`GET /v1/events`): every successful call is one chained event, in the format of nexusd's log */
+    public function events(int $after, int $limit = 500): array
+    {
+        $events = array_values(array_filter($this->eventLog, static fn (array $e) => $e['seq'] > $after));
+
+        return ['events' => array_slice($events, 0, $limit), 'lastSeq' => count($this->eventLog), 'headHash' => $this->eventLog === [] ? '' : $this->eventLog[count($this->eventLog) - 1]['hash']];
+    }
+
+    /** @param array<string, mixed> $args */
+    private function emit(string $op, array $args, ?string $requestId, ?array $approval): void
+    {
+        $prev = $this->eventLog === [] ? 'sha256:'.str_repeat('0', 64) : $this->eventLog[count($this->eventLog) - 1]['hash'];
+        $event = [
+            'schema_version' => 1, 'event_id' => 'nev_'.count($this->eventLog), 'seq' => count($this->eventLog) + 1, 'prev_hash' => $prev, 'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
+            'layer' => 'server', 'severity' => 'info', 'category' => 'system', 'action' => 'nexusd.'.$op, 'result' => 'success', 'actor' => ['type' => 'system', 'id' => 'control-plane'],
+            'node_id' => 'fake', 'request_id' => $requestId ?? '', 'metadata' => (object) array_filter(['cell' => $args['name'] ?? $args['cell'] ?? null, 'approver' => $approval['credentialId'] ?? null]),
+        ];
+        $event['hash'] = \App\Audit\Canonical::hash($prev, \App\Audit\Canonical::json($event));
+        $this->eventLog[] = $event;
+    }
+
+    /** @param array<string, mixed> $args */
+    private function quarantine(array $args): array
+    {
+        $this->live($args['name']);
+        $this->cells[$args['name']]['state'] = 'quarantined';
+        $snapshot = 'ev-'.(++$this->counter);
+        $this->snapshots[$args['name']][] = ['id' => $snapshot, 'label' => 'evidence', 'createdAt' => '2026-01-01T00:00:00Z'];
+
+        return ['snapshotId' => $snapshot, 'memoryDumpRef' => $args['evidence']['memory'] ? 'mem-'.$this->counter : null, 'quarantinedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+    }
+
+    /** @param array<string, mixed> $args */
+    private function releaseCell(array $args): array
+    {
+        isset($this->cells[$args['name']]) || throw new NexusdException('cell.not_found', 404);
+        if (isset($args['replacement'])) {
+            isset($this->cells[$args['replacement']]) || throw new NexusdException('cell.not_found', 404);
+            $this->cells[$args['replacement']]['state'] = 'running';
+
+            return ['cell' => $this->cells[$args['replacement']], 'retired' => $args['name']];
+        }
+        $this->cells[$args['name']]['state'] = 'running';
+
+        return ['cell' => $this->cells[$args['name']], 'retired' => null];
+    }
+
+    /** @param array<string, mixed> $args */
+    private function isolateNode(array $args): array
+    {
+        $this->isolated = true;
+        $cells = [];
+        foreach ($this->cells as $name => $cell) {
+            $this->cells[$name]['state'] = 'quarantined';
+            $cells[] = ['name' => $name, 'snapshotId' => 'ev-'.(++$this->counter), 'memoryDumpRef' => $args['evidence']['memory'] ? 'mem-'.$this->counter : null];
+        }
+
+        return ['cells' => $cells, 'isolatedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+    }
+
+    private function releaseNode(): array
+    {
+        $this->baselineOk || throw new NexusdException('node.baseline_failed', 409);
+        $this->isolated = false;
+
+        return ['releasedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+    }
+
+    private function baseline(): array
+    {
+        $checks = [];
+        foreach (['ports.expected', 'image.verified', 'ssh.absent', 'egress.default_deny', 'management.isolated', 'time.synced', 'keys.pinned', 'host.no_hosting_software', 'ports.platform_only'] as $id) {
+            $checks[] = ['id' => $id, 'ok' => $this->baselineOk || $id !== 'ports.expected', 'detail' => ''];
+        }
+
+        return ['ok' => $this->baselineOk, 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z'), 'checks' => $checks];
     }
 
     /** Number of calls of an op */

@@ -22,6 +22,10 @@ class Subscription implements Scoped
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $suspendedBy = null;
 
+    /** @var array<string, mixed>|null see App\Security\SecuritySettings; null = the defaults of the tier */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $securitySettings = null;
+
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
@@ -139,6 +143,18 @@ class Subscription implements Scoped
     public function setLimitOverrides(array $overrides): void
     {
         $this->limitOverrides = $overrides;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getSecuritySettings(): ?array
+    {
+        return $this->securitySettings;
+    }
+
+    /** @param array<string, mixed> $settings */
+    public function setSecuritySettings(array $settings): void
+    {
+        $this->securitySettings = $settings;
     }
 
     /** Plan limits overlaid with the overrides @return array<string, int|float> */
