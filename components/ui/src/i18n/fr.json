@@ -706,8 +706,6 @@
   "job.status.queued": "En attente de démarrage …",
   "job.status.running": "En cours d'exécution …",
   "job.status.succeeded": "Terminé.",
-  "job.type.ai.model.pull": "Télécharger un modèle IA",
-  "job.type.ai.model.purge": "Supprimer un modèle IA",
   "job.type.automation.run": "Exécution d’automatisation",
   "job.type.backup.create": "Créer une sauvegarde",
   "job.type.backup.delete": "Supprimer la sauvegarde",

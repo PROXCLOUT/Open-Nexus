@@ -706,8 +706,6 @@
   "job.status.queued": "Waiting to start …",
   "job.status.running": "Running …",
   "job.status.succeeded": "Done.",
-  "job.type.ai.model.pull": "Pull AI model",
-  "job.type.ai.model.purge": "Delete AI model",
   "job.type.automation.run": "Automation run",
   "job.type.backup.create": "Create backup",
   "job.type.backup.delete": "Delete backup",

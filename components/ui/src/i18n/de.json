@@ -706,8 +706,6 @@
   "job.status.queued": "Wartet auf Start …",
   "job.status.running": "Wird ausgeführt …",
   "job.status.succeeded": "Fertig.",
-  "job.type.ai.model.pull": "KI-Modell laden",
-  "job.type.ai.model.purge": "KI-Modell löschen",
   "job.type.automation.run": "Automatisierung",
   "job.type.backup.create": "Sicherung anlegen",
   "job.type.backup.delete": "Sicherung löschen",
