@@ -76,7 +76,6 @@ final class HostingNotAvailableController
     #[Op('DELETE', '/mail/domains/{mailDomainId}/aliases/{aliasId}', 'deleteMailAlias', 'mail.manage')]
     #[Op('GET', '/mail/deliverability', 'listMailDeliverability', 'mail.read')]
     #[Op('POST', '/mail/domains/{mailDomainId}/deliverability/check', 'checkMailDeliverability', 'mail.manage')]
-    #[Op('GET', '/runtimes', 'listRuntimes', 'authenticated')]
     #[Op('GET', '/environments/{environmentId}/ssh', 'getEnvironmentSsh', 'ssh.read')]
     #[Op('GET', '/environments/{environmentId}/ssh-users', 'listSshUsers', 'ssh.read')]
     #[Op('POST', '/environments/{environmentId}/ssh-users', 'createSshUser', 'ssh.manage')]

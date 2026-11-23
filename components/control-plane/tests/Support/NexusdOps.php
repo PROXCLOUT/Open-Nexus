@@ -52,6 +52,8 @@ final class NexusdOps
                 'port' => 'int|null', 'env' => 'map',
                 'healthCheck' => ['path' => 'str', 'expectedStatus' => 'int', 'timeoutSeconds' => 'int', 'observeSeconds' => 'int', '|null' => true],
                 'exclusiveVolume' => 'bool', 'policyExceptions' => 'list',
+                // additive extension of the runtimes (nexusd-ops.md, "Laufzeiten und Pakete"): only for php websites and node apps
+                'node?' => 'any|null', 'php?' => 'any|null',
             ],
             'workload.logs' => $service + ['lines' => 'int', 'since?' => 'str'],
             'workload.start' => $service, 'workload.stop' => $service, 'workload.status' => $service,

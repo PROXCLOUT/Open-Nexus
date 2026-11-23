@@ -277,6 +277,7 @@ class Service implements InProject
             'diagnosis' => $this->status === 'error' ? $this->diagnosis : null,
             'url' => $url,
             'health' => $this->healthArray(),
+            'runtime' => \App\Hosting\Runtime\RuntimeCatalog::info($this->kind, $spec),
             'currentDeploymentId' => $this->currentDeploymentId,
             'pendingRedeploy' => $this->pendingRedeploy,
             $this->kind => $spec,
