@@ -64,6 +64,7 @@ final class FakeHosting
             $op === 'terminal.open' => $this->terminal($args),
             str_starts_with($op, 'ingress.') || $op === 'node.ports.set' => $this->ingress($op, $args),
             str_starts_with($op, 'package.') => $this->packages($op, $args),
+            str_starts_with($op, 'mail.') => $this->mail($op, $args),
             str_starts_with($op, 'ssh.') => $this->ssh($op, $args),
             default => [], // other areas: empty result until they are implemented
         };
@@ -329,6 +330,61 @@ final class FakeHosting
                 return ['packages' => $this->packages[$key] ?? []];
         }
     }
+
+    /** @return array<string, mixed> */
+    private function mail(string $op, array $args): array
+    {
+        $domain = $args['domain'] ?? null;
+        switch ($op) {
+            case 'mail.domain.set':
+                $existing = $this->mailDomains[$domain] ?? null;
+                $selector = $args['dkim']['selector'];
+                $this->mailDomains[$domain] = ['args' => $args, 'selector' => $selector, 'rotated' => $existing['rotated'] ?? []];
+
+                return ['domain' => $domain, 'dkim' => ['selector' => $selector, 'publicKey' => 'PUBKEY-'.$selector, 'dnsName' => $selector.'._domainkey.'.$domain, 'dnsValue' => 'v=DKIM1; k=rsa; p=PUBKEY-'.$selector]];
+            case 'mail.domain.delete':
+                isset($this->mailDomains[$domain]) || throw new NexusdException('mail.domain_not_found', 404);
+                $this->mailDomains[$domain]['deleted'] = true;
+
+                return ['state' => 'pending_deletion', 'purgeAfter' => gmdate('Y-m-d\TH:i:s\Z', time() + 86400 * 30)];
+            case 'mail.mailbox.set':
+                $this->mailboxes[$domain.'/'.$args['localPart']] = $args;
+
+                return ['address' => $args['localPart'].'@'.$domain, 'usedMB' => 0, 'state' => 'active'];
+            case 'mail.mailbox.delete':
+                unset($this->mailboxes[$domain.'/'.$args['localPart']]);
+
+                return ['state' => 'pending_deletion', 'purgeAfter' => gmdate('Y-m-d\TH:i:s\Z', time() + 86400 * 30)];
+            case 'mail.purge':
+                return ['purged' => true];
+            case 'mail.alias.set':
+                $this->aliases[$domain.'/'.$args['source']] = $args;
+
+                return ['address' => $args['source'].'@'.$domain];
+            case 'mail.alias.delete':
+                unset($this->aliases[$domain.'/'.$args['source']]);
+
+                return [];
+            case 'mail.dkim.rotate':
+                $this->mailDomains[$domain]['rotated'][] = $args['selector'];
+
+                return ['selector' => $args['selector'], 'publicKey' => 'PUBKEY-'.$args['selector'], 'dnsName' => $args['selector'].'._domainkey.'.$domain, 'dnsValue' => 'v=DKIM1; k=rsa; p=PUBKEY-'.$args['selector']];
+            case 'mail.queue.status':
+                return $this->queue + ['active' => 2, 'deferred' => 1, 'oldestAgeSeconds' => 30, 'topDeferReasons' => [['reason' => 'greylisted', 'count' => 1]], 'replication' => $this->mailReplication];
+            case 'mail.selftest':
+                return ['checks' => array_map(fn (string $id, bool $ok) => ['id' => $id, 'ok' => $ok, 'detail' => null], array_keys($this->selftest), array_values($this->selftest))];
+            case 'mail.replication.set':
+                $this->mailReplication = ['role' => $args['role'], 'status' => $args['role'] === 'none' ? 'off' : 'syncing'];
+                $this->replicationCalls[] = $args;
+
+                return ['role' => $args['role'], 'status' => $this->mailReplication['status']];
+            default: // mail.cert.sync
+                return ['notAfter' => '2027-01-01T00:00:00Z'];
+        }
+    }
+
+    /** @var list<array<string, mixed>> */
+    public array $replicationCalls = [];
 
     public function next(string $prefix): string
     {

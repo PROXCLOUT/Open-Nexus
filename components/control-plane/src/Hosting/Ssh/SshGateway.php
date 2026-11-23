@@ -7,6 +7,7 @@ namespace App\Hosting\Ssh;
 use App\Entity\Environment;
 use App\Entity\Node;
 use App\Hosting\Platform;
+use App\Hosting\PortForwards;
 use App\System\Settings;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -15,7 +16,7 @@ final readonly class SshGateway
 {
     public const DEFAULTS = ['enabled' => true, 'port' => 2222, 'allowedKeyTypes' => ['ed25519', 'ecdsa', 'rsa'], 'rsaMinBits' => 3072, 'ftps' => ['enabled' => false]];
 
-    public function __construct(private Platform $platform, private Settings $settings, #[Autowire('%env(NEXUS_BASE_DOMAIN)%')] private string $baseDomain)
+    public function __construct(private Platform $platform, private Settings $settings, private PortForwards $ports, #[Autowire('%env(NEXUS_BASE_DOMAIN)%')] private string $baseDomain)
     {
     }
 
@@ -48,6 +49,7 @@ final readonly class SshGateway
         $result = $this->platform->call($node, 'ssh.gateway.set', ['enabled' => $s['enabled'], 'port' => $s['port'], 'allowedKeyTypes' => $s['allowedKeyTypes'], 'rsaMinBits' => $s['rsaMinBits'], 'ftps' => $s['ftps']], $requestId === null ? null : $requestId.':gateway');
         $this->settings->setJson('ssh.hostKeys', array_values($result['hostKeyFingerprints'] ?? []));
         $this->settings->setJson('ssh.applied', [...$applied, $node->getId()]);
+        $this->ports->apply($node, null, $requestId === null ? null : $requestId.':ports');
     }
 
     /** `<user>@<slug>`: the slug names the environment at the gateway (only a login name, never an address) */

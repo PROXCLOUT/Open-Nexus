@@ -18,6 +18,7 @@ use App\Hosting\Dns\Lookup;
 use App\Hosting\HostingDiagnosis;
 use App\Hosting\HostingErrors;
 use App\Hosting\Platform;
+use App\Hosting\PortForwards;
 use App\Nexusd\NexusdException;
 use App\Security\Secrets;
 use Doctrine\ORM\EntityManagerInterface;
@@ -41,6 +42,7 @@ final class IngressController extends ApiController
         private readonly Events $events,
         private readonly Lookup $lookup,
         private readonly Audit $audit,
+        private readonly PortForwards $ports,
     ) {
     }
 
@@ -132,8 +134,7 @@ final class IngressController extends ApiController
             $args = ['enabled' => $tunnel, 'originUrl' => 'http://127.0.0.1:'.self::ORIGIN_PORT];
             $tunnel && isset($new['tunnelToken']) && $args['tunnelToken'] = $this->secrets->decrypt($new['tunnelToken']);
             $this->platform->call(null, 'ingress.tunnel.set', $args);
-            $forwards = $tunnel ? [] : [['role' => 'edge', 'proto' => 'tcp', 'hostPort' => 80, 'cellPort' => 80], ['role' => 'edge', 'proto' => 'tcp', 'hostPort' => 443, 'cellPort' => 443], ['role' => 'edge', 'proto' => 'udp', 'hostPort' => 443, 'cellPort' => 443]];
-            $this->platform->call(null, 'node.ports.set', ['forwards' => $forwards]);
+            $this->ports->apply($this->platform->node(), $new['mode']);
         });
     }
 

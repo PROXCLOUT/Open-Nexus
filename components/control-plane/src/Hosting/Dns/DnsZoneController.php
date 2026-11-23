@@ -214,17 +214,12 @@ final class DnsZoneController extends ApiController
         return $this->em->getRepository(DnsProvider::class)->findOneBy(['isDefault' => true]) ?? $this->em->getRepository(DnsProvider::class)->findOneBy([]) ?? throw new ProblemException(422, 'dns.provider_missing');
     }
 
-    /** @return int mail domains in `active` use of this zone (checked when the mail module is there) */
+    /** @return int mail domains of the subscription on this zone that are not already being deleted */
     private function activeMailDomains(DnsZone $zone): int
     {
-        $class = \App\Entity\MailDomain::class;
-        if (!class_exists($class)) {
-            return 0;
-        }
         $n = 0;
-        foreach ($this->em->getRepository($class)->findBy(['subscription' => $zone->getSubscription()]) as $m) {
-            $domain = $m->getDomain();
-            $domain === $zone->getDomain() || str_ends_with($domain, '.'.$zone->getDomain()) ? ($m->getStatus() === 'pending_deletion' || ++$n) : null;
+        foreach ($this->em->getRepository(\App\Entity\MailDomain::class)->findBy(['subscription' => $zone->getSubscription()]) as $m) {
+            ($m->getDomain() === $zone->getDomain() || str_ends_with($m->getDomain(), '.'.$zone->getDomain())) && $m->getStatus() !== 'pending_deletion' && ++$n;
         }
 
         return $n;
