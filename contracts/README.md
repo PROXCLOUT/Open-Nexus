@@ -7,6 +7,7 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 | [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 — einzige Quelle; UI-Typen werden daraus generiert |
 | [nexusd-ops.md](nexusd-ops.md) | Control Plane ↔ nexusd | Signierte, typisierte Host-Operationen |
 | [update-feed.md](update-feed.md) | Update-Server ↔ Control Plane | Signierter Update-Feed, Kanäle, Benachrichtigung |
+| [webhooks.md](webhooks.md) | Control Plane ↔ Kunden-Systeme | Benachrichtigungszustellung: E-Mail, Webhooks (CloudEvents, Signatur), Ruhezeiten |
 | [i18n.md](i18n.md) | alle | Mehrsprachigkeit: Schlüssel statt Text |
 
 ## Ports (lokale Entwicklung)

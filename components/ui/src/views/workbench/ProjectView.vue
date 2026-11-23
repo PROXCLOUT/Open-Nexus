@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { api, unwrap, errorMessage, useLoad, type ConfirmRequest } from '@/composables/useApi'
@@ -10,12 +10,17 @@ import Field from '@/components/Field.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import Advanced from '@/components/Advanced.vue'
 import PlanConfirm from '@/components/PlanConfirm.vue'
+import WebhookManager from '@/components/WebhookManager.vue'
+import { useAuth } from '@/composables/useAuth'
 import JobProgress from '@/components/JobProgress.vue'
 import type { Runtime } from '@/api/types'
 
 const props = defineProps<{ projectId: string }>()
 const { t, d } = useI18n()
 const router = useRouter()
+const { me } = useAuth()
+// Webhooks need project admin rights (capability project.manage)
+const canManage = computed(() => ['owner', 'admin'].includes(me.value?.memberships.find((m) => m.projectId === props.projectId)?.role ?? ''))
 const { push } = useToasts()
 
 const path = () => ({ params: { path: { projectId: props.projectId } } })
@@ -137,6 +142,8 @@ function onPlanDone() { pending.value?.done(); push(t('common.done')) }
         </li>
       </ul>
     </section>
+
+    <WebhookManager v-if="canManage" :project-id="projectId" editable />
 
     <p v-if="formError" class="error" role="alert">{{ formError }}</p>
 

@@ -18,7 +18,10 @@ const open = ref(false)
 usePolling(() => refresh().catch(() => {}), 60_000)
 
 function text(n: Notification) {
-  return te(n.key) ? t(n.key, n.params) : n.key
+  // Timestamps (maintenance window start) are shown in the user's language and time zone
+  const params = { ...n.params }
+  if (typeof params.start === 'string' && !Number.isNaN(Date.parse(params.start))) params.start = d(new Date(params.start), 'long')
+  return te(n.key) ? t(n.key, params) : n.key
 }
 const tone = { info: 'info', warning: 'warn', critical: 'danger' } as const
 

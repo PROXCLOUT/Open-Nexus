@@ -48,6 +48,26 @@ class Notification
         return $this->id;
     }
 
+    public function getKey(): string
+    {
+        return $this->key;
+    }
+
+    public function getSeverity(): string
+    {
+        return $this->severity;
+    }
+
+    public function getLink(): ?string
+    {
+        return $this->link;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
     public function getAudience(): string
     {
         return $this->audience;

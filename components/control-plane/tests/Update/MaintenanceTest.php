@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Update;
+
+use App\Audit\Audit;
+use App\Entity\AuditEntry;
+use App\Entity\Job;
+use App\Job\JobQueue;
+use App\Notification\Dispatcher;
+use App\Notification\Notifier;
+use App\Notification\QuietHours;
+use App\System\Settings;
+use App\Tests\ApiTestCase;
+use App\Update\MaintenanceRunner;
+use App\Update\MaintenanceSettings;
+use App\Update\MaintenanceWindow;
+use App\Update\UpdateChecker;
+use Psr\Log\NullLogger;
+use Symfony\Component\Clock\MockClock;
+use Symfony\Component\Messenger\MessageBusInterface;
+
+final class MaintenanceTest extends ApiTestCase
+{
+    private function runner(string $now): MaintenanceRunner
+    {
+        $c = static::getContainer();
+        $clock = new MockClock($now);
+        $notifier = new Notifier($this->em, new Dispatcher($this->em, $c->get(MessageBusInterface::class), $clock, new NullLogger()));
+
+        return new MaintenanceRunner(
+            $c->get(UpdateChecker::class),
+            new MaintenanceSettings($c->get(Settings::class)),
+            $c->get(JobQueue::class),
+            $notifier,
+            new Audit($this->em),
+            $this->em,
+            $clock,
+        );
+    }
+
+    /** @return array{0: \App\Entity\User, 1: \App\Entity\User} operator, project owner */
+    private function setUpWorld(bool $autoApply = true): array
+    {
+        $operator = $this->user('op@example.test', operator: true);
+        $owner = $this->user('owner@example.test');
+        $this->project('Demo', $owner);
+        $this->api('PUT', '/system/maintenance', $operator, [
+            'window' => ['weekday' => null, 'start' => '03:00', 'durationMinutes' => 60, 'timezone' => 'UTC'],
+            'autoApplySecurity' => $autoApply,
+        ]);
+        self::assertSame(200, $this->statusCode());
+        static::getContainer()->get(UpdateChecker::class)->check(); // stable 0.2.0 is a security release
+
+        return [$operator, $owner];
+    }
+
+    private function updateJobs(): array
+    {
+        return $this->em->getRepository(Job::class)->findBy(['type' => 'system.update']);
+    }
+
+    public function testSecurityUpdateIsAppliedInsideTheWindow(): void
+    {
+        [$operator, $owner] = $this->setUpWorld();
+
+        $runner = $this->runner('2026-11-23 03:10:00 UTC');
+        self::assertSame('started', $runner->run());
+        self::assertSame('none', $runner->run()); // applied meanwhile (sync queue in tests): nothing left to do
+
+        $jobs = $this->updateJobs();
+        self::assertCount(1, $jobs);
+        self::assertSame('system', $jobs[0]->getActor());
+        self::assertSame('succeeded', $jobs[0]->toArray()['status']);
+
+        $audit = $this->em->getRepository(AuditEntry::class)->findBy(['action' => 'system.update.auto']);
+        self::assertCount(1, $audit);
+        self::assertSame('system', $audit[0]->toArray()['actor']);
+        self::assertSame('plan.apply_update', $audit[0]->toArray()['params']['plan']['steps'][0]['key']);
+
+        $keys = array_column($this->api('GET', '/notifications', $operator), 'key');
+        self::assertContains('update.auto_scheduled', $keys);
+        self::assertContains('update.applied', $keys);
+    }
+
+    public function testNothingHappensOutsideTheWindowButCustomersAreWarned(): void
+    {
+        [$operator, $owner] = $this->setUpWorld();
+
+        self::assertSame('scheduled', $this->runner('2026-11-23 12:00:00 UTC')->run());
+        self::assertSame('scheduled', $this->runner('2026-11-23 12:05:00 UTC')->run());
+
+        self::assertSame([], $this->updateJobs());
+        $scheduled = array_values(array_filter($this->api('GET', '/notifications', $owner), static fn ($n) => $n['key'] === 'maintenance.scheduled'));
+        self::assertCount(1, $scheduled); // once, not per run
+        self::assertSame(['start' => '2026-11-24T03:00:00Z'], $scheduled[0]['params']);
+        self::assertSame('customer', $scheduled[0]['audience']);
+        $auto = array_values(array_filter($this->api('GET', '/notifications', $operator), static fn ($n) => $n['key'] === 'update.auto_scheduled'));
+        self::assertSame(['version' => '0.2.0', 'start' => '2026-11-24T03:00:00Z'], $auto[0]['params']);
+    }
+
+    public function testDisabledAutoApplyDoesNothing(): void
+    {
+        [$operator, $owner] = $this->setUpWorld(autoApply: false);
+
+        self::assertSame('disabled', $this->runner('2026-11-23 03:10:00 UTC')->run());
+
+        self::assertSame([], $this->updateJobs());
+        self::assertNotContains('update.auto_scheduled', array_column($this->api('GET', '/notifications', $operator), 'key'));
+        self::assertSame([], $this->api('GET', '/notifications', $owner));
+    }
+
+    public function testMaintenanceSettingsApi(): void
+    {
+        $operator = $this->user('op@example.test', operator: true);
+        $owner = $this->user('owner@example.test');
+
+        $default = $this->api('GET', '/system/maintenance', $operator);
+        self::assertTrue($default['autoApplySecurity']);
+        self::assertNull($default['window']['weekday']);
+
+        $this->api('GET', '/system/maintenance', $owner);
+        self::assertSame(403, $this->statusCode());
+        $this->api('PUT', '/system/maintenance', $operator, ['window' => ['weekday' => 9, 'start' => '03:00', 'durationMinutes' => 60, 'timezone' => 'UTC'], 'autoApplySecurity' => true]);
+        self::assertSame(422, $this->statusCode());
+        $saved = $this->api('PUT', '/system/maintenance', $operator, ['window' => ['weekday' => 7, 'start' => '02:30', 'durationMinutes' => 90, 'timezone' => 'Europe/Berlin'], 'autoApplySecurity' => false]);
+        self::assertSame(7, $saved['window']['weekday']);
+        self::assertSame($saved, $this->api('GET', '/system/maintenance', $operator));
+    }
+
+    public function testWindowArithmetic(): void
+    {
+        $weekly = ['weekday' => 7, 'start' => '23:30', 'durationMinutes' => 120, 'timezone' => 'Europe/Berlin']; // Sunday 23:30 to Monday 01:30
+        $at = static fn (string $t) => new \DateTimeImmutable($t);
+
+        self::assertTrue(MaintenanceWindow::contains($weekly, $at('2026-11-29 22:45:00 UTC')));  // Sunday 23:45 Berlin
+        self::assertTrue(MaintenanceWindow::contains($weekly, $at('2026-11-30 00:15:00 UTC')));  // Monday 01:15 Berlin, window spans midnight
+        self::assertFalse(MaintenanceWindow::contains($weekly, $at('2026-11-30 00:45:00 UTC'))); // 01:45 Berlin
+        self::assertFalse(MaintenanceWindow::contains($weekly, $at('2026-11-25 22:45:00 UTC'))); // Wednesday
+        self::assertSame('2026-11-29T22:30:00+00:00', MaintenanceWindow::nextOrCurrent($weekly, $at('2026-11-25 10:00:00 UTC'))['start']->setTimezone(new \DateTimeZone('UTC'))->format('c'));
+
+        $night = ['start' => '22:00', 'end' => '07:00', 'timezone' => 'UTC'];
+        self::assertSame('2026-11-24T07:00:00+00:00', QuietHours::endsAt($night, $at('2026-11-23 23:00:00 UTC'))->format('c'));
+        self::assertSame('2026-11-23T07:00:00+00:00', QuietHours::endsAt($night, $at('2026-11-23 06:00:00 UTC'))->format('c'));
+        self::assertNull(QuietHours::endsAt($night, $at('2026-11-23 12:00:00 UTC')));
+        self::assertNull(QuietHours::endsAt(null, $at('2026-11-23 23:00:00 UTC')));
+    }
+}

@@ -9,11 +9,24 @@ framework:
                     max_retries: 3
                     delay: 2000
                     multiplier: 3
+            # Mail and webhook delivery: own queue so slow targets never delay jobs (`messenger:consume async delivery`).
+            # Webhook handler failures are retried with backoff: 1 min, 5 min, 25 min, 2 h
+            delivery:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                options:
+                    queue_name: delivery
+                retry_strategy:
+                    max_retries: 4
+                    delay: 60000
+                    multiplier: 5
         routing:
             App\Job\RunJob: async
+            App\Notification\Delivery\SendNotificationMail: delivery
+            App\Notification\Delivery\DeliverWebhook: delivery
 
 when@test:
     framework:
         messenger:
             transports:
                 async: 'sync://'
+                delivery: 'in-memory://' # tests run the handlers themselves and inspect what was sent

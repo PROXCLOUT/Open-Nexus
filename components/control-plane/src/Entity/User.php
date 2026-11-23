@@ -29,6 +29,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\OneToMany(targetEntity: Membership::class, mappedBy: 'user', cascade: ['persist', 'remove'])]
     private Collection $memberships;
 
+    /** @var array<string, mixed>|null see App\Notification\NotificationSettings */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $notificationSettings = null;
+
     public function __construct(
         string $email,
         #[ORM\Column(length: 255)]
@@ -69,6 +73,18 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function setLocale(string $locale): void
     {
         $this->locale = $locale;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getNotificationSettings(): ?array
+    {
+        return $this->notificationSettings;
+    }
+
+    /** @param array<string, mixed> $settings */
+    public function setNotificationSettings(array $settings): void
+    {
+        $this->notificationSettings = $settings;
     }
 
     public function getPassword(): string

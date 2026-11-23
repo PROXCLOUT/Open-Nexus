@@ -35,7 +35,7 @@ Nach der Anmeldung wählt `GET /me` die Startsicht: Fähigkeit `system.read` →
 |---|---|---|
 | Studio | Einfache Sprache, mobil zuerst, Touch-Ziele ≥ 44 px, max. 7 Navigationspunkte, leere Bereiche ausgeblenden (E-Mail, Dateien, Verträge folgen mit der API) | Übersicht, Websites (+Assistent), Domains (+Assistent), Wiederherstellen (Zeitreise), Hilfe |
 | Workbench | Fachbegriffe erlaubt, dichter; Befehlspalette mit Strg/Cmd+K | Projekte, Projekt (Sites, Snapshots, Domains, Aufträge), Site (Deployments, Rollback, Live-Logs) |
-| Operator | Betrieb im Blick; Banner bei ungelesener `update.security_available` | Nodes, Zellen (Drift), Aufträge, Audit, Updates |
+| Operator | Betrieb im Blick; Banner bei ungelesener `update.security_available` | Nodes, Zellen (Drift), Aufträge, Audit, Updates (mit Abschnitt „Wartung“: Wartungsfenster und automatische Sicherheitsupdates) |
 
 Die Glocke (`GET /notifications`, Abfrage alle 60 s) gibt es in allen Sichten; Text = `t(notification.key, notification.params)`.
 

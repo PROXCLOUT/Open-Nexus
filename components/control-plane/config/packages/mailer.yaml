@@ -1,0 +1,5 @@
+framework:
+    mailer:
+        dsn: '%env(MAILER_DSN)%'
+        # Mails are sent by our own delivery handler (already async); no second queue
+        message_bus: false

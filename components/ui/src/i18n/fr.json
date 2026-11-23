@@ -83,7 +83,8 @@
     "failed": "La mise à jour vers la version {version} a échoué (code : {code}).",
     "feed_invalid": "Le flux de mises à jour du canal {channel} n'est pas valide ou n'est pas signé et a été rejeté.",
     "none_available": "Aucune mise à jour n'est disponible.",
-    "version_changed": "La version disponible a changé. Veuillez examiner à nouveau le plan."
+    "version_changed": "La version disponible a changé. Veuillez examiner à nouveau le plan.",
+    "auto_scheduled": "La mise à jour de sécurité {version} sera installée automatiquement lors de la fenêtre de maintenance à partir du {start}."
   },
   "cell": {
     "drift": "La cellule {name} ne correspond pas à l'état attendu.",
@@ -341,7 +342,8 @@
       "another": "Envoyer une autre demande",
       "mine_title": "Vos demandes précédentes",
       "mine_empty": "Vous n'avez pas encore envoyé de demande.",
-      "reply_label": "Notre réponse"
+      "reply_label": "Notre réponse",
+      "coming_soon": "Cette fonctionnalité arrivera bientôt."
     }
   },
   "workbench": {
@@ -483,6 +485,27 @@
         "in_progress": "En cours",
         "resolved": "Résolue"
       }
+    },
+    "maintenance": {
+      "title": "Maintenance",
+      "intro": "Les mises à jour de sécurité sont installées automatiquement pendant la fenêtre de maintenance. Les clients en sont informés à l'avance.",
+      "auto": "Installer automatiquement les mises à jour de sécurité",
+      "weekday": "Jour de la semaine",
+      "daily": "Tous les jours",
+      "start": "Début",
+      "duration": "Durée (minutes)",
+      "timezone": "Fuseau horaire",
+      "save": "Enregistrer la fenêtre de maintenance",
+      "saved": "Fenêtre de maintenance enregistrée.",
+      "days": {
+        "1": "lundi",
+        "2": "mardi",
+        "3": "mercredi",
+        "4": "jeudi",
+        "5": "vendredi",
+        "6": "samedi",
+        "7": "dimanche"
+      }
     }
   },
   "help": {
@@ -496,5 +519,44 @@
   },
   "helprequest": {
     "not_found": "Demande introuvable."
+  },
+  "settings": {
+    "notifications": {
+      "menu": "Notifications",
+      "title": "Notifications",
+      "intro": "Définissez comment et quand nous vous informons.",
+      "email": "E-mail",
+      "email_enabled": "Envoyer les notifications par e-mail",
+      "min_severity": "À partir de l'importance",
+      "quiet": "Heures calmes",
+      "quiet_enabled": "Utiliser des heures calmes",
+      "quiet_hint": "Pendant cette période, seuls les messages critiques sont envoyés immédiatement. Tout le reste suit à la fin des heures calmes.",
+      "from": "De",
+      "to": "À",
+      "timezone": "Fuseau horaire",
+      "save": "Enregistrer",
+      "saved": "Paramètres enregistrés.",
+      "push": "Les notifications push ne sont pas encore disponibles."
+    }
+  },
+  "webhook": {
+    "title": "Webhooks",
+    "system_title": "Webhooks de la plateforme",
+    "empty": "Aucun webhook pour le moment.",
+    "intro": "Nous envoyons les événements correspondants sous forme de requête HTTPS signée à votre adresse.",
+    "url": "Adresse (https)",
+    "events": "Événements",
+    "events_hint": "Clé ou préfixe, séparés par des virgules, p. ex. update.*",
+    "add": "Ajouter un webhook",
+    "delete": "Supprimer",
+    "secret_title": "Clé secrète",
+    "secret_once": "Copiez cette clé maintenant. Elle n'est affichée qu'une seule fois.",
+    "secret_close": "Compris, clé enregistrée",
+    "last_ok": "Dernière livraison : {date}",
+    "last_failed": "Dernier échec ({error}) : {date}",
+    "never": "Rien n'a encore été livré",
+    "not_found": "Webhook introuvable.",
+    "url_forbidden": "Cette adresse n'est pas autorisée (https uniquement, pas d'adresses internes).",
+    "limit_reached": "Le nombre maximal de webhooks est atteint."
   }
 }

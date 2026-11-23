@@ -9,7 +9,7 @@ use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class Notifier
 {
-    public function __construct(private EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $em, private Dispatcher $dispatcher)
     {
     }
 
@@ -33,6 +33,8 @@ final readonly class Notifier
         $notification = new Notification($key, $params, $severity, $audience, $projectId, $link, $dedupeKey);
         $this->em->persist($notification);
         $this->em->flush();
+
+        $this->dispatcher->dispatch($notification);
 
         return $notification;
     }

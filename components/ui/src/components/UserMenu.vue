@@ -17,6 +17,7 @@ const { me, logout } = useAuth()
         <span class="muted">{{ t('common.language') }}</span>
         <LocaleSelect />
       </label>
+      <RouterLink to="/settings/notifications">{{ t('settings.notifications.menu') }}</RouterLink>
       <Button @click="logout">{{ t('auth.logout') }}</Button>
     </div>
   </details>

@@ -59,12 +59,7 @@ final class UpdateController extends ApiController
             throw new ProblemException(409, 'update.version_changed', ['available' => $version]);
         }
 
-        $plan = new Plan('system.update', [
-            ['plan.apply_update', ['version' => $version]],
-            'plan.reboot_required',
-        ]);
-
-        return $this->planOrJob($request, $plan, fn () => $this->jobs->enqueue(
+        return $this->planOrJob($request, Plan::systemUpdate($version), fn () => $this->jobs->enqueue(
             'system.update', null, $user->getEmail(), 'host', ['version' => $version],
         ));
     }

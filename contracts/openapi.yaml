@@ -317,6 +317,79 @@ paths:
         '404': { $ref: '#/components/responses/Problem' }
         '409': { $ref: '#/components/responses/Problem' }
 
+  /me/notification-settings:
+    get:
+      summary: Eigene Benachrichtigungseinstellungen
+      operationId: getNotificationSettings
+      responses: { '200': { description: Einstellungen, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationSettings' } } } } }
+    put:
+      summary: Eigene Benachrichtigungseinstellungen setzen
+      operationId: setNotificationSettings
+      description: '`webhooks` in der Antwort ist nur lesbar (siehe Webhook-Endpunkte) und wird im Request ignoriert. `quietHours: null` schaltet Ruhezeiten aus. Kritische Benachrichtigungen ignorieren Ruhezeiten.'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationSettingsInput' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationSettings' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+
+  /projects/{projectId}/webhooks:
+    parameters: [ { $ref: '#/components/parameters/projectId' } ]
+    get:
+      summary: Webhooks eines Projekts (Fähigkeit project.manage)
+      operationId: listProjectWebhooks
+      responses: { '200': { description: Liste, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Webhook' } } } } } }
+    post:
+      summary: Webhook anlegen (Fähigkeit project.manage)
+      operationId: createProjectWebhook
+      description: 'Das Secret steht nur in dieser Antwort. Nur https; private, Loopback- und reservierte Ziele werden mit `webhook.url_forbidden` abgelehnt (422). Format: contracts/webhooks.md.'
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WebhookInput' } } } }
+      responses:
+        '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/WebhookCreated' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Problem' }
+  /projects/{projectId}/webhooks/{webhookId}:
+    parameters: [ { $ref: '#/components/parameters/projectId' }, { name: webhookId, in: path, required: true, schema: { type: string } } ]
+    delete:
+      summary: Webhook löschen
+      operationId: deleteProjectWebhook
+      responses:
+        '204': { description: Gelöscht }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /system/webhooks:
+    get:
+      summary: Plattformweite Webhooks (system.read)
+      operationId: listSystemWebhooks
+      responses: { '200': { description: Liste, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Webhook' } } } } } }
+    post:
+      summary: Plattformweiten Webhook anlegen (system.update)
+      operationId: createSystemWebhook
+      description: Erhält passende Ereignisse aller Projekte und des Betriebs. Sonst wie der Projekt-Webhook.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WebhookInput' } } } }
+      responses:
+        '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/WebhookCreated' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+  /system/webhooks/{webhookId}:
+    parameters: [ { name: webhookId, in: path, required: true, schema: { type: string } } ]
+    delete:
+      summary: Plattformweiten Webhook löschen (system.update)
+      operationId: deleteSystemWebhook
+      responses:
+        '204': { description: Gelöscht }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /system/maintenance:
+    get:
+      summary: Wartungsfenster und Auto-Update-Einstellung (system.read)
+      operationId: getMaintenance
+      responses: { '200': { description: Einstellungen, content: { application/json: { schema: { $ref: '#/components/schemas/Maintenance' } } } } }
+    put:
+      summary: Wartungsfenster setzen (system.update)
+      operationId: setMaintenance
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Maintenance' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/Maintenance' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer }
@@ -513,6 +586,81 @@ components:
     LogLine:
       type: object
       properties: { time: { type: string, format: date-time }, stream: { type: string, enum: [stdout, stderr, system] }, text: { type: string } }
+
+    QuietHours:
+      description: 'null = keine Ruhezeiten. Kritisch wird immer sofort gesendet.'
+      oneOf:
+        - { type: 'null' }
+        - type: object
+          required: [start, end, timezone]
+          properties:
+            start: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', example: '22:00' }
+            end: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', example: '07:00' }
+            timezone: { type: string, example: Europe/Berlin, description: IANA-Zeitzone }
+    EmailSettings:
+      type: object
+      required: [enabled, minSeverity]
+      properties:
+        enabled: { type: boolean }
+        minSeverity: { type: string, enum: [info, warning, critical] }
+    NotificationSettings:
+      type: object
+      required: [email, quietHours, webhooks]
+      properties:
+        email: { $ref: '#/components/schemas/EmailSettings' }
+        quietHours: { $ref: '#/components/schemas/QuietHours' }
+        webhooks: { type: array, items: { $ref: '#/components/schemas/Webhook' }, description: 'Nur lesbar: Webhooks, die der Benutzer verwalten darf' }
+    NotificationSettingsInput:
+      type: object
+      required: [email, quietHours]
+      properties:
+        email: { $ref: '#/components/schemas/EmailSettings' }
+        quietHours: { $ref: '#/components/schemas/QuietHours' }
+
+    Webhook:
+      type: object
+      required: [id, projectId, url, events, createdAt]
+      properties:
+        id: { type: string }
+        projectId: { type: [string, 'null'], description: 'null = plattformweit' }
+        url: { type: string, format: uri }
+        events: { type: array, items: { type: string }, description: 'Schlüssel (update.applied), Präfix (update.*) oder *' }
+        createdAt: { type: string, format: date-time }
+        lastDelivery:
+          type: [object, 'null']
+          properties:
+            at: { type: string, format: date-time }
+            ok: { type: boolean }
+            httpStatus: { type: [integer, 'null'] }
+            error: { type: [string, 'null'], description: 'Technischer Code, z. B. timeout, http_500, url_forbidden' }
+            consecutiveFailures: { type: integer }
+    WebhookInput:
+      type: object
+      required: [url, events]
+      properties:
+        url: { type: string, description: 'https://…' }
+        events: { type: array, minItems: 1, items: { type: string } }
+    WebhookCreated:
+      allOf:
+        - { $ref: '#/components/schemas/Webhook' }
+        - type: object
+          required: [secret]
+          properties:
+            secret: { type: string, description: 'HMAC-Schlüssel, nur bei der Erstellung sichtbar' }
+
+    Maintenance:
+      type: object
+      required: [window, autoApplySecurity]
+      properties:
+        window:
+          type: object
+          required: [weekday, start, durationMinutes, timezone]
+          properties:
+            weekday: { type: [integer, 'null'], minimum: 1, maximum: 7, description: 'ISO: 1 = Montag … 7 = Sonntag; null = täglich' }
+            start: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', example: '03:00' }
+            durationMinutes: { type: integer, minimum: 15, maximum: 1440 }
+            timezone: { type: string, example: Europe/Berlin }
+        autoApplySecurity: { type: boolean, default: true, description: 'Sicherheitsupdates automatisch im Fenster einspielen' }
 
     Notification:
       type: object
