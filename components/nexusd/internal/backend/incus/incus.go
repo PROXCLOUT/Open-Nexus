@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/caddy"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
@@ -33,10 +34,17 @@ const (
 	baseImage   = "opennexus-base" // local image alias used for new cells
 	keyIsol     = "user.opennexus.isolation"
 	keyLabelPre = "user.opennexus.snapshot."
+	keyCellName = "user.opennexus.label"
+	keyPurge    = "user.opennexus.purge_after"
+	keyEgress   = "user.opennexus.egress"
 )
 
 // Backend talks to Incus and Caddy.
 type Backend struct {
+	// Unsupported answers the fortress operations that are not written yet
+	// (clone, quarantine, baseline, ...): backend.error until Stufe 0.
+	backend.Unsupported
+
 	http  *http.Client
 	caddy *caddy.Client
 
@@ -130,9 +138,15 @@ type instance struct {
 }
 
 func (i instance) cell() ops.Cell {
-	c := ops.Cell{Name: i.Name, State: "stopped", Isolation: i.Config[keyIsol], CreatedAt: i.CreatedAt.UTC().Format(time.RFC3339)}
+	c := ops.Cell{
+		Name: i.Name, Label: i.Config[keyCellName], State: "stopped", Isolation: i.Config[keyIsol],
+		Egress: ops.Egress{Mode: "default", Allow: []string{}}, CreatedAt: i.CreatedAt.UTC().Format(time.RFC3339),
+	}
 	if i.Status == "Running" {
 		c.State = "running"
+	}
+	if pa := i.Config[keyPurge]; pa != "" {
+		c.State, c.PurgeAfter = "pending_deletion", &pa
 	}
 	c.Limits.CPU, _ = strconv.Atoi(i.Config["limits.cpu"])
 	var mb, gb int
@@ -205,6 +219,7 @@ func (b *Backend) CellCreate(ctx context.Context, a ops.CellCreateArgs) (ops.Cel
 			"limits.cpu":    strconv.Itoa(a.Limits.CPU),
 			"limits.memory": fmt.Sprintf("%dMiB", a.Limits.MemoryMB),
 			keyIsol:         a.Isolation,
+			keyCellName:     a.Label,
 		},
 		"devices": map[string]any{"root": map[string]string{
 			"type": "disk", "path": "/", "pool": "default", "size": fmt.Sprintf("%dGiB", a.Limits.DiskGB),
@@ -216,18 +231,25 @@ func (b *Backend) CellCreate(ctx context.Context, a ops.CellCreateArgs) (ops.Cel
 	return b.CellStart(ctx, ops.CellRef{Name: a.Name})
 }
 
-// CellDelete stops (if needed) and deletes an instance.
-func (b *Backend) CellDelete(ctx context.Context, a ops.CellRef) (ops.Empty, error) {
+// PurgeGrace is the time between cell.delete and the earliest cell.purge.
+var PurgeGrace = 7 * 24 * time.Hour
+
+// CellDelete only marks: stop the instance and record purgeAfter. The data
+// stays until cell.purge (UNTESTED; network cut-off is still missing).
+func (b *Backend) CellDelete(ctx context.Context, a ops.CellRef) (ops.CellDeleteResult, error) {
 	in, err := b.instance(ctx, a.Name)
 	if err != nil {
-		return ops.Empty{}, err
+		return ops.CellDeleteResult{}, err
 	}
 	if in.Status == "Running" {
 		if _, err := b.CellStop(ctx, a); err != nil {
-			return ops.Empty{}, err
+			return ops.CellDeleteResult{}, err
 		}
 	}
-	return ops.Empty{}, b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(a.Name), nil, nil)
+	after := time.Now().Add(PurgeGrace).UTC().Format(time.RFC3339)
+	err = b.do(ctx, http.MethodPatch, "/1.0/instances/"+url.PathEscape(a.Name),
+		map[string]any{"config": map[string]string{keyPurge: after}}, nil)
+	return ops.CellDeleteResult{State: "pending_deletion", PurgeAfter: after}, err
 }
 
 func (b *Backend) action(ctx context.Context, name, action string) (ops.Cell, error) {
@@ -243,7 +265,8 @@ func (b *Backend) action(ctx context.Context, name, action string) (ops.Cell, er
 	return in.cell(), err
 }
 
-// CellStart starts an instance.
+// CellStart starts an instance (refused while quarantined or pending deletion
+// is still to be implemented here, see the fake backend for the behaviour).
 func (b *Backend) CellStart(ctx context.Context, a ops.CellRef) (ops.Cell, error) {
 	return b.action(ctx, a.Name, "start")
 }
@@ -288,7 +311,8 @@ func (b *Backend) RouteList(ctx context.Context, _ ops.NoArgs) (ops.RouteList, e
 	return ops.RouteList{Routes: r}, err
 }
 
-// SnapshotCreate creates an Incus snapshot; the label is kept in instance config.
+// SnapshotCreate creates an Incus snapshot; the label is kept in instance
+// config. a.Quiesce (N6) is not wired up yet: snapshots are "crash" consistent.
 func (b *Backend) SnapshotCreate(ctx context.Context, a ops.SnapshotCreateArgs) (ops.Snapshot, error) {
 	if _, err := b.instance(ctx, a.Cell); err != nil {
 		return ops.Snapshot{}, err
@@ -336,18 +360,23 @@ func (b *Backend) SnapshotList(ctx context.Context, a ops.SnapshotListArgs) (ops
 		id := path.Base(s.Name)
 		out.Snapshots = append(out.Snapshots, ops.Snapshot{
 			ID: id, Cell: a.Cell, Label: in.Config[keyLabelPre+id],
-			CreatedAt: s.CreatedAt.UTC().Format(time.RFC3339), SizeBytes: s.Size,
+			CreatedAt: s.CreatedAt.UTC().Format(time.RFC3339), SizeBytes: s.Size, Consistency: "crash",
 		})
 	}
 	return out, nil
 }
 
-// SnapshotRestore restores an instance from a snapshot.
-func (b *Backend) SnapshotRestore(ctx context.Context, a ops.SnapshotRef) (ops.Empty, error) {
+// SnapshotRestore takes a pre-restore snapshot first, then restores.
+func (b *Backend) SnapshotRestore(ctx context.Context, a ops.SnapshotRef) (ops.RestoreResult, error) {
 	if err := b.checkSnapshot(ctx, a); err != nil {
-		return ops.Empty{}, err
+		return ops.RestoreResult{}, err
 	}
-	return ops.Empty{}, b.do(ctx, http.MethodPut, "/1.0/instances/"+url.PathEscape(a.Cell), map[string]any{"restore": a.ID}, nil)
+	pre, err := b.SnapshotCreate(ctx, ops.SnapshotCreateArgs{Cell: a.Cell, Label: "pre-restore"})
+	if err != nil {
+		return ops.RestoreResult{}, err
+	}
+	err = b.do(ctx, http.MethodPut, "/1.0/instances/"+url.PathEscape(a.Cell), map[string]any{"restore": a.ID}, nil)
+	return ops.RestoreResult{PreRestoreSnapshotID: pre.ID}, err
 }
 
 // SnapshotDelete deletes a snapshot.
@@ -394,7 +423,7 @@ func (b *Backend) WorkloadStop(context.Context, ops.ServiceRef) (ops.WorkloadSta
 }
 
 // WorkloadRestart is not implemented yet.
-func (b *Backend) WorkloadRestart(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error) {
+func (b *Backend) WorkloadRestart(context.Context, ops.RestartArgs) (ops.WorkloadStatus, error) {
 	return ops.WorkloadStatus{}, notImplemented("workload.restart")
 }
 
@@ -455,4 +484,39 @@ func (b *Backend) NodeInfo(context.Context, ops.NoArgs) (ops.NodeInfo, error) {
 // SystemUpdateApply is not implemented yet.
 func (b *Backend) SystemUpdateApply(context.Context, ops.UpdateArgs) (ops.UpdateResult, error) {
 	return ops.UpdateResult{}, notImplemented("system.update.apply")
+}
+
+// CellPurge deletes the instance for good (the api layer checked the second
+// signature and the rate limit; the grace period is checked here). UNTESTED.
+func (b *Backend) CellPurge(ctx context.Context, a ops.CellRef) (ops.Empty, error) {
+	in, err := b.instance(ctx, a.Name)
+	if err != nil {
+		return ops.Empty{}, err
+	}
+	after := in.Config[keyPurge]
+	if after == "" {
+		return ops.Empty{}, ops.Errorf(ops.CodeCellNotPending, "cell '%s' is not pending deletion", a.Name)
+	}
+	if t, err := time.Parse(time.RFC3339, after); err != nil || time.Now().Before(t) {
+		return ops.Empty{}, ops.Errorf(ops.CodeGracePeriodActive, "purge allowed after %s", after)
+	}
+	return ops.Empty{}, b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(a.Name), nil, nil)
+}
+
+// CellUndelete clears the deletion mark (UNTESTED).
+func (b *Backend) CellUndelete(ctx context.Context, a ops.CellRef) (ops.Cell, error) {
+	in, err := b.instance(ctx, a.Name)
+	if err != nil {
+		return ops.Cell{}, err
+	}
+	if in.Config[keyPurge] == "" {
+		return ops.Cell{}, ops.Errorf(ops.CodeCellNotPending, "cell '%s' is not pending deletion", a.Name)
+	}
+	err = b.do(ctx, http.MethodPatch, "/1.0/instances/"+url.PathEscape(a.Name),
+		map[string]any{"config": map[string]string{keyPurge: ""}}, nil)
+	if err != nil {
+		return ops.Cell{}, err
+	}
+	in, err = b.instance(ctx, a.Name)
+	return in.cell(), err
 }

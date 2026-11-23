@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"name\":\"c-01h00000000000000000000001\",\"isolation\":\"hardened\",\"limits\":{\"cpu\":1,\"memoryMB\":512,\"diskGB\":5},\"from\":{\"address\":\"10.0.0.2:7701\",\"exportId\":\"exp-abc\",\"transferToken\":\"nxxt_abcdefghijkl\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\"}}")

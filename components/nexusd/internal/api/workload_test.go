@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-const mkCell = `{"name":"p-shop","isolation":"standard","limits":{"cpu":1,"memoryMB":512,"diskGB":5}}`
+const mkCell = `{"name":"@cellA","isolation":"standard","limits":{"cpu":1,"memoryMB":512,"diskGB":5}}`
 
-const deployWeb = `{"cell":"p-shop","service":"web","kind":"website","runtime":"static","source":null,"image":null,"catalog":null,"port":null,"env":null}`
+const deployWeb = `{"cell":"@cellA","service":"@web","kind":"website","runtime":"static","source":null,"image":null,"catalog":null,"port":null,"env":null}`
 
 func TestServiceOpsOverHTTP(t *testing.T) {
 	e := newEnv(t)
@@ -20,23 +20,23 @@ func TestServiceOpsOverHTTP(t *testing.T) {
 		op, args, code string
 		status         int
 	}{
-		{"workload.status", `{"cell":"p-shop","service":"web"}`, "service.not_found", 404},
+		{"workload.status", `{"cell":"@cellA","service":"@web"}`, "service.not_found", 404},
 		{"workload.deploy", deployWeb, "", 200},
-		{"workload.status", `{"cell":"p-shop","service":"web"}`, "", 200},
-		{"workload.logs", `{"cell":"p-shop","service":"web","lines":10}`, "", 200},
-		{"workload.stop", `{"cell":"p-shop","service":"web"}`, "", 200},
-		{"workload.start", `{"cell":"p-shop","service":"web"}`, "", 200},
-		{"workload.restart", `{"cell":"p-shop","service":"web"}`, "", 200},
-		{"route.set", `{"host":"a.example.com","cell":"p-shop","service":"nope","port":80}`, "service.not_found", 404},
-		{"route.set", `{"host":"a.example.com","cell":"p-shop","service":"web","port":80}`, "", 200},
-		{"database.create", `{"cell":"p-shop","service":"db","engine":"mariadb","version":"11.4","database":"shop"}`, "", 200},
-		{"database.create", `{"cell":"p-shop","service":"db","engine":"mariadb","version":"11.4","database":"shop"}`, "database.exists", 409},
-		{"database.rotate_password", `{"cell":"p-shop","service":"db"}`, "", 200},
-		{"database.delete", `{"cell":"p-shop","service":"db"}`, "", 200},
-		{"database.delete", `{"cell":"p-shop","service":"db"}`, "database.not_found", 404},
-		{"workload.delete", `{"cell":"p-shop","service":"web","purgeData":true}`, "", 200},
-		{"workload.delete", `{"cell":"p-shop","service":"web","purgeData":true}`, "service.not_found", 404},
-		{"cell.export", `{"name":"p-shop","snapshotId":"snap-none"}`, "snapshot.not_found", 404},
+		{"workload.status", `{"cell":"@cellA","service":"@web"}`, "", 200},
+		{"workload.logs", `{"cell":"@cellA","service":"@web","lines":10}`, "", 200},
+		{"workload.stop", `{"cell":"@cellA","service":"@web"}`, "", 200},
+		{"workload.start", `{"cell":"@cellA","service":"@web"}`, "", 200},
+		{"workload.restart", `{"cell":"@cellA","service":"@web"}`, "", 200},
+		{"route.set", `{"host":"a.example.com","cell":"@cellA","service":"@nope","port":80}`, "service.not_found", 404},
+		{"route.set", `{"host":"a.example.com","cell":"@cellA","service":"@web","port":80}`, "", 200},
+		{"database.create", `{"cell":"@cellA","service":"@db","engine":"mariadb","version":"11.4","database":"shop"}`, "", 200},
+		{"database.create", `{"cell":"@cellA","service":"@db","engine":"mariadb","version":"11.4","database":"shop"}`, "database.exists", 409},
+		{"database.rotate_password", `{"cell":"@cellA","service":"@db"}`, "", 200},
+		{"database.delete", `{"cell":"@cellA","service":"@db"}`, "", 200},
+		{"database.delete", `{"cell":"@cellA","service":"@db"}`, "database.not_found", 404},
+		{"workload.delete", `{"cell":"@cellA","service":"@web","purgeData":true}`, "", 200},
+		{"workload.delete", `{"cell":"@cellA","service":"@web","purgeData":true}`, "service.not_found", 404},
+		{"cell.export", `{"name":"@cellA","snapshotId":"snap-none"}`, "snapshot.not_found", 404},
 	}
 	for _, s := range steps {
 		if r := e.call(s.op, s.args); r.Error.Code != s.code || r.Status != s.status {
@@ -50,17 +50,17 @@ func TestDeployKindRules(t *testing.T) {
 	e.call("cell.create", mkCell)
 	cases := map[string]string{
 		// website: port must be null
-		`{"cell":"p-shop","service":"ww","kind":"website","runtime":"static","port":80}`: "op.invalid",
+		`{"cell":"@cellA","service":"@ww","kind":"website","runtime":"static","port":80}`: "op.invalid",
 		// app without port
-		`{"cell":"p-shop","service":"ww","kind":"app","runtime":"image","image":{"name":"nginx","tag":"1"}}`: "op.invalid",
+		`{"cell":"@cellA","service":"@ww","kind":"app","runtime":"image","image":{"name":"nginx","tag":"1"}}`: "op.invalid",
 		// app image with source
-		`{"cell":"p-shop","service":"ww","kind":"app","runtime":"image","image":{"name":"nginx","tag":"1"},"source":{"git":"https://h/x.git","ref":"main"},"port":80}`: "op.invalid",
+		`{"cell":"@cellA","service":"@ww","kind":"app","runtime":"image","image":{"name":"nginx","tag":"1"},"source":{"git":"https://h/x.git","ref":"main"},"port":80}`: "op.invalid",
 		// catalog needs compose + catalog
-		`{"cell":"p-shop","service":"ww","kind":"catalog","runtime":"compose","port":80}`: "op.invalid",
+		`{"cell":"@cellA","service":"@ww","kind":"catalog","runtime":"compose","port":80}`: "op.invalid",
 		// unknown kind / bad runtime
-		`{"cell":"p-shop","service":"ww","kind":"db","runtime":"static"}`:       "args.invalid",
-		`{"cell":"p-shop","service":"ww","kind":"website","runtime":"compose"}`: "args.invalid",
-		`{"cell":"p-shop","service":"W","kind":"website","runtime":"static"}`:   "args.invalid",
+		`{"cell":"@cellA","service":"@ww","kind":"@db","runtime":"static"}`:      "args.invalid",
+		`{"cell":"@cellA","service":"@ww","kind":"website","runtime":"compose"}`: "args.invalid",
+		`{"cell":"@cellA","service":"W","kind":"website","runtime":"static"}`:    "args.invalid",
 	}
 	for args, code := range cases {
 		if r := e.call("workload.deploy", args); r.Status != 400 || r.Error.Code != code {
@@ -68,9 +68,9 @@ func TestDeployKindRules(t *testing.T) {
 		}
 	}
 	for _, args := range []string{
-		`{"cell":"p-shop","service":"aa","kind":"app","runtime":"image","image":{"name":"nginx","tag":"1"},"port":80,"env":{"A":"b"}}`,
-		`{"cell":"p-shop","service":"bb","kind":"app","runtime":"auto","source":{"git":"https://h/x.git","ref":"main"},"port":3000}`,
-		`{"cell":"p-shop","service":"cc","kind":"catalog","runtime":"compose","catalog":{"id":"wordpress","inputs":{"title":"x"}},"port":80}`,
+		`{"cell":"@cellA","service":"@aa","kind":"app","runtime":"image","image":{"name":"nginx","tag":"1"},"port":80,"env":{"A":"b"}}`,
+		`{"cell":"@cellA","service":"@bb","kind":"app","runtime":"auto","source":{"git":"https://h/x.git","ref":"main"},"port":3000}`,
+		`{"cell":"@cellA","service":"@cc","kind":"catalog","runtime":"compose","catalog":{"id":"wordpress","inputs":{"title":"x"}},"port":80}`,
 	} {
 		if r := e.call("workload.deploy", args); !r.OK {
 			t.Errorf("%s: %+v", args, r)
@@ -81,13 +81,13 @@ func TestDeployKindRules(t *testing.T) {
 func TestDatabasePasswordNotRepeatedInStatus(t *testing.T) {
 	e := newEnv(t)
 	e.call("cell.create", mkCell)
-	r := e.call("database.create", `{"cell":"p-shop","service":"db","engine":"postgres","version":"16","database":"shop"}`)
+	r := e.call("database.create", `{"cell":"@cellA","service":"@db","engine":"postgres","version":"16","database":"shop"}`)
 	var res struct{ Password string }
 	json.Unmarshal(r.Result, &res)
 	if res.Password == "" {
 		t.Fatalf("%+v", r)
 	}
-	st := e.call("workload.status", `{"cell":"p-shop","service":"db"}`)
+	st := e.call("workload.status", `{"cell":"@cellA","service":"@db"}`)
 	if strings.Contains(string(st.Result), res.Password) {
 		t.Fatal("password leaked in status")
 	}
@@ -98,12 +98,12 @@ func TestExportStreamOverHTTP(t *testing.T) {
 	e.call("cell.create", mkCell)
 	e.call("workload.deploy", deployWeb)
 	var snap struct{ ID string }
-	json.Unmarshal(e.call("snapshot.create", `{"cell":"p-shop","label":"m"}`).Result, &snap)
+	json.Unmarshal(e.call("snapshot.create", `{"cell":"@cellA","label":"m"}`).Result, &snap)
 	var exp struct {
 		ExportID, TransferToken string
 		SizeBytes               int
 	}
-	r := e.call("cell.export", `{"name":"p-shop","snapshotId":"`+snap.ID+`"}`)
+	r := e.call("cell.export", `{"name":"@cellA","snapshotId":"`+snap.ID+`"}`)
 	json.Unmarshal(r.Result, &exp)
 	if !r.OK || exp.ExportID == "" {
 		t.Fatalf("%+v", r)

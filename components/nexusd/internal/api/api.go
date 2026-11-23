@@ -1,9 +1,10 @@
-// Package api is the HTTP surface of nexusd: signature verification, replay
-// protection and dispatch of typed operations.
+// Package api is the HTTP surface of nexusd: signature verification (with the
+// acting identity inside the signed material), replay protection, second
+// signatures, the destructive rate limit, the local event log and dispatch of
+// typed operations.
 package api
 
 import (
-	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -13,13 +14,19 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ratelimit"
 )
 
 const (
@@ -29,16 +36,25 @@ const (
 	maxReqIDLn = 64
 )
 
+// File names inside the state directory.
+const (
+	EventLogFile      = "events.log"
+	RateLimitFile     = "destructive-ratelimit.json"
+	ApprovalStateFile = "approval-state.json"
+)
+
 type request struct {
-	RequestID string          `json:"requestId"`
-	Op        string          `json:"op"`
-	Args      json.RawMessage `json:"args"`
+	RequestID string             `json:"requestId"`
+	Op        string             `json:"op"`
+	Args      json.RawMessage    `json:"args"`
+	Approval  *approval.Envelope `json:"approval"`
 }
 
 type response struct {
-	OK     bool       `json:"ok"`
-	Result any        `json:"result,omitempty"`
-	Error  *ops.Error `json:"error,omitempty"`
+	OK     bool            `json:"ok"`
+	Result any             `json:"result,omitempty"`
+	Error  *ops.Error      `json:"error,omitempty"`
+	Event  *eventlog.Event `json:"event,omitempty"`
 }
 
 type cached struct {
@@ -48,107 +64,175 @@ type cached struct {
 	expires time.Time
 }
 
-// opFunc decodes, validates and runs one operation.
-type opFunc func(ctx context.Context, args json.RawMessage) (any, error)
+// runFn runs one validated operation.
+type runFn func(ctx context.Context, args any) (any, error)
 
-// Handler serves /v1/ops and /v1/health.
+func bind[A, R any](f func(context.Context, A) (R, error)) runFn {
+	return func(ctx context.Context, a any) (any, error) { return f(ctx, a.(A)) }
+}
+
+// Options configure a Handler.
+type Options struct {
+	// StateDir holds the event log, the rate limit and the approval state.
+	StateDir string
+	// ApproversPath is approvers.json (default <StateDir>/approvers.json).
+	ApproversPath string
+	// TrustedKeysPath, if set, is rewritten by host.keys.rotate and removed
+	// by node.decommission.
+	TrustedKeysPath string
+	// DestructiveLimit lowers the 10 per hour limit (never raises it).
+	DestructiveLimit int
+	// NodeID provides the node_id of events.
+	NodeID func() string
+	// Decommission, if set, removes the node's other join state
+	// (WireGuard configuration) on node.decommission.
+	Decommission func() error
+}
+
+// Handler serves /v1/ops, /v1/events and /v1/health.
 type Handler struct {
 	b backend.Backend
 	// Gate, if set, is consulted before every op except node.info; a non-nil
 	// error (node.not_joined) rejects the op. Used by worker mode.
 	Gate func() error
-	keys []ed25519.PublicKey
-	ops  map[string]opFunc
+	opt  Options
+	run  map[string]runFn
 	log  *slog.Logger
 	now  func() time.Time
 	mux  *http.ServeMux
 
+	keysMu sync.RWMutex
+	keys   []ed25519.PublicKey
+
+	events *eventlog.Log
+	appr   *approval.Verifier
+	rl     *ratelimit.Limiter
+
 	mu    sync.Mutex // serialises operations; guards cache
 	cache map[string]cached
+
+	denyMu    sync.Mutex // caps the log rate of unauthenticated denials
+	denyStart time.Time
+	denyCount int
 }
 
 // New builds a Handler that accepts requests signed by any of keys.
-func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger) *Handler {
-	h := &Handler{b: b, keys: keys, log: log, now: time.Now, cache: map[string]cached{}}
-	h.ops = map[string]opFunc{
-		"host.info":                op(b.HostInfo),
-		"host.health":              op(b.HostHealth),
-		"cell.create":              op(b.CellCreate),
-		"cell.delete":              op(b.CellDelete),
-		"cell.start":               op(b.CellStart),
-		"cell.stop":                op(b.CellStop),
-		"cell.list":                op(b.CellList),
-		"route.set":                op(b.RouteSet),
-		"route.delete":             op(b.RouteDelete),
-		"route.list":               op(b.RouteList),
-		"snapshot.create":          op(b.SnapshotCreate),
-		"snapshot.list":            op(b.SnapshotList),
-		"snapshot.restore":         op(b.SnapshotRestore),
-		"snapshot.delete":          op(b.SnapshotDelete),
-		"cell.export":              op(b.CellExport),
-		"cell.import":              op(b.CellImport),
-		"workload.deploy":          op(b.WorkloadDeploy),
-		"workload.logs":            op(b.WorkloadLogs),
-		"workload.start":           op(b.WorkloadStart),
-		"workload.stop":            op(b.WorkloadStop),
-		"workload.restart":         op(b.WorkloadRestart),
-		"workload.status":          op(b.WorkloadStatus),
-		"workload.delete":          op(b.WorkloadDelete),
-		"database.create":          op(b.DatabaseCreate),
-		"database.delete":          op(b.DatabaseDelete),
-		"database.rotate_password": op(b.DatabaseRotatePassword),
-		"node.info":                op(b.NodeInfo),
-		"system.update.apply":      op(b.SystemUpdateApply),
+func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Options) (*Handler, error) {
+	if opt.StateDir == "" {
+		return nil, errors.New("api: StateDir is required")
+	}
+	if opt.ApproversPath == "" {
+		opt.ApproversPath = filepath.Join(opt.StateDir, "approvers.json")
+	}
+	if opt.NodeID == nil {
+		dir := opt.StateDir
+		opt.NodeID = func() string { return node.ID(dir) }
+	}
+	h := &Handler{b: b, keys: keys, log: log, now: time.Now, cache: map[string]cached{}, opt: opt}
+	var err error
+	if h.events, err = eventlog.Open(filepath.Join(opt.StateDir, EventLogFile), opt.NodeID); err != nil {
+		return nil, err
+	}
+	h.appr = &approval.Verifier{
+		Approvers: approval.Store{Path: opt.ApproversPath},
+		StatePath: filepath.Join(opt.StateDir, ApprovalStateFile),
+		Now:       func() time.Time { return h.now() },
+	}
+	if h.rl, err = ratelimit.New(filepath.Join(opt.StateDir, RateLimitFile), opt.DestructiveLimit, func() time.Time { return h.now() }); err != nil {
+		return nil, err
+	}
+	h.run = map[string]runFn{
+		"host.info":                bind(b.HostInfo),
+		"host.health":              bind(b.HostHealth),
+		"node.baseline":            bind(b.NodeBaseline),
+		"node.info":                bind(b.NodeInfo),
+		"node.isolate":             bind(b.NodeIsolate),
+		"node.release":             bind(b.NodeRelease),
+		"node.decommission":        bind(h.decommission),
+		"host.keys.rotate":         bind(h.rotateKeys),
+		"system.update.apply":      bind(b.SystemUpdateApply),
+		"cell.create":              bind(b.CellCreate),
+		"cell.clone":               bind(b.CellClone),
+		"cell.update_limits":       bind(b.CellUpdateLimits),
+		"cell.delete":              bind(b.CellDelete),
+		"cell.undelete":            bind(b.CellUndelete),
+		"cell.purge":               bind(b.CellPurge),
+		"cell.start":               bind(b.CellStart),
+		"cell.stop":                bind(b.CellStop),
+		"cell.list":                bind(b.CellList),
+		"cell.egress.set":          bind(b.CellEgressSet),
+		"cell.quarantine":          bind(b.CellQuarantine),
+		"cell.compare":             bind(b.CellCompare),
+		"cell.release":             bind(b.CellRelease),
+		"cell.export":              bind(b.CellExport),
+		"cell.import":              bind(b.CellImport),
+		"route.set":                bind(b.RouteSet),
+		"route.delete":             bind(b.RouteDelete),
+		"route.list":               bind(b.RouteList),
+		"snapshot.create":          bind(b.SnapshotCreate),
+		"snapshot.list":            bind(b.SnapshotList),
+		"snapshot.diff":            bind(b.SnapshotDiff),
+		"snapshot.restore":         bind(b.SnapshotRestore),
+		"snapshot.delete":          bind(b.SnapshotDelete),
+		"build.run":                bind(b.BuildRun),
+		"compose.check":            bind(h.composeCheck),
+		"workload.deploy":          bind(b.WorkloadDeploy),
+		"workload.logs":            bind(b.WorkloadLogs),
+		"workload.start":           bind(b.WorkloadStart),
+		"workload.stop":            bind(b.WorkloadStop),
+		"workload.restart":         bind(b.WorkloadRestart),
+		"workload.status":          bind(b.WorkloadStatus),
+		"workload.delete":          bind(b.WorkloadDelete),
+		"database.create":          bind(b.DatabaseCreate),
+		"database.delete":          bind(b.DatabaseDelete),
+		"database.rotate_password": bind(b.DatabaseRotatePassword),
+	}
+	for name := range ops.Specs {
+		if h.run[name] == nil {
+			return nil, errors.New("api: op without runner: " + name)
+		}
+	}
+	for name := range h.run {
+		if _, ok := ops.Specs[name]; !ok {
+			return nil, errors.New("api: runner without spec: " + name)
+		}
 	}
 	h.mux = http.NewServeMux()
 	h.mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, []byte(`{"ok":true}`))
 	})
 	h.mux.HandleFunc("POST /v1/ops", h.handleOps)
+	h.mux.HandleFunc("GET /v1/events", h.handleEvents)
 	h.mux.HandleFunc("GET /v1/exports/{id}", h.handleExport)
-	return h
+	return h, nil
 }
+
+// Events returns the local event log (for the start event and tests).
+func (h *Handler) Events() *eventlog.Log { return h.events }
 
 // ServeHTTP implements http.Handler.
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.ServeHTTP(w, r) }
 
-// op adapts a typed backend method to an opFunc with strict argument decoding.
-func op[A interface{ Validate() error }, R any](f func(context.Context, A) (R, error)) opFunc {
-	return func(ctx context.Context, raw json.RawMessage) (any, error) {
-		var a A
-		if len(raw) == 0 || string(raw) == "null" {
-			raw = json.RawMessage("{}")
-		}
-		if err := decodeStrict(raw, &a); err != nil {
-			return nil, err
-		}
-		if err := a.Validate(); err != nil {
-			return nil, err
-		}
-		return f(ctx, a)
+// actorRe: <type>:<id>[;obo=<id>], at most 128 ASCII characters.
+var actorRe = regexp.MustCompile(`^(user|automation|agent|extension|support|system):([A-Za-z0-9._-]{1,64})(?:;obo=([A-Za-z0-9._-]{1,64}))?$`)
+
+type actor struct{ typ, id, obo string }
+
+func parseActor(s string) (actor, bool) {
+	m := actorRe.FindStringSubmatch(s)
+	if m == nil || len(s) > 128 {
+		return actor{}, false
 	}
+	return actor{typ: m[1], id: m[2], obo: m[3]}, true
 }
 
-// decodeStrict decodes exactly one JSON value, rejecting unknown fields and
-// trailing data.
-func decodeStrict(raw []byte, v any) *ops.Error {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil {
-		return decodeError(err)
+func (a actor) event() eventlog.Actor {
+	e := eventlog.Actor{Type: a.typ, ID: a.id}
+	if a.obo != "" {
+		o := a.obo
+		e.OnBehalfOf = &o
 	}
-	if _, err := dec.Token(); err != io.EOF {
-		return ops.Errorf(ops.CodeOpInvalid, "trailing data after JSON value")
-	}
-	return nil
-}
-
-// decodeError maps unknown fields to op.invalid, everything else to args.invalid.
-func decodeError(err error) *ops.Error {
-	if strings.HasPrefix(err.Error(), "json: unknown field") {
-		return ops.Errorf(ops.CodeOpInvalid, "%v", err)
-	}
-	return ops.Errorf(ops.CodeArgsInvalid, "malformed args: %v", err)
+	return e
 }
 
 func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
@@ -158,14 +242,16 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 		h.reply(w, 400, ops.Errorf(ops.CodeArgsInvalid, "cannot read body"))
 		return
 	}
-	if aerr := h.verify(r, body); aerr != nil {
+	act, aerr := h.authenticate(r, body)
+	if aerr != nil {
 		h.log.Warn("request rejected", "code", aerr.Code, "remote", r.RemoteAddr)
+		h.logDenied(aerr.Code)
 		h.reply(w, aerr.Status(), aerr)
 		return
 	}
 
 	var req request
-	if e := decodeStrict(body, &req); e != nil {
+	if e := ops.DecodeStrict(body, &req); e != nil {
 		h.reply(w, e.Status(), e)
 		return
 	}
@@ -195,7 +281,7 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	status, out := h.execute(r.Context(), req)
+	status, out := h.execute(r.Context(), req, act)
 	if status < 500 { // transient backend failures must stay retryable
 		h.cache[req.RequestID] = cached{hash: hash, status: status, body: out, expires: now.Add(replayTTL)}
 	}
@@ -203,28 +289,272 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, out)
 }
 
-func (h *Handler) execute(ctx context.Context, req request) (int, []byte) {
-	fn, ok := h.ops[req.Op]
+// execute runs the pipeline: gate, strict decoding, second signature,
+// destructive rate limit, operation, event.
+func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []byte) {
+	spec, ok := ops.Specs[req.Op]
 	if !ok {
 		e := ops.Errorf(ops.CodeOpInvalid, "unknown op '%s'", req.Op)
 		return e.Status(), marshal(response{Error: e})
 	}
+	call := &call{req: req, act: act, spec: spec, meta: map[string]any{}}
 	if h.Gate != nil && req.Op != "node.info" {
 		if err := h.Gate(); err != nil {
 			e := ops.Errorf(ops.CodeNodeNotJoined, "%v", err)
 			return e.Status(), marshal(response{Error: e})
 		}
 	}
-	res, err := fn(ctx, req.Args)
-	if err == nil {
-		return 200, marshal(response{OK: true, Result: res})
+	args, derr := spec.Decode(req.Args)
+	if derr != nil {
+		return h.finish(call, nil, derr)
 	}
+	call.args = args
+	if spec.Target != nil {
+		ap, aerr := h.appr.Verify(req.Approval, req.Op, spec.Target(args))
+		if aerr != nil {
+			call.denied = true
+			call.meta["approval_error"] = aerr.Code
+			return h.finish(call, nil, aerr)
+		}
+		call.meta["approver"] = ap.Name
+		call.meta["credential_id"] = ap.CredentialID
+	}
+	if spec.Destructive != nil && spec.Destructive(args) {
+		allowed, err := h.rl.Allow()
+		if err != nil {
+			h.log.Error("rate limit state", "err", err)
+			return h.finish(call, nil, ops.Errorf(ops.CodeBackend, "rate limit state unavailable"))
+		}
+		if !allowed {
+			call.denied, call.critical = true, true
+			call.meta["limit_per_hour"] = h.rl.Limit()
+			return h.finish(call, nil, ops.Errorf(ops.CodeRateLimited, "at most %d destructive operations per hour", h.rl.Limit()))
+		}
+	}
+	fn := h.run[req.Op]
+	if spec.Async { // builds must not block every other operation
+		h.mu.Unlock()
+		res, err := fn(ctx, args)
+		h.mu.Lock()
+		return h.finish(call, res, err)
+	}
+	res, err := fn(ctx, args)
+	return h.finish(call, res, err)
+}
+
+// call carries the state of one operation through the pipeline.
+type call struct {
+	req      request
+	act      actor
+	spec     ops.Spec
+	args     any
+	meta     map[string]any
+	denied   bool
+	critical bool
+}
+
+// finish builds the event (appended to the local log) and the response.
+func (h *Handler) finish(c *call, res any, err error) (int, []byte) {
 	var oe *ops.Error
-	if !errors.As(err, &oe) {
-		h.log.Error("backend failure", "op", req.Op, "err", err)
+	if err != nil && !errors.As(err, &oe) {
+		h.log.Error("backend failure", "op", c.req.Op, "err", err)
 		oe = ops.Errorf(ops.CodeBackend, "backend failure")
 	}
-	return oe.Status(), marshal(response{Error: oe})
+	result := "success"
+	switch {
+	case c.denied:
+		result = "denied"
+	case oe != nil:
+		result = "failure"
+	}
+	for k, v := range argMetadata(c.args) {
+		c.meta[k] = v
+	}
+	if oe == nil {
+		for k, v := range resultMetadata(res) {
+			c.meta[k] = v
+		}
+	} else {
+		c.meta["error_code"] = oe.Code
+	}
+	ev := eventlog.Event{
+		Severity: severity(c, oe, result), Category: category(c.req.Op), Action: "nexusd." + c.req.Op, Result: result,
+		Actor: c.act.event(), RequestID: c.req.RequestID, Metadata: c.meta,
+	}
+	if c.spec.Resource != nil && c.args != nil {
+		if t, id := c.spec.Resource(c.args); t != "" {
+			ev.Resource = &eventlog.Resource{Type: t, ID: id}
+		}
+	}
+	if oe != nil && oe.Code == ops.CodePort25Forbidden {
+		ev.PolicyID = "egress.port25_blocked"
+	}
+	if oe != nil && oe.Code == ops.CodePolicyViolation {
+		if rules, ok := oe.Params["rules"].([]string); ok && len(rules) > 0 {
+			ev.PolicyID = rules[0]
+		}
+	}
+	logged, lerr := h.events.Append(ev)
+	var evp *eventlog.Event
+	if lerr != nil {
+		h.log.Error("event log write failed", "err", lerr)
+	} else {
+		evp = &logged
+	}
+	if oe != nil {
+		return oe.Status(), marshal(response{Error: oe, Event: evp})
+	}
+	return 200, marshal(response{OK: true, Result: res, Event: evp})
+}
+
+func severity(c *call, oe *ops.Error, result string) string {
+	switch {
+	case c.critical:
+		return "critical"
+	case result == "denied" || result == "failure":
+		return "warning"
+	}
+	switch c.req.Op {
+	case "cell.quarantine", "cell.release", "node.isolate", "cell.purge", "node.decommission", "host.keys.rotate":
+		return "warning"
+	}
+	return "info"
+}
+
+func category(op string) string {
+	switch {
+	case op == "cell.egress.set" || strings.HasPrefix(op, "route."):
+		return "network"
+	case strings.HasPrefix(op, "snapshot."):
+		return "backup"
+	case op == "build.run" || op == "workload.deploy":
+		return "deployment"
+	case op == "database.rotate_password":
+		return "secret"
+	case op == "cell.quarantine" || op == "cell.release" || op == "compose.check" || op == "host.keys.rotate" ||
+		strings.HasPrefix(op, "node."):
+		return "security"
+	case strings.HasPrefix(op, "host.") || op == "system.update.apply":
+		return "system"
+	}
+	return "resource"
+}
+
+// authenticate checks the actor header and the signature over
+// timestamp "\n" actor "\n" payload (body, or the request URI for GET).
+func (h *Handler) authenticate(r *http.Request, payload []byte) (actor, *ops.Error) {
+	ts := r.Header.Get("X-Nexus-Timestamp")
+	actorHdr := r.Header.Get("X-Nexus-Actor")
+	sig, err := base64.StdEncoding.DecodeString(r.Header.Get("X-Nexus-Signature"))
+	if err != nil || len(sig) != ed25519.SignatureSize {
+		return actor{}, ops.Errorf(ops.CodeInvalidSignature, "missing or malformed signature")
+	}
+	msg := append([]byte(ts+"\n"+actorHdr+"\n"), payload...)
+	valid := false
+	h.keysMu.RLock()
+	for _, k := range h.keys {
+		if ed25519.Verify(k, msg, sig) {
+			valid = true
+			break
+		}
+	}
+	h.keysMu.RUnlock()
+	if !valid {
+		return actor{}, ops.Errorf(ops.CodeInvalidSignature, "signature does not match any trusted key")
+	}
+	secs, err := strconv.ParseInt(ts, 10, 64)
+	if err != nil {
+		return actor{}, ops.Errorf(ops.CodeStaleTimestamp, "timestamp is not a unix time")
+	}
+	if d := h.now().Sub(time.Unix(secs, 0)); d > maxSkew || d < -maxSkew {
+		return actor{}, ops.Errorf(ops.CodeStaleTimestamp, "timestamp outside +-%s", maxSkew)
+	}
+	a, ok := parseActor(actorHdr)
+	if !ok {
+		return actor{}, ops.Errorf(ops.CodeActorInvalid, "X-Nexus-Actor must be <type>:<id>[;obo=<id>]")
+	}
+	return a, nil
+}
+
+// logDenied records unauthenticated rejections in the local log, capped at
+// 30 per minute so an attacker cannot flood it.
+func (h *Handler) logDenied(code string) {
+	h.denyMu.Lock()
+	now := h.now()
+	if now.Sub(h.denyStart) > time.Minute {
+		h.denyStart, h.denyCount = now, 0
+	}
+	h.denyCount++
+	over := h.denyCount > 30
+	h.denyMu.Unlock()
+	if over {
+		return
+	}
+	_, err := h.events.Append(eventlog.Event{
+		Severity: "warning", Category: "authentication", Action: "nexusd.request", Result: "denied",
+		Actor: eventlog.Actor{Type: "system", ID: "unauthenticated"}, Metadata: map[string]any{"error_code": code},
+	})
+	if err != nil {
+		h.log.Error("event log write failed", "err", err)
+	}
+}
+
+// handleEvents serves GET /v1/events?after=<seq>&limit=<n> (signed, actor
+// system:ingest).
+func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
+	act, aerr := h.authenticate(r, []byte(r.URL.RequestURI()))
+	if aerr == nil && (act.typ != "system" || act.id != "ingest") {
+		aerr = ops.Errorf(ops.CodeActorInvalid, "events are read by system:ingest")
+	}
+	if aerr != nil {
+		h.logDenied(aerr.Code)
+		h.reply(w, aerr.Status(), aerr)
+		return
+	}
+	if h.Gate != nil {
+		if err := h.Gate(); err != nil {
+			e := ops.Errorf(ops.CodeNodeNotJoined, "%v", err)
+			h.reply(w, e.Status(), e)
+			return
+		}
+	}
+	q := r.URL.Query()
+	after, limit := uint64(0), 100
+	if s := q.Get("after"); s != "" {
+		n, err := strconv.ParseUint(s, 10, 64)
+		if err != nil {
+			e := ops.Errorf(ops.CodeEventsAfterInvalid, "after must be a sequence number")
+			h.reply(w, e.Status(), e)
+			return
+		}
+		after = n
+	}
+	if s := q.Get("limit"); s != "" {
+		n, err := strconv.Atoi(s)
+		if err != nil || n < 1 || n > 1000 {
+			e := ops.Errorf(ops.CodeArgsInvalid, "limit must be 1-1000")
+			h.reply(w, e.Status(), e)
+			return
+		}
+		limit = n
+	}
+	events, last, head, err := h.events.Read(after, limit)
+	if err != nil {
+		var oe *ops.Error
+		if !errors.As(err, &oe) {
+			h.log.Error("event log read failed", "err", err)
+			oe = ops.Errorf(ops.CodeBackend, "event log unreadable")
+		}
+		h.reply(w, oe.Status(), oe)
+		return
+	}
+	out, _ := json.Marshal(struct {
+		OK      bool              `json:"ok"`
+		Events  []json.RawMessage `json:"events"`
+		LastSeq uint64            `json:"lastSeq"`
+		Head    string            `json:"headHash"`
+	}{true, events, last, head})
+	writeJSON(w, 200, out)
 }
 
 // handleExport streams an export. It is the only data connection outside
@@ -247,34 +577,6 @@ func (h *Handler) handleExport(w http.ResponseWriter, r *http.Request) {
 	w.Write(data)
 }
 
-// verify checks signature first, then timestamp freshness.
-func (h *Handler) verify(r *http.Request, body []byte) *ops.Error {
-	ts := r.Header.Get("X-Nexus-Timestamp")
-	sig, err := base64.StdEncoding.DecodeString(r.Header.Get("X-Nexus-Signature"))
-	if err != nil || len(sig) != ed25519.SignatureSize {
-		return ops.Errorf(ops.CodeInvalidSignature, "missing or malformed signature")
-	}
-	msg := append([]byte(ts+"\n"), body...)
-	valid := false
-	for _, k := range h.keys {
-		if ed25519.Verify(k, msg, sig) {
-			valid = true
-			break
-		}
-	}
-	if !valid {
-		return ops.Errorf(ops.CodeInvalidSignature, "signature does not match any trusted key")
-	}
-	secs, err := strconv.ParseInt(ts, 10, 64)
-	if err != nil {
-		return ops.Errorf(ops.CodeStaleTimestamp, "timestamp is not a unix time")
-	}
-	if d := h.now().Sub(time.Unix(secs, 0)); d > maxSkew || d < -maxSkew {
-		return ops.Errorf(ops.CodeStaleTimestamp, "timestamp outside +-%s", maxSkew)
-	}
-	return nil
-}
-
 func (h *Handler) reply(w http.ResponseWriter, status int, e *ops.Error) {
 	writeJSON(w, status, marshal(response{Error: e}))
 }
@@ -291,4 +593,9 @@ func writeJSON(w http.ResponseWriter, status int, body []byte) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	w.Write(body)
+}
+
+// composeCheck is compose.check: a pure function, no backend involved.
+func (h *Handler) composeCheck(_ context.Context, a ops.ComposeCheckArgs) (ops.ComposeCheckResult, error) {
+	return ops.CheckCompose(a.Spec, a.Exceptions)
 }

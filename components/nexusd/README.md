@@ -29,6 +29,34 @@ Verbindlich ist [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md); hier d
 
 Neue Fehlercodes: `service.not_found` (404), `database.not_found` (404), `export.not_found` (404), `workload.busy` (409), `database.exists` (409), `node.not_joined` (409). Zusätzlich `auth.invalid_transfer_token` (401) am Export-Endpunkt.
 
+## Festung (Phase 3)
+
+Alles Folgende ist im `fake`-Backend vollständig umgesetzt und getestet; `incus`/`caddy` haben nur ungetestete Gerüste (die meisten Festungs-Operationen antworten dort `backend.error`).
+
+| Thema | Umsetzung |
+|---|---|
+| Namen (N14) | Zellen `c-<ulid>`, Services `s-<ulid>`, Builds `b-<ulid>`; `label` (Muster `^[A-Za-z0-9 ._-]{0,64}$`) nur Anzeige. Alte Anzeigenamen als Kennung führen zu `args.invalid` |
+| Akteur | `X-Nexus-Actor` (`<typ>:<id>[;obo=<id>]`) steckt in der Signatur: `ts \n actor \n body` (bei `GET`: Request-URI); fehlt oder ungültig: `401 actor.invalid` |
+| Ereignisse | jede Antwort trägt `event`; lokales, per SHA-256 verkettetes Protokoll `<state-dir>/events.log`; `GET /v1/events?after=&limit=` (nur `system:ingest`, Antwort `{ok, events, lastSeq, headHash}`); `nexusd events verify` prüft die Kette |
+| Zweite Signatur (N5) | WebAuthn-Prüfung (ECDSA P-256 / Ed25519) für `cell.purge`, `snapshot.delete`, `node.decommission`, `host.keys.rotate`; Genehmiger über `approvers.json` bzw. `nexusd approver add\|list\|remove` (lokal, nie per Operation) |
+| Ratenbegrenzung | zerstörende Operationen höchstens 10/h/Node, persistiert (`destructive-ratelimit.json`); `--destructive-limit` kann nur senken |
+| Löschen | `cell.delete` markiert nur (`pending_deletion`, `purgeAfter`, Standard 7 Tage, `--purge-grace`, mindestens 24 h); `cell.undelete`; `cell.purge` erst danach |
+| Festungs-Ops | `cell.egress.set` (Port 25 immer `egress.port25_forbidden`), `cell.quarantine`/`release`, `cell.update_limits`, `cell.clone`, `cell.compare`, `compose.check`, `node.baseline`/`isolate`/`release`, `snapshot.diff`, `snapshot.create` mit `quiesce`, `build.run` (Warteschlange, Grenzen), `workload.restart` mit `env`, Deploy-Prüfung (N10), `host.keys.rotate` |
+| N4 | Schema und Fuzz-Ziel je Op (`FuzzArgs_<op>`), Build-Test `internal/nosh` (kein `os/exec`, keine Shell) |
+
+Befehle (lokal, Konsole):
+
+```text
+nexusd approver add --name Alice --credential-id <id> --public-key key.pem --rp-id panel.example.com --origin https://panel.example.com
+nexusd approver list
+nexusd approver remove --credential-id <id>
+nexusd events verify --state-dir /var/lib/nexusd
+```
+
+Entwicklung: `NEXUSD_FAKE_FAIL_SERVICE=<cell>/<service>` lässt die Deploy-Prüfung dieses Services scheitern (`rolled_back`); die Build-Refs `fake-oom`, `fake-timeout`, `fake-fail` simulieren Ausgänge von `build.run`.
+
+Tests: `make test` (vet, alle Tests inklusive Fuzz-Seed-Korpora, 1 s Fuzzing je Ziel); `make fuzz FUZZTIME=10s` fuzzt länger; `make fuzz-gen` erzeugt Fuzz-Ziele und Korpus neu (nach einer neuen Op).
+
 ## Was nexusd bewusst nicht tut
 
 - Keine Shell, keine freien Kommandos, kein SSH — jede Operation ist ein fester Typ mit validierten Argumenten.

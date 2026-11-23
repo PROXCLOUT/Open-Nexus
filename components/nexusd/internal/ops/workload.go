@@ -1,8 +1,13 @@
 package ops
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/netip"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -16,6 +21,9 @@ var (
 	exportID   = snapID
 	hexSHA256  = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	tokenChars = regexp.MustCompile(`^[A-Za-z0-9_.~-]{8,256}$`)
+	imgDigest  = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
+	healthPath = regexp.MustCompile(`^/[A-Za-z0-9._~/%=+:@,?-]{0,199}$`)
+	composeSvc = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 )
 
 // Source is a git source for workload.deploy.
@@ -26,8 +34,121 @@ type Source struct {
 
 // Image is a container image reference.
 type Image struct {
-	Name string `json:"name"`
-	Tag  string `json:"tag"`
+	Name   string `json:"name"`
+	Tag    string `json:"tag"`
+	Digest string `json:"digest,omitempty"`
+}
+
+// HealthCheck is the deploy verification of N10. Zero fields mean defaults:
+// path "/", any 2xx/3xx, timeout 5 s, observation 60 s.
+type HealthCheck struct {
+	Path           string `json:"path"`
+	ExpectedStatus int    `json:"expectedStatus"`
+	TimeoutSeconds int    `json:"timeoutSeconds"`
+	ObserveSeconds int    `json:"observeSeconds"`
+}
+
+// Validate checks the ranges.
+func (h HealthCheck) Validate() error {
+	if !healthPath.MatchString(h.Path) {
+		return invalid("invalid healthCheck.path")
+	}
+	if h.ExpectedStatus != 0 && (h.ExpectedStatus < 100 || h.ExpectedStatus > 599) {
+		return invalid("healthCheck.expectedStatus must be 100-599")
+	}
+	if h.TimeoutSeconds < 0 || h.TimeoutSeconds > 300 || h.ObserveSeconds < 0 || h.ObserveSeconds > 600 {
+		return invalid("healthCheck.timeoutSeconds 0-300, observeSeconds 0-600")
+	}
+	return nil
+}
+
+// Env is an environment set: flat {KEY: value}, or for compose apps nested
+// per compose service {"<service>": {KEY: value}} (N7). Mixed forms are
+// rejected. The values never appear in logs, results or events.
+type Env struct {
+	Flat   map[string]string
+	Nested map[string]map[string]string
+}
+
+// UnmarshalJSON accepts the flat and the nested form.
+func (e *Env) UnmarshalJSON(data []byte) error {
+	if string(bytes.TrimSpace(data)) == "null" {
+		return nil
+	}
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	e.Flat, e.Nested = map[string]string{}, map[string]map[string]string{}
+	for k, v := range raw {
+		if len(v) > 0 && v[0] == '{' {
+			var m map[string]string
+			if err := json.Unmarshal(v, &m); err != nil {
+				return err
+			}
+			e.Nested[k] = m
+		} else {
+			var s string
+			if err := json.Unmarshal(v, &s); err != nil {
+				return err
+			}
+			e.Flat[k] = s
+		}
+	}
+	if len(e.Flat) > 0 && len(e.Nested) > 0 {
+		return fmt.Errorf("env mixes flat and nested entries")
+	}
+	if len(e.Nested) == 0 {
+		e.Nested = nil
+	} else {
+		e.Flat = nil
+	}
+	return nil
+}
+
+// MarshalJSON writes the form that is set.
+func (e Env) MarshalJSON() ([]byte, error) {
+	if e.Nested != nil {
+		return json.Marshal(e.Nested)
+	}
+	if e.Flat == nil {
+		return []byte("{}"), nil
+	}
+	return json.Marshal(e.Flat)
+}
+
+// Validate checks key and value shapes; nested is only allowed when the
+// caller says so.
+func (e Env) Validate(nestedOK bool) error {
+	if e.Nested != nil && !nestedOK {
+		return invalid("nested env is only allowed for compose apps")
+	}
+	check := func(m map[string]string) error {
+		if len(m) > 256 {
+			return invalid("env has too many entries (max 256)")
+		}
+		for k, v := range m {
+			if !envKey.MatchString(k) || len(v) > 32<<10 || strings.ContainsRune(v, 0) {
+				return invalid("invalid env entry")
+			}
+		}
+		return nil
+	}
+	if err := check(e.Flat); err != nil {
+		return err
+	}
+	if len(e.Nested) > 64 {
+		return invalid("env has too many compose services (max 64)")
+	}
+	for svc, m := range e.Nested {
+		if !composeSvc.MatchString(svc) {
+			return invalid("invalid compose service name in env")
+		}
+		if err := check(m); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Catalog selects a catalog entry with its inputs.
@@ -38,15 +159,19 @@ type Catalog struct {
 
 // DeployArgs are the arguments of workload.deploy.
 type DeployArgs struct {
-	Cell    string            `json:"cell"`
-	Service string            `json:"service"`
-	Kind    string            `json:"kind"` // website | app | catalog
-	Runtime string            `json:"runtime"`
-	Source  *Source           `json:"source"`
-	Image   *Image            `json:"image"`
-	Catalog *Catalog          `json:"catalog"`
-	Port    *int              `json:"port"`
-	Env     map[string]string `json:"env"`
+	Cell             string       `json:"cell"`
+	Service          string       `json:"service"`
+	Label            string       `json:"label"`
+	Kind             string       `json:"kind"` // website | app | catalog
+	Runtime          string       `json:"runtime"`
+	Source           *Source      `json:"source"`
+	Image            *Image       `json:"image"`
+	Catalog          *Catalog     `json:"catalog"`
+	Port             *int         `json:"port"`
+	Env              Env          `json:"env"`
+	HealthCheck      *HealthCheck `json:"healthCheck"`
+	ExclusiveVolume  bool         `json:"exclusiveVolume"`
+	PolicyExceptions []string     `json:"policyExceptions"`
 }
 
 func opInvalid(format string, a ...any) error { return Errorf(CodeOpInvalid, format, a...) }
@@ -59,6 +184,9 @@ func (a DeployArgs) Validate() error {
 		return err
 	}
 	if err := ValidService(a.Service); err != nil {
+		return err
+	}
+	if err := ValidLabel(a.Label); err != nil {
 		return err
 	}
 	switch a.Kind {
@@ -119,24 +247,43 @@ func (a DeployArgs) Validate() error {
 		if err := validGit(s.Git); err != nil {
 			return err
 		}
-		if r := s.Ref; r == "" || len(r) > 255 || r[0] == '-' || strings.Contains(r, "..") ||
-			strings.IndexFunc(r, func(c rune) bool { return c <= ' ' || c == 0x7f }) >= 0 {
-			return invalid("source.ref must be non-empty, without whitespace, control characters or '..' and not start with '-'")
+		if err := validRef(s.Ref); err != nil {
+			return err
 		}
 	}
-	if i := a.Image; i != nil && (!imageName.MatchString(i.Name) || !imageTag.MatchString(i.Tag)) {
-		return invalid("invalid image name or tag")
+	if i := a.Image; i != nil && (!imageName.MatchString(i.Name) || !imageTag.MatchString(i.Tag) ||
+		(i.Digest != "" && !imgDigest.MatchString(i.Digest))) {
+		return invalid("invalid image name, tag or digest")
+	}
+	if h := a.HealthCheck; h != nil {
+		if err := h.Validate(); err != nil {
+			return err
+		}
+	}
+	if err := ValidRuleIDs(a.PolicyExceptions); err != nil {
+		return err
 	}
 	if c := a.Catalog; c != nil && !catalogID.MatchString(c.ID) {
 		return invalid("invalid catalog id")
 	}
-	if len(a.Env) > 256 {
-		return invalid("env has too many entries (max 256)")
+	return a.Env.Validate(a.Kind == "app" && a.Runtime == "compose")
+}
+
+// RestartArgs are the arguments of workload.restart. Env, if set, replaces
+// the complete environment of the service (no new revision).
+type RestartArgs struct {
+	Cell    string `json:"cell"`
+	Service string `json:"service"`
+	Env     *Env   `json:"env"`
+}
+
+// Validate checks names and env shape.
+func (a RestartArgs) Validate() error {
+	if err := (ServiceRef{a.Cell, a.Service}).Validate(); err != nil {
+		return err
 	}
-	for k, v := range a.Env {
-		if !envKey.MatchString(k) || len(v) > 32<<10 || strings.ContainsRune(v, 0) {
-			return invalid("invalid env entry")
-		}
+	if a.Env != nil {
+		return a.Env.Validate(true)
 	}
 	return nil
 }
@@ -187,6 +334,7 @@ func (a WorkloadDeleteArgs) Validate() error { return ServiceRef{a.Cell, a.Servi
 // WorkloadStatus is the status of a service or database.
 type WorkloadStatus struct {
 	Service   string `json:"service"`
+	Label     string `json:"label"`
 	Kind      string `json:"kind"`   // website | app | catalog | database
 	State     string `json:"state"`  // running | stopped | starting | failed | absent
 	Health    string `json:"health"` // healthy | unhealthy | unknown
@@ -199,6 +347,7 @@ type WorkloadStatus struct {
 type DatabaseCreateArgs struct {
 	Cell     string `json:"cell"`
 	Service  string `json:"service"`
+	Label    string `json:"label"`
 	Engine   string `json:"engine"`
 	Version  string `json:"version"`
 	Database string `json:"database"`
@@ -207,6 +356,9 @@ type DatabaseCreateArgs struct {
 // Validate checks names, engine, version and database name.
 func (a DatabaseCreateArgs) Validate() error {
 	if err := (ServiceRef{a.Cell, a.Service}).Validate(); err != nil {
+		return err
+	}
+	if err := ValidLabel(a.Label); err != nil {
 		return err
 	}
 	if a.Engine != "mariadb" && a.Engine != "postgres" {
@@ -273,6 +425,7 @@ type ImportFrom struct {
 // ImportArgs are the arguments of cell.import.
 type ImportArgs struct {
 	Name      string     `json:"name"`
+	Label     string     `json:"label"`
 	Isolation string     `json:"isolation"`
 	Limits    Limits     `json:"limits"`
 	From      ImportFrom `json:"from"`
@@ -280,7 +433,7 @@ type ImportArgs struct {
 
 // Validate checks the cell definition and the transfer coordinates.
 func (a ImportArgs) Validate() error {
-	if err := (CellCreateArgs{Name: a.Name, Isolation: a.Isolation, Limits: a.Limits}).Validate(); err != nil {
+	if err := (CellCreateArgs{Name: a.Name, Label: a.Label, Isolation: a.Isolation, Limits: a.Limits}).Validate(); err != nil {
 		return err
 	}
 	f := a.From
@@ -301,6 +454,12 @@ func NormalizeAddress(addr string) (string, error) {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.Port() == "" ||
 		(u.Path != "" && u.Path != "/") || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
 		return "", invalid("from.address must be host:port")
+	}
+	if _, perr := netip.ParseAddr(u.Hostname()); perr != nil && ValidHost(u.Hostname()) != nil {
+		return "", invalid("from.address host must be a DNS name or IP")
+	}
+	if p, perr := strconv.Atoi(u.Port()); perr != nil || p < 1 || p > 65535 || !digits.MatchString(u.Port()) {
+		return "", invalid("from.address port must be 1-65535")
 	}
 	return u.Scheme + "://" + u.Host, nil
 }

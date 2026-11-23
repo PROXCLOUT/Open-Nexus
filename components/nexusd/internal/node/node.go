@@ -7,8 +7,10 @@ import (
 	"crypto/ecdh"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"errors"
@@ -216,4 +218,28 @@ func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// ID returns the node id for events: the id assigned at join, or a stable
+// fingerprint of the node key for a standalone node.
+func ID(dir string) string {
+	if j, err := LoadJoined(dir); err == nil && j != nil && j.NodeID != "" {
+		return j.NodeID
+	}
+	if data, err := os.ReadFile(filepath.Join(dir, PubFile)); err == nil {
+		sum := sha256.Sum256(data)
+		return "node_" + hex.EncodeToString(sum[:])[:16]
+	}
+	return "node_unknown"
+}
+
+// Decommission removes the join state and the WireGuard configuration
+// (node.decommission). The node identity keys stay.
+func Decommission(dir string) error {
+	for _, f := range []string{JoinedFile, WireguardFile} {
+		if err := os.Remove(filepath.Join(dir, f)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }

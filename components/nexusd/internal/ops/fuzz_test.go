@@ -1,0 +1,224 @@
+package ops
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// N4: every operation has a fuzz target for its argument decoding and
+// validation (FuzzArgs_<op>, generated into fuzz_ops_test.go, one line per
+// op; TestEveryOpHasAFuzzTarget keeps them complete). `go test` runs the
+// seed corpus (f.Add seeds and testdata/fuzz); `make fuzz` fuzzes each
+// target for a few seconds.
+
+const (
+	fc = `"` + testCell + `"`
+	fs = `"` + testSvc + `"`
+)
+
+var (
+	limits  = `{"cpu":1,"memoryMB":512,"diskGB":5}`
+	deployW = `{"cell":` + fc + `,"service":` + fs + `,"label":"Shop","kind":"website","runtime":"static","source":null,"image":null,"catalog":null,"port":null,"env":{"A":"b"}}`
+	deployA = `{"cell":` + fc + `,"service":` + fs + `,"kind":"app","runtime":"image","image":{"name":"nginx","tag":"1","digest":"sha256:` + strings.Repeat("a", 64) + `"},"port":80,"env":null,` +
+		`"healthCheck":{"path":"/health","expectedStatus":200,"timeoutSeconds":5,"observeSeconds":60},"exclusiveVolume":true,"policyExceptions":["compose.no_privileged"]}`
+	deployC = `{"cell":` + fc + `,"service":` + fs + `,"kind":"app","runtime":"compose","source":{"git":"https://h.example/x.git","ref":"main"},"port":80,"env":{"web":{"A":"1"}}}`
+	pemKey  = "-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\\n-----END PUBLIC KEY-----\\n"
+)
+
+// seedArgs holds valid arguments per op (the committed seed corpus).
+var seedArgs = map[string][]string{
+	"host.info":           {`null`, `{}`},
+	"host.health":         {`null`},
+	"node.baseline":       {`{}`},
+	"node.info":           {`null`},
+	"node.isolate":        {`{"evidence":{"memory":true}}`},
+	"node.release":        {`{}`},
+	"node.decommission":   {`{}`},
+	"host.keys.rotate":    {`{"add":["` + pemKey + `"],"remove":[]}`},
+	"system.update.apply": {`{"version":"1.2.3"}`},
+	"cell.create":         {`{"name":` + fc + `,"label":"Mein Shop","isolation":"standard","limits":` + limits + `}`},
+	"cell.clone":          {`{"name":` + fc + `,"from":{"cell":` + fc + `,"snapshotId":"snap-1"},"limits":` + limits + `,"copyData":true}`},
+	"cell.update_limits":  {`{"name":` + fc + `,"limits":` + limits + `}`},
+	"cell.delete":         {`{"name":` + fc + `}`},
+	"cell.undelete":       {`{"name":` + fc + `}`},
+	"cell.purge":          {`{"name":` + fc + `}`},
+	"cell.start":          {`{"name":` + fc + `}`},
+	"cell.stop":           {`{"name":` + fc + `}`},
+	"cell.list":           {`null`},
+	"cell.egress.set":     {`{"name":` + fc + `,"mode":"strict","allow":["a.example.com:443","*.b.example.com:8000-8100","[2001:db8::1]:443"]}`, `{"name":` + fc + `,"mode":"default","allow":["x.example.com:25"]}`},
+	"cell.quarantine":     {`{"name":` + fc + `,"evidence":{"memory":true}}`},
+	"cell.compare":        {`{"name":` + fc + `,"other":"c-01h00000000000000000000002"}`},
+	"cell.release":        {`{"name":` + fc + `,"replacement":"c-01h00000000000000000000002"}`, `{"name":` + fc + `}`},
+	"cell.export":         {`{"name":` + fc + `,"snapshotId":"snap-1"}`},
+	"cell.import":         {`{"name":` + fc + `,"isolation":"hardened","limits":` + limits + `,"from":{"address":"10.0.0.2:7701","exportId":"exp-abc","transferToken":"nxxt_abcdefghijkl","sha256":"` + strings.Repeat("0", 64) + `"}}`},
+	"route.set":           {`{"host":"a.example.com","cell":` + fc + `,"service":` + fs + `,"port":80}`},
+	"route.delete":        {`{"host":"a.example.com"}`},
+	"route.list":          {`null`},
+	"snapshot.create":     {`{"cell":` + fc + `,"label":"before update","quiesce":true}`},
+	"snapshot.list":       {`{"cell":` + fc + `}`},
+	"snapshot.diff":       {`{"cell":` + fc + `,"id":"snap-1"}`},
+	"snapshot.restore":    {`{"cell":` + fc + `,"id":"snap-1"}`},
+	"snapshot.delete":     {`{"cell":` + fc + `,"id":"snap-1"}`},
+	"build.run": {`{"buildId":"b-01h00000000000000000000001","cell":` + fc + `,"source":{"git":"https://h.example/x.git","ref":"main"},"dockerfile":"docker/Dockerfile",` +
+		`"limits":{"cpu":2,"memoryMB":2048,"diskGB":10,"timeoutSeconds":600}}`},
+	"compose.check":            {`{"spec":"services:\n  a:\n    privileged: true\n","exceptions":["compose.no_privileged"]}`},
+	"workload.deploy":          {deployW, deployA, deployC},
+	"workload.logs":            {`{"cell":` + fc + `,"service":` + fs + `,"lines":100}`},
+	"workload.start":           {`{"cell":` + fc + `,"service":` + fs + `}`},
+	"workload.stop":            {`{"cell":` + fc + `,"service":` + fs + `}`},
+	"workload.restart":         {`{"cell":` + fc + `,"service":` + fs + `}`, `{"cell":` + fc + `,"service":` + fs + `,"env":{"K":"v"}}`},
+	"workload.status":          {`{"cell":` + fc + `,"service":` + fs + `}`},
+	"workload.delete":          {`{"cell":` + fc + `,"service":` + fs + `,"purgeData":true}`},
+	"database.create":          {`{"cell":` + fc + `,"service":` + fs + `,"label":"DB","engine":"postgres","version":"16","database":"shop"}`},
+	"database.delete":          {`{"cell":` + fc + `,"service":` + fs + `}`},
+	"database.rotate_password": {`{"cell":` + fc + `,"service":` + fs + `}`},
+}
+
+// Generic hostile seeds, tried against every op.
+var hostileSeeds = []string{
+	``, `null`, `{}`, `[]`, `"x"`, `0`, `{"x":1}`, `{"name":"; rm -rf /"}`, `{"cell":"$(id)"}`, `{"name":` + fc + `}{"x":1}`,
+	`{"name":` + fc + `,"name":"c-01h00000000000000000000002"}`, "{\"name\":\"" + testCell + "\\n\"}", `{"limits":{"cpu":-1}}`,
+	`{"env":{"A":1}}`, `{"allow":[null]}`, `{"spec":null}`,
+}
+
+// forbidden are characters that must never survive validation in
+// identifier-like fields: shell metacharacters and control characters.
+const forbidden = ";&|$`<>\\\"'"
+
+// freeText are the fields that may carry arbitrary (but never executed)
+// text; everything else is identifier-like.
+var freeText = map[string]bool{"label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true}
+
+func walk(t *testing.T, key string, v any) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, c := range x {
+			if freeText[k] {
+				continue
+			}
+			walk(t, k, c)
+		}
+	case []any:
+		for _, c := range x {
+			walk(t, key, c)
+		}
+	case string:
+		if strings.IndexFunc(x, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0 || strings.ContainsAny(x, forbidden) {
+			t.Fatalf("field %q accepted shell metacharacters or control characters: %q", key, x)
+		}
+	}
+}
+
+// checkArgs is the oracle of all fuzz targets.
+func checkArgs(t *testing.T, op string, data []byte) {
+	spec := Specs[op]
+	args, e := spec.Decode(data)
+	if e != nil {
+		if e.Code != CodeArgsInvalid && e.Code != CodeOpInvalid && e.Code != CodePort25Forbidden && e.Code != CodeEgressInvalid {
+			t.Fatalf("unexpected error code %q", e.Code)
+		}
+		return
+	}
+	// stable: re-encoding the validated args decodes to the same value
+	first, err := json.Marshal(args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, e := spec.Decode(first)
+	if e != nil {
+		t.Fatalf("validated args do not survive a round trip: %v\n%s", e, first)
+	}
+	second, _ := json.Marshal(again)
+	if !reflect.DeepEqual(first, second) {
+		t.Fatalf("round trip changed args:\n%s\n%s", first, second)
+	}
+	var tree any
+	if err := json.Unmarshal(first, &tree); err != nil {
+		t.Fatal(err)
+	}
+	walk(t, "", tree)
+	if spec.Target != nil {
+		if tg := spec.Target(args); strings.ContainsAny(tg, "\n\r\x00") || tg == "" {
+			t.Fatalf("approval target must be a single non-empty line: %q", tg)
+		}
+	}
+	if spec.Resource != nil {
+		spec.Resource(args)
+	}
+	if spec.Destructive != nil {
+		spec.Destructive(args)
+	}
+}
+
+func fuzzOp(f *testing.F, op string) {
+	for _, s := range seedArgs[op] {
+		f.Add([]byte(s))
+	}
+	for _, s := range hostileSeeds {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) { checkArgs(t, op, data) })
+}
+
+func TestSeedsAreValid(t *testing.T) {
+	for _, op := range OpNames() {
+		if len(seedArgs[op]) == 0 {
+			t.Errorf("%s: no seed", op)
+		}
+		for i, s := range seedArgs[op] {
+			_, e := Specs[op].Decode([]byte(s))
+			invalidOK := op == "cell.egress.set" && i == 1 // port 25 seed is deliberately rejected
+			if (e != nil) != invalidOK {
+				t.Errorf("%s seed %d: %v", op, i, e)
+			}
+		}
+	}
+}
+
+// TestEveryOpHasAFuzzTarget fails if an op has no FuzzArgs_ function (N4:
+// a new op without schema and fuzz test is not accepted).
+func TestEveryOpHasAFuzzTarget(t *testing.T) {
+	src, err := os.ReadFile("fuzz_ops_test.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range OpNames() {
+		if !strings.Contains(string(src), fmt.Sprintf("func FuzzArgs_%s(", fuzzName(op))) {
+			t.Errorf("op %s has no FuzzArgs target; run `make fuzz-gen`", op)
+		}
+	}
+}
+
+func fuzzName(op string) string { return strings.NewReplacer(".", "_").Replace(op) }
+
+// TestWriteSeedCorpus writes the seeds as testdata/fuzz corpus files. It only
+// runs with NEXUSD_WRITE_SEEDS=1 (`make fuzz-gen`).
+func TestWriteSeedCorpus(t *testing.T) {
+	if os.Getenv("NEXUSD_WRITE_SEEDS") == "" {
+		t.Skip("set NEXUSD_WRITE_SEEDS=1 to regenerate testdata/fuzz")
+	}
+	gen := "// Code generated by `make fuzz-gen`; DO NOT EDIT.\n\npackage ops\n\nimport \"testing\"\n\n"
+	for _, op := range OpNames() {
+		gen += fmt.Sprintf("func FuzzArgs_%s(f *testing.F) { fuzzOp(f, %q) }\n\n", fuzzName(op), op)
+	}
+	if err := os.WriteFile("fuzz_ops_test.go", []byte(gen), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, op := range OpNames() {
+		dir := filepath.Join("testdata", "fuzz", "FuzzArgs_"+fuzzName(op))
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for i, s := range seedArgs[op] {
+			body := fmt.Sprintf("go test fuzz v1\n[]byte(%q)\n", s)
+			if err := os.WriteFile(filepath.Join(dir, fmt.Sprintf("seed%02d", i)), []byte(body), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}
