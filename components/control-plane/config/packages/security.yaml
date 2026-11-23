@@ -8,6 +8,11 @@ security:
             entity: { class: App\Entity\User, property: email }
 
     firewalls:
+        # Check agents (`nexus-check`, scheme checkAgent): their `nxca_` token is not a user token, `Monitoring\AgentController` checks its hash and nothing else is reachable with it
+        agent:
+            pattern: ^/api/v1/monitoring/agent/
+            stateless: true
+            security: false
         api:
             pattern: ^/api/v1
             stateless: true
