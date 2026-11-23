@@ -9,7 +9,7 @@ const icons = { ok: CheckCircle2, danger: XCircle, info: Info }
 </script>
 
 <template>
-  <div class="host" role="region" :aria-label="t('toast.region')">
+  <div class="host" role="region" aria-live="polite" :aria-label="t('toast.region')">
     <div v-for="toast in toasts" :key="toast.id" class="toast" :class="`t-${toast.tone}`" :role="toast.tone === 'danger' ? 'alert' : 'status'">
       <component :is="icons[toast.tone]" :size="18" aria-hidden="true" class="ic" />
       <span class="msg">{{ toast.message }}</span>

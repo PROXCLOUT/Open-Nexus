@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RotateCcw } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad } from '@/composables/useApi'
@@ -10,6 +11,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import CodeBlock from '@/components/ui/CodeBlock.vue'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
+import AutomationCanvas from './AutomationCanvas.vue'
 import type { S } from '@/api/types'
 
 /** One run with per-step input, output, duration and error. Everything is shown as text. */
@@ -20,6 +22,15 @@ const { can } = useAuth()
 const { push } = useToasts()
 
 const { data: run, loading, error, reload } = useLoad(() => unwrap(api.GET('/automations/{automationId}/runs/{runId}', { params: { path: { automationId: props.automationId, runId: props.runId } } })))
+
+// Replay on the canvas: every node coloured by its result of this run; selecting a node jumps to its input/output below.
+const automation = useLoad(() => unwrap(api.GET('/automations/{automationId}', { params: { path: { automationId: props.automationId } } })))
+const results = computed(() => Object.fromEntries((run.value?.steps ?? []).map((s) => [s.stepId, s])))
+const selected = ref<string>()
+function select(id: string) {
+  selected.value = id
+  document.getElementById(`run-step-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+}
 
 const json = (v: unknown) => JSON.stringify(v, null, 2)
 function err(e?: { code?: string; params?: Record<string, unknown> } | null) {
@@ -44,8 +55,9 @@ const stepOf = (s: S['StepRun']) => s
         <Button v-if="run.status === 'failed' && can('automation.manage')" :icon="RotateCcw" @click="retry">{{ t('automations.retry') }}</Button>
       </div>
       <p v-if="run.error" class="err" role="alert">{{ err(run.error) }} <span v-if="run.error.stepId" class="small">({{ run.error.stepId }})</span></p>
+      <AutomationCanvas v-if="automation.data.value" :definition="automation.data.value" :results="results" :selected="selected" readonly height="22rem" @select="select" />
       <ol class="plain stack">
-        <li v-for="s in run.steps ?? []" :key="stepOf(s).stepId">
+        <li v-for="s in run.steps ?? []" :id="`run-step-${s.stepId}`" :key="stepOf(s).stepId" :class="{ sel: selected === s.stepId }">
           <Card>
             <div class="row between">
               <div class="row"><strong>{{ s.stepId }}</strong><span class="small muted">{{ t(`automations.step.${s.type}`) }}</span></div>
@@ -64,5 +76,6 @@ const stepOf = (s: S['StepRun']) => s
 </template>
 
 <style scoped>
+.sel { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-l); }
 .io { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); margin-top: var(--sp-2); }
 </style>

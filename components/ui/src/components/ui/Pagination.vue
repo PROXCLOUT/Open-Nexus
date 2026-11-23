@@ -27,7 +27,7 @@ const to = computed(() => Math.min(props.total, props.page * props.perPage))
 <style scoped>
 .pager { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-2) var(--sp-4); border-top: 1px solid var(--border); font-size: var(--fs-s); color: var(--text-2); }
 .btns { display: flex; align-items: center; gap: var(--sp-2); }
-.pb { display: grid; place-items: center; width: var(--touch); height: 2.25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); cursor: pointer; color: var(--text); }
+.pb { display: grid; place-items: center; width: 2.5rem; height: 2.25rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); cursor: pointer; color: var(--text); }
 .pb:disabled { opacity: 0.4; cursor: not-allowed; }
 .pb:hover:not(:disabled) { background: var(--surface-2); }
 </style>

@@ -14,7 +14,7 @@ defineProps<{ tone?: Tone; icon?: Component; dot?: boolean }>()
 </template>
 
 <style scoped>
-.badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.05rem 0.55rem; border-radius: 999px; font-size: var(--fs-s); font-weight: 600; line-height: 1.5; white-space: nowrap;
+.badge { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0 0.5rem; border-radius: 999px; font-size: var(--fs-xs); font-weight: 650; line-height: 1.5rem; white-space: nowrap;
   color: var(--tone); background: color-mix(in srgb, var(--tone) 11%, var(--surface)); border: 1px solid color-mix(in srgb, var(--tone) 32%, transparent); }
 .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--tone); }
 .t-neutral { --tone: var(--text-2); }

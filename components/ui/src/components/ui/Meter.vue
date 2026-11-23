@@ -26,8 +26,8 @@ const level = computed(() => (ratio.value >= 0.9 ? 'danger' : ratio.value >= 0.7
 .top { display: flex; justify-content: space-between; gap: var(--sp-2); font-size: var(--fs-s); }
 .lbl { color: var(--text-2); }
 .val { color: var(--text); font-weight: 600; }
-.track { height: 8px; border-radius: 999px; background: var(--viz-track); overflow: hidden; }
-.fill { height: 100%; border-radius: 999px; background: var(--series-1); }
+.track { height: 6px; border-radius: 999px; background: var(--viz-track); overflow: hidden; }
+.fill { height: 100%; border-radius: 999px; background: var(--series-1); transition: width 0.3s ease; }
 .l-warn { background: var(--viz-warn); }
 .l-danger { background: var(--viz-danger); }
 </style>

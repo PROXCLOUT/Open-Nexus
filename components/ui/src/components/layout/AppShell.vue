@@ -8,6 +8,8 @@ import { usePrefs } from '@/composables/usePrefs'
 import { useDialogs } from '@/composables/useDialogs'
 import { useShortcuts } from '@/composables/useShortcuts'
 import { useCrumbState } from '@/composables/useCrumbs'
+import { useNavCounts } from '@/composables/useNavCounts'
+import { usePolling } from '@/composables/usePolling'
 import IconButton from '@/components/ui/IconButton.vue'
 import Breadcrumbs, { type Crumb } from '@/components/ui/Breadcrumbs.vue'
 import Drawer from '@/components/ui/Drawer.vue'
@@ -27,6 +29,9 @@ const { navGroups } = useAuth()
 const { sidebarCollapsed, assistantOpen } = usePrefs()
 const { planDialog, secretDialog, paletteOpen, closePlan, closeSecrets } = useDialogs()
 const { detailTitle, clear } = useCrumbState()
+const { refresh: refreshCounts } = useNavCounts()
+usePolling(refreshCounts, 60_000)
+const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
 
 // Responsive: sidebar is a drawer below 900px, the assistant a side drawer below 1180px.
 const narrow = ref(false)
@@ -51,7 +56,7 @@ useShortcuts({
 })
 
 watch(() => route.fullPath, () => { navOpen.value = false })
-router.afterEach(() => clear())
+router.afterEach((to, from) => { if (to.path !== from.path) clear() })
 
 const crumbs = computed<Crumb[]>(() => {
   const list: Crumb[] = [{ label: t('nav.overview'), to: '/' }]
@@ -87,7 +92,7 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
         <button type="button" class="search" @click="paletteOpen = true">
           <Search :size="16" aria-hidden="true" />
           <span class="ph">{{ t('palette.placeholder') }}</span>
-          <kbd class="keys">{{ 'Ctrl K' }}</kbd>
+          <kbd class="keys">{{ mod }} K</kbd>
         </button>
         <div class="tools">
           <IconButton :icon="Sparkles" :label="t('assistant.toggle')" :pressed="assistantOpen" @click="assistantOpen = !assistantOpen" />
@@ -96,7 +101,7 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
         </div>
       </header>
       <main id="main" class="main" tabindex="-1">
-        <Breadcrumbs :items="crumbs" class="crumbs" />
+        <Breadcrumbs v-if="crumbs.length > 1" :items="crumbs" class="crumbs" />
         <RouterView />
       </main>
     </div>
@@ -117,23 +122,24 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
 .shell.with-asst { grid-template-columns: var(--sidebar-w) minmax(0, 1fr) 24rem; }
 .shell.collapsed.with-asst { grid-template-columns: var(--sidebar-w-collapsed) minmax(0, 1fr) 24rem; }
 @media (max-width: 899px) { .shell, .shell.collapsed { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: no-preference) { .shell { transition: grid-template-columns 0.18s ease; } }
 .side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
-.brand { display: flex; align-items: center; gap: var(--sp-3); height: var(--topbar-h); padding: 0 var(--sp-4); border-bottom: 1px solid var(--border); font-weight: 700; flex: none; }
+.brand { display: flex; align-items: center; gap: var(--sp-3); height: var(--topbar-h); padding: 0 var(--sp-5); flex: none; font-weight: 700; letter-spacing: -0.01em; }
 .collapsed .brand { justify-content: center; padding: 0; }
 .logo { color: var(--accent); flex: none; }
 .scroll { flex: 1; overflow-y: auto; }
 .fold { padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--border); display: flex; }
 .collapsed .fold { justify-content: center; }
 .col { min-width: 0; display: flex; flex-direction: column; }
-.top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--sp-3); height: var(--topbar-h); padding: 0 var(--sp-4); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
-.search { flex: 1; max-width: 30rem; display: flex; align-items: center; gap: var(--sp-2); min-height: 2.5rem; padding: 0 var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface-2); color: var(--text-2); cursor: pointer; text-align: left; min-width: 0; }
-.search:hover { border-color: var(--text-3); }
+.top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--sp-3); height: var(--topbar-h); padding: 0 var(--sp-5); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.search { flex: 1; max-width: 32rem; display: flex; align-items: center; gap: var(--sp-2); min-height: 2.5rem; padding: 0 var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-1); color: var(--text-2); cursor: pointer; text-align: left; min-width: 0; transition: border-color var(--ease), box-shadow var(--ease); }
+.search:hover { border-color: var(--border-strong); }
 .ph { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.keys { display: none; }
+.keys { display: none; color: var(--text-3); }
 @media (min-width: 720px) { .keys { display: inline; } }
 .tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-1); }
-.main { padding: var(--sp-4) var(--sp-5) var(--sp-7); width: 100%; max-width: 86rem; margin: 0 auto; min-width: 0; outline: none; }
+.main { padding: var(--sp-5) var(--sp-5) var(--sp-7); width: 100%; max-width: var(--page-w); margin: 0 auto; min-width: 0; outline: none; }
 .crumbs { margin-bottom: var(--sp-3); display: block; }
-@media (max-width: 600px) { .main { padding: var(--sp-3) var(--sp-4) var(--sp-6); } .top { padding: 0 var(--sp-2); gap: var(--sp-1); } }
+@media (max-width: 600px) { .main { padding: var(--sp-4) var(--sp-4) var(--sp-6); } .top { padding: 0 var(--sp-2); gap: var(--sp-1); } }
 .asst { position: sticky; top: 0; height: 100dvh; border-left: 1px solid var(--border); background: var(--surface); min-height: 0; }
 </style>

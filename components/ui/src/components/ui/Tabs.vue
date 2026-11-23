@@ -36,7 +36,9 @@ function onKey(e: KeyboardEvent) {
 .tabs { display: flex; gap: var(--sp-1); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: thin; margin-bottom: var(--sp-4); }
 .tab { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--touch); padding: 0 var(--sp-3); border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--text-2);
   font-weight: 600; cursor: pointer; white-space: nowrap; margin-bottom: -1px; }
+.tab { transition: color var(--ease); }
 .tab:hover { color: var(--text); }
 .tab[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); }
-.count { background: var(--surface-3); border-radius: 999px; font-size: var(--fs-s); padding: 0 0.45rem; color: var(--text); }
+.count { background: var(--surface-3); border-radius: 999px; font-size: var(--fs-xs); font-weight: 650; padding: 0 0.5rem; line-height: 1.35rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.tab[aria-selected="true"] .count { background: var(--accent-soft); color: var(--accent); }
 </style>

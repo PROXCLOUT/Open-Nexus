@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import TextField from './TextField.vue'
 
 /** Edits a JSON object as text; only valid JSON is written back to the model, errors are shown inline. */
-const props = defineProps<{ modelValue: unknown; label: string; hint?: string; rows?: number }>()
+const props = defineProps<{ modelValue: unknown; label: string; hint?: string; help?: string; example?: string; rows?: number }>()
 const emit = defineEmits<{ 'update:modelValue': [value: unknown] }>()
 const { t } = useI18n()
 
@@ -26,5 +26,5 @@ function onInput(v: string) {
 </script>
 
 <template>
-  <TextField :model-value="text" :label="label" :hint="hint" :error="error" multiline mono :rows="rows ?? 4" @update:model-value="onInput" />
+  <TextField :model-value="text" :label="label" :hint="hint" :help="help" :example="example" :error="error" multiline mono :rows="rows ?? 4" @update:model-value="onInput" />
 </template>
