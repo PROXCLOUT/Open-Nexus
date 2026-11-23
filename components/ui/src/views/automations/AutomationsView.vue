@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Workflow, Plus, Zap, Webhook, Clock, Check, X, Inbox, LayoutTemplate } from 'lucide-vue-next'
+import { Workflow, Plus, Check, X, Inbox, LayoutTemplate } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
@@ -10,7 +10,7 @@ import { useTabQuery } from '@/composables/useTabQuery'
 import { useToasts } from '@/composables/useToasts'
 import { formatDate } from '@/utils/format'
 import { allSubscriptions } from '@/api/lists'
-import { triggerSummary } from './steps'
+import { triggerSummary, TRIGGER_ICONS } from './steps'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import ListView from '@/components/domain/ListView.vue'
 import LoadState from '@/components/domain/LoadState.vue'
@@ -44,7 +44,7 @@ const columns = computed(() => [
   { key: 'enabled', label: t('automations.enabled'), sortable: true },
   { key: 'lastRun', label: t('automations.last_run'), hideSmall: true },
 ])
-const triggerIcon = { event: Zap, webhook: Webhook, schedule: Clock } as const
+const triggerIcon = TRIGGER_ICONS
 async function toggle(a: S['Automation'], enabled: boolean) {
   try {
     await unwrap(api.PATCH('/automations/{automationId}', { params: { path: { automationId: a.id } }, body: { enabled } }))

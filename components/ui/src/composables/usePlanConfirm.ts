@@ -1,5 +1,6 @@
 import { ref } from 'vue'
-import { errorMessage, unwrap, type ConfirmRequest } from './useApi'
+import { errorMessage, unwrap, type ApprovalSpec, type ConfirmRequest } from './useApi'
+import { requestApproval, type ApprovalAssertion } from '@/api/gate'
 import type { Job, Plan } from '@/api/types'
 
 /**
@@ -7,18 +8,18 @@ import type { Job, Plan } from '@/api/types'
  * execute only after an explicit confirm() (request(true) -> Job).
  * With `initialPlan` (assistant proposals) the dry call is skipped and the plan is shown as given.
  */
-export function usePlanConfirm(request: ConfirmRequest, initialPlan?: Plan) {
+export function usePlanConfirm(request: ConfirmRequest, initialPlan?: Plan, approvalSpec?: ApprovalSpec) {
   const plan = ref<Plan | undefined>(initialPlan)
   const jobId = ref('')
   const finished = ref<Job>()
   const error = ref('')
   const busy = ref(false)
 
-  async function call(confirm: boolean) {
+  async function call(confirm: boolean, approval?: ApprovalAssertion) {
     busy.value = true
     error.value = ''
     try {
-      return await unwrap(request(confirm))
+      return await unwrap(approval ? request(confirm, approval) : request(confirm))
     } catch (e) {
       error.value = errorMessage(e)
     } finally {
@@ -33,7 +34,12 @@ export function usePlanConfirm(request: ConfirmRequest, initialPlan?: Plan) {
 
   async function confirm() {
     if (!plan.value || jobId.value) return
-    const job = (await call(true)) as Job | undefined
+    let approval: ApprovalAssertion | undefined
+    if (approvalSpec && plan.value.steps.some((s) => s.key === 'plan.second_signature')) {
+      approval = (await requestApproval(approvalSpec.op, approvalSpec.target)) ?? undefined
+      if (!approval) return // dismissed: nothing happens
+    }
+    const job = (await call(true, approval)) as Job | undefined
     if (job?.id) jobId.value = job.id
   }
 

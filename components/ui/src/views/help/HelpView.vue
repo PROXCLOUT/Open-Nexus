@@ -6,7 +6,7 @@ import { api, errorMessage, unwrap, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
 import { useToasts } from '@/composables/useToasts'
-import { allHelpRequests, allServices, allSubscriptions, pageOf, type HelpRow } from '@/api/lists'
+import { allServices, allSubscriptions, type HelpRow } from '@/api/lists'
 import { formatDate } from '@/utils/format'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import ListView from '@/components/domain/ListView.vue'
@@ -38,7 +38,8 @@ onMounted(async () => {
 })
 const serviceOptions = computed(() => svcs.value.filter((s) => s.subscriptionId === form.subscriptionId).map((s) => ({ value: s.id, label: s.name })))
 
-const mine = useTable<HelpRow>(async (p) => pageOf(operator.value ? [] : await allHelpRequests(), p, ['subject', 'message', 'subscriptionName']), { perPage: 10 })
+const mine = useTable<HelpRow>(async (p) => (operator.value ? { items: [], total: 0, page: 1, perPage: p.perPage } : unwrap(api.GET('/help-requests', { params: { query: query(p) } }))), { perPage: 10, sort: '-createdAt' })
+const subName = (id: string) => subs.value.find((s) => s.value === id)?.label ?? ''
 async function send() {
   sending.value = true
   formError.value = ''
@@ -93,7 +94,7 @@ const ctx = (r: S['OperatorHelpRequest']) => JSON.stringify({ service: r.context
 
   <ListView v-if="operator" :table="inbox" :columns="inboxColumns" :row-key="(r) => r.id" :caption="t('help.title')" :empty-title="t('help.inbox_empty')" :empty-text="t('help.inbox_empty_hint')" :empty-icon="Inbox" :filtered="filters.status !== 'open'">
     <template #filters><SelectField v-model="filters.status" class="flt" :label="t('common.status')" :empty="t('common.all')" :options="['open', 'in_progress', 'resolved'].map((s) => ({ value: s, label: t(`status.help.${s}`) }))" /></template>
-    <template #cell-subject="{ row }"><button type="button" class="linkbtn" @click="show(row)">{{ row.subject }}</button><div class="small muted">{{ row.subscriptionName }}</div></template>
+    <template #cell-subject="{ row }"><button type="button" class="linkbtn" @click="show(row)">{{ row.subject }}</button><div class="small muted">{{ subName(row.subscriptionId) }}</div></template>
     <template #cell-status="{ row }"><StatusBadge kind="help" :value="row.status" /></template>
     <template #cell-createdAt="{ row }">{{ formatDate(row.createdAt) }}</template>
   </ListView>
@@ -113,7 +114,7 @@ const ctx = (r: S['OperatorHelpRequest']) => JSON.stringify({ service: r.context
       <h2>{{ t('help.mine') }}</h2>
       <ListView :table="mine" :columns="mineColumns" :row-key="(r) => r.id" :caption="t('help.mine')" :empty-title="t('help.mine_empty')" :empty-icon="LifeBuoy" :searchable="false">
         <template #cell-subject="{ row }">
-          <strong>{{ row.subject }}</strong><div class="small muted">{{ row.subscriptionName }}</div>
+          <strong>{{ row.subject }}</strong><div class="small muted">{{ subName(row.subscriptionId) }}</div>
           <p v-if="row.reply" class="reply small"><strong>{{ t('help.reply') }}</strong> {{ row.reply }}</p>
         </template>
         <template #cell-status="{ row }"><div class="stack-s"><StatusBadge kind="help" :value="row.status" /><span class="small muted">{{ t(`help.status.${row.status}`) }}</span></div></template>

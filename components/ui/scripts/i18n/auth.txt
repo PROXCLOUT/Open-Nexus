@@ -1,0 +1,47 @@
+# Anmeldung, MFA, erneute Bestätigung, zweite Signatur
+auth.method.password|Passwort|Password|Mot de passe|Contraseña
+auth.method.totp|Code aus der App|App code|Code de l'application|Código de la aplicación
+auth.method.passkey|Passkey|Passkey|Passkey|Passkey
+auth.method.recovery|Wiederherstellungscode|Recovery code|Code de récupération|Código de recuperación
+auth.login_passkey|Mit Passkey anmelden|Sign in with a passkey|Se connecter avec une clé d'accès|Iniciar sesión con una passkey
+auth.passkey_failed|Der Passkey wurde nicht bestätigt. Bitte versuchen Sie es erneut.|The passkey was not confirmed. Please try again.|La clé d'accès n'a pas été confirmée. Veuillez réessayer.|La passkey no se ha confirmado. Inténtelo de nuevo.
+auth.mfa.title|Zweiter Schritt|Second step|Deuxième étape|Segundo paso
+auth.mfa.intro|Zur Sicherheit brauchen wir noch einen zweiten Nachweis, dass Sie es sind.|For your safety we need a second proof that it is you.|Pour votre sécurité, nous avons besoin d'une seconde preuve de votre identité.|Por su seguridad necesitamos una segunda prueba de que es usted.
+auth.mfa.method|Art des zweiten Nachweises|Type of second proof|Type de seconde preuve|Tipo de segunda prueba
+auth.mfa.code|Code aus der App|Code from the app|Code de l'application|Código de la aplicación
+auth.mfa.code_hint|Sechs Ziffern aus Ihrer Authenticator-App.|Six digits from your authenticator app.|Six chiffres de votre application d'authentification.|Seis dígitos de su aplicación de autenticación.
+auth.mfa.code_help|Die App zeigt alle 30 Sekunden einen neuen Code. Geben Sie den aktuellen ein. Haben Sie das Telefon nicht dabei, nutzen Sie einen Wiederherstellungscode.|The app shows a new code every 30 seconds. Enter the current one. If you do not have your phone, use a recovery code.|L'application affiche un nouveau code toutes les 30 secondes. Saisissez le code actuel. Sans téléphone, utilisez un code de récupération.|La aplicación muestra un código nuevo cada 30 segundos. Introduzca el actual. Si no tiene el teléfono, use un código de recuperación.
+auth.mfa.code_example|123456|123456|123456|123456
+auth.mfa.recovery|Wiederherstellungscode|Recovery code|Code de récupération|Código de recuperación
+auth.mfa.recovery_hint|Einer der Codes, die Sie bei der Einrichtung erhalten haben.|One of the codes you received during setup.|L'un des codes reçus lors de la configuration.|Uno de los códigos que recibió durante la configuración.
+auth.mfa.recovery_help|Jeder Wiederherstellungscode funktioniert nur einmal. Danach sollten Sie in den Sicherheitseinstellungen neue Codes erzeugen.|Each recovery code works only once. Afterwards you should create new codes in the security settings.|Chaque code de récupération n'est valable qu'une fois. Créez ensuite de nouveaux codes dans les paramètres de sécurité.|Cada código de recuperación solo sirve una vez. Después conviene crear códigos nuevos en los ajustes de seguridad.
+auth.mfa.recovery_example|abcd-efgh-ijkl|abcd-efgh-ijkl|abcd-efgh-ijkl|abcd-efgh-ijkl
+auth.mfa.passkey_hint|Bestätigen Sie mit Ihrem Passkey, wenn Ihr Gerät danach fragt.|Confirm with your passkey when your device asks.|Confirmez avec votre clé d'accès lorsque votre appareil le demande.|Confirme con su passkey cuando su dispositivo se lo pida.
+auth.mfa.verify|Bestätigen|Confirm|Confirmer|Confirmar
+reauth.title|Bitte noch einmal bestätigen|Please confirm again|Veuillez confirmer à nouveau|Confirme de nuevo, por favor
+reauth.what|Diese Aktion ist sensibel. Wir fragen deshalb noch einmal nach, ob Sie es wirklich sind.|This action is sensitive. We therefore ask once more whether it is really you.|Cette action est sensible. Nous vous demandons donc de confirmer votre identité.|Esta acción es sensible. Por eso le pedimos que confirme de nuevo su identidad.
+reauth.next|Danach läuft Ihre Aktion weiter. Die Bestätigung gilt fünf Minuten.|Afterwards your action continues. The confirmation is valid for five minutes.|Ensuite votre action se poursuit. La confirmation est valable cinq minutes.|Después su acción continúa. La confirmación es válida durante cinco minutos.
+reauth.method|Art der Bestätigung|Way to confirm|Mode de confirmation|Forma de confirmación
+reauth.password|Ihr Passwort|Your password|Votre mot de passe|Su contraseña
+reauth.password_hint|Das Passwort, mit dem Sie sich anmelden.|The password you sign in with.|Le mot de passe avec lequel vous vous connectez.|La contraseña con la que inicia sesión.
+reauth.password_help|Wir prüfen es nur und speichern es nicht. Falls Sie es vergessen haben, melden Sie sich ab und nutzen Sie die Funktion zum Zurücksetzen.|We only check it and never store it. If you forgot it, sign out and use the reset function.|Nous le vérifions uniquement et ne le stockons pas. En cas d'oubli, déconnectez-vous et utilisez la réinitialisation.|Solo lo comprobamos y no lo guardamos. Si lo olvidó, cierre la sesión y use la función de restablecimiento.
+reauth.password_example|mindestens zwölf Zeichen|at least twelve characters|au moins douze caractères|al menos doce caracteres
+reauth.code|Code aus der App|Code from the app|Code de l'application|Código de la aplicación
+reauth.code_hint|Sechs Ziffern aus Ihrer Authenticator-App.|Six digits from your authenticator app.|Six chiffres de votre application d'authentification.|Seis dígitos de su aplicación de autenticación.
+reauth.code_help|Der Code wechselt alle 30 Sekunden. Warten Sie notfalls auf den nächsten.|The code changes every 30 seconds. Wait for the next one if needed.|Le code change toutes les 30 secondes. Attendez le suivant si nécessaire.|El código cambia cada 30 segundos. Si es necesario, espere al siguiente.
+reauth.code_example|123456|123456|123456|123456
+reauth.passkey_hint|Bestätigen Sie mit Ihrem Passkey, sobald Ihr Gerät danach fragt.|Confirm with your passkey as soon as your device asks.|Confirmez avec votre clé d'accès dès que votre appareil le demande.|Confirme con su passkey en cuanto su dispositivo se lo pida.
+reauth.passkey_failed|Der Passkey wurde nicht bestätigt. Bitte versuchen Sie es erneut.|The passkey was not confirmed. Please try again.|La clé d'accès n'a pas été confirmée. Veuillez réessayer.|La passkey no se ha confirmado. Inténtelo de nuevo.
+reauth.use_passkey|Mit Passkey bestätigen|Confirm with passkey|Confirmer avec la clé d'accès|Confirmar con passkey
+reauth.confirm|Bestätigen|Confirm|Confirmer|Confirmar
+approval.title|Zweite Unterschrift nötig|Second signature required|Seconde signature requise|Se necesita una segunda firma
+approval.what|Diese Aktion lässt sich nicht rückgängig machen. Deshalb unterschreiben Sie sie zusätzlich mit Ihrem Passkey. Der Server prüft die Unterschrift selbst.|This action cannot be undone. You therefore sign it additionally with your passkey. The server verifies the signature itself.|Cette action est irréversible. Vous la signez donc en plus avec votre clé d'accès. Le serveur vérifie lui-même la signature.|Esta acción no se puede deshacer. Por eso la firma además con su passkey. El servidor comprueba la firma por sí mismo.
+approval.next|Nach der Unterschrift startet die Aktion sofort.|After the signature the action starts immediately.|Après la signature, l'action démarre immédiatement.|Tras la firma, la acción se inicia de inmediato.
+approval.sign|Mit Passkey unterschreiben|Sign with passkey|Signer avec la clé d'accès|Firmar con passkey
+approval.failed|Die Unterschrift wurde nicht bestätigt. Bitte versuchen Sie es erneut.|The signature was not confirmed. Please try again.|La signature n'a pas été confirmée. Veuillez réessayer.|La firma no se ha confirmado. Inténtelo de nuevo.
+approval.unsupported|Dieser Browser unterstützt keine Passkeys. Bitte nutzen Sie einen aktuellen Browser.|This browser does not support passkeys. Please use a current browser.|Ce navigateur ne prend pas en charge les clés d'accès. Veuillez utiliser un navigateur récent.|Este navegador no admite passkeys. Use un navegador actual.
+approval.target.project|Betroffen ist ein Projekt.|A project is affected.|Un projet est concerné.|Afecta a un proyecto.
+approval.target.environment|Betroffen ist eine Umgebung.|An environment is affected.|Un environnement est concerné.|Afecta a un entorno.
+approval.target.backup|Betroffen ist eine Sicherung.|A backup is affected.|Une sauvegarde est concernée.|Afecta a una copia de seguridad.
+approval.target.node|Betroffen ist ein Server.|A server is affected.|Un serveur est concerné.|Afecta a un servidor.
+approval.target.subscription|Betroffen ist ein Abonnement.|A subscription is affected.|Un abonnement est concerné.|Afecta a una suscripción.

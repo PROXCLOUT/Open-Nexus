@@ -1,0 +1,200 @@
+# Update-Center (Software) und Plattform-Verschiebung
+software.title|Software-Updates|Software updates|Mises à jour logicielles|Actualizaciones de software
+software.subtitle|Verfügbare Updates für Laufzeiten, Datenbanken, Erweiterungen und Apps.|Available updates for runtimes, databases, extensions and apps.|Mises à jour disponibles pour environnements d'exécution, bases de données, extensions et applications.|Actualizaciones disponibles para entornos de ejecución, bases de datos, extensiones y aplicaciones.
+software.subtitle.simple|Hier sehen Sie, was für Ihre Website oder Anwendung aktualisiert werden kann.|Here you see what can be updated for your website or application.|Vous voyez ici ce qui peut être mis à jour pour votre site ou application.|Aquí ve lo que se puede actualizar para su sitio web o aplicación.
+software.intro.what|Hier sind alle Updates, die Sie einspielen dürfen. Sie wählen aus, sehen vorher einen Plan und bestätigen erst dann.|These are all updates you may apply. You select, see a plan first and only then confirm.|Voici toutes les mises à jour que vous pouvez appliquer. Vous choisissez, voyez d'abord un plan et ne confirmez qu'ensuite.|Estas son todas las actualizaciones que puede aplicar. Elige, ve antes un plan y solo entonces confirma.
+software.intro.what.simple|Hier sehen Sie, was bei Ihnen aktualisiert werden kann. Es passiert nichts, bevor Sie zustimmen.|Here you see what can be updated for you. Nothing happens before you agree.|Vous voyez ici ce qui peut être mis à jour. Rien ne se passe avant votre accord.|Aquí ve lo que se puede actualizar. No ocurre nada antes de que usted lo acepte.
+software.intro.next|Vor jedem Update entsteht bei Bedarf automatisch eine Sicherung. Nach dem Einspielen wird der Zustand geprüft; schlägt das fehl, wird zurückgesetzt.|A backup is created automatically before each update if needed. After applying, the health is checked; if that fails, it is rolled back.|Une sauvegarde est créée automatiquement avant chaque mise à jour si nécessaire. Après l'application, l'état est vérifié ; en cas d'échec, retour en arrière.|Si es necesario, antes de cada actualización se crea una copia de seguridad. Tras aplicarla se comprueba el estado; si falla, se revierte.
+software.intro.next.simple|Wir sichern vorher und prüfen danach, ob alles läuft. Wenn nicht, gehen wir automatisch zurück.|We back up first and check afterwards that everything runs. If not, we go back automatically.|Nous sauvegardons avant et vérifions après que tout fonctionne. Sinon, nous revenons automatiquement en arrière.|Hacemos una copia antes y comprobamos después que todo funciona. Si no, volvemos atrás automáticamente.
+software.flow.label|Ablauf eines Updates|Steps of an update|Étapes d'une mise à jour|Pasos de una actualización
+software.flow.pick|Auswählen|Select|Sélectionner|Seleccionar
+software.flow.plan|Plan ansehen|Review plan|Consulter le plan|Revisar el plan
+software.flow.trial|Im Staging testen|Test in staging|Tester en staging|Probar en staging
+software.flow.apply|Einspielen|Apply|Appliquer|Aplicar
+software.empty|Keine Updates verfügbar|No updates available|Aucune mise à jour disponible|No hay actualizaciones disponibles
+software.empty_hint|Alles ist auf dem aktuellen Stand oder entspricht Ihren Filtern nicht.|Everything is up to date or does not match your filters.|Tout est à jour ou ne correspond pas à vos filtres.|Todo está al día o no coincide con sus filtros.
+software.empty.simple|Alles ist auf dem neuesten Stand.|Everything is up to date.|Tout est à jour.|Todo está al día.
+software.empty_hint.simple|Sobald es etwas Neues gibt, erfahren Sie es hier und per Nachricht.|As soon as something new is available you will see it here and get a message.|Dès qu'il y a du nouveau, vous le verrez ici et recevrez un message.|En cuanto haya algo nuevo lo verá aquí y recibirá un aviso.
+software.col.select|Auswahl|Select|Choix|Selección
+software.col.name|Name|Name|Nom|Nombre
+software.col.kind|Art|Kind|Type|Tipo
+software.col.version|Version|Version|Version|Versión
+software.col.flags|Hinweise|Notes|Remarques|Avisos
+software.col.eol|Support-Ende|End of support|Fin de support|Fin de soporte
+software.col.action|Aktion|Action|Action|Acción
+software.col.installed|Installiert|Installed|Installé|Instalado
+software.col.latest|Neueste|Latest|Dernière|Última
+software.col.affected|Services und Projekte|Services and projects|Services et projets|Servicios y proyectos
+software.filter.kind|Art|Kind|Type|Tipo
+software.filter.security|Sicherheit|Security|Sécurité|Seguridad
+software.filter.only_security|Nur Sicherheitsupdates|Security updates only|Mises à jour de sécurité seulement|Solo actualizaciones de seguridad
+software.filter.breaking|Große Sprünge|Major jumps|Grands sauts|Saltos grandes
+software.filter.only_breaking|Nur mit Breaking Changes|Only with breaking changes|Seulement avec changements incompatibles|Solo con cambios incompatibles
+software.filter.no_breaking|Ohne Breaking Changes|Without breaking changes|Sans changements incompatibles|Sin cambios incompatibles
+software.filter.eol|Support-Ende|End of support|Fin de support|Fin de soporte
+software.filter.updates|Updates|Updates|Mises à jour|Actualizaciones
+software.filter.with_updates|Nur mit verfügbaren Updates|Only with available updates|Seulement avec mises à jour disponibles|Solo con actualizaciones disponibles
+software.select_page|Alle auf dieser Seite|All on this page|Tout sur cette page|Todo en esta página
+software.select_one|{name} auswählen|Select {name}|Sélectionner {name}|Seleccionar {name}
+software.plan_selected|Plan für {count} Updates|Plan for {count} updates|Plan pour {count} mises à jour|Plan para {count} actualizaciones
+software.update_one|Aktualisieren|Update|Mettre à jour|Actualizar
+software.update_now|Jetzt aktualisieren|Update now|Mettre à jour maintenant|Actualizar ahora
+software.update_now.simple|Jetzt aktualisieren|Update now|Mettre à jour maintenant|Actualizar ahora
+software.not_applicable|Nicht möglich|Not possible|Impossible|No es posible
+software.not_applicable.simple|Wird automatisch eingeplant oder braucht Ihren Betreiber|Is scheduled automatically or needs your operator|Planifiée automatiquement ou nécessite votre opérateur|Se programa automáticamente o requiere a su operador
+software.flag.security|Sicherheit|Security|Sécurité|Seguridad
+software.flag.breaking|Breaking Changes|Breaking changes|Changements incompatibles|Cambios incompatibles
+software.flag.pinned|Version festgehalten|Version pinned|Version figée|Versión fijada
+software.flag.auto|Automatisch geplant|Scheduled automatically|Planifiée automatiquement|Programada automáticamente
+software.flag.operator|Nur Betreiber|Operator only|Opérateur uniquement|Solo operador
+software.eol_note|Support endet am {date}.|Support ends on {date}.|Le support se termine le {date}.|El soporte termina el {date}.
+software.eol_note.simple|Diese Version wird ab {date} nicht mehr gepflegt. Ein Update ist ratsam.|This version is no longer maintained from {date}. An update is advisable.|Cette version n'est plus maintenue à partir du {date}. Une mise à jour est conseillée.|Esta versión deja de mantenerse el {date}. Se recomienda actualizar.
+software.downtime.none|Keine Unterbrechung|No interruption|Aucune interruption|Sin interrupción
+software.downtime.none.simple|Ihre Seite bleibt erreichbar.|Your site stays available.|Votre site reste accessible.|Su sitio sigue disponible.
+software.downtime.short|Kurze Unterbrechung|Short interruption|Courte interruption|Breve interrupción
+software.downtime.short.simple|Ihre Seite ist für einen kurzen Moment nicht erreichbar.|Your site is unavailable for a short moment.|Votre site est indisponible quelques instants.|Su sitio no estará disponible unos instantes.
+software.downtime.restart|Neustart nötig|Restart required|Redémarrage nécessaire|Reinicio necesario
+software.downtime.restart.simple|Ihre Anwendung startet dafür kurz neu.|Your application restarts briefly for this.|Votre application redémarre brièvement.|Su aplicación se reinicia brevemente.
+software.kind.platform|Plattform|Platform|Plateforme|Plataforma
+software.kind.runtime|Laufzeit|Runtime|Environnement d'exécution|Entorno de ejecución
+software.kind.extension|Erweiterung|Extension|Extension|Extensión
+software.kind.template|Vorlage|Template|Modèle|Plantilla
+software.kind.database|Datenbank|Database|Base de données|Base de datos
+software.kind.app_package|App-Paket|App package|Paquet d'application|Paquete de aplicación
+software.level.patch|Patch|Patch|Correctif|Parche
+software.level.minor|Minor|Minor|Mineure|Menor
+software.level.major|Major|Major|Majeure|Mayor
+software.eol.supported|Unterstützt|Supported|Pris en charge|Con soporte
+software.eol.eol_soon|Support endet bald|Support ending soon|Fin de support proche|Soporte a punto de terminar
+software.eol.eol|Support beendet|Support ended|Support terminé|Soporte terminado
+software.summary.security_fix|Für {name} ist ein Sicherheitsupdate auf {to} bereit.|A security update to {to} is ready for {name}.|Une mise à jour de sécurité vers {to} est prête pour {name}.|Hay una actualización de seguridad a {to} lista para {name}.
+software.summary.security_fix.simple|Für {name} ist ein Sicherheitsupdate bereit. Wir empfehlen, es bald einzuspielen.|A security update is ready for {name}. We recommend applying it soon.|Une mise à jour de sécurité est prête pour {name}. Nous recommandons de l'appliquer bientôt.|Hay una actualización de seguridad lista para {name}. Recomendamos aplicarla pronto.
+software.summary.new_version|Für {name} gibt es die neue Version {to}.|There is a new version {to} for {name}.|Une nouvelle version {to} existe pour {name}.|Hay una versión nueva {to} para {name}.
+software.summary.new_version.simple|Für {name} gibt es eine neue Version.|There is a new version for {name}.|Il existe une nouvelle version pour {name}.|Hay una versión nueva para {name}.
+software.summary.breaking|Das Update von {name} auf {to} ändert Grundlegendes und kann Bestehendes brechen.|The update of {name} to {to} changes fundamentals and may break existing things.|La mise à jour de {name} vers {to} change des éléments fondamentaux et peut casser l'existant.|La actualización de {name} a {to} cambia aspectos básicos y puede romper lo existente.
+software.summary.breaking.simple|Für {name} gibt es ein großes Update. Es kann Änderungen mitbringen, deshalb sprechen wir es vorher mit Ihnen ab.|There is a major update for {name}. It may bring changes, so we agree on it with you first.|Il existe une mise à jour majeure pour {name}. Elle peut apporter des changements, nous en convenons donc avec vous.|Hay una actualización importante para {name}. Puede traer cambios, por eso la acordamos antes con usted.
+software.summary.eol|Für {name} endet bald der Support. Ein Update auf {to} ist nötig.|Support for {name} ends soon. An update to {to} is needed.|Le support de {name} se termine bientôt. Une mise à jour vers {to} est nécessaire.|El soporte de {name} termina pronto. Se necesita actualizar a {to}.
+software.summary.eol.simple|Für {name} endet bald die Unterstützung. Bitte aktualisieren Sie rechtzeitig.|Support for {name} ends soon. Please update in time.|Le support de {name} se termine bientôt. Veuillez mettre à jour à temps.|El soporte de {name} termina pronto. Actualice a tiempo, por favor.
+software.inventory.title|Software-Bestand|Software inventory|Inventaire logiciel|Inventario de software
+software.inventory.what|Alle Komponenten der Plattform mit installierten Versionen, verfügbarer Version, Sicherheitskennzeichen und Support-Ende.|All components of the platform with installed versions, available version, security flag and end of support.|Tous les composants de la plateforme avec versions installées, version disponible, indicateur de sécurité et fin de support.|Todos los componentes de la plataforma con versiones instaladas, versión disponible, indicador de seguridad y fin de soporte.
+software.inventory.next|Veraltete Versionen sehen Sie hier zuerst. Updates spielen Sie darunter ein.|You see outdated versions here first. You apply updates below.|Vous voyez ici d'abord les versions obsolètes. Vous appliquez les mises à jour en dessous.|Aquí ve primero las versiones obsoletas. Las actualizaciones se aplican debajo.
+software.inventory.empty|Noch kein Bestand|No inventory yet|Pas encore d'inventaire|Aún no hay inventario
+software.inventory.empty_hint|Prüfen Sie die Feeds, um den Bestand zu füllen.|Check the feeds to fill the inventory.|Vérifiez les flux pour remplir l'inventaire.|Compruebe los feeds para rellenar el inventario.
+software.check|Jetzt prüfen|Check now|Vérifier maintenant|Comprobar ahora
+software.checked|Geprüft: {count} neue Updates.|Checked: {count} new updates.|Vérifié : {count} nouvelles mises à jour.|Comprobado: {count} actualizaciones nuevas.
+software.updates_available|{count} Ziele mit Update|{count} targets with update|{count} cibles avec mise à jour|{count} destinos con actualización
+software.apply.title|Updates einspielen ({count})|Apply updates ({count})|Appliquer les mises à jour ({count})|Aplicar actualizaciones ({count})
+software.apply.what|Der Plan zeigt je Ziel, was sich ändert: betroffene Services, Breaking Changes, Ausfallzeit und die Sicherung vorher. Erst Ihre Bestätigung startet das Einspielen.|The plan shows per target what changes: affected services, breaking changes, downtime and the backup beforehand. Only your confirmation starts applying.|Le plan montre pour chaque cible ce qui change : services concernés, changements incompatibles, indisponibilité et sauvegarde préalable. Seule votre confirmation lance l'application.|El plan muestra por destino qué cambia: servicios afectados, cambios incompatibles, tiempo de inactividad y la copia previa. Solo su confirmación inicia la aplicación.
+software.apply.what.simple|Wir zeigen Ihnen, was passiert, bevor etwas passiert. Erst wenn Sie zustimmen, wird aktualisiert.|We show you what will happen before anything happens. It is only updated once you agree.|Nous vous montrons ce qui va se passer avant que cela n'arrive. La mise à jour n'a lieu qu'avec votre accord.|Le mostramos qué pasará antes de que pase. Solo se actualiza cuando usted acepta.
+software.apply.trial|Zuerst im Staging testen|Test in staging first|Tester d'abord en staging|Probar primero en staging
+software.apply.trial_hint|Das Update läuft nur auf einer frischen Kopie Ihres Staging. Ihre Produktion bleibt unberührt.|The update only runs on a fresh copy of your staging. Your production stays untouched.|La mise à jour ne s'exécute que sur une copie récente de votre staging. Votre production reste intacte.|La actualización solo se ejecuta en una copia reciente de su staging. Su producción no se toca.
+software.apply.trial_help|Der Test braucht Platz für eine zusätzliche Umgebung. Geheimnisse werden nicht kopiert. Wenn alles gut aussieht, spielen Sie das Update danach normal ein.|The test needs room for an additional environment. Secrets are not copied. If everything looks good, you apply the update normally afterwards.|Le test nécessite de la place pour un environnement supplémentaire. Les secrets ne sont pas copiés. Si tout est bon, vous appliquez ensuite la mise à jour normalement.|La prueba necesita espacio para un entorno adicional. Los secretos no se copian. Si todo va bien, después aplica la actualización normalmente.
+software.apply.trial_example|WordPress 6.5 auf einer Kopie testen, dann live gehen|Test WordPress 6.5 on a copy, then go live|Tester WordPress 6.5 sur une copie, puis passer en production|Probar WordPress 6.5 en una copia y luego pasar a producción
+software.apply.trial_note|Nur der Testklon wird aktualisiert. Danach spielen Sie das Update normal ein.|Only the test clone is updated. Afterwards you apply the update normally.|Seul le clone de test est mis à jour. Ensuite vous appliquez la mise à jour normalement.|Solo se actualiza el clon de prueba. Después aplica la actualización normalmente.
+software.apply.trial_unavailable|Bei manchen Zielen gibt es kein Staging oder keinen Platz dafür. Sie werden übersprungen.|Some targets have no staging or no room for it. They are skipped.|Certaines cibles n'ont pas de staging ou pas de place pour cela. Elles sont ignorées.|Algunos destinos no tienen staging o espacio para ello. Se omiten.
+software.apply.pins|Festgehaltene Versionen bewusst überschreiben|Deliberately override pinned versions|Remplacer volontairement les versions figées|Anular a propósito las versiones fijadas
+software.apply.pins_hint|Eine Richtlinie hält diese Version fest. Nur wenn Sie das wollen, wird sie trotzdem aktualisiert.|A policy pins this version. It is only updated anyway if you want that.|Une politique fige cette version. Elle n'est mise à jour malgré tout que si vous le souhaitez.|Una política fija esta versión. Solo se actualiza igualmente si usted lo desea.
+software.apply.pins_help|Pins gelten nur für automatische Updates. Wenn Sie hier überschreiben, wird das protokolliert.|Pins only apply to automatic updates. If you override here, it is logged.|Les versions figées ne concernent que les mises à jour automatiques. Si vous les remplacez ici, c'est consigné.|Las fijaciones solo valen para actualizaciones automáticas. Si las anula aquí, queda registrado.
+software.apply.pins_example|PHP 8.2.* bleibt festgehalten, Sie wollen aber 8.3|PHP 8.2.* stays pinned but you want 8.3|PHP 8.2.* reste figé mais vous voulez 8.3|PHP 8.2.* sigue fijado pero usted quiere 8.3
+software.apply.when|Wann einspielen|When to apply|Quand appliquer|Cuándo aplicar
+software.apply.when_hint|Im Wartungsfenster stört es am wenigsten.|The maintenance window disturbs least.|La fenêtre de maintenance dérange le moins.|La ventana de mantenimiento molesta menos.
+software.apply.when_help|Im Wartungsfenster wird zur eingestellten Zeit aktualisiert. Sofort heißt: gleich nach der Bestätigung. Für die Plattform gibt es nur das Wartungsfenster.|In the maintenance window it is updated at the configured time. Now means right after confirmation. The platform only has the maintenance window.|Dans la fenêtre de maintenance, la mise à jour a lieu à l'heure configurée. Maintenant signifie juste après la confirmation. Pour la plateforme, seule la fenêtre de maintenance existe.|En la ventana de mantenimiento se actualiza a la hora configurada. Ahora significa justo tras la confirmación. Para la plataforma solo existe la ventana de mantenimiento.
+software.apply.when_example|Dienstag 03:00 Uhr|Tuesday 03:00|mardi 03:00|martes 03:00
+software.apply.when_window|Im Wartungsfenster|In the maintenance window|Dans la fenêtre de maintenance|En la ventana de mantenimiento
+software.apply.when_now|Sofort|Immediately|Immédiatement|Inmediatamente
+software.apply.on_error|Bei einem Fehler|On error|En cas d'erreur|En caso de error
+software.apply.on_error_hint|Soll es bei einem Fehler weitergehen oder anhalten?|Should it continue or stop on an error?|Faut-il continuer ou s'arrêter en cas d'erreur ?|¿Debe continuar o detenerse ante un error?
+software.apply.on_error_help|Weitermachen aktualisiert die übrigen Ziele. Anhalten bricht die noch nicht begonnenen ab. Laufende Updates werden immer zu Ende geführt.|Continue updates the remaining targets. Stop cancels those not started yet. Running updates always finish.|Continuer met à jour les autres cibles. S'arrêter annule celles qui n'ont pas commencé. Les mises à jour en cours se terminent toujours.|Continuar actualiza los demás destinos. Detener cancela los que aún no han empezado. Las actualizaciones en curso siempre terminan.
+software.apply.on_error_example|Bei vielen Services: weitermachen|With many services: continue|Avec de nombreux services : continuer|Con muchos servicios: continuar
+software.apply.on_error_continue|Weitermachen|Continue|Continuer|Continuar
+software.apply.on_error_stop|Anhalten|Stop|S'arrêter|Detener
+software.apply.breaking_title|Große Sprünge bestätigen|Confirm major jumps|Confirmer les grands sauts|Confirmar saltos grandes
+software.apply.breaking_hint|Diese Updates können Bestehendes brechen. Sie werden nie automatisch eingespielt, nur mit Ihrer ausdrücklichen Zustimmung.|These updates may break existing things. They are never applied automatically, only with your explicit consent.|Ces mises à jour peuvent casser l'existant. Elles ne sont jamais appliquées automatiquement, seulement avec votre accord explicite.|Estas actualizaciones pueden romper lo existente. Nunca se aplican automáticamente, solo con su consentimiento expreso.
+software.apply.ack|Ich weiß, dass {name} von {from} auf {to} Bestehendes brechen kann.|I understand that {name} from {from} to {to} may break existing things.|Je sais que {name} de {from} vers {to} peut casser l'existant.|Sé que {name} de {from} a {to} puede romper lo existente.
+software.apply.confirm|Updates einspielen|Apply updates|Appliquer les mises à jour|Aplicar actualizaciones
+software.apply.confirm_trial|Test im Staging starten|Start test in staging|Lancer le test en staging|Iniciar prueba en staging
+software.apply.started|Die Updates wurden gestartet.|The updates were started.|Les mises à jour ont été lancées.|Las actualizaciones se han iniciado.
+software.apply.follow|Fortschritt je Ziel ansehen|View progress per target|Voir la progression par cible|Ver el progreso por destino
+software.outcome.would_change|Wird aktualisiert|Will be updated|Sera mis à jour|Se actualizará
+software.outcome.skipped|Übersprungen|Skipped|Ignoré|Omitido
+software.outcome.forbidden|Nicht erlaubt|Not allowed|Non autorisé|No permitido
+software.policy.title|Automatische Updates|Automatic updates|Mises à jour automatiques|Actualizaciones automáticas
+software.policy.what|Hier legen Sie fest, was ohne Ihr Zutun im Wartungsfenster eingespielt wird. Mehr als Sicherheitskorrekturen nur, wenn Sie es ausdrücklich wählen.|Here you decide what is applied without your action in the maintenance window. More than security fixes only if you explicitly choose it.|Vous décidez ici ce qui est appliqué sans votre intervention dans la fenêtre de maintenance. Plus que des correctifs de sécurité seulement si vous le choisissez explicitement.|Aquí decide qué se aplica sin su intervención en la ventana de mantenimiento. Más que correcciones de seguridad solo si lo elige expresamente.
+software.policy.what.simple|Hier bestimmen Sie, ob wir wichtige Sicherheitsupdates für Sie einspielen. Große Änderungen machen wir nie ohne Sie.|Here you decide whether we apply important security updates for you. We never make big changes without you.|Vous décidez ici si nous appliquons les mises à jour de sécurité importantes pour vous. Nous ne faisons jamais de grands changements sans vous.|Aquí decide si aplicamos por usted las actualizaciones de seguridad importantes. Nunca hacemos cambios grandes sin usted.
+software.policy.next|Vor jedem automatischen Update kündigen wir es an, danach melden wir das Ergebnis.|We announce every automatic update beforehand and report the result afterwards.|Nous annonçons chaque mise à jour automatique avant et indiquons le résultat après.|Anunciamos cada actualización automática antes y comunicamos el resultado después.
+software.policy.next.simple|Sie bekommen vorher eine Nachricht und danach das Ergebnis.|You get a message beforehand and the result afterwards.|Vous recevez un message avant et le résultat après.|Recibe un aviso antes y el resultado después.
+software.policy.effective|Wirksam ist: {level} ({source}).|Effective: {level} ({source}).|En vigueur : {level} ({source}).|Vigente: {level} ({source}).
+software.policy.inherited_from.server|vom Server vorgegeben|set by the server|défini par le serveur|definido por el servidor
+software.policy.inherited_from.subscription|vom Abonnement|from the subscription|de l'abonnement|de la suscripción
+software.policy.inherited_from.project|vom Projekt|from the project|du projet|del proyecto
+software.policy.auto.off|Aus|Off|Désactivé|Desactivado
+software.policy.auto.security_only|Nur Sicherheitskorrekturen|Security fixes only|Correctifs de sécurité seulement|Solo correcciones de seguridad
+software.policy.auto.minor|Sicherheit und kleinere Versionen|Security and minor versions|Sécurité et versions mineures|Seguridad y versiones menores
+software.policy.auto_label|Automatische Updates|Automatic updates|Mises à jour automatiques|Actualizaciones automáticas
+software.policy.auto_hint|Was darf im Wartungsfenster ohne Rückfrage eingespielt werden?|What may be applied in the maintenance window without asking?|Que peut-on appliquer dans la fenêtre de maintenance sans demander ?|¿Qué se puede aplicar en la ventana de mantenimiento sin preguntar?
+software.policy.auto_help|Hauptversionen, Laufzeit- und Datenbanksprünge werden nie automatisch eingespielt. Sie können nur enger als der Server wählen: was darüber liegt, bietet die Liste nicht an.|Major versions, runtime and database jumps are never applied automatically. You can only choose stricter than the server: whatever lies above is not offered.|Les versions majeures et sauts d'environnement ou de base de données ne sont jamais appliqués automatiquement. Vous ne pouvez choisir que plus strict que le serveur : ce qui dépasse n'est pas proposé.|Las versiones mayores y los saltos de entorno o base de datos nunca se aplican automáticamente. Solo puede elegir algo más estricto que el servidor: lo que lo supera no se ofrece.
+software.policy.auto_example|Nur Sicherheitskorrekturen|Security fixes only|Correctifs de sécurité seulement|Solo correcciones de seguridad
+software.policy.inherit|Vorgabe übernehmen|Inherit|Hériter|Heredar
+software.policy.trial|Erst im Staging prüfen|Check in staging first|Vérifier d'abord en staging|Comprobar primero en staging
+software.policy.trial_hint|Automatische Updates laufen zuerst auf einer Kopie, wenn es eine Staging-Umgebung gibt.|Automatic updates run on a copy first if a staging environment exists.|Les mises à jour automatiques s'exécutent d'abord sur une copie s'il existe un environnement de staging.|Las actualizaciones automáticas se ejecutan primero en una copia si existe un entorno de staging.
+software.policy.trial_help|Wenn die Kopie nicht gesund startet, wird das Update für die Produktion nicht eingespielt und Sie werden benachrichtigt.|If the copy does not start healthy, the update is not applied to production and you are notified.|Si la copie ne démarre pas correctement, la mise à jour n'est pas appliquée en production et vous êtes averti.|Si la copia no arranca sana, la actualización no se aplica en producción y se le avisa.
+software.policy.trial_example|Aus für kleine Websites, an für Shops|Off for small sites, on for shops|Désactivé pour les petits sites, activé pour les boutiques|Desactivado para sitios pequeños, activado para tiendas
+software.policy.days|Ankündigung (Tage vorher)|Notice (days before)|Annonce (jours avant)|Aviso (días antes)
+software.policy.days_hint|So viele Tage vor dem Einspielen erhalten Sie eine Nachricht.|You get a message this many days before applying.|Vous recevez un message ce nombre de jours avant l'application.|Recibe un aviso este número de días antes de aplicar.
+software.policy.days_help|Zwischen 1 und 30 Tagen. In dieser Zeit können Sie das Update prüfen oder die Version festhalten.|Between 1 and 30 days. In this time you can check the update or pin the version.|Entre 1 et 30 jours. Pendant ce temps, vous pouvez vérifier la mise à jour ou figer la version.|Entre 1 y 30 días. En ese tiempo puede revisar la actualización o fijar la versión.
+software.policy.days_example|3|3|3|3
+software.policy.pins|Festgehaltene Versionen|Pinned versions|Versions figées|Versiones fijadas
+software.policy.pins_hint|Für diese Komponenten wird nie automatisch aktualisiert.|These components are never updated automatically.|Ces composants ne sont jamais mis à jour automatiquement.|Estos componentes nunca se actualizan automáticamente.
+software.policy.pins_example|8.2.*|8.2.*|8.2.*|8.2.*
+software.policy.pin_add|Version festhalten|Pin a version|Figer une version|Fijar una versión
+software.policy.pin_remove|Festhalten aufheben|Remove pin|Retirer la fixation|Quitar la fijación
+software.policy.pin_component|Komponente|Component|Composant|Componente
+software.policy.pin_component_hint|Kennung der Komponente.|Identifier of the component.|Identifiant du composant.|Identificador del componente.
+software.policy.pin_component_example|php|php|php|php
+software.policy.pin_version|Version oder Muster|Version or pattern|Version ou motif|Versión o patrón
+software.policy.pin_version_hint|Eine Version oder ein Muster mit Stern.|A version or a pattern with an asterisk.|Une version ou un motif avec astérisque.|Una versión o un patrón con asterisco.
+software.policy.pin_version_example|8.2.*|8.2.*|8.2.*|8.2.*
+software.policy.saved|Die Richtlinie wurde gespeichert.|The policy was saved.|La politique a été enregistrée.|La política se ha guardado.
+software.policy.subscription|Abonnement|Subscription|Abonnement|Suscripción
+software.policy.subscription_hint|Für welches Abonnement gilt die Richtlinie?|For which subscription does the policy apply?|Pour quel abonnement la politique s'applique-t-elle ?|¿Para qué suscripción vale la política?
+software.policy_exceeds_ceiling|Mehr als {ceiling} erlaubt der Server nicht.|The server does not allow more than {ceiling}.|Le serveur n'autorise pas plus que {ceiling}.|El servidor no permite más que {ceiling}.
+software.target_not_found|Dieses Ziel gibt es nicht.|This target does not exist.|Cette cible n'existe pas.|Este destino no existe.
+software.update_not_available|Für dieses Ziel ist kein Update verfügbar.|No update is available for this target.|Aucune mise à jour n'est disponible pour cette cible.|No hay actualización disponible para este destino.
+software.downgrade_forbidden|Auf eine ältere Version kann nicht gewechselt werden.|Switching to an older version is not possible.|Le passage à une version plus ancienne est impossible.|No se puede cambiar a una versión anterior.
+software.version_invalid|Diese Version ist ungültig.|This version is invalid.|Cette version n'est pas valide.|Esta versión no es válida.
+software.breaking_not_acknowledged|Der große Sprung wurde nicht ausdrücklich bestätigt.|The major jump was not explicitly confirmed.|Le grand saut n'a pas été explicitement confirmé.|El salto grande no se confirmó expresamente.
+software.pinned|Die Version ist festgehalten.|The version is pinned.|La version est figée.|La versión está fijada.
+software.policy_forbids|Die Richtlinie erlaubt dieses Update nicht.|The policy does not allow this update.|La politique n'autorise pas cette mise à jour.|La política no permite esta actualización.
+software.policy_invalid|Die Richtlinie ist ungültig.|The policy is invalid.|La politique n'est pas valide.|La política no es válida.
+software.template_unsupported|Diese Vorlage unterstützt keine Updates im laufenden Dienst.|This template does not support updates in a running service.|Ce modèle ne prend pas en charge les mises à jour d'un service en cours.|Esta plantilla no admite actualizaciones en un servicio en marcha.
+software.trial_unavailable|Ein Test im Staging ist hier nicht möglich.|A test in staging is not possible here.|Un test en staging n'est pas possible ici.|Aquí no es posible una prueba en staging.
+software.platform_not_batchable|Plattform-Updates können nicht zusammen mit Kunden-Updates eingespielt werden. Bitte wählen Sie sie getrennt aus.|Platform updates cannot be applied together with customer updates. Please select them separately.|Les mises à jour de la plateforme ne peuvent pas être appliquées avec celles des clients. Veuillez les sélectionner séparément.|Las actualizaciones de la plataforma no se pueden aplicar junto con las de clientes. Selecciónelas por separado.
+software.in_progress|Für dieses Ziel läuft bereits ein Update.|An update is already running for this target.|Une mise à jour est déjà en cours pour cette cible.|Ya hay una actualización en curso para este destino.
+update.postpone_too_long|Das Verschieben ist auf 30 Tage begrenzt.|Postponing is limited to 30 days.|Le report est limité à 30 jours.|El aplazamiento está limitado a 30 días.
+updates.tab.platform|Plattform|Platform|Plateforme|Plataforma
+updates.tab.software|Software|Software|Logiciels|Software
+updates.subtitle_software|Bestand und verfügbare Updates aller Komponenten und Kunden-Services.|Inventory and available updates of all components and customer services.|Inventaire et mises à jour disponibles de tous les composants et services clients.|Inventario y actualizaciones disponibles de todos los componentes y servicios de clientes.
+updates.available_updates|Verfügbare Updates|Available updates|Mises à jour disponibles|Actualizaciones disponibles
+updates.postpone.title|Automatische Anwendung verschieben|Postpone automatic application|Reporter l'application automatique|Aplazar la aplicación automática
+updates.postpone.intro|Verschiebt nur das automatische Einspielen. Hinweise bleiben. Höchstens 30 Tage.|Only postpones automatic applying. Notices stay. At most 30 days.|Reporte uniquement l'application automatique. Les avis restent. 30 jours au maximum.|Solo aplaza la aplicación automática. Los avisos se mantienen. Como máximo 30 días.
+updates.postpone.active|Verschoben bis {date}.|Postponed until {date}.|Reporté jusqu'au {date}.|Aplazado hasta el {date}.
+updates.postpone.until|Verschieben bis|Postpone until|Reporter jusqu'au|Aplazar hasta
+updates.postpone.until_hint|Bis zu diesem Tag wird nichts automatisch eingespielt.|Nothing is applied automatically until this day.|Rien n'est appliqué automatiquement jusqu'à ce jour.|No se aplica nada automáticamente hasta ese día.
+updates.postpone.until_help|Sicherheitsupdates mit bekanntem Angriff werden nach Ablauf trotzdem eingespielt. Ein späteres Datum als 30 Tage lehnt der Server ab.|Security updates with a known exploit are applied after expiry anyway. A date beyond 30 days is rejected by the server.|Les mises à jour de sécurité avec exploit connu sont appliquées malgré tout après l'échéance. Une date au-delà de 30 jours est refusée par le serveur.|Las actualizaciones de seguridad con ataque conocido se aplican igualmente tras el vencimiento. El servidor rechaza una fecha de más de 30 días.
+updates.postpone.until_example|in zwei Wochen|in two weeks|dans deux semaines|en dos semanas
+updates.postpone.reason|Grund (optional)|Reason (optional)|Motif (facultatif)|Motivo (opcional)
+updates.postpone.reason_hint|Für das Protokoll.|For the log.|Pour le journal.|Para el registro.
+updates.postpone.reason_help|Der Grund erscheint im Protokoll, damit Kolleginnen und Kollegen die Verschiebung nachvollziehen können.|The reason appears in the log so colleagues can understand the postponement.|Le motif apparaît dans le journal pour que les collègues comprennent le report.|El motivo aparece en el registro para que los compañeros entiendan el aplazamiento.
+updates.postpone.reason_example|Messe-Woche, kein Risiko eingehen|Trade fair week, no risk|Semaine de salon, pas de risque|Semana de feria, sin riesgos
+updates.postpone.submit|Verschieben|Postpone|Reporter|Aplazar
+updates.postpone.cancel|Verschiebung aufheben|Cancel postponement|Annuler le report|Cancelar el aplazamiento
+updates.postpone.saved|Die automatische Anwendung wurde verschoben.|Automatic application was postponed.|L'application automatique a été reportée.|La aplicación automática se ha aplazado.
+updates.postpone.cancelled|Die Verschiebung wurde aufgehoben.|The postponement was cancelled.|Le report a été annulé.|El aplazamiento se ha cancelado.
+events.software.update_available|Für {service} gibt es ein Update auf {version}.|There is an update to {version} for {service}.|Une mise à jour vers {version} existe pour {service}.|Hay una actualización a {version} para {service}.
+events.software.security_update_available|Für {service} ist ein Sicherheitsupdate auf {version} verfügbar.|A security update to {version} is available for {service}.|Une mise à jour de sécurité vers {version} est disponible pour {service}.|Hay una actualización de seguridad a {version} para {service}.
+events.software.update_auto_scheduled|{service} wird ab {start} automatisch auf {version} aktualisiert.|{service} is updated automatically to {version} from {start}.|{service} sera mis à jour automatiquement vers {version} à partir du {start}.|{service} se actualizará automáticamente a {version} desde {start}.
+events.software.update_applied|{service} wurde von {from} auf {to} aktualisiert.|{service} was updated from {from} to {to}.|{service} a été mis à jour de {from} vers {to}.|{service} se actualizó de {from} a {to}.
+events.software.update_failed|Das Update von {service} auf {version} ist fehlgeschlagen.|The update of {service} to {version} failed.|La mise à jour de {service} vers {version} a échoué.|La actualización de {service} a {version} ha fallado.
+events.software.eol_approaching|Für {service} endet am {eolDate} der Support.|Support for {service} ends on {eolDate}.|Le support de {service} se termine le {eolDate}.|El soporte de {service} termina el {eolDate}.
+events.software.eol_reached|Für {service} ist der Support beendet.|Support for {service} has ended.|Le support de {service} est terminé.|El soporte de {service} ha terminado.
+events.settings.changed|Der Abschnitt {section} der Einstellungen wurde von {by} geändert.|The settings section {section} was changed by {by}.|La section {section} des paramètres a été modifiée par {by}.|La sección {section} de los ajustes fue cambiada por {by}.

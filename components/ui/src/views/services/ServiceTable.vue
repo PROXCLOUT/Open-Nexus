@@ -2,38 +2,39 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Boxes, Plus, Play, Square, RotateCw, Globe, Database, GitBranch, LayoutGrid, ExternalLink } from 'lucide-vue-next'
-import { api, unwrap, query } from '@/composables/useApi'
+import { api, unwrap } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
 import { useJobAction } from '@/composables/useJobAction'
-import { allServices, pageOf, type ServiceRow } from '@/api/lists'
+import { allSubscriptions, listServices, type ServiceRow } from '@/api/lists'
 import ListView from '@/components/domain/ListView.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Button from '@/components/ui/Button.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import BulkBar from '@/components/domain/BulkBar.vue'
+import { useSelection } from '@/composables/useSelection'
+import { availableActions } from '@/views/bulk/actions'
 import type { Service } from '@/api/types'
 
-/** Services of one subscription (server paging) or across all visible subscriptions (client side, see api/lists.ts). */
-const props = defineProps<{ subscriptionId?: string }>()
+/** Services via `GET /services`, optionally narrowed to a subscription, project or environment (server paging and filters). */
+const props = defineProps<{ subscriptionId?: string; projectId?: string; environmentId?: string }>()
 const { t } = useI18n()
 const { can, simple } = useAuth()
 const { run } = useJobAction()
 
 const filters = ref<Record<string, string>>({ kind: '', status: '' })
-const table = useTable<ServiceRow>(async (p) => {
-  if (props.subscriptionId) {
-    const res = await unwrap(api.GET('/subscriptions/{subscriptionId}/services', { params: { path: { subscriptionId: props.subscriptionId }, query: query(p) } }))
-    return { ...res, items: res.items.map((s) => ({ ...s, subscriptionName: '' })) }
-  }
-  let rows = await allServices()
-  if (p.kind) rows = rows.filter((r) => r.kind === p.kind)
-  if (p.status) rows = rows.filter((r) => r.status === p.status)
-  return pageOf(rows, p, ['name', 'subscriptionName', 'url'])
-}, { sort: 'name', filters })
+const subNames = ref(new Map<string, string>())
+if (!props.subscriptionId) void allSubscriptions().then((l) => { subNames.value = new Map(l.map((s) => [s.id, s.name])) }).catch(() => undefined)
+const table = useTable<ServiceRow>((p) => listServices({ ...p, subscriptionId: props.subscriptionId, projectId: props.projectId, environmentId: props.environmentId }), { sort: 'name', filters })
+
+// Bulk actions: checkbox column + action bar (preview per item, confirm with planHash).
+const selection = useSelection<ServiceRow>((r) => r.id, table.items, table.total)
+const bulkOn = computed(() => availableActions('services', can).length > 0)
+const bulkFilter = computed(() => ({ ...filters.value, subscriptionId: props.subscriptionId, projectId: props.projectId, environmentId: props.environmentId, q: table.q.value }))
 
 const columns = computed(() => [
   { key: 'name', label: t('services.name'), sortable: true },
-  ...(!props.subscriptionId ? [{ key: 'subscriptionName', label: t('services.subscription'), hideSmall: true, sortable: true }] : []),
+  ...(!props.subscriptionId && !props.projectId && !props.environmentId ? [{ key: 'subscriptionId', label: t('services.subscription'), hideSmall: true, sortable: false }] : []),
   { key: 'kind', label: t('services.kind'), hideSmall: true },
   { key: 'status', label: t('common.status'), sortable: true },
   ...(can('service.control') ? [{ key: 'actions', label: t('common.actions'), align: 'end' as const }] : []),
@@ -41,7 +42,10 @@ const columns = computed(() => [
 const kindIcon = { website: Globe, app: GitBranch, database: Database, catalog: LayoutGrid } as const
 const kinds = ['website', 'app', 'database', 'catalog']
 const statuses = ['provisioning', 'online', 'deploying', 'stopped', 'error']
-const newTo = computed(() => (props.subscriptionId ? `/services/new?subscription=${props.subscriptionId}` : '/services/new'))
+const newTo = computed(() => {
+  const q = props.environmentId ? `environment=${props.environmentId}` : props.subscriptionId ? `subscription=${props.subscriptionId}` : ''
+  return q ? `/services/new?${q}` : '/services/new'
+})
 
 function control(s: Service, action: 'start' | 'stop' | 'restart') {
   const paths = { start: '/services/{serviceId}/start', stop: '/services/{serviceId}/stop', restart: '/services/{serviceId}/restart' } as const
@@ -52,7 +56,8 @@ defineExpose({ reload: () => table.reload() })
 </script>
 
 <template>
-  <ListView :table="table" :columns="columns" :row-key="(s) => s.id" :caption="t('services.title')" :empty-title="simple ? t('services.empty.simple') : t('services.empty')" :empty-text="simple ? t('services.empty_hint.simple') : t('services.empty_hint')" :empty-icon="Boxes" :filtered="!!filters.kind || !!filters.status">
+  <BulkBar v-if="bulkOn" resource="services" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
+  <ListView :selection="bulkOn ? selection : undefined" :table="table" :columns="columns" :row-key="(s) => s.id" :caption="t('services.title')" :empty-title="simple ? t('services.empty.simple') : t('services.empty')" :empty-text="simple ? t('services.empty_hint.simple') : t('services.empty_hint')" :empty-icon="Boxes" :filtered="!!filters.kind || !!filters.status">
     <template #filters>
       <SelectField v-model="filters.kind" class="flt" :label="t('services.kind')" :empty="t('common.all')" :options="kinds.map((k) => ({ value: k, label: t(`services.kind_${k}`) }))" />
       <SelectField v-model="filters.status" class="flt" :label="t('common.status')" :empty="t('common.all')" :options="statuses.map((k) => ({ value: k, label: t(`status.service.${k}`) }))" />
@@ -65,7 +70,7 @@ defineExpose({ reload: () => table.reload() })
         <a v-if="url(row.url)" :href="url(row.url)" target="_blank" rel="noopener noreferrer" class="small ext">{{ row.url }} <ExternalLink :size="12" aria-hidden="true" /></a>
       </div>
     </template>
-    <template #cell-subscriptionName="{ row }"><RouterLink :to="`/subscriptions/${row.subscriptionId}`">{{ row.subscriptionName }}</RouterLink></template>
+    <template #cell-subscriptionId="{ row }"><RouterLink :to="`/subscriptions/${row.subscriptionId}`">{{ subNames.get(row.subscriptionId) ?? t('services.subscription') }}</RouterLink></template>
     <template #cell-kind="{ row }"><span class="row kind"><component :is="kindIcon[row.kind]" :size="16" aria-hidden="true" />{{ t(`services.kind_${row.kind}`) }}</span></template>
     <template #cell-status="{ row }"><StatusBadge kind="service" :value="row.status" /></template>
     <template #cell-actions="{ row }">

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { NAV, groupedNav, hasAnyCapability, visibleNav } from '../nav'
 import { resolveGoto } from '../composables/useShortcuts'
+import { effectiveCapabilities, simpleByDefault } from '../utils/caps'
+import { usePrefs } from '../composables/usePrefs'
+import type { Me } from '../api/types'
 
 // Capability sets as granted by docs/architecture/control-plane.md (ADR-0007 table).
-const READ = ['subscription.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read', 'help.create']
-const operator = [...READ, 'customer.create', 'customer.read', 'customer.suspend', 'serviceplan.manage', 'serviceplan.read', 'node.manage', 'system.read', 'system.update', 'ai.use', 'ai.manage', 'ai.assign', 'service.env.read', 'service.logs', 'automation.manage', 'automation.platform']
-const owner = [...READ, 'customer.read', 'customer.update', 'serviceplan.read', 'service.logs', 'service.env.read', 'service.manage', 'automation.manage', 'ai.use', 'ai.keys.manage']
-const developer = [...READ, 'service.logs', 'service.env.read', 'service.manage', 'automation.manage', 'ai.use', 'ai.keys.manage']
+const READ = ['subscription.read', 'project.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read', 'help.create']
+const operator = [...READ, 'customer.create', 'customer.read', 'customer.suspend', 'serviceplan.manage', 'serviceplan.read', 'node.manage', 'system.read', 'system.update', 'extension.read', 'software.read', 'billing.read', 'settings.read', 'security.read', 'ai.use', 'ai.manage', 'ai.assign', 'service.env.read', 'service.logs', 'automation.manage', 'automation.platform']
+const owner = [...READ, 'extension.read', 'software.read', 'billing.read', 'customer.read', 'customer.update', 'serviceplan.read', 'service.logs', 'service.env.read', 'service.manage', 'automation.manage', 'ai.use', 'ai.keys.manage']
+const developer = [...READ, 'extension.read', 'software.read', 'service.logs', 'service.env.read', 'service.manage', 'automation.manage', 'ai.use', 'ai.keys.manage']
 const editor = [...READ, 'service.logs', 'ai.use']
 const readonly = [...READ]
 
@@ -14,21 +17,19 @@ const ids = (caps: string[]) => visibleNav(caps).map((i) => i.id)
 
 describe('navigation by capability (ADR-0007)', () => {
   it('operator sees every area', () => {
-    // 'security' is a reserved slot: hidden until the capability `security.read` exists
-    expect(ids(operator)).toEqual(NAV.map((n) => n.id).filter((id) => id !== 'security'))
-    expect(ids([...operator, 'security.read'])).toContain('security')
+    expect(ids(operator)).toEqual(NAV.map((n) => n.id))
   })
 
   it('customer owner sees the hosting areas but no operator areas', () => {
-    expect(ids(owner)).toEqual(['overview', 'subscriptions', 'services', 'domains', 'backups', 'automations', 'ai', 'help'])
+    expect(ids(owner)).toEqual(['overview', 'subscriptions', 'projects', 'services', 'domains', 'backups', 'store', 'software', 'automations', 'ai', 'security', 'billing', 'help'])
   })
 
   it('developer matches the customer table row', () => {
-    expect(ids(developer)).toEqual(ids(owner))
+    expect(ids(developer)).toEqual(ids(owner).filter((id) => id !== 'billing'))
   })
 
   it('read-only members get no AI area', () => {
-    expect(ids(readonly)).toEqual(['overview', 'subscriptions', 'services', 'domains', 'backups', 'automations', 'help'])
+    expect(ids(readonly)).toEqual(['overview', 'subscriptions', 'projects', 'services', 'domains', 'backups', 'automations', 'security', 'help'])
   })
 
   it('editor sees AI (assistant only) but not customers, plans, servers, updates or audit', () => {
@@ -37,8 +38,8 @@ describe('navigation by capability (ADR-0007)', () => {
     for (const hidden of ['customers', 'plans', 'servers', 'updates', 'audit']) expect(v).not.toContain(hidden)
   })
 
-  it('shows only the overview without any capability', () => {
-    expect(ids([])).toEqual(['overview'])
+  it('shows only overview and the own account security without any capability', () => {
+    expect(ids([])).toEqual(['overview', 'security'])
   })
 
   it('areas are decided by capability, not by role names', () => {
@@ -51,7 +52,7 @@ describe('navigation by capability (ADR-0007)', () => {
   it('groups follow Hosting / Automatisierung & KI / System and drop empty groups', () => {
     expect(groupedNav(operator).map((g) => g.id)).toEqual(['hosting', 'automation', 'system'])
     expect(groupedNav(readonly).map((g) => g.id)).toEqual(['hosting', 'automation', 'system'])
-    expect(groupedNav([]).map((g) => g.id)).toEqual(['hosting'])
+    expect(groupedNav([]).map((g) => g.id)).toEqual(['hosting', 'system'])
   })
 
   it('hasAnyCapability treats authenticated as always granted', () => {
@@ -67,5 +68,41 @@ describe('navigation by capability (ADR-0007)', () => {
     expect(resolveGoto('s', allowed)).toBe('/services')
     expect(resolveGoto('c', allowed)).toBeUndefined() // g c = Kunden is operator only
     expect(resolveGoto('C', new Set(ids(operator)))).toBe('/customers')
+  })
+})
+
+describe('navigation from the union of me.capabilities and membership capabilities', () => {
+  const member = (role: Me['memberships'][number]['role'], scope: 'customer' | 'subscription', capabilities: string[]) => ({ scope, id: 'x', name: 'x', role, capabilities })
+  const me = (capabilities: string[], memberships: Me['memberships']): Me => ({ id: 'u', email: 'a@b.c', name: 'A', locale: 'de', capabilities, memberships })
+
+  it('a customer owner with no platform capabilities can navigate through membership capabilities', () => {
+    const owner_ = me([], [member('owner', 'customer', ['subscription.read', 'service.read', 'domain.read', 'project.read'])])
+    expect(effectiveCapabilities(owner_)).toEqual(['subscription.read', 'service.read', 'domain.read', 'project.read'])
+    expect(ids(effectiveCapabilities(owner_))).toEqual(['overview', 'subscriptions', 'projects', 'services', 'domains', 'security'])
+  })
+
+  it('merges platform and several memberships without duplicates', () => {
+    const m = me(['system.read'], [member('developer', 'subscription', ['service.read', 'backup.read']), member('editor', 'subscription', ['service.read'])])
+    expect(effectiveCapabilities(m).sort()).toEqual(['backup.read', 'service.read', 'system.read'])
+    expect(effectiveCapabilities(null)).toEqual([])
+  })
+
+  it('"Einfache Ansicht" defaults on only for owner/admin/editor/readonly memberships', () => {
+    expect(simpleByDefault(me([], [member('owner', 'customer', [])]))).toBe(true)
+    expect(simpleByDefault(me([], [member('admin', 'customer', []), member('readonly', 'subscription', [])]))).toBe(true)
+    expect(simpleByDefault(me([], [member('owner', 'customer', []), member('developer', 'subscription', [])]))).toBe(false)
+    expect(simpleByDefault(me([], [{ scope: 'platform', id: null, name: null, role: 'operator', capabilities: [] }]))).toBe(false)
+    expect(simpleByDefault(me([], []))).toBe(false)
+  })
+
+  it('a stored preference wins over the role default', () => {
+    const { simpleMode, simplePref, simpleDefault } = usePrefs()
+    simplePref.value = null
+    simpleDefault.value = true
+    expect(simpleMode.value).toBe(true)
+    simpleMode.value = false
+    expect(simpleMode.value).toBe(false)
+    simplePref.value = null
+    simpleDefault.value = false
   })
 })

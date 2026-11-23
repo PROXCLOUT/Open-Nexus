@@ -17,6 +17,7 @@ import StatTile from '@/components/ui/StatTile.vue'
 import Tabs from '@/components/ui/Tabs.vue'
 import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
+import ImpersonateButton from '@/components/domain/ImpersonateButton.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SubscriptionTable from '@/views/subscriptions/SubscriptionTable.vue'
 import AiAssignmentsPanel from '@/views/ai/AiAssignmentsPanel.vue'
@@ -67,6 +68,7 @@ function toggle() {
     <template v-if="customer">
       <PageHeader :title="customer.name" :subtitle="customer.contactEmail">
         <template #status><StatusBadge kind="customer" :value="customer.status" /></template>
+        <ImpersonateButton :customer-id="customer.id" />
         <Button v-if="customer.permissions.includes('customer.update')" :icon="Pencil" @click="editing = true">{{ t('common.edit') }}</Button>
         <Button v-if="can('customer.suspend')" :variant="customer.status === 'active' ? 'danger' : 'primary'" :icon="customer.status === 'active' ? PauseCircle : PlayCircle" @click="toggle">
           {{ customer.status === 'active' ? t('customers.suspend') : t('customers.resume') }}

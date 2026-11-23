@@ -7,6 +7,7 @@ import { useAuth } from '@/composables/useAuth'
 import { usePolling } from '@/composables/usePolling'
 import { allServices } from '@/api/lists'
 import { eventText, formatDate, safeLink } from '@/utils/format'
+import { diagnosisCause } from '@/utils/diagnosis'
 import LoadState from '@/components/domain/LoadState.vue'
 import Card from '@/components/ui/Card.vue'
 import Meter from '@/components/ui/Meter.vue'
@@ -40,7 +41,7 @@ const cards = computed<Card[]>(() => {
   for (const s of services.data.value ?? []) {
     const href = s.url && /^https?:\/\//.test(s.url) ? s.url : undefined
     if (s.status === 'online') list.push({ id: s.id, tone: 'ok', icon: s.kind === 'website' ? Globe : CheckCircle2, title: t('cust.state.service_online', { name: s.name }), action: href ? { label: t('cust.card.open_site'), href } : { label: t('cust.card.look'), to: `/services/${s.id}` } })
-    else if (s.status === 'error') list.push({ id: s.id, tone: 'danger', icon: AlertTriangle, title: t('cust.state.service_error', { name: s.name }), text: t('cust.state.service_error_hint'), action: { label: t('cust.card.help'), to: '/help' } })
+    else if (s.status === 'error') list.push({ id: s.id, tone: 'danger', icon: AlertTriangle, title: t('cust.state.service_error', { name: s.name }), text: s.diagnosis ? diagnosisCause(s.diagnosis, true) : t('cust.state.service_error_hint'), action: s.diagnosis ? { label: t('diag.what_now'), to: `/services/${s.id}` } : { label: t('cust.card.help'), to: '/help' } })
     else if (s.status === 'stopped') list.push({ id: s.id, tone: 'warn', icon: Clock, title: t('cust.state.service_stopped', { name: s.name }), action: { label: t('cust.card.look'), to: `/services/${s.id}` } })
     else list.push({ id: s.id, tone: 'info', icon: Rocket, title: t('cust.state.service_preparing', { name: s.name }), text: t('cust.state.service_preparing_hint') })
   }

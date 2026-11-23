@@ -33,7 +33,7 @@ const setTrigger = (type: string) => { props.draft.trigger = newTrigger(type as 
         <TextField v-model="draft.trigger.timezone" :label="t('automations.timezone')" :hint="t('automations.timezone_hint')" :example="t('automations.timezone_example')" mono required :disabled="!editable" @update:model-value="emit('dirty')" />
       </div>
     </template>
-    <template v-else>
+    <template v-else-if="draft.trigger.type === 'webhook'">
       <p class="muted">{{ t('automations.webhook_intro') }}</p>
       <CopyField v-if="draft.trigger.url" :label="t('automations.webhook_url')" :value="draft.trigger.url" />
       <p v-if="!isNew" class="small muted">{{ draft.trigger.secretSet ? t('automations.webhook_secret_set') : t('automations.webhook_secret_unset') }}</p>

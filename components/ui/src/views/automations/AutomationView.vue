@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Plus, Save, FlaskConical, Play, Zap, Webhook, Clock, Trash2, Workflow, List } from 'lucide-vue-next'
+import { Plus, Save, FlaskConical, Play, Trash2, Workflow, List } from 'lucide-vue-next'
 import { api, errorMessage, unwrap } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useCrumbTitle } from '@/composables/useCrumbs'
@@ -26,7 +26,7 @@ import StepEditor from './StepEditor.vue'
 import TriggerForm from './TriggerForm.vue'
 import AutomationCanvas from './AutomationCanvas.vue'
 import RunsPanel from './RunsPanel.vue'
-import { STEP_TYPES, moveItem, newStep, newTrigger, nextStepId, type StepType } from './steps'
+import { STEP_TYPES, TRIGGER_ICONS, moveItem, newStep, newTrigger, nextStepId, type StepType } from './steps'
 import type { AutomationDefinition, Job, Plan, S } from '@/api/types'
 
 const props = defineProps<{ id?: string; runId?: string }>()
@@ -152,7 +152,7 @@ const remove = async () => {
   push(t('automations.deleted'))
   await router.push('/automations')
 }
-const triggerIcon = computed(() => ({ event: Zap, webhook: Webhook, schedule: Clock })[draft.trigger.type])
+const triggerIcon = computed(() => TRIGGER_ICONS[draft.trigger.type])
 const stepIds = (i: number) => draft.steps.filter((_, j) => j !== i).map((s) => s.id)
 </script>
 

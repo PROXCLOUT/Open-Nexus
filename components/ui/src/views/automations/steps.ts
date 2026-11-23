@@ -1,8 +1,16 @@
 import type { AutomationDefinition, AutomationStep } from '@/api/types'
+import { Plug, Globe, Bell, Sparkles, UserCheck, GitBranch, Zap, Webhook, Clock, Cable, ArrowLeftRight, Search } from 'lucide-vue-next'
 
 export type StepType = AutomationStep['type']
 export const STEP_TYPES: StepType[] = ['api', 'http', 'notify', 'ai', 'approval', 'condition']
 export type TriggerType = AutomationDefinition['trigger']['type']
+
+/** One icon per trigger and step type (single source for list, canvas and editor). */
+export const TRIGGER_ICONS = { event: Zap, webhook: Webhook, schedule: Clock, integration_route: Cable } as const satisfies Record<TriggerType, unknown>
+export const STEP_ICONS = {
+  api: Plug, http: Globe, notify: Bell, ai: Sparkles, approval: UserCheck, condition: GitBranch,
+  integration_action: ArrowLeftRight, lookup_ref: Search,
+} as const satisfies Record<StepType, unknown>
 
 /** Next free step id `s1`, `s2`, ... */
 export function nextStepId(steps: AutomationStep[]): string {
@@ -20,6 +28,7 @@ export function newStep(type: StepType, id: string): AutomationStep {
     case 'ai': return { ...base, type, config: { task: 'diagnose', lines: 200 } }
     case 'approval': return { ...base, type, config: { message: '', timeoutMinutes: 60 } }
     case 'condition': return { ...base, type, config: { expression: '' } }
+    default: throw new Error(`step type ${type} is created from its integration`)
   }
 }
 

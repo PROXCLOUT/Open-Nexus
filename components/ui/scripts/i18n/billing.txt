@@ -1,0 +1,318 @@
+# Abrechnung (Stripe-Connector), Rechnungen, Selbstregistrierung
+billing.title|Abrechnung|Billing|Facturation|Facturación
+billing.subtitle|Zahlungsanbieter, Preise und Zahlungsstatus. Der Zahlungsstatus kommt nur aus geprüften Quellen.|Payment provider, prices and payment status. The payment status only comes from verified sources.|Prestataire de paiement, prix et statut de paiement. Le statut de paiement provient uniquement de sources vérifiées.|Proveedor de pago, precios y estado de pago. El estado de pago solo procede de fuentes verificadas.
+billing.test_mode|Testmodus|Test mode|Mode test|Modo de prueba
+billing.tab.overview|Übersicht|Overview|Aperçu|Resumen
+billing.tab.settings|Einstellungen|Settings|Paramètres|Ajustes
+billing.tab.prices|Preise|Prices|Prix|Precios
+billing.tab.reconcile|Abgleich|Reconciliation|Rapprochement|Conciliación
+billing.tab.events|Webhook-Ereignisse|Webhook events|Événements webhook|Eventos de webhook
+billing.connection.title|Verbindung zum Zahlungsanbieter|Connection to the payment provider|Connexion au prestataire de paiement|Conexión con el proveedor de pago
+billing.connection.ok|Verbunden|Connected|Connecté|Conectado
+billing.connection.unconfigured|Nicht eingerichtet|Not set up|Non configuré|Sin configurar
+billing.connection.key_invalid|Schlüssel ungültig|Key invalid|Clé invalide|Clave no válida
+billing.connection.mode_mismatch|Modus passt nicht zum Schlüssel|Mode does not match the key|Le mode ne correspond pas à la clé|El modo no coincide con la clave
+billing.connection.unreachable|Anbieter nicht erreichbar|Provider unreachable|Prestataire injoignable|Proveedor no accesible
+billing.checked_at|geprüft {date}|checked {date}|vérifié le {date}|comprobado {date}
+billing.status.none|Nicht abgerechnet|Not billed|Non facturé|Sin facturar
+billing.status.none.simple|Dieses Hosting wird nicht über uns abgerechnet.|This hosting is not billed through us.|Cet hébergement n'est pas facturé par notre intermédiaire.|Este alojamiento no se factura con nosotros.
+billing.status.trial|Testphase|Trial|Période d'essai|Periodo de prueba
+billing.status.trial.simple|Sie testen gerade kostenlos. Danach beginnt die Zahlung.|You are trying it for free. Payment starts afterwards.|Vous testez gratuitement. Le paiement commence ensuite.|Está probando gratis. Después empieza el pago.
+billing.status.active|Aktiv|Active|Actif|Activo
+billing.status.active.simple|Alles bezahlt. Ihr Hosting läuft.|Everything is paid. Your hosting is running.|Tout est payé. Votre hébergement fonctionne.|Todo pagado. Su alojamiento funciona.
+billing.status.past_due|Zahlung überfällig|Payment overdue|Paiement en retard|Pago vencido
+billing.status.past_due.simple|Zahlung offen. Bitte aktualisieren Sie Ihre Zahlungsmethode.|Payment open. Please update your payment method.|Paiement en attente. Veuillez mettre à jour votre moyen de paiement.|Pago pendiente. Actualice su método de pago.
+billing.status.unpaid|Unbezahlt|Unpaid|Impayé|Impagado
+billing.status.unpaid.simple|Die Rechnung ist nicht bezahlt. Ihr Hosting wird pausiert, wenn nicht gezahlt wird. Ihre Daten bleiben erhalten.|The invoice is unpaid. Your hosting is paused if it is not paid. Your data is kept.|La facture n'est pas payée. Votre hébergement sera mis en pause sans paiement. Vos données sont conservées.|La factura no está pagada. Su alojamiento se pausa si no se paga. Sus datos se conservan.
+billing.status.canceled|Gekündigt|Canceled|Résilié|Cancelado
+billing.status.canceled.simple|Gekündigt. Nach Ablauf des bezahlten Zeitraums wird Ihr Hosting pausiert. Ihre Daten bleiben erhalten.|Canceled. After the paid period ends your hosting is paused. Your data is kept.|Résilié. À la fin de la période payée, votre hébergement est mis en pause. Vos données sont conservées.|Cancelado. Al terminar el periodo pagado su alojamiento se pausa. Sus datos se conservan.
+billing.interval.month|monatlich|monthly|mensuel|mensual
+billing.interval.year|jährlich|yearly|annuel|anual
+billing.interval_unit.month|Monat|month|mois|mes
+billing.interval_unit.year|Jahr|year|an|año
+billing.price_status.ok|Gültig|Valid|Valide|Válido
+billing.price_status.missing|Nicht zugeordnet|Not mapped|Non associé|Sin asignar
+billing.price_status.archived|Archiviert|Archived|Archivé|Archivado
+billing.price_status.currency_mismatch|Falsche Währung|Wrong currency|Mauvaise devise|Moneda incorrecta
+billing.price_status.not_recurring|Nicht wiederkehrend|Not recurring|Non récurrent|No recurrente
+billing.invoice_status.draft|Entwurf|Draft|Brouillon|Borrador
+billing.invoice_status.open|Offen|Open|Ouverte|Abierta
+billing.invoice_status.paid|Bezahlt|Paid|Payée|Pagada
+billing.invoice_status.void|Storniert|Void|Annulée|Anulada
+billing.invoice_status.uncollectible|Uneinbringlich|Uncollectible|Irrécouvrable|Incobrable
+billing.webhook_status.processed|Verarbeitet|Processed|Traité|Procesado
+billing.webhook_status.duplicate|Doppelt|Duplicate|Doublon|Duplicado
+billing.webhook_status.ignored|Ignoriert|Ignored|Ignoré|Ignorado
+billing.webhook_status.failed|Fehlgeschlagen|Failed|Échec|Fallido
+billing.webhook_status.out_of_order|Veraltet|Out of order|Hors séquence|Fuera de orden
+billing.mode.test|Test|Test|Test|Prueba
+billing.mode.live|Live|Live|Production|Producción
+billing.provider.stripe|Stripe|Stripe|Stripe|Stripe
+billing.provider.invoice_ninja|Invoice Ninja|Invoice Ninja|Invoice Ninja|Invoice Ninja
+billing.verified_by.webhook|Webhook|webhook|webhook|webhook
+billing.verified_by.reconciliation|Abgleich|reconciliation|rapprochement|conciliación
+billing.verified|Zuletzt geprüft durch {by} am {date}|Last verified by {by} on {date}|Dernière vérification par {by} le {date}|Última comprobación por {by} el {date}
+billing.session_invalid|Die Adresse der Bezahlseite ist nicht gültig. Es wurde nichts geöffnet.|The address of the payment page is not valid. Nothing was opened.|L'adresse de la page de paiement n'est pas valide. Rien n'a été ouvert.|La dirección de la página de pago no es válida. No se ha abierto nada.
+billing.update_payment|Zahlungsmethode aktualisieren|Update payment method|Mettre à jour le moyen de paiement|Actualizar método de pago
+billing.manage_payment|Zahlung und Rechnungen verwalten|Manage payment and invoices|Gérer le paiement et les factures|Gestionar pago y facturas
+billing.buy|Plan kaufen oder wechseln|Buy or change plan|Acheter ou changer de forfait|Comprar o cambiar de plan
+billing.stale|Der Zahlungsanbieter antwortet gerade nicht. Sie sehen den zuletzt gespeicherten Stand.|The payment provider is not responding right now. You see the last stored state.|Le prestataire de paiement ne répond pas actuellement. Vous voyez le dernier état enregistré.|El proveedor de pago no responde ahora. Ve el último estado guardado.
+billing.not_enabled|Die Abrechnung ist hier nicht eingerichtet.|Billing is not set up here.|La facturation n'est pas configurée ici.|La facturación no está configurada aquí.
+billing.key_invalid|Der Schlüssel wurde vom Zahlungsanbieter abgelehnt.|The key was rejected by the payment provider.|La clé a été refusée par le prestataire de paiement.|La clave fue rechazada por el proveedor de pago.
+billing.mode_mismatch|Der Schlüssel gehört zu einem anderen Modus als eingestellt (Test oder Live).|The key belongs to a different mode than configured (test or live).|La clé appartient à un autre mode que celui configuré (test ou production).|La clave pertenece a otro modo del configurado (prueba o producción).
+billing.provider_error|Der Zahlungsanbieter meldet einen Fehler. Bitte versuchen Sie es später erneut.|The payment provider reports an error. Please try again later.|Le prestataire de paiement signale une erreur. Veuillez réessayer plus tard.|El proveedor de pago informa de un error. Inténtelo más tarde.
+billing.price_not_found|Dieser Preis existiert beim Zahlungsanbieter nicht.|This price does not exist at the payment provider.|Ce prix n'existe pas chez le prestataire de paiement.|Este precio no existe en el proveedor de pago.
+billing.price_currency_mismatch|Die Währung des Preises passt nicht zu den Einstellungen.|The currency of the price does not match the settings.|La devise du prix ne correspond pas aux paramètres.|La moneda del precio no coincide con los ajustes.
+billing.plan_not_purchasable|Dieser Plan kann nicht gekauft werden, weil kein gültiger Preis zugeordnet ist.|This plan cannot be bought because no valid price is mapped.|Ce forfait ne peut pas être acheté car aucun prix valide n'est associé.|Este plan no se puede comprar porque no tiene un precio válido asignado.
+billing.checkout_in_progress|Es läuft schon ein Bezahlvorgang. Bitte schließen Sie ihn ab oder warten Sie kurz.|A payment is already in progress. Please finish it or wait a moment.|Un paiement est déjà en cours. Veuillez le terminer ou patienter un instant.|Ya hay un pago en curso. Termínelo o espere un momento.
+billing.portal_unavailable|Das Kundenportal ist noch nicht verfügbar, weil noch nichts gekauft wurde.|The customer portal is not available yet because nothing has been bought.|Le portail client n'est pas encore disponible car rien n'a été acheté.|El portal de clientes aún no está disponible porque no se ha comprado nada.
+invoice.not_found|Diese Rechnung gibt es nicht.|This invoice does not exist.|Cette facture n'existe pas.|Esta factura no existe.
+billing.banner.label|Zahlungshinweis|Payment notice|Avis de paiement|Aviso de pago
+billing.banner.title|Ihre Zahlung ist offen.|Your payment is open.|Votre paiement est en attente.|Su pago está pendiente.
+billing.banner.suspended|Ihr Hosting ist pausiert, weil die Zahlung offen ist.|Your hosting is paused because payment is open.|Votre hébergement est en pause car le paiement est en attente.|Su alojamiento está en pausa porque el pago está pendiente.
+billing.banner.grace|Bitte aktualisieren Sie Ihre Zahlungsmethode bis zum {date}, damit nichts pausiert wird.|Please update your payment method by {date} so that nothing is paused.|Veuillez mettre à jour votre moyen de paiement avant le {date} pour que rien ne soit mis en pause.|Actualice su método de pago antes del {date} para que no se pause nada.
+billing.banner.data_safe|Ihre Daten und Sicherungen bleiben in jedem Fall erhalten.|Your data and backups are kept in any case.|Vos données et sauvegardes sont conservées dans tous les cas.|Sus datos y copias de seguridad se conservan en cualquier caso.
+billing.customer.title|Rechnungen und Zahlung|Invoices and payment|Factures et paiement|Facturas y pago
+billing.customer.subtitle|Zahlungsstatus, nächste Rechnung und Rechnungsarchiv. Zahlungen laufen über die gesicherte Seite des Zahlungsanbieters.|Payment status, next invoice and invoice archive. Payments run through the secured page of the payment provider.|Statut de paiement, prochaine facture et archive des factures. Les paiements passent par la page sécurisée du prestataire.|Estado de pago, próxima factura y archivo de facturas. Los pagos se realizan en la página segura del proveedor.
+billing.customer.subtitle.simple|Hier sehen Sie, ob alles bezahlt ist, was als Nächstes kostet und Ihre Rechnungen.|Here you see whether everything is paid, what comes next and your invoices.|Vous voyez ici si tout est payé, ce qui sera facturé ensuite et vos factures.|Aquí ve si todo está pagado, qué se cobrará a continuación y sus facturas.
+billing.customer.none|Keine Abrechnung für Ihr Konto|No billing for your account|Pas de facturation pour votre compte|Sin facturación para su cuenta
+billing.customer.none_hint|Für Ihren Zugang ist keine Zahlung hinterlegt.|No payment is stored for your access.|Aucun paiement n'est enregistré pour votre accès.|No hay ningún pago guardado para su acceso.
+billing.customer.empty|Noch nichts gebucht|Nothing booked yet|Rien de réservé pour l'instant|Aún no hay nada contratado
+billing.customer.empty_hint|Wählen Sie einen Plan, um Ihr Hosting zu starten.|Choose a plan to start your hosting.|Choisissez un forfait pour démarrer votre hébergement.|Elija un plan para empezar su alojamiento.
+billing.plan|Plan|Plan|Forfait|Plan
+billing.price|Preis|Price|Prix|Precio
+billing.next_invoice|Nächste Rechnung|Next invoice|Prochaine facture|Próxima factura
+billing.trial_ends|Testphase endet|Trial ends|Fin de l'essai|Fin de la prueba
+billing.grace_ends|Zahlen bis|Pay by|Payer avant|Pagar antes de
+billing.cancel_at|Endet am|Ends on|Se termine le|Termina el
+billing.payment_method|Zahlungsmethode|Payment method|Moyen de paiement|Método de pago
+billing.card|{brand} endet auf {last4}|{brand} ending in {last4}|{brand} se terminant par {last4}|{brand} terminada en {last4}
+billing.card_expires|Gültig bis {month}/{year}|Valid until {month}/{year}|Valable jusqu'à {month}/{year}|Válida hasta {month}/{year}
+billing.card_hosted|Kartendaten werden nur beim Zahlungsanbieter eingegeben, nie bei uns.|Card details are only entered at the payment provider, never with us.|Les données de carte sont saisies uniquement chez le prestataire de paiement, jamais chez nous.|Los datos de la tarjeta solo se introducen en el proveedor de pago, nunca con nosotros.
+billing.pending.title|Bezahlvorgang offen|Payment in progress|Paiement en cours|Pago en curso
+billing.pending.text|Wir warten auf die Bestätigung Ihrer Zahlung.|We are waiting for the confirmation of your payment.|Nous attendons la confirmation de votre paiement.|Esperamos la confirmación de su pago.
+billing.pending.check|Zahlung prüfen|Check payment|Vérifier le paiement|Comprobar el pago
+billing.invoices|Rechnungen|Invoices|Factures|Facturas
+billing.invoices_empty|Noch keine Rechnungen|No invoices yet|Pas encore de factures|Aún no hay facturas
+billing.invoices_empty_hint|Sobald eine Rechnung erstellt wird, erscheint sie hier.|As soon as an invoice is created it appears here.|Dès qu'une facture est créée, elle apparaît ici.|En cuanto se cree una factura, aparecerá aquí.
+invoice.number|Nummer|Number|Numéro|Número
+invoice.date|Datum|Date|Date|Fecha
+invoice.total|Betrag|Amount|Montant|Importe
+invoice.documents|Unterlagen|Documents|Documents|Documentos
+invoice.pdf|PDF|PDF|PDF|PDF
+invoice.online|Online ansehen|View online|Voir en ligne|Ver en línea
+billing.buy_title|Plan kaufen oder wechseln|Buy or change plan|Acheter ou changer de forfait|Comprar o cambiar de plan
+billing.buy_go|Weiter zur Bezahlung|Continue to payment|Continuer vers le paiement|Continuar al pago
+billing.buy_intro|Sie wählen Plan und Zahlungsintervall und gehen dann auf die gesicherte Bezahlseite des Anbieters. Die Limits wechseln erst, wenn der Anbieter die Zahlung bestätigt hat.|You choose plan and interval and then go to the provider's secured payment page. The limits only change once the provider has confirmed the payment.|Vous choisissez le forfait et la périodicité puis vous passez à la page de paiement sécurisée du prestataire. Les limites ne changent qu'après confirmation du paiement.|Elige plan e intervalo y pasa a la página de pago segura del proveedor. Los límites solo cambian cuando el proveedor confirma el pago.
+billing.buy_intro.simple|Sie wählen, was Sie möchten, und bezahlen auf der sicheren Seite unseres Zahlungsanbieters. Wir bekommen nie Ihre Kartendaten.|You choose what you want and pay on the secure page of our payment provider. We never receive your card details.|Vous choisissez ce que vous voulez et payez sur la page sécurisée de notre prestataire. Nous ne recevons jamais vos données de carte.|Elige lo que quiere y paga en la página segura de nuestro proveedor. Nunca recibimos los datos de su tarjeta.
+billing.buy_next|Danach kommen Sie zurück. Wir prüfen die Zahlung und schalten dann frei.|Afterwards you come back. We check the payment and then activate.|Ensuite vous revenez. Nous vérifions le paiement puis activons.|Después vuelve. Comprobamos el pago y luego activamos.
+billing.buy_plan|Plan|Plan|Forfait|Plan
+billing.buy_plan_hint|Der Plan bestimmt Leistung und Preis.|The plan determines performance and price.|Le forfait détermine la performance et le prix.|El plan determina el rendimiento y el precio.
+billing.buy_plan_help|Nur Pläne mit gültigem Preis lassen sich kaufen. Fehlt ein Plan, wenden Sie sich an den Betreiber.|Only plans with a valid price can be bought. If a plan is missing, contact the operator.|Seuls les forfaits avec un prix valide peuvent être achetés. S'il en manque un, contactez l'exploitant.|Solo se pueden comprar planes con un precio válido. Si falta un plan, contacte con el operador.
+billing.buy_plan_example|Business|Business|Business|Business
+billing.buy_interval|Zahlungsintervall|Billing interval|Périodicité de paiement|Intervalo de pago
+billing.buy_interval_hint|Jährlich ist meist günstiger.|Yearly is usually cheaper.|L'annuel est généralement moins cher.|El anual suele ser más barato.
+billing.buy_interval_help|Das Intervall gilt ab der nächsten Rechnung. Sie können es später im Kundenportal ändern.|The interval applies from the next invoice. You can change it later in the customer portal.|La périodicité s'applique dès la prochaine facture. Vous pouvez la modifier plus tard dans le portail client.|El intervalo se aplica desde la próxima factura. Puede cambiarlo después en el portal de clientes.
+billing.buy_interval_example|monatlich|monthly|mensuel|mensual
+billing.buy_target|Für welches Abonnement?|For which subscription?|Pour quel abonnement ?|¿Para qué suscripción?
+billing.buy_target_new|Neues Abonnement|New subscription|Nouvel abonnement|Nueva suscripción
+billing.buy_target_hint|Neu kaufen oder den Plan eines bestehenden Abonnements wechseln.|Buy new or change the plan of an existing subscription.|Acheter un nouvel abonnement ou changer le forfait d'un abonnement existant.|Comprar nuevo o cambiar el plan de una suscripción existente.
+billing.buy_target_help|Bei einem Wechsel ändern sich die Limits erst, wenn der Anbieter den neuen Preis bestätigt hat. Ihre Daten bleiben unberührt.|With a change the limits only change after the provider has confirmed the new price. Your data stays untouched.|Lors d'un changement, les limites ne changent qu'après confirmation du nouveau prix. Vos données restent intactes.|En un cambio los límites solo cambian cuando el proveedor confirma el nuevo precio. Sus datos no se tocan.
+billing.buy_target_example|Neues Abonnement|New subscription|Nouvel abonnement|Nueva suscripción
+billing.buy_name|Name des Abonnements|Name of the subscription|Nom de l'abonnement|Nombre de la suscripción
+billing.buy_name_hint|Zur Orientierung, zum Beispiel der Name Ihres Vorhabens.|For orientation, for example the name of your project.|Pour vous repérer, par exemple le nom de votre projet.|Para orientarse, por ejemplo el nombre de su proyecto.
+billing.buy_name_help|Der Name erscheint in Listen und Rechnungen und lässt sich später ändern.|The name appears in lists and invoices and can be changed later.|Le nom apparaît dans les listes et les factures et peut être modifié plus tard.|El nombre aparece en listas y facturas y se puede cambiar después.
+billing.buy_name_example|Bäckerei Müller|Miller Bakery|Boulangerie Dupont|Panadería Molina
+billing.overview.mrr|Monatlich wiederkehrender Umsatz|Monthly recurring revenue|Revenu mensuel récurrent|Ingresos mensuales recurrentes
+billing.overview.mrr_note|Näherung aus Anbieterdaten, Stand {date}|Approximation from provider data, as of {date}|Estimation à partir des données du prestataire, au {date}|Aproximación con datos del proveedor, a {date}
+billing.overview.grace_ending|Karenzzeit endet bald|Grace period ending soon|Délai de grâce bientôt terminé|El plazo de gracia termina pronto
+billing.overview.suspended|Wegen Zahlung pausiert|Paused for non-payment|En pause pour impayé|En pausa por impago
+billing.overview.suspended_note|Daten bleiben erhalten|Data is kept|Données conservées|Datos conservados
+billing.overview.mismatches|Offene Abweichungen|Open mismatches|Écarts ouverts|Desviaciones abiertas
+billing.settings.what|Hier verbinden Sie den Zahlungsanbieter. Schlüssel werden nur geschrieben, nie angezeigt.|Here you connect the payment provider. Keys are only written, never displayed.|Vous connectez ici le prestataire de paiement. Les clés sont uniquement écrites, jamais affichées.|Aquí conecta el proveedor de pago. Las claves solo se escriben, nunca se muestran.
+billing.settings.next|Nach dem Speichern prüfen Sie die Verbindung. Danach ordnen Sie den Plänen Preise zu.|After saving you check the connection. Then you assign prices to the plans.|Après l'enregistrement, vous vérifiez la connexion. Ensuite vous associez des prix aux forfaits.|Tras guardar, comprueba la conexión. Después asigna precios a los planes.
+billing.settings.connection|Zahlungsanbieter|Payment provider|Prestataire de paiement|Proveedor de pago
+billing.settings.enabled|Abrechnung aktiv|Billing enabled|Facturation activée|Facturación activada
+billing.settings.enabled_hint|Ohne Abrechnung vergeben Sie Pläne von Hand.|Without billing you assign plans by hand.|Sans facturation, vous attribuez les forfaits à la main.|Sin facturación asigna los planes a mano.
+billing.settings.enabled_help|Ist die Abrechnung aus, gibt es keine Bezahlseiten und keine automatischen Sperren. Bestehende Abonnements bleiben unverändert.|With billing off there are no payment pages and no automatic suspensions. Existing subscriptions stay unchanged.|Sans facturation, il n'y a ni pages de paiement ni suspensions automatiques. Les abonnements existants restent inchangés.|Con la facturación desactivada no hay páginas de pago ni suspensiones automáticas. Las suscripciones existentes no cambian.
+billing.settings.enabled_example|An|On|Activé|Activada
+billing.settings.provider|Anbieter|Provider|Prestataire|Proveedor
+billing.settings.provider_hint|Stripe ist die erste Umsetzung.|Stripe is the first implementation.|Stripe est la première implémentation.|Stripe es la primera implementación.
+billing.settings.provider_help|Beide Anbieter stehen hinter demselben Vertrag. Ein Wechsel erfordert neue Preiszuordnungen.|Both providers stand behind the same contract. A change requires new price mappings.|Les deux prestataires reposent sur le même contrat. Un changement exige de nouvelles associations de prix.|Ambos proveedores siguen el mismo contrato. Un cambio exige nuevas asignaciones de precios.
+billing.settings.provider_example|Stripe|Stripe|Stripe|Stripe
+billing.settings.mode|Modus|Mode|Mode|Modo
+billing.settings.mode_hint|Test und Live sind vollständig getrennt.|Test and live are completely separate.|Test et production sont totalement séparés.|Prueba y producción están completamente separados.
+billing.settings.mode_help|Test hat eigene Schlüssel, Preise und Kunden. Der Schlüssel muss zum Modus passen, sonst meldet die Verbindung einen Fehler. Im Testmodus zeigt das Panel dauerhaft ein Kennzeichen.|Test has its own keys, prices and customers. The key must match the mode, otherwise the connection reports an error. In test mode the panel shows a permanent badge.|Le mode test a ses propres clés, prix et clients. La clé doit correspondre au mode, sinon la connexion signale une erreur. En mode test, le panneau affiche un badge permanent.|El modo de prueba tiene sus propias claves, precios y clientes. La clave debe coincidir con el modo; si no, la conexión informa de un error. En modo de prueba el panel muestra una insignia permanente.
+billing.settings.mode_example|Test|Test|Test|Prueba
+billing.settings.publishable_key|Öffentlicher Schlüssel|Publishable key|Clé publique|Clave pública
+billing.settings.publishable_key_hint|Beginnt mit pk_ und ist nicht geheim.|Starts with pk_ and is not secret.|Commence par pk_ et n'est pas secrète.|Empieza por pk_ y no es secreta.
+billing.settings.publishable_key_help|Das Panel braucht ihn nicht für Kartendaten, denn diese werden nie bei uns eingegeben. Er ist nur Referenz.|The panel does not need it for card data because those are never entered with us. It is only a reference.|Le panneau n'en a pas besoin pour les données de carte, celles-ci n'étant jamais saisies chez nous. C'est seulement une référence.|El panel no lo necesita para datos de tarjeta, pues nunca se introducen con nosotros. Es solo una referencia.
+billing.settings.publishable_key_example|pk_test_51Abc…|pk_test_51Abc…|pk_test_51Abc…|pk_test_51Abc…
+billing.settings.secret_key|Geheimer Schlüssel|Secret key|Clé secrète|Clave secreta
+billing.settings.secret_set|Gesetzt ({hint}). Nur ausfüllen, um ihn zu ersetzen.|Set ({hint}). Only fill in to replace it.|Définie ({hint}). Ne remplir que pour la remplacer.|Definida ({hint}). Rellene solo para sustituirla.
+billing.settings.secret_unset|Noch nicht gesetzt.|Not set yet.|Pas encore définie.|Aún no definida.
+billing.settings.secret_key_help|Empfohlen ist ein eingeschränkter Schlüssel (rk_) mit nur den nötigen Rechten: Kunden, Abonnements, Rechnungen und Preise lesen, Bezahl- und Portalsitzungen anlegen. Der Schlüssel wird nie wieder angezeigt und für das Speichern ist eine erneute Bestätigung nötig.|A restricted key (rk_) with only the necessary permissions is recommended: read customers, subscriptions, invoices and prices, create checkout and portal sessions. The key is never shown again and saving needs a fresh confirmation.|Une clé restreinte (rk_) avec uniquement les droits nécessaires est recommandée : lire clients, abonnements, factures et prix, créer des sessions de paiement et de portail. La clé n'est plus jamais affichée et l'enregistrement exige une nouvelle confirmation.|Se recomienda una clave restringida (rk_) con solo los permisos necesarios: leer clientes, suscripciones, facturas y precios, crear sesiones de pago y de portal. La clave no se vuelve a mostrar y guardar exige una nueva confirmación.
+billing.settings.secret_key_example|rk_live_…|rk_live_…|rk_live_…|rk_live_…
+billing.settings.webhook_secret|Webhook-Geheimnis|Webhook secret|Secret du webhook|Secreto del webhook
+billing.settings.webhook_secret_help|Beginnt mit whsec_. Der Anbieter signiert damit jede Meldung. Ohne gültige Signatur nimmt das Panel nichts an.|Starts with whsec_. The provider signs every message with it. Without a valid signature the panel accepts nothing.|Commence par whsec_. Le prestataire signe chaque message avec. Sans signature valide, le panneau n'accepte rien.|Empieza por whsec_. El proveedor firma cada mensaje con él. Sin firma válida el panel no acepta nada.
+billing.settings.webhook_secret_example|whsec_…|whsec_…|whsec_…|whsec_…
+billing.settings.webhook_url|Diese Adresse beim Anbieter als Webhook eintragen|Enter this address as webhook at the provider|Saisir cette adresse comme webhook chez le prestataire|Introduzca esta dirección como webhook en el proveedor
+billing.settings.test|Verbindung prüfen|Test connection|Tester la connexion|Probar la conexión
+billing.settings.saved|Einstellungen gespeichert.|Settings saved.|Paramètres enregistrés.|Ajustes guardados.
+billing.settings.rules|Regeln|Rules|Règles|Reglas
+billing.settings.currency|Währung|Currency|Devise|Moneda
+billing.settings.currency_hint|Dreibuchstabiger Code in Kleinbuchstaben.|Three-letter code in lower case.|Code à trois lettres en minuscules.|Código de tres letras en minúsculas.
+billing.settings.currency_help|Alle Preise müssen in dieser Währung angelegt sein, sonst gelten sie als nicht passend.|All prices must be created in this currency, otherwise they count as not matching.|Tous les prix doivent être créés dans cette devise, sinon ils sont considérés comme non conformes.|Todos los precios deben crearse en esta moneda; si no, se consideran no válidos.
+billing.settings.currency_example|eur|eur|eur|eur
+billing.settings.tax_mode|Steuern|Taxes|Taxes|Impuestos
+billing.settings.tax_mode_hint|Der Anbieter berechnet die Steuern.|The provider calculates the taxes.|Le prestataire calcule les taxes.|El proveedor calcula los impuestos.
+billing.settings.tax_mode_help|Das Panel rechnet nichts selbst und zeigt nur an, was der Anbieter ausweist.|The panel calculates nothing itself and only shows what the provider states.|Le panneau ne calcule rien lui-même et affiche seulement ce que le prestataire indique.|El panel no calcula nada y solo muestra lo que indica el proveedor.
+billing.settings.tax_mode_example|Automatisch|Automatic|Automatique|Automático
+billing.settings.tax_auto|Automatisch durch den Anbieter|Automatic by the provider|Automatique par le prestataire|Automático por el proveedor
+billing.settings.tax_none|Keine Steuer|No tax|Aucune taxe|Sin impuestos
+billing.settings.prices_include_tax|Preise inklusive Steuer anzeigen|Show prices including tax|Afficher les prix toutes taxes comprises|Mostrar precios con impuestos incluidos
+billing.settings.prices_include_tax_hint|Beeinflusst nur die Anzeige.|Only affects the display.|N'affecte que l'affichage.|Solo afecta a la visualización.
+billing.settings.prices_include_tax_help|Der tatsächlich berechnete Betrag steht immer auf der Rechnung des Anbieters.|The amount actually charged is always on the provider's invoice.|Le montant réellement facturé figure toujours sur la facture du prestataire.|El importe realmente cobrado figura siempre en la factura del proveedor.
+billing.settings.prices_include_tax_example|An|On|Activé|Activado
+billing.settings.grace_days|Karenzzeit in Tagen|Grace period in days|Délai de grâce en jours|Plazo de gracia en días
+billing.settings.grace_days_hint|So lange läuft ein Abonnement trotz offener Zahlung weiter.|How long a subscription keeps running despite open payment.|Durée pendant laquelle un abonnement continue malgré un paiement en attente.|Cuánto tiempo sigue una suscripción pese al pago pendiente.
+billing.settings.grace_days_help|Nach Ablauf wird zuerst aktiv mit dem Anbieter abgeglichen. Nur wenn er die offene Zahlung bestätigt, wird das Hosting pausiert. Daten werden nie gelöscht.|After it ends the provider is queried actively first. Only if it confirms the open payment is the hosting paused. Data is never deleted.|À l'échéance, le prestataire est d'abord interrogé activement. L'hébergement n'est mis en pause que s'il confirme le paiement en attente. Les données ne sont jamais supprimées.|Al terminar se consulta primero activamente al proveedor. Solo si confirma el pago pendiente se pausa el alojamiento. Los datos nunca se borran.
+billing.settings.grace_days_example|14|14|14|14
+billing.settings.reminder_days|Erinnerungen (Tage)|Reminders (days)|Rappels (jours)|Recordatorios (días)
+billing.settings.reminder_days_hint|Kommagetrennte Tage ab Beginn des Verzugs.|Comma-separated days from the start of the delay.|Jours séparés par des virgules à partir du début du retard.|Días separados por comas desde el inicio del retraso.
+billing.settings.reminder_days_help|Der Kunde erhält an diesen Tagen eine Erinnerung. Jeder Wert muss kleiner als die Karenzzeit sein.|The customer receives a reminder on these days. Every value must be smaller than the grace period.|Le client reçoit un rappel à ces jours. Chaque valeur doit être inférieure au délai de grâce.|El cliente recibe un recordatorio en estos días. Cada valor debe ser menor que el plazo de gracia.
+billing.settings.reminder_days_example|0, 3, 7, 10|0, 3, 7, 10|0, 3, 7, 10|0, 3, 7, 10
+billing.settings.reminder_days_invalid|Bitte nur ganze Zahlen, die kleiner als die Karenzzeit sind.|Please enter only whole numbers smaller than the grace period.|Veuillez saisir uniquement des nombres entiers inférieurs au délai de grâce.|Introduzca solo números enteros menores que el plazo de gracia.
+billing.settings.grace_notice|Vorwarnung (Tage vor Ablauf)|Warning (days before the end)|Avertissement (jours avant la fin)|Aviso (días antes del final)
+billing.settings.grace_notice_hint|Wie viele Tage vor dem Ende der Karenzzeit gewarnt wird.|How many days before the end of the grace period a warning is sent.|Combien de jours avant la fin du délai de grâce un avertissement est envoyé.|Cuántos días antes del final del plazo de gracia se avisa.
+billing.settings.grace_notice_help|Kunde und Betreiber erhalten diese letzte Warnung, bevor das Hosting pausiert werden könnte.|Customer and operator receive this last warning before the hosting could be paused.|Le client et l'exploitant reçoivent ce dernier avertissement avant une éventuelle mise en pause.|Cliente y operador reciben este último aviso antes de que el alojamiento pueda pausarse.
+billing.settings.grace_notice_example|3|3|3|3
+billing.settings.reconcile|Abgleich alle … Minuten|Reconcile every … minutes|Rapprochement toutes les … minutes|Conciliar cada … minutos
+billing.settings.reconcile_hint|Wie oft das Panel den Anbieter aktiv fragt.|How often the panel actively asks the provider.|À quelle fréquence le panneau interroge activement le prestataire.|Con qué frecuencia el panel consulta activamente al proveedor.
+billing.settings.reconcile_help|Der Abgleich holt verpasste Ereignisse nach und ist die zweite Quelle des Zahlungsstatus neben den Webhooks.|The reconciliation catches up on missed events and is the second source of payment status besides webhooks.|Le rapprochement rattrape les événements manqués et constitue la seconde source du statut de paiement en plus des webhooks.|La conciliación recupera eventos perdidos y es la segunda fuente del estado de pago junto a los webhooks.
+billing.settings.reconcile_example|60|60|60|60
+billing.prices.what|Jeder Plan braucht pro Intervall einen Preis beim Anbieter. Hier tragen Sie dessen Kennung ein. Nur Pläne mit gültigem Preis sind kaufbar.|Each plan needs one price per interval at the provider. Enter its identifier here. Only plans with a valid price can be bought.|Chaque forfait a besoin d'un prix par périodicité chez le prestataire. Saisissez ici son identifiant. Seuls les forfaits avec un prix valide peuvent être achetés.|Cada plan necesita un precio por intervalo en el proveedor. Introduzca aquí su identificador. Solo se pueden comprar planes con un precio válido.
+billing.prices.next|Beim Speichern prüft der Anbieter, ob der Preis existiert, wiederkehrend und aktiv ist und zur Währung passt. Bestehende Abonnements ändern sich nicht.|On saving the provider checks that the price exists, is recurring and active and matches the currency. Existing subscriptions do not change.|À l'enregistrement, le prestataire vérifie que le prix existe, est récurrent et actif et correspond à la devise. Les abonnements existants ne changent pas.|Al guardar, el proveedor comprueba que el precio existe, es recurrente y activo y coincide con la moneda. Las suscripciones existentes no cambian.
+billing.prices.sync|Preise vom Anbieter abgleichen|Sync prices from the provider|Synchroniser les prix du prestataire|Sincronizar precios del proveedor
+billing.prices.synced|Preise abgeglichen.|Prices synced.|Prix synchronisés.|Precios sincronizados.
+billing.prices.saved|Preiszuordnung gespeichert.|Price mapping saved.|Association de prix enregistrée.|Asignación de precios guardada.
+billing.prices.price_id|Preis-Kennung|Price ID|Identifiant du prix|Identificador del precio
+billing.prices.price_id_hint|Die Kennung des Preises beim Anbieter. Leer lassen, wenn es dieses Intervall nicht gibt.|The identifier of the price at the provider. Leave empty if this interval does not exist.|L'identifiant du prix chez le prestataire. Laisser vide si cette périodicité n'existe pas.|El identificador del precio en el proveedor. Déjelo vacío si este intervalo no existe.
+billing.prices.price_id_help|Sie finden die Kennung im Dashboard des Anbieters unter dem Produkt. Sie beginnt bei Stripe mit price_.|You find the identifier in the provider's dashboard under the product. At Stripe it starts with price_.|Vous trouvez l'identifiant dans le tableau de bord du prestataire sous le produit. Chez Stripe, il commence par price_.|Encuentra el identificador en el panel del proveedor, en el producto. En Stripe empieza por price_.
+billing.prices.price_id_example|price_1Abc…|price_1Abc…|price_1Abc…|price_1Abc…
+billing.prices.trial_days|Testtage|Trial days|Jours d'essai|Días de prueba
+billing.prices.trial_days_hint|Kostenlose Tage vor der ersten Zahlung, 0 bis 90.|Free days before the first payment, 0 to 90.|Jours gratuits avant le premier paiement, de 0 à 90.|Días gratis antes del primer pago, de 0 a 90.
+billing.prices.trial_days_help|Während der Testphase hat das Abonnement den Status Testphase. Danach beginnt die Zahlung.|During the trial the subscription has the status trial. Payment starts afterwards.|Pendant l'essai, l'abonnement a le statut période d'essai. Le paiement commence ensuite.|Durante la prueba la suscripción tiene el estado periodo de prueba. Después empieza el pago.
+billing.prices.trial_days_example|14|14|14|14
+billing.prices.synced_at|abgeglichen {date}|synced {date}|synchronisé le {date}|sincronizado {date}
+billing.reconcile.what|Der Abgleich fragt den Anbieter aktiv nach jedem verknüpften Abonnement und holt verpasste Ereignisse nach.|The reconciliation actively asks the provider about every linked subscription and catches up on missed events.|Le rapprochement interroge activement le prestataire pour chaque abonnement lié et rattrape les événements manqués.|La conciliación consulta activamente al proveedor por cada suscripción vinculada y recupera los eventos perdidos.
+billing.reconcile.next|Abweichungen erscheinen als Befund in der Sicherheit. Es wird nie automatisch gesperrt, wenn sich Panel und Anbieter widersprechen.|Mismatches appear as a finding in security. Nothing is suspended automatically when panel and provider disagree.|Les écarts apparaissent comme constat dans la sécurité. Rien n'est suspendu automatiquement quand le panneau et le prestataire divergent.|Las desviaciones aparecen como hallazgo en seguridad. Nunca se suspende automáticamente si el panel y el proveedor discrepan.
+billing.reconcile.title|Abgleich mit dem Anbieter|Reconciliation with the provider|Rapprochement avec le prestataire|Conciliación con el proveedor
+billing.reconcile.step_ask|Anbieter fragen|Ask provider|Interroger le prestataire|Consultar al proveedor
+billing.reconcile.step_compare|Vergleichen|Compare|Comparer|Comparar
+billing.reconcile.step_report|Abweichungen melden|Report mismatches|Signaler les écarts|Informar de desviaciones
+billing.reconcile.last|Letzter Abgleich|Last reconciliation|Dernier rapprochement|Última conciliación
+billing.reconcile.last_webhook|Letztes Webhook-Ereignis|Last webhook event|Dernier événement webhook|Último evento de webhook
+billing.reconcile.start|Jetzt abgleichen|Reconcile now|Rapprocher maintenant|Conciliar ahora
+billing.reconcile.done|Abgleich abgeschlossen.|Reconciliation finished.|Rapprochement terminé.|Conciliación terminada.
+billing.events.title|Webhook-Ereignisse|Webhook events|Événements webhook|Eventos de webhook
+billing.events.empty|Noch keine Ereignisse|No events yet|Pas encore d'événements|Aún no hay eventos
+billing.events.empty_hint|Sobald der Anbieter Meldungen schickt, erscheinen sie hier. Nur Kennung, Art, Zeit und Ergebnis werden gespeichert.|As soon as the provider sends messages they appear here. Only ID, type, time and result are stored.|Dès que le prestataire envoie des messages, ils apparaissent ici. Seuls identifiant, type, heure et résultat sont enregistrés.|En cuanto el proveedor envíe mensajes aparecerán aquí. Solo se guardan identificador, tipo, hora y resultado.
+billing.events.type|Art|Type|Type|Tipo
+billing.events.id|Kennung|ID|Identifiant|Identificador
+billing.events.received|Empfangen|Received|Reçu|Recibido
+billing.return.title|Wir prüfen Ihre Zahlung …|We are checking your payment …|Nous vérifions votre paiement …|Estamos comprobando su pago …
+billing.return.what|Sie kommen von der Bezahlseite. Dass Sie hier sind, beweist noch nichts: Wir warten auf die Bestätigung des Zahlungsanbieters.|You come from the payment page. Being here proves nothing yet: we wait for the confirmation of the payment provider.|Vous revenez de la page de paiement. Être ici ne prouve encore rien : nous attendons la confirmation du prestataire.|Viene de la página de pago. Estar aquí aún no prueba nada: esperamos la confirmación del proveedor de pago.
+billing.return.next|Sobald die Zahlung bestätigt ist, sehen Sie es hier und Ihr Hosting wird freigeschaltet.|As soon as the payment is confirmed you see it here and your hosting is activated.|Dès que le paiement est confirmé, vous le voyez ici et votre hébergement est activé.|En cuanto el pago esté confirmado lo verá aquí y su alojamiento se activará.
+billing.return.steps|Schritte nach der Zahlung|Steps after payment|Étapes après le paiement|Pasos tras el pago
+billing.return.step_paid|Bezahlt auf der Anbieterseite|Paid on the provider page|Payé sur la page du prestataire|Pagado en la página del proveedor
+billing.return.step_check|Wir prüfen beim Anbieter|We check with the provider|Nous vérifions auprès du prestataire|Comprobamos con el proveedor
+billing.return.step_done|Bestätigt und freigeschaltet|Confirmed and activated|Confirmé et activé|Confirmado y activado
+billing.return.checking|Wir prüfen Ihre Zahlung …|We are checking your payment …|Nous vérifions votre paiement …|Estamos comprobando su pago …
+billing.return.checking_hint|Das dauert meist nur wenige Sekunden. Sie müssen nichts tun.|This usually takes only a few seconds. You do not need to do anything.|Cela ne dure généralement que quelques secondes. Vous n'avez rien à faire.|Suele tardar solo unos segundos. No tiene que hacer nada.
+billing.return.slow|Die Bestätigung dauert länger als sonst.|The confirmation takes longer than usual.|La confirmation prend plus de temps que d'habitude.|La confirmación tarda más de lo habitual.
+billing.return.slow_hint|Wir prüfen weiter. Sie können diese Seite offen lassen oder später zurückkehren. Es wird nichts doppelt abgebucht.|We keep checking. You can leave this page open or come back later. Nothing is charged twice.|Nous continuons à vérifier. Vous pouvez laisser cette page ouverte ou revenir plus tard. Rien n'est débité deux fois.|Seguimos comprobando. Puede dejar esta página abierta o volver más tarde. No se cobra nada dos veces.
+billing.return.confirmed|Zahlung bestätigt.|Payment confirmed.|Paiement confirmé.|Pago confirmado.
+billing.return.confirmed_hint|Danke! Ihr Hosting ist freigeschaltet.|Thank you! Your hosting is activated.|Merci ! Votre hébergement est activé.|¡Gracias! Su alojamiento está activado.
+billing.return.expired|Die Bezahlseite ist abgelaufen.|The payment page has expired.|La page de paiement a expiré.|La página de pago ha caducado.
+billing.return.expired_hint|Es wurde nichts abgebucht. Sie können den Vorgang neu starten.|Nothing was charged. You can restart the process.|Rien n'a été débité. Vous pouvez relancer la procédure.|No se ha cobrado nada. Puede reiniciar el proceso.
+billing.return.error|Wir können die Zahlung gerade nicht prüfen.|We cannot check the payment right now.|Nous ne pouvons pas vérifier le paiement pour le moment.|No podemos comprobar el pago ahora.
+billing.return.error_hint|Bitte versuchen Sie es in einer Minute erneut. Es geht nichts verloren.|Please try again in a minute. Nothing is lost.|Veuillez réessayer dans une minute. Rien n'est perdu.|Inténtelo de nuevo en un minuto. No se pierde nada.
+billing.return.back|Zu Rechnungen und Zahlung|To invoices and payment|Vers factures et paiement|A facturas y pago
+billing.signup_status.pending_verification|E-Mail bestätigen|Confirm e-mail|Confirmer l'e-mail|Confirmar correo
+billing.signup_status.pending_verification_hint|Bitte klicken Sie auf den Link in der E-Mail, die wir Ihnen geschickt haben.|Please click the link in the e-mail we sent you.|Veuillez cliquer sur le lien dans l'e-mail que nous vous avons envoyé.|Haga clic en el enlace del correo que le hemos enviado.
+billing.signup_status.awaiting_payment|Auf Zahlung warten|Waiting for payment|En attente du paiement|Esperando el pago
+billing.signup_status.awaiting_payment_hint|Schließen Sie die Zahlung auf der Seite des Zahlungsanbieters ab.|Finish the payment on the payment provider's page.|Terminez le paiement sur la page du prestataire.|Termine el pago en la página del proveedor de pago.
+billing.signup_status.awaiting_confirmation|Zahlung wird geprüft|Checking payment|Vérification du paiement|Comprobando el pago
+billing.signup_status.awaiting_confirmation_hint|Wir warten auf die Bestätigung des Zahlungsanbieters.|We are waiting for the confirmation of the payment provider.|Nous attendons la confirmation du prestataire de paiement.|Esperamos la confirmación del proveedor de pago.
+billing.signup_status.provisioning|Konto wird eingerichtet|Setting up your account|Configuration de votre compte|Configurando su cuenta
+billing.signup_status.provisioning_hint|Ihr Konto und Ihr Hosting werden vorbereitet. Das dauert einen Moment.|Your account and hosting are being prepared. This takes a moment.|Votre compte et votre hébergement sont en préparation. Cela prend un instant.|Su cuenta y su alojamiento se están preparando. Tardará un momento.
+billing.signup_status.completed|Fertig|Done|Terminé|Listo
+billing.signup_status.completed_hint|Wir haben Ihnen eine E-Mail mit der Einladung geschickt. Dort legen Sie Ihr Passwort fest.|We sent you an e-mail with the invitation. There you set your password.|Nous vous avons envoyé un e-mail avec l'invitation. Vous y définissez votre mot de passe.|Le hemos enviado un correo con la invitación. Allí fija su contraseña.
+billing.signup_status.expired|Abgelaufen|Expired|Expiré|Caducado
+billing.signup_status.expired_hint|Die Anmeldung ist abgelaufen. Es wurde nichts angelegt und nichts abgebucht.|The registration has expired. Nothing was created and nothing charged.|L'inscription a expiré. Rien n'a été créé ni débité.|El registro ha caducado. No se ha creado ni cobrado nada.
+billing.signup_status.payment_failed|Zahlung fehlgeschlagen|Payment failed|Paiement échoué|Pago fallido
+billing.signup_status.payment_failed_hint|Die Zahlung ging nicht durch. Es wurde nichts angelegt. Bitte versuchen Sie es erneut.|The payment did not go through. Nothing was created. Please try again.|Le paiement n'a pas abouti. Rien n'a été créé. Veuillez réessayer.|El pago no se realizó. No se ha creado nada. Inténtelo de nuevo.
+signup.title|Konto anlegen|Create an account|Créer un compte|Crear una cuenta
+signup.intro.what|Sie wählen einen Plan, nennen uns Ihre Daten und bestätigen Ihre E-Mail-Adresse. Dann bezahlen Sie auf der gesicherten Seite unseres Zahlungsanbieters.|You choose a plan, tell us your details and confirm your e-mail address. Then you pay on the secured page of our payment provider.|Vous choisissez un forfait, nous indiquez vos données et confirmez votre adresse e-mail. Puis vous payez sur la page sécurisée de notre prestataire.|Elige un plan, nos indica sus datos y confirma su correo. Luego paga en la página segura de nuestro proveedor de pago.
+signup.intro.next|Erst nach bestätigter Zahlung entsteht Ihr Konto. Sie bekommen eine Einladung per E-Mail und legen Ihr Passwort selbst fest.|Your account is only created after the payment is confirmed. You receive an invitation by e-mail and set your password yourself.|Votre compte n'est créé qu'après confirmation du paiement. Vous recevez une invitation par e-mail et définissez vous-même votre mot de passe.|Su cuenta solo se crea tras confirmar el pago. Recibe una invitación por correo y fija usted mismo su contraseña.
+signup.how.label|Ablauf der Anmeldung|Steps of the sign-up|Étapes de l'inscription|Pasos del registro
+signup.how.plan|Plan wählen|Choose plan|Choisir le forfait|Elegir plan
+signup.how.mail|E-Mail bestätigen|Confirm e-mail|Confirmer l'e-mail|Confirmar correo
+signup.how.pay|Bezahlen|Pay|Payer|Pagar
+signup.how.ready|Konto bereit|Account ready|Compte prêt|Cuenta lista
+signup.plan.title|Plan|Plan|Forfait|Plan
+signup.plan.trial|{days} Tage kostenlos testen|{days} days free trial|{days} jours d'essai gratuit|{days} días de prueba gratis
+signup.plan.tax_included|inklusive Steuer|including tax|taxes comprises|impuestos incluidos
+signup.plan.tax_excluded|zuzüglich Steuer|plus tax|hors taxes|más impuestos
+signup.plan.limits|{memory} MB Speicher, {disk} GB Platz, {services} Services|{memory} MB memory, {disk} GB space, {services} services|{memory} Mo de mémoire, {disk} Go d'espace, {services} services|{memory} MB de memoria, {disk} GB de espacio, {services} servicios
+signup.interval|Zahlungsintervall|Billing interval|Périodicité de paiement|Intervalo de pago
+signup.who.title|Wer sind Sie?|Who are you?|Qui êtes-vous ?|¿Quién es usted?
+signup.who.customer|Name Ihres Unternehmens oder Vorhabens|Name of your company or project|Nom de votre entreprise ou projet|Nombre de su empresa o proyecto
+signup.who.customer_hint|So heißt Ihr Konto bei uns.|This is what your account is called with us.|C'est le nom de votre compte chez nous.|Así se llama su cuenta con nosotros.
+signup.who.customer_help|Der Name erscheint in Rechnungen und Listen. Sie können ihn später ändern.|The name appears on invoices and in lists. You can change it later.|Le nom apparaît sur les factures et dans les listes. Vous pouvez le modifier plus tard.|El nombre aparece en facturas y listas. Puede cambiarlo después.
+signup.who.customer_example|Bäckerei Müller|Miller Bakery|Boulangerie Dupont|Panadería Molina
+signup.who.contact|Ihr Name (optional)|Your name (optional)|Votre nom (facultatif)|Su nombre (opcional)
+signup.who.contact_hint|Damit wir Sie persönlich ansprechen können.|So that we can address you personally.|Pour pouvoir vous interpeller personnellement.|Para poder dirigirnos a usted personalmente.
+signup.who.contact_help|Der Name wird nur für Anrede und Einladung verwendet.|The name is only used for the salutation and the invitation.|Le nom n'est utilisé que pour la salutation et l'invitation.|El nombre solo se usa para el saludo y la invitación.
+signup.who.contact_example|Maria Müller|Maria Miller|Marie Dupont|María Molina
+signup.who.email|E-Mail-Adresse|E-mail address|Adresse e-mail|Correo electrónico
+signup.who.email_hint|An diese Adresse schicken wir den Bestätigungslink und später die Einladung.|We send the confirmation link and later the invitation to this address.|Nous envoyons le lien de confirmation puis l'invitation à cette adresse.|A esta dirección enviamos el enlace de confirmación y después la invitación.
+signup.who.email_help|Verwenden Sie eine Adresse, die Sie regelmäßig lesen. Sie wird Ihr Anmeldename.|Use an address you read regularly. It becomes your login name.|Utilisez une adresse que vous lisez régulièrement. Elle devient votre identifiant.|Use una dirección que lea con regularidad. Será su nombre de acceso.
+signup.who.email_example|maria.mueller(at)example.test|maria.miller(at)example.test|marie.dupont(at)example.test|maria.molina(at)example.test
+signup.terms.title|Bedingungen|Terms|Conditions|Condiciones
+signup.terms.hint|Ohne Zustimmung können wir kein Konto anlegen.|We cannot create an account without your agreement.|Nous ne pouvons pas créer de compte sans votre accord.|No podemos crear una cuenta sin su conformidad.
+signup.terms.accept|Ich habe die Bedingungen gelesen und stimme zu.|I have read the terms and agree.|J'ai lu les conditions et je les accepte.|He leído las condiciones y estoy de acuerdo.
+signup.terms.link|Bedingungen lesen|Read the terms|Lire les conditions|Leer las condiciones
+signup.terms.privacy|Datenschutz|Privacy|Confidentialité|Privacidad
+signup.go|Weiter: E-Mail bestätigen|Next: confirm e-mail|Suivant : confirmer l'e-mail|Siguiente: confirmar correo
+signup.already|Sie haben schon ein Konto?|Already have an account?|Vous avez déjà un compte ?|¿Ya tiene una cuenta?
+signup.disabled|Anmeldung nicht verfügbar|Sign-up not available|Inscription indisponible|Registro no disponible
+signup.disabled_hint|Neue Konten werden hier nicht selbst angelegt. Bitte wenden Sie sich an den Betreiber.|New accounts are not created here by yourself. Please contact the operator.|Les nouveaux comptes ne sont pas créés ici en libre-service. Veuillez contacter l'exploitant.|Las cuentas nuevas no se crean aquí por su cuenta. Contacte con el operador.
+signup.sent.title|Bitte prüfen Sie Ihr Postfach|Please check your inbox|Veuillez consulter votre boîte mail|Revise su bandeja de entrada
+signup.sent.text|Wir haben eine E-Mail an {email} geschickt. Klicken Sie darin auf den Link, um fortzufahren.|We sent an e-mail to {email}. Click the link in it to continue.|Nous avons envoyé un e-mail à {email}. Cliquez sur le lien qu'il contient pour continuer.|Hemos enviado un correo a {email}. Haga clic en el enlace para continuar.
+signup.sent.hint|Nichts angekommen? Schauen Sie im Spam-Ordner nach. Der Link gilt nur kurze Zeit. Bis zur Zahlung wurde kein Konto angelegt.|Nothing arrived? Check your spam folder. The link is valid for a short time only. No account has been created until payment.|Rien reçu ? Consultez votre dossier spam. Le lien n'est valable que peu de temps. Aucun compte n'est créé avant le paiement.|¿No ha llegado nada? Mire en la carpeta de spam. El enlace solo es válido poco tiempo. No se crea ninguna cuenta hasta el pago.
+signup.verify.missing|Der Link ist unvollständig.|The link is incomplete.|Le lien est incomplet.|El enlace está incompleto.
+signup.verify.failed|Der Link funktioniert nicht|The link does not work|Le lien ne fonctionne pas|El enlace no funciona
+signup.verify.again|Neu anmelden|Sign up again|S'inscrire à nouveau|Registrarse de nuevo
+signup.verify.title|E-Mail bestätigt|E-mail confirmed|E-mail confirmé|Correo confirmado
+signup.verify.what|Ihre E-Mail-Adresse stimmt. Als Nächstes bezahlen Sie auf der gesicherten Seite des Zahlungsanbieters.|Your e-mail address is correct. Next you pay on the secured page of the payment provider.|Votre adresse e-mail est correcte. Vous payez maintenant sur la page sécurisée du prestataire.|Su correo es correcto. A continuación paga en la página segura del proveedor de pago.
+signup.verify.next|Nach der Zahlung kommen Sie hierher zurück. Wir prüfen die Zahlung und richten Ihr Konto ein.|After paying you come back here. We check the payment and set up your account.|Après le paiement vous revenez ici. Nous vérifions le paiement et configurons votre compte.|Tras pagar vuelve aquí. Comprobamos el pago y configuramos su cuenta.
+signup.verify.hosted|Ihre Kartendaten geben Sie nur beim Zahlungsanbieter ein, nie bei uns.|You only enter your card details with the payment provider, never with us.|Vous saisissez vos données de carte uniquement chez le prestataire, jamais chez nous.|Los datos de su tarjeta solo se introducen en el proveedor de pago, nunca con nosotros.
+signup.verify.pay|Zur Bezahlung|Go to payment|Aller au paiement|Ir al pago
+signup.verify.status|Status ansehen|View status|Voir le statut|Ver estado
+signup.verify.redirecting|Sie werden zum Zahlungsanbieter weitergeleitet …|You are being forwarded to the payment provider …|Vous êtes redirigé vers le prestataire de paiement …|Se le redirige al proveedor de pago …
+signup.status.title|Konto wird eingerichtet|Setting up your account|Configuration de votre compte|Configurando su cuenta
+signup.status.what|Diese Seite zeigt nur den Fortschritt. Ihr Konto entsteht erst, wenn der Zahlungsanbieter die Zahlung bestätigt hat.|This page only shows progress. Your account is only created once the payment provider has confirmed the payment.|Cette page n'affiche que la progression. Votre compte n'est créé qu'une fois le paiement confirmé par le prestataire.|Esta página solo muestra el progreso. Su cuenta solo se crea cuando el proveedor de pago confirma el pago.
+signup.status.next|Danach erhalten Sie eine Einladung per E-Mail und legen Ihr Passwort fest.|Afterwards you receive an invitation by e-mail and set your password.|Ensuite vous recevez une invitation par e-mail et définissez votre mot de passe.|Después recibe una invitación por correo y fija su contraseña.
+signup.status.unknown|Diese Anmeldung ist unbekannt oder abgelaufen|This sign-up is unknown or has expired|Cette inscription est inconnue ou expirée|Este registro es desconocido o ha caducado
+signup.status.to_login|Zur Anmeldung|To sign in|Vers la connexion|A iniciar sesión
+signup.invalid_token|Diese Anmeldung ist unbekannt oder abgelaufen.|This sign-up is unknown or has expired.|Cette inscription est inconnue ou expirée.|Este registro es desconocido o ha caducado.
+signup.plan_not_allowed|Dieser Plan steht für die Selbstanmeldung nicht zur Verfügung.|This plan is not available for self sign-up.|Ce forfait n'est pas disponible pour l'inscription autonome.|Este plan no está disponible para el registro autónomo.
+signup.terms_required|Bitte stimmen Sie den Bedingungen zu.|Please agree to the terms.|Veuillez accepter les conditions.|Acepte las condiciones, por favor.
+finding.billing.reconciliation_mismatch.title|Zahlungsstatus weicht vom Anbieter ab|Payment status differs from the provider|Le statut de paiement diffère de celui du prestataire|El estado de pago difiere del proveedor
+finding.billing.reconciliation_mismatch.title.simple|Bei der Zahlung stimmt etwas nicht überein|Something about the payment does not match|Un élément du paiement ne correspond pas|Algo del pago no coincide
+finding.billing.reconciliation_mismatch.what|Der gespeicherte Zahlungsstatus und der Stand beim Zahlungsanbieter widersprechen sich. Es wurde nichts gesperrt.|The stored payment status and the state at the payment provider contradict each other. Nothing was suspended.|Le statut de paiement enregistré et l'état chez le prestataire se contredisent. Rien n'a été suspendu.|El estado de pago guardado y el del proveedor se contradicen. No se ha suspendido nada.
+finding.billing.reconciliation_mismatch.what.simple|Wir prüfen gerade, ob Ihre Zahlung richtig erfasst ist. Ihr Hosting läuft unverändert weiter.|We are checking whether your payment is recorded correctly. Your hosting keeps running unchanged.|Nous vérifions si votre paiement est correctement enregistré. Votre hébergement continue de fonctionner normalement.|Estamos comprobando si su pago está bien registrado. Su alojamiento sigue funcionando igual.
+finding.billing.reconciliation_mismatch.action.reconcile|Jetzt mit dem Anbieter abgleichen|Reconcile with the provider now|Rapprocher avec le prestataire maintenant|Conciliar con el proveedor ahora
+finding.billing.reconciliation_mismatch.action.sync_prices|Preise abgleichen|Sync prices|Synchroniser les prix|Sincronizar precios

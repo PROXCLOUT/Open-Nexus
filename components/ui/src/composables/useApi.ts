@@ -2,6 +2,7 @@ import { ref, shallowRef, watchEffect } from 'vue'
 import { api } from '@/api/client'
 import { i18n } from '@/i18n'
 import type { Problem } from '@/api/types'
+import type { ApprovalAssertion, ApprovalTarget } from '@/api/gate'
 
 export { api }
 
@@ -14,7 +15,10 @@ export class ApiError extends Error {
 interface Result<T> { data?: T; error?: unknown; response: Response }
 
 /** Plan-and-confirm call: `false` returns the Plan, `true` starts the Job. */
-export type ConfirmRequest = (confirm: boolean) => Promise<Result<unknown>>
+export type ConfirmRequest = (confirm: boolean, approval?: ApprovalAssertion) => Promise<Result<unknown>>
+
+/** Second signature (N5): for plans with the step `plan.second_signature` the dialog obtains this assertion before confirming. */
+export interface ApprovalSpec { op: string; target: ApprovalTarget }
 
 /** Returns the response body or throws ApiError / network error. */
 export async function unwrap<T>(request: Promise<Result<T>>): Promise<T> {

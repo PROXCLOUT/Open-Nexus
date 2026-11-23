@@ -8,18 +8,18 @@ const raw = {
     { id: 'n1', name: 'atlas', status: 'online', roles: ['web', 'ai'], local: true, healthy: true, cells: 2, memoryTotalMB: 1000, memoryUsedMB: 250 },
     { id: 'n2', name: 'borealis', status: 'offline', roles: ['web'], local: false },
   ],
-  subscriptions: [
+  projects: [
     { id: 's1', name: 'Shop', nodeId: 'n1', status: 'active', customerName: 'Nord', limits: { memoryMB: 1000, maxServices: 5 }, usage: { services: 2, memoryMB: 100 } },
     { id: 's2', name: 'Blog', nodeId: 'n2', status: 'error', limits: {}, usage: {} },
     { id: 's3', name: 'Waise', nodeId: 'gone', status: 'active', limits: {}, usage: {} },
   ],
   services: [
-    { id: 'v1', subscriptionId: 's1', name: 'web', kind: 'app', status: 'online' },
-    { id: 'v2', subscriptionId: 's1', name: 'db', kind: 'database', status: 'error' },
-    { id: 'v3', subscriptionId: 'unknown', name: 'lost', kind: 'app', status: 'online' },
+    { id: 'v1', projectId: 's1', name: 'web', kind: 'app', status: 'online' },
+    { id: 'v2', projectId: 's1', name: 'db', kind: 'database', status: 'error' },
+    { id: 'v3', projectId: 'unknown', name: 'lost', kind: 'app', status: 'online' },
   ],
-  domains: [{ id: 'd1', hostname: 'shop.example', subscriptionId: 's1', serviceId: 'v1', certificate: 'pending', verification: { status: 'verified' }, dnsTarget: { type: 'A', value: '1.2.3.4' } }],
-  backups: [{ id: 'b1', subscriptionId: 's1', label: 'x', kind: 'full', status: 'failed', createdAt: '2026-01-01T00:00:00Z' }],
+  domains: [{ id: 'd1', hostname: 'shop.example', projectId: 's1', serviceId: 'v1', certificate: 'pending', verification: { status: 'verified' }, dnsTarget: { type: 'A', value: '1.2.3.4' } }],
+  backups: [{ id: 'b1', projectId: 's1', label: 'x', kind: 'full', status: 'failed', createdAt: '2026-01-01T00:00:00Z' }],
   providers: null,
   webhooks: [{ id: 'w1', subscriptionId: null, url: 'https://hooks.example.org/x', events: ['a'], createdAt: '', lastDelivery: { ok: false, consecutiveFailures: 4 } }],
   automations: null,
@@ -84,7 +84,7 @@ describe('layout', () => {
 
   it('handles empty and tiny graphs without NaN', () => {
     finite({ nodes: [], edges: [] })
-    finite(normalize({ ...raw, nodes: [], subscriptions: [], services: [], domains: [], backups: [], webhooks: [] }))
+    finite(normalize({ ...raw, nodes: [], projects: [], services: [], domains: [], backups: [], webhooks: [] }))
     finite(normalize(raw))
   })
 

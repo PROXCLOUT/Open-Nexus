@@ -3,9 +3,9 @@ import type { TableParams } from '@/composables/useTable'
 import type { Backup, Page, Service, Subscription, S } from './types'
 
 /**
- * The API has no global collections for services, backups and customer help requests (only per subscription).
- * These helpers fan out over the visible subscriptions and apply search, sort and paging on the client.
- * Listed as gap in the UI README; replace with global endpoints when they exist.
+ * Collections come from the global endpoints (`GET /services`, `/domains`, `/backups`, `/help-requests`, `/projects`).
+ * Filters (customerId, subscriptionId, projectId, environmentId, kind, status, q, sort) are sent to the server.
+ * The helpers here only load "all rows" (up to 500) for name lookups and small summaries.
  */
 
 let subsCache: { at: number; items: Subscription[] } | null = null
@@ -24,7 +24,7 @@ export async function allSubscriptions(force = false): Promise<Subscription[]> {
 
 export function invalidateSubscriptions() { subsCache = null }
 
-/** Client-side search, sort and paging over an already loaded array. */
+/** Client-side search, sort and paging over an already loaded array (small local lists only). */
 export function pageOf<T extends object>(rows: T[], p: TableParams, searchKeys: (keyof T)[]): Page<T> {
   let out = rows
   if (p.q) {
@@ -40,28 +40,39 @@ export function pageOf<T extends object>(rows: T[], p: TableParams, searchKeys: 
   return { items: out.slice(start, start + p.perPage), total: out.length, page: p.page, perPage: p.perPage }
 }
 
-export type ServiceRow = Service & { subscriptionName: string; customerName?: string }
+/** Scope filters shared by the global lists. */
+export interface Scope { customerId?: string; subscriptionId?: string; projectId?: string; environmentId?: string }
+const clean = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== ''))
 
-export async function allServices(): Promise<ServiceRow[]> {
-  const subs = await allSubscriptions()
-  const lists = await Promise.all(subs.map(async (s) => {
-    const res = await unwrap(api.GET('/subscriptions/{subscriptionId}/services', { params: { path: { subscriptionId: s.id }, query: query({ perPage: 100 }) } }))
-    return res.items.map((svc) => ({ ...svc, subscriptionName: s.name, customerName: s.customerName }))
-  }))
-  return lists.flat()
+export type ServiceRow = Service
+
+export function listServices(p: Partial<TableParams> & Scope & { kind?: string; status?: string }): Promise<Page<Service>> {
+  return unwrap(api.GET('/services', { params: { query: query(clean(p)) } }))
 }
 
-export type HelpRow = S['HelpRequest'] & { subscriptionName: string }
+/** All visible services (for name lookups and summaries). */
+export async function allServices(scope: Scope = {}): Promise<Service[]> {
+  const items: Service[] = []
+  for (let page = 1; page <= 5; page++) {
+    const res = await listServices({ ...scope, page, perPage: 100, sort: 'name' })
+    items.push(...res.items)
+    if (items.length >= res.total) break
+  }
+  return items
+}
+
+export type HelpRow = S['HelpRequest']
 
 export async function allHelpRequests(): Promise<HelpRow[]> {
-  const subs = await allSubscriptions()
-  const lists = await Promise.all(subs.map(async (s) => {
-    const res = await unwrap(api.GET('/subscriptions/{subscriptionId}/help-requests', { params: { path: { subscriptionId: s.id }, query: query({ perPage: 100 }) } }))
-    return res.items.map((h) => ({ ...h, subscriptionName: s.name }))
-  }))
-  return lists.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const res = await unwrap(api.GET('/help-requests', { params: { query: query({ perPage: 100, sort: '-createdAt' }) } }))
+  return res.items
 }
 
-export async function backupsOf(subscriptionId: string, p: TableParams): Promise<Page<Backup>> {
-  return unwrap(api.GET('/subscriptions/{subscriptionId}/backups', { params: { path: { subscriptionId }, query: query(p) } }))
+export function listBackups(p: Partial<TableParams> & Scope & { kind?: string }): Promise<Page<Backup>> {
+  return unwrap(api.GET('/backups', { params: { query: query(clean(p)) } }))
+}
+
+export async function allBackups(scope: Scope = {}): Promise<Backup[]> {
+  const res = await listBackups({ ...scope, perPage: 100, sort: '-createdAt' })
+  return res.items
 }

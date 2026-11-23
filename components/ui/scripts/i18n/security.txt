@@ -1,0 +1,252 @@
+# Sicherheitszentrale (Betreiber): Übersicht, Befunde, Regeln, Ausnahmen, Quarantäne, Beweise
+security.title|Sicherheit|Security|Sécurité|Seguridad
+security.subtitle|Zustand der drei Schichten, Befunde, Regeln und Vorfälle.|State of the three layers, findings, rules and incidents.|État des trois couches, constats, règles et incidents.|Estado de las tres capas, hallazgos, reglas e incidentes.
+security.intro_what|Hier sehen Sie, was geprüft wurde, mit welchem Beleg und wann. Grün gibt es nur mit frischem Beleg.|Here you see what was checked, with which evidence and when. Green only appears with fresh evidence.|Vous voyez ici ce qui a été vérifié, avec quelle preuve et quand. Le vert n'apparaît qu'avec une preuve récente.|Aquí ve qué se comprobó, con qué prueba y cuándo. El verde solo aparece con una prueba reciente.
+security.intro_next|Offene Befunde führen Sie mit einer geführten Maßnahme zu Ende. Das Protokoll finden Sie unter Protokoll.|You resolve open findings with a guided action. The audit log is under Audit log.|Vous traitez les constats ouverts avec une action guidée. Le journal se trouve sous Journal.|Los hallazgos abiertos se resuelven con una acción guiada. El registro está en Registro.
+security.tab.overview|Übersicht|Overview|Aperçu|Resumen
+security.tab.findings|Befunde|Findings|Constats|Hallazgos
+security.tab.rules|Regeln|Rules|Règles|Reglas
+security.tab.exceptions|Ausnahmen|Exceptions|Exceptions|Excepciones
+security.tab.quarantines|Quarantäne|Quarantine|Quarantaine|Cuarentena
+security.tab.evidence|Beweise|Evidence|Preuves|Pruebas
+security.layer.server|Server|Server|Serveur|Servidor
+security.layer.subscription|Abonnement|Subscription|Abonnement|Suscripción
+security.layer.project|Projekt|Project|Projet|Proyecto
+security.layer.server_hint|Basis, Netz, Audit und Updates der Server.|Base, network, audit and updates of the servers.|Base, réseau, audit et mises à jour des serveurs.|Base, red, auditoría y actualizaciones de los servidores.
+security.layer.subscription_hint|Anmeldung, Sitzungen, Tokens und Support-Zugriff der Kunden.|Sign-in, sessions, tokens and support access of customers.|Connexion, sessions, jetons et accès support des clients.|Inicio de sesión, sesiones, tokens y acceso de soporte de los clientes.
+security.layer.project_hint|Container-Regeln, Datenbanken, Zertifikate, Sicherungen und Erweiterungen.|Container rules, databases, certificates, backups and extensions.|Règles de conteneurs, bases de données, certificats, sauvegardes et extensions.|Reglas de contenedores, bases de datos, certificados, copias y extensiones.
+security.mode.observe|Beobachten|Observe|Observer|Observar
+security.mode.warn|Warnen|Warn|Avertir|Advertir
+security.mode.enforce|Durchsetzen|Enforce|Appliquer|Aplicar
+security.mode.quarantine|Quarantäne|Quarantine|Quarantaine|Cuarentena
+severity.info|Hinweis|Notice|Information|Aviso
+severity.warning|Warnung|Warning|Avertissement|Advertencia
+severity.critical|Kritisch|Critical|Critique|Crítico
+status.check.ok|Geprüft, in Ordnung|Checked, fine|Vérifié, en ordre|Comprobado, correcto
+status.check.warning|Warnung|Warning|Avertissement|Advertencia
+status.check.critical|Kritisch|Critical|Critique|Crítico
+status.check.unknown|Nicht geprüft|Not checked|Non vérifié|No comprobado
+status.check.exception|Ausnahme aktiv|Exception active|Exception active|Excepción activa
+status.finding.acknowledged|Zur Kenntnis genommen|Acknowledged|Pris en compte|Reconocido
+status.quarantine.active|In Quarantäne|Quarantined|En quarantaine|En cuarentena
+status.quarantine.restoring|Wird wiederhergestellt|Restoring|Restauration en cours|Restaurando
+status.quarantine.comparing|Wird verglichen|Comparing|Comparaison en cours|Comparando
+status.quarantine.awaiting_approval|Wartet auf Freigabe|Awaiting approval|En attente d'approbation|Esperando aprobación
+status.quarantine.released|Freigegeben|Released|Levée|Liberada
+status.quarantine.failed|Fehlgeschlagen|Failed|Échec|Fallida
+security.overview.quarantines|Aktive Quarantänen: {count}|Active quarantines: {count}|Quarantaines actives : {count}|Cuarentenas activas: {count}
+security.overview.open_quarantines|Ansehen|View|Afficher|Ver
+security.overview.fresh|Stand {when}. Prüfungen, die älter als {minutes} Minuten sind, gelten als nicht geprüft.|As of {when}. Checks older than {minutes} minutes count as not checked.|État au {when}. Les vérifications de plus de {minutes} minutes comptent comme non vérifiées.|Estado a {when}. Las comprobaciones de más de {minutes} minutos cuentan como no comprobadas.
+security.overview.exceptions|Aktive Ausnahmen: {count}|Active exceptions: {count}|Exceptions actives : {count}|Excepciones activas: {count}
+security.overview.checked|Älteste Prüfung: {when}|Oldest check: {when}|Plus ancienne vérification : {when}|Comprobación más antigua: {when}
+security.overview.never_checked|Noch nicht geprüft|Not checked yet|Pas encore vérifié|Aún sin comprobar
+security.overview.findings|Offen: {critical} kritisch, {warning} Warnungen, {info} Hinweise|Open: {critical} critical, {warning} warnings, {info} notices|Ouverts : {critical} critiques, {warning} avertissements, {info} informations|Abiertos: {critical} críticos, {warning} advertencias, {info} avisos
+security.overview.no_evidence|Kein Beleg vorhanden, deshalb nicht als in Ordnung gezeigt.|No evidence available, so it is not shown as fine.|Aucune preuve disponible, donc non affiché comme en ordre.|No hay prueba disponible, por eso no se muestra como correcto.
+security.overview.mode|Modus: {mode}|Mode: {mode}|Mode : {mode}|Modo: {mode}
+security.overview.to_finding|Zum Befund|To the finding|Vers le constat|Al hallazgo
+security.findings.severity|Schwere|Severity|Gravité|Gravedad
+security.findings.what|Was ist passiert|What happened|Ce qui s'est passé|Qué ha ocurrido
+security.findings.layer|Schicht|Layer|Couche|Capa
+security.findings.due|Frist|Due|Échéance|Plazo
+security.findings.last_seen|Zuletzt gesehen|Last seen|Dernière occurrence|Visto por última vez
+security.findings.exploited|Wird ausgenutzt|Being exploited|Exploité activement|Se está explotando
+security.findings.occurrences|{count} Mal aufgetreten|Occurred {count} times|Survenu {count} fois|Ocurrió {count} veces
+security.findings.empty|Keine Befunde|No findings|Aucun constat|Sin hallazgos
+security.findings.empty_hint|Mit diesen Filtern gibt es nichts zu tun.|Nothing to do with these filters.|Rien à faire avec ces filtres.|No hay nada que hacer con estos filtros.
+security.findings.status.open|Offen|Open|Ouvert|Abierto
+security.findings.status.acknowledged|Zur Kenntnis genommen|Acknowledged|Pris en compte|Reconocido
+security.findings.status.resolved|Erledigt|Resolved|Résolu|Resuelto
+security.finding.what|Was ist passiert|What happened|Ce qui s'est passé|Qué ha ocurrido
+security.finding.actions|Empfohlene Maßnahmen|Recommended actions|Actions recommandées|Acciones recomendadas
+security.finding.evidence|Beleg|Evidence|Preuve|Prueba
+security.finding.facts|Eckdaten|Key facts|Données clés|Datos clave
+security.finding.rule|Regel|Rule|Règle|Regla
+security.finding.owner|Zuständig|Owner|Responsable|Responsable
+security.finding.first_seen|Zum ersten Mal gesehen|First seen|Première occurrence|Visto por primera vez
+security.finding.occurrences|Anzahl Vorfälle|Occurrences|Occurrences|Ocurrencias
+security.finding.open_quarantine|Quarantäne öffnen|Open quarantine|Ouvrir la quarantaine|Abrir cuarentena
+security.finding.resolved_at|Erledigt am|Resolved on|Résolu le|Resuelto el
+security.finding.resolution.manual|von Hand|manually|manuellement|manualmente
+security.finding.resolution.remediated|durch Maßnahme|by action|par une action|mediante acción
+security.finding.resolution.auto_cleared|von selbst geklärt|cleared automatically|résolu automatiquement|resuelto automáticamente
+security.finding.acknowledge|Zur Kenntnis nehmen|Acknowledge|Prendre en compte|Reconocer
+security.finding.resolve|Als erledigt markieren|Mark as resolved|Marquer comme résolu|Marcar como resuelto
+security.finding.acknowledged|Befund zur Kenntnis genommen.|Finding acknowledged.|Constat pris en compte.|Hallazgo reconocido.
+security.finding.resolved|Befund erledigt.|Finding resolved.|Constat résolu.|Hallazgo resuelto.
+security.finding.ack_what|Sie bestätigen, dass Sie den Befund kennen. Die Frist läuft weiter.|You confirm that you know about the finding. The due date keeps running.|Vous confirmez connaître le constat. L'échéance continue de courir.|Confirma que conoce el hallazgo. El plazo sigue corriendo.
+security.finding.resolve_what|Sie markieren den Befund als erledigt. Tritt der Zustand erneut auf, entsteht ein neuer Befund.|You mark the finding as resolved. If the state occurs again a new finding is created.|Vous marquez le constat comme résolu. Si l'état revient, un nouveau constat est créé.|Marca el hallazgo como resuelto. Si el estado reaparece, se crea uno nuevo.
+security.finding.note|Notiz|Note|Note|Nota
+security.finding.note_hint|Kurz festhalten, was Sie getan oder geprüft haben.|Briefly record what you did or checked.|Notez brièvement ce que vous avez fait ou vérifié.|Anote brevemente lo que hizo o comprobó.
+security.finding.note_help|Die Notiz wird mit dem Befund gespeichert und ist für andere Betreiber sichtbar. Schreiben Sie keine Passwörter hinein.|The note is stored with the finding and visible to other operators. Do not write passwords into it.|La note est enregistrée avec le constat et visible des autres opérateurs. N'y écrivez pas de mots de passe.|La nota se guarda con el hallazgo y la ven otros operadores. No escriba contraseñas en ella.
+security.finding.note_example|Token erneuert, alter Token widerrufen.|Token renewed, old token revoked.|Jeton renouvelé, ancien jeton révoqué.|Token renovado, token antiguo revocado.
+security.remediate.title|Geführte Maßnahme|Guided action|Action guidée|Acción guiada
+security.remediate.what|Sie wählen eine empfohlene Maßnahme. Zuerst sehen Sie den Plan, es passiert noch nichts.|You pick a recommended action. First you see the plan; nothing happens yet.|Vous choisissez une action recommandée. Vous voyez d'abord le plan ; rien ne se passe encore.|Elige una acción recomendada. Primero ve el plan; todavía no ocurre nada.
+security.remediate.next|Nach Ihrer Bestätigung läuft die Maßnahme als Auftrag. Der Befund schließt sich, sobald die Prüfung wieder besteht.|After your confirmation the action runs as a job. The finding closes once the check passes again.|Après votre confirmation, l'action s'exécute comme tâche. Le constat se ferme dès que la vérification réussit à nouveau.|Tras su confirmación la acción se ejecuta como tarea. El hallazgo se cierra cuando la comprobación vuelve a pasar.
+security.remediate.step_pick|Maßnahme wählen|Pick action|Choisir l'action|Elegir acción
+security.remediate.step_plan|Plan ansehen|Review plan|Voir le plan|Ver el plan
+security.remediate.step_confirm|Bestätigen|Confirm|Confirmer|Confirmar
+security.remediate.step_done|Prüfung besteht|Check passes|Vérification réussie|Comprobación correcta
+security.remediate.start|Plan ansehen|Review plan|Voir le plan|Ver el plan
+security.remediate.done|Maßnahme ausgeführt.|Action completed.|Action exécutée.|Acción ejecutada.
+security.rules.rule|Regel|Rule|Règle|Regla
+security.rules.kind|Art|Kind|Type|Tipo
+security.rules.kind_preventive|Greift bei der Aktion|Acts on the action|Agit lors de l'action|Actúa en la acción
+security.rules.kind_detective|Wiederkehrende Prüfung|Recurring check|Vérification récurrente|Comprobación recurrente
+security.rules.effective|Wirksamer Modus|Effective mode|Mode effectif|Modo efectivo
+security.rules.allowed|Mögliche Modi|Possible modes|Modes possibles|Modos posibles
+security.rules.from_server|vom Server|from server|du serveur|del servidor
+security.rules.from_subscription|vom Abonnement|from subscription|de l'abonnement|de la suscripción
+security.rules.from_project|vom Projekt|from project|du projet|del proyecto
+security.rules.from_default|Standard|default|par défaut|predeterminado
+security.rules.exceptions|{count} Ausnahmen aktiv|{count} exceptions active|{count} exceptions actives|{count} excepciones activas
+security.rules.empty|Keine Regeln gefunden|No rules found|Aucune règle trouvée|No se encontraron reglas
+security.rules.tighten|Verschärfen|Tighten|Renforcer|Endurecer
+security.rules.tighten_title|{rule} verschärfen|Tighten {rule}|Renforcer {rule}|Endurecer {rule}
+security.rules.tighten_what|Der Modus gilt für den gewählten Bereich. Er darf nur strenger werden.|The mode applies to the chosen scope. It may only become stricter.|Le mode s'applique à la portée choisie. Il ne peut que se durcir.|El modo se aplica al ámbito elegido. Solo puede hacerse más estricto.
+security.rules.tighten_next|Lockern geht nur mit einer befristeten Ausnahme.|Loosening is only possible with a time-limited exception.|L'assouplissement n'est possible qu'avec une exception limitée dans le temps.|Relajar solo es posible con una excepción limitada en el tiempo.
+security.rules.scope|Bereich|Scope|Portée|Ámbito
+security.rules.scope_hint|Wo der strengere Modus gelten soll.|Where the stricter mode should apply.|Où le mode plus strict doit s'appliquer.|Dónde debe aplicarse el modo más estricto.
+security.rules.scope_help|Server gilt für alle. Abonnement und Projekt wirken nur dort und dürfen die Vorgabe des Servers nur verschärfen.|Server applies to everybody. Subscription and project only apply there and may only tighten the server setting.|Serveur s'applique à tous. Abonnement et projet n'agissent que là et ne peuvent que durcir le réglage du serveur.|Servidor se aplica a todos. Suscripción y proyecto actúan solo allí y solo pueden endurecer el ajuste del servidor.
+security.rules.scope_example|Projekt|Project|Projet|Proyecto
+security.rules.scope_id|Kennung des Bereichs|Scope ID|Identifiant de la portée|Identificador del ámbito
+security.rules.scope_id_hint|Die ID des Abonnements bzw. Projekts.|The ID of the subscription or project.|L'identifiant de l'abonnement ou du projet.|El ID de la suscripción o del proyecto.
+security.rules.scope_id_help|Sie finden die ID in der Adresszeile der Detailseite, zum Beispiel nach /projects/.|You find the ID in the address bar of the detail page, for example after /projects/.|Vous trouvez l'identifiant dans la barre d'adresse de la page de détail, par exemple après /projects/.|Encuentra el ID en la barra de direcciones de la página de detalle, por ejemplo tras /projects/.
+security.rules.scope_id_example|01J9ZX4K2M|01J9ZX4K2M|01J9ZX4K2M|01J9ZX4K2M
+security.rules.new_mode|Neuer Modus|New mode|Nouveau mode|Nuevo modo
+security.rules.new_mode_hint|Nur strengere Modi stehen zur Wahl.|Only stricter modes are offered.|Seuls les modes plus stricts sont proposés.|Solo se ofrecen modos más estrictos.
+security.rules.new_mode_help|Warnen erzeugt Befunde. Durchsetzen lehnt die Aktion ab. Quarantäne lehnt ab und sperrt bei eindeutigem Fall den Bereich.|Warn creates findings. Enforce rejects the action. Quarantine rejects it and, in a clear case, locks the scope.|Avertir crée des constats. Appliquer refuse l'action. Quarantaine refuse et, dans un cas clair, verrouille la portée.|Advertir crea hallazgos. Aplicar rechaza la acción. Cuarentena rechaza y, en un caso claro, bloquea el ámbito.
+security.rules.new_mode_example|Durchsetzen|Enforce|Appliquer|Aplicar
+security.rules.saved|Regelmodus gespeichert.|Rule mode saved.|Mode de la règle enregistré.|Modo de la regla guardado.
+security.exceptions.create|Ausnahme anlegen|Create exception|Créer une exception|Crear excepción
+security.exceptions.create_title|Ausnahme anlegen|Create exception|Créer une exception|Crear excepción
+security.exceptions.review|Plan ansehen|Review plan|Voir le plan|Ver el plan
+security.exceptions.created|Ausnahme angelegt.|Exception created.|Exception créée.|Excepción creada.
+security.exceptions.empty|Keine Ausnahmen|No exceptions|Aucune exception|Sin excepciones
+security.exceptions.empty_hint|Alle Regeln gelten uneingeschränkt.|All rules apply without restriction.|Toutes les règles s'appliquent sans restriction.|Todas las reglas se aplican sin restricción.
+security.exceptions.what|Eine Ausnahme lockert eine Regel für einen Bereich, begründet und befristet auf höchstens 90 Tage.|An exception loosens a rule for a scope, justified and limited to at most 90 days.|Une exception assouplit une règle pour une portée, justifiée et limitée à 90 jours au plus.|Una excepción relaja una regla para un ámbito, justificada y limitada a 90 días como máximo.
+security.exceptions.next|Sie sehen zuerst den Plan und bestätigen dann noch einmal mit Ihrem Passwort oder Passkey.|You first see the plan and then confirm again with your password or passkey.|Vous voyez d'abord le plan, puis confirmez à nouveau avec votre mot de passe ou clé d'accès.|Primero ve el plan y luego confirma de nuevo con su contraseña o passkey.
+security.exceptions.rule_hint|Regel, die gelockert werden soll.|Rule to loosen.|Règle à assouplir.|Regla que se va a relajar.
+security.exceptions.rule_help|Nur Regeln, die Ausnahmen erlauben, stehen zur Wahl. Zum Beispiel ist der gesperrte Port 25 nie ausnehmbar.|Only rules that allow exceptions are offered. For example, blocked port 25 can never be excepted.|Seules les règles autorisant des exceptions sont proposées. Par exemple, le port 25 bloqué n'est jamais exemptable.|Solo se ofrecen reglas que admiten excepciones. Por ejemplo, el puerto 25 bloqueado nunca puede exceptuarse.
+security.exceptions.rule_example|Keine öffentlichen Datenbank-Ports|No publicly published database ports|Aucun port de base de données public|Sin puertos de base de datos públicos
+security.exceptions.scope|Bereich|Scope|Portée|Ámbito
+security.exceptions.scope_server|Gesamter Server|Whole server|Tout le serveur|Todo el servidor
+security.exceptions.scope_node|Ein Node|One node|Un nœud|Un nodo
+security.exceptions.scope_subscription|Ein Abonnement|One subscription|Un abonnement|Una suscripción
+security.exceptions.scope_project|Ein Projekt|One project|Un projet|Un proyecto
+security.exceptions.scope_environment|Eine Umgebung|One environment|Un environnement|Un entorno
+security.exceptions.scope_hint|So klein wie möglich wählen.|Choose as small as possible.|Choisissez aussi petit que possible.|Elija lo más pequeño posible.
+security.exceptions.scope_help|Je kleiner der Bereich, desto geringer das Risiko. Eine Ausnahme für den ganzen Server sollte die Ausnahme von der Ausnahme sein.|The smaller the scope, the lower the risk. An exception for the whole server should be the exception to the exception.|Plus la portée est petite, plus le risque est faible. Une exception pour tout le serveur devrait rester exceptionnelle.|Cuanto menor el ámbito, menor el riesgo. Una excepción para todo el servidor debería ser la excepción de la excepción.
+security.exceptions.scope_example|Projekt|Project|Projet|Proyecto
+security.exceptions.reason|Begründung|Reason|Motif|Motivo
+security.exceptions.reason_hint|Mindestens 20 Zeichen: warum und wofür.|At least 20 characters: why and for what.|Au moins 20 caractères : pourquoi et pour quoi.|Al menos 20 caracteres: por qué y para qué.
+security.exceptions.reason_help|Die Begründung wird protokolliert und später geprüft. Nennen Sie Anlass, Risiko und geplante Behebung.|The reason is logged and reviewed later. State the occasion, the risk and the planned fix.|Le motif est journalisé et examiné plus tard. Indiquez la cause, le risque et la correction prévue.|El motivo se registra y se revisa después. Indique la causa, el riesgo y la corrección prevista.
+security.exceptions.reason_example|Migration der Altanwendung bis zum 15., danach wieder sperren.|Migration of the legacy application until the 15th, then block again.|Migration de l'ancienne application jusqu'au 15, puis blocage à nouveau.|Migración de la aplicación antigua hasta el 15, luego bloquear de nuevo.
+security.exceptions.reason_short|Bitte mindestens 20 Zeichen.|Please enter at least 20 characters.|Veuillez saisir au moins 20 caractères.|Introduzca al menos 20 caracteres.
+security.exceptions.owner|Besitzer|Owner|Responsable|Responsable
+security.exceptions.owner_hint|Wer für die Ausnahme verantwortlich ist (Benutzer-ID). Leer = Sie.|Who is responsible for the exception (user ID). Empty = you.|Qui est responsable de l'exception (ID utilisateur). Vide = vous.|Quién es responsable de la excepción (ID de usuario). Vacío = usted.
+security.exceptions.owner_help|Der Besitzer wird vor Ablauf erinnert und kann die Ausnahme widerrufen.|The owner is reminded before expiry and can revoke the exception.|Le responsable est rappelé avant l'expiration et peut révoquer l'exception.|Al responsable se le recuerda antes del vencimiento y puede revocar la excepción.
+security.exceptions.owner_example|01J9ZX4K2M|01J9ZX4K2M|01J9ZX4K2M|01J9ZX4K2M
+security.exceptions.expires|Läuft ab am|Expires on|Expire le|Caduca el
+security.exceptions.expires_hint|Ab {today} bis höchstens {max}.|From {today} up to {max} at most.|De {today} jusqu'au {max} au plus.|Desde {today} hasta {max} como máximo.
+security.exceptions.expires_help|Eine Ausnahme verlängert sich nie von selbst. Nach Ablauf gilt die Regel wieder, offene Verstöße erzeugen sofort Befunde.|An exception never extends itself. After expiry the rule applies again and open violations create findings immediately.|Une exception ne se prolonge jamais d'elle-même. Après expiration, la règle s'applique à nouveau et les infractions ouvertes créent immédiatement des constats.|Una excepción nunca se prolonga sola. Tras caducar, la regla vuelve a aplicarse y las infracciones abiertas crean hallazgos de inmediato.
+security.exceptions.expires_example|30 Tage ab heute|30 days from today|30 jours à partir d'aujourd'hui|30 días desde hoy
+security.exceptions.revoke|Widerrufen|Revoke|Révoquer|Revocar
+security.exceptions.revoke_title|Ausnahme widerrufen|Revoke exception|Révoquer l'exception|Revocar excepción
+security.exceptions.revoked|Ausnahme widerrufen.|Exception revoked.|Exception révoquée.|Excepción revocada.
+quarantine.title|Quarantäne: {name}|Quarantine: {name}|Quarantaine : {name}|Cuarentena: {name}
+security.quarantine.scope|Bereich|Scope|Portée|Ámbito
+security.quarantine.scope_project|Projekt|Project|Projet|Proyecto
+security.quarantine.scope_subscription|Abonnement|Subscription|Abonnement|Suscripción
+security.quarantine.scope_node|Server|Server|Serveur|Servidor
+security.quarantine.reason|Grund|Reason|Motif|Motivo
+security.quarantine.started|Gestartet|Started|Démarrée|Iniciada
+security.quarantine.empty|Keine Quarantänen|No quarantines|Aucune quarantaine|Sin cuarentenas
+security.quarantine.empty_hint|Im Verdachtsfall trennen Sie einen Bereich vom Netz und sichern Beweise.|In case of suspicion you cut an area from the network and preserve evidence.|En cas de soupçon, vous isolez une zone du réseau et conservez des preuves.|En caso de sospecha aísla un ámbito de la red y conserva pruebas.
+security.quarantine.start|Quarantäne starten|Start quarantine|Démarrer la quarantaine|Iniciar cuarentena
+security.quarantine.start_title|Quarantäne starten|Start quarantine|Démarrer la quarantaine|Iniciar cuarentena
+security.quarantine.started_toast|Quarantäne gestartet.|Quarantine started.|Quarantaine démarrée.|Cuarentena iniciada.
+security.quarantine.review|Plan ansehen|Review plan|Voir le plan|Ver el plan
+security.quarantine.what|Der Bereich wird vom Netz getrennt und eingefroren, Beweise werden gesichert, Sitzungen und Tokens widerrufen. Besucher sehen eine neutrale Wartungsseite.|The area is cut off from the network and frozen, evidence is preserved, sessions and tokens are revoked. Visitors see a neutral maintenance page.|La zone est isolée du réseau et gelée, les preuves sont conservées, sessions et jetons révoqués. Les visiteurs voient une page de maintenance neutre.|El ámbito se aísla de la red y se congela, se conservan pruebas y se revocan sesiones y tokens. Los visitantes ven una página de mantenimiento neutra.
+security.quarantine.next|Sie sehen zuerst den Plan. Danach wird eine saubere Wiederherstellung vorbereitet, die eine zweite Person freigibt.|You first see the plan. Afterwards a clean restore is prepared that a second person approves.|Vous voyez d'abord le plan. Ensuite une restauration propre est préparée, qu'une seconde personne approuve.|Primero ve el plan. Después se prepara una restauración limpia que aprueba una segunda persona.
+security.quarantine.how|Ablauf der Quarantäne|Quarantine procedure|Déroulement de la quarantaine|Desarrollo de la cuarentena
+security.quarantine.scope_hint|Was in Quarantäne soll.|What is to be quarantined.|Ce qui doit être mis en quarantaine.|Qué debe ponerse en cuarentena.
+security.quarantine.scope_help|Ein Projekt trifft alle seine Umgebungen. Ein Abonnement trifft alle seine Projekte. Ein Server trifft alle Zellen darauf.|A project affects all its environments. A subscription affects all its projects. A server affects all cells on it.|Un projet touche tous ses environnements. Un abonnement touche tous ses projets. Un serveur touche toutes les cellules qu'il porte.|Un proyecto afecta a todos sus entornos. Una suscripción afecta a todos sus proyectos. Un servidor afecta a todas sus celdas.
+security.quarantine.scope_example|Projekt|Project|Projet|Proyecto
+security.quarantine.id_hint|Die ID des Projekts, Abonnements oder Servers.|The ID of the project, subscription or server.|L'identifiant du projet, de l'abonnement ou du serveur.|El ID del proyecto, suscripción o servidor.
+security.quarantine.id_help|Die ID steht in der Adresszeile der Detailseite. Prüfen Sie sie genau: die Quarantäne wirkt sofort auf den ganzen Bereich.|The ID is in the address bar of the detail page. Check it carefully: quarantine takes effect immediately on the whole scope.|L'identifiant figure dans la barre d'adresse de la page de détail. Vérifiez-le soigneusement : la quarantaine agit immédiatement sur toute la portée.|El ID está en la barra de direcciones de la página de detalle. Compruébelo bien: la cuarentena actúa de inmediato sobre todo el ámbito.
+security.quarantine.id_example|01J9ZX4K2M|01J9ZX4K2M|01J9ZX4K2M|01J9ZX4K2M
+security.quarantine.reason_hint|Mindestens 5 Zeichen: warum Sie das tun.|At least 5 characters: why you do this.|Au moins 5 caractères : pourquoi vous le faites.|Al menos 5 caracteres: por qué lo hace.
+security.quarantine.reason_help|Der Grund steht in der Zeitlinie und im Protokoll. Er hilft später bei der Aufarbeitung.|The reason appears in the timeline and the audit log. It helps with the review later.|Le motif figure dans la chronologie et le journal. Il aide à l'analyse ultérieure.|El motivo aparece en la línea de tiempo y en el registro. Ayuda en el análisis posterior.
+security.quarantine.reason_example|Unbekannter Prozess öffnet ausgehende Verbindungen.|Unknown process opens outgoing connections.|Un processus inconnu ouvre des connexions sortantes.|Un proceso desconocido abre conexiones salientes.
+security.quarantine.reason_short|Bitte mindestens 5 Zeichen.|Please enter at least 5 characters.|Veuillez saisir au moins 5 caractères.|Introduzca al menos 5 caracteres.
+security.quarantine.memory|Auch Arbeitsspeicher sichern|Also preserve memory|Conserver aussi la mémoire|Conservar también la memoria
+security.quarantine.memory_hint|Ein Speicherabbild belegt mehr Platz und kann Secrets enthalten.|A memory image takes more space and may contain secrets.|Une image mémoire occupe plus de place et peut contenir des secrets.|Una imagen de memoria ocupa más espacio y puede contener secretos.
+security.quarantine.memory_help|Der Arbeitsspeicher zeigt laufende Schadprogramme, die auf der Platte keine Spuren hinterlassen. Der Zugriff darauf wird streng protokolliert.|Memory shows running malware that leaves no traces on disk. Access to it is logged strictly.|La mémoire montre les programmes malveillants en cours qui ne laissent pas de traces sur disque. L'accès est strictement journalisé.|La memoria muestra malware en ejecución que no deja rastro en disco. El acceso se registra estrictamente.
+security.quarantine.memory_example|Ja bei Verdacht auf Schadsoftware|Yes when malware is suspected|Oui en cas de soupçon de logiciel malveillant|Sí si se sospecha de malware
+quarantine.timeline|Zeitlinie|Timeline|Chronologie|Línea de tiempo
+quarantine.what|Jeder Schritt zeigt, was wirklich passiert ist, mit Uhrzeit. Offene Schritte sind noch nicht erledigt.|Each step shows what actually happened, with the time. Open steps are not done yet.|Chaque étape montre ce qui s'est réellement passé, avec l'heure. Les étapes ouvertes ne sont pas encore faites.|Cada paso muestra lo que realmente ocurrió, con la hora. Los pasos abiertos aún no están hechos.
+quarantine.next|Zum Aufheben wird ein sauberer Stand wiederhergestellt, verglichen und von einer zweiten Person freigegeben.|To lift it, a clean state is restored, compared and approved by a second person.|Pour la lever, un état propre est restauré, comparé et approuvé par une seconde personne.|Para levantarla se restaura un estado limpio, se compara y lo aprueba una segunda persona.
+quarantine.step.network_cut|Netz getrennt|Network cut|Réseau coupé|Red cortada
+quarantine.step.maintenance_page|Wartungsseite aktiv|Maintenance page active|Page de maintenance active|Página de mantenimiento activa
+quarantine.step.frozen|Zelle eingefroren|Cell frozen|Cellule gelée|Celda congelada
+quarantine.step.evidence_filesystem|Dateisystem gesichert|File system preserved|Système de fichiers conservé|Sistema de archivos conservado
+quarantine.step.evidence_memory|Arbeitsspeicher gesichert|Memory preserved|Mémoire conservée|Memoria conservada
+quarantine.step.sessions_revoked|Sitzungen widerrufen|Sessions revoked|Sessions révoquées|Sesiones revocadas
+quarantine.step.secrets_marked|Secrets zur Erneuerung vorgemerkt|Secrets marked for rotation|Secrets marqués pour renouvellement|Secretos marcados para renovar
+quarantine.step.finding_created|Befund angelegt|Finding created|Constat créé|Hallazgo creado
+quarantine.step.restore_started|Wiederherstellung gestartet|Restore started|Restauration démarrée|Restauración iniciada
+quarantine.step.compare_done|Vergleich abgeschlossen|Comparison done|Comparaison terminée|Comparación terminada
+quarantine.step.approved|Freigabe erteilt|Approval granted|Approbation accordée|Aprobación concedida
+quarantine.step.released|Quarantäne aufgehoben|Quarantine lifted|Quarantaine levée|Cuarentena levantada
+quarantine.trigger|Ausgelöst|Triggered|Déclenchée|Activada
+quarantine.trigger_manual|von Hand|manually|manuellement|manualmente
+quarantine.trigger_rule|durch eine Regel|by a rule|par une règle|por una regla
+quarantine.request_release|Freigabe beantragen|Request release|Demander la levée|Solicitar liberación
+quarantine.release_title|Quarantäne aufheben|Lift quarantine|Lever la quarantaine|Levantar cuarentena
+quarantine.release_started|Wiederherstellung gestartet. Danach entscheidet eine zweite Person.|Restore started. Afterwards a second person decides.|Restauration démarrée. Ensuite une seconde personne décide.|Restauración iniciada. Después decide una segunda persona.
+quarantine.release_what|Entweder wird ein sauberer Stand aus einer Sicherung in neue Zellen zurückgespielt, oder bei einem Fehlalarm wird nur die Sperre aufgehoben.|Either a clean state from a backup is restored into new cells, or, for a false alarm, only the lock is lifted.|Soit un état propre issu d'une sauvegarde est restauré dans de nouvelles cellules, soit, en cas de fausse alerte, seul le verrou est levé.|O bien se restaura un estado limpio desde una copia en celdas nuevas, o, en una falsa alarma, solo se levanta el bloqueo.
+quarantine.release_next|Sie sehen zuerst den Plan und bestätigen noch einmal. Dann vergleicht das System und wartet auf eine zweite Person.|You first see the plan and confirm again. Then the system compares and waits for a second person.|Vous voyez d'abord le plan et confirmez à nouveau. Ensuite le système compare et attend une seconde personne.|Primero ve el plan y confirma de nuevo. Luego el sistema compara y espera a una segunda persona.
+quarantine.in_place|Nur Sperre aufheben (Fehlalarm)|Only lift the lock (false alarm)|Lever seulement le verrou (fausse alerte)|Solo levantar el bloqueo (falsa alarma)
+quarantine.in_place_hint|Keine Wiederherstellung, der Bestand bleibt wie er ist.|No restore; the existing state stays as it is.|Pas de restauration ; l'existant reste tel quel.|Sin restauración; el estado actual se mantiene.
+quarantine.in_place_help|Wählen Sie das nur, wenn Sie sicher sind, dass nichts Schädliches vorlag. Im Zweifel stellen Sie sauber wieder her.|Choose this only if you are sure nothing harmful was present. When in doubt restore cleanly.|Ne choisissez cela que si vous êtes sûr qu'il n'y avait rien de nuisible. En cas de doute, restaurez proprement.|Elija esto solo si está seguro de que no había nada dañino. En caso de duda, restaure limpio.
+quarantine.in_place_example|Test-Alarm ohne Befund|Test alarm without finding|Alarme de test sans constat|Alarma de prueba sin hallazgo
+quarantine.backup|Saubere Sicherung|Clean backup|Sauvegarde saine|Copia limpia
+quarantine.backup_hint|Die ID einer Sicherung von vor dem Vorfall.|The ID of a backup from before the incident.|L'identifiant d'une sauvegarde antérieure à l'incident.|El ID de una copia anterior al incidente.
+quarantine.backup_help|Wählen Sie eine Sicherung mit bestandenem Wiederherstellungstest, die älter ist als der erste verdächtige Zeitpunkt.|Pick a backup with a passed restore test that is older than the first suspicious moment.|Choisissez une sauvegarde avec test de restauration réussi, antérieure au premier moment suspect.|Elija una copia con prueba de restauración superada, anterior al primer momento sospechoso.
+quarantine.backup_example|01J9ZX4K2M|01J9ZX4K2M|01J9ZX4K2M|01J9ZX4K2M
+quarantine.comment_hint|Optional: Hinweis für die Person, die entscheidet.|Optional: note for the person who decides.|Facultatif : remarque pour la personne qui décide.|Opcional: nota para la persona que decide.
+quarantine.comment_help|Der Kommentar wird mit dem Vorgang gespeichert.|The comment is stored with the operation.|Le commentaire est enregistré avec l'opération.|El comentario se guarda con la operación.
+quarantine.comment_example|Vergleich geprüft, keine fremden Dateien gefunden.|Comparison reviewed, no foreign files found.|Comparaison examinée, aucun fichier étranger trouvé.|Comparación revisada, no se encontraron archivos ajenos.
+quarantine.release_card|Wiederherstellung und Freigabe|Restore and approval|Restauration et approbation|Restauración y aprobación
+quarantine.requested_by|Beantragt von|Requested by|Demandé par|Solicitado por
+quarantine.mode|Art|Kind|Type|Tipo
+quarantine.clean_restore|Saubere Wiederherstellung|Clean restore|Restauration propre|Restauración limpia
+quarantine.backup_label|Sicherung|Backup|Sauvegarde|Copia
+quarantine.compare|Vergleich|Comparison|Comparaison|Comparación
+quarantine.compare_counts|{added} neu, {removed} entfernt, {modified} geändert|{added} added, {removed} removed, {modified} modified|{added} ajoutés, {removed} supprimés, {modified} modifiés|{added} añadidos, {removed} eliminados, {modified} modificados
+quarantine.compare_truncated|(Liste gekürzt)|(list truncated)|(liste tronquée)|(lista recortada)
+quarantine.decided_by|Entschieden von|Decided by|Décidé par|Decidido por
+quarantine.approved|freigegeben|approved|approuvé|aprobado
+quarantine.rejected|abgelehnt|rejected|refusé|rechazado
+quarantine.approve|Freigeben|Approve|Approuver|Aprobar
+quarantine.reject|Ablehnen|Reject|Refuser|Rechazar
+quarantine.approved_toast|Freigabe erteilt.|Release approved.|Levée approuvée.|Liberación aprobada.
+quarantine.rejected_toast|Freigabe abgelehnt.|Release rejected.|Levée refusée.|Liberación rechazada.
+quarantine.decide_what|Sie entscheiden, ob die vorbereitete Wiederherstellung übernommen wird. Sie müssen eine andere Person sein als die, die sie beantragt hat.|You decide whether the prepared restore is adopted. You must be a different person than the one who requested it.|Vous décidez si la restauration préparée est adoptée. Vous devez être une autre personne que celle qui l'a demandée.|Decide si se adopta la restauración preparada. Debe ser una persona distinta de la que la solicitó.
+quarantine.decide_next|Bei Freigabe wird die neue Zelle übernommen. Bei Ablehnung bleibt die Quarantäne bestehen.|On approval the new cell is adopted. On rejection the quarantine stays in place.|En cas d'approbation, la nouvelle cellule est adoptée. En cas de refus, la quarantaine reste en place.|Al aprobar se adopta la nueva celda. Al rechazar, la cuarentena permanece.
+quarantine.approver_must_differ|Die Freigabe muss eine andere Person erteilen als die, die sie beantragt hat.|The approval must come from a different person than the requester.|L'approbation doit venir d'une autre personne que le demandeur.|La aprobación debe darla una persona distinta del solicitante.
+evidence.what|Beweise sind Abbilder aus Quarantänen. Hier stehen nur Eckdaten, Inhalte gibt es nur über einen Download.|Evidence consists of images from quarantines. Only key data appears here; contents are only available via download.|Les preuves sont des images issues des quarantaines. Seules les données clés figurent ici ; le contenu n'est disponible que par téléchargement.|Las pruebas son imágenes de cuarentenas. Aquí solo aparecen datos básicos; el contenido solo está disponible mediante descarga.
+evidence.next|Ein Download braucht eine erneute Bestätigung und, bei Kundeninhalten, eine aktive Support-Freigabe. Jede Nutzung wird protokolliert.|A download needs renewed confirmation and, for customer content, an active support grant. Every use is logged.|Un téléchargement exige une nouvelle confirmation et, pour le contenu client, une autorisation support active. Chaque usage est journalisé.|Una descarga requiere confirmar de nuevo y, para contenido del cliente, un permiso de soporte activo. Cada uso se registra.
+evidence.type|Art|Kind|Type|Tipo
+evidence.type_filesystem_snapshot|Dateisystem|File system|Système de fichiers|Sistema de archivos
+evidence.type_memory_dump|Arbeitsspeicher|Memory|Mémoire|Memoria
+evidence.type_log_extract|Logauszug|Log extract|Extrait de journal|Extracto de registro
+evidence.sha256|Prüfsumme|Checksum|Somme de contrôle|Suma de comprobación
+evidence.size|Größe|Size|Taille|Tamaño
+evidence.retention|Aufbewahrt bis|Kept until|Conservé jusqu'au|Conservado hasta
+evidence.download|Herunterladen|Download|Télécharger|Descargar
+evidence.empty|Keine Beweise|No evidence|Aucune preuve|Sin pruebas
+evidence.empty_hint|Beweise entstehen, wenn eine Quarantäne gestartet wird.|Evidence is created when a quarantine starts.|Les preuves sont créées au démarrage d'une quarantaine.|Las pruebas se crean al iniciar una cuarentena.
+evidence.link|Download-Link|Download link|Lien de téléchargement|Enlace de descarga
+evidence.link_title|Download bereit|Download ready|Téléchargement prêt|Descarga lista
+evidence.link_text|Der Link gilt nur einmal und bis {until}. Prüfen Sie die Prüfsumme nach dem Laden.|The link works only once and until {until}. Check the checksum after downloading.|Le lien n'est valable qu'une fois et jusqu'au {until}. Vérifiez la somme de contrôle après le téléchargement.|El enlace vale solo una vez y hasta {until}. Compruebe la suma tras la descarga.

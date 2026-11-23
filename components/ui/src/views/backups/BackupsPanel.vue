@@ -2,12 +2,14 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DatabaseBackup, History, ShieldCheck, ShieldAlert, Plus, Trash2, FlaskConical, RefreshCw } from 'lucide-vue-next'
-import { api, unwrap, query, errorMessage } from '@/composables/useApi'
+import { api, unwrap } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
 import { useDialogs } from '@/composables/useDialogs'
 import { useJobAction } from '@/composables/useJobAction'
 import { useToasts } from '@/composables/useToasts'
+import { listBackups } from '@/api/lists'
+import BackupCreateDialog from '@/components/domain/BackupCreateDialog.vue'
 import { formatBytes, formatDate } from '@/utils/format'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
@@ -17,10 +19,10 @@ import Pagination from '@/components/ui/Pagination.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import type { Backup } from '@/api/types'
+import type { Backup, Job } from '@/api/types'
 
-/** Backups of one subscription as a timeline ("time travel"): pick a point, review the plan, restore. A backup only counts after a restore test. */
-const props = defineProps<{ subscriptionId: string }>()
+/** Backups (global list, filtered by subscription, project or environment) as a timeline: pick a point, review the plan, restore. A backup only counts after a restore test. */
+const props = defineProps<{ subscriptionId?: string; projectId?: string; environmentId?: string }>()
 const { t } = useI18n()
 const { can, simple } = useAuth()
 const { confirmPlan } = useDialogs()
@@ -28,17 +30,15 @@ const { run } = useJobAction()
 const { push } = useToasts()
 
 const filters = ref<Record<string, string>>({ kind: '' })
-const table = useTable<Backup>((p) => unwrap(api.GET('/subscriptions/{subscriptionId}/backups', { params: { path: { subscriptionId: props.subscriptionId }, query: query(p) } })), { perPage: 10, sort: '-createdAt', filters })
+const table = useTable<Backup>((p) => listBackups({ ...p, subscriptionId: props.subscriptionId, projectId: props.projectId, environmentId: props.environmentId }), { perPage: 10, sort: '-createdAt', filters })
 const creating = ref(false)
 const manage = computed(() => can('backup.manage'))
 const kinds = ['manual', 'scheduled', 'pre-deploy', 'pre-restore']
 const verifiedCount = computed(() => table.items.value.filter((b) => b.restoreTestResult === 'passed').length)
 
-async function create() {
-  creating.value = true
-  try {
-    await run(() => unwrap(api.POST('/subscriptions/{subscriptionId}/backups', { params: { path: { subscriptionId: props.subscriptionId } }, body: {} })), t('backups.created'), () => table.reload())
-  } catch (e) { push(errorMessage(e), 'danger') } finally { creating.value = false }
+function created(job: Job) {
+  creating.value = false
+  void run(async () => job, t('backups.created'), () => table.reload())
 }
 function restore(b: Backup) {
   confirmPlan({
@@ -51,7 +51,8 @@ function test(b: Backup) { void run(() => unwrap(api.POST('/backups/{backupId}/r
 function remove(b: Backup) {
   confirmPlan({
     title: t('backups.delete_title', { label: b.label }),
-    request: (confirm) => api.DELETE('/backups/{backupId}', { params: { path: { backupId: b.id } }, body: { confirm } }),
+    approval: { op: 'snapshot.delete', target: { type: 'backup', id: b.id } },
+    request: (confirm, approval) => api.DELETE('/backups/{backupId}', { params: { path: { backupId: b.id } }, body: { confirm, ...(approval ? { approval } : {}) } }),
     onDone: () => { push(t('backups.deleted')); void table.reload() },
   })
 }
@@ -64,14 +65,14 @@ function remove(b: Backup) {
         <p class="note"><ShieldCheck :size="18" aria-hidden="true" /> {{ simple ? t('backups.rule.simple') : t('backups.rule') }}</p>
         <div class="row">
           <SelectField v-model="filters.kind" class="flt" :label="t('backups.kind')" :empty="t('common.all')" :options="kinds.map((k) => ({ value: k, label: t(`backups.kind_${k}`) }))" />
-          <Button v-if="manage" variant="primary" :icon="Plus" :busy="creating" @click="create">{{ t('backups.create') }}</Button>
+          <Button v-if="manage" variant="primary" :icon="Plus" @click="creating = true">{{ t('backups.create') }}</Button>
         </div>
       </div>
     </Card>
 
     <Skeleton v-if="table.loading.value && !table.items.value.length" :lines="5" height="3rem" />
     <p v-else-if="table.error.value" class="err" role="alert">{{ table.error.value }} <Button size="s" :icon="RefreshCw" @click="table.reload()">{{ t('common.retry') }}</Button></p>
-    <Card v-else-if="!table.items.value.length"><EmptyState :icon="DatabaseBackup" :title="t('backups.empty')" :text="t('backups.empty_hint')"><Button v-if="manage" variant="primary" :icon="Plus" @click="create">{{ t('backups.create') }}</Button></EmptyState></Card>
+    <Card v-else-if="!table.items.value.length"><EmptyState :icon="DatabaseBackup" :title="t('backups.empty')" :text="t('backups.empty_hint')"><Button v-if="manage" variant="primary" :icon="Plus" @click="creating = true">{{ t('backups.create') }}</Button></EmptyState></Card>
     <Card v-else flush>
       <ol class="tl" :aria-label="t('backups.timeline')">
         <li v-for="b in table.items.value" :key="b.id" class="pt" :class="`r-${b.restoreTestResult ?? 'none'}`">
@@ -96,6 +97,7 @@ function remove(b: Backup) {
       </ol>
       <Pagination :page="table.page.value" :per-page="table.perPage.value" :total="table.total.value" @update:page="table.setPage" />
     </Card>
+    <BackupCreateDialog v-if="creating" :subscription-id="subscriptionId" :project-id="projectId" :simple="simple" @close="creating = false" @started="created" />
     <p v-if="table.items.value.length && !verifiedCount" class="warnline"><ShieldAlert :size="16" aria-hidden="true" /> {{ t('backups.none_verified') }}</p>
   </div>
 </template>

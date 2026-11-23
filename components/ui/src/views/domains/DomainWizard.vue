@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CheckCircle2, ShieldCheck } from 'lucide-vue-next'
-import { api, errorMessage, unwrap, query } from '@/composables/useApi'
-import { allSubscriptions } from '@/api/lists'
+import { api, errorMessage, unwrap } from '@/composables/useApi'
+import { listServices } from '@/api/lists'
+import EnvironmentPicker from '@/components/domain/EnvironmentPicker.vue'
 import Dialog from '@/components/ui/Dialog.vue'
 import Button from '@/components/ui/Button.vue'
 import TextField from '@/components/ui/TextField.vue'
@@ -14,15 +15,14 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import type { Domain, Job } from '@/api/types'
 
 /** Add-domain wizard: 1 name and target, 2 DNS records with copy buttons, 3 verify. */
-const props = defineProps<{ subscriptionId?: string; serviceId?: string }>()
+const props = defineProps<{ subscriptionId?: string; environmentId?: string; serviceId?: string }>()
 const emit = defineEmits<{ close: []; changed: [] }>()
 const { t } = useI18n()
 
 const step = ref(1)
 const hostname = ref('')
-const subscriptionId = ref(props.subscriptionId ?? '')
+const environmentId = ref(props.environmentId ?? '')
 const serviceId = ref(props.serviceId ?? '')
-const subs = ref<Option[]>([])
 const services = ref<Option[]>([])
 const busy = ref(false)
 const error = ref('')
@@ -30,16 +30,13 @@ const domain = ref<Domain>()
 const jobId = ref('')
 const verified = ref(false)
 
-onMounted(async () => {
-  if (!props.subscriptionId) subs.value = (await allSubscriptions().catch(() => [])).map((s) => ({ value: s.id, label: s.name }))
-  await loadServices()
-})
+watch(environmentId, () => { void loadServices() })
 async function loadServices() {
   services.value = []
   if (!props.serviceId) serviceId.value = ''
-  if (!subscriptionId.value) return
+  if (!environmentId.value) return
   try {
-    const res = await unwrap(api.GET('/subscriptions/{subscriptionId}/services', { params: { path: { subscriptionId: subscriptionId.value }, query: query({ perPage: 100 }) } }))
+    const res = await listServices({ environmentId: environmentId.value, perPage: 100, sort: 'name' })
     services.value = res.items.filter((s) => s.kind !== 'database').map((s) => ({ value: s.id, label: s.name }))
   } catch { /* target can be chosen later */ }
 }
@@ -48,8 +45,8 @@ async function create() {
   busy.value = true
   error.value = ''
   try {
-    domain.value = await unwrap(api.POST('/subscriptions/{subscriptionId}/domains', {
-      params: { path: { subscriptionId: subscriptionId.value } }, body: { hostname: hostname.value.trim().toLowerCase(), serviceId: serviceId.value || null },
+    domain.value = await unwrap(api.POST('/environments/{environmentId}/domains', {
+      params: { path: { environmentId: environmentId.value } }, body: { hostname: hostname.value.trim().toLowerCase(), serviceId: serviceId.value || null },
     }))
     step.value = 2
     emit('changed')
@@ -95,7 +92,7 @@ const records = computed(() => {
 
     <form v-if="step === 1" id="dw" class="form" @submit.prevent="create">
       <TextField v-model="hostname" :label="t('domains.hostname')" :hint="t('domains.hostname_hint')" :placeholder="'example.com'" required />
-      <SelectField v-if="!props.subscriptionId" v-model="subscriptionId" :label="t('domains.subscription')" :options="subs" :empty="t('common.choose')" required @update:model-value="loadServices" />
+      <EnvironmentPicker v-if="!props.environmentId" v-model="environmentId" :subscription-id="props.subscriptionId" only-active />
       <SelectField v-model="serviceId" :label="t('domains.service')" :options="services" :empty="t('domains.service_later')" :hint="t('domains.service_hint')" />
       <p v-if="error" class="err" role="alert">{{ error }}</p>
     </form>
@@ -124,7 +121,7 @@ const records = computed(() => {
 
     <template #footer>
       <Button variant="ghost" @click="emit('close')">{{ step === 3 && verified ? t('common.close') : t('common.cancel') }}</Button>
-      <Button v-if="step === 1" variant="primary" type="submit" form="dw" :busy="busy" :disabled="!hostname || !subscriptionId">{{ t('common.next') }}</Button>
+      <Button v-if="step === 1" variant="primary" type="submit" form="dw" :busy="busy" :disabled="!hostname || !environmentId">{{ t('common.next') }}</Button>
       <Button v-if="step === 2" variant="primary" :busy="busy" @click="verify">{{ t('domains.check_now') }}</Button>
       <Button v-if="step === 3 && !verified" @click="step = 2">{{ t('common.back') }}</Button>
     </template>

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Plug, Globe, Bell, Sparkles, UserCheck, GitBranch, Zap, Webhook, Clock, Plus, Minus, Maximize2, ZoomIn } from 'lucide-vue-next'
+import { Plus, Minus, Maximize2, ZoomIn } from 'lucide-vue-next'
 import { usePanZoom } from '@/composables/usePanZoom'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import { STEP_TYPES, triggerSummary, type StepType } from './steps'
+import { STEP_TYPES, STEP_ICONS, TRIGGER_ICONS, triggerSummary, type StepType } from './steps'
 import { NODE_H, NODE_W, buildGraph, edgeMid, edgePath, type GNode } from './graph'
 import type { AutomationDefinition, S } from '@/api/types'
 
@@ -20,8 +20,8 @@ const uid = useId()
 
 const g = computed(() => buildGraph(props.definition))
 const byId = computed(() => new Map(g.value.nodes.map((n) => [n.id, n])))
-const icons = { api: Plug, http: Globe, notify: Bell, ai: Sparkles, approval: UserCheck, condition: GitBranch } as const
-const triggerIcons = { event: Zap, webhook: Webhook, schedule: Clock } as const
+const icons = STEP_ICONS
+const triggerIcons = TRIGGER_ICONS
 
 const pz = usePanZoom()
 const host = ref<HTMLElement | null>(null)

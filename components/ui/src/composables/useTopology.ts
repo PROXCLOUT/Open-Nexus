@@ -1,7 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef } from 'vue'
-import { api, unwrap, query } from '@/composables/useApi'
-import { allSubscriptions } from '@/api/lists'
-import type { Backup, Domain, NexusNode, Service, Subscription, S } from '@/api/types'
+import { ApiError, api, unwrap, query } from '@/composables/useApi'
+import type { Backup, Domain, NexusNode, Service, S } from '@/api/types'
 
 type Automation = S['Automation']
 export type TopoType = 'internet' | 'server' | 'project' | 'service' | 'database' | 'domain' | 'backup' | 'ai' | 'webhook' | 'automation'
@@ -39,7 +38,7 @@ export const LAYER_OF: Record<TopoType, Layer> = {
 /** Everything the aggregation needs; `null` = endpoint not available (501/403). */
 export interface RawWorld {
   nodes: NexusNode[]
-  subscriptions: Subscription[]
+  projects: S['Project'][]
   services: Service[]
   domains: Domain[]
   backups: Backup[]
@@ -56,8 +55,8 @@ function serverStatus(n: NexusNode): TopoStatus {
   if (n.status === 'joining') return 'unknown'
   return n.healthy === false ? 'warning' : 'ok'
 }
-function projectStatus(s: Subscription): TopoStatus {
-  return ({ active: 'ok', provisioning: 'unknown', suspended: 'warning', error: 'critical', deleting: 'warning' } as const)[s.status] ?? 'unknown'
+function projectStatus(s: S['Project']): TopoStatus {
+  return ({ active: 'ok', provisioning: 'unknown', suspended: 'warning', quarantined: 'critical', pending_deletion: 'warning', error: 'critical', deleting: 'warning' } as const)[s.status] ?? 'unknown'
 }
 function serviceStatus(s: Service): TopoStatus {
   if (s.status === 'error') return 'critical'
@@ -121,15 +120,15 @@ export function normalize(raw: RawWorld): Topology {
   }
   const serverOf = (nodeId: string) => (ids.has(`server:${nodeId}`) ? `server:${nodeId}` : undefined)
 
-  const subs = byLabel(raw.subscriptions, (s) => s.name)
+  const subs = byLabel(raw.projects, (s) => s.name)
   for (const s of subs) {
     const parentId = serverOf(s.nodeId)
     addNode({
-      id: `project:${s.id}`, type: 'project', label: s.name, status: projectStatus(s), parentId, link: `/subscriptions/${s.id}`,
+      id: `project:${s.id}`, type: 'project', label: s.name, status: projectStatus(s), parentId, link: `/projects/${s.id}`,
       metrics: {
-        customer: s.customerName ?? null, plan: s.planName ?? null,
-        services: s.usage.services ?? 0, maxServices: s.limits.maxServices, domains: s.usage.domains ?? 0,
-        memoryMB: s.usage.memoryMB ?? 0, limitMemoryMB: s.limits.memoryMB, diskGB: s.usage.diskGB ?? 0, limitDiskGB: s.limits.diskGB,
+        customer: s.customerName ?? null, plan: s.subscriptionName ?? null,
+        services: s.usage?.services ?? 0, maxServices: s.limits.maxServices, domains: s.usage?.domains ?? 0,
+        memoryMB: s.usage?.memoryMB ?? 0, limitMemoryMB: s.limits.memoryMB, diskGB: s.usage?.diskGB ?? 0, limitDiskGB: s.limits.diskGB,
       },
     })
     if (parentId) addEdge(parentId, `project:${s.id}`, 'contains')
@@ -137,7 +136,7 @@ export function normalize(raw: RawWorld): Topology {
 
   for (const sv of byLabel(raw.services, (x) => x.name)) {
     const type: TopoType = sv.kind === 'database' ? 'database' : 'service'
-    const pid = `project:${sv.subscriptionId}`
+    const pid = `project:${sv.projectId}`
     if (!ids.has(pid)) continue
     addNode({ id: `service:${sv.id}`, type, label: sv.name, status: serviceStatus(sv), parentId: pid, link: `/services/${sv.id}`, metrics: { kind: sv.kind, state: sv.status, url: sv.url ?? null } })
     addEdge(pid, `service:${sv.id}`, 'contains')
@@ -145,7 +144,7 @@ export function normalize(raw: RawWorld): Topology {
 
   for (const d of byLabel(raw.domains, (x) => x.hostname)) {
     const sid = d.serviceId && ids.has(`service:${d.serviceId}`) ? `service:${d.serviceId}` : undefined
-    const pid = `project:${d.subscriptionId}`
+    const pid = `project:${d.projectId}`
     const parentId = sid ?? (ids.has(pid) ? pid : undefined)
     if (!parentId) continue
     const status = domainStatus(d)
@@ -155,7 +154,7 @@ export function normalize(raw: RawWorld): Topology {
 
   // Backup targets: one per server that holds backed-up projects (the API has no explicit target object).
   const bySub = new Map<string, Backup[]>()
-  for (const b of raw.backups) bySub.set(b.subscriptionId, [...(bySub.get(b.subscriptionId) ?? []), b])
+  for (const b of raw.backups) bySub.set(b.projectId, [...(bySub.get(b.projectId) ?? []), b])
   const perServer = new Map<string, Backup[]>()
   for (const s of subs) {
     const sid = serverOf(s.nodeId)
@@ -182,15 +181,17 @@ export function normalize(raw: RawWorld): Topology {
     const id = `webhook:${w.id}`
     const status = webhookStatus(w)
     addNode({ id, type: 'webhook', label: hostOf(w.url), status, link: '/automations', metrics: { events: w.events.length, failures: w.lastDelivery?.consecutiveFailures ?? 0, httpStatus: w.lastDelivery?.httpStatus ?? null } })
-    const from = w.subscriptionId && ids.has(`project:${w.subscriptionId}`) ? `project:${w.subscriptionId}` : servers[0] ? `server:${servers[0].id}` : undefined
+    const wp = w.subscriptionId ? subs.find((p) => p.subscriptionId === w.subscriptionId) : undefined
+    const from = wp && ids.has(`project:${wp.id}`) ? `project:${wp.id}` : servers[0] ? `server:${servers[0].id}` : undefined
     if (from) addEdge(from, id, 'sends_to', status, status === 'ok' ? 0.35 : 0.15)
   }
 
   for (const a of byLabel(raw.automations ?? [], (x) => x.name)) {
     const id = `automation:${a.id}`
-    const pid = a.subscriptionId ? `project:${a.subscriptionId}` : undefined
+    const pid = a.subscriptionId ? subs.find((p) => p.subscriptionId === a.subscriptionId) : undefined
+    const projectKey = pid ? `project:${pid.id}` : undefined
     const failed = a.lastRun?.status === 'failed'
-    const parentId = pid && ids.has(pid) ? pid : undefined
+    const parentId = projectKey && ids.has(projectKey) ? projectKey : undefined
     addNode({ id, type: 'automation', label: a.name, status: failed ? 'warning' : a.enabled ? 'ok' : 'unknown', parentId, link: `/automations/${a.id}`, metrics: { enabled: a.enabled ? 1 : 0, steps: a.steps.length, trigger: a.trigger.type } })
     if (parentId) addEdge(parentId, id, 'contains')
   }
@@ -218,31 +219,70 @@ async function fetchPaged<T>(get: (page: number) => Promise<{ items: T[]; total:
   return items
 }
 
+const FROM_API: Partial<Record<S['TopologyNodeType'], TopoType>> = {
+  server: 'server', project: 'project', service: 'service', database: 'database', domain: 'domain',
+  backup_target: 'backup', ai_provider: 'ai', webhook: 'webhook', automation: 'automation',
+}
+const API_METRIC_KEYS: Record<string, string> = { cpu: 'cpu', memory: 'memoryPercent', disk: 'diskPercent', requestsPerMin: 'requestsPerMin' }
+
 /**
- * The ONE function to swap once `GET /system/topology` exists: return that endpoint's `Topology` here.
- * Today the graph is aggregated client-side from the existing collections.
+ * Maps the graph of `GET /system/topology` onto the view model: customers, subscriptions, environments and extensions
+ * are not drawn (their children move up to the nearest drawn ancestor); an "Internet" node routes to every server.
  */
-export async function loadTopology(): Promise<Topology> {
-  const [nodes, subscriptions, domains, providers, webhooks, automations] = await Promise.all([
+export function fromGraph(g: S['TopologyGraph']): Topology {
+  const byId = new Map(g.nodes.map((n) => [n.id, n]))
+  const kept = (n: S['TopologyNode']) => FROM_API[n.type] !== undefined
+  const parentOf = (n: S['TopologyNode']): string | undefined => {
+    let p = n.parentId ? byId.get(n.parentId) : undefined
+    for (let i = 0; p && !kept(p) && i < 8; i++) p = p.parentId ? byId.get(p.parentId) : undefined
+    return p && kept(p) ? p.id : undefined
+  }
+  const nodes: TopoNode[] = [{ id: INTERNET_ID, type: 'internet', label: 'Internet', status: 'ok', link: '/domains' }]
+  for (const n of byLabel(g.nodes.filter(kept), (x) => x.label)) {
+    const metrics: Record<string, number | string | null> = {}
+    for (const [k, v] of Object.entries(n.metrics ?? {})) metrics[API_METRIC_KEYS[k] ?? k] = v as number | null
+    nodes.push({ id: n.id, type: FROM_API[n.type] as TopoType, label: n.label, status: n.status, parentId: parentOf(n), metrics, link: n.link })
+  }
+  const ids = new Set(nodes.map((n) => n.id))
+  const edges: TopoEdge[] = []
+  const peak = Math.max(1, ...g.edges.map((e) => e.traffic ?? 0))
+  for (const e of g.edges) {
+    if (e.kind === 'contains' || !ids.has(e.from) || !ids.has(e.to)) continue
+    edges.push({ id: e.id, from: e.from, to: e.to, kind: e.kind, status: e.status, traffic: e.traffic ? Math.min(1, e.traffic / peak) : undefined })
+  }
+  for (const n of nodes) {
+    if (n.parentId) edges.push({ id: `contains:${n.parentId}>${n.id}`, from: n.parentId, to: n.id, kind: 'contains', status: 'ok' })
+    if (n.type === 'server') edges.push({ id: `routes_to:${INTERNET_ID}>${n.id}`, from: INTERNET_ID, to: n.id, kind: 'routes_to', status: n.status === 'critical' ? 'critical' : 'ok', traffic: n.status === 'critical' ? undefined : 0.35 })
+  }
+  return { nodes, edges }
+}
+
+/** Fallback while `GET /system/topology` answers 501: aggregate the graph from the global collections. */
+export async function aggregateTopology(): Promise<Topology> {
+  const [nodes, projects, services, domains, backups, providers, webhooks, automations] = await Promise.all([
     fetchPaged((page) => unwrap(api.GET('/system/nodes', { params: { query: query({ page, perPage: 100 }) } }))),
-    allSubscriptions(true),
+    fetchPaged((page) => unwrap(api.GET('/projects', { params: { query: query({ page, perPage: 100 }) } }))),
+    fetchPaged((page) => unwrap(api.GET('/services', { params: { query: query({ page, perPage: 100 }) } }))).catch(() => [] as Service[]),
     fetchPaged((page) => unwrap(api.GET('/domains', { params: { query: query({ page, perPage: 100 }) } }))).catch(() => [] as Domain[]),
+    fetchPaged((page) => unwrap(api.GET('/backups', { params: { query: query({ page, perPage: 100 }) } }))).catch(() => [] as Backup[]),
     optional(api.GET('/system/ai/providers', { params: { query: query({ perPage: 100 }) } })),
     optional(api.GET('/system/webhooks', { params: { query: query({ perPage: 100 }) } })),
     optional(api.GET('/automations', { params: { query: query({ perPage: 100 }) } })),
   ])
-  const perSub = await Promise.all(subscriptions.map(async (s) => {
-    const [svc, bak] = await Promise.all([
-      optional(api.GET('/subscriptions/{subscriptionId}/services', { params: { path: { subscriptionId: s.id }, query: query({ perPage: 100 }) } })),
-      optional(api.GET('/subscriptions/{subscriptionId}/backups', { params: { path: { subscriptionId: s.id }, query: query({ perPage: 100 }) } })),
-    ])
-    return { services: svc?.items ?? [], backups: bak?.items ?? [] }
-  }))
   return normalize({
-    nodes, subscriptions, domains,
-    services: perSub.flatMap((x) => x.services), backups: perSub.flatMap((x) => x.backups),
+    nodes, projects, domains, services, backups,
     providers: providers?.items ?? null, webhooks: webhooks?.items ?? null, automations: automations?.items ?? null,
   })
+}
+
+/** `GET /system/topology`; only a 501 (endpoint not implemented yet) falls back to the client-side aggregation. */
+export async function loadTopology(): Promise<Topology> {
+  try {
+    return fromGraph(await unwrap(api.GET('/system/topology', { params: { query: query({ depth: 4 }) } })))
+  } catch (e) {
+    if (e instanceof ApiError && e.problem.status === 501) return aggregateTopology()
+    throw e
+  }
 }
 
 /** Keeps the previous object when nothing changed, so the view does not re-render or re-layout. */

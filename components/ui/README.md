@@ -38,7 +38,7 @@ src/
 
 ## Navigation je Rolle
 
-Die Seitenleiste wird aus den **Fähigkeiten** von `GET /me` abgeleitet (`src/nav.ts`), nie aus Rollennamen. Verbindlich ist die Tabelle in ADR-0007.
+Die Seitenleiste wird aus der **Vereinigung** der Fähigkeiten von `GET /me` und aller `memberships[].capabilities` abgeleitet (`utils/caps.ts`, `effectiveCapabilities`); so können auch Kunden und Entwickler navigieren (Plattform-Fähigkeiten allein reichen nicht). Sie wird aus den **Fähigkeiten** (`src/nav.ts`), nie aus Rollennamen. Verbindlich ist die Tabelle in ADR-0007.
 
 | Bereich (Gruppe) | Fähigkeit (eine genügt) | Betreiber | Inhaber/Admin | Entwickler | Redakteur | Nur lesen | Kurzbefehl |
 |---|---|---|---|---|---|---|---|
@@ -54,14 +54,19 @@ Die Seitenleiste wird aus den **Fähigkeiten** von `GET /me` abgeleitet (`src/na
 | Server | `node.manage` | ✓ | – | – | – | – | `g v` |
 | Updates & Wartung | `system.update` | ✓ | – | – | – | – | `g u` |
 | Protokoll | `system.read` | ✓ | – | – | – | – | `g l` |
-| Sicherheit (reserviert, ausgeblendet) | `security.read` (existiert noch nicht) | – | – | – | – | – | `g y` |
+| Projekte (Hosting) | `project.read` | ✓ | ✓ | ✓ | ✓ | ✓ | `g j` |
+| Store (Hosting) | `extension.read` / `extension.manage` | ✓ | ✓ | ✓ | – | – | `g t` |
+| Software-Updates (Hosting) | `software.read` | ✓ | ✓ | ✓ | ✓ | ✓ | `g f` |
+| Sicherheit (System) | immer (Betreiber: Sicherheitszentrale, sonst eigene Konto-Sicherheit) | ✓ | ✓ | ✓ | ✓ | ✓ | `g y` |
+| Abrechnung (System) | `billing.read` | ✓ | ✓ (Inhaber) | – | – | – | `g r` |
+| Einstellungen (System) | `settings.read` | ✓ | – | – | – | – | `g i` |
 | Hilfe | `help.read` | ✓ | ✓ | ✓ | ✓ | ✓ | `g h` |
 
 Die Tabelle wird per Unit-Test (`src/tests/nav.test.ts`) gegen die Fähigkeiten-Matrix aus `docs/architecture/control-plane.md` geprüft.
 
 ### Kunden-Modus („Einfach oben, Erweitert aufklappbar“)
 
-`useAuth().simple` ist wahr, wenn jemand keine technischen Fähigkeiten hat (`service.env.read` fehlt, also Redakteur/Nur lesen) **oder** die „Einfache Ansicht“ im Benutzermenü gewählt hat. Dann gelten:
+Die „Einfache Ansicht“ ist **standardmäßig an** für Personen, deren Mitgliedschaften nur Kunden-/Abonnement-Rollen `owner`, `admin`, `editor`, `readonly` sind (`simpleByDefault`), solange sie nichts anderes gewählt haben (`usePrefs`: `simplePref` = null bedeutet „Rollenstandard“). `useAuth().simple` ist wahr, wenn jemand keine technischen Fähigkeiten hat (`service.env.read` fehlt, also Redakteur/Nur lesen) **oder** die „Einfache Ansicht“ im Benutzermenü gewählt hat. Dann gelten:
 
 - einfache Texte: Schlüssel `<schlüssel>.simple` (z. B. `services.empty.simple`);
 - keine Fachreiter (Deployments, Logs, Umgebung) am Service; Datenbank-Details nur für Technische;
@@ -188,3 +193,47 @@ Operator-Ansicht `/world` (Navigation „Welt“, Fähigkeit `system.read`, Kurz
 - **Bedienung:** Mausrad/Pinch/Tasten zum Zoomen, Ziehen zum Verschieben, „Alles zeigen“; Hover-Karte; Klick oder Enter = Fokus (Zoom, Rest gedimmt, Seitenfenster mit Meter, Verbindungen und „Öffnen“), Esc = zurück; Suche mit Anflug; Filter nach Ebene und „Nur Probleme“; der Probleme-Zähler springt reihum durch die Probleme, kritische zuerst; helle Darstellung per Schalter.
 - **Barrierefreiheit:** Status immer als Farbe, Symbol und Text; Typ als eigene Silhouette; Tab folgt der Hierarchie (Server, Projekt, Service, dann Externes); „Tabellenansicht“ zeigt dieselben Daten als Liste; `prefers-reduced-motion` schaltet Partikel, Puls und Flüge ab.
 - **Demo-Daten (nur Entwicklung):** `/world?demo=1` (~150 Knoten) bzw. `?demo=2` (~300 Knoten) aus `src/views/world/demo.ts`, deutlich als „Demo-Daten“ gekennzeichnet; ohne den Parameter nie sichtbar.
+
+
+## Phase 3: Projekte, Festung, Einstellungen, Updates, Sammelaktionen, Abrechnung
+
+Datenmodell der Oberfläche: **Kunde → Abonnement → Projekt → Umgebung → Services/Domains/Sicherungen**. Services, Domains und Sicherungen kommen über die globalen Sammlungen `GET /services|/domains|/backups|/help-requests` (Filter `projectId`, `environmentId`, …; `src/api/lists.ts`) und werden unter `POST /environments/{id}/…` angelegt (`EnvironmentPicker`).
+
+### Neue und angepasste Bereiche
+
+| Bereich | Ort | Inhalt |
+|---|---|---|
+| Projekte | `views/projects/` | Liste; Detail mit Reitern Übersicht · Umgebungen · Services · Domains · Sicherungen · Erweiterungen · Ausgangsregeln · Einstellungen (verschieben, löschen markieren mit Karenzzeit-Anzeige, wiederherstellen, endgültig mit zweiter Unterschrift); Umgebungen (Produktion/Staging/Vorschau, klonen, übernehmen, Compose-Prüfung) |
+| Store | `views/store/` | Vorlagen und Erweiterungen, Vertrauensstufen, Rechte in Alltagssprache; Installation und Update nur mit ausdrücklicher Annahme geänderter Rechte; Entfernen = Deaktivieren mit Aufbewahrungsdatum |
+| Sicherheit | `views/security/` | Betreiber: Schichten mit Beleg und Prüfzeit (nie grün ohne Beleg), Befunde mit geführter Behebung, Regeln (nur verschärfen), Ausnahmen, Quarantäne mit Zeitlinie und Freigabe durch eine zweite Person, Beweise. Kunde (`account/`): MFA/TOTP, Passkeys, Sitzungen, Anmeldeverlauf, Team, Tokens, Warnungen, Verdacht melden, Support-Zugriff |
+| Protokoll | `views/system/AuditView.vue` | Ereignisse, Prüfkette und Prüfpunkte, Kopie außerhalb, Sammelaktionen |
+| Einstellungen | `views/settings/GlobalSettingsView.vue` | alle Abschnitte generisch aus `GET /system/settings/schema`; Speichern je Abschnitt mit `version` (409 → Neu laden), Geheimnisse write-only, Test-Mail, Marken-Vorschau |
+| Update-Center | `views/software/`, `views/system/UpdatesView.vue` | Bestand mit EOL- und Sicherheitskennzeichen, Auswahl → Plan → optional zuerst im Staging → Bestätigen; Richtlinien (`UpdatePolicyForm`, Reiter „Updates“ am Abonnement, Karte im Projekt); Kunden sehen Sätze statt Versionen |
+| Sammelaktionen | `components/domain/Bulk*`, `composables/useSelection.ts`, `views/bulk/` | Auswahl in Abonnements, Services, Domains, Kunden („alle auf dieser Seite / alle passenden“, höchstens 200) → Aktionsleiste → Vorschau je Element → Bestätigung mit `planHash` → Fortschritt je Element, Wiederholen, Abbrechen; Verlauf unter Protokoll |
+| Abrechnung | `views/billing/` | Betreiber: Übersicht, Einstellungen (Schlüssel write-only), Preise, Abgleich, Webhook-Ereignisse. Kunde: „Rechnungen & Zahlung“, Zahlungsverzug-Banner; Rückkehrseite vertraut **nie** der Weiterleitung, sie fragt nur den Status ab (`useBillingReturn`) |
+| Selbstregistrierung | `views/signup/` | öffentlich: Tarifwahl, Prüfung, Warteseite „Konto wird eingerichtet“ (`GET /signup/{token}`) |
+| Als Kunde ansehen | `api/impersonation.ts`, `composables/useImpersonation.ts`, `components/layout/ImpersonationBanner.vue` | Betreiber öffnen das Portal 1:1 als Kundenperson (Ansehen / Im Auftrag, Grund Pflicht, 5–60 Minuten, erneute Bestätigung). Bearer-Token wird getauscht (Betreiber-Token in `sessionStorage`), dauerhaftes Banner mit Countdown und „Zurück zum Admin“, automatische Rückkehr bei Ablauf; im Ansichtsmodus sind schreibende Schaltflächen gesperrt (`Button`: primary/danger/submit, Ausnahme `safe`), `403 impersonation.read_only` zeigt einen freundlichen Hinweis |
+
+### Erneute Bestätigung und zweite Unterschrift
+
+- **Reauth** (`x-reauth`): `api/client.ts` (`withReauth`) fängt `403 auth.reauth_required` ab, `ReauthDialog` fragt Passwort, TOTP oder Passkey (`navigator.credentials.get` mit den Optionen der API), danach wird **einmal** mit `X-Nexus-Reauth` wiederholt; ein gültiges Token (5 Minuten) wird mitgesendet (`api/gate.ts`).
+- **Zweite Unterschrift** (`x-approval`): `PlanConfirm` bekommt `approval: {op, target}`; enthält der Plan `plan.second_signature`, holt `ApprovalDialog` über `POST /auth/approval-challenge` eine Passkey-Signatur, die als `approval` im Bestätigen-Body mitgeht (`ConfirmRequest = (confirm, approval?)`).
+- WebAuthn: nur die native API plus kleine Base64url-Helfer (`utils/webauthn.ts`), keine neue Abhängigkeit.
+
+### Muster
+
+- `Plan.impact` (N2) zeigt `PlanImpact` („Das geht verloren / Das bleibt“, Zahlen nur soweit messbar); Kundenzeitreise nutzt dasselbe.
+- `diagnosis` (N13): `DiagnosisCard` (Ursache, Beleg, nächster Schritt als Knopf) an Jobs, Deployments, Services, Sammelaktionen. Deployments (N10): Pipeline `Quelle → Build → Prüfung → Beobachtung → Umschalten` aus echten `health`-Daten, Status `verifying`/`rolled_back`.
+- Welt-Übersicht: `loadTopology()` nutzt `GET /system/topology`, nur bei `501` die alte Aggregation.
+- **Texte pro Bereich:** `scripts/i18n/<bereich>.txt` (Zeilen `schlüssel|de|en|fr|es`) → `node scripts/i18n-part.mjs scripts/i18n/<bereich>.txt` erzeugt `src/i18n/parts/<bereich>.<sprache>.json`; `i18n/index.ts` und der Test mischen alle Teile in die Basisdateien (Schlüssel müssen eindeutig sein, gleiche `{Parameter}`, kein `|` oder `@`).
+- **Bildschirmfotos Phase 3:** `scripts/screens-p3.mjs` führt `scripts/p3/<bereich>.mjs` aus (Mock-Schicht nur dort, nie im App-Code): `PW=<playwright> OUT=<ordner> BASE=http://127.0.0.1:5184 [ONLY=security] [THEME=dark] node scripts/screens-p3.mjs`.
+
+### API-Lücken (Phase 3)
+
+- Kein Endpunkt, der Betreiber-Fernzugriffe (Impersonation-Sitzungen) für die Kunden-Sicherheitsseite auflistet; die Liste dort fehlt, bis er im Vertrag steht.
+- `BillingOverview` ohne Liste der Zahlungsrückstände; Kunden haben keine Tarifliste mit Preisen (`GET /plans` braucht `serviceplan.read`); Kunden nur mit Abonnement-Mitgliedschaft erreichen „Rechnungen & Zahlung“ nicht (Kunden-ID aus der Kunden-Mitgliedschaft).
+- Hilfeanfragen kennen keine Sicherheitsmarkierung (Verdacht melden nutzt festen Betreff); Erweiterungsrechte sind freie Zeichenketten (übersetzt sind nur bekannte); Erweiterungs-Installation hat kein `environmentId`.
+- `GET /system/topology` hat keinen Internet-Knoten; Einstellungsfelder vom Typ `object_list` haben nur einen JSON-Editor; `supportContact` muss als Blattfelder (`email`, `url`, `phone`) kommen.
+- Kein QR-Code bei der TOTP-Einrichtung (Schlüssel und `otpauth`-Link statt Bild; keine Abhängigkeit).
+- Fehlertexte neuer Codes: Die UI übersetzt `problem.code`, wo ein Schlüssel existiert, sonst gilt der vorübersetzte `title` der API.
+- Tarif-/Preis-Filter und Statusfilter der Sammelaktions-Historie sind im Vertrag nicht beschrieben (werden mitgesendet).

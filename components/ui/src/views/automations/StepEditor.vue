@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { STEP_ICONS } from './steps'
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowUp, ArrowDown, Trash2, ChevronDown, ChevronRight, Plug, Globe, Bell, Sparkles, UserCheck, GitBranch } from 'lucide-vue-next'
+import { ArrowUp, ArrowDown, Trash2, ChevronDown, ChevronRight } from 'lucide-vue-next'
 import IconButton from '@/components/ui/IconButton.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
@@ -16,7 +17,7 @@ const { t } = useI18n()
 
 const open = ref(props.panel || (!props.step.name && props.index >= 0))
 const c = computed(() => props.step.config as Record<string, any>)
-const icons = { api: Plug, http: Globe, notify: Bell, ai: Sparkles, approval: UserCheck, condition: GitBranch } as const
+const icons = STEP_ICONS
 const sel = (values: string[], prefix: string) => values.map((v) => ({ value: v, label: t(`${prefix}.${v}`) }))
 const stepOptions = computed(() => props.others.map((id) => ({ value: id, label: id })))
 const setNum = (key: string, v: string) => { c.value[key] = v === '' ? undefined : Number(v) }

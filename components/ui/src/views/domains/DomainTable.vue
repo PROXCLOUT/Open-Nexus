@@ -16,10 +16,13 @@ import Button from '@/components/ui/Button.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import FormDialog from '@/components/ui/FormDialog.vue'
 import DomainWizard from './DomainWizard.vue'
+import BulkBar from '@/components/domain/BulkBar.vue'
+import { useSelection } from '@/composables/useSelection'
+import { availableActions } from '@/views/bulk/actions'
 import type { Domain } from '@/api/types'
 
 /** Domains across subscriptions or of one subscription; add wizard, verify, re-target, delete (plan). */
-const props = defineProps<{ subscriptionId?: string; serviceId?: string }>()
+const props = defineProps<{ subscriptionId?: string; projectId?: string; environmentId?: string; serviceId?: string }>()
 const { t } = useI18n()
 const route = useRoute()
 const { can, simple } = useAuth()
@@ -28,18 +31,18 @@ const { run } = useJobAction()
 const { push } = useToasts()
 
 const filters = ref<Record<string, string>>({ verification: '' })
-const table = useTable<Domain>(async (p) => {
-  if (!props.subscriptionId) return unwrap(api.GET('/domains', { params: { query: query(p) } }))
-  // The API cannot filter by service; the service tab narrows the subscription's domains on the client.
-  const res = await unwrap(api.GET('/subscriptions/{subscriptionId}/domains', { params: { path: { subscriptionId: props.subscriptionId }, query: query(props.serviceId ? { ...p, perPage: 100 } : p) } }))
-  if (!props.serviceId) return res
-  const items = res.items.filter((d) => d.serviceId === props.serviceId)
-  return { ...res, items, total: items.length }
-}, { sort: 'hostname', filters })
+const table = useTable<Domain>((p) => unwrap(api.GET('/domains', {
+  params: { query: query({ ...p, subscriptionId: props.subscriptionId, projectId: props.projectId, environmentId: props.environmentId, serviceId: props.serviceId }) },
+})), { sort: 'hostname', filters })
+
+// Bulk actions: checkbox column + action bar (preview per item, confirm with planHash).
+const selection = useSelection<Domain>((r) => r.id, table.items, table.total)
+const bulkOn = computed(() => availableActions('domains', can).length > 0)
+const bulkFilter = computed(() => ({ ...filters.value, subscriptionId: props.subscriptionId, projectId: props.projectId, environmentId: props.environmentId, serviceId: props.serviceId, q: table.q.value }))
 const adding = ref(route.query.new === '1')
 const serviceNames = ref(new Map<string, string>())
 onMounted(async () => {
-  try { serviceNames.value = new Map((await allServices()).map((s) => [s.id, s.name])) } catch { /* targets show without names */ }
+  try { serviceNames.value = new Map((await allServices({ subscriptionId: props.subscriptionId, projectId: props.projectId, environmentId: props.environmentId })).map((s) => [s.id, s.name])) } catch { /* targets show without names */ }
 })
 
 const columns = computed(() => [
@@ -68,7 +71,7 @@ async function openRetarget(d: Domain) {
   retarget.value = d
   newService.value = d.serviceId ?? ''
   rtError.value = ''
-  const res = await unwrap(api.GET('/subscriptions/{subscriptionId}/services', { params: { path: { subscriptionId: d.subscriptionId }, query: query({ perPage: 100 }) } })).catch(() => null)
+  const res = await unwrap(api.GET('/services', { params: { query: query({ environmentId: d.environmentId, perPage: 100 }) } })).catch(() => null)
   choices.value = (res?.items ?? []).filter((s) => s.kind !== 'database').map((s) => ({ value: s.id, label: s.name }))
 }
 async function saveRetarget() {
@@ -83,7 +86,8 @@ async function saveRetarget() {
 </script>
 
 <template>
-  <ListView :table="table" :columns="columns" :row-key="(d) => d.id" :caption="t('domains.title')" :empty-title="simple ? t('domains.empty.simple') : t('domains.empty')" :empty-text="simple ? t('domains.empty_hint.simple') : t('domains.empty_hint')" :empty-icon="Globe" :filtered="!!filters.verification">
+  <BulkBar v-if="bulkOn" resource="domains" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
+  <ListView :selection="bulkOn ? selection : undefined" :table="table" :columns="columns" :row-key="(d) => d.id" :caption="t('domains.title')" :empty-title="simple ? t('domains.empty.simple') : t('domains.empty')" :empty-text="simple ? t('domains.empty_hint.simple') : t('domains.empty_hint')" :empty-icon="Globe" :filtered="!!filters.verification">
     <template #filters>
       <SelectField v-model="filters.verification" class="flt" :label="t('domains.verification')" :empty="t('common.all')" :options="['pending', 'verified', 'failed'].map((v) => ({ value: v, label: t(`status.verification.${v}`) }))" />
     </template>
@@ -104,7 +108,7 @@ async function saveRetarget() {
       </div>
     </template>
   </ListView>
-  <DomainWizard v-if="adding" :subscription-id="subscriptionId" :service-id="serviceId" @close="adding = false" @changed="table.reload()" />
+  <DomainWizard v-if="adding" :subscription-id="subscriptionId" :environment-id="environmentId" :service-id="serviceId" @close="adding = false" @changed="table.reload()" />
   <FormDialog v-if="retarget" :title="t('domains.change_service')" :error="rtError" size="s" @close="retarget = null" @submit="saveRetarget">
     <SelectField v-model="newService" :label="t('domains.service')" :options="choices" :empty="t('domains.no_service')" />
   </FormDialog>

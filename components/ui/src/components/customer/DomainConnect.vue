@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowLeft, ArrowRight, CheckCircle2, Hourglass, Loader2, PartyPopper, Globe, PencilLine, Server, Lock, Rocket } from 'lucide-vue-next'
-import { api, errorMessage, unwrap, query } from '@/composables/useApi'
-import { allSubscriptions } from '@/api/lists'
+import { api, errorMessage, unwrap } from '@/composables/useApi'
+import { listServices } from '@/api/lists'
+import EnvironmentPicker from '@/components/domain/EnvironmentPicker.vue'
 import { usePolling } from '@/composables/usePolling'
 import Button from '@/components/ui/Button.vue'
 import TextField from '@/components/ui/TextField.vue'
@@ -21,9 +22,8 @@ const { t } = useI18n()
 
 const step = ref(1)
 const hostname = ref('')
-const subscriptionId = ref('')
+const environmentId = ref('')
 const serviceId = ref('')
-const subs = ref<Option[]>([])
 const services = ref<Option[]>([])
 const busy = ref(false)
 const error = ref('')
@@ -36,15 +36,13 @@ onMounted(async () => {
     try { domain.value = await unwrap(api.GET('/domains/{domainId}', { params: { path: { domainId: props.existingId } } })); step.value = 2 } catch (e) { error.value = errorMessage(e) }
     return
   }
-  subs.value = (await allSubscriptions().catch(() => [])).map((s) => ({ value: s.id, label: s.name }))
-  subscriptionId.value = subs.value[0]?.value ?? ''
-  await loadServices()
 })
+watch(environmentId, () => { void loadServices() })
 async function loadServices() {
   services.value = []
-  if (!subscriptionId.value) return
+  if (!environmentId.value) return
   try {
-    const res = await unwrap(api.GET('/subscriptions/{subscriptionId}/services', { params: { path: { subscriptionId: subscriptionId.value }, query: query({ perPage: 100 }) } }))
+    const res = await listServices({ environmentId: environmentId.value, perPage: 100, sort: 'name' })
     services.value = res.items.filter((s) => s.kind !== 'database').map((s) => ({ value: s.id, label: s.name }))
     serviceId.value = services.value[0]?.value ?? ''
   } catch { /* the target can be chosen later */ }
@@ -54,7 +52,7 @@ async function create() {
   busy.value = true
   error.value = ''
   try {
-    domain.value = await unwrap(api.POST('/subscriptions/{subscriptionId}/domains', { params: { path: { subscriptionId: subscriptionId.value } }, body: { hostname: hostname.value.trim().toLowerCase(), serviceId: serviceId.value || null } }))
+    domain.value = await unwrap(api.POST('/environments/{environmentId}/domains', { params: { path: { environmentId: environmentId.value } }, body: { hostname: hostname.value.trim().toLowerCase(), serviceId: serviceId.value || null } }))
     step.value = 2
     emit('changed')
   } catch (e) { error.value = errorMessage(e) } finally { busy.value = false }
@@ -117,7 +115,7 @@ const steps = computed(() => [t('cust.domain.step_address'), t('cust.domain.step
     <form v-if="step === 1" id="dc" class="form" @submit.prevent="create">
       <StepIntro :what="t('cust.domain.intro1')" :after="t('cust.domain.intro1_after')" />
       <TextField v-model="hostname" :label="t('cust.domain.address')" :hint="t('cust.domain.address_hint')" :help="t('cust.domain.address_help')" :example="t('cust.domain.address_example')" :placeholder="t('cust.domain.address_example')" required autocomplete="off" />
-      <SelectField v-if="subs.length > 1" v-model="subscriptionId" :label="t('cust.new.where')" :help="t('cust.new.where_help')" :options="subs" required @update:model-value="loadServices" />
+      <EnvironmentPicker v-model="environmentId" simple compact only-active />
       <SelectField v-if="services.length" v-model="serviceId" :label="t('cust.domain.target')" :options="services" :hint="t('cust.domain.target_hint')" :help="t('cust.domain.target_help')" />
       <p v-if="error" class="err" role="alert">{{ error }}</p>
     </form>
@@ -173,7 +171,7 @@ const steps = computed(() => [t('cust.domain.step_address'), t('cust.domain.step
     <template #actions>
       <template v-if="step === 1">
         <Button variant="ghost" @click="emit('close')">{{ t('common.cancel') }}</Button>
-        <Button type="submit" form="dc" variant="primary" :icon="ArrowRight" :busy="busy" :disabled="!hostname || !subscriptionId">{{ t('common.next') }}</Button>
+        <Button type="submit" form="dc" variant="primary" :icon="ArrowRight" :busy="busy" :disabled="!hostname || !environmentId">{{ t('common.next') }}</Button>
       </template>
       <template v-else-if="step === 2">
         <Button variant="ghost" @click="emit('close')">{{ t('cust.domain.later') }}</Button>

@@ -21,6 +21,14 @@ import NotificationBell from './NotificationBell.vue'
 import UserMenu from './UserMenu.vue'
 import CommandPalette from './CommandPalette.vue'
 import AssistantPanel from './AssistantPanel.vue'
+import ImpersonationBanner from './ImpersonationBanner.vue'
+import ImpersonateDialog from '@/components/domain/ImpersonateDialog.vue'
+import { impersonateRequest } from '@/composables/useImpersonation'
+import { isImpersonating } from '@/api/impersonation'
+import BillingBanner from '@/components/domain/BillingBanner.vue'
+import ReauthDialog from './ReauthDialog.vue'
+import ApprovalDialog from './ApprovalDialog.vue'
+import { reauthPrompt, approvalPrompt } from '@/api/gate'
 
 const { t } = useI18n()
 const route = useRoute()
@@ -73,6 +81,7 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
 
 <template>
   <div class="shell" :class="{ collapsed: sidebarCollapsed && !narrow, 'with-asst': showAssistantAside }">
+    <ImpersonationBanner v-if="isImpersonating" />
     <a class="skip-link" href="#main">{{ t('common.skip_to_content') }}</a>
 
     <aside v-if="!narrow" class="side">
@@ -102,6 +111,7 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
       </header>
       <main id="main" class="main" tabindex="-1">
         <Breadcrumbs v-if="crumbs.length > 1" :items="crumbs" class="crumbs" />
+        <BillingBanner class="billing-banner" />
         <RouterView />
       </main>
     </div>
@@ -110,8 +120,11 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
     <Drawer v-if="showAssistantDrawer" :title="t('assistant.title')" side="right" @close="assistantOpen = false"><AssistantPanel drawer /></Drawer>
 
     <CommandPalette v-if="paletteOpen" @close="paletteOpen = false" />
-    <PlanConfirm v-if="planDialog" :title="planDialog.title" :request="planDialog.request" :initial-plan="planDialog.initialPlan" @close="closePlan" @done="(j) => planDialog?.onDone?.(j)" />
+    <PlanConfirm v-if="planDialog" :title="planDialog.title" :request="planDialog.request" :initial-plan="planDialog.initialPlan" :approval="planDialog.approval" @close="closePlan" @done="(j) => planDialog?.onDone?.(j)" />
     <SecretDialog v-if="secretDialog" :title="secretDialog.title" :secrets="secretDialog.secrets" :text="secretDialog.text" @close="closeSecrets" />
+    <ImpersonateDialog v-if="impersonateRequest" :customer-id="impersonateRequest" @close="impersonateRequest = null" />
+    <ReauthDialog v-if="reauthPrompt" :prompt="reauthPrompt" />
+    <ApprovalDialog v-if="approvalPrompt" :request="approvalPrompt" />
     <ToastHost />
   </div>
 </template>
@@ -123,7 +136,7 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
 .shell.collapsed.with-asst { grid-template-columns: var(--sidebar-w-collapsed) minmax(0, 1fr) 24rem; }
 @media (max-width: 899px) { .shell, .shell.collapsed { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: no-preference) { .shell { transition: grid-template-columns 0.18s ease; } }
-.side { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
+.side { position: sticky; top: var(--banner-h, 0px); height: calc(100dvh - var(--banner-h, 0px)); display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
 .brand { display: flex; align-items: center; gap: var(--sp-3); height: var(--topbar-h); padding: 0 var(--sp-5); flex: none; font-weight: 700; letter-spacing: -0.01em; }
 .collapsed .brand { justify-content: center; padding: 0; }
 .logo { color: var(--accent); flex: none; }
@@ -131,7 +144,7 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
 .fold { padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--border); display: flex; }
 .collapsed .fold { justify-content: center; }
 .col { min-width: 0; display: flex; flex-direction: column; }
-.top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--sp-3); height: var(--topbar-h); padding: 0 var(--sp-5); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
+.top { position: sticky; top: var(--banner-h, 0px); z-index: 30; display: flex; align-items: center; gap: var(--sp-3); height: var(--topbar-h); padding: 0 var(--sp-5); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border); }
 .search { flex: 1; max-width: 32rem; display: flex; align-items: center; gap: var(--sp-2); min-height: 2.5rem; padding: 0 var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-1); color: var(--text-2); cursor: pointer; text-align: left; min-width: 0; transition: border-color var(--ease), box-shadow var(--ease); }
 .search:hover { border-color: var(--border-strong); }
 .ph { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -140,6 +153,7 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
 .tools { margin-left: auto; display: flex; align-items: center; gap: var(--sp-1); }
 .main { padding: var(--sp-5) var(--sp-5) var(--sp-7); width: 100%; max-width: var(--page-w); margin: 0 auto; min-width: 0; outline: none; }
 .crumbs { margin-bottom: var(--sp-3); display: block; }
+.billing-banner { margin-bottom: var(--sp-4); }
 @media (max-width: 600px) { .main { padding: var(--sp-4) var(--sp-4) var(--sp-6); } .top { padding: 0 var(--sp-2); gap: var(--sp-1); } }
-.asst { position: sticky; top: 0; height: 100dvh; border-left: 1px solid var(--border); background: var(--surface); min-height: 0; }
+.asst { position: sticky; top: var(--banner-h, 0px); height: calc(100dvh - var(--banner-h, 0px)); border-left: 1px solid var(--border); background: var(--surface); min-height: 0; }
 </style>

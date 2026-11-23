@@ -2,12 +2,14 @@
 import { computed, onMounted, ref, useTemplateRef, watch, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Search, Users, Package, Boxes, Globe, Plus, Sun, Sparkles, CornerDownLeft } from 'lucide-vue-next'
+import { ScanEye, Search, Users, Package, FolderKanban, Boxes, Globe, Plus, Sun, Sparkles, CornerDownLeft } from 'lucide-vue-next'
 import { api, unwrap, query } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { usePrefs } from '@/composables/usePrefs'
 import { visibleNav } from '@/nav'
 import Dialog from '@/components/ui/Dialog.vue'
+import { impersonateRequest } from '@/composables/useImpersonation'
+import { isImpersonating } from '@/api/impersonation'
 import type { S } from '@/api/types'
 
 interface Entry { id: string; label: string; hint: string; icon: Component; run: () => void; group: 'actions' | 'results' }
@@ -15,14 +17,14 @@ interface Entry { id: string; label: string; hint: string; icon: Component; run:
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const router = useRouter()
-const { capabilities, can } = useAuth()
+const { capabilities, can, isOperator } = useAuth()
 const { theme, assistantOpen } = usePrefs()
 
 const text = ref('')
 const active = ref(0)
 const remote = ref<S['SearchResult'][]>([])
 const input = useTemplateRef<HTMLInputElement>('input')
-const typeIcon = { customer: Users, subscription: Package, service: Boxes, domain: Globe } as const
+const typeIcon = { customer: Users, subscription: Package, project: FolderKanban, service: Boxes, domain: Globe } as const
 
 function safe(link: string) { return link.startsWith('/') && !link.startsWith('//') ? link : '/' }
 function go(to: string) { emit('close'); void router.push(to) }
@@ -46,7 +48,13 @@ const results = computed<Entry[]>(() => {
   const found: Entry[] = remote.value.map((r) => ({
     id: `r-${r.type}-${r.id}`, label: r.title, hint: `${t(`palette.type.${r.type}`)} · ${r.subtitle}`, icon: typeIcon[r.type] ?? Search, group: 'results' as const, run: () => go(safe(r.link)),
   }))
-  return [...found, ...acts].slice(0, 14)
+  // Operators: "Als Kunde ansehen" next to every customer hit
+  const imp: Entry[] = isOperator.value && !isImpersonating.value
+    ? remote.value.filter((r) => r.type === 'customer').map((r) => ({
+      id: `imp-${r.id}`, label: t('palette.impersonate', { name: r.title }), hint: t('palette.action'), icon: ScanEye, group: 'actions' as const, run: () => { emit('close'); impersonateRequest.value = r.id },
+    }))
+    : []
+  return [...found, ...imp, ...acts].slice(0, 14)
 })
 
 let timer: ReturnType<typeof setTimeout> | undefined

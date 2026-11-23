@@ -1,0 +1,43 @@
+# Betreiber sieht das Portal als Kunde (1:1)
+impersonation.button|Als Kunde ansehen|View as customer|Voir en tant que client|Ver como cliente
+palette.impersonate|Als Kunde ansehen: {name}|View as customer: {name}|Voir en tant que client : {name}|Ver como cliente: {name}
+impersonation.title|Das Portal als Kunde ansehen|View the portal as a customer|Voir le portail en tant que client|Ver el portal como cliente
+impersonation.what|Sie öffnen das Portal genau so, wie diese Person es sieht. So können Sie Probleme nachstellen, ohne nach Passwörtern zu fragen.|You open the portal exactly as this person sees it. This lets you reproduce problems without asking for passwords.|Vous ouvrez le portail exactement comme cette personne le voit. Vous pouvez ainsi reproduire des problèmes sans demander de mots de passe.|Abre el portal exactamente como lo ve esta persona. Así puede reproducir problemas sin pedir contraseñas.
+impersonation.next|Der Kunde sieht diese Sitzung in seinen Sicherheitseinstellungen. Sie ist befristet und wird protokolliert.|The customer sees this session in their security settings. It is time-limited and logged.|Le client voit cette session dans ses paramètres de sécurité. Elle est limitée dans le temps et journalisée.|El cliente ve esta sesión en sus ajustes de seguridad. Está limitada en el tiempo y se registra.
+impersonation.step_reason|Grund angeben|State a reason|Indiquer un motif|Indicar un motivo
+impersonation.step_reauth|Erneut bestätigen|Confirm again|Confirmer à nouveau|Confirmar de nuevo
+impersonation.step_portal|Portal des Kunden öffnen|Open the customer's portal|Ouvrir le portail du client|Abrir el portal del cliente
+impersonation.user|Person|Person|Personne|Persona
+impersonation.user_hint|Wessen Ansicht Sie übernehmen.|Whose view you take over.|Dont vous reprenez la vue.|De quién toma la vista.
+impersonation.user_help|Vorgewählt ist der Inhaber. Wählen Sie eine andere Person, wenn das Problem nur bei ihr auftritt, zum Beispiel wegen einer anderen Rolle.|The owner is preselected. Pick another person if the problem only occurs for them, for example because of a different role.|Le propriétaire est présélectionné. Choisissez une autre personne si le problème ne la concerne qu'elle, par exemple en raison d'un autre rôle.|El titular está preseleccionado. Elija a otra persona si el problema solo le ocurre a ella, por ejemplo por otro rol.
+impersonation.user_example|Maria Müller (Inhaberin)|Maria Müller (owner)|Maria Müller (propriétaire)|Maria Müller (titular)
+impersonation.mode|Art des Zugriffs|Kind of access|Type d'accès|Tipo de acceso
+impersonation.mode_view|Ansehen|View only|Consulter|Solo ver
+impersonation.mode_view_text|Sie sehen alles, ändern aber nichts. Schreibende Aktionen sind gesperrt.|You see everything but change nothing. Actions that write are blocked.|Vous voyez tout mais ne modifiez rien. Les actions d'écriture sont bloquées.|Lo ve todo pero no cambia nada. Las acciones de escritura están bloqueadas.
+impersonation.mode_act|Im Auftrag handeln|Act on their behalf|Agir en son nom|Actuar en su nombre
+impersonation.mode_act_text|Sie dürfen Dinge ändern, als wären Sie die Person. Jede Änderung wird mit Ihrem Namen protokolliert. Vielleicht muss der Kunde zustimmen.|You may change things as if you were the person. Every change is logged with your name. The customer may have to agree.|Vous pouvez modifier des éléments comme si vous étiez cette personne. Chaque modification est journalisée à votre nom. Le client doit peut-être donner son accord.|Puede cambiar cosas como si fuera la persona. Cada cambio se registra con su nombre. Es posible que el cliente deba aceptar.
+impersonation.mode_view_short|Nur ansehen|View only|Consultation seule|Solo lectura
+impersonation.mode_act_short|Im Auftrag|On behalf|Au nom du client|En su nombre
+impersonation.reason|Grund|Reason|Motif|Motivo
+impersonation.reason_hint|Mindestens 10 Zeichen. Der Kunde kann den Grund lesen.|At least 10 characters. The customer can read the reason.|Au moins 10 caractères. Le client peut lire le motif.|Al menos 10 caracteres. El cliente puede leer el motivo.
+impersonation.reason_help|Nennen Sie die Anfrage oder Störung, wegen der Sie hineinsehen. Der Grund steht im Protokoll und in der Sicherheitsseite des Kunden.|Name the request or incident that is the reason you look in. The reason appears in the log and on the customer's security page.|Indiquez la demande ou l'incident à l'origine de votre consultation. Le motif figure dans le journal et sur la page de sécurité du client.|Indique la solicitud o incidencia por la que mira. El motivo consta en el registro y en la página de seguridad del cliente.
+impersonation.reason_example|Ticket 4711: Domain wird nicht verbunden|Ticket 4711: domain does not connect|Ticket 4711 : le domaine ne se connecte pas|Ticket 4711: el dominio no se conecta
+impersonation.reason_short|Bitte mindestens 10 Zeichen.|Please enter at least 10 characters.|Veuillez saisir au moins 10 caractères.|Introduzca al menos 10 caracteres.
+impersonation.duration|Dauer: {minutes} Minuten|Duration: {minutes} minutes|Durée : {minutes} minutes|Duración: {minutes} minutos
+impersonation.duration_hint|Zwischen 5 und 60 Minuten. Danach endet die Sitzung von selbst.|Between 5 and 60 minutes. The session then ends by itself.|Entre 5 et 60 minutes. La session se termine ensuite d'elle-même.|Entre 5 y 60 minutos. Después la sesión termina sola.
+impersonation.duration_help|Wählen Sie so kurz wie möglich. Sie können die Sitzung jederzeit vorher beenden.|Choose as short as possible. You can end the session earlier at any time.|Choisissez la durée la plus courte possible. Vous pouvez terminer la session plus tôt à tout moment.|Elija lo más corto posible. Puede terminar la sesión antes en cualquier momento.
+impersonation.duration_example|30 Minuten|30 minutes|30 minutes|30 minutos
+impersonation.start|Portal öffnen|Open portal|Ouvrir le portail|Abrir portal
+impersonation.pending_title|Der Kunde muss zustimmen|The customer must approve|Le client doit approuver|El cliente debe aprobar
+impersonation.pending_text|Die Anfrage ist beim Kunden eingegangen. Sobald er zustimmt, können Sie die Sitzung erneut starten.|The request reached the customer. As soon as they approve, you can start the session again.|La demande est parvenue au client. Dès qu'il approuve, vous pouvez redémarrer la session.|La solicitud ha llegado al cliente. En cuanto la apruebe, puede iniciar la sesión de nuevo.
+impersonation.banner|Sie sehen das Portal als {name} ({customer})|You are viewing the portal as {name} ({customer})|Vous voyez le portail en tant que {name} ({customer})|Está viendo el portal como {name} ({customer})
+impersonation.banner_reason|Grund: {reason}|Reason: {reason}|Motif : {reason}|Motivo: {reason}
+impersonation.remaining|noch {time}|{time} left|encore {time}|quedan {time}
+impersonation.back|Zurück zum Admin|Back to admin|Retour à l'administration|Volver a administración
+impersonation.expired_toast|Die Sitzung als Kunde ist abgelaufen. Sie sind wieder als Betreiber angemeldet.|The customer session has expired. You are signed in as operator again.|La session client a expiré. Vous êtes de nouveau connecté en tant qu'opérateur.|La sesión como cliente ha caducado. Ha vuelto a iniciar sesión como operador.
+impersonation.ended_toast|Sie sind wieder als Betreiber angemeldet.|You are signed in as operator again.|Vous êtes de nouveau connecté en tant qu'opérateur.|Ha vuelto a iniciar sesión como operador.
+impersonation.read_only|Im Ansichtsmodus nicht möglich. Beenden Sie die Sitzung und starten Sie sie im Modus „Im Auftrag handeln“.|Not possible in view mode. End the session and start it in the mode "Act on their behalf".|Impossible en mode consultation. Terminez la session et redémarrez-la en mode « Agir en son nom ».|No es posible en el modo de solo lectura. Termine la sesión e inícela en el modo «Actuar en su nombre».
+impersonation.blocked|Im Ansichtsmodus nicht möglich|Not possible in view mode|Impossible en mode consultation|No es posible en el modo de solo lectura
+impersonation.forbidden_action|Diese Aktion ist in einer Kundensitzung nicht erlaubt.|This action is not allowed in a customer session.|Cette action n'est pas autorisée dans une session client.|Esta acción no está permitida en una sesión de cliente.
+impersonation.forbidden_target|Diese Person darf nicht übernommen werden.|This person cannot be taken over.|Cette personne ne peut pas être reprise.|No se puede asumir a esta persona.
+impersonation.expired|Die Sitzung ist abgelaufen.|The session has expired.|La session a expiré.|La sesión ha caducado.

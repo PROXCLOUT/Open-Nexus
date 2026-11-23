@@ -14,7 +14,7 @@ declare module 'vue-router' {
     /** Page needs at least one of these capabilities */
     capabilities?: string[]
     /** What the assistant receives as context (`:id` of the route) */
-    context?: 'service' | 'subscription'
+    context?: 'service' | 'subscription' | 'project'
   }
 }
 
@@ -28,6 +28,7 @@ function detailOf(parent: { label: string; to: string }, caps: string[], context
 
 const customers = { label: 'nav.customers', to: '/customers' }
 const subscriptions = { label: 'nav.subscriptions', to: '/subscriptions' }
+const projects = { label: 'nav.projects', to: '/projects' }
 const services = { label: 'nav.services', to: '/services' }
 const automations = { label: 'nav.automations', to: '/automations' }
 
@@ -42,6 +43,19 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/customers/CustomerView.vue'), detailOf(customers, ['customer.create']), 'customers/:id', true),
       page(() => import('@/components/customer/SubscriptionsRoute.vue'), { title: 'nav.subscriptions', capabilities: ['subscription.read'] }, 'subscriptions'),
       page(() => import('@/views/subscriptions/SubscriptionView.vue'), detailOf(subscriptions, ['subscription.read'], 'subscription'), 'subscriptions/:id', true),
+      page(() => import('@/views/projects/ProjectsView.vue'), { title: 'nav.projects', capabilities: ['project.read'] }, 'projects'),
+      page(() => import('@/views/projects/ProjectView.vue'), detailOf(projects, ['project.read']), 'projects/:id', true),
+      page(() => import('@/views/projects/EnvironmentView.vue'), detailOf(projects, ['project.read']), 'environments/:id', true),
+      page(() => import('@/views/store/StoreView.vue'), { title: 'nav.store', capabilities: ['extension.read', 'extension.manage'] }, 'store'),
+      page(() => import('@/views/store/StoreItemView.vue'), detailOf({ label: 'nav.store', to: '/store' }, ['extension.read', 'extension.manage']), 'store/:id', true),
+      page(() => import('@/views/software/SoftwareView.vue'), { title: 'nav.software', capabilities: ['software.read'] }, 'software'),
+      page(() => import('@/views/security/SecurityView.vue'), { title: 'nav.security' }, 'security'),
+      page(() => import('@/views/security/FindingView.vue'), detailOf({ label: 'nav.security', to: '/security' }, ['security.read']), 'security/findings/:id', true),
+      page(() => import('@/views/security/QuarantineView.vue'), detailOf({ label: 'nav.security', to: '/security' }, ['security.read']), 'security/quarantines/:id', true),
+      page(() => import('@/views/settings/GlobalSettingsView.vue'), { title: 'nav.settings', capabilities: ['settings.read'] }, 'system/settings'),
+      page(() => import('@/views/bulk/BulkView.vue'), detailOf({ label: 'nav.audit', to: '/system/audit?tab=bulk' }, []), 'bulk/:id', true),
+      page(() => import('@/views/billing/BillingView.vue'), { title: 'nav.billing', capabilities: ['billing.read'] }, 'billing'),
+      page(() => import('@/views/billing/BillingReturn.vue'), { title: 'nav.billing', parent: { label: 'nav.billing', to: '/billing' }, capabilities: ['billing.read'] }, 'billing/return'),
       page(() => import('@/components/customer/ServicesRoute.vue'), { title: 'nav.services', capabilities: ['service.read'] }, 'services'),
       page(() => import('@/components/customer/NewServiceRoute.vue'), { title: 'services.new', parent: services, capabilities: ['service.manage'] }, 'services/new'),
       page(() => import('@/views/services/ServiceView.vue'), detailOf(services, ['service.read'], 'service'), 'services/:id', true),
@@ -65,6 +79,9 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/settings/NotificationSettingsView.vue'), { title: 'settings.notifications.title' }, 'settings/notifications'),
     ],
   },
+  { path: '/signup', component: () => import('@/views/signup/SignupView.vue'), meta: { public: true, title: 'nav.signup' } },
+  { path: '/signup/verify', component: () => import('@/views/signup/SignupVerify.vue'), meta: { public: true, title: 'nav.signup' } },
+  { path: '/signup/:token', component: () => import('@/views/signup/SignupStatus.vue'), meta: { public: true, title: 'nav.signup' }, props: true },
   { path: '/:rest(.*)*', component: () => import('@/views/NotFoundView.vue'), meta: { public: true } },
 ]
 

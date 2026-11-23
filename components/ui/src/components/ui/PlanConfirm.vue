@@ -2,20 +2,21 @@
 import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AlertTriangle } from 'lucide-vue-next'
-import type { ConfirmRequest } from '@/composables/useApi'
+import type { ApprovalSpec, ConfirmRequest } from '@/composables/useApi'
 import { usePlanConfirm } from '@/composables/usePlanConfirm'
 import Dialog from './Dialog.vue'
 import Button from './Button.vue'
 import JobProgress from './JobProgress.vue'
 import Skeleton from './Skeleton.vue'
 import PlanSteps from '@/components/domain/PlanSteps.vue'
+import PlanImpact from '@/components/domain/PlanImpact.vue'
 import type { Job, Plan } from '@/api/types'
 
 /** Plan, then confirm: nothing is executed before the explicit confirmation. Destructive plans are highlighted. */
-const props = defineProps<{ title: string; request: ConfirmRequest; initialPlan?: Plan }>()
+const props = defineProps<{ title: string; request: ConfirmRequest; initialPlan?: Plan; approval?: ApprovalSpec }>()
 const emit = defineEmits<{ close: []; done: [job: Job] }>()
 const { t } = useI18n()
-const { plan, jobId, finished, error, busy, load, confirm, onJobDone } = usePlanConfirm(props.request, props.initialPlan)
+const { plan, jobId, finished, error, busy, load, confirm, onJobDone } = usePlanConfirm(props.request, props.initialPlan, props.approval)
 
 onMounted(load)
 
@@ -32,6 +33,7 @@ function done(job: Job) {
     <p v-if="error" class="err" role="alert">{{ error }}</p>
     <template v-if="plan">
       <p class="muted">{{ t('plan.intro') }}</p>
+      <PlanImpact v-if="plan.impact" :impact="plan.impact" />
       <PlanSteps :plan="plan" />
       <p v-if="plan.destructive" class="warn"><AlertTriangle :size="16" aria-hidden="true" /> <strong>{{ t('plan.destructive_warning') }}</strong></p>
     </template>

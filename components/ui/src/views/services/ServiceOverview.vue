@@ -12,6 +12,7 @@ import Button from '@/components/ui/Button.vue'
 import CopyField from '@/components/ui/CopyField.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Badge from '@/components/ui/Badge.vue'
+import DiagnosisCard from '@/components/domain/DiagnosisCard.vue'
 import type { Service } from '@/api/types'
 
 const props = defineProps<{ service: Service }>()
@@ -49,6 +50,7 @@ function rotate() {
 <template>
   <div class="stack">
     <p v-if="simple" class="sentence">{{ sentence }}</p>
+    <DiagnosisCard v-if="service.diagnosis && service.status === 'error'" :diagnosis="service.diagnosis" @done="emit('changed')" />
     <p v-if="service.pendingRedeploy" class="banner">{{ t('services.pending_redeploy') }}</p>
 
     <div class="cols-2">
@@ -78,6 +80,10 @@ function rotate() {
             <dt>{{ t('services.wizard.port') }}</dt><dd>{{ service.app.port }}</dd>
           </template>
           <template v-if="service.catalog && !simple"><dt>{{ t('services.catalog_app') }}</dt><dd>{{ service.catalog.catalogId }} {{ service.catalog.version }}</dd></template>
+          <template v-if="!simple">
+            <dt>{{ t('services.project') }}</dt><dd><RouterLink :to="`/projects/${service.projectId}`">{{ t('services.project_link') }}</RouterLink></dd>
+            <dt>{{ t('services.environment') }}</dt><dd><RouterLink :to="`/environments/${service.environmentId}`">{{ t('services.environment_link') }}</RouterLink></dd>
+          </template>
           <dt>{{ t('common.created') }}</dt><dd>{{ formatDate(service.createdAt) }}</dd>
         </dl>
       </Card>

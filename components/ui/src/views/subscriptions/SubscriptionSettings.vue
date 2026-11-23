@@ -28,9 +28,7 @@ const name = ref(props.subscription.name)
 const savingName = ref(false)
 const plans = ref<Option[]>([])
 const planItems = ref<Record<string, Record<string, number | null | undefined>>>({})
-const nodes = ref<Option[]>([])
 const planId = ref(props.subscription.planId)
-const nodeId = ref('')
 type LimitKey = 'cpu' | 'memoryMB' | 'diskGB' | 'maxServices' | 'maxDomains' | 'maxDatabases' | 'backupRetentionDays'
 const limitKeys: LimitKey[] = ['cpu', 'memoryMB', 'diskGB', 'maxServices', 'maxDomains', 'maxDatabases', 'backupRetentionDays']
 const overrides = reactive<Record<LimitKey, string>>(Object.fromEntries(limitKeys.map((k) => [k, props.subscription.limitOverrides[k] == null ? '' : String(props.subscription.limitOverrides[k])])) as Record<LimitKey, string>)
@@ -41,7 +39,6 @@ onMounted(async () => {
     const list = (await unwrap(api.GET('/plans', { params: { query: query({ perPage: 100, sort: 'name' }) } }))).items
     plans.value = list.map((p) => ({ value: p.id, label: p.name }))
     planItems.value = Object.fromEntries(list.map((p) => [p.id, p.limits as unknown as Record<string, number | null | undefined>]))
-    nodes.value = (await unwrap(api.GET('/system/nodes', { params: { query: query({ perPage: 100, role: 'web' }) } }))).items.filter((n) => n.id !== props.subscription.nodeId).map((n) => ({ value: n.id, label: n.name }))
   } catch { /* the sections stay empty; the error appears when a plan is requested */ }
 })
 
@@ -87,13 +84,6 @@ function applyOverrides() {
     title: t('subscriptions.limit_overrides'),
     request: (confirm) => api.PUT('/subscriptions/{subscriptionId}/limit-overrides', { params: id(), body: { confirm, overrides: body } }),
     onDone: done(t('subscriptions.limits_applied')),
-  })
-}
-function move() {
-  confirmPlan({
-    title: t('subscriptions.move_server'),
-    request: (confirm) => api.POST('/subscriptions/{subscriptionId}/move', { params: id(), body: { confirm, nodeId: nodeId.value } }),
-    onDone: done(t('subscriptions.moved')),
   })
 }
 function remove() {
@@ -150,11 +140,8 @@ function remove() {
     </Card>
 
     <Card v-if="can('subscription.limits')" :title="t('subscriptions.move_server')">
-      <p class="muted">{{ t('subscriptions.move_hint', { node: subscription.nodeName ?? subscription.nodeId }) }}</p>
-      <div class="row-form">
-        <SelectField v-model="nodeId" :label="t('subscriptions.server')" :hint="t('subscriptions.move_field_hint')" :help="t('subscriptions.move_field_help')" :options="nodes" :empty="t('common.choose')" class="grow" />
-        <Button variant="primary" :disabled="!nodeId" @click="move">{{ t('subscriptions.review_plan') }}</Button>
-      </div>
+      <p class="muted">{{ t('subscriptions.move_per_project') }}</p>
+      <Button :to="`/projects?subscriptionId=${subscription.id}`">{{ t('subscriptions.to_projects') }}</Button>
     </Card>
 
     <WebhookManager v-if="can('webhook.manage')" :subscription-id="subscription.id" editable />

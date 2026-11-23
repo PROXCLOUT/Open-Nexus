@@ -23,6 +23,8 @@ import DomainTable from '@/views/domains/DomainTable.vue'
 import BackupsPanel from '@/views/backups/BackupsPanel.vue'
 import SubscriptionAiPanel from '@/views/ai/SubscriptionAiPanel.vue'
 import SubscriptionSettings from './SubscriptionSettings.vue'
+import UpdatePolicyForm from '@/views/software/UpdatePolicyForm.vue'
+import ImpersonateButton from '@/components/domain/ImpersonateButton.vue'
 
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
@@ -41,6 +43,7 @@ const TABS: { id: string; show: () => boolean; component?: Component; props: () 
   { id: 'backups', show: () => true, component: BackupsPanel, props: () => ({ subscriptionId: sub.value?.id }) },
   { id: 'team', show: () => true, component: MembersPanel, props: () => ({ scope: 'subscription', id: sub.value?.id, canManage: can('subscription.members.manage') }) },
   { id: 'ai', show: () => can('ai.use'), component: SubscriptionAiPanel, props: () => ({ subscriptionId: sub.value?.id }) },
+  { id: 'updates', show: () => can('software.read'), component: UpdatePolicyForm, props: () => ({ scope: 'subscription', id: sub.value?.id }) },
   { id: 'settings', show: () => can('subscription.update', 'subscription.limits', 'subscription.delete'), component: SubscriptionSettings, props: () => ({ subscription: sub.value, onChanged: reload }) },
 ]
 const allowed = computed(() => TABS.filter((x) => x.show()).map((x) => x.id))
@@ -81,10 +84,11 @@ function toggle() {
     <template v-if="sub">
       <PageHeader :title="sub.name" :subtitle="sub.customerName ? t('subscriptions.of_customer', { customer: sub.customerName }) : undefined">
         <template #status><StatusBadge kind="subscription" :value="sub.status" /></template>
+        <ImpersonateButton :customer-id="sub.customerId" />
         <template #meta>
           <dl class="facts">
             <div><dt>{{ t('subscriptions.plan') }}</dt><dd>{{ sub.planName }}</dd></div>
-            <div><dt>{{ t('subscriptions.server') }}</dt><dd>{{ sub.nodeName ?? sub.nodeId }}</dd></div>
+            <div><dt>{{ t('subscriptions.projects') }}</dt><dd>{{ sub.projectCount }}</dd></div>
             <div><dt>{{ t('subscriptions.isolation') }}</dt><dd>{{ t(`isolation.${sub.isolation}`) }}</dd></div>
             <div><dt>{{ t('subscriptions.last_backup') }}</dt><dd>{{ formatDate(sub.usage.lastBackupAt, 'short') }}</dd></div>
           </dl>
@@ -110,6 +114,7 @@ function toggle() {
           <ul class="plain tree" :aria-label="t('subscriptions.map.aria')">
             <li><RouterLink v-if="sub.customerId" :to="`/customers/${sub.customerId}`" class="node"><Users :size="16" aria-hidden="true" /> {{ sub.customerName }}</RouterLink></li>
             <li class="l1"><span class="node here" aria-current="page"><Package :size="16" aria-hidden="true" /> {{ sub.name }}</span></li>
+            <li class="l2"><RouterLink :to="`/projects?subscriptionId=${sub.id}`" class="node"><FolderKanban :size="16" aria-hidden="true" /> {{ t('nav.projects') }} <span class="n">{{ sub.projectCount }}</span></RouterLink></li>
             <li class="l2"><RouterLink :to="{ query: { tab: 'services' } }" class="node"><Boxes :size="16" aria-hidden="true" /> {{ t('nav.services') }} <span class="n">{{ sub.usage.services ?? 0 }}</span></RouterLink></li>
             <li class="l2"><RouterLink :to="{ query: { tab: 'domains' } }" class="node"><Globe :size="16" aria-hidden="true" /> {{ t('nav.domains') }} <span class="n">{{ sub.usage.domains ?? 0 }}</span></RouterLink></li>
           </ul>

@@ -29,7 +29,7 @@ watch(subs, (list) => { if (list?.length && !list.some((s) => s.id === selected.
     </EmptyState>
     <div v-else class="stack">
       <SelectField v-model="selected" class="pick" :label="t('backups.subscription')" :options="subs.map((s) => ({ value: s.id, label: s.customerName ? `${s.name} (${s.customerName})` : s.name }))" />
-      <BackupsPanel v-if="selected" :key="selected" :subscription-id="selected" />
+      <BackupsPanel :key="selected" :subscription-id="selected || undefined" />
     </div>
   </LoadState>
 </template>

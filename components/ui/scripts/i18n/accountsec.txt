@@ -1,0 +1,190 @@
+# Sicherheitsseite für Kunden (Festung 2.2): MFA, Passkeys, Sitzungen, Verlauf, Team, Tokens, Warnungen, Verdacht, Support-Zugriff
+accountsec.subtitle|Schutz Ihres Zugangs und Ihrer Projekte.|Protection of your access and your projects.|Protection de votre accès et de vos projets.|Protección de su acceso y de sus proyectos.
+accountsec.subtitle.simple|So schützen Sie Ihr Konto und sehen, wer Zugriff hat.|How you protect your account and see who has access.|Comment protéger votre compte et voir qui a accès.|Cómo proteger su cuenta y ver quién tiene acceso.
+accountsec.protected|Ihr Konto ist zusätzlich geschützt.|Your account has extra protection.|Votre compte bénéficie d'une protection supplémentaire.|Su cuenta tiene protección adicional.
+accountsec.protected.simple|Ihr Konto ist doppelt gesichert. Das ist gut.|Your account is double-protected. That is good.|Votre compte est doublement protégé. C'est bien.|Su cuenta está doblemente protegida. Eso está bien.
+accountsec.unprotected|Ihr Konto hat nur ein Passwort als Schutz.|Your account is protected by a password only.|Votre compte n'est protégé que par un mot de passe.|Su cuenta solo está protegida con una contraseña.
+accountsec.unprotected.simple|Ihr Konto ist nur mit einem Passwort geschützt. Schalten Sie den zweiten Schutz ein.|Your account is protected by a password only. Turn on the second protection.|Votre compte n'est protégé que par un mot de passe. Activez la seconde protection.|Su cuenta solo está protegida con contraseña. Active la segunda protección.
+accountsec.what|Hier steuern Sie die Anmeldung, sehen Geräte und Anmeldungen und prüfen den Zugriff Ihres Teams.|Here you control sign-in, see devices and sign-ins and review your team's access.|Vous gérez ici la connexion, voyez appareils et connexions et vérifiez l'accès de votre équipe.|Aquí controla el inicio de sesión, ve dispositivos e inicios de sesión y revisa el acceso de su equipo.
+accountsec.what.simple|Hier schützen Sie Ihr Konto, sehen Ihre Geräte und prüfen, wer in Ihrem Team Zugriff hat.|Here you protect your account, see your devices and check who in your team has access.|Ici vous protégez votre compte, voyez vos appareils et vérifiez qui dans votre équipe a accès.|Aquí protege su cuenta, ve sus dispositivos y comprueba quién de su equipo tiene acceso.
+accountsec.next|Änderungen wirken sofort. Für heikle Schritte fragen wir noch einmal nach Ihrem Passwort oder Passkey.|Changes take effect immediately. For sensitive steps we ask again for your password or passkey.|Les modifications prennent effet immédiatement. Pour les étapes sensibles, nous redemandons votre mot de passe ou clé d'accès.|Los cambios surten efecto de inmediato. Para pasos delicados volvemos a pedir su contraseña o passkey.
+accountsec.next.simple|Änderungen gelten sofort. Bei wichtigen Schritten fragen wir noch einmal nach Ihrem Passwort.|Changes apply immediately. For important steps we ask for your password once more.|Les changements s'appliquent immédiatement. Pour les étapes importantes, nous redemandons votre mot de passe.|Los cambios se aplican de inmediato. En pasos importantes volvemos a pedir su contraseña.
+accountsec.tab.signin|Anmeldung|Sign-in|Connexion|Inicio de sesión
+accountsec.tab.devices|Geräte und Verlauf|Devices and history|Appareils et historique|Dispositivos e historial
+accountsec.tab.team|Team|Team|Équipe|Equipo
+accountsec.tab.tokens|Zugangsschlüssel|API tokens|Jetons API|Tokens de API
+accountsec.tab.warnings|Warnungen|Warnings|Avertissements|Advertencias
+accountsec.tab.support|Support-Zugriff|Support access|Accès support|Acceso de soporte
+accountsec.tab.report|Verdacht melden|Report a suspicion|Signaler un soupçon|Informar de una sospecha
+accountsec.pick|Abonnement|Subscription|Abonnement|Suscripción
+accountsec.pick_hint|Für welches Abonnement gilt das?|Which subscription does this apply to?|Pour quel abonnement ?|¿Para qué suscripción?
+accountsec.pick_help|Haben Sie mehrere Abonnements, wählen Sie hier das richtige aus.|If you have several subscriptions, choose the right one here.|Si vous avez plusieurs abonnements, choisissez le bon ici.|Si tiene varias suscripciones, elija aquí la correcta.
+accountsec.pick_example|Bäckerei Müller|Müller Bakery|Boulangerie Müller|Panadería Müller
+accountsec.team.title|Wer hat Zugriff?|Who has access?|Qui a accès ?|¿Quién tiene acceso?
+accountsec.team.intro|Prüfen Sie regelmäßig, ob alle Personen noch Zugriff brauchen.|Check regularly whether everybody still needs access.|Vérifiez régulièrement que chacun a encore besoin de l'accès.|Compruebe con regularidad si todas las personas siguen necesitando acceso.
+accountsec.team.intro.simple|Prüfen Sie ab und zu, ob jede Person in der Liste noch Zugriff haben soll. Entfernen Sie, wer nicht mehr dazugehört.|Check from time to time whether everybody in the list should still have access. Remove those who no longer belong.|Vérifiez de temps en temps que chaque personne de la liste doit encore avoir accès. Retirez celles qui ne font plus partie de l'équipe.|Compruebe de vez en cuando si cada persona de la lista debe seguir teniendo acceso. Elimine a quien ya no pertenezca.
+accountsec.warnings.title|Warnungen|Warnings|Avertissements|Advertencias
+accountsec.warnings.intro|Offene Befunde für Ihre Bereiche.|Open findings for your areas.|Constats ouverts pour vos zones.|Hallazgos abiertos de sus ámbitos.
+accountsec.warnings.intro.simple|Hier steht, worum Sie sich kümmern sollten.|Here is what you should take care of.|Voici ce dont vous devriez vous occuper.|Aquí figura de qué debería ocuparse.
+accountsec.warnings.none|Keine offenen Befunde.|No open findings.|Aucun constat ouvert.|Sin hallazgos abiertos.
+accountsec.warnings.none.simple|Im Moment gibt es nichts, worum Sie sich kümmern müssen.|There is nothing you need to take care of right now.|Il n'y a rien dont vous deviez vous occuper pour le moment.|Ahora mismo no hay nada de lo que deba ocuparse.
+accountsec.report.title|Verdacht melden|Report a suspicion|Signaler un soupçon|Informar de una sospecha
+accountsec.report.subject|Sicherheitsverdacht|Security suspicion|Soupçon de sécurité|Sospecha de seguridad
+accountsec.report.what|Sie melden etwas, das Ihnen komisch vorkommt, zum Beispiel eine unbekannte Anmeldung oder eine merkwürdige Nachricht.|You report something that looks odd, for example an unknown sign-in or a strange message.|Vous signalez quelque chose d'étrange, par exemple une connexion inconnue ou un message suspect.|Informa de algo que le parece raro, por ejemplo un inicio de sesión desconocido o un mensaje extraño.
+accountsec.report.next|Unser Team bekommt Ihre Meldung sofort und antwortet Ihnen. Beenden Sie bis dahin unbekannte Sitzungen.|Our team receives your report immediately and replies. Until then, end unknown sessions.|Notre équipe reçoit immédiatement votre signalement et vous répond. D'ici là, terminez les sessions inconnues.|Nuestro equipo recibe su aviso de inmediato y le responde. Mientras tanto, cierre las sesiones desconocidas.
+accountsec.report.message|Was ist Ihnen aufgefallen?|What did you notice?|Qu'avez-vous remarqué ?|¿Qué ha notado?
+accountsec.report.message_hint|Beschreiben Sie es in eigenen Worten.|Describe it in your own words.|Décrivez-le avec vos propres mots.|Descríbalo con sus propias palabras.
+accountsec.report.message_help|Nennen Sie, wann und wo es passiert ist und was Sie schon getan haben. Schreiben Sie keine Passwörter in die Meldung.|Say when and where it happened and what you have already done. Do not write passwords into the report.|Indiquez quand et où cela s'est produit et ce que vous avez déjà fait. N'écrivez pas de mots de passe dans le signalement.|Indique cuándo y dónde ocurrió y qué ha hecho ya. No escriba contraseñas en el aviso.
+accountsec.report.message_example|Gestern Abend kam eine Anmeldung aus einem Land, in dem wir niemanden haben.|Last night there was a sign-in from a country where we have nobody.|Hier soir, une connexion venait d'un pays où nous n'avons personne.|Anoche hubo un inicio de sesión desde un país donde no tenemos a nadie.
+accountsec.report.send|Meldung senden|Send report|Envoyer le signalement|Enviar aviso
+accountsec.report.sent|Danke, Ihre Meldung ist bei uns angekommen.|Thank you, your report has reached us.|Merci, votre signalement nous est parvenu.|Gracias, su aviso nos ha llegado.
+mfa.title|Zweiter Schutz bei der Anmeldung|Second protection at sign-in|Seconde protection à la connexion|Segunda protección al iniciar sesión
+mfa.on|Eingeschaltet|On|Activée|Activada
+mfa.off|Ausgeschaltet|Off|Désactivée|Desactivada
+mfa.intro|Neben dem Passwort wird bei der Anmeldung ein Code aus einer App abgefragt.|Besides the password, a code from an app is requested at sign-in.|En plus du mot de passe, un code d'une application est demandé à la connexion.|Además de la contraseña, al iniciar sesión se pide un código de una aplicación.
+mfa.intro.simple|Zusätzlich zum Passwort brauchen Sie bei der Anmeldung einen Code aus einer App auf Ihrem Handy. Selbst wer Ihr Passwort kennt, kommt dann nicht hinein.|Besides the password you need a code from an app on your phone to sign in. Even someone who knows your password cannot get in.|En plus du mot de passe, vous avez besoin d'un code d'une application sur votre téléphone. Même quelqu'un qui connaît votre mot de passe ne peut pas entrer.|Además de la contraseña necesita un código de una aplicación de su móvil. Ni quien conozca su contraseña puede entrar.
+mfa.totp_since|App-Code aktiv seit {when}|App code active since {when}|Code d'application actif depuis le {when}|Código de aplicación activo desde {when}
+mfa.totp_none|Noch kein App-Code eingerichtet|No app code set up yet|Pas encore de code d'application configuré|Aún sin código de aplicación configurado
+mfa.required_by_tier|Für Ihr Paket ist der zweite Schutz Pflicht.|The second protection is mandatory for your plan.|La seconde protection est obligatoire pour votre offre.|La segunda protección es obligatoria para su plan.
+mfa.required_by_subscription|Für dieses Abonnement ist der zweite Schutz Pflicht.|The second protection is mandatory for this subscription.|La seconde protection est obligatoire pour cet abonnement.|La segunda protección es obligatoria para esta suscripción.
+mfa.enable|Zweiten Schutz einrichten|Set up second protection|Configurer la seconde protection|Configurar la segunda protección
+mfa.enabled_toast|Zweiter Schutz ist eingeschaltet.|Second protection is on.|La seconde protection est activée.|La segunda protección está activada.
+mfa.disable|Ausschalten|Turn off|Désactiver|Desactivar
+mfa.disable_text|Ihr Konto ist danach nur noch mit dem Passwort geschützt. Wirklich ausschalten?|Afterwards your account is protected by the password only. Really turn off?|Ensuite votre compte n'est protégé que par le mot de passe. Désactiver vraiment ?|Después su cuenta solo estará protegida por la contraseña. ¿Desactivar de verdad?
+mfa.disabled_toast|Zweiter Schutz ist ausgeschaltet.|Second protection is off.|La seconde protection est désactivée.|La segunda protección está desactivada.
+mfa.setup.title|Zweiten Schutz einrichten|Set up second protection|Configurer la seconde protection|Configurar la segunda protección
+mfa.setup.what|Sie verbinden eine Authenticator-App mit Ihrem Konto. Die App erzeugt alle 30 Sekunden einen neuen Code.|You link an authenticator app with your account. The app creates a new code every 30 seconds.|Vous associez une application d'authentification à votre compte. Elle génère un nouveau code toutes les 30 secondes.|Vincula una aplicación de autenticación a su cuenta. La aplicación crea un código nuevo cada 30 segundos.
+mfa.setup.next|Danach erhalten Sie zehn Wiederherstellungscodes für den Notfall. Bewahren Sie sie sicher auf.|Afterwards you receive ten recovery codes for emergencies. Keep them safe.|Ensuite vous recevez dix codes de récupération pour les urgences. Conservez-les en lieu sûr.|Después recibe diez códigos de recuperación para emergencias. Guárdelos en un lugar seguro.
+mfa.setup.step_app|App installieren|Install app|Installer l'application|Instalar la aplicación
+mfa.setup.step_key|Schlüssel eintragen|Enter key|Saisir la clé|Introducir la clave
+mfa.setup.step_code|Code bestätigen|Confirm code|Confirmer le code|Confirmar el código
+mfa.setup.no_qr|Installieren Sie eine Authenticator-App und tragen Sie dort den Schlüssel unten ein (Eintrag von Hand, zeitbasiert).|Install an authenticator app and enter the key below there (manual entry, time-based).|Installez une application d'authentification et saisissez-y la clé ci-dessous (saisie manuelle, basée sur le temps).|Instale una aplicación de autenticación e introduzca allí la clave de abajo (entrada manual, basada en tiempo).
+mfa.setup.key|Einrichtungsschlüssel|Setup key|Clé de configuration|Clave de configuración
+mfa.setup.open_app|Direkt in der App öffnen (auf dem Handy)|Open directly in the app (on the phone)|Ouvrir directement dans l'application (sur le téléphone)|Abrir directamente en la aplicación (en el móvil)
+mfa.setup.code|Code aus der App|Code from the app|Code de l'application|Código de la aplicación
+mfa.setup.code_hint|Sechs Ziffern, die die App jetzt anzeigt.|Six digits the app shows right now.|Six chiffres affichés par l'application en ce moment.|Seis dígitos que la aplicación muestra ahora.
+mfa.setup.code_help|Der Code wechselt alle 30 Sekunden. Klappt es nicht, prüfen Sie die Uhrzeit Ihres Handys.|The code changes every 30 seconds. If it does not work, check the time on your phone.|Le code change toutes les 30 secondes. Si cela ne marche pas, vérifiez l'heure de votre téléphone.|El código cambia cada 30 segundos. Si no funciona, compruebe la hora de su móvil.
+mfa.setup.code_example|123456|123456|123456|123456
+mfa.setup.confirm|Einschalten|Turn on|Activer|Activar
+mfa.recovery.title|Ihre Wiederherstellungscodes|Your recovery codes|Vos codes de récupération|Sus códigos de recuperación
+mfa.recovery.codes|Codes|Codes|Codes|Códigos
+mfa.recovery.once|Diese Codes sehen Sie nur jetzt. Jeder gilt einmal, wenn Sie Ihr Handy nicht haben. Speichern Sie sie in einem Passwortmanager oder drucken Sie sie aus.|You only see these codes now. Each works once if you do not have your phone. Save them in a password manager or print them.|Vous ne voyez ces codes que maintenant. Chacun ne sert qu'une fois si vous n'avez pas votre téléphone. Enregistrez-les dans un gestionnaire de mots de passe ou imprimez-les.|Estos códigos solo se ven ahora. Cada uno sirve una vez si no tiene su móvil. Guárdelos en un gestor de contraseñas o imprímalos.
+mfa.recovery.regenerate|Neue Wiederherstellungscodes|New recovery codes|Nouveaux codes de récupération|Nuevos códigos de recuperación
+mfa.recovery.remaining|Noch {count} Wiederherstellungscodes übrig.|{count} recovery codes left.|Il reste {count} codes de récupération.|Quedan {count} códigos de recuperación.
+passkey.title|Passkeys|Passkeys|Clés d'accès|Passkeys
+passkey.intro|Anmelden mit Fingerabdruck, Gesichtserkennung oder Geräte-PIN statt Passwort.|Sign in with fingerprint, face recognition or device PIN instead of a password.|Se connecter par empreinte, reconnaissance faciale ou code PIN de l'appareil au lieu d'un mot de passe.|Iniciar sesión con huella, reconocimiento facial o PIN del dispositivo en lugar de contraseña.
+passkey.intro.simple|Mit einem Passkey melden Sie sich mit Fingerabdruck, Gesicht oder Geräte-PIN an. Das ist bequem und sehr sicher.|With a passkey you sign in with fingerprint, face or device PIN. It is convenient and very secure.|Avec une clé d'accès, vous vous connectez par empreinte, visage ou code PIN de l'appareil. C'est pratique et très sûr.|Con una passkey inicia sesión con huella, cara o PIN del dispositivo. Es cómodo y muy seguro.
+passkey.unsupported|Dieser Browser unterstützt keine Passkeys.|This browser does not support passkeys.|Ce navigateur ne prend pas en charge les clés d'accès.|Este navegador no admite passkeys.
+passkey.add|Passkey hinzufügen|Add passkey|Ajouter une clé d'accès|Añadir passkey
+passkey.what|Ihr Gerät oder Ihr Sicherheitsschlüssel legt einen Passkey an. Der geheime Teil verlässt das Gerät nie.|Your device or security key creates a passkey. The secret part never leaves the device.|Votre appareil ou clé de sécurité crée une clé d'accès. La partie secrète ne quitte jamais l'appareil.|Su dispositivo o llave de seguridad crea una passkey. La parte secreta nunca sale del dispositivo.
+passkey.next|Ihr Browser fragt nach Fingerabdruck, Gesicht oder PIN. Danach erscheint der Passkey in der Liste.|Your browser asks for fingerprint, face or PIN. Afterwards the passkey appears in the list.|Votre navigateur demande l'empreinte, le visage ou le PIN. Ensuite la clé d'accès apparaît dans la liste.|Su navegador pide huella, cara o PIN. Después la passkey aparece en la lista.
+passkey.name|Name|Name|Nom|Nombre
+passkey.name_hint|Woran Sie das Gerät erkennen.|How you recognise the device.|Ce qui vous permet de reconnaître l'appareil.|Con qué reconoce el dispositivo.
+passkey.name_help|Der Name hilft Ihnen später, einen verlorenen Passkey gezielt zu entfernen.|The name helps you later to remove a lost passkey precisely.|Le nom vous aidera plus tard à supprimer précisément une clé d'accès perdue.|El nombre le ayuda después a eliminar con precisión una passkey perdida.
+passkey.name_example|Büro-Laptop|Office laptop|Ordinateur du bureau|Portátil de la oficina
+passkey.register|Registrieren|Register|Enregistrer|Registrar
+passkey.added|Passkey hinzugefügt.|Passkey added.|Clé d'accès ajoutée.|Passkey añadida.
+passkey.failed|Der Passkey wurde nicht angelegt. Bitte versuchen Sie es erneut.|The passkey was not created. Please try again.|La clé d'accès n'a pas été créée. Veuillez réessayer.|No se creó la passkey. Inténtelo de nuevo.
+passkey.empty|Noch kein Passkey eingerichtet.|No passkey set up yet.|Pas encore de clé d'accès configurée.|Aún sin passkey configurada.
+passkey.created|angelegt am {when}|created on {when}|créée le {when}|creada el {when}
+passkey.last_used|zuletzt genutzt am {when}|last used on {when}|dernière utilisation le {when}|usada por última vez el {when}
+passkey.never_used|noch nie genutzt|never used|jamais utilisée|nunca usada
+passkey.remove_title|Passkey entfernen|Remove passkey|Supprimer la clé d'accès|Quitar passkey
+passkey.remove_text|Der Passkey {name} kann danach nicht mehr zur Anmeldung genutzt werden.|The passkey {name} can no longer be used to sign in afterwards.|La clé d'accès {name} ne pourra plus servir à se connecter.|La passkey {name} ya no podrá usarse para iniciar sesión.
+passkey.removed|Passkey entfernt.|Passkey removed.|Clé d'accès supprimée.|Passkey eliminada.
+session.title|Geräte und Sitzungen|Devices and sessions|Appareils et sessions|Dispositivos y sesiones
+session.intro|Wo Sie gerade angemeldet sind.|Where you are signed in right now.|Où vous êtes actuellement connecté.|Dónde tiene la sesión iniciada ahora.
+session.intro.simple|Hier sehen Sie alle Geräte, auf denen Sie angemeldet sind. Kennen Sie eines nicht, beenden Sie die Sitzung.|Here you see all devices where you are signed in. If you do not know one, end the session.|Vous voyez ici tous les appareils sur lesquels vous êtes connecté. Si vous n'en reconnaissez pas un, terminez la session.|Aquí ve todos los dispositivos con sesión iniciada. Si no reconoce alguno, cierre la sesión.
+session.unknown_device|Unbekanntes Gerät|Unknown device|Appareil inconnu|Dispositivo desconocido
+session.this_device|Dieses Gerät|This device|Cet appareil|Este dispositivo
+session.mfa_checked|Zweiter Schutz geprüft|Second protection checked|Seconde protection vérifiée|Segunda protección comprobada
+session.last_seen|zuletzt aktiv {when}|last active {when}|dernière activité {when}|última actividad {when}
+session.end|Sitzung beenden|End session|Terminer la session|Cerrar sesión
+session.end_text|Auf {device} müssen Sie sich danach neu anmelden.|On {device} you will have to sign in again afterwards.|Sur {device}, vous devrez vous reconnecter ensuite.|En {device} tendrá que volver a iniciar sesión.
+session.ended|Sitzung beendet.|Session ended.|Session terminée.|Sesión cerrada.
+session.end_others|Alle anderen beenden|End all others|Terminer toutes les autres|Cerrar todas las demás
+session.end_others_text|Alle Geräte außer diesem werden abgemeldet.|All devices except this one are signed out.|Tous les appareils sauf celui-ci sont déconnectés.|Se cerrará la sesión en todos los dispositivos excepto este.
+session.others_ended|Andere Sitzungen beendet.|Other sessions ended.|Autres sessions terminées.|Otras sesiones cerradas.
+login.title|Anmeldeverlauf|Sign-in history|Historique de connexion|Historial de inicios de sesión
+login.intro|Anmeldungen und Fehlversuche.|Sign-ins and failed attempts.|Connexions et tentatives échouées.|Inicios de sesión e intentos fallidos.
+login.intro.simple|Hier sehen Sie, wann sich jemand angemeldet hat oder es versucht hat. Kommt Ihnen etwas fremd vor, melden Sie es uns.|Here you see when somebody signed in or tried to. If something looks unfamiliar, tell us.|Vous voyez ici quand quelqu'un s'est connecté ou a essayé. Si quelque chose vous semble étranger, signalez-le-nous.|Aquí ve cuándo alguien inició sesión o lo intentó. Si algo le parece extraño, avísenos.
+login.result|Ergebnis|Result|Résultat|Resultado
+login.method|Weg|Method|Méthode|Método
+login.place|Gerät und Adresse|Device and address|Appareil et adresse|Dispositivo y dirección
+login.result_success|Angemeldet|Signed in|Connecté|Sesión iniciada
+login.result_failed|Fehlgeschlagen|Failed|Échec|Fallido
+login.result_mfa_failed|Zweiter Schutz falsch|Second protection wrong|Seconde protection incorrecte|Segunda protección incorrecta
+login.result_blocked|Blockiert|Blocked|Bloqué|Bloqueado
+login.empty|Noch keine Einträge|No entries yet|Pas encore d'entrées|Aún sin entradas
+token.title|API-Tokens|API tokens|Jetons API|Tokens de API
+token.intro|Zugänge für Programme und Skripte.|Access for programs and scripts.|Accès pour programmes et scripts.|Accesos para programas y scripts.
+token.intro.simple|Zugangsschlüssel brauchen nur Programme, die automatisch auf Ihr Hosting zugreifen. Sie laufen nach kurzer Zeit ab.|Access keys are only needed by programs that access your hosting automatically. They expire after a short time.|Les clés d'accès ne servent qu'aux programmes qui accèdent automatiquement à votre hébergement. Elles expirent après peu de temps.|Las claves de acceso solo las necesitan programas que acceden automáticamente a su alojamiento. Caducan al poco tiempo.
+token.empty|Keine Tokens vorhanden.|No tokens.|Aucun jeton.|Sin tokens.
+token.create|Token erstellen|Create token|Créer un jeton|Crear token
+token.what|Sie erstellen einen Schlüssel mit genau den Rechten, die ein Programm braucht, und mit Ablaufdatum.|You create a key with exactly the rights a program needs, with an expiry date.|Vous créez une clé avec exactement les droits dont un programme a besoin, avec une date d'expiration.|Crea una clave con exactamente los derechos que necesita un programa, con fecha de caducidad.
+token.next|Der Wert erscheint nur einmal. Speichern Sie ihn sofort an einem sicheren Ort.|The value appears only once. Save it immediately in a safe place.|La valeur n'apparaît qu'une fois. Enregistrez-la immédiatement en lieu sûr.|El valor aparece solo una vez. Guárdelo enseguida en un lugar seguro.
+token.name|Name|Name|Nom|Nombre
+token.name_hint|Wofür der Token gedacht ist.|What the token is for.|À quoi sert le jeton.|Para qué sirve el token.
+token.name_help|Ein sprechender Name hilft, den Token später gezielt zu widerrufen.|A meaningful name helps to revoke the token precisely later.|Un nom parlant aide à révoquer précisément le jeton plus tard.|Un nombre claro ayuda a revocar el token con precisión después.
+token.name_example|Deploy aus der Pipeline|Deploy from the pipeline|Déploiement depuis le pipeline|Despliegue desde el pipeline
+token.days|Gültig für (Tage)|Valid for (days)|Valable (jours)|Válido durante (días)
+token.days_hint|Zwischen 1 und 90 Tagen.|Between 1 and 90 days.|Entre 1 et 90 jours.|Entre 1 y 90 días.
+token.days_help|Kurze Laufzeiten sind sicherer. Nach Ablauf erstellen Sie einen neuen Token.|Short lifetimes are safer. After expiry you create a new token.|Les durées courtes sont plus sûres. Après expiration, vous créez un nouveau jeton.|Las duraciones cortas son más seguras. Tras caducar crea un token nuevo.
+token.days_example|30|30|30|30
+token.caps_label|Erlaubte Rechte|Allowed rights|Droits autorisés|Derechos permitidos
+token.caps_hint|Wählen Sie nur, was das Programm wirklich braucht.|Choose only what the program really needs.|Ne choisissez que ce dont le programme a réellement besoin.|Elija solo lo que el programa realmente necesita.
+token.created_title|Token erstellt|Token created|Jeton créé|Token creado
+token.value|Token|Token|Jeton|Token
+token.once|Das ist der einzige Moment, in dem Sie den Wert sehen. Kopieren Sie ihn jetzt.|This is the only time you see the value. Copy it now.|C'est la seule fois où vous voyez la valeur. Copiez-la maintenant.|Este es el único momento en que ve el valor. Cópielo ahora.
+token.expires|läuft ab am {when}|expires on {when}|expire le {when}|caduca el {when}
+token.last_used|zuletzt genutzt am {when}|last used on {when}|dernière utilisation le {when}|usado por última vez el {when}
+token.never_used|noch nie genutzt|never used|jamais utilisé|nunca usado
+token.caps|{count} Rechte|{count} rights|{count} droits|{count} derechos
+token.revoke|Widerrufen|Revoke|Révoquer|Revocar
+token.revoke_text|Programme, die den Token {name} nutzen, verlieren sofort den Zugriff.|Programs using the token {name} lose access immediately.|Les programmes utilisant le jeton {name} perdent immédiatement l'accès.|Los programas que usen el token {name} pierden el acceso de inmediato.
+token.revoked|Token widerrufen.|Token revoked.|Jeton révoqué.|Token revocado.
+support.content.logs|Protokolle der Services|Service logs|Journaux des services|Registros de los servicios
+support.content.env|Einstellungen der Services (Umgebungsvariablen)|Service settings (environment variables)|Paramètres des services (variables d'environnement)|Ajustes de los servicios (variables de entorno)
+support.content.database|Datenbankinhalte|Database contents|Contenu des bases de données|Contenido de las bases de datos
+support.content.backups|Sicherungen|Backups|Sauvegardes|Copias de seguridad
+support.content.evidence|Beweise aus Vorfällen|Evidence from incidents|Preuves d'incidents|Pruebas de incidentes
+support.grant.title|Support-Zugriff|Support access|Accès support|Acceso de soporte
+support.grant.intro|Betreiber lesen Kundeninhalte nur mit einer befristeten, begründeten Freigabe.|Operators read customer content only with a time-limited, justified grant.|Les opérateurs ne lisent le contenu client qu'avec une autorisation limitée dans le temps et motivée.|Los operadores solo leen contenido del cliente con un permiso limitado en el tiempo y justificado.
+support.grant.intro.simple|Unser Support sieht Ihre Inhalte nur, wenn Sie es erlauben, für kurze Zeit und mit Begründung. Sie können jederzeit widerrufen.|Our support only sees your content if you allow it, for a short time and with a reason. You can revoke at any time.|Notre support ne voit votre contenu que si vous l'autorisez, pour une courte durée et avec un motif. Vous pouvez révoquer à tout moment.|Nuestro soporte solo ve su contenido si usted lo permite, por poco tiempo y con un motivo. Puede revocarlo en cualquier momento.
+support.grant.none|Im Moment hat niemand Zugriff auf Ihre Inhalte.|Right now nobody has access to your content.|Pour le moment, personne n'a accès à votre contenu.|Ahora mismo nadie tiene acceso a su contenido.
+support.grant.create|Zugriff freigeben|Grant access|Accorder l'accès|Conceder acceso
+support.grant.created|Freigabe angelegt.|Grant created.|Autorisation créée.|Permiso creado.
+support.grant.what|Sie erlauben dem Support für kurze Zeit, bestimmte Inhalte zu lesen, zum Beispiel um einen Fehler zu finden.|You allow support for a short time to read certain content, for example to find an error.|Vous autorisez le support à lire brièvement certains contenus, par exemple pour trouver une erreur.|Permite al soporte leer durante poco tiempo cierto contenido, por ejemplo para encontrar un error.
+support.grant.next|Jede Nutzung wird protokolliert und ist für Sie sichtbar. Nach Ablauf endet der Zugriff von selbst.|Every use is logged and visible to you. The access ends by itself after expiry.|Chaque utilisation est journalisée et visible pour vous. L'accès prend fin de lui-même à l'expiration.|Cada uso se registra y es visible para usted. El acceso termina solo al caducar.
+support.grant.scope|Bereich|Scope|Portée|Ámbito
+support.grant.scope_subscription|Ganzes Abonnement|Whole subscription|Tout l'abonnement|Toda la suscripción
+support.grant.scope_project|Ein Projekt|One project|Un projet|Un proyecto
+support.grant.scope_environment|Eine Umgebung|One environment|Un environnement|Un entorno
+support.grant.scope_hint|So klein wie möglich wählen.|Choose as small as possible.|Choisissez aussi petit que possible.|Elija lo más pequeño posible.
+support.grant.scope_help|Ein kleiner Bereich verringert, was der Support sehen kann.|A small scope reduces what support can see.|Une petite portée réduit ce que le support peut voir.|Un ámbito pequeño reduce lo que el soporte puede ver.
+support.grant.scope_example|Nur das Projekt Webshop|Only the project web shop|Seulement le projet boutique|Solo el proyecto tienda
+support.grant.reason|Begründung|Reason|Motif|Motivo
+support.grant.reason_hint|Warum der Zugriff nötig ist.|Why the access is needed.|Pourquoi l'accès est nécessaire.|Por qué hace falta el acceso.
+support.grant.reason_help|Die Begründung ist für alle Beteiligten sichtbar und wird protokolliert.|The reason is visible to everybody involved and is logged.|Le motif est visible de tous les participants et journalisé.|El motivo es visible para todos los implicados y se registra.
+support.grant.reason_example|Fehler beim Bestellformular suchen|Find the error in the order form|Chercher l'erreur dans le formulaire de commande|Buscar el error en el formulario de pedido
+support.grant.duration|Dauer|Duration|Durée|Duración
+support.grant.duration_15|15 Minuten|15 minutes|15 minutes|15 minutos
+support.grant.duration_60|1 Stunde|1 hour|1 heure|1 hora
+support.grant.duration_240|4 Stunden|4 hours|4 heures|4 horas
+support.grant.duration_1440|24 Stunden|24 hours|24 heures|24 horas
+support.grant.duration_hint|Höchstens 24 Stunden.|At most 24 hours.|24 heures au maximum.|Como máximo 24 horas.
+support.grant.duration_help|Nehmen Sie die kürzeste Zeit, die genügt. Sie können jederzeit früher widerrufen.|Take the shortest time that is enough. You can revoke earlier at any time.|Prenez la durée la plus courte suffisante. Vous pouvez révoquer plus tôt à tout moment.|Elija el tiempo más corto que baste. Puede revocar antes en cualquier momento.
+support.grant.duration_example|1 Stunde|1 hour|1 heure|1 hora
+support.grant.content|Was darf der Support sehen?|What may support see?|Que peut voir le support ?|¿Qué puede ver el soporte?
+support.grant.content_hint|Wählen Sie nur, was nötig ist.|Choose only what is necessary.|Ne choisissez que le nécessaire.|Elija solo lo necesario.
+support.grant.until|bis {when}|until {when}|jusqu'au {when}|hasta {when}
+support.grant.by_customer|von Ihnen freigegeben|granted by you|accordé par vous|concedido por usted
+support.grant.by_operator|vom Betreiber angelegt|created by the operator|créé par l'opérateur|creado por el operador
+support.grant.used|{count} Mal genutzt|used {count} times|utilisé {count} fois|usado {count} veces
+support.grant.approve|Freigeben|Approve|Approuver|Aprobar
+support.grant.approved|Freigabe erteilt.|Grant approved.|Autorisation accordée.|Permiso aprobado.
+support.grant.revoke|Widerrufen|Revoke|Révoquer|Revocar
+support.grant.revoke_text|Der Zugriff endet sofort.|The access ends immediately.|L'accès prend fin immédiatement.|El acceso termina de inmediato.
+support.grant.revoked|Zugriff widerrufen.|Access revoked.|Accès révoqué.|Acceso revocado.
+status.supportgrant.pending|Wartet auf Freigabe|Awaiting approval|En attente d'approbation|Esperando aprobación
+status.supportgrant.active|Aktiv|Active|Actif|Activo

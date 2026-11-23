@@ -1,0 +1,325 @@
+# Projekte, Umgebungen, Store, Erweiterungen, Ausgangsregeln
+projects.title|Projekte|Projects|Projets|Proyectos
+projects.subtitle|Ein Projekt ist die Isolationsgrenze: jede Umgebung läuft in einer eigenen Zelle auf dem Server des Projekts.|A project is the isolation boundary: each environment runs in its own cell on the project's server.|Un projet est la frontière d'isolation : chaque environnement s'exécute dans sa propre cellule sur le serveur du projet.|Un proyecto es el límite de aislamiento: cada entorno se ejecuta en su propia celda en el servidor del proyecto.
+projects.subtitle.simple|Hier liegen Ihre Websites, Anwendungen und Datenbanken, sauber getrennt von allem anderen.|Your websites, applications and databases live here, cleanly separated from everything else.|Vos sites, applications et bases de données sont ici, bien séparés de tout le reste.|Aquí están sus sitios web, aplicaciones y bases de datos, bien separados de todo lo demás.
+projects.of_subscription|Abonnement {subscription}|Subscription {subscription}|Abonnement {subscription}|Suscripción {subscription}
+projects.customer|Kunde|Customer|Client|Cliente
+projects.subscription|Abonnement|Subscription|Abonnement|Suscripción
+projects.server|Server|Server|Serveur|Servidor
+projects.environments|Umgebungen|Environments|Environnements|Entornos
+projects.environments_count|{count} Umgebungen|{count} environments|{count} environnements|{count} entornos
+projects.open_environments|Umgebungen ansehen|View environments|Voir les environnements|Ver entornos
+projects.security|Sicherheit|Security|Sécurité|Seguridad
+projects.quarantine|Quarantäne|Quarantine|Quarantaine|Cuarentena
+projects.quarantine_active|Aktiv: das Projekt ist vom Netz getrennt.|Active: the project is cut off from the network.|Active : le projet est coupé du réseau.|Activa: el proyecto está desconectado de la red.
+projects.quarantine_none|Keine|None|Aucune|Ninguna
+projects.empty|Noch keine Projekte|No projects yet|Aucun projet pour le moment|Todavía no hay proyectos
+projects.empty.simple|Sie haben noch kein Projekt. Legen Sie das erste an, dann können Sie loslegen.|You do not have a project yet. Create the first one and you are ready to go.|Vous n'avez pas encore de projet. Créez le premier pour commencer.|Todavía no tiene ningún proyecto. Cree el primero y podrá empezar.
+projects.empty_hint|Ein Projekt gehört zu einem Abonnement und enthält Umgebungen, Services, Domains und Sicherungen.|A project belongs to a subscription and contains environments, services, domains and backups.|Un projet appartient à un abonnement et contient des environnements, services, domaines et sauvegardes.|Un proyecto pertenece a una suscripción y contiene entornos, servicios, dominios y copias de seguridad.
+projects.empty_hint.simple|Alles, was zu einer Website gehört, liegt im selben Projekt.|Everything that belongs to a website lives in the same project.|Tout ce qui appartient à un site se trouve dans le même projet.|Todo lo que pertenece a un sitio web está en el mismo proyecto.
+projects.create|Projekt anlegen|Create project|Créer un projet|Crear proyecto
+projects.create_submit|Projekt anlegen|Create project|Créer le projet|Crear proyecto
+projects.create_what|Wir richten ein neues Projekt mit einer Produktionsumgebung ein. Sie läuft abgeschottet in einer eigenen Zelle.|We set up a new project with a production environment. It runs isolated in its own cell.|Nous créons un nouveau projet avec un environnement de production. Il s'exécute isolé dans sa propre cellule.|Creamos un proyecto nuevo con un entorno de producción. Se ejecuta aislado en su propia celda.
+projects.create_next|Sie können danach Services, Domains und weitere Umgebungen hinzufügen.|Afterwards you can add services, domains and further environments.|Ensuite, vous pouvez ajouter des services, des domaines et d'autres environnements.|Después puede añadir servicios, dominios y más entornos.
+projects.subscription_hint|Das Abonnement bestimmt Limits und Abrechnung des Projekts.|The subscription determines limits and billing of the project.|L'abonnement détermine les limites et la facturation du projet.|La suscripción determina los límites y la facturación del proyecto.
+projects.subscription_help|Ein Projekt darf nie mehr verbrauchen, als sein Abonnement erlaubt. Bei mehreren Abonnements wählen Sie das, über das dieses Projekt laufen soll.|A project can never use more than its subscription allows. With several subscriptions, choose the one this project should run under.|Un projet ne peut jamais consommer plus que son abonnement ne le permet. Avec plusieurs abonnements, choisissez celui du projet.|Un proyecto nunca puede consumir más de lo que permite su suscripción. Con varias suscripciones, elija la de este proyecto.
+projects.subscription_example|Hosting Premium|Hosting Premium|Hébergement Premium|Hosting Premium
+projects.server_auto|Automatisch wählen|Choose automatically|Choisir automatiquement|Elegir automáticamente
+projects.server_hint|Nur für Betreiber: auf welchem Server das Projekt liegt.|Operators only: which server the project is placed on.|Réservé aux opérateurs : serveur sur lequel le projet est placé.|Solo para operadores: en qué servidor se coloca el proyecto.
+projects.server_help|Alle Umgebungen eines Projekts liegen auf demselben Server. Ohne Auswahl wählt das System den Server mit der besten Auslastung.|All environments of a project are on the same server. Without a choice the system picks the server with the best capacity.|Tous les environnements d'un projet sont sur le même serveur. Sans choix, le système prend le serveur le moins chargé.|Todos los entornos de un proyecto están en el mismo servidor. Sin elección, el sistema elige el servidor con mejor capacidad.
+projects.server_example|node-01|node-01|node-01|node-01
+projects.tab.overview|Übersicht|Overview|Aperçu|Resumen
+projects.tab.environments|Umgebungen|Environments|Environnements|Entornos
+projects.tab.services|Services|Services|Services|Servicios
+projects.tab.domains|Domains|Domains|Domaines|Dominios
+projects.tab.backups|Sicherungen|Backups|Sauvegardes|Copias de seguridad
+projects.tab.extensions|Erweiterungen|Extensions|Extensions|Extensiones
+projects.tab.egress|Ausgangsregeln|Outgoing rules|Règles sortantes|Reglas de salida
+projects.tab.settings|Einstellungen|Settings|Paramètres|Ajustes
+project.status.provisioning|Wird eingerichtet|Being set up|En cours de création|En preparación
+project.status.active|Aktiv|Active|Actif|Activo
+project.status.suspended|Gesperrt|Suspended|Suspendu|Suspendido
+project.status.quarantined|In Quarantäne|Quarantined|En quarantaine|En cuarentena
+project.status.pending_deletion|Zum Löschen markiert|Marked for deletion|Marqué pour suppression|Marcado para eliminar
+project.status.error|Fehler|Error|Erreur|Error
+project.status.deleting|Wird gelöscht|Being deleted|Suppression en cours|Eliminando
+project.name|Projektname|Project name|Nom du projet|Nombre del proyecto
+project.name_hint|So heißt das Projekt in Listen und Berichten.|This is how the project appears in lists and reports.|Nom du projet dans les listes et rapports.|Así aparece el proyecto en listas e informes.
+project.name_help|Der Name ist nur eine Beschriftung und lässt sich jederzeit ändern. Intern erkennt das System das Projekt an einer festen Kennung.|The name is only a label and can be changed at any time. Internally the system identifies the project by a fixed identifier.|Le nom n'est qu'une étiquette modifiable à tout moment. En interne, le système identifie le projet par un identifiant fixe.|El nombre es solo una etiqueta y se puede cambiar en cualquier momento. Internamente el sistema identifica el proyecto con un identificador fijo.
+project.name_example|Webshop Müller|Müller web shop|Boutique en ligne Müller|Tienda web Müller
+project.slug|Kurzname|Short name|Nom court|Nombre corto
+project.slug_hint|Kleinbuchstaben, Ziffern und Bindestriche.|Lowercase letters, digits and hyphens.|Minuscules, chiffres et tirets.|Minúsculas, dígitos y guiones.
+project.slug_hint_optional|Optional. Ohne Angabe wird er aus dem Namen gebildet.|Optional. Without it, it is derived from the name.|Facultatif. Sans saisie, il est déduit du nom.|Opcional. Sin indicarlo se genera a partir del nombre.
+project.slug_help|Der Kurzname erscheint in Adressen und Dateinamen. Er muss im Abonnement eindeutig sein. Er dient nur der Anzeige, die Technik nutzt eine eigene Kennung.|The short name appears in addresses and file names. It must be unique within the subscription. It is for display only; the system uses its own identifier.|Le nom court apparaît dans les adresses et noms de fichiers. Il doit être unique dans l'abonnement. Il sert à l'affichage, le système utilise son propre identifiant.|El nombre corto aparece en direcciones y nombres de archivo. Debe ser único en la suscripción. Es solo para mostrar; el sistema usa su propio identificador.
+project.slug_example|webshop-mueller|webshop-mueller|boutique-mueller|tienda-mueller
+project.rename|Name ändern|Change name|Modifier le nom|Cambiar nombre
+project.renamed|Das Projekt wurde umbenannt.|The project was renamed.|Le projet a été renommé.|El proyecto se ha renombrado.
+project.move|Auf anderen Server verschieben|Move to another server|Déplacer vers un autre serveur|Mover a otro servidor
+project.move_title|Projekt {name} verschieben|Move project {name}|Déplacer le projet {name}|Mover el proyecto {name}
+project.move_what|Das Projekt zieht mit allen Umgebungen auf einen anderen Server. Vorher wird gesichert, danach läuft alles wie bisher.|The project moves with all its environments to another server. A backup is made first, then everything runs as before.|Le projet déménage avec tous ses environnements vers un autre serveur. Une sauvegarde est faite avant, ensuite tout fonctionne comme avant.|El proyecto se traslada con todos sus entornos a otro servidor. Antes se hace una copia y después todo funciona como antes.
+project.move_next|Es gibt einen kurzen Aussetzer. Den genauen Ablauf sehen Sie im Plan.|There is a short interruption. You see the exact steps in the plan.|Il y a une courte interruption. Vous voyez le déroulement exact dans le plan.|Hay una breve interrupción. Verá los pasos exactos en el plan.
+project.moved|Das Projekt wird verschoben.|The project is being moved.|Le projet est en cours de déplacement.|El proyecto se está moviendo.
+project.target_server|Zielserver|Target server|Serveur cible|Servidor de destino
+project.target_hint|Der Server, auf den das Projekt ziehen soll.|The server the project should move to.|Le serveur vers lequel le projet doit aller.|El servidor al que debe moverse el proyecto.
+project.target_help|Der Zielserver braucht genug freien Platz für alle Umgebungen. Der Plan zeigt, ob das passt.|The target server needs enough free capacity for all environments. The plan shows whether it fits.|Le serveur cible doit avoir assez de place pour tous les environnements. Le plan indique si c'est le cas.|El servidor de destino necesita espacio libre suficiente para todos los entornos. El plan muestra si cabe.
+project.target_example|node-02|node-02|node-02|node-02
+project.delete|Projekt löschen|Delete project|Supprimer le projet|Eliminar proyecto
+project.delete_title|Projekt {name} löschen|Delete project {name}|Supprimer le projet {name}|Eliminar el proyecto {name}
+project.delete_hint|Das Projekt wird zunächst nur zum Löschen markiert und gestoppt. Bis zum Ende der Karenzzeit lässt es sich wiederherstellen.|The project is first only marked for deletion and stopped. Until the grace period ends it can be restored.|Le projet est d'abord seulement marqué pour suppression et arrêté. Il peut être restauré jusqu'à la fin du délai de grâce.|El proyecto primero solo se marca para eliminar y se detiene. Se puede restaurar hasta que termine el plazo de gracia.
+project.delete_hint.simple|Ihr Projekt wird angehalten und einige Tage aufbewahrt. In dieser Zeit können Sie es zurückholen.|Your project is stopped and kept for a few days. During that time you can bring it back.|Votre projet est arrêté et conservé quelques jours. Pendant ce temps, vous pouvez le récupérer.|Su proyecto se detiene y se conserva unos días. En ese tiempo puede recuperarlo.
+project.marked_deleted|Das Projekt ist zum Löschen markiert.|The project is marked for deletion.|Le projet est marqué pour suppression.|El proyecto está marcado para eliminar.
+project.pending_title|Wird endgültig gelöscht|Will be deleted permanently|Sera supprimé définitivement|Se eliminará definitivamente
+project.pending_text|Dieses Projekt ist zum Löschen markiert. Endgültig gelöscht werden kann es ab {date}.|This project is marked for deletion. It can be deleted permanently from {date}.|Ce projet est marqué pour suppression. Il pourra être supprimé définitivement à partir du {date}.|Este proyecto está marcado para eliminar. Se podrá eliminar definitivamente a partir del {date}.
+project.pending_open|Zu den Einstellungen|Go to settings|Aller aux paramètres|Ir a los ajustes
+project.countdown|Noch {days} Tage und {hours} Stunden bis zum Ende der Karenzzeit|{days} days and {hours} hours left until the grace period ends|Encore {days} jours et {hours} heures avant la fin du délai de grâce|Quedan {days} días y {hours} horas hasta el fin del plazo de gracia
+project.countdown_over|Die Karenzzeit ist abgelaufen. Das Projekt kann jetzt endgültig gelöscht werden.|The grace period is over. The project can now be deleted permanently.|Le délai de grâce est écoulé. Le projet peut maintenant être supprimé définitivement.|El plazo de gracia ha terminado. Ahora se puede eliminar el proyecto definitivamente.
+project.undelete|Wiederherstellen|Restore|Restaurer|Restaurar
+project.undeleted|Das Projekt ist wiederhergestellt.|The project was restored.|Le projet a été restauré.|El proyecto se ha restaurado.
+project.purge|Endgültig löschen|Delete permanently|Supprimer définitivement|Eliminar definitivamente
+project.purge_title|Projekt {name} endgültig löschen|Delete project {name} permanently|Supprimer définitivement le projet {name}|Eliminar el proyecto {name} definitivamente
+project.purge_hint|Endgültiges Löschen lässt sich nicht rückgängig machen und braucht eine zweite Unterschrift mit Ihrem Passkey.|Permanent deletion cannot be undone and needs a second signature with your passkey.|La suppression définitive est irréversible et nécessite une seconde signature avec votre clé d'accès.|La eliminación definitiva no se puede deshacer y requiere una segunda firma con su passkey.
+project.purged|Das Projekt wurde endgültig gelöscht.|The project was deleted permanently.|Le projet a été supprimé définitivement.|El proyecto se ha eliminado definitivamente.
+project.quarantined|Dieses Projekt ist in Quarantäne: das Netz ist getrennt, Beweise werden gesichert.|This project is quarantined: the network is cut and evidence is preserved.|Ce projet est en quarantaine : le réseau est coupé et les preuves sont conservées.|Este proyecto está en cuarentena: la red está cortada y se conservan pruebas.
+project.quarantined.simple|Dieses Projekt ist zur Sicherheit vorübergehend gesperrt. Wir kümmern uns darum.|This project is temporarily locked for safety. We are taking care of it.|Ce projet est temporairement verrouillé par sécurité. Nous nous en occupons.|Este proyecto está bloqueado temporalmente por seguridad. Nos estamos ocupando.
+project.quarantine_open|Quarantäne ansehen|View quarantine|Voir la quarantaine|Ver cuarentena
+environment.title|Umgebung|Environment|Environnement|Entorno
+environment.kind.production|Produktion|Production|Production|Producción
+environment.kind.staging|Staging|Staging|Staging|Staging
+environment.kind.preview|Vorschau|Preview|Aperçu|Vista previa
+environment.kind_text.production|Die Umgebung, die Ihre Besucher sehen.|The environment your visitors see.|L'environnement que voient vos visiteurs.|El entorno que ven sus visitantes.
+environment.kind_text.production.simple|Das ist Ihre echte, öffentliche Seite.|This is your real, public site.|C'est votre vrai site public.|Este es su sitio real y público.
+environment.kind_text.staging|Ein Klon der Produktion zum Testen von Änderungen.|A clone of production for testing changes.|Un clone de la production pour tester les changements.|Un clon de producción para probar cambios.
+environment.kind_text.staging.simple|Eine Probekopie Ihrer Seite. Hier können Sie in Ruhe ausprobieren.|A trial copy of your site. Here you can try things out safely.|Une copie d'essai de votre site. Vous pouvez y essayer sans risque.|Una copia de prueba de su sitio. Aquí puede probar con tranquilidad.
+environment.kind_text.preview|Eine kurzlebige Umgebung für einen Git-Branch.|A short-lived environment for a Git branch.|Un environnement éphémère pour une branche Git.|Un entorno efímero para una rama de Git.
+environment.kind_text.preview.simple|Eine zeitlich begrenzte Vorschau einer Änderung.|A time-limited preview of a change.|Un aperçu limité dans le temps d'une modification.|Una vista previa limitada en el tiempo de un cambio.
+environment.status.provisioning|Wird eingerichtet|Being set up|En cours de création|En preparación
+environment.status.active|Aktiv|Active|Actif|Activo
+environment.status.stopped|Gestoppt|Stopped|Arrêté|Detenido
+environment.status.suspended|Gesperrt|Suspended|Suspendu|Suspendido
+environment.status.quarantined|In Quarantäne|Quarantined|En quarantaine|En cuarentena
+environment.status.pending_deletion|Zum Löschen markiert|Marked for deletion|Marqué pour suppression|Marcado para eliminar
+environment.status.error|Fehler|Error|Erreur|Error
+environment.status.deleting|Wird gelöscht|Being deleted|Suppression en cours|Eliminando
+environment.tab.overview|Übersicht|Overview|Aperçu|Resumen
+environment.tab.services|Services|Services|Services|Servicios
+environment.tab.domains|Domains|Domains|Domaines|Dominios
+environment.tab.backups|Sicherungen|Backups|Sauvegardes|Copias de seguridad
+environment.tab.egress|Ausgangsregeln|Outgoing rules|Règles sortantes|Reglas de salida
+environment.intro|Jede Umgebung ist eine eigene Zelle ohne Verbindung zu den anderen. Staging ist ein Klon der Produktion, eine Vorschau gehört zu einem Branch.|Each environment is its own cell without a connection to the others. Staging is a clone of production, a preview belongs to a branch.|Chaque environnement est une cellule distincte sans lien avec les autres. Le staging est un clone de la production, un aperçu appartient à une branche.|Cada entorno es una celda propia sin conexión con las demás. Staging es un clon de producción y una vista previa pertenece a una rama.
+environment.intro.simple|Ihre echte Seite heißt Produktion. Daneben können Sie eine Probekopie anlegen, um Änderungen gefahrlos zu testen.|Your real site is called production. Next to it you can create a trial copy to test changes safely.|Votre vrai site s'appelle production. À côté, vous pouvez créer une copie d'essai pour tester sans risque.|Su sitio real se llama producción. Junto a él puede crear una copia de prueba para probar cambios sin riesgo.
+environment.intro_next|Gefällt Ihnen das Ergebnis, übernehmen Sie es mit einem Klick auf die Produktion.|If you like the result, apply it to production with one click.|Si le résultat vous convient, appliquez-le à la production en un clic.|Si le gusta el resultado, aplíquelo a producción con un clic.
+environment.empty|Noch keine Umgebungen|No environments yet|Aucun environnement pour le moment|Todavía no hay entornos
+environment.empty_hint|Sobald das Projekt eingerichtet ist, erscheint hier die Produktion.|As soon as the project is set up, production appears here.|Dès que le projet est créé, la production apparaît ici.|En cuanto el proyecto esté listo, aparecerá aquí la producción.
+environment.create|Umgebung anlegen|Create environment|Créer un environnement|Crear entorno
+environment.create_staging|Staging anlegen|Create staging|Créer un staging|Crear staging
+environment.create_title|Neue Umgebung|New environment|Nouvel environnement|Nuevo entorno
+environment.create_what|Wir kopieren den Stand der Produktion in eine neue, abgeschottete Umgebung. Geheimnisse wie Passwörter werden dabei nie mitkopiert.|We copy the state of production into a new, isolated environment. Secrets such as passwords are never copied.|Nous copions l'état de la production dans un nouvel environnement isolé. Les secrets comme les mots de passe ne sont jamais copiés.|Copiamos el estado de producción a un entorno nuevo y aislado. Los secretos, como las contraseñas, nunca se copian.
+environment.create_next|Sie tragen die Geheimnisse in der neuen Umgebung neu ein. Danach können Sie gefahrlos testen.|You enter the secrets again in the new environment. Afterwards you can test safely.|Vous saisissez à nouveau les secrets dans le nouvel environnement. Ensuite, vous pouvez tester sans risque.|Introduzca de nuevo los secretos en el entorno nuevo. Después podrá probar sin riesgo.
+environment.flow.label|Ablauf beim Anlegen einer Umgebung|Steps when creating an environment|Étapes de création d'un environnement|Pasos al crear un entorno
+environment.flow.clone|Stand kopieren|Copy the state|Copier l'état|Copiar el estado
+environment.flow.secrets|Geheimnisse leer lassen|Leave secrets empty|Laisser les secrets vides|Dejar los secretos vacíos
+environment.flow.check|Zustand prüfen|Check health|Contrôler l'état|Comprobar el estado
+environment.flow.ready|Bereit zum Testen|Ready to test|Prêt à tester|Listo para probar
+environment.kind_label|Art der Umgebung|Kind of environment|Type d'environnement|Tipo de entorno
+environment.kind_hint|Staging ist eine dauerhafte Probekopie, eine Vorschau gehört zu einem Branch und läuft ab.|Staging is a lasting trial copy, a preview belongs to a branch and expires.|Le staging est une copie d'essai durable, un aperçu appartient à une branche et expire.|Staging es una copia de prueba duradera; una vista previa pertenece a una rama y caduca.
+environment.kind_help|Pro Projekt gibt es höchstens so viele Umgebungen, wie das Abonnement erlaubt. Staging eignet sich für größere Änderungen, eine Vorschau für einzelne Branches in der Entwicklung.|A project has at most as many environments as the subscription allows. Staging suits larger changes, a preview suits single branches under development.|Un projet a au plus autant d'environnements que l'abonnement le permet. Le staging convient aux changements importants, l'aperçu aux branches en développement.|Un proyecto tiene como máximo tantos entornos como permita la suscripción. Staging sirve para cambios grandes y la vista previa para ramas en desarrollo.
+environment.kind_example|Staging|Staging|Staging|Staging
+environment.name|Name der Umgebung|Environment name|Nom de l'environnement|Nombre del entorno
+environment.name_hint|Zur Unterscheidung in Listen.|To tell environments apart in lists.|Pour distinguer les environnements dans les listes.|Para distinguir entornos en las listas.
+environment.name_help|Der Name ist nur eine Beschriftung und lässt sich später ändern.|The name is only a label and can be changed later.|Le nom n'est qu'une étiquette modifiable plus tard.|El nombre es solo una etiqueta y se puede cambiar después.
+environment.name_example|Staging Herbst|Autumn staging|Staging automne|Staging otoño
+environment.branch|Git-Branch|Git branch|Branche Git|Rama de Git
+environment.branch_hint|Der Branch, den diese Vorschau zeigt.|The branch this preview shows.|La branche que montre cet aperçu.|La rama que muestra esta vista previa.
+environment.branch_help|Bei jedem neuen Stand dieses Branches wird die Vorschau aktualisiert. Läuft sie ab, wird sie automatisch entfernt.|The preview is updated with every new state of this branch. When it expires it is removed automatically.|L'aperçu est mis à jour à chaque nouvel état de cette branche. À son expiration, il est supprimé automatiquement.|La vista previa se actualiza con cada nuevo estado de esta rama. Al caducar se elimina automáticamente.
+environment.branch_example|feature/neues-menue|feature/new-menu|feature/nouveau-menu|feature/nuevo-menu
+environment.review_plan|Plan ansehen|Review plan|Voir le plan|Ver plan
+environment.created|Die Umgebung wird angelegt.|The environment is being created.|L'environnement est en cours de création.|El entorno se está creando.
+environment.promote|Auf Produktion übernehmen|Promote to production|Transférer en production|Pasar a producción
+environment.promote_title|{name} auf Produktion übernehmen|Promote {name} to production|Transférer {name} en production|Pasar {name} a producción
+environment.promote_what|Der geprüfte Stand dieser Umgebung wird auf die Produktion übernommen. Vorher sichern wir die Produktion automatisch.|The tested state of this environment is applied to production. Beforehand we automatically back up production.|L'état testé de cet environnement est appliqué à la production. Au préalable, nous sauvegardons automatiquement la production.|El estado probado de este entorno se aplica a producción. Antes hacemos una copia automática de producción.
+environment.promote_next|Die neue Version gilt erst nach bestandener Zustandsprüfung. Besteht sie nicht, wird zurückgesetzt.|The new version only counts after passing the health check. If it fails, it is rolled back.|La nouvelle version n'est valide qu'après le contrôle d'état. En cas d'échec, retour en arrière.|La nueva versión solo vale tras superar la comprobación de estado. Si falla, se revierte.
+environment.promote_flow.label|Ablauf beim Übernehmen|Steps when promoting|Étapes du transfert|Pasos al pasar a producción
+environment.promote_flow.backup|Produktion sichern|Back up production|Sauvegarder la production|Copia de producción
+environment.promote_flow.deploy|Stand ausrollen|Roll out the state|Déployer l'état|Desplegar el estado
+environment.promote_flow.check|Zustand prüfen|Check health|Contrôler l'état|Comprobar el estado
+environment.promote_flow.switch|Verkehr umschalten|Switch traffic|Basculer le trafic|Cambiar el tráfico
+environment.promoted|Der Stand wird auf die Produktion übernommen.|The state is being applied to production.|L'état est en cours d'application à la production.|El estado se está aplicando a producción.
+environment.compose_check|Compose prüfen|Check Compose|Vérifier Compose|Comprobar Compose
+environment.compose_title|Compose-Datei prüfen|Check Compose file|Vérifier le fichier Compose|Comprobar archivo Compose
+environment.compose_what|Wir prüfen Ihre Compose-Datei gegen die festen Sicherheitsregeln. Es wird nichts gestartet.|We check your Compose file against the fixed security rules. Nothing is started.|Nous vérifions votre fichier Compose selon les règles de sécurité fixes. Rien n'est démarré.|Comprobamos su archivo Compose con las reglas de seguridad fijas. No se inicia nada.
+environment.compose_next|Sie sehen, welche Stellen gegen Regeln verstoßen, und können sie vor dem Deployment korrigieren.|You see which places violate rules and can fix them before deployment.|Vous voyez quels endroits enfreignent les règles et pouvez les corriger avant le déploiement.|Verá qué partes incumplen reglas y podrá corregirlas antes del despliegue.
+environment.compose_label|Compose-Datei|Compose file|Fichier Compose|Archivo Compose
+environment.compose_hint|Fügen Sie den Inhalt Ihrer docker-compose.yml ein.|Paste the content of your docker-compose.yml.|Collez le contenu de votre docker-compose.yml.|Pegue el contenido de su docker-compose.yml.
+environment.compose_help|Die Prüfung findet zum Beispiel privilegierte Container, Zugriff auf den Docker-Socket oder Host-Netzwerk. Diese Dinge sind aus Sicherheitsgründen nie erlaubt.|The check finds, for example, privileged containers, access to the Docker socket or host networking. These are never allowed for security reasons.|Le contrôle détecte par exemple les conteneurs privilégiés, l'accès au socket Docker ou le réseau hôte. Ces éléments sont toujours interdits pour des raisons de sécurité.|La comprobación detecta, por ejemplo, contenedores privilegiados, acceso al socket de Docker o red del host. Todo eso está siempre prohibido por seguridad.
+environment.compose_example|services: web: image: nginx|services: web: image: nginx|services: web: image: nginx|services: web: image: nginx
+environment.compose_run|Prüfen|Check|Vérifier|Comprobar
+environment.compose_ok|Die Datei verstößt gegen keine Regel.|The file violates no rule.|Le fichier n'enfreint aucune règle.|El archivo no incumple ninguna regla.
+environment.compose_violations|{count} Verstöße gefunden|{count} violations found|{count} infractions trouvées|Se encontraron {count} incumplimientos
+environment.compose_service|Dienst {service}|Service {service}|Service {service}|Servicio {service}
+environment.delete_title|Umgebung {name} löschen|Delete environment {name}|Supprimer l'environnement {name}|Eliminar el entorno {name}
+environment.deleted|Die Umgebung ist zum Löschen markiert.|The environment is marked for deletion.|L'environnement est marqué pour suppression.|El entorno está marcado para eliminar.
+environment.undelete|Wiederherstellen|Restore|Restaurer|Restaurar
+environment.undeleted|Die Umgebung ist wiederhergestellt.|The environment was restored.|L'environnement a été restauré.|El entorno se ha restaurado.
+environment.purge|Endgültig löschen|Delete permanently|Supprimer définitivement|Eliminar definitivamente
+environment.purge_title|Umgebung {name} endgültig löschen|Delete environment {name} permanently|Supprimer définitivement l'environnement {name}|Eliminar el entorno {name} definitivamente
+environment.purged|Die Umgebung wurde endgültig gelöscht.|The environment was deleted permanently.|L'environnement a été supprimé définitivement.|El entorno se ha eliminado definitivamente.
+environment.on_branch|Branch {branch}|Branch {branch}|Branche {branch}|Rama {branch}
+environment.expires|Läuft ab am {date}|Expires on {date}|Expire le {date}|Caduca el {date}
+environment.expires_label|Läuft ab|Expires|Expire|Caduca
+environment.purge_after|Endgültiges Löschen ab {date}|Permanent deletion from {date}|Suppression définitive à partir du {date}|Eliminación definitiva desde {date}
+environment.purge_label|Endgültiges Löschen ab|Permanent deletion from|Suppression définitive à partir du|Eliminación definitiva desde
+environment.project|Projekt|Project|Projet|Proyecto
+environment.back_to_project|Zum Projekt|Back to the project|Vers le projet|Al proyecto
+environment.branch_label|Branch|Branch|Branche|Rama
+environment.cell|Zelle|Cell|Cellule|Celda
+environment.limits|Ressourcen|Resources|Ressources|Recursos
+environment.details|Details|Details|Détails|Detalles
+egress.what|Ausgangsregeln bestimmen, welche Adressen Ihr Projekt von innen erreichen darf. Port 25 (E-Mail-Versand direkt) ist immer gesperrt.|Outgoing rules decide which addresses your project may reach from the inside. Port 25 (direct mail sending) is always blocked.|Les règles sortantes déterminent quelles adresses votre projet peut joindre depuis l'intérieur. Le port 25 (envoi direct de courriel) est toujours bloqué.|Las reglas de salida determinan a qué direcciones puede llegar su proyecto desde dentro. El puerto 25 (envío directo de correo) siempre está bloqueado.
+egress.next|Eine niedrigere Ebene darf die Regeln der höheren nur verschärfen, nie lockern.|A lower level may only tighten the rules of the higher level, never loosen them.|Un niveau inférieur ne peut que renforcer les règles du niveau supérieur, jamais les assouplir.|Un nivel inferior solo puede endurecer las reglas del superior, nunca relajarlas.
+egress.effective|Das gilt jetzt|Currently in effect|En vigueur actuellement|Vigente ahora
+egress.mode.default|Standard: übliche Ziele erlaubt, gefährliche gesperrt|Default: usual destinations allowed, dangerous ones blocked|Standard : destinations usuelles autorisées, dangereuses bloquées|Estándar: destinos habituales permitidos, peligrosos bloqueados
+egress.mode.strict|Streng: nur die Liste unten ist erlaubt|Strict: only the list below is allowed|Strict : seule la liste ci-dessous est autorisée|Estricto: solo se permite la lista de abajo
+egress.ceiling.server|Bestimmt durch die Regel des Servers|Determined by the server rule|Déterminé par la règle du serveur|Determinado por la regla del servidor
+egress.ceiling.subscription|Bestimmt durch die Regel des Abonnements|Determined by the subscription rule|Déterminé par la règle de l'abonnement|Determinado por la regla de la suscripción
+egress.ceiling.project|Bestimmt durch die Regel des Projekts|Determined by the project rule|Déterminé par la règle du projet|Determinado por la regla del proyecto
+egress.none_allowed|Keine zusätzlichen Ziele erlaubt.|No additional destinations allowed.|Aucune destination supplémentaire autorisée.|No se permiten destinos adicionales.
+egress.port25|Port 25 ist immer gesperrt. Für E-Mails nutzen Sie einen Mail-Dienst über Port 587 oder 465.|Port 25 is always blocked. For email use a mail service on port 587 or 465.|Le port 25 est toujours bloqué. Pour les courriels, utilisez un service de messagerie sur le port 587 ou 465.|El puerto 25 siempre está bloqueado. Para el correo use un servicio de correo por el puerto 587 o 465.
+egress.own_project|Regel dieses Projekts|Rule of this project|Règle de ce projet|Regla de este proyecto
+egress.own_environment|Regel dieser Umgebung|Rule of this environment|Règle de cet environnement|Regla de este entorno
+egress.inherit|Regel des Projekts übernehmen|Use the project rule|Reprendre la règle du projet|Usar la regla del proyecto
+egress.inherit_hint|Ist das aktiv, hat die Umgebung keine eigene Regel.|When active, the environment has no rule of its own.|Si actif, l'environnement n'a pas de règle propre.|Si está activo, el entorno no tiene regla propia.
+egress.inherit_help|Praktisch, wenn Staging und Produktion gleich behandelt werden sollen. Schalten Sie es aus, um für diese Umgebung strengere Regeln festzulegen.|Handy if staging and production should be treated the same. Switch it off to set stricter rules for this environment.|Pratique si staging et production doivent être traités pareillement. Désactivez-le pour définir des règles plus strictes pour cet environnement.|Práctico si staging y producción deben tratarse igual. Desactívelo para fijar reglas más estrictas en este entorno.
+egress.inherit_example|Eingeschaltet|Switched on|Activé|Activado
+egress.mode_label|Modus|Mode|Mode|Modo
+egress.mode_hint|Standard oder streng.|Default or strict.|Standard ou strict.|Estándar o estricto.
+egress.mode_help|Im strengen Modus darf Ihr Projekt nur die Ziele aus der Liste erreichen. Das schützt davor, dass ein Angreifer Daten an beliebige Adressen schickt.|In strict mode your project may only reach the destinations on the list. This protects against an attacker sending data to arbitrary addresses.|En mode strict, votre projet ne peut joindre que les destinations de la liste. Cela empêche un attaquant d'envoyer des données à des adresses quelconques.|En modo estricto su proyecto solo puede llegar a los destinos de la lista. Esto evita que un atacante envíe datos a direcciones arbitrarias.
+egress.mode_example|Streng|Strict|Strict|Estricto
+egress.allow|Erlaubte Ziele|Allowed destinations|Destinations autorisées|Destinos permitidos
+egress.allow_hint|Ein Ziel pro Zeile im Format Adresse:Port.|One destination per line in the format address:port.|Une destination par ligne au format adresse:port.|Un destino por línea con el formato dirección:puerto.
+egress.allow_help|Erlaubt sind Namen, Namen mit Stern am Anfang oder IP-Bereiche. Immer mit Port. Bereiche, die Port 25 enthalten, sind ungültig.|Names, names with a leading star or IP ranges are allowed, always with a port. Ranges that contain port 25 are invalid.|Les noms, les noms avec une étoile au début ou les plages IP sont autorisés, toujours avec un port. Les plages contenant le port 25 sont invalides.|Se admiten nombres, nombres con asterisco inicial o rangos de IP, siempre con puerto. Los rangos que incluyen el puerto 25 no son válidos.
+egress.allow_example|api.example.com:443|api.example.com:443|api.example.com:443|api.example.com:443
+egress.port25_forbidden|Port 25 ist nicht erlaubt.|Port 25 is not allowed.|Le port 25 n'est pas autorisé.|El puerto 25 no está permitido.
+egress.invalid|Die Ausgangsregel ist ungültig.|The outgoing rule is invalid.|La règle sortante est invalide.|La regla de salida no es válida.
+egress.loosening_forbidden|Eine niedrigere Ebene darf die Regel der höheren nicht lockern.|A lower level may not loosen the rule of the higher level.|Un niveau inférieur ne peut pas assouplir la règle du niveau supérieur.|Un nivel inferior no puede relajar la regla del superior.
+egress.invalid_entry|Ungültiger Eintrag: {entry}|Invalid entry: {entry}|Entrée invalide : {entry}|Entrada no válida: {entry}
+egress.saved|Die Ausgangsregel ist gespeichert.|The outgoing rule was saved.|La règle sortante a été enregistrée.|La regla de salida se ha guardado.
+store.title|Store|Store|Store|Store
+store.subtitle|App-Vorlagen für den Einmalklick und signierte Erweiterungen, jeweils mit Herkunft und Vertrauensstufe.|App templates for one-click setup and signed extensions, each with origin and trust level.|Modèles d'applications en un clic et extensions signées, chacun avec son origine et son niveau de confiance.|Plantillas de aplicaciones de un clic y extensiones firmadas, cada una con su origen y nivel de confianza.
+store.subtitle.simple|Hier finden Sie fertige Anwendungen und Zusätze für Ihr Projekt.|Here you find ready-made applications and add-ons for your project.|Vous trouvez ici des applications prêtes à l'emploi et des compléments pour votre projet.|Aquí encuentra aplicaciones listas y complementos para su proyecto.
+store.intro|Vorlagen legen einen Service an, Erweiterungen fügen einem Projekt Funktionen hinzu. Jede Erweiterung nennt vorab ihre Rechte.|Templates create a service, extensions add features to a project. Every extension names its permissions up front.|Les modèles créent un service, les extensions ajoutent des fonctions à un projet. Chaque extension indique ses droits au préalable.|Las plantillas crean un servicio y las extensiones añaden funciones a un proyecto. Cada extensión indica sus permisos de antemano.
+store.intro.simple|Wählen Sie etwas aus. Bevor es installiert wird, sagen wir Ihnen genau, was es darf.|Pick something. Before it is installed we tell you exactly what it may do.|Choisissez quelque chose. Avant l'installation, nous vous disons exactement ce qu'il peut faire.|Elija algo. Antes de instalarlo le decimos exactamente qué puede hacer.
+store.intro_next|Installiert wird erst nach Ihrer ausdrücklichen Bestätigung.|Nothing is installed before your explicit confirmation.|Rien n'est installé avant votre confirmation explicite.|No se instala nada sin su confirmación expresa.
+store.empty|Nichts gefunden|Nothing found|Rien trouvé|No se encontró nada
+store.empty_hint|Ändern Sie Suche oder Filter.|Change the search or filters.|Modifiez la recherche ou les filtres.|Cambie la búsqueda o los filtros.
+store.kind_label|Art|Kind|Type|Tipo
+store.kind.template|App-Vorlage|App template|Modèle d'application|Plantilla de aplicación
+store.kind.extension|Erweiterung|Extension|Extension|Extensión
+store.category_label|Kategorie|Category|Catégorie|Categoría
+store.category.cms|Inhalte|Content|Contenu|Contenido
+store.category.files|Dateien|Files|Fichiers|Archivos
+store.category.automation|Automatisierung|Automation|Automatisation|Automatización
+store.category.monitoring|Überwachung|Monitoring|Surveillance|Supervisión
+store.category.analytics|Auswertung|Analytics|Analyse|Análisis
+store.category.security|Sicherheit|Security|Sécurité|Seguridad
+store.category.development|Entwicklung|Development|Développement|Desarrollo
+store.category.integration|Anbindung|Integration|Intégration|Integración
+store.category.other|Sonstiges|Other|Autre|Otros
+store.trust_label|Vertrauen|Trust|Confiance|Confianza
+store.trust.official|Offiziell|Official|Officiel|Oficial
+store.trust.verified|Geprüft|Verified|Vérifié|Verificado
+store.trust.community|Community|Community|Communauté|Comunidad
+store.class_label|Klasse|Class|Classe|Clase
+store.class.declarative|Deklarativ|Declarative|Déclarative|Declarativa
+store.class.connector|Connector|Connector|Connecteur|Conector
+store.class.system|System|System|Système|Sistema
+store.version|Version|Version|Version|Versión
+store.publisher|Herausgeber|Publisher|Éditeur|Editor
+store.license|Lizenz|License|Licence|Licencia
+store.support_label|Betreuung|Support|Assistance|Soporte
+store.support.maintained|Gepflegt|Maintained|Maintenu|Mantenido
+store.support.community|Durch die Community|By the community|Par la communauté|Por la comunidad
+store.support.deprecated|Wird eingestellt|Being discontinued|En fin de vie|Se dejará de mantener
+store.channel|Kanal|Channel|Canal|Canal
+store.digest|Prüfsumme|Digest|Empreinte|Huella
+store.source|Quelle|Source|Source|Origen
+store.details|Herkunft und Prüfung|Origin and verification|Origine et vérification|Origen y verificación
+store.needs|Benötigt|Requires|Nécessite|Necesita
+store.use_template|Als Service anlegen|Create as service|Créer comme service|Crear como servicio
+store.community_warning|Diese Erweiterung stammt aus der Community und wurde nicht von uns geprüft. Lesen Sie die Rechte sorgfältig.|This extension comes from the community and was not reviewed by us. Read the permissions carefully.|Cette extension provient de la communauté et n'a pas été vérifiée par nous. Lisez attentivement les droits.|Esta extensión procede de la comunidad y no la hemos revisado. Lea con atención los permisos.
+store.community_warning.simple|Dieser Zusatz stammt nicht von uns und wurde nicht geprüft. Installieren Sie ihn nur, wenn Sie dem Anbieter vertrauen.|This add-on is not from us and has not been reviewed. Only install it if you trust the provider.|Ce complément ne vient pas de nous et n'a pas été vérifié. Ne l'installez que si vous faites confiance à l'éditeur.|Este complemento no es nuestro y no se ha revisado. Instálelo solo si confía en el proveedor.
+store.install|Installieren|Install|Installer|Instalar
+store.install_what|Die Erweiterung wird in einem Projekt Ihrer Wahl eingerichtet und bekommt genau die oben genannten Rechte.|The extension is set up in a project of your choice and receives exactly the permissions listed above.|L'extension est installée dans un projet de votre choix et reçoit exactement les droits listés ci-dessus.|La extensión se instala en un proyecto de su elección y recibe exactamente los permisos indicados arriba.
+store.install_next|Sie sehen zuerst den Plan und bestätigen dann. Entfernen können Sie sie jederzeit.|You see the plan first and then confirm. You can remove it at any time.|Vous voyez d'abord le plan puis confirmez. Vous pouvez la retirer à tout moment.|Primero ve el plan y luego confirma. Puede quitarla en cualquier momento.
+store.install_project|Projekt|Project|Projet|Proyecto
+store.install_project_hint|In welchem Projekt die Erweiterung laufen soll.|Which project the extension should run in.|Dans quel projet l'extension doit s'exécuter.|En qué proyecto debe ejecutarse la extensión.
+store.install_project_help|Erweiterungen gelten pro Projekt. Sie sehen nur die Daten dieses Projekts, nie die anderer Projekte.|Extensions apply per project. They only see the data of this project, never that of other projects.|Les extensions s'appliquent par projet. Elles ne voient que les données de ce projet, jamais celles des autres.|Las extensiones se aplican por proyecto. Solo ven los datos de este proyecto, nunca los de otros.
+store.install_project_example|Webshop Müller|Müller web shop|Boutique en ligne Müller|Tienda web Müller
+store.accept_permissions|Ich habe die {count} Rechte und Netzziele gelesen und erlaube sie.|I have read the {count} permissions and network targets and allow them.|J'ai lu les {count} droits et destinations réseau et je les autorise.|He leído los {count} permisos y destinos de red y los permito.
+store.install_title|{name} installieren|Install {name}|Installer {name}|Instalar {name}
+store.installed|{name} wird installiert.|{name} is being installed.|{name} est en cours d'installation.|Se está instalando {name}.
+extension.status.installing|Wird installiert|Being installed|Installation en cours|Instalando
+extension.status.active|Aktiv|Active|Active|Activa
+extension.status.disabled|Ausgeschaltet|Switched off|Désactivée|Desactivada
+extension.status.removed|Entfernt|Removed|Retirée|Quitada
+extension.status.failed|Fehlgeschlagen|Failed|Échec|Fallida
+extension.status.revoked|Widerrufen|Revoked|Révoquée|Revocada
+extension.permissions|Rechte|Permissions|Droits|Permisos
+extension.permissions_intro|Die Erweiterung darf nur diese Fähigkeiten nutzen und diese Netzziele erreichen.|The extension may only use these capabilities and reach these network destinations.|L'extension ne peut utiliser que ces capacités et joindre ces destinations réseau.|La extensión solo puede usar estas capacidades y llegar a estos destinos de red.
+extension.permissions_intro.simple|Das darf dieser Zusatz tun. Mehr nicht.|This is what this add-on may do. Nothing more.|Voici ce que ce complément peut faire. Rien de plus.|Esto es lo que puede hacer este complemento. Nada más.
+extension.no_permissions|Keine besonderen Rechte nötig.|No special permissions needed.|Aucun droit particulier nécessaire.|No se necesitan permisos especiales.
+extension.egress_to|Darf Daten senden an|May send data to|Peut envoyer des données à|Puede enviar datos a
+extension.permission.service.read|Services und deren Zustand ansehen|View services and their health|Voir les services et leur état|Ver servicios y su estado
+extension.permission.service.logs|Protokolle der Services lesen|Read service logs|Lire les journaux des services|Leer los registros de los servicios
+extension.permission.service.deploy|Neue Versionen ausrollen|Roll out new versions|Déployer de nouvelles versions|Desplegar versiones nuevas
+extension.permission.service.env.read|Umgebungsvariablen lesen|Read environment variables|Lire les variables d'environnement|Leer variables de entorno
+extension.permission.backup.read|Sicherungen ansehen|View backups|Voir les sauvegardes|Ver copias de seguridad
+extension.permission.domain.read|Domains ansehen|View domains|Voir les domaines|Ver dominios
+extension.permission.project.read|Das Projekt ansehen|View the project|Voir le projet|Ver el proyecto
+extension.permission.project.manage|Das Projekt verwalten|Manage the project|Gérer le projet|Gestionar el proyecto
+extension.permission.event.read|Ereignisse des Projekts lesen|Read events of the project|Lire les événements du projet|Leer eventos del proyecto
+extension.permission.notification.send|Benachrichtigungen senden|Send notifications|Envoyer des notifications|Enviar notificaciones
+extension.permission.automation.run|Automatisierungen starten|Start automations|Lancer des automatisations|Iniciar automatizaciones
+extension.intro|Erweiterungen fügen dem Projekt Funktionen hinzu. Updates, die mehr Rechte verlangen, laufen nie automatisch.|Extensions add features to the project. Updates that request more permissions never run automatically.|Les extensions ajoutent des fonctions au projet. Les mises à jour demandant plus de droits ne s'exécutent jamais automatiquement.|Las extensiones añaden funciones al proyecto. Las actualizaciones que piden más permisos nunca se ejecutan automáticamente.
+extension.intro.simple|Zusätze erweitern Ihr Projekt. Sie ändern sich nie ohne Ihre Zustimmung.|Add-ons extend your project. They never change without your consent.|Les compléments étendent votre projet. Ils ne changent jamais sans votre accord.|Los complementos amplían su proyecto. Nunca cambian sin su consentimiento.
+extension.intro_next|Ausschalten oder entfernen können Sie sie jederzeit.|You can switch them off or remove them at any time.|Vous pouvez les désactiver ou les retirer à tout moment.|Puede desactivarlas o quitarlas en cualquier momento.
+extension.browse|Im Store stöbern|Browse the store|Parcourir le store|Explorar el store
+extension.empty|Keine Erweiterungen installiert|No extensions installed|Aucune extension installée|No hay extensiones instaladas
+extension.empty_hint|Im Store finden Sie geprüfte Erweiterungen für dieses Projekt.|In the store you find vetted extensions for this project.|Dans le store, vous trouvez des extensions vérifiées pour ce projet.|En el store encuentra extensiones verificadas para este proyecto.
+extension.switch|Eingeschaltet|Switched on|Activée|Activada
+extension.switch_hint|Ausgeschaltet bleibt sie installiert, tut aber nichts.|Switched off it stays installed but does nothing.|Désactivée, elle reste installée mais ne fait rien.|Desactivada sigue instalada pero no hace nada.
+extension.enabled|Die Erweiterung ist eingeschaltet.|The extension is switched on.|L'extension est activée.|La extensión está activada.
+extension.disabled|Die Erweiterung ist ausgeschaltet.|The extension is switched off.|L'extension est désactivée.|La extensión está desactivada.
+extension.update|Aktualisieren|Update|Mettre à jour|Actualizar
+extension.update_available|Update {version}|Update {version}|Mise à jour {version}|Actualización {version}
+extension.update_title|{name} aktualisieren|Update {name}|Mettre à jour {name}|Actualizar {name}
+extension.update_what|Die Erweiterung wird von Version {from} auf {to} aktualisiert. Vorher prüfen wir, ob sie mehr Rechte verlangt.|The extension is updated from version {from} to {to}. Beforehand we check whether it asks for more permissions.|L'extension passe de la version {from} à {to}. Au préalable, nous vérifions si elle demande plus de droits.|La extensión se actualiza de la versión {from} a {to}. Antes comprobamos si pide más permisos.
+extension.update_next|Danach läuft sie in der neuen Version weiter. Bei Problemen können Sie sie ausschalten.|Afterwards it keeps running in the new version. If there are problems you can switch it off.|Ensuite, elle continue dans la nouvelle version. En cas de problème, vous pouvez la désactiver.|Después sigue funcionando en la versión nueva. Si hay problemas puede desactivarla.
+extension.update_new_permissions|Die neue Version verlangt zusätzliche Rechte:|The new version requests additional permissions:|La nouvelle version demande des droits supplémentaires :|La nueva versión pide permisos adicionales:
+extension.update_no_new_permissions|Die neue Version verlangt keine zusätzlichen Rechte.|The new version requests no additional permissions.|La nouvelle version ne demande aucun droit supplémentaire.|La nueva versión no pide permisos adicionales.
+extension.accept_changes|Ich habe die neuen Rechte gelesen und erlaube sie ausdrücklich.|I have read the new permissions and explicitly allow them.|J'ai lu les nouveaux droits et je les autorise expressément.|He leído los permisos nuevos y los permito expresamente.
+extension.updated|Die Erweiterung wird aktualisiert.|The extension is being updated.|L'extension est en cours de mise à jour.|La extensión se está actualizando.
+extension.remove|Entfernen|Remove|Retirer|Quitar
+extension.remove_title|{name} entfernen|Remove {name}|Retirer {name}|Quitar {name}
+extension.removed|Die Erweiterung ist abgeschaltet. Ihre Daten bleiben vorerst erhalten.|The extension is deactivated. Its data is kept for now.|L'extension est désactivée. Ses données sont conservées pour l'instant.|La extensión está desactivada. Sus datos se conservan por ahora.
+extension.retained_until|Daten bleiben bis {date} erhalten.|Data is kept until {date}.|Les données sont conservées jusqu'au {date}.|Los datos se conservan hasta {date}.
+extension.purge|Daten endgültig löschen|Delete data permanently|Supprimer les données définitivement|Eliminar datos definitivamente
+extension.purge_title|Daten von {name} endgültig löschen|Delete data of {name} permanently|Supprimer définitivement les données de {name}|Eliminar definitivamente los datos de {name}
+extension.purged|Die Daten der Erweiterung wurden gelöscht.|The extension data was deleted.|Les données de l'extension ont été supprimées.|Los datos de la extensión se han eliminado.
+extension.not_found|Die Erweiterung wurde nicht gefunden.|The extension was not found.|L'extension est introuvable.|No se encontró la extensión.
+extension.permissions_mismatch|Die bestätigten Rechte passen nicht zur Erweiterung.|The confirmed permissions do not match the extension.|Les droits confirmés ne correspondent pas à l'extension.|Los permisos confirmados no coinciden con la extensión.
+extension.permission_change_requires_consent|Die neue Version braucht Ihre ausdrückliche Zustimmung zu den geänderten Rechten.|The new version needs your explicit consent to the changed permissions.|La nouvelle version nécessite votre accord explicite pour les droits modifiés.|La versión nueva necesita su consentimiento expreso para los permisos modificados.
+extension.class_not_allowed|Diese Art von Erweiterung ist hier nicht erlaubt.|This kind of extension is not allowed here.|Ce type d'extension n'est pas autorisé ici.|Este tipo de extensión no está permitido aquí.
+extension.not_removed|Die Erweiterung muss zuerst entfernt werden.|The extension must be removed first.|L'extension doit d'abord être retirée.|La extensión debe quitarse primero.
+extension.revoked|Diese Erweiterung wurde widerrufen und kann nicht verwendet werden.|This extension was revoked and cannot be used.|Cette extension a été révoquée et ne peut pas être utilisée.|Esta extensión se ha revocado y no se puede usar.
+project.not_found|Das Projekt wurde nicht gefunden.|The project was not found.|Le projet est introuvable.|No se encontró el proyecto.
+project.exists|Dieser Kurzname ist im Abonnement schon vergeben.|This short name is already used in the subscription.|Ce nom court est déjà utilisé dans l'abonnement.|Este nombre corto ya se usa en la suscripción.
+project.not_ready|Das Projekt ist noch nicht bereit.|The project is not ready yet.|Le projet n'est pas encore prêt.|El proyecto todavía no está listo.
+project.same_node|Das Projekt liegt schon auf diesem Server.|The project is already on this server.|Le projet est déjà sur ce serveur.|El proyecto ya está en este servidor.
+project.not_pending_deletion|Das Projekt ist nicht zum Löschen markiert.|The project is not marked for deletion.|Le projet n'est pas marqué pour suppression.|El proyecto no está marcado para eliminar.
+project.grace_period_active|Die Karenzzeit läuft noch. Endgültig löschen geht erst danach.|The grace period is still running. Permanent deletion is only possible afterwards.|Le délai de grâce court encore. La suppression définitive n'est possible qu'ensuite.|El plazo de gracia sigue en curso. La eliminación definitiva solo es posible después.
+environment.not_found|Die Umgebung wurde nicht gefunden.|The environment was not found.|L'environnement est introuvable.|No se encontró el entorno.
+environment.not_ready|Die Umgebung ist noch nicht bereit.|The environment is not ready yet.|L'environnement n'est pas encore prêt.|El entorno todavía no está listo.
+environment.production_protected|Die Produktion lässt sich nicht löschen.|Production cannot be deleted.|La production ne peut pas être supprimée.|La producción no se puede eliminar.
+environment.not_promotable|Diese Umgebung kann nicht auf die Produktion übernommen werden.|This environment cannot be promoted to production.|Cet environnement ne peut pas être transféré en production.|Este entorno no se puede pasar a producción.
+environment.grace_period_active|Die Karenzzeit läuft noch. Endgültig löschen geht erst danach.|The grace period is still running. Permanent deletion is only possible afterwards.|Le délai de grâce court encore. La suppression définitive n'est possible qu'ensuite.|El plazo de gracia sigue en curso. La eliminación definitiva solo es posible después.
+limit.exceeds_ceiling|Das Limit überschreitet die Obergrenze der höheren Ebene.|The limit exceeds the ceiling of the higher level.|La limite dépasse le plafond du niveau supérieur.|El límite supera el techo del nivel superior.
