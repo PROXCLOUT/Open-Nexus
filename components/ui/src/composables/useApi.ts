@@ -1,0 +1,62 @@
+import { ref, shallowRef, watchEffect } from 'vue'
+import { api } from '@/api/client'
+import { i18n } from '@/i18n'
+import type { Problem } from '@/api/types'
+
+export { api }
+
+export class ApiError extends Error {
+  constructor(readonly problem: Problem) {
+    super(problem.title)
+  }
+}
+
+interface Result<T> { data?: T; error?: unknown; response: Response }
+
+/** Plan-and-confirm call: `false` returns the Plan, `true` starts the Job. */
+export type ConfirmRequest = (confirm: boolean) => Promise<Result<unknown>>
+
+/** Returns the response body or throws ApiError / network error. */
+export async function unwrap<T>(request: Promise<Result<T>>): Promise<T> {
+  const { data, error, response } = await request
+  if (error !== undefined || !response.ok) {
+    const p = error as Partial<Problem> | undefined
+    throw new ApiError({
+      type: 'about:blank',
+      status: response.status,
+      title: p?.title ?? response.statusText,
+      code: p?.code ?? 'error.unknown',
+      params: p?.params,
+    })
+  }
+  return data as T
+}
+
+/** Translated message: t(code, params), falling back to the server's title. */
+export function errorMessage(e: unknown): string {
+  const { t, te } = i18n.global
+  if (e instanceof ApiError) {
+    return te(e.problem.code) ? t(e.problem.code, e.problem.params ?? {}) : e.problem.title
+  }
+  return t('error.network')
+}
+
+/** Runs `fn` now and whenever reactive values read before its first await change. */
+export function useLoad<T>(fn: () => Promise<T>) {
+  const data = shallowRef<T>()
+  const error = ref('')
+  const loading = ref(true)
+
+  async function reload() {
+    try {
+      data.value = await fn()
+      error.value = ''
+    } catch (e) {
+      error.value = errorMessage(e)
+    } finally {
+      loading.value = false
+    }
+  }
+  watchEffect(reload)
+  return { data, error, loading, reload }
+}

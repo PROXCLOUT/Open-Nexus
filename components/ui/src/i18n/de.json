@@ -1,0 +1,436 @@
+{
+  "app": {
+    "name": "OpenNexus"
+  },
+  "common": {
+    "advanced": "Erweitert",
+    "skip_to_content": "Zum Inhalt springen",
+    "views": "Ansichten",
+    "navigation": "Hauptnavigation",
+    "language": "Sprache",
+    "loading": "Wird geladen …",
+    "retry": "Erneut versuchen",
+    "refresh": "Aktualisieren",
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "back": "Zurück",
+    "next": "Weiter",
+    "step": "Schritt {current} von {total}",
+    "name": "Name",
+    "address": "Adresse",
+    "id": "Kennung",
+    "status": "Status",
+    "created": "Angelegt",
+    "delete": "Löschen",
+    "done": "Erledigt.",
+    "choose": "Bitte wählen",
+    "none": "–",
+    "never": "Noch nie",
+    "ok": "In Ordnung",
+    "failed": "Fehlgeschlagen",
+    "not_found": "Diese Seite gibt es nicht.",
+    "not_found_hint": "Prüfen Sie die Adresse oder gehen Sie zurück zur Startseite.",
+    "home": "Zur Startseite"
+  },
+  "view": {
+    "studio": "Studio",
+    "workbench": "Workbench",
+    "operator": "Betrieb"
+  },
+  "lang": {
+    "de": "Deutsch",
+    "en": "English",
+    "fr": "Français",
+    "es": "Español"
+  },
+  "auth": {
+    "intro": "Bitte melden Sie sich an.",
+    "email": "E-Mail-Adresse",
+    "password": "Passwort",
+    "login": "Anmelden",
+    "logout": "Abmelden",
+    "invalid_credentials": "E-Mail-Adresse oder Passwort stimmt nicht.",
+    "unauthorized": "Bitte melden Sie sich an.",
+    "forbidden": "Dafür fehlt Ihnen die Berechtigung.",
+    "too_many_attempts": "Zu viele Anmeldeversuche. Bitte versuchen Sie es in einer Minute erneut."
+  },
+  "error": {
+    "network": "Die Verbindung zum Server ist gerade nicht möglich. Bitte versuchen Sie es gleich noch einmal.",
+    "unknown": "Etwas ist schiefgegangen."
+  },
+  "validation": {
+    "failed": "Die Eingabe ist nicht gültig."
+  },
+  "internal": {
+    "error": "Interner Fehler. Bitte versuchen Sie es später noch einmal."
+  },
+  "notifications": {
+    "title": "Benachrichtigungen",
+    "unread": "ungelesen",
+    "empty": "Keine Benachrichtigungen.",
+    "open": "Öffnen",
+    "mark_read": "Als gelesen markieren",
+    "severity": {
+      "info": "Info",
+      "warning": "Warnung",
+      "critical": "Kritisch"
+    }
+  },
+  "update": {
+    "available": "Version {version} ist im Kanal {channel} verfügbar.",
+    "security_available": "Sicherheitsupdate {version} ist verfügbar.",
+    "applied": "Update auf Version {version} wurde eingespielt.",
+    "failed": "Das Update auf Version {version} ist fehlgeschlagen (Code: {code}).",
+    "feed_invalid": "Der Update-Feed für den Kanal {channel} ist ungültig oder nicht signiert und wurde verworfen.",
+    "none_available": "Es ist kein Update verfügbar.",
+    "version_changed": "Die verfügbare Version hat sich geändert. Bitte prüfen Sie den Plan erneut."
+  },
+  "cell": {
+    "drift": "Die Zelle {name} weicht vom Soll-Zustand ab.",
+    "not_found": "Zelle nicht gefunden.",
+    "desired": {
+      "present": "vorhanden",
+      "absent": "abwesend"
+    },
+    "actual": {
+      "running": "läuft",
+      "stopped": "gestoppt",
+      "sleeping": "schläft"
+    }
+  },
+  "maintenance": {
+    "scheduled": "Wartung geplant: {start}."
+  },
+  "project": {
+    "not_found": "Projekt nicht gefunden.",
+    "status": {
+      "provisioning": "Wird eingerichtet",
+      "ready": "Bereit",
+      "error": "Fehler",
+      "deleting": "Wird gelöscht"
+    },
+    "not_ready": "Das Projekt wird noch eingerichtet."
+  },
+  "site": {
+    "not_found": "Website nicht gefunden.",
+    "status": {
+      "online": "Online",
+      "deploying": "Deployment läuft",
+      "stopped": "Gestoppt",
+      "error": "Fehler"
+    },
+    "exists": "Eine Website mit diesem Namen gibt es schon."
+  },
+  "deployment": {
+    "status": {
+      "queued": "Wartet",
+      "running": "Läuft",
+      "succeeded": "Erfolgreich",
+      "failed": "Fehlgeschlagen",
+      "rolled_back": "Zurückgerollt"
+    },
+    "not_found": "Deployment nicht gefunden.",
+    "in_progress": "Es läuft bereits ein Deployment.",
+    "no_snapshot": "Zu diesem Deployment gibt es keine Sicherung.",
+    "is_current": "Dieses Deployment ist bereits aktiv."
+  },
+  "domain": {
+    "certificate": {
+      "pending": "Zertifikat ausstehend",
+      "active": "Zertifikat aktiv",
+      "failed": "Zertifikat fehlgeschlagen"
+    },
+    "not_found": "Domain nicht gefunden.",
+    "exists": "Diese Domain ist bereits vergeben.",
+    "reserved": "Diese Domain ist reserviert und kann nicht hinzugefügt werden."
+  },
+  "snapshot": {
+    "not_found": "Snapshot nicht gefunden."
+  },
+  "job": {
+    "not_found": "Auftrag nicht gefunden.",
+    "status": {
+      "queued": "Wartet auf Start …",
+      "running": "Wird ausgeführt …",
+      "succeeded": "Fertig.",
+      "failed": "Das hat nicht geklappt."
+    }
+  },
+  "runtime": {
+    "static": "Statisch",
+    "php": "PHP",
+    "php-legacy": "PHP (alt)",
+    "compose": "Compose"
+  },
+  "isolation": {
+    "standard": "Standard",
+    "hardened": "Gehärtet",
+    "dedicated": "Dediziert"
+  },
+  "channel": {
+    "stable": "Stable",
+    "candidate": "Candidate",
+    "edge": "Edge"
+  },
+  "plan": {
+    "loading": "Der Plan wird erstellt …",
+    "intro": "Folgendes wird passieren:",
+    "confirm": "Bestätigen und ausführen",
+    "destructive_warning": "Das lässt sich nicht rückgängig machen.",
+    "snapshot_before": "Zuerst wird eine Sicherung des aktuellen Stands angelegt.",
+    "restore_project": "Der Stand von {at} wird wiederhergestellt.",
+    "delete_project": "Das Projekt {name} und alle seine Daten werden gelöscht.",
+    "delete_site": "Die Website {name} wird gelöscht.",
+    "delete_domain": "Die Domain {hostname} wird entfernt.",
+    "rollback_site": "Die Website wird auf den Stand vom {at} zurückgesetzt.",
+    "apply_update": "Das System wird auf Version {version} aktualisiert.",
+    "reboot_required": "Danach ist ein Neustart nötig."
+  },
+  "studio": {
+    "nav": {
+      "overview": "Übersicht",
+      "websites": "Websites",
+      "domains": "Domains",
+      "restore": "Wiederherstellen",
+      "help": "Hilfe"
+    },
+    "overview": {
+      "title": "Übersicht",
+      "all_good": "Alles in Ordnung. Sie müssen nichts tun.",
+      "needs_attention": "Hier ist etwas, das Ihre Aufmerksamkeit braucht.",
+      "empty": "Sie haben noch keine Website.",
+      "empty_hint": "Legen Sie in wenigen Schritten Ihre erste Website an.",
+      "backup_checked": "Sicherung geprüft am {date}.",
+      "backup_unchecked": "Letzte Sicherung vom {date}. Sie wurde noch nicht geprüft.",
+      "backup_none": "Es gibt noch keine Sicherung.",
+      "provisioning": "{name} wird gerade eingerichtet.",
+      "time_travel": "Zeitreise starten",
+      "no_domain": "Ihre Website hat noch keine eigene Adresse."
+    },
+    "site": {
+      "online": "Ihre Website {name} ist online.",
+      "deploying": "Ihre Website {name} wird gerade aktualisiert.",
+      "stopped": "Ihre Website {name} ist angehalten.",
+      "error": "Bei Ihrer Website {name} gibt es ein Problem.",
+      "open": "Website öffnen",
+      "get_help": "Hilfe holen",
+      "show": "Websites anzeigen"
+    },
+    "status": {
+      "online": "Online",
+      "deploying": "Wird aktualisiert",
+      "stopped": "Angehalten",
+      "error": "Problem"
+    },
+    "runtime": {
+      "static": "Einfache Website",
+      "php": "WordPress & PHP",
+      "php-legacy": "Ältere PHP-Seite",
+      "compose": "Eigene Anwendung"
+    },
+    "runtime_hint": {
+      "static": "Für Seiten ohne Technik dahinter, zum Beispiel eine Visitenkarte oder ein Prospekt.",
+      "php": "Für WordPress und andere moderne Websites mit Redaktionssystem.",
+      "php-legacy": "Für ältere Seiten, die auf neuer Technik nicht mehr laufen würden."
+    },
+    "websites": {
+      "create": "Website anlegen",
+      "empty": "Noch keine Website",
+      "empty_hint": "Sobald Sie eine Website anlegen, sehen Sie sie hier."
+    },
+    "wizard": {
+      "name_label": "Wie soll Ihre Website heißen?",
+      "name_hint": "Zum Beispiel der Name Ihrer Firma. Das sehen nur Sie.",
+      "type_label": "Was für eine Website möchten Sie?",
+      "finish": "Website anlegen",
+      "done_title": "Ihre Website {name} wird eingerichtet.",
+      "done_text": "Das dauert einen Moment. Sie finden sie gleich unter Websites.",
+      "to_websites": "Zu meinen Websites"
+    },
+    "domains": {
+      "connect": "Domain verbinden",
+      "empty": "Noch keine eigene Adresse",
+      "empty_hint": "Mit einer eigenen Adresse wie www.ihre-firma.de finden Besucher Ihre Website leichter.",
+      "pending": "{name} wird gerade abgesichert.",
+      "active": "{name} ist verbunden und gesichert.",
+      "failed": "{name} konnte nicht verbunden werden.",
+      "need_website": "Legen Sie zuerst eine Website an.",
+      "name_label": "Welche Adresse möchten Sie verbinden?",
+      "name_hint": "Zum Beispiel www.ihre-firma.de",
+      "site_label": "Welche Website soll darüber erreichbar sein?",
+      "finish": "Domain verbinden",
+      "done_title": "{name} wird verbunden.",
+      "done_text": "Wir prüfen die Verbindung selbst. Das kann einige Minuten dauern.",
+      "to_domains": "Zu meinen Domains"
+    },
+    "restore": {
+      "title": "Wiederherstellen",
+      "intro": "Gehen Sie zurück zu einem früheren Zeitpunkt. Vorher sichern wir den heutigen Stand, damit nichts verloren geht.",
+      "which_project": "Für welchen Bereich?",
+      "empty": "Es gibt noch keinen früheren Zeitpunkt.",
+      "empty_hint": "Sobald die erste Sicherung angelegt ist, können Sie hierher zurückkehren.",
+      "pick": "Zu welchem Zeitpunkt möchten Sie zurück?",
+      "show_plan": "Weiter zur Vorschau",
+      "confirm_title": "Zurück in die Vergangenheit",
+      "done": "Ihre Website wurde auf den gewählten Zeitpunkt zurückgesetzt.",
+      "kind": {
+        "manual": "Von Ihnen angelegt",
+        "scheduled": "Automatische Sicherung",
+        "pre-deploy": "Vor einer Änderung",
+        "pre-restore": "Vor einer Wiederherstellung"
+      }
+    },
+    "help": {
+      "title": "Hilfe",
+      "intro": "Etwas stimmt nicht? Schreiben Sie uns in eigenen Worten, was passiert ist.",
+      "message_label": "Was ist passiert?",
+      "context_note": "Wir fügen automatisch die technischen Angaben hinzu, die unser Team braucht. Sie müssen nichts erklären oder heraussuchen.",
+      "coming_soon": "Diese Funktion folgt in Kürze.",
+      "send": "Anfrage senden"
+    }
+  },
+  "workbench": {
+    "nav": {
+      "projects": "Projekte"
+    },
+    "palette": {
+      "title": "Befehlspalette",
+      "placeholder": "Projekt oder Site suchen …",
+      "open": "Suchen (Strg+K)",
+      "none": "Keine Treffer.",
+      "projects": "Alle Projekte",
+      "project": "Projekt",
+      "site": "Site",
+      "action": "Aktion"
+    },
+    "projects": {
+      "empty": "Noch keine Projekte",
+      "empty_hint": "Legen Sie unter Erweitert Ihr erstes Projekt an.",
+      "sites": "Sites",
+      "domains": "Domains",
+      "last_snapshot": "Letzter Snapshot",
+      "create": "Projekt anlegen",
+      "isolation": "Isolation"
+    },
+    "project": {
+      "back": "Alle Projekte",
+      "sites": "Sites",
+      "no_sites": "Noch keine Sites in diesem Projekt.",
+      "snapshots": "Snapshots",
+      "snapshot_create": "Snapshot erstellen",
+      "snapshot_done": "Snapshot erstellt.",
+      "restore": "Wiederherstellen",
+      "restore_title": "Snapshot wiederherstellen",
+      "domains": "Domains",
+      "delete_domain_title": "Domain entfernen",
+      "hostname": "Hostname",
+      "site": "Site",
+      "domain_add": "Domain hinzufügen",
+      "jobs": "Aufträge",
+      "site_create": "Site anlegen",
+      "runtime": "Laufzeit",
+      "git_url": "Git-URL",
+      "branch": "Branch",
+      "slug": "Slug",
+      "danger": "Gefahrenbereich",
+      "delete": "Projekt löschen",
+      "delete_title": "Projekt löschen"
+    },
+    "site": {
+      "back": "Zum Projekt",
+      "deployments": "Deployments",
+      "deploy": "Deploy",
+      "revision": "Revision",
+      "current": "Aktuell",
+      "rollback": "Rollback",
+      "rollback_title": "Rollback auf dieses Deployment",
+      "delete": "Site löschen",
+      "delete_title": "Site löschen"
+    },
+    "logs": {
+      "title": "Logs",
+      "empty": "Noch keine Logzeilen."
+    }
+  },
+  "operator": {
+    "nav": {
+      "nodes": "Nodes",
+      "cells": "Zellen",
+      "jobs": "Aufträge",
+      "audit": "Audit-Log",
+      "updates": "Updates"
+    },
+    "security_banner": "Ein Sicherheitsupdate ist verfügbar.",
+    "security_banner_action": "Zu den Updates",
+    "nodes": {
+      "empty": "Keine Nodes gemeldet.",
+      "healthy": "Gesund",
+      "unhealthy": "Beeinträchtigt",
+      "version": "Version",
+      "cpu": "CPU-Kerne",
+      "memory": "Arbeitsspeicher",
+      "memory_of": "{used} von {total} GB",
+      "cells": "Zellen",
+      "checks": "Health-Checks",
+      "backend": "Backend",
+      "uptime": "Laufzeit",
+      "days": "{count} Tage",
+      "hours": "{count} Std."
+    },
+    "cells": {
+      "empty": "Keine Zellen vorhanden.",
+      "drift_count": "{count} Zellen weichen vom Soll ab",
+      "no_drift": "Alle Zellen entsprechen dem Soll",
+      "desired": "Soll",
+      "actual": "Ist",
+      "drift": "Abweichung",
+      "project": "Projekt"
+    },
+    "jobs": {
+      "empty": "Keine Aufträge.",
+      "type": "Typ",
+      "error": "Fehler"
+    },
+    "audit": {
+      "empty": "Keine Einträge.",
+      "at": "Zeitpunkt",
+      "actor": "Akteur",
+      "action": "Aktion",
+      "target": "Ziel"
+    },
+    "updates": {
+      "current": "Installierte Version",
+      "channel": "Kanal",
+      "check": "Jetzt prüfen",
+      "last_checked": "Zuletzt geprüft: {date}",
+      "never_checked": "Noch nicht geprüft.",
+      "available": "Version {version} ist verfügbar",
+      "security": "Sicherheitsupdate",
+      "published": "Veröffentlicht am {date}",
+      "notes": "Versionshinweise",
+      "apply": "Update einspielen",
+      "apply_title": "Update einspielen",
+      "applied": "Das Update wurde eingespielt.",
+      "up_to_date": "Das System ist auf dem neuesten Stand."
+    }
+  },
+  "notification": {
+    "not_found": "Benachrichtigung nicht gefunden."
+  },
+  "request": {
+    "invalid": "Ungültige Anfrage.",
+    "invalid_json": "Der Anfragetext ist kein gültiges JSON."
+  },
+  "route": {
+    "not_found": "Adresse nicht gefunden.",
+    "method_not_allowed": "Methode nicht erlaubt."
+  },
+  "nexusd": {
+    "unavailable": "Der Host-Agent ist nicht erreichbar.",
+    "key_missing": "Der Signaturschlüssel für den Host-Agenten fehlt.",
+    "error": "Der Host-Agent konnte die Aktion nicht ausführen."
+  },
+  "op": {
+    "invalid": "Ungültige Host-Operation."
+  }
+}

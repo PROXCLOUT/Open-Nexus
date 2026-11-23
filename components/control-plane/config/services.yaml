@@ -1,0 +1,48 @@
+parameters:
+    env(NEXUSD_URL): 'http://127.0.0.1:7701'
+    env(NEXUSD_KEY): '../nexusd/.dev/nexusd-client.key'
+    env(NEXUS_UPDATE_FEED): 'fixtures/update-feed'
+    # No default key: dev/test set it in .env.dev/.env.test, production must provide its own (UpdateChecker refuses to run without)
+    env(NEXUS_UPDATE_PUBKEY): ''
+    env(NEXUS_UPDATE_MAX_AGE_DAYS): '14'
+    env(NEXUS_BASE_DOMAIN): 'nexus.localhost'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\:
+        resource: '../src/'
+        exclude: ['../src/Entity/', '../src/Kernel.php']
+
+    App\Nexusd\NexusdClient:
+        arguments:
+            $url: '%env(NEXUSD_URL)%'
+            $keyPath: '%env(NEXUSD_KEY)%'
+
+    App\Nexusd\NexusdClientInterface: '@App\Nexusd\NexusdClient'
+
+    App\Update\FeedSource:
+        arguments:
+            $feedBase: '%env(NEXUS_UPDATE_FEED)%'
+
+    App\Update\UpdateChecker:
+        arguments:
+            $pubkey: '%env(NEXUS_UPDATE_PUBKEY)%'
+            $maxAgeDays: '%env(int:NEXUS_UPDATE_MAX_AGE_DAYS)%'
+
+    App\Project\SiteCreator:
+        arguments:
+            $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
+
+    App\Project\HostnamePolicy:
+        arguments:
+            $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
+            $panelUri: '%env(DEFAULT_URI)%'
+
+when@test:
+    services:
+        App\Tests\Support\FakeNexusd:
+            public: true
+        App\Nexusd\NexusdClientInterface: '@App\Tests\Support\FakeNexusd'

@@ -1,0 +1,19 @@
+framework:
+    messenger:
+        transports:
+            # PostgreSQL is the queue; run `bin/console messenger:consume async`
+            async:
+                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
+                # Keep in sync with Job::MAX_ATTEMPTS (first try + 3 retries)
+                retry_strategy:
+                    max_retries: 3
+                    delay: 2000
+                    multiplier: 3
+        routing:
+            App\Job\RunJob: async
+
+when@test:
+    framework:
+        messenger:
+            transports:
+                async: 'sync://'

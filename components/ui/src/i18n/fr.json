@@ -1,0 +1,436 @@
+{
+  "app": {
+    "name": "OpenNexus"
+  },
+  "common": {
+    "advanced": "Avancé",
+    "skip_to_content": "Aller au contenu",
+    "views": "Vues",
+    "navigation": "Navigation principale",
+    "language": "Langue",
+    "loading": "Chargement …",
+    "retry": "Réessayer",
+    "refresh": "Actualiser",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "back": "Retour",
+    "next": "Suivant",
+    "step": "Étape {current} sur {total}",
+    "name": "Nom",
+    "address": "Adresse",
+    "id": "Identifiant",
+    "status": "Statut",
+    "created": "Créé le",
+    "delete": "Supprimer",
+    "done": "Terminé.",
+    "choose": "Veuillez choisir",
+    "none": "–",
+    "never": "Jamais",
+    "ok": "OK",
+    "failed": "Échec",
+    "not_found": "Cette page n'existe pas.",
+    "not_found_hint": "Vérifiez l'adresse ou revenez à la page d'accueil.",
+    "home": "Aller à la page d'accueil"
+  },
+  "view": {
+    "studio": "Studio",
+    "workbench": "Workbench",
+    "operator": "Exploitation"
+  },
+  "lang": {
+    "de": "Deutsch",
+    "en": "English",
+    "fr": "Français",
+    "es": "Español"
+  },
+  "auth": {
+    "intro": "Veuillez vous connecter.",
+    "email": "Adresse e-mail",
+    "password": "Mot de passe",
+    "login": "Se connecter",
+    "logout": "Se déconnecter",
+    "invalid_credentials": "L'adresse e-mail ou le mot de passe est incorrect.",
+    "unauthorized": "Veuillez vous connecter.",
+    "forbidden": "Vous n'êtes pas autorisé à faire cela.",
+    "too_many_attempts": "Trop de tentatives de connexion. Veuillez réessayer dans une minute."
+  },
+  "error": {
+    "network": "Le serveur est actuellement injoignable. Veuillez réessayer dans un instant.",
+    "unknown": "Une erreur s'est produite."
+  },
+  "validation": {
+    "failed": "La saisie n'est pas valide."
+  },
+  "internal": {
+    "error": "Erreur interne. Veuillez réessayer plus tard."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unread": "non lues",
+    "empty": "Aucune notification.",
+    "open": "Ouvrir",
+    "mark_read": "Marquer comme lu",
+    "severity": {
+      "info": "Info",
+      "warning": "Avertissement",
+      "critical": "Critique"
+    }
+  },
+  "update": {
+    "available": "La version {version} est disponible sur le canal {channel}.",
+    "security_available": "La mise à jour de sécurité {version} est disponible.",
+    "applied": "La mise à jour vers la version {version} a été installée.",
+    "failed": "La mise à jour vers la version {version} a échoué (code : {code}).",
+    "feed_invalid": "Le flux de mises à jour du canal {channel} n'est pas valide ou n'est pas signé et a été rejeté.",
+    "none_available": "Aucune mise à jour n'est disponible.",
+    "version_changed": "La version disponible a changé. Veuillez examiner à nouveau le plan."
+  },
+  "cell": {
+    "drift": "La cellule {name} ne correspond pas à l'état attendu.",
+    "not_found": "Cellule introuvable.",
+    "desired": {
+      "present": "présente",
+      "absent": "absente"
+    },
+    "actual": {
+      "running": "en cours d'exécution",
+      "stopped": "arrêtée",
+      "sleeping": "en veille"
+    }
+  },
+  "maintenance": {
+    "scheduled": "Maintenance prévue : {start}."
+  },
+  "project": {
+    "not_found": "Projet introuvable.",
+    "not_ready": "Le projet est encore en cours de configuration.",
+    "status": {
+      "provisioning": "En cours de configuration",
+      "ready": "Prêt",
+      "error": "Erreur",
+      "deleting": "En cours de suppression"
+    }
+  },
+  "site": {
+    "not_found": "Site introuvable.",
+    "exists": "Un site portant ce nom existe déjà.",
+    "status": {
+      "online": "En ligne",
+      "deploying": "Déploiement en cours",
+      "stopped": "Arrêté",
+      "error": "Erreur"
+    }
+  },
+  "deployment": {
+    "status": {
+      "queued": "En attente",
+      "running": "En cours",
+      "succeeded": "Réussi",
+      "failed": "Échec",
+      "rolled_back": "Restauré"
+    },
+    "not_found": "Déploiement introuvable.",
+    "in_progress": "Un déploiement est déjà en cours.",
+    "no_snapshot": "Ce déploiement n'a pas de sauvegarde.",
+    "is_current": "Ce déploiement est déjà actif."
+  },
+  "domain": {
+    "certificate": {
+      "pending": "Certificat en attente",
+      "active": "Certificat actif",
+      "failed": "Échec du certificat"
+    },
+    "not_found": "Domaine introuvable.",
+    "exists": "Ce domaine est déjà utilisé.",
+    "reserved": "Ce domaine est réservé et ne peut pas être ajouté."
+  },
+  "snapshot": {
+    "not_found": "Sauvegarde introuvable."
+  },
+  "job": {
+    "not_found": "Tâche introuvable.",
+    "status": {
+      "queued": "En attente de démarrage …",
+      "running": "En cours d'exécution …",
+      "succeeded": "Terminé.",
+      "failed": "Cela n'a pas fonctionné."
+    }
+  },
+  "notification": {
+    "not_found": "Notification introuvable."
+  },
+  "request": {
+    "invalid": "Requête invalide.",
+    "invalid_json": "Le corps de la requête n'est pas du JSON valide."
+  },
+  "route": {
+    "not_found": "Adresse introuvable.",
+    "method_not_allowed": "Méthode non autorisée."
+  },
+  "nexusd": {
+    "unavailable": "L'agent hôte est injoignable.",
+    "key_missing": "La clé de signature de l'agent hôte est manquante.",
+    "error": "L'agent hôte n'a pas pu exécuter l'action."
+  },
+  "op": {
+    "invalid": "Opération hôte invalide."
+  },
+  "runtime": {
+    "static": "Statique",
+    "php": "PHP",
+    "php-legacy": "PHP (ancien)",
+    "compose": "Compose"
+  },
+  "isolation": {
+    "standard": "Standard",
+    "hardened": "Renforcée",
+    "dedicated": "Dédiée"
+  },
+  "channel": {
+    "stable": "Stable",
+    "candidate": "Candidate",
+    "edge": "Edge"
+  },
+  "plan": {
+    "loading": "Le plan est en cours de préparation …",
+    "intro": "Voici ce qui va se passer :",
+    "confirm": "Confirmer et exécuter",
+    "destructive_warning": "Cette action est irréversible.",
+    "snapshot_before": "Une sauvegarde de l'état actuel est d'abord créée.",
+    "restore_project": "L'état du {at} sera restauré.",
+    "delete_project": "Le projet {name} et toutes ses données seront supprimés.",
+    "delete_site": "Le site {name} sera supprimé.",
+    "delete_domain": "Le domaine {hostname} sera retiré.",
+    "rollback_site": "Le site sera restauré à l'état du {at}.",
+    "apply_update": "Le système sera mis à jour vers la version {version}.",
+    "reboot_required": "Un redémarrage sera nécessaire ensuite."
+  },
+  "studio": {
+    "nav": {
+      "overview": "Aperçu",
+      "websites": "Sites web",
+      "domains": "Domaines",
+      "restore": "Restaurer",
+      "help": "Aide"
+    },
+    "overview": {
+      "title": "Aperçu",
+      "all_good": "Tout est en ordre. Vous n'avez rien à faire.",
+      "needs_attention": "Un élément ici demande votre attention.",
+      "empty": "Vous n'avez pas encore de site web.",
+      "empty_hint": "Créez votre premier site web en quelques étapes.",
+      "backup_checked": "Sauvegarde vérifiée le {date}.",
+      "backup_unchecked": "Dernière sauvegarde du {date}. Elle n'a pas encore été vérifiée.",
+      "backup_none": "Il n'existe pas encore de sauvegarde.",
+      "provisioning": "{name} est en cours de préparation.",
+      "time_travel": "Lancer le retour dans le temps",
+      "no_domain": "Votre site web n'a pas encore sa propre adresse."
+    },
+    "site": {
+      "online": "Votre site web {name} est en ligne.",
+      "deploying": "Votre site web {name} est en cours de mise à jour.",
+      "stopped": "Votre site web {name} est en pause.",
+      "error": "Un problème concerne votre site web {name}.",
+      "open": "Ouvrir le site web",
+      "get_help": "Obtenir de l'aide",
+      "show": "Afficher les sites web"
+    },
+    "status": {
+      "online": "En ligne",
+      "deploying": "En cours de mise à jour",
+      "stopped": "En pause",
+      "error": "Problème"
+    },
+    "runtime": {
+      "static": "Site web simple",
+      "php": "WordPress et PHP",
+      "php-legacy": "Ancien site PHP",
+      "compose": "Application personnalisée"
+    },
+    "runtime_hint": {
+      "static": "Pour les sites sans technologie derrière, par exemple une page de carte de visite ou une brochure.",
+      "php": "Pour WordPress et d'autres sites web modernes avec un système de gestion de contenu.",
+      "php-legacy": "Pour les anciens sites qui ne fonctionneraient plus avec les technologies actuelles."
+    },
+    "websites": {
+      "create": "Créer un site web",
+      "empty": "Pas encore de site web",
+      "empty_hint": "Dès que vous créerez un site web, vous le verrez ici."
+    },
+    "wizard": {
+      "name_label": "Comment doit s'appeler votre site web ?",
+      "name_hint": "Par exemple le nom de votre entreprise. Vous seul le voyez.",
+      "type_label": "Quel type de site web souhaitez-vous ?",
+      "finish": "Créer le site web",
+      "done_title": "Votre site web {name} est en cours de préparation.",
+      "done_text": "Cela prend un instant. Vous le trouverez bientôt sous Sites web.",
+      "to_websites": "Aller à mes sites web"
+    },
+    "domains": {
+      "connect": "Connecter un domaine",
+      "empty": "Pas encore d'adresse propre",
+      "empty_hint": "Avec votre propre adresse, comme www.votre-entreprise.fr, les visiteurs trouvent plus facilement votre site web.",
+      "pending": "{name} est en cours de sécurisation.",
+      "active": "{name} est connecté et sécurisé.",
+      "failed": "{name} n'a pas pu être connecté.",
+      "need_website": "Veuillez d'abord créer un site web.",
+      "name_label": "Quelle adresse souhaitez-vous connecter ?",
+      "name_hint": "Par exemple www.votre-entreprise.fr",
+      "site_label": "Quel site web doit être accessible à cette adresse ?",
+      "finish": "Connecter le domaine",
+      "done_title": "{name} est en cours de connexion.",
+      "done_text": "Nous vérifions la connexion nous-mêmes. Cela peut prendre quelques minutes.",
+      "to_domains": "Aller à mes domaines"
+    },
+    "restore": {
+      "title": "Restaurer",
+      "intro": "Revenez à un moment antérieur. Auparavant, nous enregistrons l'état actuel afin que rien ne soit perdu.",
+      "which_project": "Pour quel espace ?",
+      "empty": "Il n'existe pas encore de moment antérieur.",
+      "empty_hint": "Dès que la première sauvegarde sera créée, vous pourrez revenir ici.",
+      "pick": "À quel moment souhaitez-vous revenir ?",
+      "show_plan": "Continuer vers l'aperçu",
+      "confirm_title": "Retour dans le passé",
+      "done": "Votre site web a été ramené au moment choisi.",
+      "kind": {
+        "manual": "Créée par vous",
+        "scheduled": "Sauvegarde automatique",
+        "pre-deploy": "Avant une modification",
+        "pre-restore": "Avant une restauration"
+      }
+    },
+    "help": {
+      "title": "Aide",
+      "intro": "Un problème ? Dites-nous avec vos propres mots ce qui s'est passé.",
+      "message_label": "Que s'est-il passé ?",
+      "context_note": "Nous ajoutons automatiquement les informations techniques dont notre équipe a besoin. Vous n'avez rien à expliquer ni à rechercher.",
+      "coming_soon": "Cette fonctionnalité arrivera bientôt.",
+      "send": "Envoyer la demande"
+    }
+  },
+  "workbench": {
+    "nav": {
+      "projects": "Projets"
+    },
+    "palette": {
+      "title": "Palette de commandes",
+      "placeholder": "Rechercher un projet ou un site …",
+      "open": "Rechercher (Ctrl+K)",
+      "none": "Aucun résultat.",
+      "projects": "Tous les projets",
+      "project": "Projet",
+      "site": "Site",
+      "action": "Action"
+    },
+    "projects": {
+      "empty": "Pas encore de projets",
+      "empty_hint": "Créez votre premier projet sous Avancé.",
+      "sites": "Sites",
+      "domains": "Domaines",
+      "last_snapshot": "Dernière sauvegarde",
+      "create": "Créer un projet",
+      "isolation": "Isolation"
+    },
+    "project": {
+      "back": "Tous les projets",
+      "sites": "Sites",
+      "no_sites": "Aucun site dans ce projet pour le moment.",
+      "snapshots": "Sauvegardes",
+      "snapshot_create": "Créer une sauvegarde",
+      "snapshot_done": "Sauvegarde créée.",
+      "restore": "Restaurer",
+      "restore_title": "Restaurer la sauvegarde",
+      "domains": "Domaines",
+      "delete_domain_title": "Retirer le domaine",
+      "hostname": "Nom d'hôte",
+      "site": "Site",
+      "domain_add": "Ajouter un domaine",
+      "jobs": "Tâches",
+      "site_create": "Créer un site",
+      "runtime": "Environnement d'exécution",
+      "git_url": "URL Git",
+      "branch": "Branche",
+      "slug": "Slug",
+      "danger": "Zone à risque",
+      "delete": "Supprimer le projet",
+      "delete_title": "Supprimer le projet"
+    },
+    "site": {
+      "back": "Retour au projet",
+      "deployments": "Déploiements",
+      "deploy": "Déployer",
+      "revision": "Révision",
+      "current": "Actuel",
+      "rollback": "Restauration",
+      "rollback_title": "Restaurer ce déploiement",
+      "delete": "Supprimer le site",
+      "delete_title": "Supprimer le site"
+    },
+    "logs": {
+      "title": "Journaux",
+      "empty": "Aucune ligne de journal pour le moment."
+    }
+  },
+  "operator": {
+    "nav": {
+      "nodes": "Nœuds",
+      "cells": "Cellules",
+      "jobs": "Tâches",
+      "audit": "Journal d'audit",
+      "updates": "Mises à jour"
+    },
+    "security_banner": "Une mise à jour de sécurité est disponible.",
+    "security_banner_action": "Aller aux mises à jour",
+    "nodes": {
+      "empty": "Aucun nœud signalé.",
+      "healthy": "Opérationnel",
+      "unhealthy": "Dégradé",
+      "version": "Version",
+      "cpu": "Cœurs CPU",
+      "memory": "Mémoire vive",
+      "memory_of": "{used} sur {total} Go",
+      "cells": "Cellules",
+      "checks": "Contrôles de santé",
+      "backend": "Backend",
+      "uptime": "Durée de fonctionnement",
+      "days": "{count} jours",
+      "hours": "{count} h"
+    },
+    "cells": {
+      "empty": "Aucune cellule.",
+      "drift_count": "{count} cellules ne correspondent pas à l'état attendu",
+      "no_drift": "Toutes les cellules correspondent à l'état attendu",
+      "desired": "Attendu",
+      "actual": "Réel",
+      "drift": "Écart",
+      "project": "Projet"
+    },
+    "jobs": {
+      "empty": "Aucune tâche.",
+      "type": "Type",
+      "error": "Erreur"
+    },
+    "audit": {
+      "empty": "Aucune entrée.",
+      "at": "Date et heure",
+      "actor": "Auteur",
+      "action": "Action",
+      "target": "Cible"
+    },
+    "updates": {
+      "current": "Version installée",
+      "channel": "Canal",
+      "check": "Vérifier maintenant",
+      "last_checked": "Dernière vérification : {date}",
+      "never_checked": "Pas encore vérifié.",
+      "available": "La version {version} est disponible",
+      "security": "Mise à jour de sécurité",
+      "published": "Publiée le {date}",
+      "notes": "Notes de version",
+      "apply": "Installer la mise à jour",
+      "apply_title": "Installer la mise à jour",
+      "applied": "La mise à jour a été installée.",
+      "up_to_date": "Le système est à jour."
+    }
+  }
+}

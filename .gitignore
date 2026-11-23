@@ -1,0 +1,46 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+*.code-workspace
+
+# Build / local
+/build/
+/dist/
+/out/
+*.iso
+*.img
+*.raw
+*.qcow2
+
+# Secrets / env
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+
+# Language tooling (wenn Code folgt)
+node_modules/
+vendor/
+/target/
+__pycache__/
+*.pyc
+.venv/
+
+# Test / coverage
+coverage/
+.coverage
+*.cover
+
+# Dev stack (scripts/dev.sh)
+.dev/
+
+# Symfony defaults without secrets (real overrides go to .env.local, which stays ignored)
+!components/control-plane/.env
+!components/control-plane/.env.dev
+!components/control-plane/.env.test

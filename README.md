@@ -1,0 +1,125 @@
+# OpenNexus OS
+
+**Die Open-Source-Hosting-Distribution für Menschen, Entwickler und deren Kunden.**
+
+Ein Image booten, Domain eintragen, fertig: ein Server, der Websites, Apps, E-Mail, Datenbanken und VMs sicher betreibt.
+
+| | |
+|---|---|
+| Status | Konzept + lauffähiger Kern (Entwicklung) |
+| Version | Konzept 2.1 |
+| Lizenz | AGPL-3.0 (geplant) |
+| Arbeitsname | OpenNexus OS (Distribution) / OpenNexus (Plattform) |
+
+Der Kern läuft lokal mit einem Fake-Backend. Echte Hosts (Incus, ZFS, Caddy), das OS-Image und Stufe-0-Messungen stehen noch aus. Details: [CONTRIBUTING.md](CONTRIBUTING.md#aktueller-stand).
+
+## Versprechen
+
+| | Bedeutet |
+|---|---|
+| **Sicher** | Projektzellen isoliert; signiertes, unveränderliches System; Secrets nie im Klartext |
+| **Schnell** | Cache und Bot-Schutz ab Werk; schnelle Bedienung |
+| **Erreichbar** | Workloads überleben die Control Plane; WCAG 2.2 AA; mobil bedienbar |
+| **Connectbar** | Alles, was die UI kann, geht auch über API, CLI und MCP |
+
+## Drei Oberflächen, eine API
+
+| Sicht | Für | Fokus |
+|---|---|---|
+| **Studio** | Kunden | Zustände in Sätzen, geführte Abläufe |
+| **Workbench** | Entwickler | Git, Container, Deployments, Logs |
+| **Operator** | Betreiber | Nodes, Zellen, Updates, Backups |
+
+Mitgeliefert sind die Sprachen Deutsch (Quelle), Englisch, Französisch und Spanisch. Französisch und Spanisch sind vorerst englische Platzhalter. Texte kommen aus Schlüsseln, nicht aus dem Server.
+
+## Architektur auf einen Blick
+
+```text
+Studio · Workbench · Operator · API · CLI · MCP
+        ↓
+Control Plane (Symfony · PostgreSQL · Reconciler)
+        ↓
+Plattformzellen (Edge · DNS · Mail · KI · Backup · …)
+        ↓
+Projektzellen (je Dataset, Netz, Limits, eigene Engine)
+        ↓
+nexusd · Incus · ZFS · nftables · WireGuard
+        ↓
+Unveränderliches Basis-Image (Debian 13) · A/B-Updates
+```
+
+Im Kern sichtbar sind bisher Control Plane (Symfony), nexusd (Fake-Backend) und UI (Vue 3). Plattformzellen, Incus/ZFS und das Image sind Konzept.
+
+## Schnellstart
+
+Voraussetzungen: Go 1.24+, PHP 8.4, Composer, Node.js 20, make. Ohne Root-Rechte lassen sich alle Werkzeuge nach `~/.local` installieren, siehe [docs/development.md](docs/development.md).
+
+```sh
+export PATH="$HOME/.local/bin:$PATH"
+(cd components/control-plane && composer install)
+(cd components/ui && npm install)
+scripts/dev.sh
+```
+
+`scripts/dev.sh` startet nexusd (Fake-Backend), API, Worker und die UI. Beim ersten Lauf werden Datenbank und Demodaten angelegt. Stoppen mit `Ctrl+C`.
+
+| Dienst | Adresse |
+|---|---|
+| UI | http://localhost:5173 |
+| Control Plane (API) | http://127.0.0.1:8080 |
+| nexusd (fake) | http://127.0.0.1:7701 |
+
+Demo-Zugänge (E-Mail / Passwort, nur Entwicklung):
+
+| Benutzer | Rolle |
+|---|---|
+| `admin@example.test` / `admin` | Operator |
+| `kunde@example.test` / `kunde` | Inhaber |
+| `agentur@example.test` / `agentur` | Inhaber |
+| `dev@example.test` / `dev` | Entwickler |
+
+## Dokumentation
+
+| Dokument | Inhalt |
+|---|---|
+| [docs/README.md](docs/README.md) | Dokumentationsindex |
+| [docs/development.md](docs/development.md) | Entwicklungsumgebung, Tests, Arbeitsablauf |
+| [contracts/README.md](contracts/README.md) | Verbindliche Schnittstellen (API, nexusd, Update-Feed, i18n) |
+| [docs/vision/gesamtkonzept.md](docs/vision/gesamtkonzept.md) | Vollständiges Gesamtkonzept v2.1 |
+| [docs/roadmap/stages.md](docs/roadmap/stages.md) | Stufen 0–5 und Fertig-Kriterien |
+| [docs/roadmap/first-30-days.md](docs/roadmap/first-30-days.md) | Erste 30 Tage |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Beiträge |
+| [SECURITY.md](SECURITY.md) | Sicherheitsmeldungen |
+
+## Komponenten
+
+| Pfad | Rolle | Stand |
+|---|---|---|
+| [contracts](contracts/README.md) | Verbindliche Schnittstellen | verbindlich; Änderungen zuerst hier |
+| [components/nexusd](components/nexusd/README.md) | Host-Agent (Go) | Fake-Backend lauffähig; Incus/Caddy ungetestet |
+| [components/control-plane](components/control-plane/README.md) | API, Rechte, Soll-Zustand (Symfony) | Lauffähig (SQLite in Entwicklung) |
+| [components/ui](components/ui/README.md) | Studio · Workbench · Operator (Vue 3) | Lauffähig, vier Sprachen |
+| [components/os-image](components/os-image/README.md) | Unveränderliches OS-Image (mkosi, A/B) | geplant |
+| [components/connectors](components/connectors/README.md) | Fachsystem-Connectoren | geplant |
+| [scripts/dev.sh](scripts/dev.sh) | Startet den gesamten Entwicklungsstack | lauffähig |
+
+## Reihenfolge (Kurz)
+
+1. **Stufe 0 – Beweis:** Image, Zellen, Routing, Dichte-Messung  
+2. **Stufe 1 – Web:** Control Plane, Studio, Websites, Backup  
+3. **Stufe 2 – Entwickler:** Git, Compose, CLI, API vollständig  
+4. **Stufe 3 – Mail & DNS**  
+5. **Stufe 4 – Umzug & Connectoren** (inkl. Plesk-Importer, KI A/B)  
+6. **Stufe 5 – Größe** (Cluster, GPU, KI C)
+
+Der lauffähige Kern ist ein Vorgriff auf Stufe 1, ersetzt aber nicht die Stufe-0-Messungen auf echter Hardware.
+
+Details: [docs/roadmap/stages.md](docs/roadmap/stages.md)
+
+## Vorbilder und Abgrenzung
+
+Plesk (Hosting-Breite) · Coolify (Developer-Workflow) · Proxmox VE (Distribution als Produkt) — kombiniert als **eigenes OS-Image**, nicht als Panel auf Fremd-OS.
+
+## Lizenz
+
+Geplant: **AGPL-3.0**. Marke und Name vor Festlegung prüfen — siehe [docs/governance/license-and-editions.md](docs/governance/license-and-editions.md).

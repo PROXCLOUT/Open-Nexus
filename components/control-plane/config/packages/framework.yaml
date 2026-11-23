@@ -1,0 +1,15 @@
+framework:
+    secret: '%env(APP_SECRET)%'
+    # Pure API, no sessions
+    session: false
+
+    rate_limiter:
+        # per client IP + email; state in cache.app (filesystem), no Redis needed
+        login:
+            policy: sliding_window
+            limit: 5
+            interval: '1 minute'
+
+when@test:
+    framework:
+        test: true

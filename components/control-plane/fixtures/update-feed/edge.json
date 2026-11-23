@@ -1,0 +1,15 @@
+{
+    "channel": "edge",
+    "releases": [
+        {
+            "version": "0.3.1",
+            "publishedAt": "2026-11-23T08:00:00Z",
+            "security": false,
+            "notes": {
+                "de": "Tägliche Vorabversion.",
+                "en": "Nightly preview."
+            }
+        }
+    ],
+    "generatedAt": "2026-11-23T14:02:09Z"
+}

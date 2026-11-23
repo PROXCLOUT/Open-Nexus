@@ -1,0 +1,16 @@
+# Architecture Decision Records (ADRs)
+
+Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgeschlagen · angenommen · abgelehnt · ersetzt.
+
+## Index
+
+| ADR | Titel | Status |
+|---|---|---|
+| [0001](adr-0001-distribution-not-panel.md) | Distribution statt Panel | angenommen (Konzept v2.1) |
+| [0002](adr-0002-cell-per-project.md) | Zelle pro Projekt, eigene Engine | angenommen |
+| [0003](adr-0003-agent-not-ssh.md) | Typisierter Agent statt SSH-Orchestrierung | angenommen |
+| [0004](adr-0004-tech-stack.md) | Symfony + Go nexusd + Vue 3 + PostgreSQL | angenommen (Frontend: siehe 0006) |
+| [0005](adr-0005-template.md) | ADR-Vorlage | Meta |
+| [0006](adr-0006-frontend-vue-i18n.md) | Frontend Vue 3, Mehrsprachigkeit per Schlüssel | angenommen |
+
+Offene Produktfragen (noch keine ADR): [open-decisions.md](open-decisions.md).

@@ -1,0 +1,24 @@
+{
+    "channel": "stable",
+    "releases": [
+        {
+            "version": "0.2.0",
+            "publishedAt": "2026-11-20T10:00:00Z",
+            "security": true,
+            "notes": {
+                "de": "Sicherheitsupdate für den Edge.",
+                "en": "Security update for the edge."
+            }
+        },
+        {
+            "version": "0.1.0",
+            "publishedAt": "2026-10-01T10:00:00Z",
+            "security": false,
+            "notes": {
+                "de": "Erste Vorabversion.",
+                "en": "First preview."
+            }
+        }
+    ],
+    "generatedAt": "2026-11-23T14:02:09Z"
+}

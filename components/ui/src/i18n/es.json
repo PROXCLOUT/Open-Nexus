@@ -1,0 +1,436 @@
+{
+  "app": {
+    "name": "OpenNexus"
+  },
+  "common": {
+    "advanced": "Avanzado",
+    "skip_to_content": "Ir al contenido",
+    "views": "Vistas",
+    "navigation": "Navegación principal",
+    "language": "Idioma",
+    "loading": "Cargando …",
+    "retry": "Intentar de nuevo",
+    "refresh": "Actualizar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "step": "Paso {current} de {total}",
+    "name": "Nombre",
+    "address": "Dirección",
+    "id": "Identificador",
+    "status": "Estado",
+    "created": "Creado",
+    "delete": "Eliminar",
+    "done": "Hecho.",
+    "choose": "Por favor, elija",
+    "none": "–",
+    "never": "Nunca",
+    "ok": "Aceptar",
+    "failed": "Error",
+    "not_found": "Esta página no existe.",
+    "not_found_hint": "Compruebe la dirección o vuelva a la página de inicio.",
+    "home": "Ir a la página de inicio"
+  },
+  "view": {
+    "studio": "Studio",
+    "workbench": "Workbench",
+    "operator": "Operación"
+  },
+  "lang": {
+    "de": "Deutsch",
+    "en": "English",
+    "fr": "Français",
+    "es": "Español"
+  },
+  "auth": {
+    "intro": "Por favor, inicie sesión.",
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "login": "Iniciar sesión",
+    "logout": "Cerrar sesión",
+    "invalid_credentials": "El correo electrónico o la contraseña no son correctos.",
+    "unauthorized": "Por favor, inicie sesión.",
+    "forbidden": "No tiene permiso para esto.",
+    "too_many_attempts": "Demasiados intentos de inicio de sesión. Inténtelo de nuevo en un minuto."
+  },
+  "error": {
+    "network": "No se puede contactar con el servidor en este momento. Por favor, inténtelo de nuevo en unos instantes.",
+    "unknown": "Algo salió mal."
+  },
+  "validation": {
+    "failed": "La entrada no es válida."
+  },
+  "internal": {
+    "error": "Error interno. Por favor, inténtelo más tarde."
+  },
+  "notifications": {
+    "title": "Notificaciones",
+    "unread": "sin leer",
+    "empty": "No hay notificaciones.",
+    "open": "Abrir",
+    "mark_read": "Marcar como leída",
+    "severity": {
+      "info": "Información",
+      "warning": "Aviso",
+      "critical": "Crítico"
+    }
+  },
+  "update": {
+    "available": "La versión {version} está disponible en el canal {channel}.",
+    "security_available": "La actualización de seguridad {version} está disponible.",
+    "applied": "La actualización a la versión {version} se ha instalado.",
+    "failed": "La actualización a la versión {version} ha fallado (código: {code}).",
+    "feed_invalid": "El feed de actualizaciones del canal {channel} no es válido o no está firmado, y se ha descartado.",
+    "none_available": "No hay ninguna actualización disponible.",
+    "version_changed": "La versión disponible ha cambiado. Revise el plan de nuevo."
+  },
+  "cell": {
+    "drift": "La celda {name} no coincide con el estado previsto.",
+    "not_found": "Celda no encontrada.",
+    "desired": {
+      "present": "presente",
+      "absent": "ausente"
+    },
+    "actual": {
+      "running": "en funcionamiento",
+      "stopped": "detenida",
+      "sleeping": "en reposo"
+    }
+  },
+  "maintenance": {
+    "scheduled": "Mantenimiento programado: {start}."
+  },
+  "project": {
+    "not_found": "Proyecto no encontrado.",
+    "not_ready": "El proyecto todavía se está configurando.",
+    "status": {
+      "provisioning": "Configurando",
+      "ready": "Listo",
+      "error": "Error",
+      "deleting": "Eliminando"
+    }
+  },
+  "site": {
+    "not_found": "Sitio no encontrado.",
+    "exists": "Ya existe un sitio con este nombre.",
+    "status": {
+      "online": "En línea",
+      "deploying": "Publicando",
+      "stopped": "Detenido",
+      "error": "Error"
+    }
+  },
+  "deployment": {
+    "status": {
+      "queued": "En espera",
+      "running": "En curso",
+      "succeeded": "Correcto",
+      "failed": "Error",
+      "rolled_back": "Revertido"
+    },
+    "not_found": "Publicación no encontrada.",
+    "in_progress": "Ya hay una publicación en curso.",
+    "no_snapshot": "Esta publicación no tiene copia de seguridad.",
+    "is_current": "Este despliegue ya está activo."
+  },
+  "domain": {
+    "certificate": {
+      "pending": "Certificado pendiente",
+      "active": "Certificado activo",
+      "failed": "Error del certificado"
+    },
+    "not_found": "Dominio no encontrado.",
+    "exists": "Este dominio ya está en uso.",
+    "reserved": "Este dominio está reservado y no se puede añadir."
+  },
+  "snapshot": {
+    "not_found": "Copia de seguridad no encontrada."
+  },
+  "job": {
+    "not_found": "Tarea no encontrada.",
+    "status": {
+      "queued": "Esperando para empezar …",
+      "running": "En ejecución …",
+      "succeeded": "Hecho.",
+      "failed": "No ha funcionado."
+    }
+  },
+  "notification": {
+    "not_found": "Notificación no encontrada."
+  },
+  "request": {
+    "invalid": "Solicitud no válida.",
+    "invalid_json": "El cuerpo de la solicitud no es JSON válido."
+  },
+  "route": {
+    "not_found": "Dirección no encontrada.",
+    "method_not_allowed": "Método no permitido."
+  },
+  "nexusd": {
+    "unavailable": "El agente del host no está disponible.",
+    "key_missing": "Falta la clave de firma del agente del host.",
+    "error": "El agente del host no pudo ejecutar la acción."
+  },
+  "op": {
+    "invalid": "Operación del host no válida."
+  },
+  "runtime": {
+    "static": "Estático",
+    "php": "PHP",
+    "php-legacy": "PHP (antiguo)",
+    "compose": "Compose"
+  },
+  "isolation": {
+    "standard": "Estándar",
+    "hardened": "Reforzado",
+    "dedicated": "Dedicado"
+  },
+  "channel": {
+    "stable": "Estable",
+    "candidate": "Candidato",
+    "edge": "Edge"
+  },
+  "plan": {
+    "loading": "Preparando el plan …",
+    "intro": "Esto es lo que va a pasar:",
+    "confirm": "Confirmar y ejecutar",
+    "destructive_warning": "Esto no se puede deshacer.",
+    "snapshot_before": "Primero se crea una copia de seguridad del estado actual.",
+    "restore_project": "Se restaurará el estado del {at}.",
+    "delete_project": "Se eliminarán el proyecto {name} y todos sus datos.",
+    "delete_site": "Se eliminará el sitio {name}.",
+    "delete_domain": "Se quitará el dominio {hostname}.",
+    "rollback_site": "El sitio volverá al estado del {at}.",
+    "apply_update": "El sistema se actualizará a la versión {version}.",
+    "reboot_required": "Después será necesario reiniciar."
+  },
+  "studio": {
+    "nav": {
+      "overview": "Resumen",
+      "websites": "Sitios web",
+      "domains": "Dominios",
+      "restore": "Restaurar",
+      "help": "Ayuda"
+    },
+    "overview": {
+      "title": "Resumen",
+      "all_good": "Todo está en orden. No tiene que hacer nada.",
+      "needs_attention": "Hay algo aquí que necesita su atención.",
+      "empty": "Todavía no tiene ningún sitio web.",
+      "empty_hint": "Cree su primer sitio web en unos pocos pasos.",
+      "backup_checked": "Copia de seguridad comprobada el {date}.",
+      "backup_unchecked": "Última copia de seguridad del {date}. Todavía no se ha comprobado.",
+      "backup_none": "Todavía no hay ninguna copia de seguridad.",
+      "provisioning": "{name} se está preparando.",
+      "time_travel": "Iniciar viaje en el tiempo",
+      "no_domain": "Su sitio web todavía no tiene dirección propia."
+    },
+    "site": {
+      "online": "Su sitio web {name} está en línea.",
+      "deploying": "Su sitio web {name} se está actualizando.",
+      "stopped": "Su sitio web {name} está en pausa.",
+      "error": "Hay un problema con su sitio web {name}.",
+      "open": "Abrir sitio web",
+      "get_help": "Obtener ayuda",
+      "show": "Ver sitios web"
+    },
+    "status": {
+      "online": "En línea",
+      "deploying": "Actualizándose",
+      "stopped": "En pausa",
+      "error": "Problema"
+    },
+    "runtime": {
+      "static": "Sitio web sencillo",
+      "php": "WordPress y PHP",
+      "php-legacy": "Sitio PHP antiguo",
+      "compose": "Aplicación personalizada"
+    },
+    "runtime_hint": {
+      "static": "Para sitios sin tecnología detrás, por ejemplo una tarjeta de presentación o un folleto.",
+      "php": "Para WordPress y otros sitios web modernos con un sistema de edición.",
+      "php-legacy": "Para sitios antiguos que no funcionarían con la tecnología actual."
+    },
+    "websites": {
+      "create": "Crear sitio web",
+      "empty": "Todavía no hay ningún sitio web",
+      "empty_hint": "Cuando cree un sitio web, lo verá aquí."
+    },
+    "wizard": {
+      "name_label": "¿Cómo se debe llamar su sitio web?",
+      "name_hint": "Por ejemplo, el nombre de su empresa. Solo usted lo verá.",
+      "type_label": "¿Qué tipo de sitio web quiere?",
+      "finish": "Crear sitio web",
+      "done_title": "Su sitio web {name} se está preparando.",
+      "done_text": "Esto tarda un momento. Pronto lo encontrará en Sitios web.",
+      "to_websites": "Ir a mis sitios web"
+    },
+    "domains": {
+      "connect": "Conectar dominio",
+      "empty": "Todavía no hay dirección propia",
+      "empty_hint": "Con una dirección propia, como www.su-empresa.es, los visitantes encuentran su sitio web más fácilmente.",
+      "pending": "{name} se está protegiendo.",
+      "active": "{name} está conectado y protegido.",
+      "failed": "No se pudo conectar {name}.",
+      "need_website": "Primero cree un sitio web.",
+      "name_label": "¿Qué dirección quiere conectar?",
+      "name_hint": "Por ejemplo www.su-empresa.es",
+      "site_label": "¿Qué sitio web debe ser accesible desde ahí?",
+      "finish": "Conectar dominio",
+      "done_title": "Se está conectando {name}.",
+      "done_text": "Nosotros mismos comprobamos la conexión. Puede tardar unos minutos.",
+      "to_domains": "Ir a mis dominios"
+    },
+    "restore": {
+      "title": "Restaurar",
+      "intro": "Vuelva a un momento anterior. Antes guardamos el estado de hoy para que no se pierda nada.",
+      "which_project": "¿Para qué área?",
+      "empty": "Todavía no hay ningún momento anterior.",
+      "empty_hint": "Cuando se cree la primera copia de seguridad, podrá volver aquí.",
+      "pick": "¿A qué momento quiere volver?",
+      "show_plan": "Continuar a la vista previa",
+      "confirm_title": "Volver al pasado",
+      "done": "Su sitio web se ha devuelto al momento elegido.",
+      "kind": {
+        "manual": "Creada por usted",
+        "scheduled": "Copia automática",
+        "pre-deploy": "Antes de un cambio",
+        "pre-restore": "Antes de una restauración"
+      }
+    },
+    "help": {
+      "title": "Ayuda",
+      "intro": "¿Algo no va bien? Cuéntenos con sus propias palabras qué ha pasado.",
+      "message_label": "¿Qué ha pasado?",
+      "context_note": "Añadimos automáticamente los datos técnicos que necesita nuestro equipo. No tiene que explicar nada ni buscar nada.",
+      "coming_soon": "Esta función llegará pronto.",
+      "send": "Enviar solicitud"
+    }
+  },
+  "workbench": {
+    "nav": {
+      "projects": "Proyectos"
+    },
+    "palette": {
+      "title": "Paleta de comandos",
+      "placeholder": "Buscar proyecto o sitio …",
+      "open": "Buscar (Ctrl+K)",
+      "none": "Sin resultados.",
+      "projects": "Todos los proyectos",
+      "project": "Proyecto",
+      "site": "Sitio",
+      "action": "Acción"
+    },
+    "projects": {
+      "empty": "Todavía no hay proyectos",
+      "empty_hint": "Cree su primer proyecto en Avanzado.",
+      "sites": "Sitios",
+      "domains": "Dominios",
+      "last_snapshot": "Última copia de seguridad",
+      "create": "Crear proyecto",
+      "isolation": "Aislamiento"
+    },
+    "project": {
+      "back": "Todos los proyectos",
+      "sites": "Sitios",
+      "no_sites": "Todavía no hay sitios en este proyecto.",
+      "snapshots": "Copias de seguridad",
+      "snapshot_create": "Crear copia de seguridad",
+      "snapshot_done": "Copia de seguridad creada.",
+      "restore": "Restaurar",
+      "restore_title": "Restaurar copia de seguridad",
+      "domains": "Dominios",
+      "delete_domain_title": "Quitar dominio",
+      "hostname": "Nombre de host",
+      "site": "Sitio",
+      "domain_add": "Añadir dominio",
+      "jobs": "Tareas",
+      "site_create": "Crear sitio",
+      "runtime": "Entorno de ejecución",
+      "git_url": "URL de Git",
+      "branch": "Rama",
+      "slug": "Slug",
+      "danger": "Zona de peligro",
+      "delete": "Eliminar proyecto",
+      "delete_title": "Eliminar proyecto"
+    },
+    "site": {
+      "back": "Volver al proyecto",
+      "deployments": "Publicaciones",
+      "deploy": "Publicar",
+      "revision": "Revisión",
+      "current": "Actual",
+      "rollback": "Revertir",
+      "rollback_title": "Revertir a esta publicación",
+      "delete": "Eliminar sitio",
+      "delete_title": "Eliminar sitio"
+    },
+    "logs": {
+      "title": "Registros",
+      "empty": "Todavía no hay líneas de registro."
+    }
+  },
+  "operator": {
+    "nav": {
+      "nodes": "Nodos",
+      "cells": "Celdas",
+      "jobs": "Tareas",
+      "audit": "Registro de auditoría",
+      "updates": "Actualizaciones"
+    },
+    "security_banner": "Hay una actualización de seguridad disponible.",
+    "security_banner_action": "Ir a actualizaciones",
+    "nodes": {
+      "empty": "No se ha informado de ningún nodo.",
+      "healthy": "En buen estado",
+      "unhealthy": "Degradado",
+      "version": "Versión",
+      "cpu": "Núcleos de CPU",
+      "memory": "Memoria",
+      "memory_of": "{used} de {total} GB",
+      "cells": "Celdas",
+      "checks": "Comprobaciones de estado",
+      "backend": "Backend",
+      "uptime": "Tiempo de actividad",
+      "days": "{count} días",
+      "hours": "{count} h"
+    },
+    "cells": {
+      "empty": "No hay celdas.",
+      "drift_count": "{count} celdas no coinciden con el estado previsto",
+      "no_drift": "Todas las celdas coinciden con el estado previsto",
+      "desired": "Previsto",
+      "actual": "Real",
+      "drift": "Desviación",
+      "project": "Proyecto"
+    },
+    "jobs": {
+      "empty": "No hay tareas.",
+      "type": "Tipo",
+      "error": "Error"
+    },
+    "audit": {
+      "empty": "No hay entradas.",
+      "at": "Hora",
+      "actor": "Autor",
+      "action": "Acción",
+      "target": "Destino"
+    },
+    "updates": {
+      "current": "Versión instalada",
+      "channel": "Canal",
+      "check": "Comprobar ahora",
+      "last_checked": "Última comprobación: {date}",
+      "never_checked": "Todavía no se ha comprobado.",
+      "available": "La versión {version} está disponible",
+      "security": "Actualización de seguridad",
+      "published": "Publicada el {date}",
+      "notes": "Notas de la versión",
+      "apply": "Instalar actualización",
+      "apply_title": "Instalar actualización",
+      "applied": "La actualización se ha instalado.",
+      "up_to_date": "El sistema está actualizado."
+    }
+  }
+}

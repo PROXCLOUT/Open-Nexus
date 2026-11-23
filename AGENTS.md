@@ -1,0 +1,33 @@
+# Hinweise für Agenten und Mitwirkende
+
+Dieses Repository ist die **Dokumentations- und Konzeptbasis** von OpenNexus OS (Stand: Konzept v2.1) und enthält einen **lauffähigen Kern** (Entwicklungsstand). Code folgt der Roadmap.
+
+## Verbindliche Quellen
+
+1. [docs/vision/gesamtkonzept.md](docs/vision/gesamtkonzept.md) — Navigationskarte zum Konzept
+2. Thematische Docs unter `docs/` — verbindliche Ausarbeitung
+3. ADRs unter `docs/decisions/` — verbindliche Architekturentscheidungen
+4. [contracts/](contracts/README.md) — verbindliche Schnittstellen zwischen den Komponenten
+5. [docs/decisions/open-decisions.md](docs/decisions/open-decisions.md) — nicht stillschweigend entscheiden
+
+## Harte Regeln aus dem Konzept
+
+- Distribution, kein Panel-auf-Debian
+- Zelle pro Projekt; keine geteilte Docker-Engine
+- UI nur über öffentliche API
+- nexusd: typisierte Ops, kein SSH als Orchestrierung
+- Backup zählt erst nach Restore-Test
+- KI lokal, getrennt, Freigabe Pflicht; Assistent = Plan-und-Bestätigen
+- Cache/WAF/Bot-Schutz ab Werk an
+
+## Code
+
+- **Verträge sind bindend:** Schnittstellen zuerst in `contracts/` ändern, dann generieren (`npm run gen:api` in `components/ui`) und implementieren. Abweichungen im Code sind Fehler.
+- **Sprachen:** Server und Code senden Schlüssel + Parameter (`{name}`), nie fertige Sätze. Quelle ist `de`; `en` ist vollständig und Rückfall für alle anderen Sprachen. Regeln: [contracts/i18n.md](contracts/i18n.md).
+- **Tests:** nexusd in `components/nexusd/internal/**/*_test.go` (`make -C components/nexusd test`); Control Plane in `components/control-plane/tests/` (`bin/phpunit`); UI in `components/ui/src/tests/` (`npm test`).
+- **Lokaler Start:** `scripts/dev.sh` (Details: [docs/development.md](docs/development.md)).
+- Keine Shell-Ausführung in PHP oder nexusd; PHP nie als root.
+
+## Sprache
+
+Projektdokumentation und Kundensicht-Texte: **Deutsch** zuerst; Englisch parallel ab Produktstart geplant.

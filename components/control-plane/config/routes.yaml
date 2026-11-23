@@ -1,0 +1,4 @@
+api:
+    resource: ../src/Api/
+    type: attribute
+    prefix: /api/v1

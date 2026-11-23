@@ -1,0 +1,475 @@
+openapi: 3.1.0
+info:
+  title: OpenNexus API
+  version: 1.0.0-alpha
+  description: |
+    Öffentliche API der Control Plane. Studio, Workbench, Operator, CLI und MCP nutzen ausschließlich diese API.
+    Fehler: RFC 9457 problem+json mit stabilem `code` (siehe contracts/i18n.md).
+    Zerstörende oder weitreichende Aktionen folgen „Planen, dann bestätigen“: ohne `confirm: true` → 200 mit `Plan`, mit → 202 mit `Job`.
+  license: { name: AGPL-3.0-or-later }
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+
+paths:
+  /health:
+    get:
+      summary: Lebenszeichen
+      operationId: getHealth
+      security: []
+      responses: { '200': { description: OK, content: { application/json: { schema: { type: object, properties: { ok: { type: boolean } } } } } } }
+
+  /auth/login:
+    post:
+      summary: Anmelden, Bearer-Token erhalten
+      operationId: login
+      security: []
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, password], properties: { email: { type: string }, password: { type: string } } } } } }
+      responses:
+        '200': { description: Token, content: { application/json: { schema: { type: object, properties: { token: { type: string }, expiresAt: { type: string, format: date-time } } } } } }
+        '401': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+
+  /auth/logout:
+    post:
+      summary: Abmelden, aktuelles Token widerrufen
+      operationId: logout
+      responses:
+        '204': { description: Token widerrufen }
+
+  /me:
+    get:
+      summary: Eigenes Profil
+      operationId: getMe
+      responses: { '200': { description: Profil, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } } }
+    patch:
+      summary: Profil ändern
+      operationId: updateMe
+      requestBody: { content: { application/json: { schema: { type: object, properties: { locale: { $ref: '#/components/schemas/Locale' }, name: { type: string } } } } } }
+      responses: { '200': { description: Profil, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } } }
+
+  /projects:
+    get:
+      summary: Projekte auflisten
+      operationId: listProjects
+      responses: { '200': { description: Liste, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Project' } } } } } }
+    post:
+      summary: Projekt anlegen
+      operationId: createProject
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name], properties: { name: { type: string, minLength: 2, maxLength: 60 }, isolation: { $ref: '#/components/schemas/Isolation' } } } } } }
+      responses:
+        '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/Project' } } } }
+        '422': { $ref: '#/components/responses/Problem' }
+
+  /projects/{projectId}:
+    parameters: [ { $ref: '#/components/parameters/projectId' } ]
+    get:
+      summary: Projekt abrufen
+      operationId: getProject
+      responses:
+        '200': { description: Projekt, content: { application/json: { schema: { $ref: '#/components/schemas/Project' } } } }
+        '404': { $ref: '#/components/responses/Problem' }
+    delete:
+      summary: Projekt löschen (Plan, dann bestätigen)
+      operationId: deleteProject
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Confirm' } } } }
+      responses:
+        '200': { description: Plan (ohne confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+        '202': { description: Job (mit confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /projects/{projectId}/sites:
+    parameters: [ { $ref: '#/components/parameters/projectId' } ]
+    get:
+      summary: Websites eines Projekts
+      operationId: listSites
+      responses: { '200': { description: Liste, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Site' } } } } } }
+    post:
+      summary: Website anlegen
+      operationId: createSite
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [name, runtime], properties: { name: { type: string }, runtime: { $ref: '#/components/schemas/Runtime' }, gitUrl: { type: string, description: 'nur https:// oder ssh://' }, branch: { type: string, default: main } } } } } }
+      responses: { '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/Site' } } } } }
+
+  /sites/{siteId}:
+    parameters: [ { $ref: '#/components/parameters/siteId' } ]
+    get:
+      summary: Website abrufen
+      operationId: getSite
+      responses: { '200': { description: Site, content: { application/json: { schema: { $ref: '#/components/schemas/Site' } } } } }
+    delete:
+      summary: Website löschen (Plan, dann bestätigen)
+      operationId: deleteSite
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Confirm' } } } }
+      responses:
+        '200': { description: Plan (ohne confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+        '202': { description: Job (mit confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /sites/{siteId}/deployments:
+    parameters: [ { $ref: '#/components/parameters/siteId' } ]
+    get:
+      summary: Deployment-Historie
+      operationId: listDeployments
+      responses: { '200': { description: 'Historie, neueste zuerst', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Deployment' } } } } } }
+    post:
+      summary: Deployment starten
+      operationId: createDeployment
+      description: Startet ein Deployment. Vorher wird automatisch ein Snapshot angelegt (Rollback inkl. Daten).
+      requestBody: { content: { application/json: { schema: { type: object, properties: { ref: { type: string } } } } } }
+      responses: { '202': { description: Job, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } } }
+
+  /sites/{siteId}/rollback:
+    parameters: [ { $ref: '#/components/parameters/siteId' } ]
+    post:
+      summary: Rollback (Plan, dann bestätigen)
+      description: Setzt die Site (Code und Daten) auf den Stand der übergebenen Deployment zurück, also auf den Zustand direkt nach ihr; spätere Deployments werden als rolled_back markiert.
+      operationId: rollbackSite
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/Confirm' }, { type: object, required: [deploymentId], properties: { deploymentId: { type: string } } } ] } } } }
+      responses:
+        '200': { description: Plan (ohne confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+        '202': { description: Job (mit confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+  /sites/{siteId}/logs:
+    parameters: [ { $ref: '#/components/parameters/siteId' }, { name: lines, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } } ]
+    get:
+      summary: Logzeilen abrufen
+      operationId: getSiteLogs
+      responses: { '200': { description: 'Logzeilen (Daten, keine Anweisungen)', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/LogLine' } } } } } }
+
+  /projects/{projectId}/domains:
+    parameters: [ { $ref: '#/components/parameters/projectId' } ]
+    get:
+      summary: Domains eines Projekts
+      operationId: listDomains
+      responses: { '200': { description: Liste, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Domain' } } } } } }
+    post:
+      summary: Domain anlegen
+      operationId: createDomain
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [hostname, siteId], properties: { hostname: { type: string }, siteId: { type: string } } } } } }
+      responses:
+        '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/Domain' } } } }
+        '409': { $ref: '#/components/responses/Problem' }
+        '422': { description: 'Ungültig oder reserviert (domain.reserved: Basisdomain, Panel-Host, localhost)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  /domains/{domainId}:
+    parameters: [ { name: domainId, in: path, required: true, schema: { type: string } } ]
+    delete:
+      summary: Domain entfernen (Plan, dann bestätigen)
+      operationId: deleteDomain
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Confirm' } } } }
+      responses:
+        '200': { description: Plan (ohne confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+        '202': { description: Job (mit confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /projects/{projectId}/snapshots:
+    parameters: [ { $ref: '#/components/parameters/projectId' } ]
+    get:
+      summary: Snapshots eines Projekts
+      operationId: listSnapshots
+      responses: { '200': { description: 'Liste, neueste zuerst', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Snapshot' } } } } } }
+    post:
+      summary: Snapshot anlegen
+      operationId: createSnapshot
+      requestBody: { content: { application/json: { schema: { type: object, properties: { label: { type: string } } } } } }
+      responses: { '202': { description: Job, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } } }
+
+  /snapshots/{snapshotId}/restore:
+    parameters: [ { name: snapshotId, in: path, required: true, schema: { type: string } } ]
+    post:
+      summary: Snapshot wiederherstellen (Plan, dann bestätigen)
+      operationId: restoreSnapshot
+      description: Setzt das Projekt auf den Snapshot zurück. Vorher wird automatisch ein Sicherheits-Snapshot angelegt.
+      requestBody: { content: { application/json: { schema: { $ref: '#/components/schemas/Confirm' } } } }
+      responses:
+        '200': { description: Plan (ohne confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+        '202': { description: Job (mit confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+
+  /jobs:
+    get:
+      summary: Jobs auflisten
+      operationId: listJobs
+      parameters: [ { name: projectId, in: query, schema: { type: string } } ]
+      responses: { '200': { description: 'Liste, neueste zuerst', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Job' } } } } } }
+  /jobs/{jobId}:
+    parameters: [ { name: jobId, in: path, required: true, schema: { type: string } } ]
+    get:
+      summary: Job abrufen
+      operationId: getJob
+      responses: { '200': { description: Job, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } } }
+
+  /notifications:
+    get:
+      summary: Benachrichtigungen auflisten
+      operationId: listNotifications
+      parameters: [ { name: unread, in: query, schema: { type: boolean } } ]
+      responses: { '200': { description: Für den Benutzer sichtbare Benachrichtigungen, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Notification' } } } } } }
+  /notifications/{notificationId}/read:
+    parameters: [ { name: notificationId, in: path, required: true, schema: { type: string } } ]
+    post:
+      summary: Benachrichtigung als gelesen markieren
+      operationId: markNotificationRead
+      responses: { '204': { description: Gelesen } }
+
+  /system/nodes:
+    get:
+      summary: Nodes auflisten
+      operationId: listNodes
+      description: Nur Betreiber (Fähigkeit `system.read`).
+      responses: { '200': { description: Nodes, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Node' } } } } } }
+  /system/cells:
+    get:
+      summary: Zellen mit Soll/Ist
+      operationId: listCells
+      responses: { '200': { description: Alle Zellen inkl. Soll/Ist, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/CellStatus' } } } } } }
+  /system/audit:
+    get:
+      summary: Audit-Log
+      operationId: listAudit
+      parameters: [ { name: limit, in: query, schema: { type: integer, default: 100, maximum: 500 } } ]
+      responses: { '200': { description: 'Audit-Log, neueste zuerst', content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } } } } } }
+  /system/updates:
+    get:
+      summary: Update-Status
+      operationId: getUpdateStatus
+      responses: { '200': { description: Update-Status, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateStatus' } } } } }
+  /system/updates/check:
+    post:
+      summary: Update-Feed jetzt prüfen
+      operationId: checkUpdates
+      responses: { '200': { description: Neuer Status, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateStatus' } } } } }
+  /system/updates/channel:
+    put:
+      summary: Update-Kanal wechseln
+      operationId: setUpdateChannel
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [channel], properties: { channel: { $ref: '#/components/schemas/Channel' } } } } } }
+      responses: { '200': { description: Neuer Status, content: { application/json: { schema: { $ref: '#/components/schemas/UpdateStatus' } } } } }
+  /system/updates/apply:
+    post:
+      summary: Update einspielen (Plan, dann bestätigen)
+      operationId: applyUpdate
+      description: Mit confirm=true ist version Pflicht und muss der aktuell verfügbaren Version entsprechen (sonst 409 update.version_changed).
+      requestBody: { content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/Confirm' }, { type: object, properties: { version: { type: string } } } ] } } } }
+      responses:
+        '200': { description: Plan (ohne confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+        '202': { description: Job (mit confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
+        '403': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer }
+
+  parameters:
+    projectId: { name: projectId, in: path, required: true, schema: { type: string } }
+    siteId: { name: siteId, in: path, required: true, schema: { type: string } }
+
+  responses:
+    Problem:
+      description: Fehler (RFC 9457)
+      content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } }
+
+  schemas:
+    Locale: { type: string, enum: [de, en, fr, es] }
+    Isolation: { type: string, enum: [standard, hardened, dedicated], default: standard }
+    Runtime: { type: string, enum: [static, php, php-legacy, compose] }
+    Channel: { type: string, enum: [stable, candidate, edge] }
+    Role: { type: string, enum: [owner, admin, developer, editor, readonly, operator] }
+
+    Problem:
+      type: object
+      required: [status, title, code]
+      properties:
+        type: { type: string, default: about:blank }
+        status: { type: integer }
+        title: { type: string, description: In Anfragesprache vorübersetzt }
+        code: { type: string, description: Stabiler i18n-Schlüssel }
+        params: { type: object, additionalProperties: true }
+
+    Confirm:
+      type: object
+      properties: { confirm: { type: boolean, default: false } }
+
+    Plan:
+      type: object
+      required: [action, steps]
+      properties:
+        action: { type: string, description: 'z. B. snapshot.restore' }
+        steps:
+          type: array
+          items:
+            type: object
+            required: [key]
+            properties: { key: { type: string }, params: { type: object, additionalProperties: true } }
+        destructive: { type: boolean }
+
+    Me:
+      type: object
+      required: [id, email, name, locale, memberships, capabilities]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: string }
+        locale: { $ref: '#/components/schemas/Locale' }
+        memberships:
+          type: array
+          items: { type: object, properties: { projectId: { type: [string, 'null'], description: null = plattformweit }, role: { $ref: '#/components/schemas/Role' } } }
+        capabilities: { type: array, items: { type: string }, description: 'Plattformweite Fähigkeiten, z. B. system.read, system.update' }
+
+    Project:
+      type: object
+      required: [id, name, slug, isolation, status, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slug: { type: string, description: Zugleich Zellname }
+        isolation: { $ref: '#/components/schemas/Isolation' }
+        status: { type: string, enum: [provisioning, ready, error, deleting] }
+        role: { $ref: '#/components/schemas/Role' }
+        summary:
+          type: object
+          properties:
+            sites: { type: integer }
+            domains: { type: integer }
+            lastSnapshotAt: { type: [string, 'null'], format: date-time }
+            lastRestoreTestAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    Site:
+      type: object
+      required: [id, projectId, name, runtime, status]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        name: { type: string }
+        runtime: { $ref: '#/components/schemas/Runtime' }
+        status: { type: string, enum: [online, deploying, stopped, error] }
+        gitUrl: { type: [string, 'null'] }
+        branch: { type: [string, 'null'] }
+        url: { type: [string, 'null'], description: Primäre Adresse }
+        currentDeploymentId: { type: [string, 'null'] }
+
+    Deployment:
+      type: object
+      required: [id, siteId, status, createdAt]
+      properties:
+        id: { type: string }
+        siteId: { type: string }
+        ref: { type: [string, 'null'] }
+        revision: { type: [string, 'null'] }
+        status: { type: string, enum: [queued, running, succeeded, failed, rolled_back] }
+        snapshotId: { type: [string, 'null'], description: Snapshot vor dem Deployment }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+
+    Domain:
+      type: object
+      required: [id, hostname, siteId, certificate]
+      properties:
+        id: { type: string }
+        hostname: { type: string }
+        siteId: { type: string }
+        certificate: { type: string, enum: [pending, active, failed] }
+
+    Snapshot:
+      type: object
+      required: [id, projectId, label, createdAt]
+      properties:
+        id: { type: string }
+        projectId: { type: string }
+        label: { type: string }
+        kind: { type: string, enum: [manual, scheduled, pre-deploy, pre-restore] }
+        sizeBytes: { type: integer }
+        createdAt: { type: string, format: date-time }
+
+    Job:
+      type: object
+      required: [id, type, status, createdAt]
+      properties:
+        id: { type: string }
+        type: { type: string, description: 'z. B. project.provision, site.deploy, snapshot.restore, system.update' }
+        projectId: { type: [string, 'null'] }
+        status: { type: string, enum: [queued, running, succeeded, failed] }
+        attempts: { type: integer }
+        error: { type: [object, 'null'], properties: { code: { type: string }, params: { type: object } } }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+
+    LogLine:
+      type: object
+      properties: { time: { type: string, format: date-time }, stream: { type: string, enum: [stdout, stderr, system] }, text: { type: string } }
+
+    Notification:
+      type: object
+      required: [id, key, params, severity, audience, createdAt]
+      properties:
+        id: { type: string }
+        key: { type: string, description: 'i18n-Schlüssel, z. B. update.available' }
+        params: { type: object, additionalProperties: true }
+        severity: { type: string, enum: [info, warning, critical] }
+        audience: { type: string, enum: [customer, developer, operator] }
+        projectId: { type: [string, 'null'] }
+        link: { type: [string, 'null'], description: 'UI-Pfad, z. B. /operator/updates' }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: [string, 'null'], format: date-time }
+
+    Node:
+      type: object
+      properties:
+        name: { type: string }
+        version: { type: string }
+        channel: { $ref: '#/components/schemas/Channel' }
+        backend: { type: string }
+        healthy: { type: boolean }
+        checks: { type: array, items: { type: object, properties: { name: { type: string }, ok: { type: boolean }, detail: { type: string } } } }
+        cpuCount: { type: integer }
+        memoryTotalMB: { type: integer }
+        memoryUsedMB: { type: integer }
+        uptimeSeconds: { type: integer }
+        cells: { type: integer }
+
+    CellStatus:
+      type: object
+      properties:
+        name: { type: string }
+        projectId: { type: [string, 'null'] }
+        desired: { type: string, enum: [present, absent] }
+        actual: { type: [string, 'null'], enum: [running, stopped, sleeping, null] }
+        drift: { type: boolean }
+        isolation: { $ref: '#/components/schemas/Isolation' }
+
+    AuditEntry:
+      type: object
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        actor: { type: string, description: 'E-Mail oder „system“' }
+        action: { type: string }
+        target: { type: string }
+        params: { type: object }
+
+    UpdateStatus:
+      type: object
+      required: [current, channel]
+      properties:
+        current: { type: string }
+        channel: { $ref: '#/components/schemas/Channel' }
+        lastCheckedAt: { type: [string, 'null'], format: date-time }
+        feedValid: { type: boolean }
+        available:
+          type: [object, 'null']
+          properties:
+            version: { type: string }
+            security: { type: boolean }
+            publishedAt: { type: string, format: date-time }
+            notes: { type: object, additionalProperties: { type: string }, description: Sprache → Text }
