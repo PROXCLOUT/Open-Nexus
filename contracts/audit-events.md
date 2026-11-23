@@ -45,6 +45,23 @@ Kategorie `extension` bzw. `secret`/`access_control` wie angegeben; Akteursregel
 
 Hohes Volumen: jede Zustellung und jeder Aufruf erzeugt ein Ereignis; die Rate ist durch Rate-Limits je Route/Integration/Token begrenzt. Abgewiesene Anfragen vor der Routenauflösung (unbekannter Schlüssel) werden nur gezählt, nicht einzeln auditiert.
 
+## Aktionen für DNS, Zertifikate, Mail, Laufzeiten, Dateien, Terminal, SSH, Bibliothek und Ingress
+
+ADR-0014/0015. Kategorien wie angegeben; `metadata` enthält nur Kennungen, Namen, Typen, Mengen.
+
+- `dns.provider.created|updated|deleted|tested` (nur Typ und Name, nie das Token; Kategorie `configuration`, Token-Änderung zusätzlich `secret`), `dns.zone.created|deleted|dnssec_changed|synced|imported|exported` (Domain, Anbieter, Zahl der Einträge), `dns.record.created|updated|deleted` (`type`, `name`, `managed_by`, `protected_acknowledged: bool`; **nicht der Wert** bei TXT), `dns.template.applied`;
+- `certificate.requested|issued|renewed|failed|deleted|custom_uploaded` (Hostname, Aussteller, Challenge, bei `failed` Fehlercode; **nie ein privater Schlüssel**), `settings` des Abschnitts `certificates` über `settings.section.changed`;
+- `mail.server.created|updated|deleted|checked`, `mail.replication.set` (Server, Peer), `mail.domain.enabled|disabled|dkim_rotated|updated`, `mail.mailbox.created|updated|deleted|password_set|quota_changed` (Adresse; `password_set` mit `method: password|one_time`, **nie das Passwort oder der Hash**), `mail.app_password.created|revoked` (Präfix und ID), `mail.alias.created|updated|deleted`, `mail.autoresponder.changed` (nur `enabled`), `mail.spam.changed` (Stufe, Aktion), `mail.purge` (Domain/Postfach, zweite Signatur);
+- `runtime.version_changed` (Service, von/nach), `runtime.settings_changed` (Feldnamen, Vorher/Nachher der Zahlen/Schalter; Befehle nur Länge und erstes Programm), `sftp`/`ssh`: `ssh.user.created|updated|deleted|enabled|disabled`, `ssh.key_added|removed` (Fingerabdruck, Typ; nie der Schlüsseltext), `ssh.shell_enabled|disabled`, `ssh.gateway.changed` (Kategorie `access_control`);
+- `files.saved` (Pfad, Größe, `snapshot_id`, `ephemeral`; **nie der Inhalt**), `files.uploaded|deleted|moved|copied|extracted|compressed|chmod|downloaded` (Pfade und Zahlen; Kategorie `data_export` bei `downloaded`), `files.listed` wird nicht einzeln protokolliert; Betreiber auf Kundendateien: zusätzlich `support_access.used`;
+- `terminal.session.started|ended|killed` (Umgebung, Service, Grund, Dauer, `recording: bool`; **nie Ein- oder Ausgaben**; Kategorie `access_control`), `terminal.recording.changed` (Einstellung);
+- `package.installed|removed|disabled|enabled|scan_overridden|scripts_allowed` (Quelle, Name, Version, Prüfsumme (gekürzt), Befunde-IDs, Begründung bei Skripten als Text des Benutzers), `store.source.created|updated|deleted|synced` (Typ, URL ohne Zugangsdaten, `trust`; Kategorie `extension`);
+- `ingress.configured|tested|tunnel_token_set|enabled|disabled` (Modus; **nie Token**; Kategorie `network`), `platform_cell.ensured|updated` (Rolle, Version, Image-Digest; Kategorie `system`).
+
+nexusd-Ereignisse folgen dem Schema `nexusd.<op>` (z. B. `nexusd.dns.record.set`, `nexusd.mail.mailbox.set`, `nexusd.files.write`, `nexusd.terminal.open`, `nexusd.package.install`); `metadata` nennt nur Kennungen, Zonen-/Domainnamen, Zahlen und Prüfsummen.
+
+**Zusätzlich nie protokolliert** (Ergänzung der Liste unten): DNS-Anbieter-Tokens, Cloudflare-Tunnel-Token und -API-Token, TSIG-Geheimnisse, ACME-Konto- und Zertifikatsschlüssel, DKIM-Privatschlüssel, Postfach-Passwörter, Passwort-Hashes, App-Passwörter, Smarthost-Zugangsdaten, Registry-Zugangsdaten, Dateiinhalte, Terminal-Ein-/Ausgaben, E-Mail-Inhalte und -Adressen von Dritten (Warteschlangenberichte enthalten nur Kurzcodes).
+
 ## Aktionen von „Als Kunde ansehen“
 
 `support.impersonation.requested|approved|denied|started|ended|expired|revoked` (Kategorie `support`; `metadata`: `impersonation_id`, `mode`, `target_user_id`, `duration_minutes`, `reason` als Text des Betreibers). In `act` trägt **jede Anfrage** der Sitzung `actor: {type: support, id: <operator>, on_behalf_of: <zielbenutzer>}` und `metadata.impersonation_id`; in `view` jede Anfrage auf `x-content`-Daten. Details: [support-access.md](support-access.md).

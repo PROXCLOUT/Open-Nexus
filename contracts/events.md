@@ -11,7 +11,7 @@
 
 - `key`: Punktnotation `bereich.ereignis`; passt zu Mustern wie `service.*` oder `*`.
 - `params`: sprachneutrale Werte, nie fertige Sätze. Namen sind **Anzeigewerte** (`service`, `subscription`, `customer`, `node`, `hostname`, `automation`); technische Details (`code`, `reason`, `detail`) nur für Betrieb/Entwickler anzeigen.
-- `ids`: IDs der betroffenen Ressourcen (`customerId`, `subscriptionId`, `projectId`, `environmentId`, `serviceId`, `findingId`, `quarantineId`, `grantId`, `exceptionId`, `sessionId`, `extensionId`, `domainId`, `backupId`, `nodeId`, `automationId`, `runId`, `approvalId`, `invoiceId`, `bulkId`, `integrationId`, `deliveryId`, `serviceAccountId`). Sie stehen in Webhooks unter `data.ids`, in Automatisierungen als `trigger.params.<name>` (zusammen mit `params`; bei Namenskonflikt gewinnt `params`) und in der Benachrichtigung als `customerId`/`subscriptionId`.
+- `ids`: IDs der betroffenen Ressourcen (`customerId`, `subscriptionId`, `projectId`, `environmentId`, `serviceId`, `findingId`, `quarantineId`, `grantId`, `exceptionId`, `sessionId`, `extensionId`, `domainId`, `zoneId`, `certificateId`, `mailDomainId`, `mailServerId`, `mailboxId`, `packageId`, `terminalSessionId`, `sshUserId`, `backupId`, `nodeId`, `automationId`, `runId`, `approvalId`, `invoiceId`, `bulkId`, `integrationId`, `deliveryId`, `serviceAccountId`). Sie stehen in Webhooks unter `data.ids`, in Automatisierungen als `trigger.params.<name>` (zusammen mit `params`; bei Namenskonflikt gewinnt `params`) und in der Benachrichtigung als `customerId`/`subscriptionId`.
 - `severity`: `info` | `warning` | `critical`.
 - **Zielgruppe** (`audience`): `operator` (Betreiber), `customer` (Inhaber/Admins des Kunden), `developer` (Mitglieder des Abonnements mit Fähigkeit `service.deploy`). Mehrere sind möglich. `–` heißt: **nur Ereignis**, keine Benachrichtigung (nur Webhooks und Automatisierungen).
 - **Sichtbarkeit:** Webhooks eines Abonnements und Automatisierungen eines Abonnements erhalten nur Ereignisse mit passender `subscriptionId`, nie Betreiber-Ereignisse ohne diese ID. Plattformweite Webhooks und Automatisierungen erhalten alle.
@@ -193,3 +193,47 @@ Quelle: [integrations.md](integrations.md). Ereignisse dieses Abschnitts tragen 
 ## Benachrichtigungstext
 
 Jeder Schlüssel mit Zielgruppe hat `notification.<schlüssel>.subject` und `.body` im Control-Plane-Wörterbuch und einen UI-Text (`events.<schlüssel>`). Unbekannte Schlüssel fallen auf `notification.generic.*` zurück. Automatisierungs-Schritte `notify` senden den Schlüssel `automation.message` mit `{subject, message, automation}`: der Text stammt vom Besitzer der Automatisierung und wird nicht übersetzt.
+
+## Hosting: DNS, Zertifikate, Mail, Laufzeiten, Dateien, Terminal, SSH, Bibliothek, Ingress
+
+ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostname`, `domain`, `node`, `provider`), technische Gründe nur als `reason`/`code`.
+
+| Schlüssel | Parameter | Schweregrad | Zielgruppe | Ausgelöst von |
+|---|---|---|---|---|
+| `dns.zone_created` | `domain` | `info` | – | Job `dns.zone_create` |
+| `dns.zone_deleted` | `domain` | `info` | – | Job `dns.zone_delete` |
+| `dns.delegation_mismatch` | `domain`, `expected`, `found` | `warning` | customer, developer | Zonenprüfung: Nameserver beim Registrar weichen ab (höchstens einmal je Zone und 24 h) |
+| `dns.dnssec_ds_missing` | `domain` | `warning` | customer | DNSSEC an, DS-Eintrag fehlt beim Registrar nach 24 h |
+| `dns.sync_lag` | `domain`, `node`, `lagSeconds` | `warning` | operator | Seriennummer eines Sekundär-Nodes hinkt über `settings.dns`-Schwelle (Standard 5 min) hinterher |
+| `dns.sync_failed` | `domain`, `node`, `code` | `critical` | operator | Abgleich Primär/Sekundär oder Anbieter-API schlägt wiederholt fehl |
+| `dns.provider_error` | `provider`, `code` | `warning` | operator | Anbieter-Prüfung (Token ungültig, API nicht erreichbar) |
+| `certificate.issued` | `hostname`, `issuer` | `info` | – | Job `certificate.issue` |
+| `certificate.renewed` | `hostname`, `notAfter` | `info` | – | Job `certificate.renew` |
+| `certificate.issue_failed` | `hostname`, `issuer`, `reason` (`dns_not_pointing`, `rate_limited`, `caa_forbids`, `dns01_failed`, `unreachable`, `other`) | `warning` | customer, developer | Ausstellung schlägt fehl (höchstens einmal je Host und 24 h) |
+| `certificate.expiring` | `hostname`, `notAfter`, `days` | `warning` | customer, developer | Erneuerung scheitert, Ablauf in ≤ 14 Tagen (und bei eigenen Zertifikaten in ≤ 30) |
+| `certificate.expired` | `hostname` | `critical` | customer, developer, operator | Zertifikat abgelaufen |
+| `mail.server_offline` | `server`, `node` | `critical` | operator | Überwachung des Mail-Servers |
+| `mail.rdns_mismatch` | `server`, `ip`, `expected`, `found` | `warning` | operator | PTR-Prüfung |
+| `mail.port25_blocked` | `server` | `critical` | operator | Selbsttest: Port 25 ein- oder ausgehend nicht erreichbar |
+| `mail.queue_growing` | `server`, `deferred`, `oldestAgeSeconds` | `warning` | operator | Warteschlange wächst über Schwelle |
+| `mail.replication_lag` | `server`, `peer`, `lagSeconds` | `warning` | operator | Dovecot-Replikation hinkt hinterher |
+| `mail.replication_failed` | `server`, `peer`, `code` | `critical` | operator | Replikation bricht ab |
+| `mail.domain_enabled` | `domain` | `info` | – | Job `mail.domain_enable` |
+| `mail.deliverability_degraded` | `domain`, `check` (`spf`, `dkim`, `dmarc`, `mx`, `ptr`, `blacklist`, `tls`), `status` | `warning` | customer, developer, operator | Ampel wechselt auf gelb/rot (höchstens einmal je Domain, Prüfung und 24 h) |
+| `mail.blacklisted` | `domain`, `ip` | `critical` | customer, operator | Blacklist-Treffer der Versand-IP (Name der Liste nur Betreiber) |
+| `mail.dkim_rotated` | `domain`, `selector` | `info` | – | Job `mail.dkim_rotate` |
+| `mail.mailbox_over_quota` | `address`, `usedMB`, `quotaMB` | `warning` | customer | Belegung ≥ 95 % (einmal je Postfach und 24 h) |
+| `mail.mailbox_sending_blocked` | `address`, `reason` (`rate_limit`, `abuse`) | `critical` | customer, operator | Versandlimit/Missbrauchssperre greift |
+| `package.install_failed` | `name`, `service`, `code` | `warning` | developer | Job `package.install` |
+| `package.vulnerability_found` | `name`, `version`, `severity`, `count` | `warning` (ab `high`: `critical`) | developer, customer | Neuer OSV-Fund an einem installierten Paket |
+| `store.source_unreachable` | `source`, `code` | `warning` | operator | Quellenprüfung/-abgleich |
+| `ingress.tunnel_down` | `node` | `critical` | operator | Tunnel ohne Verbindung > 2 min |
+| `ingress.tunnel_recovered` | `node` | `info` | operator | Tunnel wieder verbunden |
+| `platform_cell.updated` | `role`, `node`, `version` | `info` | operator | `platform.cell.ensure` mit neuer Version |
+| `files.saved` | `path`, `service`, `snapshotId` | `info` | – | `PUT …/files/content` (nur Ereignis für Automatisierungen; kein Inhalt) |
+| `terminal.session_started` | `environment`, `user`, `recording` | `info` | – | `POST …/terminal-sessions` (bei Betreibern in Freigabe: zusätzlich Hinweis an den Kunden `support_access.used`) |
+| `terminal.session_ended` | `environment`, `user`, `reason`, `minutes` | `info` | – | Sitzungsende |
+| `ssh.key_added` | `environment`, `username`, `fingerprint` | `info` | customer | SSH-Benutzer/Schlüssel hinzugefügt |
+| `ssh.key_removed` | `environment`, `username`, `fingerprint` | `info` | customer | Schlüssel entfernt |
+
+Laufzeiten: EOL-Hinweise für PHP und Node.js nutzen die bestehenden Ereignisse `software.eol_approaching` und `software.eol_reached` (Komponenten `php`, `node`). Drift einer Plattformzelle: bestehendes `cell.drift`.

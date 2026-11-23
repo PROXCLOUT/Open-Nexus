@@ -2,7 +2,9 @@
 
 Quelle: Gesamtkonzept Kapitel 7.3.
 
-## Primärkandidat
+> **Entschieden (2026-11-23, [ADR-0014](../decisions/adr-0014-hosting-stack-dev-host.md)):** Mail = **Postfix + Dovecot + Rspamd** in der Plattformzelle `p-mail`; Stalwart bleibt Alternative hinter demselben Adapter. Der Abschnitt „Primärkandidat“ ist überholt.
+
+## Primärkandidat (überholt)
 
 **Stalwart** in dedizierter Mail-Zelle mit eigener IP. `[Sicher]` 1.0 (26.10.2026): SMTP, IMAP, JMAP, CalDAV, CardDAV, Spamfilter, Clustering (AGPL-3.0).
 

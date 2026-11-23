@@ -88,6 +88,20 @@ Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E R
 | `support.impersonate` (Als Kunde ansehen, nur lesen), `support.impersonate.act` (handelnd) | ✓ | – | – | – | – | – |
 | `integration.read`, `integration.manage` (Integrationen, Routen, Aktionen, Zustellprotokoll, externe Kennungen; ADR-0013) | ✓ | – | – | – | – | – |
 | `serviceaccount.read`, `serviceaccount.manage` (Dienstkonten und deren Tokens) | ✓ | – | – | – | – | – |
+| `dns.read`, `certificate.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `dns.manage`, `certificate.manage` (Zonen, Einträge, Zertifikate der eigenen Domains) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `dns.provider.read`, `dns.provider.manage` (DNS-Anbieter, write-only Tokens) | ✓ | – | – | – | – | – |
+| `mail.read` (Mail-Domains, Postfächer, Ampel, Einrichtungsdaten) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `mail.manage` (Domains aktivieren, Postfächer, Aliase, Spam, DKIM) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `mailserver.read`, `mailserver.manage` (Mail-Server, Replikation, Warteschlange) | ✓ | – | – | – | – | – |
+| `files.read`, `files.write` (Dateimanager, Editor; Kundeninhalt, `x-content`) | ✓* | ✓ | ✓ | ✓ | ✓ | – |
+| `terminal.use` (Web-Terminal, `x-reauth`, `x-content`) | ✓* | ✓ | ✓ | ✓ | – | – |
+| `terminal.manage` (fremde Sitzungen beenden) | ✓ | ✓ | ✓ | – | – | – |
+| `ssh.read`, `ssh.manage` (SSH/SFTP-Benutzer, Schlüssel) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `package.read` (Pakete ansehen, nachschlagen) | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| `package.manage` (npm/apt-Pakete in Zellen installieren, deaktivieren, entfernen) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `storesource.read`, `storesource.manage` (Bibliotheksquellen, Spiegel) | ✓ | – | – | – | – | – |
+| `ingress.read`, `ingress.manage` (Cloudflare Tunnel / direkt) | ✓ | – | – | – | – | – |
 | `ai.use`, `ai.usage.read` | ✓ | ✓ | ✓ | ✓ | ✓ (nur `assistant`) | – |
 | `ai.keys.manage` | ✓ | ✓ | ✓ | ✓ | – | – |
 | `ai.consent` | ✓ (im Namen, protokolliert) | ✓ | ✓ | – | – | – |
@@ -146,6 +160,8 @@ KI-Fähigkeiten und Datenschutzregeln: [ADR-0009](../decisions/adr-0009-ai-adapt
 | **Integrations** | admin-definierte Integrationen ([ADR-0013](../decisions/adr-0013-integrations.md), [integrations.md](../../contracts/integrations.md)): Verbindungen mit write-only Geheimnissen, eingehende Routen (Verifikation, Deduplizierung, Zustellprotokoll, asynchrone Verarbeitung), ausgehende Aktionen (logikfreie Vorlagen, SSRF-Schutz, Idempotenz), Ereignis-Abonnements, Datenkarten (Cache, Zeitlimit, nie seitenbrechend), `externalRefs`, SSO-Assertions (EdDSA, JWKS), Dienstkonten mit Tokens (Freigabe-Pflicht für Zerstörendes), Vorlagen; Notschalter und Auto-Abschaltung; Anbindung an Automatisierungen (`integration_route`, `integration_action`, `lookup_ref`) | Integrations |
 | **Metrics** | Zeitreihen und Kurzübersicht ([metrics.md](../../contracts/metrics.md)): Abfrageschicht über VictoriaMetrics (Produktion) bzw. lokalen Stichprobenspeicher (Entwicklung, nexusd `metrics.sample`), LTTB-Downsampling, Aufbewahrungsstufen, Schwellwert-Ereignis | Metrics |
 | **Capacity** | Kapazitätsrechnung je Node ([capacity.md](../../contracts/capacity.md)): zuteilbar = Hardware × Überbuchung − Systemreserve, Summe der wirksamen Projektlimits, Vorschau (Was-wäre-wenn, Kunden anonymisiert), Prüfung `capacity.exceeded` mit Ausnahme `capacity.allocatable`, Ereignisse `capacity.warning|critical`; Einstellungsabschnitt `capacity` | Servers, Settings |
+| **Hosting** | DNS-Anbieter und Zonen (Adapter `DnsProvider`: `powerdns-local`, `cloudflare`, `hetzner`, `manual`; Sekundäre per AXFR/TSIG), Zertifikate (Caddy/ACME, Staging, eigene), Mail-Server/-Domains/-Postfächer (Adapter `MailEngine`: Postfix + Dovecot + Rspamd, Stalwart möglich; lokal, anderer Node, extern), Ingress (Cloudflare Tunnel oder direkt), Laufzeiten (PHP, Node.js), Dateimanager, Web-Terminal, SSH-Gateway; Plattformzellen `p-edge|p-dns|p-mail|p-ssh` über `platform.cell.ensure`; Control Plane = einzige Quelle des Soll-Zustands, Reconciler gleicht jeden Node ab ([ADR-0014](../decisions/adr-0014-hosting-stack-dev-host.md)) | DNS, Certificates, Mail, Runtimes, System (`/system/ingress`) |
+| **Library** | Erweiterungsbibliothek ([ADR-0015](../decisions/adr-0015-extension-library.md)): Pakete (npm, apt) nur in Zellen, Prüfung (OSV, Lizenz, Prüfsummen, Skripte aus), Spiegel je Node, Quellen, Vertrauensstufen | StoreSources, Store |
 | Notifications | Ereigniskatalog, Posteingang, E-Mail, ausgehende Webhooks ([events.md](../../contracts/events.md)) | Notifications, Webhooks |
 | Help | Hilfeanfragen mit technischem Kontext | Help |
 | System | Updates (nur Sicherheitskorrekturen automatisch, verschiebbar), Wartung, Jobs, Übersicht, Suche, Topologie (`/system/topology`) | System, Jobs, Overview, Search |

@@ -70,6 +70,7 @@ Kein Bestandteil verlässt sich auf einen Namen: Zellen, Services und Netze werd
 | Zelle (je Umgebung) | `c-<ulid>` | `<ulid>` = ULID der **Umgebung**, kleingeschrieben; Muster `^c-[0-9a-hjkmnp-tv-z]{26}$` (28 Zeichen) |
 | Service in der Zelle | `s-<ulid>` | `<ulid>` = ULID des Services; Muster `^s-[0-9a-hjkmnp-tv-z]{26}$` |
 | Build | `b-<ulid>` | Wegwerf-Zelle eines `build.run` |
+| Plattformzelle | `p-edge`, `p-dns`, `p-mail`, `p-ssh` | je Node höchstens eine je Rolle, nur über `platform.cell.ensure`; Muster `^p-(edge\|dns\|mail\|ssh)$` |
 | Netze, Volumes, Container-Namen | abgeleitet von Zell- und Servicekennung | nie von Anzeigenamen |
 
 Menschliche Namen reisen nur als **Markierungen** (`label`, optional, höchstens 64 Zeichen, nur Anzeige und Logs) mit: `cell.create`, `workload.deploy`, `database.create` nehmen `label` an und geben es in Listen zurück; nexusd verwendet es nie zur Adressierung. Muster `^[A-Za-z0-9 ._-]{0,64}$`.
@@ -195,7 +196,7 @@ Zeitangaben: RFC 3339, UTC.
 
 ### Basisprüfung (`node.baseline`)
 
-`checks[].id`: `ports.expected` (nur deklarierte Ports offen; `detail` nennt unerwartete), `image.verified` (Image-Prüfsumme/dm-verity-Zustand), `ssh.absent` (kein SSH-Daemon, keine Login-Shell), `egress.default_deny` (Standard „alles zu“ ausgehend), `management.isolated` (nexusd lauscht nur auf Socket/WireGuard), `time.synced`, `keys.pinned` (Control-Plane-Schlüssel entsprechen der Konfiguration). Die Control Plane platziert keine Zellen auf einem Node, dessen letzte Basisprüfung fehlgeschlagen ist (Ereignis `node.baseline_failed`), außer per Ausnahme.
+`checks[].id`: `ports.expected` (nur deklarierte Ports offen; `detail` nennt unerwartete), `image.verified` (Image-Prüfsumme/dm-verity-Zustand), `ssh.absent` (kein SSH-Daemon und keine Login-Shell **auf dem Host**; der SSH-Gateway läuft in `p-ssh`), `egress.default_deny` (Standard „alles zu“ ausgehend), `management.isolated` (nexusd lauscht nur auf Socket/WireGuard), `time.synced`, `keys.pinned` (Control-Plane-Schlüssel entsprechen der Konfiguration), `host.no_hosting_software` (kein Caddy, PowerDNS, Postfix, Dovecot, PHP, Node.js, sshd auf dem Host, ADR-0014), `ports.platform_only` (offene Ports entsprechen genau `node.ports.set`; Port 25 nur zu `p-mail`). Die Control Plane platziert keine Zellen auf einem Node, dessen letzte Basisprüfung fehlgeschlagen ist (Ereignis `node.baseline_failed`), außer per Ausnahme.
 
 ### Zweite Signatur (N5)
 
@@ -246,6 +247,178 @@ nexusd führt ein **eigenes, nur anfügendes, per Prüfsumme verkettetes Protoko
 | Weitere Fehlercodes | `node.baseline_failed` (409), `node.isolated` (409; gesperrt: `cell.create|clone|import|release`, `build.run`), `snapshot.evidence_protected` (409), `cell.quarantined` (409 bei `cell.delete` einer Zelle in Quarantäne) |
 | Soft-Delete | `cell.undelete` ist bis zum tatsächlichen Purge möglich, nicht nur bis `purgeAfter` |
 | Compose-Prüfung beim Deploy | prüft die Compose-Datei aus der Quelle (Git) bzw. der Katalog-Vorlage; zusätzlich gelten absolute `devices`-Pfade und `driver_opts.device` als `compose.no_host_mounts`; nicht sicher lesbares YAML (Anker, Aliase, Merge-Keys, Duplikate, Tabs) → `args.invalid`, nie „keine Verstöße“ |
+
+## Plattform-Zellen und Hosting-Operationen (ADR-0014, ADR-0015)
+
+Alle Operationen dieses Abschnitts sind **additiv**, typisiert, idempotent über `requestId`, ohne freien Text, der an eine Shell gelangen könnte (N4). Jede hat Schema und Zufallstest. Geheimnisse (`apiToken`, `tsigSecret`, `passwordHash`, `keyPem`, `tunnelToken`, `accountKeyPem`) stehen nur im signierten Body, werden in der Zelle bzw. in Dateien mit Modus 0600 abgelegt und **nie** in Antworten, Ereignissen (`metadata`), Logs oder Fehlermeldungen wiedergegeben (Schwärzung an der Quelle, Test im Build).
+
+### Plattform-Zellen
+
+Plattformdienste laufen in **Plattformzellen**, nicht auf dem Host. Namen: `p-edge`, `p-dns`, `p-mail`, `p-ssh` (Muster `^p-(edge|dns|mail|ssh)$`, je Node höchstens eine je Rolle; keine ULID, weil sie keiner Umgebung gehören). `cell.list` liefert sie mit zusätzlichem Feld `role` (`edge|dns|mail|ssh`, bei Projektzellen `null`); `cell.create/clone/import/delete/purge` und `workload.*` lehnen Plattformzellen ab (`platform.cell_protected`, 409), sie entstehen und ändern sich nur über `platform.cell.ensure`. Plattformzellen sind von Projektzellen netzwerkgetrennt; sie erreichen Projektzellen nur auf den freigegebenen Wegen (Edge zu Service-Port der Route).
+
+| op | args | result |
+|---|---|---|
+| `platform.cell.ensure` | `{role:"edge"\|"dns"\|"mail"\|"ssh", version, image:{digest}, limits?:{cpu, memoryMB, diskGB}}` | `{cell, role, version, imageDigest, state, changed:bool, restarted:bool}` (legt die Zelle an oder bringt sie auf `version`; `image.digest` Pflicht und gegen den signierten Store-Eintrag geprüft: `platform.image_unpinned` (400), `platform.image_unverified` (400); Update ersetzt die Zelle **neben** der alten und schaltet erst nach `host`-seitiger Gesundheitsprüfung um (Rückfall wie N10); Daten liegen in einem eigenen Volume und überleben das Update) |
+| `platform.cell.status` | `{role?}` | `{cells:[{cell, role, version, state, health, restarts, startedAt}]}` (lesend) |
+| `node.ports.set` | `{forwards:[{role:"edge"\|"dns"\|"mail"\|"ssh", proto:"tcp"\|"udp", hostPort, cellPort, from?:[cidr]}]}` | `{forwards, appliedAt}` (setzt die **gesamte** Liste, ersetzt die alte; nur Plattformrollen, nur die Paare der Tabelle unten, sonst `ports.forbidden` (400); alles andere bleibt zu) |
+
+**Erlaubte Portweiterleitungen** (Host-Port → Zellen-Port; `hostPort` darf abweichen nur, wo „frei“ steht):
+
+| Rolle | Ports (proto) | Hinweis |
+|---|---|---|
+| `edge` | 80, 443 (tcp), 443 (udp, HTTP/3) | entfällt im Modus Tunnel (dann nur loopback für `cloudflared`) |
+| `dns` | 53 (tcp, udp) | nur wenn der Node die Nameserver-Adresse trägt; Zonenübertragung (AXFR) nur an konfigurierte Sekundäre (`dns.secondary.set`) |
+| `mail` | **25 (tcp)** eingehend, 465, 587, 993 (tcp) | 25 **nur** zu `p-mail`; 110/143/995 (unverschlüsselt/POP3) nie |
+| `ssh` | `hostPort` frei (Standard 2222) → 22 (tcp) | das Host-System hat kein SSH (`ssh.absent` der Basisprüfung gilt für den Host; der Gateway läuft in `p-ssh`) |
+
+**Ausgangsregeln, konsistent mit „Ausgangssperre“:** Port 25 **ausgehend** ist für **alle** Zellen gesperrt, **außer** `p-mail` (Ausgang zu beliebigen Zielen, Zustellung); bei `relay.mode: smarthost` (Port 587/465) darf `p-mail` zusätzlich nur den Smarthost erreichen. `p-mail` darf sonst nur DNS, die ACME-/Spiegelziele und die Replikation (WireGuard-Peer) erreichen. `cell.egress.set` verhält sich für Projektzellen unverändert; ein Eintrag mit Port 25 bleibt `egress.port25_forbidden`. Die Regel gilt unabhängig von der Control Plane (nftables auf dem Node); ein Test pro Rolle belegt „25 aus Projektzelle: gesperrt, aus `p-mail`: erlaubt, ein: nur zu `p-mail`“.
+
+### Edge (Caddy in `p-edge`)
+
+Caddy wird über seine **Admin-API** (Unix-Socket innerhalb der Zelle) mit einer von nexusd aus typisierten Argumenten erzeugten JSON-Konfiguration gesteuert; kein Caddyfile aus freiem Text.
+
+| op | args | result |
+|---|---|---|
+| `edge.route.set` | `{host, cell, service, port, tls:{issuer:"letsencrypt"\|"letsencrypt-staging"\|"custom"\|"cloudflare-origin"\|"none", challenge:"http-01"\|"dns-01"\|null, wildcard:bool}}` | `Route` mit `tls` (`pending`\|`active`\|`failed`) |
+| `edge.cert.status` | `{host?}` | `{certs:[{host, issuer, challenge, status:"pending"\|"issued"\|"renewing"\|"failed"\|"expired", notBefore, notAfter, lastError:{code, detail}\|null}]}` (lesend; `lastError.code` aus: `acme.dns_not_pointing`, `acme.rate_limited`, `acme.caa_forbids`, `acme.dns01_failed`, `acme.unauthorized`, `acme.unreachable`, `acme.other`) |
+| `edge.cert.renew` | `{host}` | `{status}` (stößt Ausstellung an; Ratenbegrenzung des Ausstellers wird vorab geprüft) |
+| `edge.cert.custom.set` | `{host, certPem, keyPem, issuer:"custom"\|"cloudflare-origin"}` | `{notAfter}` (prüft Schlüssel-Zertifikat-Paar, Hostname, Ablauf; Schlüssel nur in der Zelle) |
+| `edge.cert.delete` | `{host}` | `{}` |
+| `edge.acme.set` | `{email, staging:bool, accountKeyPem?, dns01:{provider:"cloudflare"\|"pdns"\|null, apiToken?}, renewBeforeDays}` | `{accountKeyFingerprint}` (ACME-Konto; **gemeinsamer Konto-Schlüssel** aller Nodes, DNS-01-Anbieter für Platzhalter und Hosts hinter dem Tunnel; PowerDNS-Anbieter nutzt den lokalen HTTP-API-Schlüssel der Zelle `p-dns`) |
+
+`route.set` bleibt gültig und ist gleich `edge.route.set` mit `tls:{issuer:"letsencrypt", challenge:null, wildcard:false}` (Challenge automatisch). `route.delete`/`route.list` unverändert. `issuer: "none"` (nur Tunnel-Modus: TLS endet bei Cloudflare, Cloudflare ↔ Edge intern über Loopback/HTTP). `challenge: "http-01"` ohne öffentlichen Port 80 liefert `route.challenge_unavailable` (400).
+
+### DNS (PowerDNS in `p-dns`)
+
+nexusd spricht die **PowerDNS-HTTP-API** der Zelle (nur Loopback in der Zelle, API-Schlüssel von nexusd erzeugt und nie ausgegeben). Zonen und Einträge sind **Soll-Zustand der Control Plane**; nexusd schreibt nur.
+
+| op | args | result |
+|---|---|---|
+| `dns.zone.set` | `{zone:hostname, kind:"primary"\|"secondary", nameservers:[hostname], soaContact:hostname, defaultTtl, dnssec:bool, masters?:[ip], notify?:[ip], tsigKey?:name}` | `{zone, serial, dnssec:{status:"off"\|"active", dsRecords:[{keyTag, algorithm, digestType, digest}]}}` (idempotent; `kind: secondary` zieht per AXFR von `masters`, nur mit `tsigKey`) |
+| `dns.zone.delete` | `{zone}` | `{}` (**zerstörend**, zählt zur Ratenbegrenzung; der Soll-Zustand liegt in der Control Plane, daher ohne zweite Signatur) |
+| `dns.zone.status` | `{zone?}` | `{zones:[{zone, kind, serial, dnssec, lastNotifyAt, lastTransferAt, lagSeconds\|null}]}` (lesend, für Abgleich und `dns.sync_lag`) |
+| `dns.record.set` | `{zone, rrsets:[{name, type:"A"\|"AAAA"\|"CNAME"\|"MX"\|"TXT"\|"SRV"\|"CAA"\|"NS", ttl, records:[string]}]}` (höchstens 100 RRsets, ersetzt je `name`+`type` den ganzen RRset) | `{zone, serial}` |
+| `dns.record.delete` | `{zone, rrsets:[{name, type}]}` | `{zone, serial}` (zerstörend, Ratenbegrenzung; SOA und die NS am Apex sind nicht löschbar: `dns.record_invalid`) |
+| `dns.secondary.set` | `{tsigKeyName, tsigSecret (Base64, write-only), algorithm:"hmac-sha256", allowAxfrFrom:[cidr], notifyTo:[ip]}` | `{tsigKeyName, appliedAt}` (Node-weit: Primär erlaubt AXFR nur mit TSIG und nur von den Adressen der Sekundären (WireGuard); Sekundär hinterlegt den Schlüssel; Schlüsselwechsel ersetzt ihn atomar) |
+
+Inhaltsprüfung je Typ in nexusd (Hostnamen ohne Schlusspunkt, IPs, TXT in Teilen ≤ 255 Byte, CAA-Format, SRV-Felder); sonst `dns.record_invalid` (400, `params.rrset`). Fehlerzonen: `dns.zone_not_found` (404), `dns.zone_exists` (409). Reload ist nicht nötig (HTTP-API); `pdnsutil` wird nur für DNSSEC und Prüfungen aufgerufen (Tabelle „Erlaubte Befehle“).
+
+### Mail (Postfix, Dovecot, Rspamd in `p-mail`)
+
+Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einstellungen) erzeugt nexusd aus **festen Vorlagen** mit typisierten, geprüften Werten (Lokalteil `^[a-z0-9]([a-z0-9._+-]{0,62}[a-z0-9])?$`, Domains als Hostnamen, Zahlen im Bereich); es gibt keinen Weg, freien Text in eine Konfiguration zu schreiben. Texte der Abwesenheitsnotiz sind Daten und werden in die Sieve-Vorlage maskiert eingesetzt (Länge begrenzt).
+
+| op | args | result |
+|---|---|---|
+| `mail.domain.set` | `{domain, dkim:{selector, generate:bool}, catchAll:address\|null, maxMessageMB, relay:{mode:"direct"\|"smarthost", host?, port?, username?, password?}, spam:{level:"relaxed"\|"balanced"\|"strict", action:"mark"\|"junk_folder"\|"reject", allowList:[…], blockList:[…]}, sendLimitPerHour, dmarcReports:bool}` | `{domain, dkim:{selector, publicKey, dnsName, dnsValue}}` (**privater DKIM-Schlüssel entsteht in der Zelle** (`rspamadm dkim_keygen`) und verlässt sie nie; bei Replikation wandert er direkt zwischen den nexusd-Instanzen) |
+| `mail.domain.delete` | `{domain}` | `{state:"pending_deletion", purgeAfter}` (**zerstörend**: Annahme und Versand stoppen, Postfachdaten bleiben im Papierkorb-Dataset der Zelle) |
+| `mail.mailbox.set` | `{domain, localPart, passwordHash?:string, quotaMB, enabled:bool, sendLimitPerHour\|null, displayName?, forward?:[address], autoresponder?:{enabled, subject, body, from?, until?}}` | `{address, usedMB, state}` (`passwordHash` im Dovecot-Format `{ARGON2ID}$…`; fehlt er, bleibt das Passwort unverändert; **nexusd erhält nie ein Klartextpasswort und loggt den Hash nie**: `mail.password_hash_invalid` (400) bei fremdem Schema; Konten ohne Hash können sich nicht anmelden) |
+| `mail.mailbox.delete` | `{domain, localPart}` | `{state:"pending_deletion", purgeAfter}` (zerstörend; Maildir wird in den Papierkorb verschoben) |
+| `mail.purge` | `{domain, localPart?}` | `{purged}` (**2. Signatur**, zerstörend; löscht Papierkorb einer Domain oder eines Postfachs endgültig, erst nach `purgeAfter`, sonst `mail.grace_period_active` (409); Freigabe-Ziel `domain` bzw. `domain/localPart`) |
+| `mail.alias.set` | `{domain, source:localPart\|"*", destinations:[address], keepCopy:bool}` | `{address}` |
+| `mail.alias.delete` | `{domain, source}` | `{}` |
+| `mail.dkim.rotate` | `{domain, selector}` | `{selector, publicKey, dnsName, dnsValue}` (neuer Schlüssel; **alter Selektor bleibt aktiv**, bis die Control Plane `mail.domain.set` mit dem neuen `selector` schickt; kein automatisches Umschalten) |
+| `mail.queue.status` | `{}` | `{active, deferred, oldestAgeSeconds, topDeferReasons:[{reason, count}], replication:{role, status, lagSeconds\|null}}` (lesend, Zahlen und Kurzcodes, nie Adressen oder Inhalte) |
+| `mail.selftest` | `{hostname}` | `{checks:[{id, ok, detail}]}` (`smtp_listening`, `submission`, `imaps`, `tls_valid`, `rspamd`, `outbound25`; Ausgangstest verbindet nur zu einer festen, in nexusd eingebauten Liste öffentlicher Test-MX) |
+| `mail.cert.sync` | `{hostname}` | `{notAfter}` (kopiert Zertifikat und Schlüssel des Mail-Hostnamens **innerhalb des Nodes** aus dem Caddy-Speicher von `p-edge` in `p-mail` und lädt Postfix/Dovecot neu; der Schlüssel läuft nie über die Control Plane) |
+| `mail.replication.set` | `{role:"none"\|"primary"\|"standby", peer:{address, nodeKey}\|null, domains:[domain]}` | `{role, status}` (Dovecot-Replikation `dsync` über WireGuard, TLS; DKIM-Schlüssel der `domains` werden zum Standby übertragen; `standby` nimmt keine Mail an und versendet nicht; `peer.nodeKey` = gepinnter Ed25519-Schlüssel des Partners) |
+
+### Ingress (`cloudflared`)
+
+| op | args | result |
+|---|---|---|
+| `ingress.tunnel.set` | `{enabled:bool, tunnelToken?, originUrl:"http://127.0.0.1:<port>"}` | `{enabled, state:"connected"\|"connecting"\|"stopped"\|"error", connections, version}` (schreibt `/etc/cloudflared/token` (0600) und die Ursprungsadresse; ferngesteuerter Tunnel: Hostnamen veröffentlicht die Control Plane über die Cloudflare-API, **nicht** nexusd; Start/Stopp von `cloudflared.service` über die systemd-D-Bus-Schnittstelle mit fester Einheit, kein Prozessaufruf; Token wird nie zurückgegeben) |
+| `ingress.tunnel.status` | `{}` | `{state, connections, version, lastConnectedAt}` (lesend) |
+
+`originUrl` darf nur auf Loopback (`127.0.0.1`/`::1`) zeigen (`ingress.origin_forbidden`, 400); `tunnelToken` hat das Muster `^[A-Za-z0-9_=-]{20,2048}$`.
+
+### Laufzeiten und Pakete (in Projektzellen)
+
+| op | args | result |
+|---|---|---|
+| `runtime.install` | `{cell, service, kind:"php"\|"node", version, settings}` | `{kind, version, storeDigest, restarted:bool}` (hängt die Laufzeit aus dem Node-Store (`/store/<prüfsumme>`, nur lesend, Begleitdokument 5.2) in die Zelle ein und wendet Einstellungen an) |
+| `package.resolve` | `{cell, service, source:"npm"\|"apt", name, version\|null, snapshot?}` | `{resolved:{name, version, integrity\|sha256, license}, tree:[{name, version, integrity\|sha256, license, hasInstallScript:bool}], totalBytes}` (**nur lesend**: npm `install --package-lock-only --ignore-scripts` in einem leeren Arbeitsverzeichnis, apt `install --simulate`; führt keinen Paketcode aus und legt nichts im Service ab) |
+| `package.install` | `{cell, service, source:"npm"\|"apt", name, version, integrity (npm: sha512-…) \| sha256 (apt), snapshot? (apt, Pflicht), allowScripts:bool, dev?:bool}` | `{resolved:[{name, version, integrity}], scriptsSkipped:[name], installedAt}` |
+| `package.remove` | `{cell, service, source, name}` | `{removed:[name]}` (zerstörend; nur für deaktivierte Pakete zulässig: `package.not_deactivated` (409)) |
+| `package.list` | `{cell, service, source?}` | `{packages:[{source, name, version, integrity\|sha256, enabled, scriptsAllowed}]}` (lesend) |
+
+`runtime.install` und `package.*` sind **Zellen-Operationen**: sie wirken nur im Dataset und Dateisystem der angegebenen Zelle. Es gibt keine Operation, die `apt`/`npm` auf dem Host oder in einer Plattformzelle ausführt (`platform.cell_protected`). Regeln:
+
+- **npm:** immer `--ignore-scripts`; mit Lockfile (`npm ci` bzw. `pnpm install --frozen-lockfile`, `yarn install --frozen-lockfile`) beim Deploy; `integrity` muss zur Registry-Antwort **und** zur Lockfile-Zeile passen (`package.integrity_mismatch`, 409). `allowScripts: true` führt anschließend `npm rebuild <name>` **ohne Netz** aus (Ausgangssperre `strict` mit leerer Liste für die Dauer). Pakete kommen aus dem **Node-Spiegel** (`registry` ist fest die Spiegeladresse aus nexusd-Konfiguration, kein Argument; die Zelle erreicht für die Dauer der Installation nur diesen Spiegel).
+- **apt:** nur in Projektzellen, nur aus dem **Snapshot** (`snapshot` Pflicht, `package.snapshot_unknown` (400), wenn nicht gespiegelt); nexusd schreibt `/etc/apt/sources.list.d/nexus-snapshot.sources` aus typisierten Werten (`Signed-By` auf den fest hinterlegten Archiv-Schlüsselring, `check-valid-until` aus), `apt-get` läuft mit `AllowUnauthenticated=false` und ohne Empfehlungen; `sha256` des Pakets wird gegen den Snapshot-Index geprüft. `Pin-Priority` erlaubt nur dieses Paket und seine Abhängigkeiten.
+- **Maintainer-Skripte** (apt) laufen in der Zelle als root der **Zelle** (nicht des Hosts) mit Ausgangssperre `strict`; die Zelle ist die Isolationsgrenze (ADR-0002).
+- Befehle in `settings` bei `node`: `installCommand`, `buildCommand`, `startCommand` kommen als **Argumentlisten** an (`["npm","ci"]`), nie als Zeichenkette; das erste Element muss in `{node, npm, npx, pnpm, yarn}` liegen, jedes Argument erfüllt `^[A-Za-z0-9._:/@=,+-]{1,200}$`, sonst `runtime.command_invalid` (400). Die Control Plane zerlegt Eingaben nach einer strengen Grammatik (Leerzeichen trennen, keine Anführungszeichen, keine Operatoren).
+- `workload.deploy` wird additiv erweitert: `kind: app` mit `runtime: "node"` und Feld `node:{version, packageManager, installCommand:[…], buildCommand:[…]\|null, startCommand:[…], requireLockfile:bool, workingDirectory, nodeEnv}`; `kind: website` mit `runtime: "php"\|"php-legacy"` und Feld `php:{version, engine, workerMode, settings:{memoryLimit, uploadMaxFilesize, postMaxSize, maxExecutionTime, maxInputVars, opcache:{enabled, validateTimestamps}}, extensions:[…]}`. Nicht passende Felder müssen `null` sein (`op.invalid`). Erweiterungen müssen in der Allowlist des Store-Eintrags der Laufzeit liegen (`runtime.extension_forbidden`). EOL-Versionen: `runtime.version_eol` für neue Zellen; `runtime.version_unavailable` (404), wenn sie nicht im Node-Store liegt.
+
+### Dateien (Dateimanager, ohne Shell)
+
+Alle `files.*` wirken **in der Zelle** über die Incus-Datei-API (kein Prozessaufruf, kein Shell); `root` ist das Web-/App-Wurzelverzeichnis des Services bzw. der Umgebung, das nexusd aus Zelle und Service **selbst** ableitet (kein Argument). Pfadregeln, von nexusd unabhängig von der Control Plane durchgesetzt: relativ zu `root`, normalisiert, höchstens 1024 Zeichen, kein `..`, kein NUL, keine Steuerzeichen; **Symlinks werden in der Zelle aufgelöst** und der aufgelöste Pfad muss unter `root` liegen (`files.path_invalid`, 400), auch bei Hardlinks und Zeitfenster-Wechseln (Auflösen und Öffnen als eine Operation, `RESOLVE_BENEATH`-gleichwertig); versteckte Systempfade sind verboten (`files.path_denied`, 403: u. a. `/.nexus/**`, `.git/config`, die Umgebungsdatei des Services, Pfade außerhalb von `root`). Größen sind begrenzt.
+
+| op | args | result |
+|---|---|---|
+| `files.list` | `{cell, service\|null, path, limit (1–1000)}` | `{entries:[{name, type:"file"\|"dir"\|"symlink", size, mtime, mode, owner, linkTarget\|null}], truncated}` |
+| `files.stat` | `{cell, service\|null, path}` | `{type, size, mtime, mode, owner}` |
+| `files.read` | `{cell, service\|null, path, maxBytes (≤ 5 242 880)}` | `{content (UTF-8)\|null, binary:bool, size, mtime}` (Binär oder zu groß: `content: null`; Ausgabe über `files.download.prepare`) |
+| `files.write` | `{cell, service\|null, path, content, expectedMtime\|null, mode?, overwrite:bool}` | `{mtime, size}` (`content` ≤ 5 MiB; schreibt atomar (temporäre Datei + Umbenennen im selben Verzeichnis); weicht `mtime` von `expectedMtime` ab: `files.conflict` (409) mit aktueller `mtime`; `expectedMtime: null` und Datei existiert: `files.exists` (409); Modus ohne setuid/setgid) |
+| `files.move` | `{cell, service\|null, from:[path], to, overwrite:bool}` | `{moved}` |
+| `files.copy` | `{cell, service\|null, from:[path], to, overwrite:bool, recursive:bool}` | `{copied, bytes}` |
+| `files.delete` | `{cell, service\|null, paths:[path], recursive:bool}` | `{deleted, bytes}` (zerstörend, zählt zur Ratenbegrenzung; `root` selbst nie: `files.path_denied`) |
+| `files.mkdir` | `{cell, service\|null, path, parents:bool}` | `{}` |
+| `files.chmod` | `{cell, service\|null, paths:[path], mode:"0644", recursive:bool}` | `{changed}` (Modus `^0?[0-7]{3}$`, ohne setuid/setgid/sticky: `files.mode_invalid`) |
+| `files.extract` | `{cell, service\|null, archive:path, target:path, format:"zip"\|"tar"\|"tar.gz", limits:{maxBytes, maxFiles}}` | `{files, bytes}` (**Zip-Slip-Schutz:** jeder Eintragspfad wird vor dem Schreiben gegen `target` geprüft; absolute Pfade, `..`, Symlinks und Hardlinks aus dem Archiv heraus, Geräte-Dateien und überschreitende Grenzen (Zip-Bombe: Größe, Anzahl, Verschachtelung) brechen ab, vorher Geschriebenes bleibt erhalten und wird gemeldet: `files.archive_unsafe` (400)) |
+| `files.compress` | `{cell, service\|null, paths:[path], target:path, format:"zip"\|"tar.gz"}` | `{bytes}` (Grenze `maxBytes`) |
+| `files.download.prepare` | `{cell, service\|null, path, maxBytes}` | `{ticket, size, expiresAt}` (Einmal-Ticket, 60 s; nexusd liefert den Strom unter `GET /v1/files/{ticket}` über WireGuard an die Control Plane, die ihn an den Browser weiterreicht; wie bei Exporten ist die Signaturpflicht durch das Ticket ersetzt) |
+
+Die **Schnappschüsse vor dem Speichern** (N3) legt die Control Plane vor `files.write`, `files.delete`, `files.move` (mit `overwrite`) und `files.extract` über `snapshot.create` an; nexusd selbst fügt nichts hinzu. Fehlercodes: `files.path_invalid` (400), `files.path_denied` (403), `files.not_found` (404), `files.conflict` (409), `files.exists` (409), `files.too_large` (413), `files.not_text` (415), `files.archive_unsafe` (400), `files.mode_invalid` (400).
+
+### Terminal (Web-Shell in der Zelle)
+
+| op | args | result |
+|---|---|---|
+| `terminal.open` | `{cell, service\|null, cols (20–500), rows (5–200), maxMinutes (1–60), idleMinutes (1–60), record:bool}` | `{ticket, expiresAt}` (Einmal-Ticket, 60 s; die Control Plane verbindet ihren WebSocket mit `GET /v1/terminal/{ticket}` von nexusd über WireGuard und reicht Frames durch) |
+
+**Begründung der Ausnahme „Shell“:** nexusd führt **keine Shell auf dem Host** aus und nimmt keine Befehle entgegen. `terminal.open` startet über den **Incus-Exec-WebSocket** der Zelle einen interaktiven Prozess mit **festem Argumentvektor** `["/bin/bash","-l"]`, **festem Benutzer** (unprivilegierter Projektbenutzer, uid/gid der Zelle, nie root), **fester Umgebung** (`TERM=xterm-256color`, `HOME`, `LANG`, `PATH`; keine Variablen vom Aufrufer) und Arbeitsverzeichnis `root` des Services. Das ist erlaubt, weil (1) die Zelle die eigene, isolierte Umgebung des Kunden ist (ADR-0002; Befehle im Terminal sind so wirksam wie ein `RUN` im Dockerfile des Kunden), (2) der Host, die Verwaltungsverbindung, Geheimnisse anderer Projekte und Nachbarzellen von der Zelle aus nicht erreichbar sind (Ausgangssperre, kein gemeinsames Netz), (3) Zugang nur mit erneuter Bestätigung, Berechtigung, Laufzeitgrenze und Audit besteht. Verboten bleibt jede Variante, bei der Eingaben des Aufrufers Argumente, Benutzer oder Umgebung des gestarteten Prozesses bestimmen. Frames: binäre PTY-Daten, JSON für `resize`/`ping`; Leerlauf-Timeout und harte Obergrenze trennt nexusd selbst (`closed`-Frame mit `reason`). Mitschnitt nur mit `record: true` (in den Beweisspeicher des Nodes, nie in Logs). `terminal.open` auf eine Zelle in Quarantäne: `cell.quarantined`.
+
+### SSH-Gateway (`p-ssh`)
+
+Ein Gateway auf **einem** Port leitet Anmeldungen **nach Schlüssel und Anmeldename** `<benutzer>@<umgebungs-slug>` an die richtige Zelle. Der Slug ist nur eine **Anmeldebezeichnung**, keine Adresse (N14): nexusd führt die Zuordnung `login → Zelle` aus `ssh.user.set` (Schlüssel: Zellenkennung); wird ein Slug umbenannt, schickt die Control Plane `ssh.user.set` mit neuem `login` (Reconciler gleicht ab), Zellen und Pfade ändern sich nicht. Passwort-Anmeldung ist aus, FTP ist aus.
+
+| op | args | result |
+|---|---|---|
+| `ssh.user.set` | `{cell, service\|null, login:"user@slug", username, publicKeys:[openssh-line], shell:bool, enabled:bool}` | `{login, fingerprints:[sha256], state}` (`publicKeys`: ssh-ed25519, ecdsa-sha2-nistp256/384/521, ssh-rsa ≥ 3072 Bit, einzeilig, ohne Optionen (`command=`, `from=`, `permitopen=` werden **abgelehnt**: `ssh.key_invalid`), höchstens 10; `shell: false` = nur `internal-sftp`, eingesperrt (chroot) in `root` des Services; `shell: true` = Anmeldeshell wie bei `terminal.open` als Projektbenutzer in der Zelle, nie auf dem Host) |
+| `ssh.user.delete` | `{cell, login}` | `{}` (beendet laufende Sitzungen) |
+| `ssh.gateway.set` | `{enabled:bool, port (1–65535), allowedKeyTypes:["ed25519"\|"ecdsa"\|"rsa"], rsaMinBits:3072\|4096, ftps:{enabled:bool, port?}}` | `{port, hostKeyFingerprints:[sha256], appliedAt}` (der Host-Schlüssel des Gateways wird einmal erzeugt und bleibt über Updates stabil; `ftps.enabled` nur mit `settings.ssh.ftpLegacy`, nie unverschlüsseltes FTP) |
+
+### Erlaubte Befehle in Zellen (feste Argumentvektoren)
+
+Dienste in Plattform- und Projektzellen werden über die **Incus-API** (`POST /1.0/instances/{name}/exec`, nicht über eine Shell auf dem Host) mit **festem Argumentvektor** (`command: [argv…]`, `record-output`, `interactive: false`, feste Umgebung, kein `sh -c`) gestartet, neu geladen oder geprüft. Das ist **kein Shell-Durchreichen**: Es gibt keine Zeichenkette, die ein Parser auslegt; jeder Vektor stammt aus der Tabelle, Platzhalter `<…>` sind typisierte, mustergeprüfte Werte (ein Argument pro Platzhalter, nie mit Leerzeichen oder Metazeichen, nie mit führendem `-`). Alles andere wird nicht gestartet (`exec.forbidden`, 400). Ein Test stellt sicher, dass nexusd keinen Vektor außerhalb dieser Tabelle erzeugt.
+
+| Zelle | Zweck | Argumentvektor |
+|---|---|---|
+| `p-edge` | Konfiguration prüfen | `["caddy","validate","--config","/etc/caddy/nexus.json"]` (Anwenden über die Admin-API, kein Aufruf) |
+| `p-dns` | Zone prüfen, DNSSEC | `["pdnsutil","check-zone","<zone>"]`, `["pdnsutil","secure-zone","<zone>"]`, `["pdnsutil","disable-dnssec","<zone>"]`, `["pdnsutil","show-zone","<zone>"]`, `["pdns_control","notify","<zone>"]` |
+| `p-mail` | Dienste neu laden | `["postfix","reload"]`, `["postmap","/etc/postfix/vmailbox"]`, `["postmap","/etc/postfix/virtual"]`, `["postmap","/etc/postfix/relay_passwd"]`, `["doveadm","reload"]`, `["rspamadm","configtest"]`, `["rspamadm","control","reload"]` |
+| `p-mail` | Warteschlange, Replikation (lesend) | `["postqueue","-j"]`, `["doveadm","replicator","status"]`, `["doveadm","replicator","replicate","-f","<domain>"]` |
+| `p-mail` | DKIM erzeugen | `["rspamadm","dkim_keygen","-s","<selector>","-d","<domain>","-k","/var/lib/rspamd/dkim/<domain>.<selector>.key"]` (Pfad aus validierten Werten zusammengesetzt, ein Argument) |
+| `p-mail` | Selbsttest | `["doveadm","service","status"]`, `["postconf","-n"]` (lesend) |
+| Projektzelle | PHP | `["systemctl","reload","php<8.1\|8.2\|8.3\|8.4>-fpm.service"]`, `["systemctl","reload","frankenphp.service"]`, `["php-fpm<ver>","-t"]`, `["frankenphp","validate","--config","/etc/frankenphp/Caddyfile"]` |
+| Projektzelle | Node.js (Build, Start über Dienst-Einheit) | `["npm","ci","--ignore-scripts","--no-audit","--no-fund"]`, `["pnpm","install","--frozen-lockfile","--ignore-scripts"]`, `["yarn","install","--frozen-lockfile","--ignore-scripts"]`, `["npm","install","--save-exact","--ignore-scripts","--no-audit","--no-fund","--package-lock-only","--","<name>@<version>"]` (nur `package.resolve`), `["npm","install","--save-exact","--ignore-scripts","--no-audit","--no-fund","--","<name>@<version>"]`, `["npm","rebuild","--","<name>"]` (nur mit `allowScripts`, ohne Netz), `["npm","uninstall","--ignore-scripts","--","<name>"]`, `["npm","ls","--json","--all"]`; Build- und Startbefehle des Kunden als Argumentliste mit erstem Element aus `{node, npm, npx, pnpm, yarn}` und Mustern wie oben |
+| Projektzelle | apt (nur Snapshot, nur Zelle) | `["apt-get","update","-o","Dir::Etc::sourcelist=/dev/null","-o","Dir::Etc::sourceparts=/etc/apt/sources.list.d/nexus-snapshot.sources.d"]` (Pfade fest), `["apt-get","install","-y","--no-install-recommends","--","<name>=<version>"]`, `["apt-get","install","--simulate","--no-install-recommends","--","<name>=<version>"]`, `["apt-get","remove","-y","--","<name>"]`, `["dpkg-query","-W","-f=${Package} ${Version}\n","<name>"]` |
+| beliebige Zelle | Dienststatus | `["systemctl","is-active","<unit>"]`, `["systemctl","restart","<unit>"]` mit `<unit>` aus `^(nexus-s-[0-9a-hjkmnp-tv-z]{26}|php8\.[1-4]-fpm|frankenphp|caddy|pdns|postfix|dovecot|rspamd|sshd)\.service$` |
+
+**Host-Dienste:** `cloudflared.service` (Entwicklungs-Host) steuert nexusd über die systemd-D-Bus-Schnittstelle (`StartUnit`/`StopUnit`/`RestartUnit` auf diese eine, feste Einheit), nicht über einen Prozessaufruf. Der Host führt sonst keine Hosting-Software aus (Basisprüfung `host.no_hosting_software`: kein Caddy, PowerDNS, Postfix, Dovecot, PHP, Node.js, sshd auf dem Host).
+
+### Fehlercodes dieser Operationen
+
+`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409).
+
+### Offene Fragen (Plattform-Zellen)
+
+1. **Mail-Server einer Domain wechseln** (Umzug zwischen Nodes: `doveadm sync` plus MX-Umstellung) ist nicht Teil dieses Vertrags.
+2. **Automatisches Failover** des Mail-Standby ist ausgeschlossen (doppelter Versand, geteilte Wahrheit); nur Betreiber-Aktivierung (späterer Vertrag).
+3. **Reputation neuer Mail-IPs und PTR-Pflege** hängen vom Hoster ab (Entwicklungs-VM: oft kein PTR, Port 25 ausgehend gesperrt); `mail.port25_blocked` und der Smarthost-Modus sind der Weg.
+4. **Tunnel-Hostnamen** (Veröffentlichung über die Cloudflare-API) liegen bei der Control Plane, nicht bei nexusd; bei Ausfall der API bleiben bestehende Routen erhalten.
+5. **Terminal-Mitschnitt**: Speicherort, Aufbewahrung und Einsicht (Rechtsfrage) sind offen; Standard bleibt aus.
+6. **Gateway-Technik** (OpenSSH mit Zuordnungsschicht oder eigener Go-Proxy) ist Implementierungsentscheidung; der Vertrag fixiert nur Anmeldeverhalten, Schlüssel- und Chroot-Regeln.
 
 ## Backends
 

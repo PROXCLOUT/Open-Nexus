@@ -18,6 +18,8 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | [0011](adr-0011-environments-security-contracts.md) | Umgebung = Zelle, Store-Form, Support-Zugriff, Reauth und zweite Signatur | angenommen |
 | [0012](adr-0012-billing-stripe-connector.md) | Abrechnung als Connector (Stripe zuerst), generischer Billing-Vertrag; Zahlungsstatus nur aus Webhook/Abgleich | angenommen |
 | [0013](adr-0013-integrations.md) | Integrationen: Admin-definierte, codefreie Connectoren (Routen, Aktionen, Karten, Dienstkonten); Kunden-Integrationen später per Planmerkmal | angenommen |
+| [0014](adr-0014-hosting-stack-dev-host.md) | Hosting-Stack: Mail = Postfix + Dovecot + Rspamd in Mail-Zelle, Entwicklungs-Host mit Plattformzellen, Cloudflare Tunnel/Let's Encrypt, Synchronisation mehrerer Server | angenommen |
+| [0015](adr-0015-extension-library.md) | Erweiterungsbibliothek: Compose, npm, apt, sysext; nur in Zellen, geprüfte Lieferkette | angenommen |
 | [0009](adr-0009-ai-adapter.md) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Offene Produktfragen (noch keine ADR): [open-decisions.md](open-decisions.md).

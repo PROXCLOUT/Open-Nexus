@@ -4,8 +4,8 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 
 | Datei | Zwischen | Inhalt |
 |---|---|---|
-| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway, globale Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Integrationen und Dienstkonten, Metriken) — einzige Quelle; UI-Typen werden daraus generiert |
-| [nexusd-ops.md](nexusd-ops.md) | Control Plane ↔ nexusd (je Node) | Signierte, typisierte Host-Operationen mit Akteur und zweiter Signatur; Quarantäne, Ausgangssperre, Compose-Prüfung, Ereignisstrom; Node verbinden; Zellen-Umzug |
+| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway, globale Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Integrationen und Dienstkonten, Metriken, DNS, Zertifikate, Mail, Laufzeiten mit Dateimanager/Terminal/SSH, Erweiterungsbibliothek, Ingress) — einzige Quelle; UI-Typen werden daraus generiert |
+| [nexusd-ops.md](nexusd-ops.md) | Control Plane ↔ nexusd (je Node) | Signierte, typisierte Host-Operationen mit Akteur und zweiter Signatur; Quarantäne, Ausgangssperre, Compose-Prüfung, Ereignisstrom; Node verbinden; Zellen-Umzug; Plattform-Zellen (`p-edge|dns|mail|ssh`), Edge-/DNS-/Mail-/Ingress-Operationen, Laufzeiten, Pakete, Dateien, Terminal, SSH-Gateway, feste Argumentvektoren |
 | [update-feed.md](update-feed.md) | Update-Server ↔ Control Plane | Signierter Update-Feed, Kanäle, Benachrichtigung |
 | [events.md](events.md) | Control Plane intern, Webhooks, Automatisierungen | Ereigniskatalog: eine Liste für Benachrichtigungen, Webhooks und Automatisierungs-Auslöser |
 | [webhooks.md](webhooks.md) | Control Plane ↔ Kunden-Systeme | Zustellung: E-Mail, ausgehende Webhooks (CloudEvents, Signatur), Ruhezeiten; eingehende Webhooks (HMAC) |

@@ -5471,6 +5471,1312 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dns/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * DNS-Anbieter auflisten (Betreiber)
+         * @description Sortierfelder: `name`, `type`, `createdAt`. Anbieter sind die Ziele, an die Zonen ihre Einträge geben: eigenes PowerDNS (`powerdns-local`, Zelle `p-dns`), Cloudflare, Hetzner oder `manual` (nur Anzeige, Einträge setzt der Kunde beim Registrar). API-Tokens sind write-only (`apiTokenSet`).
+         */
+        get: operations["listDnsProviders"];
+        put?: never;
+        /**
+         * DNS-Anbieter anlegen
+         * @description Legt einen Anbieter an. `apiToken` (Cloudflare: Zonen-DNS-Token mit `Zone:DNS:Edit`, bei Tunnel zusätzlich `Account:Cloudflare Tunnel:Edit` im Ingress) wird einmal übergeben und nie wieder ausgegeben. `x-reauth`. Prüft den Zugang sofort (`dns.provider_auth_failed`, `502 dns.provider_unreachable`). `powerdns-local` braucht `primaryNodeId` (Node mit Zelle `p-dns`, wird bei Bedarf über `platform.cell.ensure` angelegt) und optional `secondaryNodeIds`.
+         */
+        post: operations["createDnsProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/providers/{dnsProviderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dnsProviderId: components["parameters"]["dnsProviderId"];
+            };
+            cookie?: never;
+        };
+        /** DNS-Anbieter abrufen */
+        get: operations["getDnsProvider"];
+        put?: never;
+        post?: never;
+        /**
+         * DNS-Anbieter entfernen (Plan, dann bestätigen)
+         * @description `409 dns.provider_in_use`, solange Zonen darauf liegen. Löscht nur die Verbindung, nie Einträge beim Anbieter.
+         */
+        delete: operations["deleteDnsProvider"];
+        options?: never;
+        head?: never;
+        /**
+         * DNS-Anbieter ändern
+         * @description Teiländerung. **Bedingte erneute Bestätigung:** `x-reauth` nur, wenn `apiToken`, `type` oder `secondaryNodeIds` geändert werden. Ein leerer `apiToken` löscht ihn (`409 dns.provider_in_use`, solange Zonen ihn brauchen).
+         */
+        patch: operations["updateDnsProvider"];
+        trace?: never;
+    };
+    "/dns/providers/{dnsProviderId}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dnsProviderId: components["parameters"]["dnsProviderId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zugang des Anbieters prüfen
+         * @description Prüft Token, Berechtigungen und (bei `powerdns-local`) die Zelle und Sekundären. Ändert nichts. Fehler stehen im Ergebnis, nicht als HTTP-Fehler.
+         */
+        post: operations["testDnsProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * DNS-Zonen auflisten
+         * @description Sortierfelder: `domain`, `createdAt`, `serial`. Kunden sehen nur Zonen ihrer Abonnements (nie `sync.nodes`, nur den Gesamtstatus).
+         */
+        get: operations["listDnsZones"];
+        put?: never;
+        /**
+         * DNS-Zone anlegen
+         * @description Legt die Zone zu einer Domain des Abonnements an (Job `dns.zone_create`). Mit `applyTemplate: true` (Standard) kommen die Vorlageneinträge aus `settings.dns.templateRecords` dazu. `409 dns.zone_exists`, `422 dns.domain_invalid`. Die Antwort nennt über `Job.result` die Nameserver, die der Kunde beim Registrar eintragen muss (nicht nötig, wenn der Anbieter Cloudflare ist und die Domain dort bereits liegt: `delegation.status: external`).
+         */
+        post: operations["createDnsZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        /** DNS-Zone abrufen */
+        get: operations["getDnsZone"];
+        put?: never;
+        post?: never;
+        /**
+         * DNS-Zone löschen (Plan, dann bestätigen)
+         * @description Entfernt die Zone und alle Einträge beim Anbieter (Job `dns.zone_delete`). Der Plan nennt die Zahl der Einträge, ob Mail-Domains die Zone nutzen (`409 dns.zone_in_use` für aktive Mail-Domains) und Domains, die dann nicht mehr auflösen. `x-reauth`.
+         */
+        delete: operations["deleteDnsZone"];
+        options?: never;
+        head?: never;
+        /**
+         * DNS-Zone ändern (DNSSEC, Mail-Verwaltung)
+         * @description `dnssec: true` schaltet DNSSEC ein (Schlüssel im PowerDNS bzw. beim Anbieter, danach `dnssec.status: pending_ds` bis der Kunde den DS-Eintrag beim Registrar gesetzt hat). **`dnssec: false` ist riskant** (steht der DS-Eintrag noch beim Registrar, wird die Domain unauflösbar): zuerst DS beim Registrar entfernen; deshalb `x-reauth` (bedingt, nur beim Ausschalten) und `409 dns.dnssec_ds_present`, wenn der DS-Eintrag noch gefunden wird (mit `force: true` und `reauth` trotzdem). `mailManaged` übergibt MX/SPF/DKIM/DMARC der Mail-Verwaltung.
+         */
+        patch: operations["updateDnsZone"];
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Einträge einer Zone auflisten
+         * @description Sortierfelder: `name`, `type`, `ttl`. Filter `type`, `managedBy`, `protected`.
+         */
+        get: operations["listDnsRecords"];
+        put?: never;
+        /**
+         * Eintrag anlegen
+         * @description Legt einen Eintrag an. Typen: A, AAAA, CNAME, MX, TXT, SRV, CAA, NS. Validierung je Typ (`422 dns.record_invalid`, `params.field`, `params.reason`); CNAME neben anderen Einträgen gleichen Namens, CNAME am Zonen-Apex, doppelte Einträge: `409 dns.record_conflict`. Die Änderung wird als Job `dns.record_change` angewendet; `state` zeigt `pending|applied|failed`. `proxied` (Cloudflare-Proxy) nur bei Anbieter `cloudflare` und Typ A/AAAA/CNAME.
+         */
+        post: operations["createDnsRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/records/{recordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+                recordId: components["parameters"]["recordId"];
+            };
+            cookie?: never;
+        };
+        /** Eintrag abrufen */
+        get: operations["getDnsRecord"];
+        put?: never;
+        post?: never;
+        /**
+         * Eintrag löschen (Plan, dann bestätigen)
+         * @description Der Plan enthält bei geschützten Einträgen den Schritt `plan.dns_record_protected` (`reason`: `mail`, `verification`, `certificate`, `ingress`) und die Folge (z. B. „E-Mail dieser Domain wird nicht mehr zugestellt“). Mit `confirm: true` auf einen geschützten Eintrag ist zusätzlich `acknowledgeProtected: true` nötig, sonst `409 dns.record_protected`.
+         */
+        delete: operations["deleteDnsRecord"];
+        options?: never;
+        head?: never;
+        /**
+         * Eintrag ändern
+         * @description Ändert Wert, TTL, Priorität, `proxied`, Kommentar; Name und Typ sind unveränderlich (löschen und neu anlegen). Geschützte Einträge (`protected: true`: Mail-MX/SPF/DKIM/DMARC, Eigentumsnachweis, Zertifikats-Challenge, Tunnel-CNAME) ändern nur mit `acknowledgeProtected: true`; sonst `409 dns.record_protected`.
+         */
+        patch: operations["updateDnsRecord"];
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/apply-template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zonen-Vorlage anwenden (Plan, dann bestätigen)
+         * @description Der Plan listet je Vorlageneintrag `would_add` oder `skipped` (existiert, bleibt unverändert). Nie überschreibend.
+         */
+        post: operations["applyDnsTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zonendatei importieren (Plan, dann bestätigen)
+         * @description Liest eine BIND-Zonendatei (`text`, höchstens 1 MiB). `mode: merge` (Standard) fügt nur Fehlendes hinzu, `mode: replace` ersetzt alle nicht geschützten Einträge (zerstörend, im Plan sichtbar). SOA und NS der Zone werden ignoriert. Fehlerhafte Zeilen: `422 dns.import_invalid` mit `params.line`.
+         */
+        post: operations["importDnsZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Zonendatei exportieren
+         * @description Liefert die Zone als BIND-Zonendatei (`text/plain`). Enthält keine Geheimnisse.
+         */
+        get: operations["exportDnsZone"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verbreitung und Delegation prüfen
+         * @description Fragt die Nameserver der Zone, die konfigurierten Sekundären und öffentliche Resolver ab (Delegation beim Registrar, Seriennummer, DS-Eintrag bei DNSSEC, ausgewählte Einträge). Ändert nichts; höchstens 1 Prüfung je Minute und Zone (`429`).
+         */
+        post: operations["checkDnsZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zone erneut abgleichen
+         * @description Löst den Abgleich Control Plane, Primär, Sekundäre (bzw. Anbieter-API) neu aus (Job `dns.sync`, bei eigenem PowerDNS `NOTIFY` an die Sekundären). Idempotent.
+         */
+        post: operations["syncDnsZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zertifikate auflisten
+         * @description Sortierfelder: `hostname`, `notAfter`, `status`. Zertifikate entstehen automatisch beim Routen einer Domain (Aussteller und Challenge aus den Einstellungen); hier sieht man sie und kann sie anpassen.
+         */
+        get: operations["listCertificates"];
+        put?: never;
+        /**
+         * Zertifikat beantragen
+         * @description Beantragt ein Zertifikat für einen Hostnamen einer eigenen Domain (Job `certificate.issue`). `wildcard: true` (`*.beispiel.de`) verlangt `challenge: dns-01` und eine Zone beim Anbieter (`422 certificate.wildcard_requires_dns01`). `http-01` nur, wenn die Domain direkt erreichbar ist (nicht hinter dem Tunnel; `422 certificate.challenge_unavailable`). Ohne Eintrag in `/domains` (`409 certificate.domain_unverified`).
+         */
+        post: operations["createCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/custom": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Eigenes Zertifikat hochladen
+         * @description PEM-Zertifikat samt Kette und privatem Schlüssel (write-only, wird nie wieder ausgegeben; nexusd legt ihn nur in der Edge-Zelle ab). Prüft: Schlüssel passt, Hostname im Zertifikat, nicht abgelaufen (`422 certificate.invalid`, `params.reason`: `key_mismatch`, `hostname_mismatch`, `expired`, `chain_incomplete`). Erneuerung manuell. `x-reauth`.
+         */
+        post: operations["uploadCustomCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/certificates/{certificateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                certificateId: components["parameters"]["certificateId"];
+            };
+            cookie?: never;
+        };
+        /** Zertifikat abrufen */
+        get: operations["getCertificate"];
+        put?: never;
+        post?: never;
+        /**
+         * Zertifikat entfernen (Plan, dann bestätigen)
+         * @description Entfernt das Zertifikat aus der Edge. Solange die Domain geroutet ist, stellt die Edge neu aus; der Plan weist darauf hin (`plan.certificate_reissue`). Eigene Zertifikate: Schlüssel wird gelöscht.
+         */
+        delete: operations["deleteCertificate"];
+        options?: never;
+        head?: never;
+        /**
+         * Zertifikat-Einstellungen ändern
+         * @description `autoRenew`, `issuer` (zwischen `letsencrypt` und `letsencrypt-staging`) und `challenge` ändern; bei Änderung des Ausstellers wird neu ausgestellt (Job `certificate.issue`).
+         */
+        patch: operations["updateCertificate"];
+        trace?: never;
+    };
+    "/certificates/{certificateId}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                certificateId: components["parameters"]["certificateId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Erneuern jetzt anstoßen
+         * @description Startet Ausstellung/Erneuerung sofort (Job `certificate.renew`); Ratenbegrenzung des Ausstellers wird beachtet (`429 certificate.rate_limited` mit `params.retryAfter`, bevor ein Versuch verbrannt wird). Eigene Zertifikate: `409 certificate.not_renewable`.
+         */
+        post: operations["renewCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail-Server auflisten (Betreiber)
+         * @description Sortierfelder: `name`, `hostname`, `createdAt`. Ein Mail-Server ist eine Mail-Zelle auf dem Control-Plane-Node (`local-cell`), auf einem Worker (`remote-node`) oder ein externer Anbieter (`external-provider`).
+         */
+        get: operations["listMailServers"];
+        put?: never;
+        /**
+         * Mail-Server anlegen
+         * @description `local-cell`/`remote-node`: legt über `platform.cell.ensure {role: mail}` die Zelle `p-mail` auf `nodeId` an (Job `mail.server_create`), setzt Portweiterleitungen (`node.ports.set`, Port 25 nur hierhin) und Ausgangsregeln. `external-provider`: nur Name, Hostname und Relay-Angaben; Postfächer und Zustellung verwaltet der Anbieter (`managedMailboxes: false`). Prüfung von PTR und Port 25 über `POST …/check`. `x-reauth`.
+         */
+        post: operations["createMailServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/servers/{mailServerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        /** Mail-Server abrufen */
+        get: operations["getMailServer"];
+        put?: never;
+        post?: never;
+        /**
+         * Mail-Server entfernen (Plan, dann bestätigen)
+         * @description `409 mailserver.in_use`, solange Mail-Domains ihn als aktiven oder Standby-Server nutzen. Entfernt die Zelle `p-mail` erst nach Sicherung; Postfachdaten bleiben als Schnappschuss.
+         */
+        delete: operations["deleteMailServer"];
+        options?: never;
+        head?: never;
+        /**
+         * Mail-Server ändern
+         * @description Hostname (muss auf die öffentliche IP des Nodes zeigen, PTR gleich), ausgehendes Relay (`direct` oder `smarthost` mit write-only Zugangsdaten), Versandlimits, Name. Der Typ ist unveränderlich. `x-reauth` nur bei Hostname und Relay-Zugangsdaten (bedingt).
+         */
+        patch: operations["updateMailServer"];
+        trace?: never;
+    };
+    "/mail/servers/{mailServerId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail-Server prüfen (PTR, Port 25, TLS, Selbsttest)
+         * @description Prüft Hostname-A/AAAA, **PTR/rDNS** der öffentlichen IP, Erreichbarkeit von Port 25 von außen, TLS-Zertifikat, ausgehenden Port 25, Rspamd/Dovecot-Selbsttest (`mail.selftest`). Ergebnis mit Beleg je Prüfung; Fehlschläge erzeugen Befunde (`mail.rdns_mismatch`, `mail.port25_blocked`).
+         */
+        post: operations["checkMailServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/servers/{mailServerId}/replication": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replikation zu einem Standby setzen
+         * @description Richtet Dovecot-Replikation (`dsync`) von diesem Server (Primär) zu einem Standby-Server auf einem anderen Node ein oder ab (`standbyServerId: null`). Plan, dann bestätigen; Job `mail.replication_set`. Der Standby nimmt keine Mail an, bis er per Failover aktiviert wird (`activate: true` in einer eigenen Anfrage: nicht Teil dieses Stands, `409 mail.failover_unsupported`). `x-reauth`.
+         */
+        put: operations["setMailReplication"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/servers/{mailServerId}/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Mailwarteschlange und Replikationsstatus
+         * @description Zahlen, nie Inhalte: Warteschlange (aktiv, zurückgestellt, älteste Nachricht), häufigste Zurückstellungsgründe, Replikationsverzug (`lagSeconds`).
+         */
+        get: operations["getMailQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mail-Domains auflisten
+         * @description Sortierfelder: `domain`, `createdAt`. Kunden sehen nur eigene Domains. Filter `status`, `serverId` (Betreiber), `deliverability`.
+         */
+        get: operations["listMailDomains"];
+        put?: never;
+        /**
+         * Mail für eine Domain aktivieren
+         * @description Aktiviert Mail für eine Domain des Abonnements (Job `mail.domain_enable`): erzeugt den **DKIM-Schlüssel** (Selektor `nx1`, privater Schlüssel bleibt in der Mail-Zelle), setzt MX, SPF, DKIM und DMARC automatisch, **wenn die Zone bei uns liegt** (`dnsManaged: true`, geschützte Einträge); sonst nennt `Job.result.dnsRecords` die Einträge zum Eintragen beim fremden Anbieter. `serverId` nur für Betreiber (sonst Standard aus `settings.mail.defaultServerId`). `409 mail.domain_exists`, `422 mail.server_unavailable`.
+         */
+        post: operations["createMailDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        /** Mail-Domain abrufen */
+        get: operations["getMailDomain"];
+        put?: never;
+        post?: never;
+        /**
+         * Mail für die Domain abschalten (Plan, dann bestätigen)
+         * @description Stoppt Annahme und Versand, entfernt MX/SPF/DKIM/DMARC (nur wenn von uns verwaltet, geschützte Einträge im Plan), **Postfächer werden nur markiert** (`pending_deletion`, Karenzzeit `legal.pendingDeletionGraceDays`); endgültig löscht nur `purge` nach der Frist (zweite Signatur, nexusd `mail.purge`). `x-reauth`.
+         */
+        delete: operations["deleteMailDomain"];
+        options?: never;
+        head?: never;
+        /**
+         * Mail-Domain ändern (Sammelpostfach, Limits)
+         * @description `catchAll` (Adresse oder `null`), `maxMailboxes`, `defaultQuotaMB`, `sendLimitPerHour`, `dmarcPolicy` (`none|quarantine|reject`, Standard `none`, hochstufen nur mit grünem Zustellbarkeitsstatus als Hinweis). Der Mail-Server der Domain ist hier nicht änderbar (Umzug: offene Frage).
+         */
+        patch: operations["updateMailDomain"];
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/dkim/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * DKIM-Schlüssel rotieren (Plan, dann bestätigen)
+         * @description Erzeugt einen neuen Schlüssel mit neuem Selektor, veröffentlicht ihn (DNS bei uns automatisch), schaltet nach Propagation um und lässt den alten 7 Tage gültig (Job `mail.dkim_rotate`). Öffentlicher Schlüssel steht in `MailDomain.dkim`. Der private Schlüssel wird nie ausgegeben.
+         */
+        post: operations["rotateMailDkim"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/client-setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Einrichtungsdaten für Mailprogramme
+         * @description IMAP/SMTP-Host, Ports, Verschlüsselung (nur TLS: 993, 465 implizit oder 587 STARTTLS; kein Klartext), Benutzername = volle Adresse, Webmail-Adresse, Autokonfiguration (`autoconfig.<domain>`, `autodiscover`), QR-Code-Daten (`qrPayload`, Mobilkonfiguration ohne Passwort). Enthält nie ein Passwort.
+         */
+        get: operations["getMailClientSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/spam": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        /** Spam-Einstellungen lesen */
+        get: operations["getMailSpamSettings"];
+        /**
+         * Spam-Einstellungen setzen
+         * @description `level`: `relaxed|balanced|strict` (Rspamd-Schwellen aus Vorlagen, keine freien Werte), `action`: `mark|junk_folder|reject`, Positiv-/Negativlisten (Adressen/Domains, höchstens 200).
+         */
+        put: operations["setMailSpamSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/mailboxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Postfächer auflisten
+         * @description Sortierfelder: `address`, `usedMB`, `createdAt`. Filter `status`.
+         */
+        get: operations["listMailboxes"];
+        put?: never;
+        /**
+         * Postfach anlegen
+         * @description Entweder `password` (write-only, Richtlinie wie Benutzerpasswörter) oder `oneTimePassword: true` (Server erzeugt es; steht einmalig in `Job.result.secrets`; Besitzer muss es beim ersten Login ändern, wenn Webmail das erlaubt). Die Control Plane speichert nur den **Hash** (argon2id), nexusd erhält nur den Hash. `limit.exceeded` mit `maxMailboxes`.
+         */
+        post: operations["createMailbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/mailboxes/{mailboxId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        /** Postfach abrufen */
+        get: operations["getMailbox"];
+        put?: never;
+        post?: never;
+        /**
+         * Postfach löschen (Plan, dann bestätigen)
+         * @description Markiert das Postfach (`pending_deletion`, Karenzzeit `legal.pendingDeletionGraceDays`); der Inhalt bleibt bis zum endgültigen Löschen erhalten (Betreiber kann zurücksetzen). Der Plan nennt die Belegung. `x-reauth`.
+         */
+        delete: operations["deleteMailbox"];
+        options?: never;
+        head?: never;
+        /**
+         * Postfach ändern
+         * @description Anzeigename, Kontingent (nicht unter Belegung: `409 mail.quota_below_usage`), `enabled`, Versandlimit, Weiterleitung. Passwort ändern über `POST …/password`.
+         */
+        patch: operations["updateMailbox"];
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Passwort setzen oder Einmalpasswort erzeugen
+         * @description `password` (write-only) oder `oneTimePassword: true`. Beendet bestehende Sitzungen nicht automatisch; `revokeSessions: true` tut es. `x-reauth`. Nie im Audit, nie in Logs.
+         */
+        post: operations["setMailboxPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * App-Passwörter auflisten
+         * @description Nur Name, Präfix, letzte Nutzung, nie das Passwort.
+         */
+        get: operations["listMailAppPasswords"];
+        put?: never;
+        /**
+         * App-Passwort erzeugen
+         * @description Erzeugt ein Passwort für ein Gerät/Programm (`name`, `scope`: `imap_smtp`); der Klartext erscheint **einmal** in der Antwort. Höchstens 10 je Postfach.
+         */
+        post: operations["createMailAppPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords/{appPasswordId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+                appPasswordId: components["parameters"]["appPasswordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * App-Passwort widerrufen
+         * @description Wirkt sofort ohne Plan (Schutzaktion).
+         */
+        delete: operations["revokeMailAppPassword"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/autoresponder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        /** Abwesenheitsnotiz lesen */
+        get: operations["getMailAutoresponder"];
+        /**
+         * Abwesenheitsnotiz setzen
+         * @description Betreff und Text sind Daten (werden in eine feste Sieve-Vorlage mit Maskierung eingesetzt, nie als Code). Zeitraum optional; höchstens eine Antwort je Absender und 7 Tage; nie an Listen/Bulk-Absender.
+         */
+        put: operations["setMailAutoresponder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/aliases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Aliase und Weiterleitungen auflisten
+         * @description Sortierfelder: `source`, `createdAt`.
+         */
+        get: operations["listMailAliases"];
+        put?: never;
+        /**
+         * Alias oder Weiterleitung anlegen
+         * @description `source` (Lokalteil in dieser Domain, kein Konflikt mit Postfach: `409 mail.alias_conflict`), `destinations` (1–20 Adressen; externe Ziele nur bei `allowExternalForwarding`; Schleifen: `422 mail.alias_loop`), `keepCopy`.
+         */
+        post: operations["createMailAlias"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/aliases/{aliasId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                aliasId: components["parameters"]["aliasId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Alias löschen
+         * @description Entfernt nur die Weiterleitung, keine Daten: wirkt ohne Plan.
+         */
+        delete: operations["deleteMailAlias"];
+        options?: never;
+        head?: never;
+        /** Alias ändern */
+        patch: operations["updateMailAlias"];
+        trace?: never;
+    };
+    "/mail/deliverability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Zustellbarkeits-Ampel je Domain
+         * @description Je Domain ein Gesamtzustand (`green|yellow|red|unknown`) und Einzelprüfungen **SPF, DKIM, DMARC, PTR, Blacklist, TLS** mit Beleg (Eintrag, gefundener Wert, geprüft um). Kunden sehen die Ampel „Ihre E-Mails kommen an“ (`.simple`) und den nächsten Schritt; Betreiber zusätzlich IP-Reputation und Blacklist-Namen. Sortierfelder: `domain`, `checkedAt`.
+         */
+        get: operations["listMailDeliverability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/deliverability/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zustellbarkeit jetzt prüfen
+         * @description Prüft DNS (SPF/DKIM/DMARC/MX), PTR, Blacklists (DNSBL-Abfragen aus der Control Plane, nie aus Kundenzellen) und TLS sofort; höchstens eine Prüfung je 5 Minuten (`429`). Ergebnis wie ein Eintrag von `GET /mail/deliverability`.
+         */
+        post: operations["checkMailDeliverability"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runtimes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verfügbare Laufzeiten und Versionen
+         * @description Aus dem signierten Store: `php` (8.1 bis 8.4), `node` (18, 20, 22, 24 LTS), `static`, `php-legacy` (Apache + php-fpm, `.htaccess`). Je Version `eolDate`/`eolStatus` (EOL-Versionen sind nicht neu wählbar), Standardversion, bei PHP die **Erweiterungs-Allowlist** und die änderbaren `php.ini`-Werte (Teilmenge), bei Node die Paketmanager. Gefiltert nach `settings.hostingDefaults.availableRuntimes`.
+         */
+        get: operations["listRuntimes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/ssh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * SSH/SFTP-Zugang der Umgebung lesen
+         * @description Verbindungsdaten über das **SSH-Gateway** (`host`, `port`, Benutzername-Muster `<benutzer>@<umgebungs-slug>`), Schlüsselarten, FTP-Status (`ftp: off`, nur wenn der Betreiber die Altlast aktiviert hat: FTPS), Benutzer. Passwort-Anmeldung gibt es nicht.
+         */
+        get: operations["getEnvironmentSsh"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/ssh-users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * SSH-Benutzer der Umgebung auflisten
+         * @description Sortierfelder: `username`, `createdAt`.
+         */
+        get: operations["listSshUsers"];
+        put?: never;
+        /**
+         * SSH-Benutzer anlegen
+         * @description `username` (`^[a-z][a-z0-9_-]{2,31}$`, eindeutig je Umgebung), `publicKeys` (ed25519, ecdsa oder rsa ≥ 3072 Bit; Schlüsselarten gemäß `settings.ssh.allowedKeyTypes`; höchstens 10), `shell: false` (Standard: **nur SFTP**, eingesperrt ins Wurzelverzeichnis der Umgebung). `shell: true` erlaubt eine Anmeldeshell als unprivilegierter Projektbenutzer in der Zelle (nie auf dem Host) und braucht `x-reauth`; sonst nicht (bedingt). Limit `maxSshUsers` (`limit.exceeded`).
+         */
+        post: operations["createSshUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/ssh-users/{sshUserId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                sshUserId: components["parameters"]["sshUserId"];
+            };
+            cookie?: never;
+        };
+        /** SSH-Benutzer abrufen */
+        get: operations["getSshUser"];
+        put?: never;
+        post?: never;
+        /**
+         * SSH-Benutzer löschen (Plan, dann bestätigen)
+         * @description Beendet Sitzungen und entfernt den Zugang; Dateien bleiben.
+         */
+        delete: operations["deleteSshUser"];
+        options?: never;
+        head?: never;
+        /**
+         * SSH-Benutzer ändern (Schlüssel, Shell, sperren)
+         * @description `publicKeys` ersetzen die Liste (Hinzufügen/Entfernen ist je Schlüssel auditiert: `ssh.key_added|removed`), `shell` (Einschalten braucht `x-reauth`, bedingt), `enabled`. Wirkt sofort am Gateway; offene Sitzungen eines entfernten Schlüssels werden beendet.
+         */
+        patch: operations["updateSshUser"];
+        trace?: never;
+    };
+    "/environments/{environmentId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Verzeichnis auflisten (Dateimanager)
+         * @description `path` relativ zum Web-/App-Wurzelverzeichnis der Umgebung (Standard `/`). Je Eintrag Name, Art (`file|dir|symlink`), Größe, `mtime`, `mode`, Eigentümer. Pfadregeln: normalisiert, kein `..`, Symlinks werden **in der Zelle** aufgelöst und dürfen die Wurzel nicht verlassen (`422 files.path_invalid`, `403 files.path_denied` für versteckte Systempfade wie `.git/config` mit Zugangsdaten oder `/proc`). Höchstens 1000 Einträge (`truncated`). Bei Services aus Git/Compose: `ephemeral: true` und Warnung `files.ephemeral_warning` (Änderungen gehen beim nächsten Deployment verloren).
+         */
+        get: operations["listEnvironmentFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Textdatei lesen
+         * @description Höchstens 5 MB Text (UTF-8, sonst `415 files.not_text`; größer: `413 files.too_large` mit `downloadUrl`). Binärdateien liefern `binary: true` und `downloadUrl`. Antwort enthält `mtime` für das optimistische Sperren beim Speichern.
+         */
+        get: operations["getEnvironmentFileContent"];
+        /**
+         * Textdatei speichern
+         * @description Schreibt `content` an `path`. `expectedMtime` verhindert das Überschreiben fremder Änderungen: `409 files.conflict` mit der aktuellen `mtime` (neue Datei: `expectedMtime: null`). **Vor dem Speichern entsteht ein Schnappschuss** (N3; wird innerhalb von `settings.files.snapshotMinIntervalSeconds` wiederverwendet); `snapshotId` kommt zurück, die UI bietet „Zurück zum Stand vor dem Speichern“ (Wiederherstellen über `POST /backups/{id}/restore`, Plan zeigt die Folgen). Größe höchstens `settings.files.editorMaxKB` (`413 files.too_large`).
+         */
+        put: operations["putEnvironmentFileContent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/files/upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dateien hochladen (multipart)
+         * @description `multipart/form-data`: Feld `path` (Zielverzeichnis, relativ), eine oder mehrere Dateien `file`. Höchstgröße je Datei `settings.files.uploadLimitMB` (`413 files.too_large`); Namen werden bereinigt (kein `/`, kein `..`, keine Steuerzeichen). Vorhandene Dateien werden nur mit `overwrite=true` ersetzt (`409 files.exists`); davor Schnappschuss wie beim Speichern.
+         */
+        post: operations["uploadEnvironmentFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/files/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signierte Download-Adresse erzeugen
+         * @description Liefert eine kurzlebige (60 s), an Benutzer und Pfad gebundene, einmal nutzbare Adresse. Verzeichnisse werden als `tar.gz` gepackt (höchstens `settings.files.downloadLimitMB`). Jede Nutzung wird auditiert (`files.downloaded`).
+         */
+        post: operations["createEnvironmentFileDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/files/ops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dateioperation (Ordner, verschieben, kopieren, Rechte, löschen, entpacken, packen)
+         * @description `op`: `mkdir`, `move`, `copy`, `chmod` (Modus ohne setuid/setgid, `422 files.mode_invalid`), `delete`, `extract` (zip, tar, tar.gz; **Zip-Slip-Schutz**: Einträge mit `..`, absoluten Pfaden oder Symlinks aus dem Archiv heraus werden abgelehnt, `422 files.archive_unsafe`; Entpackgröße und -anzahl begrenzt: `settings.files.extractLimitMB`, Verhältnis gegen Zip-Bomben), `compress`. **`delete` von Verzeichnissen oder mehreren Pfaden: Plan, dann bestätigen** (Plan nennt Zahl der Dateien und Größe, `plan.files_delete`), Einzeldateien sofort (Schnappschuss davor). `mkdir`, `move`, `copy`, `chmod` wirken sofort. Antwort: `FileOpResult` (bei sofortigen Operationen) oder Plan/Job. Zerstörende Operationen und `extract` erzeugen vorher einen Schnappschuss.
+         */
+        post: operations["runEnvironmentFileOp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/terminal-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Web-Terminal öffnen
+         * @description Öffnet eine Shell als unprivilegierter Projektbenutzer **in der Zelle der Umgebung** (nie auf dem Host); `serviceId` wählt den Service, dessen Zelle/Container gemeint ist (Standard: die Umgebungs-Shell). `cols`, `rows`, `maxMinutes` (≤ 60, Standard aus `settings.terminal.maxMinutes`). Antwort: `wsUrl` (kurzlebig signiert, 60 s, einmal nutzbar) und `expiresAt`. **Protokoll** und Regeln siehe `TerminalSession`. `x-reauth`; `x-content`: Betreiber brauchen eine aktive Support-Freigabe, im Modus `view` von „Als Kunde ansehen“ gesperrt (`403 impersonation.forbidden_action`). `403 terminal.disabled`, wenn ausgeschaltet; `409 terminal.limit` (höchstens 3 gleichzeitig je Benutzer).
+         */
+        post: operations["createTerminalSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/terminal-sessions/{terminalSessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                terminalSessionId: components["parameters"]["terminalSessionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Terminal-Sitzung beenden
+         * @description Beendet die Sitzung sofort (Schutzaktion, ohne Plan). Betreiber und Inhaber dürfen fremde Sitzungen des Abonnements beenden (`terminal.manage`).
+         */
+        delete: operations["closeTerminalSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/store/packages/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Paket nachschlagen (npm, apt)
+         * @description Löst `name` (und optional `version`) im Spiegel auf: exakte Version, Prüfsumme, Lizenz, Größe, Skript-Hinweis, Alter, bekannte OSV-Funde, Vertrauensstufe der Quelle. Ändert nichts. `404 package.not_found`, `422 package.source_not_allowed` (Quelle nicht aktiviert oder `community` aus).
+         */
+        get: operations["lookupPackage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Installierte Pakete des Projekts auflisten
+         * @description Sortierfelder: `name`, `installedAt`. Filter `source`, `environmentId`, `serviceId`, `status`.
+         */
+        get: operations["listProjectPackages"];
+        put?: never;
+        /**
+         * Paket installieren (Plan, dann bestätigen)
+         * @description Installiert ein npm- oder apt-Paket **in die Zelle der Umgebung** (nie auf den Host, ADR-0015). Ohne `confirm: true`: `200` mit `PackageInstallPlan` (Plan plus Prüfergebnis: Schwachstellen, Lizenzen, Skripte, Prüfsummen, Rechte/Netzziele, transitive Pakete). Mit `confirm: true`: `202` Job `package.install`. npm: `--ignore-scripts`; `allowScripts: true` nur mit `allowScriptsReason` und nur für das genannte Paket (läuft später ohne Netz). Befunde ab `high` blockieren (`422 package.vulnerable`, `params.ids`), außer `acknowledgeFindings` listet sie **und** eine gültige Ausnahme existiert; Lizenz außerhalb der Richtlinie: `422 package.license_forbidden`. `version` und `integrity` sind Pflicht bei `confirm` (aus dem Plan; Abweichung: `409 package.plan_changed`). Quelle `community` bei `allowCommunity: false`: `422 package.source_not_allowed`.
+         */
+        post: operations["installProjectPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/packages/{packageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                packageId: components["parameters"]["packageId"];
+            };
+            cookie?: never;
+        };
+        /** Installiertes Paket abrufen */
+        get: operations["getProjectPackage"];
+        put?: never;
+        post?: never;
+        /**
+         * Paket entfernen (Plan, dann bestätigen)
+         * @description Nur ein **deaktiviertes** Paket kann entfernt werden (`409 package.not_deactivated`). Der Plan nennt Dateien, abhängige Pakete und Folgen für den Service.
+         */
+        delete: operations["deleteProjectPackage"];
+        options?: never;
+        head?: never;
+        /**
+         * Paket aktivieren oder deaktivieren
+         * @description `enabled: false` nimmt das Paket aus dem Pfad der Laufzeit (Dateien bleiben; „zuerst deaktivieren“, N1); `enabled: true` aktiviert wieder. Wirkt über Job `package.install|remove`-Familie (`package.disable`), kein Plan nötig (umkehrbar).
+         */
+        patch: operations["updateProjectPackage"];
+        trace?: never;
+    };
+    "/system/store/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bibliotheksquellen auflisten (Betreiber)
+         * @description Sortierfelder: `name`, `type`, `trust`. Quellen: npm-Registry/Spiegel, Debian-Snapshot, OCI-Registry, sysext-Feed.
+         */
+        get: operations["listStoreSources"];
+        put?: never;
+        /**
+         * Bibliotheksquelle anlegen
+         * @description Registriert eine Quelle (`https` nur, SSRF-Schutz, Zugangsdaten write-only). `type: apt-snapshot` verlangt Schlüsselring-Fingerabdruck; `oci` verlangt Cosign-/Notation-Vertrauenswurzel; `npm` optional Signaturprüfung der Registry. `trust` (`official|verified|community`) bestimmt, ob Kunden Pakete daraus sehen. `x-reauth`.
+         */
+        post: operations["createStoreSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/store/sources/{storeSourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeSourceId: components["parameters"]["storeSourceId"];
+            };
+            cookie?: never;
+        };
+        /** Bibliotheksquelle abrufen */
+        get: operations["getStoreSource"];
+        put?: never;
+        post?: never;
+        /**
+         * Bibliotheksquelle entfernen (Plan, dann bestätigen)
+         * @description `409 storesource.in_use`, solange installierte Pakete darauf verweisen.
+         */
+        delete: operations["deleteStoreSource"];
+        options?: never;
+        head?: never;
+        /**
+         * Bibliotheksquelle ändern
+         * @description Ändern von `url`, `trust`, Zugangsdaten und Schlüsselring erfordert `x-reauth` (bedingt). `enabled: false` blendet die Quelle sofort aus, installierte Pakete laufen weiter.
+         */
+        patch: operations["updateStoreSource"];
+        trace?: never;
+    };
+    "/system/store/sources/{storeSourceId}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeSourceId: components["parameters"]["storeSourceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Spiegel jetzt abgleichen
+         * @description Aktualisiert Katalog, Signaturen und Schwachstellendaten der Quelle im Node-Spiegel (Job `store.source_sync`).
+         */
+        post: operations["syncStoreSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/ingress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ingress: Tunnel oder direkt
+         * @description Modus, Tunnelzustand, veröffentlichte Hostnamen und DNS-Zustand je Hostname. Das Token ist write-only (`tokenSet`).
+         */
+        get: operations["getIngress"];
+        /**
+         * Ingress einstellen
+         * @description `mode: tunnel` verlangt `tunnelToken` (einmal übergeben; Cloudflare-Tunnel mit Token, ferngesteuert) sowie `accountId`, `tunnelId` und `apiToken` zum Veröffentlichen von Hostnamen. Das System setzt dann je geroutetem Hostnamen die Tunnel-Route und, wenn die Zone beim Anbieter Cloudflare liegt, automatisch den **DNS-CNAME** auf `<tunnelId>.cfargotunnel.com` (geschützter Eintrag `managedBy: ingress`). `mode: direct` verlangt `publicIPv4`/`publicIPv6`. Wechsel ändert `Domain.dnsTarget` (Plan zeigt betroffene Hostnamen als `plan.ingress_switch`, `409 ingress.switch_needs_confirm` ohne `confirm`). `x-reauth`. nexusd: `ingress.tunnel.set`, `node.ports.set`.
+         */
+        put: operations["updateIngress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/ingress/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ingress prüfen
+         * @description Prüft Tunnel (verbunden, Version, Verbindungen), Cloudflare-API-Rechte, Erreichbarkeit der Edge-Zelle und je Hostname DNS und Zertifikat. Ändert nichts.
+         */
+        post: operations["testIngress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5543,7 +6849,7 @@ export interface components {
         JobStatus: "queued" | "running" | "succeeded" | "failed";
         /** @description Siehe `Job`; Liste der Typen im Beschreibungstext */
         JobType: string;
-        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
+        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `ingress.apply`, `platform_cell.ensure`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
         Job: {
             id: string;
             type: components["schemas"]["JobType"];
@@ -5913,6 +7219,8 @@ export interface components {
              * @default .
              */
             documentRoot: string;
+            /** @description Nur bei `runtime: php` und `php-legacy` (dort `engine: apache-fpm`, `.htaccess` wird ausgewertet); sonst `422 validation.failed` */
+            php?: components["schemas"]["PhpSettings"];
         };
         AppSpec: {
             source: components["schemas"]["AppSource"];
@@ -5928,6 +7236,14 @@ export interface components {
             composeFile: string;
             /** @description Port, auf dem der Dienst in der Zelle lauscht (Ziel der Domain-Routen) */
             port: number;
+            /**
+             * @description `node`: Node.js-App aus Git (`source` = Git, `node` Pflicht; `build`, `dockerfilePath`, `composeFile` entfallen). Installation mit gesperrten Installationsskripten und Lockfile; läuft als unprivilegierter Benutzer in der Zelle.
+             * @default container
+             * @enum {string}
+             */
+            runtime: "container" | "node";
+            /** @description Pflicht bei `runtime: node`, sonst nicht erlaubt */
+            node?: components["schemas"]["NodeSettings"];
             /** @description Zustandsprüfung (N10); ohne Angabe: Antwort `2xx/3xx` auf der Hauptroute `/` */
             healthCheck?: {
                 /** @default / */
@@ -6040,6 +7356,8 @@ export interface components {
             /** @description Primäre Adresse (verifizierte Domain oder Plattform-Adresse) */
             url?: string | null;
             health?: components["schemas"]["ServiceHealth"];
+            /** @description Aufgelöste Laufzeit mit Version und EOL (null bei Datenbanken) */
+            runtime?: null | components["schemas"]["ServiceRuntimeInfo"];
             currentDeploymentId?: string | null;
             pendingRedeploy?: boolean;
             website?: components["schemas"]["WebsiteSpec"];
@@ -6139,6 +7457,8 @@ export interface components {
             databases?: number;
             /** @description Nur `extension` */
             manifest?: null | components["schemas"]["ExtensionManifest"];
+            /** @description Gepinnte Quelle (ADR-0015): `compose`, `npm`, `apt`, `sysext`, `template`; null bei älteren Einträgen */
+            source?: null | components["schemas"]["StoreItemSource"];
         };
         Domain: {
             id: string;
@@ -6161,6 +7481,12 @@ export interface components {
                 txtValue: string | null;
                 /** Format: date-time */
                 checkedAt: string | null;
+            };
+            /** @description Zugangsweg (ADR-0014): `tunnel` = Cloudflare Tunnel (`dnsTarget` ist ein CNAME auf `<tunnelId>.cfargotunnel.com`), `direct` = öffentliche IP */
+            ingress?: {
+                /** @enum {string} */
+                via?: "tunnel" | "direct";
+                published?: boolean;
             };
             /** @description Wohin die Domain zeigen muss (Config `NEXUS_PUBLIC_IPV4`/`NEXUS_PUBLIC_IPV6`, sonst `NEXUS_EDGE_HOSTNAME`) */
             dnsTarget: {
@@ -8490,7 +9816,7 @@ export interface components {
             items: components["schemas"]["StoreItem"][];
         };
         /** @enum {string} */
-        SettingsSectionId: "general" | "customerDefaults" | "hostingDefaults" | "dns" | "mail" | "backups" | "security" | "notifications" | "updates" | "store" | "legal" | "capacity";
+        SettingsSectionId: "general" | "customerDefaults" | "hostingDefaults" | "dns" | "mail" | "backups" | "security" | "notifications" | "updates" | "store" | "legal" | "capacity" | "certificates" | "files" | "terminal" | "ssh";
         Hostname: string;
         PublicBranding: {
             productName: string;
@@ -8570,6 +9896,12 @@ export interface components {
             /** @example 8.3 */
             defaultPhpVersion?: string | null;
             /**
+             * @description LTS aus dem Store
+             * @example 22
+             */
+            defaultNodeVersion?: string | null;
+            defaultPhpEngine?: components["schemas"]["PhpEngine"];
+            /**
              * @default conservative
              * @enum {string}
              */
@@ -8607,6 +9939,10 @@ export interface components {
             baseDomain?: null | components["schemas"]["Hostname"];
             /** @default 3600 */
             defaultTtl: number;
+            /** @description Standard-DNS-Anbieter für neue Zonen (`/dns/providers`) */
+            defaultProviderId?: string | null;
+            /** @default false */
+            dnssecDefault: boolean;
             /** @description Vorlage für neue Zonen */
             templateRecords?: components["schemas"]["SettingsDnsRecord"][];
             externalAdapters?: {
@@ -8637,13 +9973,14 @@ export interface components {
                 fromAddress?: string | null;
                 fromName?: string | null;
             };
-            /** @description Platzhalter für das Mail-Subsystem (Stufe 4+) */
+            /** @description Mail-Subsystem (ADR-0014): `builtin` = Postfix + Dovecot + Rspamd in der Mail-Zelle */
             mailRole?: {
                 /**
                  * @default none
                  * @enum {string}
                  */
                 mode: "none" | "builtin" | "external";
+                hosting?: components["schemas"]["SettingsMailHosting"];
             };
         };
         /** @description Standards für Sicherungen; „zählt erst nach Restore-Test“ ist nicht abschaltbar */
@@ -8746,6 +10083,7 @@ export interface components {
             trustedPublishers?: string[];
             /** @default false */
             allowCommunity: boolean;
+            packages?: components["schemas"]["SettingsPackagePolicy"];
         };
         /** @description Aufbewahrung und Fristen (rechtlich festlegen) */
         SettingsLegal: {
@@ -8773,9 +10111,13 @@ export interface components {
             store: components["schemas"]["SettingsStore"];
             legal: components["schemas"]["SettingsLegal"];
             capacity?: components["schemas"]["SettingsCapacity"];
+            certificates?: components["schemas"]["SettingsCertificates"];
+            files?: components["schemas"]["SettingsFiles"];
+            terminal?: components["schemas"]["SettingsTerminal"];
+            ssh?: components["schemas"]["SettingsSsh"];
         };
         /** @description Ein Abschnitt; Form je `{section}` (siehe `SystemSettings`) */
-        SettingsSection: components["schemas"]["SettingsGeneral"] | components["schemas"]["SettingsCustomerDefaults"] | components["schemas"]["SettingsHostingDefaults"] | components["schemas"]["SettingsDns"] | components["schemas"]["SettingsMail"] | components["schemas"]["SettingsBackups"] | components["schemas"]["SettingsSecurity"] | components["schemas"]["SettingsNotifications"] | components["schemas"]["SettingsUpdates"] | components["schemas"]["SettingsStore"] | components["schemas"]["SettingsLegal"] | components["schemas"]["SettingsCapacity"];
+        SettingsSection: components["schemas"]["SettingsGeneral"] | components["schemas"]["SettingsCustomerDefaults"] | components["schemas"]["SettingsHostingDefaults"] | components["schemas"]["SettingsDns"] | components["schemas"]["SettingsMail"] | components["schemas"]["SettingsBackups"] | components["schemas"]["SettingsSecurity"] | components["schemas"]["SettingsNotifications"] | components["schemas"]["SettingsUpdates"] | components["schemas"]["SettingsStore"] | components["schemas"]["SettingsLegal"] | components["schemas"]["SettingsCapacity"] | components["schemas"]["SettingsCertificates"] | components["schemas"]["SettingsFiles"] | components["schemas"]["SettingsTerminal"] | components["schemas"]["SettingsSsh"];
         SettingsPatch: {
             /** @description Stand des Abschnitts beim Lesen */
             version: number;
@@ -10481,6 +11823,1493 @@ export interface components {
              */
             notifyCustomer: boolean;
         };
+        /**
+         * @description `powerdns-local` = eigenes PowerDNS in der Plattformzelle `p-dns`; `manual` = nur Anzeige der Einträge (Kunde setzt sie beim Registrar)
+         * @enum {string}
+         */
+        DnsProviderType: "powerdns-local" | "cloudflare" | "hetzner" | "manual";
+        /** @enum {string} */
+        DnsProviderStatus: "unchecked" | "ok" | "error";
+        DnsProviderInput: {
+            name: string;
+            type: components["schemas"]["DnsProviderType"];
+            /** @description Cloudflare/Hetzner; write-only, leere Zeichenkette löscht */
+            apiToken?: string;
+            /** @description Cloudflare-Konto-Kennung (optional) */
+            accountId?: string | null;
+            /** @description Nur `powerdns-local`: Node mit der Zelle `p-dns` (Primär) */
+            primaryNodeId?: string | null;
+            /** @description Nur `powerdns-local`: Nodes mit Sekundär (AXFR/NOTIFY, TSIG) */
+            secondaryNodeIds?: string[];
+            /** @description Nur `powerdns-local`: Namen, die Kunden beim Registrar eintragen (z. B. ns1.panel.example); Glue-Einträge beim Registrar nötig */
+            nameservers?: components["schemas"]["Hostname"][];
+            defaultTtl?: number | null;
+            /**
+             * @description Standard für neue Zonen
+             * @default false
+             */
+            isDefault: boolean;
+        };
+        DnsProviderUpdate: {
+            name?: string;
+            type?: components["schemas"]["DnsProviderType"];
+            apiToken?: string;
+            accountId?: string | null;
+            primaryNodeId?: string | null;
+            secondaryNodeIds?: string[];
+            nameservers?: components["schemas"]["Hostname"][];
+            defaultTtl?: number | null;
+            isDefault?: boolean;
+        };
+        DnsProvider: {
+            id: string;
+            name: string;
+            type: components["schemas"]["DnsProviderType"];
+            status: components["schemas"]["DnsProviderStatus"];
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+            readonly apiTokenSet: boolean;
+            /** @description Erste Zeichen zur Wiedererkennung, nie mehr */
+            tokenPrefix?: string | null;
+            accountId?: string | null;
+            primaryNodeId?: string | null;
+            secondaryNodeIds?: string[];
+            nameservers?: string[];
+            defaultTtl?: number | null;
+            isDefault: boolean;
+            zoneCount: number;
+            /** Format: date-time */
+            lastCheckedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DnsProviderList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["DnsProvider"][];
+        };
+        DnsProviderCheck: {
+            ok: boolean;
+            checks: {
+                /** @enum {string} */
+                name: "auth" | "permissions" | "zones" | "cell" | "secondaries" | "tsig";
+                ok: boolean;
+                code?: string | null;
+                detail?: string | null;
+            }[];
+        };
+        /**
+         * @description `lagging` = mindestens ein Node hinkt hinterher (Ereignis `dns.sync_lag`); `not_applicable` bei Anbieter ohne eigene Replikation
+         * @enum {string}
+         */
+        DnsSyncStatus: "in_sync" | "syncing" | "lagging" | "failed" | "not_applicable";
+        DnsZoneNodeSync: {
+            nodeId: string;
+            /** @enum {string} */
+            role: "primary" | "secondary";
+            serial?: number | null;
+            status: components["schemas"]["DnsSyncStatus"];
+            lagSeconds?: number | null;
+            /** Format: date-time */
+            lastSyncAt?: string | null;
+        };
+        DnsDsRecord: {
+            keyTag: number;
+            algorithm: number;
+            digestType: number;
+            digest: string;
+        };
+        DnsZoneInput: {
+            domain: components["schemas"]["Hostname"];
+            subscriptionId: string;
+            /** @description Fehlt: Standardanbieter (`settings.dns.defaultProviderId`) */
+            providerId?: string | null;
+            /** @default true */
+            applyTemplate: boolean;
+            /** @default false */
+            dnssec: boolean;
+        };
+        DnsZoneUpdate: {
+            /** @description Ausschalten: siehe `PATCH`-Beschreibung (bedingte erneute Bestätigung) */
+            dnssec?: boolean;
+            mailManaged?: boolean;
+            /** @default false */
+            force: boolean;
+        };
+        DnsZone: {
+            id: string;
+            externalRefs?: components["schemas"]["ExternalRefs"];
+            domain: string;
+            subscriptionId: string;
+            customerId?: string;
+            providerId: string;
+            providerType?: components["schemas"]["DnsProviderType"];
+            /** @description Nameserver, die beim Registrar stehen müssen (bei Cloudflare-Anbieter: die von Cloudflare zugewiesenen) */
+            nameservers: string[];
+            delegation: {
+                /**
+                 * @description `external` = Domain liegt schon beim Anbieter, keine Delegation durch uns nötig
+                 * @enum {string}
+                 */
+                status: "ok" | "pending" | "mismatch" | "external" | "unknown";
+                /** @description Beim Registrar gefundene NS */
+                found?: string[];
+                /** Format: date-time */
+                checkedAt?: string | null;
+            };
+            dnssec: {
+                enabled: boolean;
+                /** @enum {string} */
+                status: "off" | "pending_ds" | "active" | "error";
+                /** @description Beim Registrar einzutragen (`pending_ds`) */
+                dsRecords?: components["schemas"]["DnsDsRecord"][];
+            };
+            serial?: number | null;
+            sync: {
+                status: components["schemas"]["DnsSyncStatus"];
+                /** @description Nur Betreiber */
+                nodes?: components["schemas"]["DnsZoneNodeSync"][];
+                /** Format: date-time */
+                checkedAt?: string | null;
+            };
+            /** @description MX/SPF/DKIM/DMARC werden von der Mail-Verwaltung gesetzt (geschützte Einträge) */
+            mailManaged: boolean;
+            recordCount: number;
+            permissions: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DnsZoneList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["DnsZone"][];
+        };
+        /** @enum {string} */
+        DnsRecordType: "A" | "AAAA" | "CNAME" | "MX" | "TXT" | "SRV" | "CAA" | "NS";
+        /**
+         * @description Wer den Eintrag verwaltet; alle außer `user` und `template` sind geschützt
+         * @enum {string}
+         */
+        DnsRecordOwner: "user" | "template" | "mail" | "verification" | "certificate" | "ingress" | "system";
+        /** @enum {string} */
+        DnsRecordState: "pending" | "applied" | "failed";
+        DnsRecordInput: {
+            /**
+             * @description `@` (Apex), relativer Name oder voller Name innerhalb der Zone
+             * @example www
+             */
+            name: string;
+            type: components["schemas"]["DnsRecordType"];
+            /** @description Inhalt nach Typ: IP, Hostname (ohne Schlusspunkt), Text (TXT wird in 255-Byte-Teile zerlegt), CAA `0 issue "letsencrypt.org"` */
+            value: string;
+            /** @description null = Standard der Zone */
+            ttl?: number | null;
+            /** @description MX, SRV */
+            priority?: number | null;
+            /** @description SRV */
+            weight?: number | null;
+            /** @description SRV */
+            port?: number | null;
+            /** @description Nur Cloudflare: Verkehr über den Cloudflare-Proxy (A/AAAA/CNAME); hinter einem Proxy ist `http-01` nicht verfügbar */
+            proxied?: boolean | null;
+            comment?: string | null;
+        };
+        DnsRecordUpdate: {
+            value?: string;
+            ttl?: number | null;
+            priority?: number | null;
+            weight?: number | null;
+            port?: number | null;
+            proxied?: boolean | null;
+            comment?: string | null;
+            /** @default false */
+            acknowledgeProtected: boolean;
+        };
+        DnsRecordDeleteBody: {
+            /** @default false */
+            confirm: boolean;
+            /**
+             * @description Pflicht bei `confirm: true` auf einen geschützten Eintrag
+             * @default false
+             */
+            acknowledgeProtected: boolean;
+        };
+        DnsRecord: {
+            id: string;
+            zoneId: string;
+            /** @description Voller Name (FQDN ohne Schlusspunkt) */
+            name: string;
+            type: components["schemas"]["DnsRecordType"];
+            value: string;
+            ttl: number;
+            priority?: number | null;
+            weight?: number | null;
+            port?: number | null;
+            proxied?: boolean | null;
+            comment?: string | null;
+            managedBy: components["schemas"]["DnsRecordOwner"];
+            protected: boolean;
+            /**
+             * @description Schlüssel für `dns.protected.<grund>` (i18n)
+             * @enum {string|null}
+             */
+            protectedReason?: "mail" | "verification" | "certificate" | "ingress" | "system" | null;
+            state: components["schemas"]["DnsRecordState"];
+            jobId?: string | null;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        DnsRecordList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["DnsRecord"][];
+        };
+        DnsImportBody: {
+            /** @description BIND-Zonendatei */
+            text: string;
+            /**
+             * @default merge
+             * @enum {string}
+             */
+            mode: "merge" | "replace";
+            /** @default false */
+            confirm: boolean;
+        };
+        DnsCheckResult: {
+            /** Format: date-time */
+            checkedAt: string;
+            delegation: {
+                /** @enum {string} */
+                status: "ok" | "pending" | "mismatch" | "external" | "unknown";
+                expected?: string[];
+                found?: string[];
+            };
+            serial?: {
+                expected?: number | null;
+                nodes?: components["schemas"]["DnsZoneNodeSync"][];
+            };
+            dnssec?: {
+                /** @enum {string} */
+                status?: "off" | "ok" | "ds_missing" | "ds_mismatch";
+            };
+            resolvers: {
+                /** @example 1.1.1.1 */
+                resolver: string;
+                ok: boolean;
+                mismatches?: {
+                    name?: string;
+                    type?: string;
+                    expected?: string;
+                    found?: string | null;
+                }[];
+            }[];
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+        };
+        /** @enum {string} */
+        CertificateIssuer: "letsencrypt" | "letsencrypt-staging" | "custom" | "cloudflare-origin";
+        /** @enum {string} */
+        CertificateChallenge: "http-01" | "dns-01";
+        /** @enum {string} */
+        CertificateStatus: "pending" | "issued" | "renewing" | "failed" | "expired";
+        CertificateInput: {
+            /** @description Mit Platzhalter `*.beispiel.de` nur bei `wildcard: true` */
+            hostname: string;
+            environmentId?: string | null;
+            /**
+             * @description Standard aus `settings.certificates.defaultIssuer`
+             * @enum {string}
+             */
+            issuer?: "letsencrypt" | "letsencrypt-staging";
+            /** @description null = Standard aus den Einstellungen, bei Tunnel-Zugang `dns-01` */
+            challenge?: null | components["schemas"]["CertificateChallenge"];
+            /** @default false */
+            wildcard: boolean;
+            /** @default true */
+            autoRenew: boolean;
+        };
+        CertificateUpdate: {
+            /** @enum {string} */
+            issuer?: "letsencrypt" | "letsencrypt-staging";
+            challenge?: components["schemas"]["CertificateChallenge"];
+            autoRenew?: boolean;
+        };
+        CustomCertificateInput: {
+            hostname: string;
+            environmentId?: string | null;
+            /**
+             * @default custom
+             * @enum {string}
+             */
+            issuer: "custom" | "cloudflare-origin";
+            /** @description Zertifikat samt Zwischenzertifikaten */
+            certificatePem: string;
+            /** @description Write-only; nie wieder ausgegeben, nie geloggt */
+            privateKeyPem: string;
+        };
+        Certificate: {
+            id: string;
+            hostname: string;
+            subscriptionId?: string;
+            customerId?: string;
+            environmentId?: string | null;
+            domainId?: string | null;
+            issuer: components["schemas"]["CertificateIssuer"];
+            /** @description null bei eigenen Zertifikaten */
+            challenge: null | components["schemas"]["CertificateChallenge"];
+            wildcard: boolean;
+            status: components["schemas"]["CertificateStatus"];
+            /** Format: date-time */
+            notBefore?: string | null;
+            /** Format: date-time */
+            notAfter?: string | null;
+            autoRenew: boolean;
+            /** Format: date-time */
+            lastAttemptAt?: string | null;
+            /** Format: date-time */
+            nextAttemptAt?: string | null;
+            /** @description Diagnose bei `failed` (Zustände `certificate.*`, siehe error-states.md) */
+            lastError?: null | components["schemas"]["ErrorDiagnosis"];
+            /** @description Nur Betreiber: Zertifikate werden je Node per ACME ausgestellt (ADR-0014) */
+            nodes?: {
+                nodeId: string;
+                status: components["schemas"]["CertificateStatus"];
+                /** Format: date-time */
+                notAfter?: string | null;
+            }[];
+            permissions: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CertificateList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Certificate"][];
+        };
+        /** @description Zertifikate (ACME / Let's Encrypt) */
+        SettingsCertificates: {
+            readonly version?: number;
+            /**
+             * Format: email
+             * @description Kontakt für Ablaufwarnungen von Let's Encrypt
+             */
+            acmeEmail?: string | null;
+            /**
+             * @description Standard-Aussteller `letsencrypt-staging` (nicht vertrauenswürdig, für Tests)
+             * @default false
+             */
+            useStaging: boolean;
+            /**
+             * @default letsencrypt
+             * @enum {string}
+             */
+            defaultIssuer: "letsencrypt" | "letsencrypt-staging";
+            /**
+             * @description `auto`: `dns-01` hinter Tunnel oder bei Platzhaltern, sonst `http-01`
+             * @default auto
+             * @enum {string}
+             */
+            defaultChallenge: "auto" | "http-01" | "dns-01";
+            /** @default 30 */
+            renewBeforeDays: number;
+            /**
+             * @description CAA-Eintrag `letsencrypt.org` in verwalteten Zonen setzen
+             * @default true
+             */
+            caaManage: boolean;
+            /** @description Gemeinsamer ACME-Konto-Schlüssel (von der Control Plane erzeugt, an alle Nodes verteilt) */
+            readonly acmeAccountKeySet?: boolean;
+            /**
+             * @description Erzeugt einen neuen Konto-Schlüssel (reauth)
+             * @default false
+             */
+            rotateAccountKey: boolean;
+        };
+        /** @enum {string} */
+        MailServerType: "local-cell" | "remote-node" | "external-provider";
+        /** @enum {string} */
+        MailServerStatus: "provisioning" | "online" | "degraded" | "offline" | "error";
+        /** @description Ausgehender Versand: `direct` (aus der Mail-Zelle, Port 25 nur von dort) oder `smarthost` (Relay eines Anbieters) */
+        MailRelay: {
+            /**
+             * @default direct
+             * @enum {string}
+             */
+            mode: "direct" | "smarthost";
+            host?: string | null;
+            /** @description 587 oder 465 (nie 25 bei Smarthost-Zugangsdaten) */
+            port?: number | null;
+            username?: string | null;
+            password?: string;
+            readonly passwordSet?: boolean;
+        };
+        MailServerInput: {
+            name: string;
+            type: components["schemas"]["MailServerType"];
+            /** @description Pflicht bei `local-cell` und `remote-node` */
+            nodeId?: string | null;
+            hostname: components["schemas"]["Hostname"];
+            relay?: components["schemas"]["MailRelay"];
+            /** @default 500 */
+            sendLimitPerHour: number;
+            /**
+             * @description `false` bei `external-provider`: nur DNS-Einträge werden verwaltet
+             * @default true
+             */
+            managedMailboxes: boolean;
+            /** @default false */
+            isDefault: boolean;
+        };
+        MailServerUpdate: {
+            name?: string;
+            hostname?: components["schemas"]["Hostname"];
+            relay?: components["schemas"]["MailRelay"];
+            sendLimitPerHour?: number;
+            isDefault?: boolean;
+        };
+        MailReplication: {
+            /** @enum {string} */
+            role: "none" | "primary" | "standby";
+            peerServerId?: string | null;
+            /** @enum {string} */
+            status: "off" | "syncing" | "in_sync" | "lagging" | "failed";
+            lagSeconds?: number | null;
+            /** Format: date-time */
+            lastSyncAt?: string | null;
+        };
+        MailServer: {
+            id: string;
+            name: string;
+            type: components["schemas"]["MailServerType"];
+            nodeId?: string | null;
+            hostname: string;
+            publicIp?: string | null;
+            status: components["schemas"]["MailServerStatus"];
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+            /**
+             * @description Adapter (ADR-0014)
+             * @enum {string}
+             */
+            engine?: "postfix-dovecot" | "stalwart" | "external";
+            relay: components["schemas"]["MailRelay"];
+            sendLimitPerHour?: number;
+            managedMailboxes?: boolean;
+            isDefault?: boolean;
+            ptr?: {
+                /** @enum {string} */
+                status: "ok" | "missing" | "mismatch" | "unknown";
+                found?: string | null;
+                expected?: string;
+            };
+            replication: components["schemas"]["MailReplication"];
+            domainCount: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MailServerList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MailServer"][];
+        };
+        MailServerCheck: {
+            /** Format: date-time */
+            checkedAt: string;
+            ok: boolean;
+            checks: {
+                /** @enum {string} */
+                id: "hostname_dns" | "ptr" | "port25_inbound" | "port25_outbound" | "submission" | "imaps" | "tls" | "rspamd" | "dovecot" | "postfix";
+                ok: boolean;
+                detail?: string | null;
+                evidence?: string | null;
+            }[];
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+        };
+        MailReplicationInput: {
+            /** @description null = Replikation abschalten */
+            standbyServerId: string | null;
+            /** @default false */
+            confirm: boolean;
+        };
+        MailQueueStatus: {
+            serverId: string;
+            /** Format: date-time */
+            checkedAt: string;
+            active: number;
+            deferred: number;
+            oldestAgeSeconds?: number | null;
+            topDeferReasons?: {
+                /** @description Kurzcode wie `connection_timed_out`, `blocked_by_recipient`, nie Adressen */
+                reason: string;
+                count: number;
+            }[];
+            replication: components["schemas"]["MailReplication"];
+        };
+        /** @enum {string} */
+        MailDomainStatus: "provisioning" | "active" | "degraded" | "disabled" | "pending_deletion" | "error";
+        /** @enum {string} */
+        MailAmpel: "green" | "yellow" | "red" | "unknown";
+        MailDomainInput: {
+            domain: components["schemas"]["Hostname"];
+            subscriptionId: string;
+            /** @description Nur Betreiber */
+            serverId?: string | null;
+            /** Format: email */
+            catchAll?: string | null;
+            /** @default 1024 */
+            defaultQuotaMB: number;
+        };
+        MailDomainUpdate: {
+            /** Format: email */
+            catchAll?: string | null;
+            maxMailboxes?: number | null;
+            defaultQuotaMB?: number;
+            sendLimitPerHour?: number | null;
+            /** @enum {string} */
+            dmarcPolicy?: "none" | "quarantine" | "reject";
+            allowExternalForwarding?: boolean;
+        };
+        MailDkim: {
+            /** @example nx1 */
+            selector: string;
+            /** @description Öffentlicher Schlüssel (Base64); der private bleibt in der Mail-Zelle */
+            publicKey: string;
+            /** @example nx1._domainkey.beispiel.de */
+            dnsName: string;
+            /** @example v=DKIM1; k=rsa; p=… */
+            dnsValue: string;
+            /** @enum {string} */
+            status: "pending_dns" | "active" | "rotating";
+            /** Format: date-time */
+            rotatedAt?: string | null;
+            /** @description Alter Selektor, noch bis `previousValidUntil` im DNS */
+            previousSelector?: string | null;
+            /** Format: date-time */
+            previousValidUntil?: string | null;
+        };
+        MailDomain: {
+            id: string;
+            externalRefs?: components["schemas"]["ExternalRefs"];
+            domain: string;
+            subscriptionId: string;
+            customerId?: string;
+            serverId: string;
+            /** @description Nur Betreiber */
+            standbyServerId?: string | null;
+            status: components["schemas"]["MailDomainStatus"];
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+            /** @description true: SPF/DKIM/DMARC/MX liegen in unserer Zone und werden automatisch gepflegt (geschützte Einträge) */
+            dnsManaged: boolean;
+            /** @description Bei `dnsManaged: false`: beim fremden Anbieter zu setzen */
+            requiredDnsRecords?: components["schemas"]["SettingsDnsRecord"][];
+            dkim: components["schemas"]["MailDkim"];
+            /** @enum {string} */
+            dmarcPolicy: "none" | "quarantine" | "reject";
+            catchAll?: string | null;
+            maxMailboxes?: number | null;
+            defaultQuotaMB?: number;
+            sendLimitPerHour?: number | null;
+            allowExternalForwarding?: boolean;
+            mailboxCount: number;
+            usedMB?: number;
+            /** @description Link zum Webmail (aus `settings.mail.webmail`), null wenn nicht angeboten */
+            webmailUrl?: string | null;
+            deliverability: components["schemas"]["MailAmpel"];
+            /** Format: date-time */
+            purgeAfter?: string | null;
+            permissions: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MailDomainList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MailDomain"][];
+        };
+        /** @enum {string} */
+        MailMailboxStatus: "active" | "disabled" | "over_quota" | "blocked_abuse" | "pending_deletion";
+        MailMailboxInput: {
+            localPart: string;
+            displayName?: string | null;
+            password?: string;
+            /**
+             * @description Entweder `password` oder `oneTimePassword: true`
+             * @default false
+             */
+            oneTimePassword: boolean;
+            /** @description null = Standard der Domain */
+            quotaMB?: number | null;
+            sendLimitPerHour?: number | null;
+        };
+        MailMailboxUpdate: {
+            displayName?: string | null;
+            quotaMB?: number;
+            enabled?: boolean;
+            sendLimitPerHour?: number | null;
+        };
+        MailPasswordInput: {
+            password?: string;
+            /** @default false */
+            oneTimePassword: boolean;
+            /** @default false */
+            revokeSessions: boolean;
+        };
+        MailMailbox: {
+            id: string;
+            mailDomainId: string;
+            /** Format: email */
+            address: string;
+            displayName?: string | null;
+            status: components["schemas"]["MailMailboxStatus"];
+            enabled: boolean;
+            quotaMB: number;
+            usedMB: number;
+            sendLimitPerHour?: number | null;
+            readonly passwordSet?: boolean;
+            mustChangePassword?: boolean;
+            /** Format: date-time */
+            lastLoginAt?: string | null;
+            /** Format: date-time */
+            purgeAfter?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MailMailboxList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MailMailbox"][];
+        };
+        MailAppPasswordInput: {
+            name: string;
+            /**
+             * @default imap_smtp
+             * @enum {string}
+             */
+            scope: "imap_smtp";
+        };
+        MailAppPassword: {
+            id: string;
+            name: string;
+            prefix: string;
+            /** Format: date-time */
+            lastUsedAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MailAppPasswordCreated: components["schemas"]["MailAppPassword"] & {
+            /** @description Einmalig; danach nie wieder lesbar */
+            password: string;
+        };
+        MailAppPasswordList: {
+            items: components["schemas"]["MailAppPassword"][];
+        };
+        MailAliasInput: {
+            /** @description Lokalteil oder `*` */
+            source: string;
+            destinations: string[];
+            /** @default false */
+            keepCopy: boolean;
+        };
+        MailAliasUpdate: {
+            destinations?: string[];
+            keepCopy?: boolean;
+            enabled?: boolean;
+        };
+        MailAlias: {
+            id: string;
+            mailDomainId: string;
+            source: string;
+            address?: string;
+            destinations: string[];
+            keepCopy?: boolean;
+            enabled: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MailAliasList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MailAlias"][];
+        };
+        MailAutoresponder: {
+            enabled: boolean;
+            subject?: string;
+            body?: string;
+            /** Format: date-time */
+            from?: string | null;
+            /** Format: date-time */
+            until?: string | null;
+        };
+        MailSpamSettings: {
+            /**
+             * @default balanced
+             * @enum {string}
+             */
+            level: "relaxed" | "balanced" | "strict";
+            /**
+             * @default junk_folder
+             * @enum {string}
+             */
+            action: "mark" | "junk_folder" | "reject";
+            allowList?: string[];
+            blockList?: string[];
+        };
+        MailDeliverabilityCheck: {
+            /** @enum {string} */
+            id: "spf" | "dkim" | "dmarc" | "mx" | "ptr" | "blacklist" | "tls";
+            status: components["schemas"]["MailAmpel"];
+            expected?: string | null;
+            found?: string | null;
+            /** @description z. B. Name der Blacklist (nur Betreiber), Abfragezeit */
+            evidence?: string | null;
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+        };
+        MailDeliverability: {
+            mailDomainId: string;
+            domain: string;
+            status: components["schemas"]["MailAmpel"];
+            checks: components["schemas"]["MailDeliverabilityCheck"][];
+            /** Format: date-time */
+            checkedAt: string;
+        };
+        MailDeliverabilityList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MailDeliverability"][];
+        };
+        MailClientSetup: {
+            /** @description Volle Adresse */
+            username: string;
+            imap: {
+                host: string;
+                /** @example 993 */
+                port: number;
+                /** @enum {string} */
+                security: "tls";
+            };
+            smtp: {
+                host: string;
+                /** @example 587 */
+                port: number;
+                /** @enum {string} */
+                security: "starttls" | "tls";
+            };
+            webmailUrl?: string | null;
+            autoconfigUrl?: string | null;
+            /** @description Inhalt für einen QR-Code (Konfigurationsprofil ohne Passwort) */
+            qrPayload?: string | null;
+        };
+        /** @description Erweiterung von `SettingsMail.mailRole` (Mail-Hosting) */
+        SettingsMailHosting: {
+            /**
+             * @default postfix-dovecot
+             * @enum {string}
+             */
+            engine: "postfix-dovecot" | "stalwart";
+            defaultServerId?: string | null;
+            /**
+             * @default balanced
+             * @enum {string}
+             */
+            defaultSpamLevel: "relaxed" | "balanced" | "strict";
+            /** @default 1024 */
+            defaultQuotaMB: number;
+            /** @default 200 */
+            defaultSendLimitPerHour: number;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            dmarcDefaultPolicy: "none" | "quarantine" | "reject";
+            webmail?: {
+                /** @default false */
+                enabled: boolean;
+                url?: null | components["schemas"]["Hostname"];
+            };
+            /** @default true */
+            autoconfigEnabled: boolean;
+        };
+        /**
+         * @description `frankenphp` (Worker-Modus möglich) und `php-fpm` bei Laufzeit `php`; `apache-fpm` nur bei `php-legacy`
+         * @enum {string}
+         */
+        PhpEngine: "frankenphp" | "php-fpm" | "apache-fpm";
+        /** @description PHP-Einstellungen eines `website`-Services (Teilmenge von `php.ini`; freie `php.ini`-Zeilen gibt es nicht) */
+        PhpSettings: {
+            /**
+             * @description EOL-Versionen sind nicht neu wählbar (`422 runtime.version_eol`)
+             * @enum {string}
+             */
+            version?: "8.1" | "8.2" | "8.3" | "8.4";
+            engine?: components["schemas"]["PhpEngine"];
+            /**
+             * @description Nur `frankenphp`: Anwendung bleibt im Speicher
+             * @default false
+             */
+            workerMode: boolean;
+            /** @default 256M */
+            memoryLimit: string;
+            /** @default 64M */
+            uploadMaxFilesize: string;
+            /** @default 64M */
+            postMaxSize: string;
+            /** @default 30 */
+            maxExecutionTime: number;
+            /** @default 1000 */
+            maxInputVars: number;
+            opcache?: {
+                /** @default true */
+                enabled: boolean;
+                /** @default true */
+                validateTimestamps: boolean;
+            };
+            /** @description Nur aus der Allowlist von `GET /runtimes` (`422 runtime.extension_forbidden`) */
+            extensions?: string[];
+        };
+        /** @description Node.js-Einstellungen eines `app`-Services mit `runtime: node` */
+        NodeSettings: {
+            /**
+             * @description LTS aus dem Store; EOL nicht neu wählbar
+             * @enum {string}
+             */
+            version?: "18" | "20" | "22" | "24";
+            /**
+             * @default npm
+             * @enum {string}
+             */
+            packageManager: "npm" | "pnpm" | "yarn";
+            /**
+             * @description Wird in Argumente zerlegt (kein Shell: kein `;|&$()<>` und keine Anführungszeichen-Verschachtelung, `422 runtime.command_invalid`); erstes Wort nur `npm`, `pnpm`, `yarn`, `node`, `npx`; Installationsskripte der Pakete sind aus
+             * @default npm ci
+             */
+            installCommand: string;
+            /** @example npm run build */
+            buildCommand?: string | null;
+            /** @example node server.js */
+            startCommand?: string;
+            /**
+             * @description Lockfile (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`) Pflicht; abschalten nur mit Ausnahme (`422 runtime.lockfile_missing`)
+             * @default true
+             */
+            requireLockfile: boolean;
+            /** @default . */
+            workingDirectory: string;
+            /**
+             * @default production
+             * @enum {string}
+             */
+            nodeEnv: "production" | "development";
+        };
+        ServiceRuntimeInfo: {
+            /** @enum {string} */
+            kind: "static" | "php" | "php-legacy" | "node" | "container";
+            version: string | null;
+            /** Format: date */
+            eolDate?: string | null;
+            eolStatus: components["schemas"]["EolStatus"];
+            /** @description Neuere Patchversion (Update-Center, N12) */
+            updateAvailable?: string | null;
+        };
+        RuntimeVersion: {
+            version: string;
+            /** Format: date */
+            eolDate?: string | null;
+            eolStatus: components["schemas"]["EolStatus"];
+            default: boolean;
+            /** @description false bei EOL */
+            selectable?: boolean;
+        };
+        RuntimeCatalog: {
+            runtimes: {
+                /** @enum {string} */
+                id: "static" | "php" | "php-legacy" | "node";
+                versions: components["schemas"]["RuntimeVersion"][];
+                engines?: components["schemas"]["PhpEngine"][];
+                /** @description PHP: erlaubte Erweiterungen */
+                extensionsAllowlist?: string[];
+                iniKeys?: ("memoryLimit" | "uploadMaxFilesize" | "postMaxSize" | "maxExecutionTime" | "maxInputVars" | "opcache.enabled" | "opcache.validateTimestamps")[];
+                packageManagers?: ("npm" | "pnpm" | "yarn")[];
+            }[];
+        };
+        /** @enum {string} */
+        SshKeyType: "ed25519" | "ecdsa" | "rsa";
+        SshPublicKey: {
+            /** @description OpenSSH-Format, eine Zeile; ed25519, ecdsa oder rsa ≥ 3072 Bit (`422 ssh.key_invalid`, `params.reason`: `type_not_allowed`, `too_short`, `format`) */
+            publicKey: string;
+            comment?: string | null;
+            /** @description SHA256:… */
+            readonly fingerprint?: string;
+            type?: components["schemas"]["SshKeyType"];
+            /** Format: date-time */
+            readonly addedAt?: string;
+        };
+        SshUserInput: {
+            username: string;
+            publicKeys: components["schemas"]["SshPublicKey"][];
+            /**
+             * @description false = nur SFTP
+             * @default false
+             */
+            shell: boolean;
+            /** @description Wurzel des Zugangs: Service der Umgebung (null = Umgebungswurzel) */
+            serviceId?: string | null;
+        };
+        SshUserUpdate: {
+            publicKeys?: components["schemas"]["SshPublicKey"][];
+            shell?: boolean;
+            enabled?: boolean;
+        };
+        SshUser: {
+            id: string;
+            environmentId: string;
+            username: string;
+            publicKeys: components["schemas"]["SshPublicKey"][];
+            shell: boolean;
+            serviceId?: string | null;
+            enabled: boolean;
+            /** @enum {string} */
+            status: "active" | "disabled" | "provisioning" | "error";
+            /** Format: date-time */
+            lastLoginAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SshUserList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["SshUser"][];
+        };
+        EnvironmentSsh: {
+            /** @description Gateway aktiv (`settings.ssh.enabled`) und Plan erlaubt es */
+            enabled: boolean;
+            host: string;
+            /** @example 2222 */
+            port: number;
+            /** @example <benutzer>@<umgebungs-slug> */
+            usernamePattern: string;
+            hostKeyFingerprints?: string[];
+            allowedKeyTypes: components["schemas"]["SshKeyType"][];
+            /** @description Standard `off`; FTPS nur bei `settings.ssh.ftpLegacy` (Altlast) */
+            ftp: {
+                /** @enum {string} */
+                status: "off" | "ftps";
+                host?: string | null;
+                port?: number | null;
+            };
+            /** @example sftp -P 2222 deploy@mein-projekt-produktion@ssh.panel.example */
+            exampleCommand?: string;
+        };
+        /** @enum {string} */
+        FileEntryType: "file" | "dir" | "symlink";
+        FileEntry: {
+            name: string;
+            type: components["schemas"]["FileEntryType"];
+            size: number;
+            /** Format: date-time */
+            mtime: string;
+            /** @example 0644 */
+            mode: string;
+            owner: string;
+            /** @description Nur anzeigen; Ziel wird nie außerhalb der Wurzel aufgelöst */
+            linkTarget?: string | null;
+        };
+        FileListing: {
+            path: string;
+            entries: components["schemas"]["FileEntry"][];
+            truncated: boolean;
+            /** @description true bei Services aus Git/Compose: Änderungen gehen beim nächsten Deployment verloren */
+            ephemeral: boolean;
+            /** @enum {string|null} */
+            warningKey?: "files.ephemeral_warning" | null;
+        };
+        FileContent: {
+            path: string;
+            /** @description UTF-8; null bei Binär oder zu groß */
+            content?: string | null;
+            /** @enum {string} */
+            encoding?: "utf-8";
+            binary?: boolean;
+            size: number;
+            /** Format: date-time */
+            mtime: string;
+            /** @description Nur bei Binär oder zu groß; signiert, 60 s */
+            downloadUrl?: string | null;
+            ephemeral: boolean;
+            warningKey?: string | null;
+        };
+        FilePutInput: {
+            path: string;
+            /** @description UTF-8, höchstens `settings.files.editorMaxKB` */
+            content: string;
+            /**
+             * Format: date-time
+             * @description mtime beim Lesen; null = neue Datei (`409 files.exists`, wenn sie schon existiert)
+             */
+            expectedMtime?: string | null;
+            serviceId?: string | null;
+        };
+        FileSaved: {
+            path: string;
+            /** Format: date-time */
+            mtime: string;
+            size: number;
+            /** @description Stand vor dem Speichern (N3); null, wenn der Schnappschuss unterdrückt wurde (neue Datei) */
+            snapshotId: string | null;
+            /** @description Entsprechende Sicherung für `POST /backups/{id}/restore` */
+            backupId?: string | null;
+            ephemeral: boolean;
+            warningKey?: string | null;
+        };
+        FileUploadInput: {
+            path: string;
+            /** @default false */
+            overwrite: boolean;
+            serviceId?: string;
+            /** Format: binary */
+            file: string;
+        };
+        FileDownloadInput: {
+            path: string;
+            serviceId?: string | null;
+        };
+        FileOpInput: {
+            /** @enum {string} */
+            op: "mkdir" | "move" | "copy" | "chmod" | "delete" | "extract" | "compress";
+            serviceId?: string | null;
+            /** @description Quellen (move, copy, chmod, delete, compress, extract: genau eine Archivdatei) */
+            paths?: string[];
+            /** @description Ziel (mkdir: neuer Ordner; move/copy: Zielordner oder -name; extract: Zielordner; compress: Archivname `.zip`/`.tar.gz`) */
+            target?: string | null;
+            /** @description chmod; ohne setuid/setgid/sticky */
+            mode?: string | null;
+            /** @default false */
+            recursive: boolean;
+            /** @default false */
+            overwrite: boolean;
+            /**
+             * @description Nur `delete` von Verzeichnissen oder mehreren Pfaden
+             * @default false
+             */
+            confirm: boolean;
+        };
+        FileOpResult: {
+            op: string;
+            affected: number;
+            snapshotId: string | null;
+            backupId?: string | null;
+            ephemeral?: boolean;
+            warningKey?: string | null;
+        };
+        TerminalSessionInput: {
+            serviceId?: string | null;
+            /** @default 120 */
+            cols: number;
+            /** @default 30 */
+            rows: number;
+            maxMinutes?: number;
+        };
+        /** @description **WebSocket-Protokoll** (`wsUrl`, `wss://`, Subprotokoll `nexus.terminal.v1`; Adresse kurzlebig signiert, einmal nutzbar, an Benutzer und Sitzung gebunden): **Binärframes** = rohe PTY-Daten (Client → Server: Tastatureingaben, Server → Client: Ausgabe), **Textframes** = JSON-Steuerung: Client `{"type":"resize","cols":120,"rows":30}` und `{"type":"ping"}`; Server `{"type":"pong"}`, `{"type":"warning","key":"terminal.idle_warning","params":{"seconds":60}}`, `{"type":"closed","reason":"idle|max_time|closed_by_user|closed_by_admin|node_offline|policy"}`. Leerlauf-Timeout `settings.terminal.idleMinutes` (Warnung 60 s vorher), harte Obergrenze `expiresAt`. Eingaben und Ausgaben werden **nicht** gespeichert, außer `recording: true` (Einstellung `settings.terminal.recording`, Standard aus; dann Banner im Terminal „Sitzung wird aufgezeichnet“ und Hinweis in der Sitzung); Aufzeichnungen liegen im Beweisspeicher des Nodes, nie in Logs. Die Shell läuft als unprivilegierter Projektbenutzer in der Zelle (fest verdrahtet `["/bin/bash","-l"]`, nexusd `terminal.open`). */
+        TerminalSession: {
+            id: string;
+            environmentId: string;
+            serviceId?: string | null;
+            wsUrl: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description true: Sitzung wird aufgezeichnet (angekündigt) */
+            recording: boolean;
+            idleMinutes?: number;
+        };
+        /** @description Dateimanager und Editor */
+        SettingsFiles: {
+            readonly version?: number;
+            /**
+             * @description Höchstgröße zum Bearbeiten im Browser (hart ≤ 5 MB)
+             * @default 1024
+             */
+            editorMaxKB: number;
+            /** @default 100 */
+            uploadLimitMB: number;
+            /** @default 1024 */
+            downloadLimitMB: number;
+            /** @default 1024 */
+            extractLimitMB: number;
+            /**
+             * @description Mindestabstand der Schnappschüsse vor dem Speichern
+             * @default 300
+             */
+            snapshotMinIntervalSeconds: number;
+        };
+        /** @description Web-Terminal */
+        SettingsTerminal: {
+            readonly version?: number;
+            /** @default true */
+            enabled: boolean;
+            /** @default 30 */
+            maxMinutes: number;
+            /** @default 10 */
+            idleMinutes: number;
+            /**
+             * @description Aufzeichnen (angekündigt); Ändern verlangt erneute Bestätigung
+             * @default false
+             */
+            recording: boolean;
+            /** @default 3 */
+            maxSessionsPerUser: number;
+        };
+        /** @description SSH-Gateway und FTP-Altlast */
+        SettingsSsh: {
+            readonly version?: number;
+            /** @default true */
+            enabled: boolean;
+            /**
+             * @description Eine Portnummer für alle Umgebungen (22 nur, wenn das Host-SSH nicht belegt; der Host hat kein SSH)
+             * @default 2222
+             */
+            gatewayPort: number;
+            /**
+             * @default [
+             *       "ed25519",
+             *       "ecdsa",
+             *       "rsa"
+             *     ]
+             */
+            allowedKeyTypes: components["schemas"]["SshKeyType"][];
+            /**
+             * @default 3072
+             * @enum {integer}
+             */
+            rsaMinBits: 3072 | 4096;
+            /**
+             * @description FTPS als Altlast anbieten (nie unverschlüsseltes FTP); Einschalten verlangt erneute Bestätigung
+             * @default false
+             */
+            ftpLegacy: boolean;
+        };
+        /**
+         * @description Art der Quelle eines Store-Eintrags
+         * @enum {string}
+         */
+        StoreSourceType: "compose" | "npm" | "apt" | "sysext" | "template";
+        StoreItemSourceCompose: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "compose";
+            /** @description OCI-Digest der Vorlage (`sha256:…`) */
+            digest: string;
+            /** @description Alle Images mit Digest (keine Tags allein) */
+            images: {
+                name: string;
+                digest: string;
+            }[];
+        };
+        StoreItemSourceNpm: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "npm";
+            package: string;
+            /** @description Exakt */
+            version: string;
+            integrity: string;
+            /** @description Id der Quelle (`/system/store/sources`) */
+            registry?: string;
+        };
+        StoreItemSourceApt: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "apt";
+            package: string;
+            version: string;
+            /** @description Debian-Archiv-Stand (Snapshot) */
+            snapshot: string;
+            /** @example trixie */
+            suite?: string;
+            sha256: string;
+        };
+        StoreItemSourceSysext: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "sysext";
+            /** @example incus */
+            role: string;
+            version: string;
+            digest: string;
+            /** @description Signatur des Herausgebers über das Manifest; nur `official` */
+            signature: string;
+        };
+        StoreItemSourceTemplate: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "template";
+            digest: string;
+        };
+        /** @description Gepinnte Quelle eines Store-Eintrags (ADR-0015); immer exakte Versionen und Prüfsummen */
+        StoreItemSource: components["schemas"]["StoreItemSourceCompose"] | components["schemas"]["StoreItemSourceNpm"] | components["schemas"]["StoreItemSourceApt"] | components["schemas"]["StoreItemSourceSysext"] | components["schemas"]["StoreItemSourceTemplate"];
+        /** @enum {string} */
+        PackageSource: "npm" | "apt";
+        /** @enum {string} */
+        PackageStatus: "installing" | "active" | "disabled" | "failed" | "removing";
+        PackageFinding: {
+            /**
+             * @description OSV-/GHSA-/CVE-Kennung
+             * @example GHSA-xxxx-xxxx-xxxx
+             */
+            id: string;
+            severity: components["schemas"]["Severity"];
+            package?: string;
+            version?: string;
+            fixedIn?: string | null;
+            blocking?: boolean;
+        };
+        PackageScan: {
+            osv: {
+                /** @enum {string} */
+                status: "clean" | "findings" | "unavailable";
+                findings?: components["schemas"]["PackageFinding"][];
+                /** Format: date-time */
+                checkedAt: string;
+                /** Format: date */
+                databaseDate?: string | null;
+            };
+            licenses: {
+                spdx: string;
+                allowed: boolean;
+                packages?: number;
+            }[];
+            /** @description Pakete mit Installationsskripten (npm: werden übersprungen; apt: Maintainer-Skripte laufen in der Zelle) */
+            scripts: {
+                package: string;
+                /** @enum {string} */
+                hook: "preinstall" | "install" | "postinstall" | "prepare" | "maintainer_script";
+            }[];
+            integrityVerified: boolean;
+            /** @description apt: Release-Signatur; npm: Registry-Signatur, soweit die Quelle sie bietet */
+            signatureVerified?: boolean;
+            transitiveCount: number;
+            totalSizeBytes?: number | null;
+            /** @description Alter der Version; unter `minPackageAgeDays` Hinweis */
+            ageDays?: number | null;
+            permissions?: string[];
+            egress?: string[];
+        };
+        PackageLookup: {
+            source: components["schemas"]["PackageSource"];
+            name: string;
+            version: string;
+            /** @description npm: `sha512-…` */
+            integrity?: string | null;
+            /** @description apt */
+            sha256?: string | null;
+            snapshot?: string | null;
+            license?: string | null;
+            /** @description Text des Herausgebers: Daten, nie Anweisung */
+            description?: string | null;
+            availableVersions?: string[];
+            trust: components["schemas"]["TrustLevel"];
+            sourceId?: string;
+            scan: components["schemas"]["PackageScan"];
+        };
+        PackageInstallBody: {
+            source: components["schemas"]["PackageSource"];
+            name: string;
+            /** @description Exakt; null = neueste zugelassene (nur im Plan; bei `confirm` Pflicht) */
+            version?: string | null;
+            /** @description Aus dem Plan; bei `confirm` Pflicht (npm `sha512-…`, apt `sha256`) */
+            integrity?: string | null;
+            /** @description Nur apt; null = aktueller Standard-Snapshot der Quelle */
+            snapshot?: string | null;
+            environmentId: string;
+            serviceId: string;
+            /**
+             * @description npm: nur Entwicklungsabhängigkeit
+             * @default false
+             */
+            dev: boolean;
+            /** @default false */
+            allowScripts: boolean;
+            allowScriptsReason?: string | null;
+            /** @description IDs übergangener Befunde (nur mit gültiger Ausnahme) */
+            acknowledgeFindings?: string[];
+            /** @default false */
+            confirm: boolean;
+        };
+        PackageInstallPlan: components["schemas"]["Plan"] & {
+            scan: components["schemas"]["PackageScan"];
+            resolved: {
+                name: string;
+                version: string;
+                integrity?: string | null;
+                sha256?: string | null;
+                snapshot?: string | null;
+            };
+            /** @description true: Installation würde abgelehnt (Befunde, Lizenz, Quelle) */
+            blocked?: boolean;
+            blockReasons?: ("vulnerable" | "license_forbidden" | "source_not_allowed" | "integrity_mismatch" | "too_new")[];
+        };
+        PackageUpdateInput: {
+            enabled?: boolean;
+            allowScripts?: boolean;
+            allowScriptsReason?: string | null;
+        };
+        ProjectPackage: {
+            id: string;
+            projectId: string;
+            environmentId: string;
+            serviceId: string;
+            source: components["schemas"]["PackageSource"];
+            name: string;
+            version: string;
+            integrity?: string | null;
+            sha256?: string | null;
+            snapshot?: string | null;
+            status: components["schemas"]["PackageStatus"];
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+            allowScripts: boolean;
+            allowScriptsReason?: string | null;
+            trust: components["schemas"]["TrustLevel"];
+            sourceId?: string;
+            /** @description Aktueller Stand der Befunde (neue OSV-Funde: Ereignis `package.vulnerability_found`) */
+            findings?: components["schemas"]["PackageFinding"][];
+            updateAvailable?: string | null;
+            /** Format: date-time */
+            installedAt: string;
+            permissions: string[];
+        };
+        ProjectPackageList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ProjectPackage"][];
+        };
+        /** @enum {string} */
+        StoreSourceKind: "npm-registry" | "apt-snapshot" | "oci-registry" | "sysext-feed";
+        StoreSourceInput: {
+            name: string;
+            type: components["schemas"]["StoreSourceKind"];
+            /** @description https; npm: Registry- oder Spiegeladresse; apt: Snapshot-Basis (`https://snapshot.debian.org` oder eigener Spiegel); oci: Registry */
+            url: string;
+            trust: components["schemas"]["TrustLevel"];
+            /** @default true */
+            enabled: boolean;
+            /** @description Token oder `user:passwort`; write-only */
+            credential?: string;
+            /** @description apt: Fingerabdruck des Archiv-Schlüsselrings; oci: Cosign-/Notation-Vertrauenswurzel; npm: Registry-Signaturschlüssel */
+            signingKeyFingerprint?: string | null;
+            /**
+             * @description apt
+             * @example trixie
+             */
+            suite?: string | null;
+            /** @description apt: Standard-Snapshot (fest, wird nur bewusst angehoben) */
+            snapshotDate?: string | null;
+            /** @description Optional: nur diese Paketnamen (Gebrauch bei `community`) */
+            allowlist?: string[];
+        };
+        StoreSourceUpdate: {
+            name?: string;
+            url?: string;
+            trust?: components["schemas"]["TrustLevel"];
+            enabled?: boolean;
+            credential?: string;
+            signingKeyFingerprint?: string | null;
+            suite?: string | null;
+            snapshotDate?: string | null;
+            allowlist?: string[];
+        };
+        StoreSource: {
+            id: string;
+            name: string;
+            type: components["schemas"]["StoreSourceKind"];
+            url: string;
+            trust: components["schemas"]["TrustLevel"];
+            enabled: boolean;
+            readonly credentialSet: boolean;
+            signingKeyFingerprint?: string | null;
+            suite?: string | null;
+            snapshotDate?: string | null;
+            allowlistCount?: number;
+            /** @enum {string} */
+            status: "unchecked" | "ok" | "error";
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+            mirror?: {
+                cachedItems?: number;
+                cachedBytes?: number;
+                /** Format: date-time */
+                lastSyncAt?: string | null;
+                /** Format: date */
+                vulnerabilityDbDate?: string | null;
+            };
+            /** Format: date-time */
+            createdAt: string;
+        };
+        StoreSourceList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["StoreSource"][];
+        };
+        /** @description Paketrichtlinie der Erweiterungsbibliothek (ADR-0015); Installationsskripte bei npm sind immer aus, Lockfile-Pflicht und Prüfsummen sind nicht abschaltbar */
+        SettingsPackagePolicy: {
+            /** @default true */
+            npmEnabled: boolean;
+            /** @default true */
+            aptEnabled: boolean;
+            blockSeverity?: components["schemas"]["Severity"];
+            /** @description Leer = Standardliste (permissiv: MIT, Apache-2.0, BSD-*, ISC, MPL-2.0, GPL/LGPL nur als apt) */
+            allowedLicenses?: string[];
+            blockedLicenses?: string[];
+            /**
+             * @description Neue Versionen jünger als dies zeigen im Plan einen Hinweis (Schutz vor gekaperten Veröffentlichungen)
+             * @default 7
+             */
+            minPackageAgeDays: number;
+            /** @default 1000 */
+            maxTransitivePackages: number;
+            /**
+             * @description Älter: Hinweis im Update-Center
+             * @default 90
+             */
+            aptSnapshotMaxAgeDays: number;
+        };
+        /** @enum {string} */
+        IngressMode: "tunnel" | "direct";
+        IngressInput: {
+            mode: components["schemas"]["IngressMode"];
+            /** @description Cloudflare-Tunnel-Token (`cloudflared tunnel run --token`); write-only */
+            tunnelToken?: string;
+            accountId?: string | null;
+            tunnelId?: string | null;
+            /** @description Cloudflare-API-Token zum Veröffentlichen von Hostnamen (Rechte: Tunnel bearbeiten, Zone-DNS bearbeiten); write-only */
+            apiToken?: string;
+            /** @description Nur `direct` */
+            publicIPv4?: string | null;
+            publicIPv6?: string | null;
+            /** @default false */
+            confirm: boolean;
+        };
+        IngressHostname: {
+            hostname: string;
+            domainId?: string | null;
+            /** @description Tunnel-Route gesetzt */
+            published: boolean;
+            /**
+             * @description `external`: Zone nicht bei Cloudflare, Kunde muss den CNAME selbst setzen
+             * @enum {string}
+             */
+            dns: "ok" | "pending" | "missing" | "external" | "error";
+            dnsTarget?: string | null;
+        };
+        Ingress: {
+            mode: components["schemas"]["IngressMode"];
+            /** @enum {string} */
+            status: "unconfigured" | "connecting" | "connected" | "degraded" | "disconnected" | "error";
+            diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
+            readonly tokenSet: boolean;
+            readonly apiTokenSet?: boolean;
+            accountId?: string | null;
+            tunnelId?: string | null;
+            publicIPv4?: string | null;
+            publicIPv6?: string | null;
+            /** @description Aktive Tunnel-Verbindungen (Cloudflare bietet mehrere) */
+            connections?: number | null;
+            cloudflaredVersion?: string | null;
+            /** Format: date-time */
+            lastConnectedAt?: string | null;
+            hostnames: components["schemas"]["IngressHostname"][];
+            /** @description true im Modus `tunnel`: Mail und DNS laufen nicht durch den Tunnel (Hinweis in der Oberfläche) */
+            mailAndDnsNote?: boolean;
+        };
+        IngressTestResult: {
+            ok: boolean;
+            checks: {
+                /** @enum {string} */
+                id: "tunnel_connected" | "api_permissions" | "edge_cell" | "hostname_dns" | "hostname_tls";
+                ok: boolean;
+                hostname?: string | null;
+                detail?: string | null;
+            }[];
+        };
     };
     responses: {
         /** @description Token */
@@ -10661,6 +13490,19 @@ export interface components {
         serviceAccountTokenId: string;
         externalRefResourceType: components["schemas"]["ExternalRefResourceType"];
         externalRefResourceId: string;
+        dnsProviderId: string;
+        zoneId: string;
+        recordId: string;
+        certificateId: string;
+        mailServerId: string;
+        mailDomainId: string;
+        mailboxId: string;
+        aliasId: string;
+        appPasswordId: string;
+        sshUserId: string;
+        terminalSessionId: string;
+        packageId: string;
+        storeSourceId: string;
     };
     requestBodies: {
         /** @description Ohne `confirm: true` nur Plan (200), mit `confirm: true` Ausführung (202) */
@@ -13369,6 +16211,7 @@ export interface operations {
                 class?: components["schemas"]["ExtensionClass"];
                 trust?: components["schemas"]["TrustLevel"];
                 channel?: components["schemas"]["Channel"];
+                sourceType?: components["schemas"]["StoreSourceType"];
             };
             header?: never;
             path?: never;
@@ -19862,6 +22705,2433 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listDnsProviders: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                type?: components["schemas"]["DnsProviderType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsProviderList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createDnsProvider: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsProviderInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsProvider"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    getDnsProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dnsProviderId: components["parameters"]["dnsProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsProvider"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteDnsProvider: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                dnsProviderId: components["parameters"]["dnsProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateDnsProvider: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                dnsProviderId: components["parameters"]["dnsProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsProviderUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsProvider"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testDnsProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dnsProviderId: components["parameters"]["dnsProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsProviderCheck"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listDnsZones: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                customerId?: string;
+                providerId?: string;
+                syncStatus?: components["schemas"]["DnsSyncStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZoneList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createDnsZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsZoneInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDnsZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZone"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteDnsZone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateDnsZone: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsZoneUpdate"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listDnsRecords: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                type?: components["schemas"]["DnsRecordType"];
+                managedBy?: components["schemas"]["DnsRecordOwner"];
+                protected?: boolean;
+            };
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsRecordList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createDnsRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsRecordInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsRecord"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDnsRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+                recordId: components["parameters"]["recordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsRecord"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteDnsRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+                recordId: components["parameters"]["recordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsRecordDeleteBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateDnsRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+                recordId: components["parameters"]["recordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsRecordUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsRecord"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyDnsTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    importDnsZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsImportBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportDnsZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zonendatei */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    checkDnsZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsCheckResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    syncDnsZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listCertificates: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                customerId?: string;
+                environmentId?: string;
+                status?: components["schemas"]["CertificateStatus"];
+                issuer?: components["schemas"]["CertificateIssuer"];
+                expiresBefore?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificateInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    uploadCustomCertificate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomCertificateInput"];
+            };
+        };
+        responses: {
+            /** @description Installiert */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Certificate"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                certificateId: components["parameters"]["certificateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Certificate"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                certificateId: components["parameters"]["certificateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                certificateId: components["parameters"]["certificateId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CertificateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Certificate"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    renewCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                certificateId: components["parameters"]["certificateId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listMailServers: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                type?: components["schemas"]["MailServerType"];
+                status?: components["schemas"]["MailServerStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServerList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMailServer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailServerInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServer"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMailServer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateMailServer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailServerUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServer"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    checkMailServer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailServerCheck"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setMailReplication: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailReplicationInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailQueueStatus"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMailDomains: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                customerId?: string;
+                serverId?: string;
+                status?: components["schemas"]["MailDomainStatus"];
+                deliverability?: components["schemas"]["MailAmpel"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDomainList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailDomainInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDomain"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMailDomain: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateMailDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailDomainUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDomain"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rotateMailDkim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getMailClientSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailClientSetup"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMailSpamSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSpamSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setMailSpamSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailSpamSettings"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSpamSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMailboxes: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["MailMailboxStatus"];
+            };
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailMailboxList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailMailboxInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailMailbox"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMailbox: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateMailbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailMailboxUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailMailbox"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setMailboxPassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailPasswordInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMailAppPasswords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAppPasswordList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createMailAppPassword: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailAppPasswordInput"];
+            };
+        };
+        responses: {
+            /** @description Erzeugt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAppPasswordCreated"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeMailAppPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+                appPasswordId: components["parameters"]["appPasswordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Widerrufen */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMailAutoresponder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAutoresponder"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setMailAutoresponder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailAutoresponder"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAutoresponder"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMailAliases: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAliasList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMailAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailAliasInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAlias"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteMailAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                aliasId: components["parameters"]["aliasId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateMailAlias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                aliasId: components["parameters"]["aliasId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailAliasUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailAlias"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMailDeliverability: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                subscriptionId?: string;
+                status?: components["schemas"]["MailAmpel"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDeliverabilityList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    checkMailDeliverability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailDeliverability"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listRuntimes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeCatalog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getEnvironmentSsh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentSsh"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listSshUsers: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshUserList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createSshUser: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SshUserInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshUser"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSshUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                sshUserId: components["parameters"]["sshUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshUser"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteSshUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                sshUserId: components["parameters"]["sshUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateSshUser: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                sshUserId: components["parameters"]["sshUserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SshUserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshUser"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEnvironmentFiles: {
+        parameters: {
+            query?: {
+                path?: string;
+                /** @description Service, dessen Wurzel gemeint ist (bei mehreren Websites/Apps in der Umgebung) */
+                serviceId?: string;
+            };
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileListing"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEnvironmentFileContent: {
+        parameters: {
+            query?: {
+                path?: string;
+                serviceId?: string;
+            };
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileContent"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putEnvironmentFileContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilePutInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSaved"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    uploadEnvironmentFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["FileUploadInput"];
+            };
+        };
+        responses: {
+            /** @description Hochgeladen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSaved"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createEnvironmentFileDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileDownloadInput"];
+            };
+        };
+        responses: {
+            /** @description Adresse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DownloadLink"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    runEnvironmentFileOp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileOpInput"];
+            };
+        };
+        responses: {
+            /** @description Ergebnis oder Plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileOpResult"] | components["schemas"]["Plan"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createTerminalSession: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalSessionInput"];
+            };
+        };
+        responses: {
+            /** @description Sitzung */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSession"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    closeTerminalSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                terminalSessionId: components["parameters"]["terminalSessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Beendet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    lookupPackage: {
+        parameters: {
+            query?: {
+                source?: components["schemas"]["PackageSource"];
+                name?: string;
+                version?: string;
+                /** @description Nur apt: Debian-Archiv-Stand */
+                snapshot?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageLookup"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listProjectPackages: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                source?: components["schemas"]["PackageSource"];
+                environmentId?: string;
+                serviceId?: string;
+                status?: components["schemas"]["PackageStatus"];
+            };
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPackageList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    installProjectPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageInstallBody"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                packageId: components["parameters"]["packageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectPackage"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteProjectPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                packageId: components["parameters"]["packageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateProjectPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+                packageId: components["parameters"]["packageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PackageUpdateInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listStoreSources: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                type?: components["schemas"]["StoreSourceKind"];
+                enabled?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreSourceList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createStoreSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreSourceInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreSource"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getStoreSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeSourceId: components["parameters"]["storeSourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreSource"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteStoreSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                storeSourceId: components["parameters"]["storeSourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateStoreSource: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                storeSourceId: components["parameters"]["storeSourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreSourceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreSource"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    syncStoreSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                storeSourceId: components["parameters"]["storeSourceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getIngress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ingress"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateIngress: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IngressInput"];
+            };
+        };
+        responses: {
+            /** @description Plan (ohne confirm) oder Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"] | components["schemas"]["Ingress"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testIngress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngressTestResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
 }

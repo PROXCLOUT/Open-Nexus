@@ -58,4 +58,40 @@ Regeln:
 | `impersonation.read_only` | Die Ansicht ist schreibgeschützt. | Modus `view`, Anfrage | Modus `act` anfordern (neue Sitzung, ggf. Freigabe des Kunden) |
 | `impersonation.forbidden_action` | Diese Aktion ist in der Kundenansicht immer gesperrt (Zugangsdaten, Token, Zahlung, Löschen, Freigaben). | Aktion (`operationId`) | als Kunde selbst bzw. mit Betreiberrechten außerhalb der Kundenansicht erledigen |
 | `metrics.unavailable` | Es liegen keine Messwerte vor (Sammler oder Metrikspeicher nicht erreichbar). | letzter Messzeitpunkt | Betreiber: Metrikdienst prüfen; Anzeige zeigt Lücke, keine Nullwerte |
+| `certificate.dns_not_pointing` | Let's Encrypt erreicht die Domain nicht (Challenge `http-01`): sie zeigt nicht auf diesen Server (oder liegt hinter einem Proxy). | erwartetes Ziel, gefundenes Ziel, ACME-Fehler | DNS ändern (Text, `dnsTarget`) oder `dns-01` wählen → `updateCertificate`; danach `renewCertificate` |
+| `certificate.rate_limited` | Der Aussteller hat zu viele Anfragen für diese Domain abgelehnt. | Grenze, frühester neuer Versuch | warten (`retryAfter`); zum Testen `letsencrypt-staging` → `updateCertificate`; Platzhalter statt vieler Einzel-Zertifikate |
+| `certificate.caa_forbids` | Ein CAA-Eintrag der Domain erlaubt Let's Encrypt nicht. | gefundene CAA-Einträge | CAA ergänzen → `createDnsRecord` (`0 issue "letsencrypt.org"`); dann `renewCertificate` |
+| `certificate.dns01_failed` | Der DNS-Eintrag für die Prüfung (`_acme-challenge`) konnte nicht gesetzt oder gefunden werden. | Anbieter, Fehlercode, Zone | DNS-Anbieter prüfen → `testDnsProvider`; Zone vorhanden? → `getDnsZone` |
+| `certificate.expiring` | Die Erneuerung scheitert, das Zertifikat läuft bald ab. | `notAfter`, letzter Fehler | Ursache der letzten Ausstellung beheben, `renewCertificate`; eigenes Zertifikat: neues hochladen → `uploadCustomCertificate` |
+| `certificate.expired` | Das Zertifikat ist abgelaufen, Besucher sehen eine Warnung. | `notAfter` | `renewCertificate`; bei eigenem Zertifikat neues hochladen |
+| `dns.delegation_mismatch` | Die Nameserver beim Registrar stimmen nicht mit denen dieser Zone überein; Einträge hier wirken nicht. | erwartete und gefundene NS | Nameserver beim Registrar ändern (Text mit Kopierknöpfen) → danach `checkDnsZone` |
+| `dns.dnssec_ds_missing` | DNSSEC ist an, aber der DS-Eintrag fehlt beim Registrar. | `dsRecords` | DS-Eintrag beim Registrar setzen (Text); bis dahin ist DNSSEC wirkungslos |
+| `dns.sync_lag` | Ein zweiter Nameserver hinkt hinterher; Antworten können kurz abweichen. | Seriennummer je Node, Verzug | `syncDnsZone`; Node/Netz prüfen (Betreiber) |
+| `dns.provider_auth_failed` | Der DNS-Anbieter lehnt den Zugang ab. | Anbieter, HTTP-Status (nie das Token) | neues Token → `updateDnsProvider`; `testDnsProvider` |
+| `dns.record_conflict` | Der Eintrag verträgt sich nicht mit vorhandenen (z. B. CNAME neben anderen Einträgen). | Name, Typ, Konflikt | Eintrag ändern → `updateDnsRecord` bzw. `deleteDnsRecord` |
+| `mail.rdns_missing` | Die Absender-IP hat keinen oder einen falschen Reverse-DNS-Namen; viele Empfänger lehnen Mail ab. | IP, gefundener PTR, erwartet | PTR beim Hoster setzen (Text, Betreiber); `checkMailServer` |
+| `mail.spf_invalid` | Der SPF-Eintrag fehlt oder erlaubt unseren Server nicht. | gefundener Wert, erwartet | Eintrag setzen/ändern → `createDnsRecord` bzw. `updateDnsRecord` (bei verwalteter Zone automatisch: `syncDnsZone`) |
+| `mail.dkim_missing` | Der DKIM-Schlüssel steht nicht im DNS. | Selektor, erwarteter Name | Eintrag setzen (`dnsValue`) oder `syncDnsZone`; `checkMailDeliverability` |
+| `mail.dmarc_missing` | Ein DMARC-Eintrag fehlt. | gefundener Wert | `createDnsRecord` (Vorschlag `p=none`) |
+| `mail.blacklisted` | Die Versand-IP steht auf einer Sperrliste; Mail kommt nicht an. | Listenname (nur Betreiber), IP | Ursache klären (Missbrauch?), Austragung beim Listenbetreiber beantragen (Text); Kunde: Hilfe anfordern |
+| `mail.port25_blocked` | Der Hoster blockiert Port 25; Mail kann nicht zugestellt/empfangen werden. | Richtung, Test | Betreiber: Freischaltung beim Hoster oder Smarthost → `updateMailServer` |
+| `mail.server_offline` | Der Mail-Server antwortet nicht. | letzte Antwort, Node | `checkMailServer`; Node prüfen (Betreiber) |
+| `mail.replication_lag` | Der Standby-Mailserver hinkt hinterher. | Verzug, Peer | `getMailQueue`; Netz zwischen den Nodes prüfen (Betreiber) |
+| `mail.quota_exceeded` | Das Postfach ist voll; neue Mail wird abgelehnt. | Belegung, Kontingent | Kontingent erhöhen → `updateMailbox`; aufräumen |
+| `mail.sending_blocked` | Der Versand dieses Postfachs ist gesperrt (Limit oder Missbrauchsverdacht). | Grund, Zähler | Betreiber prüft; Passwort ändern → `setMailboxPassword`; Hilfe anfordern |
+| `ingress.tunnel_down` | Der Cloudflare Tunnel ist nicht verbunden; Websites sind von außen nicht erreichbar. | Verbindungen, letzter Kontakt | `testIngress`; Token prüfen → `updateIngress` (Betreiber) |
+| `ingress.token_invalid` | Das Tunnel-Token oder das API-Token wird abgelehnt. | HTTP-Status (nie das Token) | neues Token → `updateIngress` |
+| `package.vulnerable` | Das Paket enthält bekannte Sicherheitslücken. | Kennungen, Schwere, behoben in | andere Version wählen → `lookupPackage`; Ausnahme beantragen (Betreiber) |
+| `package.integrity_mismatch` | Die Prüfsumme des Pakets stimmt nicht mit der erwarteten überein; Installation abgebrochen. | erwartet, gefunden (gekürzt) | erneut planen → `installProjectPackage`; Quelle prüfen (Betreiber); Hilfe |
+| `package.license_forbidden` | Die Lizenz des Pakets ist nach der Richtlinie nicht erlaubt. | SPDX-Kennung, Richtlinie | anderes Paket; Richtlinie ändern (Betreiber) |
+| `package.script_blocked` | Das Paket braucht ein Installationsskript, das nicht erlaubt ist. | Paket, Hook | mit Begründung erlauben → `installProjectPackage` (`allowScripts`) |
+| `package.source_unreachable` | Die Quelle (Spiegel) ist nicht erreichbar. | Quelle, Fehlercode | später erneut; `syncStoreSource` (Betreiber) |
+| `runtime.eol` | Die gewählte Laufzeit-Version erhält keine Sicherheitsupdates mehr. | Version, EOL-Datum | auf unterstützte Version wechseln → `updateService` |
+| `runtime.lockfile_missing` | Für die Node.js-App fehlt die Lockfile. | erwartete Dateien | Lockfile ins Repository legen (Text); Ausnahme beantragen |
+| `runtime.command_invalid` | Der Install-, Build- oder Startbefehl enthält nicht erlaubte Zeichen oder ein nicht erlaubtes Programm. | Feld, Zeichen | Befehl vereinfachen → `updateService` |
+| `files.conflict` | Die Datei wurde inzwischen geändert (anderer Benutzer oder Deployment). | eigene und aktuelle `mtime` | neu laden und Änderungen zusammenführen (Editor zeigt Unterschied) |
+| `files.path_denied` | Dieser Pfad ist nicht zugänglich. | Pfad, Regel | anderen Pfad wählen |
+| `files.archive_unsafe` | Das Archiv enthält Pfade oder Verknüpfungen außerhalb des Zielordners oder überschreitet die Grenzen. | erster Eintrag, Regel | Archiv prüfen/neu packen |
+| `terminal.unavailable` | Das Terminal ist ausgeschaltet oder die Zelle läuft nicht. | Einstellung, Zellenzustand | Service starten → `startService`; Betreiber: `settings.terminal` |
+| `ssh.key_invalid` | Der öffentliche Schlüssel ist nicht zulässig (Typ, Länge, Format oder Optionen). | Grund | anderen Schlüssel erzeugen (Text: `ssh-keygen -t ed25519`) |
 | `unknown` | Unbekannter Fehler. | Fehlercode, `requestId` | `createHelpRequest` (Kontext wird beigelegt) |

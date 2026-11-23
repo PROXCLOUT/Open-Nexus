@@ -18,7 +18,7 @@
 | Control Plane | Symfony, PostgreSQL (+ Messenger als Queue) | `[Wahrscheinlich]` |
 | UI | Vue 3 + TypeScript, nur öffentliche API | `[Geraten]` / Annahme — Alternative Twig+UX offen |
 | Edge | Caddy + Coraza | `[Wahrscheinlich]` |
-| Mail | Stalwart (Fallback Postfix-Stack) | `[Sicher]` Existenz / `[Wahrscheinlich]` Vorsicht 1.0 |
+| Mail | Postfix + Dovecot + Rspamd (Stalwart als Alternative, ADR-0014) | `[Sicher]` Existenz / `[Wahrscheinlich]` Vorsicht 1.0 |
 | Observability | VictoriaMetrics + VictoriaLogs | `[Wahrscheinlich]` |
 | Lizenz | AGPL-3.0 | `[Wahrscheinlich]` |
 
