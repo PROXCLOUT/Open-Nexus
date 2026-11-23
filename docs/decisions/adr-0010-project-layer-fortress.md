@@ -13,7 +13,7 @@ Das verbindliche Begleitdokument [Festung, schlanker Build und Erweiterungs-Stor
 
 ## Entscheidung
 
-1. **Ressourcenmodell:** `Kunde → Abonnement → Projekt (= Zelle) → Umgebung (Produktion/Staging/Vorschau) → Services, Domains, Sicherungen`. Die Plesk-Struktur bleibt: Ein Plesk-Abonnement entspricht einem Abonnement mit einem oder mehreren Projekten.
+1. **Ressourcenmodell:** `Kunde → Abonnement → Projekt → Umgebung (Produktion/Staging/Vorschau) → Services, Domains, Sicherungen`. Das Projekt ist die Platzierungs- und Quarantäne-Einheit; jede Umgebung ist eine eigene Zelle (präzisiert in [ADR-0011](adr-0011-environments-security-contracts.md)). Die Plesk-Struktur bleibt: Ein Plesk-Abonnement entspricht einem Abonnement mit einem oder mehreren Projekten.
 2. **Decken-Prinzip:** Server setzt die Obergrenze, das Abonnement darf nur enger, das Projekt nur noch enger. Lockern geht nur per befristeter, begründeter, protokollierter Ausnahme.
 3. **Reihenfolge:**
    - Phase 2 läuft zu Ende.

@@ -33,7 +33,7 @@ In Konzept und ADRs:
 
 | Dokument | Inhalt |
 |---|---|
-| [vision/gesamtkonzept.md](vision/gesamtkonzept.md) | Konzept v2.1 mit Verweisen |
+| [vision/gesamtkonzept.md](vision/gesamtkonzept.md) | Konzept v2.2 mit Verweisen; Vollfassung: [gesamtkonzept-volltext.md](vision/gesamtkonzept-volltext.md) |
 | [vision/gesamtkonzept-volltext.md](vision/gesamtkonzept-volltext.md) | Ungekürzte Originalfassung (Kap. 0–22) |
 | [vision/principles.md](vision/principles.md) | Leitprinzipien |
 | [vision/audiences.md](vision/audiences.md) | Zielgruppen und Oberflächen |
