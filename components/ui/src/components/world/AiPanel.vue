@@ -131,7 +131,7 @@ const time = computed(() => (report.value ? new Date(report.value.generatedAt).t
 </template>
 
 <style scoped>
-.ai { width: 25rem; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; background: var(--glass); backdrop-filter: var(--glass-blur); border: 1px solid var(--border-strong); border-radius: var(--radius-l); box-shadow: var(--shadow-2), var(--hl); overflow: hidden; }
+.ai { width: 25rem; max-width: 100%; max-height: 100%; display: flex; flex-direction: column; background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border-strong); border-radius: var(--radius-l); box-shadow: var(--shadow-2), var(--hl); overflow: hidden; }
 header { display: flex; justify-content: space-between; align-items: center; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border); }
 h2 { margin: 0; display: flex; gap: var(--sp-2); align-items: center; font-size: var(--fs-xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
 .x { width: var(--touch); height: var(--touch); display: grid; place-items: center; border: 0; background: none; color: var(--text); cursor: pointer; border-radius: var(--radius); }

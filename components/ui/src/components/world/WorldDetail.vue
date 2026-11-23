@@ -71,7 +71,7 @@ watch(() => props.node.id, async () => { await nextTick(); panel.value?.focus({ 
 </template>
 
 <style scoped>
-.detail { position: absolute; top: 0.75rem; right: 0.75rem; bottom: 0.75rem; width: 21rem; z-index: 6; overflow: auto; padding: 1rem; border: 1px solid var(--w-line-strong); border-radius: 14px; background: var(--w-panel); color: var(--w-text); backdrop-filter: blur(12px); box-shadow: 0 10px 40px rgb(0 0 0 / 0.35); outline: none; animation: in 0.25s ease-out; }
+.detail { position: absolute; top: 0.75rem; right: 0.75rem; bottom: 0.75rem; width: 21rem; z-index: 6; overflow: auto; padding: 1rem; border: 1px solid var(--w-line-strong); border-radius: 14px; background: var(--w-panel); color: var(--w-text); box-shadow: 0 10px 40px rgb(0 0 0 / 0.35); outline: none; animation: in 0.25s ease-out; }
 @keyframes in { from { opacity: 0; transform: translateX(12px); } }
 @media (max-width: 759px) { .detail { top: auto; left: 0.5rem; right: 0.5rem; bottom: 0.5rem; width: auto; max-height: 52%; } }
 header { display: flex; justify-content: space-between; gap: 0.5rem; }

@@ -98,7 +98,7 @@ void props
 <style scoped>
 .lage { position: absolute; inset: 0; }
 .full { position: absolute; inset: 0; display: grid; place-content: center; }
-.panel { background: var(--glass); backdrop-filter: var(--glass-blur); border: 1px solid var(--border); border-radius: var(--radius-l); box-shadow: var(--hl); padding: var(--sp-3); pointer-events: auto; }
+.panel { background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border); border-radius: var(--radius-l); box-shadow: var(--hl); padding: var(--sp-3); pointer-events: auto; }
 .col { position: absolute; top: var(--sp-3); left: var(--sp-3); width: 19rem; max-height: calc(100% - 9rem); overflow: auto; display: grid; gap: var(--sp-2); align-content: start; pointer-events: none; scrollbar-width: thin; }
 .kpi dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2) var(--sp-3); margin: 0; }
 .kpi dt { font-size: 0.6875rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); }

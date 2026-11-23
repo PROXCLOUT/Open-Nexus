@@ -155,8 +155,9 @@ const capSummary = computed(() => (target.value?.cap?.capacity.resources ?? []).
 </template>
 
 <style scoped>
-.sp { width: 22rem; max-width: 100%; max-height: 100%; overflow: auto; display: grid; gap: var(--sp-3); align-content: start; padding: var(--sp-4); background: var(--glass); backdrop-filter: var(--glass-blur); border: 1px solid var(--border-strong); border-radius: var(--radius-l); box-shadow: var(--shadow-2), var(--hl); scrollbar-width: thin; }
+.sp { width: 22rem; max-width: 100%; max-height: 100%; overflow: auto; display: grid; gap: var(--sp-3); align-content: start; padding: var(--sp-4); background: color-mix(in srgb, var(--surface) 90%, transparent); border: 1px solid var(--border-strong); border-radius: var(--radius-l); box-shadow: var(--shadow-2), var(--hl); scrollbar-width: thin; }
 header { display: flex; justify-content: space-between; gap: var(--sp-2); }
+.sp :deep(.ds) { display: grid; gap: var(--sp-3); }
 .kicker { margin: 0; font-size: var(--fs-xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
 h2 { margin: 2px 0; font-size: var(--fs-l); } h2 small { font-size: var(--fs-s); color: var(--text-2); font-weight: 500; }
 h3 { margin: 0 0 var(--sp-1); font-size: var(--fs-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); font-weight: 600; }

@@ -19,7 +19,6 @@ interface View { x: number; y: number; k: number }
 const root = ref<HTMLElement>()
 const size = ref({ w: 800, h: 500 })
 const view = ref<View>({ x: 0, y: 0, k: 1 })
-const particleLayer = ref<SVGGElement>()
 const hover = ref<{ id: string; sx: number; sy: number } | null>(null)
 const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 const K_MAX = 14
@@ -90,8 +89,10 @@ function fitView(): View {
     const [cx, cy] = project(10, 35)
     return { k, x: W / 2 - cx * k, y: H * 0.42 - cy * k }
   }
-  const k = Math.min(W / MAP_W, (H - 8) / MAP_H) * 1.02
-  return { k, x: (W - MAP_W * k) / 2, y: (H - MAP_H * k) / 2 }
+  // desktop: keep the map clear of the left HUD column (19rem + gutters)
+  const left = W >= 1000 ? 336 : 0
+  const k = Math.min((W - left) / MAP_W, (H - 8) / MAP_H) * 1.02
+  return { k, x: left + (W - left - MAP_W * k) / 2, y: (H - MAP_H * k) / 2 }
 }
 function centerOn(x: number, y: number, k: number): View {
   const wide = size.value.w > 760 && props.panelOpen
@@ -160,65 +161,68 @@ watch(() => w.selection.value, (s) => {
   else if (s.type === 'server' || s.type === 'target') { const sv = w.serverOf(s.id) ?? s.id; const p = serverPos.value.get(sv); if (p) flyTo(centerOn(p[0], p[1], Math.max(view.value.k, fitView().k * 4))) }
 })
 
-// ---- particles: one rAF loop; circles are updated directly, never through Vue ----
-interface Particle { el: SVGCircleElement; g: GeoLine; t: number; speed: number; ping: boolean }
-const NS = 'http://www.w3.org/2000/svg'
+// ---- particles: one rAF loop drawing on a canvas overlay (never through Vue, never invalidating the SVG) ----
+interface Particle { g: GeoLine; t: number; speed: number; ping: boolean }
 let particles: Particle[] = []
 let raf = 0
 let last = 0
+const canvas = ref<HTMLCanvasElement>()
 const frameMs = shallowRef(0)
 let frames = 0, acc = 0
 const MAX_PARTICLES = 260
 function rebuild() {
-  const layer = particleLayer.value
-  if (!layer) return
-  layer.replaceChildren()
   particles = []
   if (reduced) return
   const max = gLines.value[0]?.count ?? 1
   for (const g of gLines.value) {
     const n = 1 + (g.count > max * 0.35 ? 2 : g.count > max * 0.1 ? 1 : 0)
-    for (let i = 0; i < n && particles.length < MAX_PARTICLES; i++) {
-      const el = document.createElementNS(NS, 'circle')
-      el.setAttribute('fill', KIND_COLOR[g.kind])
-      layer.appendChild(el)
-      particles.push({ el, g, t: (i / n + (g.count % 7) / 7) % 1, speed: 0.09 + 0.2 * Math.sqrt(g.count / max), ping: false })
-    }
+    for (let i = 0; i < n && particles.length < MAX_PARTICLES; i++) particles.push({ g, t: (i / n + (g.count % 7) / 7) % 1, speed: 0.09 + 0.2 * Math.sqrt(g.count / max), ping: false })
   }
 }
 function ping(ev: LiveEvent) {
-  const layer = particleLayer.value
   const c = centroid(ev.origin?.country)
-  if (reduced || !layer || !c || !ev.target) return
-  const k = (ev.type.split('.')[0] === 'waf' ? 'waf' : ev.type.startsWith('ips') ? 'ips' : ev.type.startsWith('login') ? 'login' : 'malware') as Kind
+  if (reduced || !c || !ev.target) return
+  const k = (ev.type.startsWith('waf') ? 'waf' : ev.type.startsWith('ips') ? 'ips' : ev.type.startsWith('login') ? 'login' : 'malware') as Kind
   const sid = w.serverOf(topoIdOf(ev.target.type, ev.target.id)) ?? serverIds.value[0]
   const to = sid ? serverPos.value.get(sid) : serverPos.value.values().next().value
   if (!to) return
   const [x1, y1] = project(c.lon, c.lat)
   const dist = Math.hypot(to[0] - x1, to[1] - y1)
-  const g: GeoLine = { key: 'ping', originId: '', serverId: sid ?? '', kind: k, count: 1, x1, y1, x2: to[0], y2: to[1], cx: (x1 + to[0]) / 2, cy: (y1 + to[1]) / 2 - dist * 0.22 }
-  const el = document.createElementNS(NS, 'circle')
-  el.setAttribute('fill', '#ffffff')
-  layer.appendChild(el)
-  particles.push({ el, g, t: 0, speed: 0.55, ping: true })
+  particles.push({ g: { key: 'ping', originId: '', serverId: sid ?? '', kind: k, count: 1, x1, y1, x2: to[0], y2: to[1], cx: (x1 + to[0]) / 2, cy: (y1 + to[1]) / 2 - dist * 0.22 }, t: 0, speed: 0.55, ping: true })
+}
+function sizeCanvas() {
+  const c = canvas.value
+  if (!c) return
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  c.width = Math.round(size.value.w * dpr)
+  c.height = Math.round(size.value.h * dpr)
 }
 function frame(now: number) {
   const dt = Math.min(0.1, (now - (last || now)) / 1000)
   if (last) { acc += now - last; frames++; if (frames === 60) { frameMs.value = acc / 60; frames = 0; acc = 0 } }
   last = now
-  const ik = 1 / view.value.k
-  const sel = selectedOrigin.value, ssv = w.selectedServer.value
-  const focus = !!(sel || ssv)
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const q = particles[i]!
-    q.t += q.speed * dt
-    if (q.ping && q.t >= 1) { q.el.remove(); particles.splice(i, 1); continue }
-    q.t %= 1
-    const [x, y] = bezier(q.g, q.t)
-    q.el.setAttribute('cx', x.toFixed(1))
-    q.el.setAttribute('cy', y.toFixed(1))
-    q.el.setAttribute('r', (q.ping ? 3.2 : 2.1 * (focus && (q.g.originId === sel || q.g.serverId === ssv) ? 1.3 : 1)) * ik + '')
-    q.el.setAttribute('opacity', focus && !q.ping && q.g.originId !== sel && q.g.serverId !== ssv ? '0.07' : String(q.ping ? 1 : Math.sin(Math.PI * q.t) * 0.9))
+  const c = canvas.value
+  const ctx = c?.getContext('2d')
+  if (c && ctx) {
+    const dpr = c.width / Math.max(1, size.value.w)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    ctx.clearRect(0, 0, size.value.w, size.value.h)
+    const v = view.value
+    const sel = selectedOrigin.value, ssv = w.selectedServer.value
+    const focus = !!(sel || ssv)
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const q = particles[i]!
+      q.t += q.speed * dt
+      if (q.ping && q.t >= 1) { particles.splice(i, 1); continue }
+      q.t %= 1
+      const [x, y] = bezier(q.g, q.t)
+      const hit = focus && (q.g.originId === sel || q.g.serverId === ssv)
+      ctx.globalAlpha = focus && !q.ping && !hit ? 0.07 : q.ping ? 1 : Math.sin(Math.PI * q.t) * 0.9
+      ctx.fillStyle = q.ping ? '#ffffff' : KIND_COLOR[q.g.kind]
+      ctx.beginPath()
+      ctx.arc(x * v.k + v.x, y * v.k + v.y, q.ping ? 3.2 : hit ? 2.8 : 2.1, 0, 6.2832)
+      ctx.fill()
+    }
   }
   raf = requestAnimationFrame(frame)
 }
@@ -232,6 +236,7 @@ onMounted(() => {
   ro = new ResizeObserver(() => {
     const r = root.value!.getBoundingClientRect()
     size.value = { w: r.width, h: r.height }
+    sizeCanvas()
     if (first && r.width > 0) { first = false; view.value = fitView() }
   })
   ro.observe(root.value!)
@@ -269,7 +274,6 @@ const nf = (n: number) => new Intl.NumberFormat(locale.value).format(n)
         <g class="lines">
           <path v-for="g in gLines" :key="g.key" :d="curve(g)" class="ln" :class="{ dim: !lineActive(g) }" :stroke="KIND_COLOR[g.kind]" :stroke-dasharray="KIND_DASH[g.kind]" />
         </g>
-        <g ref="particleLayer" class="particles" pointer-events="none" />
         <g class="bubbles">
           <g v-for="b in bubbles" :key="b.o.id" :transform="`translate(${b.x.toFixed(1)} ${b.y.toFixed(1)})`" class="ob" :class="{ sel: selectedOrigin === b.o.id }" @click.stop="pickBubble(b.o.id)" @pointerenter="showHover($event, b.o.id)" @pointermove="showHover($event, b.o.id)" @pointerleave="hover = null">
             <circle class="hit" :r="Math.max(b.r, 8)" />
@@ -293,6 +297,7 @@ const nf = (n: number) => new Intl.NumberFormat(locale.value).format(n)
         </g>
       </g>
     </svg>
+    <canvas ref="canvas" class="particles" aria-hidden="true" />
 
     <div v-if="hoverBubble" class="tip" :style="tipStyle" role="status">
       <strong>{{ countryName(hoverBubble.o.country, locale) }}</strong>
@@ -318,10 +323,11 @@ const nf = (n: number) => new Intl.NumberFormat(locale.value).format(n)
 .map.panning { cursor: grabbing; }
 .map:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
 .svg { width: 100%; height: 100%; display: block; }
+.particles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .sea { fill: rgb(76 211 255 / 0.025); stroke: rgb(76 211 255 / 0.35); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.grat { fill: none; stroke: rgb(76 211 255 / 0.1); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.land path { fill: #142238; stroke: rgb(120 170 220 / 0.38); stroke-width: 0.7; vector-effect: non-scaling-stroke; }
+.grat { fill: none; stroke: rgb(76 211 255 / 0.1); stroke-width: calc(1px * var(--ik)); }
+.land path { fill: #142238; stroke: rgb(120 170 220 / 0.38); stroke-width: calc(0.7px * var(--ik)); }
 .land path.hi { fill: #1d3a5c; stroke: var(--accent); }
 .ln { fill: none; stroke-width: 1.3; opacity: 0.5; vector-effect: non-scaling-stroke; transition: opacity var(--dur); }
 .ln.dim { opacity: 0.06; }
@@ -347,11 +353,11 @@ const nf = (n: number) => new Intl.NumberFormat(locale.value).format(n)
 }
 @keyframes ring { 0% { opacity: 0.9; transform: scale(calc(var(--ik) * 0.8)); } 100% { opacity: 0; transform: scale(calc(var(--ik) * 3.2)); } }
 @media (prefers-reduced-motion: reduce) { .an .pulse { opacity: 0.5; transform: scale(calc(var(--ik) * 1.6)); } }
-.tip { position: absolute; z-index: 4; min-width: 12rem; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--glass); backdrop-filter: var(--glass-blur); font-size: var(--fs-s); pointer-events: none; box-shadow: var(--shadow-2); }
+.tip { position: absolute; z-index: 4; min-width: 12rem; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 90%, transparent); font-size: var(--fs-s); pointer-events: none; box-shadow: var(--shadow-2); }
 .tip dl { display: grid; grid-template-columns: auto 1fr; gap: 2px var(--sp-3); margin: var(--sp-2) 0 0; }
 .tip dt { color: var(--text-2); } .tip dd { margin: 0; text-align: right; }
 .muted { color: var(--text-2); } .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-.zoom { position: absolute; right: var(--sp-3); bottom: var(--sp-3); display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--glass); backdrop-filter: var(--glass-blur); overflow: hidden; z-index: 3; }
+.zoom { position: absolute; right: var(--sp-3); bottom: var(--sp-3); display: flex; flex-direction: column; border: 1px solid var(--border-strong); border-radius: var(--radius); background: color-mix(in srgb, var(--surface) 90%, transparent); overflow: hidden; z-index: 3; }
 .zoom button { width: var(--touch); height: var(--touch); display: grid; place-items: center; border: 0; background: none; color: var(--text); cursor: pointer; }
 .zoom button + button { border-top: 1px solid var(--border); }
 .zoom button:hover { background: var(--accent-soft); color: var(--accent); }

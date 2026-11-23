@@ -112,7 +112,6 @@ void viewIcon
     <header class="top">
       <button type="button" class="back" :title="t('cc.back_hint')" @click="back"><ArrowLeft :size="18" aria-hidden="true" /><span>{{ t('cc.back') }}</span><kbd>{{ 'Esc' }}</kbd></button>
       <h1><Orbit :size="18" aria-hidden="true" />{{ t('world.title') }}</h1>
-      <p class="sentence" role="status" aria-live="polite"><Sparkles v-if="w.report.value" :size="13" aria-hidden="true" />{{ sentence }}</p>
 
       <nav class="views" :aria-label="t('cc.views')">
         <button v-for="v in VIEWS" :key="v" type="button" :aria-current="w.view.value === v ? 'page' : undefined" @click="w.view.value = v">{{ t(`cc.view.${v}`) }}</button>
@@ -154,6 +153,7 @@ void viewIcon
       </label>
       <button v-if="filtered" type="button" class="chip" @click="resetFilters"><X :size="13" aria-hidden="true" />{{ t('cc.filter.reset') }}</button>
     </div>
+    <p class="sentence" role="status" aria-live="polite"><Sparkles v-if="w.report.value" :size="13" aria-hidden="true" />{{ sentence }}</p>
 
     <div class="main">
       <main class="stage" :aria-label="t(`cc.view.${w.view.value}`)">
@@ -183,8 +183,8 @@ void viewIcon
 .back { display: inline-flex; align-items: center; gap: 6px; min-height: var(--touch); padding: 0 var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: none; color: var(--text); font: inherit; font-size: var(--fs-s); cursor: pointer; white-space: nowrap; }
 .back:hover { border-color: var(--accent); color: var(--accent); box-shadow: var(--glow); }
 kbd { font: 600 0.6875rem var(--mono); padding: 1px 5px; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text-2); }
-h1 { margin: 0; display: flex; gap: 8px; align-items: center; font-size: var(--fs); letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
-.sentence { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+h1 { margin: 0; display: flex; gap: 8px; align-items: center; font-size: var(--fs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+.sentence { margin: 0; padding: var(--sp-2) var(--sp-3); display: flex; align-items: center; gap: 6px; font-size: var(--fs-s); color: var(--text); border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--surface) 70%, transparent); flex: none; }
 .views, .range { display: flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; flex: none; }
 .views button, .range button { min-height: var(--touch); padding: 0 var(--sp-3); border: 0; background: none; color: var(--text-2); font: inherit; font-size: var(--fs-s); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .views button + button, .range button + button { border-left: 1px solid var(--border); }
@@ -192,7 +192,7 @@ h1 { margin: 0; display: flex; gap: 8px; align-items: center; font-size: var(--f
 .views button[aria-current='page'], .range button[aria-pressed='true'] { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 650; }
 .range .live[aria-pressed='true'] svg { color: var(--ok); filter: drop-shadow(0 0 4px var(--ok)); }
 .views button:focus-visible, .range button:focus-visible, .back:focus-visible, .ib:focus-visible, .chip:focus-visible, .off:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.search { position: relative; display: flex; align-items: center; gap: 6px; min-height: var(--touch); padding: 0 var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text-2); width: 12rem; flex: none; }
+.search { position: relative; display: flex; align-items: center; gap: 6px; min-height: var(--touch); padding: 0 var(--sp-2); border: 1px solid var(--border-strong); border-radius: var(--radius); color: var(--text-2); width: 10rem; flex: none; }
 .search:focus-within { outline: 2px solid var(--focus); }
 .search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: var(--fs-s); }
 .results { position: absolute; top: calc(100% + 4px); right: 0; width: 18rem; max-width: 90vw; margin: 0; padding: 4px; list-style: none; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-2); z-index: 20; }
@@ -216,12 +216,11 @@ h1 { margin: 0; display: flex; gap: 8px; align-items: center; font-size: var(--f
 .rail { width: 22rem; flex: none; min-height: 0; }
 .overlays { position: absolute; top: var(--sp-3); right: var(--sp-3); bottom: var(--sp-3); display: flex; flex-direction: row-reverse; gap: var(--sp-3); pointer-events: none; z-index: 5; max-width: calc(100% - 1.5rem); }
 .overlays > .ov { pointer-events: auto; align-self: flex-start; }
-@media (max-width: 1099px) { .search { width: 9rem; } .sentence { display: none; } .top { flex-wrap: wrap; padding: var(--sp-1) var(--sp-3); } .views { order: 5; } h1 { flex: 1; } }
+@media (max-width: 1099px) { .search { width: 9rem; } h1 { font-size: var(--fs-s); } .top { overflow-x: auto; scrollbar-width: none; } .top > * { flex: none; } .sentence { padding: var(--sp-1) var(--sp-3); white-space: normal; justify-content: flex-start; font-size: var(--fs-xs); } }
 @media (max-width: 759px) {
   .top { gap: var(--sp-2); }
   .back span, .back kbd { display: none; } .back { padding: 0; width: var(--touch); justify-content: center; }
-  .views { order: 6; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; } .range { order: 5; }
-  .search { order: 4; flex: 1; width: auto; } .tools { order: 3; }
+  h1 { display: none; } .tools { order: 1; } .views { order: 2; } .range { order: 3; } .search { order: 4; width: 10rem; }
   .rail { position: absolute; left: 0; right: 0; bottom: 0; top: 35%; width: auto; z-index: 8; border-top: 1px solid var(--border-strong); box-shadow: var(--shadow-2); }
   .overlays { left: var(--sp-2); right: var(--sp-2); top: auto; bottom: var(--sp-2); max-height: 62%; max-width: none; flex-direction: column-reverse; }
   .overlays > .ov { width: 100%; align-self: stretch; }

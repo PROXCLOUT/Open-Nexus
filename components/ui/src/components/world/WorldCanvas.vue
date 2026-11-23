@@ -363,7 +363,7 @@ const NS = (n: TopoNode) => shapeOf(n.type, props.layout.pos.get(n.id)?.r ?? 10)
               <path :d="STATUS_GLYPH[n.status]" />
             </g>
             <text v-if="showLabel(n)" class="label" :class="{ strong: n.type === 'server' || n.type === 'internet' }" text-anchor="middle" :y="(pos.get(n.id)?.r ?? 10) + 15">{{ n.label }}</text>
-            <text v-if="badgeText(n)" class="nb" text-anchor="middle" :y="(pos.get(n.id)?.r ?? 10) + (showLabel(n) ? 28 : 14)">{{ badgeText(n) }}</text>
+            <text v-if="badgeText(n)" class="nb" text-anchor="middle" :y="(pos.get(n.id)?.r ?? 10) + (showLabel(n) ? 32 : 15)">{{ badgeText(n) }}</text>
           </g>
         </g>
       </g>
@@ -437,7 +437,7 @@ const NS = (n: TopoNode) => shapeOf(n.type, props.layout.pos.get(n.id)?.r ?? 10)
 .nb { fill: var(--w-warn); font-size: calc(9.5px * var(--ik)); paint-order: stroke; stroke: var(--w-canvas-solid); stroke-width: calc(3px * var(--ik)); pointer-events: none; font-family: var(--mono); }
 .label.strong { font-weight: 650; font-size: calc(12.5px * var(--ik)); }
 
-.tip { position: absolute; z-index: 5; width: 15.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--w-line-strong); border-radius: 10px; background: var(--w-panel); color: var(--w-text); box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); backdrop-filter: blur(8px); pointer-events: none; font-size: 0.8125rem; }
+.tip { position: absolute; z-index: 5; width: 15.5rem; padding: 0.6rem 0.75rem; border: 1px solid var(--w-line-strong); border-radius: 10px; background: var(--w-panel); color: var(--w-text); box-shadow: 0 10px 30px rgb(0 0 0 / 0.35); pointer-events: none; font-size: 0.8125rem; }
 .tip-sub { color: var(--w-text-2); margin: 0.1rem 0 0.35rem; }
 .tip dl { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.75rem; margin: 0; }
 .tip dt { color: var(--w-text-2); }
@@ -445,7 +445,7 @@ const NS = (n: TopoNode) => shapeOf(n.type, props.layout.pos.get(n.id)?.r ?? 10)
 .tx-ok { color: var(--w-ok); } .tx-warning { color: var(--w-warn); } .tx-critical { color: var(--w-crit); } .tx-unknown { color: var(--w-unknown); }
 
 .zoom { position: absolute; left: 0.75rem; bottom: 0.75rem; display: flex; gap: 0.35rem; z-index: 4; }
-.zoom button { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 2.75rem; min-height: 2.75rem; justify-content: center; padding: 0 0.7rem; border: 1px solid var(--w-line-strong); border-radius: 10px; background: var(--w-panel); color: var(--w-text); cursor: pointer; font: inherit; font-size: 0.8125rem; backdrop-filter: blur(8px); }
+.zoom button { display: inline-flex; align-items: center; gap: 0.4rem; min-width: 2.75rem; min-height: 2.75rem; justify-content: center; padding: 0 0.7rem; border: 1px solid var(--w-line-strong); border-radius: 10px; background: var(--w-panel); color: var(--w-text); cursor: pointer; font: inherit; font-size: 0.8125rem; }
 .zoom button:hover { border-color: var(--w-accent); color: var(--w-accent); }
 .zoom button:focus-visible { outline: 2px solid var(--w-focus); outline-offset: 2px; }
 .legend { position: absolute; right: 0.75rem; bottom: 0.75rem; z-index: 3; }
