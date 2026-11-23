@@ -44,3 +44,6 @@ coverage/
 !components/control-plane/.env
 !components/control-plane/.env.dev
 !components/control-plane/.env.test
+
+# Agent worktrees / local Claude state
+.claude/
