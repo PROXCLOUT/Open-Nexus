@@ -4,30 +4,28 @@ declare(strict_types=1);
 
 namespace App\Subscription;
 
-use App\Entity\Backup;
-use App\Entity\Deployment;
-use App\Entity\Domain;
-use App\Entity\EnvVar;
-use App\Entity\HelpRequest;
+use App\Entity\Isolation;
 use App\Entity\Job;
-use App\Entity\Membership;
-use App\Entity\Service;
+use App\Entity\Project;
 use App\Entity\ServicePlan;
 use App\Entity\Subscription;
-use App\Entity\Webhook;
 use App\Event\Events;
 use App\Job\JobAction;
 use App\Job\JobFailure;
-use App\Nexusd\Cells;
+use App\Plan\Limits;
+use App\Project\CellLifecycle;
+use App\Project\Projects;
+use App\Project\Removal;
 use Doctrine\ORM\EntityManagerInterface;
 
-/** Lifecycle of a subscription's cell: provision, delete, suspend, resume, plan and limit changes. */
+/** Lifecycle of a subscription: provision (optionally with its first project), delete (marks the projects), suspend, resume, plan and limit changes. */
 final readonly class SubscriptionJobs implements JobAction
 {
     public function __construct(
         private EntityManagerInterface $em,
-        private Cells $cells,
         private CellLifecycle $lifecycle,
+        private Projects $projects,
+        private Removal $removal,
         private Events $events,
     ) {
     }
@@ -61,22 +59,44 @@ final readonly class SubscriptionJobs implements JobAction
         }
     }
 
+    /** A subscription has no cell: it becomes active at once; `initialProject` creates the first project (which has its own job). */
     private function provision(Subscription $subscription, Job $job): void
     {
         if ($subscription->isActive()) {
             return;
         }
-        $limits = $subscription->effectiveLimits();
-        $this->cells->cell($subscription, 'cell.create', [
-            'isolation' => $subscription->getIsolation()->value,
-            'limits' => ['cpu' => $limits['cpu'], 'memoryMB' => $limits['memoryMB'], 'diskGB' => $limits['diskGB']],
-        ], $job->step('cell.create'), true);
         $subscription->setStatus('active');
         $this->em->flush();
         $this->events->publish('subscription.created', ['subscription' => $subscription->getName()], ['customerId' => $subscription->customerId(), 'subscriptionId' => $subscription->getId()]);
+        $initial = $job->getPayload()['initialProject'] ?? null;
+        if ($initial !== null && $this->em->getRepository(Project::class)->count(['subscription' => $subscription]) === 0) {
+            $this->projects->create(
+                $subscription,
+                $initial['name'],
+                $initial['slug'] ?? null,
+                null,
+                isset($initial['isolation']) ? Isolation::from($initial['isolation']) : null,
+                $initial['limitOverrides'] ?? [],
+                $job->getActor(),
+            );
+        }
     }
 
-    /** Plan change or override change: new effective limits, then the cell restarts to take them (nexusd derives them at start). */
+    /** Deleting is marking (N5): every project goes into its grace period; the subscription disappears with its last purged project. */
+    private function delete(Subscription $subscription, Job $job): void
+    {
+        foreach ($this->em->getRepository(Project::class)->findBy(['subscription' => $subscription]) as $project) {
+            $project->isPendingDeletion() || $this->lifecycle->markProject($project, $job);
+        }
+        if ($this->em->getRepository(Project::class)->count(['subscription' => $subscription]) === 0) {
+            $name = $subscription->getName();
+            $ids = ['customerId' => $subscription->customerId(), 'subscriptionId' => $subscription->getId()];
+            $this->removal->subscription($subscription);
+            $this->events->publish('subscription.deleted', ['subscription' => $name], $ids);
+        }
+    }
+
+    /** Plan change or override change: new effective limits, then every cell gets them (`cell.update_limits`). */
     private function applyLimits(Subscription $subscription, Job $job): void
     {
         $payload = $job->getPayload();
@@ -86,35 +106,6 @@ final readonly class SubscriptionJobs implements JobAction
             $subscription->setLimitOverrides($payload['overrides']);
         }
         $this->em->flush();
-        if ($subscription->isActive()) {
-            $this->cells->cell($subscription, 'cell.stop', [], $job->step('cell.stop'), true);
-            $this->cells->cell($subscription, 'cell.start', [], $job->step('cell.start'), true);
-        }
-    }
-
-    private function delete(Subscription $subscription, Job $job): void
-    {
-        foreach ($this->em->getRepository(Domain::class)->findBy(['subscription' => $subscription]) as $domain) {
-            $this->cells->idempotent($subscription, 'route.delete', ['host' => $domain->getHostname()], $job->step('route.delete:'.$domain->getHostname()));
-        }
-        $this->cells->cell($subscription, 'cell.delete', [], $job->step('cell.delete'), true);
-
-        $ids = ['customerId' => $subscription->customerId(), 'subscriptionId' => $subscription->getId()];
-        $name = $subscription->getName();
-        foreach ([
-            Deployment::class => 'x WHERE x.service IN (SELECT s.id FROM '.Service::class.' s WHERE s.subscription = :sub)',
-            EnvVar::class => 'x WHERE x.service IN (SELECT s.id FROM '.Service::class.' s WHERE s.subscription = :sub)',
-            Domain::class => 'x WHERE x.subscription = :sub',
-            Backup::class => 'x WHERE x.subscription = :sub',
-            HelpRequest::class => 'x WHERE x.subscription = :sub',
-            Membership::class => 'x WHERE x.subscription = :sub',
-            Service::class => 'x WHERE x.subscription = :sub',
-        ] as $class => $where) {
-            $this->em->createQuery('DELETE '.$class.' '.$where)->setParameter('sub', $subscription)->execute();
-        }
-        $this->em->createQuery('DELETE '.Webhook::class.' w WHERE w.subscriptionId = :id')->setParameter('id', $subscription->getId())->execute();
-        $this->em->remove($subscription);
-        $this->em->flush();
-        $this->events->publish('subscription.deleted', ['subscription' => $name], $ids);
+        $this->lifecycle->applyLimits($subscription, $job);
     }
 }

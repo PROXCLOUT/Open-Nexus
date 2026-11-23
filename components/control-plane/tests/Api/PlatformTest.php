@@ -16,12 +16,12 @@ final class PlatformTest extends ApiTestCase
     {
         $operator = $this->user('op@example.test', operator: true);
         $owner = $this->user('owner@example.test');
-        $subscription = $this->subscription($this->customer('Demo', $owner), 'demo');
-        $this->api('POST', "/subscriptions/{$subscription->getId()}/services", $owner, ['name' => 'web', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
+        $environment = $this->environment($this->customer('Demo', $owner), 'demo');
+        $this->api('POST', "/environments/{$environment->getId()}/services", $owner, ['name' => 'web', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
 
         $platform = $this->api('GET', '/overview', $operator);
         self::assertSame('operator', $platform['audience']);
-        self::assertEquals(['customers' => 1, 'subscriptions' => 1, 'services' => 1, 'nodes' => 1, 'nodesOffline' => 0], array_intersect_key($platform['counts'], array_flip(['customers', 'subscriptions', 'services', 'nodes', 'nodesOffline'])));
+        self::assertEquals(['customers' => 1, 'subscriptions' => 1, 'projects' => 1, 'services' => 1, 'domains' => 1, 'nodes' => 1, 'nodesOffline' => 0], array_intersect_key($platform['counts'], array_flip(['customers', 'subscriptions', 'projects', 'services', 'domains', 'nodes', 'nodesOffline'])));
         self::assertArrayHasKey('updates', $platform);
         self::assertArrayNotHasKey('subscriptions', $platform);
         self::assertNotEmpty($platform['recentJobs']);
@@ -60,10 +60,14 @@ final class PlatformTest extends ApiTestCase
         $operator = $this->user('op@example.test', operator: true);
         $mine = $this->user('mine@example.test');
         $theirs = $this->user('theirs@example.test');
-        $subscription = $this->subscription($this->customer('Mine', $mine), 'mine');
-        $foreign = $this->subscription($this->customer('Theirs', $theirs), 'theirs');
-        $job = $this->api('POST', "/subscriptions/{$subscription->getId()}/backups", $mine);
-        $foreignJob = $this->api('POST', "/subscriptions/{$foreign->getId()}/backups", $theirs);
+        $environment = $this->environment($this->customer('Mine', $mine), 'mine');
+        $subscription = $environment->getSubscription();
+        $foreignEnvironment = $this->environment($this->customer('Theirs', $theirs), 'theirs');
+        $foreign = $foreignEnvironment->getSubscription();
+        $job = $this->api('POST', "/environments/{$environment->getId()}/backups", $mine);
+        $foreignJob = $this->api('POST', "/environments/{$foreignEnvironment->getId()}/backups", $theirs);
+        self::assertSame([$environment->projectId()], [$job['projectId']]);
+        self::assertSame([$job['id']], array_column($this->items("/jobs?subscriptionId={$subscription->getId()}", $mine), 'id'));
 
         self::assertSame([$job['id']], array_column($this->items('/jobs', $mine), 'id'));
         $this->api('GET', '/jobs/'.$foreignJob['id'], $mine);
@@ -83,12 +87,13 @@ final class PlatformTest extends ApiTestCase
     public function testServiceHealthEventsAfterThreeFailedProbes(): void
     {
         $owner = $this->user('owner@example.test');
-        $subscription = $this->subscription($this->customer('Demo', $owner), 'demo');
-        $job = $this->api('POST', "/subscriptions/{$subscription->getId()}/services", $owner, ['name' => 'web', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
+        $environment = $this->environment($this->customer('Demo', $owner), 'demo');
+        $job = $this->api('POST', "/environments/{$environment->getId()}/services", $owner, ['name' => 'web', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
+        $workload = 's-'.strtolower($job['resource']['id']);
         $reconciler = static::getContainer()->get(Reconciler::class);
         $keys = fn () => array_column($this->items('/notifications', $owner), 'key');
 
-        $this->nexusd->services['demo']['web']['health'] = 'unhealthy';
+        $this->nexusd->services[$environment->cellId()][$workload]['health'] = 'unhealthy';
         $reconciler->run();
         $reconciler->run();
         self::assertNotContains('service.health_failed', $keys());
@@ -98,7 +103,7 @@ final class PlatformTest extends ApiTestCase
         self::assertCount(1, array_filter($keys(), static fn ($k) => $k === 'service.health_failed'), 'reported once');
         self::assertSame('unhealthy', $this->api('GET', '/services/'.$job['resource']['id'].'/health', $owner)['status']);
 
-        $this->nexusd->services['demo']['web']['health'] = 'healthy';
+        $this->nexusd->services[$environment->cellId()][$workload]['health'] = 'healthy';
         $reconciler->run();
         self::assertSame('healthy', $this->api('GET', '/services/'.$job['resource']['id'], $owner)['health']['status']);
         self::assertSame(0, $this->em->find(Service::class, $job['resource']['id'])->getHealthFailures());
@@ -125,6 +130,30 @@ final class PlatformTest extends ApiTestCase
         $this->api('POST', '/ai/v1/chat/completions');
         self::assertSame(501, $this->statusCode());
         self::assertSame('feature_not_available', json_decode($this->client->getResponse()->getContent(), true)['error']['code']);
+    }
+
+    public function testSecurityAndPlatformAreasAreRoutedAndAnswer501(): void
+    {
+        $operator = $this->user('op@example.test', operator: true);
+        $owner = $this->user('owner@example.test');
+        $customer = $this->customer('Demo', $owner);
+
+        foreach ([['GET', '/branding'], ['POST', '/signup'], ['GET', '/signup/plans'], ['POST', '/billing/webhooks/stripe'], ['POST', '/auth/mfa/verify']] as [$method, $path]) {
+            $this->api($method, $path);
+            $this->assertProblem(501, 'feature.not_available', "public {$method} {$path}");
+        }
+        foreach ([['GET', '/system/settings'], ['GET', '/system/software'], ['PUT', '/system/billing'], ['GET', '/system/audit/verify'], ['GET', '/system/policy-exceptions']] as [$method, $path]) {
+            $this->api($method, $path, $owner);
+            self::assertSame(403, $this->statusCode(), "owner {$method} {$path}: capability first");
+        }
+        foreach ([['GET', '/system/settings'], ['GET', '/security/overview'], ['GET', "/customers/{$customer->getId()}/billing"], ['POST', '/auth/reauth'], ['GET', '/bulk/operations']] as [$method, $path]) {
+            $this->api($method, $path, $method === 'GET' && str_starts_with($path, '/system') ? $operator : $owner);
+            $this->assertProblem(501, 'feature.not_available', "{$method} {$path}");
+        }
+        $this->api('GET', '/system/billing', $owner);
+        $this->assertProblem(501, 'feature.not_available'); // customers hold billing.read
+        $this->api('POST', '/system/billing/reconcile', $owner);
+        self::assertSame(403, $this->statusCode());
     }
 
     public function testCustomerNotesAreOperatorOnly(): void

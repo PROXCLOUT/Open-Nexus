@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use App\Security\Scoped;
+use App\Security\InProject;
 use Doctrine\ORM\Mapping as ORM;
 
-/** A snapshot of the subscription's cell. It counts as proven only after a passed restore test. */
+/** A snapshot of an environment's cell. It counts as proven only after a passed restore test. */
 #[ORM\Entity]
 #[ORM\Table(name: 'backups')]
-class Backup implements Scoped
+class Backup implements InProject
 {
     public const KINDS = ['manual', 'scheduled', 'pre-deploy', 'pre-restore'];
 
@@ -35,17 +35,28 @@ class Backup implements Scoped
     #[ORM\Column(length: 10, nullable: true)]
     private ?string $restoreTestResult = null;
 
+    /** application (databases quiesced), crash (N6) */
+    #[ORM\Column(length: 20)]
+    private string $consistency = 'crash';
+
+    /** @var list<array{id: string, ok: bool, detail?: string}> checks of the last restore test */
+    #[ORM\Column(type: 'json')]
+    private array $restoreTestChecks = [];
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
     public function __construct(
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-        private Subscription $subscription,
+        private Environment $environment,
         #[ORM\Column(length: 80)]
         private string $label,
         #[ORM\Column(length: 20)]
         private string $kind,
+        /** Pre-deploy backups: the service they protect */
+        #[ORM\Column(length: 26, nullable: true)]
+        private ?string $serviceId = null,
     ) {
         $this->id = Wire::id();
         $this->createdAt = new \DateTimeImmutable();
@@ -58,17 +69,38 @@ class Backup implements Scoped
 
     public function customerId(): string
     {
-        return $this->subscription->customerId();
+        return $this->environment->customerId();
     }
 
     public function subscriptionId(): ?string
     {
-        return $this->subscription->getId();
+        return $this->environment->subscriptionId();
+    }
+
+    public function projectId(): string
+    {
+        return $this->environment->projectId();
+    }
+
+    public function getEnvironment(): Environment
+    {
+        return $this->environment;
     }
 
     public function getSubscription(): Subscription
     {
-        return $this->subscription;
+        return $this->environment->getSubscription();
+    }
+
+    /** @return list<array{id: string, ok: bool, detail?: string}> */
+    public function getRestoreTestChecks(): array
+    {
+        return $this->restoreTestChecks;
+    }
+
+    public function getConsistency(): string
+    {
+        return $this->consistency;
     }
 
     public function getLabel(): string
@@ -111,9 +143,9 @@ class Backup implements Scoped
         return $this->restoreTestResult === 'passed';
     }
 
-    public function markReady(string $nexusdId, ?int $sizeBytes): void
+    public function markReady(string $nexusdId, ?int $sizeBytes, string $consistency = 'crash'): void
     {
-        [$this->status, $this->nexusdId, $this->sizeBytes] = ['ready', $nexusdId, $sizeBytes];
+        [$this->status, $this->nexusdId, $this->sizeBytes, $this->consistency] = ['ready', $nexusdId, $sizeBytes, $consistency];
     }
 
     public function markFailed(): void
@@ -121,8 +153,10 @@ class Backup implements Scoped
         $this->status = 'failed';
     }
 
-    public function recordRestoreTest(bool $passed): void
+    /** @param list<array{id: string, ok: bool, detail?: string}> $checks */
+    public function recordRestoreTest(bool $passed, array $checks = []): void
     {
+        $this->restoreTestChecks = $checks;
         $this->restoreTestResult = $passed ? 'passed' : 'failed';
         $this->restoreTestedAt = $passed ? new \DateTimeImmutable() : $this->restoreTestedAt;
     }
@@ -131,13 +165,18 @@ class Backup implements Scoped
     {
         return [
             'id' => $this->id,
-            'subscriptionId' => $this->subscription->getId(),
+            'subscriptionId' => $this->environment->subscriptionId(),
+            'projectId' => $this->environment->projectId(),
+            'environmentId' => $this->environment->getId(),
+            'serviceId' => $this->serviceId,
+            'consistency' => $this->consistency,
             'label' => $this->label,
             'kind' => $this->kind,
             'status' => $this->status,
             'sizeBytes' => $this->sizeBytes,
             'restoreTestedAt' => Wire::iso($this->restoreTestedAt),
             'restoreTestResult' => $this->restoreTestResult,
+            'restoreTestChecks' => $this->restoreTestChecks,
             'createdAt' => Wire::iso($this->createdAt),
         ];
     }

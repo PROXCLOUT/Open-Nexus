@@ -28,7 +28,7 @@ final readonly class EnvStore
     /**
      * Applies `set` (upsert) and `unset`; managed variables cannot be touched.
      *
-     * @param list<array{key: string, value: string, secret: bool}> $set
+     * @param list<array{key: string, value: string, secret: bool, assignedTo?: list<string>}> $set
      * @param list<string>                                           $unset
      *
      * @return list<string> changed keys
@@ -45,10 +45,11 @@ final readonly class EnvStore
         foreach ($set as $item) {
             ($existing[$item['key']] ?? null)?->isManaged() === true && throw ProblemException::invalid('set.'.$item['key'], 'managed by the system');
             $value = $item['secret'] ? $this->secrets->encrypt($item['value']) : $item['value'];
+            $assigned = $item['assignedTo'] ?? [];
             if (isset($existing[$item['key']])) {
-                $existing[$item['key']]->set($value, $item['secret']);
+                $existing[$item['key']]->set($value, $item['secret'], $assigned);
             } else {
-                $this->em->persist($existing[$item['key']] = new EnvVar($service, $item['key'], $value, $item['secret']));
+                $this->em->persist($existing[$item['key']] = new EnvVar($service, $item['key'], $value, $item['secret'], false, $assigned));
             }
             $changed[] = $item['key'];
         }
@@ -78,37 +79,53 @@ final readonly class EnvStore
         }
     }
 
-    /** @return array<string, string> own variables with secrets decrypted */
+    /** @return array<string, string> own variables with secrets decrypted (secrets without a value are left out) */
     public function plain(Service $service): array
     {
         $env = [];
         foreach ($this->list($service) as $var) {
-            $env[$var->getName()] = $var->isSecret() ? $this->secrets->decrypt($var->getValue()) : $var->getValue();
+            $var->isMissing() || $env[$var->getName()] = $var->isSecret() ? $this->secrets->decrypt($var->getValue()) : $var->getValue();
         }
 
         return $env;
     }
 
+    /** @return list<string> secrets that have no value yet (after cloning an environment): the service does not start without them */
+    public function missing(Service $service): array
+    {
+        return array_values(array_map(static fn (EnvVar $v) => $v->getName(), array_filter($this->list($service), static fn (EnvVar $v) => $v->isMissing())));
+    }
+
     /**
-     * What nexusd receives with `workload.deploy`: the service's own variables plus the connection of every database
-     * of the subscription as `DB_<NAME>_HOST|PORT|NAME|USER|PASSWORD`.
+     * What nexusd receives with `workload.deploy` / `workload.restart`: the service's own variables plus the connection of
+     * every database of the environment as `DB_<NAME>_HOST|PORT|NAME|USER|PASSWORD`. Compose apps get each variable only
+     * for the compose services it is assigned to, nested per compose service (N7).
      *
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
     public function forDeploy(Service $service): array
     {
         $env = $this->plain($service);
-        foreach ($this->em->getRepository(Service::class)->findBy(['subscription' => $service->getSubscription(), 'kind' => 'database']) as $database) {
+        foreach ($this->em->getRepository(Service::class)->findBy(['environment' => $service->getEnvironment(), 'kind' => 'database']) as $database) {
             if ($database->getId() === $service->getId()) {
                 continue;
             }
             $prefix = 'DB_'.strtoupper(str_replace('-', '_', $database->getName())).'_';
             foreach ($this->plain($database) as $key => $value) {
-                $env[$prefix.substr($key, 3)] = $value; // DB_HOST → DB_<NAME>_HOST
+                $env[$prefix.substr($key, 3)] = $value; // DB_HOST -> DB_<NAME>_HOST
+            }
+        }
+        if (($service->getSpec()['build'] ?? null) !== 'compose') {
+            return $env;
+        }
+        $nested = [];
+        foreach ($this->list($service) as $var) {
+            foreach ($var->getAssignedTo() as $composeService) {
+                isset($env[$var->getName()]) && $nested[$composeService][$var->getName()] = $env[$var->getName()];
             }
         }
 
-        return $env;
+        return $nested;
     }
 
     /** Variable name of a catalog input that holds a secret */

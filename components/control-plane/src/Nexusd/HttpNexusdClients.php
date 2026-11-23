@@ -12,7 +12,7 @@ final class HttpNexusdClients implements NexusdClients
     /** @var array<string, NexusdClient> by endpoint */
     private array $clients = [];
 
-    public function __construct(private readonly Signer $signer)
+    public function __construct(private readonly Signer $signer, private readonly Actor $actor)
     {
     }
 
@@ -25,6 +25,7 @@ final class HttpNexusdClients implements NexusdClients
                 ? HttpClient::create(['base_uri' => 'http://localhost', 'timeout' => 120, 'extra' => ['curl' => [CURLOPT_UNIX_SOCKET_PATH => substr($url, 7)]]])
                 : HttpClient::create(['base_uri' => $url, 'timeout' => 120]),
             $this->signer,
+            $this->actor,
         );
     }
 }

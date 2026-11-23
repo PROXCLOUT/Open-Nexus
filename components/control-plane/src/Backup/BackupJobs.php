@@ -6,6 +6,7 @@ namespace App\Backup;
 
 use App\Entity\Backup;
 use App\Entity\Job;
+use App\Entity\Service;
 use App\Event\Events;
 use App\Job\JobAction;
 use App\Job\JobFailure;
@@ -32,7 +33,7 @@ final readonly class BackupJobs implements JobAction
     public function run(Job $job): ?array
     {
         $backup = $this->em->find(Backup::class, $job->getPayload()['backupId']) ?? throw new JobFailure('backup.not_found');
-        $backup->getSubscription()->getStatus() === 'provisioning' && throw JobFailure::notReady();
+        $backup->getEnvironment()->getStatus() === 'provisioning' && throw JobFailure::notReady();
 
         match ($job->getType()) {
             'backup.create' => $this->create($backup, $job),
@@ -48,52 +49,67 @@ final readonly class BackupJobs implements JobAction
     {
         $backup = $this->em->find(Backup::class, $job->getPayload()['backupId'] ?? '');
         if ($backup !== null && $job->getType() === 'backup.restore_test') {
-            $backup->recordRestoreTest(false);
+            $backup->recordRestoreTest(false, $backup->getRestoreTestChecks());
             $this->em->flush();
-            $this->events->publish('backup.restore_test_failed', $this->params($backup) + ['code' => $job->getErrorCode() ?? 'internal.error'], $this->ids($backup), 'backup.restore_test_failed:'.$job->getId());
+            $this->events->publish('backup.restore_test_failed', $this->params($backup) + ['code' => $job->getErrorCode() ?? 'internal.error'], BackupTaker::ids($backup), 'backup.restore_test_failed:'.$job->getId());
         }
     }
 
     private function create(Backup $backup, Job $job): void
     {
         $this->taker->run($backup, $job, 'snapshot');
-        $this->events->publish('backup.created', $this->params($backup) + ['kind' => $backup->getKind()], $this->ids($backup), 'backup.created:'.$backup->getId());
+        $this->events->publish('backup.created', $this->params($backup) + ['kind' => $backup->getKind()], BackupTaker::ids($backup), 'backup.created:'.$backup->getId());
     }
 
+    /** nexusd snapshots the current state first (`preRestoreSnapshotId`); it is recorded as a `pre-restore` backup. */
     private function restore(Backup $backup, Job $job): void
     {
         $backup->isReady() || throw new JobFailure('backup.not_ready');
-        $this->taker->take($backup->getSubscription(), 'pre-restore: '.$backup->getLabel(), 'pre-restore', $job, 'backup');
-        $this->cells->call($backup->getSubscription(), 'snapshot.restore', ['id' => $backup->getNexusdId()], $job->step('snapshot.restore'));
+        $result = $this->cells->call($backup->getEnvironment(), 'snapshot.restore', ['id' => $backup->getNexusdId()], $job->step('snapshot.restore'));
+        isset($result['preRestoreSnapshotId']) && $this->taker->adopt($backup->getEnvironment(), 'pre-restore: '.$backup->getLabel(), 'pre-restore', $result['preRestoreSnapshotId']);
     }
 
+    /** Deleting needs the second signature (`snapshot.delete`, N5): the assertion travels in the payload, nexusd verifies it. */
     private function delete(Backup $backup, Job $job): void
     {
-        $backup->getNexusdId() === null || $this->cells->idempotent($backup->getSubscription(), 'snapshot.delete', ['id' => $backup->getNexusdId()], $job->step('snapshot.delete'));
+        if ($backup->getNexusdId() !== null) {
+            try {
+                $this->cells->call($backup->getEnvironment(), 'snapshot.delete', ['id' => $backup->getNexusdId()], $job->step('snapshot.delete'), $job->getPayload()['approval'] ?? null);
+            } catch (NexusdException $e) {
+                $e->httpStatus === 404 || throw $e; // 404: gone already
+            }
+        }
         $this->em->remove($backup);
         $this->em->flush();
     }
 
-    /** Export the snapshot, import it as `<slug>-rt` on the same node, check that the copy runs, delete the copy. */
+    /**
+     * Export the snapshot, import it into a temporary cell (named after the backup), check that it comes up and that its
+     * databases start and answer (N6), discard the copy.
+     */
     private function restoreTest(Backup $backup, Job $job): void
     {
-        $subscription = $backup->getSubscription();
+        $environment = $backup->getEnvironment();
         $backup->isReady() || throw new JobFailure('backup.not_ready');
-        $node = $this->cells->node($subscription);
-        $client = $this->cells->client($subscription);
-        $temporary = substr($this->cells->name($subscription), 0, 38).'-rt';
-        $limits = $subscription->effectiveLimits();
+        $node = $this->cells->node($environment);
+        $client = $this->cells->client($environment);
+        $temporary = 'c-'.strtolower($backup->getId());
 
+        $checks = [];
         try {
-            $export = $this->cells->cell($subscription, 'cell.export', ['snapshotId' => $backup->getNexusdId()], $job->step('export'));
+            $export = $this->cells->cell($environment, 'cell.export', ['snapshotId' => $backup->getNexusdId()], $job->step('export'));
             $client->call('cell.import', [
                 'name' => $temporary,
-                'isolation' => $subscription->getIsolation()->value,
-                'limits' => ['cpu' => $limits['cpu'], 'memoryMB' => $limits['memoryMB'], 'diskGB' => $limits['diskGB']],
+                'isolation' => $environment->getProject()->getIsolation()->value,
+                'limits' => $environment->cellLimits(),
                 'from' => ['address' => $node->exportAddress(), 'exportId' => $export['exportId'], 'transferToken' => $export['transferToken'], 'sha256' => $export['sha256']],
             ], $job->step('import'));
-            $restored = array_filter($client->call('cell.list')['cells'] ?? [], static fn (array $c) => $c['name'] === $temporary);
-            $restored !== [] || throw new JobFailure('backup.restore_test_failed');
+            $checks[] = ['id' => 'cell.imported', 'ok' => array_filter($client->call('cell.list')['cells'] ?? [], static fn (array $c) => $c['name'] === $temporary) !== []];
+            foreach ($this->em->getRepository(Service::class)->findBy(['environment' => $environment, 'kind' => 'database']) as $database) {
+                $status = $client->call('workload.status', ['cell' => $temporary, 'service' => $database->getWorkload()]);
+                $checks[] = ['id' => 'database.starts', 'ok' => ($status['state'] ?? '') === 'running', 'detail' => $database->getName()];
+                $checks[] = ['id' => 'database.answers', 'ok' => ($status['health'] ?? '') === 'healthy', 'detail' => $database->getName()];
+            }
         } catch (NexusdException $e) {
             throw $e->isRetryable() ? $e : new JobFailure('backup.restore_test_failed', ['code' => $e->errorCode]);
         } finally {
@@ -104,20 +120,16 @@ final readonly class BackupJobs implements JobAction
             }
         }
 
-        $backup->recordRestoreTest(true);
+        $passed = array_filter($checks, static fn (array $c) => !$c['ok']) === [];
+        $backup->recordRestoreTest($passed, $checks);
         $this->em->flush();
-        $this->events->publish('backup.restore_tested', $this->params($backup), $this->ids($backup), 'backup.restore_tested:'.$job->getId());
+        $passed || throw new JobFailure('backup.restore_test_failed');
+        $this->events->publish('backup.restore_tested', $this->params($backup), BackupTaker::ids($backup), 'backup.restore_tested:'.$job->getId());
     }
 
     /** @return array<string, string> */
     private function params(Backup $backup): array
     {
         return ['subscription' => $backup->getSubscription()->getName(), 'label' => $backup->getLabel()];
-    }
-
-    /** @return array<string, string> */
-    private function ids(Backup $backup): array
-    {
-        return ['customerId' => $backup->customerId(), 'subscriptionId' => $backup->getSubscription()->getId(), 'backupId' => $backup->getId()];
     }
 }

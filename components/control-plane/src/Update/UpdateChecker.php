@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Update;
 
+use App\Api\ProblemException;
 use App\Event\Events;
 use App\Node\Nodes;
 use App\Nexusd\NexusdClients;
@@ -86,8 +87,34 @@ final readonly class UpdateChecker
             'channel' => $this->channel()->value,
             'lastCheckedAt' => $this->settings->get('update.lastCheckedAt'),
             'feedValid' => $this->settings->get('update.feedValid', '1') === '1',
+            'postponedUntil' => $this->postponedUntil()?->format('Y-m-d\TH:i:s\Z'),
+            'autoApply' => 'security_only', // never more than security fixes are applied automatically
             'available' => $this->settings->getJson('update.available'),
         ];
+    }
+
+    /** Automatic application is paused until then (announcements stay); null = not postponed or expired */
+    public function postponedUntil(?\DateTimeImmutable $now = null): ?\DateTimeImmutable
+    {
+        $until = $this->settings->get('update.postponedUntil');
+        $until = $until === null || $until === '' ? null : new \DateTimeImmutable($until);
+
+        return $until !== null && $until > ($now ?? new \DateTimeImmutable()) ? $until : null;
+    }
+
+    /** @throws ProblemException 422 update.postpone_too_long|validation.failed */
+    public function postpone(\DateTimeImmutable $until, string $reason): void
+    {
+        $now = new \DateTimeImmutable();
+        $until > $now || throw ProblemException::invalid('until', 'a time in the future');
+        $until > $now->modify('+30 days') && throw new ProblemException(422, 'update.postpone_too_long', ['maxDays' => 30]);
+        $this->settings->set('update.postponedUntil', $until->format(DATE_ATOM));
+        $this->events->publish('update.postponed', ['until' => $until->format('Y-m-d\TH:i:s\Z')], [], 'update.postponed:'.$until->getTimestamp().':'.md5($reason));
+    }
+
+    public function cancelPostponement(): void
+    {
+        $this->settings->set('update.postponedUntil', '');
     }
 
     private function currentVersion(): string

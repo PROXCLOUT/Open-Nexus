@@ -1,0 +1,138 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Support;
+
+/**
+ * The ONE table of nexusd operations and their arguments (contracts/nexusd-ops.md): as strict as the real nexusd, which rejects
+ * unknown operations, unknown or missing fields and malformed values with `op.invalid` (N4). `tests/Support/NexusdOpsTableTest`
+ * compares the table with the contract, so a change of the contract breaks it.
+ *
+ * Field specs: `cell`, `svc`, `build`, `label`, `snap`, `str`, `int`, `num`, `bool`, `list`, `map`, `enum:a|b`; a trailing `|null` allows
+ * null; a trailing `?` on the KEY makes the field optional; an array is a nested object with the same rules.
+ */
+final class NexusdOps
+{
+    private const LIMITS = ['cpu' => 'num', 'memoryMB' => 'int', 'diskGB' => 'int'];
+    private const ISOLATION = 'enum:standard|hardened|dedicated';
+
+    /** @return array<string, array<string, string|array<string, mixed>>> */
+    public static function table(): array
+    {
+        $cell = ['name' => 'cell'];
+        $service = ['cell' => 'cell', 'service' => 'svc'];
+
+        return [
+            'host.info' => [], 'host.health' => [], 'node.baseline' => [], 'node.info' => [], 'cell.list' => [], 'route.list' => [], 'node.release' => [], 'node.decommission' => [],
+            'cell.create' => $cell + ['label?' => 'label', 'isolation' => self::ISOLATION, 'limits' => self::LIMITS],
+            'cell.clone' => $cell + ['label?' => 'label', 'from' => ['cell' => 'cell', 'snapshotId' => 'snap'], 'limits?' => self::LIMITS, 'copyData' => 'bool'],
+            'cell.update_limits' => $cell + ['limits' => self::LIMITS],
+            'cell.delete' => $cell, 'cell.undelete' => $cell, 'cell.purge' => $cell, 'cell.start' => $cell, 'cell.stop' => $cell,
+            'cell.egress.set' => $cell + ['mode' => 'enum:default|strict', 'allow' => 'list'],
+            'cell.quarantine' => $cell + ['evidence' => ['memory' => 'bool']],
+            'cell.compare' => $cell + ['other' => 'cell'],
+            'cell.release' => $cell + ['replacement?' => 'cell'],
+            'route.set' => ['host' => 'str', 'cell' => 'cell', 'service' => 'svc', 'port' => 'int'],
+            'route.delete' => ['host' => 'str'],
+            'snapshot.create' => ['cell' => 'cell', 'label' => 'str', 'quiesce' => 'bool'],
+            'snapshot.list' => ['cell' => 'cell'],
+            'snapshot.diff' => ['cell' => 'cell', 'id' => 'snap'],
+            'snapshot.restore' => ['cell' => 'cell', 'id' => 'snap'],
+            'snapshot.delete' => ['cell' => 'cell', 'id' => 'snap'],
+            'cell.export' => $cell + ['snapshotId' => 'snap'],
+            'cell.import' => $cell + ['label?' => 'label', 'isolation' => self::ISOLATION, 'limits' => self::LIMITS, 'from' => ['address' => 'str', 'exportId' => 'str', 'transferToken' => 'str', 'sha256' => 'str']],
+            'build.run' => ['buildId' => 'build', 'cell' => 'cell', 'source' => ['git' => 'str', 'ref' => 'str'], 'dockerfile?' => 'str', 'limits' => ['cpu' => 'num', 'memoryMB' => 'int', 'diskGB' => 'int', 'timeoutSeconds' => 'int']],
+            'compose.check' => ['spec' => 'str', 'exceptions' => 'list'],
+            'workload.deploy' => $service + [
+                'label?' => 'label', 'kind' => 'enum:website|app|catalog', 'runtime' => 'str',
+                'source' => ['git' => 'str', 'ref' => 'str', '|null' => true],
+                'image' => ['name' => 'str', 'tag' => 'str', 'digest?' => 'str', '|null' => true],
+                'catalog' => ['id' => 'str', 'inputs' => 'map', '|null' => true],
+                'port' => 'int|null', 'env' => 'map',
+                'healthCheck' => ['path' => 'str', 'expectedStatus' => 'int', 'timeoutSeconds' => 'int', 'observeSeconds' => 'int', '|null' => true],
+                'exclusiveVolume' => 'bool', 'policyExceptions' => 'list',
+            ],
+            'workload.logs' => $service + ['lines' => 'int', 'since?' => 'str'],
+            'workload.start' => $service, 'workload.stop' => $service, 'workload.status' => $service,
+            'workload.restart' => $service + ['env?' => 'map'],
+            'workload.delete' => $service + ['purgeData' => 'bool'],
+            'database.create' => $service + ['label?' => 'label', 'engine' => 'enum:mariadb|postgres', 'version' => 'str', 'database' => 'str'],
+            'database.delete' => $service, 'database.rotate_password' => $service,
+            'metrics.sample' => ['cells?' => 'list'],
+            'node.isolate' => ['evidence' => ['memory' => 'bool']],
+            'host.keys.rotate' => ['add' => 'list', 'remove' => 'list'],
+            'system.update.apply' => ['version' => 'str'],
+        ];
+    }
+
+    /** Operations that need the second signature (`approval`) */
+    public const APPROVAL = ['cell.purge', 'snapshot.delete', 'node.decommission', 'host.keys.rotate'];
+
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return string|null why the arguments are invalid (`op.invalid`), null when they are fine
+     */
+    public static function violation(string $op, array $args): ?string
+    {
+        $table = self::table();
+
+        return isset($table[$op]) ? self::object($table[$op], $args, $op) : "unknown op {$op}";
+    }
+
+    /** @param array<string, mixed> $schema @param array<mixed> $value */
+    private static function object(array $schema, array $value, string $path): ?string
+    {
+        $keys = [];
+        foreach ($schema as $key => $spec) {
+            if ($key === '|null') {
+                continue;
+            }
+            $optional = str_ends_with((string) $key, '?');
+            $name = rtrim((string) $key, '?');
+            $keys[] = $name;
+            if (!array_key_exists($name, $value)) {
+                if (!$optional) {
+                    return "{$path}: missing field '{$name}'";
+                }
+                continue;
+            }
+            if (($why = self::value($spec, $value[$name], "{$path}.{$name}")) !== null) {
+                return $why;
+            }
+        }
+        $unknown = array_diff(array_keys($value), $keys);
+
+        return $unknown === [] ? null : "{$path}: unknown field '".implode("', '", $unknown)."'";
+    }
+
+    private static function value(string|array $spec, mixed $value, string $path): ?string
+    {
+        $nullable = is_array($spec) ? ($spec['|null'] ?? false) : str_ends_with($spec, '|null');
+        if ($value === null) {
+            return $nullable ? null : "{$path}: must not be null";
+        }
+        if (is_array($spec)) {
+            return is_array($value) && !array_is_list($value) || $value === [] ? self::object($spec, $value, $path) : "{$path}: must be an object";
+        }
+        $spec = preg_replace('/\|null$/', '', $spec);
+        $ok = match (true) {
+            $spec === 'cell' => is_string($value) && preg_match('/^c-[0-9a-hjkmnp-tv-z]{26}$/', $value) === 1,
+            $spec === 'svc' => is_string($value) && preg_match('/^s-[0-9a-hjkmnp-tv-z]{26}$/', $value) === 1,
+            $spec === 'build' => is_string($value) && preg_match('/^b-[0-9a-hjkmnp-tv-z]{26}$/', $value) === 1,
+            $spec === 'label' => is_string($value) && preg_match('/^[A-Za-z0-9 ._-]{0,64}$/', $value) === 1,
+            $spec === 'snap' => is_string($value) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/', $value) === 1,
+            $spec === 'str' => is_string($value) && $value !== '',
+            $spec === 'int' => is_int($value),
+            $spec === 'num' => is_int($value) || is_float($value),
+            $spec === 'bool' => is_bool($value),
+            $spec === 'list' => is_array($value) && array_is_list($value),
+            $spec === 'map' => $value instanceof \stdClass || is_array($value) && ($value === [] || !array_is_list($value)),
+            str_starts_with($spec, 'enum:') => in_array($value, explode('|', substr($spec, 5)), true),
+            default => false,
+        };
+
+        return $ok ? null : "{$path}: invalid value";
+    }
+}

@@ -6,17 +6,20 @@ namespace App\Backup;
 
 use App\Api\ApiController;
 use App\Api\Body;
+use App\Api\Filters;
 use App\Api\Op;
 use App\Api\Page;
 use App\Api\Plan;
 use App\Api\ProblemException;
 use App\Entity\Backup;
+use App\Entity\Environment;
 use App\Entity\Job;
-use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\Wire;
 use App\Job\JobQueue;
+use App\Project\Environments;
 use App\Security\Access;
+use App\Security\Visibility;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -24,31 +27,32 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 final class BackupController extends ApiController
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly Access $access, private readonly JobQueue $jobs)
-    {
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly Access $access,
+        private readonly JobQueue $jobs,
+        private readonly RestoreImpact $impact,
+    ) {
     }
 
-    #[Op('GET', '/subscriptions/{subscriptionId}/backups', 'listBackups', 'backup.read')]
-    public function list(string $subscriptionId, Request $request): JsonResponse
+    #[Op('GET', '/backups', 'listBackups', 'backup.read')]
+    public function list(Request $request, #[CurrentUser] User $user): JsonResponse
     {
-        $subscription = $this->access->load(Subscription::class, $subscriptionId);
-        $qb = $this->em->createQueryBuilder()->select('b')->from(Backup::class, 'b')->where('b.subscription = :s')->setParameter('s', $subscription);
-        if (is_string($kind = $request->query->get('kind'))) {
-            $qb->andWhere('b.kind = :kind')->setParameter('kind', $kind);
-        }
+        $qb = Visibility::environments($this->em->createQueryBuilder()->select('b')->from(Backup::class, 'b')->join('b.environment', 'e'), 'e', $user);
+        Filters::apply($qb, $request, Filters::scope('e') + ['kind' => 'b.kind', 'consistency' => 'b.consistency', 'serviceId' => 'b.serviceId']);
 
         return $this->json(Page::from($request)->query($qb, 'b', ['b.label'], ['createdAt' => 'b.createdAt', 'sizeBytes' => 'b.sizeBytes'], '-createdAt', static fn (Backup $b) => $b->toArray()));
     }
 
-    #[Op('POST', '/subscriptions/{subscriptionId}/backups', 'createBackup', 'backup.manage')]
-    public function create(string $subscriptionId, Request $request, #[CurrentUser] User $user): JsonResponse
+    #[Op('POST', '/environments/{environmentId}/backups', 'createBackup', 'backup.manage')]
+    public function create(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
-        $subscription = $this->access->load(Subscription::class, $subscriptionId);
-        $subscription->isActive() || $subscription->isSuspended() || throw ProblemException::conflict('subscription.not_ready');
-        $this->em->getRepository(Backup::class)->count(['subscription' => $subscription, 'status' => 'creating']) > 0 && throw ProblemException::conflict('backup.in_progress');
+        $environment = $this->access->load(Environment::class, $environmentId);
+        Environments::assertUsable($environment);
+        $this->em->getRepository(Backup::class)->count(['environment' => $environment, 'status' => 'creating']) > 0 && throw ProblemException::conflict('backup.in_progress');
         $label = Body::from($request)->optionalString('label', 1, 80) ?? 'manual '.date('Y-m-d H:i');
 
-        $backup = new Backup($subscription, $label, 'manual');
+        $backup = new Backup($environment, $label, 'manual');
         $this->em->persist($backup);
         $this->em->flush();
 
@@ -67,11 +71,15 @@ final class BackupController extends ApiController
         $backup = $this->access->load(Backup::class, $backupId);
         $backup->getStatus() === 'creating' && throw ProblemException::conflict('backup.in_progress');
         if ($backup->isRestoreProven()) { // the last proven backup is the one thing a restore can rely on
-            $others = array_filter($this->em->getRepository(Backup::class)->findBy(['subscription' => $backup->getSubscription()]), static fn (Backup $b) => $b->getId() !== $backup->getId() && $b->isRestoreProven());
+            $others = array_filter($this->em->getRepository(Backup::class)->findBy(['environment' => $backup->getEnvironment()]), static fn (Backup $b) => $b->getId() !== $backup->getId() && $b->isRestoreProven());
             $others === [] && throw ProblemException::conflict('backup.last_verified');
         }
 
-        return $this->planOrJob($request, new Plan('backup.delete', [['plan.delete_backup', ['label' => $backup->getLabel()]]], true), fn () => $this->job('backup.delete', $user, $backup));
+        return $this->planOrJob(
+            $request,
+            new Plan('backup.delete', [['plan.delete_backup', ['label' => $backup->getLabel()]], 'plan.second_signature'], true),
+            fn () => $this->job('backup.delete', $user, $backup, ['approval' => Body::from($request)->approval()]),
+        );
     }
 
     #[Op('POST', '/backups/{backupId}/restore', 'restoreBackup', 'backup.manage')]
@@ -79,11 +87,12 @@ final class BackupController extends ApiController
     {
         $backup = $this->access->load(Backup::class, $backupId);
         $backup->isReady() || throw ProblemException::conflict('backup.not_ready');
-        $backup->getSubscription()->isActive() || $backup->getSubscription()->isSuspended() || throw ProblemException::conflict('subscription.not_ready');
+        Environments::assertUsable($backup->getEnvironment(), true);
+        $impact = $this->impact->of($backup);
 
         return $this->planOrJob(
             $request,
-            new Plan('backup.restore', ['plan.backup_before', ['plan.restore_backup', ['at' => Wire::iso($backup->getCreatedAt())]]], true),
+            new Plan('backup.restore', ['plan.backup_before', ...RestoreImpact::steps($impact), ['plan.restore_backup', ['at' => Wire::iso($backup->getCreatedAt())]]], true, $impact),
             fn () => $this->job('backup.restore', $user, $backup),
         );
     }
@@ -97,8 +106,9 @@ final class BackupController extends ApiController
         return $this->accepted($this->job('backup.restore_test', $user, $backup));
     }
 
-    private function job(string $type, User $user, Backup $backup): Job
+    /** @param array<string, mixed> $payload */
+    private function job(string $type, User $user, Backup $backup, array $payload = []): Job
     {
-        return $this->jobs->enqueue($type, $user, $backup->getSubscription()->getSlug(), ['backupId' => $backup->getId()], $backup, ['type' => 'backup', 'id' => $backup->getId()]);
+        return $this->jobs->enqueue($type, $user, $backup->getEnvironment()->cellId(), ['backupId' => $backup->getId()] + $payload, $backup, ['type' => 'backup', 'id' => $backup->getId()]);
     }
 }

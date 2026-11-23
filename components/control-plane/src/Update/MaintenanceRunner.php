@@ -32,7 +32,7 @@ final readonly class MaintenanceRunner
     /**
      * Run every few minutes. Announces a pending security update once, starts the update once the window is open.
      *
-     * @return string none (nothing to do), disabled, scheduled (announced, window not open), started
+     * @return string none (nothing to do), disabled, postponed, scheduled (announced, window not open), started
      */
     public function run(): string
     {
@@ -47,6 +47,9 @@ final readonly class MaintenanceRunner
 
         $version = $available['version'];
         $now = \DateTimeImmutable::createFromInterface($this->clock->now());
+        if ($this->updates->postponedUntil($now) !== null) {
+            return 'postponed'; // no announcement, no start: the operator holds the update back
+        }
         $slot = MaintenanceWindow::nextOrCurrent($config['window'], $now);
         $this->announce($version, $slot['start']);
 

@@ -15,9 +15,9 @@ final class JobFailure extends \RuntimeException
         parent::__construct($errorCode);
     }
 
-    /** The subscription's cell is not there yet (still provisioning): try again later. */
+    /** The environment's cell is not there yet (still provisioning): try again later. */
     public static function notReady(): self
     {
-        return new self('subscription.not_ready', retryable: true);
+        return new self('environment.not_ready', retryable: true);
     }
 }

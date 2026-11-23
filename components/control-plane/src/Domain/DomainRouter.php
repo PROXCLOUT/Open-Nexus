@@ -23,13 +23,13 @@ final readonly class DomainRouter
     /** Routes one domain to its service, or removes the route when it has none. Idempotent. */
     public function sync(Domain $domain, Job $job): void
     {
-        $subscription = $domain->getSubscription();
+        $environment = $domain->getEnvironment();
         $service = $domain->getService();
         if ($service === null || !$domain->isVerified()) {
-            $this->cells->idempotent($subscription, 'route.delete', ['host' => $domain->getHostname()], $job->step('route.delete:'.$domain->getHostname()));
+            $this->cells->idempotent($environment, 'route.delete', ['host' => $domain->getHostname()], $job->step('route.delete:'.$domain->getHostname()));
             $domain->setCertificate('pending');
         } elseif ($service->getCurrentDeploymentId() !== null && $service->routePort() !== null) {
-            $route = $this->cells->call($subscription, 'route.set', ['host' => $domain->getHostname(), 'service' => $service->getName(), 'port' => $service->routePort()], $job->step('route.set:'.$domain->getHostname()));
+            $route = $this->cells->call($environment, 'route.set', ['host' => $domain->getHostname(), 'service' => $service->getWorkload(), 'port' => $service->routePort()], $job->step('route.set:'.$domain->getHostname()));
             $domain->setCertificate(($route['tls'] ?? 'pending') === 'active' ? 'active' : 'pending');
         }
         $this->em->flush();

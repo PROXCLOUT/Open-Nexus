@@ -96,6 +96,35 @@ final class MaintenanceTest extends ApiTestCase
         self::assertSame(['version' => '0.2.0', 'start' => '2026-11-24T03:00:00Z'], $auto[0]['params']);
     }
 
+    public function testPostponingHoldsBackTheAutomaticUpdateButNotTheNotice(): void
+    {
+        [$operator, $owner] = $this->setUpWorld();
+        $until = (new \DateTimeImmutable('+10 days'))->format('Y-m-d\\TH:i:s\\Z');
+
+        $status = $this->api('POST', '/system/updates/postpone', $operator, ['until' => $until, 'reason' => 'Release freeze']);
+        self::assertSame(200, $this->statusCode());
+        self::assertSame([$until, 'security_only'], [$status['postponedUntil'], $status['autoApply']]);
+        self::assertSame('0.2.0', $status['available']['version'], 'the notice stays');
+        self::assertContains('update.postponed', array_column($this->items('/notifications', $operator), 'key'));
+
+        $now = gmdate('Y-m-d H:i:s').' UTC';
+        self::assertSame('postponed', $this->runner($now)->run());
+        self::assertSame([], $this->updateJobs());
+        self::assertSame([], array_filter($this->items('/notifications', $operator), static fn ($n) => $n['key'] === 'update.auto_scheduled'), 'nothing is announced while it is held back');
+
+        $cleared = $this->api('DELETE', '/system/updates/postpone', $operator);
+        self::assertNull($cleared['postponedUntil']);
+        self::assertNotSame('postponed', $this->runner($now)->run());
+
+        $this->api('POST', '/system/updates/postpone', $operator, ['until' => (new \DateTimeImmutable('+31 days'))->format(DATE_ATOM)]);
+        $this->assertProblem(422, 'update.postpone_too_long');
+        $this->api('POST', '/system/updates/postpone', $operator, ['until' => '2020-01-01T00:00:00Z']);
+        $this->assertProblem(422, 'validation.failed');
+        $this->api('POST', '/system/updates/postpone', $owner, ['until' => $until]);
+        self::assertSame(403, $this->statusCode());
+        self::assertSame('security_only', $this->api('GET', '/system/updates', $operator)['autoApply']);
+    }
+
     public function testDisabledAutoApplyDoesNothing(): void
     {
         [$operator, $owner] = $this->setUpWorld(autoApply: false);

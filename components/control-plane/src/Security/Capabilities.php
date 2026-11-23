@@ -31,6 +31,15 @@ final class Capabilities
         'subscription.delete' => 'oO',
         'subscription.limits' => 'o',
         'subscription.suspend' => 'o',
+        'subscription.security.manage' => 'oOA',
+        'subscription.audit.read' => 'oOA',
+        'project.read' => 'oOADER',
+        'extension.read' => 'oOADER',
+        'project.create' => 'oOA',
+        'project.manage' => 'oOAD',
+        'extension.manage' => 'oOAD',
+        'project.delete' => 'oO',
+        'project.move' => 'o',
         'service.read' => 'oOADER',
         'domain.read' => 'oOADER',
         'backup.read' => 'oOADER',
@@ -56,10 +65,39 @@ final class Capabilities
         'ai.consent' => 'oOA',
         'ai.manage' => 'o',
         'ai.assign' => 'o',
+        'security.read' => 'oOAD',
+        'security.manage' => 'oOAD',
+        'security.rules.manage' => 'oOA',
+        'security.exceptions.manage' => 'o',
+        'security.quarantine' => 'o',
+        'security.quarantine.release' => 'o',
+        'security.evidence.read' => 'o',
+        'support.access.manage' => 'oOA',
+        'audit.manage' => 'o',
+        'settings.read' => 'o',
+        'settings.manage' => 'o',
+        'software.read' => 'oOADE',
+        'software.update' => 'oOAD',
+        'software.policy.manage' => 'oOAD',
+        'billing.read' => 'oOA',
+        'billing.checkout' => 'OA',
+        'billing.manage' => 'o',
+        'support.impersonate' => 'o',
+        'support.impersonate.act' => 'o',
+        'integration.read' => 'o',
+        'integration.manage' => 'o',
+        'serviceaccount.read' => 'o',
+        'serviceaccount.manage' => 'o',
         'system.read' => 'o',
         'system.update' => 'o',
         'node.manage' => 'o',
     ];
+
+    /** A descriptive `x-capability` with several alternatives (`a | b (scope=…)`): checked per scope in code, not by the listener */
+    public static function isScoped(string $capability): bool
+    {
+        return str_contains($capability, '|');
+    }
 
     public static function exists(string $capability): bool
     {

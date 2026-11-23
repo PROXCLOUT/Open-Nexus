@@ -8,6 +8,7 @@ use App\Api\ApiController;
 use App\Api\Op;
 use App\Api\Page;
 use App\Api\ProblemException;
+use App\Diagnosis\Diagnoser;
 use App\Entity\Job;
 use App\Entity\User;
 use App\Security\Secrets;
@@ -46,7 +47,7 @@ final class JobController extends ApiController
         return $this->json(Page::from($request)->query(
             $qb, 'j', ['j.type', 'j.target'],
             ['createdAt' => 'j.createdAt', 'status' => 'j.status', 'type' => 'j.type'], '-createdAt',
-            static fn (Job $j) => $j->toArray(),
+            fn (Job $j) => $j->toArray([], $this->diagnosis($j)),
         ));
     }
 
@@ -68,6 +69,22 @@ final class JobController extends ApiController
             $this->em->flush();
         }
 
-        return $this->json($job->toArray($secrets));
+        return $this->json($job->toArray($secrets, $this->diagnosis($job)));
+    }
+
+    /** Cause, evidence and next step of a failed job (N13); the call of the next step names the resources of the job. @return array<string, mixed>|null */
+    private function diagnosis(Job $job): ?array
+    {
+        if ($job->getStatus() !== 'failed' || $job->getErrorCode() === null) {
+            return null;
+        }
+        $payload = $job->getPayload();
+        $context = array_filter(array_intersect_key($payload, array_flip(['serviceId', 'environmentId', 'domainId'])), 'is_string');
+        $deployment = null;
+        if (isset($payload['deploymentId']) && ($deployment = $this->em->find(\App\Entity\Deployment::class, $payload['deploymentId'])) !== null) {
+            $context += ['serviceId' => $deployment->getService()->getId(), 'environmentId' => $deployment->getService()->getEnvironment()->getId(), 'deploymentId' => (string) $deployment->getService()->getCurrentDeploymentId()];
+        }
+
+        return $deployment?->getDiagnosis() ?? Diagnoser::diagnose($job->getErrorCode(), $job->getErrorParams(), [], $context);
     }
 }

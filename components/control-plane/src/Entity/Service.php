@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use App\Security\Scoped;
+use App\Security\InProject;
 use Doctrine\ORM\Mapping as ORM;
 
-/** A website, app, database or catalog service inside a subscription's cell. `name` is the `service` argument of nexusd. */
+/** A website, app, database or catalog service of an environment (= one cell). nexusd addresses it by `workload` (`s-<ulid>`), never by `name` (N14). */
 #[ORM\Entity]
 #[ORM\Table(name: 'services')]
-#[ORM\UniqueConstraint(columns: ['subscription_id', 'name'])]
-class Service implements Scoped
+#[ORM\UniqueConstraint(columns: ['environment_id', 'name'])]
+class Service implements InProject
 {
     public const KINDS = ['website', 'app', 'database', 'catalog'];
     /** Port Caddy reaches a website runtime at (the runtime image decides, see nexusd-ops.md) */
@@ -32,7 +32,7 @@ class Service implements Scoped
     #[ORM\Column]
     private bool $envDirty = false;
 
-    /** Was running when the subscription was suspended: started again on resume */
+    /** Was running when its environment was suspended: started again on resume */
     #[ORM\Column]
     private bool $runningBeforeSuspend = false;
 
@@ -47,6 +47,14 @@ class Service implements Scoped
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $secret = null;
 
+    /** Error state of the last failed deployment or start (contracts/error-states.md), null while healthy */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $diagnosis = null;
+
+    /** Name inside the cell: `s-<ulid>`. A clone keeps it (its cell is a copy), the id differs. */
+    #[ORM\Column(length: 28)]
+    private string $workload;
+
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
@@ -57,7 +65,7 @@ class Service implements Scoped
     public function __construct(
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-        private Subscription $subscription,
+        private Environment $environment,
         #[ORM\Column(length: 41)]
         private string $name,
         #[ORM\Column(length: 20)]
@@ -66,7 +74,31 @@ class Service implements Scoped
         private array $spec,
     ) {
         $this->id = Wire::id();
+        $this->workload = 's-'.strtolower($this->id);
         $this->createdAt = new \DateTimeImmutable();
+    }
+
+    /** Name in the cell, kept when the environment is cloned (the clone's cell holds the same names) */
+    public function getWorkload(): string
+    {
+        return $this->workload;
+    }
+
+    public function adoptWorkload(string $workload): void
+    {
+        $this->workload = $workload;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getDiagnosis(): ?array
+    {
+        return $this->diagnosis;
+    }
+
+    /** @param array<string, mixed>|null $diagnosis */
+    public function setDiagnosis(?array $diagnosis): void
+    {
+        $this->diagnosis = $diagnosis;
     }
 
     public function getId(): string
@@ -76,17 +108,37 @@ class Service implements Scoped
 
     public function customerId(): string
     {
-        return $this->subscription->customerId();
+        return $this->environment->customerId();
     }
 
     public function subscriptionId(): ?string
     {
-        return $this->subscription->getId();
+        return $this->environment->subscriptionId();
+    }
+
+    public function projectId(): string
+    {
+        return $this->environment->projectId();
+    }
+
+    public function getEnvironment(): Environment
+    {
+        return $this->environment;
+    }
+
+    public function getProject(): Project
+    {
+        return $this->environment->getProject();
     }
 
     public function getSubscription(): Subscription
     {
-        return $this->subscription;
+        return $this->environment->getSubscription();
+    }
+
+    public function rename(string $name): void
+    {
+        $this->name = $name;
     }
 
     public function getName(): string
@@ -216,10 +268,13 @@ class Service implements Scoped
 
         return [
             'id' => $this->id,
-            'subscriptionId' => $this->subscription->getId(),
+            'subscriptionId' => $this->environment->subscriptionId(),
+            'projectId' => $this->environment->projectId(),
+            'environmentId' => $this->environment->getId(),
             'name' => $this->name,
             'kind' => $this->kind,
             'status' => $this->status,
+            'diagnosis' => $this->status === 'error' ? $this->diagnosis : null,
             'url' => $url,
             'health' => $this->healthArray(),
             'currentDeploymentId' => $this->currentDeploymentId,

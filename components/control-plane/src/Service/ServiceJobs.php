@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Backup\BackupTaker;
+use App\Diagnosis\Diagnoser;
 use App\Domain\DomainRouter;
 use App\Entity\Deployment;
 use App\Entity\Domain;
@@ -39,7 +40,7 @@ final readonly class ServiceJobs implements JobAction
     public function run(Job $job): ?array
     {
         $service = $this->em->find(Service::class, $job->getPayload()['serviceId']) ?? throw new JobFailure('service.not_found');
-        $service->getSubscription()->getStatus() === 'provisioning' && throw JobFailure::notReady();
+        $service->getEnvironment()->getStatus() === 'provisioning' && throw JobFailure::notReady();
 
         return match ($job->getType()) {
             'service.create' => $this->create($service, $job),
@@ -62,6 +63,7 @@ final readonly class ServiceJobs implements JobAction
             $this->deploy->fail($deployment, $job->getErrorCode());
         } else {
             $service->setStatus('error');
+            $service->setDiagnosis(Diagnoser::diagnose($job->getErrorCode() ?? 'internal.error', [], [], ['serviceId' => $service->getId(), 'environmentId' => $service->getEnvironment()->getId()]));
             $this->em->flush();
         }
     }
@@ -89,8 +91,8 @@ final readonly class ServiceJobs implements JobAction
             return null; // retry after success: the password was handed out already
         }
         $spec = $service->getSpec();
-        $created = $this->cells->call($service->getSubscription(), 'database.create', [
-            'service' => $service->getName(), 'engine' => $spec['engine'], 'version' => $spec['version'], 'database' => $spec['databaseName'],
+        $created = $this->cells->call($service, 'database.create', [
+            'label' => substr(preg_replace('/[^A-Za-z0-9 ._-]/', '', $service->getName()) ?? '', 0, 64), 'engine' => $spec['engine'], 'version' => $spec['version'], 'database' => $spec['databaseName'],
         ], $job->step('database.create'));
 
         $connection = ['host' => $created['host'], 'port' => $created['port'], 'database' => $created['database'], 'username' => $created['username']];
@@ -110,13 +112,13 @@ final readonly class ServiceJobs implements JobAction
     private function rotatePassword(Service $service, Job $job): ?array
     {
         $service->isDatabase() || throw new JobFailure('service.kind_invalid');
-        $rotated = $this->cells->call($service->getSubscription(), 'database.rotate_password', ['service' => $service->getName()], $job->step('rotate'));
+        $rotated = $this->cells->call($service, 'database.rotate_password', [], $job->step('rotate'));
         $service->setSpec(['passwordRotatedAt' => $rotated['rotatedAt']] + $service->getSpec());
         $this->storePassword($service, $rotated['password']);
         $this->em->flush();
 
-        foreach ($this->em->getRepository(Service::class)->findBy(['subscription' => $service->getSubscription()]) as $connected) {
-            $connected->isDatabase() || $connected->getStatus() !== 'online' || $this->deploy->redeployInPlace($connected, $job);
+        foreach ($this->em->getRepository(Service::class)->findBy(['environment' => $service->getEnvironment()]) as $connected) {
+            $connected->isDatabase() || $connected->getStatus() !== 'online' || $this->deploy->restartWithEnv($connected, $job);
         }
         $job->setSecrets($this->secrets->encrypt(json_encode(['password' => $rotated['password']], JSON_THROW_ON_ERROR)));
 
@@ -132,18 +134,18 @@ final readonly class ServiceJobs implements JobAction
     /** @return array<string, mixed>|null */
     private function setState(Service $service, string $op, string $status, Job $job): ?array
     {
-        $this->cells->call($service->getSubscription(), $op, ['service' => $service->getName()], $job->step($op));
+        $this->cells->call($service, $op, [], $job->step($op));
         $service->setStatus($status);
         $this->em->flush();
 
         return null;
     }
 
-    /** @return array<string, mixed>|null */
+    /** Changed environment variables reach the service with the restart (`workload.restart` + `env`), no build. @return array<string, mixed>|null */
     private function restart(Service $service, Job $job): ?array
     {
         if ($service->isEnvDirty() && !$service->isDatabase()) {
-            $this->deploy->redeployInPlace($service, $job);
+            $this->deploy->restartWithEnv($service, $job);
 
             return null;
         }
@@ -154,15 +156,15 @@ final readonly class ServiceJobs implements JobAction
     /** @return array<string, mixed>|null */
     private function delete(Service $service, Job $job): ?array
     {
-        $subscription = $service->getSubscription();
-        $this->backups->take($subscription, 'pre-delete: '.$service->getName(), 'manual', $job, 'backup');
+        $environment = $service->getEnvironment();
+        $this->backups->take($environment, 'pre-delete: '.$service->getName(), 'manual', $job, 'backup', $service);
         foreach ($this->em->getRepository(Domain::class)->findBy(['service' => $service]) as $domain) {
             $domain->routeTo(null); // domains stay, without a route
             $this->router->sync($domain, $job);
         }
         $service->isDatabase()
-            ? $this->cells->idempotent($subscription, 'database.delete', ['service' => $service->getName()], $job->step('delete'))
-            : $this->cells->idempotent($subscription, 'workload.delete', ['service' => $service->getName(), 'purgeData' => true], $job->step('delete'));
+            ? $this->cells->idempotent($service, 'database.delete', [], $job->step('delete'))
+            : $this->cells->idempotent($service, 'workload.delete', ['purgeData' => true], $job->step('delete'));
 
         $this->em->createQuery('DELETE '.Deployment::class.' d WHERE d.service = :s')->setParameter('s', $service)->execute();
         $this->em->createQuery('DELETE '.EnvVar::class.' e WHERE e.service = :s')->setParameter('s', $service)->execute();

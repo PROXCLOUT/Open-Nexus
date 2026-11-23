@@ -14,9 +14,17 @@ final class FakeFleet implements NexusdClients
     /** @var array<string, FakeNexusd> by endpoint */
     private array $nodes = [];
 
+    /** Integration tests send everything to real nexusd instances instead */
+    private ?NexusdClients $real = null;
+
+    public function delegateTo(NexusdClients $real): void
+    {
+        $this->real = $real;
+    }
+
     public function for(Node $node): NexusdClientInterface
     {
-        return $this->at($node->getEndpoint());
+        return $this->real?->for($node) ?? $this->at($node->getEndpoint());
     }
 
     public function at(string $endpoint): FakeNexusd

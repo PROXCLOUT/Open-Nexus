@@ -7,6 +7,7 @@ namespace App\Domain;
 use App\Api\ProblemException;
 use App\Entity\Domain;
 use App\Entity\Service;
+use App\Project\Projects;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -32,9 +33,20 @@ final readonly class Hostnames
         return $hostname;
     }
 
-    /** `<service>.<subscription>.<base domain>`: the platform address of a service (verified without proof) */
+    /**
+     * The platform address of a service (verified without proof): `<service>.<project>.<base domain>`, for staging and preview
+     * `<service>.<environment>.<project>.<base domain>`; a taken name gets the start of the service id.
+     */
     public function platformAddress(Service $service): string
     {
-        return $service->getName().'.'.$service->getSubscription()->getSlug().'.'.$this->baseDomain;
+        $environment = $service->getEnvironment();
+        $labels = [$service->getName(), ...($environment->isProduction() ? [] : [Projects::slugify($environment->getName(), 20)]), $environment->getProject()->getSlug()];
+        $hostname = implode('.', $labels).'.'.$this->baseDomain;
+        if ($this->em->getRepository(Domain::class)->findOneBy(['hostname' => $hostname]) !== null) {
+            $labels[0] = substr($service->getName(), 0, 50).'-'.strtolower(substr($service->getId(), -6));
+            $hostname = implode('.', $labels).'.'.$this->baseDomain;
+        }
+
+        return $hostname;
     }
 }

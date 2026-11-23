@@ -7,7 +7,7 @@ namespace App\Tests\Api;
 use App\Domain\DomainVerifier;
 use App\Entity\Domain;
 use App\Entity\Service;
-use App\Entity\Subscription;
+use App\Entity\Environment;
 use App\Entity\User;
 use App\Tests\ApiTestCase;
 use App\Tests\Support\FakeDnsResolver;
@@ -15,25 +15,25 @@ use App\Tests\Support\FakeDnsResolver;
 final class DomainTest extends ApiTestCase
 {
     private User $owner;
-    private Subscription $subscription;
+    private Environment $environment;
     private Service $service;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->owner = $this->user('owner@example.test');
-        $this->subscription = $this->subscription($this->customer('Demo', $this->owner), 'demo');
-        $this->service = new Service($this->subscription, 'web', 'website', ['runtime' => 'php', 'source' => null, 'documentRoot' => '.']);
+        $this->environment = $this->environment($this->customer('Demo', $this->owner), 'demo');
+        $this->service = new Service($this->environment, 'web', 'website', ['runtime' => 'php', 'source' => null, 'documentRoot' => '.']);
         $this->service->setCurrentDeploymentId('d1'); // deployed
         $this->service->setStatus('online');
         $this->em->persist($this->service);
         $this->em->flush();
-        $this->nexusd->services['demo']['web'] = ['kind' => 'website', 'state' => 'running', 'health' => 'healthy', 'revision' => 'r', 'restarts' => 0];
+        $this->nexusd->services[$this->environment->cellId()][$this->service->getWorkload()] = ['kind' => 'website', 'state' => 'running', 'health' => 'healthy', 'revision' => 'r', 'restarts' => 0];
     }
 
     private function create(string $hostname, ?string $serviceId = null): array
     {
-        return $this->api('POST', "/subscriptions/{$this->subscription->getId()}/domains", $this->owner, ['hostname' => $hostname, 'serviceId' => $serviceId ?? $this->service->getId()]);
+        return $this->api('POST', "/environments/{$this->environment->getId()}/domains", $this->owner, ['hostname' => $hostname, 'serviceId' => $serviceId ?? $this->service->getId()]);
     }
 
     public function testOwnershipProofComesBeforeRouting(): void
@@ -59,7 +59,7 @@ final class DomainTest extends ApiTestCase
         $this->api('POST', "/domains/{$domain['id']}/verify", $this->owner);
         $verified = $this->api('GET', "/domains/{$domain['id']}", $this->owner);
         self::assertSame(['verified', null, null], [$verified['verification']['status'], $verified['verification']['txtName'], $verified['verification']['txtValue']]);
-        self::assertSame('web', $this->nexusd->routes['shop.example.com']['service']);
+        self::assertSame($this->service->getWorkload(), $this->nexusd->routes['shop.example.com']['service']);
         self::assertSame('active', $verified['certificate']);
         self::assertContains('domain.verified', array_column($this->items('/notifications', $this->owner), 'key'));
 
@@ -82,7 +82,7 @@ final class DomainTest extends ApiTestCase
         $this->api('PATCH', "/domains/{$domain['id']}", $this->owner, ['serviceId' => 'unknown']);
         $this->assertProblem(422, 'domain.service_invalid');
 
-        $other = $this->subscription($this->customer('Other'), 'other');
+        $other = $this->environment($this->customer('Other'), 'other');
         $foreign = new Service($other, 'x', 'website', []);
         $this->em->persist($foreign);
         $this->em->flush();
@@ -112,9 +112,9 @@ final class DomainTest extends ApiTestCase
     public function testDomainLimitCountsCustomerDomainsOnly(): void
     {
         $plan = $this->plan('Tiny', limits: ['maxDomains' => 1]);
-        $subscription = $this->subscription($this->customer('Tiny', $this->owner), 'tiny', $plan);
-        $path = "/subscriptions/{$subscription->getId()}/domains";
-        $this->em->persist(new Domain($subscription, 'platform.tiny.nexus.localhost', null, true));
+        $environment = $this->environment($this->customer('Tiny', $this->owner), 'tiny', $plan);
+        $path = "/environments/{$environment->getId()}/domains";
+        $this->em->persist(new Domain($environment, 'platform.tiny.nexus.localhost', null, true));
         $this->em->flush();
 
         $this->api('POST', $path, $this->owner, ['hostname' => 'one.example.com']);
@@ -137,5 +137,21 @@ final class DomainTest extends ApiTestCase
         $this->api('POST', "/domains/{$domain['id']}/verify", $this->owner);
         self::assertSame('pending', $this->api('GET', "/domains/{$domain['id']}", $this->owner)['verification']['status']); // new window
         self::assertCount(1, $this->items('/domains?verification=pending', $this->owner));
+    }
+
+    public function testGlobalListFiltersAndNeverShowsOthers(): void
+    {
+        $this->create('mine.example.com');
+        $stranger = $this->user('stranger@example.test');
+        $theirs = $this->environment($this->customer('Stranger', $stranger), 'stranger');
+        $this->api('POST', '/environments/'.$theirs->getId().'/domains', $stranger, ['hostname' => 'theirs.example.com']);
+
+        self::assertSame(['mine.example.com'], array_column($this->items('/domains?environmentId='.$this->environment->getId(), $this->owner), 'hostname'));
+        self::assertNotContains('theirs.example.com', array_column($this->items('/domains', $this->owner), 'hostname'));
+        self::assertSame(['theirs.example.com'], array_column($this->items('/domains', $stranger), 'hostname'));
+        self::assertSame(['mine.example.com'], array_column($this->items('/domains?serviceId='.$this->service->getId(), $this->owner), 'hostname'));
+        $mine = $this->items('/domains', $this->owner)[0];
+        self::assertSame([$this->environment->getId(), $this->environment->getProject()->getId()], [$mine['environmentId'], $mine['projectId']]);
+        self::assertCount(2, $this->items('/domains', $this->user('op@example.test', true)));
     }
 }

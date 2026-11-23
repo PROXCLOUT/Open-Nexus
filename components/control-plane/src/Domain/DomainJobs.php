@@ -24,8 +24,7 @@ final readonly class DomainJobs implements JobAction
     public function run(Job $job): ?array
     {
         $domain = $this->em->find(Domain::class, $job->getPayload()['domainId']) ?? throw new JobFailure('domain.not_found');
-        $subscription = $domain->getSubscription();
-        $subscription->getStatus() === 'provisioning' && throw JobFailure::notReady();
+        $domain->getEnvironment()->getStatus() === 'provisioning' && throw JobFailure::notReady();
 
         match ($job->getType()) {
             'domain.verify' => $this->verifier->check($domain, $job->getActor()),

@@ -10,7 +10,10 @@ use App\Api\Op;
 use App\Api\Page;
 use App\Api\Plan;
 use App\Api\ProblemException;
+use App\Backup\RestoreImpact;
+use App\Entity\Backup;
 use App\Entity\Deployment;
+use App\Project\Environments;
 use App\Entity\Service;
 use App\Entity\User;
 use App\Entity\Wire;
@@ -24,7 +27,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /** Deployments of websites, apps and catalog services; databases have none. */
 final class DeploymentController extends ApiController
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly Access $access, private readonly JobQueue $jobs)
+    public function __construct(private readonly EntityManagerInterface $em, private readonly Access $access, private readonly JobQueue $jobs, private readonly RestoreImpact $impact)
     {
     }
 
@@ -44,7 +47,7 @@ final class DeploymentController extends ApiController
     public function create(string $serviceId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $service = $this->deployable($serviceId);
-        $service->getSubscription()->isActive() || throw ProblemException::conflict($service->getSubscription()->isSuspended() ? 'subscription.suspended' : 'subscription.not_ready');
+        Environments::assertUsable($service->getEnvironment());
         $ref = Body::from($request)->optionalString('ref', 1, 255);
         $ref === null || ServiceSpec::ref($ref) || throw ProblemException::invalid('ref', 'valid branch, tag or commit');
         $this->active($service) && throw ProblemException::conflict('deployment.in_progress');
@@ -53,7 +56,7 @@ final class DeploymentController extends ApiController
         $this->em->persist($deployment);
         $this->em->flush();
 
-        return $this->accepted($this->jobs->enqueue('service.deploy', $user, $service->getSubscription()->getSlug().'/'.$service->getName(), ['deploymentId' => $deployment->getId()], $service, ['type' => 'service', 'id' => $service->getId()]));
+        return $this->accepted($this->jobs->enqueue('service.deploy', $user, $service->getEnvironment()->cellId().'/'.$service->getWorkload(), ['deploymentId' => $deployment->getId()], $service, ['type' => 'service', 'id' => $service->getId()]));
     }
 
     #[Op('GET', '/services/{serviceId}/deployments/{deploymentId}', 'getDeployment', 'service.read')]
@@ -68,18 +71,23 @@ final class DeploymentController extends ApiController
         $service = $this->deployable($serviceId);
         $target = $this->find($service, Body::from($request)->string('deploymentId', 1, 26));
         $service->getCurrentDeploymentId() === $target->getId() && throw ProblemException::conflict('deployment.is_current');
-        $service->getSubscription()->isActive() || throw ProblemException::conflict($service->getSubscription()->isSuspended() ? 'subscription.suspended' : 'subscription.not_ready');
+        Environments::assertUsable($service->getEnvironment());
         $this->active($service) && throw ProblemException::conflict('deployment.in_progress');
         $later = array_filter(
             $this->em->getRepository(Deployment::class)->findBy(['service' => $service]),
             static fn (Deployment $d) => strcmp($d->getId(), $target->getId()) > 0 && $d->getBackupId() !== null,
         );
         $later === [] && throw ProblemException::conflict('deployment.no_snapshot');
+        usort($later, static fn (Deployment $a, Deployment $b) => strcmp($a->getId(), $b->getId()));
+        $backup = $this->em->find(Backup::class, (string) $later[0]->getBackupId());
+        $impact = $backup === null ? null : $this->impact->of($backup);
+        $steps = ['plan.backup_before', ...RestoreImpact::steps($impact), ['plan.rollback_service', ['at' => Wire::iso($target->getCreatedAt()), 'revision' => $target->getRevision() ?? '-']]];
+        ($service->getSpec()['exclusiveVolume'] ?? false) === true && $steps[] = 'plan.downtime_announced';
 
         return $this->planOrJob(
             $request,
-            new Plan('service.rollback', ['plan.backup_before', ['plan.rollback_service', ['at' => Wire::iso($target->getCreatedAt()), 'revision' => $target->getRevision() ?? '-']]], true),
-            fn () => $this->jobs->enqueue('service.rollback', $user, $service->getSubscription()->getSlug().'/'.$service->getName(), ['deploymentId' => $target->getId()], $service, ['type' => 'service', 'id' => $service->getId()]),
+            new Plan('service.rollback', $steps, true, $impact),
+            fn () => $this->jobs->enqueue('service.rollback', $user, $service->getEnvironment()->cellId().'/'.$service->getWorkload(), ['deploymentId' => $target->getId()], $service, ['type' => 'service', 'id' => $service->getId()]),
         );
     }
 

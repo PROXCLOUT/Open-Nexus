@@ -46,17 +46,17 @@ final class SearchController extends ApiController
             }
         }
         if (in_array('subscription', $types, true)) {
-            foreach ($this->visible(Subscription::class, 's', 's', 'LOWER(s.name) LIKE :q OR LOWER(s.slug) LIKE :q', $like, $user) as $s) {
+            foreach ($this->visible(Subscription::class, 's', 's', 'LOWER(s.name) LIKE :q', $like, $user) as $s) {
                 $hits[] = ['type' => 'subscription', 'id' => $s->getId(), 'title' => $s->getName(), 'subtitle' => $s->getCustomer()->getName(), 'link' => '/subscriptions/'.$s->getId()];
             }
         }
         if (in_array('service', $types, true)) {
-            foreach ($this->visible(Service::class, 'x', 'x.subscription', 'LOWER(x.name) LIKE :q', $like, $user) as $x) {
+            foreach ($this->visible(Service::class, 'x', 'x.environment', 'LOWER(x.name) LIKE :q', $like, $user) as $x) {
                 $hits[] = ['type' => 'service', 'id' => $x->getId(), 'title' => $x->getName(), 'subtitle' => $x->getSubscription()->getName(), 'link' => '/services/'.$x->getId()];
             }
         }
         if (in_array('domain', $types, true)) {
-            foreach ($this->visible(Domain::class, 'd', 'd.subscription', 'LOWER(d.hostname) LIKE :q', $like, $user) as $d) {
+            foreach ($this->visible(Domain::class, 'd', 'd.environment', 'LOWER(d.hostname) LIKE :q', $like, $user) as $d) {
                 $hits[] = ['type' => 'domain', 'id' => $d->getId(), 'title' => $d->getHostname(), 'subtitle' => $d->getSubscription()->getName(), 'link' => '/domains/'.$d->getId()];
             }
         }
@@ -89,8 +89,8 @@ final class SearchController extends ApiController
             $qb->where("({$where})");
             Visibility::subscriptions($qb, 's', $user);
         } else {
-            $qb->join($subscriptionField, 'vs')->where("({$where})");
-            Visibility::subscriptions($qb, 'vs', $user);
+            $qb->join($subscriptionField, 've')->where("({$where})");
+            Visibility::environments($qb, 've', $user);
         }
 
         return $qb->setParameter('q', $like)->setMaxResults(self::PER_TYPE)->getQuery()->getResult();

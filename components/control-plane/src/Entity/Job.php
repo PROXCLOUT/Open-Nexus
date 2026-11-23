@@ -10,6 +10,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Table(name: 'jobs')]
 #[ORM\Index(columns: ['subscription_id'])]
 #[ORM\Index(columns: ['customer_id'])]
+#[ORM\Index(columns: ['project_id'])]
 class Job
 {
     /** First try plus the retries configured in messenger.yaml */
@@ -70,6 +71,8 @@ class Job
         private string $target,
         #[ORM\Column(type: 'json', nullable: true)]
         private ?array $resource = null,
+        #[ORM\Column(length: 26, nullable: true)]
+        private ?string $projectId = null,
     ) {
         $this->id = Wire::id();
         $this->createdAt = new \DateTimeImmutable();
@@ -102,6 +105,11 @@ class Job
     }
 
     /** @return array<string, mixed> */
+    public function getProjectId(): ?string
+    {
+        return $this->projectId;
+    }
+
     public function getPayload(): array
     {
         return $this->payload;
@@ -130,6 +138,12 @@ class Job
     public function getErrorCode(): ?string
     {
         return $this->errorCode;
+    }
+
+    /** @return array<string, mixed> */
+    public function getErrorParams(): array
+    {
+        return $this->errorParams;
     }
 
     public function getStatus(): string
@@ -190,8 +204,11 @@ class Job
         $this->finishedAt = new \DateTimeImmutable();
     }
 
-    /** @param array<string, string> $secrets plaintext secrets to show (first read by the initiator only) */
-    public function toArray(array $secrets = []): array
+    /**
+     * @param array<string, string>     $secrets   plaintext secrets to show (first read by the initiator only)
+     * @param array<string, mixed>|null $diagnosis ErrorDiagnosis of a failed job
+     */
+    public function toArray(array $secrets = [], ?array $diagnosis = null): array
     {
         $result = $this->result;
         if ($result !== null || $secrets !== []) {
@@ -205,8 +222,11 @@ class Job
             'resource' => $this->resource,
             'customerId' => $this->customerId,
             'subscriptionId' => $this->subscriptionId,
+            'projectId' => $this->projectId,
+            'parentJobId' => null, // bulk operations and software batches come later
             'attempts' => $this->attempts,
             'error' => $this->errorCode === null ? null : ['code' => $this->errorCode, 'params' => Wire::object($this->errorParams)],
+            'diagnosis' => $diagnosis,
             'result' => $result === null ? null : Wire::object($result),
             'createdAt' => Wire::iso($this->createdAt),
             'finishedAt' => Wire::iso($this->finishedAt),

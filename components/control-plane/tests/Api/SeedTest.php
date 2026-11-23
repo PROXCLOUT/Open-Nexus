@@ -23,9 +23,13 @@ final class SeedTest extends ApiTestCase
 
         $kunde = $this->login('kunde@example.test', 'kunde');
         $subscriptions = $this->get('/subscriptions', $kunde)['items'];
-        self::assertSame(['Bäckerei Müller', 'active', 'Starter'], [$subscriptions[0]['name'], $subscriptions[0]['status'], $subscriptions[0]['planName']]);
-        $services = $this->get("/subscriptions/{$subscriptions[0]['id']}/services", $kunde)['items'];
-        self::assertSame(['webseite', 'online'], [$services[0]['name'], $services[0]['status']]);
+        self::assertSame(['Bäckerei Müller', 'active', 'Starter', 1], [$subscriptions[0]['name'], $subscriptions[0]['status'], $subscriptions[0]['planName'], $subscriptions[0]['projectCount']]);
+        $projects = $this->get('/projects', $kunde)['items'];
+        self::assertSame(['Website', 'active'], [$projects[0]['name'], $projects[0]['status']]);
+        $environments = $this->get("/projects/{$projects[0]['id']}/environments", $kunde)['items'];
+        self::assertSame([['production', 'active']], array_map(static fn (array $e) => [$e['kind'], $e['status']], $environments));
+        $services = $this->get('/services', $kunde)['items'];
+        self::assertSame(['webseite', 'online', $environments[0]['id']], [$services[0]['name'], $services[0]['status'], $services[0]['environmentId']]);
         $domains = $this->get('/domains', $kunde)['items'];
         self::assertCount(2, $domains); // platform address and the customer's own, still unverified
         self::assertContains('pending', array_column(array_column($domains, 'verification'), 'status'));
@@ -33,7 +37,14 @@ final class SeedTest extends ApiTestCase
         $dev = $this->login('dev@example.test', 'dev');
         $agency = $this->get('/subscriptions', $dev)['items'][0];
         self::assertSame(['Agentur Shop', 'Developer'], [$agency['name'], $agency['planName']]);
-        self::assertSame(['shop' => 'online', 'shop-db' => 'online'], array_column($this->get("/subscriptions/{$agency['id']}/services", $dev)['items'], 'status', 'name'));
+        $shop = $this->get("/subscriptions/{$agency['id']}/projects", $dev)['items'][0];
+        $environments = $this->get("/projects/{$shop['id']}/environments?sort=kind", $dev)['items'];
+        self::assertSame([['production', 'active'], ['staging', 'active']], array_map(static fn (array $e) => [$e['kind'], $e['status']], $environments));
+        $production = $environments[0]['id'];
+        $staging = $environments[1]['id'];
+        self::assertSame(['shop' => 'online', 'shop-db' => 'online'], array_column($this->get("/services?environmentId={$production}", $dev)['items'], 'status', 'name'));
+        $clone = array_column($this->get("/services?environmentId={$staging}", $dev)['items'], 'status', 'name');
+        self::assertSame(['shop', 'shop-db'], array_keys($clone));
         self::assertSame('operator', $this->get('/me', $this->login('admin@example.test', 'admin'))['memberships'][0]['role']);
     }
 

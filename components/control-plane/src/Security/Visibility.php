@@ -23,6 +23,26 @@ final class Visibility
             ->setParameter('vis_s', array_keys($grants->subscriptions) ?: ['']);
     }
 
+    /**
+     * Joins project (`vis_p`) and subscription (`vis_s`) of an environment alias and restricts to what the user may see.
+     *
+     * @param string $environment DQL alias of the Environment
+     */
+    public static function environments(QueryBuilder $qb, string $environment, User $user): QueryBuilder
+    {
+        return self::projects($qb->join("{$environment}.project", 'vis_p'), 'vis_p', $user);
+    }
+
+    /**
+     * Joins the subscription (`vis_s`) of a project alias that is already in the query and restricts to what the user may see.
+     *
+     * @param string $project DQL alias of the Project
+     */
+    public static function projects(QueryBuilder $qb, string $project, User $user): QueryBuilder
+    {
+        return self::subscriptions($qb->join("{$project}.subscription", 'vis_s'), 'vis_s', $user);
+    }
+
     /** @param string $customer DQL alias of the Customer */
     public static function customers(QueryBuilder $qb, string $customer, User $user): QueryBuilder
     {

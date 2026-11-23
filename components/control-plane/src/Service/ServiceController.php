@@ -14,7 +14,10 @@ use App\Entity\Domain;
 use App\Entity\EnvVar;
 use App\Entity\Job;
 use App\Entity\Service;
-use App\Entity\Subscription;
+use App\Entity\Environment;
+use App\Api\Filters;
+use App\Project\Environments;
+use App\Security\Visibility;
 use App\Entity\User;
 use App\Job\JobQueue;
 use App\Nexusd\Cells;
@@ -37,29 +40,24 @@ final class ServiceController extends ApiController
     ) {
     }
 
-    #[Op('GET', '/subscriptions/{subscriptionId}/services', 'listServices', 'service.read')]
-    public function list(string $subscriptionId, Request $request): JsonResponse
+    #[Op('GET', '/services', 'listServices', 'service.read')]
+    public function list(Request $request, #[CurrentUser] User $user): JsonResponse
     {
-        $subscription = $this->access->load(Subscription::class, $subscriptionId);
-        $qb = $this->em->createQueryBuilder()->select('s')->from(Service::class, 's')->where('s.subscription = :sub')->setParameter('sub', $subscription);
-        foreach (['kind', 'status'] as $filter) {
-            if (is_string($value = $request->query->get($filter))) {
-                $qb->andWhere("s.{$filter} = :{$filter}")->setParameter($filter, $value);
-            }
-        }
+        $qb = Visibility::environments($this->em->createQueryBuilder()->select('s')->from(Service::class, 's')->join('s.environment', 'e'), 'e', $user);
+        Filters::apply($qb, $request, Filters::scope('e') + ['kind' => 's.kind', 'status' => 's.status']);
 
         return $this->json(Page::from($request)->query($qb, 's', ['s.name'], ['name' => 's.name', 'kind' => 's.kind', 'status' => 's.status', 'createdAt' => 's.createdAt'], 'name', $this->view(...)));
     }
 
-    #[Op('POST', '/subscriptions/{subscriptionId}/services', 'createService', 'service.manage')]
-    public function create(string $subscriptionId, Request $request, #[CurrentUser] User $user): JsonResponse
+    #[Op('POST', '/environments/{environmentId}/services', 'createService', 'service.manage')]
+    public function create(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
-        $subscription = $this->access->load(Subscription::class, $subscriptionId);
-        $this->assertActive($subscription);
+        $environment = $this->access->load(Environment::class, $environmentId);
+        Environments::assertUsable($environment);
         $body = Body::from($request);
         $name = $body->string('name', 2, 41);
 
-        return $this->accepted($this->creator->create($subscription, $name, ServiceSpec::parse($body, $name), $user));
+        return $this->accepted($this->creator->create($environment, $name, ServiceSpec::parse($body, $name), $user));
     }
 
     #[Op('GET', '/services/{serviceId}', 'getService', 'service.read')]
@@ -89,7 +87,7 @@ final class ServiceController extends ApiController
     {
         $service = $this->access->load(Service::class, $serviceId);
         $service->getStatus() === 'deleting' && throw ProblemException::conflict('service.not_running');
-        $this->assertActive($service->getSubscription());
+        Environments::assertUsable($service->getEnvironment());
 
         return $this->planOrJob(
             $request,
@@ -126,7 +124,7 @@ final class ServiceController extends ApiController
     public function health(string $serviceId): JsonResponse
     {
         $service = $this->access->load(Service::class, $serviceId);
-        if ($service->getSubscription()->isActive() && !in_array($service->getStatus(), ['provisioning', 'deleting'], true)) {
+        if ($service->getEnvironment()->isActive() && !in_array($service->getStatus(), ['provisioning', 'deleting'], true)) {
             $service->recordHealth($this->probe($service));
             $this->em->flush();
         }
@@ -138,13 +136,21 @@ final class ServiceController extends ApiController
     public function logs(string $serviceId, Request $request): JsonResponse
     {
         $service = $this->access->load(Service::class, $serviceId);
-        if (in_array($service->getStatus(), ['provisioning', 'deleting'], true) || $service->getSubscription()->getStatus() === 'provisioning') {
+        if (in_array($service->getStatus(), ['provisioning', 'deleting'], true) || $service->getEnvironment()->getStatus() === 'provisioning') {
             throw ProblemException::conflict('service.not_running');
         }
         $lines = (int) $request->query->get('lines', 200);
         ($lines >= 1 && $lines <= 1000) || throw ProblemException::invalid('lines', 'integer 1-1000');
+        $args = ['lines' => $lines];
+        if (is_string($since = $request->query->get('since'))) {
+            try {
+                $args['since'] = (new \DateTimeImmutable($since))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+            } catch (\Exception) {
+                throw ProblemException::invalid('since', 'RFC 3339 time');
+            }
+        }
 
-        $result = $this->cells->call($service->getSubscription(), 'workload.logs', ['service' => $service->getName(), 'lines' => $lines]);
+        $result = $this->cells->call($service, 'workload.logs', $args);
 
         return $this->json(['items' => $result['lines'] ?? [], 'truncated' => count($result['lines'] ?? []) >= $lines]);
     }
@@ -168,7 +174,10 @@ final class ServiceController extends ApiController
             $item = is_array($item) ? Body::of($item) : throw ProblemException::invalid("set.{$i}", 'object');
             $key = $item->string('key', 1, 128);
             preg_match(EnvStore::KEY_PATTERN, $key) === 1 || throw ProblemException::invalid("set.{$i}.key", EnvStore::KEY_PATTERN);
-            $set[] = ['key' => $key, 'value' => $item->string('value', 0, 8192), 'secret' => $item->optionalBool('secret') ?? false];
+            $assigned = array_map(static fn ($c) => is_string($c) && preg_match('/^[a-z0-9][a-z0-9._-]{0,62}$/', $c) === 1 ? $c : throw ProblemException::invalid("set.{$i}.assignedTo", 'list of compose services'), $item->optionalList('assignedTo', 0, 50) ?? []);
+            // N7: in a compose app nothing is shared by default, every variable names the compose services that get it
+            ($service->getSpec()['build'] ?? null) === 'compose' && $assigned === [] && throw ProblemException::invalid("set.{$i}.assignedTo", 'required for compose apps');
+            $set[] = ['key' => $key, 'value' => $item->string('value', 0, 8192), 'secret' => $item->optionalBool('secret') ?? false, 'assignedTo' => $assigned];
         }
         $unset = array_map(static fn ($k) => is_string($k) ? $k : throw ProblemException::invalid('unset', 'list of keys'), $body->optionalList('unset', 0, 200) ?? []);
 
@@ -182,8 +191,8 @@ final class ServiceController extends ApiController
     {
         $service = $this->access->load(Service::class, $serviceId);
         $service->isDatabase() || throw ProblemException::conflict('service.kind_invalid');
-        $this->assertActive($service->getSubscription());
-        $connected = count(array_filter($this->em->getRepository(Service::class)->findBy(['subscription' => $service->getSubscription()]), static fn (Service $s) => !$s->isDatabase() && $s->getStatus() === 'online'));
+        Environments::assertUsable($service->getEnvironment());
+        $connected = count(array_filter($this->em->getRepository(Service::class)->findBy(['environment' => $service->getEnvironment()]), static fn (Service $s) => !$s->isDatabase() && $s->getStatus() === 'online'));
 
         return $this->planOrJob(
             $request,
@@ -195,28 +204,23 @@ final class ServiceController extends ApiController
     private function control(string $serviceId, string $type, User $user): JsonResponse
     {
         $service = $this->access->load(Service::class, $serviceId);
-        $this->assertActive($service->getSubscription());
+        Environments::assertUsable($service->getEnvironment());
         in_array($service->getStatus(), ['provisioning', 'deleting'], true) && throw ProblemException::conflict('service.not_running');
+        $type === 'service.start' && $this->env->missing($service) !== [] && throw ProblemException::conflict('service.secret_missing');
 
         return $this->accepted($this->job($type, $user, $service));
     }
 
     private function job(string $type, User $user, Service $service): Job
     {
-        return $this->jobs->enqueue($type, $user, $service->getSubscription()->getSlug().'/'.$service->getName(), ['serviceId' => $service->getId()], $service, ['type' => 'service', 'id' => $service->getId()]);
-    }
-
-    /** @throws ProblemException 409 subscription.not_ready|subscription.suspended */
-    private function assertActive(Subscription $subscription): void
-    {
-        $subscription->isActive() || throw ProblemException::conflict($subscription->isSuspended() ? 'subscription.suspended' : 'subscription.not_ready');
+        return $this->jobs->enqueue($type, $user, $service->getEnvironment()->cellId().'/'.$service->getWorkload(), ['serviceId' => $service->getId()], $service, ['type' => 'service', 'id' => $service->getId()]);
     }
 
     /** @return array<string, mixed>|null null = nexusd did not answer */
     private function probe(Service $service): ?array
     {
         try {
-            $status = $this->cells->call($service->getSubscription(), 'workload.status', ['service' => $service->getName()]);
+            $status = $this->cells->call($service, 'workload.status');
         } catch (NexusdException) {
             return null;
         }

@@ -56,7 +56,7 @@ final class MeController
                 $m->getRole() === Role::Operator => ['scope' => 'platform', 'id' => null, 'name' => null, 'role' => 'operator'],
                 $m->getSubscription() !== null => ['scope' => 'subscription', 'id' => $m->getSubscription()->getId(), 'name' => $m->getSubscription()->getName(), 'role' => $m->getRole()->value],
                 default => ['scope' => 'customer', 'id' => $m->getCustomer()?->getId(), 'name' => $m->getCustomer()?->getName(), 'role' => $m->getRole()->value],
-            };
+            } + ['capabilities' => Capabilities::forRole($m->getRole())];
         }
 
         return [
