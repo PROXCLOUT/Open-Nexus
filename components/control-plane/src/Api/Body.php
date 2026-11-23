@@ -53,6 +53,39 @@ final readonly class Body
         return ($this->data['confirm'] ?? false) === true;
     }
 
+    /**
+     * The second signature of an `x-approval` operation (`ApprovalAssertion`: the passkey assertion of `POST /auth/approval-challenge`),
+     * as the `approval` envelope of nexusd. Only presence and form are checked here: nexusd verifies it itself and does not
+     * trust the control plane (contracts/nexusd-ops.md "Zweite Signatur"). `nonce` and `notAfter` come with the assertion.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ProblemException 403 approval.required|approval.invalid
+     */
+    public function approval(): array
+    {
+        $approval = $this->data['approval'] ?? null;
+        is_array($approval) || throw new ProblemException(403, 'approval.required');
+        $credential = $approval['credential'] ?? null;
+        $response = is_array($credential) ? ($credential['response'] ?? null) : null;
+        if (!is_string($credential['id'] ?? null) || !is_array($response) || !is_string($approval['nonce'] ?? null) || !is_string($approval['notAfter'] ?? null)) {
+            throw new ProblemException(403, 'approval.invalid');
+        }
+        foreach (['clientDataJSON', 'authenticatorData', 'signature'] as $field) {
+            is_string($response[$field] ?? null) || throw new ProblemException(403, 'approval.invalid');
+        }
+
+        return [
+            'type' => 'webauthn',
+            'credentialId' => $credential['id'],
+            'clientDataJSON' => $response['clientDataJSON'],
+            'authenticatorData' => $response['authenticatorData'],
+            'signature' => $response['signature'],
+            'nonce' => $approval['nonce'],
+            'notAfter' => $approval['notAfter'],
+        ];
+    }
+
     public function string(string $key, int $min = 1, int $max = 255): string
     {
         return $this->optionalString($key, $min, $max) ?? throw ProblemException::invalid($key, 'required');

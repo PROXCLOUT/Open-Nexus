@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests;
 
 use App\Entity\Customer;
+use App\Entity\Environment;
+use App\Entity\Project;
 use App\Entity\Isolation;
 use App\Entity\Membership;
 use App\Entity\Node;
@@ -85,7 +87,7 @@ abstract class ApiTestCase extends WebTestCase
 
     protected function plan(string $name = 'Starter', bool $selfService = false, array $limits = []): ServicePlan
     {
-        $plan = new ServicePlan($name, $limits + ['cpu' => 1.0, 'memoryMB' => 1024, 'diskGB' => 10, 'maxServices' => 3, 'maxDomains' => 3, 'maxDatabases' => 1, 'backupRetentionDays' => 14], Isolation::Standard, $selfService);
+        $plan = new ServicePlan($name, $limits + ['cpu' => 1.0, 'memoryMB' => 1024, 'diskGB' => 10, 'maxServices' => 3, 'maxDomains' => 3, 'maxDatabases' => 1, 'backupRetentionDays' => 14, 'maxProjects' => 3, 'maxEnvironmentsPerProject' => 2, 'buildCpu' => 1.0, 'buildMemoryMB' => 1024, 'buildDiskGB' => 5, 'buildTimeoutMinutes' => 10], Isolation::Standard, $selfService);
         $this->em->persist($plan);
         $this->em->flush();
 
@@ -102,16 +104,46 @@ abstract class ApiTestCase extends WebTestCase
         return $customer;
     }
 
-    /** An active subscription whose cell already exists on the node */
-    protected function subscription(Customer $customer, string $slug, ?ServicePlan $plan = null, ?Node $node = null): Subscription
+    /** An active subscription (a subscription has no cell) */
+    protected function subscription(Customer $customer, string $name, ?ServicePlan $plan = null): Subscription
     {
-        $subscription = new Subscription($this->managed($customer), $this->managed($plan ?? $this->plan('Plan '.$slug)), $this->managed($node ?? $this->local), $slug, $slug);
+        $subscription = new Subscription($this->managed($customer), $this->managed($plan ?? $this->plan('Plan '.$name)), $name);
         $subscription->setStatus('active');
         $this->em->persist($subscription);
         $this->em->flush();
-        $this->fleet->for($subscription->getNode())->call('cell.create', ['name' => $slug, 'isolation' => 'standard', 'limits' => []]);
 
         return $subscription;
+    }
+
+    /** An active project on the node whose production environment is active and has its cell */
+    protected function project(Subscription $subscription, string $slug, ?Node $node = null): Project
+    {
+        $project = new Project($this->managed($subscription), $this->managed($node ?? $this->local), $slug, $slug);
+        $project->setStatus('active');
+        $this->em->persist($project);
+        $this->em->persist($production = new Environment($project, 'production', 'production'));
+        $production->setStatus('active');
+        $this->em->flush();
+        $this->createCell($production);
+
+        return $project;
+    }
+
+    /** The production environment of a project */
+    protected function production(Project $project): Environment
+    {
+        return $this->em->getRepository(Environment::class)->findOneBy(['project' => $this->managed($project), 'kind' => 'production']);
+    }
+
+    /** Subscription, project and production environment (cell present) in one go: the usual start of a test */
+    protected function environment(Customer $customer, string $slug, ?ServicePlan $plan = null, ?Node $node = null): Environment
+    {
+        return $this->production($this->project($this->subscription($customer, $slug, $plan), $slug, $node));
+    }
+
+    protected function createCell(Environment $environment): void
+    {
+        $this->fleet->for($environment->getProject()->getNode())->call('cell.create', ['name' => $environment->cellId(), 'isolation' => 'standard', 'limits' => $environment->cellLimits()]);
     }
 
     /** Requests clear the entity manager: re-attach an entity a test still holds. */
@@ -124,6 +156,12 @@ abstract class ApiTestCase extends WebTestCase
     {
         $this->em->persist(new Membership($this->managed($user), $role, null, $this->managed($subscription)));
         $this->em->flush();
+    }
+
+    /** The `approval` of a confirmed `x-approval` operation (the passkey assertion of a person); nexusd verifies it, the fake only wants it present */
+    protected function approval(): array
+    {
+        return ['approval' => ['optionsId' => 'opt-1', 'credential' => ['id' => 'cred-1', 'response' => ['clientDataJSON' => 'Y2Q', 'authenticatorData' => 'YWQ', 'signature' => 'c2ln']], 'nonce' => 'nonce-1', 'notAfter' => '2030-01-01T00:00:00Z']];
     }
 
     /** @return array<string, mixed> decoded JSON */

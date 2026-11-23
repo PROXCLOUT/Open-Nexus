@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use App\Security\Scoped;
+use App\Security\InProject;
 use Doctrine\ORM\Mapping as ORM;
 
-/** A hostname of a subscription, routed to one of its services once its ownership is proven (TXT record). */
+/** A hostname of an environment, routed to one of its services once its ownership is proven (TXT record). */
 #[ORM\Entity]
 #[ORM\Table(name: 'domains')]
-class Domain implements Scoped
+class Domain implements InProject
 {
     public const CHALLENGE_PREFIX = '_opennexus-challenge.';
 
@@ -41,7 +41,7 @@ class Domain implements Scoped
     public function __construct(
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-        private Subscription $subscription,
+        private Environment $environment,
         #[ORM\Column(length: 253, unique: true)]
         private string $hostname,
         #[ORM\ManyToOne]
@@ -65,17 +65,27 @@ class Domain implements Scoped
 
     public function customerId(): string
     {
-        return $this->subscription->customerId();
+        return $this->environment->customerId();
     }
 
     public function subscriptionId(): ?string
     {
-        return $this->subscription->getId();
+        return $this->environment->subscriptionId();
+    }
+
+    public function projectId(): string
+    {
+        return $this->environment->projectId();
+    }
+
+    public function getEnvironment(): Environment
+    {
+        return $this->environment;
     }
 
     public function getSubscription(): Subscription
     {
-        return $this->subscription;
+        return $this->environment->getSubscription();
     }
 
     public function getService(): ?Service
@@ -167,8 +177,10 @@ class Domain implements Scoped
         return [
             'id' => $this->id,
             'hostname' => $this->hostname,
-            'subscriptionId' => $this->subscription->getId(),
-            'customerId' => $this->subscription->customerId(),
+            'subscriptionId' => $this->environment->subscriptionId(),
+            'projectId' => $this->environment->projectId(),
+            'environmentId' => $this->environment->getId(),
+            'customerId' => $this->environment->customerId(),
             'serviceId' => $this->service?->getId(),
             'certificate' => $this->certificate,
             'verification' => [

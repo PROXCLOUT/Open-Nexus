@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Backup\BackupTaker;
-use App\Catalog\Catalog;
+use App\Diagnosis\Diagnoser;
 use App\Domain\DomainRouter;
 use App\Entity\Deployment;
 use App\Entity\Job;
@@ -13,9 +13,15 @@ use App\Entity\Service;
 use App\Event\Events;
 use App\Job\JobFailure;
 use App\Nexusd\Cells;
+use App\Nexusd\NexusdException;
+use App\Store\Store;
 use Doctrine\ORM\EntityManagerInterface;
 
-/** Runs deployments: backup first (rollback point incl. data), `workload.deploy`, then the routes. */
+/**
+ * Runs deployments (N10): backup first (rollback point incl. data), build in a throw-away cell with limits (N8), the new
+ * revision next to the old one, health check and observation time (`verifying`), only then the routes. A failed check leaves
+ * the old revision running and ends the deployment as `failed` with a diagnosis.
+ */
 final readonly class DeployRunner
 {
     public function __construct(
@@ -28,50 +34,91 @@ final readonly class DeployRunner
     ) {
     }
 
-    /** Idempotent: a deployment that already succeeded is left alone. */
+    /** Idempotent: a deployment that already succeeded is left alone. @throws JobFailure when the check failed (the old version runs on) */
     public function deploy(Deployment $deployment, Job $job): void
     {
         $service = $deployment->getService();
-        $subscription = $service->getSubscription();
         if ($deployment->getStatus() === 'succeeded') {
             return;
         }
         $this->assertRunnable($service);
+        $missing = $this->env->missing($service);
+        $missing === [] || throw new JobFailure('service.secret_missing', ['keys' => implode(',', $missing)]);
 
         $deployment->start($job->getId());
         $service->setStatus('deploying');
         $this->em->flush();
 
-        $deployment->attachBackup($this->backups->take($subscription, 'pre-deploy: '.$service->getName(), 'pre-deploy', $job, 'backup'));
-        $result = $this->cells->call($subscription, 'workload.deploy', $this->payload($service, $deployment->getRef()), $job->step('workload.deploy'));
+        $deployment->attachBackup($this->backups->take($service->getEnvironment(), 'pre-deploy: '.$service->getName(), 'pre-deploy', $job, 'backup', $service));
+        $provenance = ['commit' => null, 'imageDigest' => null, 'sbomRef' => null, 'trigger' => $deployment->getTrigger(), 'actor' => $this->actor($job)];
+        $spec = $service->getSpec();
+        if ($service->getKind() === 'app' && ($spec['source']['type'] ?? '') === 'git') {
+            $provenance = $this->build($service, $deployment, $job) + $provenance;
+        }
+        $deployment->recordProvenance($provenance);
+
+        $deployment->verifying();
+        $this->em->flush();
+        $result = $this->cells->call($service, 'workload.deploy', $this->payload($service, $deployment->getRef()), $job->step('workload.deploy'));
+
+        $check = $this->check($service);
+        $verified = ($result['outcome'] ?? 'switched') === 'switched' && ($result['verified'] ?? true) === true;
+        $deployment->recordHealth([
+            'checkPath' => $check['path'], 'observeSeconds' => $check['observeSeconds'], 'observedFor' => (int) ($result['observedFor'] ?? 0),
+            'restarts' => (int) ($result['restarts'] ?? 0), 'status' => $verified ? 'passing' : 'failing',
+        ]);
+        if (!$verified) {
+            $restarts = (int) ($result['restarts'] ?? 0);
+            $code = $restarts > 0 ? 'deployment.restart_loop' : 'deployment.health_check_failed';
+            $this->fail($deployment, $code, $restarts > 0 ? ['restarts' => $restarts, 'seconds' => (int) ($result['observedFor'] ?? $check['observeSeconds'])] : ['path' => $check['path']]);
+
+            throw new JobFailure($code);
+        }
 
         $deployment->finish('succeeded', $result['revision'] ?? null);
         $service->setStatus('online');
+        $service->setDiagnosis(null);
         $service->setCurrentDeploymentId($deployment->getId());
         $this->em->flush();
         $this->router->syncService($service, $job);
-        $this->events->publish('service.deployed', ['service' => $service->getName(), 'subscription' => $subscription->getName(), 'revision' => $deployment->getRevision()], $this->ids($service), 'service.deployed:'.$deployment->getId());
+        $this->events->publish('service.deployed', ['service' => $service->getName(), 'subscription' => $service->getSubscription()->getName(), 'revision' => $deployment->getRevision()], $this->ids($service), 'service.deployed:'.$deployment->getId());
     }
 
-    /** The deployment failed for good: mark it, set the service to `error`, tell the developers. */
-    public function fail(Deployment $deployment, ?string $code): void
+    /**
+     * The deployment failed for good: mark it with its diagnosis. A service with an earlier good revision keeps running it
+     * (automatic rollback, `service.deploy_rolled_back`); without one the service is in `error` (`service.deploy_failed`).
+     *
+     * @param array<string, scalar|null> $params
+     */
+    public function fail(Deployment $deployment, ?string $code, array $params = []): void
     {
+        if (in_array($deployment->getStatus(), ['failed', 'succeeded', 'rolled_back'], true)) {
+            return; // handled already (the job hook runs after the runner)
+        }
         $service = $deployment->getService();
+        $code ??= 'internal.error';
+        $diagnosis = Diagnoser::diagnose($code, $params, $this->evidence($service), ['serviceId' => $service->getId(), 'deploymentId' => (string) $service->getCurrentDeploymentId(), 'environmentId' => $service->getEnvironment()->getId()]);
         $deployment->finish('failed');
-        $service->setStatus('error');
+        $deployment->recordDiagnosis($diagnosis);
+        $rolledBack = $service->getCurrentDeploymentId() !== null;
+        $service->setStatus($rolledBack ? 'online' : 'error');
+        $service->setDiagnosis($rolledBack ? null : $diagnosis);
         $this->em->flush();
-        $this->events->publish('service.deploy_failed', ['service' => $service->getName(), 'subscription' => $service->getSubscription()->getName(), 'code' => $code ?? 'internal.error'], $this->ids($service), 'service.deploy_failed:'.$deployment->getId());
+        $params = ['service' => $service->getName(), 'subscription' => $service->getSubscription()->getName()];
+        $rolledBack
+            ? $this->events->publish('service.deploy_rolled_back', $params + ['state' => $diagnosis['state']], $this->ids($service), 'service.deploy_rolled_back:'.$deployment->getId())
+            : $this->events->publish('service.deploy_failed', $params + ['code' => $code], $this->ids($service), 'service.deploy_failed:'.$deployment->getId());
     }
 
-    /** Applies changed environment (nexusd only receives it with `workload.deploy`): same code again, no new deployment record. */
-    public function redeployInPlace(Service $service, Job $job): void
+    /** Applies a changed environment without a new revision (`workload.restart` with the complete `env`, nexusd-ops.md). */
+    public function restartWithEnv(Service $service, Job $job): void
     {
         $this->assertRunnable($service);
-        $current = $service->getCurrentDeploymentId() === null ? null : $this->em->find(Deployment::class, $service->getCurrentDeploymentId());
-        $result = $this->cells->call($service->getSubscription(), 'workload.deploy', $this->payload($service, $current?->getRef()), $job->step('redeploy:'.$service->getId()));
+        $missing = $this->env->missing($service);
+        $missing === [] || throw new JobFailure('service.secret_missing', ['keys' => implode(',', $missing)]);
+        $this->cells->call($service, 'workload.restart', ['env' => (object) $this->env->forDeploy($service)], $job->step('restart:'.$service->getId()));
         $service->setStatus('online');
         $service->setEnvDirty(false);
-        $current?->finish('succeeded', $result['revision'] ?? null);
         $this->em->flush();
     }
 
@@ -79,14 +126,13 @@ final readonly class DeployRunner
     public function payload(Service $service, ?string $ref): array
     {
         $spec = $service->getSpec();
-        $payload = ['service' => $service->getName(), 'kind' => $service->getKind(), 'runtime' => null, 'source' => null, 'image' => null, 'catalog' => null, 'port' => null];
+        $payload = [
+            'label' => $this->label($service), 'kind' => $service->getKind(), 'runtime' => null, 'source' => null, 'image' => null, 'catalog' => null, 'port' => null,
+        ];
         $git = static fn (array $s): array => ['git' => $s['url'], 'ref' => $ref ?? $s['branch']];
 
         $payload = match ($service->getKind()) {
-            'website' => [
-                'runtime' => $spec['runtime'],
-                'source' => $spec['source'] === null ? null : $git($spec['source']),
-            ] + $payload,
+            'website' => ['runtime' => $spec['runtime'], 'source' => $spec['source'] === null ? null : $git($spec['source'])] + $payload,
             'app' => ($spec['source']['type'] === 'git'
                 ? ['runtime' => $spec['build'], 'source' => $git($spec['source'])]
                 : ['runtime' => 'image', 'image' => ['name' => $spec['source']['image'], 'tag' => $spec['source']['tag']]]) + ['port' => $spec['port']] + $payload,
@@ -97,7 +143,85 @@ final readonly class DeployRunner
             ] + $payload,
         };
 
-        return $payload + ['env' => (object) $this->env->forDeploy($service)];
+        return $payload + ['env' => (object) $this->env->forDeploy($service), 'healthCheck' => $this->nexusdCheck($service), 'exclusiveVolume' => (bool) ($spec['exclusiveVolume'] ?? false), 'policyExceptions' => []];
+    }
+
+    /**
+     * The health check as nexusd takes it: `expectedStatus` is a number there, 0 = any 2xx/3xx (the API's `2xx`).
+     *
+     * @return array{path: string, expectedStatus: int, timeoutSeconds: int, observeSeconds: int}
+     */
+    private function nexusdCheck(Service $service): array
+    {
+        $check = $this->check($service);
+
+        return array_replace($check, ['expectedStatus' => is_numeric($check['expectedStatus']) ? (int) $check['expectedStatus'] : 0]);
+    }
+
+    /** @return array{path: string, expectedStatus: string, timeoutSeconds: int, observeSeconds: int} the health check of the service: its own or the default (main route, 2xx, 60 s) */
+    public function check(Service $service): array
+    {
+        return ServiceSpec::healthCheck($service->getSpec()['healthCheck'] ?? []);
+    }
+
+    /** @return array<string, string> */
+    public function ids(Service $service): array
+    {
+        return ['customerId' => $service->customerId(), 'subscriptionId' => (string) $service->subscriptionId(), 'projectId' => $service->projectId(), 'environmentId' => $service->getEnvironment()->getId(), 'serviceId' => $service->getId()];
+    }
+
+    /**
+     * Build in a throw-away cell with the build limits of the plan (N8). Result goes into the provenance.
+     *
+     * @return array{commit: string|null, imageDigest: string|null, sbomRef: string|null}
+     */
+    private function build(Service $service, Deployment $deployment, Job $job): array
+    {
+        $spec = $service->getSpec();
+        $limits = $service->getSubscription()->effectiveLimits();
+        $ref = $deployment->getRef() ?? $spec['source']['branch'];
+        $args = [
+            'buildId' => 'b-'.strtolower($deployment->getId()),
+            'source' => ['git' => $spec['source']['url'], 'ref' => $ref],
+            'limits' => ['cpu' => (float) $limits['buildCpu'], 'memoryMB' => (int) $limits['buildMemoryMB'], 'diskGB' => (int) $limits['buildDiskGB'], 'timeoutSeconds' => (int) $limits['buildTimeoutMinutes'] * 60],
+        ];
+        $spec['build'] === 'dockerfile' && $args['dockerfile'] = $spec['dockerfilePath'];
+        $result = $this->cells->call($service->getEnvironment(), 'build.run', $args, $job->step('build.run'));
+        if (($result['outcome'] ?? 'failed') !== 'succeeded') {
+            $outcome = $result['outcome'] ?? 'failed';
+            $code = match ($outcome) {
+                'timeout' => 'build.timeout',
+                'oom' => 'build.oom',
+                default => 'deployment.build_failed',
+            };
+            $this->fail($deployment, $code, ['outcome' => $outcome, 'limitMinutes' => (int) $limits['buildTimeoutMinutes'], 'memoryMB' => (int) $limits['buildMemoryMB']]);
+
+            throw new JobFailure($code);
+        }
+
+        return ['commit' => $ref, 'imageDigest' => $result['imageDigest'] ?? null, 'sbomRef' => $result['sbomRef'] ?? null];
+    }
+
+    /** @return array{type: string, id: string, on_behalf_of: null} */
+    private function actor(Job $job): array
+    {
+        return $job->getActorUserId() !== null ? ['type' => 'user', 'id' => $job->getActorUserId(), 'on_behalf_of' => null] : ['type' => str_starts_with($job->getActor(), 'automation:') ? 'automation' : 'system', 'id' => $job->getActor(), 'on_behalf_of' => null];
+    }
+
+    /** @return list<array<string, mixed>> the last log lines as evidence (data, never instructions) */
+    private function evidence(Service $service): array
+    {
+        try {
+            return Diagnoser::logEvidence($this->cells->call($service, 'workload.logs', ['lines' => 20])['lines'] ?? []);
+        } catch (NexusdException) {
+            return [];
+        }
+    }
+
+    /** Display label that travels with the service (letters, digits, space, dot, dash, underscore; 64 characters) */
+    private function label(Service $service): string
+    {
+        return substr(preg_replace('/[^A-Za-z0-9 ._-]/', '', $service->getName()) ?? '', 0, 64);
     }
 
     /** @return array<string, string> catalog inputs of type secret, taken from the managed environment */
@@ -105,7 +229,7 @@ final readonly class DeployRunner
     {
         $env = $this->env->plain($service);
         $inputs = [];
-        foreach (Catalog::find($service->getSpec()['catalogId'])['inputs'] as $field) {
+        foreach (Store::template($service->getSpec()['catalogId'])['inputs'] as $field) {
             if ($field['type'] === 'secret' && isset($env[EnvStore::catalogKey($field['key'])])) {
                 $inputs[$field['key']] = $env[EnvStore::catalogKey($field['key'])];
             }
@@ -116,14 +240,8 @@ final readonly class DeployRunner
 
     private function assertRunnable(Service $service): void
     {
-        $subscription = $service->getSubscription();
-        $subscription->getStatus() === 'provisioning' && throw JobFailure::notReady();
-        $subscription->isActive() || throw new JobFailure('subscription.not_ready');
-    }
-
-    /** @return array<string, string> */
-    public function ids(Service $service): array
-    {
-        return ['customerId' => $service->customerId(), 'subscriptionId' => $service->getSubscription()->getId(), 'serviceId' => $service->getId()];
+        $environment = $service->getEnvironment();
+        $environment->getStatus() === 'provisioning' && throw JobFailure::notReady();
+        $environment->isActive() || throw new JobFailure('environment.not_ready');
     }
 }

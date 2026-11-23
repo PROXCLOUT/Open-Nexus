@@ -8,7 +8,7 @@ use App\Plan\Limits;
 use App\Security\Scoped;
 use Doctrine\ORM\Mapping as ORM;
 
-/** A booked service plan = one cell (`slug` is the cell name) on one node: the security, ownership and billing boundary. */
+/** A booked service plan: the permission, quota and billing boundary (the ceiling). Cells belong to the environments of its projects, not to the subscription. */
 #[ORM\Entity]
 #[ORM\Table(name: 'subscriptions')]
 #[ORM\Index(columns: ['customer_id'])]
@@ -36,14 +36,8 @@ class Subscription implements Scoped
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false)]
         private ServicePlan $plan,
-        #[ORM\ManyToOne]
-        #[ORM\JoinColumn(nullable: false)]
-        private Node $node,
         #[ORM\Column(length: 60)]
         private string $name,
-        /** Also the cell name in nexusd */
-        #[ORM\Column(length: 41, unique: true)]
-        private string $slug,
         #[ORM\Column(enumType: Isolation::class, length: 20)]
         private Isolation $isolation = Isolation::Standard,
         #[ORM\Column(type: 'json')]
@@ -78,11 +72,6 @@ class Subscription implements Scoped
         return $this->plan;
     }
 
-    public function getNode(): Node
-    {
-        return $this->node;
-    }
-
     public function getName(): string
     {
         return $this->name;
@@ -91,11 +80,6 @@ class Subscription implements Scoped
     public function rename(string $name): void
     {
         $this->name = $name;
-    }
-
-    public function getSlug(): string
-    {
-        return $this->slug;
     }
 
     public function getIsolation(): Isolation
@@ -140,11 +124,6 @@ class Subscription implements Scoped
         $this->suspendedBy = null;
     }
 
-    public function moveTo(Node $node): void
-    {
-        $this->node = $node;
-    }
-
     public function changePlan(ServicePlan $plan): void
     {
         $this->plan = $plan;
@@ -172,7 +151,7 @@ class Subscription implements Scoped
      * @param array<string, mixed> $usage
      * @param list<string>         $permissions
      */
-    public function toArray(array $usage, array $permissions): array
+    public function toArray(array $usage, array $permissions, int $projectCount): array
     {
         return [
             'id' => $this->id,
@@ -181,12 +160,12 @@ class Subscription implements Scoped
             'planId' => $this->plan->getId(),
             'planName' => $this->plan->getName(),
             'name' => $this->name,
-            'slug' => $this->slug,
-            'nodeId' => $this->node->getId(),
-            'nodeName' => $this->node->getName(),
             'status' => $this->status,
             'suspendedBy' => $this->suspendedBy,
             'isolation' => $this->isolation->value,
+            'securityTier' => $this->plan->getSecurityTier(),
+            'projectCount' => $projectCount,
+            'billingStatus' => null, // only with an active billing connector
             'limits' => $this->effectiveLimits(),
             'limitOverrides' => Wire::object(array_filter($this->limitOverrides, static fn ($v) => $v !== null)),
             'usage' => $usage,

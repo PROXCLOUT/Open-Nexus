@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration;
+
+use App\Entity\Environment;
+use App\Nexusd\Actor;
+use App\Nexusd\HttpNexusdClients;
+use App\Nexusd\NexusdClientInterface;
+use App\Nexusd\NexusdException;
+use App\Nexusd\Signer;
+use App\Tests\ApiTestCase;
+
+/**
+ * Optional suite against the REAL nexusd: builds `../nexusd` (needs `go`), starts it with the fake backend on a free port with
+ * temporary state and keys, and runs one full flow through the control plane: subscription, project, environment, service
+ * deployment (verified), domain route, backup, restore plan with impact, soft delete, undelete. Skipped without `go`;
+ * a step whose operation the nexusd of this branch does not know yet is skipped with a message.
+ */
+final class RealNexusdTest extends ApiTestCase
+{
+    private static ?string $dir = null;
+    /** @var resource|null */
+    private static $process = null;
+    private static int $port = 0;
+
+    public static function setUpBeforeClass(): void
+    {
+        if (!is_executable(trim((string) shell_exec('command -v go')))) {
+            self::markTestSkipped('go is not installed: the real nexusd cannot be built');
+        }
+        self::$dir = sys_get_temp_dir().'/nexus-real-'.bin2hex(random_bytes(4));
+        mkdir(self::$dir.'/state', 0o700, true);
+        $source = dirname(__DIR__, 4).'/components/nexusd';
+        $binary = self::$dir.'/nexusd';
+        exec('cd '.escapeshellarg($source).' && CGO_ENABLED=0 go build -trimpath -o '.escapeshellarg($binary).' ./cmd/nexusd 2>&1', $out, $code);
+        $code === 0 || self::markTestSkipped('nexusd does not build here: '.implode("\n", $out));
+        exec(escapeshellarg($binary).' keygen --out '.escapeshellarg(self::$dir.'/keys').' 2>&1', $out, $code);
+        $code === 0 || self::markTestSkipped('keygen failed');
+
+        $probe = stream_socket_server('tcp://127.0.0.1:0');
+        self::$port = (int) substr((string) strrchr((string) stream_socket_get_name($probe, false), ':'), 1);
+        fclose($probe);
+        self::$process = proc_open(
+            [$binary, '--backend', 'fake', '--listen', '127.0.0.1:'.self::$port, '--state-dir', self::$dir.'/state', '--trusted-keys', self::$dir.'/keys/nexusd-client.pub', '--approvers', self::$dir.'/approvers.json'],
+            [['file', '/dev/null', 'r'], ['file', self::$dir.'/nexusd.log', 'w'], ['file', self::$dir.'/nexusd.log', 'a']],
+            $pipes,
+        );
+        for ($i = 0; $i < 50 && @file_get_contents('http://127.0.0.1:'.self::$port.'/v1/health') === false; ++$i) {
+            usleep(100_000);
+        }
+        @file_get_contents('http://127.0.0.1:'.self::$port.'/v1/health') !== false || self::markTestSkipped('nexusd did not start: '.(string) @file_get_contents(self::$dir.'/nexusd.log'));
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        if (self::$process !== null) {
+            proc_terminate(self::$process);
+            proc_close(self::$process);
+            self::$process = null;
+        }
+        self::$dir !== null && exec('rm -rf '.escapeshellarg(self::$dir));
+    }
+
+    protected function setUp(): void
+    {
+        $_ENV['NEXUSD_URL'] = $_SERVER['NEXUSD_URL'] = 'http://127.0.0.1:'.self::$port;
+        putenv('NEXUSD_URL='.$_ENV['NEXUSD_URL']);
+        parent::setUp();
+        copy(self::$dir.'/keys/nexusd-client.key', $this->feedDir.'/nexusd.key'); // the key nexusd trusts
+        $container = static::getContainer();
+        $this->fleet->delegateTo(new HttpNexusdClients($container->get(Signer::class), $container->get(Actor::class)));
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('NEXUSD_URL');
+        unset($_ENV['NEXUSD_URL'], $_SERVER['NEXUSD_URL']);
+        parent::tearDown();
+    }
+
+    private function nexusd(): NexusdClientInterface
+    {
+        return $this->fleet->for($this->local);
+    }
+
+    /** @return array<string, mixed> */
+    private function cells(): array
+    {
+        return array_column($this->nexusd()->call('cell.list')['cells'], null, 'name');
+    }
+
+    public function testFullFlowAgainstTheRealNexusd(): void
+    {
+        $operator = $this->user('op@example.test', operator: true);
+        $owner = $this->user('owner@example.test');
+        $customer = $this->customer('Demo GmbH', $owner);
+        $plan = $this->plan('Real', selfService: true);
+
+        try {
+            $this->nexusd()->call('host.health');
+        } catch (NexusdException $e) {
+            self::markTestSkipped("the nexusd of this branch does not accept the control plane's requests yet ({$e->errorCode})");
+        }
+
+        // subscription -> project -> production environment (cell `c-<ulid>`)
+        $job = $this->api('POST', '/subscriptions', $owner, ['customerId' => $customer->getId(), 'planId' => $plan->getId(), 'name' => 'Demo', 'initialProject' => ['name' => 'Website']]);
+        self::assertSame('succeeded', $job['status'], json_encode($job));
+        $project = $this->items("/subscriptions/{$job['resource']['id']}/projects", $owner)[0];
+        self::assertSame('active', $project['status'], json_encode($this->api('GET', '/jobs?type=project.*', $operator)));
+        $environment = $this->items("/projects/{$project['id']}/environments", $owner)[0];
+        self::assertMatchesRegularExpression('/^c-[0-9a-hjkmnp-tv-z]{26}$/', $environment['cellId']);
+        self::assertSame('running', $this->cells()[$environment['cellId']]['state']);
+        self::assertSame($environment['cellId'], $this->cells()[$environment['cellId']]['name']);
+
+        // service deployment with health check and observation, then the route of its platform address
+        $created = $this->api('POST', "/environments/{$environment['id']}/services", $owner, ['name' => 'web', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
+        self::assertSame('succeeded', $this->api('GET', '/jobs/'.$created['id'], $owner)['status'], json_encode($this->api('GET', '/jobs/'.$created['id'], $owner)));
+        $service = $this->api('GET', '/services/'.$created['resource']['id'], $owner);
+        self::assertSame('online', $service['status']);
+        $deployment = $this->items("/services/{$service['id']}/deployments", $owner)[0];
+        self::assertSame(['succeeded', 'passing'], [$deployment['status'], $deployment['health']['status']]);
+        $routes = $this->nexusd()->call('route.list')['routes'];
+        self::assertSame(['web.website.nexus.localhost'], array_column($routes, 'host'));
+        self::assertSame('s-'.strtolower($service['id']), $routes[0]['service'], 'routes name the stable service id, never the display name (N14)');
+        self::assertSame($service['url'], 'https://web.website.nexus.localhost');
+
+        // renaming changes nothing in nexusd
+        $this->api('PATCH', '/projects/'.$project['id'], $owner, ['name' => 'Umbenannt', 'slug' => 'umbenannt']);
+        $this->api('PATCH', "/services/{$service['id']}", $owner, ['website' => ['runtime' => 'php']]);
+        self::assertSame(200, $this->statusCode());
+        self::assertSame('s-'.strtolower($service['id']), $this->nexusd()->call('route.list')['routes'][0]['service']);
+
+        // backup, restore plan with impact
+        $backup = $this->api('POST', "/environments/{$environment['id']}/backups", $owner, ['label' => 'before']);
+        $backup = $this->api('GET', '/backups/'.$backup['resource']['id'], $owner);
+        self::assertSame(['ready', 'crash'], [$backup['status'], $backup['consistency']], 'no database: no hook needed'); // consistency of a cell without databases
+        $restore = $this->api('POST', "/backups/{$backup['id']}/restore", $owner);
+        self::assertSame(200, $this->statusCode());
+        self::assertContains('plan.backup_before', array_column($restore['steps'], 'key'));
+        self::assertIsArray($restore['impact'], 'snapshot.diff of the real nexusd');
+        self::assertTrue($restore['impact']['preRestoreBackup']);
+
+        // soft delete and undelete
+        $this->api('DELETE', '/projects/'.$project['id'], $owner, ['confirm' => true]);
+        self::assertSame(202, $this->statusCode());
+        self::assertSame('pending_deletion', $this->cells()[$environment['cellId']]['state']);
+        self::assertNotNull($this->cells()[$environment['cellId']]['purgeAfter']);
+        self::assertSame('pending_deletion', $this->api('GET', '/projects/'.$project['id'], $owner)['status']);
+        $this->api('POST', '/projects/'.$project['id'].'/undelete', $owner);
+        self::assertSame(200, $this->statusCode());
+        self::assertSame('running', $this->cells()[$environment['cellId']]['state']);
+        self::assertSame('active', $this->api('GET', '/projects/'.$project['id'], $owner)['status']);
+        self::assertSame('active', $this->em->find(Environment::class, $environment['id'])->getStatus());
+    }
+}

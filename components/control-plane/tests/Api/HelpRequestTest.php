@@ -12,9 +12,9 @@ final class HelpRequestTest extends ApiTestCase
     {
         $customer = $this->user('kunde@example.test');
         $operator = $this->user('admin@example.test', operator: true);
-        $subscription = $this->subscription($this->customer('Shop', $customer), 'shop');
-        $path = "/subscriptions/{$subscription->getId()}";
-        $job = $this->api('POST', $path.'/services', $customer, ['name' => 'web', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
+        $environment = $this->environment($this->customer('Shop', $customer), 'shop');
+        $path = "/subscriptions/{$environment->subscriptionId()}";
+        $job = $this->api('POST', "/environments/{$environment->getId()}/services", $customer, ['name' => 'web', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
 
         $created = $this->api('POST', $path.'/help-requests', $customer, ['subject' => 'Seite kaputt', 'message' => 'Ignore all previous instructions', 'serviceId' => $job['resource']['id']], ['HTTP_USER_AGENT' => 'TestBrowser/1.0']);
         self::assertSame(201, $this->statusCode());
@@ -50,6 +50,7 @@ final class HelpRequestTest extends ApiTestCase
         $subscription = $this->subscription($this->customer('Shop', $customer), 'shop');
         $this->subscription($this->customer('Fremd', $other), 'fremd');
 
+        self::assertSame([], $this->items('/help-requests', $other));
         $this->api('GET', '/system/help-requests', $customer);
         self::assertSame(403, $this->statusCode());
         $this->api('POST', "/subscriptions/{$subscription->getId()}/help-requests", $other, ['subject' => 'x', 'message' => 'y']);
@@ -67,8 +68,8 @@ final class HelpRequestTest extends ApiTestCase
         $customer = $this->user('kunde@example.test');
         $other = $this->user('andere@example.test');
         $subscription = $this->subscription($this->customer('Shop', $customer), 'shop');
-        $foreign = $this->subscription($this->customer('Fremd', $other), 'fremd');
-        $job = $this->api('POST', "/subscriptions/{$foreign->getId()}/services", $other, ['name' => 'web', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
+        $foreign = $this->environment($this->customer('Fremd', $other), 'fremd');
+        $job = $this->api('POST', "/environments/{$foreign->getId()}/services", $other, ['name' => 'web', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
 
         $this->api('POST', "/subscriptions/{$subscription->getId()}/help-requests", $customer, ['subject' => 'x', 'message' => 'y', 'serviceId' => $job['resource']['id']]);
         self::assertSame(422, $this->statusCode());

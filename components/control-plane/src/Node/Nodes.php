@@ -6,7 +6,9 @@ namespace App\Node;
 
 use App\Api\ProblemException;
 use App\Entity\Node;
-use App\Entity\Subscription;
+use App\Entity\Environment;
+use App\Entity\Job;
+use App\Nexusd\NexusdClients;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -19,6 +21,7 @@ final class Nodes
 
     public function __construct(
         private readonly EntityManagerInterface $em,
+        private readonly NexusdClients $clients,
         #[Autowire('%env(NEXUSD_URL)%')]
         private readonly string $localUrl,
     ) {
@@ -42,10 +45,10 @@ final class Nodes
         return $this->local;
     }
 
-    /** Number of cells (subscriptions that are not being deleted) the node should hold */
+    /** Number of cells (environments that are not being deleted) the node should hold */
     public function cellCount(Node $node): int
     {
-        return (int) $this->em->createQuery('SELECT COUNT(s.id) FROM '.Subscription::class." s WHERE s.node = :n AND s.status <> 'deleting'")
+        return (int) $this->em->createQuery('SELECT COUNT(e.id) FROM '.Environment::class." e JOIN e.project p WHERE p.node = :n AND e.status <> 'deleting'")
             ->setParameter('n', $node)->getSingleScalarResult();
     }
 
@@ -67,6 +70,16 @@ final class Nodes
     {
         $node->isOnline() || throw ProblemException::conflict('node.offline');
         $node->hasRole('web') || throw new ProblemException(422, 'node.role_missing', ['role' => 'web']);
+    }
+
+    /**
+     * Removes the node's trust keys and WireGuard configuration (`node.decommission`, second signature checked by nexusd itself).
+     *
+     * @param array<string, mixed>|null $approval
+     */
+    public function decommission(Node $node, ?array $approval, Job $job): void
+    {
+        $this->clients->for($node)->call('node.decommission', [], $job->step('node.decommission'), $approval);
     }
 
     /** Next free address in the WireGuard network (the control plane itself is .1) */

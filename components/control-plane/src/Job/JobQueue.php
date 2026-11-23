@@ -6,6 +6,7 @@ namespace App\Job;
 
 use App\Entity\Job;
 use App\Entity\User;
+use App\Security\InProject;
 use App\Security\Scoped;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -34,6 +35,7 @@ final readonly class JobQueue
             $actor instanceof User ? $actor->getId() : null,
             $target,
             $resource,
+            $scope instanceof InProject ? $scope->projectId() : null,
         );
         $this->em->persist($job);
         $this->em->flush();

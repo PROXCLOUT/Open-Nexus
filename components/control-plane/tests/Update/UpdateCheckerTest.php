@@ -183,8 +183,8 @@ final class UpdateCheckerTest extends ApiTestCase
     public function testReconcilerReportsNewDriftOnce(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        $this->subscription($this->customer('Kunde'), 'shop');
-        unset($this->nexusd->cells['shop']);
+        $environment = $this->environment($this->customer('Kunde'), 'shop');
+        unset($this->nexusd->cells[$environment->cellId()]);
 
         $reconciler = static::getContainer()->get(\App\Reconcile\Reconciler::class);
         $reconciler->run();
@@ -192,9 +192,9 @@ final class UpdateCheckerTest extends ApiTestCase
 
         $cell = $this->items('/system/cells', $operator)[0];
         self::assertTrue($cell['drift']);
-        self::assertSame('shop', $cell['name']);
+        self::assertSame($environment->cellId(), $cell['name']);
         $drift = array_values(array_filter($this->items('/notifications', $operator), static fn ($n) => $n['key'] === 'cell.drift'));
         self::assertCount(1, $drift);
-        self::assertSame('shop', $drift[0]['params']['name']);
+        self::assertSame($environment->cellId(), $drift[0]['params']['name']);
     }
 }

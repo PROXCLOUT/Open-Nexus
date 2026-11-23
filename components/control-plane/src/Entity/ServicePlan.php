@@ -34,6 +34,9 @@ class ServicePlan
         private ?string $description = null,
         #[ORM\Column(type: 'json', nullable: true)]
         private ?array $ai = null,
+        /** standard, professional, enterprise (Begleitdokument 2.2) */
+        #[ORM\Column(length: 20)]
+        private string $securityTier = 'standard',
     ) {
         $this->id = Wire::id();
         $this->createdAt = new \DateTimeImmutable();
@@ -60,15 +63,20 @@ class ServicePlan
         return $this->isolation;
     }
 
+    public function getSecurityTier(): string
+    {
+        return $this->securityTier;
+    }
+
     public function isSelfService(): bool
     {
         return $this->selfService;
     }
 
     /** @param array<string, int|float> $limits @param array<string, mixed>|null $ai */
-    public function replace(string $name, array $limits, Isolation $isolation, bool $selfService, ?string $description, ?array $ai): void
+    public function replace(string $name, array $limits, Isolation $isolation, bool $selfService, ?string $description, ?array $ai, string $securityTier): void
     {
-        [$this->name, $this->limits, $this->isolation, $this->selfService, $this->description, $this->ai] = [$name, $limits, $isolation, $selfService, $description, $ai];
+        [$this->name, $this->limits, $this->isolation, $this->selfService, $this->description, $this->ai, $this->securityTier] = [$name, $limits, $isolation, $selfService, $description, $ai, $securityTier];
     }
 
     public function toArray(int $subscriptions): array
@@ -80,6 +88,7 @@ class ServicePlan
             'limits' => $this->limits,
             'isolation' => $this->isolation->value,
             'selfService' => $this->selfService,
+            'securityTier' => $this->securityTier,
             'ai' => $this->ai,
             'subscriptions' => $subscriptions,
             'createdAt' => Wire::iso($this->createdAt),

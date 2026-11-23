@@ -148,8 +148,8 @@ final class NodeController extends ApiController
 
         return $this->planOrJob(
             $request,
-            new Plan('node.remove', [['plan.remove_node', ['name' => $node->getName()]]], true),
-            fn () => $this->jobs->enqueue('node.remove', $user, $node->getName(), ['nodeId' => $node->getId()], null, ['type' => 'node', 'id' => $node->getId()]),
+            new Plan('node.remove', [['plan.remove_node', ['name' => $node->getName()]], 'plan.second_signature'], true),
+            fn () => $this->jobs->enqueue('node.remove', $user, $node->getName(), ['nodeId' => $node->getId(), 'approval' => Body::from($request)->approval()], null, ['type' => 'node', 'id' => $node->getId()]),
         );
     }
 

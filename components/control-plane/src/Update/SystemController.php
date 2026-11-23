@@ -95,6 +95,32 @@ final class SystemController extends ApiController
         ));
     }
 
+    #[Op('POST', '/system/updates/postpone', 'postponeUpdates', 'system.update')]
+    public function postpone(Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $body = Body::from($request);
+        try {
+            $until = new \DateTimeImmutable($body->string('until'));
+        } catch (\Exception) {
+            throw ProblemException::invalid('until', 'RFC 3339 time');
+        }
+        $this->updates->postpone($until, $body->optionalString('reason', 1, 500) ?? '');
+        $this->audit->record($user->getEmail(), 'system.updates.postpone', 'host', ['until' => $until->format(DATE_ATOM)]);
+        $this->em->flush();
+
+        return $this->json($this->updates->status());
+    }
+
+    #[Op('DELETE', '/system/updates/postpone', 'cancelUpdatePostponement', 'system.update')]
+    public function cancelPostponement(#[CurrentUser] User $user): JsonResponse
+    {
+        $this->updates->cancelPostponement();
+        $this->audit->record($user->getEmail(), 'system.updates.unpostpone', 'host');
+        $this->em->flush();
+
+        return $this->json($this->updates->status());
+    }
+
     #[Op('GET', '/system/maintenance', 'getMaintenance', 'system.read')]
     public function maintenance(): JsonResponse
     {

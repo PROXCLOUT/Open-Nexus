@@ -156,7 +156,7 @@ final class NodeTest extends ApiTestCase
         $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
         $this->em->persist($worker);
         $this->em->flush();
-        $subscription = $this->subscription($this->customer('Demo'), 'demo', null, $worker);
+        $environment = $this->environment($this->customer('Demo'), 'demo', null, $worker);
 
         $updated = $this->api('PATCH', '/system/nodes/'.$worker->getId(), $operator, ['name' => 'berlin-1', 'roles' => ['web', 'backup']]);
         self::assertSame(['berlin-1', ['web', 'backup']], [$updated['name'], $updated['roles']]);
@@ -166,16 +166,19 @@ final class NodeTest extends ApiTestCase
         self::assertContains('web', $local['roles'], 'the local node keeps web');
 
         $cells = $this->items('/system/cells', $operator);
-        self::assertSame([['demo', $worker->getId(), false]], array_map(static fn ($c) => [$c['name'], $c['nodeId'], $c['drift']], $cells));
+        self::assertSame([[$environment->cellId(), $worker->getId(), false]], array_map(static fn ($c) => [$c['name'], $c['nodeId'], $c['drift']], $cells));
         self::assertSame([], $this->items('/system/cells?nodeId='.$this->local->getId(), $operator));
         self::assertCount(1, $this->items('/system/nodes?role=backup', $operator));
 
         $this->api('DELETE', '/system/nodes/'.$worker->getId(), $operator, ['confirm' => true]);
         $this->assertProblem(409, 'node.not_empty');
         $this->em->clear();
-        $this->api('POST', "/subscriptions/{$subscription->getId()}/move", $operator, ['nodeId' => $this->local->getId(), 'confirm' => true]);
+        $this->api('POST', "/projects/{$environment->projectId()}/move", $operator, ['nodeId' => $this->local->getId(), 'confirm' => true]);
         $this->api('DELETE', '/system/nodes/'.$worker->getId(), $operator, ['confirm' => true]);
+        $this->assertProblem(403, 'approval.required'); // removing a server needs a human's second signature
+        $this->api('DELETE', '/system/nodes/'.$worker->getId(), $operator, ['confirm' => true] + $this->approval());
         self::assertSame(202, $this->statusCode());
+        self::assertSame(1, $this->fleet->at($worker->getEndpoint())->count('node.decommission'));
         $this->api('GET', '/system/nodes/'.$worker->getId(), $operator);
         $this->assertProblem(404, 'node.not_found');
     }
@@ -183,12 +186,13 @@ final class NodeTest extends ApiTestCase
     public function testStrayAndMissingCellsAreDrift(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        $this->subscription($this->customer('Demo'), 'missing');
-        unset($this->nexusd->cells['missing']);
+        $missing = $this->environment($this->customer('Demo'), 'missing');
+        unset($this->nexusd->cells[$missing->cellId()]);
         $this->nexusd->cells['stray'] = ['name' => 'stray', 'state' => 'running', 'isolation' => 'standard', 'limits' => []];
 
         $drifting = $this->items('/system/cells?drift=true&sort=name', $operator);
-        self::assertSame(['missing', 'stray'], array_column($drifting, 'name'));
+        self::assertSame([$missing->cellId(), 'stray'], array_column($drifting, 'name'));
         self::assertSame(['absent', 'present'], [$drifting[1]['desired'], $drifting[0]['desired']]);
+        self::assertSame([$missing->getId(), $missing->getProject()->getId()], [$drifting[0]['environmentId'], $drifting[0]['projectId']]);
     }
 }

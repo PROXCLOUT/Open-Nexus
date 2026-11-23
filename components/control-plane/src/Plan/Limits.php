@@ -10,7 +10,12 @@ use App\Api\ProblemException;
 final class Limits
 {
     /** key => minimum; `cpu` is a float, everything else an integer */
-    public const MIN = ['cpu' => 0.1, 'memoryMB' => 128, 'diskGB' => 1, 'maxServices' => 0, 'maxDomains' => 0, 'maxDatabases' => 0, 'backupRetentionDays' => 1];
+    public const MIN = [
+        'cpu' => 0.1, 'memoryMB' => 128, 'diskGB' => 1, 'maxServices' => 0, 'maxDomains' => 0, 'maxDatabases' => 0, 'backupRetentionDays' => 1,
+        'maxProjects' => 1, 'maxEnvironmentsPerProject' => 1, 'buildCpu' => 0.1, 'buildMemoryMB' => 256, 'buildDiskGB' => 1, 'buildTimeoutMinutes' => 1,
+    ];
+    /** Limits with a floating point value */
+    private const FLOAT = ['cpu', 'buildCpu'];
 
     /**
      * @param array<string, mixed> $raw
@@ -56,13 +61,41 @@ final class Limits
         return array_merge($plan, array_filter($overrides, static fn ($v) => $v !== null));
     }
 
-    private static function number(mixed $value, string $key, int|float $min, string $field): int|float
+    /**
+     * Narrows the ceiling by the overrides of a lower level: no value may exceed the ceiling.
+     *
+     * @param array<string, int|float>      $ceiling
+     * @param array<string, int|float|null> $overrides
+     *
+     * @return array<string, int|float>
+     *
+     * @throws ProblemException 409 limit.exceeds_ceiling
+     */
+    public static function narrow(array $ceiling, array $overrides): array
     {
-        $ok = $key === 'cpu' ? is_int($value) || is_float($value) : is_int($value);
-        if (!$ok || $value < $min) {
-            throw ProblemException::invalid($field, ($key === 'cpu' ? 'number' : 'integer').' >= '.$min);
+        foreach ($overrides as $key => $value) {
+            if ($value !== null && $value > $ceiling[$key]) {
+                throw ProblemException::conflict('limit.exceeds_ceiling', ['limit' => $key]);
+            }
         }
 
-        return $key === 'cpu' ? (float) $value : $value;
+        return self::effective($ceiling, $overrides);
+    }
+
+    /** @param array<string, int|float> $limits @return array{cpu: float, memoryMB: int, diskGB: int} */
+    public static function cell(array $limits): array
+    {
+        return ['cpu' => (float) $limits['cpu'], 'memoryMB' => (int) $limits['memoryMB'], 'diskGB' => (int) $limits['diskGB']];
+    }
+
+    private static function number(mixed $value, string $key, int|float $min, string $field): int|float
+    {
+        $float = in_array($key, self::FLOAT, true);
+        $ok = $float ? is_int($value) || is_float($value) : is_int($value);
+        if (!$ok || $value < $min || $key === 'buildTimeoutMinutes' && $value > 240) {
+            throw ProblemException::invalid($field, ($float ? 'number' : 'integer').' >= '.$min);
+        }
+
+        return $float ? (float) $value : $value;
     }
 }

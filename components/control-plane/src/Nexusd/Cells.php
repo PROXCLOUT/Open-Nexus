@@ -6,14 +6,15 @@ namespace App\Nexusd;
 
 use App\Entity\Backup;
 use App\Entity\Domain;
+use App\Entity\Environment;
 use App\Entity\Node;
 use App\Entity\Service;
-use App\Entity\Subscription;
 
 /**
  * THE seam between the resource model and nexusd cells: everything that needs a cell name, the node a cell lives on,
- * or a nexusd call that takes `cell` goes through here and passes the resource it has at hand (Subscription, Service,
- * Domain or Backup). Today a subscription is the cell; when a project layer comes in between, only `owner()` changes.
+ * or a nexusd call that takes `cell` goes through here and passes the resource it has at hand (Environment, Service,
+ * Domain or Backup). The cell is the environment's (`c-<ulid>`), the node is its project's. A Service also supplies
+ * its `service` argument (`s-<ulid>`); display names never reach nexusd (N14).
  */
 final readonly class Cells
 {
@@ -22,19 +23,19 @@ final readonly class Cells
     }
 
     /** The cell name in nexusd */
-    public function name(Subscription|Service|Domain|Backup $resource): string
+    public function name(Environment|Service|Domain|Backup $resource): string
     {
-        return $this->owner($resource)->getSlug();
+        return $this->environment($resource)->cellId();
     }
 
-    /** The node the cell is placed on (desired state) */
-    public function node(Subscription|Service|Domain|Backup $resource): Node
+    /** The node the cell is placed on (desired state: the node of the project) */
+    public function node(Environment|Service|Domain|Backup $resource): Node
     {
-        return $this->owner($resource)->getNode();
+        return $this->environment($resource)->getProject()->getNode();
     }
 
     /** nexusd client of the node the cell lives on */
-    public function client(Subscription|Service|Domain|Backup $resource): NexusdClientInterface
+    public function client(Environment|Service|Domain|Backup $resource): NexusdClientInterface
     {
         return $this->clients->for($this->node($resource));
     }
@@ -43,34 +44,40 @@ final readonly class Cells
     private const NODE_SCOPED = ['route.delete'];
 
     /**
-     * Workload, route and snapshot operations: `cell` is added to the arguments (except for NODE_SCOPED ops).
+     * Workload, route and snapshot operations: `cell` is added to the arguments (except for NODE_SCOPED ops), for a
+     * Service also `service`.
      *
-     * @param array<string, mixed> $args
-     * @param string|null          $requestId deterministic id (`<jobId>:<step>`) makes a retry idempotent
+     * @param array<string, mixed>      $args
+     * @param string|null               $requestId deterministic id (`<jobId>:<step>`) makes a retry idempotent
+     * @param array<string, mixed>|null $approval  second signature of destructive operations
      *
      * @return array<string, mixed>
      *
      * @throws NexusdException
      */
-    public function call(Subscription|Service|Domain|Backup $resource, string $op, array $args = [], ?string $requestId = null): array
+    public function call(Environment|Service|Domain|Backup $resource, string $op, array $args = [], ?string $requestId = null, ?array $approval = null): array
     {
-        $args = in_array($op, self::NODE_SCOPED, true) ? $args : ['cell' => $this->name($resource)] + $args;
+        if (!in_array($op, self::NODE_SCOPED, true)) {
+            $args = ($resource instanceof Service ? ['service' => $resource->getWorkload()] : []) + $args;
+            $args = ['cell' => $this->name($resource)] + $args;
+        }
 
-        return $this->client($resource)->call($op, $args, $requestId);
+        return $this->client($resource)->call($op, $args, $requestId, $approval);
     }
 
     /**
-     * Cell-level operations (`cell.stop|start|delete|export|import`) name the cell `name`, not `cell`.
+     * Cell-level operations (`cell.stop|start|delete|undelete|purge|export|import|clone|update_limits|egress.set`) name the cell `name`, not `cell`.
      *
-     * @param array<string, mixed> $args
-     * @param bool                 $idempotent treat "already gone" (404) / "already there" (409) as success
+     * @param array<string, mixed>      $args
+     * @param bool                      $idempotent treat "already gone" (404) / "already there" (409) as success
+     * @param array<string, mixed>|null $approval
      *
      * @return array<string, mixed>
      */
-    public function cell(Subscription|Service|Domain|Backup $resource, string $op, array $args = [], ?string $requestId = null, bool $idempotent = false): array
+    public function cell(Environment|Service|Domain|Backup $resource, string $op, array $args = [], ?string $requestId = null, bool $idempotent = false, ?array $approval = null): array
     {
         try {
-            return $this->client($resource)->call($op, ['name' => $this->name($resource)] + $args, $requestId);
+            return $this->client($resource)->call($op, ['name' => $this->name($resource)] + $args, $requestId, $approval);
         } catch (NexusdException $e) {
             if (!$idempotent || !in_array($e->httpStatus, [404, 409], true)) {
                 throw $e;
@@ -81,7 +88,7 @@ final readonly class Cells
     }
 
     /** Runs a call and treats "already gone" (404) or "already there" (409) as success. @return array<string, mixed> empty when it was already done */
-    public function idempotent(Subscription|Service|Domain|Backup $resource, string $op, array $args = [], ?string $requestId = null): array
+    public function idempotent(Environment|Service|Domain|Backup $resource, string $op, array $args = [], ?string $requestId = null): array
     {
         try {
             return $this->call($resource, $op, $args, $requestId);
@@ -94,8 +101,8 @@ final readonly class Cells
         }
     }
 
-    private function owner(Subscription|Service|Domain|Backup $resource): Subscription
+    public function environment(Environment|Service|Domain|Backup $resource): Environment
     {
-        return $resource instanceof Subscription ? $resource : $resource->getSubscription();
+        return $resource instanceof Environment ? $resource : $resource->getEnvironment();
     }
 }

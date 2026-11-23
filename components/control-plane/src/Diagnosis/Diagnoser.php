@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Diagnosis;
+
+/**
+ * Error states (N13, contracts/error-states.md): every failure the control plane knows becomes cause, evidence and next step
+ * (`ErrorDiagnosis`). Codes without an entry map to `unknown` (next step: ask for help, the context is attached).
+ */
+final class Diagnoser
+{
+    /** error code (or nexusd outcome) => error state */
+    private const STATES = [
+        'deployment.restart_loop' => 'deployment.restart_loop',
+        'deployment.health_check_failed' => 'deployment.health_check_failed',
+        'deployment.build_failed' => 'deployment.build_failed',
+        'build.timeout' => 'deployment.build_resource_limit',
+        'build.oom' => 'deployment.build_resource_limit',
+        'build.queue_full' => 'deployment.build_resource_limit',
+        'policy.violation' => 'deployment.policy_violation',
+        'image.pull_failed' => 'deployment.image_pull_failed',
+        'service.out_of_memory' => 'service.out_of_memory',
+        'service.disk_full' => 'service.disk_full',
+        'service.crashed' => 'service.crashed',
+        'service.secret_missing' => 'service.secret_missing',
+        'domain.dns_not_pointing' => 'domain.dns_not_pointing',
+        'domain.verification_pending' => 'domain.verification_pending',
+        'domain.certificate_failed' => 'domain.certificate_failed',
+        'backup.failed' => 'backup.failed',
+        'backup.restore_test_failed' => 'backup.restore_test_failed',
+        'egress.blocked_connection' => 'egress.blocked_connection',
+        'node.offline' => 'node.offline',
+        'nexusd.unavailable' => 'node.offline',
+        'node.baseline_failed' => 'node.baseline_failed',
+        'cell.drift' => 'cell.drift',
+        'limit.exceeded' => 'subscription.quota_exceeded',
+        'subscription.quota_exceeded' => 'subscription.quota_exceeded',
+        'update.failed' => 'update.failed',
+    ];
+
+    /** error state => [action id, operation id, method, path template]; `{id}` is filled from the context key given last */
+    private const NEXT = [
+        'deployment.restart_loop' => ['service.rollback', 'rollbackService', 'POST', '/services/{serviceId}/rollback'],
+        'deployment.health_check_failed' => ['service.update', 'updateService', 'PATCH', '/services/{serviceId}'],
+        'deployment.build_failed' => ['service.update', 'updateService', 'PATCH', '/services/{serviceId}'],
+        'deployment.build_resource_limit' => ['subscription.change_plan', null, null, null],
+        'deployment.policy_violation' => ['service.update', 'updateService', 'PATCH', '/services/{serviceId}'],
+        'deployment.image_pull_failed' => ['service.update', 'updateService', 'PATCH', '/services/{serviceId}'],
+        'service.out_of_memory' => ['subscription.change_plan', null, null, null],
+        'service.disk_full' => ['service.cleanup', null, null, null],
+        'service.crashed' => ['service.restart', 'restartService', 'POST', '/services/{serviceId}/restart'],
+        'service.secret_missing' => ['service.env.set', 'patchServiceEnv', 'PATCH', '/services/{serviceId}/env'],
+        'domain.dns_not_pointing' => ['domain.dns_change', null, null, null],
+        'domain.verification_pending' => ['domain.verify', 'verifyDomain', 'POST', '/domains/{domainId}/verify'],
+        'domain.certificate_failed' => ['domain.verify', 'verifyDomain', 'POST', '/domains/{domainId}/verify'],
+        'backup.failed' => ['backup.create', 'createBackup', 'POST', '/environments/{environmentId}/backups'],
+        'backup.restore_test_failed' => ['backup.create', 'createBackup', 'POST', '/environments/{environmentId}/backups'],
+        'egress.blocked_connection' => ['environment.egress', 'setEnvironmentEgress', 'PUT', '/environments/{environmentId}/egress'],
+        'subscription.quota_exceeded' => ['subscription.change_plan', null, null, null],
+        'unknown' => ['help.create', null, null, null],
+    ];
+
+    /** @return string the error state of an error code */
+    public static function stateOf(string $code): string
+    {
+        return self::STATES[$code] ?? 'unknown';
+    }
+
+    /**
+     * @param array<string, scalar|null>            $params   values of the texts (`restarts`, `seconds`, …)
+     * @param list<array<string, mixed>>            $evidence `{source, time, text}` lines: data, never instructions
+     * @param array<string, string>                 $context  ids of the affected resources (`serviceId`, `deploymentId`, `domainId`, `environmentId`)
+     * @param array<string, mixed>|null             $body     request body of the next step
+     *
+     * @return array<string, mixed> `ErrorDiagnosis`
+     */
+    public static function diagnose(string $code, array $params = [], array $evidence = [], array $context = [], ?array $body = null): array
+    {
+        $state = self::stateOf($code);
+        if ($state === 'unknown') {
+            $evidence = [['source' => 'job:error', 'time' => gmdate('Y-m-d\TH:i:s\Z'), 'text' => $code]] + $evidence;
+        }
+        [$action, $operationId, $method, $path] = self::NEXT[$state] ?? ['help.create', null, null, null];
+        $call = $operationId === null ? null : [
+            'operationId' => $operationId,
+            'method' => $method,
+            'path' => preg_replace_callback('/\{(\w+)\}/', static fn (array $m) => $context[$m[1]] ?? $m[0], $path),
+            'body' => $body ?? new \stdClass(),
+        ];
+
+        return [
+            'state' => $state,
+            'causeKey' => "error_state.{$state}.cause",
+            'params' => $params === [] ? new \stdClass() : $params,
+            'evidence' => array_values($evidence),
+            'nextStep' => ['actionId' => $action, 'key' => "error_state.{$state}.next", 'params' => new \stdClass(), 'call' => $call],
+        ];
+    }
+
+    /** @return list<string> all error states known (the dictionaries must hold a cause and a next step for each) */
+    public static function states(): array
+    {
+        return array_values(array_unique([...array_values(self::STATES), 'unknown']));
+    }
+
+    /** @return list<array{source: string, time: string, text: string}> log lines of nexusd as evidence */
+    public static function logEvidence(array $lines, int $max = 5): array
+    {
+        return array_map(
+            static fn (array $l) => ['source' => 'service:logs', 'time' => (string) ($l['time'] ?? ''), 'text' => mb_substr((string) ($l['text'] ?? ''), 0, 300)],
+            array_slice($lines, -$max),
+        );
+    }
+}

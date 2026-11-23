@@ -11,7 +11,7 @@ use App\Entity\Subscription;
 use App\Event\Events;
 use App\Job\JobAction;
 use App\Job\JobFailure;
-use App\Subscription\CellLifecycle;
+use App\Project\CellLifecycle;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class CustomerJobs implements JobAction

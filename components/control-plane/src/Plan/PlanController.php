@@ -102,6 +102,8 @@ final class PlanController extends ApiController
         $name = $body->string('name', 2, 60);
         $other = $this->em->getRepository(ServicePlan::class)->findOneBy(['name' => $name]);
         $other !== null && $other->getId() !== $plan->getId() && throw ProblemException::conflict('serviceplan.exists');
+        $securityTier = $body->optionalString('securityTier') ?? 'standard';
+        in_array($securityTier, ['standard', 'professional', 'enterprise'], true) || throw ProblemException::invalid('securityTier', 'standard, professional or enterprise');
         $plan->replace(
             $name,
             Limits::parse($body->object('limits')),
@@ -109,6 +111,7 @@ final class PlanController extends ApiController
             $body->optionalBool('selfService') ?? false,
             $body->optionalString('description', 0, 500),
             $body->optionalObject('ai'),
+            $securityTier,
         );
     }
 

@@ -6,7 +6,9 @@ namespace App\Help;
 
 use App\Api\ApiController;
 use App\Api\Body;
+use App\Api\Filters;
 use App\Api\LocaleResolver;
+use App\Security\Visibility;
 use App\Api\Op;
 use App\Api\Page;
 use App\Api\ProblemException;
@@ -41,6 +43,15 @@ final class HelpRequestController extends ApiController
         return $this->json($this->page($request, $qb, static fn (HelpRequest $h) => $h->toArray()));
     }
 
+    #[Op('GET', '/help-requests', 'listAllHelpRequests', 'help.read')]
+    public function listAll(Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $qb = Visibility::subscriptions($this->em->createQueryBuilder()->select('h')->from(HelpRequest::class, 'h')->join('h.subscription', 's'), 's', $user);
+        Filters::apply($qb, $request, ['customerId' => 'IDENTITY(s.customer)', 'subscriptionId' => 's.id']);
+
+        return $this->json($this->page($request, $qb, static fn (HelpRequest $h) => $h->toArray()));
+    }
+
     #[Op('POST', '/subscriptions/{subscriptionId}/help-requests', 'createHelpRequest', 'help.create')]
     public function create(string $subscriptionId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
@@ -51,7 +62,7 @@ final class HelpRequestController extends ApiController
         $service = null;
         if ($body->optionalString('serviceId', 1, 26) !== null) {
             $service = $this->em->find(Service::class, $body->string('serviceId', 1, 26));
-            $service?->getSubscription()->getId() === $subscription->getId() || throw ProblemException::invalid('serviceId', 'a service of this subscription');
+            $service?->subscriptionId() === $subscription->getId() || throw ProblemException::invalid('serviceId', 'a service of this subscription');
         }
 
         $help = new HelpRequest($subscription, $service?->getId(), $user->getEmail(), $subject, $message, $this->context->collect($subscription, $service, $request->headers->get('User-Agent'), $this->locales->resolve($request)));

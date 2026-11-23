@@ -35,7 +35,7 @@ final class ContractTest extends KernelTestCase
 
     public function testContractHasAllOperations(): void
     {
-        self::assertCount(150, self::operations()); // the contract has 150 operations (152 `operationId` strings include two in examples)
+        self::assertCount(338, self::operations());
     }
 
     public function testEveryOperationIsRoutedWithItsCapability(): void
@@ -49,7 +49,7 @@ final class ContractTest extends KernelTestCase
             self::assertSame($path, $route->getPath(), "path of {$id}");
             self::assertContains($method, $route->getMethods(), "method of {$id}");
             self::assertSame($capability, $route->getDefault('_cap'), "capability of {$id}");
-            self::assertTrue(Capabilities::exists($capability), "capability {$capability} of {$id} is missing in the capability map");
+            self::assertTrue(Capabilities::exists($capability) || Capabilities::isScoped($capability), "capability {$capability} of {$id} is missing in the capability map");
         }
     }
 
@@ -67,7 +67,7 @@ final class ContractTest extends KernelTestCase
     public function testEveryCapabilityInTheMapIsUsedByTheContract(): void
     {
         $used = array_column(self::operations(), 2);
-        foreach (array_diff(Capabilities::all(), ['automation.platform']) as $capability) { // platform-wide automations: checked in the body of createAutomation (Phase 3)
+        foreach (array_diff(Capabilities::all(), ['automation.platform', 'support.impersonate.act']) as $capability) { // both are checked in the body of the operation (platform automations, acting impersonation)
             self::assertContains($capability, $used, "capability {$capability} is not used by any operation");
         }
     }

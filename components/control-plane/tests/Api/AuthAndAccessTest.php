@@ -6,7 +6,9 @@ namespace App\Tests\Api;
 
 use App\Entity\Backup;
 use App\Entity\Domain;
+use App\Entity\ExtensionInstallation;
 use App\Entity\HelpRequest;
+use App\Entity\Membership;
 use App\Entity\Service;
 use App\Entity\Webhook;
 use App\Security\Capabilities;
@@ -75,7 +77,7 @@ final class AuthAndAccessTest extends ApiTestCase
         self::assertSame('Subscription not found.', $this->api('GET', '/subscriptions/unknown', $enUser)['title']);
     }
 
-    public function testMeShowsMembershipsInTheThreeScopes(): void
+    public function testMeShowsMembershipsInTheThreeScopesWithTheirCapabilities(): void
     {
         $operator = $this->user('op@example.test', operator: true);
         $owner = $this->user('owner@example.test');
@@ -83,10 +85,25 @@ final class AuthAndAccessTest extends ApiTestCase
         $subscription = $this->subscription($customer = $this->customer('Demo', $owner), 'demo');
         $this->member($dev, $subscription, Role::Developer);
 
-        self::assertSame([['scope' => 'platform', 'id' => null, 'name' => null, 'role' => 'operator']], $this->api('GET', '/me', $operator)['memberships']);
+        $platform = $this->api('GET', '/me', $operator)['memberships'];
+        self::assertSame(['platform', null, null, 'operator'], [$platform[0]['scope'], $platform[0]['id'], $platform[0]['name'], $platform[0]['role']]);
+        self::assertContains('system.update', $platform[0]['capabilities']);
+        self::assertContains('system.read', $platform[0]['capabilities']);
         self::assertContains('system.update', $this->api('GET', '/me', $operator)['capabilities']);
-        self::assertSame([['scope' => 'customer', 'id' => $customer->getId(), 'name' => 'Demo', 'role' => 'owner']], $this->api('GET', '/me', $owner)['memberships']);
-        self::assertSame([['scope' => 'subscription', 'id' => $subscription->getId(), 'name' => 'demo', 'role' => 'developer']], $this->api('GET', '/me', $dev)['memberships']);
+
+        $own = $this->api('GET', '/me', $owner);
+        self::assertSame([], $own['capabilities'], 'the platform capabilities stay empty for customers');
+        self::assertSame(['customer', $customer->getId(), 'Demo', 'owner'], [$own['memberships'][0]['scope'], $own['memberships'][0]['id'], $own['memberships'][0]['name'], $own['memberships'][0]['role']]);
+        self::assertSame(Capabilities::forRole(Role::Owner), $own['memberships'][0]['capabilities']);
+        foreach (['subscription.read', 'service.read', 'domain.manage', 'project.create', 'project.delete'] as $capability) {
+            self::assertContains($capability, $own['memberships'][0]['capabilities']);
+        }
+        self::assertNotContains('system.read', $own['memberships'][0]['capabilities']);
+
+        $developer = $this->api('GET', '/me', $dev)['memberships'][0];
+        self::assertSame(['subscription', $subscription->getId(), 'demo', 'developer'], [$developer['scope'], $developer['id'], $developer['name'], $developer['role']]);
+        self::assertContains('project.manage', $developer['capabilities']);
+        self::assertNotContains('project.create', $developer['capabilities']);
     }
 
     /** Every resource type of another customer answers 404, whatever the user's role at home. */
@@ -94,15 +111,18 @@ final class AuthAndAccessTest extends ApiTestCase
     {
         $mine = $this->user('mine@example.test');
         $theirs = $this->user('theirs@example.test');
-        $this->subscription($this->customer('Mine', $mine), 'mine');
+        $this->environment($this->customer('Mine', $mine), 'mine');
         $customer = $this->customer('Theirs', $theirs);
-        $subscription = $this->subscription($customer, 'theirs');
-        $service = new Service($subscription, 'web', 'website', ['runtime' => 'php', 'source' => null, 'documentRoot' => '.']);
-        $domain = new Domain($subscription, 'theirs.example.com', $service);
-        $backup = new Backup($subscription, 'b', 'manual');
+        $environment = $this->environment($customer, 'theirs');
+        $project = $environment->getProject();
+        $subscription = $environment->getSubscription();
+        $service = new Service($environment, 'web', 'website', ['runtime' => 'php', 'source' => null, 'documentRoot' => '.']);
+        $domain = new Domain($environment, 'theirs.example.com', $service);
+        $backup = new Backup($environment, 'b', 'manual');
         $help = new HelpRequest($subscription, null, 'x', 's', 'm', []);
         $webhook = new Webhook($subscription->getId(), 'https://example.com', 'whsec_x', ['*']);
-        array_map($this->em->persist(...), [$service, $domain, $backup, $help, $webhook]);
+        $extension = new ExtensionInstallation($project, null, 'opennexus.uptime-probe', 'Uptime Probe', '1.0.0', 'sha256:x', 'declarative', 'official', [], [], 'x');
+        array_map($this->em->persist(...), [$service, $domain, $backup, $help, $webhook, $extension]);
         $this->em->flush();
 
         $id = fn (object $o) => $o->getId();
@@ -112,13 +132,33 @@ final class AuthAndAccessTest extends ApiTestCase
             ['POST', "/customers/{$id($customer)}/users"],
             ['GET', "/subscriptions/{$id($subscription)}"],
             ['PATCH', "/subscriptions/{$id($subscription)}"],
-            ['GET', "/subscriptions/{$id($subscription)}/services"],
-            ['GET', "/subscriptions/{$id($subscription)}/domains"],
-            ['GET', "/subscriptions/{$id($subscription)}/backups"],
-            ['POST', "/subscriptions/{$id($subscription)}/backups"],
+            ['GET', "/subscriptions/{$id($subscription)}/projects"],
+            ['POST', "/subscriptions/{$id($subscription)}/projects"],
             ['GET', "/subscriptions/{$id($subscription)}/members"],
             ['GET', "/subscriptions/{$id($subscription)}/webhooks"],
             ['GET', "/subscriptions/{$id($subscription)}/help-requests"],
+            ['GET', "/projects/{$id($project)}"],
+            ['PATCH', "/projects/{$id($project)}"],
+            ['DELETE', "/projects/{$id($project)}"],
+            ['POST', "/projects/{$id($project)}/undelete"],
+            ['POST', "/projects/{$id($project)}/purge"],
+            ['GET', "/projects/{$id($project)}/egress"],
+            ['PUT', "/projects/{$id($project)}/egress"],
+            ['GET', "/projects/{$id($project)}/environments"],
+            ['POST', "/projects/{$id($project)}/environments"],
+            ['GET', "/projects/{$id($project)}/extensions"],
+            ['POST', "/projects/{$id($project)}/extensions"],
+            ['GET', "/projects/{$id($project)}/extensions/{$id($extension)}"],
+            ['DELETE', "/projects/{$id($project)}/extensions/{$id($extension)}"],
+            ['GET', "/environments/{$id($environment)}"],
+            ['PATCH', "/environments/{$id($environment)}"],
+            ['DELETE', "/environments/{$id($environment)}"],
+            ['POST', "/environments/{$id($environment)}/promote"],
+            ['GET', "/environments/{$id($environment)}/egress"],
+            ['POST', "/environments/{$id($environment)}/compose-check"],
+            ['POST', "/environments/{$id($environment)}/services"],
+            ['POST', "/environments/{$id($environment)}/domains"],
+            ['POST', "/environments/{$id($environment)}/backups"],
             ['GET', "/services/{$id($service)}"],
             ['GET', "/services/{$id($service)}/logs"],
             ['GET', "/services/{$id($service)}/env"],
@@ -136,12 +176,19 @@ final class AuthAndAccessTest extends ApiTestCase
         }
 
         // Lists only contain what is visible
-        foreach (['/subscriptions', '/domains', '/jobs', '/customers'] as $list) {
+        foreach (['/subscriptions', '/projects', '/services', '/domains', '/backups', '/help-requests', '/jobs', '/customers'] as $list) {
             $items = $this->items($list, $mine);
             self::assertNotContains($id($subscription), array_column($items, 'id'), $list);
+            self::assertNotContains($id($project), array_column($items, 'id'), $list);
             self::assertNotContains('theirs.example.com', array_column($items, 'hostname'), $list);
+            self::assertNotContains($id($service), array_column($items, 'id'), $list);
+        }
+        // filters cannot be used to look behind the wall
+        foreach (["/projects?subscriptionId={$id($subscription)}", "/services?projectId={$id($project)}", "/services?customerId={$id($customer)}", "/domains?environmentId={$id($environment)}", "/backups?environmentId={$id($environment)}"] as $filtered) {
+            self::assertSame([], $this->items($filtered, $mine), $filtered);
         }
         self::assertSame(1, $this->api('GET', '/subscriptions', $mine)['total']);
+        self::assertSame(1, $this->api('GET', '/projects', $mine)['total']);
         $this->api('POST', '/subscriptions', $mine, ['customerId' => $customer->getId(), 'planId' => $this->plan('X', true)->getId(), 'name' => 'Intruder']);
         self::assertSame(404, $this->statusCode());
     }
@@ -153,7 +200,7 @@ final class AuthAndAccessTest extends ApiTestCase
         $operator = $this->user('op@example.test', operator: true);
 
         foreach ([['GET', '/system/nodes'], ['GET', '/system/cells'], ['GET', '/system/audit'], ['GET', '/system/updates'], ['POST', '/system/updates/check'], ['GET', '/system/maintenance'],
-            ['GET', '/system/webhooks'], ['GET', '/system/help-requests'], ['GET', '/system/nodes/join-tokens'], ['POST', '/system/nodes/join-tokens'], ['POST', '/customers'], ['POST', '/plans'], ['GET', '/system/ai/providers']] as [$method, $path]) {
+            ['GET', '/system/webhooks'], ['GET', '/system/help-requests'], ['GET', '/system/nodes/join-tokens'], ['POST', '/system/nodes/join-tokens'], ['POST', '/customers'], ['POST', '/plans'], ['GET', '/system/ai/providers'], ['GET', '/system/topology'], ['POST', '/system/updates/postpone']] as [$method, $path]) {
             $this->api($method, $path, $owner, ['name' => 'x']);
             self::assertSame(403, $this->statusCode(), "{$method} {$path} as owner");
             $this->api($method, $path, null);
@@ -167,36 +214,69 @@ final class AuthAndAccessTest extends ApiTestCase
         $owner = $this->user('owner@example.test');
         $readonly = $this->user('ro@example.test');
         $editor = $this->user('ed@example.test');
-        $subscription = $this->subscription($this->customer('Demo', $owner), 'demo');
+        $developer = $this->user('dev@example.test');
+        $admin = $this->user('admin@example.test');
+        $customer = $this->customer('Demo', $owner);
+        $this->em->persist(new Membership($admin, Role::Admin, $customer));
+        $environment = $this->environment($customer, 'demo');
+        $subscription = $environment->getSubscription();
+        $project = $environment->getProject();
         $this->member($readonly, $subscription, Role::Readonly);
         $this->member($editor, $subscription, Role::Editor);
-        $service = new Service($subscription, 'web', 'website', ['runtime' => 'php', 'source' => null, 'documentRoot' => '.']);
+        $this->member($developer, $subscription, Role::Developer);
+        $service = new Service($environment, 'web', 'website', ['runtime' => 'php', 'source' => null, 'documentRoot' => '.']);
         $service->setStatus('online');
-        $this->nexusd->services['demo']['web'] = ['kind' => 'website', 'state' => 'running', 'health' => 'healthy', 'revision' => 'r', 'restarts' => 0];
+        $this->nexusd->services[$environment->cellId()][$service->getWorkload()] = ['kind' => 'website', 'state' => 'running', 'health' => 'healthy', 'revision' => 'r', 'restarts' => 0, 'env' => []];
         $this->em->persist($service);
         $this->em->flush();
         $sid = $service->getId();
 
         $this->api('GET', "/subscriptions/{$subscription->getId()}", $readonly);
         self::assertSame(200, $this->statusCode());
-        foreach ([['GET', "/services/{$sid}/logs"], ['GET', "/services/{$sid}/env"], ['POST', "/services/{$sid}/deployments"], ['POST', "/services/{$sid}/restart"], ['POST', "/subscriptions/{$subscription->getId()}/backups"]] as [$method, $path]) {
+        $this->api('GET', "/projects/{$project->getId()}", $readonly);
+        self::assertSame(200, $this->statusCode());
+        foreach ([['GET', "/services/{$sid}/logs"], ['GET', "/services/{$sid}/env"], ['POST', "/services/{$sid}/deployments"], ['POST', "/services/{$sid}/restart"], ['POST', "/environments/{$environment->getId()}/backups"], ['PATCH', "/projects/{$project->getId()}"], ['POST', "/subscriptions/{$subscription->getId()}/projects"]] as [$method, $path]) {
             $this->api($method, $path, $readonly);
             $this->assertProblem(403, 'auth.forbidden', "readonly {$method} {$path}");
         }
-        foreach ([['GET', "/services/{$sid}/env"], ['PATCH', "/services/{$sid}/env"], ['POST', "/subscriptions/{$subscription->getId()}/backups"], ['GET', "/subscriptions/{$subscription->getId()}/members"]] as [$method, $path]) {
+        foreach ([['GET', "/services/{$sid}/env"], ['PATCH', "/services/{$sid}/env"], ['POST', "/environments/{$environment->getId()}/backups"], ['GET', "/subscriptions/{$subscription->getId()}/members"], ['PATCH', "/projects/{$project->getId()}"]] as [$method, $path]) {
             $this->api($method, $path, $editor);
             self::assertSame(403, $this->statusCode(), "editor {$method} {$path}");
         }
         $this->api('GET', "/services/{$sid}/logs", $editor);
         self::assertSame(200, $this->statusCode());
+
+        // developers manage projects and environments but neither create nor delete projects, nor move them
+        $this->api('PATCH', "/projects/{$project->getId()}", $developer, ['name' => 'Renamed']);
+        self::assertSame(200, $this->statusCode());
+        foreach ([['POST', "/subscriptions/{$subscription->getId()}/projects"], ['DELETE', "/projects/{$project->getId()}"], ['POST', "/projects/{$project->getId()}/move"], ['POST', "/projects/{$project->getId()}/purge"]] as [$method, $path]) {
+            $this->api($method, $path, $developer, ['name' => 'Second', 'nodeId' => 'x']);
+            $this->assertProblem(403, 'auth.forbidden', "developer {$method} {$path}");
+        }
+        // admins create projects but cannot delete them
+        $this->api('POST', "/subscriptions/{$subscription->getId()}/projects", $admin, ['name' => 'Second']);
+        self::assertSame(202, $this->statusCode());
+        $this->api('DELETE', "/projects/{$project->getId()}", $admin);
+        self::assertSame(403, $this->statusCode());
+        $this->api('DELETE', "/projects/{$project->getId()}", $owner);
+        self::assertSame(200, $this->statusCode()); // owners may (plan only here)
+
         self::assertSame([], array_intersect(['service.logs', 'service.deploy', 'service.manage'], $this->api('GET', "/services/{$sid}", $readonly)['permissions']));
         self::assertContains('service.logs', $this->api('GET', "/services/{$sid}", $editor)['permissions']);
         self::assertContains('service.manage', $this->api('GET', "/services/{$sid}", $owner)['permissions']);
+        self::assertContains('project.delete', $this->api('GET', "/projects/{$project->getId()}", $owner)['permissions']);
+        self::assertNotContains('project.delete', $this->api('GET', "/projects/{$project->getId()}", $developer)['permissions']);
     }
 
     public function testCapabilityMapMatchesTheDocumentedMatrix(): void
     {
-        self::assertSame(['subscription.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read', 'help.create'], Capabilities::forRole(Role::Readonly));
+        self::assertSame(['subscription.read', 'project.read', 'extension.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read', 'help.create'], Capabilities::forRole(Role::Readonly));
+        self::assertNotContains('project.delete', Capabilities::forRole(Role::Admin));
+        self::assertContains('project.create', Capabilities::forRole(Role::Admin));
+        self::assertNotContains('project.create', Capabilities::forRole(Role::Developer));
+        self::assertContains('project.manage', Capabilities::forRole(Role::Developer));
+        self::assertSame(['project.move'], array_values(array_intersect(['project.move'], Capabilities::forRole(Role::Operator))));
+        self::assertNotContains('project.move', Capabilities::forRole(Role::Owner));
         self::assertNotContains('subscription.delete', Capabilities::forRole(Role::Admin));
         self::assertContains('subscription.delete', Capabilities::forRole(Role::Owner));
         self::assertNotContains('subscription.limits', Capabilities::forRole(Role::Owner));

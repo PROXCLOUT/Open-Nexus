@@ -16,9 +16,10 @@ final class EventCatalogTest extends TestCase
     /** @return list<string> event keys of the first column of the tables in events.md */
     private function documented(): array
     {
-        preg_match_all('/^\| `([a-z_]+\.[a-z_.]+)` \|/m', file_get_contents(dirname(__DIR__, 4).'/contracts/events.md'), $m);
+        // a row may name two events: | `mfa.enabled` / `mfa.disabled` |
+        preg_match_all('/^\| `([a-z_]+\.[a-z_.]+)`(?: \/ `([a-z_]+\.[a-z_.]+)`)? \|/m', file_get_contents(dirname(__DIR__, 4).'/contracts/events.md'), $m);
 
-        return array_values(array_unique($m[1]));
+        return array_values(array_unique(array_filter([...$m[1], ...$m[2]])));
     }
 
     public function testEveryDocumentedEventIsInTheCatalogAndViceVersa(): void

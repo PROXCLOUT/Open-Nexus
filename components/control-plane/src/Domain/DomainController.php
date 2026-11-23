@@ -12,7 +12,9 @@ use App\Api\Plan;
 use App\Api\ProblemException;
 use App\Entity\Domain;
 use App\Entity\Service;
-use App\Entity\Subscription;
+use App\Entity\Environment;
+use App\Api\Filters;
+use App\Project\Environments;
 use App\Entity\User;
 use App\Job\JobQueue;
 use App\Security\Access;
@@ -41,34 +43,23 @@ final class DomainController extends ApiController
     #[Op('GET', '/domains', 'listDomains', 'domain.read')]
     public function list(Request $request, #[CurrentUser] User $user): JsonResponse
     {
-        $qb = Visibility::subscriptions($this->query()->join('d.subscription', 's'), 's', $user);
-        foreach (['subscriptionId' => 's.id', 'customerId' => 'IDENTITY(s.customer)', 'verification' => 'd.verificationStatus'] as $filter => $field) {
-            if (is_string($value = $request->query->get($filter))) {
-                $qb->andWhere("{$field} = :{$filter}")->setParameter($filter, $value);
-            }
-        }
+        $qb = Visibility::environments($this->query()->join('d.environment', 'e'), 'e', $user);
+        Filters::apply($qb, $request, Filters::scope('e') + ['verification' => 'd.verificationStatus', 'serviceId' => 'IDENTITY(d.service)']);
 
         return $this->json($this->page($request, $qb));
     }
 
-    #[Op('GET', '/subscriptions/{subscriptionId}/domains', 'listSubscriptionDomains', 'domain.read')]
-    public function listForSubscription(string $subscriptionId, Request $request): JsonResponse
+    #[Op('POST', '/environments/{environmentId}/domains', 'createDomain', 'domain.manage')]
+    public function create(string $environmentId, Request $request): JsonResponse
     {
-        $subscription = $this->access->load(Subscription::class, $subscriptionId);
-
-        return $this->json($this->page($request, $this->query()->where('d.subscription = :s')->setParameter('s', $subscription)));
-    }
-
-    #[Op('POST', '/subscriptions/{subscriptionId}/domains', 'createDomain', 'domain.manage')]
-    public function create(string $subscriptionId, Request $request): JsonResponse
-    {
-        $subscription = $this->access->load(Subscription::class, $subscriptionId);
+        $environment = $this->access->load(Environment::class, $environmentId);
+        Environments::assertUsable($environment);
         $body = Body::from($request);
         $hostname = $this->hostnames->normalizeForUser($body->string('hostname', 1, 253));
-        $service = $body->optionalString('serviceId', 1, 26) === null ? null : $this->service($subscription, $body->string('serviceId', 1, 26));
-        $this->usage->assertRoom($subscription, 'maxDomains');
+        $service = $body->optionalString('serviceId', 1, 26) === null ? null : $this->service($environment, $body->string('serviceId', 1, 26));
+        $this->usage->assertRoom($environment, 'maxDomains');
 
-        $domain = new Domain($subscription, $hostname, $service);
+        $domain = new Domain($environment, $hostname, $service);
         $this->em->persist($domain);
         $this->em->flush();
 
@@ -87,9 +78,9 @@ final class DomainController extends ApiController
         $domain = $this->access->load(Domain::class, $domainId);
         $body = Body::from($request);
         $body->has('serviceId') || throw ProblemException::invalid('serviceId', 'required');
-        $domain->routeTo($body->optionalString('serviceId', 1, 26) === null ? null : $this->service($domain->getSubscription(), $body->string('serviceId', 1, 26)));
+        $domain->routeTo($body->optionalString('serviceId', 1, 26) === null ? null : $this->service($domain->getEnvironment(), $body->string('serviceId', 1, 26)));
         $this->em->flush();
-        $domain->isVerified() && $this->jobs->enqueue('domain.route', $user, $domain->getHostname(), ['domainId' => $domain->getId()], $domain->getSubscription(), ['type' => 'domain', 'id' => $domain->getId()]);
+        $domain->isVerified() && $this->jobs->enqueue('domain.route', $user, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]);
 
         return $this->json($this->view($domain));
     }
@@ -102,7 +93,7 @@ final class DomainController extends ApiController
         return $this->planOrJob(
             $request,
             new Plan('domain.delete', [['plan.delete_domain', ['hostname' => $domain->getHostname()]]], true),
-            fn () => $this->jobs->enqueue('domain.delete', $user, $domain->getHostname(), ['domainId' => $domain->getId()], $domain->getSubscription(), ['type' => 'domain', 'id' => $domain->getId()]),
+            fn () => $this->jobs->enqueue('domain.delete', $user, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]),
         );
     }
 
@@ -114,7 +105,7 @@ final class DomainController extends ApiController
         $domain->isVerificationPending() || $domain->restartVerification(); // failed: a new 7-day window
         $this->em->flush();
 
-        return $this->accepted($this->jobs->enqueue('domain.verify', $user, $domain->getHostname(), ['domainId' => $domain->getId()], $domain->getSubscription(), ['type' => 'domain', 'id' => $domain->getId()]));
+        return $this->accepted($this->jobs->enqueue('domain.verify', $user, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]));
     }
 
     private function query(): QueryBuilder
@@ -129,11 +120,11 @@ final class DomainController extends ApiController
     }
 
     /** @throws ProblemException 422 domain.service_invalid */
-    private function service(Subscription $subscription, string $id): Service
+    private function service(Environment $environment, string $id): Service
     {
         $service = $this->em->find(Service::class, $id);
 
-        return $service !== null && $service->getSubscription()->getId() === $subscription->getId() && !$service->isDatabase()
+        return $service !== null && $service->getEnvironment()->getId() === $environment->getId() && !$service->isDatabase()
             ? $service : throw new ProblemException(422, 'domain.service_invalid');
     }
 

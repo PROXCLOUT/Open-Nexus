@@ -109,6 +109,7 @@ class Customer implements Scoped
             'locale' => $this->locale,
             'status' => $this->status,
             'notes' => $operator ? $this->notes : null,
+            'defaultPlanId' => null, // preselection of new subscriptions, comes with the settings area
             'summary' => $summary,
             'permissions' => $permissions,
             'createdAt' => Wire::iso($this->createdAt),

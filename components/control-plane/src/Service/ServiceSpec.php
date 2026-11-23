@@ -6,7 +6,7 @@ namespace App\Service;
 
 use App\Api\Body;
 use App\Api\ProblemException;
-use App\Catalog\Catalog;
+use App\Store\Store;
 use App\Entity\Service;
 
 /** Validates the kind-specific part of `ServiceInput` / `ServiceUpdate` and turns it into the stored spec. */
@@ -54,7 +54,7 @@ final class ServiceSpec
         return match ($service->getKind()) {
             'website' => $body->has('website') ? self::website(Body::of($body->object('website'))) : $spec,
             'app' => $body->has('app') ? self::app(Body::of($body->object('app'))) : $spec,
-            'catalog' => $body->has('catalog') ? ['inputs' => self::catalogInputs(Catalog::find($spec['catalogId']) ?? [], Body::of($body->object('catalog')))['plain']] + $spec : $spec,
+            'catalog' => $body->has('catalog') ? ['inputs' => self::catalogInputs(Store::template($spec['catalogId']) ?? [], Body::of($body->object('catalog')))['plain']] + $spec : $spec,
             default => $body->has('database') ? throw ProblemException::invalid('database', 'immutable') : $spec,
         };
     }
@@ -90,8 +90,27 @@ final class ServiceSpec
             'dockerfilePath' => $b->optionalString('dockerfilePath', 1, 255) ?? 'Dockerfile',
             'composeFile' => $b->optionalString('composeFile', 1, 255) ?? 'compose.yaml',
             'port' => $b->int('port', 1, 65535),
-            'healthCheckPath' => $b->optionalString('healthCheckPath', 1, 255) ?? '/',
+            'healthCheck' => self::healthCheck($b->optionalObject('healthCheck') ?? []),
+            'exclusiveVolume' => $b->optionalBool('exclusiveVolume') ?? false,
         ];
+    }
+
+    /**
+     * Health check of a deployment (N10): defaults are the main route answering 2xx and 60 seconds of observation.
+     *
+     * @param array<string, mixed> $raw
+     *
+     * @return array{path: string, expectedStatus: string, timeoutSeconds: int, observeSeconds: int}
+     */
+    public static function healthCheck(array $raw): array
+    {
+        $b = Body::of($raw);
+        $path = $b->optionalString('path', 1, 255) ?? '/';
+        $path[0] === '/' && !preg_match('/[\s\x00-\x1f]/', $path) || throw ProblemException::invalid('app.healthCheck.path', 'path starting with /');
+        $status = $b->optionalString('expectedStatus', 3, 3) ?? '2xx';
+        preg_match('/^(2xx|[1-5][0-9]{2})$/', $status) === 1 || throw ProblemException::invalid('app.healthCheck.expectedStatus', '2xx or a status code');
+
+        return ['path' => $path, 'expectedStatus' => $status, 'timeoutSeconds' => $b->optionalInt('timeoutSeconds', 1, 60) ?? 5, 'observeSeconds' => $b->optionalInt('observeSeconds', 10, 600) ?? 60];
     }
 
     /** @return array<string, mixed> */
@@ -108,7 +127,7 @@ final class ServiceSpec
     /** @return array{kind: string, spec: array<string, mixed>, secrets: array<string, string>} */
     private static function catalog(Body $b): array
     {
-        $item = Catalog::find($b->string('catalogId')) ?? throw ProblemException::notFound('catalog.not_found');
+        $item = Store::template($b->string('catalogId')) ?? throw ProblemException::notFound('catalog.not_found');
         $inputs = self::catalogInputs($item, $b);
 
         return [

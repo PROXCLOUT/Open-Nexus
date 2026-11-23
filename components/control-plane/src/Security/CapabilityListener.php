@@ -24,7 +24,7 @@ final readonly class CapabilityListener
     public function __invoke(ControllerEvent $event): void
     {
         $capability = $event->getRequest()->attributes->get('_cap');
-        if (!is_string($capability) || in_array($capability, Capabilities::META, true)) {
+        if (!is_string($capability) || in_array($capability, Capabilities::META, true) || Capabilities::isScoped($capability)) {
             return;
         }
         $user = $this->tokens->getToken()?->getUser();

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Node;
 
+use App\Entity\Environment;
 use App\Entity\Node;
-use App\Entity\Subscription;
 use App\Nexusd\NexusdClients;
 use App\Nexusd\NexusdException;
 use Doctrine\ORM\EntityManagerInterface;
 
-/** Compares the desired cells (subscriptions and their node) with the cells each reachable node really has. Never corrects. */
+/** Compares the desired cells (environments and the node of their project) with the cells each reachable node really has. Never corrects. */
 final readonly class CellScanner
 {
     public function __construct(private EntityManagerInterface $em, private NexusdClients $clients)
@@ -38,16 +38,22 @@ final readonly class CellScanner
         }
 
         $statuses = [];
-        foreach ($this->em->getRepository(Subscription::class)->findAll() as $subscription) {
-            [$node, $cell] = $actual[$subscription->getSlug()] ?? [null, null];
-            unset($actual[$subscription->getSlug()]);
-            $desiredNode = $subscription->getNode();
-            $deleting = $subscription->getStatus() === 'deleting';
-            $inFlux = in_array($subscription->getStatus(), ['provisioning', 'deleting', 'error'], true);
+        foreach ($this->em->getRepository(Environment::class)->findAll() as $environment) {
+            $name = $environment->cellId();
+            [$node, $cell] = $actual[$name] ?? [null, null];
+            unset($actual[$name]);
+            $project = $environment->getProject();
+            $desiredNode = $project->getNode();
+            $deleting = $environment->getStatus() === 'deleting';
+            $inFlux = in_array($environment->getStatus(), ['provisioning', 'deleting', 'error'], true) || $project->getStatus() === 'provisioning';
             $state = $cell['state'] ?? null;
+            $stopped = in_array($environment->getStatus(), ['suspended', 'stopped'], true) || $project->isSuspended();
+            $expectedState = $environment->isPendingDeletion() ? 'pending_deletion' : null;
             $statuses[] = [
-                'name' => $subscription->getSlug(),
-                'subscriptionId' => $subscription->getId(),
+                'name' => $name,
+                'environmentId' => $environment->getId(),
+                'projectId' => $project->getId(),
+                'subscriptionId' => $project->subscriptionId(),
                 'nodeId' => $node?->getId(),
                 'desiredNodeId' => $desiredNode->getId(),
                 'desired' => $deleting ? 'absent' : 'present',
@@ -55,13 +61,13 @@ final readonly class CellScanner
                 'drift' => !$inFlux && !isset($unknown[$desiredNode->getId()]) && (
                     $cell === null
                     || $node->getId() !== $desiredNode->getId()
-                    || ($subscription->isSuspended() ? $state !== 'stopped' : $state === 'stopped')
+                    || ($expectedState !== null ? $state !== $expectedState : ($stopped ? $state !== 'stopped' : in_array($state, ['stopped', 'pending_deletion'], true)))
                 ),
-                'isolation' => $subscription->getIsolation()->value,
+                'isolation' => $project->getIsolation()->value,
             ];
         }
         foreach ($actual as $name => [$node, $cell]) { // cells nobody asked for
-            $statuses[] = ['name' => $name, 'subscriptionId' => null, 'nodeId' => $node->getId(), 'desiredNodeId' => null, 'desired' => 'absent', 'actual' => $cell['state'], 'drift' => true, 'isolation' => $cell['isolation']];
+            $statuses[] = ['name' => $name, 'environmentId' => null, 'projectId' => null, 'subscriptionId' => null, 'nodeId' => $node->getId(), 'desiredNodeId' => null, 'desired' => 'absent', 'actual' => $cell['state'], 'drift' => true, 'isolation' => $cell['isolation']];
         }
 
         return $statuses;

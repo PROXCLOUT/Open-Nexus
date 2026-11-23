@@ -19,6 +19,8 @@ security:
         # Public: no Bearer. Login and invitation are rate limited, node registration needs a one-time token, hooks a signature
         - { path: ^/api/v1/(health|auth/login|auth/accept-invitation|nodes/register)$, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1/hooks/, roles: PUBLIC_ACCESS }
+        # Public operations of areas that are routed but not implemented yet (501): branding, signup, Stripe webhook, sign-in steps
+        - { path: ^/api/v1/(branding|signup|billing/webhooks/stripe|auth/mfa/verify|auth/passkey/(options|verify)|integrations/sso/jwks)(/|$), roles: PUBLIC_ACCESS }
         - { path: ^/api/v1, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:

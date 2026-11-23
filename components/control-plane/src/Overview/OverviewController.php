@@ -12,6 +12,7 @@ use App\Entity\Domain;
 use App\Entity\HelpRequest;
 use App\Entity\Job;
 use App\Entity\Node;
+use App\Entity\Project;
 use App\Entity\Service;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -28,6 +29,9 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /** The start page in one call: platform view for operators, "how are my subscriptions" for everybody else. */
 final class OverviewController extends ApiController
 {
+    /** DQL: ids of the environments of the subscription `s` of the outer query */
+    private const ENVIRONMENTS = 'SELECT env.id FROM App\\Entity\\Environment env JOIN env.project envp WHERE envp.subscription = s';
+
     private const MEMBER_SUBSCRIPTIONS = 50;
 
     public function __construct(
@@ -47,8 +51,9 @@ final class OverviewController extends ApiController
 
         $counts = [
             'subscriptions' => $count($subscriptions(), 's'),
-            'services' => $count($subscriptions()->from(Service::class, 'x')->andWhere('x.subscription = s'), 'x'),
-            'domains' => $count($subscriptions()->from(Domain::class, 'd')->andWhere('d.subscription = s'), 'd'),
+            'projects' => $count($subscriptions()->from(Project::class, 'pr')->andWhere('pr.subscription = s'), 'pr'),
+            'services' => $count($subscriptions()->from(Service::class, 'x')->andWhere('x.environment IN ('.self::ENVIRONMENTS.')'), 'x'),
+            'domains' => $count($subscriptions()->from(Domain::class, 'd')->andWhere('d.environment IN ('.self::ENVIRONMENTS.')'), 'd'),
             'pendingApprovals' => 0,
             'openHelpRequests' => $count($subscriptions()->from(HelpRequest::class, 'h')->andWhere("h.subscription = s AND h.status <> 'resolved'"), 'h'),
             'unreadNotifications' => $this->feed->unreadCount($user),
@@ -78,7 +83,7 @@ final class OverviewController extends ApiController
         foreach ($subscriptions()->select('s')->andWhere("s.status = 'error'")->getQuery()->getResult() as $s) {
             $alerts[] = ['key' => 'alert.subscription_error', 'params' => ['subscription' => $s->getName()], 'severity' => 'critical', 'link' => '/subscriptions/'.$s->getId()];
         }
-        $broken = $subscriptions()->select('x')->from(Service::class, 'x')->andWhere("x.subscription = s AND x.status = 'error'")->getQuery()->getResult();
+        $broken = $subscriptions()->select('x')->from(Service::class, 'x')->andWhere("x.environment IN (".self::ENVIRONMENTS.") AND x.status = 'error'")->getQuery()->getResult();
         foreach ($broken as $x) {
             $alerts[] = ['key' => 'alert.service_error', 'params' => ['service' => $x->getName(), 'subscription' => $x->getSubscription()->getName()], 'severity' => 'warning', 'link' => '/services/'.$x->getId()];
         }
@@ -97,9 +102,9 @@ final class OverviewController extends ApiController
     /** @return array<string, mixed> SubscriptionHealthSummary */
     private function health(Subscription $subscription): array
     {
-        $services = $this->em->getRepository(Service::class)->findBy(['subscription' => $subscription]);
+        $services = $this->em->createQuery('SELECT x FROM '.Service::class.' x JOIN x.environment e JOIN e.project p WHERE p.subscription = :s')->setParameter('s', $subscription)->getResult();
         $unhealthy = array_filter($services, static fn (Service $s) => $s->getStatus() === 'error' || ($s->healthArray()['status'] ?? '') === 'unhealthy');
-        $backups = $this->em->getRepository(Backup::class)->findBy(['subscription' => $subscription, 'status' => 'ready'], ['createdAt' => 'DESC']);
+        $backups = $this->em->createQuery('SELECT b FROM '.Backup::class." b JOIN b.environment e JOIN e.project p WHERE p.subscription = :s AND b.status = 'ready' ORDER BY b.createdAt DESC")->setParameter('s', $subscription)->getResult();
         $tested = array_filter(array_map(static fn (Backup $b) => $b->isRestoreProven() ? $b->getRestoreTestedAt() : null, $backups));
 
         return [

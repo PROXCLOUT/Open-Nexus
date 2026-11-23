@@ -42,13 +42,13 @@ final readonly class DeployJobs implements JobAction
     }
 
     /**
-     * Returns the subscription to the state the target deployment left behind: restores the backup taken right before
-     * the next deployment (code and data of the whole cell, the plan says so). Later deployments become `rolled_back`.
+     * Returns the environment to the state the target deployment left behind: restores the backup taken right before the
+     * next deployment (code and data of the whole cell, the plan says so). nexusd snapshots the current state first, it is
+     * kept as `pre-restore` backup. Later deployments become `rolled_back`.
      */
     private function rollback(Deployment $target, Job $job): void
     {
         $service = $target->getService();
-        $subscription = $service->getSubscription();
         $later = array_values(array_filter(
             $this->em->getRepository(Deployment::class)->findBy(['service' => $service], ['createdAt' => 'ASC', 'id' => 'ASC']),
             static fn (Deployment $d) => strcmp($d->getId(), $target->getId()) > 0,
@@ -56,8 +56,8 @@ final readonly class DeployJobs implements JobAction
         $next = current(array_filter($later, static fn (Deployment $d) => $d->getBackupId() !== null)) ?: throw new JobFailure('deployment.no_snapshot');
         $backup = $this->em->find(Backup::class, (string) $next->getBackupId()) ?? throw new JobFailure('backup.not_found');
 
-        $this->backups->take($subscription, 'pre-restore: '.$service->getName(), 'pre-restore', $job, 'backup');
-        $this->cells->call($subscription, 'snapshot.restore', ['id' => $backup->getNexusdId()], $job->step('snapshot.restore'));
+        $result = $this->cells->call($service->getEnvironment(), 'snapshot.restore', ['id' => $backup->getNexusdId()], $job->step('snapshot.restore'));
+        isset($result['preRestoreSnapshotId']) && $this->backups->adopt($service->getEnvironment(), 'pre-restore: '.$service->getName(), 'pre-restore', $result['preRestoreSnapshotId']);
 
         foreach ($later as $deployment) {
             $deployment->getStatus() === 'succeeded' && $deployment->finish('rolled_back');

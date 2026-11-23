@@ -32,6 +32,12 @@ class EnvVar
         /** Maintained by the system (database connection, catalog inputs), not editable */
         #[ORM\Column]
         private bool $managed = false,
+        /** @var list<string> Compose services that receive the variable; empty for everything else (N7: nothing is shared by default) */
+        #[ORM\Column(type: 'json')]
+        private array $assignedTo = [],
+        /** Secret without a value (after cloning an environment): the service does not start until it is set */
+        #[ORM\Column]
+        private bool $missing = false,
     ) {
         $this->id = Wire::id();
         $this->updatedAt = new \DateTimeImmutable();
@@ -57,9 +63,22 @@ class EnvVar
         return $this->managed;
     }
 
-    public function set(string $value, bool $secret): void
+    /** @return list<string> */
+    public function getAssignedTo(): array
     {
-        [$this->value, $this->secret, $this->updatedAt] = [$value, $secret, new \DateTimeImmutable()];
+        return $this->assignedTo;
+    }
+
+    public function isMissing(): bool
+    {
+        return $this->missing;
+    }
+
+    /** @param list<string>|null $assignedTo null keeps the current assignment */
+    public function set(string $value, bool $secret, ?array $assignedTo = null): void
+    {
+        [$this->value, $this->secret, $this->missing, $this->updatedAt] = [$value, $secret, false, new \DateTimeImmutable()];
+        $this->assignedTo = $assignedTo ?? $this->assignedTo;
     }
 
     public function toArray(): array
@@ -69,6 +88,8 @@ class EnvVar
             'value' => $this->secret ? null : $this->value,
             'secret' => $this->secret,
             'managed' => $this->managed,
+            'missing' => $this->missing,
+            'assignedTo' => $this->assignedTo,
             'updatedAt' => Wire::iso($this->updatedAt),
         ];
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Api;
 
 use App\Entity\Customer;
+use App\Entity\Environment;
 use App\Entity\Job;
 use App\Entity\Membership;
 use App\Entity\Node;
@@ -49,7 +50,7 @@ final class SubscriptionFlowTest extends ApiTestCase
     public function testOperatorManagesPlans(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        $limits = ['cpu' => 1, 'memoryMB' => 512, 'diskGB' => 5, 'maxServices' => 2, 'maxDomains' => 2, 'maxDatabases' => 1, 'backupRetentionDays' => 7];
+        $limits = ['cpu' => 1, 'memoryMB' => 512, 'diskGB' => 5, 'maxServices' => 2, 'maxDomains' => 2, 'maxDatabases' => 1, 'backupRetentionDays' => 7, 'maxProjects' => 2, 'maxEnvironmentsPerProject' => 1, 'buildCpu' => 1, 'buildMemoryMB' => 512, 'buildDiskGB' => 2, 'buildTimeoutMinutes' => 5];
 
         $plan = $this->api('POST', '/plans', $operator, ['name' => 'Mini', 'limits' => $limits]);
         self::assertSame(201, $this->statusCode());
@@ -139,7 +140,7 @@ final class SubscriptionFlowTest extends ApiTestCase
         $this->assertProblem(404, 'user.not_found');
     }
 
-    public function testOwnerBooksAPlanSelfServiceAndTheCellIsCreated(): void
+    public function testOwnerBooksAPlanSelfServiceAndTheFirstProjectGetsItsCell(): void
     {
         $owner = $this->user('owner@example.test');
         $customer = $this->customer('Bäckerei Müller', $owner);
@@ -148,73 +149,75 @@ final class SubscriptionFlowTest extends ApiTestCase
 
         $this->api('POST', '/subscriptions', $owner, ['customerId' => $customer->getId(), 'planId' => $hidden->getId(), 'name' => 'Website']);
         $this->assertProblem(404, 'serviceplan.not_found');
-        $this->api('POST', '/subscriptions', $owner, ['customerId' => $customer->getId(), 'planId' => $public->getId(), 'name' => 'Website', 'nodeId' => $this->local->getId()]);
-        $this->assertProblem(403, 'auth.forbidden'); // placement is the operator's decision
 
-        $job = $this->api('POST', '/subscriptions', $owner, ['customerId' => $customer->getId(), 'planId' => $public->getId(), 'name' => 'Bäckerei Müller']);
+        $job = $this->api('POST', '/subscriptions', $owner, ['customerId' => $customer->getId(), 'planId' => $public->getId(), 'name' => 'Bäckerei Müller', 'initialProject' => ['name' => 'Website']]);
         self::assertSame(202, $this->statusCode());
         self::assertSame('succeeded', $job['status']);
         self::assertSame('subscription', $job['resource']['type']);
         self::assertStringEndsWith($job['id'], (string) $this->client->getResponse()->headers->get('Location'));
 
         $subscription = $this->api('GET', '/subscriptions/'.$job['resource']['id'], $owner);
-        self::assertSame('baeckerei-mueller', $subscription['slug']);
-        self::assertSame('active', $subscription['status']);
-        self::assertSame($this->local->getId(), $subscription['nodeId']);
-        self::assertArrayHasKey('baeckerei-mueller', $this->nexusd->cells);
-        self::assertSame($job['id'].':'.$this->nexusd->requestIds[array_search('cell.create', $this->nexusd->log)] === null ? '' : $job['id'], explode(':', $this->nexusd->requestIds[array_search('cell.create', $this->nexusd->log)])[0]);
+        self::assertSame(['active', 1, 'standard'], [$subscription['status'], $subscription['projectCount'], $subscription['securityTier']]);
+        self::assertArrayNotHasKey('slug', $subscription, 'a subscription is no cell');
         self::assertContains('subscription.delete', $subscription['permissions']);
         self::assertNotContains('subscription.limits', $subscription['permissions']);
 
-        $this->api('POST', '/subscriptions', $owner, ['customerId' => $customer->getId(), 'planId' => $public->getId(), 'name' => 'Zweite', 'slug' => 'baeckerei-mueller']);
-        $this->assertProblem(409, 'subscription.exists');
-        $second = $this->api('POST', '/subscriptions', $owner, ['customerId' => $customer->getId(), 'planId' => $public->getId(), 'name' => 'Bäckerei Müller']);
-        self::assertSame('baeckerei-mueller-2', $this->api('GET', '/subscriptions/'.$second['resource']['id'], $owner)['slug']);
+        $project = $this->items("/subscriptions/{$subscription['id']}/projects", $owner)[0];
+        self::assertSame(['website', 'active'], [$project['slug'], $project['status']]);
+        $environment = $this->items("/projects/{$project['id']}/environments", $owner)[0];
+        self::assertSame(['production', 'active', 'c-'.strtolower($environment['id'])], [$environment['kind'], $environment['status'], $environment['cellId']]);
+        self::assertArrayHasKey($environment['cellId'], $this->nexusd->cells);
+        self::assertSame('Website - production', $this->nexusd->cells[$environment['cellId']]['label']);
+
+        $second = $this->api('POST', '/subscriptions', $owner, ['customerId' => $customer->getId(), 'planId' => $public->getId(), 'name' => 'Zweite']);
+        self::assertSame(0, $this->api('GET', '/subscriptions/'.$second['resource']['id'], $owner)['projectCount']);
     }
 
-    public function testProvisioningFailureMarksTheSubscription(): void
+    public function testProvisioningFailureMarksTheProject(): void
     {
         $operator = $this->user('op@example.test', operator: true);
         $customer = $this->customer('Demo');
         $this->nexusd->failures['cell.create'] = new \App\Nexusd\NexusdException('op.invalid', 400);
 
         $job = $this->api('POST', '/subscriptions', $operator, ['customerId' => $customer->getId(), 'planId' => $this->plan()->getId(), 'name' => 'Demo']);
-        self::assertSame('failed', $this->api('GET', '/jobs/'.$job['id'], $operator)['status']);
-        self::assertSame('error', $this->api('GET', '/subscriptions/'.$job['resource']['id'], $operator)['status']);
+        $project = $this->api('POST', "/subscriptions/{$job['resource']['id']}/projects", $operator, ['name' => 'Shop']);
+        self::assertSame('failed', $this->api('GET', '/jobs/'.$project['id'], $operator)['status']);
+        self::assertSame('error', $this->api('GET', '/projects/'.$project['resource']['id'], $operator)['status']);
     }
 
     public function testPlacementPicksTheNodeWithFewestCellsAndHonoursRolesAndStatus(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        $customer = $this->customer('Demo');
-        $plan = $this->plan();
+        $subscription = $this->subscription($this->customer('Demo'), 'demo');
         $worker = $this->worker();
-        $this->subscription($customer, 'one'); // local now holds one cell
+        $this->project($subscription, 'one'); // local now holds one cell
+        $path = "/subscriptions/{$subscription->getId()}/projects";
 
-        $job = $this->api('POST', '/subscriptions', $operator, ['customerId' => $customer->getId(), 'planId' => $plan->getId(), 'name' => 'Two']);
-        self::assertSame($worker->getId(), $this->api('GET', '/subscriptions/'.$job['resource']['id'], $operator)['nodeId']);
-        self::assertArrayHasKey('two', $this->fleet->at($worker->getEndpoint())->cells);
+        $job = $this->api('POST', $path, $operator, ['name' => 'Two']);
+        self::assertSame($worker->getId(), $this->api('GET', '/projects/'.$job['resource']['id'], $operator)['nodeId']);
+        $environment = $this->items('/projects/'.$job['resource']['id'].'/environments', $operator)[0];
+        self::assertArrayHasKey($environment['cellId'], $this->fleet->at($worker->getEndpoint())->cells);
 
         $worker = $this->em->find(Node::class, $worker->getId());
         $worker->setStatus('offline');
         $this->em->flush();
-        $this->api('POST', '/subscriptions', $operator, ['customerId' => $customer->getId(), 'planId' => $plan->getId(), 'name' => 'Three', 'nodeId' => $worker->getId()]);
+        $this->api('POST', $path, $operator, ['name' => 'Three', 'nodeId' => $worker->getId()]);
         $this->assertProblem(409, 'node.offline');
         $worker = $this->em->find(Node::class, $worker->getId());
         $worker->setStatus('online');
         $worker->rename('worker', ['db']);
         $this->em->flush();
-        $this->api('POST', '/subscriptions', $operator, ['customerId' => $customer->getId(), 'planId' => $plan->getId(), 'name' => 'Three', 'nodeId' => $worker->getId()]);
+        $this->api('POST', $path, $operator, ['name' => 'Three', 'nodeId' => $worker->getId()]);
         $this->assertProblem(422, 'node.role_missing');
     }
 
-    public function testChangePlanAndLimitOverridesArePlannedThenConfirmed(): void
+    public function testChangePlanAndLimitOverridesArePlannedThenConfirmedAndReachTheCells(): void
     {
         $operator = $this->user('op@example.test', operator: true);
         $owner = $this->user('owner@example.test');
-        $subscription = $this->subscription($this->customer('Demo', $owner), 'demo', $this->plan('Small', limits: ['maxServices' => 1]));
-        $big = $this->plan('Big', limits: ['maxServices' => 10]);
-        $path = "/subscriptions/{$subscription->getId()}";
+        $environment = $this->environment($this->customer('Demo', $owner), 'demo', $this->plan('Small', limits: ['maxServices' => 1]));
+        $big = $this->plan('Big', limits: ['maxServices' => 10, 'memoryMB' => 4096]);
+        $path = "/subscriptions/{$environment->subscriptionId()}";
 
         $this->api('POST', $path.'/change-plan', $owner, ['planId' => $big->getId()]);
         self::assertSame(403, $this->statusCode()); // only operators change plans
@@ -227,17 +230,20 @@ final class SubscriptionFlowTest extends ApiTestCase
         self::assertSame(202, $this->statusCode());
         self::assertSame('succeeded', $job['status']);
         self::assertSame(10, $this->api('GET', $path, $operator)['limits']['maxServices']);
+        $update = $this->nexusd->callsOf('cell.update_limits')[0];
+        self::assertSame([$environment->cellId(), 4096], [$update['name'], $update['limits']['memoryMB']]);
 
         $this->api('PUT', $path.'/limit-overrides', $operator, ['overrides' => ['memoryMB' => 2048], 'confirm' => true]);
         $view = $this->api('GET', $path, $operator);
         self::assertSame(2048, $view['limits']['memoryMB']);
         self::assertSame(['memoryMB' => 2048], $view['limitOverrides']);
+        self::assertSame(2048, $this->nexusd->callsOf('cell.update_limits')[1]['limits']['memoryMB']);
         $this->api('PUT', $path.'/limit-overrides', $operator, ['overrides' => ['bogus' => 1], 'confirm' => true]);
         self::assertSame(422, $this->statusCode());
 
-        $subscription = $this->em->find(Subscription::class, $subscription->getId());
-        $this->em->persist(new Service($subscription, 'a', 'website', []));
-        $this->em->persist(new Service($subscription, 'b', 'website', []));
+        $environment = $this->em->find(Environment::class, $environment->getId());
+        $this->em->persist(new Service($environment, 'a', 'website', []));
+        $this->em->persist(new Service($environment, 'b', 'website', []));
         $this->em->flush();
         $this->api('PUT', $path.'/limit-overrides', $operator, ['overrides' => ['maxServices' => 1], 'confirm' => true]);
         $this->assertProblem(409, 'subscription.limits_below_usage');
@@ -249,20 +255,23 @@ final class SubscriptionFlowTest extends ApiTestCase
         $operator = $this->user('op@example.test', operator: true);
         $owner = $this->user('owner@example.test');
         $customer = $this->customer('Demo', $owner);
-        $one = $this->subscription($customer, 'one');
-        $two = $this->subscription($customer, 'two');
-        $web = new Service($one, 'web', 'website', ['runtime' => 'php', 'source' => null, 'documentRoot' => '.']);
+        $oneEnv = $this->environment($customer, 'one');
+        $twoEnv = $this->environment($customer, 'two');
+        $one = $oneEnv->getSubscription();
+        $two = $twoEnv->getSubscription();
+        $web = new Service($oneEnv, 'web', 'website', ['runtime' => 'php', 'source' => null, 'documentRoot' => '.']);
         $web->setStatus('online');
         $this->em->persist($web);
         $this->em->flush();
-        $this->nexusd->services['one']['web'] = ['kind' => 'website', 'state' => 'running', 'health' => 'healthy', 'revision' => 'r', 'restarts' => 0];
+        $this->nexusd->services[$oneEnv->cellId()][$web->getWorkload()] = ['kind' => 'website', 'state' => 'running', 'health' => 'healthy', 'revision' => 'r', 'restarts' => 0, 'env' => []];
 
         // single subscription
         $this->api('POST', "/subscriptions/{$two->getId()}/suspend", $operator, ['confirm' => true]);
         self::assertSame('suspended', $this->api('GET', "/subscriptions/{$two->getId()}", $operator)['status']);
         $this->api('POST', "/subscriptions/{$two->getId()}/suspend", $operator);
         $this->assertProblem(409, 'subscription.suspended');
-        self::assertSame('stopped', $this->nexusd->cells['two']['state']);
+        self::assertSame('stopped', $this->nexusd->cells[$twoEnv->cellId()]['state']);
+        self::assertSame('suspended', $this->api('GET', "/environments/{$twoEnv->getId()}", $operator)['status']);
 
         // customer: stops the running one, leaves the individually suspended one alone on resume
         $plan = $this->api('POST', "/customers/{$customer->getId()}/suspend", $operator);
@@ -280,66 +289,86 @@ final class SubscriptionFlowTest extends ApiTestCase
 
         $this->api('POST', "/customers/{$customer->getId()}/resume", $operator, ['confirm' => true]);
         self::assertSame('active', $this->api('GET', "/subscriptions/{$one->getId()}", $operator)['status']);
+        self::assertSame('active', $this->api('GET', "/environments/{$oneEnv->getId()}", $operator)['status']);
         self::assertSame('suspended', $this->api('GET', "/subscriptions/{$two->getId()}", $operator)['status']);
         self::assertSame('online', $this->api('GET', "/services/{$web->getId()}", $operator)['status']);
-        self::assertSame('running', $this->nexusd->services['one']['web']['state']);
+        self::assertSame('running', $this->nexusd->services[$oneEnv->cellId()][$web->getWorkload()]['state']);
         $this->api('POST', "/customers/{$customer->getId()}/resume", $operator);
         $this->assertProblem(409, 'customer.not_suspended');
     }
 
-    public function testMoveToAnotherNodeAndDrain(): void
+    public function testMovingAProjectMovesAllItsCellsAndDrainMovesThemBack(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        $subscription = $this->subscription($this->customer('Demo'), 'demo');
+        $production = $this->environment($this->customer('Demo'), 'demo');
+        $project = $production->getProject();
+        $staging = new Environment($project, 'staging', 'staging');
+        $staging->setStatus('active');
+        $this->em->persist($staging);
+        $this->em->flush();
+        $this->createCell($staging);
         $worker = $this->worker();
         $target = $this->fleet->at($worker->getEndpoint());
-        $path = "/subscriptions/{$subscription->getId()}/move";
+        $path = "/projects/{$project->getId()}/move";
 
         $this->api('POST', $path, $operator, ['nodeId' => $this->local->getId()]);
-        $this->assertProblem(409, 'subscription.same_node');
+        $this->assertProblem(409, 'project.same_node');
         $plan = $this->api('POST', $path, $operator, ['nodeId' => $worker->getId()]);
-        self::assertSame('subscription.move', $plan['action']);
-        self::assertSame(['plan.backup_before', 'plan.move_subscription', 'plan.downtime_short'], array_column($plan['steps'], 'key'));
+        self::assertSame('project.move', $plan['action']);
+        self::assertSame(['plan.backup_before', 'plan.move_project', 'plan.downtime_short'], array_column($plan['steps'], 'key'));
 
         $job = $this->api('POST', $path, $operator, ['nodeId' => $worker->getId(), 'confirm' => true]);
         self::assertSame('succeeded', $job['status']);
-        self::assertSame($worker->getId(), $this->api('GET', "/subscriptions/{$subscription->getId()}", $operator)['nodeId']);
-        self::assertArrayHasKey('demo', $target->cells);
-        self::assertArrayNotHasKey('demo', $this->nexusd->cells);
-        self::assertSame(['snapshot.create', 'cell.export', 'cell.delete'], array_values(array_intersect($this->nexusd->log, ['snapshot.create', 'cell.export', 'cell.delete'])));
+        self::assertSame($worker->getId(), $this->api('GET', "/projects/{$project->getId()}", $operator)['nodeId']);
+        foreach ([$production, $staging] as $environment) {
+            self::assertArrayHasKey($environment->cellId(), $target->cells, 'every cell moves together, under the same name');
+            self::assertSame('pending_deletion', $this->nexusd->cells[$environment->cellId()]['state'], 'the old cell is only marked');
+        }
         self::assertContains('cell.import', $target->log);
 
         // drain moves everything back to the only other online node
-        $cells = $this->api('GET', "/system/nodes/{$worker->getId()}", $operator)['cells'];
-        self::assertSame(1, $cells);
+        self::assertSame(2, $this->api('GET', "/system/nodes/{$worker->getId()}", $operator)['cells']);
         $this->api('POST', "/system/nodes/{$worker->getId()}/drain", $operator, ['confirm' => true]);
-        self::assertSame($this->local->getId(), $this->api('GET', "/subscriptions/{$subscription->getId()}", $operator)['nodeId']);
+        self::assertSame($this->local->getId(), $this->api('GET', "/projects/{$project->getId()}", $operator)['nodeId']);
         self::assertSame('draining', $this->api('GET', "/system/nodes/{$worker->getId()}", $operator)['status']);
         $this->api('POST', "/system/nodes/{$this->local->getId()}/drain", $operator);
         $this->assertProblem(409, 'node.no_target');
     }
 
-    public function testDeleteSubscriptionRemovesEverything(): void
+    public function testDeletingASubscriptionMarksItsProjectsAndThePurgeFinishesIt(): void
     {
         $operator = $this->user('op@example.test', operator: true);
         $admin = $this->user('admin@example.test');
         $owner = $this->user('owner@example.test');
         $customer = $this->customer('Demo', $owner);
         $this->em->persist(new Membership($admin, Role::Admin, $customer));
-        $subscription = $this->subscription($customer, 'demo');
-        $this->em->persist(new Service($subscription, 'web', 'website', []));
+        $environment = $this->environment($customer, 'demo');
+        $this->em->persist(new Service($environment, 'web', 'website', []));
         $this->em->flush();
-        $path = "/subscriptions/{$subscription->getId()}";
+        $path = "/subscriptions/{$environment->subscriptionId()}";
 
         $this->api('DELETE', $path, $admin);
         self::assertSame(403, $this->statusCode()); // admins cannot delete subscriptions
         $plan = $this->api('DELETE', $path, $owner);
         self::assertTrue($plan['destructive']);
-        self::assertArrayHasKey('demo', $this->nexusd->cells);
+        self::assertSame(['plan.delete_subscription', 'plan.mark_deleted'], array_column($plan['steps'], 'key'));
 
         $this->api('DELETE', $path, $owner, ['confirm' => true]);
         self::assertSame(202, $this->statusCode());
-        self::assertArrayNotHasKey('demo', $this->nexusd->cells);
+        self::assertSame('deleting', $this->api('GET', $path, $operator)['status']);
+        self::assertSame('pending_deletion', $this->nexusd->cells[$environment->cellId()]['state'], 'marked, not gone (N5)');
+        $project = $this->api('GET', "/projects/{$environment->projectId()}", $operator);
+        self::assertSame('pending_deletion', $project['status']);
+        self::assertNotNull($project['purgeAfter']);
+
+        // after the grace period a human purges with the second signature; the last purged project takes the subscription along
+        $past = (new \DateTimeImmutable('-1 hour'))->format('Y-m-d H:i:s');
+        $this->em->getConnection()->executeStatement('UPDATE projects SET purge_after = ?', [$past]);
+        $this->em->getConnection()->executeStatement('UPDATE environments SET purge_after = ?', [$past]);
+        $this->nexusd->cells[$environment->cellId()]['purgeAfter'] = '2020-01-01T00:00:00Z';
+        $this->api('POST', "/projects/{$environment->projectId()}/purge", $operator, ['confirm' => true] + $this->approval());
+        self::assertSame(202, $this->statusCode());
+        self::assertArrayNotHasKey($environment->cellId(), $this->nexusd->cells);
         $this->api('GET', $path, $operator);
         self::assertSame(404, $this->statusCode());
         self::assertSame(0, $this->em->getRepository(Service::class)->count([]));

@@ -27,13 +27,15 @@ final readonly class HelpContextCollector
     public function collect(Subscription $subscription, ?Service $service, ?string $userAgent, string $locale): array
     {
         $deployments = $service === null ? [] : $this->em->getRepository(Deployment::class)->findBy(['service' => $service], ['createdAt' => 'DESC', 'id' => 'DESC'], 3);
-        $domains = $this->em->getRepository(Domain::class)->findBy($service === null ? ['subscription' => $subscription] : ['service' => $service]);
+        $domains = $service !== null
+            ? $this->em->getRepository(Domain::class)->findBy(['service' => $service])
+            : $this->em->createQuery('SELECT d FROM '.Domain::class.' d JOIN d.environment e JOIN e.project p WHERE p.subscription = :s')->setParameter('s', $subscription)->getResult();
 
         return [
             'service' => $service === null ? null : ['id' => $service->getId(), 'name' => $service->getName(), 'kind' => $service->getKind(), 'status' => $service->getStatus()],
             'deployments' => array_map(static fn (Deployment $d) => $d->toArray(), $deployments),
             'jobErrors' => $this->jobErrors($subscription),
-            'logs' => $service === null ? [] : $this->logs($subscription, $service),
+            'logs' => $service === null ? [] : $this->logs($service),
             'domains' => array_map(static fn (Domain $d) => ['hostname' => $d->getHostname(), 'certificate' => $d->getCertificate(), 'verification' => $d->getVerificationStatus()], $domains),
             'userAgent' => $userAgent === null ? null : mb_substr($userAgent, 0, 300),
             'locale' => $locale,
@@ -53,10 +55,10 @@ final readonly class HelpContextCollector
     }
 
     /** @return list<string> "<time> <stream> <text>", newest last */
-    private function logs(Subscription $subscription, Service $service): array
+    private function logs(Service $service): array
     {
         try {
-            $result = $this->cells->call($subscription, 'workload.logs', ['service' => $service->getName(), 'lines' => self::LOG_LINES]);
+            $result = $this->cells->call($service, 'workload.logs', ['lines' => self::LOG_LINES]);
         } catch (NexusdException) {
             return [];
         }

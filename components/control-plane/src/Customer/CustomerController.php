@@ -166,8 +166,8 @@ final class CustomerController extends ApiController
         $count = fn (string $dql) => (int) $this->em->createQuery($dql)->setParameter('c', $customer)->getSingleScalarResult();
         $summary = [
             'subscriptions' => $count('SELECT COUNT(s.id) FROM '.Subscription::class.' s WHERE s.customer = :c'),
-            'services' => $count('SELECT COUNT(x.id) FROM '.Service::class.' x JOIN x.subscription s WHERE s.customer = :c'),
-            'domains' => $count('SELECT COUNT(d.id) FROM '.Domain::class.' d JOIN d.subscription s WHERE s.customer = :c'),
+            'services' => $count('SELECT COUNT(x.id) FROM '.Service::class.' x JOIN x.environment e JOIN e.project p JOIN p.subscription s WHERE s.customer = :c'),
+            'domains' => $count('SELECT COUNT(d.id) FROM '.Domain::class.' d JOIN d.environment e JOIN e.project p JOIN p.subscription s WHERE s.customer = :c'),
             'users' => $count('SELECT COUNT(m.id) FROM '.Membership::class.' m WHERE m.customer = :c AND m.subscription IS NULL'),
         ];
 

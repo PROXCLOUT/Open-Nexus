@@ -13,13 +13,12 @@ use App\Api\ProblemException;
 use App\Entity\Customer;
 use App\Entity\Isolation;
 use App\Entity\Job;
-use App\Entity\Node;
+use App\Entity\Project;
 use App\Entity\Service;
 use App\Entity\ServicePlan;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Job\JobQueue;
-use App\Node\Nodes;
 use App\Plan\Limits;
 use App\Security\Access;
 use App\Security\Visibility;
@@ -31,7 +30,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final class SubscriptionController extends ApiController
 {
     /** Capability families shown in `permissions` of a subscription */
-    public const PERMISSION_PREFIXES = ['subscription.', 'service.', 'domain.', 'backup.', 'automation.', 'webhook.', 'help.', 'ai.'];
+    public const PERMISSION_PREFIXES = ['subscription.', 'project.', 'extension.', 'service.', 'domain.', 'backup.', 'automation.', 'webhook.', 'help.', 'ai.'];
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -46,13 +45,13 @@ final class SubscriptionController extends ApiController
     public function list(Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $qb = Visibility::subscriptions($this->em->createQueryBuilder()->select('s')->from(Subscription::class, 's'), 's', $user);
-        foreach (['customerId' => 'IDENTITY(s.customer)', 'planId' => 'IDENTITY(s.plan)', 'nodeId' => 'IDENTITY(s.node)', 'status' => 's.status'] as $filter => $field) {
+        foreach (['customerId' => 'IDENTITY(s.customer)', 'planId' => 'IDENTITY(s.plan)', 'status' => 's.status'] as $filter => $field) {
             if (is_string($value = $request->query->get($filter))) {
                 $qb->andWhere("{$field} = :{$filter}")->setParameter($filter, $value);
             }
         }
 
-        return $this->json(Page::from($request)->query($qb, 's', ['s.name', 's.slug'], ['name' => 's.name', 'createdAt' => 's.createdAt', 'status' => 's.status'], 'name', $this->view(...)));
+        return $this->json(Page::from($request)->query($qb, 's', ['s.name'], ['name' => 's.name', 'createdAt' => 's.createdAt', 'status' => 's.status'], 'name', $this->view(...)));
     }
 
     #[Op('POST', '/subscriptions', 'createSubscription', 'subscription.create')]
@@ -64,15 +63,17 @@ final class SubscriptionController extends ApiController
         if ($plan === null || !$user->isOperator() && !$plan->isSelfService()) {
             throw ProblemException::notFound('serviceplan.not_found');
         }
-        $node = null;
-        if ($body->has('nodeId')) {
-            $this->access->require(null, 'subscription.limits'); // placement is the operator's decision
-            $node = $this->em->find(Node::class, $body->string('nodeId', 1, 26)) ?? throw ProblemException::notFound('node.not_found');
-        }
         $name = $body->string('name', 2, 60);
         $isolation = $body->optionalEnum('isolation', Isolation::class);
 
-        return $this->accepted($this->subscriptions->create($customer, $plan, $name, $body->optionalString('slug', 2, 41), $node, $isolation, $user));
+        $initial = $body->optionalObject('initialProject');
+        if ($initial !== null) { // validated now, created by the provisioning job
+            $parsed = Body::of($initial);
+            $parsed->string('name', 2, 60);
+            Limits::narrow($plan->getLimits(), Limits::parseOverrides($parsed->optionalObject('limitOverrides') ?? []));
+        }
+
+        return $this->accepted($this->subscriptions->create($customer, $plan, $name, $isolation, $initial, $user));
     }
 
     #[Op('GET', '/subscriptions/{subscriptionId}', 'getSubscription', 'subscription.read')]
@@ -99,7 +100,7 @@ final class SubscriptionController extends ApiController
 
         return $this->planOrJob(
             $request,
-            new Plan('subscription.delete', [['plan.delete_subscription', ['name' => $subscription->getName()]]], true),
+            new Plan('subscription.delete', [['plan.delete_subscription', ['name' => $subscription->getName()]], ['plan.mark_deleted', ['purgeAfter' => (new \DateTimeImmutable('+'.Project::GRACE_DAYS.' days'))->format('Y-m-d\TH:i:s\Z')]]], true),
             function () use ($subscription, $user) {
                 $subscription->setStatus('deleting');
                 $this->em->flush();
@@ -165,32 +166,16 @@ final class SubscriptionController extends ApiController
         );
     }
 
-    #[Op('POST', '/subscriptions/{subscriptionId}/move', 'moveSubscription', 'subscription.limits')]
-    public function move(string $subscriptionId, Request $request, #[CurrentUser] User $user, Nodes $nodes): JsonResponse
-    {
-        $subscription = $this->access->load(Subscription::class, $subscriptionId);
-        $target = $this->em->find(Node::class, Body::from($request)->string('nodeId', 1, 26)) ?? throw ProblemException::notFound('node.not_found');
-        $target->getId() === $subscription->getNode()->getId() && throw ProblemException::conflict('subscription.same_node');
-        $subscription->isActive() || $subscription->isSuspended() || throw ProblemException::conflict('subscription.not_ready');
-        $nodes->assertPlaceable($target);
-
-        return $this->planOrJob(
-            $request,
-            new Plan('subscription.move', ['plan.backup_before', ['plan.move_subscription', ['name' => $subscription->getName(), 'from' => $subscription->getNode()->getName(), 'to' => $target->getName()]], 'plan.downtime_short']),
-            fn () => $this->job('subscription.move', $user, $subscription, ['nodeId' => $target->getId(), 'fromNodeId' => $subscription->getNode()->getId()]),
-        );
-    }
-
     /** @return array<string, mixed> */
     private function view(Subscription $subscription): array
     {
-        return $subscription->toArray($this->usage->forApi($subscription), $this->access->permissions($subscription, self::PERMISSION_PREFIXES));
+        return $subscription->toArray($this->usage->forApi($subscription), $this->access->permissions($subscription, self::PERMISSION_PREFIXES), $this->em->getRepository(Project::class)->count(['subscription' => $subscription]));
     }
 
     /** @param array<string, mixed> $payload */
     private function job(string $type, User $user, Subscription $subscription, array $payload = []): Job
     {
-        return $this->jobs->enqueue($type, $user, $subscription->getSlug(), ['subscriptionId' => $subscription->getId()] + $payload, $subscription, ['type' => 'subscription', 'id' => $subscription->getId()]);
+        return $this->jobs->enqueue($type, $user, $subscription->getName(), ['subscriptionId' => $subscription->getId()] + $payload, $subscription, ['type' => 'subscription', 'id' => $subscription->getId()]);
     }
 
     /** @param array<string, int|float> $limits @throws ProblemException 409 subscription.limits_below_usage */
@@ -204,6 +189,6 @@ final class SubscriptionController extends ApiController
 
     private function serviceCount(Subscription $subscription): int
     {
-        return $this->em->getRepository(Service::class)->count(['subscription' => $subscription]);
+        return (int) $this->em->createQuery('SELECT COUNT(s.id) FROM '.Service::class.' s JOIN s.environment e JOIN e.project p WHERE p.subscription = :sub')->setParameter('sub', $subscription)->getSingleScalarResult();
     }
 }

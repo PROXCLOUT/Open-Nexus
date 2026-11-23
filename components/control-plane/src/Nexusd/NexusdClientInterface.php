@@ -8,12 +8,13 @@ namespace App\Nexusd;
 interface NexusdClientInterface
 {
     /**
-     * @param array<string, mixed> $args
-     * @param string|null          $requestId deterministic id (max 64 chars) makes a retry idempotent in nexusd; reads may omit it
+     * @param array<string, mixed>      $args
+     * @param string|null               $requestId deterministic id (max 64 chars) makes a retry idempotent in nexusd; reads may omit it
+     * @param array<string, mixed>|null $approval  second signature (passkey assertion) for destructive operations, forwarded unchanged: nexusd verifies it itself
      *
      * @return array<string, mixed> the `result` object
      *
      * @throws NexusdException
      */
-    public function call(string $op, array $args = [], ?string $requestId = null): array;
+    public function call(string $op, array $args = [], ?string $requestId = null, ?array $approval = null): array;
 }

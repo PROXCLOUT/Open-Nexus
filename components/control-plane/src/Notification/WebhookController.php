@@ -105,7 +105,7 @@ final class WebhookController extends ApiController
         $secret = 'whsec_'.bin2hex(random_bytes(24));
         $webhook = new Webhook($subscription?->getId(), $url, $secret, array_values(array_unique($events)));
         $this->em->persist($webhook);
-        $this->audit->record($user->getEmail(), 'webhook.create', $subscription?->getSlug() ?? 'system', ['webhookId' => $webhook->getId(), 'url' => $url], $subscription);
+        $this->audit->record($user->getEmail(), 'webhook.create', $subscription?->getName() ?? 'system', ['webhookId' => $webhook->getId(), 'url' => $url], $subscription);
         $this->em->flush();
 
         return $this->json($webhook->toArray() + ['secret' => $secret], 201);
@@ -115,7 +115,7 @@ final class WebhookController extends ApiController
     {
         $webhook = $this->em->getRepository(Webhook::class)->findOneBy(['id' => $webhookId, 'subscriptionId' => $subscription?->getId()])
             ?? throw ProblemException::notFound('webhook.not_found');
-        $this->audit->record($user->getEmail(), 'webhook.delete', $subscription?->getSlug() ?? 'system', ['webhookId' => $webhookId], $subscription);
+        $this->audit->record($user->getEmail(), 'webhook.delete', $subscription?->getName() ?? 'system', ['webhookId' => $webhookId], $subscription);
         $this->em->remove($webhook);
         $this->em->flush();
 
