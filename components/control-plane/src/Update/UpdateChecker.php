@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Update;
 
-use App\Nexusd\NexusdClientInterface;
-use App\Notification\Notifier;
+use App\Event\Events;
+use App\Node\Nodes;
+use App\Nexusd\NexusdClients;
 use App\System\Settings;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Path;
@@ -13,14 +14,13 @@ use Symfony\Component\Filesystem\Path;
 /** See contracts/update-feed.md */
 final readonly class UpdateChecker
 {
-    private const LINK = '/operator/updates';
-
     /** @param string $pubkey PEM text or path to a PEM file (relative to the project) */
     public function __construct(
         private FeedSource $feed,
-        private NexusdClientInterface $nexusd,
+        private NexusdClients $clients,
+        private Nodes $nodes,
         private Settings $settings,
-        private Notifier $notifier,
+        private Events $events,
         private string $pubkey,
         private int $maxAgeDays,
         #[Autowire('%kernel.project_dir%')]
@@ -51,7 +51,7 @@ final readonly class UpdateChecker
         } catch (FeedInvalid $e) {
             $this->settings->set('update.feedValid', '0');
             $this->settings->setJson('update.available', null);
-            $this->notifier->notify('update.feed_invalid', ['channel' => $channel->value, 'reason' => $e->getMessage()], 'warning', 'operator', null, self::LINK, 'update.feed_invalid:'.$channel->value.':'.date('Y-m-d'));
+            $this->events->publish('update.feed_invalid', ['channel' => $channel->value, 'reason' => $e->getMessage()], [], 'update.feed_invalid:'.$channel->value.':'.date('Y-m-d'));
 
             return;
         }
@@ -75,15 +75,7 @@ final readonly class UpdateChecker
             'publishedAt' => $latest['publishedAt'],
             'notes' => $latest['notes'],
         ]);
-        $this->notifier->notify(
-            $security ? 'update.security_available' : 'update.available',
-            ['version' => $latest['version'], 'channel' => $channel->value],
-            $security ? 'critical' : 'info',
-            'operator',
-            null,
-            self::LINK,
-            'update:'.$channel->value.':'.$latest['version'],
-        );
+        $this->events->publish($security ? 'update.security_available' : 'update.available', ['version' => $latest['version'], 'channel' => $channel->value], [], 'update:'.$channel->value.':'.$latest['version']);
     }
 
     /** @return array<string, mixed> UpdateStatus */
@@ -100,7 +92,7 @@ final readonly class UpdateChecker
 
     private function currentVersion(): string
     {
-        return $this->nexusd->call('host.info')['version'];
+        return $this->clients->for($this->nodes->local())->call('host.info')['version'];
     }
 
     /** @return list<array{version: string, publishedAt: string, security: bool, notes: array<string, string>}> */

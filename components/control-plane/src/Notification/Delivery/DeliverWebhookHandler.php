@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Notification\Delivery;
 
 use App\Entity\Delivery;
-use App\Entity\Notification;
+use App\Entity\Event;
 use App\Entity\Webhook;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -29,8 +29,8 @@ final readonly class DeliverWebhookHandler
     public function __invoke(DeliverWebhook $message): void
     {
         $webhook = $this->em->find(Webhook::class, $message->webhookId);
-        $notification = $this->em->find(Notification::class, $message->notificationId);
-        if ($webhook === null || $notification === null || $this->em->getRepository(Delivery::class)->findOneBy(['notificationId' => $notification->getId(), 'channel' => 'webhook', 'recipient' => $webhook->getId()])) {
+        $event = $this->em->find(Event::class, $message->eventId);
+        if ($webhook === null || $event === null || $this->em->getRepository(Delivery::class)->findOneBy(['eventId' => $event->getId(), 'channel' => 'webhook', 'recipient' => $webhook->getId()])) {
             return; // webhook deleted, or redelivery of something already delivered
         }
 
@@ -42,7 +42,7 @@ final readonly class DeliverWebhookHandler
             throw new UnrecoverableMessageHandlingException($e->getMessage(), previous: $e);
         }
 
-        $body = self::body($notification);
+        $body = self::body($event);
         $options = [
             'timeout' => self::TIMEOUT_SECONDS,
             'max_redirects' => 0,
@@ -50,7 +50,7 @@ final readonly class DeliverWebhookHandler
             'headers' => [
                 'Content-Type' => 'application/cloudevents+json',
                 'X-Nexus-Signature' => self::signature($body, $webhook->getSecret()),
-                'X-Nexus-Delivery' => $notification->getId(),
+                'X-Nexus-Delivery' => $event->getId(),
             ],
         ];
         if (!filter_var($target['host'], FILTER_VALIDATE_IP)) {
@@ -71,25 +71,25 @@ final readonly class DeliverWebhookHandler
         }
 
         $webhook->recordAttempt(true, $status, null);
-        $this->em->persist(new Delivery($notification->getId(), 'webhook', $webhook->getId()));
+        $this->em->persist(new Delivery($event->getId(), 'webhook', $webhook->getId()));
         $this->em->flush();
     }
 
     /** CloudEvents 1.0, structured JSON */
-    public static function body(Notification $notification): string
+    public static function body(Event $event): string
     {
         return json_encode([
             'specversion' => '1.0',
-            'id' => $notification->getId(),
+            'id' => $event->getId(),
             'source' => 'urn:opennexus:control-plane',
-            'type' => 'org.opennexus.'.$notification->getKey(),
-            'time' => $notification->getCreatedAt()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
+            'type' => 'org.opennexus.'.$event->getKey(),
+            'time' => $event->getCreatedAt()->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z'),
             'datacontenttype' => 'application/json',
             'data' => [
-                'key' => $notification->getKey(),
-                'params' => (object) $notification->getParams(),
-                'severity' => $notification->getSeverity(),
-                'projectId' => $notification->getProjectId(),
+                'key' => $event->getKey(),
+                'params' => (object) $event->getParams(),
+                'severity' => $event->getSeverity(),
+                'ids' => (object) $event->getIds(),
             ],
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }

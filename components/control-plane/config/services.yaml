@@ -1,7 +1,11 @@
 parameters:
+    # The local node (registered from this URL on first use); more nodes join through the API
     env(NEXUSD_URL): 'http://127.0.0.1:7701'
+    # Dev only: a second (fake) node, added by nexus:dev:seed
+    env(NEXUSD_URL_2): ''
     env(NEXUSD_KEY): '../nexusd/.dev/nexusd-client.key'
-    env(NEXUS_UPDATE_FEED): 'fixtures/update-feed'
+    # Dev: var/update-feed (signed copies of fixtures/update-feed by nexus:dev:sign-feed)
+    env(NEXUS_UPDATE_FEED): 'var/update-feed'
     # No default key: dev/test set it in .env.dev/.env.test, production must provide its own (UpdateChecker refuses to run without)
     env(NEXUS_UPDATE_PUBKEY): ''
     env(NEXUS_UPDATE_MAX_AGE_DAYS): '14'
@@ -9,6 +13,10 @@ parameters:
     env(NEXUS_PUBLIC_IPV4): ''
     env(NEXUS_PUBLIC_IPV6): ''
     env(NEXUS_EDGE_HOSTNAME): ''
+    # WireGuard network of the nodes (control plane = .1) and what a joining worker is told
+    env(NEXUS_WG_NETWORK): '10.77.0'
+    env(NEXUS_WG_PUBLIC_KEY): ''
+    env(NEXUS_WG_ENDPOINT): ''
     env(MAILER_FROM): 'nexus@localhost'
     # Development only: lets webhooks target http and private addresses (ignored in prod)
     env(NEXUS_WEBHOOK_ALLOW_PRIVATE): '0'
@@ -22,12 +30,7 @@ services:
         resource: '../src/'
         exclude: ['../src/Entity/', '../src/Kernel.php']
 
-    App\Nexusd\NexusdClient:
-        arguments:
-            $url: '%env(NEXUSD_URL)%'
-            $keyPath: '%env(NEXUSD_KEY)%'
-
-    App\Nexusd\NexusdClientInterface: '@App\Nexusd\NexusdClient'
+    App\Nexusd\NexusdClients: '@App\Nexusd\HttpNexusdClients'
 
     App\Update\FeedSource:
         arguments:
@@ -42,20 +45,16 @@ services:
         arguments:
             $allowPrivate: '%env(bool:NEXUS_WEBHOOK_ALLOW_PRIVATE)%'
 
-    App\Project\SiteCreator:
-        arguments:
-            $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
-
-    App\Dns\DnsTarget:
+    App\Domain\DnsTarget:
         arguments:
             $ipv4: '%env(NEXUS_PUBLIC_IPV4)%'
             $ipv6: '%env(NEXUS_PUBLIC_IPV6)%'
             $edgeHostname: '%env(NEXUS_EDGE_HOSTNAME)%'
             $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
 
-    App\Dns\DnsResolver: '@App\Dns\PhpDnsResolver'
+    App\Domain\DnsResolver: '@App\Domain\PhpDnsResolver'
 
-    App\Project\HostnamePolicy:
+    App\Domain\HostnamePolicy:
         arguments:
             $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
             $panelUri: '%env(DEFAULT_URI)%'
@@ -68,9 +67,9 @@ when@prod:
 
 when@test:
     services:
-        App\Tests\Support\FakeNexusd:
+        App\Tests\Support\FakeFleet:
             public: true
-        App\Nexusd\NexusdClientInterface: '@App\Tests\Support\FakeNexusd'
+        App\Nexusd\NexusdClients: '@App\Tests\Support\FakeFleet'
         App\Tests\Support\FakeDnsResolver:
             public: true
-        App\Dns\DnsResolver: '@App\Tests\Support\FakeDnsResolver'
+        App\Domain\DnsResolver: '@App\Tests\Support\FakeDnsResolver'

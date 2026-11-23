@@ -25,6 +25,10 @@ class AuditEntry
         private string $target,
         #[ORM\Column(type: 'json')]
         private array $params = [],
+        #[ORM\Column(length: 26, nullable: true)]
+        private ?string $customerId = null,
+        #[ORM\Column(length: 26, nullable: true)]
+        private ?string $subscriptionId = null,
     ) {
         $this->id = Wire::id();
         $this->at = new \DateTimeImmutable();
@@ -38,6 +42,8 @@ class AuditEntry
             'actor' => $this->actor,
             'action' => $this->action,
             'target' => $this->target,
+            'customerId' => $this->customerId,
+            'subscriptionId' => $this->subscriptionId,
             'params' => Wire::object($this->params),
         ];
     }

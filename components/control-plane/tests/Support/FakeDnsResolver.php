@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Support;
 
-use App\Dns\DnsResolver;
+use App\Domain\DnsResolver;
 
 final class FakeDnsResolver implements DnsResolver
 {

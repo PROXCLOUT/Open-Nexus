@@ -1,0 +1,88 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Entity;
+
+use Doctrine\ORM\Mapping as ORM;
+
+/** Template for subscriptions: limits, isolation, optional AI defaults (applied by the AI module, Phase 3). */
+#[ORM\Entity]
+#[ORM\Table(name: 'service_plans')]
+class ServicePlan
+{
+    #[ORM\Id, ORM\Column(length: 26)]
+    private string $id;
+
+    #[ORM\Column]
+    private \DateTimeImmutable $createdAt;
+
+    /**
+     * @param array<string, int|float> $limits see App\Plan\Limits
+     * @param array<string, mixed>|null $ai
+     */
+    public function __construct(
+        #[ORM\Column(length: 60, unique: true)]
+        private string $name,
+        #[ORM\Column(type: 'json')]
+        private array $limits,
+        #[ORM\Column(enumType: Isolation::class, length: 20)]
+        private Isolation $isolation = Isolation::Standard,
+        #[ORM\Column]
+        private bool $selfService = false,
+        #[ORM\Column(length: 500, nullable: true)]
+        private ?string $description = null,
+        #[ORM\Column(type: 'json', nullable: true)]
+        private ?array $ai = null,
+    ) {
+        $this->id = Wire::id();
+        $this->createdAt = new \DateTimeImmutable();
+    }
+
+    public function getId(): string
+    {
+        return $this->id;
+    }
+
+    public function getName(): string
+    {
+        return $this->name;
+    }
+
+    /** @return array<string, int|float> */
+    public function getLimits(): array
+    {
+        return $this->limits;
+    }
+
+    public function getIsolation(): Isolation
+    {
+        return $this->isolation;
+    }
+
+    public function isSelfService(): bool
+    {
+        return $this->selfService;
+    }
+
+    /** @param array<string, int|float> $limits @param array<string, mixed>|null $ai */
+    public function replace(string $name, array $limits, Isolation $isolation, bool $selfService, ?string $description, ?array $ai): void
+    {
+        [$this->name, $this->limits, $this->isolation, $this->selfService, $this->description, $this->ai] = [$name, $limits, $isolation, $selfService, $description, $ai];
+    }
+
+    public function toArray(int $subscriptions): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'description' => $this->description,
+            'limits' => $this->limits,
+            'isolation' => $this->isolation->value,
+            'selfService' => $this->selfService,
+            'ai' => $this->ai,
+            'subscriptions' => $subscriptions,
+            'createdAt' => Wire::iso($this->createdAt),
+        ];
+    }
+}

@@ -5,20 +5,36 @@ declare(strict_types=1);
 namespace App\Job;
 
 use App\Entity\Job;
-use App\Entity\Project;
+use App\Entity\User;
+use App\Security\Scoped;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 final readonly class JobQueue
 {
+    public const SYSTEM = 'system';
+
     public function __construct(private EntityManagerInterface $em, private MessageBusInterface $bus)
     {
     }
 
-    /** @param array<string, mixed> $payload */
-    public function enqueue(string $type, ?Project $project, string $actor, string $target, array $payload = []): Job
+    /**
+     * @param User|string                          $actor    the initiating user, or "system" / "automation:<id>"
+     * @param array<string, mixed>                 $payload
+     * @param array{type: string, id: string}|null $resource affected or newly created resource (`Job.resource`)
+     */
+    public function enqueue(string $type, User|string $actor, string $target, array $payload = [], ?Scoped $scope = null, ?array $resource = null): Job
     {
-        $job = new Job($type, $project?->getId(), $payload, $actor, $target);
+        $job = new Job(
+            $type,
+            $scope?->customerId(),
+            $scope?->subscriptionId(),
+            $payload,
+            $actor instanceof User ? $actor->getEmail() : $actor,
+            $actor instanceof User ? $actor->getId() : null,
+            $target,
+            $resource,
+        );
         $this->em->persist($job);
         $this->em->flush();
         $this->bus->dispatch(new RunJob($job->getId()));

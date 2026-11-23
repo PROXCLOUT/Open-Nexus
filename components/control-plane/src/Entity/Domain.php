@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Security\Scoped;
 use Doctrine\ORM\Mapping as ORM;
 
+/** A hostname of a subscription, routed to one of its services once its ownership is proven (TXT record). */
 #[ORM\Entity]
 #[ORM\Table(name: 'domains')]
-class Domain implements ProjectOwned
+class Domain implements Scoped
 {
     public const CHALLENGE_PREFIX = '_opennexus-challenge.';
 
@@ -20,7 +22,7 @@ class Domain implements ProjectOwned
     private string $certificate = 'pending';
 
     /** pending, verified, failed: only verified domains are routed */
-    #[ORM\Column(length: 20, options: ['default' => 'verified'])]
+    #[ORM\Column(length: 20)]
     private string $verificationStatus = 'pending';
 
     #[ORM\Column(length: 64, nullable: true)]
@@ -33,27 +35,67 @@ class Domain implements ProjectOwned
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $verificationStartedAt;
 
+    #[ORM\Column]
+    private \DateTimeImmutable $createdAt;
+
     public function __construct(
-        #[ORM\ManyToOne(inversedBy: 'domains')]
+        #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-        private Project $project,
-        #[ORM\ManyToOne(inversedBy: 'domains')]
-        #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-        private Site $site,
+        private Subscription $subscription,
         #[ORM\Column(length: 253, unique: true)]
         private string $hostname,
+        #[ORM\ManyToOne]
+        #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+        private ?Service $service = null,
+        /** Address below the base domain handed out by the platform: verified from the start, not counted against `maxDomains` */
+        #[ORM\Column]
+        private bool $platform = false,
     ) {
         $this->id = Wire::id();
-        $this->verificationToken = bin2hex(random_bytes(16));
-        $this->verificationStartedAt = new \DateTimeImmutable();
+        $this->createdAt = new \DateTimeImmutable();
+        $this->verificationToken = $platform ? null : bin2hex(random_bytes(16));
+        $this->verificationStartedAt = $platform ? null : $this->createdAt;
+        $this->verificationStatus = $platform ? 'verified' : 'pending';
     }
 
-    /** Platform addresses (below the base domain) need no proof */
-    public function markVerified(): void
+    public function getId(): string
     {
-        $this->verificationStatus = 'verified';
-        $this->verificationToken = null;
-        $this->verificationStartedAt = null;
+        return $this->id;
+    }
+
+    public function customerId(): string
+    {
+        return $this->subscription->customerId();
+    }
+
+    public function subscriptionId(): ?string
+    {
+        return $this->subscription->getId();
+    }
+
+    public function getSubscription(): Subscription
+    {
+        return $this->subscription;
+    }
+
+    public function getService(): ?Service
+    {
+        return $this->service;
+    }
+
+    public function routeTo(?Service $service): void
+    {
+        $this->service = $service;
+    }
+
+    public function getHostname(): string
+    {
+        return $this->hostname;
+    }
+
+    public function isPlatform(): bool
+    {
+        return $this->platform;
     }
 
     public function isVerified(): bool
@@ -71,6 +113,11 @@ class Domain implements ProjectOwned
         return $this->certificate;
     }
 
+    public function setCertificate(string $certificate): void
+    {
+        $this->certificate = $certificate;
+    }
+
     public function getVerificationStatus(): string
     {
         return $this->verificationStatus;
@@ -86,9 +133,16 @@ class Domain implements ProjectOwned
         return $this->verificationStartedAt;
     }
 
-    public function recordCheck(?\DateTimeImmutable $at = null): void
+    public function markVerified(): void
     {
-        $this->verificationCheckedAt = $at ?? new \DateTimeImmutable();
+        $this->verificationStatus = 'verified';
+        $this->verificationToken = null;
+        $this->verificationStartedAt = null;
+    }
+
+    public function recordCheck(\DateTimeImmutable $at): void
+    {
+        $this->verificationCheckedAt = $at;
     }
 
     public function failVerification(): void
@@ -96,45 +150,26 @@ class Domain implements ProjectOwned
         $this->verificationStatus = 'failed';
     }
 
-    /** Failed domains get a fresh window when the customer asks again */
+    /** Failed domains get a fresh window (and a fresh proof value) when the customer asks again */
     public function restartVerification(): void
     {
         $this->verificationStatus = 'pending';
         $this->verificationStartedAt = new \DateTimeImmutable();
+        $this->verificationToken ??= bin2hex(random_bytes(16));
     }
 
-    public function getId(): string
-    {
-        return $this->id;
-    }
-
-    public function getProject(): Project
-    {
-        return $this->project;
-    }
-
-    public function getSite(): Site
-    {
-        return $this->site;
-    }
-
-    public function getHostname(): string
-    {
-        return $this->hostname;
-    }
-
-    public function setCertificate(string $certificate): void
-    {
-        $this->certificate = $certificate;
-    }
-
-    /** @param array{type: string, value: string} $dnsTarget */
+    /**
+     * @param array{type: string, value: string} $dnsTarget
+     * @param list<string>                       $permissions
+     */
     public function toArray(array $dnsTarget): array
     {
         return [
             'id' => $this->id,
             'hostname' => $this->hostname,
-            'siteId' => $this->site->getId(),
+            'subscriptionId' => $this->subscription->getId(),
+            'customerId' => $this->subscription->customerId(),
+            'serviceId' => $this->service?->getId(),
             'certificate' => $this->certificate,
             'verification' => [
                 'status' => $this->verificationStatus,
@@ -143,6 +178,7 @@ class Domain implements ProjectOwned
                 'checkedAt' => Wire::iso($this->verificationCheckedAt),
             ],
             'dnsTarget' => $dnsTarget,
+            'createdAt' => Wire::iso($this->createdAt),
         ];
     }
 }

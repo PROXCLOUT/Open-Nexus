@@ -7,27 +7,46 @@ namespace App\Entity;
 use App\Security\Role;
 use Doctrine\ORM\Mapping as ORM;
 
+/**
+ * A role of a user: platform (no customer, no subscription), on a customer, or on one subscription.
+ * Invited members hold the role as `invited` until they accept; it grants nothing before.
+ */
 #[ORM\Entity]
 #[ORM\Table(name: 'memberships')]
-#[ORM\UniqueConstraint(columns: ['user_id', 'project_id'])]
 class Membership
 {
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
+    #[ORM\Column(length: 10)]
+    private string $status = 'active';
+
+    #[ORM\Column]
+    private \DateTimeImmutable $createdAt;
+
     public function __construct(
         #[ORM\ManyToOne(inversedBy: 'memberships')]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
         private User $user,
-        #[ORM\ManyToOne(inversedBy: 'memberships')]
-        #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
-        private ?Project $project,
         #[ORM\Column(enumType: Role::class, length: 20)]
         private Role $role,
+        #[ORM\ManyToOne]
+        #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+        private ?Customer $customer = null,
+        #[ORM\ManyToOne]
+        #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+        private ?Subscription $subscription = null,
+        bool $invited = false,
     ) {
         $this->id = Wire::id();
+        $this->status = $invited ? 'invited' : 'active';
+        $this->createdAt = new \DateTimeImmutable();
         $user->addMembership($this);
-        $project?->addMembership($this);
+    }
+
+    public function getId(): string
+    {
+        return $this->id;
     }
 
     public function getUser(): User
@@ -35,14 +54,43 @@ class Membership
         return $this->user;
     }
 
-    /** null = platform-wide */
-    public function getProject(): ?Project
-    {
-        return $this->project;
-    }
-
     public function getRole(): Role
     {
         return $this->role;
+    }
+
+    public function setRole(Role $role): void
+    {
+        $this->role = $role;
+    }
+
+    public function getCustomer(): ?Customer
+    {
+        return $this->customer;
+    }
+
+    public function getSubscription(): ?Subscription
+    {
+        return $this->subscription;
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === 'active';
+    }
+
+    public function getStatus(): string
+    {
+        return $this->status;
+    }
+
+    public function activate(): void
+    {
+        $this->status = 'active';
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
     }
 }

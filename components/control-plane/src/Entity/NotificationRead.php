@@ -8,7 +8,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'notification_reads')]
-#[ORM\UniqueConstraint(columns: ['notification_id', 'user_id'])]
+#[ORM\UniqueConstraint(columns: ['event_id', 'user_id'])]
 class NotificationRead
 {
     #[ORM\Id, ORM\Column(length: 26)]
@@ -19,7 +19,7 @@ class NotificationRead
 
     public function __construct(
         #[ORM\Column(length: 26)]
-        private string $notificationId,
+        private string $eventId,
         #[ORM\Column(length: 26)]
         private string $userId,
     ) {

@@ -4,11 +4,17 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
+use App\Entity\Customer;
+use App\Entity\Isolation;
 use App\Entity\Membership;
-use App\Entity\Project;
+use App\Entity\Node;
+use App\Entity\ServicePlan;
+use App\Entity\Subscription;
 use App\Entity\User;
+use App\Node\Nodes;
 use App\Security\Role;
 use App\Security\UserFactory;
+use App\Tests\Support\FakeFleet;
 use App\Tests\Support\FakeNexusd;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -19,7 +25,10 @@ abstract class ApiTestCase extends WebTestCase
 {
     protected KernelBrowser $client;
     protected EntityManagerInterface $em;
+    protected FakeFleet $fleet;
+    /** The nexusd of the local node */
     protected FakeNexusd $nexusd;
+    protected Node $local;
     protected string $feedDir;
     private \OpenSSLAsymmetricKey $feedKey;
 
@@ -27,15 +36,18 @@ abstract class ApiTestCase extends WebTestCase
     {
         $this->useSignedFeed();
         $this->client = static::createClient();
-        $this->client->disableReboot(); // keep the in-memory fake and the entity manager across requests
+        $this->client->disableReboot(); // keep the in-memory fakes and the entity manager across requests
         $container = static::getContainer();
         $this->em = $container->get(EntityManagerInterface::class);
-        $this->nexusd = $container->get(FakeNexusd::class);
+        $this->fleet = $container->get(FakeFleet::class);
         $container->get('cache.rate_limiter')->clear(); // filesystem pool: do not leak attempts between tests
 
         $tool = new SchemaTool($this->em);
         $tool->dropSchema($metadata = $this->em->getMetadataFactory()->getAllMetadata());
         $tool->createSchema($metadata);
+
+        $this->local = $container->get(Nodes::class)->local();
+        $this->nexusd = $this->fleet->at($this->local->getEndpoint());
     }
 
     /** Points the update checker at a fresh feed signed with a throw-away key (the dev fixtures age out). */
@@ -47,7 +59,10 @@ abstract class ApiTestCase extends WebTestCase
         foreach (['stable', 'candidate', 'edge'] as $channel) {
             $this->writeFeed($channel);
         }
-        foreach (['NEXUS_UPDATE_FEED' => $this->feedDir, 'NEXUS_UPDATE_PUBKEY' => openssl_pkey_get_details($this->feedKey)['key']] as $name => $value) {
+        // The control plane's own signing identity (handed to joining nodes)
+        openssl_pkey_export(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_ED25519]), $pem);
+        file_put_contents($this->feedDir.'/nexusd.key', $pem);
+        foreach (['NEXUS_UPDATE_FEED' => $this->feedDir, 'NEXUS_UPDATE_PUBKEY' => openssl_pkey_get_details($this->feedKey)['key'], 'NEXUSD_KEY' => $this->feedDir.'/nexusd.key', 'NEXUS_WG_PUBLIC_KEY' => base64_encode(str_repeat('p', 32)), 'NEXUS_WG_ENDPOINT' => 'panel.example:51820'] as $name => $value) {
             $_ENV[$name] = $_SERVER[$name] = $value;
             putenv($name.'='.$value);
         }
@@ -68,17 +83,47 @@ abstract class ApiTestCase extends WebTestCase
         return static::getContainer()->get(UserFactory::class)->create($email, $email, 'pw', $locale, $operator);
     }
 
-    protected function project(string $name, User $owner, Role $role = Role::Owner): Project
+    protected function plan(string $name = 'Starter', bool $selfService = false, array $limits = []): ServicePlan
     {
-        $project = new Project($name, 'p-'.strtolower($name));
-        $this->em->persist($project);
-        $this->em->persist(new Membership($owner, $project, $role));
-        $this->em->flush();
-        $this->nexusd->call('cell.create', ['name' => $project->getSlug(), 'isolation' => 'standard', 'limits' => []]);
-        $project->setStatus('ready');
+        $plan = new ServicePlan($name, $limits + ['cpu' => 1.0, 'memoryMB' => 1024, 'diskGB' => 10, 'maxServices' => 3, 'maxDomains' => 3, 'maxDatabases' => 1, 'backupRetentionDays' => 14], Isolation::Standard, $selfService);
+        $this->em->persist($plan);
         $this->em->flush();
 
-        return $project;
+        return $plan;
+    }
+
+    protected function customer(string $name, ?User $owner = null, Role $role = Role::Owner): Customer
+    {
+        $customer = new Customer($name, 'company', strtolower(str_replace(' ', '', $name)).'@example.test');
+        $this->em->persist($customer);
+        $owner === null || $this->em->persist(new Membership($this->managed($owner), $role, $customer));
+        $this->em->flush();
+
+        return $customer;
+    }
+
+    /** An active subscription whose cell already exists on the node */
+    protected function subscription(Customer $customer, string $slug, ?ServicePlan $plan = null, ?Node $node = null): Subscription
+    {
+        $subscription = new Subscription($this->managed($customer), $this->managed($plan ?? $this->plan('Plan '.$slug)), $this->managed($node ?? $this->local), $slug, $slug);
+        $subscription->setStatus('active');
+        $this->em->persist($subscription);
+        $this->em->flush();
+        $this->fleet->for($subscription->getNode())->call('cell.create', ['name' => $slug, 'isolation' => 'standard', 'limits' => []]);
+
+        return $subscription;
+    }
+
+    /** Requests clear the entity manager: re-attach an entity a test still holds. */
+    protected function managed(object $entity): object
+    {
+        return $this->em->contains($entity) ? $entity : $this->em->find($entity::class, $entity->getId());
+    }
+
+    protected function member(User $user, Subscription $subscription, Role $role): void
+    {
+        $this->em->persist(new Membership($this->managed($user), $role, null, $this->managed($subscription)));
+        $this->em->flush();
     }
 
     /** @return array<string, mixed> decoded JSON */
@@ -95,9 +140,15 @@ abstract class ApiTestCase extends WebTestCase
 
     private function rawApi(string $method, string $path, array $body = [], array $server = []): array
     {
-        $this->client->request($method, '/api/v1'.$path, server: $server + ['CONTENT_TYPE' => 'application/json'], content: $body === [] ? '' : json_encode($body));
+        $this->client->request($method, (str_starts_with($path, '/ai/') ? '' : '/api/v1').$path, server: $server + ['CONTENT_TYPE' => 'application/json'], content: $body === [] ? '' : json_encode($body));
 
         return json_decode($this->client->getResponse()->getContent() ?: '[]', true);
+    }
+
+    /** @return list<array<string, mixed>> the `items` of a list endpoint */
+    protected function items(string $path, ?User $as = null): array
+    {
+        return $this->api('GET', $path, $as)['items'] ?? [];
     }
 
     /** @return array<string, mixed> problem+json of the last response */
@@ -109,5 +160,13 @@ abstract class ApiTestCase extends WebTestCase
     protected function statusCode(): int
     {
         return $this->client->getResponse()->getStatusCode();
+    }
+
+    /** Asserts the status code and, for errors, the problem code of the last response. */
+    protected function assertProblem(int $status, string $code, string $message = ''): void
+    {
+        $data = json_decode($this->client->getResponse()->getContent(), true);
+        self::assertSame($status, $this->statusCode(), $message.' '.json_encode($data));
+        self::assertSame($code, $data['code'] ?? null, $message);
     }
 }

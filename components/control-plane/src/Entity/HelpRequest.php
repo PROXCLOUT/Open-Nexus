@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Security\Scoped;
 use Doctrine\ORM\Mapping as ORM;
 
 /** A customer's "something is wrong". The technical context is for operators only (never in toArray()). */
 #[ORM\Entity]
 #[ORM\Table(name: 'help_requests')]
-#[ORM\Index(columns: ['project_id'])]
-class HelpRequest implements ProjectOwned
+class HelpRequest implements Scoped
 {
     public const STATUSES = ['open', 'in_progress', 'resolved'];
 
@@ -34,9 +34,9 @@ class HelpRequest implements ProjectOwned
     public function __construct(
         #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-        private Project $project,
+        private Subscription $subscription,
         #[ORM\Column(length: 26, nullable: true)]
-        private ?string $siteId,
+        private ?string $serviceId,
         #[ORM\Column(length: 255)]
         private string $createdBy,
         #[ORM\Column(length: 120)]
@@ -55,9 +55,19 @@ class HelpRequest implements ProjectOwned
         return $this->id;
     }
 
-    public function getProject(): Project
+    public function customerId(): string
     {
-        return $this->project;
+        return $this->subscription->customerId();
+    }
+
+    public function subscriptionId(): ?string
+    {
+        return $this->subscription->getId();
+    }
+
+    public function getSubscription(): Subscription
+    {
+        return $this->subscription;
     }
 
     public function getSubject(): string
@@ -68,11 +78,6 @@ class HelpRequest implements ProjectOwned
     public function getStatus(): string
     {
         return $this->status;
-    }
-
-    public function getReply(): ?string
-    {
-        return $this->reply;
     }
 
     /** @return bool whether anything changed */
@@ -93,8 +98,8 @@ class HelpRequest implements ProjectOwned
     {
         return [
             'id' => $this->id,
-            'projectId' => $this->project->getId(),
-            'siteId' => $this->siteId,
+            'subscriptionId' => $this->subscription->getId(),
+            'serviceId' => $this->serviceId,
             'subject' => $this->subject,
             'message' => $this->message,
             'status' => $this->status,
@@ -104,11 +109,13 @@ class HelpRequest implements ProjectOwned
         ];
     }
 
-    /** Operator view (`system.read`) */
+    /** Operator view (`help.manage`) */
     public function toOperatorArray(): array
     {
         return $this->toArray() + [
-            'projectName' => $this->project->getName(),
+            'customerId' => $this->subscription->customerId(),
+            'customerName' => $this->subscription->getCustomer()->getName(),
+            'subscriptionName' => $this->subscription->getName(),
             'createdBy' => $this->createdBy,
             'context' => Wire::object($this->context),
         ];

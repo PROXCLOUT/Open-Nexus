@@ -1,4 +1,11 @@
+# The API: every operation of contracts/openapi.yaml is an #[Op] attribute on a controller method
 api:
-    resource: ../src/Api/
+    resource: ../src/
     type: attribute
     prefix: /api/v1
+    exclude: ../src/Placeholder/GatewayController.php
+
+# The AI gateway lives outside /api/v1 (Bearer = AI key)
+gateway:
+    resource: ../src/Placeholder/GatewayController.php
+    type: attribute

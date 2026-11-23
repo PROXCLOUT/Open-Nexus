@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
-use App\Security\Capabilities;
+use App\Security\Grants;
 use App\Security\Role;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -22,6 +22,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 255, unique: true)]
     private string $email;
 
+    /** Empty until an invited user accepts the invitation: such an account cannot log in */
     #[ORM\Column(length: 255)]
     private string $passwordHash = '';
 
@@ -33,6 +34,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $notificationSettings = null;
 
+    #[ORM\Column]
+    private \DateTimeImmutable $createdAt;
+
+    private ?Grants $grants = null;
+
     public function __construct(
         string $email,
         #[ORM\Column(length: 255)]
@@ -43,6 +49,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->id = Wire::id();
         $this->email = mb_strtolower(trim($email));
         $this->memberships = new ArrayCollection();
+        $this->createdAt = new \DateTimeImmutable();
     }
 
     public function getId(): string
@@ -75,6 +82,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         $this->locale = $locale;
     }
 
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
     /** @return array<string, mixed>|null */
     public function getNotificationSettings(): ?array
     {
@@ -90,6 +102,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function getPassword(): string
     {
         return $this->passwordHash;
+    }
+
+    public function hasPassword(): bool
+    {
+        return $this->passwordHash !== '';
     }
 
     public function setPasswordHash(string $hash): void
@@ -116,35 +133,35 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     public function addMembership(Membership $membership): void
     {
         $this->memberships->add($membership);
+        $this->grants = null;
     }
 
-    public function roleIn(?Project $project): ?Role
+    /** What the user may do; only active memberships count (an invitation grants nothing until accepted). */
+    public function grants(): Grants
     {
-        foreach ($this->memberships as $membership) {
-            if ($membership->getProject()?->getId() === $project?->getId()) {
-                return $membership->getRole();
+        if ($this->grants === null) {
+            $operator = false;
+            $customers = $subscriptions = [];
+            foreach ($this->memberships as $m) {
+                if (!$m->isActive()) {
+                    continue;
+                }
+                match (true) {
+                    $m->getRole() === Role::Operator => $operator = true,
+                    $m->getSubscription() !== null => $subscriptions[$m->getSubscription()->getId()] = $m->getRole(),
+                    $m->getCustomer() !== null => $customers[$m->getCustomer()->getId()] = $m->getRole(),
+                    default => null,
+                };
             }
+            $this->grants = new Grants($operator, $customers, $subscriptions);
         }
 
-        return null;
+        return $this->grants;
     }
 
-    public function isGranted(string $capability, ?Project $project = null): bool
+    public function isOperator(): bool
     {
-        return in_array($capability, ($role = $this->roleIn($project)) ? Capabilities::forRole($role) : [], true);
-    }
-
-    /** @return list<Project> */
-    public function projects(): array
-    {
-        $projects = [];
-        foreach ($this->memberships as $membership) {
-            if ($project = $membership->getProject()) {
-                $projects[] = $project;
-            }
-        }
-
-        return $projects;
+        return $this->grants()->operator;
     }
 
     public function eraseCredentials(): void

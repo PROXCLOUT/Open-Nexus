@@ -7,9 +7,9 @@ namespace App\Update;
 use App\Api\Plan;
 use App\Audit\Audit;
 use App\Entity\Job;
-use App\Entity\Project;
+use App\Entity\Subscription;
+use App\Event\Events;
 use App\Job\JobQueue;
-use App\Notification\Notifier;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 
@@ -22,7 +22,7 @@ final readonly class MaintenanceRunner
         private UpdateChecker $updates,
         private MaintenanceSettings $settings,
         private JobQueue $jobs,
-        private Notifier $notifier,
+        private Events $events,
         private Audit $audit,
         private EntityManagerInterface $em,
         private ClockInterface $clock,
@@ -56,18 +56,23 @@ final readonly class MaintenanceRunner
 
         $plan = Plan::systemUpdate($version);
         $this->audit->record(self::ACTOR, 'system.update.auto', 'host', ['version' => $version, 'plan' => $plan->toArray()]);
-        $this->jobs->enqueue('system.update', null, self::ACTOR, 'host', ['version' => $version]);
+        $this->jobs->enqueue('system.update', self::ACTOR, 'host', ['version' => $version], null, ['type' => 'system', 'id' => 'host']);
 
         return 'started';
     }
 
-    /** One operator notice and one customer notice per project, each once per version (dedupe keys). */
+    /** One operator notice, and one customer notice per subscription, each once per version (dedupe keys). */
     private function announce(string $version, \DateTimeImmutable $start): void
     {
         $at = $start->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
-        $this->notifier->notify('update.auto_scheduled', ['version' => $version, 'start' => $at], 'info', 'operator', null, '/operator/updates', 'update.auto_scheduled:'.$version);
-        foreach ($this->em->getRepository(Project::class)->findAll() as $project) {
-            $this->notifier->notify('maintenance.scheduled', ['start' => $at], 'info', 'customer', $project->getId(), '/studio', 'maintenance.scheduled:'.$version.':'.$project->getId());
+        $this->events->publish('update.auto_scheduled', ['version' => $version, 'start' => $at], [], 'update.auto_scheduled:'.$version);
+        foreach ($this->em->getRepository(Subscription::class)->findAll() as $subscription) {
+            $this->events->publish(
+                'maintenance.scheduled',
+                ['start' => $at],
+                ['customerId' => $subscription->customerId(), 'subscriptionId' => $subscription->getId()],
+                'maintenance.scheduled:'.$version.':'.$subscription->getId(),
+            );
         }
     }
 
