@@ -18,6 +18,8 @@ final class FakeNexusd implements NexusdClientInterface
     /** Ed25519 identity reported by node.info (pinned by the control plane) */
     public string $publicKey = '';
     public bool $joined = true;
+    /** Number of `metrics.sample` calls: the cumulative counters (CPU seconds, network bytes) grow by 15 s and 3000 bytes per call */
+    public int $samples = 0;
     /** @var array<string, array<string, mixed>> */
     public array $cells = [];
     /** @var array<string, array<string, array<string, mixed>>> cell => service => state */
@@ -81,8 +83,8 @@ final class FakeNexusd implements NexusdClientInterface
         }
 
         $result = match ($op) {
-            'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 2, 'memoryTotalMB' => 1024, 'memoryUsedMB' => 100, 'backend' => 'fake'],
-            'node.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'wireguardPublicKey' => '', 'mode' => 'standalone', 'joined' => $this->joined, 'cpuCount' => 2, 'memoryTotalMB' => 1024, 'uptimeSeconds' => 1],
+            'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'memoryUsedMB' => 100, 'backend' => 'fake'],
+            'node.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'wireguardPublicKey' => '', 'mode' => 'standalone', 'joined' => $this->joined, 'cpuCount' => 16, 'memoryTotalMB' => 65536, 'uptimeSeconds' => 1],
             'host.health' => ['ok' => true, 'checks' => [['name' => 'fake', 'ok' => true, 'detail' => '']]],
             'cell.create' => $this->createCell($args),
             'cell.clone' => $this->cloneCell($args),
@@ -111,7 +113,7 @@ final class FakeNexusd implements NexusdClientInterface
             'database.create' => $this->createDatabase($args),
             'database.delete' => $this->deleteDatabase($args),
             'database.rotate_password' => $this->rotate($args),
-            'metrics.sample' => ['time' => '2026-01-01T00:00:00Z', 'node' => ['cpuPercent' => 1.0, 'memoryUsedBytes' => 1, 'memoryTotalBytes' => 2, 'diskUsedBytes' => 1, 'diskTotalBytes' => 2, 'netInBytes' => 0, 'netOutBytes' => 0], 'cells' => []],
+            'metrics.sample' => $this->sampleMetrics($args),
             'node.decommission' => [], // trust keys and WireGuard configuration go, the data stays until the hand-over
             'system.update.apply' => ['previous' => $this->version, 'staged' => $args['version'], 'rebootRequired' => true],
             'cell.quarantine' => $this->quarantine($args),
@@ -486,5 +488,28 @@ final class FakeNexusd implements NexusdClientInterface
     private function cell(string $name): void
     {
         isset($this->cells[$name]) || throw new NexusdException('cell.not_found', 404);
+    }
+
+    /** @param array<string, mixed> $args @return array<string, mixed> */
+    private function sampleMetrics(array $args): array
+    {
+        $n = ++$this->samples;
+        $cells = [];
+        foreach ($this->cells as $name => $cell) {
+            if (isset($args['cells']) && !in_array($name, $args['cells'], true)) {
+                continue;
+            }
+            $services = [];
+            foreach ($this->services[$name] ?? [] as $service => $_) {
+                $services[] = ['service' => $service, 'cpuSeconds' => 5.0 * $n, 'memoryUsedBytes' => 50 * 1048576, 'restarts' => 0];
+            }
+            $cells[] = ['cell' => $name, 'cpuSeconds' => 15.0 * $n, 'memoryUsedBytes' => 200 * 1048576, 'memoryLimitBytes' => null, 'diskUsedBytes' => 1073741824, 'diskLimitBytes' => null, 'netInBytes' => 3000 * $n, 'netOutBytes' => 6000 * $n, 'services' => $services];
+        }
+
+        return [
+            'time' => gmdate('Y-m-d\TH:i:s\Z'),
+            'node' => ['cpuPercent' => 12.5, 'memoryUsedBytes' => 8 * 1073741824, 'memoryTotalBytes' => 64 * 1073741824, 'diskUsedBytes' => 50 * 1073741824, 'diskTotalBytes' => 500 * 1073741824, 'netInBytes' => 3000 * $n, 'netOutBytes' => 6000 * $n],
+            'cells' => $cells,
+        ];
     }
 }

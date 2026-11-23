@@ -14,7 +14,6 @@ use App\Api\ProblemException;
  */
 final class SecurityExtrasNotAvailableController
 {
-    #[Op('GET', '/metrics/live', 'streamMetricsLive', 'system.read (scope=node) | subscription.read | project.read | service.read')]
     #[Op('GET', '/sites/{domainId}/waf', 'getSiteWaf', 'waf.read')]
     #[Op('PATCH', '/sites/{domainId}/waf', 'updateSiteWaf', 'waf.manage')]
     #[Op('GET', '/sites/{domainId}/waf/exclusions', 'listWafExclusions', 'waf.read')]

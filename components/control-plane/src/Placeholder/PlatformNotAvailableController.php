@@ -18,8 +18,6 @@ final class PlatformNotAvailableController
     #[Op('GET', '/system/settings', 'getSystemSettings', 'settings.read')]
     #[Op('GET', '/system/settings/schema', 'getSystemSettingsSchema', 'settings.read')]
     #[Op('POST', '/system/settings/mail/test', 'testSystemMail', 'settings.manage')]
-    #[Op('GET', '/system/settings/{section}', 'getSystemSettingsSection', 'settings.read')]
-    #[Op('PATCH', '/system/settings/{section}', 'updateSystemSettingsSection', 'settings.manage')]
     #[Op('GET', '/system/software', 'listSoftwareInventory', 'system.read')]
     #[Op('POST', '/system/software/check', 'checkSoftwareUpdates', 'system.update')]
     #[Op('GET', '/software/updates', 'listSoftwareUpdates', 'software.read')]

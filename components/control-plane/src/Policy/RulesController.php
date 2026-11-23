@@ -11,6 +11,7 @@ use App\Api\Page;
 use App\Api\Plan;
 use App\Api\ProblemException;
 use App\Audit\Audit;
+use App\Capacity\Capacity;
 use App\Entity\PolicyException;
 use App\Entity\Project;
 use App\Entity\Subscription;
@@ -131,8 +132,9 @@ final class RulesController extends ApiController
     {
         $body = Body::from($request);
         $ruleId = $body->string('ruleId', 1, 60);
-        Rules::exists($ruleId) || throw ProblemException::notFound('rule.not_found');
-        Rules::get($ruleId)['exceptionAllowed'] || throw new ProblemException(422, 'exception.not_allowed', ['rule' => $ruleId]);
+        $capacity = $ruleId === Capacity::EXCEPTION_RULE; // not one of the fixed rules: a node can be filled beyond allocatable by exception only (contracts/capacity.md)
+        $capacity || Rules::exists($ruleId) || throw ProblemException::notFound('rule.not_found');
+        $capacity || Rules::get($ruleId)['exceptionAllowed'] || throw new ProblemException(422, 'exception.not_allowed', ['rule' => $ruleId]);
         $scope = $body->object('scope');
         $type = $scope['type'] ?? null;
         in_array($type, ['server', 'node', 'subscription', 'project', 'environment'], true) || throw ProblemException::invalid('scope.type', 'server, node, subscription, project or environment');

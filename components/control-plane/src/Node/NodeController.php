@@ -22,6 +22,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
+use App\Metrics\NodeUsage;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\DependencyInjection\Attribute\Target;
 
@@ -34,6 +35,7 @@ final class NodeController extends ApiController
         private readonly Nodes $nodes,
         private readonly NodeRegistration $registration,
         private readonly CellScanner $cells,
+        private readonly NodeUsage $usage,
         private readonly JobQueue $jobs,
         private readonly Approvals $approvals,
         #[Target('register')]
@@ -65,7 +67,7 @@ final class NodeController extends ApiController
             $qb->andWhere("CONCAT(',', n.roles, ',') LIKE :role")->setParameter('role', '%,'.addcslashes($role, '%_\\').',%');
         }
 
-        return $this->json(Page::from($request)->query($qb, 'n', ['n.name'], ['name' => 'n.name', 'status' => 'n.status', 'joinedAt' => 'n.joinedAt'], 'name', fn (Node $n) => $n->toArray($this->nodes->cellCount($n))));
+        return $this->json(Page::from($request)->query($qb, 'n', ['n.name'], ['name' => 'n.name', 'status' => 'n.status', 'joinedAt' => 'n.joinedAt'], 'name', fn (Node $n) => $this->view($n)));
     }
 
     #[Op('GET', '/system/nodes/join-tokens', 'listJoinTokens', 'node.manage')]
@@ -123,7 +125,7 @@ final class NodeController extends ApiController
     {
         $node = $this->access->load(Node::class, $nodeId);
 
-        return $this->json($node->toArray($this->nodes->cellCount($node)));
+        return $this->json($this->view($node));
     }
 
     #[Op('PATCH', '/system/nodes/{nodeId}', 'updateNode', 'node.manage')]
@@ -138,7 +140,7 @@ final class NodeController extends ApiController
         $node->rename($body->optionalString('name', 2, 60) ?? $node->getName(), array_values(array_unique($roles)));
         $this->em->flush();
 
-        return $this->json($node->toArray($this->nodes->cellCount($node)));
+        return $this->json($this->view($node));
     }
 
     #[Op('DELETE', '/system/nodes/{nodeId}', 'removeNode', 'node.manage')]
@@ -180,5 +182,11 @@ final class NodeController extends ApiController
         usort($items, static fn (array $a, array $b) => ($sort[0] === '-' ? -1 : 1) * ($a[$field] <=> $b[$field]));
 
         return $this->json($page->slice($items, static fn (array $c) => $c['name']));
+    }
+
+    /** @return array<string, mixed> */
+    private function view(Node $node): array
+    {
+        return $node->toArray($this->nodes->cellCount($node), $this->usage->for($node));
     }
 }

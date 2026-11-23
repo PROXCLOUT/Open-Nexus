@@ -14,8 +14,6 @@ use App\Api\ProblemException;
  */
 final class ReservedNotAvailableController
 {
-    #[Op('GET', '/system/nodes/{nodeId}/capacity', 'getNodeCapacity', 'system.read')]
-    #[Op('POST', '/capacity/preview', 'previewCapacity', 'subscription.limits | project.manage | project.move | subscription.create | project.create (je nach change)')]
     #[Op('GET', '/system/integrations', 'listIntegrations', 'integration.read')]
     #[Op('POST', '/system/integrations', 'createIntegration', 'integration.manage')]
     #[Op('GET', '/system/integrations/templates', 'listIntegrationTemplates', 'integration.read')]
@@ -66,8 +64,6 @@ final class ReservedNotAvailableController
     #[Op('GET', '/system/service-accounts/{serviceAccountId}/tokens', 'listServiceAccountTokens', 'serviceaccount.read')]
     #[Op('POST', '/system/service-accounts/{serviceAccountId}/tokens', 'createServiceAccountToken', 'serviceaccount.manage')]
     #[Op('DELETE', '/system/service-accounts/{serviceAccountId}/tokens/{serviceAccountTokenId}', 'revokeServiceAccountToken', 'serviceaccount.manage')]
-    #[Op('GET', '/metrics/series', 'getMetricSeries', 'system.read (scope=node) | subscription.read | project.read | service.read')]
-    #[Op('GET', '/metrics/summary', 'getMetricSummary', 'system.read (scope=node) | subscription.read | project.read | service.read')]
     public function __invoke(): never
     {
         throw new ProblemException(501, 'feature.not_available');

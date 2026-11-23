@@ -24,6 +24,10 @@ parameters:
     env(NEXUS_WG_NETWORK): '10.77.0'
     env(NEXUS_WG_PUBLIC_KEY): ''
     env(NEXUS_WG_ENDPOINT): ''
+    # GET /metrics/live: 0 = no pause between ticks (tests), ticks to stop after (0 = never), longest stream in seconds (the client reconnects)
+    env(NEXUS_LIVE_SLEEP): '1'
+    env(NEXUS_LIVE_MAX_TICKS): '0'
+    env(NEXUS_LIVE_MAX_SECONDS): '900'
     env(MAILER_FROM): 'nexus@localhost'
     # Development only: lets webhooks target http and private addresses (ignored in prod)
     env(NEXUS_WEBHOOK_ALLOW_PRIVATE): '0'
@@ -38,6 +42,8 @@ services:
         exclude: ['../src/Entity/', '../src/Kernel.php']
 
     App\Nexusd\NexusdClients: '@App\Nexusd\HttpNexusdClients'
+
+    App\Metrics\MetricStore: '@App\Metrics\SqlMetricStore'
 
     App\Update\FeedSource:
         arguments:
@@ -76,6 +82,10 @@ when@test:
     services:
         App\Tests\Support\FakeFleet:
             public: true
+        App\Metrics\MetricSampler: { public: true, autowire: true }
+        App\Metrics\MetricStore: { alias: App\Metrics\SqlMetricStore, public: true }
+        App\Capacity\Capacity: { public: true, autowire: true }
+        App\Node\NodeMonitor: { public: true, autowire: true }
         App\Nexusd\NexusdClients: '@App\Tests\Support\FakeFleet'
         # the integration test builds real clients (tests/Integration)
         App\Nexusd\Signer: { public: true, autowire: true }

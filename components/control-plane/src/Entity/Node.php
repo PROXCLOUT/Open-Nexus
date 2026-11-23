@@ -168,7 +168,8 @@ class Node
         return str_starts_with($this->endpoint, 'http') ? parse_url($this->endpoint, PHP_URL_HOST).':'.(parse_url($this->endpoint, PHP_URL_PORT) ?: 7701) : '127.0.0.1:7701';
     }
 
-    public function toArray(int $cells): array
+    /** @param array{memoryUsedMB?: int|null, cpuPercent?: float|null} $usage newest samples of the metric store */
+    public function toArray(int $cells, array $usage = []): array
     {
         $health = $this->info['health'] ?? [];
 
@@ -186,7 +187,8 @@ class Node
             'checks' => $health['checks'] ?? [],
             'cpuCount' => $this->info['cpuCount'] ?? null,
             'memoryTotalMB' => $this->info['memoryTotalMB'] ?? null,
-            'memoryUsedMB' => $this->info['memoryUsedMB'] ?? null,
+            'memoryUsedMB' => $usage['memoryUsedMB'] ?? $this->info['memoryUsedMB'] ?? null,
+            'cpuPercent' => $usage['cpuPercent'] ?? null,
             'uptimeSeconds' => $this->info['uptimeSeconds'] ?? null,
             'cells' => $cells,
             'lastSeenAt' => Wire::iso($this->lastSeenAt),
