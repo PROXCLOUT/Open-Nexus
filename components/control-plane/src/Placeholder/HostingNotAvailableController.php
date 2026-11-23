@@ -48,21 +48,6 @@ final class HostingNotAvailableController
     #[Op('DELETE', '/mail/domains/{mailDomainId}/aliases/{aliasId}', 'deleteMailAlias', 'mail.manage')]
     #[Op('GET', '/mail/deliverability', 'listMailDeliverability', 'mail.read')]
     #[Op('POST', '/mail/domains/{mailDomainId}/deliverability/check', 'checkMailDeliverability', 'mail.manage')]
-    #[Op('GET', '/store/packages/lookup', 'lookupPackage', 'package.read')]
-    #[Op('GET', '/projects/{projectId}/packages', 'listProjectPackages', 'package.read')]
-    #[Op('POST', '/projects/{projectId}/packages', 'installProjectPackage', 'package.manage')]
-    #[Op('GET', '/projects/{projectId}/packages/{packageId}', 'getProjectPackage', 'package.read')]
-    #[Op('PATCH', '/projects/{projectId}/packages/{packageId}', 'updateProjectPackage', 'package.manage')]
-    #[Op('DELETE', '/projects/{projectId}/packages/{packageId}', 'deleteProjectPackage', 'package.manage')]
-    #[Op('GET', '/system/store/sources', 'listStoreSources', 'storesource.read')]
-    #[Op('POST', '/system/store/sources', 'createStoreSource', 'storesource.manage')]
-    #[Op('GET', '/system/store/sources/{storeSourceId}', 'getStoreSource', 'storesource.read')]
-    #[Op('PATCH', '/system/store/sources/{storeSourceId}', 'updateStoreSource', 'storesource.manage')]
-    #[Op('DELETE', '/system/store/sources/{storeSourceId}', 'deleteStoreSource', 'storesource.manage')]
-    #[Op('POST', '/system/store/sources/{storeSourceId}/sync', 'syncStoreSource', 'storesource.manage')]
-    #[Op('GET', '/system/ingress', 'getIngress', 'ingress.read')]
-    #[Op('PUT', '/system/ingress', 'updateIngress', 'ingress.manage')]
-    #[Op('POST', '/system/ingress/test', 'testIngress', 'ingress.manage')]
     public function __invoke(): never
     {
         throw new ProblemException(501, 'feature.not_available');

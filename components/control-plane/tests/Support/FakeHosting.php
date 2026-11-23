@@ -62,6 +62,8 @@ final class FakeHosting
             str_starts_with($op, 'edge.') => $this->edge($op, $args),
             str_starts_with($op, 'files.') => $this->filesOp($op, $args),
             $op === 'terminal.open' => $this->terminal($args),
+            str_starts_with($op, 'ingress.') || $op === 'node.ports.set' => $this->ingress($op, $args),
+            str_starts_with($op, 'package.') => $this->packages($op, $args),
             str_starts_with($op, 'ssh.') => $this->ssh($op, $args),
             default => [], // other areas: empty result until they are implemented
         };
@@ -278,6 +280,53 @@ final class FakeHosting
                 $this->sshGateway = $args;
 
                 return ['port' => $args['port'], 'hostKeyFingerprints' => ['SHA256:hostkeyfingerprint'], 'appliedAt' => '2026-01-01T00:00:00Z'];
+        }
+    }
+
+    /** @var array<string, mixed> */
+    public array $ports = [];
+
+    /** @return array<string, mixed> */
+    private function ingress(string $op, array $args): array
+    {
+        switch ($op) {
+            case 'ingress.tunnel.set':
+                $this->ingress = ['enabled' => $args['enabled'], 'state' => $args['enabled'] ? 'connected' : 'stopped', 'connections' => $args['enabled'] ? 4 : 0, 'version' => '2026.1.0', 'originUrl' => $args['originUrl'], 'token' => $args['tunnelToken'] ?? ($this->ingress['token'] ?? null)];
+
+                return array_intersect_key($this->ingress, array_flip(['enabled', 'state', 'connections', 'version']));
+            case 'ingress.tunnel.status':
+                return array_intersect_key($this->ingress, array_flip(['state', 'connections', 'version'])) + ['lastConnectedAt' => '2026-01-01T00:00:00Z'];
+            default: // node.ports.set
+                $this->ports = $args['forwards'];
+
+                return ['forwards' => $args['forwards'], 'appliedAt' => '2026-01-01T00:00:00Z'];
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function packages(string $op, array $args): array
+    {
+        $key = $args['cell'].'/'.$args['service'];
+        switch ($op) {
+            case 'package.resolve':
+                $name = $args['name'];
+                $name === 'missing-pkg' && throw new NexusdException('package.not_found', 404);
+                $version = $args['version'] ?? '1.2.3';
+                $checksum = $args['source'] === 'npm' ? ['integrity' => 'sha512-'.base64_encode(hash('sha512', $name.$version, true))] : ['sha256' => hash('sha256', $name.$version)];
+
+                return array_replace_recursive(['resolved' => ['name' => $name, 'version' => $version, 'license' => 'MIT'] + $checksum, 'tree' => [['name' => 'dep-a', 'version' => '2.0.0', 'license' => 'ISC', 'hasInstallScript' => false] + $checksum], 'totalBytes' => 2048], $this->resolve);
+            case 'package.install':
+                $this->packages[$key][] = ['source' => $args['source'], 'name' => $args['name'], 'version' => $args['version'], 'integrity' => $args['integrity'], 'enabled' => true, 'scriptsAllowed' => $args['allowScripts']];
+
+                return ['resolved' => [['name' => $args['name'], 'version' => $args['version'], 'integrity' => $args['integrity']]], 'scriptsSkipped' => [], 'installedAt' => '2026-01-01T00:00:00Z'];
+            case 'package.remove':
+                $before = count($this->packages[$key] ?? []);
+                $this->packages[$key] = array_values(array_filter($this->packages[$key] ?? [], static fn (array $p) => $p['name'] !== $args['name']));
+                count($this->packages[$key]) === $before && throw new NexusdException('package.not_found', 404);
+
+                return ['removed' => [$args['name']]];
+            default:
+                return ['packages' => $this->packages[$key] ?? []];
         }
     }
 

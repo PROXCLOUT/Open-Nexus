@@ -125,7 +125,7 @@ final class NexusdOps
             'ingress.tunnel.set' => ['enabled' => 'any', 'tunnelToken?' => 'any', 'originUrl' => 'any'],
             'ingress.tunnel.status' => [],
             'runtime.install' => ['cell' => 'cell', 'service' => 'svc', 'kind' => 'any', 'version' => 'any', 'settings' => 'any'],
-            'package.resolve' => ['cell' => 'cell', 'service' => 'svc', 'source' => 'any', 'name' => 'any', 'version' => 'any', 'snapshot?' => 'any'],
+            'package.resolve' => ['cell' => 'cell', 'service' => 'svc', 'source' => 'any', 'name' => 'any', 'version' => 'any|null', 'snapshot?' => 'any'],
             'package.install' => ['cell' => 'cell', 'service' => 'svc', 'source' => 'any', 'name' => 'any', 'version' => 'any', 'integrity' => 'any', 'snapshot?' => 'any', 'allowScripts' => 'any', 'dev?' => 'any'],
             'package.remove' => ['cell' => 'cell', 'service' => 'svc', 'source' => 'any', 'name' => 'any'],
             'package.list' => ['cell' => 'cell', 'service' => 'svc', 'source?' => 'any'],
