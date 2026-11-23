@@ -7,22 +7,24 @@ namespace App\Job;
 use App\Audit\Audit;
 use App\Entity\Job;
 use App\Nexusd\NexusdException;
-use Psr\Log\LoggerInterface;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\DependencyInjection\Attribute\AutowireLocator;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
-use Symfony\Contracts\Service\ServiceProviderInterface;
 
 #[AsMessageHandler]
-final readonly class RunJobHandler
+final class RunJobHandler
 {
+    /** @var array<string, JobAction>|null job type => action */
+    private ?array $byType = null;
+
+    /** @param iterable<JobAction> $actions */
     public function __construct(
-        private EntityManagerInterface $em,
-        private Audit $audit,
-        private LoggerInterface $logger,
-        /** @var ServiceProviderInterface<JobAction> */
-        #[AutowireLocator('nexus.job_action')]
-        private ServiceProviderInterface $actions,
+        private readonly EntityManagerInterface $em,
+        private readonly Audit $audit,
+        private readonly LoggerInterface $logger,
+        #[AutowireIterator('nexus.job_action')]
+        private readonly iterable $actions,
     ) {
     }
 
@@ -35,10 +37,10 @@ final readonly class RunJobHandler
 
         $job->start();
         $this->em->flush();
-        $action = $this->actions->get($job->getType());
+        $action = $this->action($job->getType());
 
         try {
-            $action->run($job);
+            $result = $action->run($job);
         } catch (\Throwable $e) {
             if (!$e instanceof NexusdException && !$e instanceof JobFailure) {
                 $this->logger->error('Job {id} ({type}) crashed: {message}', ['id' => $job->getId(), 'type' => $job->getType(), 'message' => $e->getMessage(), 'exception' => $e]);
@@ -48,16 +50,30 @@ final readonly class RunJobHandler
             return;
         }
 
-        $job->succeed();
-        $this->audit->record($job->getActor(), $job->getType(), $job->getTarget(), $job->getPayload());
+        $job->succeed($result ?? []);
+        $this->audit->recordIds($job->getActor(), $job->getType(), $job->getTarget(), $job->getPayload(), $job->getCustomerId(), $job->getSubscriptionId());
         $this->em->flush();
+    }
+
+    private function action(string $type): JobAction
+    {
+        if ($this->byType === null) {
+            $this->byType = [];
+            foreach ($this->actions as $action) {
+                foreach ($action::types() as $t) {
+                    $this->byType[$t] = $action;
+                }
+            }
+        }
+
+        return $this->byType[$type] ?? throw new \LogicException("No action for job type '{$type}'");
     }
 
     /** Unexpected errors are retried like transient ones; the final attempt fails the job and runs the action's failure hook. */
     private function handleFailure(Job $job, JobAction $action, \Throwable $e): void
     {
         [$retryable, $code, $params] = match (true) {
-            $e instanceof NexusdException => [$e->isRetryable(), $e->errorCode, []],
+            $e instanceof NexusdException => [$e->isRetryable(), $e->httpStatus === 0 && $e->errorCode === 'nexusd.unavailable' ? 'node.offline' : $e->errorCode, []],
             $e instanceof JobFailure => [$e->retryable, $e->errorCode, $e->params],
             default => [true, 'internal.error', []],
         };
@@ -70,7 +86,7 @@ final readonly class RunJobHandler
         }
 
         $job->fail($code, $params);
-        $this->audit->record($job->getActor(), $job->getType().'.failed', $job->getTarget(), ['error' => $code]);
+        $this->audit->recordIds($job->getActor(), $job->getType().'.failed', $job->getTarget(), ['error' => $code], $job->getCustomerId(), $job->getSubscriptionId());
         $this->em->flush();
         $action->failed($job);
     }

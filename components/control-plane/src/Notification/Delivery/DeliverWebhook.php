@@ -7,7 +7,7 @@ namespace App\Notification\Delivery;
 /** Async: POST one notification to one webhook as a CloudEvent. Retried by Messenger. */
 final readonly class DeliverWebhook
 {
-    public function __construct(public string $notificationId, public string $webhookId)
+    public function __construct(public string $eventId, public string $webhookId)
     {
     }
 }

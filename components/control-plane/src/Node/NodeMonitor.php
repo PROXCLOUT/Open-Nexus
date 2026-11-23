@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Node;
+
+use App\Entity\Node;
+use App\Event\Events;
+use App\Nexusd\NexusdClients;
+use App\Nexusd\NexusdException;
+use Doctrine\ORM\EntityManagerInterface;
+
+/**
+ * Polls every node (run by `nexus:reconcile`): completes the join (step 6 of "Node verbinden": pinned key must match),
+ * keeps `node.info`/`host.health`, marks nodes offline after three missed polls and back online on recovery.
+ */
+final readonly class NodeMonitor
+{
+    public function __construct(private EntityManagerInterface $em, private NexusdClients $clients, private Events $events)
+    {
+    }
+
+    public function poll(): void
+    {
+        foreach ($this->em->getRepository(Node::class)->findAll() as $node) {
+            $this->pollOne($node);
+        }
+        $this->em->flush();
+    }
+
+    private function pollOne(Node $node): void
+    {
+        $client = $this->clients->for($node);
+        try {
+            $info = $client->call('node.info');
+            if ($node->getPublicKey() !== null && !hash_equals(trim($node->getPublicKey()), trim((string) ($info['publicKey'] ?? '')))) {
+                $this->offline($node, 'key_mismatch'); // identity changed: never talk to it again until an operator looks
+
+                return;
+            }
+            if (($info['joined'] ?? true) === false) {
+                return; // not joined yet (worker still setting up): try again next time
+            }
+            $info['health'] = $client->call('host.health');
+        } catch (NexusdException) {
+            if ($node->getStatus() !== 'joining') {
+                $node->recordPoll(null);
+                $node->getMissedPolls() >= Node::MAX_MISSED_POLLS && $node->getStatus() !== 'offline' && $this->offline($node, 'unreachable');
+            }
+
+            return;
+        }
+
+        $previous = $node->getStatus();
+        $node->recordPoll($info);
+        if ($previous === 'joining' || $previous === 'offline') {
+            $node->setStatus('online');
+            $this->events->publish(
+                $previous === 'joining' ? 'node.joined' : 'node.recovered',
+                ['node' => $node->getName()],
+                ['nodeId' => $node->getId()],
+                ($previous === 'joining' ? 'node.joined:' : 'node.recovered:').$node->getId().':'.date('YmdHis'),
+            );
+        }
+    }
+
+    private function offline(Node $node, string $reason): void
+    {
+        $joining = $node->getStatus() === 'joining';
+        $joining || $node->setStatus('offline');
+        $this->events->publish('node.offline', ['node' => $node->getName(), 'reason' => $reason], ['nodeId' => $node->getId()], 'node.offline:'.$node->getId().':'.$reason.':'.date('Y-m-d'));
+    }
+}

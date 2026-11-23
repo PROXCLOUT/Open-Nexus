@@ -6,10 +6,10 @@ namespace App\Entity;
 
 use Doctrine\ORM\Mapping as ORM;
 
-/** Outgoing webhook. projectId null = platform-wide (operators). See contracts/webhooks.md */
+/** Outgoing webhook. subscription null = platform-wide (operators). See contracts/webhooks.md */
 #[ORM\Entity]
 #[ORM\Table(name: 'webhooks')]
-#[ORM\Index(columns: ['project_id'])]
+#[ORM\Index(columns: ['subscription_id'])]
 class Webhook
 {
     #[ORM\Id, ORM\Column(length: 26)]
@@ -36,7 +36,7 @@ class Webhook
     /** @param list<string> $events keys, prefixes ("update.*") or "*" */
     public function __construct(
         #[ORM\Column(length: 26, nullable: true)]
-        private ?string $projectId,
+        private ?string $subscriptionId,
         #[ORM\Column(length: 2048)]
         private string $url,
         /** HMAC key; needed in clear text to sign. Shown to the user exactly once. */
@@ -54,9 +54,9 @@ class Webhook
         return $this->id;
     }
 
-    public function getProjectId(): ?string
+    public function getSubscriptionId(): ?string
     {
-        return $this->projectId;
+        return $this->subscriptionId;
     }
 
     public function getUrl(): string
@@ -95,7 +95,7 @@ class Webhook
     {
         return [
             'id' => $this->id,
-            'projectId' => $this->projectId,
+            'subscriptionId' => $this->subscriptionId,
             'url' => $this->url,
             'events' => $this->events,
             'createdAt' => Wire::iso($this->createdAt),

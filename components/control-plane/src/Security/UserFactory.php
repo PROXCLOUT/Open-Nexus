@@ -15,16 +15,22 @@ final readonly class UserFactory
     {
     }
 
-    public function create(string $email, string $name, string $password, string $locale = 'de', bool $operator = false): User
+    /** `$password` null creates an account that cannot log in until an invitation is accepted. */
+    public function create(string $email, string $name, ?string $password, string $locale = 'de', bool $operator = false): User
     {
         $user = new User($email, $name, $locale);
-        $user->setPasswordHash($this->hasher->hashPassword($user, $password));
+        $password === null || $this->setPassword($user, $password);
         $this->em->persist($user);
         if ($operator) {
-            $this->em->persist(new Membership($user, null, Role::Operator));
+            $this->em->persist(new Membership($user, Role::Operator));
         }
         $this->em->flush();
 
         return $user;
+    }
+
+    public function setPassword(User $user, string $password): void
+    {
+        $user->setPasswordHash($this->hasher->hashPassword($user, $password));
     }
 }

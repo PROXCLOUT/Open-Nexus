@@ -9,6 +9,11 @@ framework:
             policy: sliding_window
             limit: 5
             interval: '1 minute'
+        # POST /nodes/register (public, one-time token) per client IP
+        register:
+            policy: sliding_window
+            limit: 10
+            interval: '1 minute'
 
 when@test:
     framework:

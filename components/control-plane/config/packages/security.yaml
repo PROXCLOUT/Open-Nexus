@@ -16,7 +16,9 @@ security:
             entry_point: App\Security\BearerTokenAuthenticator
 
     access_control:
-        - { path: ^/api/v1/(health|auth/login)$, roles: PUBLIC_ACCESS }
+        # Public: no Bearer. Login and invitation are rate limited, node registration needs a one-time token, hooks a signature
+        - { path: ^/api/v1/(health|auth/login|auth/accept-invitation|nodes/register)$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/hooks/, roles: PUBLIC_ACCESS }
         - { path: ^/api/v1, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:

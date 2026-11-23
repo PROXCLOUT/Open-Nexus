@@ -1,0 +1,183 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Service;
+
+use App\Api\Body;
+use App\Api\ProblemException;
+use App\Catalog\Catalog;
+use App\Entity\Service;
+
+/** Validates the kind-specific part of `ServiceInput` / `ServiceUpdate` and turns it into the stored spec. */
+final class ServiceSpec
+{
+    public const NAME_PATTERN = '/^[a-z][a-z0-9-]{0,39}[a-z0-9]$/';
+    private const RUNTIMES = ['static', 'php', 'php-legacy'];
+    private const BUILDS = ['dockerfile', 'compose', 'auto'];
+    private const ENGINES = ['mariadb', 'postgres'];
+
+    /**
+     * @return array{kind: string, spec: array<string, mixed>, secrets: array<string, string>} `secrets`: catalog inputs of type secret (kept in the environment, not in the spec)
+     *
+     * @throws ProblemException 422 validation.failed, 404 catalog.not_found
+     */
+    public static function parse(Body $body, string $name): array
+    {
+        $kind = $body->string('kind');
+        in_array($kind, Service::KINDS, true) || throw ProblemException::invalid('kind', 'one of: '.implode(', ', Service::KINDS));
+        foreach (array_diff(Service::KINDS, [$kind]) as $other) {
+            $body->has($other) && throw ProblemException::invalid($other, 'must be absent for kind '.$kind);
+        }
+        $part = $body->object($kind);
+
+        return match ($kind) {
+            'website' => ['kind' => $kind, 'spec' => self::website(Body::of($part)), 'secrets' => []],
+            'app' => ['kind' => $kind, 'spec' => self::app(Body::of($part)), 'secrets' => []],
+            'database' => ['kind' => $kind, 'spec' => self::database(Body::of($part), $name), 'secrets' => []],
+            default => self::catalog(Body::of($part)),
+        };
+    }
+
+    /**
+     * Changes of an existing service (`ServiceUpdate`): the object for its kind replaces the spec; `kind` and database `engine` are fixed.
+     *
+     * @return array<string, mixed> the new spec
+     */
+    public static function update(Service $service, Body $body): array
+    {
+        foreach (['website', 'app', 'database', 'catalog'] as $part) {
+            $part !== $service->getKind() && $body->has($part) && throw ProblemException::invalid($part, 'does not match kind '.$service->getKind());
+        }
+        $spec = $service->getSpec();
+
+        return match ($service->getKind()) {
+            'website' => $body->has('website') ? self::website(Body::of($body->object('website'))) : $spec,
+            'app' => $body->has('app') ? self::app(Body::of($body->object('app'))) : $spec,
+            'catalog' => $body->has('catalog') ? ['inputs' => self::catalogInputs(Catalog::find($spec['catalogId']) ?? [], Body::of($body->object('catalog')))['plain']] + $spec : $spec,
+            default => $body->has('database') ? throw ProblemException::invalid('database', 'immutable') : $spec,
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private static function website(Body $b): array
+    {
+        $runtime = $b->string('runtime');
+        in_array($runtime, self::RUNTIMES, true) || throw ProblemException::invalid('website.runtime', 'one of: '.implode(', ', self::RUNTIMES));
+
+        return [
+            'runtime' => $runtime,
+            'source' => $b->has('source') && $b->optionalObject('source') !== null ? self::git(Body::of($b->object('source')), 'website.source') : null,
+            'documentRoot' => $b->optionalString('documentRoot', 1, 255) ?? '.',
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function app(Body $b): array
+    {
+        $source = Body::of($b->object('source'));
+        $type = $source->string('type');
+        $build = $b->optionalString('build') ?? 'auto';
+        in_array($build, self::BUILDS, true) || throw ProblemException::invalid('app.build', 'one of: '.implode(', ', self::BUILDS));
+
+        return [
+            'source' => match ($type) {
+                'git' => self::git($source, 'app.source'),
+                'image' => self::image($source),
+                default => throw ProblemException::invalid('app.source.type', 'git or image'),
+            },
+            'build' => $build,
+            'dockerfilePath' => $b->optionalString('dockerfilePath', 1, 255) ?? 'Dockerfile',
+            'composeFile' => $b->optionalString('composeFile', 1, 255) ?? 'compose.yaml',
+            'port' => $b->int('port', 1, 65535),
+            'healthCheckPath' => $b->optionalString('healthCheckPath', 1, 255) ?? '/',
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private static function database(Body $b, string $name): array
+    {
+        $engine = $b->string('engine');
+        in_array($engine, self::ENGINES, true) || throw ProblemException::invalid('database.engine', 'one of: '.implode(', ', self::ENGINES));
+        $database = $b->optionalString('databaseName', 1, 63) ?? str_replace('-', '_', $name);
+        preg_match('/^[a-z][a-z0-9_]{0,62}$/', $database) === 1 || throw ProblemException::invalid('database.databaseName', 'a-z, 0-9, _');
+
+        return ['engine' => $engine, 'version' => $b->string('version', 1, 20), 'databaseName' => $database, 'sizeMB' => null, 'passwordRotatedAt' => null];
+    }
+
+    /** @return array{kind: string, spec: array<string, mixed>, secrets: array<string, string>} */
+    private static function catalog(Body $b): array
+    {
+        $item = Catalog::find($b->string('catalogId')) ?? throw ProblemException::notFound('catalog.not_found');
+        $inputs = self::catalogInputs($item, $b);
+
+        return [
+            'kind' => 'catalog',
+            'spec' => ['catalogId' => $item['id'], 'version' => $item['version'], 'inputs' => $inputs['plain'], 'port' => $item['port']],
+            'secrets' => $inputs['secret'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     *
+     * @return array{plain: array<string, mixed>, secret: array<string, string>}
+     */
+    private static function catalogInputs(array $item, Body $b): array
+    {
+        $values = $b->optionalObject('inputs') ?? [];
+        $plain = $secret = [];
+        foreach ($item['inputs'] as $field) {
+            $key = $field['key'];
+            $value = $values[$key] ?? $field['default'];
+            if ($value === null || $value === '') {
+                $field['required'] && throw ProblemException::invalid("inputs.{$key}", 'required');
+                continue;
+            }
+            $ok = match ($field['type']) {
+                'bool' => is_bool($value),
+                'int' => is_int($value),
+                'email' => is_string($value) && filter_var($value, FILTER_VALIDATE_EMAIL) !== false,
+                'select' => in_array($value, $field['options'] ?? [], true),
+                default => is_string($value) && mb_strlen($value) <= 1000,
+            };
+            $ok || throw ProblemException::invalid("inputs.{$key}", $field['type']);
+            $field['type'] === 'secret' ? $secret[$key] = (string) $value : $plain[$key] = $value;
+        }
+        array_diff_key($values, array_column($item['inputs'], null, 'key')) === [] || throw ProblemException::invalid('inputs', 'unknown input');
+
+        return ['plain' => $plain, 'secret' => $secret];
+    }
+
+    /** @return array<string, mixed> */
+    private static function git(Body $b, string $field): array
+    {
+        $b->string('type') === 'git' || throw ProblemException::invalid($field.'.type', 'git');
+        $url = $b->string('url', 1, 500);
+        $parts = parse_url($url);
+        if ($parts === false || !in_array($parts['scheme'] ?? '', ['https', 'ssh'], true) || ($parts['host'] ?? '') === '' || str_starts_with($url, '-') || preg_match('/[\s\x00-\x1f]/', $url)) {
+            throw ProblemException::invalid($field.'.url', 'https:// or ssh:// URL');
+        }
+        $branch = $b->optionalString('branch', 1, 255) ?? 'main';
+        self::ref($branch) || throw ProblemException::invalid($field.'.branch', 'valid branch, tag or commit');
+
+        return ['type' => 'git', 'url' => $url, 'branch' => $branch];
+    }
+
+    /** @return array<string, mixed> */
+    private static function image(Body $b): array
+    {
+        $image = $b->string('image', 1, 255);
+        $tag = $b->optionalString('tag', 1, 128) ?? 'latest';
+        preg_match('#^[a-z0-9][a-z0-9._/:@-]*$#', $image) === 1 || throw ProblemException::invalid('app.source.image', 'image name');
+        preg_match('/^[A-Za-z0-9_][A-Za-z0-9._-]*$/', $tag) === 1 || throw ProblemException::invalid('app.source.tag', 'image tag');
+
+        return ['type' => 'image', 'image' => $image, 'tag' => $tag];
+    }
+
+    /** A git ref: not empty, no leading dash, no whitespace or control characters, no `..` */
+    public static function ref(string $ref): bool
+    {
+        return $ref !== '' && $ref[0] !== '-' && !str_contains($ref, '..') && preg_match('/[\s\x00-\x1f]/', $ref) !== 1;
+    }
+}

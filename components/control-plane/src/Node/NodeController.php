@@ -1,0 +1,182 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Node;
+
+use App\Api\ApiController;
+use App\Api\Body;
+use App\Api\Op;
+use App\Api\Page;
+use App\Api\Plan;
+use App\Api\ProblemException;
+use App\Entity\JoinToken;
+use App\Entity\Node;
+use App\Entity\User;
+use App\Job\JobQueue;
+use App\Security\Access;
+use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
+use Symfony\Component\DependencyInjection\Attribute\Target;
+
+/** Servers (Tag `Servers`): connect nodes, list them, drain and remove them, show cells with desired/actual state. */
+final class NodeController extends ApiController
+{
+    public function __construct(
+        private readonly EntityManagerInterface $em,
+        private readonly Access $access,
+        private readonly Nodes $nodes,
+        private readonly NodeRegistration $registration,
+        private readonly CellScanner $cells,
+        private readonly JobQueue $jobs,
+        #[Target('register')]
+        private readonly RateLimiterFactoryInterface $registerLimiter,
+        #[Autowire('%env(DEFAULT_URI)%')]
+        private readonly string $panelUrl,
+    ) {
+    }
+
+    #[Op('POST', '/nodes/register', 'registerNode', 'public')]
+    public function register(Request $request): JsonResponse
+    {
+        if (!$this->registerLimiter->create((string) $request->getClientIp())->consume()->isAccepted()) {
+            throw new ProblemException(429, 'auth.too_many_attempts', ['retryAfter' => 60]);
+        }
+
+        return $this->json($this->registration->register(Body::from($request)), 201);
+    }
+
+    #[Op('GET', '/system/nodes', 'listNodes', 'system.read')]
+    public function list(Request $request): JsonResponse
+    {
+        $this->nodes->local();
+        $qb = $this->em->createQueryBuilder()->select('n')->from(Node::class, 'n');
+        if (is_string($status = $request->query->get('status'))) {
+            $qb->andWhere('n.status = :status')->setParameter('status', $status);
+        }
+        if (is_string($role = $request->query->get('role'))) {
+            $qb->andWhere("CONCAT(',', n.roles, ',') LIKE :role")->setParameter('role', '%,'.addcslashes($role, '%_\\').',%');
+        }
+
+        return $this->json(Page::from($request)->query($qb, 'n', ['n.name'], ['name' => 'n.name', 'status' => 'n.status', 'joinedAt' => 'n.joinedAt'], 'name', fn (Node $n) => $n->toArray($this->nodes->cellCount($n))));
+    }
+
+    #[Op('GET', '/system/nodes/join-tokens', 'listJoinTokens', 'node.manage')]
+    public function listTokens(Request $request): JsonResponse
+    {
+        $qb = $this->em->createQueryBuilder()->select('t')->from(JoinToken::class, 't');
+        if (is_string($status = $request->query->get('status'))) {
+            $now = new \DateTimeImmutable();
+            match ($status) {
+                'used' => $qb->andWhere('t.usedAt IS NOT NULL'),
+                'revoked' => $qb->andWhere('t.usedAt IS NULL AND t.revokedAt IS NOT NULL'),
+                'expired' => $qb->andWhere('t.usedAt IS NULL AND t.revokedAt IS NULL AND t.expiresAt <= :now')->setParameter('now', $now),
+                'pending' => $qb->andWhere('t.usedAt IS NULL AND t.revokedAt IS NULL AND t.expiresAt > :now')->setParameter('now', $now),
+                default => throw ProblemException::invalid('status', 'pending, used, expired or revoked'),
+            };
+        }
+
+        return $this->json(Page::from($request)->query($qb, 't', ['t.name'], ['createdAt' => 't.createdAt', 'expiresAt' => 't.expiresAt'], '-createdAt', static fn (JoinToken $t) => $t->toArray()));
+    }
+
+    #[Op('POST', '/system/nodes/join-tokens', 'createJoinToken', 'node.manage')]
+    public function createToken(Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $body = Body::from($request);
+        $name = $body->string('name', 2, 60);
+        $roles = $body->optionalList('roles', 1, count(Node::ROLES)) ?? ['web'];
+        foreach ($roles as $role) {
+            in_array($role, Node::ROLES, true) || throw ProblemException::invalid('roles', 'one of: '.implode(', ', Node::ROLES));
+        }
+        $minutes = $body->optionalInt('expiresInMinutes', 5, 1440) ?? 60;
+
+        $token = JoinToken::PREFIX.bin2hex(random_bytes(24));
+        $joinToken = new JoinToken($name, array_values(array_unique($roles)), JoinToken::hash($token), new \DateTimeImmutable("+{$minutes} minutes"), $user->getEmail());
+        $this->em->persist($joinToken);
+        $this->em->flush();
+
+        return $this->json($joinToken->toArray() + [
+            'token' => $token,
+            'installCommand' => sprintf('nexusd join --panel %s --token %s', rtrim($this->panelUrl, '/'), $token),
+        ], 201);
+    }
+
+    #[Op('DELETE', '/system/nodes/join-tokens/{joinTokenId}', 'revokeJoinToken', 'node.manage')]
+    public function revokeToken(string $joinTokenId): Response
+    {
+        $token = $this->access->load(JoinToken::class, $joinTokenId);
+        $token->revoke();
+        $this->em->flush();
+
+        return new Response(status: 204);
+    }
+
+    #[Op('GET', '/system/nodes/{nodeId}', 'getNode', 'system.read')]
+    public function show(string $nodeId): JsonResponse
+    {
+        $node = $this->access->load(Node::class, $nodeId);
+
+        return $this->json($node->toArray($this->nodes->cellCount($node)));
+    }
+
+    #[Op('PATCH', '/system/nodes/{nodeId}', 'updateNode', 'node.manage')]
+    public function update(string $nodeId, Request $request): JsonResponse
+    {
+        $node = $this->access->load(Node::class, $nodeId);
+        $body = Body::from($request);
+        $roles = $body->optionalList('roles', 1, count(Node::ROLES)) ?? $node->getRoles();
+        foreach ($roles as $role) {
+            in_array($role, Node::ROLES, true) || throw ProblemException::invalid('roles', 'one of: '.implode(', ', Node::ROLES));
+        }
+        $node->rename($body->optionalString('name', 2, 60) ?? $node->getName(), array_values(array_unique($roles)));
+        $this->em->flush();
+
+        return $this->json($node->toArray($this->nodes->cellCount($node)));
+    }
+
+    #[Op('DELETE', '/system/nodes/{nodeId}', 'removeNode', 'node.manage')]
+    public function remove(string $nodeId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $node = $this->access->load(Node::class, $nodeId);
+        $node->isLocal() && throw ProblemException::conflict('node.local');
+        $this->nodes->cellCount($node) > 0 && throw ProblemException::conflict('node.not_empty');
+
+        return $this->planOrJob(
+            $request,
+            new Plan('node.remove', [['plan.remove_node', ['name' => $node->getName()]]], true),
+            fn () => $this->jobs->enqueue('node.remove', $user, $node->getName(), ['nodeId' => $node->getId()], null, ['type' => 'node', 'id' => $node->getId()]),
+        );
+    }
+
+    #[Op('POST', '/system/nodes/{nodeId}/drain', 'drainNode', 'node.manage')]
+    public function drain(string $nodeId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $node = $this->access->load(Node::class, $nodeId);
+        $count = $this->nodes->cellCount($node);
+        $count > 0 && $this->nodes->place($node); // 409 node.no_target when nowhere to go
+
+        return $this->planOrJob(
+            $request,
+            new Plan('node.drain', [['plan.drain_node', ['name' => $node->getName()]], ['plan.move_cells', ['count' => $count]], 'plan.downtime_short']),
+            fn () => $this->jobs->enqueue('node.drain', $user, $node->getName(), ['nodeId' => $node->getId()], null, ['type' => 'node', 'id' => $node->getId()]),
+        );
+    }
+
+    #[Op('GET', '/system/cells', 'listCells', 'system.read')]
+    public function listCells(Request $request): JsonResponse
+    {
+        $page = Page::from($request);
+        $sort = $page->sortField(['name', 'drift'], 'name');
+        $items = array_values(array_filter($this->cells->scan(), static fn (array $c) => ($request->query->get('nodeId') === null || in_array($request->query->get('nodeId'), [$c['nodeId'], $c['desiredNodeId']], true))
+            && (!$request->query->has('drift') || $c['drift'] === $request->query->getBoolean('drift'))));
+        $field = ltrim($sort, '-');
+        usort($items, static fn (array $a, array $b) => ($sort[0] === '-' ? -1 : 1) * ($a[$field] <=> $b[$field]));
+
+        return $this->json($page->slice($items, static fn (array $c) => $c['name']));
+    }
+}

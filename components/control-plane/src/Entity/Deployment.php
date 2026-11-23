@@ -8,7 +8,7 @@ use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'deployments')]
-class Deployment implements ProjectOwned
+class Deployment
 {
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
@@ -20,8 +20,12 @@ class Deployment implements ProjectOwned
     #[ORM\Column(length: 20)]
     private string $status = 'queued';
 
+    /** The backup taken right before this deployment: the rollback point of the state before it */
     #[ORM\Column(length: 26, nullable: true)]
-    private ?string $snapshotId = null;
+    private ?string $backupId = null;
+
+    #[ORM\Column(length: 26, nullable: true)]
+    private ?string $jobId = null;
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
@@ -30,9 +34,9 @@ class Deployment implements ProjectOwned
     private ?\DateTimeImmutable $finishedAt = null;
 
     public function __construct(
-        #[ORM\ManyToOne(inversedBy: 'deployments')]
+        #[ORM\ManyToOne]
         #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
-        private Site $site,
+        private Service $service,
         #[ORM\Column(length: 255, nullable: true, name: 'git_ref')]
         private ?string $ref,
     ) {
@@ -45,14 +49,9 @@ class Deployment implements ProjectOwned
         return $this->id;
     }
 
-    public function getSite(): Site
+    public function getService(): Service
     {
-        return $this->site;
-    }
-
-    public function getProject(): Project
-    {
-        return $this->site->getProject();
+        return $this->service;
     }
 
     public function getCreatedAt(): \DateTimeImmutable
@@ -70,9 +69,14 @@ class Deployment implements ProjectOwned
         return $this->status;
     }
 
-    public function getSnapshotId(): ?string
+    public function getRevision(): ?string
     {
-        return $this->snapshotId;
+        return $this->revision;
+    }
+
+    public function getBackupId(): ?string
+    {
+        return $this->backupId;
     }
 
     public function isActive(): bool
@@ -80,14 +84,15 @@ class Deployment implements ProjectOwned
         return in_array($this->status, ['queued', 'running'], true);
     }
 
-    public function start(): void
+    public function start(string $jobId): void
     {
         $this->status = 'running';
+        $this->jobId = $jobId;
     }
 
-    public function attachSnapshot(Snapshot $snapshot): void
+    public function attachBackup(Backup $backup): void
     {
-        $this->snapshotId = $snapshot->getId();
+        $this->backupId = $backup->getId();
     }
 
     public function finish(string $status, ?string $revision = null): void
@@ -101,11 +106,12 @@ class Deployment implements ProjectOwned
     {
         return [
             'id' => $this->id,
-            'siteId' => $this->site->getId(),
+            'serviceId' => $this->service->getId(),
             'ref' => $this->ref,
             'revision' => $this->revision,
             'status' => $this->status,
-            'snapshotId' => $this->snapshotId,
+            'backupId' => $this->backupId,
+            'jobId' => $this->jobId,
             'createdAt' => Wire::iso($this->createdAt),
             'finishedAt' => Wire::iso($this->finishedAt),
         ];

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Update;
 
-use App\Notification\Notifier;
+use App\Event\Events;
+use App\Node\Nodes;
+use App\Nexusd\NexusdClients;
 use App\System\Settings;
 use App\Tests\ApiTestCase;
 use App\Update\FeedSource;
@@ -20,7 +22,7 @@ final class UpdateCheckerTest extends ApiTestCase
         $checker->check();
         $checker->check();
 
-        $notifications = $this->api('GET', '/notifications', $operator);
+        $notifications = $this->items('/notifications', $operator);
         self::assertCount(1, $notifications);
         self::assertSame('update.security_available', $notifications[0]['key']); // stable 0.2.0 is a security release
         self::assertSame('critical', $notifications[0]['severity']);
@@ -37,7 +39,7 @@ final class UpdateCheckerTest extends ApiTestCase
         $operator = $this->user('op@example.test', operator: true);
         $this->api('PUT', '/system/updates/channel', $operator, ['channel' => 'edge']);
 
-        $notification = $this->api('GET', '/notifications', $operator)[0];
+        $notification = $this->items('/notifications', $operator)[0];
         self::assertSame('update.available', $notification['key']);
         self::assertSame('info', $notification['severity']);
     }
@@ -48,12 +50,12 @@ final class UpdateCheckerTest extends ApiTestCase
         $kunde = $this->user('kunde@example.test');
         static::getContainer()->get(UpdateChecker::class)->check();
 
-        self::assertSame([], $this->api('GET', '/notifications', $kunde));
-        $id = $this->api('GET', '/notifications', $operator)[0]['id'];
+        self::assertSame([], $this->items('/notifications', $kunde));
+        $id = $this->items('/notifications', $operator)[0]['id'];
         $this->api('POST', '/notifications/'.$id.'/read', $operator);
         self::assertSame(204, $this->statusCode());
-        self::assertSame([], $this->api('GET', '/notifications?unread=true', $operator));
-        self::assertNotNull($this->api('GET', '/notifications', $operator)[0]['readAt']);
+        self::assertSame([], $this->items('/notifications?unread=true', $operator));
+        self::assertNotNull($this->items('/notifications', $operator)[0]['readAt']);
     }
 
     public function testBadSignatureIsRejected(): void
@@ -132,7 +134,7 @@ final class UpdateCheckerTest extends ApiTestCase
         $job = $this->api('POST', '/system/updates/apply', $operator, ['confirm' => true, 'version' => '0.2.0']);
         self::assertSame(202, $this->statusCode());
         self::assertSame('succeeded', $job['status']);
-        $keys = array_column($this->api('GET', '/notifications', $operator), 'key');
+        $keys = array_column($this->items('/notifications', $operator), 'key');
         self::assertContains('update.applied', $keys);
     }
 
@@ -140,13 +142,13 @@ final class UpdateCheckerTest extends ApiTestCase
     {
         $operator = $this->user('op@example.test', operator: true);
         $this->api('POST', '/system/updates/check', $operator);
-        self::assertCount(1, $this->api('GET', '/notifications?unread=true', $operator));
+        self::assertCount(1, $this->items('/notifications?unread=true', $operator));
 
         $this->api('POST', '/system/updates/apply', $operator, ['confirm' => true, 'version' => '0.2.0']);
-        $unread = array_column($this->api('GET', '/notifications?unread=true', $operator), 'key');
+        $unread = array_column($this->items('/notifications?unread=true', $operator), 'key');
         self::assertNotContains('update.security_available', $unread);
         self::assertContains('update.applied', $unread);
-        self::assertNotNull($this->api('GET', '/notifications', $operator)[1]['readAt']);
+        self::assertNotNull($this->items('/notifications', $operator)[1]['readAt']);
     }
 
     private function checker(string $feedBase, ?string $pubkey = null): UpdateChecker
@@ -155,9 +157,10 @@ final class UpdateCheckerTest extends ApiTestCase
 
         return new UpdateChecker(
             new FeedSource($feedBase, $container->get('http_client'), '/'),
-            $this->nexusd,
+            $container->get(NexusdClients::class),
+            $container->get(Nodes::class),
             $container->get(Settings::class),
-            $container->get(Notifier::class),
+            $container->get(Events::class),
             $pubkey ?? $_ENV['NEXUS_UPDATE_PUBKEY'],
             14,
             '/',
@@ -172,7 +175,7 @@ final class UpdateCheckerTest extends ApiTestCase
 
         self::assertFalse($checker->status()['feedValid']);
         self::assertNull($checker->status()['available']);
-        $notification = $this->api('GET', '/notifications', $operator)[0];
+        $notification = $this->items('/notifications', $operator)[0];
         self::assertSame('update.feed_invalid', $notification['key']);
         self::assertSame($reason, $notification['params']['reason']);
     }
@@ -180,16 +183,18 @@ final class UpdateCheckerTest extends ApiTestCase
     public function testReconcilerReportsNewDriftOnce(): void
     {
         $operator = $this->user('op@example.test', operator: true);
-        $project = $this->project('Shop', $this->user('kunde@example.test'));
-        unset($this->nexusd->cells[$project->getSlug()]);
+        $this->subscription($this->customer('Kunde'), 'shop');
+        unset($this->nexusd->cells['shop']);
 
         $reconciler = static::getContainer()->get(\App\Reconcile\Reconciler::class);
-        $reconciler->reconcile();
-        $reconciler->reconcile();
+        $reconciler->run();
+        $reconciler->run();
 
-        self::assertTrue($this->api('GET', '/system/cells', $operator)[0]['drift']);
-        $drift = array_values(array_filter($this->api('GET', '/notifications', $operator), static fn ($n) => $n['key'] === 'cell.drift'));
+        $cell = $this->items('/system/cells', $operator)[0];
+        self::assertTrue($cell['drift']);
+        self::assertSame('shop', $cell['name']);
+        $drift = array_values(array_filter($this->items('/notifications', $operator), static fn ($n) => $n['key'] === 'cell.drift'));
         self::assertCount(1, $drift);
-        self::assertSame('p-shop', $drift[0]['params']['name']);
+        self::assertSame('shop', $drift[0]['params']['name']);
     }
 }

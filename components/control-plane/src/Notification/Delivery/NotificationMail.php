@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notification\Delivery;
 
-use App\Entity\Notification;
+use App\Entity\Event;
 use App\Entity\User;
 use App\Notification\NotificationSettings;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -28,19 +28,19 @@ final readonly class NotificationMail
     ) {
     }
 
-    public function build(Notification $notification, User $user): Email
+    public function build(Event $event, User $user): Email
     {
         $locale = $user->getLocale();
-        $params = $this->placeholders($notification, $user);
+        $params = $this->placeholders($event, $user);
         $text = fn (string $id, array $extra = []): string => $this->translator->trans($id, $params + $extra, 'messages', $locale);
 
-        $known = $this->translator->trans($id = 'notification.'.$notification->getKey().'.subject', [], 'messages', $locale) !== $id;
-        $prefix = $known ? 'notification.'.$notification->getKey() : 'notification.generic';
-        $subject = $text($prefix.'.subject', ['{key}' => $notification->getKey()]);
-        $body = $text($prefix.'.body', ['{key}' => $notification->getKey()]);
+        $known = $this->translator->trans($id = 'notification.'.$event->getKey().'.subject', [], 'messages', $locale) !== $id;
+        $prefix = $known ? 'notification.'.$event->getKey() : 'notification.generic';
+        $subject = $text($prefix.'.subject', ['{key}' => $event->getKey()]);
+        $body = $text($prefix.'.body', ['{key}' => $event->getKey()]);
         $greeting = $text('notification.mail.greeting', ['{name}' => $user->getName()]);
-        $severity = $text('notification.mail.severity.'.$notification->getSeverity());
-        $url = $notification->getLink() === null ? null : rtrim($this->baseUri, '/').$notification->getLink();
+        $severity = $text('notification.mail.severity.'.$event->getSeverity());
+        $url = $event->getLink() === null ? null : rtrim($this->baseUri, '/').$event->getLink();
         $open = $text('notification.mail.open');
         $footer = $text('notification.mail.footer');
 
@@ -59,17 +59,17 @@ final readonly class NotificationMail
             ->subject($subject)
             ->text($plain)
             ->html($html);
-        $email->getHeaders()->addTextHeader('X-Nexus-Notification', $notification->getKey());
+        $email->getHeaders()->addTextHeader('X-Nexus-Notification', $event->getKey());
 
         return $email;
     }
 
     /** @return array<string, string> */
-    private function placeholders(Notification $notification, User $user): array
+    private function placeholders(Event $event, User $user): array
     {
         $zone = new \DateTimeZone(NotificationSettings::from($user->getNotificationSettings())['quietHours']['timezone'] ?? 'UTC');
         $result = [];
-        foreach ($notification->getParams() as $name => $value) {
+        foreach ($event->getParams() as $name => $value) {
             if ($name === 'start' && is_string($value)) { // timestamps are shown in the recipient's time zone
                 try {
                     $value = (new \DateTimeImmutable($value))->setTimezone($zone)->format('Y-m-d H:i T');

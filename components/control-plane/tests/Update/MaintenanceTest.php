@@ -8,8 +8,7 @@ use App\Audit\Audit;
 use App\Entity\AuditEntry;
 use App\Entity\Job;
 use App\Job\JobQueue;
-use App\Notification\Dispatcher;
-use App\Notification\Notifier;
+use App\Event\Events;
 use App\Notification\QuietHours;
 use App\System\Settings;
 use App\Tests\ApiTestCase;
@@ -17,9 +16,7 @@ use App\Update\MaintenanceRunner;
 use App\Update\MaintenanceSettings;
 use App\Update\MaintenanceWindow;
 use App\Update\UpdateChecker;
-use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
-use Symfony\Component\Messenger\MessageBusInterface;
 
 final class MaintenanceTest extends ApiTestCase
 {
@@ -27,25 +24,24 @@ final class MaintenanceTest extends ApiTestCase
     {
         $c = static::getContainer();
         $clock = new MockClock($now);
-        $notifier = new Notifier($this->em, new Dispatcher($this->em, $c->get(MessageBusInterface::class), $clock, new NullLogger()));
 
         return new MaintenanceRunner(
             $c->get(UpdateChecker::class),
             new MaintenanceSettings($c->get(Settings::class)),
             $c->get(JobQueue::class),
-            $notifier,
+            $c->get(Events::class),
             new Audit($this->em),
             $this->em,
             $clock,
         );
     }
 
-    /** @return array{0: \App\Entity\User, 1: \App\Entity\User} operator, project owner */
+    /** @return array{0: \App\Entity\User, 1: \App\Entity\User} operator, customer owner */
     private function setUpWorld(bool $autoApply = true): array
     {
         $operator = $this->user('op@example.test', operator: true);
         $owner = $this->user('owner@example.test');
-        $this->project('Demo', $owner);
+        $this->subscription($this->customer('Demo', $owner), 'demo');
         $this->api('PUT', '/system/maintenance', $operator, [
             'window' => ['weekday' => null, 'start' => '03:00', 'durationMinutes' => 60, 'timezone' => 'UTC'],
             'autoApplySecurity' => $autoApply,
@@ -79,7 +75,7 @@ final class MaintenanceTest extends ApiTestCase
         self::assertSame('system', $audit[0]->toArray()['actor']);
         self::assertSame('plan.apply_update', $audit[0]->toArray()['params']['plan']['steps'][0]['key']);
 
-        $keys = array_column($this->api('GET', '/notifications', $operator), 'key');
+        $keys = array_column($this->items('/notifications', $operator), 'key');
         self::assertContains('update.auto_scheduled', $keys);
         self::assertContains('update.applied', $keys);
     }
@@ -92,11 +88,11 @@ final class MaintenanceTest extends ApiTestCase
         self::assertSame('scheduled', $this->runner('2026-11-23 12:05:00 UTC')->run());
 
         self::assertSame([], $this->updateJobs());
-        $scheduled = array_values(array_filter($this->api('GET', '/notifications', $owner), static fn ($n) => $n['key'] === 'maintenance.scheduled'));
+        $scheduled = array_values(array_filter($this->items('/notifications', $owner), static fn ($n) => $n['key'] === 'maintenance.scheduled'));
         self::assertCount(1, $scheduled); // once, not per run
         self::assertSame(['start' => '2026-11-24T03:00:00Z'], $scheduled[0]['params']);
         self::assertSame('customer', $scheduled[0]['audience']);
-        $auto = array_values(array_filter($this->api('GET', '/notifications', $operator), static fn ($n) => $n['key'] === 'update.auto_scheduled'));
+        $auto = array_values(array_filter($this->items('/notifications', $operator), static fn ($n) => $n['key'] === 'update.auto_scheduled'));
         self::assertSame(['version' => '0.2.0', 'start' => '2026-11-24T03:00:00Z'], $auto[0]['params']);
     }
 
@@ -107,8 +103,8 @@ final class MaintenanceTest extends ApiTestCase
         self::assertSame('disabled', $this->runner('2026-11-23 03:10:00 UTC')->run());
 
         self::assertSame([], $this->updateJobs());
-        self::assertNotContains('update.auto_scheduled', array_column($this->api('GET', '/notifications', $operator), 'key'));
-        self::assertSame([], $this->api('GET', '/notifications', $owner));
+        self::assertNotContains('update.auto_scheduled', array_column($this->items('/notifications', $operator), 'key'));
+        self::assertSame([], $this->items('/notifications', $owner));
     }
 
     public function testMaintenanceSettingsApi(): void

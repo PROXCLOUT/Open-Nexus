@@ -4,44 +4,48 @@ declare(strict_types=1);
 
 namespace App\Tests\Notification;
 
-use App\Entity\Notification;
-use App\Entity\Project;
-use App\Entity\User;
+use App\Entity\Event;
 use App\Entity\Webhook;
+use App\Event\EventPublished;
+use App\Event\Events;
+use App\Event\Recipients;
 use App\Notification\Delivery\DeliverWebhook;
 use App\Notification\Delivery\DeliverWebhookHandler;
 use App\Notification\Delivery\NotificationMail;
 use App\Notification\Delivery\SendNotificationMail;
 use App\Notification\Delivery\SendNotificationMailHandler;
+use App\Notification\Delivery\UnsafeWebhookUrl;
 use App\Notification\Delivery\UrlGuard;
 use App\Notification\Dispatcher;
-use App\Notification\Notifier;
 use App\Security\Role;
 use App\Tests\ApiTestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Clock\MockClock;
+use Symfony\Component\EventDispatcher\EventDispatcher;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use Symfony\Component\Mailer\Envelope as MailEnvelope;
 use Symfony\Component\Mailer\MailerInterface;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Exception\UnrecoverableMessageHandlingException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\DelayStamp;
 use Symfony\Component\Messenger\Transport\InMemory\InMemoryTransport;
-use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\RawMessage;
-use Symfony\Component\Mailer\Envelope as MailEnvelope;
 
 final class NotificationDeliveryTest extends ApiTestCase
 {
     private const PUBLIC_IP = '93.184.216.34';
 
-    private function notifier(string $now = '2026-11-23 12:00:00 UTC'): Notifier
+    /** Events publisher whose delivery runs on a fixed clock */
+    private function events(string $now = '2026-11-23 12:00:00 UTC'): Events
     {
-        $dispatcher = new Dispatcher($this->em, static::getContainer()->get(MessageBusInterface::class), new MockClock($now), new NullLogger());
+        $c = static::getContainer();
+        $dispatcher = new EventDispatcher();
+        $dispatcher->addListener(EventPublished::class, new Dispatcher($this->em, $c->get(MessageBusInterface::class), new MockClock($now), new NullLogger(), $c->get(Recipients::class)));
 
-        return new Notifier($this->em, $dispatcher);
+        return new Events($this->em, $dispatcher);
     }
 
     /** @return list<Envelope> */
@@ -76,17 +80,17 @@ final class NotificationDeliveryTest extends ApiTestCase
         return $mailer->mails;
     }
 
-    private function webhookHandler(\Closure $respond, ?UrlGuard $guard = null): DeliverWebhookHandler
+    private function webhookHandler(\Closure $respond): DeliverWebhookHandler
     {
-        return new DeliverWebhookHandler($this->em, new MockHttpClient($respond), $guard ?? new UrlGuard(false, static fn () => [self::PUBLIC_IP]));
+        return new DeliverWebhookHandler($this->em, new MockHttpClient($respond), new UrlGuard(false, static fn () => [self::PUBLIC_IP]));
     }
 
     public function testMailIsRenderedInTheRecipientsLocale(): void
     {
         $this->user('de@example.test', operator: true, locale: 'de');
-        $this->user('fr@example.test', operator: true, locale: 'fr');
+        $this->user('en@example.test', operator: true, locale: 'en');
 
-        $this->notifier()->notify('update.security_available', ['version' => '0.2.0', 'channel' => 'stable'], 'critical', 'operator', null, '/operator/updates');
+        $this->events()->publish('update.security_available', ['version' => '0.2.0', 'channel' => 'stable']);
         $mails = $this->deliverMails();
 
         self::assertCount(2, $mails);
@@ -96,10 +100,10 @@ final class NotificationDeliveryTest extends ApiTestCase
         }
         self::assertSame('Sicherheitsupdate 0.2.0 ist verfügbar', $by['de@example.test']->getSubject());
         self::assertStringContainsString('Guten Tag', $by['de@example.test']->getTextBody());
-        self::assertSame('La mise à jour de sécurité 0.2.0 est disponible', $by['fr@example.test']->getSubject());
-        self::assertStringContainsString('Bonjour', $by['fr@example.test']->getTextBody());
-        self::assertStringContainsString('https://panel.example.test/operator/updates', $by['fr@example.test']->getHtmlBody());
-        self::assertStringNotContainsString('{version}', $by['fr@example.test']->getTextBody());
+        self::assertSame('Security update 0.2.0 is available', $by['en@example.test']->getSubject());
+        self::assertStringContainsString('Hello', $by['en@example.test']->getTextBody());
+        self::assertStringContainsString('https://panel.example.test/system/updates', $by['en@example.test']->getHtmlBody());
+        self::assertStringNotContainsString('{version}', $by['en@example.test']->getTextBody());
     }
 
     public function testEmailPreferencesAreRespected(): void
@@ -107,11 +111,11 @@ final class NotificationDeliveryTest extends ApiTestCase
         $user = $this->user('op@example.test', operator: true);
         $this->api('PUT', '/me/notification-settings', $user, ['email' => ['enabled' => true, 'minSeverity' => 'critical'], 'quietHours' => null]);
 
-        $this->notifier()->notify('update.available', ['version' => '0.3.0', 'channel' => 'stable'], 'info', 'operator');
+        $this->events()->publish('update.available', ['version' => '0.3.0', 'channel' => 'stable']);
         self::assertSame([], $this->sent()); // below the minimum severity
 
         $this->api('PUT', '/me/notification-settings', $user, ['email' => ['enabled' => false, 'minSeverity' => 'info'], 'quietHours' => null]);
-        $this->notifier()->notify('update.failed', ['version' => '0.3.0', 'code' => 'x'], 'critical', 'operator');
+        $this->events()->publish('update.failed', ['version' => '0.3.0', 'code' => 'x']);
         self::assertSame([], $this->sent()); // e-mail off
     }
 
@@ -122,9 +126,9 @@ final class NotificationDeliveryTest extends ApiTestCase
         self::assertSame('22:00', $this->api('GET', '/me/notification-settings', $user)['quietHours']['start']);
 
         $night = '2026-11-23 21:30:00 UTC'; // 22:30 in Berlin, 8.5 hours until 07:00
-        $this->notifier($night)->notify('cell.drift', ['name' => 'a', 'desired' => 'present', 'actual' => 'x'], 'warning', 'operator');
-        $this->notifier($night)->notify('update.failed', ['version' => '1', 'code' => 'x'], 'critical', 'operator');
-        $this->notifier('2026-11-23 11:00:00 UTC')->notify('cell.drift', ['name' => 'b', 'desired' => 'present', 'actual' => 'x'], 'warning', 'operator');
+        $this->events($night)->publish('cell.drift', ['name' => 'a', 'desired' => 'present', 'actual' => 'x']);
+        $this->events($night)->publish('update.failed', ['version' => '1', 'code' => 'x']);
+        $this->events('2026-11-23 11:00:00 UTC')->publish('cell.drift', ['name' => 'b', 'desired' => 'present', 'actual' => 'x']);
 
         [$warning, $critical, $daytime] = $this->sent();
         self::assertSame(8.5 * 3600 * 1000, (float) $warning->last(DelayStamp::class)->getDelay());
@@ -135,16 +139,18 @@ final class NotificationDeliveryTest extends ApiTestCase
     public function testWebhookIsSignedAndRecorded(): void
     {
         $owner = $this->user('owner@example.test');
-        $project = $this->project('Demo', $owner);
-        $created = $this->api('POST', "/projects/{$project->getId()}/webhooks", $owner, ['url' => 'https://'.self::PUBLIC_IP.'/hook', 'events' => ['maintenance.*']]);
+        $subscription = $this->subscription($this->customer('Demo', $owner), 'demo');
+        $created = $this->api('POST', "/subscriptions/{$subscription->getId()}/webhooks", $owner, ['url' => 'https://'.self::PUBLIC_IP.'/hook', 'events' => ['maintenance.*', 'subscription.*']]);
         self::assertSame(201, $this->statusCode());
         self::assertStringStartsWith('whsec_', $created['secret']);
-        self::assertArrayNotHasKey('secret', $this->api('GET', "/projects/{$project->getId()}/webhooks", $owner)[0]);
+        self::assertArrayNotHasKey('secret', $this->items("/subscriptions/{$subscription->getId()}/webhooks", $owner)[0]);
 
-        $this->notifier()->notify('maintenance.scheduled', ['start' => '2026-11-24T03:00:00Z'], 'info', 'customer', $project->getId());
-        $this->notifier()->notify('update.applied', ['version' => '1'], 'info', 'operator', $project->getId()); // operator-only: project hooks must not see it
+        $ids = ['customerId' => $subscription->customerId(), 'subscriptionId' => $subscription->getId()];
+        $this->events()->publish('maintenance.scheduled', ['start' => '2026-11-24T03:00:00Z'], $ids);
+        $this->events()->publish('subscription.created', ['subscription' => 'Demo'], $ids); // no audience: still delivered to webhooks
+        $this->events()->publish('update.applied', ['version' => '1'], $ids + ['x' => 'y']); // operator-only: subscription hooks must not see it
         $messages = array_values(array_filter(array_map(static fn (Envelope $e) => $e->getMessage(), $this->sent()), static fn ($m) => $m instanceof DeliverWebhook));
-        self::assertCount(1, $messages);
+        self::assertCount(2, $messages);
 
         $calls = [];
         $handler = $this->webhookHandler(function (string $method, string $url, array $options) use (&$calls) {
@@ -165,9 +171,9 @@ final class NotificationDeliveryTest extends ApiTestCase
         $event = json_decode($options['body'], true);
         self::assertSame('1.0', $event['specversion']);
         self::assertSame('org.opennexus.maintenance.scheduled', $event['type']);
-        self::assertSame(['key' => 'maintenance.scheduled', 'params' => ['start' => '2026-11-24T03:00:00Z'], 'severity' => 'info', 'projectId' => $project->getId()], $event['data']);
+        self::assertSame(['key' => 'maintenance.scheduled', 'params' => ['start' => '2026-11-24T03:00:00Z'], 'severity' => 'info', 'ids' => $ids], $event['data']);
 
-        $last = $this->api('GET', "/projects/{$project->getId()}/webhooks", $owner)[0]['lastDelivery'];
+        $last = $this->items("/subscriptions/{$subscription->getId()}/webhooks", $owner)[0]['lastDelivery'];
         self::assertTrue($last['ok']);
         self::assertSame(204, $last['httpStatus']);
     }
@@ -177,8 +183,8 @@ final class NotificationDeliveryTest extends ApiTestCase
         $webhook = new Webhook(null, 'https://'.self::PUBLIC_IP.'/hook', 'whsec_x', ['*']);
         $this->em->persist($webhook);
         $this->em->flush();
-        $notification = $this->notifier()->notify('update.failed', ['version' => '1', 'code' => 'x'], 'critical', 'operator');
-        $message = new DeliverWebhook($notification->getId(), $webhook->getId());
+        $event = $this->events()->publish('update.failed', ['version' => '1', 'code' => 'x']);
+        $message = new DeliverWebhook($event->getId(), $webhook->getId());
 
         $status = 500;
         $handler = $this->webhookHandler(static function () use (&$status) {
@@ -211,24 +217,23 @@ final class NotificationDeliveryTest extends ApiTestCase
             try {
                 $guard->check($url);
                 self::fail("{$url} must be rejected");
-            } catch (\App\Notification\Delivery\UnsafeWebhookUrl) {
+            } catch (UnsafeWebhookUrl) {
                 self::assertTrue(true);
             }
         }
         self::assertSame(['example.com', [self::PUBLIC_IP]], [$guard->check('https://example.com/h')['host'], $guard->check('https://example.com/h')['ips']]);
-        self::assertSame('http', (new UrlGuard(true, static fn () => ['127.0.0.1']))->check('http://localhost/h') ? 'http' : '', 'dev override allows http and private targets');
+        self::assertNotEmpty((new UrlGuard(true, static fn () => ['127.0.0.1']))->check('http://localhost/h'), 'dev override allows http and private targets');
     }
 
     public function testApiRejectsUnsafeWebhookUrls(): void
     {
         $owner = $this->user('owner@example.test');
-        $project = $this->project('Demo', $owner);
+        $subscription = $this->subscription($this->customer('Demo', $owner), 'demo');
         foreach (['http://'.self::PUBLIC_IP.'/h', 'https://127.0.0.1/h', 'https://10.0.0.1/h'] as $url) {
-            $this->api('POST', "/projects/{$project->getId()}/webhooks", $owner, ['url' => $url, 'events' => ['update.*']]);
-            self::assertSame(422, $this->statusCode(), $url);
-            self::assertSame('webhook.url_forbidden', $this->lastProblem()['code']);
+            $this->api('POST', "/subscriptions/{$subscription->getId()}/webhooks", $owner, ['url' => $url, 'events' => ['update.*']]);
+            $this->assertProblem(422, 'webhook.url_forbidden', $url);
         }
-        $this->api('POST', "/projects/{$project->getId()}/webhooks", $owner, ['url' => 'https://'.self::PUBLIC_IP.'/h', 'events' => ['Bad Event']]);
+        $this->api('POST', "/subscriptions/{$subscription->getId()}/webhooks", $owner, ['url' => 'https://'.self::PUBLIC_IP.'/h', 'events' => ['Bad Event']]);
         self::assertSame(422, $this->statusCode());
     }
 
@@ -237,7 +242,7 @@ final class NotificationDeliveryTest extends ApiTestCase
         $webhook = new Webhook(null, 'https://10.0.0.9/hook', 'whsec_x', ['*']);
         $this->em->persist($webhook);
         $this->em->flush();
-        $notification = $this->notifier()->notify('update.failed', ['version' => '1', 'code' => 'x'], 'critical', 'operator');
+        $event = $this->events()->publish('update.failed', ['version' => '1', 'code' => 'x']);
         $called = false;
         $handler = $this->webhookHandler(static function () use (&$called) {
             $called = true;
@@ -247,7 +252,7 @@ final class NotificationDeliveryTest extends ApiTestCase
 
         $this->expectException(UnrecoverableMessageHandlingException::class);
         try {
-            $handler(new DeliverWebhook($notification->getId(), $webhook->getId()));
+            $handler(new DeliverWebhook($event->getId(), $webhook->getId()));
         } finally {
             self::assertFalse($called);
             $this->em->refresh($webhook);
@@ -259,27 +264,60 @@ final class NotificationDeliveryTest extends ApiTestCase
     {
         $owner = $this->user('owner@example.test');
         $dev = $this->user('dev@example.test');
-        $project = $this->project('Demo', $owner);
-        $this->em->persist(new \App\Entity\Membership($dev, $project, Role::Developer));
+        $readonly = $this->user('ro@example.test');
+        $subscription = $this->subscription($this->customer('Demo', $owner), 'demo');
+        $this->member($dev, $subscription, Role::Developer);
+        $this->member($readonly, $subscription, Role::Readonly);
         $operator = $this->user('op@example.test', operator: true);
-        $this->em->flush();
+        $body = ['url' => 'https://'.self::PUBLIC_IP.'/h', 'events' => ['*']];
 
-        $this->api('POST', "/projects/{$project->getId()}/webhooks", $dev, ['url' => 'https://'.self::PUBLIC_IP.'/h', 'events' => ['*']]);
+        $this->api('POST', "/subscriptions/{$subscription->getId()}/webhooks", $readonly, $body);
         self::assertSame(403, $this->statusCode());
-
-        $this->api('POST', '/system/webhooks', $owner, ['url' => 'https://'.self::PUBLIC_IP.'/h', 'events' => ['*']]);
-        self::assertSame(403, $this->statusCode());
-        $system = $this->api('POST', '/system/webhooks', $operator, ['url' => 'https://'.self::PUBLIC_IP.'/h', 'events' => ['update.*']]);
+        $this->api('POST', "/subscriptions/{$subscription->getId()}/webhooks", $dev, $body);
         self::assertSame(201, $this->statusCode());
-        self::assertNull($system['projectId']);
-        self::assertCount(1, $this->api('GET', '/me/notification-settings', $operator)['webhooks']);
-        self::assertSame([], $this->api('GET', '/me/notification-settings', $owner)['webhooks']);
 
-        // A project admin cannot delete a platform webhook through the project route
-        $this->api('DELETE', "/projects/{$project->getId()}/webhooks/{$system['id']}", $owner);
+        $this->api('POST', '/system/webhooks', $owner, $body);
+        self::assertSame(403, $this->statusCode());
+        $system = $this->api('POST', '/system/webhooks', $operator, ['events' => ['update.*']] + $body);
+        self::assertSame(201, $this->statusCode());
+        self::assertNull($system['subscriptionId']);
+        self::assertCount(2, $this->api('GET', '/me/notification-settings', $operator)['webhooks']);
+        self::assertCount(1, $this->api('GET', '/me/notification-settings', $owner)['webhooks']);
+
+        // A subscription admin cannot delete a platform webhook through the subscription route
+        $this->api('DELETE', "/subscriptions/{$subscription->getId()}/webhooks/{$system['id']}", $owner);
         self::assertSame(404, $this->statusCode());
         $this->api('DELETE', '/system/webhooks/'.$system['id'], $operator);
         self::assertSame(204, $this->statusCode());
+    }
+
+    public function testNotificationsReachOnlyTheirAudience(): void
+    {
+        $owner = $this->user('owner@example.test');
+        $editor = $this->user('editor@example.test');
+        $readonly = $this->user('ro@example.test');
+        $other = $this->user('other@example.test');
+        $operator = $this->user('op@example.test', operator: true);
+        $subscription = $this->subscription($this->customer('Demo', $owner), 'demo');
+        $this->subscription($this->customer('Other', $other), 'other');
+        $this->member($editor, $subscription, Role::Editor);
+        $this->member($readonly, $subscription, Role::Readonly);
+        $ids = ['customerId' => $subscription->customerId(), 'subscriptionId' => $subscription->getId(), 'serviceId' => 'x'];
+        $events = $this->events();
+        $events->publish('service.deployed', ['service' => 's', 'subscription' => 'Demo', 'revision' => 'r'], $ids);          // developer
+        $events->publish('domain.verified', ['hostname' => 'a.example'], $ids + ['domainId' => 'd']);                       // customer
+        $events->publish('update.available', ['version' => '1', 'channel' => 'stable']);                                     // operator
+        $events->publish('subscription.created', ['subscription' => 'Demo'], $ids);                                          // event only
+
+        $keys = static fn (array $n) => array_column($n, 'key');
+        self::assertSame(['domain.verified'], $keys($this->items('/notifications', $owner)));
+        self::assertSame(['service.deployed'], $keys($this->items('/notifications', $editor)));
+        self::assertSame([], $this->items('/notifications', $readonly));
+        self::assertSame([], $this->items('/notifications', $other));
+        self::assertSame(['update.available'], $keys($this->items('/notifications', $operator)));
+        $this->api('POST', '/notifications/'.$this->items('/notifications', $owner)[0]['id'].'/read', $other);
+        self::assertSame(404, $this->statusCode());
+        self::assertCount(4, $this->em->getRepository(Event::class)->findAll());
     }
 
     public function testSettingsValidation(): void

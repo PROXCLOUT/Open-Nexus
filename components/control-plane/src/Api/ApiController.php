@@ -13,10 +13,10 @@ abstract class ApiController extends AbstractController
 {
     protected function accepted(Job $job): JsonResponse
     {
-        return $this->json($job->toArray(), 202);
+        return $this->json($job->toArray(), 202, ['Location' => '/api/v1/jobs/'.$job->getId()]);
     }
 
-    /** Without `confirm: true` answer with the plan (200), otherwise start the job (202). */
+    /** "Plan, then confirm": without `confirm: true` answer with the plan (200), otherwise start the job (202). */
     protected function planOrJob(Request $request, Plan $plan, \Closure $enqueue): JsonResponse
     {
         return Body::from($request)->confirmed() ? $this->accepted($enqueue()) : $this->json($plan->toArray());
