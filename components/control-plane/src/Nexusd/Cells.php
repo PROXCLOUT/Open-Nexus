@@ -39,8 +39,11 @@ final readonly class Cells
         return $this->clients->for($this->node($resource));
     }
 
+    /** Ops on the resource's node whose arguments carry no `cell` (contracts/nexusd-ops.md: `route.delete {host}`). */
+    private const NODE_SCOPED = ['route.delete'];
+
     /**
-     * Workload, route and snapshot operations: `cell` is added to the arguments.
+     * Workload, route and snapshot operations: `cell` is added to the arguments (except for NODE_SCOPED ops).
      *
      * @param array<string, mixed> $args
      * @param string|null          $requestId deterministic id (`<jobId>:<step>`) makes a retry idempotent
@@ -51,7 +54,9 @@ final readonly class Cells
      */
     public function call(Subscription|Service|Domain|Backup $resource, string $op, array $args = [], ?string $requestId = null): array
     {
-        return $this->client($resource)->call($op, ['cell' => $this->name($resource)] + $args, $requestId);
+        $args = in_array($op, self::NODE_SCOPED, true) ? $args : ['cell' => $this->name($resource)] + $args;
+
+        return $this->client($resource)->call($op, $args, $requestId);
     }
 
     /**
