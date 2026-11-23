@@ -1,6 +1,8 @@
 import createClient from 'openapi-fetch'
 import type { paths } from './schema'
 import { currentReauthToken, requestReauth } from './gate'
+import { useToasts } from '@/composables/useToasts'
+import { i18n } from '@/i18n'
 
 const TOKEN_KEY = 'nexus.token'
 const BASE = '/api/v1'
@@ -63,6 +65,12 @@ api.use({
   },
   onResponse({ request, response }) {
     if (response.status === 401 && !CREDENTIAL_CALLS.test(new URL(request.url, 'http://x').pathname)) onUnauthorized()
+    if (response.status === 403) {
+      // View-only impersonation: friendly hint instead of a raw error (the UI disables writes up front, this is the safety net).
+      void response.clone().json().then((b: { code?: string }) => {
+        if (b?.code === 'impersonation.read_only') useToasts().push(i18n.global.t('impersonation.read_only'), 'info')
+      }).catch(() => {})
+    }
     return response
   },
 })
@@ -79,7 +87,7 @@ export async function rawCall(method: string, path: string, body?: unknown) {
   if (token) headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const send = withReauth((r) => globalThis.fetch(r))
-  const response = await send(new Request(BASE + clean, { method: method.toUpperCase(), headers, body: body === undefined ? undefined : JSON.stringify(body) }))
+  const response = await send(new Request(new URL(BASE + clean, globalThis.location?.href ?? 'http://localhost'), { method: method.toUpperCase(), headers, body: body === undefined ? undefined : JSON.stringify(body) }))
   if (response.status === 401) onUnauthorized()
   const text = await response.text()
   let parsed: unknown

@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import PageHeader from '@/components/domain/PageHeader.vue'
+import { defineAsyncComponent } from 'vue'
+import { useAuth } from '@/composables/useAuth'
 
-const { t } = useI18n()
+/** Router entry: operators with `security.read` get the security center, everybody else the security page of their own account. */
+const { can } = useAuth()
+const SecurityCenter = defineAsyncComponent(() => import('./SecurityCenter.vue'))
+const CustomerSecurity = defineAsyncComponent(() => import('./account/CustomerSecurity.vue'))
 </script>
 
 <template>
-  <PageHeader :title="t('nav.security')" />
+  <SecurityCenter v-if="can('security.read') && can('system.read')" />
+  <CustomerSecurity v-else />
 </template>

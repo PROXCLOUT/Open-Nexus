@@ -1,130 +1,36 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RefreshCw, Download, CheckCircle2, ShieldAlert } from 'lucide-vue-next'
-import { api, unwrap, errorMessage, useLoad } from '@/composables/useApi'
-import { useDialogs } from '@/composables/useDialogs'
-import { useToasts } from '@/composables/useToasts'
-import { formatDate } from '@/utils/format'
+import { Server, Package } from 'lucide-vue-next'
+import { useAuth } from '@/composables/useAuth'
+import { useTabQuery } from '@/composables/useTabQuery'
 import PageHeader from '@/components/domain/PageHeader.vue'
-import LoadState from '@/components/domain/LoadState.vue'
-import Card from '@/components/ui/Card.vue'
-import Button from '@/components/ui/Button.vue'
-import Badge from '@/components/ui/Badge.vue'
-import Switch from '@/components/ui/Switch.vue'
-import SelectField from '@/components/ui/SelectField.vue'
-import TextField from '@/components/ui/TextField.vue'
-import type { Channel, S } from '@/api/types'
+import Tabs from '@/components/ui/Tabs.vue'
+import PlatformUpdates from './PlatformUpdates.vue'
+import SoftwareInventory from '@/views/software/SoftwareInventory.vue'
+import SoftwareUpdates from '@/views/software/SoftwareUpdates.vue'
 
-const { t, locale } = useI18n()
-const { confirmPlan } = useDialogs()
-const { push } = useToasts()
-
-const { data: status, error, loading, reload } = useLoad(() => unwrap(api.GET('/system/updates')))
-const channels: Channel[] = ['stable', 'candidate', 'edge']
-const busy = ref(false)
-
-// Release notes: user's language, then English, then German.
-const notes = computed(() => {
-  const n = status.value?.available?.notes
-  return n ? (n[locale.value] ?? n.en ?? n.de ?? '') : ''
-})
-
-async function run(action: () => Promise<S['UpdateStatus']>) {
-  busy.value = true
-  try { status.value = await action() } catch (e) { push(errorMessage(e), 'danger') } finally { busy.value = false }
-}
-const check = () => run(() => unwrap(api.POST('/system/updates/check')))
-const setChannel = (c: string) => run(() => unwrap(api.PUT('/system/updates/channel', { body: { channel: c as Channel } })))
-function apply() {
-  const version = status.value?.available?.version
-  confirmPlan({
-    title: t('updates.apply_title', { version: version ?? '' }),
-    request: (confirm) => api.POST('/system/updates/apply', { body: { confirm, version } }),
-    onDone: () => { push(t('updates.applied')); void reload() },
-  })
-}
-
-// Maintenance window
-const maint = useLoad(() => unwrap(api.GET('/system/maintenance')))
-const auto = ref(true)
-const weekday = ref('')
-const start = ref('03:00')
-const duration = ref('60')
-const timezone = ref('UTC')
-const savingMaint = ref(false)
-const maintError = ref('')
-watch(maint.data, (m) => {
-  if (!m) return
-  auto.value = m.autoApplySecurity
-  weekday.value = m.window.weekday === null ? '' : String(m.window.weekday)
-  start.value = m.window.start
-  duration.value = String(m.window.durationMinutes)
-  timezone.value = m.window.timezone
-}, { immediate: true })
-async function saveMaint() {
-  savingMaint.value = true
-  maintError.value = ''
-  try {
-    await unwrap(api.PUT('/system/maintenance', { body: { autoApplySecurity: auto.value, window: { weekday: weekday.value === '' ? null : Number(weekday.value), start: start.value, durationMinutes: Number(duration.value), timezone: timezone.value } } }))
-    push(t('updates.maintenance.saved'))
-  } catch (e) { maintError.value = errorMessage(e) } finally { savingMaint.value = false }
-}
+/** Updates & Wartung: the platform itself (image, channel, maintenance window) and the software of all customer services. */
+const { t } = useI18n()
+const { can } = useAuth()
+const items = computed(() => [
+  { id: 'platform', label: t('updates.tab.platform'), icon: Server },
+  ...(can('software.read', 'system.read') ? [{ id: 'software', label: t('updates.tab.software'), icon: Package }] : []),
+])
+const tab = useTabQuery(computed(() => items.value.map((i) => i.id)))
 </script>
 
 <template>
-  <PageHeader :title="t('updates.title')" :subtitle="t('updates.subtitle')">
-    <Button :icon="RefreshCw" :busy="busy" @click="check">{{ t('updates.check') }}</Button>
-  </PageHeader>
-  <LoadState :loading="loading" :error="error" :ready="!!status" :lines="5" @retry="reload">
-    <div v-if="status" class="stack">
-      <div class="cols-2">
-      <Card :title="t('updates.current')">
-        <p class="version">{{ status.current }}</p>
-        <div class="form-row">
-          <SelectField :model-value="status.channel" :label="t('updates.channel')" :options="channels.map((c) => ({ value: c, label: t(`channel.${c}`) }))" :hint="t('updates.channel_hint')" :help="t('updates.channel_help')" @update:model-value="setChannel" />
-        </div>
-        <p class="small muted">{{ status.lastCheckedAt ? t('updates.last_checked', { date: formatDate(status.lastCheckedAt) }) : t('updates.never_checked') }}</p>
-        <p v-if="status.feedValid === false" class="err" role="alert">{{ t('update.feed_invalid', { channel: status.channel }) }}</p>
-      </Card>
-
-      <Card :title="t('updates.available')">
-        <template v-if="status.available">
-          <div class="row">
-            <strong class="version">{{ status.available.version }}</strong>
-            <Badge v-if="status.available.security" tone="danger" :icon="ShieldAlert">{{ t('updates.security') }}</Badge>
-            <span v-if="status.available.publishedAt" class="small muted">{{ formatDate(status.available.publishedAt, 'short') }}</span>
-          </div>
-          <p v-if="notes" class="notes">{{ notes }}</p>
-          <Button variant="primary" :icon="Download" @click="apply">{{ t('updates.apply') }}</Button>
-        </template>
-        <p v-else class="ok"><CheckCircle2 :size="18" aria-hidden="true" /> {{ t('update.none_available') }}</p>
-      </Card>
-      </div>
-
-      <Card :title="t('updates.maintenance.title')" class="maint">
-        <LoadState :loading="maint.loading.value" :error="maint.error.value" :ready="!!maint.data.value">
-          <form class="form" @submit.prevent="saveMaint">
-            <p class="muted small">{{ t('updates.maintenance.intro') }}</p>
-            <Switch v-model="auto" :label="t('updates.maintenance.auto')" :hint="t('updates.maintenance.auto_hint')" :help="t('updates.maintenance.auto_help')" />
-            <div class="form-row">
-              <SelectField v-model="weekday" :label="t('updates.maintenance.weekday')" :hint="t('updates.maintenance.weekday_hint')" :options="[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: t(`updates.maintenance.days.${n}`) }))" :empty="t('updates.maintenance.daily')" />
-              <TextField v-model="start" type="time" :label="t('updates.maintenance.start')" :hint="t('updates.maintenance.start_hint')" required />
-              <TextField v-model="duration" type="number" :min="15" :max="1440" :label="t('updates.maintenance.duration')" :hint="t('updates.maintenance.duration_hint')" required />
-              <TextField v-model="timezone" :label="t('updates.maintenance.timezone')" :hint="t('updates.maintenance.timezone_hint')" :example="t('updates.maintenance.timezone_example')" required />
-            </div>
-            <p v-if="maintError" class="err" role="alert">{{ maintError }}</p>
-            <div><Button type="submit" variant="primary" :busy="savingMaint">{{ t('common.save') }}</Button></div>
-          </form>
-        </LoadState>
-      </Card>
-    </div>
-  </LoadState>
+  <PageHeader :title="t('updates.title')" :subtitle="tab === 'software' ? t('updates.subtitle_software') : t('updates.subtitle')" />
+  <Tabs v-model="tab" :items="items" :label="t('updates.title')" />
+  <PlatformUpdates v-if="tab === 'platform'" />
+  <div v-else class="stack">
+    <SoftwareInventory v-if="can('system.read')" />
+    <h2 class="sub">{{ t('updates.available_updates') }}</h2>
+    <SoftwareUpdates />
+  </div>
 </template>
 
 <style scoped>
-.maint { max-width: 52rem; }
-.version { font-size: 1.5rem; font-weight: 650; margin: 0 0 var(--sp-3); font-variant-numeric: tabular-nums; }
-.notes { white-space: pre-wrap; background: var(--surface-2); padding: var(--sp-3); border-radius: var(--radius); }
-.ok { display: flex; gap: var(--sp-2); align-items: center; color: var(--ok); margin: 0; font-weight: 600; }
+.sub { font-size: var(--fs-l); margin: var(--sp-3) 0 0; }
 </style>

@@ -5,13 +5,13 @@ import { ArrowLeft, ArrowRight, FileText, Newspaper, LayoutGrid, PartyPopper, Tr
 import { api, errorMessage, unwrap, useLoad, query } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { usePolling } from '@/composables/usePolling'
-import { allSubscriptions, invalidateSubscriptions } from '@/api/lists'
+import { invalidateSubscriptions } from '@/api/lists'
+import EnvironmentPicker from '@/components/domain/EnvironmentPicker.vue'
 import { useRoute } from 'vue-router'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import Button from '@/components/ui/Button.vue'
 import TextField from '@/components/ui/TextField.vue'
-import SelectField from '@/components/ui/SelectField.vue'
 import WizardShell from './WizardShell.vue'
 import ChoiceCard from './ChoiceCard.vue'
 import StepIntro from './StepIntro.vue'
@@ -28,20 +28,19 @@ type Kind = 'simple' | 'wordpress' | 'catalog'
 const step = ref(1)
 const kind = ref<Kind>('simple')
 const name = ref('')
-const subscriptionId = ref(String(route.query.subscription ?? ''))
+const subscriptionId = String(route.query.subscription ?? '')
+const environmentId = ref(String(route.query.environment ?? ''))
+const projectName = ref('')
 const busy = ref(false)
 const error = ref('')
 const job = ref<Job>()
 const createdId = ref('')
 
-const subs = useLoad(() => allSubscriptions(true))
-const subOptions = computed(() => (subs.data.value ?? []).filter((s) => s.status === 'active').map((s) => ({ value: s.id, label: s.name })))
-const subId = computed(() => subscriptionId.value || subOptions.value[0]?.value || '')
-const catalog = useLoad(async () => (await unwrap(api.GET('/catalog', { params: { query: query({ perPage: 100, sort: 'name' }) } }))).items)
+const catalog = useLoad(async () => (await unwrap(api.GET('/store', { params: { query: query({ kind: 'template', perPage: 100, sort: 'name' }) } }))).items)
 
-const chosen = ref<S['CatalogItem']>()
+const chosen = ref<S['StoreItem']>()
 const inputs = reactive<Record<string, string | number | boolean>>({})
-function choose(item?: S['CatalogItem']) {
+function choose(item?: S['StoreItem']) {
   chosen.value = item
   for (const k of Object.keys(inputs)) delete inputs[k]
   for (const f of item?.inputs ?? []) inputs[f.key] = f.default ?? (f.type === 'bool' ? false : '')
@@ -61,7 +60,7 @@ function next() {
   step.value = 2
 }
 const valid = computed(() => {
-  if (!subId.value || name.value.trim().length < 2) return false
+  if (!environmentId.value || name.value.trim().length < 2) return false
   if (kind.value === 'simple') return true
   return !!chosen.value && chosen.value.inputs.every((f) => !f.required || (inputs[f.key] !== '' && inputs[f.key] !== undefined))
 })
@@ -76,7 +75,7 @@ async function create() {
   busy.value = true
   error.value = ''
   try {
-    const j = (await unwrap(api.POST('/subscriptions/{subscriptionId}/services', { params: { path: { subscriptionId: subId.value } }, body: body() }))) as Job
+    const j = (await unwrap(api.POST('/environments/{environmentId}/services', { params: { path: { environmentId: environmentId.value } }, body: body() }))) as Job
     job.value = j
     createdId.value = j.resource?.id ?? ''
     invalidateSubscriptions()
@@ -107,12 +106,11 @@ const stages = computed<Stage[]>(() => {
   ]
 })
 const kindIcon = computed(() => kinds.find((k) => k.id === kind.value)?.icon ?? FileText)
-const subSlug = computed(() => (subs.data.value ?? []).find((x) => x.id === subId.value)?.slug)
 </script>
 
 <template>
   <PageHeader :title="t('cust.new.title')" :subtitle="t('cust.new.subtitle')" />
-  <LoadState :loading="subs.loading.value" :error="subs.error.value" :ready="!!subs.data.value" @retry="subs.reload()">
+  <LoadState :loading="catalog.loading.value" :error="catalog.error.value" :ready="!!catalog.data.value" @retry="catalog.reload()">
     <WizardShell :steps="steps" :current="step" :title="step === 3 && state !== 'succeeded' && state !== 'failed' ? t('cust.new.h_working') : undefined">
       <!-- 1: what -->
       <template v-if="step === 1">
@@ -125,9 +123,9 @@ const subSlug = computed(() => (subs.data.value ?? []).find((x) => x.id === subI
       <!-- 2: details -->
       <form v-else-if="step === 2" id="nsw" class="form" @submit.prevent="create">
         <StepIntro :what="t(`cust.new.details_${kind}`)" :after="t('cust.new.intro2_after')" />
-        <SelectField v-if="subOptions.length > 1" v-model="subscriptionId" :label="t('cust.new.where')" :help="t('cust.new.where_help')" :options="subOptions" required />
+        <EnvironmentPicker v-model="environmentId" simple compact only-active :subscription-id="subscriptionId || undefined" @change="(v) => { projectName = v.project?.name ?? '' }" />
         <TextField v-model="name" :label="t('cust.new.name')" :hint="t('cust.new.name_hint')" :help="t('cust.new.name_help')" :example="t('cust.new.name_example')" required />
-        <SitePreview :name="name" :icon="kindIcon" :kind="t(`cust.new.kind_${kind}`)" :parent="subSlug" />
+        <SitePreview :name="name" :icon="kindIcon" :kind="t(`cust.new.kind_${kind}`)" :parent="projectName" />
         <template v-if="kind === 'catalog'">
           <div class="cat" role="radiogroup" :aria-label="t('cust.new.kind_catalog')">
             <button v-for="c in catalog.data.value?.filter((x) => x.id !== 'wordpress')" :key="c.id" type="button" class="app" :class="{ on: chosen?.id === c.id }" role="radio" :aria-checked="chosen?.id === c.id" @click="choose(c)">

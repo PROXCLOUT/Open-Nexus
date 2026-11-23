@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { CheckCircle2, XCircle, Loader2, Clock } from 'lucide-vue-next'
 import { api, unwrap, errorMessage } from '@/composables/useApi'
 import { usePolling } from '@/composables/usePolling'
+import DiagnosisCard from '@/components/domain/DiagnosisCard.vue'
 import type { Job } from '@/api/types'
 
 /** Honest job state: shows what the server reports (queued, running, done, failed with translated reason). Announced via aria-live. */
@@ -42,13 +43,17 @@ const icon = computed(() => ({ succeeded: CheckCircle2, failed: XCircle, running
 </script>
 
 <template>
-  <p role="status" aria-live="polite" class="job" :class="`s-${state}`">
-    <component :is="icon" :size="18" aria-hidden="true" :class="{ spin: state === 'running' }" />
-    <span>{{ message }}</span>
-  </p>
+  <div class="wrap">
+    <p role="status" aria-live="polite" class="job" :class="`s-${state}`">
+      <component :is="icon" :size="18" aria-hidden="true" :class="{ spin: state === 'running' }" />
+      <span>{{ message }}</span>
+    </p>
+    <DiagnosisCard v-if="job?.status === 'failed' && job.diagnosis" :diagnosis="job.diagnosis" compact />
+  </div>
 </template>
 
 <style scoped>
+.wrap { display: grid; gap: var(--sp-2); }
 .job { display: flex; gap: var(--sp-2); align-items: center; margin: 0; min-height: 1.5rem; }
 .s-failed { color: var(--danger); font-weight: 600; }
 .s-succeeded { color: var(--ok); font-weight: 600; }

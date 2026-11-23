@@ -15,6 +15,9 @@ import Button from '@/components/ui/Button.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import Meter from '@/components/ui/Meter.vue'
 import SubscriptionCreateDialog from './SubscriptionCreateDialog.vue'
+import BulkBar from '@/components/domain/BulkBar.vue'
+import { useSelection } from '@/composables/useSelection'
+import { availableActions } from '@/views/bulk/actions'
 import type { Subscription } from '@/api/types'
 
 /** Subscription list; `customerId` narrows it to one customer (customer detail tab). */
@@ -29,6 +32,11 @@ const filters = ref<Record<string, string>>({ status: '', customerId: props.cust
 const table = useTable<Subscription>((p) => unwrap(api.GET('/subscriptions', { params: { query: query(p) } })), { sort: 'name', filters })
 watch(() => props.customerId, (id) => { filters.value = { ...filters.value, customerId: id ?? '' } })
 const creating = ref(!!props.openCreate)
+
+// Bulk actions: checkbox column + action bar (preview per item, confirm with planHash).
+const selection = useSelection<Subscription>((r) => r.id, table.items, table.total)
+const bulkOn = computed(() => availableActions('subscriptions', can).length > 0)
+const bulkFilter = computed(() => ({ ...filters.value, customerId: props.customerId, q: table.q.value }))
 
 const columns = computed(() => [
   { key: 'name', label: t('subscriptions.name'), sortable: true },
@@ -61,7 +69,8 @@ defineExpose({ reload: () => table.reload() })
 </script>
 
 <template>
-  <ListView :table="table" :columns="columns" :row-key="(s) => s.id" :caption="t('subscriptions.title')" :empty-title="t('subscriptions.empty')" :empty-text="t('subscriptions.empty_hint')" :empty-icon="Package" :filtered="!!filters.status">
+  <BulkBar v-if="bulkOn" resource="subscriptions" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
+  <ListView :selection="bulkOn ? selection : undefined" :table="table" :columns="columns" :row-key="(s) => s.id" :caption="t('subscriptions.title')" :empty-title="t('subscriptions.empty')" :empty-text="t('subscriptions.empty_hint')" :empty-icon="Package" :filtered="!!filters.status">
     <template #filters>
       <SelectField v-model="filters.status" class="flt" :label="t('common.status')" :empty="t('common.all')" :options="statuses.map((s) => ({ value: s, label: t(`status.subscription.${s}`) }))" />
     </template>

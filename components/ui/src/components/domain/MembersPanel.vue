@@ -8,6 +8,7 @@ import { useToasts } from '@/composables/useToasts'
 import { formatDate } from '@/utils/format'
 import ListView from './ListView.vue'
 import Button from '@/components/ui/Button.vue'
+import ImpersonateButton from './ImpersonateButton.vue'
 import Badge from '@/components/ui/Badge.vue'
 import FormDialog from '@/components/ui/FormDialog.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -88,7 +89,10 @@ const remove = (row: Row) => async () => {
     </template>
     <template #cell-status="{ row }"><Badge :tone="row.status === 'active' ? 'ok' : 'info'" dot>{{ t(`members.status_${row.status}`) }}</Badge></template>
     <template #cell-createdAt="{ row }">{{ formatDate(row.createdAt, 'short') }}</template>
-    <template #cell-actions="{ row }"><Button size="s" variant="ghost" :icon="Trash2" @click="removing = row">{{ t('common.remove') }}</Button></template>
+    <template #cell-actions="{ row }">
+      <ImpersonateButton v-if="scope === 'customer' && row.status === 'active'" :customer-id="id" :user-id="row.userId" size="s" variant="ghost" />
+      <Button size="s" variant="ghost" :icon="Trash2" @click="removing = row">{{ t('common.remove') }}</Button>
+    </template>
   </ListView>
 
   <FormDialog v-if="inviting" :title="t('members.invite')" :busy="busy" :error="error" :submit-label="t('members.send_invite')" @close="inviting = false" @submit="invite">

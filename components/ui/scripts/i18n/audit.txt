@@ -1,0 +1,161 @@
+# Protokoll: Ereignisse, Prüfkette, Kopie außerhalb
+audit.tab.events|Ereignisse|Events|Événements|Eventos
+audit.tab.chain|Prüfkette|Integrity chain|Chaîne de contrôle|Cadena de integridad
+audit.tab.export|Kopie außerhalb|Offsite copy|Copie externe|Copia externa
+audit.tab.bulk|Sammelaktionen|Bulk actions|Actions groupées|Acciones masivas
+audit.result|Ergebnis|Result|Résultat|Resultado
+audit.result.success|Erfolgreich|Success|Succès|Correcto
+audit.result.failure|Fehlgeschlagen|Failure|Échec|Fallido
+audit.result.denied|Abgelehnt|Denied|Refusé|Denegado
+audit.category|Kategorie|Category|Catégorie|Categoría
+audit.category.authentication|Anmeldung|Authentication|Authentification|Autenticación
+audit.category.access_control|Zugriffsrechte|Access control|Contrôle d'accès|Control de acceso
+audit.category.configuration|Konfiguration|Configuration|Configuration|Configuración
+audit.category.resource|Ressourcen|Resources|Ressources|Recursos
+audit.category.deployment|Deployments|Deployments|Déploiements|Despliegues
+audit.category.secret|Geheimnisse|Secrets|Secrets|Secretos
+audit.category.backup|Sicherungen|Backups|Sauvegardes|Copias de seguridad
+audit.category.extension|Erweiterungen|Extensions|Extensions|Extensiones
+audit.category.ai|KI|AI|IA|IA
+audit.category.support|Support|Support|Support|Soporte
+audit.category.data_export|Datenexport|Data export|Export de données|Exportación de datos
+audit.category.security|Sicherheit|Security|Sécurité|Seguridad
+audit.category.network|Netz|Network|Réseau|Red
+audit.category.system|System|System|Système|Sistema
+audit.category.audit|Audit|Audit|Audit|Auditoría
+audit.actor_type|Art des Akteurs|Actor type|Type d'acteur|Tipo de actor
+audit.actor_type.user|Person|Person|Personne|Persona
+audit.actor_type.automation|Automatisierung|Automation|Automatisation|Automatización
+audit.actor_type.agent|KI-Assistent|AI assistant|Assistant IA|Asistente de IA
+audit.actor_type.extension|Erweiterung|Extension|Extension|Extensión
+audit.actor_type.support|Support|Support|Support|Soporte
+audit.actor_type.system|System|System|Système|Sistema
+audit.on_behalf_of|im Auftrag von|on behalf of|au nom de|en nombre de
+audit.request_id|Vorgangsnummer|Request ID|Numéro d'opération|Número de operación
+audit.request_hint|Alle Ereignisse eines Vorgangs finden.|Find all events of one operation.|Trouver tous les événements d'une opération.|Encontrar todos los eventos de una operación.
+audit.request_example|req_01J9ZX|req_01J9ZX|req_01J9ZX|req_01J9ZX
+audit.action_hint|Aktion oder Anfang mit Stern.|Action or prefix with an asterisk.|Action ou préfixe avec astérisque.|Acción o prefijo con asterisco.
+audit.action_example|session.*|session.*|session.*|session.*
+audit.detail|Ereignis im Detail|Event details|Détails de l'événement|Detalle del evento
+audit.actions.session.revoked|Sitzung beendet|Session ended|Session terminée|Sesión finalizada
+audit.actions.session.created|Anmeldung|Sign-in|Connexion|Inicio de sesión
+audit.actions.auth.login|Anmeldung|Sign-in|Connexion|Inicio de sesión
+audit.actions.auth.login_failed|Anmeldung fehlgeschlagen|Sign-in failed|Connexion échouée|Inicio de sesión fallido
+audit.actions.mfa.enabled|MFA eingeschaltet|MFA enabled|MFA activée|MFA activada
+audit.actions.mfa.disabled|MFA ausgeschaltet|MFA disabled|MFA désactivée|MFA desactivada
+audit.actions.passkey.registered|Passkey registriert|Passkey registered|Clé d'accès enregistrée|Passkey registrada
+audit.actions.token.created|API-Token erstellt|API token created|Jeton API créé|Token de API creado
+audit.actions.token.revoked|API-Token widerrufen|API token revoked|Jeton API révoqué|Token de API revocado
+audit.actions.policy.violation|Regelverstoß|Rule violation|Violation de règle|Infracción de regla
+audit.actions.policy.exception_created|Ausnahme angelegt|Exception created|Exception créée|Excepción creada
+audit.actions.policy.exception_revoked|Ausnahme widerrufen|Exception revoked|Exception révoquée|Excepción revocada
+audit.actions.quarantine.started|Quarantäne gestartet|Quarantine started|Quarantaine démarrée|Cuarentena iniciada
+audit.actions.quarantine.released|Quarantäne aufgehoben|Quarantine lifted|Quarantaine levée|Cuarentena levantada
+audit.actions.support_access.granted|Support-Zugriff freigegeben|Support access granted|Accès support accordé|Acceso de soporte concedido
+audit.actions.support_access.used|Support-Zugriff genutzt|Support access used|Accès support utilisé|Acceso de soporte usado
+audit.actions.support_access.revoked|Support-Zugriff widerrufen|Support access revoked|Accès support révoqué|Acceso de soporte revocado
+audit.actions.settings.section.changed|Einstellungen geändert|Settings changed|Paramètres modifiés|Ajustes cambiados
+audit.actions.bulk.operation.started|Sammelaktion gestartet|Bulk action started|Action groupée démarrée|Acción masiva iniciada
+audit.actions.bulk.operation.finished|Sammelaktion beendet|Bulk action finished|Action groupée terminée|Acción masiva finalizada
+audit.actions.audit.chain_broken|Prüfkette gebrochen|Integrity chain broken|Chaîne de contrôle rompue|Cadena de integridad rota
+audit.chain_what|Jedes Ereignis trägt die Prüfsumme des vorigen. So fällt jede nachträgliche Änderung oder Lücke auf.|Each event carries the checksum of the previous one. So any later change or gap is noticed.|Chaque événement porte la somme de contrôle du précédent. Toute modification ou lacune ultérieure se remarque.|Cada evento lleva la suma del anterior. Así se detecta cualquier cambio o laguna posterior.
+audit.chain_next|Eine Kette allein beweist nichts. Erst die Kopie außerhalb des Servers schützt gegen einen Angreifer, der alles auf dem Server verändert.|A chain alone proves nothing. Only the copy outside the server protects against an attacker who changes everything on the server.|Une chaîne seule ne prouve rien. Seule la copie hors du serveur protège contre un attaquant qui modifie tout sur le serveur.|Una cadena por sí sola no prueba nada. Solo la copia fuera del servidor protege frente a un atacante que cambie todo en el servidor.
+audit.verify_title|Prüfung der Kette|Chain verification|Vérification de la chaîne|Verificación de la cadena
+audit.verify_now|Jetzt prüfen|Verify now|Vérifier maintenant|Verificar ahora
+audit.not_verified|Noch nicht geprüft. Starten Sie die Prüfung, um den Zustand zu sehen.|Not verified yet. Start the check to see the state.|Pas encore vérifié. Lancez la vérification pour voir l'état.|Aún sin verificar. Inicie la comprobación para ver el estado.
+audit.chain_intact|Kette lückenlos|Chain intact|Chaîne intacte|Cadena íntegra
+audit.chain_broken|Kette gebrochen|Chain broken|Chaîne rompue|Cadena rota
+audit.verified_range|Geprüft: Ereignisse {from} bis {to} ({events} Stück) am {when}.|Verified: events {from} to {to} ({events} in total) on {when}.|Vérifié : événements {from} à {to} ({events} au total) le {when}.|Verificado: eventos {from} a {to} ({events} en total) el {when}.
+audit.broken_at|Bruch bei Ereignis {seq}: {reason}|Break at event {seq}: {reason}|Rupture à l'événement {seq} : {reason}|Rotura en el evento {seq}: {reason}
+audit.break.hash_mismatch|Prüfsumme stimmt nicht|checksum mismatch|somme de contrôle incorrecte|la suma no coincide
+audit.break.gap|Ereignis fehlt|event missing|événement manquant|falta un evento
+audit.break.duplicate|Ereignis doppelt|duplicate event|événement en double|evento duplicado
+audit.break.checkpoint_signature_invalid|Prüfpunkt-Signatur ungültig|checkpoint signature invalid|signature du point de contrôle invalide|firma del punto de control inválida
+audit.break.offsite_mismatch|Kopie außerhalb weicht ab|offsite copy differs|la copie externe diffère|la copia externa difiere
+audit.offsite_ok|Kopie außerhalb aktuell|Offsite copy current|Copie externe à jour|Copia externa al día
+audit.offsite_lag|Kopie außerhalb im Rückstand|Offsite copy behind|Copie externe en retard|Copia externa atrasada
+audit.offsite_detail|Rückstand: {lag} Ereignisse, zuletzt kopiert: Nr. {seq}.|Lag: {lag} events, last copied: no. {seq}.|Retard : {lag} événements, dernière copie : n° {seq}.|Retraso: {lag} eventos, última copia: n.º {seq}.
+audit.last_checkpoint|Letzter Prüfpunkt bei Ereignis {seq}.|Last checkpoint at event {seq}.|Dernier point de contrôle à l'événement {seq}.|Último punto de control en el evento {seq}.
+audit.checkpoints|Signierte Prüfpunkte|Signed checkpoints|Points de contrôle signés|Puntos de control firmados
+audit.checkpoints_empty|Noch keine Prüfpunkte|No checkpoints yet|Pas encore de points de contrôle|Aún sin puntos de control
+audit.checkpoints_empty_hint|Prüfpunkte entstehen regelmäßig, standardmäßig stündlich.|Checkpoints are created regularly, hourly by default.|Les points de contrôle sont créés régulièrement, par défaut toutes les heures.|Los puntos de control se crean con regularidad, por defecto cada hora.
+audit.key_id|Schlüssel|Key|Clé|Clave
+audit.exported|Kopiert|Copied|Copié|Copiado
+audit.not_exported|Noch nicht kopiert|Not copied yet|Pas encore copié|Aún sin copiar
+audit.export.what|Eine Kopie des Protokolls liegt außerhalb dieses Servers und ist löschgeschützt. Der Server darf dort nur schreiben, nie löschen.|A copy of the audit log lies outside this server and is delete-protected. The server may only write there, never delete.|Une copie du journal se trouve hors de ce serveur et est protégée contre la suppression. Le serveur peut y écrire, jamais supprimer.|Una copia del registro está fuera de este servidor y protegida contra borrado. El servidor solo puede escribir allí, nunca borrar.
+audit.export.next|Nach dem Speichern prüfen Sie das Ziel mit dem Test. Ohne Kopie wird die Regel zur Audit-Kopie nicht grün.|After saving, check the target with the test. Without a copy the audit copy rule does not turn green.|Après l'enregistrement, vérifiez la cible avec le test. Sans copie, la règle de copie d'audit ne passe pas au vert.|Tras guardar, compruebe el destino con la prueba. Sin copia, la regla de copia de auditoría no se pone en verde.
+audit.export.title|Ziel der Kopie|Copy target|Cible de la copie|Destino de la copia
+audit.export.on|Kopie aktiv|Copy active|Copie active|Copia activa
+audit.export.off|Kopie aus|Copy off|Copie désactivée|Copia desactivada
+audit.export.protected|Löschschutz geprüft am {when}|Delete protection verified on {when}|Protection contre la suppression vérifiée le {when}|Protección contra borrado verificada el {when}
+audit.export.unprotected|Löschschutz nicht bestätigt|Delete protection not confirmed|Protection contre la suppression non confirmée|Protección contra borrado no confirmada
+audit.export.last_seq|Zuletzt kopiert: Ereignis {seq}|Last copied: event {seq}|Dernière copie : événement {seq}|Última copia: evento {seq}
+audit.export.enabled|Kopie einschalten|Enable copy|Activer la copie|Activar la copia
+audit.export.enabled_hint|Neue Ereignisse und Prüfpunkte werden laufend übertragen.|New events and checkpoints are transferred continuously.|Les nouveaux événements et points de contrôle sont transférés en continu.|Los eventos nuevos y los puntos de control se transfieren de forma continua.
+audit.export.enabled_help|Schalten Sie die Kopie erst ein, wenn das Ziel steht. Beim Speichern wird der Löschschutz geprüft.|Enable the copy only once the target exists. Saving checks the delete protection.|N'activez la copie qu'une fois la cible prête. L'enregistrement vérifie la protection contre la suppression.|Active la copia solo cuando el destino exista. Al guardar se comprueba la protección contra borrado.
+audit.export.enabled_example|An, sobald der Bucket mit Object Lock steht|On as soon as the bucket with object lock exists|Activée dès que le bucket avec Object Lock existe|Activada en cuanto exista el bucket con Object Lock
+audit.export.type|Art des Ziels|Target type|Type de cible|Tipo de destino
+audit.export.type_s3|S3 mit Object Lock|S3 with object lock|S3 avec Object Lock|S3 con Object Lock
+audit.export.type_sftp|SFTP|SFTP|SFTP|SFTP
+audit.export.type_https|HTTPS-Empfänger|HTTPS receiver|Récepteur HTTPS|Receptor HTTPS
+audit.export.type_hint|Wohin die Kopie geschrieben wird.|Where the copy is written.|Où la copie est écrite.|Dónde se escribe la copia.
+audit.export.type_help|S3 mit Object Lock ist am sichersten, weil der Anbieter das Löschen technisch verhindert. SFTP und HTTPS brauchen ein Ziel, das Löschen nicht erlaubt.|S3 with object lock is safest because the provider technically prevents deletion. SFTP and HTTPS need a target that does not allow deletion.|S3 avec Object Lock est le plus sûr car le fournisseur empêche techniquement la suppression. SFTP et HTTPS exigent une cible qui n'autorise pas la suppression.|S3 con Object Lock es lo más seguro porque el proveedor impide técnicamente el borrado. SFTP y HTTPS necesitan un destino que no permita borrar.
+audit.export.type_example|S3 mit Object Lock|S3 with object lock|S3 avec Object Lock|S3 con Object Lock
+audit.export.saved|Ziel gespeichert.|Target saved.|Cible enregistrée.|Destino guardado.
+audit.export.test|Ziel testen|Test target|Tester la cible|Probar destino
+audit.export.test_result|Ergebnis des Tests|Test result|Résultat du test|Resultado de la prueba
+audit.export.check.reachable|Ziel erreichbar|Target reachable|Cible joignable|Destino accesible
+audit.export.check.write|Schreiben möglich|Writing works|Écriture possible|Escritura posible
+audit.export.check.delete_protected|Löschen nicht möglich|Deleting is impossible|Suppression impossible|Borrado imposible
+audit.export.check.credentials_write_only|Zugang nur zum Schreiben|Access is write-only|Accès en écriture seule|Acceso solo de escritura
+audit.export.check_ok|bestanden|passed|réussi|superado
+audit.export.check_failed|nicht bestanden|failed|échoué|no superado
+audit.export.credentials_set|Zugangsdaten gespeichert. Leer lassen, um sie zu behalten.|Credentials stored. Leave empty to keep them.|Identifiants enregistrés. Laisser vide pour les conserver.|Credenciales guardadas. Déjelo vacío para conservarlas.
+audit.export.f.credentials_hint|Wird nie angezeigt, nur zum Schreiben genutzt.|Never shown, used for writing only.|Jamais affiché, utilisé uniquement pour écrire.|Nunca se muestra, solo se usa para escribir.
+audit.export.f.credentials_help|Legen Sie beim Anbieter eigene Zugangsdaten an, die nur Schreiben erlauben und kein Löschen. Verwenden Sie nie Ihre Hauptzugänge.|Create separate credentials at the provider that only allow writing and no deleting. Never use your main credentials.|Créez chez le fournisseur des identifiants dédiés qui n'autorisent que l'écriture et pas la suppression. N'utilisez jamais vos accès principaux.|Cree en el proveedor credenciales propias que solo permitan escribir y no borrar. Nunca use sus accesos principales.
+audit.export.f.endpoint|Endpunkt|Endpoint|Point de terminaison|Endpoint
+audit.export.f.endpoint_hint|Adresse des S3-Dienstes.|Address of the S3 service.|Adresse du service S3.|Dirección del servicio S3.
+audit.export.f.endpoint_help|Bei Anbietern mit eigener Adresse tragen Sie sie hier ein, bei Amazon S3 die regionale Adresse.|For providers with their own address enter it here; for Amazon S3 the regional address.|Pour les fournisseurs avec adresse propre, saisissez-la ici ; pour Amazon S3 l'adresse régionale.|En proveedores con dirección propia introdúzcala aquí; en Amazon S3 la dirección regional.
+audit.export.f.endpoint_example|https://s3.eu-central-1.example.net|https://s3.eu-central-1.example.net|https://s3.eu-central-1.example.net|https://s3.eu-central-1.example.net
+audit.export.f.bucket|Bucket|Bucket|Bucket|Bucket
+audit.export.f.bucket_hint|Behälter mit aktiviertem Object Lock.|Container with object lock enabled.|Conteneur avec Object Lock activé.|Contenedor con Object Lock activado.
+audit.export.f.bucket_help|Object Lock muss beim Anlegen des Buckets eingeschaltet werden. Nachträglich geht das meist nicht.|Object lock must be enabled when the bucket is created. Afterwards it is usually not possible.|Object Lock doit être activé à la création du bucket. Ensuite, ce n'est généralement pas possible.|Object Lock debe activarse al crear el bucket. Después normalmente no es posible.
+audit.export.f.bucket_example|nexus-audit-kopie|nexus-audit-copy|nexus-audit-copie|nexus-audit-copia
+audit.export.f.region|Region|Region|Région|Región
+audit.export.f.region_hint|Region des Buckets.|Region of the bucket.|Région du bucket.|Región del bucket.
+audit.export.f.region_help|Die Region steht in der Verwaltung Ihres Anbieters beim Bucket.|The region is shown at the bucket in your provider's console.|La région figure sur le bucket dans la console de votre fournisseur.|La región aparece en el bucket, en la consola de su proveedor.
+audit.export.f.region_example|eu-central-1|eu-central-1|eu-central-1|eu-central-1
+audit.export.f.prefix|Pfad-Präfix|Path prefix|Préfixe de chemin|Prefijo de ruta
+audit.export.f.prefix_hint|Unterordner im Bucket, optional.|Subfolder in the bucket, optional.|Sous-dossier dans le bucket, facultatif.|Subcarpeta en el bucket, opcional.
+audit.export.f.prefix_help|Praktisch, wenn mehrere Systeme denselben Bucket nutzen.|Useful when several systems share the same bucket.|Pratique lorsque plusieurs systèmes partagent le même bucket.|Útil cuando varios sistemas comparten el mismo bucket.
+audit.export.f.prefix_example|panel-1/|panel-1/|panel-1/|panel-1/
+audit.export.f.host|Server|Host|Hôte|Servidor
+audit.export.f.host_hint|Adresse des SFTP-Servers.|Address of the SFTP server.|Adresse du serveur SFTP.|Dirección del servidor SFTP.
+audit.export.f.host_help|Ein Server, den Sie außerhalb dieses Panels betreiben.|A server you operate outside this panel.|Un serveur que vous exploitez en dehors de ce panneau.|Un servidor que opera fuera de este panel.
+audit.export.f.host_example|backup.example.net|backup.example.net|backup.example.net|backup.example.net
+audit.export.f.port|Port|Port|Port|Puerto
+audit.export.f.port_hint|Meist 22.|Usually 22.|Généralement 22.|Normalmente 22.
+audit.export.f.port_help|Nur ändern, wenn Ihr Server einen anderen Port nutzt.|Only change if your server uses another port.|Ne modifiez que si votre serveur utilise un autre port.|Cambie solo si su servidor usa otro puerto.
+audit.export.f.port_example|22|22|22|22
+audit.export.f.path|Verzeichnis|Directory|Répertoire|Directorio
+audit.export.f.path_hint|Zielordner auf dem Server.|Target folder on the server.|Dossier cible sur le serveur.|Carpeta de destino en el servidor.
+audit.export.f.path_help|Der Zugang darf dort nur anlegen, nicht überschreiben oder löschen.|The access may only create there, not overwrite or delete.|L'accès ne peut que créer, pas écraser ni supprimer.|El acceso solo puede crear allí, no sobrescribir ni borrar.
+audit.export.f.path_example|/audit/panel-1|/audit/panel-1|/audit/panel-1|/audit/panel-1
+audit.export.f.hostKeyFingerprint|Fingerabdruck des Server-Schlüssels|Server key fingerprint|Empreinte de la clé du serveur|Huella de la clave del servidor
+audit.export.f.hostKeyFingerprint_hint|Damit erkennt das Panel den richtigen Server.|Lets the panel recognise the right server.|Permet au panneau de reconnaître le bon serveur.|Permite al panel reconocer el servidor correcto.
+audit.export.f.hostKeyFingerprint_help|Sie erhalten ihn von Ihrem Server-Betreiber, zum Beispiel mit ssh-keygen -lf auf dem Server.|You get it from your server operator, for example with ssh-keygen -lf on the server.|Vous l'obtenez de l'exploitant du serveur, par exemple avec ssh-keygen -lf sur le serveur.|Se obtiene del operador del servidor, por ejemplo con ssh-keygen -lf en el servidor.
+audit.export.f.hostKeyFingerprint_example|SHA256:3Fq1…|SHA256:3Fq1…|SHA256:3Fq1…|SHA256:3Fq1…
+audit.export.f.url|Adresse des Empfängers|Receiver address|Adresse du récepteur|Dirección del receptor
+audit.export.f.url_hint|HTTPS-Adresse, die Ereignisse annimmt.|HTTPS address that accepts events.|Adresse HTTPS qui accepte les événements.|Dirección HTTPS que acepta eventos.
+audit.export.f.url_help|Der Empfänger muss Ereignisse nur annehmen und darf sie nicht ändern oder löschen lassen.|The receiver must only accept events and must not allow changing or deleting them.|Le récepteur doit seulement accepter les événements et ne pas permettre de les modifier ou supprimer.|El receptor solo debe aceptar eventos y no permitir cambiarlos ni borrarlos.
+audit.export.f.url_example|https://logs.example.net/ingest|https://logs.example.net/ingest|https://logs.example.net/ingest|https://logs.example.net/ingest
+audit.export.f.accessKeyId|Zugangsschlüssel (Key-ID)|Access key ID|ID de clé d'accès|ID de clave de acceso
+audit.export.f.accessKeyId_example|AKIA…|AKIA…|AKIA…|AKIA…
+audit.export.f.secretAccessKey|Geheimer Schlüssel|Secret key|Clé secrète|Clave secreta
+audit.export.f.secretAccessKey_example|nur im Passwortmanager|only in the password manager|uniquement dans le gestionnaire de mots de passe|solo en el gestor de contraseñas
+audit.export.f.username|Benutzername|Username|Nom d'utilisateur|Nombre de usuario
+audit.export.f.username_example|nexus-audit|nexus-audit|nexus-audit|nexus-audit
+audit.export.f.privateKey|Privater Schlüssel|Private key|Clé privée|Clave privada
+audit.export.f.privateKey_example|-----BEGIN OPENSSH PRIVATE KEY-----|-----BEGIN OPENSSH PRIVATE KEY-----|-----BEGIN OPENSSH PRIVATE KEY-----|-----BEGIN OPENSSH PRIVATE KEY-----
+audit.export.f.bearerToken|Zugangs-Token|Bearer token|Jeton d'accès|Token de acceso
+audit.export.f.bearerToken_example|nur im Passwortmanager|only in the password manager|uniquement dans le gestionnaire de mots de passe|solo en el gestor de contraseñas

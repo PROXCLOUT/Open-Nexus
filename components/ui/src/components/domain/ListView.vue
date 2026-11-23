@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Search, RefreshCw, SearchX, Rows3, Rows4 } from 'lucide-vue-next'
 import { usePrefs } from '@/composables/usePrefs'
 import type { Table } from '@/composables/useTable'
-import DataTable, { type Column } from '@/components/ui/DataTable.vue'
+import DataTable, { type Column, type RowSelection } from '@/components/ui/DataTable.vue'
 import Pagination from '@/components/ui/Pagination.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Button from '@/components/ui/Button.vue'
@@ -12,7 +12,7 @@ import Button from '@/components/ui/Button.vue'
 /** Standard list: search + filters, sortable table, empty state, pagination. Cells come from `cell-<column>` slots. */
 const props = defineProps<{
   table: Table<T>; columns: Column[]; rowKey: (row: T) => string; caption: string
-  emptyTitle: string; emptyText?: string; emptyIcon?: Component; searchable?: boolean; filtered?: boolean
+  emptyTitle: string; emptyText?: string; emptyIcon?: Component; searchable?: boolean; filtered?: boolean; selection?: RowSelection<T>
 }>()
 const { t } = useI18n()
 const { density } = usePrefs()
@@ -44,7 +44,7 @@ const searching = computed(() => !!props.table.q.value.trim() || !!props.filtere
       </div>
       <template v-if="!noResults || table.error.value">
         <DataTable
-          :rows="table.items.value" :columns="columns" :row-key="rowKey" :sort="table.sort.value" :loading="table.loading.value" :caption="caption"
+          :rows="table.items.value" :columns="columns" :row-key="rowKey" :sort="table.sort.value" :loading="table.loading.value" :caption="caption" :selection="selection"
           @sort="table.toggleSort"
         >
           <template v-for="c in columns" #[`cell-${c.key}`]="{ row }" :key="c.key">

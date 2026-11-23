@@ -1,0 +1,158 @@
+# Sammelaktionen
+bulk.resource.subscriptions|Abonnements|Subscriptions|Abonnements|Suscripciones
+bulk.resource.services|Services|Services|Services|Servicios
+bulk.resource.domains|Domains|Domains|Domaines|Dominios
+bulk.resource.customers|Kunden|Customers|Clients|Clientes
+bulk.resource.software|Software|Software|Logiciels|Software
+bulk.action.subscriptions.change_plan|Plan wechseln|Change plan|Changer de forfait|Cambiar de plan
+bulk.action.subscriptions.suspend|Sperren|Suspend|Suspendre|Suspender
+bulk.action.subscriptions.resume|Entsperren|Resume|Réactiver|Reactivar
+bulk.action.subscriptions.set_limit_overrides|Eigene Limits setzen|Set custom limits|Définir des limites personnalisées|Fijar límites propios
+bulk.action.subscriptions.move_node|Auf anderen Server verschieben|Move to another server|Déplacer vers un autre serveur|Mover a otro servidor
+bulk.action.subscriptions.set_update_policy|Update-Richtlinie setzen|Set update policy|Définir la politique de mise à jour|Fijar la política de actualización
+bulk.action.subscriptions.set_security_tier|Sicherheitsstufe erhöhen|Raise security tier|Relever le niveau de sécurité|Subir el nivel de seguridad
+bulk.action.subscriptions.add_member|Mitglied hinzufügen|Add member|Ajouter un membre|Añadir miembro
+bulk.action.subscriptions.apply_settings|Sicherheitseinstellungen anwenden|Apply security settings|Appliquer les paramètres de sécurité|Aplicar ajustes de seguridad
+bulk.action.subscriptions.delete|Löschen markieren|Mark for deletion|Marquer pour suppression|Marcar para eliminar
+bulk.action.services.start|Starten|Start|Démarrer|Iniciar
+bulk.action.services.stop|Stoppen|Stop|Arrêter|Detener
+bulk.action.services.restart|Neu starten|Restart|Redémarrer|Reiniciar
+bulk.action.services.redeploy|Neu ausrollen|Redeploy|Redéployer|Volver a desplegar
+bulk.action.services.update_software|Software aktualisieren|Update software|Mettre à jour le logiciel|Actualizar software
+bulk.action.software.update|Software-Updates einspielen|Apply software updates|Appliquer les mises à jour logicielles|Aplicar actualizaciones de software
+bulk.action.domains.verify|Eigentum erneut prüfen|Verify ownership again|Vérifier à nouveau la propriété|Verificar de nuevo la titularidad
+bulk.action.customers.suspend|Sperren|Suspend|Suspendre|Suspender
+bulk.action.customers.resume|Entsperren|Resume|Réactiver|Reactivar
+bulk.action.customers.set_default_plan|Standardplan setzen|Set default plan|Définir le forfait par défaut|Fijar el plan predeterminado
+bulk.status.queued|Wartet|Queued|En attente|En espera
+bulk.status.running|Läuft|Running|En cours|En curso
+bulk.status.succeeded|Erledigt|Done|Terminé|Completada
+bulk.status.partial|Teilweise erledigt|Partly done|Partiellement terminé|Completada en parte
+bulk.status.failed|Fehlgeschlagen|Failed|Échec|Fallida
+bulk.status.canceled|Abgebrochen|Canceled|Annulé|Cancelada
+bulk.outcome.would_change|Würde sich ändern|Would change|Serait modifié|Se modificaría
+bulk.outcome.skipped|Wird übersprungen|Skipped|Ignoré|Se omite
+bulk.outcome.forbidden|Nicht erlaubt|Not allowed|Non autorisé|No permitido
+bulk.item.queued|Wartet|Queued|En attente|En espera
+bulk.item.running|Läuft|Running|En cours|En curso
+bulk.item.succeeded|Erledigt|Done|Terminé|Hecho
+bulk.item.failed|Fehlgeschlagen|Failed|Échec|Fallido
+bulk.item.skipped|Übersprungen|Skipped|Ignoré|Omitido
+bulk.item.canceled|Abgebrochen|Canceled|Annulé|Cancelado
+bulk.title|Sammelaktionen|Bulk actions|Actions groupées|Acciones masivas
+bulk.selected|{count} ausgewählt|{count} selected|{count} sélectionnés|{count} seleccionados
+bulk.select_page|Alle auf dieser Seite auswählen|Select all on this page|Tout sélectionner sur cette page|Seleccionar todo en esta página
+bulk.select_row|Zeile auswählen|Select row|Sélectionner la ligne|Seleccionar fila
+bulk.select_all_matching|Alle {total} passenden Einträge auswählen|Select all {total} matching entries|Sélectionner les {total} entrées correspondantes|Seleccionar las {total} entradas coincidentes
+bulk.all_matching_active|Alle {total} passenden Einträge sind ausgewählt|All {total} matching entries are selected|Les {total} entrées correspondantes sont sélectionnées|Las {total} entradas coincidentes están seleccionadas
+bulk.too_many|Je Sammelaktion sind höchstens {max} Einträge möglich. Bitte grenzen Sie die Auswahl oder den Filter ein.|A bulk action can include at most {max} entries. Please narrow the selection or the filter.|Une action groupée peut contenir au plus {max} entrées. Veuillez restreindre la sélection ou le filtre.|Una acción masiva admite como máximo {max} entradas. Reduzca la selección o el filtro.
+bulk.clear|Auswahl aufheben|Clear selection|Effacer la sélection|Borrar la selección
+bulk.bar_label|Aktionen für die Auswahl|Actions for the selection|Actions pour la sélection|Acciones para la selección
+bulk.flow_title|Sammelaktion: {action}|Bulk action: {action}|Action groupée : {action}|Acción masiva: {action}
+bulk.how.label|Ablauf der Sammelaktion|Steps of the bulk action|Étapes de l'action groupée|Pasos de la acción masiva
+bulk.how.choose|Aktion wählen|Choose action|Choisir l'action|Elegir acción
+bulk.how.preview|Vorschau prüfen|Check preview|Vérifier l'aperçu|Revisar vista previa
+bulk.how.confirm|Bestätigen|Confirm|Confirmer|Confirmar
+bulk.how.run|Ausführen|Run|Exécuter|Ejecutar
+bulk.intro.what|Eine Aktion wird auf {count} Einträge angewendet. Vorher sehen Sie für jeden Eintrag, was passieren würde. Es ändert sich nichts, bevor Sie bestätigen.|One action is applied to {count} entries. First you see for each entry what would happen. Nothing changes before you confirm.|Une action est appliquée à {count} entrées. Vous voyez d'abord pour chaque entrée ce qui se passerait. Rien ne change avant votre confirmation.|Se aplica una acción a {count} entradas. Antes verá para cada entrada qué pasaría. Nada cambia hasta que confirme.
+bulk.intro.what.simple|Sie wollen etwas für {count} Einträge auf einmal erledigen. Zuerst zeigen wir Ihnen, was geschehen würde. Erst wenn Sie bestätigen, passiert wirklich etwas.|You want to do something for {count} entries at once. First we show you what would happen. Only when you confirm does anything really happen.|Vous voulez agir sur {count} entrées à la fois. Nous vous montrons d'abord ce qui se passerait. Rien n'a lieu avant votre confirmation.|Quiere hacer algo con {count} entradas a la vez. Primero le mostramos lo que pasaría. Solo ocurre algo cuando confirma.
+bulk.intro.next|Nach der Bestätigung läuft die Aktion als Auftrag. Sie sehen den Fortschritt je Eintrag und können Fehlgeschlagenes wiederholen oder abbrechen.|After confirmation the action runs as a job. You see the progress per entry and can retry failed ones or cancel.|Après confirmation, l'action s'exécute comme tâche. Vous voyez la progression par entrée et pouvez relancer les échecs ou annuler.|Tras confirmar, la acción se ejecuta como tarea. Verá el progreso por entrada y podrá repetir los fallos o cancelar.
+bulk.intro.next.simple|Danach sehen Sie, was geklappt hat. Wenn etwas nicht klappt, sagen wir Ihnen warum und Sie können es erneut versuchen.|Afterwards you see what worked. If something does not work, we tell you why and you can try again.|Ensuite vous voyez ce qui a fonctionné. En cas d'échec, nous vous disons pourquoi et vous pouvez réessayer.|Después verá qué ha funcionado. Si algo falla, le decimos por qué y puede intentarlo de nuevo.
+bulk.choose|Bitte wählen|Please choose|Veuillez choisir|Elija una opción
+bulk.show_preview|Vorschau anzeigen|Show preview|Afficher l'aperçu|Mostrar vista previa
+bulk.param.plan_id|Plan|Plan|Forfait|Plan
+bulk.param.plan_id_hint|Der Serviceplan, der für alle gilt.|The service plan that applies to all.|Le forfait de service applicable à tous.|El plan de servicio que se aplica a todos.
+bulk.param.plan_id_help|Die Limits und Preise des Plans gelten danach für jeden ausgewählten Eintrag. Einträge, deren Nutzung über den neuen Limits liegt, werden in der Vorschau übersprungen.|The limits of the plan then apply to every selected entry. Entries whose usage exceeds the new limits are skipped in the preview.|Les limites du forfait s'appliquent ensuite à chaque entrée choisie. Les entrées dont l'usage dépasse les nouvelles limites sont ignorées dans l'aperçu.|Los límites del plan se aplican después a cada entrada elegida. Las entradas cuyo uso supera los nuevos límites se omiten en la vista previa.
+bulk.param.plan_id_example|Business|Business|Business|Business
+bulk.param.node_id|Zielserver|Target server|Serveur cible|Servidor de destino
+bulk.param.node_id_hint|Auf diesen Server ziehen die Projekte um.|The projects move to this server.|Les projets sont déplacés vers ce serveur.|Los proyectos se mueven a este servidor.
+bulk.param.node_id_help|Pro Projekt entsteht ein Umzug mit kurzer Unterbrechung und vorheriger Sicherung. Je Kunde läuft höchstens eine solche Sammelaktion gleichzeitig.|One move per project with a short interruption and a prior backup. At most one such bulk action runs per customer at a time.|Un déplacement par projet avec courte interruption et sauvegarde préalable. Au plus une telle action groupée à la fois par client.|Un traslado por proyecto con breve interrupción y copia previa. Solo se ejecuta una de estas acciones masivas a la vez por cliente.
+bulk.param.node_id_example|node-02|node-02|node-02|node-02
+bulk.param.security_tier|Sicherheitsstufe|Security tier|Niveau de sécurité|Nivel de seguridad
+bulk.param.security_tier_hint|Die neue Stufe darf nur strenger sein als die jetzige.|The new tier may only be stricter than the current one.|Le nouveau niveau ne peut être que plus strict que l'actuel.|El nuevo nivel solo puede ser más estricto que el actual.
+bulk.param.security_tier_help|Lockern ist nur über befristete, begründete Ausnahmen möglich. Einträge mit gleicher oder höherer Stufe werden übersprungen.|Loosening is only possible through temporary, justified exceptions. Entries with the same or a higher tier are skipped.|L'assouplissement n'est possible que par des exceptions temporaires et motivées. Les entrées de niveau égal ou supérieur sont ignorées.|Relajar solo es posible mediante excepciones temporales y justificadas. Las entradas con el mismo nivel o superior se omiten.
+bulk.param.security_tier_example|professional|professional|professional|professional
+bulk.param.tier.standard|Standard|Standard|Standard|Estándar
+bulk.param.tier.professional|Professionell|Professional|Professionnel|Profesional
+bulk.param.tier.enterprise|Unternehmen|Enterprise|Entreprise|Empresa
+bulk.param.role|Rolle|Role|Rôle|Rol
+bulk.param.role_hint|Was die Person im Abonnement darf.|What the person may do in the subscription.|Ce que la personne peut faire dans l'abonnement.|Lo que la persona puede hacer en la suscripción.
+bulk.param.role_help|Entwickler verwalten Services, Redakteure ändern Inhalte, Lesende sehen nur zu.|Developers manage services, editors change content, read-only members only look.|Les développeurs gèrent les services, les rédacteurs modifient le contenu, les lecteurs consultent seulement.|Los desarrolladores gestionan servicios, los editores cambian contenido y los lectores solo miran.
+bulk.param.role_example|Redakteur|Editor|Rédacteur|Editor
+bulk.param.role.developer|Entwickler|Developer|Développeur|Desarrollador
+bulk.param.role.editor|Redakteur|Editor|Rédacteur|Editor
+bulk.param.role.readonly|Nur lesen|Read only|Lecture seule|Solo lectura
+bulk.param.email|E-Mail-Adresse|E-mail address|Adresse e-mail|Correo electrónico
+bulk.param.email_hint|Die Person erhält eine Einladung für jedes Abonnement.|The person receives an invitation for each subscription.|La personne reçoit une invitation pour chaque abonnement.|La persona recibe una invitación por cada suscripción.
+bulk.param.email_help|Hat die Person schon ein Konto, wird sie nur hinzugefügt. Sonst entsteht ein Konto, sobald sie die Einladung annimmt.|If the person already has an account she is only added. Otherwise an account is created when she accepts the invitation.|Si la personne a déjà un compte, elle est simplement ajoutée. Sinon un compte est créé quand elle accepte l'invitation.|Si la persona ya tiene cuenta, solo se añade. Si no, se crea una cuenta cuando acepta la invitación.
+bulk.param.email_example|max.muster(at)example.test|max.muster(at)example.test|max.muster(at)example.test|max.muster(at)example.test
+bulk.param.policy|Automatische Updates|Automatic updates|Mises à jour automatiques|Actualizaciones automáticas
+bulk.param.policy_hint|Was im Wartungsfenster ohne Ihr Zutun eingespielt werden darf.|What may be applied in the maintenance window without your action.|Ce qui peut être appliqué dans la fenêtre de maintenance sans intervention de votre part.|Lo que puede aplicarse en la ventana de mantenimiento sin su intervención.
+bulk.param.policy_help|Aus: nichts automatisch. Nur Sicherheit: nur Sicherheitskorrekturen. Neben-Versionen: zusätzlich kleine Versionssprünge. Hauptversionen werden nie automatisch eingespielt. Die Server-Decke bleibt maßgeblich.|Off: nothing automatic. Security only: only security fixes. Minor: also small version steps. Major versions are never applied automatically. The server ceiling still applies.|Désactivé : rien d'automatique. Sécurité seulement : correctifs de sécurité uniquement. Mineures : aussi les petits sauts de version. Les versions majeures ne sont jamais appliquées automatiquement. Le plafond du serveur reste déterminant.|Desactivado: nada automático. Solo seguridad: solo correcciones de seguridad. Menores: también pequeños saltos de versión. Las versiones mayores nunca se aplican automáticamente. El techo del servidor sigue vigente.
+bulk.param.policy_example|Nur Sicherheit|Security only|Sécurité seulement|Solo seguridad
+bulk.param.auto.off|Aus|Off|Désactivé|Desactivado
+bulk.param.auto.security_only|Nur Sicherheit|Security only|Sécurité seulement|Solo seguridad
+bulk.param.auto.minor|Neben-Versionen|Minor versions|Versions mineures|Versiones menores
+bulk.param.to_version|Zielversion (optional)|Target version (optional)|Version cible (facultatif)|Versión de destino (opcional)
+bulk.param.to_version_hint|Leer lassen für die jeweils neueste erlaubte Version.|Leave empty for the newest allowed version of each.|Laisser vide pour la version autorisée la plus récente de chacun.|Déjelo vacío para la versión permitida más reciente de cada uno.
+bulk.param.to_version_help|Gilt für alle ausgewählten Services gleichermaßen. Passt die Version zu einem Service nicht, wird er in der Vorschau übersprungen.|Applies to all selected services alike. If the version does not fit a service, it is skipped in the preview.|S'applique de la même façon à tous les services choisis. Si la version ne convient pas à un service, il est ignoré dans l'aperçu.|Se aplica por igual a todos los servicios elegidos. Si la versión no encaja en un servicio, se omite en la vista previa.
+bulk.param.to_version_example|8.3.12|8.3.12|8.3.12|8.3.12
+bulk.param.overrides|Eigene Limits (JSON)|Custom limits (JSON)|Limites personnalisées (JSON)|Límites propios (JSON)
+bulk.param.overrides_hint|Nur die Werte, die vom Plan abweichen sollen.|Only the values that should differ from the plan.|Uniquement les valeurs qui doivent différer du forfait.|Solo los valores que deben diferir del plan.
+bulk.param.overrides_help|Die Werte dürfen die Obergrenze des Plans nicht übersteigen. Felder, die Sie weglassen, folgen weiter dem Plan.|The values must not exceed the ceiling of the plan. Fields you leave out keep following the plan.|Les valeurs ne doivent pas dépasser le plafond du forfait. Les champs omis suivent toujours le forfait.|Los valores no pueden superar el techo del plan. Los campos que omita siguen al plan.
+bulk.param.overrides_example|memoryMB: 2048|memoryMB: 2048|memoryMB: 2048|memoryMB: 2048
+bulk.param.settings|Sicherheitseinstellungen (JSON)|Security settings (JSON)|Paramètres de sécurité (JSON)|Ajustes de seguridad (JSON)
+bulk.param.settings_hint|Dieselben Felder wie in den Sicherheitseinstellungen eines Abonnements.|The same fields as in the security settings of a subscription.|Les mêmes champs que dans les paramètres de sécurité d'un abonnement.|Los mismos campos que en los ajustes de seguridad de una suscripción.
+bulk.param.settings_help|Es gilt die Decke des Servers. Einstellungen, die lockern würden, lässt die Vorschau als übersprungen erscheinen.|The server ceiling applies. Settings that would loosen show up as skipped in the preview.|Le plafond du serveur s'applique. Les paramètres qui assoupliraient apparaissent comme ignorés dans l'aperçu.|Se aplica el techo del servidor. Los ajustes que relajarían aparecen como omitidos en la vista previa.
+bulk.param.settings_example|mfaRequired: true|mfaRequired: true|mfaRequired: true|mfaRequired: true
+bulk.preview.title|Vorschau je Eintrag|Preview per entry|Aperçu par entrée|Vista previa por entrada
+bulk.preview.totals|Zusammenfassung der Vorschau|Summary of the preview|Résumé de l'aperçu|Resumen de la vista previa
+bulk.totals.total|Einträge|Entries|Entrées|Entradas
+bulk.col.name|Name|Name|Nom|Nombre
+bulk.col.outcome|Ergebnis|Result|Résultat|Resultado
+bulk.col.detail|Was geschieht|What happens|Ce qui se passe|Qué ocurre
+bulk.col.action|Aktion|Action|Action|Acción
+bulk.col.items|Einträge|Entries|Entrées|Entradas
+bulk.col.by|Ausgelöst von|Started by|Lancée par|Iniciada por
+bulk.col.started|Gestartet|Started|Démarrée|Iniciada
+bulk.col.finished|Beendet|Finished|Terminée|Finalizada
+bulk.col.resource|Bereich|Area|Domaine|Ámbito
+bulk.options.on_error|Bei einem Fehler|On error|En cas d'erreur|En caso de error
+bulk.options.on_error_hint|Soll es bei einem Fehler weitergehen oder anhalten?|Continue or stop when something fails?|Continuer ou s'arrêter en cas d'échec ?|¿Continuar o detenerse si algo falla?
+bulk.options.on_error_help|Weitermachen erledigt alles, was geht, und meldet Fehler am Ende. Anhalten bricht die noch nicht begonnenen Einträge ab; laufende werden zu Ende geführt.|Continue does everything that works and reports errors at the end. Stop cancels entries not yet started; running ones finish.|Continuer fait tout ce qui est possible et signale les erreurs à la fin. S'arrêter annule les entrées non commencées ; celles en cours se terminent.|Continuar hace todo lo posible e informa de los errores al final. Detenerse cancela las entradas no iniciadas; las que están en curso terminan.
+bulk.options.on_error_example|Weitermachen|Continue|Continuer|Continuar
+bulk.on_error.continue|Weitermachen|Continue|Continuer|Continuar
+bulk.on_error.stop|Anhalten|Stop|S'arrêter|Detenerse
+bulk.options.concurrency|Gleichzeitig|At the same time|En parallèle|A la vez
+bulk.options.concurrency_hint|Wie viele Einträge zugleich bearbeitet werden.|How many entries are processed at once.|Combien d'entrées sont traitées en même temps.|Cuántas entradas se procesan a la vez.
+bulk.options.concurrency_help|Mehr ist schneller, belastet aber die Server stärker. Pro Server laufen höchstens zwei schwere Schritte gleichzeitig.|More is faster but puts more load on the servers. At most two heavy steps run at the same time per server.|Plus c'est rapide, plus les serveurs sont sollicités. Au plus deux étapes lourdes en parallèle par serveur.|Más es más rápido pero carga más los servidores. Por servidor se ejecutan como máximo dos pasos pesados a la vez.
+bulk.options.concurrency_example|5|5|5|5
+bulk.confirm|{count} Einträge jetzt ändern|Change {count} entries now|Modifier {count} entrées maintenant|Cambiar {count} entradas ahora
+bulk.nothing_to_do|Hier gibt es nichts zu tun: Alle Einträge werden übersprungen oder sind nicht erlaubt.|There is nothing to do here: all entries are skipped or not allowed.|Il n'y a rien à faire : toutes les entrées sont ignorées ou non autorisées.|No hay nada que hacer: todas las entradas se omiten o no están permitidas.
+bulk.replanned|Seit der Vorschau hat sich etwas geändert. Bitte prüfen Sie die neue Vorschau und bestätigen Sie erneut.|Something changed since the preview. Please check the new preview and confirm again.|Quelque chose a changé depuis l'aperçu. Veuillez vérifier le nouvel aperçu et confirmer à nouveau.|Algo ha cambiado desde la vista previa. Revise la nueva vista previa y confirme de nuevo.
+bulk.reason_unknown|Grund: {code}|Reason: {code}|Raison : {code}|Motivo: {code}
+bulk.starting|Die Sammelaktion wird gestartet …|The bulk action is starting …|L'action groupée démarre …|La acción masiva se está iniciando …
+bulk.cancel|Abbrechen|Cancel|Annuler|Cancelar
+bulk.retry_failed|{count} fehlgeschlagene wiederholen|Retry {count} failed|Relancer {count} échecs|Repetir {count} fallidos
+bulk.open_detail|Alle Ergebnisse ansehen|View all results|Voir tous les résultats|Ver todos los resultados
+bulk.progress.title|Fortschritt der Sammelaktion|Progress of the bulk action|Progression de l'action groupée|Progreso de la acción masiva
+bulk.progress.summary|{done} von {total} erledigt|{done} of {total} done|{done} sur {total} terminés|{done} de {total} hechos
+bulk.progress.items|Ergebnis je Eintrag|Result per entry|Résultat par entrée|Resultado por entrada
+bulk.diagnosis.title|Diagnose|Diagnosis|Diagnostic|Diagnóstico
+bulk.diagnosis.cause|Ursache:|Cause:|Cause :|Causa:
+bulk.diagnosis.evidence|Belege|Evidence|Preuves|Pruebas
+bulk.diagnosis.next|Nächster Schritt:|Next step:|Prochaine étape :|Siguiente paso:
+bulk.detail.retry_of|Wiederholung von|Retry of|Répétition de|Repetición de
+bulk.history.title|Verlauf der Sammelaktionen|History of bulk actions|Historique des actions groupées|Historial de acciones masivas
+bulk.history.empty|Noch keine Sammelaktionen|No bulk actions yet|Aucune action groupée pour l'instant|Aún no hay acciones masivas
+bulk.history.empty_hint|Wählen Sie in einer Liste mehrere Einträge aus, um eine Aktion für alle auszuführen.|Select several entries in a list to run an action for all of them.|Sélectionnez plusieurs entrées dans une liste pour exécuter une action pour toutes.|Seleccione varias entradas en una lista para ejecutar una acción en todas.
+bulk.history.all|Alle|All|Tous|Todos
+bulk.history.totals|{succeeded} erledigt, {failed} fehlgeschlagen, {total} insgesamt|{succeeded} done, {failed} failed, {total} in total|{succeeded} terminés, {failed} en échec, {total} au total|{succeeded} hechos, {failed} fallidos, {total} en total
+bulk.not_found|Diese Sammelaktion gibt es nicht.|This bulk action does not exist.|Cette action groupée n'existe pas.|Esta acción masiva no existe.
+bulk.empty|Es wurde nichts ausgewählt.|Nothing was selected.|Rien n'a été sélectionné.|No se ha seleccionado nada.
+bulk.filter_invalid|Der Filter ist ungültig.|The filter is invalid.|Le filtre n'est pas valide.|El filtro no es válido.
+bulk.action_not_allowed|Diese Aktion ist als Sammelaktion nicht erlaubt.|This action is not allowed as a bulk action.|Cette action n'est pas autorisée en action groupée.|Esta acción no está permitida como acción masiva.
+bulk.plan_changed|Die Vorschau ist nicht mehr aktuell.|The preview is no longer current.|L'aperçu n'est plus à jour.|La vista previa ya no está actualizada.
+bulk.limit_reached|Es laufen schon zu viele Sammelaktionen. Bitte warten Sie, bis eine beendet ist.|Too many bulk actions are already running. Please wait until one has finished.|Trop d'actions groupées sont déjà en cours. Veuillez attendre la fin de l'une d'elles.|Ya hay demasiadas acciones masivas en curso. Espere a que termine alguna.
+bulk.not_retryable|Es gibt nichts zu wiederholen.|There is nothing to retry.|Il n'y a rien à relancer.|No hay nada que repetir.
+bulk.not_cancelable|Diese Sammelaktion lässt sich nicht mehr abbrechen.|This bulk action can no longer be canceled.|Cette action groupée ne peut plus être annulée.|Esta acción masiva ya no se puede cancelar.

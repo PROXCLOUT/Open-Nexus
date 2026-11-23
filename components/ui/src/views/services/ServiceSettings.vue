@@ -26,7 +26,7 @@ const web = reactive({ runtime: props.service.website?.runtime ?? 'static', docu
 const src = props.service.app?.source
 const app = reactive({
   branch: src?.type === 'git' ? src.branch : '', tag: src?.type === 'image' ? src.tag : '',
-  port: String(props.service.app?.port ?? ''), health: props.service.app?.healthCheckPath ?? '/', build: props.service.app?.build ?? 'auto',
+  port: String(props.service.app?.port ?? ''), health: props.service.app?.healthCheck?.path ?? '/', build: props.service.app?.build ?? 'auto',
 })
 const busy = ref(false)
 const error = ref('')
@@ -39,7 +39,7 @@ async function save() {
     const body = s.website
       ? { website: { ...s.website, runtime: web.runtime, documentRoot: web.documentRoot } }
       : s.app
-        ? { app: { ...s.app, port: Number(app.port), healthCheckPath: app.health, build: app.build, source: s.app.source.type === 'git' ? { ...s.app.source, branch: app.branch } : { ...s.app.source, tag: app.tag } } }
+        ? { app: { ...s.app, port: Number(app.port), healthCheck: { expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60, ...s.app.healthCheck, path: app.health }, build: app.build, source: s.app.source.type === 'git' ? { ...s.app.source, branch: app.branch } : { ...s.app.source, tag: app.tag } } }
         : {}
     await unwrap(api.PATCH('/services/{serviceId}', { params: { path: { serviceId: s.id } }, body }))
     push(t('services.settings_saved'))

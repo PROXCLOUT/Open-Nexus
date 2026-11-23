@@ -2,7 +2,10 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { DatabaseBackup, History, ShieldCheck, ShieldQuestion, Plus, FlaskConical, Undo2, CircleMinus, CircleCheck } from 'lucide-vue-next'
-import { api, unwrap, useLoad, query, errorMessage } from '@/composables/useApi'
+import { api, unwrap, useLoad } from '@/composables/useApi'
+import { listBackups } from '@/api/lists'
+import BackupCreateDialog from '@/components/domain/BackupCreateDialog.vue'
+import PlanImpact from '@/components/domain/PlanImpact.vue'
 import { useAuth } from '@/composables/useAuth'
 import { useDialogs } from '@/composables/useDialogs'
 import { useJobAction } from '@/composables/useJobAction'
@@ -13,7 +16,7 @@ import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
 import FriendlyEmpty from './FriendlyEmpty.vue'
 import StepIntro from './StepIntro.vue'
-import type { Backup, Plan } from '@/api/types'
+import type { Backup, Job, Plan } from '@/api/types'
 
 /** "Zeitreise": pick a saved moment on the timeline, read in plain words what will happen, then restore with the usual plan and confirmation. */
 const props = defineProps<{ subscriptionId: string }>()
@@ -24,7 +27,7 @@ const { run } = useJobAction()
 const { push } = useToasts()
 const manage = computed(() => can('backup.manage'))
 
-const { data, loading, error, reload } = useLoad(async () => (await unwrap(api.GET('/subscriptions/{subscriptionId}/backups', { params: { path: { subscriptionId: props.subscriptionId }, query: query({ perPage: 30, sort: '-createdAt' }) } }))).items)
+const { data, loading, error, reload } = useLoad(async () => (await listBackups({ subscriptionId: props.subscriptionId, perPage: 30, sort: '-createdAt' })).items)
 // Oldest left, newest right; only finished backups can be travelled to.
 const points = computed(() => [...(data.value ?? [])].filter((b) => b.status === 'ready').reverse())
 const picked = ref('')
@@ -47,11 +50,9 @@ const day = (b: Backup) => new Intl.DateTimeFormat(locale.value, { day: 'numeric
 const time = (b: Backup) => new Intl.DateTimeFormat(locale.value, { hour: '2-digit', minute: '2-digit' }).format(new Date(b.createdAt))
 
 const creating = ref(false)
-async function create() {
-  creating.value = true
-  try {
-    await run(() => unwrap(api.POST('/subscriptions/{subscriptionId}/backups', { params: { path: { subscriptionId: props.subscriptionId } }, body: {} })), t('cust.backup.created'), () => reload())
-  } catch (e) { push(errorMessage(e), 'danger') } finally { creating.value = false }
+function created(job: Job) {
+  creating.value = false
+  void run(async () => job, t('cust.backup.created'), () => reload())
 }
 function restore() {
   const b = current.value
@@ -72,7 +73,7 @@ function test() {
 <template>
   <LoadState :loading="loading" :error="error" :ready="!!data" :lines="5" @retry="reload">
     <FriendlyEmpty v-if="!points.length" :icon="DatabaseBackup" :accent="History" :title="t('cust.backup.empty')" :text="t('cust.backup.empty_hint')">
-      <Button v-if="manage" variant="primary" :icon="Plus" :busy="creating" @click="create">{{ t('cust.backup.create') }}</Button>
+      <Button v-if="manage" variant="primary" :icon="Plus" @click="creating = true">{{ t('cust.backup.create') }}</Button>
     </FriendlyEmpty>
 
     <div v-else class="tt">
@@ -96,7 +97,8 @@ function test() {
       </Card>
 
       <Card v-if="current" :title="t('cust.backup.plan_title', { date: formatDate(current.createdAt) })" class="plan">
-        <div class="cmp">
+        <PlanImpact v-if="plan?.impact" :impact="plan.impact" class="real" />
+        <div v-else class="cmp">
           <section class="keep">
             <h3><CircleCheck :size="18" aria-hidden="true" /> {{ t('cust.backup.keeps') }}</h3>
             <ul><li>{{ t('cust.backup.keep_1') }}</li><li>{{ t('cust.backup.keep_2') }}</li><li>{{ t('cust.backup.keep_3') }}</li></ul>
@@ -122,8 +124,9 @@ function test() {
         </div>
       </Card>
 
-      <p v-if="manage" class="more"><Button variant="ghost" :icon="Plus" :busy="creating" @click="create">{{ t('cust.backup.create') }}</Button></p>
+      <p v-if="manage" class="more"><Button variant="ghost" :icon="Plus" @click="creating = true">{{ t('cust.backup.create') }}</Button></p>
     </div>
+    <BackupCreateDialog v-if="creating" :subscription-id="subscriptionId" simple @close="creating = false" @started="created" />
   </LoadState>
 </template>
 
@@ -149,6 +152,7 @@ function test() {
 .cmp h3 { display: flex; gap: var(--sp-2); align-items: center; font-size: var(--fs); margin-bottom: var(--sp-2); }
 .cmp ul { margin: 0; padding-left: 1.2rem; display: grid; gap: var(--sp-1); }
 .keep h3 { color: var(--ok); } .lose h3 { color: var(--warn); } .lose { background: color-mix(in srgb, var(--warn) 7%, var(--surface)); }
+.real { margin-bottom: var(--sp-3); }
 .how { font-size: var(--fs); margin-bottom: var(--sp-2); }
 .steps { margin: 0 0 var(--sp-3); padding-left: 1.3rem; display: grid; gap: var(--sp-2); }
 .warn { color: var(--warn); font-weight: 600; margin: 0 0 var(--sp-3); }

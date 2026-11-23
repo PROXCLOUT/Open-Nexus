@@ -4,7 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Globe, GitBranch, Container, Database, LayoutGrid, ArrowLeft, ArrowRight } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad, query } from '@/composables/useApi'
-import { allSubscriptions, invalidateSubscriptions } from '@/api/lists'
+import { invalidateSubscriptions } from '@/api/lists'
+import EnvironmentPicker from '@/components/domain/EnvironmentPicker.vue'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import Card from '@/components/ui/Card.vue'
@@ -26,15 +27,14 @@ const router = useRouter()
 
 const step = ref(1)
 const kind = ref<Kind>('website')
-const subscriptionId = ref(String(route.query.subscription ?? ''))
+const subscriptionId = String(route.query.subscription ?? '')
+const environmentId = ref(String(route.query.environment ?? ''))
 const name = ref('')
 const busy = ref(false)
 const error = ref('')
 const jobId = ref('')
 const createdId = ref('')
 
-const { data: subs, loading, error: loadError, reload } = useLoad(() => allSubscriptions(true))
-const subOptions = computed(() => (subs.value ?? []).filter((s) => s.status === 'active').map((s) => ({ value: s.id, label: s.name })))
 
 const kinds: { id: Kind; icon: typeof Globe }[] = [
   { id: 'website', icon: Globe }, { id: 'git', icon: GitBranch }, { id: 'image', icon: Container }, { id: 'database', icon: Database }, { id: 'catalog', icon: LayoutGrid },
@@ -50,10 +50,10 @@ const forms = reactive({
 
 // Catalog
 const catalogQ = ref('')
-const catalogList = useLoad(async () => (await unwrap(api.GET('/catalog', { params: { query: query({ perPage: 100, sort: 'name', q: catalogQ.value || undefined }) } }))).items)
-const chosen = ref<S['CatalogItem']>()
+const catalogList = useLoad(async () => (await unwrap(api.GET('/store', { params: { query: query({ kind: 'template', perPage: 100, sort: 'name', q: catalogQ.value || undefined }) } }))).items)
+const chosen = ref<S['StoreItem']>()
 const inputs = reactive<Record<string, string | number | boolean>>({})
-function choose(item: S['CatalogItem']) {
+function choose(item: S['StoreItem']) {
   chosen.value = item
   for (const k of Object.keys(inputs)) delete inputs[k]
   for (const f of item.inputs) inputs[f.key] = f.default ?? (f.type === 'bool' ? false : '')
@@ -64,14 +64,14 @@ const labelOf = (f: S['CatalogInputField']) => (f.labelKey && te(f.labelKey) ? t
 function body(): S['ServiceInput'] {
   const base = { name: name.value.trim() }
   if (kind.value === 'website') return { ...base, kind: 'website', website: { runtime: forms.web.runtime, documentRoot: forms.web.documentRoot, ...(forms.web.gitUrl ? { source: { type: 'git' as const, url: forms.web.gitUrl, branch: forms.web.gitBranch } } : {}) } }
-  if (kind.value === 'git') return { ...base, kind: 'app', app: { source: { type: 'git', url: forms.git.url, branch: forms.git.branch }, build: forms.git.build, dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.git.port), healthCheckPath: forms.git.health } }
-  if (kind.value === 'image') return { ...base, kind: 'app', app: { source: { type: 'image', image: forms.image.image, tag: forms.image.tag }, build: 'auto', dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.image.port), healthCheckPath: forms.image.health } }
+  if (kind.value === 'git') return { ...base, kind: 'app', app: { source: { type: 'git', url: forms.git.url, branch: forms.git.branch }, build: forms.git.build, dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.git.port), healthCheck: { path: forms.git.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
+  if (kind.value === 'image') return { ...base, kind: 'app', app: { source: { type: 'image', image: forms.image.image, tag: forms.image.tag }, build: 'auto', dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.image.port), healthCheck: { path: forms.image.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
   if (kind.value === 'database') return { ...base, kind: 'database', database: { engine: forms.db.engine, version: forms.db.version, ...(forms.db.databaseName ? { databaseName: forms.db.databaseName } : {}) } }
   return { ...base, kind: 'catalog', catalog: { catalogId: chosen.value?.id ?? '', inputs: { ...inputs } } }
 }
 
 const configValid = computed(() => {
-  if (!subscriptionId.value || name.value.trim().length < 2) return false
+  if (!environmentId.value || name.value.trim().length < 2) return false
   if (kind.value === 'git') return !!forms.git.url && !!forms.git.port
   if (kind.value === 'image') return !!forms.image.image && !!forms.image.port
   if (kind.value === 'catalog') return !!chosen.value && chosen.value.inputs.every((f) => !f.required || inputs[f.key] !== '')
@@ -82,7 +82,7 @@ async function create() {
   busy.value = true
   error.value = ''
   try {
-    const job = (await unwrap(api.POST('/subscriptions/{subscriptionId}/services', { params: { path: { subscriptionId: subscriptionId.value } }, body: body() }))) as Job
+    const job = (await unwrap(api.POST('/environments/{environmentId}/services', { params: { path: { environmentId: environmentId.value } }, body: body() }))) as Job
     jobId.value = job.id
     createdId.value = job.resource?.id ?? ''
     invalidateSubscriptions()
@@ -100,7 +100,7 @@ function done(job: Job) {
 
 <template>
   <PageHeader :title="t('services.new')" :subtitle="t('common.step', { current: step, total: 3 })" />
-  <LoadState :loading="loading" :error="loadError" :ready="!!subs" @retry="reload">
+  <LoadState :loading="false" error="" :ready="true">
     <div class="stack wiz">
       <Card v-if="step === 1" :title="t('services.wizard.choose')">
         <div class="kinds" role="radiogroup" :aria-label="t('services.wizard.choose')">
@@ -117,7 +117,7 @@ function done(job: Job) {
       <Card v-else-if="step === 2" :title="t(`services.wizard.kind_${kind}`)">
         <form class="form" @submit.prevent="create">
           <div class="form-row">
-            <SelectField v-model="subscriptionId" :label="t('services.subscription')" :options="subOptions" :empty="t('common.choose')" required />
+            <EnvironmentPicker v-model="environmentId" only-active :subscription-id="subscriptionId || undefined" />
             <TextField v-model="name" :label="t('services.name')" :hint="t('services.name_hint')" required />
           </div>
 

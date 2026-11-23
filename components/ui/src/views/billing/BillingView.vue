@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
-import PageHeader from '@/components/domain/PageHeader.vue'
+import { useAuth } from '@/composables/useAuth'
+import BillingOperator from './BillingOperator.vue'
+import BillingCustomer from './BillingCustomer.vue'
 
-const { t } = useI18n()
+/** One route, two pages: operators manage the connector, customers see "Rechnungen und Zahlung". */
+const { can } = useAuth()
 </script>
 
 <template>
-  <PageHeader :title="t('nav.billing')" />
+  <BillingOperator v-if="can('billing.manage')" />
+  <BillingCustomer v-else />
 </template>

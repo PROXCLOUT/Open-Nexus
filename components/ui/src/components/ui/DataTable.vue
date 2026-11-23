@@ -1,9 +1,13 @@
 <script setup lang="ts" generic="T">
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-vue-next'
+import { useI18n } from 'vue-i18n'
 import { parseSort } from '@/composables/useTable'
 
 export interface Column { key: string; label: string; sortable?: boolean; align?: 'end'; width?: string; hideSmall?: boolean }
-const props = defineProps<{ rows: T[]; columns: Column[]; rowKey: (row: T) => string; sort?: string; loading?: boolean; skeletonRows?: number; caption: string }>()
+/** Optional checkbox column (bulk actions); see `useSelection`. */
+export interface RowSelection<R> { isSelected: (row: R) => boolean; toggle: (row: R) => void; togglePage: () => void; pageAll: { value: boolean }; pageSome: { value: boolean } }
+const props = defineProps<{ rows: T[]; columns: Column[]; rowKey: (row: T) => string; sort?: string; loading?: boolean; skeletonRows?: number; caption: string; selection?: RowSelection<T> }>()
+const { t } = useI18n()
 const emit = defineEmits<{ sort: [field: string] }>()
 
 const active = () => parseSort(props.sort)
@@ -19,6 +23,9 @@ function ariaSort(c: Column) {
       <caption class="sr-only">{{ caption }}</caption>
       <thead>
         <tr>
+          <th v-if="selection" scope="col" class="sel">
+            <input type="checkbox" :checked="selection.pageAll.value" :indeterminate="selection.pageSome.value" :aria-label="t('bulk.select_page')" @change="selection.togglePage()" />
+          </th>
           <th v-for="c in columns" :key="c.key" scope="col" :aria-sort="ariaSort(c)" :class="{ end: c.align === 'end', hide: c.hideSmall }" :style="{ width: c.width }">
             <button v-if="c.sortable" type="button" class="sort" @click="emit('sort', c.key)">
               {{ c.label }}
@@ -33,11 +40,13 @@ function ariaSort(c: Column) {
       <tbody>
         <template v-if="loading && !rows.length">
           <tr v-for="n in skeletonRows ?? 6" :key="`s${n}`" class="skel">
+            <td v-if="selection" class="sel" />
             <td v-for="c in columns" :key="c.key" :class="{ hide: c.hideSmall }"><span class="bar" aria-hidden="true" /></td>
           </tr>
         </template>
         <template v-else>
-          <tr v-for="row in rows" :key="rowKey(row)">
+          <tr v-for="row in rows" :key="rowKey(row)" :class="{ picked: selection?.isSelected(row) }">
+            <td v-if="selection" class="sel"><input type="checkbox" :checked="selection.isSelected(row)" :aria-label="t('bulk.select_row')" @change="selection.toggle(row)" /></td>
             <td v-for="c in columns" :key="c.key" :class="{ end: c.align === 'end', hide: c.hideSmall }">
               <slot :name="`cell-${c.key}`" :row="row">{{ (row as Record<string, unknown>)[c.key] ?? '' }}</slot>
             </td>
@@ -57,6 +66,9 @@ td { padding: 0.5rem var(--sp-4); border-bottom: 1px solid var(--border); vertic
 tbody tr:hover td { background: var(--surface-2); }
 tbody tr:last-child td { border-bottom: 0; }
 .end { text-align: right; }
+.sel { width: 2.75rem; padding-inline: var(--sp-3); }
+.sel input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent-fill); cursor: pointer; }
+tr.picked td { background: var(--accent-soft); }
 .sort { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2rem; border-radius: var(--radius-s); }
 .sort:hover { color: var(--text); }
 .sort:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

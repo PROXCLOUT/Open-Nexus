@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Loader2 } from 'lucide-vue-next'
+import { viewOnly } from '@/api/impersonation'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger'
   size?: 'm' | 's'
   busy?: boolean
@@ -12,13 +15,18 @@ withDefaults(defineProps<{
   /** External link (opens in a new tab) */
   href?: string
   type?: 'button' | 'submit'
+  /** Not a write action: stays usable while an operator only views a customer's portal. */
+  safe?: boolean
 }>(), { variant: 'secondary', size: 'm', type: 'button' })
+const { t } = useI18n()
+// Impersonation in view mode: actions that change something are disabled up front (primary, danger and submit buttons).
+const blocked = computed(() => viewOnly.value && !props.safe && !props.to && !props.href && (props.type === 'submit' || props.variant === 'primary' || props.variant === 'danger'))
 </script>
 
 <template>
   <component
     :is="to ? 'RouterLink' : href ? 'a' : 'button'" :to="to" :href="href" :target="href ? '_blank' : undefined" :rel="href ? 'noopener noreferrer' : undefined" :type="to || href ? undefined : type"
-    class="btn" :class="[`v-${variant}`, `s-${size}`, { busy }]" :disabled="to || href ? undefined : disabled || busy" :aria-busy="busy || undefined"
+    class="btn" :class="[`v-${variant}`, `s-${size}`, { busy }]" :disabled="to || href ? undefined : disabled || busy || blocked" :aria-busy="busy || undefined" :title="blocked ? t('impersonation.blocked') : undefined"
   >
     <Loader2 v-if="busy" :size="16" class="spin" aria-hidden="true" />
     <component :is="icon" v-else-if="icon" :size="16" aria-hidden="true" />

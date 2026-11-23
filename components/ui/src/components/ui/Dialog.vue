@@ -25,7 +25,7 @@ onMounted(() => el.value?.showModal())
 </template>
 
 <style scoped>
-dialog { border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface); color: var(--text); padding: 0; box-shadow: var(--shadow-2);
+dialog { text-align: left; border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface); color: var(--text); padding: 0; box-shadow: var(--shadow-2);
   width: min(var(--w, 32rem), calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); overflow: hidden; }
 dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: var(--scrim); }

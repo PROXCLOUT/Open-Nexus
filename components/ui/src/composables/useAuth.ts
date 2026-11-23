@@ -7,6 +7,7 @@ import { usePrefs } from './usePrefs'
 import { groupedNav, hasAnyCapability, hasCapability } from '@/nav'
 import { effectiveCapabilities, simpleByDefault } from '@/utils/caps'
 import { forgetReauthToken } from '@/api/gate'
+import { impersonation } from '@/api/impersonation'
 import type { Locale, Me, S } from '@/api/types'
 
 const me = ref<Me | null>(null)
@@ -80,7 +81,11 @@ async function changeLocale(locale: Locale) {
   if (me.value) me.value = await unwrap(api.PATCH('/me', { body: { locale } }))
 }
 
-setUnauthorizedHandler(clearSession)
+// An expired impersonation token must never log the operator out: fall back to the operator session instead.
+setUnauthorizedHandler(() => {
+  if (impersonation.value) void import('./useImpersonation').then((m) => m.returnToOperator('expired'))
+  else clearSession()
+})
 
 export { hasCapability }
 
