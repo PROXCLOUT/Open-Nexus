@@ -14,7 +14,7 @@ final class ImpersonationPolicy
     public const FORBIDDEN = [
         // the profile is read-only; passwords, MFA, passkeys, sessions, tokens of the target
         'updateMe', 'listMySessions', 'revokeMySession', 'revokeOtherSessions', 'getMfaStatus', 'startTotpEnrollment', 'verifyTotpEnrollment', 'disableTotp',
-        'regenerateRecoveryCodes', 'listPasskeys', 'registerPasskey', 'getPasskeyRegistrationOptions', 'deletePasskey', 'listLoginHistory',
+        'regenerateRecoveryCodes', 'listPasskeys', 'registerPasskey', 'getPasskeyRegistrationOptions', 'deletePasskey', 'listLoginHistory', 'getNotificationSettings', 'setNotificationSettings', 'getMyVulnerabilityDigest', 'setMyVulnerabilityDigest',
         'listApiTokens', 'createApiToken', 'revokeApiToken', 'createAiKey', 'revokeAiKey',
         // proofs the operator must never produce on behalf of somebody else
         'reauth', 'getReauthPasskeyOptions', 'createApprovalChallenge',

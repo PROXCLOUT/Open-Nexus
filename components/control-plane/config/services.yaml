@@ -87,5 +87,7 @@ when@test:
         App\Tests\Support\FakeAuditReceiver:
             public: true
         App\Audit\HttpsExportTransport:
+            autowire: true
+            autoconfigure: true
             arguments:
                 $http: '@App\Tests\Support\FakeAuditReceiver'

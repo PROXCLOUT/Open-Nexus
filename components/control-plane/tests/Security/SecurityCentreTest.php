@@ -63,7 +63,7 @@ final class SecurityCentreTest extends ApiTestCase
     public function testModesOnlyTightenAndOnlyWhereAllowed(): void
     {
         $subscription = $this->environment->subscriptionId();
-        $rule = fn (string $scope = '') => $this->api('GET', '/security/rules?layer=subscription&subscriptionId='.$subscription, $this->owner)['items'];
+        $rule = fn (string $scope = '') => $this->api('GET', '/security/rules?perPage=100&layer=subscription&subscriptionId='.$subscription, $this->owner)['items'];
         self::assertSame('warn', array_values(array_filter($rule(), static fn (array $r) => $r['id'] === 'mfa.required_for_admins'))[0]['effectiveMode']);
         $set = fn (string $id, array $scope, string $mode, User $as) => $this->api('PUT', "/security/rules/{$id}/mode", $as, ['scope' => $scope, 'mode' => $mode]);
         $set('mfa.required_for_admins', ['type' => 'subscription', 'id' => $subscription], 'enforce', $this->owner);
@@ -83,7 +83,7 @@ final class SecurityCentreTest extends ApiTestCase
         $otherSubscription = $this->subscription($this->customer('Other GmbH', $other), 'Other');
         $mine = array_values(array_filter($rule(), static fn (array $r) => $r['id'] === 'mfa.required_for_admins'))[0];
         self::assertSame(['enforce', 'subscription'], [$mine['effectiveMode'], $mine['effectiveFrom']]);
-        $theirs = array_values(array_filter($this->api('GET', '/security/rules?subscriptionId='.$otherSubscription->getId(), $other)['items'], static fn (array $r) => $r['id'] === 'mfa.required_for_admins'))[0];
+        $theirs = array_values(array_filter($this->api('GET', '/security/rules?perPage=100&subscriptionId='.$otherSubscription->getId(), $other)['items'], static fn (array $r) => $r['id'] === 'mfa.required_for_admins'))[0];
         self::assertSame('warn', $theirs['effectiveMode']);
         $set('mfa.required_for_admins', ['type' => 'subscription', 'id' => $otherSubscription->getId()], 'enforce', $this->owner);
         self::assertSame(404, $this->statusCode(), 'another customer\'s subscription is invisible');
@@ -147,7 +147,7 @@ final class SecurityCentreTest extends ApiTestCase
         $this->assertProblem(409, 'finding.action_invalid');
         // it closes by itself when the check passes: a backup with a passed restore test
         $backup = $this->api('POST', "/environments/{$this->environment->getId()}/backups", $this->owner, ['label' => 'x']);
-        $this->em->getConnection()->executeStatement('UPDATE backups SET restore_tested_at = ?', [(new \DateTimeImmutable())->format('Y-m-d H:i:s')]);
+        $this->em->getConnection()->executeStatement("UPDATE backups SET restore_test_result = 'passed'");
         $this->runner()->runAll();
         $closed = $this->api('GET', '/security/findings/'.$finding['id'], $this->operator);
         self::assertSame(['resolved', 'auto_cleared'], [$closed['status'], $closed['resolution']], json_encode($backup));
@@ -163,10 +163,10 @@ final class SecurityCentreTest extends ApiTestCase
     {
         $project = $this->environment->getProject();
         $finding = static::getContainer()->get(Findings::class)->report('egress.default_web_dns_only', ['customerId' => $this->environment->customerId(), 'subscriptionId' => $this->environment->subscriptionId(), 'projectId' => $project->getId()], 'warning', [], [['source' => 'test', 'text' => 'x']], 'warn', 'shop');
-        $plan = $this->api('POST', '/security/findings/'.$finding->getId().'/remediate', $this->owner, ['actionId' => 'egress.tighten']);
+        $plan = $this->api('POST', '/security/findings/'.$finding->getId().'/remediate', $this->operator, ['actionId' => 'egress.tighten']);
         self::assertSame(200, $this->statusCode());
         self::assertSame('finding.remediate', $plan['action']);
-        $job = $this->api('POST', '/security/findings/'.$finding->getId().'/remediate', $this->owner, ['actionId' => 'egress.tighten', 'confirm' => true]);
+        $job = $this->api('POST', '/security/findings/'.$finding->getId().'/remediate', $this->operator, ['actionId' => 'egress.tighten', 'confirm' => true]);
         self::assertSame(202, $this->statusCode());
         self::assertSame('succeeded', $job['status'], json_encode($job));
         self::assertSame('strict', $this->api('GET', "/projects/{$project->getId()}/egress", $this->owner)['mode']);
@@ -213,7 +213,9 @@ final class SecurityCentreTest extends ApiTestCase
         // expiry is announced
         $this->api('POST', '/system/policy-exceptions', $this->operator, $body + ['confirm' => true]);
         $this->em->getConnection()->executeStatement('UPDATE policy_exceptions SET expires_at = ?', [(new \DateTimeImmutable('-1 minute'))->format('Y-m-d H:i:s')]);
-        static::getContainer()->get(SecurityMaintenance::class)->run();
+        $this->em->clear();
+        $ran = static::getContainer()->get(SecurityMaintenance::class)->run();
+        self::assertSame(1, $ran['exceptions_expired'], json_encode($ran));
         self::assertContains('policy.exception_expired', array_column($this->items('/notifications', $this->operator), 'key'));
         self::assertSame('expired', $this->items('/system/policy-exceptions?ruleId=audit.offsite_copy&status=expired', $this->operator)[0]['status']);
     }
@@ -253,7 +255,8 @@ final class SecurityCentreTest extends ApiTestCase
         self::assertSame(404, $this->statusCode());
 
         // release in place: a request, then a decision by a person; at tier professional another person
-        $this->environment->getProject()->getSubscription()->getPlan()->replace('Pro', $this->environment->getProject()->getSubscription()->getPlan()->getLimits(), \App\Entity\Isolation::Standard, false, null, null, 'professional');
+        $plan = $this->em->find(\App\Entity\Subscription::class, $this->environment->subscriptionId())->getPlan();
+        $plan->replace('Pro', $plan->getLimits(), \App\Entity\Isolation::Standard, false, null, null, 'professional');
         $this->em->flush();
         $job = $this->api('POST', "/projects/{$project->getId()}/quarantine/release", $this->operator, ['inPlace' => true, 'confirm' => true]);
         self::assertSame('succeeded', $job['status'], json_encode($job));

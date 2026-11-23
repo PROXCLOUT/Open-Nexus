@@ -75,6 +75,7 @@ final class AuditIngest
         }
         $hash = $event['hash'] ?? null;
         unset($event['hash']);
+        ([] === ($event['metadata'] ?? null)) && $event['metadata'] = new \stdClass(); // an empty object, as the node wrote it
         $recomputed = Canonical::hash((string) ($event['prev_hash'] ?? ''), Canonical::json($event));
 
         return $hash === $recomputed ? null : 'hash_mismatch';

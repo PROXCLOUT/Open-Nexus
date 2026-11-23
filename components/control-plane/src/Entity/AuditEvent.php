@@ -101,6 +101,9 @@ class AuditEvent
     /** @return array<string, mixed> the event as in the contract (`AuditEvent`), built from the signed body */
     public function toArray(): array
     {
-        return ['hash' => $this->hash] + json_decode($this->body, true, flags: JSON_THROW_ON_ERROR);
+        $event = json_decode($this->body, true, flags: JSON_THROW_ON_ERROR);
+        $event['metadata'] = $event['metadata'] === [] ? new \stdClass() : $event['metadata'];
+
+        return ['hash' => $this->hash] + $event;
     }
 }

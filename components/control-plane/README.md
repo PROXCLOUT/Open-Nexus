@@ -4,7 +4,7 @@ Produktlogik, öffentliche API (`contracts/openapi.yaml`), Rechte, Soll-Zustand,
 
 | | |
 |---|---|
-| Status | Phase 3 Teil A: Modell **Kunde → Abonnement → Projekt → Umgebung → Services/Domains/Sicherungen**, Store und Erweiterungen, Topologie, Verifikation von Deployments, Wiederherstellungs-Pläne mit Auswirkung, Fehlerzustände. Sicherheitszentrale, Anmeldung (MFA, Passkeys, erneute Bestätigung), Audit-Kette, KI, Automatisierungen und die später beschriebenen Bereiche sind geroutet und antworten `501 feature.not_available` |
+| Status | Phase 3 Teil A und B: Modell **Kunde → Abonnement → Projekt → Umgebung → Services/Domains/Sicherungen**, Store, Topologie, Verifikation von Deployments, Fehlerzustände; **Sicherheit (Fortress)**: Anmeldung mit MFA/Passkeys, erneute Bestätigung, zweite Signatur, Support-Freigaben und „Als Kunde ansehen“, Audit-Kette, feste Regeln, Befunde, Ausnahmen, Quarantäne. KI, Automatisierungen, Hosting-Stack (DNS, Zertifikate, Mail, Dateien, Terminal, SSH), WAF/Einbruchsabwehr/Malware/WordPress, Sicherungsziele, Monitoring, Schwachstellen sind geroutet und antworten `501 feature.not_available` |
 | Technik | PHP 8.4, Symfony 8 (modularer Monolith), Doctrine ORM, Messenger (Doctrine-Transport), PostgreSQL (Produktion) / SQLite (Entwicklung, Tests) |
 | Spezifikation | [docs/architecture/control-plane.md](../../docs/architecture/control-plane.md), [ADR-0007](../../docs/decisions/adr-0007-panel-structure.md), [ADR-0010](../../docs/decisions/adr-0010-project-layer-fortress.md), [ADR-0011](../../docs/decisions/adr-0011-environments-security-contracts.md) |
 | Verträge | [openapi.yaml](../../contracts/openapi.yaml), [nexusd-ops.md](../../contracts/nexusd-ops.md), [events.md](../../contracts/events.md), [error-states.md](../../contracts/error-states.md), [webhooks.md](../../contracts/webhooks.md), [update-feed.md](../../contracts/update-feed.md), [i18n.md](../../contracts/i18n.md) |
@@ -75,7 +75,7 @@ Jede Operation ist ein Attribut `#[Op('GET', '/projects', 'listProjects', 'proje
 
 Zugriff: `CapabilityListener` verweigert vor dem Controller, wenn der Benutzer die Fähigkeit nirgends hat; `Access::load()` lädt die Ressource, antwortet `404` für Unsichtbares und `403` für Sichtbares ohne Fähigkeit am konkreten Kunden/Abonnement. Listen (auch die globalen `/projects`, `/services`, `/domains`, `/backups`, `/help-requests`) werden mit `Visibility` auf Sichtbares eingeschränkt, Filter wirken nur innerhalb davon. Betreiber sehen alles; Kunden-Inhaber/-Admins alle Abonnements ihres Kunden; Teammitglieder ihr Abonnement. Die Topologie ist Betreibern vorbehalten (`system.read`).
 
-Noch nicht erzwungen (Teil B): der Header `X-Nexus-Reauth` bei `x-reauth`-Operationen und die Support-Freigabe bei `x-content`.
+Erzwungen wird beides vom `SecurityGate` (siehe „Sicherheit“): `X-Nexus-Reauth` bei `x-reauth` und die Support-Freigabe bei `x-content`.
 
 ### Nahtstelle zur Zelle
 
@@ -145,6 +145,9 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `DEFAULT_URI` | `http://localhost` | Panel-Adresse (Links in E-Mails, Installationsbefehl, reservierter Host) |
 | `MAILER_DSN` / `MAILER_FROM` | `null://null` / `nexus@localhost` | Symfony-Mailer für Benachrichtigungen und Einladungen |
 | `NEXUS_WEBHOOK_ALLOW_PRIVATE` | `0` | **Nur Entwicklung:** erlaubt Webhooks an `http`/private Adressen (in `prod` wirkungslos) |
+| `NEXUS_RP_ID` / `NEXUS_ORIGIN` | aus `DEFAULT_URI` | WebAuthn-Relying-Party (Passkeys, zweite Signatur); nexusd-Genehmiger tragen dieselbe Origin |
+| `NEXUS_OPENAPI` | `../../contracts/openapi.yaml` | Vertrag, aus dem die Schutzmarken `x-reauth`/`x-content`/`x-approval` gelesen werden |
+| `NEXUS_AUDIT_KEY` | dev/test: `var/audit.key` (wird erzeugt) | Ed25519-Schlüssel (PKCS#8-PEM) für die Prüfpunkte der Audit-Kette; in Produktion Pflicht |
 
 ## Befehle
 
@@ -156,8 +159,24 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `nexus:updates:check` | Feed prüfen (Signatur, Frische), einmal je Version benachrichtigen |
 | `nexus:maintenance:run` | Sicherheitsupdate im Wartungsfenster automatisch einspielen (nie während einer Verschiebung), Kunden vorab informieren |
 | `nexus:reconcile` | Nodes abfragen, Drift melden (`cell.drift`), Domain-Nachweise prüfen (7 Tage), Service-Gesundheit, Sicherungs-Aufbewahrung, abgelaufene Tokens löschen |
+| `nexus:security:run [--checkpoint]` | Node-Ereignisse in die Audit-Kette übernehmen, Prüfpunkt und Kopie, Ablauf von Freigaben/Ausnahmen, Sicherheitsregeln prüfen |
 | `messenger:consume async delivery` | Worker für Jobs (`async`) und E-Mail/Webhook-Zustellung (`delivery`) |
 
+
+## Sicherheit (Teil B)
+
+**Eine Quelle für die Schutzmarken:** `x-reauth`, `x-content` und `x-approval` liest `Security\OperationFlags` beim Aufbau des Caches (Cache-Warmer) aus `contracts/openapi.yaml` (`NEXUS_OPENAPI`, Standard `../../contracts/openapi.yaml`); es gibt keine zweite Liste im Code. `Security\SecurityGate` (nach dem Fähigkeiten-Listener) erzwingt der Reihe nach: Impersonation (nur lesend: `impersonation.read_only`; feste Sperrliste `Security\ImpersonationPolicy`: `impersonation.forbidden_action`), erneute Bestätigung (`auth.reauth_required`, nie durch eine Impersonation erfüllbar), Inhaltszugriff von Betreibern (`support.access_required`).
+
+- **Sitzungen und Tokens** (`api_tokens`, `kind: session|personal`): je Anmeldung eine Sitzung mit Gerät, Adresse, letzter Aktivität, Methode, MFA; Lebensdauer nach der strengsten Einstellung der Abonnements (`Security\SecuritySettings`: Stufe `standard|professional|enterprise` als Decke für MFA-Pflicht, Sitzungsdauer, IP-Freigabeliste; Abonnements dürfen nur enger werden). Persönliche Tokens (`nxp_…`) tragen eine Teilmenge der eigenen Fähigkeiten, einen Bereich (Abonnement/Projekt) und höchstens 90 Tage; sie laufen über eingeschränkte `Grants`.
+- **MFA:** TOTP (RFC 6238, eigene Umsetzung, Vergleich in konstanter Zeit, jeder Zeitschritt nur einmal), zehn Wiederherstellungscodes (nur Hashes), Passkeys (`Auth\WebAuthn`: Registrierung mit Attestation `none`, Anmeldung mit ES256 und EdDSA, Prüfung von Typ, Challenge, Origin, rpIdHash, UP/UV, Signatur und Zähler). Passwort-Anmeldung eines Benutzers mit zweitem Faktor liefert eine `MfaChallenge`; Fehlversuche zählen zum Rate-Limit, nach fünf falschen Antworten verfällt die Challenge. MFA-Pflicht ohne eingerichteten Faktor sperrt nicht aus; sie steht in `GET /me` und die Regel `mfa.required_for_admins` meldet es als Befund. Relying Party: `NEXUS_RP_ID`/`NEXUS_ORIGIN` (Standard aus `DEFAULT_URI`).
+- **Erneute Bestätigung:** `POST /auth/reauth` (Passwort, TOTP oder Passkey) liefert ein zustandsloses HMAC-Token (5 Minuten, an Benutzer und Sitzung gebunden, mehrfach verwendbar).
+- **Zweite Signatur:** `POST /auth/approval-challenge` speichert Operation, Ziel, `nonce` und `notAfter` (höchstens 10 Minuten) unter einer `optionsId`; Challenge = Base64url(SHA-256(op ␊ Ziel ␊ nonce ␊ notAfter)), Ziele wie in den „Klarstellungen“ von nexusd (`cell.purge` Zellname, `snapshot.delete` `<Zelle>/<Id>`, `node.decommission` `node`). Beim Bestätigen baut `Auth\Approvals` aus der Assertion des Browsers und den gespeicherten Werten den `approval`-Umschlag für nexusd (Operation und Ziel müssen passen, einmalig, noch mindestens 30 s gültig); nexusd prüft alles selbst. **Ein Projekt mit mehreren Zellen braucht je Zelle eine Challenge** (Ziel: die Umgebung); der Body von `purgeProject` trägt dann `approvals` (Liste) statt `approval`, der Plan nennt `plan.second_signature_per_cell`.
+- **Audit-Kette** (`Audit\Audit` ist der einzige Erzeuger, `Audit\AuditChain` der einzige Schreiber): Tabelle `audit_events` mit `seq`, `prev_hash`, `hash` über die kanonische JSON-Form (`Audit\Canonical`), Kopf in `audit_head` (gesperrt beim Anfügen, lückenlos). Schwärzen an der Quelle (`Audit\Redactor`: Schlüssel-Sperrliste und Wertmuster für Tokens, Schlüssel, JWT, URLs mit Zugangsdaten; Test schleust Fremdgeheimnisse durch API und Schreiber). `GET /system/audit/verify` prüft Kette, Lücken und signierte Prüfpunkte (`Audit\AuditCheckpoints`, Ed25519, `NEXUS_AUDIT_KEY` PKCS#8, in Dev/Test automatisch erzeugt); Bruch → `audit.chain_broken`. Kopie außerhalb (`Audit\AuditExport`, Zugangsdaten verschlüsselt und write-only; Löschschutz wird durch einen Löschversuch geprüft): umgesetzt ist der Typ `https`, `s3` und `sftp` werden gespeichert, aber abgelehnt (`audit.export_transport_unsupported`). nexusd-Ereignisse (`GET /v1/events?after=`, Akteur `system:ingest`) übernimmt `Audit\AuditIngest` mit Knotenzuordnung und prüft dabei die Kette des Nodes. Kunden sehen unter `/subscriptions/{id}/audit` nur ihr Abonnement in Kundensicht.
+- **Support und Impersonation** (`Support\*`, Tabelle `support_access`): Freigaben ≤ 24 h, Inhaltstypen, Bereich; `ContentAccess` erzwingt sie für Betreiber ohne Mitgliedschaft und meldet jede Nutzung (`support_access.used`). Impersonation: Token `nxi_…` gehört zur imitierten Sitzung, Rechte sind exakt die des Zielbenutzers zum Zeitpunkt der Anfrage; `view` nur lesend, `act` mit Sperrliste, jede Anfrage im Audit mit Akteur `support` und `on_behalf_of`; Einstellungen `security.impersonation` (`Support\ImpersonationSettings`).
+- **Regeln, Befunde, Ausnahmen, Quarantäne** (`Policy\*`): die 31 festen Regeln stehen in `Policy\Rules` (ein Test vergleicht sie mit `contracts/security-rules.md`); der wirksame Modus ist das Strengste aus Standard und Überschreibungen, Modi dürfen nur verschärft werden, Lockern nur per befristeter Ausnahme (≤ 90 Tage, Besitzer, Begründung, erneute Bestätigung, Plan und Bestätigen). `Policy\ChecksRunner` führt die detektiven Regeln aus (`nexus:security:run`, alle paar Minuten) und speichert Ergebnis, Beleg und Zeit je Regel und Bereich; die Sicherheitsübersicht ist nur grün, wenn jede Prüfung frisch bestanden hat, Regeln ohne Datenquelle bleiben `unknown`. Befunde werden zusammengefasst und schließen sich selbst; geführte Behebung kennt `egress.tighten`, `cell.quarantine`, `session.revoke`, `token.rotate`, `extension.disable`. Quarantäne (`cell.quarantine`, `node.isolate`) friert ein, sichert Beweise, widerruft Tokens des Bereichs; die Freigabe stellt aus einer Sicherung in neue Zellen wieder her (`cell.clone`), vergleicht (`cell.compare`) und wartet auf die Entscheidung (ab Stufe `professional` eine andere Person), erst dann übernimmt `cell.release`; Nodes brauchen zuvor `node.baseline`.
+- **Ausgangssperre:** Port 25 nie (`egress.port25_forbidden`), nur enger als die Ebene darüber (siehe oben).
+
+Betrieb: `nexus:security:run` (Ereignisse der Nodes übernehmen, stündlich Prüfpunkt und Kopie, Ablauf von Freigaben und Ausnahmen, Regeln prüfen) alle paar Minuten neben `nexus:reconcile`.
 ## Tests
 
 ```bash
@@ -172,7 +191,8 @@ Abgedeckt: Vertrag ↔ Code (alle Operationen, Fähigkeiten), Isolation zwischen
 
 ## Bewusst nicht enthalten
 
-- Teil B (Fortress): Anmeldung mit MFA/Passkeys, erneute Bestätigung (`X-Nexus-Reauth`), Challenge für die zweite Signatur (heute übergibt der Aufrufer `approval` samt `nonce`/`notAfter`), Support-Freigaben (`x-content`), Regeln, Befunde, Quarantäne, Audit-Kette, Download von Sicherungen und Beweisen
+- Sicherheit: Download von Sicherungen und Beweisen (`downloadBackup`, `downloadEvidence`: geschützt, aber `501`), Kopie der Audit-Kette nach `s3`/`sftp`, Regeln ohne Datenquelle (`secrets.repo_scan`, `runtime.supported`) bleiben `unknown`, Projekt-Tokens begrenzen nur Projekt-Ressourcen (nicht Abonnement-Ressourcen), Wiederherstellung aus der Quarantäne ersetzt je Anfrage die Zelle einer Sicherung (weitere Zellen werden an Ort und Stelle freigegeben), Texte der neuen Hosting-/Sicherheits-Ereignisse sind generisch
+- Bereiche WAF, Einbruchsabwehr, Malware, WordPress, Sicherungsziele und -richtlinien, Monitoring, Schwachstellen, Lagezentrum und Live-Metriken: nur geroutet (`501`)
 - KI-Modul und Automatisierungs-Engine, Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Registrierung, Integrationen, Dienstkonten, Metriken, Kapazität, „Als Kunde ansehen“: alle zugehörigen Operationen antworten `501 feature.not_available`
 - CPU-/Speicher-/Plattenmessung (`usage` meldet 0/`null`), Sicherungsziele und KI-Anbieter in der Topologie, HTTP-Sonde der Gesundheitsprüfung
 - geplante Sicherungen (`kind: scheduled`) ohne Zeitplan; Aufbewahrung vergisst nur die Zeilen (`snapshot.delete` braucht eine Signatur eines Menschen)

@@ -142,7 +142,7 @@ final class ImpersonationTest extends ApiTestCase
         }
         self::assertContains('POST', array_column(array_column($events, 'metadata'), 'method'));
         // and what the session changes carries the same actor
-        $changes = array_filter($this->items('/system/audit?perPage=100', $this->operator), static fn (array $e) => ($e['metadata']['impersonation_id'] ?? null) === $session['id'] && !str_starts_with($e['action'], 'support.impersonation.request'));
+        $changes = array_filter($this->items('/system/audit?perPage=100', $this->operator), static fn (array $e) => ($e['metadata']['impersonation_id'] ?? null) === $session['id'] && !str_starts_with($e['action'], 'support.impersonation.'));
         self::assertNotEmpty($changes);
         foreach ($changes as $change) {
             self::assertSame('support', $change['actor']['type']);

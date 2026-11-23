@@ -44,7 +44,8 @@ final class SupportAccessTest extends ApiTestCase
 
     public function testAnOperatorNeedsAGrantForCustomerContentButMembersDoNot(): void
     {
-        self::assertSame(200, $this->api('GET', "/services/{$this->serviceId}/logs", $this->owner)['lines'] === null ? 500 : $this->statusCode(), 'members see their own content');
+        $this->api('GET', "/services/{$this->serviceId}/logs", $this->owner);
+        self::assertSame(200, $this->statusCode(), 'members see their own content');
         $this->api('GET', "/services/{$this->serviceId}/logs", $this->operator);
         $this->assertProblem(403, 'support.access_required');
         $this->api('GET', "/services/{$this->serviceId}/env", $this->operator);
@@ -157,8 +158,9 @@ final class SupportAccessTest extends ApiTestCase
         $this->api('POST', "/subscriptions/{$this->subscriptionId()}/support-access", $developer, ['scope' => ['type' => 'subscription'], 'reason' => 'Fehlersuche', 'durationMinutes' => 60]);
         self::assertSame(403, $this->statusCode());
         // a grant of another customer does not open this one
-        $strangerEnvironment = $this->environment($this->customer('Third GmbH', $this->user('third@example.test')), 'third');
-        $this->api('POST', "/subscriptions/{$strangerEnvironment->subscriptionId()}/support-access", $this->user('third@example.test'), ['scope' => ['type' => 'subscription'], 'reason' => 'Fehlersuche', 'durationMinutes' => 60]);
+        $third = $this->user('third@example.test');
+        $strangerEnvironment = $this->environment($this->customer('Third GmbH', $third), 'third');
+        $this->api('POST', "/subscriptions/{$strangerEnvironment->subscriptionId()}/support-access", $third, ['scope' => ['type' => 'subscription'], 'reason' => 'Fehlersuche', 'durationMinutes' => 60]);
         $this->api('GET', "/services/{$this->serviceId}/logs", $this->operator);
         self::assertSame(200, $this->statusCode(), 'this customer granted access');
         $this->api('DELETE', "/subscriptions/{$this->subscriptionId()}/support-access/{$grant['id']}", $this->owner);
@@ -197,7 +199,7 @@ final class SupportAccessTest extends ApiTestCase
         $grant = $this->grant();
         $this->api('GET', "/services/{$this->serviceId}/logs", $this->operator);
         $this->api('DELETE', "/subscriptions/{$this->subscriptionId()}/support-access/{$grant['id']}", $this->owner);
-        $actions = array_column($this->items('/system/audit?action=support_access.*', $this->operator), 'action');
+        $actions = array_column($this->items('/system/audit?perPage=100&action=support_access.*', $this->operator), 'action');
         foreach (['support_access.granted', 'support_access.used', 'support_access.revoked'] as $expected) {
             self::assertContains($expected, $actions);
         }

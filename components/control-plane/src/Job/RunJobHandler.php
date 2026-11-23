@@ -51,7 +51,7 @@ final class RunJobHandler
         }
 
         $job->succeed($result ?? []);
-        $this->audit->recordIds($job->getActor(), $job->getType(), $job->getTarget(), $job->getPayload(), $job->getCustomerId(), $job->getSubscriptionId());
+        $this->audit->recordIds($job->getActor(), $job->getType(), $job->getTarget(), $job->getPayload(), $job->getCustomerId(), $job->getSubscriptionId(), $job->getProjectId());
         $this->em->flush();
     }
 
@@ -86,7 +86,7 @@ final class RunJobHandler
         }
 
         $job->fail($code, $params);
-        $this->audit->recordIds($job->getActor(), $job->getType().'.failed', $job->getTarget(), ['error' => $code], $job->getCustomerId(), $job->getSubscriptionId());
+        $this->audit->recordIds($job->getActor(), $job->getType().'.failed', $job->getTarget(), ['error' => $code], $job->getCustomerId(), $job->getSubscriptionId(), $job->getProjectId());
         $this->em->flush();
         $action->failed($job);
     }

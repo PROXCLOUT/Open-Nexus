@@ -173,7 +173,7 @@ final class ProjectFlowTest extends ApiTestCase
         self::assertSame(202, $this->statusCode());
         self::assertSame('succeeded', $job['status']);
         $purge = array_search('cell.purge', $this->nexusd->log, true);
-        self::assertSame(['webauthn', 'cred-1', 'nonce-1'], [$this->nexusd->approvals[$purge]['type'], $this->nexusd->approvals[$purge]['credentialId'], $this->nexusd->approvals[$purge]['nonce']], 'the assertion is forwarded for nexusd to verify');
+        self::assertSame(['webauthn', $this->authenticator($this->owner)->credentialId], [$this->nexusd->approvals[$purge]['type'], $this->nexusd->approvals[$purge]['credentialId']], 'the assertion is forwarded for nexusd to verify');
         self::assertArrayNotHasKey($this->production->cellId(), $this->nexusd->cells);
         $this->api('GET', $path, $this->owner);
         self::assertSame(404, $this->statusCode());

@@ -161,7 +161,7 @@ final class AuditController extends ApiController
         }
         if (is_string($action = $request->query->get('action')) && $action !== '') {
             str_ends_with($action, '*')
-                ? $qb->andWhere('e.action LIKE :f_action')->setParameter('f_action', addcslashes(substr($action, 0, -1), '%_\\').'%')
+                ? $qb->andWhere("e.action LIKE :f_action ESCAPE '\\'")->setParameter('f_action', addcslashes(substr($action, 0, -1), '%_\\').'%')
                 : $qb->andWhere('e.action = :f_action')->setParameter('f_action', $action);
         }
         foreach (['from' => '>=', 'to' => '<='] as $bound => $operatorSign) {

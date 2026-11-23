@@ -30,7 +30,7 @@ final class MaintenanceTest extends ApiTestCase
             new MaintenanceSettings($c->get(Settings::class)),
             $c->get(JobQueue::class),
             $c->get(Events::class),
-            new Audit($this->em),
+            $c->get(Audit::class),
             $this->em,
             $clock,
         );

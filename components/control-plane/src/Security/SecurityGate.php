@@ -16,7 +16,7 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
 
 /**
  * The second line of defence, after the capability listener and before the controller: what an operation demands beyond the capability.
- *  1. impersonation: a read-only session answers every non-GET with `impersonation.read_only`; the fixed deny-list is refused (`impersonation.forbidden_action`)
+ *  1. (before the capability listener, see ImpersonationGate: read-only and deny-list of impersonated sessions)
  *  2. `x-reauth`: a valid `X-Nexus-Reauth` of this person and session, else `auth.reauth_required` (never satisfiable while impersonating)
  *  3. `x-content`: an operator (platform role, no membership there) needs an active support grant; every use is recorded
  * The flags come from `contracts/openapi.yaml` via `OperationFlags`; nothing is listed twice.
@@ -43,14 +43,6 @@ final readonly class SecurityGate
             return;
         }
         $impersonation = $request->attributes->get('_impersonation');
-        if ($impersonation instanceof SupportAccess) {
-            if (in_array($operation, ImpersonationPolicy::FORBIDDEN, true)) {
-                throw new ProblemException(403, 'impersonation.forbidden_action', ['operationId' => $operation]);
-            }
-            if (!in_array($request->getMethod(), ['GET', 'HEAD'], true) && $impersonation->getMode() !== 'act' && $operation !== 'endImpersonation') { // the banner ends its own session
-                throw new ProblemException(403, 'impersonation.read_only');
-            }
-        }
 
         if ($this->flags->reauth($operation)) {
             $session = $this->auth->currentSession();

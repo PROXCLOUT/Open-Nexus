@@ -113,7 +113,7 @@ final class Audit
             'project_id' => $project,
             'environment' => $event['environment'] ?? null,
             'environment_id' => $event['environment_id'] ?? null,
-            'resource' => $event['resource'] ?? null,
+            'resource' => isset($event['resource']) ? ['type' => $event['resource']['type'], 'id' => Redactor::redactString((string) $event['resource']['id'])] : null,
             'request_id' => $event['request_id'] ?? $this->requestId(),
             'policy_id' => $event['policy_id'] ?? null,
             'metadata' => Redactor::redact($metadata) ?: new \stdClass(),

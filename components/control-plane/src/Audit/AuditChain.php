@@ -94,9 +94,9 @@ final class AuditChain
                 $broken = ['seq' => $expectedSeq, 'reason' => $seq < $expectedSeq ? 'duplicate' : 'gap', 'expectedPrevHash' => $expectedPrev, 'actualPrevHash' => null];
                 break;
             }
-            $body = json_decode((string) $row['body'], true);
-            $recomputed = is_array($body) ? Canonical::hash((string) $row['prev_hash'], Canonical::json($body)) : null;
-            if ($row['prev_hash'] !== $expectedPrev || !is_array($body) || ($body['prev_hash'] ?? null) !== $row['prev_hash'] || ($body['seq'] ?? null) !== $seq || $recomputed !== $row['hash']) {
+            $body = json_decode((string) $row["body"], false);
+            $recomputed = $body instanceof \stdClass ? Canonical::hash((string) $row['prev_hash'], Canonical::json($body)) : null;
+            if ($row['prev_hash'] !== $expectedPrev || !($body instanceof \stdClass) || ($body->prev_hash ?? null) !== $row["prev_hash"] || ($body->seq ?? null) !== $seq || $recomputed !== $row['hash']) {
                 $broken = ['seq' => $seq, 'reason' => 'hash_mismatch', 'expectedPrevHash' => $expectedPrev, 'actualPrevHash' => (string) $row['prev_hash']];
                 break;
             }
