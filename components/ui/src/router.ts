@@ -54,6 +54,7 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/automations/AutomationView.vue'), detailOf(automations, ['automation.read']), 'automations/:id/runs/:runId', true),
       { path: 'approvals', redirect: '/automations?tab=approvals' },
       page(() => import('@/views/ai/AiView.vue'), { title: 'nav.ai', capabilities: ['ai.use', 'ai.manage'] }, 'ai'),
+      page(() => import('@/views/world/WorldView.vue'), { title: 'nav.world', capabilities: ['system.read'] }, 'world'),
       page(() => import('@/views/system/PlansView.vue'), { title: 'nav.plans', capabilities: ['serviceplan.manage'] }, 'plans'),
       page(() => import('@/views/system/ServersView.vue'), { title: 'nav.servers', capabilities: ['node.manage'] }, 'system/nodes'),
       { path: 'system/cells', redirect: '/system/nodes?tab=cells' },

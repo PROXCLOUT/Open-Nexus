@@ -159,3 +159,14 @@ npm test          # Vitest (i18n, Navigation, Tabelle, PlanConfirm, Komponenten)
 ```
 
 Hinweis: Auf Node 20 fehlt `Map.groupBy`; `src/tests/setup.ts` ersetzt es, damit der Reporter bei einem fehlschlagenden Test nicht abstürzt.
+
+## Welt-Übersicht
+
+Operator-Ansicht `/world` (Navigation „Welt“, Fähigkeit `system.read`, Kurzbefehl `g e`; `g w` gehört bereits den Automatisierungen): alles Verbundene als orbitale HUD-Karte in handgeschriebenem SVG, ohne Graph- oder 3D-Bibliothek.
+
+- **Daten:** `useTopology()` (`src/composables/useTopology.ts`) aggregiert heute clientseitig aus `/system/nodes`, `/subscriptions` (+ Services und Sicherungen je Abonnement), `/domains`, `/system/ai/providers`, `/system/webhooks` und `/automations` (501/403 gelten still als „nicht vorhanden“) zu `{nodes, edges}` (Typ, Status `ok|warning|critical|unknown`, `parentId`, `metrics`, `link`; Kanten `contains|routes_to|uses|replicates_to|sends_to|triggers`). Sobald `GET /system/topology` existiert, wird nur `loadTopology()` ersetzt. Aktualisierung alle 15 s; unveränderte Antworten lösen weder Re-Render noch Layout aus.
+- **Lücken:** Die API liefert keine Anfragenraten und keine Sicherungsziele als Objekte. Wandernde Punkte bedeuten „aktive Verbindung“ (feste Rate), keine Messung; je Server mit Sicherungen gibt es ein abgeleitetes Sicherungsziel; Kunden erscheinen nur als Angabe am Projekt.
+- **Layout** (`src/components/world/layout.ts`): deterministisch; Server sind Kerne, Projekte umkreisen ihren Server, Services/Datenbanken/Automatisierungen ihr Projekt, Domains ihren Service; Externes (KI, Webhooks, Sicherungsziele, Internet) liegt auf dem äußeren Ring. Das Layout wird nur bei Strukturänderung neu berechnet, Positionswechsel werden weich eingeblendet.
+- **Bedienung:** Mausrad/Pinch/Tasten zum Zoomen, Ziehen zum Verschieben, „Alles zeigen“; Hover-Karte; Klick oder Enter = Fokus (Zoom, Rest gedimmt, Seitenfenster mit Meter, Verbindungen und „Öffnen“), Esc = zurück; Suche mit Anflug; Filter nach Ebene und „Nur Probleme“; der Probleme-Zähler springt reihum durch die Probleme, kritische zuerst; helle Darstellung per Schalter.
+- **Barrierefreiheit:** Status immer als Farbe, Symbol und Text; Typ als eigene Silhouette; Tab folgt der Hierarchie (Server, Projekt, Service, dann Externes); „Tabellenansicht“ zeigt dieselben Daten als Liste; `prefers-reduced-motion` schaltet Partikel, Puls und Flüge ab.
+- **Demo-Daten (nur Entwicklung):** `/world?demo=1` (~150 Knoten) bzw. `?demo=2` (~300 Knoten) aus `src/views/world/demo.ts`, deutlich als „Demo-Daten“ gekennzeichnet; ohne den Parameter nie sichtbar.
