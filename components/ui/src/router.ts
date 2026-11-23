@@ -71,7 +71,6 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/automations/AutomationView.vue'), detailOf(automations, ['automation.read']), 'automations/:id/runs/:runId', true),
       { path: 'approvals', redirect: '/automations?tab=approvals' },
       page(() => import('@/views/ai/AiView.vue'), { title: 'nav.ai', capabilities: ['ai.use', 'ai.manage'] }, 'ai'),
-      page(() => import('@/views/world/WorldView.vue'), { title: 'nav.world', capabilities: ['system.read'] }, 'world'),
       page(() => import('@/views/system/PlansView.vue'), { title: 'nav.plans', capabilities: ['serviceplan.manage'] }, 'plans'),
       page(() => import('@/views/system/ServersView.vue'), { title: 'nav.servers', capabilities: ['node.manage'] }, 'system/nodes'),
       { path: 'system/cells', redirect: '/system/nodes?tab=cells' },
@@ -84,6 +83,8 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/settings/NotificationSettingsView.vue'), { title: 'settings.notifications.title' }, 'settings/notifications'),
     ],
   },
+  // Standalone command center: its own layout (no AppShell: no sidebar, no top bar) and its own lazy chunk
+  { path: '/world', component: () => import('@/views/world/WorldView.vue'), meta: { title: 'nav.world', capabilities: ['system.read'] } },
   { path: '/signup', component: () => import('@/views/signup/SignupView.vue'), meta: { public: true, title: 'nav.signup' } },
   { path: '/signup/verify', component: () => import('@/views/signup/SignupVerify.vue'), meta: { public: true, title: 'nav.signup' } },
   { path: '/signup/:token', component: () => import('@/views/signup/SignupStatus.vue'), meta: { public: true, title: 'nav.signup' }, props: true },
