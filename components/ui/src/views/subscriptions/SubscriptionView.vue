@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PauseCircle, PlayCircle, Server, Layers, Cpu } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
@@ -33,11 +33,18 @@ const { push } = useToasts()
 const { data: sub, loading, error, reload } = useLoad(() => unwrap(api.GET('/subscriptions/{subscriptionId}', { params: { path: { subscriptionId: props.id } } })))
 useCrumbTitle(computed(() => sub.value?.name))
 
-const allowed = computed(() => [
-  'overview', 'services', 'domains', 'backups', 'team',
-  ...(can('ai.use') ? ['ai'] : []),
-  ...(can('subscription.update', 'subscription.limits', 'subscription.delete') ? ['settings'] : []),
-])
+// Tab configuration: add an entry (and a `subscriptions.tab.<id>` text) to add a tab. `overview` is rendered inline below.
+const TABS: { id: string; show: () => boolean; component?: Component; props: () => Record<string, unknown> }[] = [
+  { id: 'overview', show: () => true, props: () => ({}) },
+  { id: 'services', show: () => true, component: ServiceTable, props: () => ({ subscriptionId: sub.value?.id }) },
+  { id: 'domains', show: () => true, component: DomainTable, props: () => ({ subscriptionId: sub.value?.id }) },
+  { id: 'backups', show: () => true, component: BackupsPanel, props: () => ({ subscriptionId: sub.value?.id }) },
+  { id: 'team', show: () => true, component: MembersPanel, props: () => ({ scope: 'subscription', id: sub.value?.id, canManage: can('subscription.members.manage') }) },
+  { id: 'ai', show: () => can('ai.use'), component: SubscriptionAiPanel, props: () => ({ subscriptionId: sub.value?.id }) },
+  { id: 'settings', show: () => can('subscription.update', 'subscription.limits', 'subscription.delete'), component: SubscriptionSettings, props: () => ({ subscription: sub.value, onChanged: reload }) },
+]
+const allowed = computed(() => TABS.filter((x) => x.show()).map((x) => x.id))
+const activeTab = computed(() => TABS.find((x) => x.id === tab.value))
 const tab = useTabQuery(allowed)
 const tabs = computed(() => allowed.value.map((x) => ({ id: x, label: t(`subscriptions.tab.${x}`) })))
 
@@ -101,12 +108,7 @@ function toggle() {
           </dl>
         </Card>
       </div>
-      <ServiceTable v-else-if="tab === 'services'" :subscription-id="sub.id" />
-      <DomainTable v-else-if="tab === 'domains'" :subscription-id="sub.id" />
-      <BackupsPanel v-else-if="tab === 'backups'" :subscription-id="sub.id" />
-      <MembersPanel v-else-if="tab === 'team'" scope="subscription" :id="sub.id" :can-manage="can('subscription.members.manage')" />
-      <SubscriptionAiPanel v-else-if="tab === 'ai'" :subscription-id="sub.id" />
-      <SubscriptionSettings v-else-if="tab === 'settings'" :subscription="sub" @changed="reload" />
+      <component :is="activeTab.component" v-else-if="activeTab?.component" :key="activeTab.id" v-bind="activeTab.props()" />
     </template>
   </LoadState>
 </template>

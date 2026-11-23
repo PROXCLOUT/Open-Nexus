@@ -54,6 +54,7 @@ Die Seitenleiste wird aus den **Fähigkeiten** von `GET /me` abgeleitet (`src/na
 | Server | `node.manage` | ✓ | – | – | – | – | `g v` |
 | Updates & Wartung | `system.update` | ✓ | – | – | – | – | `g u` |
 | Protokoll | `system.read` | ✓ | – | – | – | – | `g l` |
+| Sicherheit (reserviert, ausgeblendet) | `security.read` (existiert noch nicht) | – | – | – | – | – | `g y` |
 | Hilfe | `help.read` | ✓ | ✓ | ✓ | ✓ | ✓ | `g h` |
 
 Die Tabelle wird per Unit-Test (`src/tests/nav.test.ts`) gegen die Fähigkeiten-Matrix aus `docs/architecture/control-plane.md` geprüft.
@@ -103,6 +104,8 @@ Hell ist die Basis; Dunkel ist **gewählt** (eigene Stufen, nicht invertiert) un
 | `LocationBadge`, `EvidenceList`, `MembersPanel`, `WebhookManager`, `PlanSteps` | Fachbausteine (KI „lokal/extern“, Belege, Team, Webhooks, Planschritte) |
 
 ## Seiten und Muster
+
+Reiter am Abonnement sind datengetrieben (`TABS` in `SubscriptionView.vue`); Breadcrumbs entstehen aus `route.meta`.
 
 Listen: Suche, Filter, sortierbare Spalten, Statusbadges, Schnellaktionen, Seiten über `{items,total,page,perPage}`. Details: Kopf mit Status + Hauptaktion, darunter Reiter.
 

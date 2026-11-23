@@ -14,7 +14,9 @@ const ids = (caps: string[]) => visibleNav(caps).map((i) => i.id)
 
 describe('navigation by capability (ADR-0007)', () => {
   it('operator sees every area', () => {
-    expect(ids(operator)).toEqual(NAV.map((n) => n.id))
+    // 'security' is a reserved slot: hidden until the capability `security.read` exists
+    expect(ids(operator)).toEqual(NAV.map((n) => n.id).filter((id) => id !== 'security'))
+    expect(ids([...operator, 'security.read'])).toContain('security')
   })
 
   it('customer owner sees the hosting areas but no operator areas', () => {
