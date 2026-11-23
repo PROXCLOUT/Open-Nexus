@@ -1,0 +1,110 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { CheckCircle2, XCircle, HelpCircle, KeyRound, ExternalLink } from 'lucide-vue-next'
+import { api, useLoad, unwrap } from '@/composables/useApi'
+import { useDialogs, jobSecrets } from '@/composables/useDialogs'
+import { useAuth } from '@/composables/useAuth'
+import { usePolling } from '@/composables/usePolling'
+import { formatDate, formatBytes } from '@/utils/format'
+import Card from '@/components/ui/Card.vue'
+import Button from '@/components/ui/Button.vue'
+import CopyField from '@/components/ui/CopyField.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
+import Badge from '@/components/ui/Badge.vue'
+import type { Service } from '@/api/types'
+
+const props = defineProps<{ service: Service }>()
+const emit = defineEmits<{ changed: [] }>()
+const { t } = useI18n()
+const { can, simple } = useAuth()
+const { confirmPlan, showSecrets } = useDialogs()
+
+const health = useLoad(() => unwrap(api.GET('/services/{serviceId}/health', { params: { path: { serviceId: props.service.id } } })))
+usePolling(() => health.reload(), 20_000)
+
+const sentence = computed(() => {
+  const s = props.service
+  const kind = t(`services.kind_${s.kind}`)
+  if (s.status === 'online') return t('services.sentence.online', { name: s.name, kind })
+  if (s.status === 'stopped') return t('services.sentence.stopped', { name: s.name })
+  if (s.status === 'deploying' || s.status === 'provisioning') return t('services.sentence.working', { name: s.name })
+  return t('services.sentence.error', { name: s.name })
+})
+const safeUrl = computed(() => (props.service.url && /^https?:\/\//.test(props.service.url) ? props.service.url : undefined))
+
+function rotate() {
+  confirmPlan({
+    title: t('services.db.rotate'),
+    request: (confirm) => api.POST('/services/{serviceId}/database/rotate-password', { params: { path: { serviceId: props.service.id } }, body: { confirm } }),
+    onDone: (job) => {
+      const secrets = jobSecrets(job)
+      if (secrets) showSecrets({ title: t('services.db.new_password'), secrets, text: t('services.db.password_once') })
+      emit('changed')
+    },
+  })
+}
+</script>
+
+<template>
+  <div class="stack">
+    <p v-if="simple" class="sentence">{{ sentence }}</p>
+    <p v-if="service.pendingRedeploy" class="banner">{{ t('services.pending_redeploy') }}</p>
+
+    <div class="cols-2">
+      <Card :title="t('services.health')">
+        <div class="row"><StatusBadge kind="service" :value="service.status" /><StatusBadge v-if="health.data.value" kind="health" :value="health.data.value.status" /></div>
+        <ul v-if="health.data.value?.checks?.length" class="plain stack-s checks">
+          <li v-for="c in health.data.value.checks" :key="c.name" class="chk">
+            <CheckCircle2 v-if="c.ok" :size="16" class="ok" aria-hidden="true" /><XCircle v-else :size="16" class="bad" aria-hidden="true" />
+            <span>{{ c.name }}</span><span v-if="c.detail && !simple" class="small muted">{{ c.detail }}</span>
+          </li>
+        </ul>
+        <p v-else-if="!health.loading.value" class="muted small"><HelpCircle :size="14" aria-hidden="true" /> {{ t('services.no_checks') }}</p>
+        <p v-if="health.data.value?.checkedAt" class="small faint">{{ t('services.checked_at', { date: formatDate(health.data.value.checkedAt) }) }}</p>
+      </Card>
+
+      <Card :title="t('services.details')">
+        <dl class="kv">
+          <dt>{{ t('services.kind') }}</dt><dd>{{ t(`services.kind_${service.kind}`) }}</dd>
+          <template v-if="safeUrl"><dt>{{ t('services.address') }}</dt><dd><a :href="safeUrl" target="_blank" rel="noopener noreferrer">{{ service.url }} <ExternalLink :size="12" aria-hidden="true" /></a></dd></template>
+          <template v-if="service.website && !simple">
+            <dt>{{ t('services.wizard.runtime') }}</dt><dd>{{ t(`runtime.${service.website.runtime}`) }}</dd>
+            <dt>{{ t('services.wizard.document_root') }}</dt><dd><code>{{ service.website.documentRoot }}</code></dd>
+          </template>
+          <template v-if="service.app && !simple">
+            <dt>{{ t('services.wizard.source') }}</dt>
+            <dd><code v-if="service.app.source.type === 'git'">{{ service.app.source.url }}@{{ service.app.source.branch }}</code><code v-else>{{ service.app.source.image }}:{{ service.app.source.tag }}</code></dd>
+            <dt>{{ t('services.wizard.port') }}</dt><dd>{{ service.app.port }}</dd>
+          </template>
+          <template v-if="service.catalog && !simple"><dt>{{ t('services.catalog_app') }}</dt><dd>{{ service.catalog.catalogId }} {{ service.catalog.version }}</dd></template>
+          <dt>{{ t('common.created') }}</dt><dd>{{ formatDate(service.createdAt) }}</dd>
+        </dl>
+      </Card>
+    </div>
+
+    <Card v-if="service.database" :title="t('services.db.connection')">
+      <dl class="kv conn">
+        <dt>{{ t('services.db.engine') }}</dt><dd>{{ t(`services.wizard.engine_${service.database.engine}`) }} {{ service.database.version }} <Badge v-if="service.database.sizeMB != null">{{ formatBytes(service.database.sizeMB * 1024 * 1024) }}</Badge></dd>
+      </dl>
+      <div class="form-row conn-fields">
+        <CopyField :label="t('services.db.host')" :value="service.database.connection.host" />
+        <CopyField :label="t('services.db.port')" :value="String(service.database.connection.port)" />
+        <CopyField :label="t('services.db.database')" :value="service.database.connection.database" />
+        <CopyField :label="t('services.db.username')" :value="service.database.connection.username" />
+      </div>
+      <p class="small muted"><KeyRound :size="14" aria-hidden="true" /> {{ t('services.db.password_hidden') }}
+        <template v-if="service.database.passwordRotatedAt"> {{ t('services.db.rotated_at', { date: formatDate(service.database.passwordRotatedAt, 'short') }) }}</template></p>
+      <Button v-if="can('service.manage')" :icon="KeyRound" @click="rotate">{{ t('services.db.rotate') }}</Button>
+    </Card>
+  </div>
+</template>
+
+<style scoped>
+.sentence { font-size: var(--fs-l); margin: 0; }
+.banner { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--warn); border-radius: var(--radius); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); margin: 0; }
+.chk { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
+.checks { margin-top: var(--sp-3); }
+.ok { color: var(--ok); } .bad { color: var(--danger); }
+.conn-fields { margin: var(--sp-3) 0; }
+</style>

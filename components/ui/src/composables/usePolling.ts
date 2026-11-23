@@ -11,8 +11,9 @@ export function usePolling(fn: () => Promise<unknown> | unknown, intervalMs: num
     try { await fn() } finally { busy = false }
   }
   function stop() { clearInterval(timer); timer = undefined }
+  function start() { if (!timer) timer = setInterval(tick, intervalMs) }
 
-  onMounted(() => { void tick(); timer = setInterval(tick, intervalMs) })
+  onMounted(() => { void tick(); start() })
   onUnmounted(stop)
-  return { stop, refresh: tick }
+  return { stop, start, refresh: tick }
 }

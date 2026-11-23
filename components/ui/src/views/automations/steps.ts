@@ -1,0 +1,46 @@
+import type { AutomationDefinition, AutomationStep } from '@/api/types'
+
+export type StepType = AutomationStep['type']
+export const STEP_TYPES: StepType[] = ['api', 'http', 'notify', 'ai', 'approval', 'condition']
+export type TriggerType = AutomationDefinition['trigger']['type']
+
+/** Next free step id `s1`, `s2`, ... */
+export function nextStepId(steps: AutomationStep[]): string {
+  let n = steps.length + 1
+  while (steps.some((s) => s.id === `s${n}`)) n++
+  return `s${n}`
+}
+
+export function newStep(type: StepType, id: string): AutomationStep {
+  const base = { id, onError: 'stop' as const }
+  switch (type) {
+    case 'api': return { ...base, type, config: { operationId: '', params: {} } }
+    case 'http': return { ...base, type, config: { method: 'POST', url: 'https://', timeoutSeconds: 10 } }
+    case 'notify': return { ...base, type, config: { channel: 'notification', to: 'owners', severity: 'info', message: '' } }
+    case 'ai': return { ...base, type, config: { task: 'diagnose', lines: 200 } }
+    case 'approval': return { ...base, type, config: { message: '', timeoutMinutes: 60 } }
+    case 'condition': return { ...base, type, config: { expression: '' } }
+  }
+}
+
+export function newTrigger(type: TriggerType): AutomationDefinition['trigger'] {
+  if (type === 'event') return { type, pattern: 'service.health_failed' }
+  if (type === 'schedule') return { type, cron: '0 6 * * 1', timezone: 'Europe/Berlin' }
+  return { type: 'webhook' }
+}
+
+/** Moves item `from` to index `to` (clamped); returns a new array. */
+export function moveItem<T>(list: T[], from: number, to: number): T[] {
+  if (to < 0 || to >= list.length || from === to) return list
+  const copy = [...list]
+  const [x] = copy.splice(from, 1)
+  copy.splice(to, 0, x)
+  return copy
+}
+
+/** Short one-line summary of a trigger for lists (not translated: raw pattern / cron). */
+export function triggerSummary(trigger: AutomationDefinition['trigger']): string {
+  if (trigger.type === 'event') return trigger.pattern
+  if (trigger.type === 'schedule') return `${trigger.cron} (${trigger.timezone})`
+  return ''
+}

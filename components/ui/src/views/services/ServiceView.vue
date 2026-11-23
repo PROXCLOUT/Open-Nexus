@@ -1,0 +1,74 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { Play, Square, RotateCw } from 'lucide-vue-next'
+import { api, unwrap, useLoad } from '@/composables/useApi'
+import { useAuth } from '@/composables/useAuth'
+import { useCrumbTitle } from '@/composables/useCrumbs'
+import { useJobAction } from '@/composables/useJobAction'
+import { useTabQuery } from '@/composables/useTabQuery'
+import PageHeader from '@/components/domain/PageHeader.vue'
+import LoadState from '@/components/domain/LoadState.vue'
+import StatusBadge from '@/components/ui/StatusBadge.vue'
+import Tabs from '@/components/ui/Tabs.vue'
+import Button from '@/components/ui/Button.vue'
+import DomainTable from '@/views/domains/DomainTable.vue'
+import ServiceOverview from './ServiceOverview.vue'
+import ServiceDeployments from './ServiceDeployments.vue'
+import ServiceLogs from './ServiceLogs.vue'
+import ServiceEnv from './ServiceEnv.vue'
+import ServiceSettings from './ServiceSettings.vue'
+
+const props = defineProps<{ id: string }>()
+const { t } = useI18n()
+const { can, simple } = useAuth()
+const { run } = useJobAction()
+
+const { data: service, loading, error, reload } = useLoad(() => unwrap(api.GET('/services/{serviceId}', { params: { path: { serviceId: props.id } } })))
+useCrumbTitle(computed(() => service.value?.name))
+
+// Technical tabs only for technical users in the advanced view; databases have no deployments.
+const allowed = computed(() => {
+  const s = service.value
+  const technical = !simple.value
+  return [
+    'overview',
+    ...(technical && s && s.kind !== 'database' && can('service.deploy') ? ['deployments'] : []),
+    ...(technical && can('service.logs') ? ['logs'] : []),
+    ...(technical && can('service.env.read') && s?.kind !== 'database' ? ['env'] : []),
+    ...(s?.kind !== 'database' ? ['domains'] : []),
+    'settings',
+  ]
+})
+const tab = useTabQuery(allowed)
+const tabs = computed(() => allowed.value.map((x) => ({ id: x, label: t(`services.tab.${x}`) })))
+
+function control(action: 'start' | 'stop' | 'restart') {
+  const paths = { start: '/services/{serviceId}/start', stop: '/services/{serviceId}/stop', restart: '/services/{serviceId}/restart' } as const
+  void run(() => unwrap(api.POST(paths[action], { params: { path: { serviceId: props.id } } })), t(`services.done_${action}`), () => reload())
+}
+</script>
+
+<template>
+  <LoadState :loading="loading" :error="error" :ready="!!service" :lines="6" @retry="reload">
+    <template v-if="service">
+      <PageHeader :title="service.name" :subtitle="t(`services.kind_${service.kind}`)">
+        <template #status><StatusBadge kind="service" :value="service.status" /></template>
+        <template v-if="can('service.control')">
+          <Button v-if="service.status === 'stopped'" variant="primary" :icon="Play" @click="control('start')">{{ t('services.start') }}</Button>
+          <template v-else-if="service.status === 'online' || service.status === 'error'">
+            <Button :icon="RotateCw" @click="control('restart')">{{ t('services.restart') }}</Button>
+            <Button :icon="Square" @click="control('stop')">{{ t('services.stop') }}</Button>
+          </template>
+        </template>
+      </PageHeader>
+      <Tabs v-model="tab" :items="tabs" :label="t('services.title')" />
+      <ServiceOverview v-if="tab === 'overview'" :service="service" @changed="reload" />
+      <ServiceDeployments v-else-if="tab === 'deployments'" :service="service" @changed="reload" />
+      <ServiceLogs v-else-if="tab === 'logs'" :service="service" />
+      <ServiceEnv v-else-if="tab === 'env'" :service="service" />
+      <DomainTable v-else-if="tab === 'domains'" :subscription-id="service.subscriptionId" :service-id="service.id" />
+      <ServiceSettings v-else-if="tab === 'settings'" :service="service" @changed="reload" />
+    </template>
+  </LoadState>
+</template>

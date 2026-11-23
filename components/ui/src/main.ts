@@ -3,6 +3,8 @@ import App from './App.vue'
 import { router } from './router'
 import { i18n } from './i18n'
 import { useAuth } from './composables/useAuth'
+import './composables/usePrefs'
+import './styles/tokens.css'
 import './styles/base.css'
 
 // Session ended (logout or expired token): back to login.

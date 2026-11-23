@@ -60,3 +60,6 @@ export function useLoad<T>(fn: () => Promise<T>) {
   watchEffect(reload)
   return { data, error, loading, reload }
 }
+
+/** Query object for filters the typed client does not list per endpoint; the server validates it. */
+export const query = (p: object) => p as never
