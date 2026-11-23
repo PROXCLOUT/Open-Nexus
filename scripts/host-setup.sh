@@ -27,6 +27,7 @@ BRIDGE="nexusbr0"         # Bruecke der Zellen
 BRIDGE_ADDR="10.77.0.1/24"  # Gateway der Bruecke; Zellen: .10 aufwaerts, Plattformzellen .2-.9
 ALLOW_TCP=()              # zusaetzlich offene Eingangs-Ports (Standard: 22, damit du dich nicht aussperrst)
 SSH_GATEWAY_PORT=2222     # vorbereiteter Port fuer das SSH-Gateway (0 = nicht oeffnen)
+NEXUSD_PORT=7710          # TCP-Port (nur 127.0.0.1) des echten nexusd; 7701/7702 belegt der simulierte Dev-Stack
 DEV_REDEPLOY=0
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -53,6 +54,7 @@ Optionen:
   --bridge-addr <cidr>    Adresse der Zellenbruecke (Standard 10.77.0.1/24, nur IPv4, /16-/28)
   --allow-tcp <port>      weiteren TCP-Port eingehend oeffnen (wiederholbar; 22 ist immer offen)
   --ssh-gateway-port <p>  Port des SSH-Gateways (Standard 2222; 0 = nicht oeffnen)
+  --nexusd-port <p>       lokaler TCP-Port des echten nexusd (Standard 7710; nur 127.0.0.1)
   --dev-redeploy          Dev-Komfort: Neuaufspielen von nexusd ohne Passwort (siehe Doku: gibt
                           dem aufrufenden Benutzer faktisch root; NIE in Produktion)
   -h, --help
@@ -68,6 +70,7 @@ while [ $# -gt 0 ]; do
     --bridge-addr) BRIDGE_ADDR="${2:?}"; shift ;;
     --allow-tcp) ALLOW_TCP+=("${2:?}"); shift ;;
     --ssh-gateway-port) SSH_GATEWAY_PORT="${2:?}"; shift ;;
+    --nexusd-port) NEXUSD_PORT="${2:?}"; shift ;;
     --dev-redeploy) DEV_REDEPLOY=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; usage >&2; exit 2 ;;
@@ -129,6 +132,7 @@ case "$POOL_SIZE_GB" in ''|*[!0-9]*) die "--pool-size muss eine Zahl sein" ;; es
 [ "$POOL_SIZE_GB" -ge 5 ] || die "--pool-size: mindestens 5 GB"
 case "$POOL_DRIVER" in auto|zfs|btrfs) ;; *) die "--pool-driver: auto | zfs | btrfs" ;; esac
 case "$SSH_GATEWAY_PORT" in ''|*[!0-9]*) die "--ssh-gateway-port muss eine Zahl sein" ;; esac
+case "$NEXUSD_PORT" in ''|*[!0-9]*) die "--nexusd-port muss eine Zahl sein" ;; esac
 for p in "${ALLOW_TCP[@]:-}"; do
   [ -z "$p" ] || { case "$p" in *[!0-9]*) die "--allow-tcp: Zahl erwartet: $p" ;; esac; }
 done
@@ -239,6 +243,9 @@ step "Firewall: Tabelle inet opennexus_host (eingehend gesperrt)"
 # NICHT eingehend offen zu sein: die Domains laufen ueber den ausgehenden Cloudflare Tunnel.
 PORTS="22"
 for p in "${ALLOW_TCP[@]:-}"; do [ -z "$p" ] || PORTS="$PORTS, $p"; done
+# WICHTIG bei VirtualBox-NAT-Portweiterleitung (z. B. Windows -> VM:5173 fuer die Dev-UI): der weitergeleitete
+# Port muss hier offen sein, sonst ist die UI vom Host aus nicht mehr erreichbar -> --allow-tcp 5173
+case " $PORTS, " in *" 5173,"*) ;; *) note "Hinweis: Port 5173 (Dev-UI) ist NICHT offen. Fuer Zugriff vom Windows-Host: --allow-tcp 5173" ;; esac
 [ "$SSH_GATEWAY_PORT" = 0 ] || PORTS="$PORTS, $SSH_GATEWAY_PORT"
 write_file "$CONF_DIR/host.nft" 0644 root:root <<EOF
 # Von scripts/host-setup.sh erzeugt. Nur die eigene Tabelle; Incus und nexusd haben eigene.
@@ -375,7 +382,7 @@ Before=incus.service
 [Service]
 Type=simple
 ExecStart=$LIBEXEC_DIR/nexusd --backend incus \\
-  --listen unix:/run/nexusd/nexusd.sock,127.0.0.1:7701 --socket-group opennexus \\
+  --listen unix:/run/nexusd/nexusd.sock,127.0.0.1:$NEXUSD_PORT --socket-group opennexus \\
   --state-dir $STATE_DIR/nexusd --trusted-keys $CONF_DIR/trusted-keys.pem --approvers $CONF_DIR/approvers.json \\
   --pool $POOL_NAME --network $BRIDGE --subnet $BRIDGE_NET --cloudflared-dir $CF_DIR
 RuntimeDirectory=nexusd
@@ -445,8 +452,9 @@ step "Fertig"
 cat <<EOF
     Pool:        $CHOSEN ($POOL_NAME)
     Bruecke:     $BRIDGE ($BRIDGE_ADDR)
-    nexusd:      Unix-Socket /run/nexusd/nexusd.sock (Gruppe opennexus), TCP 127.0.0.1:7701
-    Pruefen:     curl -s http://127.0.0.1:7701/v1/health
+    nexusd:      Unix-Socket /run/nexusd/nexusd.sock (Gruppe opennexus), TCP 127.0.0.1:$NEXUSD_PORT
+    Pruefen:     curl -s http://127.0.0.1:$NEXUSD_PORT/v1/health
+    Control Plane: NEXUSD_URL=http://127.0.0.1:$NEXUSD_PORT (der simulierte Dev-Stack bleibt auf 7701)
     Weiter:      docs/betrieb/entwicklungs-host.md (Control Plane verbinden, erste Website, Tunnel)
 EOF
 [ "$DRY_RUN" = 1 ] && echo "    (Trockenlauf: nichts wurde veraendert.)"

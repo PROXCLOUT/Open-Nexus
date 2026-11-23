@@ -40,11 +40,11 @@ Wichtige Optionen: `--pool-size <GB>`, `--pool-driver auto|zfs|btrfs`, `--bridge
 
 Die Firewall sperrt **eingehend** alles außer Antworten, Loopback, ICMP, DHCP, **SSH (22)**, den Optionen oben und DNS/DHCP von der Zellenbruecke. 22 bleibt absichtlich offen, damit du dich auf einer entfernten VM nicht aussperrst. Web (80/443) muss **nicht** offen sein: der Tunnel verbindet ausgehend.
 
-Der Lauf ist idempotent. Der Benutzer, der `sudo` aufgerufen hat, kommt in die Gruppe `opennexus` (**nicht** in `incus-admin`) und muss sich neu anmelden. Prüfen: `curl -s http://127.0.0.1:7701/v1/health` → `{"ok":true}`.
+Der Lauf ist idempotent. Der Benutzer, der `sudo` aufgerufen hat, kommt in die Gruppe `opennexus` (**nicht** in `incus-admin`) und muss sich neu anmelden. Prüfen: `curl -s http://127.0.0.1:7710/v1/health` → `{"ok":true}`.
 
 ## Control Plane verbinden
 
-nexusd lauscht auf `/run/nexusd/nexusd.sock` (Gruppe `opennexus`, Modus 0660) und auf `127.0.0.1:7701`. Die Control Plane auf dem Host nimmt eines von beiden, z. B. `NEXUS_NEXUSD_URL=http://127.0.0.1:7701`, und signiert mit dem privaten Schlüssel zum `--trust-key` (Vertrag: `contracts/nexusd-ops.md`, Abschnitt Anfrage). Läuft die Control Plane auf einer anderen Maschine (Entwicklungsrechner), tunnele den Port per `ssh -L 7701:127.0.0.1:7701 <host>`; nexusd selbst öffnet 7701 nie nach außen.
+nexusd lauscht auf `/run/nexusd/nexusd.sock` (Gruppe `opennexus`, Modus 0660) und auf `127.0.0.1:7710` (einstellbar mit `--nexusd-port`; 7701 bleibt dem simulierten Dev-Stack). Die Control Plane auf dem Host nimmt eines von beiden, z. B. `NEXUSD_URL=http://127.0.0.1:7710`, und signiert mit dem privaten Schlüssel zum `--trust-key` (Vertrag: `contracts/nexusd-ops.md`, Abschnitt Anfrage). Läuft die Control Plane auf einer anderen Maschine (Entwicklungsrechner), tunnele den Port per `ssh -L 7710:127.0.0.1:7710 <host>`; nexusd selbst öffnet 7710 nie nach außen.
 
 ## Neues nexusd einspielen (Entwicklung)
 
@@ -58,7 +58,7 @@ Mit `--dev-redeploy` installiert das Setup `/usr/local/sbin/opennexus-dev-redepl
 
 ## Die erste Website
 
-Alle Schritte laufen als signierte Operationen (die Control Plane macht das; zum Ausprobieren ohne Oberfläche tut es ein kleines Signierskript gegen `127.0.0.1:7701`).
+Alle Schritte laufen als signierte Operationen (die Control Plane macht das; zum Ausprobieren ohne Oberfläche tut es ein kleines Signierskript gegen `127.0.0.1:7710`).
 
 1. **Edge-Zelle anlegen:** `platform.cell.ensure {role:"edge", version:"1.0.0", image:{digest:"sha256:…"}}`. nexusd importiert `images:debian/13` einmal, **merkt sich den Fingerabdruck** (`/var/lib/opennexus/nexusd/incus-images.json`), legt `p-edge` an, installiert Caddy aus den Debian-Paketen und konfiguriert es (Admin-API nur über einen Unix-Socket auf dem Host). Das dauert beim ersten Mal einige Minuten (Image, `apt`). Der `digest` wird im Entwicklungs-Host nur aufgezeichnet, nicht gegen einen Store geprüft.
 2. **Projektzelle:** `cell.create {name:"c-<ulid>", isolation:"standard", limits:{…}}`.
