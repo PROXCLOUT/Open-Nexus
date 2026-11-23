@@ -258,7 +258,7 @@
   "store.install_title": "Installer {name}",
   "store.installed": "{name} est en cours d'installation.",
   "extension.status.installing": "Installation en cours",
-  "extension.status.active": "Active",
+  "extension.status.active": "Actif",
   "extension.status.disabled": "Désactivée",
   "extension.status.removed": "Retirée",
   "extension.status.failed": "Échec",

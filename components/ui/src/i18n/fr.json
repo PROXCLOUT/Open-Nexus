@@ -1000,7 +1000,7 @@
   "servers.last_seen": "Vu pour la dernière fois {date}",
   "servers.local": "Ce serveur",
   "servers.memory": "Mémoire",
-  "servers.minutes": "{count} minutes",
+  "servers.minutes": "{count} min",
   "servers.name": "Nom",
   "servers.name_example": "node-2",
   "servers.name_hint": "Affiché dans la liste, p. ex. « node-2 ».",

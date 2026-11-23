@@ -113,7 +113,7 @@
   "audit.export.credentials_set": "Credenciales guardadas. Déjelo vacío para conservarlas.",
   "audit.export.f.credentials_hint": "Nunca se muestra, solo se usa para escribir.",
   "audit.export.f.credentials_help": "Cree en el proveedor credenciales propias que solo permitan escribir y no borrar. Nunca use sus accesos principales.",
-  "audit.export.f.endpoint": "Endpoint",
+  "audit.export.f.endpoint": "Punto final",
   "audit.export.f.endpoint_hint": "Dirección del servicio S3.",
   "audit.export.f.endpoint_help": "En proveedores con dirección propia introdúzcala aquí; en Amazon S3 la dirección regional.",
   "audit.export.f.endpoint_example": "https://s3.eu-central-1.example.net",
