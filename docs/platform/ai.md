@@ -2,7 +2,7 @@
 
 Quelle: Gesamtkonzept Kapitel 7.11.
 
-**Grundsatz:** KI läuft lokal in eigener KI-Zelle. Externe Anbieter nur optionaler Connector, ab Werk aus. System bleibt ohne Assistent voll bedienbar.
+**Grundsatz:** KI läuft lokal in eigener KI-Zelle. Externe Anbieter (Claude, OpenAI, externe Ollama-Server) kann der Admin hinzufügen und Kunden zuweisen; ab Werk ist alles aus. Details: [ADR-0009](../decisions/adr-0009-ai-adapter.md). System bleibt ohne Assistent voll bedienbar.
 
 ## Was „trainieren“ heißt
 

@@ -45,6 +45,7 @@ Kunde                  Firma oder Person; Kontakt, Sprache, Status (aktiv/gesper
 | Services | ✓ | ✓ | ✓ (+ Deployments, Logs, Strg+K) |
 | Sicherungen | ✓ | ✓ | ✓ |
 | Automatisierungen | ✓ (plattformweit) | ✓ (eigene Abonnements) | ✓ |
+| KI (Anbieter, Modelle, Zuweisung, Verbrauch) | ✓ | ✓ (zugewiesene Modelle, API-Schlüssel, Verbrauch) | ✓ |
 | Servicepläne | ✓ | – | – |
 | Server (Nodes verbinden, Zellen, Platzierung) | ✓ | – | – |
 | Updates & Wartung | ✓ | – | – |
