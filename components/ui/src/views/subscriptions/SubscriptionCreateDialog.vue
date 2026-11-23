@@ -68,9 +68,9 @@ function done(job: Job) {
 
 <template>
   <FormDialog :title="t('subscriptions.new')" :busy="busy" :error="error" :disabled="!valid || !!jobId" :submit-label="t('subscriptions.create')" @close="emit('close')" @submit="submit">
-    <SelectField v-if="isOperator && !customerId" v-model="form.customerId" :label="t('subscriptions.customer')" :options="customers" :empty="t('common.choose')" required />
+    <SelectField v-if="isOperator && !customerId" v-model="form.customerId" :label="t('subscriptions.customer')" :hint="t('subscriptions.customer_hint')" :options="customers" :empty="t('common.choose')" required />
     <TextField v-model="form.name" :label="t('subscriptions.name')" :hint="t('subscriptions.name_hint')" required />
-    <SelectField v-model="form.planId" :label="t('subscriptions.plan')" :options="plans" :empty="t('common.choose')" required />
+    <SelectField v-model="form.planId" :label="t('subscriptions.plan')" :hint="t('subscriptions.plan_hint')" :help="t('subscriptions.plan_help')" :options="plans" :empty="t('common.choose')" required />
     <SelectField v-if="isOperator" v-model="form.nodeId" :label="t('subscriptions.server')" :options="nodes" :empty="t('subscriptions.server_auto')" :hint="t('subscriptions.server_hint')" />
     <JobProgress v-if="jobId" :job-id="jobId" @done="done" />
   </FormDialog>

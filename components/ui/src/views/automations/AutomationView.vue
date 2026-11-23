@@ -2,7 +2,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Plus, Save, FlaskConical, Play, Zap, Webhook, Clock, KeyRound, Trash2 } from 'lucide-vue-next'
+import { Plus, Save, FlaskConical, Play, Zap, Webhook, Clock, Trash2, Workflow, List } from 'lucide-vue-next'
 import { api, errorMessage, unwrap } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useCrumbTitle } from '@/composables/useCrumbs'
@@ -19,13 +19,14 @@ import Button from '@/components/ui/Button.vue'
 import Switch from '@/components/ui/Switch.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField, { type Option } from '@/components/ui/SelectField.vue'
-import JsonField from '@/components/ui/JsonField.vue'
 import Dialog from '@/components/ui/Dialog.vue'
-import CopyField from '@/components/ui/CopyField.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
+import StepIntro from '@/components/ui/StepIntro.vue'
 import StepEditor from './StepEditor.vue'
+import TriggerForm from './TriggerForm.vue'
+import AutomationCanvas from './AutomationCanvas.vue'
 import RunsPanel from './RunsPanel.vue'
-import { STEP_TYPES, moveItem, newStep, newTrigger, nextStepId, type StepType, type TriggerType } from './steps'
+import { STEP_TYPES, moveItem, newStep, newTrigger, nextStepId, type StepType } from './steps'
 import type { AutomationDefinition, Job, Plan, S } from '@/api/types'
 
 const props = defineProps<{ id?: string; runId?: string }>()
@@ -84,9 +85,23 @@ watch(draft, () => { dirty.value = true }, { deep: true })
 function touch<T>(fn: () => T): T { return fn() }
 const addType = ref<StepType>('notify')
 const addStep = () => touch(() => draft.steps.push(newStep(addType.value, nextStepId(draft.steps))))
+// Canvas: view toggle (the list is the text alternative), selection, insert on an edge, delete with confirmation.
+const view = ref<'canvas' | 'list'>('canvas')
+const selected = ref<string>()
+const selectedIndex = computed(() => draft.steps.findIndex((s) => s.id === selected.value))
+function insertStep(after: number, type: StepType) {
+  const step = newStep(type, nextStepId(draft.steps))
+  draft.steps.splice(after + 1, 0, step)
+  selected.value = step.id
+}
+const dropping = ref<string>()
+async function dropStep() {
+  const i = draft.steps.findIndex((s) => s.id === dropping.value)
+  if (i >= 0) draft.steps.splice(i, 1)
+  selected.value = undefined
+}
 const move = (i: number, to: number) => touch(() => { draft.steps = moveItem(draft.steps, i, to) })
 const removeStep = (i: number) => touch(() => draft.steps.splice(i, 1))
-const setTrigger = (type: string) => touch(() => { draft.trigger = newTrigger(type as TriggerType) })
 
 async function save() {
   saving.value = true
@@ -153,53 +168,56 @@ const stepIds = (i: number) => draft.steps.filter((_, j) => j !== i).map((s) => 
     <Tabs v-if="!isNew" :model-value="activeTab" :items="tabs" :label="t('nav.automations')" @update:model-value="tab = $event" />
     <p v-if="error" class="err" role="alert">{{ error }}</p>
 
-    <div v-if="activeTab === 'editor'" class="stack ed">
+    <div v-if="activeTab === 'editor'" class="stack">
       <Card :title="t('automations.general')">
         <div class="form">
           <div class="form-row">
-            <TextField v-model="draft.name" :label="t('automations.name')" required :disabled="!editable" @update:model-value="dirty = true" />
+            <TextField v-model="draft.name" :label="t('automations.name')" :hint="t('automations.name_hint')" :example="t('automations.name_example')" required :disabled="!editable" @update:model-value="dirty = true" />
             <SelectField v-if="isNew" v-model="subscriptionId" :label="t('automations.scope')" :options="scopes" :hint="t('automations.scope_hint')" />
           </div>
-          <TextField :model-value="draft.description ?? ''" :label="t('automations.description')" :disabled="!editable" @update:model-value="draft.description = $event; dirty = true" />
-          <Switch v-model="draft.enabled" :label="t('automations.enabled')" :disabled="!editable" @update:model-value="dirty = true" />
+          <TextField :model-value="draft.description ?? ''" :label="t('automations.description')" :hint="t('automations.description_hint')" :disabled="!editable" @update:model-value="draft.description = $event; dirty = true" />
+          <Switch v-model="draft.enabled" :label="t('automations.enabled')" :hint="t('automations.enabled_hint')" :disabled="!editable" @update:model-value="dirty = true" />
         </div>
       </Card>
 
-      <Card :title="t('automations.trigger')">
-        <template #actions><component :is="triggerIcon" :size="18" aria-hidden="true" /></template>
-        <div class="form">
-          <SelectField :model-value="draft.trigger.type" :label="t('automations.trigger_type')" :options="['event', 'webhook', 'schedule'].map((x) => ({ value: x, label: t(`automations.trigger_${x}`) }))" :disabled="!editable" @update:model-value="setTrigger" />
-          <template v-if="draft.trigger.type === 'event'">
-            <TextField v-model="draft.trigger.pattern" :label="t('automations.event_pattern')" :hint="t('automations.event_pattern_hint')" mono required :disabled="!editable" @update:model-value="dirty = true" />
-            <JsonField v-model="draft.trigger.filter" :label="t('automations.event_filter')" :hint="t('automations.event_filter_hint')" :rows="3" @update:model-value="dirty = true" />
-          </template>
-          <template v-else-if="draft.trigger.type === 'schedule'">
-            <div class="form-row">
-              <TextField v-model="draft.trigger.cron" :label="t('automations.cron')" :hint="t('automations.cron_hint')" mono required :disabled="!editable" @update:model-value="dirty = true" />
-              <TextField v-model="draft.trigger.timezone" :label="t('automations.timezone')" mono required :disabled="!editable" @update:model-value="dirty = true" />
-            </div>
-          </template>
-          <template v-else>
-            <p class="muted">{{ t('automations.webhook_intro') }}</p>
-            <CopyField v-if="draft.trigger.url" :label="t('automations.webhook_url')" :value="draft.trigger.url" />
-            <p v-if="!isNew" class="small muted">{{ draft.trigger.secretSet ? t('automations.webhook_secret_set') : t('automations.webhook_secret_unset') }}</p>
-            <div v-if="!isNew && editable"><Button size="s" :icon="KeyRound" @click="rotate">{{ t('automations.rotate_secret') }}</Button></div>
-          </template>
-        </div>
-      </Card>
-
-      <section :aria-label="t('automations.steps')" class="stack">
+      <StepIntro :what="t('automations.intro_what')" :next="t('automations.intro_next')" />
+      <div class="row between">
         <h2>{{ t('automations.steps') }}</h2>
-        <ol v-if="draft.steps.length" class="plain flow">
-          <StepEditor v-for="(s, i) in draft.steps" :key="s.id" :step="s" :index="i" :total="draft.steps.length" :others="stepIds(i)" :readonly="!editable" @up="move(i, i - 1)" @down="move(i, i + 1)" @remove="removeStep(i)" />
-        </ol>
-        <p v-else class="muted">{{ t('automations.no_steps') }}</p>
-        <div v-if="editable" class="row add">
-          <SelectField v-model="addType" :label="t('automations.add_step')" :options="STEP_TYPES.map((x) => ({ value: x, label: t(`automations.step.${x}`) }))" />
-          <Button :icon="Plus" @click="addStep">{{ t('automations.add_step') }}</Button>
+        <div class="seg" role="group" :aria-label="t('automations.canvas.view')">
+          <button type="button" :aria-pressed="view === 'canvas'" @click="view = 'canvas'"><Workflow :size="14" aria-hidden="true" /> {{ t('automations.canvas.view_canvas') }}</button>
+          <button type="button" :aria-pressed="view === 'list'" @click="view = 'list'"><List :size="14" aria-hidden="true" /> {{ t('automations.canvas.view_list') }}</button>
         </div>
-        <p class="small muted">{{ t('automations.approval_rule') }}</p>
-      </section>
+      </div>
+
+      <div v-if="view === 'canvas'" class="canvas-layout">
+        <AutomationCanvas :definition="draft" :selected="selected" :readonly="!editable" @select="selected = $event" @insert="insertStep" @remove="dropping = $event" />
+        <aside class="panel" :aria-label="t('automations.canvas.panel')">
+          <Card v-if="selected === 'trigger'" :title="t('automations.trigger')">
+            <template #actions><component :is="triggerIcon" :size="18" aria-hidden="true" /></template>
+            <TriggerForm :draft="draft" :is-new="isNew" :editable="editable" @dirty="dirty = true" @rotate="rotate" />
+          </Card>
+          <StepEditor v-else-if="selectedIndex >= 0" :key="selected" :step="draft.steps[selectedIndex]" :index="selectedIndex" :total="draft.steps.length" :others="stepIds(selectedIndex)" :readonly="!editable" panel @remove="dropping = selected" />
+          <p v-else class="muted">{{ t('automations.canvas.panel_empty') }}</p>
+        </aside>
+      </div>
+
+      <template v-else>
+        <Card :title="t('automations.trigger')">
+          <template #actions><component :is="triggerIcon" :size="18" aria-hidden="true" /></template>
+          <TriggerForm :draft="draft" :is-new="isNew" :editable="editable" @dirty="dirty = true" @rotate="rotate" />
+        </Card>
+        <section :aria-label="t('automations.steps')" class="stack">
+          <ol v-if="draft.steps.length" class="plain flow">
+            <StepEditor v-for="(s, i) in draft.steps" :key="s.id" :step="s" :index="i" :total="draft.steps.length" :others="stepIds(i)" :readonly="!editable" @up="move(i, i - 1)" @down="move(i, i + 1)" @remove="removeStep(i)" />
+          </ol>
+          <p v-else class="muted">{{ t('automations.no_steps') }}</p>
+          <div v-if="editable" class="row add">
+            <SelectField v-model="addType" :label="t('automations.add_step')" :options="STEP_TYPES.map((x) => ({ value: x, label: t(`automations.step.${x}`) }))" />
+            <Button :icon="Plus" @click="addStep">{{ t('automations.add_step') }}</Button>
+          </div>
+        </section>
+      </template>
+      <p class="small muted">{{ t('automations.approval_rule') }}</p>
 
       <Card v-if="!isNew && editable" :title="t('subscriptions.danger')" tone="danger">
         <Button variant="danger" :icon="Trash2" @click="removing = true">{{ t('automations.delete') }}</Button>
@@ -214,11 +232,17 @@ const stepIds = (i: number) => draft.steps.filter((_, j) => j !== i).map((s) => 
     <PlanSteps :plan="testPlan" />
     <template #footer><Button variant="primary" @click="testPlan = undefined">{{ t('common.close') }}</Button></template>
   </Dialog>
+  <ConfirmDialog v-if="dropping" :title="t('automations.remove_step')" :text="t('automations.remove_step_text', { id: dropping })" :confirm-label="t('common.delete')" danger :action="dropStep" @close="dropping = undefined" />
   <ConfirmDialog v-if="removing" :title="t('automations.delete')" :text="t('automations.delete_text', { name: draft.name })" :confirm-label="t('common.delete')" danger :action="remove" @close="removing = false" />
 </template>
 
 <style scoped>
-.ed { max-width: 56rem; }
+.canvas-layout { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; }
+@media (max-width: 1099px) { .canvas-layout { grid-template-columns: minmax(0, 1fr); } }
+.panel { min-width: 0; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+.seg button { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 2.25rem; padding: 0 var(--sp-3); border: 0; background: transparent; cursor: pointer; font-weight: 600; color: var(--text-2); }
+.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
 .flow { display: grid; gap: var(--sp-3); position: relative; }
 .add { align-items: end; }
 h2 { margin-top: var(--sp-2); }

@@ -58,8 +58,8 @@ async function save() {
       <form class="stack" @submit.prevent="save">
         <Card :title="t('settings.notifications.email')">
           <div class="form">
-            <Switch v-model="enabled" :label="t('settings.notifications.email_enabled')" />
-            <SelectField v-model="minSeverity" :label="t('settings.notifications.min_severity')" :options="severities.map((s) => ({ value: s, label: t(`notifications.severity.${s}`) }))" :disabled="!enabled" />
+            <Switch v-model="enabled" :label="t('settings.notifications.email_enabled')" :hint="t('settings.notifications.email_hint')" />
+            <SelectField v-model="minSeverity" :label="t('settings.notifications.min_severity')" :hint="t('settings.notifications.severity_hint')" :help="t('settings.notifications.severity_help')" :options="severities.map((s) => ({ value: s, label: t(`notifications.severity.${s}`) }))" :disabled="!enabled" />
           </div>
         </Card>
         <Card :title="t('settings.notifications.quiet')">
@@ -68,7 +68,7 @@ async function save() {
             <div class="form-row">
               <TextField v-model="from" type="time" :label="t('settings.notifications.from')" :disabled="!quiet" required />
               <TextField v-model="to" type="time" :label="t('settings.notifications.to')" :disabled="!quiet" required />
-              <TextField v-model="timezone" :label="t('settings.notifications.timezone')" :disabled="!quiet" required />
+              <TextField v-model="timezone" :label="t('settings.notifications.timezone')" :hint="t('settings.notifications.timezone_hint')" :example="t('updates.maintenance.timezone_example')" :disabled="!quiet" required />
             </div>
             <datalist id="timezones"><option v-for="z in timezones" :key="z" :value="z" /></datalist>
           </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PauseCircle, PlayCircle, Server, Layers, Cpu } from 'lucide-vue-next'
+import { PauseCircle, PlayCircle, Users, Package, Boxes, Globe } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useCrumbTitle } from '@/composables/useCrumbs'
@@ -81,6 +81,14 @@ function toggle() {
     <template v-if="sub">
       <PageHeader :title="sub.name" :subtitle="sub.customerName ? t('subscriptions.of_customer', { customer: sub.customerName }) : undefined">
         <template #status><StatusBadge kind="subscription" :value="sub.status" /></template>
+        <template #meta>
+          <dl class="facts">
+            <div><dt>{{ t('subscriptions.plan') }}</dt><dd>{{ sub.planName }}</dd></div>
+            <div><dt>{{ t('subscriptions.server') }}</dt><dd>{{ sub.nodeName ?? sub.nodeId }}</dd></div>
+            <div><dt>{{ t('subscriptions.isolation') }}</dt><dd>{{ t(`isolation.${sub.isolation}`) }}</dd></div>
+            <div><dt>{{ t('subscriptions.last_backup') }}</dt><dd>{{ formatDate(sub.usage.lastBackupAt, 'short') }}</dd></div>
+          </dl>
+        </template>
         <Button v-if="can('subscription.suspend')" :variant="sub.status === 'suspended' ? 'primary' : 'secondary'" :icon="sub.status === 'suspended' ? PlayCircle : PauseCircle" @click="toggle">
           {{ sub.status === 'suspended' ? t('subscriptions.resume') : t('subscriptions.suspend') }}
         </Button>
@@ -88,7 +96,7 @@ function toggle() {
       </PageHeader>
       <Tabs v-model="tab" :items="tabs" :label="t('subscriptions.title')" />
 
-      <div v-if="tab === 'overview'" class="cols-2">
+      <div v-if="tab === 'overview'" class="layout-side">
         <Card :title="simple ? t('subscriptions.usage.simple') : t('subscriptions.usage')">
           <div class="stack">
             <div v-for="r in limitRows" :key="r.key" class="lrow">
@@ -97,16 +105,22 @@ function toggle() {
             </div>
           </div>
         </Card>
+        <div class="stack">
+        <Card :title="t('subscriptions.map.title')">
+          <ul class="plain tree" :aria-label="t('subscriptions.map.aria')">
+            <li><RouterLink v-if="sub.customerId" :to="`/customers/${sub.customerId}`" class="node"><Users :size="16" aria-hidden="true" /> {{ sub.customerName }}</RouterLink></li>
+            <li class="l1"><span class="node here" aria-current="page"><Package :size="16" aria-hidden="true" /> {{ sub.name }}</span></li>
+            <li class="l2"><RouterLink :to="{ query: { tab: 'services' } }" class="node"><Boxes :size="16" aria-hidden="true" /> {{ t('nav.services') }} <span class="n">{{ sub.usage.services ?? 0 }}</span></RouterLink></li>
+            <li class="l2"><RouterLink :to="{ query: { tab: 'domains' } }" class="node"><Globe :size="16" aria-hidden="true" /> {{ t('nav.domains') }} <span class="n">{{ sub.usage.domains ?? 0 }}</span></RouterLink></li>
+          </ul>
+        </Card>
         <Card :title="t('subscriptions.details')">
           <dl class="kv">
-            <dt><Layers :size="14" aria-hidden="true" /> {{ t('subscriptions.plan') }}</dt><dd>{{ sub.planName }}</dd>
-            <dt><Server :size="14" aria-hidden="true" /> {{ t('subscriptions.server') }}</dt><dd>{{ sub.nodeName ?? sub.nodeId }}</dd>
-            <dt><Cpu :size="14" aria-hidden="true" /> {{ t('subscriptions.isolation') }}</dt><dd>{{ t(`isolation.${sub.isolation}`) }}</dd>
-            <dt>{{ t('subscriptions.last_backup') }}</dt><dd>{{ formatDate(sub.usage.lastBackupAt) }}</dd>
             <dt>{{ t('subscriptions.last_restore_test') }}</dt><dd>{{ sub.usage.lastRestoreTestAt ? formatDate(sub.usage.lastRestoreTestAt) : t('common.never') }}</dd>
             <dt>{{ t('common.created') }}</dt><dd>{{ formatDate(sub.createdAt) }}</dd>
           </dl>
         </Card>
+        </div>
       </div>
       <component :is="activeTab.component" v-else-if="activeTab?.component" :key="activeTab.id" v-bind="activeTab.props()" />
     </template>
@@ -114,6 +128,17 @@ function toggle() {
 </template>
 
 <style scoped>
+/* Hierarchy: customer > subscription > services / domains, every node navigates. */
+.tree { display: grid; gap: var(--sp-2); }
+.tree li { position: relative; }
+.tree .l1 { padding-left: var(--sp-5); }
+.tree .l2 { padding-left: calc(var(--sp-5) * 2); }
+.tree .l1::before, .tree .l2::before { content: ''; position: absolute; left: calc(var(--sp-5) - 0.75rem); top: -0.6rem; height: 1.6rem; width: 0.6rem; border-left: 2px solid var(--border-strong); border-bottom: 2px solid var(--border-strong); border-bottom-left-radius: 6px; }
+.tree .l2::before { left: calc(var(--sp-5) * 2 - 0.75rem); }
+.node { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.25rem; padding: 0 var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; font-weight: 600; transition: border-color var(--ease), background var(--ease); }
+a.node:hover { border-color: var(--accent); background: var(--accent-soft); }
+.node.here { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.n { margin-left: auto; background: var(--surface-3); border-radius: 999px; padding: 0 0.5rem; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .lrow { display: grid; gap: var(--sp-1); justify-items: start; }
 .lrow > :first-child { width: 100%; }
 dl.kv dt { display: flex; gap: 0.35rem; align-items: center; }

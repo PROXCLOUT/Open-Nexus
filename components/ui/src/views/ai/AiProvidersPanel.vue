@@ -122,10 +122,10 @@ const remove = (p: Provider) => async () => {
   </ListView>
 
   <FormDialog v-if="editing" :title="editing === 'new' ? t('ai.provider.new') : t('ai.provider.edit')" :busy="busy" :error="error" @close="editing = null" @submit="save">
-    <SelectField :model-value="form.type" :label="t('ai.provider.type')" :options="types.map((x) => ({ value: x, label: t(`ai.provider.type_${x}`) }))" :disabled="editing !== 'new'" @update:model-value="typeChanged" />
-    <TextField v-model="form.name" :label="t('common.name')" required />
-    <TextField v-model="form.baseUrl" :label="t('ai.provider.base_url')" :hint="form.location === 'external' ? t('ai.provider.url_hint_external') : t('ai.provider.url_hint_local')" :required="needsUrl" mono :placeholder="'https://'" />
-    <TextField v-if="form.type !== 'ollama'" v-model="form.apiKey" type="password" :label="t('ai.provider.api_key')" :hint="editing !== 'new' ? t('ai.provider.api_key_keep') : t('ai.provider.api_key_hint')" autocomplete="new-password" />
+    <SelectField :model-value="form.type" :label="t('ai.provider.type')" :hint="t('ai.provider.type_hint')" :help="t('ai.provider.type_help')" :options="types.map((x) => ({ value: x, label: t(`ai.provider.type_${x}`) }))" :disabled="editing !== 'new'" @update:model-value="typeChanged" />
+    <TextField v-model="form.name" :label="t('common.name')" :hint="t('ai.provider.name_hint')" required />
+    <TextField v-model="form.baseUrl" :label="t('ai.provider.base_url')" :hint="form.location === 'external' ? t('ai.provider.url_hint_external') : t('ai.provider.url_hint_local')" :required="needsUrl" mono :placeholder="'https://'" :example="t('ai.provider.url_example')" :help="t('ai.provider.url_help')" />
+    <TextField v-if="form.type !== 'ollama'" v-model="form.apiKey" type="password" :label="t('ai.provider.api_key')" :hint="editing !== 'new' ? t('ai.provider.api_key_keep') : t('ai.provider.api_key_hint')" :help="t('ai.provider.api_key_help')" autocomplete="new-password" />
     <SelectField v-model="form.location" :label="t('ai.provider.location')" :options="[{ value: 'local', label: t('ai.location.local_short') }, { value: 'external', label: t('ai.location.external_short') }]" :hint="t('ai.provider.location_hint')" />
     <Switch v-model="form.enabled" :label="t('ai.provider.enabled')" :hint="t('ai.provider.enabled_hint')" />
   </FormDialog>

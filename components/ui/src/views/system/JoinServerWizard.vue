@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Terminal, ShieldCheck, Clock } from 'lucide-vue-next'
-import { api, errorMessage, unwrap } from '@/composables/useApi'
+import { ShieldCheck, Clock, Server, KeyRound, Terminal, Lock, CheckCircle2 } from 'lucide-vue-next'
+import { api, errorMessage, unwrap, query } from '@/composables/useApi'
+import { usePolling } from '@/composables/usePolling'
 import { formatDate } from '@/utils/format'
 import Dialog from '@/components/ui/Dialog.vue'
 import Button from '@/components/ui/Button.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import CopyField from '@/components/ui/CopyField.vue'
+import StepIntro from '@/components/ui/StepIntro.vue'
+import HowItWorks, { type HowStep } from '@/components/ui/HowItWorks.vue'
 import type { S } from '@/api/types'
 
 /** Connect a server: 1 name, roles and validity, 2 one-time install command (shown once) with explanation. No SSH involved. */
@@ -21,6 +24,22 @@ const form = reactive({ name: '', roles: ['web'] as S['NodeRole'][], expires: '6
 const busy = ref(false)
 const error = ref('')
 const created = ref<S['JoinTokenCreated']>()
+const nodeStatus = ref<S['NodeStatus']>()
+
+// The flow lights up with the real state: token created -> waiting for the join command -> tunnel (joining) -> ready (online).
+const flow = computed<HowStep[]>(() => [
+  { id: 'new', label: t('servers.flow.new'), hint: t('servers.flow.new_hint'), icon: Server },
+  { id: 'token', label: t('servers.flow.token'), hint: t('servers.flow.token_hint'), icon: KeyRound },
+  { id: 'join', label: t('servers.flow.join'), hint: t('servers.flow.join_hint'), icon: Terminal },
+  { id: 'tunnel', label: t('servers.flow.tunnel'), hint: t('servers.flow.tunnel_hint'), icon: Lock },
+  { id: 'ready', label: t('servers.flow.ready'), hint: t('servers.flow.ready_hint'), icon: CheckCircle2 },
+])
+const current = computed(() => (!created.value ? 'new' : nodeStatus.value === 'online' ? 'done' : nodeStatus.value === 'joining' ? 'tunnel' : 'join'))
+usePolling(async () => {
+  if (!created.value) return
+  const nodes = (await unwrap(api.GET('/system/nodes', { params: { query: query({ perPage: 50, sort: 'name' }) } }))).items
+  nodeStatus.value = nodes.find((n) => n.name === created.value?.name)?.status
+}, 3000)
 
 function toggle(r: S['NodeRole']) { const i = form.roles.indexOf(r); i >= 0 ? form.roles.splice(i, 1) : form.roles.push(r) }
 async function create() {
@@ -37,14 +56,20 @@ async function create() {
 <template>
   <Dialog :title="t('servers.connect')" size="l" @close="emit('close')">
     <p class="small muted">{{ t('common.step', { current: step, total: 2 }) }}</p>
+    <div class="stack">
+    <HowItWorks :steps="flow" :current="current" :label="t('servers.flow')" />
+    <p class="sr-only" aria-live="polite">{{ nodeStatus === 'online' ? t('servers.joined') : '' }}</p>
+    <StepIntro v-if="step === 1" :what="t('servers.intro1_what')" :next="t('servers.intro1_next')" />
+    <StepIntro v-else :what="t('servers.intro2_what')" :next="t('servers.intro2_next')" />
     <form v-if="step === 1" id="jw" class="form" @submit.prevent="create">
       <p class="muted">{{ t('servers.connect_intro') }}</p>
-      <TextField v-model="form.name" :label="t('servers.name')" :hint="t('servers.name_hint')" required />
+      <TextField v-model="form.name" :label="t('servers.name')" :hint="t('servers.name_hint')" :example="t('servers.name_example')" required />
       <fieldset class="fs">
         <legend>{{ t('servers.roles') }}</legend>
+        <p class="small muted">{{ t('servers.roles_hint') }}</p>
         <label v-for="r in roles" :key="r" class="chk"><input type="checkbox" :checked="form.roles.includes(r)" @change="toggle(r)" /><span><strong>{{ t(`servers.role.${r}`) }}</strong> <span class="small muted">{{ t(`servers.role_hint.${r}`) }}</span></span></label>
       </fieldset>
-      <SelectField v-model="form.expires" :label="t('servers.token_valid')" :options="[{ value: '15', label: t('servers.minutes', { count: 15 }) }, { value: '60', label: t('servers.minutes', { count: 60 }) }, { value: '1440', label: t('servers.hours', { count: 24 }) }]" />
+      <SelectField v-model="form.expires" :label="t('servers.token_valid')" :hint="t('servers.token_valid_hint')" :help="t('servers.token_valid_help')" :options="[{ value: '15', label: t('servers.minutes', { count: 15 }) }, { value: '60', label: t('servers.minutes', { count: 60 }) }, { value: '1440', label: t('servers.hours', { count: 24 }) }]" />
       <p v-if="error" class="err" role="alert">{{ error }}</p>
     </form>
 
@@ -52,12 +77,13 @@ async function create() {
       <p class="okline"><ShieldCheck :size="18" aria-hidden="true" /> {{ t('servers.token_created', { name: created.name }) }}</p>
       <CopyField :label="t('servers.install_command')" :value="created.installCommand" multiline />
       <ol class="how">
-        <li><Terminal :size="16" aria-hidden="true" /> {{ t('servers.how_1') }}</li>
+        <li>{{ t('servers.how_1') }}</li>
         <li>{{ t('servers.how_2') }}</li>
         <li>{{ t('servers.how_3') }}</li>
       </ol>
       <p class="small muted"><Clock :size="14" aria-hidden="true" /> {{ t('servers.token_expires', { date: formatDate(created.expiresAt) }) }}</p>
       <p class="small muted">{{ t('servers.token_once') }}</p>
+    </div>
     </div>
 
     <template #footer>

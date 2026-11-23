@@ -1,18 +1,22 @@
 <script setup lang="ts">
 import { useId } from 'vue'
+import { useI18n } from 'vue-i18n'
+import HelpDisclosure from './HelpDisclosure.vue'
 
-defineProps<{ modelValue: boolean; label: string; hint?: string; disabled?: boolean }>()
+defineProps<{ modelValue: boolean; label: string; hint?: string; help?: string; example?: string; disabled?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: boolean] }>()
+const { t } = useI18n()
 const id = useId()
 </script>
 
 <template>
   <div class="sw">
-    <button :id="id" type="button" role="switch" class="track" :aria-checked="modelValue" :aria-describedby="hint ? `${id}-h` : undefined" :disabled="disabled" @click="emit('update:modelValue', !modelValue)">
+    <button :id="id" type="button" role="switch" class="track" :aria-checked="modelValue" :aria-describedby="hint || example ? `${id}-h` : undefined" :disabled="disabled" @click="emit('update:modelValue', !modelValue)">
       <span class="thumb" />
     </button>
     <label :for="id" class="lbl">{{ label }}</label>
-    <p v-if="hint" :id="`${id}-h`" class="hint">{{ hint }}</p>
+    <p v-if="hint || example" :id="`${id}-h`" class="hint">{{ hint }} <span v-if="example">{{ t('field.example') }} <code>{{ example }}</code></span></p>
+    <div v-if="help" class="help"><HelpDisclosure :text="help" /></div>
   </div>
 </template>
 
@@ -24,5 +28,6 @@ const id = useId()
 .track[aria-checked="true"] .thumb { transform: translateX(1rem); }
 .track:disabled { opacity: 0.5; cursor: not-allowed; }
 .lbl { font-weight: 600; cursor: pointer; }
+.help { grid-column: 2; }
 .hint { grid-column: 2; margin: 0; color: var(--text-2); font-size: var(--fs-s); }
 </style>

@@ -93,9 +93,9 @@ function restart() {
   </div>
 
   <FormDialog v-if="editing" :title="editing === 'new' ? t('env.add') : t('env.edit')" :busy="busy" :error="error" @close="editing = null" @submit="save">
-    <TextField v-model="form.key" :label="t('env.key')" mono required :disabled="editing !== 'new'" />
-    <TextField v-model="form.value" :label="t('env.value')" :type="form.secret ? 'password' : 'text'" mono :autocomplete="'off'" :hint="editing !== 'new' && form.secret ? t('env.replace_hint') : undefined" />
-    <Switch v-model="form.secret" :label="t('env.is_secret')" :hint="t('env.is_secret_hint')" />
+    <TextField v-model="form.key" :label="t('env.key')" :hint="t('env.key_hint')" :example="t('env.key_example')" mono required :disabled="editing !== 'new'" />
+    <TextField v-model="form.value" :label="t('env.value')" :type="form.secret ? 'password' : 'text'" mono :autocomplete="'off'" :hint="editing !== 'new' && form.secret ? t('env.replace_hint') : t('env.value_hint')" />
+    <Switch v-model="form.secret" :label="t('env.is_secret')" :hint="t('env.is_secret_hint')" :help="t('env.is_secret_help')" />
   </FormDialog>
   <ConfirmDialog v-if="removing" :title="t('env.remove_title')" :text="t('env.remove_text', { key: removing.key })" :confirm-label="t('common.remove')" danger :action="remove(removing)" @close="removing = null" />
 </template>

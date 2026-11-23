@@ -102,13 +102,13 @@ const remove = (p: Plan) => async () => {
   </ListView>
 
   <FormDialog v-if="editing" :title="editing === 'new' ? t('plans.new') : t('plans.edit')" size="l" :busy="busy" :error="error" @close="editing = null" @submit="save">
-    <TextField v-model="form.name" :label="t('common.name')" required />
-    <TextField v-model="form.description" :label="t('plans.description')" />
+    <TextField v-model="form.name" :label="t('common.name')" :hint="t('plans.name_hint')" :example="t('plans.name_example')" required />
+    <TextField v-model="form.description" :label="t('plans.description')" :hint="t('plans.description_hint')" />
     <div class="form-row">
-      <TextField v-for="k in limitKeys" :key="k" v-model="form.limits[k]" type="number" :min="0" :label="t(`limits.${k}`)" required />
+      <TextField v-for="k in limitKeys" :key="k" v-model="form.limits[k]" type="number" :min="0" :label="t(`limits.${k}`)" :hint="t('plans.limit_hint')" :help="k === 'cpu' ? t('limits.cpu_help') : undefined" required />
     </div>
     <div class="form-row">
-      <SelectField v-model="form.isolation" :label="t('subscriptions.isolation')" :options="['standard', 'hardened', 'dedicated'].map((i) => ({ value: i, label: t(`isolation.${i}`) }))" />
+      <SelectField v-model="form.isolation" :label="t('subscriptions.isolation')" :options="['standard', 'hardened', 'dedicated'].map((i) => ({ value: i, label: t(`isolation.${i}`) }))" :hint="t('plans.isolation_hint')" :help="t('plans.isolation_help')" />
     </div>
     <Switch v-model="form.selfService" :label="t('plans.self_service')" :hint="t('plans.self_service_hint')" />
     <fieldset v-if="models.length" class="fs">

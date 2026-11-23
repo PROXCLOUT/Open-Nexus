@@ -77,11 +77,12 @@ async function saveMaint() {
     <Button :icon="RefreshCw" :busy="busy" @click="check">{{ t('updates.check') }}</Button>
   </PageHeader>
   <LoadState :loading="loading" :error="error" :ready="!!status" :lines="5" @retry="reload">
-    <div v-if="status" class="stack up">
+    <div v-if="status" class="stack">
+      <div class="cols-2">
       <Card :title="t('updates.current')">
         <p class="version">{{ status.current }}</p>
         <div class="form-row">
-          <SelectField :model-value="status.channel" :label="t('updates.channel')" :options="channels.map((c) => ({ value: c, label: t(`channel.${c}`) }))" :hint="t('updates.channel_hint')" @update:model-value="setChannel" />
+          <SelectField :model-value="status.channel" :label="t('updates.channel')" :options="channels.map((c) => ({ value: c, label: t(`channel.${c}`) }))" :hint="t('updates.channel_hint')" :help="t('updates.channel_help')" @update:model-value="setChannel" />
         </div>
         <p class="small muted">{{ status.lastCheckedAt ? t('updates.last_checked', { date: formatDate(status.lastCheckedAt) }) : t('updates.never_checked') }}</p>
         <p v-if="status.feedValid === false" class="err" role="alert">{{ t('update.feed_invalid', { channel: status.channel }) }}</p>
@@ -99,17 +100,18 @@ async function saveMaint() {
         </template>
         <p v-else class="ok"><CheckCircle2 :size="18" aria-hidden="true" /> {{ t('update.none_available') }}</p>
       </Card>
+      </div>
 
-      <Card :title="t('updates.maintenance.title')">
+      <Card :title="t('updates.maintenance.title')" class="maint">
         <LoadState :loading="maint.loading.value" :error="maint.error.value" :ready="!!maint.data.value">
           <form class="form" @submit.prevent="saveMaint">
             <p class="muted small">{{ t('updates.maintenance.intro') }}</p>
-            <Switch v-model="auto" :label="t('updates.maintenance.auto')" />
+            <Switch v-model="auto" :label="t('updates.maintenance.auto')" :hint="t('updates.maintenance.auto_hint')" :help="t('updates.maintenance.auto_help')" />
             <div class="form-row">
-              <SelectField v-model="weekday" :label="t('updates.maintenance.weekday')" :options="[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: t(`updates.maintenance.days.${n}`) }))" :empty="t('updates.maintenance.daily')" />
-              <TextField v-model="start" type="time" :label="t('updates.maintenance.start')" required />
-              <TextField v-model="duration" type="number" :min="15" :max="1440" :label="t('updates.maintenance.duration')" required />
-              <TextField v-model="timezone" :label="t('updates.maintenance.timezone')" required />
+              <SelectField v-model="weekday" :label="t('updates.maintenance.weekday')" :hint="t('updates.maintenance.weekday_hint')" :options="[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: String(n), label: t(`updates.maintenance.days.${n}`) }))" :empty="t('updates.maintenance.daily')" />
+              <TextField v-model="start" type="time" :label="t('updates.maintenance.start')" :hint="t('updates.maintenance.start_hint')" required />
+              <TextField v-model="duration" type="number" :min="15" :max="1440" :label="t('updates.maintenance.duration')" :hint="t('updates.maintenance.duration_hint')" required />
+              <TextField v-model="timezone" :label="t('updates.maintenance.timezone')" :hint="t('updates.maintenance.timezone_hint')" :example="t('updates.maintenance.timezone_example')" required />
             </div>
             <p v-if="maintError" class="err" role="alert">{{ maintError }}</p>
             <div><Button type="submit" variant="primary" :busy="savingMaint">{{ t('common.save') }}</Button></div>
@@ -121,7 +123,7 @@ async function saveMaint() {
 </template>
 
 <style scoped>
-.up { max-width: 52rem; }
+.maint { max-width: 52rem; }
 .version { font-size: 1.5rem; font-weight: 650; margin: 0 0 var(--sp-3); font-variant-numeric: tabular-nums; }
 .notes { white-space: pre-wrap; background: var(--surface-2); padding: var(--sp-3); border-radius: var(--radius); }
 .ok { display: flex; gap: var(--sp-2); align-items: center; color: var(--ok); margin: 0; font-weight: 600; }

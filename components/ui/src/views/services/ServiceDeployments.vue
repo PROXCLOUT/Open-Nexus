@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Rocket, Undo2 } from 'lucide-vue-next'
+import { Rocket, Undo2, GitBranch, Hammer, HeartPulse, ArrowRightLeft, Radio } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
@@ -13,6 +13,8 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
 import JobProgress from '@/components/ui/JobProgress.vue'
+import HowItWorks, { type HowStep } from '@/components/ui/HowItWorks.vue'
+import StepIntro from '@/components/ui/StepIntro.vue'
 import type { Job, Service } from '@/api/types'
 
 const props = defineProps<{ service: Service }>()
@@ -30,6 +32,17 @@ const columns = computed(() => [
   { key: 'finishedAt', label: t('deployments.finished'), hideSmall: true },
   ...(can('service.deploy') ? [{ key: 'actions', label: t('common.actions'), align: 'end' as const }] : []),
 ])
+
+// Pipeline of the latest deployment. The API reports queued/running/succeeded/failed, so the build stage carries "running" and "failed".
+const STAGES = [['source', GitBranch], ['build', Hammer], ['check', HeartPulse], ['switch', ArrowRightLeft], ['live', Radio]] as const
+const latest = computed(() => table.items.value[0])
+const pipeline = computed<HowStep[]>(() => {
+  const st = latest.value?.status
+  return STAGES.map(([id, icon], i) => ({
+    id, icon, label: t(`deployments.stage.${id}`), hint: t(`deployments.stage.${id}_hint`),
+    state: !st || st === 'rolled_back' ? 'todo' : st === 'succeeded' ? 'done' : st === 'queued' ? (i === 0 ? 'current' : 'todo') : i === 0 ? 'done' : i === 1 ? (st === 'failed' ? 'failed' : 'current') : 'todo',
+  }))
+})
 
 const jobId = ref('')
 const busy = ref(false)
@@ -58,6 +71,9 @@ function rollback(id: string) {
 
 <template>
   <div class="stack">
+    <StepIntro :what="t('deployments.intro_what')" :next="t('deployments.intro_next')" />
+    <HowItWorks v-if="latest" :steps="pipeline" :label="t('deployments.pipeline')" />
+    <p v-if="latest?.status === 'failed'" class="err" role="alert">{{ t('deployments.failed_next') }}</p>
     <JobProgress v-if="jobId" :job-id="jobId" @done="deployed" />
     <ListView :table="table" :columns="columns" :row-key="(d) => d.id" :caption="t('deployments.title')" :empty-title="t('deployments.empty')" :empty-text="t('deployments.empty_hint')" :empty-icon="Rocket" :searchable="false">
       <template v-if="can('service.deploy')" #actions><Button variant="primary" :icon="Rocket" :busy="busy" :disabled="!!jobId" @click="deploy">{{ t('deployments.deploy') }}</Button></template>

@@ -27,15 +27,16 @@ withDefaults(defineProps<{
 <style scoped>
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); min-height: var(--control-h); padding: 0 var(--sp-4);
   border-radius: var(--radius); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-weight: 600; font-size: var(--fs);
-  cursor: pointer; text-decoration: none; white-space: nowrap; transition: background 0.12s, border-color 0.12s; }
+  cursor: pointer; text-decoration: none; white-space: nowrap; transition: background var(--ease), border-color var(--ease), filter var(--ease), box-shadow var(--ease); box-shadow: var(--shadow-1); }
 .btn:hover:not(:disabled) { background: var(--surface-2); }
 .s-s { min-height: 2rem; padding: 0 var(--sp-3); font-size: var(--fs-s); }
 @media (pointer: coarse) { .btn { min-height: var(--touch); } }
 .v-primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .v-primary:hover:not(:disabled) { background: var(--accent-fill); filter: brightness(1.1); }
-.v-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+.v-danger { background: var(--surface); border-color: var(--danger); color: var(--danger); }
 .v-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); }
-.v-ghost { border-color: transparent; background: transparent; }
+.btn:active:not(:disabled) { transform: translateY(0.5px); }
+.v-ghost { border-color: transparent; background: transparent; box-shadow: none; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }

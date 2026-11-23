@@ -1,8 +1,8 @@
 /* Base elements and small layout utilities. Component styles live in the components. */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--text); font: var(--fs)/1.5 var(--font); }
-h1 { font-size: var(--fs-xl); line-height: 1.2; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+body { margin: 0; background: var(--bg); color: var(--text); font: var(--fs)/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+h1 { font-size: var(--fs-xl); line-height: 1.25; margin: 0; font-weight: 650; letter-spacing: -0.015em; }
 h2 { font-size: var(--fs-l); line-height: 1.3; margin: 0; font-weight: 650; }
 h3 { font-size: var(--fs); margin: 0; font-weight: 650; }
 p { margin: 0 0 var(--sp-3); }
@@ -10,6 +10,7 @@ a { color: var(--accent); text-underline-offset: 2px; }
 code, pre, kbd, .mono { font-family: var(--mono); font-size: 0.875em; }
 kbd { background: var(--surface-2); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: var(--radius-s); padding: 0 0.35em; font-size: 0.8em; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+::selection { background: var(--accent-soft); }
 [hidden] { display: none !important; }
 button { font: inherit; color: inherit; }
 ul.plain { list-style: none; margin: 0; padding: 0; }
@@ -33,11 +34,32 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .nowrap { white-space: nowrap; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .err { color: var(--danger); }
-.tabular { font-variant-numeric: tabular-nums; }
-.page-title { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; justify-content: space-between; margin-bottom: var(--sp-4); }
-.page-title .lead { display: grid; gap: var(--sp-1); min-width: 0; }
-.page-title .sub { color: var(--text-2); }
-.page-title .actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.tabular, table, .value { font-variant-numeric: tabular-nums; }
+.page-title { display: flex; align-items: flex-start; gap: var(--sp-3) var(--sp-5); flex-wrap: wrap; justify-content: space-between; margin-bottom: var(--sp-5); }
+.page-title .lead { display: grid; gap: var(--sp-1); min-width: 0; flex: 1 1 20rem; }
+.page-title .sub { color: var(--text-2); margin: 0; }
+.page-title .actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; align-items: center; }
+.page-title .actions:empty { display: none; }
+
+/* Facts row: key facts of an entity under the page title. <dl class="facts"><div><dt>…</dt><dd>…</dd></div></dl> */
+.facts { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-6); margin: var(--sp-2) 0 0; }
+.facts > div { display: grid; gap: 1px; min-width: 0; }
+.facts dt { font-size: var(--fs-xs); color: var(--text-3); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+.facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Main column + side facts on wide screens. */
+.layout-side { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr) 20rem; align-items: start; }
+/* Side column is narrow: key/value pairs stack. */
+.layout-side dl.kv { grid-template-columns: 1fr; gap: 0; }
+.layout-side dl.kv dt { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3); font-weight: 600; }
+.layout-side dl.kv dd { margin-bottom: var(--sp-3); font-weight: 500; }
+@media (max-width: 1099px) { .layout-side { grid-template-columns: minmax(0, 1fr); } }
+
+/* Row quick actions: visible on row hover or keyboard focus, always visible without hover (touch). */
+@media (hover: hover) {
+  .hover-actions { opacity: 0; transition: opacity var(--ease); }
+  tr:hover .hover-actions, .hover-actions:focus-within { opacity: 1; }
+}
 
 .link-row { color: inherit; text-decoration: none; }
 .link-row:hover { text-decoration: underline; }
@@ -52,7 +74,9 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .control { font: inherit; color: var(--text); width: 100%; min-height: var(--control-h); padding: 0.4rem 0.7rem; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); }
 textarea.control { resize: vertical; min-height: 5rem; }
 .control.mono { font-family: var(--mono); font-size: 0.875rem; }
+.control { transition: border-color var(--ease), box-shadow var(--ease); }
 .control:hover:not(:disabled) { border-color: var(--text-3); }
+.control:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent); }
 .control[aria-invalid="true"] { border-color: var(--danger); }
 .control:disabled { opacity: 0.6; }
 @media (pointer: coarse) { .control { min-height: var(--touch); } }

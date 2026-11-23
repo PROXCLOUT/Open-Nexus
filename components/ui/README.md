@@ -79,11 +79,11 @@ Die Tabelle wird per Unit-Test (`src/tests/nav.test.ts`) gegen die Fähigkeiten-
 | Akzent (einer) | `--accent` (Text/Links), `--accent-fill` (Flächen), `--on-accent`, `--accent-soft` |
 | Status | `--ok`, `--warn`, `--danger`, `--info` (immer mit Icon und Text, nie Farbe allein) |
 | Datenvisualisierung | `--series-1…3`, `--viz-track`, `--viz-ok/-warn/-danger`, `--viz-grid` (validierte Palette, siehe Skill „dataviz“) |
-| Abstände/Form | `--sp-1…7`, `--radius-s/-radius/-radius-l`, `--touch` (44 px), `--control-h` |
-| Schrift | `--font` (Systemschrift), `--mono`, `--fs-s/-fs/-fs-l/-fs-xl` |
-| Tiefe | `--shadow-1`, `--shadow-2`, `--scrim` |
+| Abstände/Form | `--sp-1…7` (4-px-Raster), `--radius-s/-radius/-radius-l`, `--touch` (44 px), `--control-h`, `--row-h` (Tabellenzeile; `data-density="compact"` am `<html>` setzt 2,5 rem), `--page-w` |
+| Schrift | `--font` (Systemschrift), `--mono`, `--fs-xs/-fs-s/-fs/-fs-l/-fs-xl`; Kennzahlen und Tabellen mit tabellarischen Ziffern |
+| Tiefe/Bewegung | `--shadow-1`, `--shadow-2`, `--scrim`, `--ease` (kurze Übergänge; `prefers-reduced-motion` schaltet sie ab) |
 
-Hell ist die Basis; Dunkel ist **gewählt** (eigene Stufen, nicht invertiert) und folgt `prefers-color-scheme`. `data-theme="light|dark"` am `<html>` (Benutzermenü → Darstellung) überschreibt das System in beide Richtungen. Kontraste: AA für Text; Diagrammfarben sind nie die einzige Information (Legende, Beschriftung, Tabellenansicht).
+Die Neutralen sind bewusst **kühl** (Schiefer mit leichtem Blaustich), der eine Akzent ist ein ruhiges Blau aus derselben Familie. Alle Text- und Statusfarben erreichen in Hell und Dunkel mindestens AA (Text ≥ 4,5:1, Steuerrahmen `--border-strong` ≥ 3:1). Hell ist die Basis; Dunkel ist **gewählt** (eigene Stufen, nicht invertiert) und folgt `prefers-color-scheme`. `data-theme="light|dark"` am `<html>` (Benutzermenü → Darstellung) überschreibt das System in beide Richtungen. Kontraste: AA für Text; Diagrammfarben sind nie die einzige Information (Legende, Beschriftung, Tabellenansicht).
 
 ## Komponenten
 
@@ -93,15 +93,26 @@ Hell ist die Basis; Dunkel ist **gewählt** (eigene Stufen, nicht invertiert) un
 | `Badge`, `StatusBadge` | Status mit Icon + Text; ein Vokabular (`status.<art>.<wert>`, Rückfall `status.common.<wert>`) |
 | `Card`, `PageHeader`, `EmptyState`, `Skeleton`, `LoadState` | Gerüst, leere Zustände (eine Hauptaktion), Laden/Fehler mit Wiederholen, ohne Layoutsprung |
 | `DataTable`, `Pagination`, `ListView` | Tabelle (sortierbare Köpfe, `aria-sort`, haftender Kopf), Seitenwahl, komplette Liste mit Suche/Filter/Leerzustand (`useTable`) |
-| `Tabs` (+ `useTabQuery`) | Reiter per Pfeiltasten, verlinkbar über `?tab=` |
+| `Tabs` (+ `useTabQuery`) | Reiter per Pfeiltasten, verlinkbar über `?tab=`, optionale Zähler (`badge`) |
 | `Dialog`, `Drawer`, `FormDialog`, `ConfirmDialog`, `SecretDialog` | Native `<dialog>` (Fokusfalle, Esc), Formulare, einfache Bestätigung, Einmal-Geheimnis |
-| `TextField`, `SelectField`, `Switch`, `Field`, `JsonField` | Formularfelder mit Label, Hinweis, Fehler (`aria-describedby`) |
+| `TextField`, `SelectField`, `Switch`, `Field`, `JsonField` | Formularfelder mit Label, Fehler und Erklärungen (`aria-describedby`): `hint` (kurz, immer sichtbar), `help` (längere Erklärung hinter dem Knopf „Was ist das?“, echter Button mit `aria-expanded`, kein Hover-Tooltip), `example` („Beispiel: …“) |
+| `StepIntro`, `HowItWorks`, `HelpDisclosure` | „Was passiert hier / danach?“ am Anfang von Assistenten und Formularen; Schrittdiagramm (Symbole, Verbindungen, Zustand `done/current/todo/failed`, waagerecht, auf schmalen Bildschirmen senkrecht, mit Textalternative) – dasselbe Muster für Server verbinden, Deployment-Pipeline und Planschritte |
 | `ToastHost` (+ `useToasts`) | Meldungen (`role=status/alert`) |
 | `Meter`, `StatTile`, `Sparkline`, `UsageBars` | Auslastung (ab 75 % Warnung, ab 90 % Gefahr), Kennzahl, Verlauf, gestapelte Balken mit Legende, Tooltip und Tabellenansicht |
 | `CopyField`, `CodeBlock` | Kopierbare Werte, reiner Text in Monospace |
-| `PlanConfirm`, `JobProgress` | Plan zeigen → bestätigen → Auftrag mit `aria-live`-Fortschritt; Logik in `usePlanConfirm` |
+| `PlanConfirm` (+ `PlanSteps`), `JobProgress` | Plan als Zeitleiste mit Symbolen (Sicherung zuerst → Aktion → Ergebnis, zerstörende Schritte rot abgesetzt) → bestätigen → Auftrag mit `aria-live`-Fortschritt; Logik in `usePlanConfirm` |
 | `CommandPalette`, `Breadcrumbs`, `AssistantPanel`, `NotificationBell`, `UserMenu`, `SidebarNav`, `AppShell` | Rahmen: einklappbare Seitenleiste (Drawer < 900 px), Palette, Benachrichtigungen, Assistent (rechts, Drawer < 1180 px) |
 | `LocationBadge`, `EvidenceList`, `MembersPanel`, `WebhookManager`, `PlanSteps` | Fachbausteine (KI „lokal/extern“, Belege, Team, Webhooks, Planschritte) |
+
+## Layout-Muster (Betreiber/Entwickler)
+
+- **Rahmen:** Seitenleiste mit Gruppen, aktivem Zustand und Zählern (offene Hilfeanfragen, wartende Freigaben; `useNavCounts`, 60 s Polling von `GET /overview`), einklappbar auf Symbole mit Tooltip; Topbar mit auffälliger Suche (`Strg/Cmd+K`); Seitenbreite `--page-w`.
+- **Seitenkopf:** `PageHeader` mit Titel, Status (`#status`), Hauptaktion und Nebenaktionen; darunter optional eine **Faktenzeile** (`<dl class="facts">` im Slot `#meta`). Auf breiten Bildschirmen zweispaltig mit `.layout-side` (Hauptspalte + 20 rem Seitenfakten).
+- **Tabellen:** haftender Kopf, Zeilen-Hover, Dichte **bequem/kompakt** (Umschalter in jeder `ListView`, pro Benutzer im Browser gespeichert: `usePrefs().density`), Schnellaktionen mit `.hover-actions` (bei Hover/Fokus sichtbar, auf Touch immer).
+- **Übersicht (Betreiber):** zuerst „Handlungsbedarf“ (Hinweise, wartende Freigaben, offene Hilfeanfragen, verfügbares Update – nach Schwere sortiert), dann Bestand, Server-Kapazität (Meter) und Zeitleiste der letzten Aufträge.
+- **Automatisierungen:** Editor als **Knoten-Diagramm** (`AutomationCanvas.vue`, `graph.ts` mit Auto-Layout von oben nach unten; Bedingungen verzweigen in „ja“/„nein“; Verschieben per Ziehen, Zoomen mit Strg+Mausrad/Pinch/Tasten, „Alles anzeigen“; „+“ auf Verbindungen fügt Schritte ein; Klick öffnet das Seitenpanel mit dem Schrittformular). Tastatur: Tab durch die Knoten, Pfeile folgen den Verbindungen, Enter öffnet, Entf entfernt (mit Bestätigung). Die **Listenansicht** ist die Textalternative. Läufe werden im selben Diagramm abgespielt (Knoten nach Ergebnis eingefärbt, Dauer, Klick springt zu Ein-/Ausgabe). Die Knotenpositionen sind Auto-Layout und werden nicht gespeichert (das Schema kennt kein `layout`-Feld). Pan/Zoom steckt wiederverwendbar in `composables/usePanZoom.ts`.
+- **Abonnement und Limits:** Abonnement-Detail mit Einordnung (Kunde → Abonnement → Services/Domains, jeder Knoten navigiert) und Limit-Obergrenzen (Verbrauch als Balken, Plan-Obergrenze als Strich, eigenes Limit als Raute, mit Legende und Zahlen).
+- **Bildschirmfotos:** `node scripts/screens.mjs <Ordner> [Präfix]` (Dev-Server auf :5181, API :8080) erzeugt Ansichten hell/dunkel, 1440×900 und 390×844 (`ONLY=overview,servers` schränkt ein).
 
 ## Seiten und Muster
 

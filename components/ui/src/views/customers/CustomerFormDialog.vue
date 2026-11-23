@@ -45,12 +45,12 @@ async function submit() {
 
 <template>
   <FormDialog :title="customer ? t('customers.edit') : t('customers.new')" :busy="busy" :error="error" :submit-label="customer ? t('common.save') : t('customers.create')" @close="emit('close')" @submit="submit">
-    <TextField v-model="form.name" :label="t('customers.name')" required />
+    <TextField v-model="form.name" :label="t('customers.name')" :hint="t('customers.name_hint')" :example="t('customers.name_example')" required />
     <div class="form-row">
-      <SelectField v-model="form.kind" :label="t('customers.kind')" :options="[{ value: 'company', label: t('customers.kind_company') }, { value: 'person', label: t('customers.kind_person') }]" />
-      <SelectField v-model="form.locale" :label="t('customers.locale')" :options="LOCALES.map((l) => ({ value: l, label: t(`lang.${l}`) }))" />
+      <SelectField v-model="form.kind" :label="t('customers.kind')" :hint="t('customers.kind_hint')" :options="[{ value: 'company', label: t('customers.kind_company') }, { value: 'person', label: t('customers.kind_person') }]" />
+      <SelectField v-model="form.locale" :label="t('customers.locale')" :hint="t('customers.locale_hint')" :options="LOCALES.map((l) => ({ value: l, label: t(`lang.${l}`) }))" />
     </div>
-    <TextField v-model="form.contactEmail" type="email" :label="t('customers.contact_email')" required />
+    <TextField v-model="form.contactEmail" type="email" :label="t('customers.contact_email')" :hint="t('customers.contact_hint')" required />
     <template v-if="!customer">
       <TextField v-model="form.ownerEmail" type="email" :label="t('customers.owner_email')" :hint="t('customers.owner_hint')" />
       <TextField v-if="form.ownerEmail" v-model="form.ownerName" :label="t('customers.owner_name')" />

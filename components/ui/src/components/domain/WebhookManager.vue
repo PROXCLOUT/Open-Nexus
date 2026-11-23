@@ -74,8 +74,8 @@ const remove = (w: S['Webhook']) => async () => {
     </LoadState>
   </Card>
   <FormDialog v-if="adding" :title="t('webhook.add')" :busy="busy" :error="error" @close="adding = false" @submit="create">
-    <TextField v-model="form.url" :label="t('webhook.url')" type="url" mono required :placeholder="'https://'" />
-    <TextField v-model="form.events" :label="t('webhook.events')" :hint="t('webhook.events_hint')" mono required />
+    <TextField v-model="form.url" :label="t('webhook.url')" :hint="t('webhook.url_hint')" :example="t('webhook.url_example')" :help="t('webhook.url_help')" type="url" mono required :placeholder="'https://'" />
+    <TextField v-model="form.events" :label="t('webhook.events')" :hint="t('webhook.events_hint')" :example="t('webhook.events_example')" mono required />
   </FormDialog>
   <ConfirmDialog v-if="removing" :title="t('webhook.delete')" :text="removing.url" :confirm-label="t('webhook.delete')" danger :action="remove(removing)" @close="removing = null" />
 </template>

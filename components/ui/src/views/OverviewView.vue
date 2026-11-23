@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Users, Package, Boxes, Globe, Server, LifeBuoy, Workflow, CheckCircle2, AlertTriangle, XCircle, Info, ShieldCheck, RefreshCw, Sparkles } from 'lucide-vue-next'
+import { Users, Package, Boxes, Globe, Server, LifeBuoy, Workflow, CheckCircle2, AlertTriangle, XCircle, Info, ShieldCheck, RefreshCw, Sparkles, ChevronRight } from 'lucide-vue-next'
 import { api, unwrap, useLoad, query } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { usePolling } from '@/composables/usePolling'
@@ -41,14 +41,42 @@ const healthIcon = (h: string) => (h === 'healthy' ? CheckCircle2 : h === 'unkno
 
 const aiUsed = computed(() => (data.value?.ai?.tokensIn ?? 0) + (data.value?.ai?.tokensOut ?? 0))
 const allGood = computed(() => !data.value?.alerts.length)
+
+type Tone = 'danger' | 'warn' | 'info'
+interface Todo { icon: Component; tone: Tone; text: string; count?: number; to?: string }
+const SEVERITY: Record<string, Tone> = { info: 'info', warning: 'warn', critical: 'danger' }
+/** Operator to-do list, most severe first: alerts, pending approvals, open help requests, available update. */
+const attention = computed<Todo[]>(() => {
+  const d = data.value
+  if (!d) return []
+  const list: Todo[] = d.alerts.map((a) => ({ icon: alertIcon[a.severity], tone: SEVERITY[a.severity] ?? 'info', text: eventText(a.key, a.params), to: safeLink(a.link) }))
+  if (counts.value.pendingApprovals) list.push({ icon: Workflow, tone: 'warn', text: t('overview.approvals'), count: counts.value.pendingApprovals, to: '/automations?tab=approvals' })
+  if (counts.value.openHelpRequests) list.push({ icon: LifeBuoy, tone: 'warn', text: t('overview.help_open'), count: counts.value.openHelpRequests, to: '/help' })
+  if (d.updates?.available) list.push({ icon: RefreshCw, tone: d.updates.available.security ? 'danger' : 'info', text: t('update.available', { version: d.updates.available.version, channel: d.updates.channel }), to: '/system/updates' })
+  const rank = { danger: 0, warn: 1, info: 2 }
+  return list.sort((x, y) => rank[x.tone] - rank[y.tone])
+})
 </script>
 
 <template>
   <PageHeader :title="t('overview.title', { name: me?.name ?? '' })" :subtitle="simple ? t('overview.subtitle.simple') : t('overview.subtitle')" />
   <LoadState :loading="loading" :error="error" :ready="!!data" :lines="8" @retry="reload">
     <div v-if="data" class="stack">
-      <!-- Operator -->
+      <!-- Operator: what needs action first, then inventory, capacity and the job timeline -->
       <template v-if="operator">
+        <Card :title="t('overview.attention')" :tone="attention.some((a) => a.tone === 'danger') ? 'danger' : undefined">
+          <template #actions><Badge v-if="attention.length" :tone="attention.some((a) => a.tone === 'danger') ? 'danger' : 'warn'">{{ attention.length }}</Badge></template>
+          <p v-if="!attention.length" class="ok"><ShieldCheck :size="18" aria-hidden="true" /> {{ t('overview.all_good') }}</p>
+          <ul v-else class="plain todo">
+            <li v-for="(a, i) in attention" :key="i">
+              <component :is="a.icon" :size="18" aria-hidden="true" :class="`c-${a.tone}`" />
+              <span class="grow">{{ a.text }}</span>
+              <Badge v-if="a.count" :tone="a.tone">{{ a.count }}</Badge>
+              <Button v-if="a.to" :to="a.to" size="s" variant="ghost" :icon="ChevronRight" :aria-label="a.text" />
+            </li>
+          </ul>
+        </Card>
+
         <div class="grid tiles">
           <StatTile :label="t('nav.customers')" :value="counts.customers ?? 0" :icon="Users" to="/customers" />
           <StatTile :label="t('nav.subscriptions')" :value="counts.subscriptions ?? 0" :icon="Package" to="/subscriptions" />
@@ -58,45 +86,36 @@ const allGood = computed(() => !data.value?.alerts.length)
             :label="t('overview.servers_online')" :value="`${(counts.nodes ?? 0) - (counts.nodesOffline ?? 0)} / ${counts.nodes ?? 0}`" :icon="Server" to="/system/nodes"
             :tone="counts.nodesOffline ? 'danger' : undefined" :note="counts.nodesOffline ? t('overview.servers_offline', { count: counts.nodesOffline }) : t('overview.servers_all_online')"
           />
-          <StatTile :label="t('overview.help_open')" :value="counts.openHelpRequests ?? 0" :icon="LifeBuoy" to="/help" :tone="counts.openHelpRequests ? 'warn' : undefined" />
-          <StatTile :label="t('overview.approvals')" :value="counts.pendingApprovals ?? 0" :icon="Workflow" to="/automations?tab=approvals" :tone="counts.pendingApprovals ? 'warn' : undefined" />
         </div>
 
-        <div class="cols-2">
-          <Card :title="t('overview.alerts')">
-            <p v-if="allGood" class="ok"><ShieldCheck :size="18" aria-hidden="true" /> {{ t('overview.all_good') }}</p>
-            <ul v-else class="plain stack-s">
-              <li v-for="(a, i) in data.alerts" :key="i" class="alert">
-                <component :is="alertIcon[a.severity]" :size="18" aria-hidden="true" :class="`c-${alertTone[a.severity]}`" />
-                <RouterLink v-if="safeLink(a.link)" :to="safeLink(a.link) as string">{{ eventText(a.key, a.params) }}</RouterLink>
-                <span v-else>{{ eventText(a.key, a.params) }}</span>
-              </li>
-            </ul>
+        <div class="layout-side">
+          <Card :title="t('overview.capacity')" flush>
+            <template #actions><Button to="/system/nodes" size="s" variant="ghost">{{ t('common.show_all') }}</Button></template>
+            <LoadState :loading="nodes.loading.value" :error="nodes.error.value" :ready="!!nodes.data.value">
+              <ul v-if="nodes.data.value?.length" class="plain nodes">
+                <li v-for="n in nodes.data.value" :key="n.id">
+                  <div class="n-head">
+                    <RouterLink to="/system/nodes" class="entity-link">{{ n.name }}</RouterLink>
+                    <span class="small muted">{{ t('servers.cells_count', { count: n.cells ?? 0 }) }}</span>
+                    <StatusBadge kind="node" :value="n.status" />
+                  </div>
+                  <Meter v-if="n.memoryTotalMB" :label="t('servers.memory')" :value="n.memoryUsedMB ?? 0" :max="n.memoryTotalMB" :text="`${Math.round(((n.memoryUsedMB ?? 0) / n.memoryTotalMB) * 100)} %`" />
+                </li>
+              </ul>
+              <EmptyState v-else :icon="Server" :title="t('servers.empty')" />
+            </LoadState>
           </Card>
 
-          <Card :title="t('overview.updates')">
-            <p v-if="data.updates?.available" class="stack-s">
-              <span class="row"><RefreshCw :size="18" aria-hidden="true" /> {{ t('update.available', { version: data.updates.available.version, channel: data.updates.channel }) }}
-                <Badge v-if="data.updates.available.security" tone="danger">{{ t('updates.security') }}</Badge></span>
-              <Button to="/system/updates" size="s">{{ t('overview.open_updates') }}</Button>
-            </p>
-            <p v-else class="ok"><CheckCircle2 :size="18" aria-hidden="true" /> {{ t('overview.up_to_date', { version: data.updates?.current ?? '' }) }}</p>
+          <Card :title="t('overview.recent_jobs')">
+            <p v-if="!data.recentJobs.length" class="muted">{{ t('overview.no_jobs') }}</p>
+            <ol v-else class="plain timeline">
+              <li v-for="j in data.recentJobs" :key="j.id">
+                <span class="truncate">{{ jobTypeLabel(j.type) }}</span>
+                <div class="tl-meta"><StatusBadge kind="job" :value="j.status" /><time class="small muted nowrap" :datetime="j.createdAt">{{ formatDate(j.createdAt) }}</time></div>
+              </li>
+            </ol>
           </Card>
         </div>
-
-        <Card :title="t('overview.servers')" flush>
-          <template #actions><Button to="/system/nodes" size="s" variant="ghost">{{ t('common.show_all') }}</Button></template>
-          <LoadState :loading="nodes.loading.value" :error="nodes.error.value" :ready="!!nodes.data.value">
-            <ul v-if="nodes.data.value?.length" class="plain nodes">
-              <li v-for="n in nodes.data.value" :key="n.id">
-                <div class="n-head"><RouterLink :to="'/system/nodes'" class="entity-link">{{ n.name }}</RouterLink><StatusBadge kind="node" :value="n.status" /></div>
-                <Meter v-if="n.memoryTotalMB" :label="t('servers.memory')" :value="n.memoryUsedMB ?? 0" :max="n.memoryTotalMB" :text="`${Math.round(((n.memoryUsedMB ?? 0) / n.memoryTotalMB) * 100)} %`" />
-                <span class="small muted">{{ t('servers.cells_count', { count: n.cells ?? 0 }) }}</span>
-              </li>
-            </ul>
-            <EmptyState v-else :icon="Server" :title="t('servers.empty')" />
-          </LoadState>
-        </Card>
       </template>
 
       <!-- Customer / developer -->
@@ -137,7 +156,7 @@ const allGood = computed(() => !data.value?.alerts.length)
         </div>
       </template>
 
-      <Card :title="t('overview.recent_jobs')" flush>
+      <Card v-if="!operator" :title="t('overview.recent_jobs')" flush>
         <p v-if="!data.recentJobs.length" class="empty-note muted">{{ t('overview.no_jobs') }}</p>
         <ul v-else class="plain jobs">
           <li v-for="j in data.recentJobs" :key="j.id">
@@ -152,18 +171,27 @@ const allGood = computed(() => !data.value?.alerts.length)
 </template>
 
 <style scoped>
-.tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr)); }
+.tiles { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); }
 .ok { display: flex; align-items: center; gap: var(--sp-2); color: var(--ok); margin: 0; font-weight: 600; }
 .alert { display: flex; gap: var(--sp-2); align-items: flex-start; }
 .c-ok { color: var(--ok); } .c-warn { color: var(--warn); } .c-danger { color: var(--danger); } .c-info { color: var(--info); }
-.nodes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: var(--sp-4); padding: var(--sp-2) var(--sp-5) var(--sp-5); }
-.nodes li { display: grid; gap: var(--sp-2); align-content: start; }
-.n-head { display: flex; justify-content: space-between; gap: var(--sp-2); align-items: center; }
+.todo { margin: calc(var(--sp-2) * -1) 0; }
+.todo li { display: flex; align-items: center; gap: var(--sp-3); min-height: 3rem; border-top: 1px solid var(--border); }
+.todo li:first-child { border-top: 0; }
+.nodes { display: grid; }
+.nodes li { display: grid; gap: var(--sp-2); align-content: start; padding: var(--sp-3) var(--sp-5); border-top: 1px solid var(--border); }
+.n-head { display: flex; gap: var(--sp-3); align-items: center; }
+.n-head .entity-link { margin-right: auto; }
+.timeline { position: relative; display: grid; gap: var(--sp-4); }
+.timeline::before { content: ''; position: absolute; left: 4px; top: 0.6rem; bottom: 0.6rem; width: 1px; background: var(--border); }
+.timeline li { position: relative; display: grid; gap: var(--sp-1); padding-left: var(--sp-5); }
+.timeline li::before { content: ''; position: absolute; left: 0; top: 0.5rem; width: 9px; height: 9px; border-radius: 50%; background: var(--surface); border: 2px solid var(--border-strong); }
+.tl-meta { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); align-items: center; }
 .sub { display: flex; gap: var(--sp-3); align-items: flex-start; }
 .sub-body p { margin: 0; }
 .sub-body { min-width: 0; }
 .top { margin: var(--sp-3) 0 0; display: flex; gap: var(--sp-1); align-items: center; }
 .jobs li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-5); border-top: 1px solid var(--border); min-height: 3rem; }
 .empty-note { padding: var(--sp-2) var(--sp-5) var(--sp-5); margin: 0; }
-@media (max-width: 480px) { .jobs li { grid-template-columns: 1fr auto; } .jobs time { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .jobs li { grid-template-columns: 1fr auto; } .jobs time { grid-column: 1 / -1; } .nodes li { padding-inline: var(--sp-4); } }
 </style>
