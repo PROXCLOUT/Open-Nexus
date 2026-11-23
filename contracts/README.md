@@ -4,7 +4,7 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 
 | Datei | Zwischen | Inhalt |
 |---|---|---|
-| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway) — einzige Quelle; UI-Typen werden daraus generiert |
+| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway, globale Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung) — einzige Quelle; UI-Typen werden daraus generiert |
 | [nexusd-ops.md](nexusd-ops.md) | Control Plane ↔ nexusd (je Node) | Signierte, typisierte Host-Operationen mit Akteur und zweiter Signatur; Quarantäne, Ausgangssperre, Compose-Prüfung, Ereignisstrom; Node verbinden; Zellen-Umzug |
 | [update-feed.md](update-feed.md) | Update-Server ↔ Control Plane | Signierter Update-Feed, Kanäle, Benachrichtigung |
 | [events.md](events.md) | Control Plane intern, Webhooks, Automatisierungen | Ereigniskatalog: eine Liste für Benachrichtigungen, Webhooks und Automatisierungs-Auslöser |
@@ -12,6 +12,8 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 | [i18n.md](i18n.md) | alle | Mehrsprachigkeit: Schlüssel statt Text |
 | [security-rules.md](security-rules.md) | Control Plane, nexusd, UI | Die 31 festen Sicherheitsregeln (Schichten, Modi, Ausnahmen) |
 | [audit-events.md](audit-events.md) | Control Plane, nexusd | Versioniertes Ereignisformat, Prüfsummen-Kette, Schwärzen („nie protokolliert“), Kopie außerhalb |
+| [billing.md](billing.md) | Control Plane ↔ Abrechnungs-Connector (Stripe zuerst) ↔ Zahlungsanbieter | Generischer Billing-Vertrag: Preise, Abonnement-Zustände, Mahnablauf, Webhook-Regeln, PCI SAQ-A, Selbstregistrierung ([ADR-0012](../docs/decisions/adr-0012-billing-stripe-connector.md)) |
+| [software-and-bulk.md](software-and-bulk.md) | UI/CLI ↔ Control Plane | Update-Center (N12), Sammelaktionen (Plan, Eltern-/Kind-Jobs), globale Einstellungen |
 | [error-states.md](error-states.md) | Control Plane, UI | Fehlerzustände: Ursache, Beleg, nächster Schritt (`diagnosis`) |
 
 ## Konventionen der API
@@ -22,6 +24,7 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 - Sicherheits-Erweiterungen je Operation: `x-reauth` (Header `X-Nexus-Reauth`), `x-content` (Support-Freigabe für Betreiber), `x-approval` (zweite Signatur, von nexusd geprüft); siehe [control-plane.md](../docs/architecture/control-plane.md).
 - Kennungen statt Namen: nexusd adressiert Zellen und Services nur über `c-<ulid>` bzw. `s-<ulid>`.
 - `AuditEvent` und WebAuthn-JSON behalten ihre vorgegebenen Schlüsselschreibweisen (snake_case bzw. W3C); alle anderen API-Objekte sind camelCase.
+- Weitere Erweiterungen: `x-item-capability` (Fähigkeit je Aktion/Elementart bei Sammelaktionen, wird je Element geprüft); `x-reauth` an Operationen mit mehreren Feldern/Aktionen ist **bedingt** (Beschreibung nennt, wann). Sammelaktionen: höchstens 200 Elemente, `planHash` bindet Plan und Bestätigung.
 - Jede Operation hat `x-capability` (nötige Fähigkeit); Zuordnung Rolle → Fähigkeit: [control-plane.md](../docs/architecture/control-plane.md).
 - Linting: `npx -y @redocly/cli@1 lint contracts/openapi.yaml` (nur Stilwarnungen erlaubt).
 

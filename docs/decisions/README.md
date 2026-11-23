@@ -16,6 +16,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | [0008](adr-0008-automation-engine.md) | Eingebaute Automatisierungen, n8n/Activepieces im Katalog | angenommen |
 | [0010](adr-0010-project-layer-fortress.md) | Projekt-Ebene (Zelle pro Projekt) unter dem Abonnement; Festung vor KI/Automatisierung; Fable-Prüfer | angenommen |
 | [0011](adr-0011-environments-security-contracts.md) | Umgebung = Zelle, Store-Form, Support-Zugriff, Reauth und zweite Signatur | angenommen |
+| [0012](adr-0012-billing-stripe-connector.md) | Abrechnung als Connector (Stripe zuerst), generischer Billing-Vertrag; Zahlungsstatus nur aus Webhook/Abgleich | angenommen |
 | [0009](adr-0009-ai-adapter.md) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Offene Produktfragen (noch keine ADR): [open-decisions.md](open-decisions.md).

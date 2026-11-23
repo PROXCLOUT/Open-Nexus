@@ -95,8 +95,17 @@ Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E R
 | `security.exceptions.manage`, `security.quarantine`, `security.quarantine.release`, `security.evidence.read` | ✓ | – | – | – | – | – |
 | `support.access.manage` (Freigaben des Abonnements verwalten) | ✓ | ✓ | ✓ | – | – | – |
 | `system.read`, `system.update`, `node.manage`, `audit.manage` | ✓ | – | – | – | – | – |
+| `settings.read`, `settings.manage` (globale Einstellungen, `/system/settings`) | ✓ | – | – | – | – | – |
+| `software.read` (Updates im eigenen Bereich, Richtlinien lesen) | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| `software.update` (Software-Updates einspielen; Plattform nur über `system.update`) | ✓* | ✓ | ✓ | ✓ | – | – |
+| `software.policy.manage` (Update-Richtlinie des Abonnements/Projekts) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `billing.read` (Abrechnungsstatus, Rechnungen; Kunden nur eigener Kunde) | ✓ | ✓ | ✓ | – | – | – |
+| `billing.checkout` (gehostete Bezahlseite und Kundenportal) | – | ✓ | ✓ | – | – | – |
+| `billing.manage` (Abrechnungs-Connector, Preise, Abgleich) | ✓ | – | – | – | – | – |
 
 `✓*` = nur mit aktiver **Support-Freigabe**, wenn die Operation `x-content: true` trägt (Logs, Umgebungswerte, Datenbankpasswort-Rotation, KI-Diagnose, Backup- und Beweis-Download, technischer Kontext der Hilfeanfragen). Verwaltungsaktionen (sperren, Limits, löschen markieren, Quarantäne) bleiben ohne Freigabe möglich, sind aber auditiert.
+
+**Sammelaktionen** (`/bulk/*`) haben als Operation `authenticated`; geprüft wird **je Element** die Fähigkeit der Einzelaktion (`x-item-capability`), fehlende Fähigkeit macht nur das Element `forbidden`. `software.update` mit `✓*`: Betreiber nur mit Support-Freigabe, soweit Kundeninhalt berührt wird (App-Pakete, Datenbanken); Plattform-Updates brauchen `system.update`. Die Selbstregistrierung (`/signup*`, `/billing/webhooks/stripe`) ist `public` und durch Einmal-Token bzw. Signatur und Ratenbegrenzung geschützt.
 
 `authenticated` = jeder angemeldete Benutzer (Ergebnis ist auf Sichtbares beschränkt); `public` = ohne Bearer (Signatur, Einmal-Token, Anmeldung); `ai-key` = KI-Schlüssel eines Abonnements. Die Prüfung läuft in einer zentralen Stelle (`Access`), nicht in Controllern.
 
@@ -133,12 +142,19 @@ KI-Fähigkeiten und Datenschutzregeln: [ADR-0009](../decisions/adr-0009-ai-adapt
 | Notifications | Ereigniskatalog, Posteingang, E-Mail, ausgehende Webhooks ([events.md](../../contracts/events.md)) | Notifications, Webhooks |
 | Help | Hilfeanfragen mit technischem Kontext | Help |
 | System | Updates (nur Sicherheitskorrekturen automatisch, verschiebbar), Wartung, Jobs, Übersicht, Suche, Topologie (`/system/topology`) | System, Jobs, Overview, Search |
+| **Settings** | globale Einstellungen in Abschnitten („Werkzeuge und Einstellungen“): allgemein/Marke, Kundenstandards, Hosting-Standards, DNS, Mail, Sicherungen, Sicherheit, Benachrichtigungen, Updates, Store, Aufbewahrung; Schema für generische Formulare mit Hinweis/Hilfe/Beispiel je Feld; bedingte erneute Bestätigung je Feld; Standardwerte wirken nur auf Neues; öffentliches Branding | Settings |
+| **Software** | Update-Center: Inventar (Plattform, Laufzeiten, Erweiterungen, App-Vorlagen/-Pakete, Datenbanken, EOL), Updates je Bereich, Einspielen im Stapel mit Plan (Breaking, Ausfall, Sicherung, Probelauf im Staging-Klon), Richtlinien je Abonnement/Projekt (N12: automatisch nur Sicherheit; Pins) | Software |
+| **Bulk** | Sammelaktionen: Auflösen von `ids`/`filter`, Plan je Element mit `planHash`, Eltern-Job + Kind-Jobs, Fortschritt, Teilfehler, Wiederholen/Abbrechen, Grenzen (200 Elemente, Ratenbegrenzung); wiederverwendet die Dienste der Einzelaktionen, prüft Fähigkeiten je Element | Bulk |
+| **Billing** | generischer Billing-Vertrag ([billing.md](../../contracts/billing.md)): Zustandsmaschine, Mahnablauf mit aktivem Abgleich, idempotente Webhook-Verarbeitung (Deduplizierung, Reihenfolge, Abgleich-Job), Selbstregistrierung; **Adapter** `BillingProvider` (Stripe-Connector, später z. B. Invoice Ninja) hinter dem Connector-Vertrag; Geheimnisse write-only; nie Kartendaten ([ADR-0012](../decisions/adr-0012-billing-stripe-connector.md)) | Billing |
 
 Regeln:
 
 - Module sprechen nur über Dienste und Ereignisse miteinander; privilegierte Arbeit läuft ausschließlich über nexusd-Operationen ([nexusd-ops.md](../../contracts/nexusd-ops.md)), je Node über dessen Adresse.
 - **Nodes:** Der Client für nexusd wird je Node aufgelöst (lokal Unix-Socket, Worker per WireGuard-URL). Jobs tragen den Ziel-Node aus der Platzierung. Bei `offline` Node schlagen Jobs mit `node.offline` fehl (Wiederholung mit Backoff), der Reconciler meldet Drift statt zu korrigieren.
 - **Automations:** Ein Lauf handelt mit den Rechten seines Besitzers; die Engine ruft die öffentliche API intern über dieselben Controller-Dienste mit dem Besitzer als Akteur (Audit-Akteur `automation:<id>`). Zerstörende Aktionen nur nach `approval`-Schritt. Logs und KI-Ausgaben werden nur als Daten weitergereicht.
+- **Settings:** Jeder Abschnitt hat eine Version (optimistische Sperre) und ein Schema mit i18n-Schlüsseln je Feld; Änderungen schreiben Audit (`settings.section.changed`) ohne Geheimnisse. Sicherheitsstandards wirken als Boden, Update-Standards als Decke; Standardwerte ändern nie bestehende Ressourcen.
+- **Software/Bulk:** Ein Stapel ist ein Eltern-Job mit Kind-Jobs je Element; jedes Kind läuft unter den Rechten des auslösenden Benutzers über dieselben Dienste wie die Einzelaktion (kein Sonderpfad an Prüfungen vorbei). Der Wartungsplaner kündigt automatische Updates vor dem Einspielen an und prüft die wirksame Richtlinie (strengste Stufe aus Server, Abonnement, Projekt).
+- **Billing:** Webhooks werden nur gespeichert und quittiert; Wirkung im Messenger, idempotent je `event.id` und Abonnement. Folgen (Sperren/Wiederaufnehmen) nur nach aktivem Abgleich mit dem Anbieter; Sperren sind `suspendedBy: billing` und heben keine Betreiber-/Kundensperre auf. Ausfall des Connectors sperrt nichts. Der Adapter hat als Netzziel nur den Anbieter und erhält Schlüssel pro Aufruf von der Control Plane.
 - **AI:** Der Assistent und der KI-Schritt der Automatisierungen laden Kontext nur mit den Rechten der fragenden Person bzw. des Besitzers, schwärzen ihn (Tokens, Passwörter, Schlüssel, E-Mail-Adressen) und trennen Daten von Anweisungen. Verbrauch wird je Anfrage gebucht; das Gateway prüft Schlüssel, Zuweisung, Zweck, Einwilligung und Kontingent in dieser Reihenfolge.
 
 ## Komponente

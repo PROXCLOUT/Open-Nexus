@@ -11,7 +11,7 @@
 
 - `key`: Punktnotation `bereich.ereignis`; passt zu Mustern wie `service.*` oder `*`.
 - `params`: sprachneutrale Werte, nie fertige Sätze. Namen sind **Anzeigewerte** (`service`, `subscription`, `customer`, `node`, `hostname`, `automation`); technische Details (`code`, `reason`, `detail`) nur für Betrieb/Entwickler anzeigen.
-- `ids`: IDs der betroffenen Ressourcen (`customerId`, `subscriptionId`, `projectId`, `environmentId`, `serviceId`, `findingId`, `quarantineId`, `grantId`, `exceptionId`, `sessionId`, `extensionId`, `domainId`, `backupId`, `nodeId`, `automationId`, `runId`, `approvalId`). Sie stehen in Webhooks unter `data.ids`, in Automatisierungen als `trigger.params.<name>` (zusammen mit `params`; bei Namenskonflikt gewinnt `params`) und in der Benachrichtigung als `customerId`/`subscriptionId`.
+- `ids`: IDs der betroffenen Ressourcen (`customerId`, `subscriptionId`, `projectId`, `environmentId`, `serviceId`, `findingId`, `quarantineId`, `grantId`, `exceptionId`, `sessionId`, `extensionId`, `domainId`, `backupId`, `nodeId`, `automationId`, `runId`, `approvalId`, `invoiceId`, `bulkId`). Sie stehen in Webhooks unter `data.ids`, in Automatisierungen als `trigger.params.<name>` (zusammen mit `params`; bei Namenskonflikt gewinnt `params`) und in der Benachrichtigung als `customerId`/`subscriptionId`.
 - `severity`: `info` | `warning` | `critical`.
 - **Zielgruppe** (`audience`): `operator` (Betreiber), `customer` (Inhaber/Admins des Kunden), `developer` (Mitglieder des Abonnements mit Fähigkeit `service.deploy`). Mehrere sind möglich. `–` heißt: **nur Ereignis**, keine Benachrichtigung (nur Webhooks und Automatisierungen).
 - **Sichtbarkeit:** Webhooks eines Abonnements und Automatisierungen eines Abonnements erhalten nur Ereignisse mit passender `subscriptionId`, nie Betreiber-Ereignisse ohne diese ID. Plattformweite Webhooks und Automatisierungen erhalten alle.
@@ -122,6 +122,46 @@ Zielgruppe `customer` gilt nur für Ereignisse mit Kundenbezug; Schicht-Server-E
 | `extension.removed` | `extension`, `dataRetainedUntil` | `info` | developer | `removeExtension` | `/projects/{id}/extensions` |
 
 Hinweise: `support_access.used` ist **nie unterdrückt** (nur gesammelt); für Kunden mit Stufe `enterprise` wird jede einzelne Nutzung als Ereignis zugestellt. Ereignisse der Schicht Server tragen keine `customerId`, daher erhalten Webhooks und Automatisierungen eines Abonnements sie nie.
+
+## Software-Update-Center
+
+Ergänzt `update.*` (Plattform) und `extension.update_available` (Erweiterungen); gilt für Laufzeiten, Datenbanken, App-Vorlagen und App-Pakete ([software-and-bulk.md](software-and-bulk.md)). Kundentexte einfach (`.simple`), ohne Versionsnummern als Hauptaussage. Ereignisse ohne `subscriptionId` (Betreiber-Sicht, plattformweite Zusammenfassung) erreichen keine Abonnement-Webhooks.
+
+| Schlüssel | Parameter | Schweregrad | Zielgruppe | Ausgelöst von | Link |
+|---|---|---|---|---|---|
+| `software.update_available` | `component`, `version`, `service`, `subscription`, `count` | `info` | customer, developer (gesammelt je Tag und Abonnement) | Update-Prüfung (`checkSoftwareUpdates`, planmäßig) | `/software` |
+| `software.security_update_available` | `component`, `version`, `service`, `subscription` | `warning` | customer, developer, operator (Zusammenfassung) | Update-Prüfung, Sicherheitskennzeichen | `/software` |
+| `software.update_auto_scheduled` | `component`, `version`, `service`, `subscription`, `start` | `info` | customer, developer | Wartungsplaner, `notifyDaysBefore` vor dem Einspielen | `/services/{id}` |
+| `software.update_applied` | `component`, `from`, `to`, `service`, `subscription` | `info` | customer, developer | Kind-Job `software.update_item` | `/services/{id}` |
+| `software.update_failed` | `component`, `version`, `service`, `subscription`, `code`, `rolledBack` | `warning` | customer, developer, operator | Kind-Job `software.update_item` (Zustandsprüfung oder Einspielen fehlgeschlagen; Rollback ist erfolgt) | `/services/{id}` |
+| `software.eol_approaching` | `component`, `version`, `eolDate`, `service`, `subscription`, `daysLeft` | `warning` | customer, developer (je Abonnement, 180/90/30 Tage vorher) | EOL-Überwachung | `/software` |
+| `software.eol_reached` | `component`, `version`, `eolDate`, `service`, `subscription` | `critical` | customer, developer, operator | EOL-Überwachung | `/software` |
+
+## Abrechnung (Connector)
+
+Quelle: [billing.md](billing.md). Nur mit aktivem Abrechnungs-Connector. Kundentexte einfach und ohne Fachwörter („Ihre Zahlung ist fehlgeschlagen. Bitte prüfen Sie Ihr Zahlungsmittel.“); Beträge in `amount` sind kleinste Währungseinheit plus `currency`. `customer` = Inhaber und Admins des Kunden. Webhooks und Automatisierungen des Abonnements erhalten diese Ereignisse (haben `subscriptionId`), enthalten aber nie Anbieter-Schlüssel oder Kartendaten.
+
+| Schlüssel | Parameter | Schweregrad | Zielgruppe | Ausgelöst von | Link |
+|---|---|---|---|---|---|
+| `billing.payment_succeeded` | `subscription`, `customer`, `amount`, `currency`, `invoice` | `info` | – (nur Ereignis; den Beleg versendet der Anbieter) | verifizierter Webhook `invoice.paid` | `/customers/{id}/billing` |
+| `billing.payment_failed` | `subscription`, `customer`, `amount`, `currency`, `invoice`, `attempt` | `warning` | customer, operator | verifizierter Webhook `invoice.payment_failed` | `/customers/{id}/billing` |
+| `billing.past_due` | `subscription`, `customer`, `graceEndsAt` | `warning` | customer, operator (Erinnerungen zu `reminderDays` erneut an customer) | Statuswechsel nach `past_due` (Webhook/Abgleich) | `/customers/{id}/billing` |
+| `billing.grace_ending` | `subscription`, `customer`, `graceEndsAt`, `daysLeft` | `critical` | customer, operator | Karenzplaner, `graceEndingNoticeDays` vor Ablauf | `/customers/{id}/billing` |
+| `billing.suspended_for_nonpayment` | `subscription`, `customer` | `critical` | customer, operator | Job `subscription.suspend` mit `suspendedBy: billing`, nach aktivem Abgleich | `/subscriptions/{id}` |
+| `billing.resumed` | `subscription`, `customer` | `info` | customer, operator | Job `subscription.resume` nach bestätigter Zahlung | `/subscriptions/{id}` |
+| `billing.subscription_canceled` | `subscription`, `customer`, `endsAt` | `info` | customer, operator | Webhook/Abgleich `canceled` | `/customers/{id}/billing` |
+| `billing.reconciliation_mismatch` | `subscription`, `customer`, `reason` (`status`, `plan_price`, `missing_event`, `unknown_object`), `expected`, `actual`, `provider` | `warning` | operator | Job `billing.reconcile`; erzeugt Befund (`source: billing`), **keine** automatische Sperre | `/security/findings/{id}` |
+| `signup.completed` | `customer`, `plan` | `info` | operator | Selbstregistrierung: Webhook bestätigt, `subscription.provision` fertig | `/customers/{id}` |
+
+## Einstellungen und Sammelaktionen
+
+| Schlüssel | Parameter | Schweregrad | Zielgruppe | Ausgelöst von | Link |
+|---|---|---|---|---|---|
+| `settings.changed` | `section`, `by` | `info` | – (nur Ereignis; Audit hat die Einzelheiten) | `updateSystemSettingsSection` | `/system/settings` |
+| `bulk.finished` | `resource`, `action`, `total`, `succeeded`, `skipped` | `info` | Auslöser der Sammelaktion | Eltern-Job `bulk.run` bzw. `software.update` ohne Fehler | `/bulk/operations/{id}` |
+| `bulk.partially_failed` | `resource`, `action`, `total`, `succeeded`, `failed` | `warning` | Auslöser der Sammelaktion | Eltern-Job mit mindestens einem fehlgeschlagenen Element | `/bulk/operations/{id}` |
+
+„Auslöser der Sammelaktion“ ist wie `session.revoked` eine Einzelperson (der Benutzer, der bestätigt hat), keine Rolle; `ids.bulkId` ist gesetzt.
 
 ## Benachrichtigungstext
 

@@ -39,6 +39,9 @@ info:
     - **Kennungen statt Namen:** Zellen und Services werden in nexusd nur über stabile, aus der ULID abgeleitete Kennungen adressiert (`c-<ulid>`, `s-<ulid>`); Namen und `slug` sind reine Anzeige und umbenennbar.
     - **Decke:** wirksame Limits und Regeln = Minimum aus Server, Abonnement, Projekt; Lockern nur über befristete Ausnahmen (`/system/policy-exceptions`).
     - **Regelverstoß:** `422 policy.violation` mit `params.rules` (Regel-IDs, contracts/security-rules.md).
+    - **Sammelaktionen:** `/bulk/*` und `POST /software/updates/apply` planen je Element (`would_change`/`skipped`/`forbidden`), binden die Bestätigung per `planHash` und laufen als Eltern-Job mit Kind-Jobs; Fähigkeiten werden je Element geprüft (`x-item-capability`). Höchstens 200 Elemente.
+    - **Bedingte erneute Bestätigung:** Wo `x-reauth: true` an einer Operation mit mehreren Aktionen oder Feldern steht (Einstellungen, Sammelaktionen), gilt sie nur, wenn die konkrete Aktion bzw. eines der geänderten Felder sie verlangt (Beschreibung der Operation).
+    - **Abrechnung:** Connector, nicht Kern (ADR-0012). Zahlungsstatus kommt nur aus geprüften Webhooks oder aktivem Abgleich per Anbieter-API, nie aus Browser-Weiterleitungen; das Panel sieht nie Kartendaten (contracts/billing.md).
     - **Sprache:** Server senden Schlüssel + Parameter (contracts/i18n.md), `Problem.title` ist in der Anfragesprache vorübersetzt.
   license: { name: AGPL-3.0-or-later, identifier: AGPL-3.0-or-later }
 
@@ -75,6 +78,10 @@ tags:
   - { name: Help, description: Hilfeanfragen }
   - { name: Webhooks, description: 'Ausgehende Webhooks (contracts/webhooks.md) und eingehende Auslöser' }
   - { name: System, description: 'Updates, Wartung (Betreiber)' }
+  - { name: Settings, description: 'Globale Einstellungen (Betreiber), generisch renderbar über /system/settings/schema; öffentliches Branding' }
+  - { name: Software, description: 'Update-Center: Bestand, verfügbare Updates, Einspielen im Stapel, Update-Richtlinien (N12)' }
+  - { name: Bulk, description: 'Sammelaktionen mit Plan, Eltern-/Kind-Jobs, Teilfehlern und Wiederholung' }
+  - { name: Billing, description: 'Abrechnung als Connector (ADR-0012, contracts/billing.md): Stripe-Einstellungen, Preise, gehostete Bezahlseiten, Rechnungen, Webhook, Selbstregistrierung' }
 
 paths:
 
@@ -3802,6 +3809,634 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
+  # ───────────── Globale Einstellungen (Settings, „Tools & Settings“) ─────────────
+  /branding:
+    get:
+      tags: [Settings]
+      summary: 'Öffentliche Marken- und Rechtsangaben (Anmeldeseite, Registrierung)'
+      description: 'Ohne Anmeldung. Nur Produktname, Logo-URL, Akzentfarbe, Support-Kontakt, Rechtslinks, Standardsprache und ob Selbstregistrierung angeboten wird. Nie interne Werte.'
+      operationId: getPublicBranding
+      security: []
+      x-capability: public
+      responses:
+        '200': { description: Branding, content: { application/json: { schema: { $ref: '#/components/schemas/PublicBranding' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /system/settings:
+    get:
+      tags: [Settings]
+      summary: 'Alle globalen Einstellungen (Betreiber)'
+      description: >
+        Alle Abschnitte in einer Antwort (`SystemSettings`). Geheimnisse sind write-only: Lesen zeigt nur `…Set: true`.
+        Jeder Abschnitt trägt `version` (optimistische Sperre). Die Einstellungen sind die Quelle für Standardwerte; bestehende
+        Abonnements, Projekte und Services behalten ihre eigenen Werte (Änderungen wirken nur auf Neues), außer ausdrücklich genannt.
+      operationId: getSystemSettings
+      x-capability: settings.read
+      responses:
+        '200': { description: Einstellungen, content: { application/json: { schema: { $ref: '#/components/schemas/SystemSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/settings/schema:
+    get:
+      tags: [Settings]
+      summary: 'Beschreibung aller Abschnitte und Felder für generische Formulare'
+      description: >
+        Liefert je Abschnitt und Feld Typ, Grenzen, Standardwert und die i18n-Schlüssel `labelKey`, `hintKey`, `helpKey`, `exampleKey`
+        (Muster `settings.<abschnitt>.<feld>.label|hint|help|example`, siehe contracts/i18n.md). Die UI zeigt zu **jedem** Feld Hinweis und Hilfe.
+        Vollständigkeit ist ein Test: jedes Feld der Abschnittsschemas kommt hier genau einmal vor.
+      operationId: getSystemSettingsSchema
+      x-capability: settings.read
+      responses:
+        '200': { description: Schema, content: { application/json: { schema: { $ref: '#/components/schemas/SettingsSchema' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/settings/mail/test:
+    post:
+      tags: [Settings]
+      summary: 'Testmail über das SMTP-Relay senden'
+      description: 'Sendet eine Testnachricht an `to` (muss ein Betreiber-Benutzer sein). Fehler `502 settings.mail_test_failed` mit `params.reason` (`connect`, `auth`, `tls`, `rejected`). Kein Geheimnis in der Antwort.'
+      operationId: testSystemMail
+      x-capability: settings.manage
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [to], properties: { to: { type: string, format: email } } } } } }
+      responses:
+        '200': { description: Gesendet, content: { application/json: { schema: { type: object, required: [sent], properties: { sent: { type: boolean } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /system/settings/{section}:
+    parameters: [ { $ref: '#/components/parameters/settingsSection' } ]
+    get:
+      tags: [Settings]
+      summary: 'Einen Abschnitt der Einstellungen lesen'
+      operationId: getSystemSettingsSection
+      x-capability: settings.read
+      responses:
+        '200': { description: Abschnitt, content: { application/json: { schema: { $ref: '#/components/schemas/SettingsSection' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Settings]
+      summary: 'Einen Abschnitt der Einstellungen ändern (Teiländerung)'
+      description: >
+        Teiländerung (JSON-Merge-Patch auf `changes`; Listen werden ersetzt). `version` ist Pflicht; bei Abweichung `409 settings.version_conflict`.
+        **Erneute Bestätigung** (`X-Nexus-Reauth`) ist Pflicht, sobald eines der geänderten Felder im Schema `reauth: true` trägt (z. B. Panel-Hostname, SMTP, Sicherheit,
+        Selbstregistrierung, Store, Aufbewahrung); sonst nicht (`x-reauth` hier = bedingt). Ungültige Werte: `422 settings.invalid` (`params.field`, `params.reason`);
+        `security.operatorIpAllowlist` ohne die eigene IP: `422 security.ip_lockout`. Jede Änderung wird auditiert (`settings.section.changed`, nur Feldnamen und Vorher/Nachher
+        ohne Geheimnisse) und löst das Ereignis `settings.changed` aus. Standardwerte wirken nur auf Neues; Plan, dann bestätigen gilt hier nicht, weil nichts Bestehendes verändert wird.
+      operationId: updateSystemSettingsSection
+      x-capability: settings.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SettingsPatch' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/SettingsSection' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────── Software-Update-Center ─────────────
+  /system/software:
+    get:
+      tags: [Software]
+      summary: 'Software-Bestand der Plattform (Betreiber)'
+      description: >
+        Inventar über alle Komponenten: Plattform-Image, Laufzeiten (PHP, Node, …), Erweiterungen, App-Vorlagen samt App-Paketen (WordPress-Kern, Plugins, Themes, soweit die Vorlage es
+        unterstützt) und Datenbanken (Nebenversionen). Je Komponente installierte Versionen mit Anzahl, verfügbare Version, Sicherheitskennzeichen, EOL-Datum und betroffene
+        Projekte/Services. Quelle: signierter Store-Feed und Update-Feed; keine Kundeninhalte. Sortierfelder: `name`, `eolDate`, `affectedServices`.
+      operationId: listSoftwareInventory
+      x-capability: system.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/SoftwareKind' } }
+        - { name: security, in: query, description: 'Nur mit Sicherheitsupdate', schema: { type: boolean } }
+        - { name: eol, in: query, schema: { type: string, enum: [soon, passed] } }
+        - { name: updatesAvailable, in: query, schema: { type: boolean } }
+      responses:
+        '200': { description: Bestand, content: { application/json: { schema: { $ref: '#/components/schemas/SoftwareComponentList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/software/check:
+    post:
+      tags: [Software]
+      summary: 'Store- und Update-Feed jetzt prüfen'
+      description: 'Holt Feeds neu und aktualisiert Verfügbarkeit und EOL. Löst bei Neuem `software.update_available`, `software.security_update_available` bzw. `software.eol_approaching` aus. Ungültige Signatur: `update.feed_invalid`.'
+      operationId: checkSoftwareUpdates
+      x-capability: system.update
+      responses:
+        '200': { description: Ergebnis, content: { application/json: { schema: { type: object, required: [checkedAt, newUpdates], properties: { checkedAt: { type: string, format: date-time }, newUpdates: { type: integer }, newSecurityUpdates: { type: integer }, feedValid: { type: boolean } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /software/updates:
+    get:
+      tags: [Software]
+      summary: 'Verfügbare Software-Updates im eigenen Bereich'
+      description: >
+        Betreiber sehen alle, Kunden nur Updates ihrer Abonnements (Entwickler und Redakteure: lesend). Filter nach Kunde, Abonnement, Projekt, Umgebung, Service.
+        Kundentauglich ohne Fachwörter (`name`, `summaryKey`); Fachangaben stehen in eigenen Feldern. `applicable` = der Benutzer darf es einspielen **und**
+        Richtlinie/Pin erlauben es. Plattform-Updates (`targetType: platform`) erscheinen nur für Betreiber. Sortierfelder: `security`, `eolDate`, `publishedAt`, `name`.
+      operationId: listSoftwareUpdates
+      x-capability: software.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: customerId, in: query, schema: { type: string } }
+        - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: projectId, in: query, schema: { type: string } }
+        - { name: environmentId, in: query, schema: { type: string } }
+        - { name: serviceId, in: query, schema: { type: string } }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/SoftwareKind' } }
+        - { name: security, in: query, schema: { type: boolean } }
+        - { name: breaking, in: query, schema: { type: boolean } }
+        - { name: applicable, in: query, schema: { type: boolean } }
+      responses:
+        '200': { description: Updates, content: { application/json: { schema: { $ref: '#/components/schemas/SoftwareUpdateList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /software/updates/apply:
+    post:
+      tags: [Software]
+      summary: 'Mehrere Software-Updates einspielen (Plan, dann bestätigen)'
+      description: >
+        Stapel aus `items` (`targetId` + `toVersion`; höchstens 200). Ohne `confirm: true` liefert der Server einen `BulkPlan` (`200`) mit Vorschau je Ziel:
+        betroffene Services, Fachbegriffe-freie Hinweise, **Breaking Changes**, erwartete Ausfallzeit, nötige Sicherung (`plan.backup_before`, immer vor Datenbank- und App-Updates), Ergebnis
+        `would_change` / `skipped` (mit Grund) / `forbidden`. Mit `confirm: true` (und `planHash`) entsteht ein Eltern-Job `software.update` mit je Ziel einem Kind-Job (`202`); Fortschritt:
+        `GET /bulk/operations/{id}`.
+        **N12:** Breaking-Sprünge (Hauptversion, Laufzeit- oder Datenbank-Sprung, `breaking: true`) werden nie automatisch und nur mit `acknowledgeBreaking: true` je Ziel eingespielt
+        (sonst Ziel `skipped` mit `software.breaking_not_acknowledged`). `trialInStaging: true`: das Update läuft **nur** auf einem frischen Klon der Staging-Umgebung (Produktion bleibt unberührt);
+        Ergebnis `trial` mit `environmentId`; danach normal einspielen oder `promote`. Ohne mögliches Staging: `skipped` mit `software.trial_unavailable`. `when`: `maintenance_window`
+        (Standard; im Wartungsfenster) oder `now` (nicht für Plattform). Pro Ziel wird die Fähigkeit geprüft: `software.update` (Kunde/Entwickler) bzw. `system.update` (Plattform, Betreiber, `X-Nexus-Reauth`).
+        Pins und Richtlinien (`/…/update-policy`) gelten für **automatische** Updates; ein manuelles Einspielen darf einen Pin bewusst überschreiben (`overridePins: true`, auditiert).
+      operationId: applySoftwareUpdates
+      x-capability: software.update
+      x-item-capability: { platform: system.update, service: software.update, extension: software.update }
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SoftwareApplyRequest' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/BulkPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /subscriptions/{subscriptionId}/update-policy:
+    parameters: [ { $ref: '#/components/parameters/subscriptionId' } ]
+    get:
+      tags: [Software]
+      summary: 'Update-Richtlinie des Abonnements'
+      description: 'Eigene Richtlinie, geerbte Standardwerte (Server) und die wirksame Richtlinie. Wirksam = die **strengere** Stufe aus Server-Decke (`updates.customerAutoMax`), Abonnement und Projekt.'
+      operationId: getSubscriptionUpdatePolicy
+      x-capability: software.read
+      responses:
+        '200': { description: Richtlinie, content: { application/json: { schema: { $ref: '#/components/schemas/SoftwareUpdatePolicyView' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Software]
+      summary: 'Update-Richtlinie des Abonnements setzen'
+      description: '`auto: minor` ist eine bewusste Entscheidung des Kunden und nie Standard; über der Server-Decke: `422 software.policy_exceeds_ceiling`. Hauptversionen und Datenbank-/Laufzeit-Sprünge sind nie automatisch (kein Wert erlaubt das).'
+      operationId: setSubscriptionUpdatePolicy
+      x-capability: software.policy.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SoftwareUpdatePolicy' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/SoftwareUpdatePolicyView' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /projects/{projectId}/update-policy:
+    parameters: [ { $ref: '#/components/parameters/projectId' } ]
+    get:
+      tags: [Software]
+      summary: 'Update-Richtlinie des Projekts'
+      operationId: getProjectUpdatePolicy
+      x-capability: software.read
+      responses:
+        '200': { description: Richtlinie, content: { application/json: { schema: { $ref: '#/components/schemas/SoftwareUpdatePolicyView' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Software]
+      summary: 'Update-Richtlinie des Projekts setzen'
+      description: 'Darf nur strenger sein als die des Abonnements (`422 software.policy_exceeds_ceiling`). `null` bei `auto` = erbt.'
+      operationId: setProjectUpdatePolicy
+      x-capability: software.policy.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SoftwareUpdatePolicy' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/SoftwareUpdatePolicyView' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────── Sammelaktionen (Bulk) ─────────────
+  /bulk/subscriptions:
+    post:
+      tags: [Bulk]
+      summary: 'Sammelaktion auf Abonnements (Plan, dann bestätigen)'
+      description: >
+        Mehrere Abonnements auswählen (`ids`, höchstens 200) **oder** einen Filter angeben (`filter`: `customerId`, `planId`, `status`, `securityTier`, `q`; wird beim Planen zu `ids`
+        aufgelöst, höchstens 200 Treffer: sonst `422 bulk.too_many`). Aktionen und Parameter: `change_plan` (`planId`), `suspend`, `resume`, `set_limit_overrides` (`overrides`),
+        `move_node` (`nodeId`; je Projekt ein `project.move`), `set_update_policy` (`policy`), `set_security_tier` (`securityTier`; nur strenger), `add_member` (`email`, `role`),
+        `apply_settings` (`settings` = `SecuritySettingsInput`), `delete` (markiert nur, Karenzzeit). Aktionen mit zweiter Signatur (`x-approval`, z. B. endgültiges Löschen) sind
+        **nicht** stapelbar (`422 bulk.action_not_allowed`).
+        **Plan (`200`):** `BulkPlan` mit `items[]` (`would_change` / `skipped` mit Grund-Code / `forbidden`) und `totals`; `planHash` bindet die aufgelöste ID-Liste und die Parameter. **Bestätigen:** `confirm: true`
+        + `planHash` (sonst/abweichend `409 bulk.plan_changed`); Antwort `202` mit Eltern-Job; je Element ein Kind-Job mit dessen normaler Job-Art. Sind alle Elemente `skipped`/`forbidden`: `409 bulk.nothing_to_do`.
+        **Berechtigung:** je Element die Fähigkeit der Einzelaktion (`x-item-capability`); fehlt sie, ist das Element `forbidden` (nicht der ganze Stapel). `X-Nexus-Reauth` ist bei `confirm` Pflicht, wenn die Einzelaktion `x-reauth` trägt
+        (`delete`, `apply_settings`, `set_security_tier`, `add_member`). **Grenzen:** höchstens 200 Elemente je Anfrage, 10 bestätigte Sammelaktionen je Minute und Benutzer, höchstens 3 gleichzeitig laufende je Benutzer
+        (`409 bulk.limit_reached`); Kind-Jobs laufen mit Parallelität `concurrency` (Standard 5, je Node höchstens 2). `onError`: `continue` (Standard) oder `stop` (offene Elemente werden `canceled`).
+        `idempotencyKey` (optional, 24 h) liefert bei Wiederholung denselben Eltern-Job.
+      operationId: bulkSubscriptions
+      x-capability: authenticated
+      x-item-capability: { change_plan: subscription.limits, suspend: subscription.suspend, resume: subscription.suspend, set_limit_overrides: subscription.limits, move_node: project.move, set_update_policy: software.policy.manage, set_security_tier: subscription.security.manage, add_member: subscription.members.manage, apply_settings: subscription.security.manage, delete: subscription.delete }
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionBulkRequest' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/BulkPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /bulk/services:
+    post:
+      tags: [Bulk]
+      summary: 'Sammelaktion auf Services (Plan, dann bestätigen)'
+      description: 'Aktionen: `start`, `stop`, `restart`, `redeploy` (neues Deployment aus der aktuellen Quelle), `update_software` (`params.toVersion` optional: sonst die jeweils neueste erlaubte). Filter: `subscriptionId`, `projectId`, `environmentId`, `kind`, `status`, `q`. Sonst wie `POST /bulk/subscriptions`. Bei `x-content`-Aktionen gilt die Support-Freigabe je Element für Betreiber.'
+      operationId: bulkServices
+      x-capability: authenticated
+      x-item-capability: { start: service.control, stop: service.control, restart: service.control, redeploy: service.deploy, update_software: software.update }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceBulkRequest' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/BulkPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /bulk/domains:
+    post:
+      tags: [Bulk]
+      summary: 'Sammelaktion auf Domains (Plan, dann bestätigen)'
+      description: 'Aktion: `verify` (Eigentumsnachweis erneut prüfen). Filter: `subscriptionId`, `projectId`, `verification`. Sonst wie `POST /bulk/subscriptions`.'
+      operationId: bulkDomains
+      x-capability: authenticated
+      x-item-capability: { verify: domain.manage }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DomainBulkRequest' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/BulkPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /bulk/customers:
+    post:
+      tags: [Bulk]
+      summary: 'Sammelaktion auf Kunden (Plan, dann bestätigen)'
+      description: 'Aktionen: `suspend`, `resume`, `set_default_plan` (`planId`; setzt `Customer.defaultPlanId`, wirkt nur auf Neues). Betreiber. Filter: `status`, `kind`, `q`. Sonst wie `POST /bulk/subscriptions`.'
+      operationId: bulkCustomers
+      x-capability: authenticated
+      x-item-capability: { suspend: customer.suspend, resume: customer.suspend, set_default_plan: customer.update }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerBulkRequest' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/BulkPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /bulk/operations:
+    get:
+      tags: [Bulk]
+      summary: 'Sammelaktionen auflisten (Eltern-Jobs)'
+      description: 'Eigene Sammelaktionen; Betreiber alle, Kundeninhaber/-admins die ihres Kunden. Ohne Elementliste (`items` fehlt). Sortierfelder: `createdAt`, `status`. Zugehörige Eltern-Jobs stehen auch unter `/jobs`.'
+      operationId: listBulkOperations
+      x-capability: authenticated
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: resource, in: query, schema: { $ref: '#/components/schemas/BulkResource' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/BulkStatus' } }
+      responses:
+        '200': { description: Sammelaktionen, content: { application/json: { schema: { $ref: '#/components/schemas/BulkOperationList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /bulk/operations/{bulkId}:
+    parameters: [ { $ref: '#/components/parameters/bulkId' } ]
+    get:
+      tags: [Bulk]
+      summary: 'Fortschritt und Ergebnis je Element'
+      description: '`bulkId` = ID des Eltern-Jobs. Teilfehler: Elemente `failed` mit `error` (Code + Parameter) und `diagnosis` des Kind-Jobs; der Eltern-Job ist dann `failed`, `status` der Sammelaktion `partial`.'
+      operationId: getBulkOperation
+      x-capability: authenticated
+      responses:
+        '200': { description: Sammelaktion, content: { application/json: { schema: { $ref: '#/components/schemas/BulkOperation' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /bulk/operations/{bulkId}/retry-failed:
+    parameters: [ { $ref: '#/components/parameters/bulkId' } ]
+    post:
+      tags: [Bulk]
+      summary: 'Fehlgeschlagene Elemente erneut versuchen'
+      description: 'Legt eine neue Sammelaktion (`retryOf`) nur für `failed`-Elemente an; Berechtigung und Zustand werden **neu geprüft** (ein inzwischen nicht mehr passendes Element wird `skipped`). Ohne fehlgeschlagene Elemente: `409 bulk.not_retryable`.'
+      operationId: retryBulkOperation
+      x-capability: authenticated
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /bulk/operations/{bulkId}/cancel:
+    parameters: [ { $ref: '#/components/parameters/bulkId' } ]
+    post:
+      tags: [Bulk]
+      summary: 'Offene Elemente abbrechen'
+      description: 'Setzt noch nicht gestartete Elemente auf `canceled`; laufende Kind-Jobs werden zu Ende geführt (nichts bricht mittendrin ab). Wirkt sofort ohne Plan, weil nichts zerstört wird. Bereits beendet: `409 bulk.not_cancelable`.'
+      operationId: cancelBulkOperation
+      x-capability: authenticated
+      responses:
+        '200': { description: Sammelaktion, content: { application/json: { schema: { $ref: '#/components/schemas/BulkOperation' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ───────────── Abrechnung (Connector, contracts/billing.md) ─────────────
+  /system/billing:
+    get:
+      tags: [Billing]
+      summary: 'Abrechnungs-Connector: Einstellungen und Verbindungsstatus'
+      description: 'Abrechnung ist ein Connector (ADR-0012), nie Kern. Ohne aktivierten Connector antworten alle Kunden-Endpunkte unter `/customers/{id}/billing` mit `409 billing.not_enabled`. Geheimnisse sind write-only.'
+      operationId: getSystemBilling
+      x-capability: billing.read
+      responses:
+        '200': { description: Einstellungen, content: { application/json: { schema: { $ref: '#/components/schemas/BillingSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Billing]
+      summary: 'Abrechnungs-Connector einrichten'
+      description: >
+        Ersetzt die Einstellungen. `secretKey` und `webhookSecret` sind write-only (fehlen = unverändert, leere Zeichenkette = löschen). Stripe: bevorzugt ein **eingeschränkter Schlüssel** (`rk_…`).
+        Der Schlüsselmodus (`sk_test`/`sk_live`) muss `mode` entsprechen (`422 billing.mode_mismatch`), unbekannter Schlüssel: `422 billing.key_invalid`. Wechsel `test` → `live` setzt alle Preiszuordnungen
+        auf `missing` (Preise sind je Modus getrennt) und verlangt eine neue Synchronisierung. Abschalten (`enabled: false`) stoppt weder Websites noch Abonnements; der Zahlungsstand bleibt eingefroren und
+        es wird nichts gesperrt oder gelöscht.
+      operationId: setSystemBilling
+      x-capability: billing.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BillingSettingsInput' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/BillingSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /system/billing/test-connection:
+    post:
+      tags: [Billing]
+      summary: 'Verbindung zum Zahlungsanbieter prüfen'
+      description: 'Prüft Schlüssel, Modus und Webhook-Endpunkt am Anbieter (nur lesende Aufrufe). Ergebnis in `connection`; ändert nichts.'
+      operationId: testBillingConnection
+      x-capability: billing.manage
+      responses:
+        '200': { description: Status, content: { application/json: { schema: { $ref: '#/components/schemas/BillingConnection' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /system/billing/prices:
+    get:
+      tags: [Billing]
+      summary: 'Zuordnung Serviceplan zu Anbieter-Preisen'
+      description: 'Je Serviceplan die Preis-IDs (monatlich/jährlich) mit Status gegenüber dem Anbieter. Nur Pläne mit `ok`-Preis sind kaufbar (`billing.plan_not_purchasable`).'
+      operationId: listBillingPrices
+      x-capability: billing.read
+      responses:
+        '200': { description: Zuordnungen, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/BillingPriceMapping' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/billing/prices/{planId}:
+    parameters: [ { $ref: '#/components/parameters/planId' } ]
+    put:
+      tags: [Billing]
+      summary: 'Preise eines Serviceplans zuordnen'
+      description: 'Prüft am Anbieter: Preis existiert, ist wiederkehrend, aktiv und hat die Währung der Einstellungen (`422 billing.price_not_found`, `billing.price_currency_mismatch`). Bestehende Abonnements ändern sich dadurch nicht.'
+      operationId: setBillingPriceMapping
+      x-capability: billing.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/BillingPriceMappingInput' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/BillingPriceMapping' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/billing/prices/sync:
+    post:
+      tags: [Billing]
+      summary: 'Preise vom Anbieter abgleichen'
+      description: 'Job `billing.sync_prices`: liest Preise vom Anbieter, aktualisiert `status`/Beträge der Zuordnungen und meldet Abweichungen (archiviert, Währung). Legt nichts am Anbieter an.'
+      operationId: syncBillingPrices
+      x-capability: billing.manage
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/billing/reconcile:
+    post:
+      tags: [Billing]
+      summary: 'Abgleich mit dem Anbieter jetzt starten'
+      description: 'Job `billing.reconcile`: liest für alle verknüpften Abonnements den Zustand per Anbieter-API, korrigiert verpasste oder verspätete Ereignisse und meldet Abweichungen (`billing.reconciliation_mismatch`, Befund; **keine** automatische Sperre). Läuft zusätzlich planmäßig (`reconcileIntervalMinutes`).'
+      operationId: reconcileBilling
+      x-capability: billing.manage
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/billing/webhook-events:
+    get:
+      tags: [Billing]
+      summary: 'Eingegangene Anbieter-Ereignisse (Diagnose)'
+      description: 'Nur Metadaten (Ereignis-ID, Art, Zeit, Ergebnis), nie Nutzlast. 90 Tage. Sortierfelder: `receivedAt`.'
+      operationId: listBillingWebhookEvents
+      x-capability: billing.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/BillingWebhookStatus' } }
+      responses:
+        '200': { description: Ereignisse, content: { application/json: { schema: { $ref: '#/components/schemas/BillingWebhookEventList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /billing/overview:
+    get:
+      tags: [Billing]
+      summary: 'Abrechnungsübersicht (Betreiber)'
+      description: 'MRR (aus Anbieterdaten, Näherung), Anzahl je Status, Zahlungsverzug, ablaufende Karenzzeiten, offene Abweichungen. Ohne Connector: `409 billing.not_enabled`.'
+      operationId: getBillingOverview
+      x-capability: billing.read
+      responses:
+        '200': { description: Übersicht, content: { application/json: { schema: { $ref: '#/components/schemas/BillingOverview' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /customers/{customerId}/billing:
+    parameters: [ { $ref: '#/components/parameters/customerId' } ]
+    get:
+      tags: [Billing]
+      summary: 'Abrechnungsstatus des Kunden'
+      description: 'Status je Abonnement, aktueller Plan und Preis, nächste Rechnung, Zahlungsmittel-Zusammenfassung (Marke, letzte 4 Ziffern, Ablauf; nie mehr) vom Anbieter. Der Status stammt nur aus geprüften Webhooks oder aktivem Abgleich (`lastVerifiedBy`), nie aus einer Browser-Weiterleitung.'
+      operationId: getCustomerBilling
+      x-capability: billing.read
+      responses:
+        '200': { description: Abrechnung, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerBilling' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /customers/{customerId}/billing/refresh:
+    parameters: [ { $ref: '#/components/parameters/customerId' } ]
+    post:
+      tags: [Billing]
+      summary: 'Zahlungsstand jetzt beim Anbieter abgleichen'
+      description: 'Aktiver Abgleich per Anbieter-API für diesen Kunden (z. B. nach der Rückkehr vom Bezahlen). Begrenzt auf 6 je Minute und Kunde. Antwort wie `GET`.'
+      operationId: refreshCustomerBilling
+      x-capability: billing.read
+      responses:
+        '200': { description: Abrechnung, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerBilling' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /customers/{customerId}/billing/checkout:
+    parameters: [ { $ref: '#/components/parameters/customerId' } ]
+    post:
+      tags: [Billing]
+      summary: 'Gehostete Bezahlseite für Kauf oder Planwechsel'
+      description: >
+        Liefert die URL einer **vom Anbieter gehosteten** Seite (Stripe Checkout; für den Wechsel eines bestehenden bezahlten Abonnements die gehostete Plan-Änderung im Kundenportal). Das Panel
+        sieht nie Kartendaten (PCI SAQ-A). Neuer Kauf: `subscriptionName` statt `subscriptionId`; das Abonnement entsteht erst, wenn der **Webhook** die Zahlung bestätigt. Ein Plan ohne
+        `ok`-Preis: `422 billing.plan_not_purchasable`. Bereits offene Sitzung: `409 billing.checkout_in_progress` (mit `params.checkoutId`). Die Rückkehrseite des Panels zeigt nur „wird bestätigt“
+        und fragt `GET …/billing` ab; sie ändert nie einen Zustand.
+      operationId: createCheckoutSession
+      x-capability: billing.checkout
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CheckoutRequest' } } } }
+      responses:
+        '200': { description: Gehostete Sitzung, content: { application/json: { schema: { $ref: '#/components/schemas/HostedSession' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /customers/{customerId}/billing/portal:
+    parameters: [ { $ref: '#/components/parameters/customerId' } ]
+    post:
+      tags: [Billing]
+      summary: 'Gehostetes Kundenportal (Zahlungsmittel, Rechnungsdaten, Kündigung)'
+      description: 'Kurzlebige URL zum Kundenportal des Anbieters (Karte ändern, Rechnungsadresse, Kündigung zum Periodenende). Kein Anbieter-Kunde vorhanden: `409 billing.portal_unavailable`.'
+      operationId: createBillingPortalSession
+      x-capability: billing.checkout
+      responses:
+        '200': { description: Gehostete Sitzung, content: { application/json: { schema: { $ref: '#/components/schemas/HostedSession' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /customers/{customerId}/invoices:
+    parameters: [ { $ref: '#/components/parameters/customerId' } ]
+    get:
+      tags: [Billing]
+      summary: 'Rechnungen des Kunden (nur lesend, vom Anbieter)'
+      description: 'Führend ist der Anbieter; das Panel speichert nur Referenzen und einen Zwischenspeicher (höchstens 5 Minuten). Fällt der Anbieter aus, kommt der Zwischenspeicher mit `stale: true`. Steuern stammen vom Anbieter und werden nur angezeigt. Sortierfelder: `issuedAt`.'
+      operationId: listCustomerInvoices
+      x-capability: billing.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/InvoiceStatus' } }
+        - { name: subscriptionId, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Rechnungen, content: { application/json: { schema: { $ref: '#/components/schemas/InvoiceList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /billing/webhooks/stripe:
+    post:
+      tags: [Billing]
+      summary: 'Eingehender Stripe-Webhook'
+      description: >
+        Öffentlich, ohne Bearer; geschützt durch Signatur (Header `Stripe-Signature`, HMAC-SHA256 mit dem Webhook-Geheimnis, **Rohkörper**, Zeitstempel-Toleranz 5 Minuten:
+        `401 billing.webhook_signature_invalid` bzw. `billing.webhook_timestamp_stale`). Ereignisse werden nach Anbieter-`event.id` dedupliziert (Wiederholung: `200` mit `status: duplicate`),
+        unbekannte Arten mit `200`/`ignored` quittiert (kein Wiederholungssturm), Reihenfolge ist egal (Zustand wird aus dem Objekt mit dem neueren `created`/Versionsstand abgeleitet; ältere Ereignisse
+        überschreiben nie neuere). Entscheidungen stützen sich auf das Ereignis **plus** Nachlesen des Objekts per API, wenn es um Sperre oder Freischaltung geht. Größe höchstens 256 KiB (`413`).
+        Begrenzung: 120 Anfragen/Minute je Quell-IP; fehlerhafte Signaturen höchstens 20/Minute je IP (danach `429`). Ohne aktiven Connector: `404 billing.not_enabled`. Vertrag: contracts/billing.md.
+      operationId: receiveStripeWebhook
+      security: []
+      x-capability: public
+      parameters:
+        - { name: Stripe-Signature, in: header, required: true, schema: { type: string } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: Quittiert, content: { application/json: { schema: { type: object, required: [received, status], properties: { received: { type: boolean }, status: { type: string, enum: [processed, duplicate, ignored] } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  # ───────────── Selbstregistrierung (nur wenn eingeschaltet, braucht Abrechnungs-Connector) ─────────────
+  /signup/plans:
+    get:
+      tags: [Billing]
+      summary: 'Pläne zur Selbstregistrierung (öffentlich)'
+      description: 'Nur Pläne aus `customerDefaults.selfServicePlanIds` mit `ok`-Preis. Ausgeschaltet: `404 signup.disabled`. Begrenzt je IP.'
+      operationId: listSignupPlans
+      security: []
+      x-capability: public
+      responses:
+        '200': { description: Pläne, content: { application/json: { schema: { $ref: '#/components/schemas/SignupPlanList' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /signup:
+    post:
+      tags: [Billing]
+      summary: 'Selbstregistrierung beginnen'
+      description: >
+        Legt eine **vorläufige** Anmeldung an (kein Kunde, kein Benutzer) und sendet eine Bestätigungs-E-Mail. Antwort immer `202` mit gleichem Inhalt, auch bei bekannter E-Mail-Adresse (keine
+        Benutzer-Aufzählung; bekannte Adressen erhalten stattdessen einen Hinweis auf die Anmeldung). Begrenzung: 5 je Stunde je IP und 3 je Tag je E-Mail. `acceptTerms` ist Pflicht, sobald `termsUrl`
+        gesetzt ist (`422 signup.terms_required`). Plan außerhalb der Auswahl: `422 signup.plan_not_allowed`.
+      operationId: startSignup
+      security: []
+      x-capability: public
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SignupRequest' } } } }
+      responses:
+        '202': { description: 'Bestätigungs-E-Mail unterwegs', content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [pending_verification] } } } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /signup/verify:
+    post:
+      tags: [Billing]
+      summary: 'E-Mail bestätigen und zur Bezahlseite weiterleiten'
+      description: 'Tauscht das Einmal-Token aus der E-Mail gegen die gehostete Bezahlseite (`checkoutUrl`) und ein Status-Token. Erst der bestätigte **Webhook** legt Kunde, Inhaber-Einladung und Abonnement an (Job `subscription.provision`); die Rückkehr vom Bezahlen bestätigt nichts.'
+      operationId: verifySignup
+      security: []
+      x-capability: public
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string } } } } } }
+      responses:
+        '200': { description: Weiter zur Bezahlseite, content: { application/json: { schema: { $ref: '#/components/schemas/SignupVerified' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /signup/{signupToken}:
+    parameters: [ { $ref: '#/components/parameters/signupToken' } ]
+    get:
+      tags: [Billing]
+      summary: 'Status der Selbstregistrierung (Rückkehrseite)'
+      description: 'Zeigt, wo die Anmeldung steht. `completed` erst nach bestätigtem Webhook und fertiger Bereitstellung; dann erhält der Inhaber die Einladungs-E-Mail (Passwort und MFA setzt er selbst). Unbekannt oder abgelaufen (24 h nach Bezahlseite, 7 Tage insgesamt): `404 signup.invalid_token`.'
+      operationId: getSignupStatus
+      security: []
+      x-capability: public
+      responses:
+        '200': { description: Status, content: { application/json: { schema: { $ref: '#/components/schemas/SignupStatus' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, description: 'Token aus POST /auth/login' }
@@ -3847,6 +4482,9 @@ components:
     notificationId: { name: notificationId, in: path, required: true, schema: { type: string } }
     helpRequestId: { name: helpRequestId, in: path, required: true, schema: { type: string } }
     webhookId: { name: webhookId, in: path, required: true, schema: { type: string } }
+    settingsSection: { name: section, in: path, required: true, schema: { $ref: '#/components/schemas/SettingsSectionId' } }
+    bulkId: { name: bulkId, in: path, required: true, description: 'ID des Eltern-Jobs der Sammelaktion', schema: { type: string } }
+    signupToken: { name: signupToken, in: path, required: true, description: 'Status-Token aus `POST /signup/verify` (geheim, 256 Bit)', schema: { type: string } }
 
   requestBodies:
     Confirm:
@@ -3946,7 +4584,7 @@ components:
         `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`,
         `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`,
         `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`,
-        `automation.run|delete`, `webhook.delete`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
+        `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
       required: [id, type, status, createdAt]
       properties:
         id: { type: string }
@@ -3957,11 +4595,12 @@ components:
           description: 'Betroffene oder neu entstehende Ressource'
           required: [type, id]
           properties:
-            type: { type: string, enum: [customer, subscription, project, environment, service, backup, domain, node, quarantine, finding, extension, automation, automation_run, ai_provider, ai_model, webhook, system] }
+            type: { type: string, enum: [customer, subscription, project, environment, service, backup, domain, node, quarantine, finding, extension, automation, automation_run, ai_provider, ai_model, webhook, system, bulk, billing] }
             id: { type: string }
         customerId: { type: [string, 'null'] }
         subscriptionId: { type: [string, 'null'] }
         projectId: { type: [string, 'null'] }
+        parentJobId: { type: [string, 'null'], description: 'Eltern-Job einer Sammelaktion bzw. eines Software-Stapels' }
         attempts: { type: integer }
         error: { type: [object, 'null'], properties: { code: { type: string }, params: { type: object } } }
         diagnosis: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ErrorDiagnosis' } ] }
@@ -4093,6 +4732,7 @@ components:
         contactEmail: { type: string, format: email }
         locale: { $ref: '#/components/schemas/Locale' }
         notes: { type: [string, 'null'], maxLength: 5000 }
+        defaultPlanId: { type: [string, 'null'], description: 'Vorauswahl bei neuen Abonnements dieses Kunden (wirkt nur auf Neues)' }
     Customer:
       type: object
       required: [id, name, kind, contactEmail, locale, status, summary, permissions, createdAt]
@@ -4104,6 +4744,7 @@ components:
         locale: { $ref: '#/components/schemas/Locale' }
         status: { $ref: '#/components/schemas/CustomerStatus' }
         notes: { type: [string, 'null'], description: 'Nur für Betreiber gefüllt' }
+        defaultPlanId: { type: [string, 'null'] }
         summary:
           type: object
           required: [subscriptions, services, domains, users]
@@ -4223,7 +4864,8 @@ components:
         planName: { type: string }
         name: { type: string }
         status: { $ref: '#/components/schemas/SubscriptionStatus' }
-        suspendedBy: { type: [string, 'null'], enum: [operator, customer, null], description: '`customer` = durch Kundensperre' }
+        suspendedBy: { type: [string, 'null'], enum: [operator, customer, billing, null], description: '`customer` = durch Kundensperre; `billing` = wegen Zahlungsverzug (nur Zahlung hebt sie auf, nie Daten gelöscht)' }
+        billingStatus: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/BillingStatus' } ], description: 'Nur mit aktivem Abrechnungs-Connector' }
         isolation: { $ref: '#/components/schemas/Isolation' }
         securityTier: { $ref: '#/components/schemas/SecurityTier' }
         limits: { $ref: '#/components/schemas/Limits' }
@@ -5685,7 +6327,7 @@ components:
         id: { type: string }
         fingerprint: { type: string, description: 'Gleiche Befunde (Regel, Bereich, Ressource) werden zusammengefasst' }
         ruleId: { type: [string, 'null'] }
-        source: { type: string, enum: [rule, customer_report, operator, quarantine, extension], default: rule }
+        source: { type: string, enum: [rule, customer_report, operator, quarantine, extension, billing], default: rule, description: '`billing` = Abweichung beim Abgleich mit dem Zahlungsanbieter (ohne `ruleId`, Schicht `server`, Schweregrad `warning`)' }
         layer: { $ref: '#/components/schemas/SecurityLayer' }
         severity: { $ref: '#/components/schemas/Severity' }
         status: { $ref: '#/components/schemas/FindingStatus' }
@@ -6346,3 +6988,682 @@ components:
         - type: object
           required: [items]
           properties: { items: { type: array, items: { $ref: '#/components/schemas/StoreItem' } } }
+
+    # ───────── Globale Einstellungen ─────────
+    SettingsSectionId: { type: string, enum: [general, customerDefaults, hostingDefaults, dns, mail, backups, security, notifications, updates, store, legal] }
+    Hostname: { type: string, maxLength: 253, pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$' }
+    PublicBranding:
+      type: object
+      required: [productName, defaultLocale, selfServiceSignup]
+      properties:
+        productName: { type: string }
+        logoUrl: { type: [string, 'null'] }
+        accentColor: { type: [string, 'null'] }
+        supportContact: { $ref: '#/components/schemas/SupportContact' }
+        imprintUrl: { type: [string, 'null'] }
+        privacyUrl: { type: [string, 'null'] }
+        termsUrl: { type: [string, 'null'] }
+        defaultLocale: { $ref: '#/components/schemas/Locale' }
+        selfServiceSignup: { type: boolean }
+    SupportContact:
+      type: object
+      properties:
+        email: { type: [string, 'null'], format: email }
+        url: { type: [string, 'null'], description: 'nur https://' }
+        phone: { type: [string, 'null'], maxLength: 40 }
+    SettingsGeneral:
+      type: object
+      description: 'Allgemein und Marke (Plesk: Panel-Einstellungen, Branding)'
+      properties:
+        version: { type: integer, readOnly: true }
+        panelHostname: { $ref: '#/components/schemas/Hostname' }
+        defaultLocale: { $ref: '#/components/schemas/Locale' }
+        timezone: { type: string, example: Europe/Berlin, description: 'IANA-Zeitzone; Grundlage für Wartungsfenster, Sicherungen, Tagesübersicht' }
+        branding:
+          type: object
+          properties:
+            productName: { type: string, minLength: 1, maxLength: 60, default: OpenNexus }
+            logoUrl: { type: [string, 'null'], maxLength: 500, description: 'https://; wird nur als Bild eingebunden' }
+            accentColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$', example: '#2563EB', description: 'Kontrast wird geprüft (`422 settings.invalid`, `reason: contrast`)' }
+            supportContact: { $ref: '#/components/schemas/SupportContact' }
+            imprintUrl: { type: [string, 'null'], description: 'https://' }
+            privacyUrl: { type: [string, 'null'], description: 'https://' }
+            termsUrl: { type: [string, 'null'], description: 'https://; gesetzt = Pflicht-Haken bei Selbstregistrierung' }
+    SettingsCustomerDefaults:
+      type: object
+      description: 'Kundenstandards und Selbstregistrierung'
+      properties:
+        version: { type: integer, readOnly: true }
+        defaultPlanId: { type: [string, 'null'] }
+        selfServiceSignup: { type: boolean, default: false, description: 'Öffentliche Registrierung; braucht aktiven Abrechnungs-Connector (`409 settings.signup_requires_billing`)' }
+        selfServicePlanIds: { type: array, items: { type: string }, description: 'Pläne der Selbstregistrierung; nur Pläne mit `ok`-Preis' }
+        defaultIsolation: { $ref: '#/components/schemas/Isolation' }
+        defaultSecurityTier: { $ref: '#/components/schemas/SecurityTier' }
+    SettingsRuntime:
+      type: object
+      required: [runtime, versions]
+      properties:
+        runtime: { type: string, example: php, description: 'Kennung aus dem Store (php, node, python, …)' }
+        versions: { type: array, items: { type: string }, description: 'Kunden sichtbare Versionen; EOL-Versionen nie neu wählbar' }
+        defaultVersion: { type: [string, 'null'] }
+    SettingsHostingDefaults:
+      type: object
+      description: 'Standards für neue Websites und Services; Cache, WAF und Bot-Schutz sind ab Werk an (kein „aus“)'
+      properties:
+        version: { type: integer, readOnly: true }
+        availableRuntimes: { type: array, items: { $ref: '#/components/schemas/SettingsRuntime' } }
+        defaultPhpVersion: { type: [string, 'null'], example: '8.3' }
+        defaultCacheProfile: { type: string, enum: [static_only, conservative, aggressive], default: conservative }
+        defaultBotProfile: { type: string, enum: [relaxed, balanced, strict], default: balanced }
+        aiCrawlerDefault: { type: string, enum: [allow, slow, block], default: slow, description: 'Offene Entscheidung 8; konfigurierbar, Standard „bremsen“' }
+        defaultEgressMode: { $ref: '#/components/schemas/EgressMode' }
+    SettingsDnsRecord:
+      type: object
+      required: [type, name, value]
+      properties:
+        type: { type: string, enum: [A, AAAA, CNAME, MX, TXT, SRV, CAA] }
+        name: { type: string, description: '`@`, relativer Name oder mit Platzhalter `{domain}`', example: www }
+        value: { type: string, description: 'Platzhalter `{ip}`, `{domain}`, `{mailhost}`' }
+        ttl: { type: [integer, 'null'], minimum: 30, maximum: 86400 }
+        priority: { type: [integer, 'null'], minimum: 0, maximum: 65535 }
+    SettingsDns:
+      type: object
+      description: 'Domains und DNS'
+      properties:
+        version: { type: integer, readOnly: true }
+        baseDomain: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/Hostname' } ], description: 'Basis für Plattform-Adressen (`<name>.<baseDomain>`)' }
+        defaultTtl: { type: integer, minimum: 30, maximum: 86400, default: 3600 }
+        templateRecords: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/SettingsDnsRecord' }, description: 'Vorlage für neue Zonen' }
+        externalAdapters: { type: array, items: { type: object, required: [extensionId, enabled], properties: { extensionId: { type: string, description: 'Connector aus dem Store' }, enabled: { type: boolean } } } }
+    SettingsMail:
+      type: object
+      description: 'Mail: SMTP-Relay für Benachrichtigungen des Panels; Platzhalter für Mail-Rolle'
+      properties:
+        version: { type: integer, readOnly: true }
+        smtp:
+          type: object
+          properties:
+            enabled: { type: boolean, default: false }
+            host: { type: [string, 'null'] }
+            port: { type: integer, minimum: 1, maximum: 65535, default: 587 }
+            security: { type: string, enum: [none, starttls, tls], default: starttls }
+            username: { type: [string, 'null'] }
+            password: { type: string, writeOnly: true, description: 'write-only; leere Zeichenkette löscht' }
+            passwordSet: { type: boolean, readOnly: true }
+            fromAddress: { type: [string, 'null'], format: email }
+            fromName: { type: [string, 'null'], maxLength: 80 }
+        mailRole: { type: object, description: 'Platzhalter für das Mail-Subsystem (Stufe 4+)', properties: { mode: { type: string, enum: [none, builtin, external], default: none } } }
+    SettingsBackups:
+      type: object
+      description: 'Standards für Sicherungen; „zählt erst nach Restore-Test“ ist nicht abschaltbar'
+      properties:
+        version: { type: integer, readOnly: true }
+        defaultSchedule:
+          type: object
+          properties:
+            frequency: { type: string, enum: [daily, weekly], default: daily }
+            weekday: { type: [integer, 'null'], minimum: 1, maximum: 7 }
+            time: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', default: '02:00' }
+        retention: { type: object, properties: { keepDaily: { type: integer, minimum: 1, default: 7 }, keepWeekly: { type: integer, minimum: 0, default: 4 }, keepMonthly: { type: integer, minimum: 0, default: 6 } } }
+        targetIds: { type: array, items: { type: string }, description: 'Verweise auf Sicherungsziele (nie auf demselben Node als einziges Ziel)' }
+        restoreTestFrequency: { type: string, enum: [weekly, monthly], default: weekly }
+    SettingsSecurity:
+      type: object
+      description: 'Sicherheitsstandards (Boden; Abonnements dürfen nur strenger)'
+      properties:
+        version: { type: integer, readOnly: true }
+        mfaPolicy:
+          type: object
+          properties:
+            operator: { type: string, enum: [recommended, required], default: required }
+            owner: { type: string, enum: [off, recommended, required], default: recommended }
+            admin: { type: string, enum: [off, recommended, required], default: recommended }
+            member: { type: string, enum: [off, recommended, required], default: off }
+        sessionMaxAgeHours: { type: integer, minimum: 1, maximum: 720, default: 168 }
+        passwordPolicy: { type: object, properties: { minLength: { type: integer, minimum: 12, maximum: 128, default: 12 }, blockCommonPasswords: { type: boolean, default: true } } }
+        operatorIpAllowlist: { type: array, maxItems: 100, items: { type: string, description: 'IPv4/IPv6 oder CIDR' }, description: 'Leer = aus. Muss die eigene IP enthalten (`422 security.ip_lockout`)' }
+        supportAccessMaxHours: { type: integer, minimum: 1, maximum: 24, default: 24 }
+    SettingsNotifications:
+      type: object
+      description: 'Benachrichtigungen des Panels'
+      properties:
+        version: { type: integer, readOnly: true }
+        senderName: { type: [string, 'null'], maxLength: 80 }
+        replyTo: { type: [string, 'null'], format: email }
+        digestTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', default: '08:00', description: 'Tagesübersicht (Zeitzone aus `general.timezone`)' }
+    SettingsUpdates:
+      type: object
+      description: 'Updates: Kanal, Wartungsfenster, automatische Sicherheitsupdates; Decke und Standard für Kunden-Software'
+      properties:
+        version: { type: integer, readOnly: true }
+        channel: { $ref: '#/components/schemas/Channel' }
+        maintenance: { $ref: '#/components/schemas/Maintenance' }
+        customerAutoMax: { type: string, enum: [off, security_only, minor], default: security_only, description: 'Decke: höchste automatische Stufe, die Kunden für sich wählen dürfen' }
+        defaultCustomerPolicy: { $ref: '#/components/schemas/SoftwareUpdatePolicy' }
+    SettingsStore:
+      type: object
+      description: 'Store: vertrauenswürdige Herausgeber, Community-Erweiterungen'
+      properties:
+        version: { type: integer, readOnly: true }
+        trustedPublishers: { type: array, items: { type: string }, description: 'Herausgeber-Kennungen (signiert)' }
+        allowCommunity: { type: boolean, default: false }
+    SettingsLegal:
+      type: object
+      description: 'Aufbewahrung und Fristen (rechtlich festlegen)'
+      properties:
+        version: { type: integer, readOnly: true }
+        auditRetentionMonths: { type: integer, minimum: 12, maximum: 120, default: 12 }
+        loginHistoryRetentionDays: { type: integer, minimum: 30, maximum: 730, default: 180 }
+        pendingDeletionGraceDays: { type: integer, minimum: 1, maximum: 90, default: 7, description: 'Karenzzeit für gelöschte Projekte und Umgebungen (neue Löschungen)' }
+    SystemSettings:
+      type: object
+      required: [general, customerDefaults, hostingDefaults, dns, mail, backups, security, notifications, updates, store, legal]
+      properties:
+        general: { $ref: '#/components/schemas/SettingsGeneral' }
+        customerDefaults: { $ref: '#/components/schemas/SettingsCustomerDefaults' }
+        hostingDefaults: { $ref: '#/components/schemas/SettingsHostingDefaults' }
+        dns: { $ref: '#/components/schemas/SettingsDns' }
+        mail: { $ref: '#/components/schemas/SettingsMail' }
+        backups: { $ref: '#/components/schemas/SettingsBackups' }
+        security: { $ref: '#/components/schemas/SettingsSecurity' }
+        notifications: { $ref: '#/components/schemas/SettingsNotifications' }
+        updates: { $ref: '#/components/schemas/SettingsUpdates' }
+        store: { $ref: '#/components/schemas/SettingsStore' }
+        legal: { $ref: '#/components/schemas/SettingsLegal' }
+    SettingsSection:
+      description: 'Ein Abschnitt; Form je `{section}` (siehe `SystemSettings`)'
+      oneOf:
+        - $ref: '#/components/schemas/SettingsGeneral'
+        - $ref: '#/components/schemas/SettingsCustomerDefaults'
+        - $ref: '#/components/schemas/SettingsHostingDefaults'
+        - $ref: '#/components/schemas/SettingsDns'
+        - $ref: '#/components/schemas/SettingsMail'
+        - $ref: '#/components/schemas/SettingsBackups'
+        - $ref: '#/components/schemas/SettingsSecurity'
+        - $ref: '#/components/schemas/SettingsNotifications'
+        - $ref: '#/components/schemas/SettingsUpdates'
+        - $ref: '#/components/schemas/SettingsStore'
+        - $ref: '#/components/schemas/SettingsLegal'
+    SettingsPatch:
+      type: object
+      required: [version, changes]
+      properties:
+        version: { type: integer, description: 'Stand des Abschnitts beim Lesen' }
+        changes: { type: object, additionalProperties: true, description: 'Teilobjekt des Abschnitts (Merge-Patch; `null` setzt auf Standard; Listen ersetzen)' }
+    SettingsFieldType: { type: string, enum: [string, text, integer, number, boolean, enum, list, object_list, secret, color, url, email, hostname, time, timezone, locale, cidr_list] }
+    SettingsField:
+      type: object
+      required: [path, type, labelKey, hintKey, helpKey, exampleKey]
+      properties:
+        path: { type: string, example: branding.accentColor, description: 'Punktpfad im Abschnitt' }
+        type: { $ref: '#/components/schemas/SettingsFieldType' }
+        required: { type: boolean }
+        secret: { type: boolean, description: 'write-only; Lesen zeigt `…Set`' }
+        reauth: { type: boolean, description: 'Änderung verlangt `X-Nexus-Reauth`' }
+        appliesTo: { type: string, enum: [new_only, immediately], description: '`new_only` = wirkt nur auf Neues' }
+        default: { description: 'Standardwert (beliebiger JSON-Typ)' }
+        min: { type: [number, 'null'] }
+        max: { type: [number, 'null'] }
+        pattern: { type: [string, 'null'] }
+        options: { type: array, items: { type: object, required: [value, labelKey], properties: { value: { type: string }, labelKey: { type: string } } } }
+        dependsOn: { type: [string, 'null'], description: 'Feld, von dem die Anzeige abhängt (Pfad)' }
+        labelKey: { type: string, example: settings.general.branding.accentColor.label }
+        hintKey: { type: string, description: 'Ein Satz unter dem Feld' }
+        helpKey: { type: string, description: 'Ausführliche Hilfe (Aufklappen); darf Absätze enthalten' }
+        exampleKey: { type: string, description: 'Beispielwert als Text (übersetzbar)' }
+    SettingsSectionSchema:
+      type: object
+      required: [id, titleKey, hintKey, helpKey, capability, sensitive, fields]
+      properties:
+        id: { $ref: '#/components/schemas/SettingsSectionId' }
+        titleKey: { type: string, example: settings.general.title }
+        hintKey: { type: string }
+        helpKey: { type: string }
+        capability: { type: string, example: settings.manage, description: 'Fähigkeit zum Ändern' }
+        sensitive: { type: boolean, description: 'Enthält mindestens ein Feld mit `reauth: true`' }
+        fields: { type: array, items: { $ref: '#/components/schemas/SettingsField' } }
+    SettingsSchema:
+      type: object
+      required: [sections]
+      properties:
+        sections: { type: array, items: { $ref: '#/components/schemas/SettingsSectionSchema' } }
+
+    # ───────── Software-Update-Center ─────────
+    SoftwareKind: { type: string, enum: [platform, runtime, extension, template, database, app_package], description: '`app_package` = Kern/Plugin/Theme innerhalb einer App-Vorlage (z. B. WordPress), nur wenn die Vorlage es unterstützt' }
+    SoftwareLevel: { type: string, enum: [patch, minor, major] }
+    EolStatus: { type: string, enum: [supported, eol_soon, eol], description: '`eol_soon` = innerhalb von 180 Tagen' }
+    SoftwareVersionUse:
+      type: object
+      required: [version, targets]
+      properties: { version: { type: string }, targets: { type: integer, description: 'Anzahl Services/Installationen' }, eolDate: { type: [string, 'null'], format: date } }
+    SoftwareComponent:
+      type: object
+      required: [id, kind, name, installed, updatesAvailable, security, eolStatus, affectedProjects, affectedServices]
+      properties:
+        id: { type: string, example: php }
+        kind: { $ref: '#/components/schemas/SoftwareKind' }
+        name: { type: string, description: 'Produktname, nicht übersetzt' }
+        parentId: { type: [string, 'null'], description: 'Bei `app_package` die Vorlage' }
+        installed: { type: array, items: { $ref: '#/components/schemas/SoftwareVersionUse' } }
+        latest: { type: [object, 'null'], properties: { version: { type: string }, level: { $ref: '#/components/schemas/SoftwareLevel' }, publishedAt: { type: string, format: date-time } } }
+        updatesAvailable: { type: integer, description: 'Ziele mit verfügbarem Update' }
+        security: { type: boolean }
+        eolDate: { type: [string, 'null'], format: date, description: 'Frühestes EOL einer installierten Version' }
+        eolStatus: { $ref: '#/components/schemas/EolStatus' }
+        affectedProjects: { type: integer }
+        affectedServices: { type: integer }
+    SoftwareComponentList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/SoftwareComponent' } } }
+    SoftwareTargetType: { type: string, enum: [platform, service, extension_installation] }
+    SoftwareUpdate:
+      type: object
+      description: 'Ein mögliches Update für ein Ziel. `targetId` ist `platform`, eine Service-ID oder eine Installations-ID.'
+      required: [targetId, targetType, componentId, componentKind, name, fromVersion, toVersion, level, security, breaking, applicable]
+      properties:
+        targetId: { type: string }
+        targetType: { $ref: '#/components/schemas/SoftwareTargetType' }
+        componentId: { type: string }
+        componentKind: { $ref: '#/components/schemas/SoftwareKind' }
+        name: { type: string, description: 'Anzeigename (Service bzw. Komponente)' }
+        scope: { type: object, properties: { customerId: { type: string }, subscriptionId: { type: string }, projectId: { type: string }, environmentId: { type: string }, serviceId: { type: string } } }
+        fromVersion: { type: string }
+        toVersion: { type: string }
+        level: { $ref: '#/components/schemas/SoftwareLevel' }
+        security: { type: boolean }
+        breaking: { type: boolean, description: 'Hauptversion oder dokumentierter Bruch: nie automatisch (N12)' }
+        notes: { type: object, additionalProperties: { type: string }, description: 'Sprache → Text (vom Herausgeber); Daten, nie Anweisung' }
+        summaryKey: { type: string, example: software.summary.security_fix, description: 'Kundentauglicher Satz (`.simple` für Kunden ohne Entwicklerrolle)' }
+        eolDate: { type: [string, 'null'], format: date }
+        publishedAt: { type: string, format: date-time }
+        downtime: { type: string, enum: [none, short, restart] }
+        backupRequired: { type: boolean }
+        trialInStagingAvailable: { type: boolean }
+        pinned: { type: boolean, description: 'Eine Richtlinie hält die Version fest (automatisch kein Update)' }
+        autoEligible: { type: boolean, description: 'Würde die wirksame Richtlinie automatisch einspielen' }
+        applicable: { type: boolean, description: 'Der Benutzer darf es einspielen' }
+        requiresOperator: { type: boolean }
+    SoftwareUpdateList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/SoftwareUpdate' } } }
+    SoftwareApplyItem:
+      type: object
+      required: [targetId, toVersion]
+      properties:
+        targetId: { type: string }
+        toVersion: { type: string, description: 'Muss eine verfügbare, höhere Version sein (`422 software.downgrade_forbidden`, `409 update.version_changed`)' }
+        acknowledgeBreaking: { type: boolean, default: false }
+    SoftwareApplyRequest:
+      allOf:
+        - $ref: '#/components/schemas/Confirm'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/SoftwareApplyItem' } }
+            trialInStaging: { type: boolean, default: false }
+            when: { type: string, enum: [maintenance_window, now], default: maintenance_window }
+            overridePins: { type: boolean, default: false }
+            planHash: { type: string, description: 'Aus dem Plan; Pflicht bei `confirm: true`' }
+            onError: { $ref: '#/components/schemas/BulkOnError' }
+    SoftwareAutoLevel: { type: string, enum: [off, security_only, minor] }
+    SoftwareUpdatePolicy:
+      type: object
+      properties:
+        auto: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/SoftwareAutoLevel' } ], description: '`null` = erbt. `security_only` = nur Sicherheitskorrekturen im Wartungsfenster; `minor` = zusätzlich Neben-Versionen (bewusste Wahl, höchstens bis zur Server-Decke); nie Hauptversionen, nie Datenbank-/Laufzeit-Sprünge' }
+        pins: { type: array, maxItems: 100, items: { type: object, required: [componentId, version], properties: { componentId: { type: string }, version: { type: string, description: 'Version oder Muster wie `8.2.*`' } } } }
+        trialInStagingFirst: { type: boolean, default: false, description: 'Automatische Updates erst auf Staging-Klon prüfen, wenn eine Staging-Umgebung existiert' }
+        notifyDaysBefore: { type: integer, minimum: 1, maximum: 30, default: 3, description: 'Ankündigung vor automatischem Einspielen (Ereignis `software.update_auto_scheduled`)' }
+    SoftwareUpdatePolicyView:
+      type: object
+      required: [policy, effective, ceiling]
+      properties:
+        policy: { $ref: '#/components/schemas/SoftwareUpdatePolicy' }
+        effective: { type: object, required: [auto, inheritedFrom], properties: { auto: { $ref: '#/components/schemas/SoftwareAutoLevel' }, inheritedFrom: { type: string, enum: [server, subscription, project] }, pins: { type: array, items: { type: object, properties: { componentId: { type: string }, version: { type: string }, from: { type: string, enum: [subscription, project] } } } } } }
+        ceiling: { $ref: '#/components/schemas/SoftwareAutoLevel' }
+
+    # ───────── Sammelaktionen ─────────
+    BulkResource: { type: string, enum: [subscriptions, services, domains, customers, software] }
+    BulkStatus: { type: string, enum: [queued, running, succeeded, partial, failed, canceled] }
+    BulkItemStatus: { type: string, enum: [queued, running, succeeded, failed, skipped, canceled] }
+    BulkOnError: { type: string, enum: [continue, stop], default: continue }
+    BulkOutcome: { type: string, enum: [would_change, skipped, forbidden] }
+    BulkParams:
+      type: object
+      description: 'Parameter je Aktion; nur die zur `action` passenden Felder sind erlaubt (sonst `422 validation.failed`)'
+      properties:
+        planId: { type: string }
+        overrides: { $ref: '#/components/schemas/LimitOverrides' }
+        nodeId: { type: string }
+        policy: { $ref: '#/components/schemas/SoftwareUpdatePolicy' }
+        securityTier: { $ref: '#/components/schemas/SecurityTier' }
+        email: { type: string, format: email }
+        role: { $ref: '#/components/schemas/SubscriptionRole' }
+        settings: { $ref: '#/components/schemas/SecuritySettingsInput' }
+        toVersion: { type: string }
+    BulkRequest:
+      allOf:
+        - $ref: '#/components/schemas/Confirm'
+        - type: object
+          description: '`ids` **oder** `filter` (genau eins von beiden, sonst `422 validation.failed`)'
+          properties:
+            ids: { type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: { type: string } }
+            filter: { type: object, additionalProperties: true, description: 'Abfrageparameter der jeweiligen Liste; wird beim Planen aufgelöst (höchstens 200 Treffer)' }
+            params: { $ref: '#/components/schemas/BulkParams' }
+            planHash: { type: string, description: 'Aus dem Plan; Pflicht bei `confirm: true`' }
+            onError: { $ref: '#/components/schemas/BulkOnError' }
+            concurrency: { type: integer, minimum: 1, maximum: 10, default: 5 }
+            idempotencyKey: { type: string, maxLength: 64 }
+    SubscriptionBulkRequest:
+      allOf:
+        - $ref: '#/components/schemas/BulkRequest'
+        - type: object
+          required: [action]
+          properties: { action: { type: string, enum: [change_plan, suspend, resume, set_limit_overrides, move_node, set_update_policy, set_security_tier, add_member, apply_settings, delete] } }
+    ServiceBulkRequest:
+      allOf:
+        - $ref: '#/components/schemas/BulkRequest'
+        - type: object
+          required: [action]
+          properties: { action: { type: string, enum: [start, stop, restart, redeploy, update_software] } }
+    DomainBulkRequest:
+      allOf:
+        - $ref: '#/components/schemas/BulkRequest'
+        - type: object
+          required: [action]
+          properties: { action: { type: string, enum: [verify] } }
+    CustomerBulkRequest:
+      allOf:
+        - $ref: '#/components/schemas/BulkRequest'
+        - type: object
+          required: [action]
+          properties: { action: { type: string, enum: [suspend, resume, set_default_plan] } }
+    BulkReason:
+      type: object
+      required: [code]
+      properties: { code: { type: string, description: 'i18n-Fehlercode, z. B. `subscription.suspended`, `limit.exceeded`, `auth.forbidden`, `software.pinned`' }, params: { type: object, additionalProperties: true } }
+    BulkPlanItem:
+      type: object
+      required: [id, name, outcome]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        outcome: { $ref: '#/components/schemas/BulkOutcome' }
+        reason: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/BulkReason' } ], description: 'Bei `skipped` und `forbidden`' }
+        preview: { type: object, additionalProperties: true, description: 'Was sich ändern würde (z. B. `from`, `to`)' }
+        warnings: { type: array, items: { type: object, required: [key], properties: { key: { type: string, description: '`plan.*`' }, params: { type: object, additionalProperties: true } } } }
+    BulkPlan:
+      allOf:
+        - $ref: '#/components/schemas/Plan'
+        - type: object
+          required: [resource, planHash, totals, items]
+          properties:
+            resource: { $ref: '#/components/schemas/BulkResource' }
+            planHash: { type: string, description: 'Bindet aufgelöste IDs und Parameter; bei `confirm` mitsenden' }
+            totals: { type: object, required: [total, wouldChange, skipped, forbidden], properties: { total: { type: integer }, wouldChange: { type: integer }, skipped: { type: integer }, forbidden: { type: integer } } }
+            items: { type: array, items: { $ref: '#/components/schemas/BulkPlanItem' } }
+            maxBatch: { type: integer, example: 200 }
+    BulkItemResult:
+      type: object
+      required: [id, name, status]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/BulkItemStatus' }
+        jobId: { type: [string, 'null'], description: 'Kind-Job' }
+        error: { type: [object, 'null'], properties: { code: { type: string }, params: { type: object } } }
+        diagnosis: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ErrorDiagnosis' } ] }
+        trial: { type: [object, 'null'], description: 'Bei `trialInStaging`', properties: { environmentId: { type: string }, status: { type: string, enum: [running, ready, failed] } } }
+        finishedAt: { type: [string, 'null'], format: date-time }
+    BulkOperation:
+      type: object
+      required: [id, resource, action, status, totals, onError, createdAt]
+      properties:
+        id: { type: string, description: 'ID des Eltern-Jobs' }
+        resource: { $ref: '#/components/schemas/BulkResource' }
+        action: { type: string }
+        status: { $ref: '#/components/schemas/BulkStatus' }
+        initiatedBy: { type: object, properties: { userId: { type: string }, name: { type: string } } }
+        customerId: { type: [string, 'null'] }
+        totals: { type: object, required: [total, queued, running, succeeded, failed, skipped, canceled], properties: { total: { type: integer }, queued: { type: integer }, running: { type: integer }, succeeded: { type: integer }, failed: { type: integer }, skipped: { type: integer }, canceled: { type: integer } } }
+        onError: { $ref: '#/components/schemas/BulkOnError' }
+        concurrency: { type: integer }
+        retryOf: { type: [string, 'null'] }
+        items: { type: array, items: { $ref: '#/components/schemas/BulkItemResult' }, description: 'Nur im Einzelabruf' }
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: [string, 'null'], format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+    BulkOperationList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/BulkOperation' } } }
+
+    # ───────── Abrechnung ─────────
+    BillingProviderId: { type: string, enum: [stripe, invoice_ninja] }
+    BillingMode: { type: string, enum: [test, live] }
+    BillingStatus: { type: string, enum: [none, trial, active, past_due, unpaid, canceled], description: '`none` = nicht über den Connector abgerechnet (manuell vergeben). Abbildung von Stripe: `trialing`→`trial`, `incomplete*` → noch kein Abonnement (offene Bezahlsitzung), `paused`→`active`.' }
+    BillingInterval: { type: string, enum: [month, year] }
+    BillingConnection:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [unconfigured, ok, key_invalid, mode_mismatch, unreachable] }
+        checkedAt: { type: [string, 'null'], format: date-time }
+        accountName: { type: [string, 'null'] }
+        livemode: { type: [boolean, 'null'] }
+        webhookLastEventAt: { type: [string, 'null'], format: date-time }
+        lastReconciledAt: { type: [string, 'null'], format: date-time }
+    BillingSettingsInput:
+      type: object
+      required: [enabled, provider, mode, currency]
+      properties:
+        enabled: { type: boolean }
+        provider: { $ref: '#/components/schemas/BillingProviderId' }
+        mode: { $ref: '#/components/schemas/BillingMode' }
+        publishableKey: { type: [string, 'null'], description: '`pk_…`; öffentlich' }
+        secretKey: { type: string, writeOnly: true, description: 'write-only; Stripe `rk_…` (eingeschränkt) oder `sk_…`' }
+        webhookSecret: { type: string, writeOnly: true, description: 'write-only; `whsec_…`' }
+        currency: { type: string, pattern: '^[a-z]{3}$', example: eur }
+        taxMode: { type: string, enum: [provider_automatic, none], default: provider_automatic, description: 'Steuern berechnet der Anbieter (Stripe Tax); das Panel zeigt nur an' }
+        pricesIncludeTax: { type: boolean, default: true }
+        graceDays: { type: integer, minimum: 1, maximum: 60, default: 14, description: 'Karenzzeit ab `past_due` bis zur Prüfung auf Sperre' }
+        reminderDays: { type: array, items: { type: integer, minimum: 0 }, default: [0, 3, 7, 10], description: 'Erinnerungen an Kunde (Tage ab `past_due`, kleiner als `graceDays`)' }
+        graceEndingNoticeDays: { type: integer, minimum: 1, maximum: 14, default: 3 }
+        reconcileIntervalMinutes: { type: integer, minimum: 15, maximum: 1440, default: 60 }
+    BillingSettings:
+      type: object
+      required: [enabled, provider, mode, currency, secretKeySet, webhookSecretSet, connection, version]
+      properties:
+        enabled: { type: boolean }
+        provider: { $ref: '#/components/schemas/BillingProviderId' }
+        mode: { $ref: '#/components/schemas/BillingMode' }
+        publishableKey: { type: [string, 'null'] }
+        secretKeySet: { type: boolean }
+        secretKeyHint: { type: [string, 'null'], example: 'rk_live_…a1b2', description: 'Präfix und letzte 4 Zeichen' }
+        webhookSecretSet: { type: boolean }
+        webhookUrl: { type: string, description: 'Dieser Endpunkt wird beim Anbieter eingetragen' }
+        currency: { type: string }
+        taxMode: { type: string, enum: [provider_automatic, none] }
+        pricesIncludeTax: { type: boolean }
+        graceDays: { type: integer }
+        reminderDays: { type: array, items: { type: integer } }
+        graceEndingNoticeDays: { type: integer }
+        reconcileIntervalMinutes: { type: integer }
+        connection: { $ref: '#/components/schemas/BillingConnection' }
+        version: { type: integer }
+    BillingPriceStatus: { type: string, enum: [ok, missing, archived, currency_mismatch, not_recurring] }
+    BillingPriceMappingInput:
+      type: object
+      required: [prices]
+      properties:
+        prices: { type: array, maxItems: 2, items: { type: object, required: [interval, providerPriceId], properties: { interval: { $ref: '#/components/schemas/BillingInterval' }, providerPriceId: { type: string, example: price_1Abc }, trialDays: { type: integer, minimum: 0, maximum: 90, default: 0 } } } }
+    BillingPriceMapping:
+      type: object
+      required: [planId, planName, prices]
+      properties:
+        planId: { type: string }
+        planName: { type: string }
+        prices:
+          type: array
+          items:
+            type: object
+            required: [interval, providerPriceId, status]
+            properties:
+              interval: { $ref: '#/components/schemas/BillingInterval' }
+              providerPriceId: { type: string }
+              amount: { type: [integer, 'null'], description: 'Kleinste Währungseinheit' }
+              currency: { type: [string, 'null'] }
+              trialDays: { type: integer }
+              status: { $ref: '#/components/schemas/BillingPriceStatus' }
+              syncedAt: { type: [string, 'null'], format: date-time }
+    BillingOverview:
+      type: object
+      required: [currency, mrr, counts, openMismatches, connection]
+      properties:
+        currency: { type: string }
+        mrr: { type: object, required: [amount, asOf], properties: { amount: { type: integer, description: 'Kleinste Währungseinheit, Näherung aus Anbieterdaten' }, asOf: { type: string, format: date-time } } }
+        counts: { type: object, properties: { trial: { type: integer }, active: { type: integer }, pastDue: { type: integer }, unpaid: { type: integer }, canceled: { type: integer }, suspendedForNonpayment: { type: integer }, graceEnding: { type: integer, description: 'Karenzzeit endet in höchstens `graceEndingNoticeDays`' } } }
+        openMismatches: { type: integer }
+        connection: { $ref: '#/components/schemas/BillingConnection' }
+    BillingWebhookStatus: { type: string, enum: [processed, duplicate, ignored, failed, out_of_order] }
+    BillingWebhookEvent:
+      type: object
+      required: [id, type, receivedAt, status]
+      properties:
+        id: { type: string, example: evt_1Abc, description: 'Anbieter-Ereignis-ID (Deduplizierungsschlüssel)' }
+        type: { type: string, example: invoice.payment_failed }
+        receivedAt: { type: string, format: date-time }
+        processedAt: { type: [string, 'null'], format: date-time }
+        status: { $ref: '#/components/schemas/BillingWebhookStatus' }
+        error: { type: [object, 'null'], properties: { code: { type: string } } }
+    BillingWebhookEventList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/BillingWebhookEvent' } } }
+    PaymentMethodSummary:
+      type: object
+      description: 'Nur Zusammenfassung vom Anbieter; nie Kartennummer, nie Prüfziffer'
+      properties: { brand: { type: string, example: visa }, last4: { type: string, pattern: '^\d{4}$' }, expMonth: { type: integer }, expYear: { type: integer }, type: { type: string, example: card } }
+    BillingSubscription:
+      type: object
+      required: [subscriptionId, subscriptionName, status, lastVerifiedAt, lastVerifiedBy]
+      properties:
+        subscriptionId: { type: string }
+        subscriptionName: { type: string }
+        planId: { type: string }
+        planName: { type: string }
+        status: { $ref: '#/components/schemas/BillingStatus' }
+        interval: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/BillingInterval' } ] }
+        amount: { type: [integer, 'null'] }
+        currency: { type: [string, 'null'] }
+        trialEndsAt: { type: [string, 'null'], format: date-time }
+        currentPeriodEnd: { type: [string, 'null'], format: date-time }
+        cancelAtPeriodEnd: { type: boolean }
+        nextInvoice: { type: [object, 'null'], properties: { date: { type: string, format: date-time }, amount: { type: integer }, currency: { type: string } } }
+        pastDueSince: { type: [string, 'null'], format: date-time }
+        graceEndsAt: { type: [string, 'null'], format: date-time }
+        suspendedForNonpayment: { type: boolean }
+        lastVerifiedAt: { type: [string, 'null'], format: date-time }
+        lastVerifiedBy: { type: [string, 'null'], enum: [webhook, reconciliation, null] }
+    CustomerBilling:
+      type: object
+      required: [customerId, providerLinked, subscriptions]
+      properties:
+        customerId: { type: string }
+        providerLinked: { type: boolean, description: 'Ein Anbieter-Kunde ist verknüpft (Referenz, keine Kopie)' }
+        subscriptions: { type: array, items: { $ref: '#/components/schemas/BillingSubscription' } }
+        paymentMethod: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/PaymentMethodSummary' } ] }
+        pendingCheckout: { type: [object, 'null'], properties: { checkoutId: { type: string }, planId: { type: string }, status: { type: string, enum: [open, awaiting_confirmation, completed, expired] }, expiresAt: { type: string, format: date-time } } }
+        stale: { type: boolean, description: 'Anbieter nicht erreichbar; Stand aus dem Zwischenspeicher' }
+        permissions: { type: array, items: { type: string } }
+    CheckoutRequest:
+      type: object
+      required: [planId, interval]
+      properties:
+        planId: { type: string }
+        interval: { $ref: '#/components/schemas/BillingInterval' }
+        subscriptionId: { type: [string, 'null'], description: 'Bestehendes Abonnement (Planwechsel); `null` = neuer Kauf' }
+        subscriptionName: { type: string, minLength: 2, maxLength: 60, description: 'Bei neuem Kauf' }
+    HostedSession:
+      type: object
+      required: [url, expiresAt, kind]
+      properties:
+        kind: { type: string, enum: [checkout, portal] }
+        url: { type: string, description: 'https-Adresse beim Anbieter; kurzlebig, einmal nutzbar' }
+        checkoutId: { type: [string, 'null'] }
+        expiresAt: { type: string, format: date-time }
+    InvoiceStatus: { type: string, enum: [draft, open, paid, void, uncollectible] }
+    Invoice:
+      type: object
+      required: [id, status, total, currency, issuedAt]
+      properties:
+        id: { type: string, description: 'Anbieter-Rechnungs-ID (Referenz)' }
+        number: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/InvoiceStatus' }
+        subscriptionId: { type: [string, 'null'] }
+        subtotal: { type: integer }
+        tax: { type: integer, description: 'Vom Anbieter berechnet' }
+        total: { type: integer }
+        amountDue: { type: integer }
+        currency: { type: string }
+        periodStart: { type: [string, 'null'], format: date-time }
+        periodEnd: { type: [string, 'null'], format: date-time }
+        issuedAt: { type: string, format: date-time }
+        dueAt: { type: [string, 'null'], format: date-time }
+        paidAt: { type: [string, 'null'], format: date-time }
+        hostedInvoiceUrl: { type: [string, 'null'] }
+        pdfUrl: { type: [string, 'null'] }
+    InvoiceList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Invoice' } }
+            stale: { type: boolean }
+    SignupPlan:
+      type: object
+      required: [planId, name, limits, prices]
+      properties:
+        planId: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        limits: { $ref: '#/components/schemas/Limits' }
+        prices: { type: array, items: { type: object, required: [interval, amount, currency], properties: { interval: { $ref: '#/components/schemas/BillingInterval' }, amount: { type: integer }, currency: { type: string }, trialDays: { type: integer }, taxIncluded: { type: boolean } } } }
+    SignupPlanList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/SignupPlan' } }
+        termsUrl: { type: [string, 'null'] }
+        privacyUrl: { type: [string, 'null'] }
+    SignupRequest:
+      type: object
+      required: [email, customerName, planId, interval, locale]
+      properties:
+        email: { type: string, format: email }
+        customerName: { type: string, minLength: 2, maxLength: 120 }
+        contactName: { type: [string, 'null'] }
+        planId: { type: string }
+        interval: { $ref: '#/components/schemas/BillingInterval' }
+        locale: { $ref: '#/components/schemas/Locale' }
+        acceptTerms: { type: boolean }
+    SignupVerified:
+      type: object
+      required: [checkoutUrl, statusToken, expiresAt]
+      properties: { checkoutUrl: { type: string }, statusToken: { type: string }, expiresAt: { type: string, format: date-time } }
+    SignupStatus:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [pending_verification, awaiting_payment, awaiting_confirmation, provisioning, completed, expired, payment_failed] }
+        updatedAt: { type: string, format: date-time }
