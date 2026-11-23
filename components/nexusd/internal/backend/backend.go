@@ -9,35 +9,129 @@ import (
 
 // Backend implements every operation. Implementations return *ops.Error for
 // expected failures (not found, exists); any other error becomes backend.error.
+//
+// compose.check, host.keys.rotate and node.decommission are not backend
+// operations: the api layer handles them (pure check / trusted key store).
+// Approvals and the destructive rate limit are enforced by the api layer
+// before the backend is called.
 type Backend interface {
 	HostInfo(context.Context, ops.NoArgs) (ops.HostInfo, error)
 	HostHealth(context.Context, ops.NoArgs) (ops.HostHealth, error)
 	CellCreate(context.Context, ops.CellCreateArgs) (ops.Cell, error)
-	CellDelete(context.Context, ops.CellRef) (ops.Empty, error)
+	CellClone(context.Context, ops.CellCloneArgs) (ops.Cell, error)
+	CellUpdateLimits(context.Context, ops.CellUpdateLimitsArgs) (ops.CellLimitsResult, error)
+	// CellDelete only marks the cell (pending_deletion); CellPurge removes it
+	// after the grace period.
+	CellDelete(context.Context, ops.CellRef) (ops.CellDeleteResult, error)
+	CellUndelete(context.Context, ops.CellRef) (ops.Cell, error)
+	CellPurge(context.Context, ops.CellRef) (ops.Empty, error)
 	CellStart(context.Context, ops.CellRef) (ops.Cell, error)
 	CellStop(context.Context, ops.CellRef) (ops.Cell, error)
 	CellList(context.Context, ops.NoArgs) (ops.CellList, error)
+	CellEgressSet(context.Context, ops.CellEgressSetArgs) (ops.EgressResult, error)
+	CellQuarantine(context.Context, ops.CellQuarantineArgs) (ops.QuarantineResult, error)
+	CellCompare(context.Context, ops.CellCompareArgs) (ops.CompareResult, error)
+	CellRelease(context.Context, ops.CellReleaseArgs) (ops.ReleaseResult, error)
 	RouteSet(context.Context, ops.RouteSetArgs) (ops.Route, error)
 	RouteDelete(context.Context, ops.RouteDeleteArgs) (ops.Empty, error)
 	RouteList(context.Context, ops.NoArgs) (ops.RouteList, error)
 	SnapshotCreate(context.Context, ops.SnapshotCreateArgs) (ops.Snapshot, error)
 	SnapshotList(context.Context, ops.SnapshotListArgs) (ops.SnapshotList, error)
-	SnapshotRestore(context.Context, ops.SnapshotRef) (ops.Empty, error)
+	SnapshotDiff(context.Context, ops.SnapshotRef) (ops.SnapshotDiffResult, error)
+	SnapshotRestore(context.Context, ops.SnapshotRef) (ops.RestoreResult, error)
 	SnapshotDelete(context.Context, ops.SnapshotRef) (ops.Empty, error)
 	CellExport(context.Context, ops.ExportArgs) (ops.ExportResult, error)
 	CellImport(context.Context, ops.ImportArgs) (ops.Cell, error)
 	// OpenExport serves GET /v1/exports/{id}; the transfer token replaces the signature.
 	OpenExport(id, token string) ([]byte, error)
+	BuildRun(context.Context, ops.BuildRunArgs) (ops.BuildResult, error)
 	WorkloadDeploy(context.Context, ops.DeployArgs) (ops.DeployResult, error)
 	WorkloadLogs(context.Context, ops.LogsArgs) (ops.LogsResult, error)
 	WorkloadStart(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
 	WorkloadStop(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
-	WorkloadRestart(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
+	WorkloadRestart(context.Context, ops.RestartArgs) (ops.WorkloadStatus, error)
 	WorkloadStatus(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error)
 	WorkloadDelete(context.Context, ops.WorkloadDeleteArgs) (ops.Empty, error)
 	DatabaseCreate(context.Context, ops.DatabaseCreateArgs) (ops.DatabaseCreateResult, error)
 	DatabaseDelete(context.Context, ops.ServiceRef) (ops.Empty, error)
 	DatabaseRotatePassword(context.Context, ops.ServiceRef) (ops.RotateResult, error)
 	NodeInfo(context.Context, ops.NoArgs) (ops.NodeInfo, error)
+	NodeBaseline(context.Context, ops.NoArgs) (ops.BaselineResult, error)
+	NodeIsolate(context.Context, ops.NodeIsolateArgs) (ops.IsolateResult, error)
+	NodeRelease(context.Context, ops.NoArgs) (ops.NodeReleaseResult, error)
 	SystemUpdateApply(context.Context, ops.UpdateArgs) (ops.UpdateResult, error)
+}
+
+// Unsupported can be embedded by a backend scaffold: every fortress
+// operation it does not override answers backend.error until it is
+// implemented and tested on a real host.
+type Unsupported struct{}
+
+func unsupported(what string) error {
+	return ops.Errorf(ops.CodeBackend, "%s is not implemented in this backend (scaffold)", what)
+}
+
+// CellClone is not implemented.
+func (Unsupported) CellClone(context.Context, ops.CellCloneArgs) (ops.Cell, error) {
+	return ops.Cell{}, unsupported("cell.clone")
+}
+
+// CellUpdateLimits is not implemented.
+func (Unsupported) CellUpdateLimits(context.Context, ops.CellUpdateLimitsArgs) (ops.CellLimitsResult, error) {
+	return ops.CellLimitsResult{}, unsupported("cell.update_limits")
+}
+
+// CellUndelete is not implemented.
+func (Unsupported) CellUndelete(context.Context, ops.CellRef) (ops.Cell, error) {
+	return ops.Cell{}, unsupported("cell.undelete")
+}
+
+// CellPurge is not implemented.
+func (Unsupported) CellPurge(context.Context, ops.CellRef) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("cell.purge")
+}
+
+// CellEgressSet is not implemented.
+func (Unsupported) CellEgressSet(context.Context, ops.CellEgressSetArgs) (ops.EgressResult, error) {
+	return ops.EgressResult{}, unsupported("cell.egress.set")
+}
+
+// CellQuarantine is not implemented.
+func (Unsupported) CellQuarantine(context.Context, ops.CellQuarantineArgs) (ops.QuarantineResult, error) {
+	return ops.QuarantineResult{}, unsupported("cell.quarantine")
+}
+
+// CellCompare is not implemented.
+func (Unsupported) CellCompare(context.Context, ops.CellCompareArgs) (ops.CompareResult, error) {
+	return ops.CompareResult{}, unsupported("cell.compare")
+}
+
+// CellRelease is not implemented.
+func (Unsupported) CellRelease(context.Context, ops.CellReleaseArgs) (ops.ReleaseResult, error) {
+	return ops.ReleaseResult{}, unsupported("cell.release")
+}
+
+// SnapshotDiff is not implemented.
+func (Unsupported) SnapshotDiff(context.Context, ops.SnapshotRef) (ops.SnapshotDiffResult, error) {
+	return ops.SnapshotDiffResult{}, unsupported("snapshot.diff")
+}
+
+// BuildRun is not implemented.
+func (Unsupported) BuildRun(context.Context, ops.BuildRunArgs) (ops.BuildResult, error) {
+	return ops.BuildResult{}, unsupported("build.run")
+}
+
+// NodeBaseline is not implemented.
+func (Unsupported) NodeBaseline(context.Context, ops.NoArgs) (ops.BaselineResult, error) {
+	return ops.BaselineResult{}, unsupported("node.baseline")
+}
+
+// NodeIsolate is not implemented.
+func (Unsupported) NodeIsolate(context.Context, ops.NodeIsolateArgs) (ops.IsolateResult, error) {
+	return ops.IsolateResult{}, unsupported("node.isolate")
+}
+
+// NodeRelease is not implemented.
+func (Unsupported) NodeRelease(context.Context, ops.NoArgs) (ops.NodeReleaseResult, error) {
+	return ops.NodeReleaseResult{}, unsupported("node.release")
 }

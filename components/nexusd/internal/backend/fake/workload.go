@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
@@ -34,15 +35,16 @@ type logEntry struct {
 // service is a workload or database inside a cell. Env and the password hash
 // live only in the state file; they never appear in logs or results.
 type service struct {
-	Kind      string            `json:"kind"` // website | app | catalog | database
-	Runtime   string            `json:"runtime,omitempty"`
-	Port      int               `json:"port,omitempty"`
-	Revision  string            `json:"revision,omitempty"`
-	Desired   string            `json:"desired"` // running | stopped
-	StartedAt string            `json:"startedAt,omitempty"`
-	Restarts  int               `json:"restarts"`
-	Env       map[string]string `json:"env,omitempty"`
-	Logs      []logEntry        `json:"logs"`
+	Kind      string     `json:"kind"` // website | app | catalog | database
+	Label     string     `json:"label,omitempty"`
+	Runtime   string     `json:"runtime,omitempty"`
+	Port      int        `json:"port,omitempty"`
+	Revision  string     `json:"revision,omitempty"`
+	Desired   string     `json:"desired"` // running | stopped
+	StartedAt string     `json:"startedAt,omitempty"`
+	Restarts  int        `json:"restarts"`
+	Env       *ops.Env   `json:"env,omitempty"`
+	Logs      []logEntry `json:"logs"`
 
 	Engine       string `json:"engine,omitempty"`
 	Version      string `json:"version,omitempty"`
@@ -51,7 +53,8 @@ type service struct {
 	PasswordHash string `json:"passwordHash,omitempty"`
 	RotatedAt    string `json:"rotatedAt,omitempty"`
 
-	Deploying bool `json:"-"` // set while a deploy runs; guards workload.busy
+	Unhealthy bool `json:"unhealthy,omitempty"` // first deploy failed verification
+	Deploying bool `json:"-"`                   // set while a deploy runs; guards workload.busy
 }
 
 type export struct {
@@ -110,7 +113,7 @@ func (b *Backend) put(cell, name string, s *service) {
 // status derives state and health from the desired state, the startup window
 // and the dev-only failure switch.
 func (b *Backend) status(cell, name string, s *service) ops.WorkloadStatus {
-	st := ops.WorkloadStatus{Service: name, Kind: s.Kind, State: "stopped", Health: "unknown", Revision: s.Revision, StartedAt: s.StartedAt, Restarts: s.Restarts}
+	st := ops.WorkloadStatus{Service: name, Label: s.Label, Kind: s.Kind, State: "stopped", Health: "unknown", Revision: s.Revision, StartedAt: s.StartedAt, Restarts: s.Restarts}
 	if s.Desired != "running" || b.st.Cells[cell].State != "running" {
 		return st
 	}
@@ -118,7 +121,7 @@ func (b *Backend) status(cell, name string, s *service) ops.WorkloadStatus {
 	switch {
 	case b.now().Sub(started) < startupDelay:
 		st.State = "starting"
-	case b.failSvc == cell+"/"+name:
+	case s.Unhealthy:
 		st.State, st.Health = "failed", "unhealthy"
 	default:
 		st.State, st.Health = "running", "healthy"
@@ -126,12 +129,48 @@ func (b *Backend) status(cell, name string, s *service) ops.WorkloadStatus {
 	return st
 }
 
-// WorkloadDeploy creates or replaces a service. The revision is a short hash
-// of the source and the time.
+// policyCheck applies the compose rules to the compose file of a deploy, if
+// the source provides one. Same rules as compose.check, enforced here alone.
+func (b *Backend) policyCheck(a ops.DeployArgs) error {
+	if b.ComposeSpec == nil {
+		return nil
+	}
+	spec, ok := b.ComposeSpec(a)
+	if !ok {
+		return nil
+	}
+	res, err := ops.CheckCompose(spec, a.PolicyExceptions)
+	if err != nil {
+		return err
+	}
+	if res.OK {
+		return nil
+	}
+	seen := map[string]bool{}
+	var rules []string
+	for _, v := range res.Violations {
+		if !seen[v.Rule] {
+			seen[v.Rule] = true
+			rules = append(rules, v.Rule)
+		}
+	}
+	sort.Strings(rules)
+	e := ops.Errorf(ops.CodePolicyViolation, "compose file violates %d rule(s)", len(rules))
+	e.Params = map[string]any{"rules": rules}
+	return e
+}
+
+// WorkloadDeploy creates or replaces a service (N10): the new revision is
+// verified (health check, observation) before it replaces the old one. A
+// failing verification keeps the old revision running (rolled_back). The
+// verification is simulated; FailHealth and NEXUSD_FAKE_FAIL_SERVICE make it fail.
 func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.DeployResult, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if _, err := b.cell(a.Cell); err != nil {
+	if _, err := b.active(a.Cell); err != nil {
+		return ops.DeployResult{}, err
+	}
+	if err := b.policyCheck(a); err != nil {
 		return ops.DeployResult{}, err
 	}
 	old := b.st.Services[a.Cell][a.Service]
@@ -148,25 +187,54 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 	case a.Source != nil:
 		src = a.Source.Git + "\n" + a.Source.Ref
 	case a.Image != nil:
-		src = a.Image.Name + ":" + a.Image.Tag
+		src = a.Image.Name + ":" + a.Image.Tag + "@" + a.Image.Digest
 	case a.Catalog != nil:
 		src = "catalog:" + a.Catalog.ID
 	}
 	now := b.now().UTC()
 	sum := sha256.Sum256([]byte(src + "\n" + now.Format(time.RFC3339Nano)))
 	rev := hex.EncodeToString(sum[:])[:12]
-	s := &service{Kind: a.Kind, Runtime: a.Runtime, Revision: rev, Desired: "running", StartedAt: now.Format(time.RFC3339Nano), Env: a.Env}
+	observe := 60
+	if h := a.HealthCheck; h != nil && h.ObserveSeconds > 0 {
+		observe = h.ObserveSeconds
+	}
+	ts := now.Format(time.RFC3339)
+	key := a.Cell + "/" + a.Service
+	failing := b.failSvc == key || b.FailHealth[key]
+
+	if failing && old != nil {
+		// The old revision keeps running unchanged; only a log line is added.
+		old.logf(now, "stderr", "deploy %s failed verification, rolled back to %s", rev, old.Revision)
+		if a.ExclusiveVolume {
+			old.logf(now, "stdout", "old revision restarted after failed exclusive deploy")
+		}
+		return ops.DeployResult{Revision: rev, StartedAt: ts, FinishedAt: ts, Outcome: "rolled_back", Verified: false,
+			ObservedFor: min(observe, 10), Restarts: 3}, b.save()
+	}
+
+	env := a.Env
+	s := &service{Kind: a.Kind, Label: a.Label, Runtime: a.Runtime, Revision: rev, Desired: "running", StartedAt: now.Format(time.RFC3339Nano), Env: &env}
 	if old != nil {
 		s.Logs, s.Restarts = old.Logs, old.Restarts+1
+		if s.Label == "" {
+			s.Label = old.Label
+		}
 	}
 	if a.Port != nil {
 		s.Port = *a.Port
 	}
 	s.logf(now, "stdout", "deploy %s: kind=%s runtime=%s", rev, a.Kind, a.Runtime)
+	if old != nil && a.ExclusiveVolume {
+		s.logf(now, "stdout", "old revision %s stopped before the new one (exclusive volume)", old.Revision)
+	}
 	s.logf(now, "stdout", "service started (revision %s)", rev)
+	s.Unhealthy = failing
 	b.put(a.Cell, a.Service, s)
-	ts := now.Format(time.RFC3339)
-	return ops.DeployResult{Revision: rev, StartedAt: ts, FinishedAt: ts}, b.save()
+	res := ops.DeployResult{Revision: rev, StartedAt: ts, FinishedAt: ts, Outcome: "switched", Verified: true, ObservedFor: observe}
+	if failing { // first deploy, nothing to fall back to: the service exists but is unhealthy
+		res.Outcome, res.Verified, res.ObservedFor, res.Restarts = "rolled_back", false, min(observe, 10), 3
+	}
+	return res, b.save()
 }
 
 // WorkloadLogs returns the newest lines of the service's ring buffer. The
@@ -189,16 +257,28 @@ func (b *Backend) WorkloadLogs(_ context.Context, a ops.LogsArgs) (ops.LogsResul
 	return out, nil
 }
 
-// lifecycle applies start, stop or restart to a service.
-func (b *Backend) lifecycle(a ops.ServiceRef, action string) (ops.WorkloadStatus, error) {
+// lifecycle applies start, stop or restart to a service. A restart with env
+// replaces the whole environment of the service (no new revision).
+func (b *Backend) lifecycle(a ops.ServiceRef, action string, env *ops.Env) (ops.WorkloadStatus, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if _, err := b.active(a.Cell); err != nil {
+		return ops.WorkloadStatus{}, err
+	}
 	s, err := b.svc(a.Cell, a.Service)
 	if err != nil {
 		return ops.WorkloadStatus{}, err
 	}
 	if s.Deploying {
 		return ops.WorkloadStatus{}, ops.Errorf(ops.CodeWorkloadBusy, "a deploy of '%s' is running", a.Service)
+	}
+	if env != nil {
+		if s.Kind == "database" {
+			return ops.WorkloadStatus{}, ops.Errorf(ops.CodeArgsInvalid, "'%s' is a database: env is not applicable", a.Service)
+		}
+		if env.Nested != nil && !(s.Kind == "app" && s.Runtime == "compose") {
+			return ops.WorkloadStatus{}, ops.Errorf(ops.CodeArgsInvalid, "nested env is only for compose apps")
+		}
 	}
 	now := b.now().UTC()
 	switch action {
@@ -215,24 +295,30 @@ func (b *Backend) lifecycle(a ops.ServiceRef, action string) (ops.WorkloadStatus
 	case "restart":
 		s.Desired, s.StartedAt = "running", now.Format(time.RFC3339Nano)
 		s.Restarts++
-		s.logf(now, "stdout", "service restarted")
+		if env != nil {
+			e := *env
+			s.Env = &e
+			s.logf(now, "stdout", "environment replaced, service restarted") // never the values
+		} else {
+			s.logf(now, "stdout", "service restarted")
+		}
 	}
 	return b.status(a.Cell, a.Service, s), b.save()
 }
 
 // WorkloadStart starts a service.
 func (b *Backend) WorkloadStart(_ context.Context, a ops.ServiceRef) (ops.WorkloadStatus, error) {
-	return b.lifecycle(a, "start")
+	return b.lifecycle(a, "start", nil)
 }
 
 // WorkloadStop stops a service.
 func (b *Backend) WorkloadStop(_ context.Context, a ops.ServiceRef) (ops.WorkloadStatus, error) {
-	return b.lifecycle(a, "stop")
+	return b.lifecycle(a, "stop", nil)
 }
 
 // WorkloadRestart restarts a service.
-func (b *Backend) WorkloadRestart(_ context.Context, a ops.ServiceRef) (ops.WorkloadStatus, error) {
-	return b.lifecycle(a, "restart")
+func (b *Backend) WorkloadRestart(_ context.Context, a ops.RestartArgs) (ops.WorkloadStatus, error) {
+	return b.lifecycle(ops.ServiceRef{Cell: a.Cell, Service: a.Service}, "restart", a.Env)
 }
 
 // WorkloadStatus reports state and health.
@@ -251,6 +337,9 @@ func (b *Backend) WorkloadStatus(_ context.Context, a ops.ServiceRef) (ops.Workl
 func (b *Backend) WorkloadDelete(_ context.Context, a ops.WorkloadDeleteArgs) (ops.Empty, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if _, err := b.active(a.Cell); err != nil {
+		return ops.Empty{}, err
+	}
 	s, err := b.svc(a.Cell, a.Service)
 	if err != nil {
 		return ops.Empty{}, err
@@ -295,7 +384,7 @@ func hashPW(p string) string {
 func (b *Backend) DatabaseCreate(_ context.Context, a ops.DatabaseCreateArgs) (ops.DatabaseCreateResult, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if _, err := b.cell(a.Cell); err != nil {
+	if _, err := b.active(a.Cell); err != nil {
 		return ops.DatabaseCreateResult{}, err
 	}
 	if _, ok := b.st.Services[a.Cell][a.Service]; ok {
@@ -312,7 +401,7 @@ func (b *Backend) DatabaseCreate(_ context.Context, a ops.DatabaseCreateArgs) (o
 	pw := randToken(24)
 	now := b.now().UTC()
 	s := &service{
-		Kind: "database", Port: port, Desired: "running", StartedAt: now.Format(time.RFC3339Nano),
+		Kind: "database", Label: a.Label, Port: port, Desired: "running", StartedAt: now.Format(time.RFC3339Nano),
 		Engine: a.Engine, Version: a.Version, Database: a.Database, Username: user, PasswordHash: hashPW(pw),
 	}
 	s.logf(now, "stdout", "%s %s ready, database %s created", a.Engine, a.Version, a.Database)
@@ -324,6 +413,9 @@ func (b *Backend) DatabaseCreate(_ context.Context, a ops.DatabaseCreateArgs) (o
 func (b *Backend) DatabaseDelete(_ context.Context, a ops.ServiceRef) (ops.Empty, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if _, err := b.active(a.Cell); err != nil {
+		return ops.Empty{}, err
+	}
 	if _, err := b.database(a.Cell, a.Service); err != nil {
 		return ops.Empty{}, err
 	}
@@ -335,6 +427,9 @@ func (b *Backend) DatabaseDelete(_ context.Context, a ops.ServiceRef) (ops.Empty
 func (b *Backend) DatabaseRotatePassword(_ context.Context, a ops.ServiceRef) (ops.RotateResult, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if _, err := b.active(a.Cell); err != nil {
+		return ops.RotateResult{}, err
+	}
 	s, err := b.database(a.Cell, a.Service)
 	if err != nil {
 		return ops.RotateResult{}, err
@@ -415,7 +510,11 @@ func (b *Backend) OpenExport(id, token string) ([]byte, error) {
 func (b *Backend) CellImport(ctx context.Context, a ops.ImportArgs) (ops.Cell, error) {
 	b.mu.Lock()
 	_, exists := b.st.Cells[a.Name]
+	isolated := b.notIsolated()
 	b.mu.Unlock()
+	if isolated != nil {
+		return ops.Cell{}, isolated
+	}
 	if exists {
 		return ops.Cell{}, ops.Errorf(ops.CodeCellExists, "cell '%s' already exists", a.Name)
 	}
@@ -432,7 +531,7 @@ func (b *Backend) CellImport(ctx context.Context, a ops.ImportArgs) (ops.Cell, e
 	if _, ok := b.st.Cells[a.Name]; ok {
 		return ops.Cell{}, ops.Errorf(ops.CodeCellExists, "cell '%s' already exists", a.Name)
 	}
-	c := ops.Cell{Name: a.Name, State: "running", Isolation: a.Isolation, Limits: a.Limits, CreatedAt: b.ts()}
+	c := newCell(a.Name, a.Label, a.Isolation, a.Limits, b.ts())
 	b.st.Cells[a.Name] = c
 	b.st.Services[a.Name] = cloneServices(p.Services)
 	now := b.now().UTC()
@@ -443,4 +542,66 @@ func (b *Backend) CellImport(ctx context.Context, a ops.ImportArgs) (ops.Cell, e
 		}
 	}
 	return c, b.save()
+}
+
+// BuildRun simulates a build in a throw-away cell b-<ulid> with hard limits.
+// One build runs at a time per node; up to BuildQueueMax wait, further ones
+// get build.queue_full. A timeout or OOM ends only the build (N8).
+func (b *Backend) BuildRun(ctx context.Context, a ops.BuildRunArgs) (ops.BuildResult, error) {
+	b.mu.Lock()
+	_, err := b.active(a.Cell)
+	if err == nil {
+		err = b.notIsolated()
+	}
+	b.mu.Unlock()
+	if err != nil {
+		return ops.BuildResult{}, err
+	}
+	select {
+	case b.slots <- struct{}{}:
+	default:
+		b.qmu.Lock()
+		if b.waiting >= b.BuildQueueMax {
+			b.qmu.Unlock()
+			return ops.BuildResult{}, ops.Errorf(ops.CodeBuildQueueFull, "build queue is full (%d waiting)", b.BuildQueueMax)
+		}
+		b.waiting++
+		b.qmu.Unlock()
+		select {
+		case b.slots <- struct{}{}:
+		case <-ctx.Done():
+			b.qmu.Lock()
+			b.waiting--
+			b.qmu.Unlock()
+			return ops.BuildResult{}, ctx.Err()
+		}
+		b.qmu.Lock()
+		b.waiting--
+		b.qmu.Unlock()
+	}
+	defer func() { <-b.slots }()
+
+	outcome, seconds, wait := "succeeded", 1, func() {}
+	switch a.Source.Ref {
+	case "fake-oom":
+		outcome, seconds = "oom", 3
+	case "fake-timeout":
+		outcome, seconds = "timeout", a.Limits.TimeoutSeconds
+	case "fake-fail":
+		outcome = "failed"
+	}
+	if b.BuildSim != nil {
+		outcome, seconds, wait = b.BuildSim(a)
+		if wait == nil {
+			wait = func() {}
+		}
+	}
+	wait()
+	res := ops.BuildResult{BuildID: a.BuildID, Outcome: outcome, DurationSeconds: seconds}
+	if outcome == "succeeded" {
+		sum := sha256.Sum256([]byte(a.Source.Git + "\n" + a.Source.Ref + "\n" + a.Dockerfile))
+		digest, sbom := "sha256:"+hex.EncodeToString(sum[:]), "sbom/"+a.BuildCell()+".spdx.json"
+		res.ImageDigest, res.SBOMRef = &digest, &sbom
+	}
+	return res, nil
 }

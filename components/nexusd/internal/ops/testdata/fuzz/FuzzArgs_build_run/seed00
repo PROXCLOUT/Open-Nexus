@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"buildId\":\"b-01h00000000000000000000001\",\"cell\":\"c-01h00000000000000000000001\",\"source\":{\"git\":\"https://h.example/x.git\",\"ref\":\"main\"},\"dockerfile\":\"docker/Dockerfile\",\"limits\":{\"cpu\":2,\"memoryMB\":2048,\"diskGB\":10,\"timeoutSeconds\":600}}")

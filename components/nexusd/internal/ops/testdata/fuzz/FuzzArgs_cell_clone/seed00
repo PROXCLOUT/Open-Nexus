@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"name\":\"c-01h00000000000000000000001\",\"from\":{\"cell\":\"c-01h00000000000000000000001\",\"snapshotId\":\"snap-1\"},\"limits\":{\"cpu\":1,\"memoryMB\":512,\"diskGB\":5},\"copyData\":true}")

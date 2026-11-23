@@ -18,47 +18,49 @@ func newBackend(t *testing.T) *Backend {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := b.CellCreate(ctx, ops.CellCreateArgs{Name: "p-shop", Isolation: "standard", Limits: ops.Limits{CPU: 1, MemoryMB: 512, DiskGB: 5}}); err != nil {
+	if _, err := b.CellCreate(ctx, ops.CellCreateArgs{Name: cellA, Isolation: "standard", Limits: ops.Limits{CPU: 1, MemoryMB: 512, DiskGB: 5}}); err != nil {
 		t.Fatal(err)
 	}
 	return b
 }
 
 func site(service string) ops.DeployArgs {
-	return ops.DeployArgs{Cell: "p-shop", Service: service, Kind: "website", Runtime: "static"}
+	return ops.DeployArgs{Cell: cellA, Service: service, Kind: "website", Runtime: "static"}
 }
 
-func ref(service string) ops.ServiceRef { return ops.ServiceRef{Cell: "p-shop", Service: service} }
+func ref(service string) ops.ServiceRef { return ops.ServiceRef{Cell: cellA, Service: service} }
+
+func restart(service string) ops.RestartArgs { return ops.RestartArgs{Cell: cellA, Service: service} }
 
 func TestServicesAreIndependent(t *testing.T) {
 	b := newBackend(t)
-	for _, s := range []string{"web", "api"} {
+	for _, s := range []string{svcWeb, svcAPI} {
 		if _, err := b.WorkloadDeploy(ctx, site(s)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := b.WorkloadStop(ctx, ref("web")); err != nil {
+	if _, err := b.WorkloadStop(ctx, ref(svcWeb)); err != nil {
 		t.Fatal(err)
 	}
-	web, _ := b.WorkloadStatus(ctx, ref("web"))
-	api, _ := b.WorkloadStatus(ctx, ref("api"))
+	web, _ := b.WorkloadStatus(ctx, ref(svcWeb))
+	api, _ := b.WorkloadStatus(ctx, ref(svcAPI))
 	if web.State != "stopped" || api.State == "stopped" {
 		t.Fatalf("web=%+v api=%+v", web, api)
 	}
-	wl, _ := b.WorkloadLogs(ctx, ops.LogsArgs{Cell: "p-shop", Service: "web", Lines: 100})
-	al, _ := b.WorkloadLogs(ctx, ops.LogsArgs{Cell: "p-shop", Service: "api", Lines: 100})
+	wl, _ := b.WorkloadLogs(ctx, ops.LogsArgs{Cell: cellA, Service: svcWeb, Lines: 100})
+	al, _ := b.WorkloadLogs(ctx, ops.LogsArgs{Cell: cellA, Service: svcAPI, Lines: 100})
 	if len(wl.Lines) != len(al.Lines)+1 { // only web saw the stop event
 		t.Fatalf("web %d lines, api %d lines", len(wl.Lines), len(al.Lines))
 	}
-	if _, err := b.WorkloadStatus(ctx, ref("nope")); code(err) != ops.CodeServiceNotFound {
+	if _, err := b.WorkloadStatus(ctx, ref(svcNope)); code(err) != ops.CodeServiceNotFound {
 		t.Fatalf("want service.not_found, got %v", err)
 	}
 }
 
 func TestLogsStableAndAppendOnly(t *testing.T) {
 	b := newBackend(t)
-	b.WorkloadDeploy(ctx, site("web"))
-	q := ops.LogsArgs{Cell: "p-shop", Service: "web", Lines: 50}
+	b.WorkloadDeploy(ctx, site(svcWeb))
+	q := ops.LogsArgs{Cell: cellA, Service: svcWeb, Lines: 50}
 	a, _ := b.WorkloadLogs(ctx, q)
 	time.Sleep(10 * time.Millisecond)
 	c, _ := b.WorkloadLogs(ctx, q)
@@ -73,16 +75,16 @@ func TestLogsStableAndAppendOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	b.WorkloadRestart(ctx, ref("web"))
+	b.WorkloadRestart(ctx, restart(svcWeb))
 	d, _ := b.WorkloadLogs(ctx, q)
 	if len(d.Lines) != len(a.Lines)+1 || d.Lines[0] != a.Lines[0] {
 		t.Fatalf("restart must append exactly one line: %+v", d.Lines)
 	}
 	// ring buffer is bounded
 	for i := 0; i < maxLogLines+10; i++ {
-		b.WorkloadRestart(ctx, ref("web"))
+		b.WorkloadRestart(ctx, restart(svcWeb))
 	}
-	big, _ := b.WorkloadLogs(ctx, ops.LogsArgs{Cell: "p-shop", Service: "web", Lines: 1000})
+	big, _ := b.WorkloadLogs(ctx, ops.LogsArgs{Cell: cellA, Service: svcWeb, Lines: 1000})
 	if len(big.Lines) != maxLogLines {
 		t.Fatalf("%d lines", len(big.Lines))
 	}
@@ -92,15 +94,15 @@ func TestStatusHealthAndFailSwitch(t *testing.T) {
 	b := newBackend(t)
 	clock := time.Now()
 	b.now = func() time.Time { return clock }
-	b.failSvc = "p-shop/bad"
-	b.WorkloadDeploy(ctx, site("good"))
-	b.WorkloadDeploy(ctx, site("bad"))
-	if s, _ := b.WorkloadStatus(ctx, ref("good")); s.State != "starting" || s.Health != "unknown" {
+	b.failSvc = cellA + "/" + svcBad
+	b.WorkloadDeploy(ctx, site(svcGood))
+	b.WorkloadDeploy(ctx, site(svcBad))
+	if s, _ := b.WorkloadStatus(ctx, ref(svcGood)); s.State != "starting" || s.Health != "unknown" {
 		t.Fatalf("%+v", s)
 	}
 	clock = clock.Add(startupDelay + time.Second)
-	good, _ := b.WorkloadStatus(ctx, ref("good"))
-	bad, _ := b.WorkloadStatus(ctx, ref("bad"))
+	good, _ := b.WorkloadStatus(ctx, ref(svcGood))
+	bad, _ := b.WorkloadStatus(ctx, ref(svcBad))
 	if good.State != "running" || good.Health != "healthy" || bad.State != "failed" || bad.Health != "unhealthy" {
 		t.Fatalf("good=%+v bad=%+v", good, bad)
 	}
@@ -108,58 +110,58 @@ func TestStatusHealthAndFailSwitch(t *testing.T) {
 
 func TestDeployBusyAndKindConflicts(t *testing.T) {
 	b := newBackend(t)
-	b.WorkloadDeploy(ctx, site("web"))
-	b.st.Services["p-shop"]["web"].Deploying = true
-	if _, err := b.WorkloadDeploy(ctx, site("web")); code(err) != ops.CodeWorkloadBusy {
+	b.WorkloadDeploy(ctx, site(svcWeb))
+	b.st.Services[cellA][svcWeb].Deploying = true
+	if _, err := b.WorkloadDeploy(ctx, site(svcWeb)); code(err) != ops.CodeWorkloadBusy {
 		t.Fatalf("want workload.busy, got %v", err)
 	}
-	if _, err := b.WorkloadRestart(ctx, ref("web")); code(err) != ops.CodeWorkloadBusy {
+	if _, err := b.WorkloadRestart(ctx, restart(svcWeb)); code(err) != ops.CodeWorkloadBusy {
 		t.Fatalf("want workload.busy, got %v", err)
 	}
-	b.st.Services["p-shop"]["web"].Deploying = false
-	b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{Cell: "p-shop", Service: "db", Engine: "mariadb", Version: "11", Database: "shop"})
-	if _, err := b.WorkloadDeploy(ctx, site("db")); code(err) != ops.CodeArgsInvalid {
+	b.st.Services[cellA][svcWeb].Deploying = false
+	b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{Cell: cellA, Service: svcDB, Engine: "mariadb", Version: "11", Database: "shop"})
+	if _, err := b.WorkloadDeploy(ctx, site(svcDB)); code(err) != ops.CodeArgsInvalid {
 		t.Fatalf("deploy over database: %v", err)
 	}
-	if _, err := b.WorkloadDelete(ctx, ops.WorkloadDeleteArgs{Cell: "p-shop", Service: "db"}); code(err) != ops.CodeArgsInvalid {
+	if _, err := b.WorkloadDelete(ctx, ops.WorkloadDeleteArgs{Cell: cellA, Service: svcDB}); code(err) != ops.CodeArgsInvalid {
 		t.Fatalf("workload.delete of database: %v", err)
 	}
 }
 
 func TestRoutePerServiceAndDelete(t *testing.T) {
 	b := newBackend(t)
-	b.WorkloadDeploy(ctx, site("web"))
-	b.WorkloadDeploy(ctx, site("api"))
-	b.RouteSet(ctx, ops.RouteSetArgs{Host: "a.example.com", Cell: "p-shop", Service: "web", Port: 80})
-	r, err := b.RouteSet(ctx, ops.RouteSetArgs{Host: "b.example.com", Cell: "p-shop", Service: "api", Port: 8080})
-	if err != nil || r.Service != "api" {
+	b.WorkloadDeploy(ctx, site(svcWeb))
+	b.WorkloadDeploy(ctx, site(svcAPI))
+	b.RouteSet(ctx, ops.RouteSetArgs{Host: "a.example.com", Cell: cellA, Service: svcWeb, Port: 80})
+	r, err := b.RouteSet(ctx, ops.RouteSetArgs{Host: "b.example.com", Cell: cellA, Service: svcAPI, Port: 8080})
+	if err != nil || r.Service != svcAPI {
 		t.Fatalf("%+v %v", r, err)
 	}
-	if _, err := b.WorkloadDelete(ctx, ops.WorkloadDeleteArgs{Cell: "p-shop", Service: "web"}); err != nil {
+	if _, err := b.WorkloadDelete(ctx, ops.WorkloadDeleteArgs{Cell: cellA, Service: svcWeb}); err != nil {
 		t.Fatal(err)
 	}
 	l, _ := b.RouteList(ctx, ops.NoArgs{})
-	if len(l.Routes) != 1 || l.Routes[0].Host != "b.example.com" || l.Routes[0].Service != "api" {
+	if len(l.Routes) != 1 || l.Routes[0].Host != "b.example.com" || l.Routes[0].Service != svcAPI {
 		t.Fatalf("%+v", l.Routes)
 	}
 }
 
 func TestDatabaseOps(t *testing.T) {
 	b := newBackend(t)
-	a := ops.DatabaseCreateArgs{Cell: "p-shop", Service: "db", Engine: "postgres", Version: "16", Database: "shop"}
+	a := ops.DatabaseCreateArgs{Cell: cellA, Service: svcDB, Engine: "postgres", Version: "16", Database: "shop"}
 	res, err := b.DatabaseCreate(ctx, a)
-	if err != nil || res.Host != "db" || res.Port != 5432 || res.Password == "" || res.Username == "" {
+	if err != nil || res.Host != svcDB || res.Port != 5432 || res.Password == "" || res.Username == "" {
 		t.Fatalf("%+v %v", res, err)
 	}
 	if _, err := b.DatabaseCreate(ctx, a); code(err) != ops.CodeDatabaseExists {
 		t.Fatalf("want database.exists, got %v", err)
 	}
-	rot, err := b.DatabaseRotatePassword(ctx, ref("db"))
+	rot, err := b.DatabaseRotatePassword(ctx, ref(svcDB))
 	if err != nil || rot.Password == "" || rot.Password == res.Password || rot.RotatedAt == "" {
 		t.Fatalf("%+v %v", rot, err)
 	}
 	// passwords are neither in the state file, nor in logs
-	logs, _ := b.WorkloadLogs(ctx, ops.LogsArgs{Cell: "p-shop", Service: "db", Lines: 100})
+	logs, _ := b.WorkloadLogs(ctx, ops.LogsArgs{Cell: cellA, Service: svcDB, Lines: 100})
 	for _, l := range logs.Lines {
 		if strings.Contains(l.Text, rot.Password) || strings.Contains(l.Text, res.Password) {
 			t.Fatalf("password in log: %s", l.Text)
@@ -170,15 +172,15 @@ func TestDatabaseOps(t *testing.T) {
 			t.Fatal("password stored in clear text")
 		}
 	}
-	if st, err := b.WorkloadStatus(ctx, ref("db")); err != nil || st.Kind != "database" {
+	if st, err := b.WorkloadStatus(ctx, ref(svcDB)); err != nil || st.Kind != "database" {
 		t.Fatalf("%+v %v", st, err)
 	}
-	if _, err := b.DatabaseDelete(ctx, ref("db")); err != nil {
+	if _, err := b.DatabaseDelete(ctx, ref(svcDB)); err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range []func() error{
-		func() error { _, e := b.DatabaseDelete(ctx, ref("db")); return e },
-		func() error { _, e := b.DatabaseRotatePassword(ctx, ref("db")); return e },
+		func() error { _, e := b.DatabaseDelete(ctx, ref(svcDB)); return e },
+		func() error { _, e := b.DatabaseRotatePassword(ctx, ref(svcDB)); return e },
 	} {
 		if code(f()) != ops.CodeDatabaseNotFound {
 			t.Fatal("want database.not_found")
@@ -194,24 +196,24 @@ func serve(b *Backend) *httptest.Server {
 func TestExportImportRoundTrip(t *testing.T) {
 	src := newBackend(t)
 	dst, _ := New(t.TempDir())
-	src.WorkloadDeploy(ctx, ops.DeployArgs{Cell: "p-shop", Service: "web", Kind: "website", Runtime: "static", Env: map[string]string{"K": "v"}})
-	src.DatabaseCreate(ctx, ops.DatabaseCreateArgs{Cell: "p-shop", Service: "db", Engine: "mariadb", Version: "11", Database: "shop"})
-	snap, err := src.SnapshotCreate(ctx, ops.SnapshotCreateArgs{Cell: "p-shop", Label: "move"})
+	src.WorkloadDeploy(ctx, ops.DeployArgs{Cell: cellA, Service: svcWeb, Kind: "website", Runtime: "static", Env: ops.Env{Flat: map[string]string{"K": "v"}}})
+	src.DatabaseCreate(ctx, ops.DatabaseCreateArgs{Cell: cellA, Service: svcDB, Engine: "mariadb", Version: "11", Database: "shop"})
+	snap, err := src.SnapshotCreate(ctx, ops.SnapshotCreateArgs{Cell: cellA, Label: "move"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	src.WorkloadStop(ctx, ref("web")) // after the snapshot: must not leak into the export
-	if _, err := src.CellExport(ctx, ops.ExportArgs{Name: "p-shop", SnapshotID: "snap-none"}); code(err) != ops.CodeSnapshotNotFound {
+	src.WorkloadStop(ctx, ref(svcWeb)) // after the snapshot: must not leak into the export
+	if _, err := src.CellExport(ctx, ops.ExportArgs{Name: cellA, SnapshotID: "snap-none"}); code(err) != ops.CodeSnapshotNotFound {
 		t.Fatalf("got %v", err)
 	}
-	exp, err := src.CellExport(ctx, ops.ExportArgs{Name: "p-shop", SnapshotID: snap.ID})
+	exp, err := src.CellExport(ctx, ops.ExportArgs{Name: cellA, SnapshotID: snap.ID})
 	if err != nil || exp.SizeBytes == 0 || len(exp.SHA256) != 64 || exp.TransferToken == "" {
 		t.Fatalf("%+v %v", exp, err)
 	}
 	ts := serve(src)
 	defer ts.Close()
 	from := ops.ImportFrom{Address: ts.URL, ExportID: exp.ExportID, TransferToken: exp.TransferToken, SHA256: exp.SHA256}
-	imp := ops.ImportArgs{Name: "p-shop", Isolation: "hardened", Limits: ops.Limits{CPU: 2, MemoryMB: 1024, DiskGB: 10}, From: from}
+	imp := ops.ImportArgs{Name: cellA, Isolation: "hardened", Limits: ops.Limits{CPU: 2, MemoryMB: 1024, DiskGB: 10}, From: from}
 
 	bad := imp
 	bad.From.SHA256 = strings.Repeat("0", 64)
@@ -219,20 +221,20 @@ func TestExportImportRoundTrip(t *testing.T) {
 		t.Fatalf("sha mismatch: %v", err)
 	}
 	// the failed attempt above consumed the export (single-use token): fresh export
-	exp, _ = src.CellExport(ctx, ops.ExportArgs{Name: "p-shop", SnapshotID: snap.ID})
+	exp, _ = src.CellExport(ctx, ops.ExportArgs{Name: cellA, SnapshotID: snap.ID})
 	imp.From = ops.ImportFrom{Address: ts.URL, ExportID: exp.ExportID, TransferToken: exp.TransferToken, SHA256: exp.SHA256}
 	c, err := dst.CellImport(ctx, imp)
-	if err != nil || c.Name != "p-shop" || c.Isolation != "hardened" || c.State != "running" {
+	if err != nil || c.Name != cellA || c.Isolation != "hardened" || c.State != "running" {
 		t.Fatalf("%+v %v", c, err)
 	}
-	web, err := dst.WorkloadStatus(ctx, ref("web"))
+	web, err := dst.WorkloadStatus(ctx, ref(svcWeb))
 	if err != nil || web.Kind != "website" || web.Revision == "" {
 		t.Fatalf("%+v %v", web, err)
 	}
 	if web.State == "stopped" {
 		t.Fatal("post-snapshot stop leaked into the export")
 	}
-	if db, err := dst.WorkloadStatus(ctx, ref("db")); err != nil || db.Kind != "database" {
+	if db, err := dst.WorkloadStatus(ctx, ref(svcDB)); err != nil || db.Kind != "database" {
 		t.Fatalf("%+v %v", db, err)
 	}
 	if _, err := dst.CellImport(ctx, imp); code(err) != ops.CodeCellExists {
@@ -244,8 +246,8 @@ func TestExportTokenRules(t *testing.T) {
 	b := newBackend(t)
 	clock := time.Now()
 	b.now = func() time.Time { return clock }
-	snap, _ := b.SnapshotCreate(ctx, ops.SnapshotCreateArgs{Cell: "p-shop", Label: "x"})
-	exp, _ := b.CellExport(ctx, ops.ExportArgs{Name: "p-shop", SnapshotID: snap.ID})
+	snap, _ := b.SnapshotCreate(ctx, ops.SnapshotCreateArgs{Cell: cellA, Label: "x"})
+	exp, _ := b.CellExport(ctx, ops.ExportArgs{Name: cellA, SnapshotID: snap.ID})
 	if _, err := b.OpenExport(exp.ExportID, "wrong"); code(err) != ops.CodeInvalidTransfer {
 		t.Fatalf("got %v", err)
 	}
@@ -255,7 +257,7 @@ func TestExportTokenRules(t *testing.T) {
 	if _, err := b.OpenExport(exp.ExportID, exp.TransferToken); code(err) != ops.CodeExportNotFound {
 		t.Fatalf("token reuse: %v", err)
 	}
-	exp, _ = b.CellExport(ctx, ops.ExportArgs{Name: "p-shop", SnapshotID: snap.ID})
+	exp, _ = b.CellExport(ctx, ops.ExportArgs{Name: cellA, SnapshotID: snap.ID})
 	clock = clock.Add(61 * time.Minute)
 	if _, err := b.OpenExport(exp.ExportID, exp.TransferToken); code(err) != ops.CodeExportNotFound {
 		t.Fatalf("expired: %v", err)

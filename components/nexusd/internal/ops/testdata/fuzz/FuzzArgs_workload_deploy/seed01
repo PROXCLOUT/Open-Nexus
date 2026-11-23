@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"cell\":\"c-01h00000000000000000000001\",\"service\":\"s-01h00000000000000000000001\",\"kind\":\"app\",\"runtime\":\"image\",\"image\":{\"name\":\"nginx\",\"tag\":\"1\",\"digest\":\"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"port\":80,\"env\":null,\"healthCheck\":{\"path\":\"/health\",\"expectedStatus\":200,\"timeoutSeconds\":5,\"observeSeconds\":60},\"exclusiveVolume\":true,\"policyExceptions\":[\"compose.no_privileged\"]}")

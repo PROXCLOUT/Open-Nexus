@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"add\":[\"-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\\n-----END PUBLIC KEY-----\\n\"],\"remove\":[]}")

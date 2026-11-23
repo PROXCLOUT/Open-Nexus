@@ -34,12 +34,32 @@ const (
 	CodeInvalidSignature = "auth.invalid_signature"
 	CodeStaleTimestamp   = "auth.stale_timestamp"
 	CodeBackend          = "backend.error"
+
+	CodeActorInvalid        = "actor.invalid"
+	CodeApprovalRequired    = "approval.required"
+	CodeApprovalInvalid     = "approval.invalid"
+	CodeApprovalUnknownCred = "approval.unknown_credential"
+	CodeRateLimited         = "destructive.rate_limited"
+	CodePort25Forbidden     = "egress.port25_forbidden"
+	CodeEgressInvalid       = "egress.invalid"
+	CodePolicyViolation     = "policy.violation"
+	CodeCellQuarantined     = "cell.quarantined"
+	CodeCellNotQuarantined  = "cell.not_quarantined"
+	CodeCellPendingDeletion = "cell.pending_deletion"
+	CodeCellNotPending      = "cell.not_pending_deletion"
+	CodeGracePeriodActive   = "cell.grace_period_active"
+	CodeBuildQueueFull      = "build.queue_full"
+	CodeEventsAfterInvalid  = "events.after_invalid"
+	CodeNodeBaselineFailed  = "node.baseline_failed"
+	CodeNodeIsolated        = "node.isolated"
+	CodeEvidenceProtected   = "snapshot.evidence_protected"
 )
 
 // Error is an operation error with a stable code. Message is for logs only.
 type Error struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Code    string         `json:"code"`
+	Message string         `json:"message"`
+	Params  map[string]any `json:"params,omitempty"`
 }
 
 // Errorf builds an Error.
@@ -51,16 +71,25 @@ func (e *Error) Error() string { return e.Code + ": " + e.Message }
 
 // Status maps the error code to its HTTP status.
 func (e *Error) Status() int {
+	switch e.Code {
+	case CodeOpInvalid, CodeArgsInvalid, CodePort25Forbidden, CodeEgressInvalid, CodePolicyViolation, CodeEventsAfterInvalid:
+		return 400
+	case CodeActorInvalid:
+		return 401
+	case CodeApprovalRequired, CodeApprovalInvalid, CodeApprovalUnknownCred:
+		return 403
+	case CodeRateLimited:
+		return 429
+	case CodeCellExists, CodeRequestConflict, CodeWorkloadBusy, CodeDatabaseExists, CodeNodeNotJoined,
+		CodeCellQuarantined, CodeCellNotQuarantined, CodeCellPendingDeletion, CodeCellNotPending,
+		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeIsolated, CodeEvidenceProtected:
+		return 409
+	}
 	switch {
 	case strings.HasPrefix(e.Code, "auth."):
 		return 401
-	case e.Code == CodeOpInvalid, e.Code == CodeArgsInvalid:
-		return 400
 	case strings.HasSuffix(e.Code, ".not_found"):
 		return 404
-	case e.Code == CodeCellExists, e.Code == CodeRequestConflict, e.Code == CodeWorkloadBusy,
-		e.Code == CodeDatabaseExists, e.Code == CodeNodeNotJoined:
-		return 409
 	}
 	return 500
 }
@@ -68,11 +97,17 @@ func (e *Error) Status() int {
 func invalid(format string, a ...any) error { return Errorf(CodeArgsInvalid, format, a...) }
 
 var (
-	cellName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}[a-z0-9]$`)
-	dnsLabel = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
-	semver   = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
-	snapID   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
+	cellName    = regexp.MustCompile(`^c-` + ulidRe + `$`)
+	serviceName = regexp.MustCompile(`^s-` + ulidRe + `$`)
+	buildName   = regexp.MustCompile(`^(b-)?(` + ulidRe + `)$`)
+	labelRe     = regexp.MustCompile(`^[A-Za-z0-9 ._-]{0,64}$`)
+	dnsLabel    = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`)
+	semver      = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$`)
+	snapID      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
 )
+
+// ulidRe matches a lowercase Crockford-base32 ULID (N14).
+const ulidRe = `[0-9a-hjkmnp-tv-z]{26}`
 
 // Types shared by arguments and results.
 
@@ -85,11 +120,20 @@ type Limits struct {
 
 // Cell is a project cell.
 type Cell struct {
-	Name      string `json:"name"`
-	State     string `json:"state"` // running | stopped | sleeping
-	Isolation string `json:"isolation"`
-	Limits    Limits `json:"limits"`
-	CreatedAt string `json:"createdAt"`
+	Name       string  `json:"name"`
+	Label      string  `json:"label"`
+	State      string  `json:"state"` // running | stopped | sleeping | quarantined | pending_deletion
+	Isolation  string  `json:"isolation"`
+	Limits     Limits  `json:"limits"`
+	Egress     Egress  `json:"egress"`
+	PurgeAfter *string `json:"purgeAfter"`
+	CreatedAt  string  `json:"createdAt"`
+}
+
+// Egress is the outbound policy of a cell (cell.egress.set).
+type Egress struct {
+	Mode  string   `json:"mode"` // default | strict
+	Allow []string `json:"allow"`
 }
 
 // Route maps a hostname to a port in a cell.
@@ -103,11 +147,12 @@ type Route struct {
 
 // Snapshot is a point-in-time copy of a cell.
 type Snapshot struct {
-	ID        string `json:"id"`
-	Cell      string `json:"cell"`
-	Label     string `json:"label"`
-	CreatedAt string `json:"createdAt"`
-	SizeBytes int64  `json:"sizeBytes"`
+	ID          string `json:"id"`
+	Cell        string `json:"cell"`
+	Label       string `json:"label"`
+	CreatedAt   string `json:"createdAt"`
+	SizeBytes   int64  `json:"sizeBytes"`
+	Consistency string `json:"consistency"` // application | crash
 }
 
 // NoArgs is the argument type of operations without arguments.
@@ -124,6 +169,7 @@ type Empty struct{}
 // CellCreateArgs are the arguments of cell.create.
 type CellCreateArgs struct {
 	Name      string `json:"name"`
+	Label     string `json:"label"`
 	Isolation string `json:"isolation"`
 	Limits    Limits `json:"limits"`
 }
@@ -133,12 +179,19 @@ func (a CellCreateArgs) Validate() error {
 	if err := ValidName(a.Name); err != nil {
 		return err
 	}
+	if err := ValidLabel(a.Label); err != nil {
+		return err
+	}
 	switch a.Isolation {
 	case "standard", "hardened", "dedicated":
 	default:
 		return invalid("isolation must be standard, hardened or dedicated")
 	}
-	l := a.Limits
+	return a.Limits.Validate()
+}
+
+// Validate checks the limit ranges.
+func (l Limits) Validate() error {
 	if l.CPU < 1 || l.CPU > 64 || l.MemoryMB < 64 || l.MemoryMB > 262144 || l.DiskGB < 1 || l.DiskGB > 16384 {
 		return invalid("limits out of range (cpu 1-64, memoryMB 64-262144, diskGB 1-16384)")
 	}
@@ -188,8 +241,9 @@ func (a RouteDeleteArgs) Validate() error { return ValidHost(a.Host) }
 
 // SnapshotCreateArgs are the arguments of snapshot.create.
 type SnapshotCreateArgs struct {
-	Cell  string `json:"cell"`
-	Label string `json:"label"`
+	Cell    string `json:"cell"`
+	Label   string `json:"label"`
+	Quiesce bool   `json:"quiesce"`
 }
 
 // Validate checks cell and label.
@@ -228,11 +282,16 @@ func (a SnapshotRef) Validate() error {
 	return nil
 }
 
-// validGit allows only https:// and ssh:// URLs with a host.
+// validGit allows only https:// and ssh:// URLs with a host and no shell
+// metacharacters (N4).
 func validGit(g string) error {
+	if g == "" {
+		return invalid("source.git must be an https:// or ssh:// URL with a host")
+	}
 	u, err := url.Parse(g)
 	if err != nil || len(g) > 512 || g[0] == '-' || (u.Scheme != "https" && u.Scheme != "ssh") ||
-		u.Host == "" || strings.IndexFunc(g, func(c rune) bool { return c <= ' ' || c == 0x7f }) >= 0 {
+		u.Host == "" || strings.IndexFunc(g, func(c rune) bool { return c <= ' ' || c >= 0x7f }) >= 0 ||
+		strings.ContainsAny(g, "\\;&|$`<>\"'(){}!*") {
 		return invalid("source.git must be an https:// or ssh:// URL with a host")
 	}
 	return nil
@@ -293,11 +352,15 @@ type SnapshotList struct {
 	Snapshots []Snapshot `json:"snapshots"`
 }
 
-// DeployResult is the result of workload.deploy.
+// DeployResult is the result of workload.deploy (N10).
 type DeployResult struct {
-	Revision   string `json:"revision"`
-	StartedAt  string `json:"startedAt"`
-	FinishedAt string `json:"finishedAt"`
+	Revision    string `json:"revision"`
+	StartedAt   string `json:"startedAt"`
+	FinishedAt  string `json:"finishedAt"`
+	Outcome     string `json:"outcome"` // switched | rolled_back
+	Verified    bool   `json:"verified"`
+	ObservedFor int    `json:"observedFor"` // seconds
+	Restarts    int    `json:"restarts"`
 }
 
 // LogLine is one line of workload.logs.
@@ -319,18 +382,26 @@ type UpdateResult struct {
 	RebootRequired bool   `json:"rebootRequired"`
 }
 
-// ValidName checks a cell name.
+// ValidName checks a cell name (c-<ulid>, N14).
 func ValidName(s string) error {
 	if !cellName.MatchString(s) {
-		return invalid("invalid cell name")
+		return invalid("invalid cell name (want c-<ulid>)")
 	}
 	return nil
 }
 
-// ValidService checks a service name (same rule as cell names).
+// ValidService checks a service name (s-<ulid>, N14).
 func ValidService(s string) error {
-	if !cellName.MatchString(s) {
-		return invalid("invalid service name")
+	if !serviceName.MatchString(s) {
+		return invalid("invalid service name (want s-<ulid>)")
+	}
+	return nil
+}
+
+// ValidLabel checks the optional display label (N14); never used for addressing.
+func ValidLabel(s string) error {
+	if !labelRe.MatchString(s) {
+		return invalid("invalid label (max 64 characters of A-Z a-z 0-9 space . _ -)")
 	}
 	return nil
 }

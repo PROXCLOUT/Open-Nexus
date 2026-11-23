@@ -21,9 +21,11 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/api"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/fake"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/incus"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 )
 
@@ -34,6 +36,10 @@ func main() {
 		err = keygen(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "join":
 		err = join(os.Args[2:])
+	case len(os.Args) > 1 && os.Args[1] == "approver":
+		err = approverCmd(os.Args[2:])
+	case len(os.Args) > 1 && os.Args[1] == "events":
+		err = eventsCmd(os.Args[2:])
 	default:
 		err = serve(os.Args[1:])
 	}
@@ -58,6 +64,9 @@ func serve(args []string) error {
 	keysPath := fs.String("trusted-keys", env("NEXUSD_TRUSTED_KEYS", "/etc/nexusd/trusted-keys.pem"), "PEM file with trusted Ed25519 public keys")
 	incusSock := fs.String("incus-socket", env("NEXUSD_INCUS_SOCKET", "/var/lib/incus/unix.socket"), "Incus unix socket")
 	caddyAdmin := fs.String("caddy-admin", env("NEXUSD_CADDY_ADMIN", "http://127.0.0.1:2019"), "Caddy admin API URL")
+	approvers := fs.String("approvers", env("NEXUSD_APPROVERS", "/etc/nexusd/approvers.json"), "registered approvers (second signature, N5)")
+	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
+	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
 	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
 	fs.Parse(args)
 	if *mode != "standalone" && *mode != "worker" {
@@ -96,10 +105,14 @@ func serve(args []string) error {
 			return err
 		}
 		fb.Mode = *mode
+		if err := fb.SetPurgeGrace(*purgeGrace); err != nil {
+			return err
+		}
 		b = fb
 	case "incus":
 		ib := incus.New(*incusSock, *caddyAdmin)
 		ib.NodeDir, ib.Mode = *stateDir, *mode
+		incus.PurgeGrace = *purgeGrace
 		b = ib
 	default:
 		return fmt.Errorf("unknown backend %q", *be)
@@ -109,7 +122,21 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
-	h := api.New(b, keys, log)
+	h, err := api.New(b, keys, log, api.Options{
+		StateDir: *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
+		NodeID:       func() string { return node.ID(*stateDir) },
+		Decommission: func() error { return node.Decommission(*stateDir) },
+	})
+	if err != nil {
+		return err
+	}
+	if _, err := h.Events().Append(eventlog.Event{
+		Severity: "info", Category: "system", Action: "nexusd.start", Result: "success",
+		Actor:    eventlog.Actor{Type: "system", ID: "nexusd"},
+		Metadata: map[string]any{"backend": *be, "mode": *mode, "trusted_keys": len(keys)},
+	}); err != nil {
+		return fmt.Errorf("event log: %w", err)
+	}
 	if *mode == "worker" {
 		h.Gate = func() error {
 			if j, err := node.LoadJoined(*stateDir); err != nil || j == nil {
@@ -171,6 +198,83 @@ func join(args []string) error {
 	}
 	fmt.Printf("joined as node %s (%s); control plane key written to %s\n", res.NodeID, res.Name, *keysPath)
 	fmt.Printf("start with: nexusd --mode worker --state-dir %s   (listens on %s)\n", *stateDir, res.NexusdListen)
+	return nil
+}
+
+// approverCmd manages registered approvers (N5): a local console command,
+// never an operation and never reachable through the control plane.
+//
+//	nexusd approver add --name N --credential-id ID --public-key FILE --rp-id RP --origin https://...
+//	nexusd approver list
+//	nexusd approver remove --credential-id ID
+func approverCmd(args []string) error {
+	if len(args) == 0 {
+		return errors.New("approver: add | list | remove")
+	}
+	fs := flag.NewFlagSet("approver "+args[0], flag.ExitOnError)
+	file := fs.String("approvers", env("NEXUSD_APPROVERS", "/etc/nexusd/approvers.json"), "approvers file")
+	stateDir := fs.String("state-dir", env("NEXUSD_STATE_DIR", "/var/lib/nexusd"), "state directory (event log)")
+	name := fs.String("name", "", "display name of the approver")
+	cred := fs.String("credential-id", "", "WebAuthn credential id (base64url)")
+	keyFile := fs.String("public-key", "", "SPKI PEM file of the credential public key (ECDSA P-256 or Ed25519)")
+	rp := fs.String("rp-id", "", "WebAuthn relying party id")
+	origin := fs.String("origin", "", "expected origin, https://...")
+	fs.Parse(args[1:])
+	store := approval.Store{Path: *file}
+	actor := eventlog.Actor{Type: "system", ID: "console"}
+	record := func(action string, meta map[string]any) error {
+		l, err := eventlog.Open(filepath.Join(*stateDir, api.EventLogFile), func() string { return node.ID(*stateDir) })
+		if err != nil {
+			return err
+		}
+		_, err = l.Append(eventlog.Event{Severity: "warning", Category: "security", Action: action, Result: "success", Actor: actor, Metadata: meta})
+		return err
+	}
+	switch args[0] {
+	case "add":
+		pem, err := os.ReadFile(*keyFile)
+		if err != nil {
+			return err
+		}
+		a := approval.Approver{Name: *name, CredentialID: *cred, PublicKey: string(pem), RPID: *rp, Origin: *origin}
+		if err := store.Add(a); err != nil {
+			return err
+		}
+		fmt.Printf("approver %q registered\n", a.Name)
+		return record("nexusd.approver.added", map[string]any{"credential_id": a.CredentialID, "approver": a.Name})
+	case "remove":
+		a, err := store.Remove(*cred)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("approver %q removed\n", a.Name)
+		return record("nexusd.approver.removed", map[string]any{"credential_id": a.CredentialID, "approver": a.Name})
+	case "list":
+		list, err := store.List()
+		if err != nil {
+			return err
+		}
+		for _, a := range list {
+			fmt.Printf("%s\t%s\t%s\t%s\n", a.Name, a.CredentialID, a.RPID, a.Origin)
+		}
+		return nil
+	}
+	return fmt.Errorf("approver: unknown subcommand %q", args[0])
+}
+
+// eventsCmd: "nexusd events verify" checks the hash chain of the local log.
+func eventsCmd(args []string) error {
+	if len(args) == 0 || args[0] != "verify" {
+		return errors.New("events: verify")
+	}
+	fs := flag.NewFlagSet("events verify", flag.ExitOnError)
+	stateDir := fs.String("state-dir", env("NEXUSD_STATE_DIR", "/var/lib/nexusd"), "state directory")
+	fs.Parse(args[1:])
+	n, head, err := eventlog.Verify(filepath.Join(*stateDir, api.EventLogFile))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%d events, chain intact, head %s\n", n, head)
 	return nil
 }
 

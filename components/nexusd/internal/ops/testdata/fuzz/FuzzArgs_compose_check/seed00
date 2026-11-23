@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"spec\":\"services:\\n  a:\\n    privileged: true\\n\",\"exceptions\":[\"compose.no_privileged\"]}")

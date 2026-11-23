@@ -1,0 +1,163 @@
+package ops
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"sort"
+	"strings"
+)
+
+// Spec describes how one operation's arguments are decoded and what the
+// pipeline must do with them. There is no op without a Spec (N4): decoding
+// is strict (unknown fields and trailing data are op.invalid), every field
+// is validated against a fixed pattern.
+type Spec struct {
+	// Decode strictly decodes and validates raw args into the op's type.
+	Decode func(raw []byte) (any, *Error)
+	// Target is the approval target ("second signature") of the op; nil if
+	// the op does not need an approval.
+	Target func(args any) string
+	// Destructive reports whether the call counts towards the rate limit.
+	Destructive func(args any) bool
+	// Resource names the resource of the audit event.
+	Resource func(args any) (typ, id string)
+	// Async ops (builds) run without holding the global operation lock.
+	Async bool
+}
+
+// Specs holds every operation, keyed by op name.
+var Specs = map[string]Spec{}
+
+// OpNames returns all op names, sorted.
+func OpNames() []string {
+	out := make([]string, 0, len(Specs))
+	for n := range Specs {
+		out = append(out, n)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// DecodeStrict decodes exactly one JSON value, rejecting unknown fields and
+// trailing data.
+func DecodeStrict(raw []byte, v any) *Error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		if strings.HasPrefix(err.Error(), "json: unknown field") {
+			return Errorf(CodeOpInvalid, "%v", err)
+		}
+		return Errorf(CodeArgsInvalid, "malformed args: %v", err)
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return Errorf(CodeOpInvalid, "trailing data after JSON value")
+	}
+	return nil
+}
+
+type validator interface{ Validate() error }
+
+func def[A validator](name string, s Spec) {
+	s.Decode = func(raw []byte) (any, *Error) {
+		var a A
+		if len(raw) == 0 || string(raw) == "null" {
+			raw = []byte("{}")
+		}
+		if e := DecodeStrict(raw, &a); e != nil {
+			return nil, e
+		}
+		if err := a.Validate(); err != nil {
+			if oe, ok := err.(*Error); ok {
+				return nil, oe
+			}
+			return nil, Errorf(CodeArgsInvalid, "%v", err)
+		}
+		return a, nil
+	}
+	Specs[name] = s
+}
+
+func cellRes(name func(any) string) func(any) (string, string) {
+	return func(a any) (string, string) { return "cell", name(a) }
+}
+
+func resNode(any) (string, string) { return "node", "" }
+
+func init() {
+	cellOf := func(a any) string { return a.(CellRef).Name }
+	svcRes := func(a any) (string, string) { return "service", a.(ServiceRef).Service }
+
+	def[NoArgs]("host.info", Spec{Resource: resNode})
+	def[NoArgs]("host.health", Spec{Resource: resNode})
+	def[NoArgs]("node.baseline", Spec{Resource: resNode})
+	def[NoArgs]("node.info", Spec{Resource: resNode})
+	def[NodeIsolateArgs]("node.isolate", Spec{Resource: resNode})
+	def[NoArgs]("node.release", Spec{Resource: resNode})
+	def[NoArgs]("node.decommission", Spec{
+		Resource:    resNode,
+		Target:      func(any) string { return "node" },
+		Destructive: func(any) bool { return true },
+	})
+	def[HostKeysRotateArgs]("host.keys.rotate", Spec{
+		Resource:    resNode,
+		Target:      func(a any) string { return a.(HostKeysRotateArgs).RotateTarget() },
+		Destructive: func(any) bool { return true },
+	})
+	def[UpdateArgs]("system.update.apply", Spec{Resource: resNode})
+
+	def[CellCreateArgs]("cell.create", Spec{Resource: cellRes(func(a any) string { return a.(CellCreateArgs).Name })})
+	def[CellCloneArgs]("cell.clone", Spec{Resource: cellRes(func(a any) string { return a.(CellCloneArgs).Name })})
+	def[CellUpdateLimitsArgs]("cell.update_limits", Spec{Resource: cellRes(func(a any) string { return a.(CellUpdateLimitsArgs).Name })})
+	def[CellRef]("cell.delete", Spec{Resource: cellRes(cellOf), Destructive: func(any) bool { return true }})
+	def[CellRef]("cell.undelete", Spec{Resource: cellRes(cellOf)})
+	def[CellRef]("cell.purge", Spec{
+		Resource:    cellRes(cellOf),
+		Target:      func(a any) string { return a.(CellRef).Name },
+		Destructive: func(any) bool { return true },
+	})
+	def[CellRef]("cell.start", Spec{Resource: cellRes(cellOf)})
+	def[CellRef]("cell.stop", Spec{Resource: cellRes(cellOf)})
+	def[NoArgs]("cell.list", Spec{Resource: resNode})
+	def[CellEgressSetArgs]("cell.egress.set", Spec{Resource: cellRes(func(a any) string { return a.(CellEgressSetArgs).Name })})
+	def[CellQuarantineArgs]("cell.quarantine", Spec{Resource: cellRes(func(a any) string { return a.(CellQuarantineArgs).Name })})
+	def[CellCompareArgs]("cell.compare", Spec{Resource: cellRes(func(a any) string { return a.(CellCompareArgs).Name })})
+	def[CellReleaseArgs]("cell.release", Spec{Resource: cellRes(func(a any) string { return a.(CellReleaseArgs).Name })})
+	def[ExportArgs]("cell.export", Spec{Resource: cellRes(func(a any) string { return a.(ExportArgs).Name })})
+	def[ImportArgs]("cell.import", Spec{Resource: cellRes(func(a any) string { return a.(ImportArgs).Name })})
+
+	def[RouteSetArgs]("route.set", Spec{Resource: func(a any) (string, string) { return "route", a.(RouteSetArgs).Host }})
+	def[RouteDeleteArgs]("route.delete", Spec{Resource: func(a any) (string, string) { return "route", a.(RouteDeleteArgs).Host }})
+	def[NoArgs]("route.list", Spec{Resource: resNode})
+
+	def[SnapshotCreateArgs]("snapshot.create", Spec{Resource: cellRes(func(a any) string { return a.(SnapshotCreateArgs).Cell })})
+	def[SnapshotListArgs]("snapshot.list", Spec{Resource: cellRes(func(a any) string { return a.(SnapshotListArgs).Cell })})
+	snapRes := func(a any) (string, string) { return "snapshot", a.(SnapshotRef).ID }
+	def[SnapshotRef]("snapshot.diff", Spec{Resource: snapRes})
+	def[SnapshotRef]("snapshot.restore", Spec{Resource: snapRes})
+	def[SnapshotRef]("snapshot.delete", Spec{
+		Resource:    snapRes,
+		Target:      func(a any) string { return a.(SnapshotRef).Cell + "/" + a.(SnapshotRef).ID },
+		Destructive: func(any) bool { return true },
+	})
+
+	def[BuildRunArgs]("build.run", Spec{
+		Async:    true,
+		Resource: func(a any) (string, string) { return "build", a.(BuildRunArgs).BuildID },
+	})
+	def[ComposeCheckArgs]("compose.check", Spec{Resource: resNode})
+
+	def[DeployArgs]("workload.deploy", Spec{Resource: func(a any) (string, string) { return "service", a.(DeployArgs).Service }})
+	def[LogsArgs]("workload.logs", Spec{Resource: func(a any) (string, string) { return "service", a.(LogsArgs).Service }})
+	def[ServiceRef]("workload.start", Spec{Resource: svcRes})
+	def[ServiceRef]("workload.stop", Spec{Resource: svcRes})
+	def[RestartArgs]("workload.restart", Spec{Resource: func(a any) (string, string) { return "service", a.(RestartArgs).Service }})
+	def[ServiceRef]("workload.status", Spec{Resource: svcRes})
+	def[WorkloadDeleteArgs]("workload.delete", Spec{
+		Resource:    func(a any) (string, string) { return "service", a.(WorkloadDeleteArgs).Service },
+		Destructive: func(a any) bool { return a.(WorkloadDeleteArgs).PurgeData },
+	})
+	def[DatabaseCreateArgs]("database.create", Spec{Resource: func(a any) (string, string) { return "service", a.(DatabaseCreateArgs).Service }})
+	def[ServiceRef]("database.delete", Spec{Resource: svcRes, Destructive: func(any) bool { return true }})
+	def[ServiceRef]("database.rotate_password", Spec{Resource: svcRes})
+}

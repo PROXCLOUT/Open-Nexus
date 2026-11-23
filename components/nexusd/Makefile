@@ -1,22 +1,40 @@
 BIN := bin/nexusd
 export CGO_ENABLED := 0
 
-.PHONY: build test run-dev run-dev-node2
+# Fuzz time per target (N4: one fuzz target per op argument decoder).
+FUZZTIME ?= 2s
+FUZZ_TARGETS = $(shell grep -ho 'func FuzzArgs_[A-Za-z0-9_]*' internal/ops/fuzz_ops_test.go | sed 's/func //')
+
+.PHONY: build test fuzz fuzz-gen run-dev run-dev-node2
 
 build:
 	go build -trimpath -o $(BIN) ./cmd/nexusd
 
+# vet, all tests (including the seed corpora of the fuzz targets, the
+# "no shell" source scan and the hash-chain tests) and a short fuzz run.
 test:
 	go vet ./...
 	go test ./...
+	$(MAKE) fuzz FUZZTIME=1s
+
+# Fuzz every op argument decoder for FUZZTIME (default 2s) each.
+fuzz:
+	@for t in $(FUZZ_TARGETS); do \
+		echo "fuzz $$t"; \
+		go test ./internal/ops -run='^$$' -fuzz="^$$t$$" -fuzztime=$(FUZZTIME) >/dev/null || { go test ./internal/ops -run="$$t" ; exit 1; }; \
+	done
+
+# Regenerates internal/ops/fuzz_ops_test.go and testdata/fuzz from the seed table.
+fuzz-gen:
+	NEXUSD_WRITE_SEEDS=1 go test ./internal/ops -run TestWriteSeedCorpus
 
 # Runs the fake backend on 127.0.0.1:7701; the client key for signing lands in ./.dev/.
 run-dev: build
 	@test -f .dev/nexusd-client.key || $(BIN) keygen --out .dev
-	$(BIN) --backend fake --state-dir .dev/state --trusted-keys .dev/nexusd-client.pub
+	$(BIN) --backend fake --state-dir .dev/state --trusted-keys .dev/nexusd-client.pub --approvers .dev/approvers.json
 
 # Second fake node on 127.0.0.1:7702 (own state in ./.dev/node2) to simulate a
 # second server; trusts the same dev client key as run-dev.
 run-dev-node2: build
 	@test -f .dev/nexusd-client.key || $(BIN) keygen --out .dev
-	$(BIN) --backend fake --listen 127.0.0.1:7702 --state-dir .dev/node2 --trusted-keys .dev/nexusd-client.pub
+	$(BIN) --backend fake --listen 127.0.0.1:7702 --state-dir .dev/node2 --trusted-keys .dev/nexusd-client.pub --approvers .dev/approvers.json

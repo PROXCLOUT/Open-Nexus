@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"name\":\"c-01h00000000000000000000001\",\"mode\":\"strict\",\"allow\":[\"a.example.com:443\",\"*.b.example.com:8000-8100\",\"[2001:db8::1]:443\"]}")
