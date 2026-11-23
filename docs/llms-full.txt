@@ -944,6 +944,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | 0013 (siehe adr/adr-0013-integrations) | Integrationen: Admin-definierte, codefreie Connectoren (Routen, Aktionen, Karten, Dienstkonten); Kunden-Integrationen später per Planmerkmal | angenommen |
 | 0014 (siehe adr/adr-0014-hosting-stack-dev-host) | Hosting-Stack: Mail = Postfix + Dovecot + Rspamd in Mail-Zelle, Entwicklungs-Host mit Plattformzellen, Cloudflare Tunnel/Let's Encrypt, Synchronisation mehrerer Server | angenommen |
 | 0015 (siehe adr/adr-0015-extension-library) | Erweiterungsbibliothek: Compose, npm, apt, sysext; nur in Zellen, geprüfte Lieferkette | angenommen |
+| 0016 (siehe adr/adr-0016-security-ops-stack) | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
 | 0009 (siehe adr/adr-0009-ai-adapter) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Offene Produktfragen (noch keine ADR): open-decisions.md (siehe adr/open-decisions).
@@ -1570,6 +1571,71 @@ Betreiber und Entwickler wollen Software nachinstallieren können: npm-Pakete (z
 - Fehlerzustände `package.vulnerable`, `package.integrity_mismatch`, `package.license_forbidden`, `package.script_blocked`, `package.source_unreachable`; Ereignisse `package.*`, `store.source_unreachable`.
 - Tests: Prüfsummenabweichung wird abgelehnt (`package.integrity_mismatch`); Paket mit `postinstall` läuft ohne Erlaubnis nicht; apt ohne Snapshot-Angabe abgelehnt; Zelle erreicht die öffentliche Registry nicht; Deaktivieren dann Löschen; Community-Paket bei `allowCommunity: false` abgelehnt.
 - Offene Fragen: Auswahl des Schwachstellenfeeds im Spiegel (OSV-Dump vs. API), Umgang mit npm-Paketen mit nativen Addons (Build-Werkzeuge in der Zelle), Lizenzrichtlinie als Standardvorgabe.
+
+# Seite: adr/adr-0016-security-ops-stack (Quelle: docs/decisions/adr-0016-security-ops-stack.md)
+
+## ADR-0016: Sicherheits- und Betriebs-Stack (WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum)
+
+| | |
+|---|---|
+| Status | angenommen |
+| Datum | 2026-11-23 |
+| Konfidenz | `[Wahrscheinlich]`, mit `[Geraten]` an den ausdrücklich gekennzeichneten Stellen |
+| Ergänzt | Gesamtkonzept 7.1 (Edge, Coraza), 7.6 (Backups), 7.9 (Beobachtbarkeit), 7.12 (Bot-Schutz), 12; Begleitdokument 1 (0: „ein Werkzeug pro Aufgabe“, 2.1, 3.4, 4.5, 4.6, 5.5); Schwachstellen-Matrix (N1, N2, N5, N10, N12, N13); ADR-0009 (siehe adr/adr-0009-ai-adapter), ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host), ADR-0015 (siehe adr/adr-0015-extension-library) |
+| Verträge | [openapi.yaml](../../contracts/openapi.yaml) (Tags `WAF`, `IntrusionPrevention`, `Malware`, `WordPress`, `BackupTargets`, `Monitoring`, `Vulnerabilities`, Lagezentrum in `Security`), security-ops.md (siehe contracts/security-ops), nexusd-ops.md (siehe contracts/nexusd-ops), events.md (siehe contracts/events), error-states.md (siehe contracts/error-states), i18n.md (siehe contracts/i18n), audit-events.md (siehe contracts/audit-events) |
+
+## Kontext
+
+Betreiber erwarten von einer Hosting-Distribution den Funktionsumfang, den Plesk-ähnliche Panels bieten: eine Web-Application-Firewall, Schutz vor Brute-Force, Virenscanner, ein WordPress-Werkzeug, Backup-Verwaltung mit Cloud-Zielen, Überwachung und regelmäßige Sicherheitsinformationen. OpenNexus OS soll das vollständig mit **Open Source** leisten, ohne Panel-auf-Debian (ADR-0001), ohne zusätzliche Daemons auf dem Host (Zellen), ohne Werkzeug-Dopplung („ein Werkzeug pro Aufgabe“) und mit Kunden, die nur ihren Bereich in einfacher Sprache sehen. Die Konzeptdokumente legen Coraza + OWASP CRS (7.1), CrowdSec (Begleitdokument 0), restic mit Objektsperre und Restore-Tests (7.6), externe Erreichbarkeitsprüfung (7.9) und den Update-Ablauf (4.5, 5.5) fest; ClamAV ist wegen seines Speicherbedarfs auf Mail-Nodes und optionale Uploads beschränkt (4.6).
+
+## Entscheidung
+
+1. **WAF = Coraza in der Edge** (Plattformzelle `p-edge`, Caddy-Modul). Coraza ist mit **ModSecurity-SecLang** kompatibel und lädt das **OWASP Core Rule Set 4** (Plesk-Nutzer kennen „ModSecurity“; ModSecurity selbst bleibt wegen des Trustwave-Rückzugs kein Baustein, siehe Konzept 7.1). Je Website: Modus `off | detect | block`, Paranoia-Stufe 1–4, CRS-Version (Standard = mitgelieferte). **Ab Werk `block`, Paranoia 1**; Server-Boden (`minParanoia`, `allowSiteOff`) nach dem Decke-Prinzip; `off` je Website nur mit erneuter Bestätigung und Audit. **Regel-Ausnahmen** je Website sind **typisiert** (Regel-ID/Bereich/Tag, Pfad/Parameter), mit Pflichtgrund und **Ablauf** (höchstens 90 Tage, nie automatisch verlängert); Kunden schreiben kein SecLang. **Eigene Regeln** (SecLang) schreiben nur Admins (Betreiber); sie werden **vor der Aktivierung von Coraza geprüft** (Syntax, verbotene Direktiven, ID-Kollision), können **gegen künstliche Beispielanfragen** getestet werden (Probelauf in getrennter Instanz), laufen zuerst im Modus `detect` und sind nur aktivierbar, wenn der geprüfte Text unverändert ist (`validatedHash`). WAF-Ereignisse speichern nur Metadaten (Regel, Pfad ohne Query, maskierte IP für Kunden), nie Anfrage-Inhalte. Die Konfiguration wird von nexusd aus typisierten Feldern erzeugt (`waf.config.set`), nie aus freiem Text der Control Plane.
+
+2. **Einbruchsabwehr = CrowdSec als Standard, Fail2Ban als wählbare Alternative** hinter **einem** Adapter `IntrusionPrevention`. **Pro Node genau eine aktive Engine** (Prinzip „ein Werkzeug pro Aufgabe“); der Wechsel ist „Plan, dann bestätigen“ (Übernahme von Sperren, Funktionsverlust wie gemeinschaftliche Sperrliste, kurze Schutzlücke) und schaltet die alte Engine erst nach Gesundheitsprüfung der neuen ab. Szenarien (CrowdSec) und Jails (Fail2Ban) erscheinen in einer Liste. Eine Erlaubnisliste (mit unentfernbaren Betreiber-/Control-Plane-Adressen als Schutz vor Selbst-Aussperrung), manuelle Sperren und Aufheben, Statistiken; **CrowdSec-Konsole** optional mit write-only Schlüssel; Teilen eigener Signale standardmäßig aus.
+
+3. **Schadsoftware = ClamAV (+ YARA-Regeln)**: Scans von Web-Wurzeln und Uploads **auf Anforderung und nach Zeitplan**; Mail-Scan über **Rspamd + ClamAV in der Mail-Zelle** (`p-mail`, ADR-0014). **ClamAV läuft nur auf Nodes mit Rolle `mail` oder `scanner`** (Speicher, Begleitdokument 4.6): neue Knotenrolle `scanner`, neue Plattformzelle `p-scan` (ClamAV, YARA; kein Netz außer dem Signatur-Spiegel; sieht Projektzellen nur über **Schreibschutz-Schnappschüsse**). Signatur-Updates über einen **freshclam-Spiegel** (Node-Spiegel, optional eigener). **Quarantäne** als getrennter, nicht in die Zelle eingehängter Datensatz (Rechte 0000), Zurückholen/Löschen mit Plan und erneuter Bestätigung, Erlaubnisliste gegen Fehlalarme (Hash, mit Grund und Ablauf). **Klare Berichte mit Messwerten** (Dateien, Bytes, Dauer, Funde, Signaturstand, Engines, Trend, Bewertung) in JSON, CSV und PDF; **Berichtsvorlage, Felder, Schwellen und Ressourcengrenzen sind einstellbar** (Einstellungsabschnitt `malware`); Kunden sehen die einfache Fassung, Betreiber ohne Support-Freigabe nie Dateipfade. Schema und Ressourcenhinweise: security-ops.md (siehe contracts/security-ops).
+
+4. **WordPress-Toolkit = WP-CLI** in der Projektzelle als Projektbenutzer, **keine proprietären Komponenten**: Inventar (Kern, Plugins, Themes, Schwachstellenzahl, Härtungsprüfungen), Updates mit Plan (`plan.backup_before`, `trialInStaging`, Breaking-Bestätigung, Zustandsprüfung, Rollback über die Sicherung), Klon nach Staging (ohne Produktiv-Secrets), Wartungsmodus, einmaliges Zurücksetzen des Administrator-Passworts, Suchen/Ersetzen (Plan; Zeichenketten nach festem Muster), Härtung (einzeln umkehrbar), Installation aus der Store-Vorlage. Alle Aufrufe mit festen Argumentvektoren (N4); WordPress-Updates erscheinen im Update-Center als `app_package` und laufen über **denselben** Job.
+
+5. **Backups = restic** auf **S3-kompatible und weitere Ziele** (`s3` mit Anbieter-Hinweisen AWS, Cloudflare R2, Hetzner, Wasabi, Backblaze S3, IONOS, MinIO, Garage, Ceph, andere; `b2`; `azure`; `gcs`; `swift`; `sftp` mit festgelegtem Host-Schlüssel; `rest` (restic rest-server); `local`/`node` (zweiter Datenträger oder Node); `rclone` **nur als zusätzliches Ziel**, mit Warnung „nicht für System-Backups empfohlen“). Zeitpläne, **Aufbewahrungsrichtlinien** (stündlich … jährlich), immer verschlüsselt, **Objektsperre (Object-Lock)** wo das Ziel sie kennt, **Restore-Tests** (planbar, Ergebnisse einsehbar; „Backup zählt erst nach Restore-Test“). **Zugangsdaten sind write-only (N5) und in drei Klassen getrennt**: `write` (Sichern, ohne Löschrecht), `read` (Wiederherstellen/Prüfen), `maintenance` (Aufräumen, nur mit zweiter Signatur); ein Test prüft, ob die Alltags-Zugangsdaten löschen können (`capabilities.delete`) und warnt (`backup_target.can_delete`) samt Anleitung für Schlüssel ohne Löschrecht je Anbieter; ein solches Ziel gilt nicht als externe Kopie. Aufbewahrung läuft standardmäßig über **Lebenszyklus-Regeln am Ziel**; `restic forget` nur mit `maintenance`-Zugangsdaten und zweiter Signatur. Das restic-Passwort des Repositories verwaltet die Control Plane (write-only, einmaliger Wiederherstellungsschlüssel, Rotation durch zusätzlichen Schlüssel im Repository). Wiederherstellung: **an Ort und Stelle, in eine neue Umgebung oder einzelne Dateien**. Je Ziel Bandbreitenbegrenzung, Nutzung, optionale Kostenschätzung `[Geraten]`. Richtlinien mit mehreren Zielen zeigen die **3-2-1-Bewertung** (`rule321`: ≥ 3 Kopien, ≥ 2 Orte/Medien, ≥ 1 außerhalb oder unveränderlich) als Anzeige mit Erklärung. Betreiber-Übersicht `GET /storage/overview`.
+
+6. **Überwachung**: Erreichbarkeits-Monitore (`http`, `tcp`, `dns`, `tls_expiry`) mit **mindestens einem externen Standort** (Konzept 7.9) über einen **leichten Prüf-Agenten** (`nexus-check`, nur ausgehende Verbindungen, Token `nxca_…`) oder einen **optionalen Fremddienst**; Ziele müssen zum Bereich gehören (Missbrauchsschutz); Verfügbarkeit in Prozent, **Alarmregeln auf Metriken und Ereignisse** (Schwelle, Dauer, Kanäle, Ruhezeiten), Vorfälle mit Bestätigung. Metriken bleiben VictoriaMetrics (ADR-0004/metrics.md); keine neue Metrik-Plattform.
+
+7. **CVE-Feed für Admins** = **OSV + Debian Security Tracker + CISA KEV + EPSS**, **täglich** (konfigurierbar, auch Air-Gap-Spiegel), **lokal gespiegelt**; Abgleich gegen **Inventare** (Image-SBOM, apt-Pakete je Zelle, npm- und Composer-Lockfiles, Compose-Images über Digest/SBOM, **WordPress-Kern/Plugins/Themes über die WPVulnerability.net-API** `[Geraten]` prüfen: Bedingungen, Ratenbegrenzung, Vollständigkeit, Datenschutz; standardmäßig aus). Ergebnisse: **Befunde** (Regel `update.security_applied`, KEV = `exploited` mit 4-Stunden-Frist), **Benachrichtigungen** und ein **Digest** (täglich/wöchentlich, Mindest-Schweregrad, **KEV immer sofort**). Aggregation je CVE mit CVSS, EPSS, KEV, betroffenen Komponenten/Ressourcen, behobener Version und **empfohlener Maßnahme als Verweis auf einen Update-Center-Plan**. **Risikoübernahme** nur durch Betreiber, mit Besitzer, Grund und Ablauf (als befristete Richtlinien-Ausnahme).
+
+8. **Lagezentrum** (Ansicht „Welt“ des Betreibers): Bedrohungskarte aus WAF, Einbruchsabwehr, Anmelde-Missbrauch, Bot-Schutz, Scans, Malware und CVEs, **aggregiert nach Land und AS ohne IPs**; Herkunfts- und IP-Details nur mit Maskierung für Kunden bzw. Begründung, erneuter Bestätigung und Audit für Betreiber; **Live-Strom** per Server-Sent Events (zusammengefasste Spitzen, Wiederaufnahme per `Last-Event-ID`); Auffälligkeits-Erkennung (regelbasierte Basislinie) und **KI-Lagebericht** über den KI-Adapter (ADR-0009) unter den Assistenten-Regeln: Belege, Plan-und-Bestätigen, keine Geheimnisse, Ereignisse als Daten, **externe Modelle nur mit Zuweisung, Einwilligung und aggregierten Daten, nie IPs**. **GeoIP:** lokale Datenbank **DB-IP Lite** (Land und AS), **Lizenz CC BY 4.0 mit Pflicht zur Quellenangabe in Oberfläche und Dokumentation**, monatlich von der Control Plane aktualisiert (`security.geoip`); **Kartengeometrie: Natural Earth (Public Domain)**, mit der UI ausgeliefert. **Aufbewahrung** für Sicherheitsereignisse einstellbar: IP-Ebene kurz (Standard 14 Tage, höchstens 90), Aggregate lang (Standard 13 Monate); IPs sind personenbezogen: Zweck Abwehr, Minimierung, Maskierung, Audit.
+
+## Alternativen
+
+- **ModSecurity v3/libmodsecurity statt Coraza:** gleiche Regelsprache, aber C++-Modul mit Pflegerisiko und Speichersicherheit; Coraza (Go) passt zu Caddy und zur Zellenarchitektur. SecLang-Kompatibilität bleibt.
+- **Fail2Ban und CrowdSec zugleich:** doppelte Bans, doppelte Pflege; verworfen. Fail2Ban bleibt als **ersetzende** Alternative für Betreiber, die keine gemeinschaftliche Sperrliste wollen.
+- **ClamAV auf jedem Node dauerhaft:** ca. 1 GB RAM je Node; verworfen, nur Rollen `mail`/`scanner`. **Scan in jeder Projektzelle:** Speicher pro Zelle; verworfen. Alternative **nur YARA** (kein Dauerspeicher) ist als Ergänzung vorgesehen, nicht als Ersatz.
+- **Proprietäres WordPress-Toolkit/Imunify:** nicht Open Source; verworfen zugunsten WP-CLI, ClamAV, YARA, CRS.
+- **restic ohne Ziel-Klassen (ein Schlüssel):** Der Schlüssel könnte Backups löschen (Ransomware, kompromittierte Control Plane); verworfen (N5). **rclone als Hauptziel:** Konfigurationsvielfalt, kein Objekt-Lock, Löschrechte; nur zusätzlich.
+- **Eigene Schwachstellen-Datenbank statt Feeds:** Aufwand und Qualität; verworfen. **NVD als Hauptquelle:** Rate-Limits und Abdeckungslücken bei Paketbezug; OSV/Debian liefern Paketbezug. NVD kann als Anreicherung später ergänzt werden.
+- **Externe Geolokalisierungs-API pro IP:** Datenschutz und Abhängigkeit; verworfen zugunsten lokaler Datenbank. **WebSocket statt SSE** für den Live-Strom: SSE reicht (nur Server→Client), einfacher mit Wiederaufnahme und Proxys.
+- **Statusseite öffentlich (Konzept 14):** nicht Teil dieses Schnitts (offene Frage).
+
+## Konsequenzen
+
+- **API** additiv (+125 Operationen): `WAF` 20, `IntrusionPrevention` 10, `Malware` 25, `WordPress` 11, `BackupTargets` 17, `Monitoring` 23, `Vulnerabilities` 11, `Security` +6 (Lagezentrum), `Backups` +2 (`listBackupFiles`, `listRestoreTests`); `restoreBackup` erhält optionale Felder (`mode`, `paths`, …), Standard unverändert. Neue Einstellungsabschnitte `waf`, `intrusionPrevention`, `malware`, `vulnerabilities`, `monitoring` und neue Felder in `security` (`geoip`, `threatMap`, `situationReport`, `eventRetention`); Fachsichten `/system/waf` usw. liefern dieselben Daten wie die Abschnitte. `NodeRole` + `scanner`; Plattformrolle `p-scan`; Job-Typen und Ressourcenarten erweitert; `PolicyException.cveId`; `AssistantQuestion.context.view = world`; Sicherheitsschema `checkAgent` für den Prüf-Agenten.
+- **nexusd:** `waf.config.set`, `ips.config.set|decisions.list|ban|unban`, `malware.scan.start|status|report|cancel`, `malware.signatures.update`, `malware.quarantine.move|restore|delete`, `wp.inventory|update|clone|maintenance|hardening|admin.reset_password|search_replace`, `backup.restic.init|backup|check|restore|forget|status`, `backup.target.test`, `inventory.collect`; alle mit festen Argumentvektoren, Geheimnisse pro Aufruf und nie protokolliert.
+- **Ereignisse** (27 neue Benachrichtigungen plus Typen des Live-Stroms, siehe events.md), **Fehlerzustände** (23 neue), **i18n** (Schlüsselfamilien mit hint/help/example je Feld, inkl. Anbieter-Texte je Sicherungsziel), **Audit** (neue Aktionen, „nie protokolliert“ ergänzt).
+- **Keine neuen Sicherheitsregeln** im festen Katalog (31 bleiben): Schwachstellen nutzen `update.security_applied`, Sicherungen `backup.recent_and_tested`. `rule321` ist Anzeige, keine Sperre.
+- **Ressourcen:** Rolle `scanner`/`mail` reserviert zusätzlich ≈ `clamdMemoryLimitMb` (Standard 2 GB Obergrenze, ≈ 1 GB Bedarf) in der Kapazitätsrechnung; Zahlen werden je Rolle gemessen und veröffentlicht (`GET /system/malware/status`).
+- **Tests:** siehe security-ops.md Abschnitt 10 (u. a. EICAR-Scan, SecLang-Verbotsliste, Löschrecht-Erkennung, KEV-Sofortmeldung, keine IP in der Karte, externes Modell ohne IPs, Fortsetzung des Live-Stroms).
+- **Lizenz/Attribution:** DB-IP Lite (CC BY 4.0) ist in UI-Fußzeile der Karte und in der Dokumentation zu nennen; CRS (Apache-2.0), Coraza (Apache-2.0), CrowdSec (MIT), Fail2Ban (GPL-2.0, als eigener Prozess in der Zelle), ClamAV (GPL-2.0, eigener Prozess), YARA (BSD-3), restic (BSD-2), WP-CLI (MIT), Natural Earth (Public Domain) sind mit AGPL-3.0 für das Gesamtprojekt vereinbar, solange sie als getrennte Programme laufen; Lizenzprüfung vor Release `[Geraten]`.
+- **Offene Fragen:**
+  1. Eigene **YARA-Regeln** (Text) durch Admins analog zu WAF-Regeln (Prüfung, Probelauf) nachziehen; zunächst nur gelieferte Regelsätze.
+  2. **WPVulnerability.net** vs. andere Quelle (Bedingungen, Abdeckung); Ausweichquelle.
+  3. **Quellen der WordPress-Pakete** für Updates (Spiegel mit Prüfsummen) und Umgang mit Premium-Plugins (Lizenzschlüssel, kein Zugriff der Plattform).
+  4. **Mail-/SSH-Logs** als Quelle der Einbruchsabwehr im ersten Schnitt.
+  5. **Öffentliche Statusseite** (Konzept 14) und **Prüf-Agent-Verteilung** (Binärsignatur, Update).
+  6. **Cloud-Kosten:** Egress-Kosten bei `restic check --read-data` und Restore-Tests; Standardfrequenz `[Geraten]`.
+  7. **Aufbewahrungsfristen** für IP-Ebene rechtlich prüfen (DSGVO); Standardwerte 14 Tage/13 Monate sind `[Geraten]`.
+  8. **Messwerte ClamAV** je Rolle vor Veröffentlichung (Begleitdokument 4.6).
+  9. **CrowdSec-Hub-Spiegel** und Signierung der Szenarien.
 
 # Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md)
 
@@ -4223,7 +4289,7 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 
 | Datei | Zwischen | Inhalt |
 |---|---|---|
-| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway, globale Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Integrationen und Dienstkonten, Metriken, DNS, Zertifikate, Mail, Laufzeiten mit Dateimanager/Terminal/SSH, Erweiterungsbibliothek, Ingress) — einzige Quelle; UI-Typen werden daraus generiert |
+| [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway, globale Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Integrationen und Dienstkonten, Metriken, DNS, Zertifikate, Mail, Laufzeiten mit Dateimanager/Terminal/SSH, Erweiterungsbibliothek, Ingress, WAF, Einbruchsabwehr, Schadsoftware-Scan, WordPress-Toolkit, Sicherungsziele und -richtlinien, Überwachung, Schwachstellen, Sicherheits-Lagezentrum) — einzige Quelle; UI-Typen werden daraus generiert |
 | nexusd-ops.md (siehe contracts/nexusd-ops) | Control Plane ↔ nexusd (je Node) | Signierte, typisierte Host-Operationen mit Akteur und zweiter Signatur; Quarantäne, Ausgangssperre, Compose-Prüfung, Ereignisstrom; Node verbinden; Zellen-Umzug; Plattform-Zellen (`p-edge|dns|mail|ssh`), Edge-/DNS-/Mail-/Ingress-Operationen, Laufzeiten, Pakete, Dateien, Terminal, SSH-Gateway, feste Argumentvektoren |
 | update-feed.md (siehe contracts/update-feed) | Update-Server ↔ Control Plane | Signierter Update-Feed, Kanäle, Benachrichtigung |
 | events.md (siehe contracts/events) | Control Plane intern, Webhooks, Automatisierungen | Ereigniskatalog: eine Liste für Benachrichtigungen, Webhooks und Automatisierungs-Auslöser |
@@ -4237,6 +4303,7 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 | capacity.md (siehe contracts/capacity) | UI ↔ Control Plane | Kapazitätszuteilung je Node: zuteilbar, zugeteilt, genutzt; Was-wäre-wenn-Vorschau, Warnungen, Überschreiten nur per Ausnahme, anonymisierte Kundensicht |
 | support-access.md (siehe contracts/support-access) | UI/CLI ↔ Control Plane | Support-Freigaben und „Als Kunde ansehen“ (Impersonation): Ablauf, Modi `view`/`act`, nie mehr Rechte als der Zielbenutzer, verbotene Aktionen, Audit, Einstellungen |
 | software-and-bulk.md (siehe contracts/software-and-bulk) | UI/CLI ↔ Control Plane | Update-Center (N12), Sammelaktionen (Plan, Eltern-/Kind-Jobs), globale Einstellungen |
+| security-ops.md (siehe contracts/security-ops) | UI/CLI ↔ Control Plane ↔ nexusd | Sicherheits-Betrieb (ADR-0016 (siehe adr/adr-0016-security-ops-stack)): Fähigkeiten, WAF (Coraza/CRS, eigene SecLang-Regeln), Einbruchsabwehr (CrowdSec/Fail2Ban), ClamAV-/YARA-Scan mit Berichtsschema, Messwerten und Anpassung, Ressourcenhinweise, WordPress, Sicherungsziele (restic, 3-2-1), Überwachung, CVE-Abgleich, Lagezentrum (Karte, Live-Strom, Lagebericht) |
 | error-states.md (siehe contracts/error-states) | Control Plane, UI | Fehlerzustände: Ursache, Beleg, nächster Schritt (`diagnosis`) |
 
 ## Konventionen der API
@@ -4357,6 +4424,22 @@ Getrennt nach Audit, Systemprotokoll, Anwendungsprotokoll, Deployment-Protokoll,
 ## Kundensicht (`GET /subscriptions/{id}/audit`)
 
 Kunden sehen nur Ereignisse mit eigener `subscription_id`. Abweichungen gegenüber der Betreibersicht: `node_id` fehlt; `source.ip` und `session_id` nur bei Ereignissen eigener Benutzer; Ereignisse von `actor.type: support` und `system` erscheinen mit `actor.id` = Rollenbezeichnung (`support`, `system`) und der Freigabe-ID; `metadata` enthält nur Schlüssel, die als kundentauglich markiert sind (z. B. `previous_role`, `new_role`, `service`, `revision`, `grant_id`). Kein Ereignis anderer Kunden, auch nicht aggregiert.
+
+## Aktionen für WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungsziele, Überwachung, Schwachstellen, Lagezentrum
+
+ADR-0016. `metadata` nur Kennungen, Namen, Zahlen, Modi; **nie**: SecLang-Text der Anfragen, Anfrage-Inhalte, Dateiinhalte, Zugangsdaten, Passwörter, Repository-Passphrasen, Prüf-Agent-Token, Konsolenschlüssel.
+
+- `waf.site.updated` (Domain, Modus/Paranoia/CRS von→nach), `waf.exclusion.created|updated|deleted` (Regel-ID/Tag, Pfad-Präfix, Ablauf; Begründung als Text des Benutzers), `waf.rule.created|updated|validated|activated|deactivated|deleted` (Regel-ID, `hash` des Textes, Version; **nicht der Text**), `waf.event.unmasked` (Zeitraum, Grund), `settings` `waf` über `settings.section.changed`; Kategorie `configuration`, Aktivierung/Abschalten der WAF einer Website zusätzlich `security`;
+- `ips.engine.switched` (von→nach, Nodes), `ips.scenario.updated`, `ips.decision.created|deleted` (Ziel, Dauer, Herkunft; Kategorie `security`), `ips.allowlist.changed`, `security.ip.viewed|unmasked` (Zweck/Grund, Zeitraum; Kategorie `data_export`);
+- `malware.scan.started|completed|failed|canceled` (Bereich, Pfadanzahl, Zähler, Signaturstand; Pfade selbst nicht), `malware.finding.quarantined|restored|deleted` (Hash, Signatur, Pfad nur gekürzt auf die letzten 2 Segmente; Kategorie `security`), `malware.schedule.created|updated|deleted`, `malware.allowlist.created|deleted` (Hash/Signatur, Grund, Ablauf), `malware.report_exported` (Format; Kategorie `data_export`), `malware.signatures.updated`;
+- `wordpress.scan`, `wordpress.update.started|completed|failed` (Komponenten und Versionen), `wordpress.plugin.state_changed`, `wordpress.cloned` (Quelle, Ziel), `wordpress.maintenance.changed`, `wordpress.password_reset` (Benutzername, **nie das Passwort**; Kategorie `access_control`), `wordpress.search_replace` (Zahl Ersetzungen; die Zeichenketten nur als Länge), `wordpress.hardening.applied` (Prüfungs-IDs);
+- `backup.target.created|updated|deleted|tested` (Typ, Anbieter-Hinweis, Fähigkeiten, `objectLock`; **nie** Zugangsdaten, Endpunkt-Geheimnisse; bei Änderung der Zugangsdaten zusätzlich Kategorie `secret` und Klasse `write|read|maintenance`), `backup.repository.checked`, `backup.repository.password_rotated`, `backup.policy.created|updated|deleted|run` (Bereich, Aufbewahrung von→nach; Kategorie `backup`), `backup.restore.requested` (Modus `in_place|new_environment|files`, Zahl Pfade), `backup.files.listed` (Pfad gekürzt, nur Betreiber-Zugriffe zusätzlich `support_access.used`);
+- `monitor.created|updated|deleted|run`, `monitor.location.created|updated|deleted|token_rotated` (Präfix, nie Token; Kategorie `access_control`), `alert.rule.created|updated|deleted|tested`, `incident.acknowledged`;
+- `vulnerability.feed.synced` (Quelle, Zahl neue/geänderte Einträge, Stand), `vulnerability.feeds.changed` (Quellen ein/aus), `vulnerability.mitigation.set`, `vulnerability.risk_accepted` (CVE, Bereich, Besitzer, Ablauf; Begründung als Text), `vulnerability.digest.changed`;
+- `security.situation_report.created` (Zeitraum, Modell, Ort `local|external`, `dataNote`; **nie** Prompt oder Antwort), `security.live.opened` (Art der Filter, nicht je Ereignis), `security.geoip.updated` (Version);
+- nexusd: `nexusd.waf.config.set`, `nexusd.ips.*`, `nexusd.malware.*`, `nexusd.wp.*`, `nexusd.backup.restic.*`, `nexusd.inventory.collect` (`metadata`: Kennungen, Zähler, Prüfsummen; für `backup.restic.*` nie Repository-Pfad mit Zugangsdaten, nie Passphrase).
+
+**Zusätzlich nie protokolliert:** SecLang-Regeltexte (nur `hash`), Dateinamen aus Funden über die letzten zwei Pfadsegmente hinaus, Dateiinhalte und Hashes **nicht** erlaubnislistet übergreifend, restic-Passphrasen, S3/B2/Azure/GCS/SFTP/rclone-Zugangsdaten, CrowdSec-Konsolen-Schlüssel, Prüf-Agent-Token, WordPress-Passwörter, KI-Eingaben und -Ausgaben des Lageberichts.
 
 # Seite: contracts/billing (Quelle: contracts/billing.md)
 
@@ -4608,6 +4691,29 @@ Regeln:
 | `files.archive_unsafe` | Das Archiv enthält Pfade oder Verknüpfungen außerhalb des Zielordners oder überschreitet die Grenzen. | erster Eintrag, Regel | Archiv prüfen/neu packen |
 | `terminal.unavailable` | Das Terminal ist ausgeschaltet oder die Zelle läuft nicht. | Einstellung, Zellenzustand | Service starten → `startService`; Betreiber: `settings.terminal` |
 | `ssh.key_invalid` | Der öffentliche Schlüssel ist nicht zulässig (Typ, Länge, Format oder Optionen). | Grund | anderen Schlüssel erzeugen (Text: `ssh-keygen -t ed25519`) |
+| `waf.rule_invalid` | Die eigene WAF-Regel ist ungültig oder verwendet nicht erlaubte Direktiven. | Zeile, Fehlercode der Prüfung | Regel ändern → `updateWafCustomRule`; erneut prüfen → `validateWafCustomRule` |
+| `waf.false_positive_suspected` | Die WAF blockiert wiederholt dieselbe Anfrage einer eigenen Funktion; vermutlich Fehlalarm. | Regel-ID, Pfad, Zahl der Treffer | Ausnahme mit Grund und Ablauf → `createWafExclusion`; zuerst Modus `detect` → `updateSiteWaf` |
+| `waf.apply_failed` | Die WAF-Konfiguration konnte in der Edge nicht geladen werden; die vorige Fassung bleibt aktiv. | Fehler der Prüfung (`caddy validate`), Regel | Betreiber: eigene Regel deaktivieren → `deactivateWafCustomRule` |
+| `ips.engine_unhealthy` | Die Einbruchsabwehr antwortet nicht; Angriffe werden zurzeit nicht automatisch gesperrt. | Node, Engine, letzter Kontakt | Betreiber: Zustand prüfen → `getIntrusionPreventionStatus`; Engine wechseln → `switchIntrusionPreventionEngine` |
+| `ips.self_ban_blocked` | Die Sperre betrifft eine geschützte Adresse (eigene, erlaubnislistete oder Betreiber-IP). | Ziel, Regel | anderes Ziel wählen |
+| `malware.scanner_unavailable` | Auf diesem Node läuft kein Scanner (Rolle `scanner` fehlt oder Scanner nicht gesund). | Node, Rolle, Zustand | Betreiber: Rolle zuweisen → `updateNode`; Kunde: Hilfe anfordern |
+| `malware.scan_failed` | Der Scan ist fehlgeschlagen oder blieb unvollständig. | Fehlercode, Zahl übersprungener Dateien, Zeitüberschreitung | erneut starten → `createMalwareScan`; Pfade einschränken; Grenzen prüfen (Betreiber) |
+| `malware.signatures_outdated` | Die Virensignaturen sind veraltet; neue Schadsoftware wird möglicherweise nicht erkannt. | Stand, Alter, Quelle | Betreiber: `updateMalwareSignatures`; Spiegel prüfen → `getSystemMalware` |
+| `malware.quarantine_restore_conflict` | Die Datei kann nicht zurückgeholt werden, weil am Ort schon eine Datei liegt. | Pfad | vorhandene Datei prüfen (Dateimanager); später erneut |
+| `wordpress.update_failed` | Das WordPress-Update ist fehlgeschlagen; der vorige Stand wurde wiederhergestellt. | Komponente, WP-CLI-Fehlercode (gekürzt), Zustandsprüfung | Probelauf im Staging → `updateWordpress` mit `trialInStaging`; Plugin prüfen → `updateWordpressPlugin` |
+| `wordpress.not_detected` | In diesem Pfad wurde keine WordPress-Installation gefunden. | Pfad | Bestand neu erfassen → `scanWordpress` |
+| `wordpress.staging_unavailable` | Es gibt keine Staging-Umgebung oder das Limit ist erreicht. | Limit, vorhandene Umgebungen | Umgebung anlegen → `createEnvironment`; Limit prüfen |
+| `backup.policy_failing` | Die Sicherung nach dieser Richtlinie schlägt wiederholt fehl. | Ziel, Fehlercode, Zahl der Fehlschläge | Ziel prüfen → `testBackupTarget` (Betreiber); jetzt ausführen → `runBackupPolicy` |
+| `backup_target.can_delete` | Die Zugangsdaten dieses Ziels dürfen Sicherungen löschen; ein Angreifer mit dem Server könnte sie vernichten (N5). | Ziel, Klasse `write` | Schlüssel nur mit Schreib- und Lese-Recht neu erstellen (Anleitung je Anbieter, Text) → `updateBackupTarget`; Objektsperre einschalten |
+| `backup_target.unreachable` | Das Sicherungsziel ist nicht erreichbar oder lehnt die Zugangsdaten ab. | Ziel, Fehlercode (nie Zugangsdaten) | `testBackupTarget`; Zugangsdaten erneuern → `updateBackupTarget` |
+| `backup.repository_corrupt` | Die Prüfung des restic-Repositories hat Fehler gefunden. | Zahl der Fehler, Pack-Kennungen (gekürzt) | weitere Kopie nutzen; Betreiber: `checkResticRepository` mit Datenprüfung; Hilfe anfordern |
+| `backup.rule321_violated` | Die Sicherung erfüllt die 3-2-1-Regel nicht (zu wenige Kopien, Orte oder keine Kopie außerhalb). | fehlende Teile (`missing`) | weiteres Ziel hinzufügen → `updateBackupPolicy` |
+| `monitor.target_not_owned` | Das Ziel gehört nicht zu Ihrem Bereich und darf nicht geprüft werden. | Ziel | eigene Domain wählen; Domain verifizieren → `verifyDomain` |
+| `monitor.location_silent` | Ein Prüfstandort meldet nicht; Ausfälle werden dort nicht erkannt. | Standort, letzte Meldung | Betreiber: Agent prüfen; Token erneuern → `updateMonitorLocation` |
+| `vulnerability.feed_failed` | Eine Schwachstellen-Quelle konnte nicht abgeglichen werden; die Bewertung kann veraltet sein. | Quelle, Fehlercode, Alter | Betreiber: `syncVulnerabilityFeeds`; Spiegel prüfen |
+| `vulnerability.no_fix` | Für diese Schwachstelle gibt es noch kein Update. | Komponente, Version | abschwächen (Plugin deaktivieren, WAF-Regel) → `setVulnerabilityMitigation`; Risiko übernehmen (Betreiber) → `acceptVulnerabilityRisk` |
+| `security.geoip_unavailable` | Die Länderzuordnung ist nicht verfügbar; die Karte zeigt keine Herkunft. | Datenbankstand | Betreiber: Einstellungen `security.geoip` prüfen |
+| `security.situation_report_unavailable` | Der KI-Lagebericht ist nicht verfügbar (ausgeschaltet, kein Modell oder keine Einwilligung). | Grund (`disabled`, `not_assigned`, `consent_required`, `provider_unreachable`) | Modell zuweisen → `createAiAssignment`; Einwilligung erteilen; Regelbasierte Auffälligkeiten bleiben → `listSecurityAnomalies` |
 | `unknown` | Unbekannter Fehler. | Fehlercode, `requestId` | `createHelpRequest` (Kontext wird beigelegt) |
 
 # Seite: contracts/events (Quelle: contracts/events.md)
@@ -4852,6 +4958,43 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 
 Laufzeiten: EOL-Hinweise für PHP und Node.js nutzen die bestehenden Ereignisse `software.eol_approaching` und `software.eol_reached` (Komponenten `php`, `node`). Drift einer Plattformzelle: bestehendes `cell.drift`.
 
+## Sicherheits-Betrieb: WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum
+
+ADR-0016. Neue `ids`: `domainId`, `scanId`, `scheduleId`, `installId` (WordPress), `backupPolicyId`, `backupTargetId`, `monitorId`, `incidentId`, `alertRuleId`, `locationId`, `cveId` (Zeichenkette, CVE oder primäre Kennung). IPs in Parametern nur **maskiert** (`ipMasked`) für Kunden, nie in Ereignissen mit Zielgruppe `customer` im Klartext. Weiterer Hinweis: höchstens einmal je Bereich und Regel/Quelle und Stunde, wo „gedrosselt“ steht.
+
+| Schlüssel | Parameter | Schweregrad | Zielgruppe | Ausgelöst von | Link |
+|---|---|---|---|---|---|
+| `waf.attack_spike` | `domain`, `blocked`, `baseline`, `windowMinutes` | `warning` | customer, developer, operator | WAF-Zähler über `settings.waf.spikeAlert` (gedrosselt 1/h je Domain) | `/domains/{id}` |
+| `waf.rules_invalid` | `rule`, `reason` | `warning` | operator | eigene Regel lässt sich nach CRS-Update nicht mehr laden (Regel wird deaktiviert) | `/system/waf` |
+| `intrusion.ban_spike` | `node`, `bans`, `windowMinutes` | `warning` | operator | `settings.intrusionPrevention.banSpikeAlert` (gedrosselt 1/h) | `/system/intrusion-prevention` |
+| `intrusion.engine_unhealthy` | `node`, `engine` | `critical` | operator | Engine antwortet nicht | `/system/intrusion-prevention` |
+| `malware.found` | `scope`, `count`, `scan`, `signature` (nur Betreiber/Entwickler) | `critical` (ab Schwelle `warning`) | customer, developer, operator | Job `malware.scan` mit Funden (nicht erlaubnislistet) | `/malware/scans/{id}` |
+| `malware.scan_failed` | `scope`, `code` | `warning` | customer, developer, operator | Scan `failed` oder unvollständig über `warnSkippedPercent` | `/malware/scans/{id}` |
+| `malware.signatures_outdated` | `node`, `ageHours` | `warning` | operator | Signaturstand älter als `signatures.maxAgeHours` | `/system/malware` |
+| `malware.report_exported` | `scan`, `format` | `info` | – | `exportMalwareScanReport` | `/malware/scans/{id}` |
+| `wordpress.update_available` | `site`, `core`, `plugins`, `themes`, `security` | `info` (bei `security: true`: `warning`) | customer, developer | `wordpress.scan` (täglich gebündelt) | `/environments/{id}` |
+| `wordpress.vulnerable_plugin` | `site`, `plugin`, `version`, `severity`, `fixedIn`, `cveId` | `warning` (ab `high`: `critical`) | customer, developer | Abgleich mit Schwachstellen-Quellen | `/vulnerabilities/{cveId}` |
+| `backup.policy_failed` | `policy`, `target`, `code`, `consecutive` | `critical` | customer, developer, operator | Job `backup_policy.run` scheitert (bei 2. Fehlschlag in Folge, danach täglich) | `/backup-policies/{id}` |
+| `backup_target.unreachable` | `target`, `code` | `critical` | operator | Rechte-/Erreichbarkeitsprüfung oder Sicherung scheitert am Ziel | `/system/backup-targets/{id}` |
+| `backup_target.can_delete_warning` | `target`, `credentialClass` | `warning` | operator | `testBackupTarget`: Alltags-Zugangsdaten können löschen (N5) | `/system/backup-targets/{id}` |
+| `backup.rule321_violated` | `policy`, `missing` (`copies`, `locations`, `offsite`) | `warning` | customer (Bereich), developer, operator | Bewertung der Richtlinie, gedrosselt 1/Tag | `/backup-policies/{id}` |
+| `backup.restore_test_overdue` | `policy`, `days` | `warning` | developer, operator | kein bestandener Restore-Test innerhalb von 2 × Frequenz | `/restore-tests` |
+| `monitor.down` | `monitor`, `target`, `since`, `locations` | `critical` | customer, developer, operator (Plattformziele nur operator) | Mehrheit der Standorte meldet `down` (nach `failuresBeforeDown`) | `/incidents/{id}` |
+| `monitor.up` | `monitor`, `target`, `downSeconds` | `info` | wie `monitor.down` | Wiederherstellung | `/incidents/{id}` |
+| `monitor.tls_expiring` | `monitor`, `host`, `days` | `warning` | customer, developer | `tls_expiry`-Monitor | `/monitors/{id}` |
+| `monitor.location_silent` | `location`, `minutes` | `warning` | operator | Prüf-Agent meldet nicht | `/system/monitoring/locations` |
+| `alert.fired` | `rule`, `severity`, `value`, `threshold`, `scope` | wie Regel | je `channels` der Regel (Benachrichtigung nur an Kanäle der Regel) | Alarmregel erfüllt | `/incidents/{id}` |
+| `alert.resolved` | `rule`, `durationSeconds` | `info` | wie `alert.fired` | Bedingung wieder erfüllt | `/incidents/{id}` |
+| `vulnerability.new_critical` | `cveId`, `component`, `count`, `kev`, `epss` | `critical` | operator; customer/developer (Bereich betroffen) | Abgleich findet neue kritische Schwachstelle (KEV: auch bei Schweregrad `high`) | `/vulnerabilities/{cveId}` |
+| `vulnerability.kev_affected` | `cveId`, `component`, `count`, `dueDate` | `critical` | operator; customer/developer (Bereich betroffen) | betroffene Komponente mit Eintrag im CISA-KEV-Katalog; **immer sofort**, nie im Digest | `/vulnerabilities/{cveId}` |
+| `vulnerability.digest` | `new`, `critical`, `kev`, `fixed`, `period` | `info` | je Benutzer nach `GET /me/vulnerability-digest` | täglich/wöchentlich; entfällt ohne Neues (`skipIfEmpty`) | `/vulnerabilities` |
+| `vulnerability.feed_failed` | `source`, `code`, `hours` | `warning` | operator | Quelle länger als 2 Zyklen nicht abgleichbar | `/system/vulnerability-feeds` |
+| `vulnerability.risk_accepted` | `cveId`, `scope`, `expiresAt` | `warning` | operator, customer (Bereich) | `acceptVulnerabilityRisk` | `/system/policy-exceptions` |
+| `security.anomaly_detected` | `kind`, `target`, `metric`, `value`, `baseline` | `warning` (kritisch bei `capacity`/Ausfall) | operator; customer (eigene Ziele, Arten `traffic_spike`, `error_rate`) | Auffälligkeits-Erkennung (gedrosselt 1/h je Art und Ziel) | `/security/anomalies` |
+| `security.situation_report_ready` | `range`, `highlights`, `model` | `info` | operator | `autoEveryMinutes` oder `createSituationReport` (nur wenn automatisch erzeugt) | `/security/situation-report` |
+
+Hinweise: `waf.blocked`, `waf.detected`, `ips.banned`, `ips.unbanned`, `login.failed_burst`, `cert.expiring` sind **Typen des Live-Stroms** (`GET /security/live`, Schema `LiveEvent`), keine Benachrichtigungen; Hochfrequenz-Ereignisse erzeugen weder Posteingang noch Webhooks, nur die oben genannten Spitzen-Ereignisse. `cert.expiring` im Strom entspricht dem bestehenden `certificate.expiring`.
+
 # Seite: contracts/i18n (Quelle: contracts/i18n.md)
 
 ## Vertrag: Mehrsprachigkeit
@@ -4923,7 +5066,7 @@ Das Panel ist ein Produkt mit Rollen-Modi (ADR-0007 (siehe adr/adr-0007-panel-st
 | `support.content.<typ>`, `support.grant.*` | Support-Freigaben (`logs`, `env`, `database`, `backups`, `evidence`) | UI |
 | `store.kind.*`, `store.class.*`, `store.trust.*`, `extension.status.*`, `extension.permission.<name>` | Store, Vertrauensstufen, Rechte | UI |
 | `environment.kind.production\|staging\|preview`, `project.status.*` | Projekte und Umgebungen | UI |
-| `settings.<abschnitt>.title` / `.hint` / `.help` | Abschnitt der globalen Einstellungen (`abschnitt` = `general`, `customerDefaults`, `hostingDefaults`, `dns`, `mail`, `backups`, `security`, `notifications`, `updates`, `store`, `legal`, `capacity`) | UI |
+| `settings.<abschnitt>.title` / `.hint` / `.help` | Abschnitt der globalen Einstellungen (`abschnitt` = `general`, `customerDefaults`, `hostingDefaults`, `dns`, `mail`, `backups`, `security`, `notifications`, `updates`, `store`, `legal`, `capacity`, `certificates`, `files`, `terminal`, `ssh`, `waf`, `intrusionPrevention`, `malware`, `vulnerabilities`, `monitoring`) | UI |
 | `settings.<abschnitt>.<feldpfad>.label` / `.hint` / `.help` / `.example` | **Jedes** Feld der Einstellungen hat alle vier Schlüssel: Beschriftung, ein Satz unter dem Feld, ausführliche Hilfe, Beispielwert als Text. `feldpfad` = Punktpfad aus `SettingsField.path` (z. B. `settings.general.branding.accentColor.hint`). Auswahlwerte: `settings.<abschnitt>.<feldpfad>.option.<wert>`. Die API liefert die Schlüssel in `GET /system/settings/schema`; ein Test prüft Vollständigkeit in `de` und `en` | UI |
 | `software.kind.<art>`, `software.level.<stufe>`, `software.eol.<status>`, `software.summary.<fall>` (je `.simple`), `software.policy.auto.<stufe>` | Update-Center: Arten (`platform`, `runtime`, `extension`, `template`, `database`, `app_package`), Stufen (`patch`, `minor`, `major`), EOL-Status, kundentaugliche Zusammenfassungen (`security_fix`, `new_version`, `breaking`, `eol`), Richtlinien-Stufen (`off`, `security_only`, `minor`) | UI |
 | `bulk.resource.<ressource>`, `bulk.action.<ressource>.<aktion>`, `bulk.status.<status>`, `bulk.outcome.<ergebnis>`, `bulk.item.<status>` | Sammelaktionen: Ressourcen, Aktionen, Status (`queued`, `running`, `succeeded`, `partial`, `failed`, `canceled`), Plan-Ergebnisse (`would_change`, `skipped`, `forbidden`) | UI |
@@ -5131,6 +5274,58 @@ Schritte des Trockenlaufs (`automation.test`), je Automatisierungs-Schritt in Re
 `plan.automation_step_api` (`stepId`, `operationId`), `plan.automation_step_http` (`stepId`, `method`, `host`), `plan.automation_step_notify` (`stepId`, `channel`), `plan.automation_step_ai` (`stepId`, `task`), `plan.automation_step_approval` (`stepId`), `plan.automation_step_condition` (`stepId`, `result`: `true`\|`false`).
 
 Entfallen (durch obige ersetzt): `plan.snapshot_before`, `plan.restore_project`, `plan.rollback_site`, `plan.delete_site`, `plan.move_subscription`. Neu für Projekte: `plan.delete_project`, `plan.move_project`. Unverändert: `plan.delete_domain`, `plan.apply_update`, `plan.reboot_required`.
+
+## Sicherheits-Betrieb (ADR-0016)
+
+Neue Schlüsselfamilien. Jeder Text hat eine Fassung `.simple` für Kunden ohne Entwicklerrolle, soweit „(je `.simple`)“ steht.
+
+| Präfix | Inhalt | Ort |
+|---|---|---|
+| `waf.mode.<off\|detect\|block>`, `waf.card.<protected\|detect_only\|off>` (`{count}`, `{hours}`; `.simple`: „Geschützt – {count} Angriffe abgewehrt“), `waf.category.<sqli\|xss\|rce\|lfi\|rfi\|protocol\|scanner\|php\|java\|session\|other>` (je `.simple`), `waf.rule.<id>.title` (CRS-Regeln, gelieferte Texte), `waf.exclusion.status.<…>`, `waf.rule_status.<draft\|validated\|active\|inactive>`, `waf.validation.<code>` (`directive_forbidden`, `syntax`, `rule_id_conflict`, `regex_risk`) | WAF | UI |
+| `ips.engine.<crowdsec\|fail2ban>` (`.help`: „Ein Werkzeug pro Aufgabe“), `ips.origin.<local\|community\|manual\|console>`, `ips.scenario.<id>.title`, `ips.kind.<scenario\|jail>` | Einbruchsabwehr | UI |
+| `malware.status.<queued\|running\|completed\|failed\|canceled>`, `malware.state.<clean\|findings\|never_scanned\|unavailable>` (je `.simple`: „Keine Schadsoftware gefunden.“, „Es wurde verdächtiger Code gefunden.“), `malware.action.<report\|quarantine_file>`, `malware.engine.<clamav\|yara>`, `malware.assessment.<ok\|notice\|warning\|critical>`, `malware.report.field.<feld>` (Berichtsfelder, siehe `settings.malware.report.fields`), `malware.report.section.<…>`, `malware.finding.explain.<familie>` (verständliche Erklärung je Signaturfamilie, `.simple`), `malware.skipped.<too_large\|unreadable\|excluded\|timeout\|archive_limit>`, `malware.trend.<better\|same\|worse\|unknown>`, `malware.quarantine.status.<…>`, `malware.report.pdf.<title\|footer>` | Schadsoftware | UI, PDF |
+| `wordpress.hardening.<check>.title` / `.what` / `.fix` (je `.simple`), `wordpress.hardening.status.<ok\|fail\|unknown\|not_applicable>`, `wordpress.summary.<current\|updates\|security_updates\|vulnerable>` (je `.simple`), `wordpress.update.level.<patch\|minor\|major>` | WordPress | UI |
+| `backup.target.type.<s3\|b2\|azure\|gcs\|swift\|sftp\|rest\|local\|node\|rclone>`, `backup.target.provider.<aws\|cloudflare_r2\|hetzner\|wasabi\|backblaze_s3\|ionos\|minio\|garage\|ceph\|other>`, `backup.target.status.<ok\|degraded\|unreachable\|unverified>` (je `.simple`), `backup.target.check.<reachable\|write\|read\|delete_denied\|object_lock\|latency\|throughput\|host_key>`, `backup.target.warning.<can_delete\|not_recommended\|no_object_lock\|unverified>` (je `.help` mit Anleitung **je Anbieter** für Schlüssel ohne Löschrecht; Texte allgemein gehalten, Verweis auf die Konsole des Anbieters), `backup.credentials.class.<write\|read\|maintenance>`, `backup.rule321.<satisfied\|copies\|locations\|offsite>` (`.explain`, je `.simple`: „Ihre Sicherungen liegen an mehreren Orten, auch außerhalb des Servers.“), `backup.restore.mode.<in_place\|new_environment\|files>`, `backup.retention.<hourly\|daily\|weekly\|monthly\|yearly>`, `backup.consistency.hook.<…>`, `backup.restore_test.result.<running\|passed\|failed>` | Sicherungen | UI |
+| `monitor.type.<http\|tcp\|dns\|tls_expiry>`, `monitor.status.<up\|down\|degraded\|paused\|unknown>` (je `.simple`: „Ihre Website ist erreichbar.“), `monitor.error.<timeout\|dns_failed\|tls_invalid\|unexpected_status\|unexpected_body\|connection_refused\|other>`, `monitor.location.kind.<builtin\|agent\|third_party>`, `alert.condition.<metric\|event\|monitor>`, `alert.state.<ok\|firing\|muted>`, `incident.state.<open\|acknowledged\|resolved>` | Überwachung | UI |
+| `vulnerability.severity.<none\|low\|medium\|high\|critical>` (je `.simple`), `vulnerability.status.<open\|mitigated\|accepted\|fixed>`, `vulnerability.priority.<urgent\|high\|normal\|low>`, `vulnerability.kev` („Wird aktiv ausgenutzt“), `vulnerability.epss` (`{percent}`), `vulnerability.source.<osv\|debian_security_tracker\|cisa_kev\|epss\|wpvulnerability>`, `vulnerability.ecosystem.<…>`, `vulnerability.resource.<…>`, `vulnerability.action.<software_update\|wordpress_update\|deactivate_plugin\|waf_rule\|accept_risk\|none_available>`, `vulnerability.summary.<none\|updates\|kev>` (je `.simple`: „Für Ihre Website gibt es ein wichtiges Sicherheitsupdate.“), `vulnerability.digest.subject` / `.body` | Schwachstellen | UI, E-Mail |
+| `security.map.title`, `security.map.legend.<blocked\|detected\|bans\|loginFailures\|malwareFindings\|criticalCves>`, `security.map.kind.<waf\|ips\|login\|bot\|scan\|malware>`, `security.map.target.<node\|domain\|service>`, `security.map.attribution` („IP-Geolokalisierung: DB-IP Lite, CC BY 4.0. Karte: Natural Earth.“), `security.map.masked_note` (Datenschutzhinweis), `security.live.type.<waf.blocked\|…>`, `security.live.summary` (`{count}`, `{minutes}`), `security.live.gap`, `security.anomaly.kind.<traffic_spike\|new_origin\|ban_burst\|error_rate\|capacity>` (je `.simple`), `security.anomaly.explain.<kind>` (feste Muster), `security.situation.title`, `security.situation.confidence.<low\|medium\|high>`, `security.situation.data_note.<aggregated_only\|includes_ips>`, `security.situation.external_note` | Lagezentrum | UI |
+| `platform.role.scan` | Plattformrolle `p-scan` | UI |
+| `settings.<abschnitt>.<feldpfad>.label` / `.hint` / `.help` / `.example` | Neue Abschnitte `waf`, `intrusionPrevention`, `malware`, `vulnerabilities`, `monitoring` und neue Felder von `security` (`security.geoip.*`, `security.threatMap.*`, `security.situationReport.*`, `security.eventRetention.*`): **jedes** Feld hat alle vier Schlüssel (Regel wie überall). `…hint` ein Satz, `…help` ausführlich, `…example` ein Beispielwert | UI |
+| `form.<formular>.<feldpfad>.label` / `.hint` / `.help` / `.example` | Neue Formulare = Eingabeschemas: `wafExclusion`, `wafCustomRule`, `wafDryRun`, `ipsDecision`, `ipsScenario`, `malwareScan`, `malwareSchedule`, `malwareAllowlist`, `malwareRestore`, `wordpressUpdate`, `wordpressClone`, `wordpressSearchReplace`, `wordpressHardening`, `wordpressInstall`, `backupTarget` (siehe unten), `backupPolicy`, `backupRestore`, `monitor`, `monitorLocation`, `alertRule`, `vulnerabilityMitigation`, `vulnerabilityRiskAcceptance`, `vulnerabilityDigest`, `situationReport` | UI |
+| `form.backupTarget.<anbieter>.<feld>.label` / `.hint` / `.help` / `.example` | **Je Anbieter und Feld** (`s3`, `b2`, `azure`, `gcs`, `swift`, `sftp`, `rest`, `node`, `rclone`; bei `s3` zusätzlich Hinweise je `provider`): zum Beispiel `form.backupTarget.s3.endpoint.help` („Den Endpunkt finden Sie in der Konsole Ihres Anbieters unter dem Bucket, meist als ‚S3-Endpunkt‘ oder ‚Service-URL‘.“), `…region.help`, `…bucket.help`, `…pathStyle.help` („Bei selbst gehosteten Diensten meist erforderlich.“), `…accessKeyId.help`, `…secretAccessKey.help` („Erstellen Sie den Schlüssel nur mit Schreib- und Leserecht, **ohne** Löschrecht, und aktivieren Sie die Objektsperre, wenn der Anbieter sie kennt.“), `form.backupTarget.sftp.hostKeyFingerprint.help`, `…rclone.remoteConfig.help`. Beispielwerte sind allgemein (`s3.example.com`), nie echte Konten | UI |
+
+Neue Fehlercodes (Problem `code`):
+
+| Bereich | Codes |
+|---|---|
+| WAF | `waf.below_floor` (422), `waf.off_not_allowed` (422), `waf.exclusion_too_broad` (422), `waf.rule_id_conflict` (422), `waf.rule_not_validated` (409), `waf.not_found` / `waf_rule.not_found` / `waf_exclusion.not_found` (404), `waf.apply_failed` (409) |
+| Einbruchsabwehr | `ips.use_switch_engine` (422), `ips.target_protected` (422), `ips.field_unsupported` (422), `ips.engine_unhealthy` (409), `ips_decision.not_found` (404), `ips_scenario.not_found` (404) |
+| Schadsoftware | `malware.scanner_unavailable` (409), `malware.scan_running` (409), `malware_scan.not_found` (404), `malware_schedule.not_found` (404), `malware_quarantine.not_found` (404), `malware.restore_target_exists` (409), `malware.allowlist_scope_forbidden` (422), `malware.not_finished` (409, Bericht eines laufenden Scans) |
+| WordPress | `wordpress.not_found` (404), `wordpress.staging_unavailable` (409), `wordpress.scan_rate_limited` (429), `wordpress.search_replace_invalid` (422), `wordpress.admin_name_forbidden` (422), `wordpress.update_failed` (Jobfehler), `wordpress.breaking_not_acknowledged` (422) |
+| Sicherungen | `backup_target.not_found` (404), `backup_target.in_use` (409), `backup_target.lock_shorten` (422), `backup_target.can_delete` (Warnung), `backup_target.unreachable` (502), `backup_target.not_recommended` (Warnung), `backup_policy.not_found` (404), `backup_policy.needs_offsite_target` (422), `backup_policy.retention_reduction_unconfirmed` (409), `backup.repository_corrupt` (Jobfehler) |
+| Überwachung | `monitor.not_found` (404), `monitor.target_not_owned` (422), `monitor.managed` (409), `monitor.run_rate_limited` (429), `monitor_location.in_use` (409), `monitor_location.not_found` (404), `alert_rule.not_found` (404), `incident.not_found` (404) |
+| Schwachstellen | `vulnerability.not_found` (404), `vulnerability.sync_rate_limited` (429), `vulnerability.kev_ack_required` (422), `vulnerability.expiry_too_far` (422) |
+| Lagezentrum | `security.live_limit` (429), `security.situation_report_disabled` (409), `security.ip_reason_required` (422), `security.geoip_unavailable` (Zustand, kein HTTP-Fehler) |
+
+Plan-Schritte:
+
+| Aktion | Schlüssel | Zerstörend |
+|---|---|---|
+| `waf.rule.delete` | `plan.waf_rule_delete` (`name`, `sites`) | nein |
+| `waf.rule.activate` | `plan.waf_rule_activate` (`name`, `sites`, `mode`), `plan.waf_observe_first` | nein |
+| `ips.engine.switch` | `plan.ips_switch_engine` (`from`, `to`, `nodes`), `plan.ips_decisions_carried` (`count`), `plan.ips_features_lost` (`list`), `plan.ips_gap_seconds` | nein |
+| `malware.scan.create` (bei `quarantine_file`) | `plan.malware_scan` (`scope`, `paths`), `plan.malware_quarantine_files` | nein |
+| `malware.quarantine.restore` | `plan.malware_restore` (`path`), `plan.malware_restore_warning` | nein |
+| `malware.quarantine.delete` | `plan.malware_delete` (`path`) | ja |
+| `wordpress.install` | `plan.wordpress_install` (`site`), `plan.wordpress_hardening` | nein |
+| `wordpress.update` | `plan.backup_before`, `plan.wordpress_update_item` (`component`, `from`, `to`), `plan.software_breaking`, `plan.downtime_short`, `plan.software_trial_in_staging` | nein |
+| `wordpress.clone` | `plan.wordpress_clone` (`from`, `to`), `plan.secrets_not_copied`, `plan.wordpress_overwrite_staging` | nein |
+| `wordpress.search_replace` | `plan.backup_before`, `plan.wordpress_search_replace` (`tables`, `matches`) | ja |
+| `wordpress.hardening` | `plan.wordpress_hardening_item` (`check`, `undo`) | nein |
+| `backup_target.delete` | `plan.backup_target_remove` (`name`), `plan.backup_target_data_remains` | nein |
+| `backup_policy.delete` | `plan.backup_policy_delete` (`name`), `plan.backups_remain` | nein |
+| `backup.restore` mit `mode` | `plan.backup_before`, `plan.impact`, `plan.restore_backup` (`at`), `plan.restore_new_environment` (`name`), `plan.restore_files` (`count`) | je Modus |
+| `vulnerability.accept_risk` | `plan.risk_accept` (`cve`, `scope`, `expiresAt`), `plan.risk_accept_kev` | nein |
 
 # Seite: contracts/integrations (Quelle: contracts/integrations.md)
 
@@ -5639,7 +5834,7 @@ Kein Bestandteil verlässt sich auf einen Namen: Zellen, Services und Netze werd
 | Zelle (je Umgebung) | `c-<ulid>` | `<ulid>` = ULID der **Umgebung**, kleingeschrieben; Muster `^c-[0-9a-hjkmnp-tv-z]{26}$` (28 Zeichen) |
 | Service in der Zelle | `s-<ulid>` | `<ulid>` = ULID des Services; Muster `^s-[0-9a-hjkmnp-tv-z]{26}$` |
 | Build | `b-<ulid>` | Wegwerf-Zelle eines `build.run` |
-| Plattformzelle | `p-edge`, `p-dns`, `p-mail`, `p-ssh` | je Node höchstens eine je Rolle, nur über `platform.cell.ensure`; Muster `^p-(edge\|dns\|mail\|ssh)$` |
+| Plattformzelle | `p-edge`, `p-dns`, `p-mail`, `p-ssh` | je Node höchstens eine je Rolle, nur über `platform.cell.ensure`; Muster `^p-(edge\|dns\|mail\|ssh\|scan)$` (`scan` seit ADR-0016) |
 | Netze, Volumes, Container-Namen | abgeleitet von Zell- und Servicekennung | nie von Anzeigenamen |
 
 Menschliche Namen reisen nur als **Markierungen** (`label`, optional, höchstens 64 Zeichen, nur Anzeige und Logs) mit: `cell.create`, `workload.deploy`, `database.create` nehmen `label` an und geben es in Listen zurück; nexusd verwendet es nie zur Adressierung. Muster `^[A-Za-z0-9 ._-]{0,64}$`.
@@ -5989,6 +6184,107 @@ Dienste in Plattform- und Projektzellen werden über die **Incus-API** (`POST /1
 5. **Terminal-Mitschnitt**: Speicherort, Aufbewahrung und Einsicht (Rechtsfrage) sind offen; Standard bleibt aus.
 6. **Gateway-Technik** (OpenSSH mit Zuordnungsschicht oder eigener Go-Proxy) ist Implementierungsentscheidung; der Vertrag fixiert nur Anmeldeverhalten, Schlüssel- und Chroot-Regeln.
 
+## Sicherheits-Betrieb: WAF, Einbruchsabwehr, Schadsoftware, WordPress, restic, Inventar (ADR-0016)
+
+Alle Operationen sind **additiv**, typisiert, idempotent über `requestId`, mit festem Argumentvektor und ohne freien Text, der an eine Shell gelangen könnte (N4); jede hat Schema und Zufallstest. Geheimnisse (restic-Passphrase, S3/B2/Azure/GCS/SFTP/rclone-Zugangsdaten, Konsolenschlüssel, WordPress-Passwörter) stehen nur im signierten Body, werden **pro Aufruf** übergeben, nur in einer Datei mit Modus 0600 im Arbeitsspeicher-Dateisystem (`tmpfs`) der ausführenden Zelle bzw. als Umgebung des einen Prozesses abgelegt, danach entfernt, und erscheinen **nie** in Antworten, Ereignissen, Logs oder Fehlermeldungen (Schwärzung an der Quelle, Test im Build). **Neue Plattformrolle `scan`:** Zelle `p-scan` (Muster jetzt `^p-(edge|dns|mail|ssh|scan)$`, je Node höchstens eine; nur auf Nodes mit Rolle `scanner`), ClamAV (`clamd`) und YARA; **ohne** Netz außer dem Signatur-Spiegel des Nodes; sie hängt Schnappschüsse von Projektzellen **nur lesend** unter `/scan/<cell>` ein und schreibt nie in Projektzellen. `platform.cell.ensure` akzeptiert `role: "scan"`; `platform.role.scan` in i18n.
+
+### WAF (Edge, Coraza in `p-edge`)
+
+| op | args | result |
+|---|---|---|
+| `waf.config.set` | `{sites:[{host, mode:"off"\|"detect"\|"block", paranoia (1–4), exclusions:[{ruleId?\|ruleIdRange?\|ruleTag?, target:{pathPrefix?, variable?, name?}, expiresAt}]}], crsVersion, anomalyThreshold:{inbound, outbound}, bodyLimits:{requestKb, uploadMb}, customRules:[{id, mode:"detect"\|"block", secLang (≤ 16 KiB), scope:{host\|null}}], validateOnly:bool, dryRun:{secLang, paranoia, includeCrs, samples:[{method, path, headers, body}]}\|null}` | `{applied:bool, hash, errors:[{ruleId\|null, line, code}], warnings, results\|null, coreVersion, reloadedAt}` |
+
+- Erzeugt die **gesamte** WAF-Konfiguration (Coraza-Direktiven `SecRuleEngine`, `SecAction` zur Paranoia, `ctl:ruleRemoveById` je Ausnahme, eigene Regeln) aus typisierten Feldern und lädt sie über die Caddy-Admin-API; Ausnahmen mit abgelaufenem `expiresAt` werden nie geschrieben. Ersetzt immer den Gesamtzustand; schlägt Prüfung oder Laden fehl, bleibt die **vorige Konfiguration aktiv** (`waf.apply_failed`, 409).
+- **SecLang nur von Admins** (`customRules[].secLang`): Verbotene Direktiven und Operatoren (`Include`, `IncludeOptional`, `SecRemoteRules`, `SecAuditLogDir`, `SecDataDir`, `SecTmpDir`, `SecRuleEngine`, `exec`, `@inspectFile`, Dateizugriff in `@rsub`, `SecRuleRemoveById` für CRS-IDs) lehnt nexusd ab (`waf.directive_forbidden`, 400), unabhängig von der Control Plane. IDs nur 9000000–9999999 (`waf.rule_id_conflict`).
+- `validateOnly` prüft in einer getrennten Coraza-Instanz, ohne zu laden; `dryRun` läuft in einer eigenen Instanz mit den künstlichen Beispielen (≤ 50, Body ≤ 8 KiB), ohne Wirkung auf den Verkehr, und liefert `results` je Beispiel. Ausgabe der Regeln (`messageKey`, ID) enthält nie den Anfrage-Inhalt.
+- WAF-Ereignisse (`blocked`/`detected`) liest die Control Plane aus dem Ereignisstrom (nur Zeit, Regel-ID, Host, Pfad **ohne Query**, Methode, Status, Quell-IP, Aktion); **kein** Header, Cookie oder Body wird je aus der Edge-Zelle übertragen oder gespeichert (Audit-Log der Coraza auf `RelevantOnly` mit Maskierung; Test im Build).
+
+### Einbruchsabwehr (CrowdSec | Fail2Ban in `p-edge`)
+
+Pro Node läuft **genau eine** Engine (`ips.config.set` erzwingt es: eine zweite wird zuerst gestoppt, `ips.engine_conflict`, 409). Sie liest die Edge-Logs, die Anmelde-Missbrauchsmeldungen der Control Plane (Zeitstempel, Quelle, Ergebnis) und die Logs der Plattformzellen `p-ssh` und `p-mail`; Sperren setzen der Edge-Bouncer (Caddy) und nftables auf dem Node (nur Eingang zu den veröffentlichten Ports aus `node.ports.set`).
+
+| op | args | result |
+|---|---|---|
+| `ips.config.set` | `{engine:"crowdsec"\|"fail2ban", scenarios:[{id, enabled, maxRetry?, findTimeSeconds?, banDurationSeconds?}], banDurationSeconds, allowlist:[cidr], communityBlocklist:bool, shareSignals:bool, console:{enrollmentKey?, enabled}\|null, protectedServices:[…]}` | `{engine, version, applied, scenarios:[{id, enabled}], consoleEnrolled:bool}` (Wechsel nur nach Gesundheitsprüfung der neuen Engine; Erlaubnisliste enthält immer Betreiber- und Control-Plane-Adressen: `ips.allowlist_required`) |
+| `ips.decisions.list` | `{active:bool, origin?, limit (1–1000), cursor?}` | `{decisions:[{id, target, origin, scenario, createdAt, expiresAt}], cursor}` (lesend) |
+| `ips.ban` | `{target:ip\|cidr, durationSeconds, reason}` | `{decisionId, expiresAt}` (`ips.target_protected` 400 für Erlaubnisliste, Betreiber-IP, Control-Plane-Adressen; `reason` Muster `^[A-Za-z0-9 ._,:-]{1,200}$`) |
+| `ips.unban` | `{decisionId}` | `{}` |
+
+### Schadsoftware (`p-scan`, Quarantäne)
+
+| op | args | result |
+|---|---|---|
+| `malware.scan.start` | `{scanId, cell, paths:[…] (relativ zur Zellenwurzel), exclude:[glob], maxFileSizeMb, maxScanSizeMb, maxFiles, timeoutSeconds, engines:["clamav"\|"yara"], onlyChangedSince?, concurrency}` | `{scanId, state:"running", snapshotId}` (legt einen **Schreibschutz-Schnappschuss** der Zelle an, hängt ihn nur lesend in `p-scan` ein; Pfade mit `..` oder außerhalb: `files.path_denied`; `malware.scanner_unavailable` 409 ohne `p-scan`) |
+| `malware.scan.status` | `{scanId}` | `{state:"queued"\|"running"\|"completed"\|"failed"\|"canceled", filesScanned, percent\|null}` (lesend) |
+| `malware.scan.report` | `{scanId, cursor?, limit (1–500)}` | `{measurements:{filesScanned, filesSkipped:{…}, bytesScanned, durationSeconds, infectedCount, peakMemoryBytes, cpuSeconds, errorCount}, signatures:[{engine, engineVersion, signatureVersion, signatureDate, signatureCount, ruleSets}], findings:[{path, signature, engine, sha256, sizeBytes, modifiedAt}], cursor}` (lesend; **nie Dateiinhalt**; Format: security-ops.md (siehe contracts/security-ops)) |
+| `malware.scan.cancel` | `{scanId}` | `{state}` |
+| `malware.signatures.update` | `{mirrorUrl?}` | `{clamav:{version, date, count}, yara:[{name, version, ruleCount}], changed:bool}` (freshclam gegen den Node-Spiegel oder angegebenen Spiegel, danach `clamd`-Neuladen ohne Scan-Abbruch; `malware.signature_source_invalid` 400) |
+| `malware.quarantine.move` | `{cell, path, sha256, scanId}` | `{quarantineId, movedAt}` (**in der Zelle**: Datei wird in einen eigenen, **nicht in die Zelle eingehängten** Datensatz `<cell>/.quarantine` verschoben, Rechte 0000, Eigentümer root, Pfad und Rechte werden gemerkt; stimmt `sha256` nicht, `malware.hash_mismatch` 409; zerstörend wirkt nur auf den Web-Pfad) |
+| `malware.quarantine.restore` | `{cell, quarantineId, keepNonExecutable:bool}` | `{path, restoredAt}` (`malware.restore_target_exists` 409; stellt Rechte ohne Ausführbarkeit wieder her, wenn `keepNonExecutable`) |
+| `malware.quarantine.delete` | `{cell, quarantineId}` | `{}` (zerstörend, Ratenbegrenzung; **ohne zweite Signatur**, weil nur die bereits isolierte Kopie entfällt; Aufbewahrungsablauf löst `delete` automatisch aus) |
+
+Mail-Scan läuft in `p-mail` (Rspamd-Antivirus-Modul gegen `clamd` in derselben Zelle; kein weiterer Aufruf): `mail.rspamd.set` (bestehend) wird um `antivirus:{enabled, action:"reject"\|"quarantine"\|"tag", maxMessageSizeMb}` erweitert (additiv).
+
+### WordPress (WP-CLI in Projektzellen)
+
+WP-CLI läuft **in der Projektzelle als Projektbenutzer** (nie als root, nie auf dem Host) im Verzeichnis der Installation; `--path` ist fest der erkannte, validierte Pfad (`^/[A-Za-z0-9._/-]{1,255}$`, ohne `..`). Kein `eval`, `shell`, `wp --exec`, `db query`, `package` oder Plugin-/Theme-Installation aus freien URLs: Updates holen Pakete aus dem Node-Spiegel (offizielle WordPress.org-Pakete mit Prüfsumme, Ausgangssperre `strict` für die Dauer, nur Spiegel). Argumente sind typisiert (Slug `^[a-z0-9][a-z0-9_-]{0,99}$`, Version `^[0-9A-Za-z.+_-]{1,40}$`).
+
+| op | args | result |
+|---|---|---|
+| `wp.inventory` | `{cell, service, paths?:[path]}` | `{installs:[{path, version, siteUrl, multisite, locale, plugins:[{slug, version, active, updateVersion\|null, tested\|null}], themes:[…], core:{updateVersion\|null}, hardening:[{id, status}], maintenance}], scannedAt}` (nur lesend; Erkennung per `wp-config.php`/`wp-includes/version.php`; höchstens 20 Installationen) |
+| `wp.update` | `{cell, service, path, mode:"core"\|"plugins"\|"themes"\|"plugin_state", core:{version}\|null, plugins:[slug], themes:[slug], state:{slug, active}\|null, dryRun:bool}` | `{updated:[{type, slug, from, to}], failed:[{slug, code}], dbUpdated:bool}` (`wp core update`, `wp plugin update`, `wp theme update`, `wp core update-db`, `wp plugin activate\|deactivate`; `dryRun` = `--dry-run`) |
+| `wp.clone` | `{cell, service, path, fromSnapshot, targetUrl, discourageIndexing:bool, disableMail:bool}` | `{searchReplaced:int, options:{blog_public, mail}}` (läuft in der **Ziel-Zelle** nach `cell.clone`: `wp search-replace` serialisierungssicher, `blog_public=0`, Mail-Plugin/`wp_mail`-Sperre; Secrets nicht kopiert) |
+| `wp.maintenance` | `{cell, service, path, enabled:bool}` | `{enabled}` (`wp maintenance-mode activate\|deactivate`) |
+| `wp.hardening` | `{cell, service, path, checks:[id], mode:"check"\|"apply"}` | `{results:[{id, status, changed:bool, undo}]}` (Dateirechte, `DISALLOW_FILE_EDIT` per `wp config set`, XML-RPC-Sperre als mu-Plugin-Datei mit festem Inhalt, Benutzer-Enumeration, `WP_DEBUG` aus) |
+| `wp.admin.reset_password` | `{cell, service, path, userLogin?}` | `{userLogin, password}` (`wp user reset-password --skip-email --porcelain`; das von WP-CLI erzeugte Passwort steht **nur im Ergebnis**, nie in Ereignis, Log oder Argumenten; danach `wp user session destroy --all`) |
+| `wp.search_replace` | `{cell, service, path, search, replace, tables:"prefix"\|"all", dryRun:bool}` | `{matches:int, replacements:int, perTable:[{table, count}]}` (`wp search-replace --skip-columns=guid --precise --report-changed-only`; `search`/`replace` Muster `^[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{1,255}$`, kein führendes `-`: `wp.argument_invalid` 400) |
+
+### restic (Sicherung auf Ziele)
+
+nexusd führt `restic` mit festem Argumentvektor **auf dem Node** aus (Host-Werkzeug des Images, in einer Hilfszelle ohne Zugang zu Kundendaten außer dem eingehängten Schnappschuss, nur das Zielnetz erreichbar). Das Repository wird pro Aufruf aus `target` (typisierte Verbindung) und `credentials` (nur die für die Operation nötige Klasse) zusammengesetzt; **Passphrase und Zugangsdaten gehen nie als Argument, nie in die Prozessliste** (nur `RESTIC_PASSWORD_FILE` und Umgebung des einen Prozesses auf `tmpfs`).
+
+| op | args | result |
+|---|---|---|
+| `backup.restic.init` | `{target:{type, config}, credentials:{write}, passphrase}` | `{repositoryId, version, created:bool}` (`restic init`; `backup.repository_exists` 409) |
+| `backup.restic.backup` | `{target, credentials:{write}, passphrase, cell, snapshotId, tags:[…], excludes:[glob], limits:{uploadKbps, downloadKbps, connections}, hooks:[…]}` | `{resticSnapshotId, filesNew, filesChanged, bytesAdded, bytesTotal, durationSeconds}` (`restic backup` **von einem Schreibschutz-Schnappschuss**; Konsistenz-Haken liefen vorher über `snapshot.create` mit `quiesce`) |
+| `backup.restic.check` | `{target, credentials:{read}, passphrase, readData:"none"\|"subset"\|"all", subsetPercent}` | `{ok, errors:int, packsChecked, durationSeconds}` (`restic check [--read-data-subset=<n>%\|--read-data]`) |
+| `backup.restic.restore` | `{target, credentials:{read}, passphrase, resticSnapshotId, to:{cell, mode:"in_place"\|"new_cell"\|"files", paths?:[…], overwrite:bool}}` | `{filesRestored, bytes, preRestoreSnapshotId\|null}` (`restic restore --target … [--include …]`; legt vorher `snapshot.restore`-Schnappschuss an, N2; Einzeldateien landen ohne `overwrite` mit Endung `.restored`) |
+| `backup.restic.forget` | `{target, credentials:{maintenance}, passphrase, policy:{hourly, daily, weekly, monthly, yearly}, prune:bool, dryRun:bool}` | `{removedSnapshots, keptSnapshots, reclaimedBytes}` (**2. Signatur**, zerstörend; nur wenn `retentionExecutor: restic_forget`; `dryRun` ohne zweite Signatur; bei Objektsperre nur nicht gesperrte Objekte, `backup.object_locked` meldet Rest) |
+| `backup.restic.status` | `{target, credentials:{read}, passphrase}` | `{snapshotCount, rawBytes, storedBytes, lastBackupAt, locks}` (lesend) |
+| `backup.target.test` | `{target, credentials:{write, read?}, probe:true}` | `{reachable, write, read, deleteDenied\|null, objectLock:"none"\|"governance"\|"compliance"\|"unknown", latencyMs, throughputMbPerSecond:{up, down}, hostKeyFingerprint?}` (schreibt ein Probeobjekt `nexus-probe-<ulid>`, liest es, versucht es mit den **Schreib**-Zugangsdaten zu löschen; die Probe wird, wenn löschbar, entfernt, bei Sperre bleibt sie bis zum Fristablauf) |
+
+Zieltypen und Zuordnung zu restic: `s3` → `s3:`-Backend (`provider` setzt Standardwerte wie Path-Style und Region), `b2` → `b2:`, `azure` → `azure:`, `gcs` → `gs:`, `swift` → `swift:`, `sftp` → `sftp:` (Host-Schlüssel-Abgleich gegen `hostKeyFingerprint`, **keine** Vertrauen-beim-ersten-Mal-Verbindung: `backup.host_key_mismatch` 409), `rest` → `rest:` (restic rest-server; `appendOnly` wird gemeldet, nicht erzwungen), `local`/`node` → Verzeichnis bzw. zweiter Node über die WireGuard-Verbindung (nexusd-zu-nexusd-Replikation von Repository-Dateien), `rclone` → `rclone:` mit **temporärer** `rclone.conf` auf `tmpfs` (nur zusätzliche Ziele; i18n-Warnung; Backends `webdav`, `nextcloud`, `dropbox`, `onedrive`, `gdrive`, `ftp`). Ungültige Kombinationen: `backup.target_invalid` (400).
+
+### Inventar für den Schwachstellen-Abgleich
+
+| op | args | result |
+|---|---|---|
+| `inventory.collect` | `{scope:"node"\|"cell"\|"platform_cell", cell?, role?, include:["apt","npm","composer","sbom","wordpress"]}` | `{collectedAt, components:[{ecosystem:"debian"\|"npm"\|"packagist"\|"oci"\|"wordpress"\|"go", name, version, purl, source:"apt"\|"npm_lock"\|"composer_lock"\|"sbom"\|"wp", path\|null, debianRelease\|null, sourcePackage\|null}], sbomRefs:[{kind:"image"\|"build", digest}], truncated:bool}` (nur lesend; höchstens 50 000 Komponenten) |
+
+- **apt:** `dpkg-query` mit festem Vektor (`["dpkg-query","-W","-f=${Package}\t${Version}\t${source:Package}\t${source:Version}\n"]`); **npm:** Lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`) im Arbeitsverzeichnis des Services werden gelesen und geparst (kein `npm`-Aufruf nötig; Eingabepfade wie `files.*` geprüft); **composer:** `composer.lock` ebenso; **sbom:** SBOM-Verweise (CycloneDX/SPDX) von Image und Build (`build.run` liefert `sbomRef`; für Compose-Vorlagen des Stores mit Image-Digest die im signierten Eintrag hinterlegte SBOM); **wordpress:** über `wp.inventory` (Kern, Plugins, Themes). Es werden nur Namen, Versionen und Pfade der Dateien übertragen, nie Inhalte.
+- `scope: "node"` liefert die Pakete des unveränderlichen Host-Images aus dessen SBOM (kein `apt` auf dem Host), `platform_cell` die der Plattformzellen (Image-SBOM).
+
+### Argumentvektoren (Ergänzung zur Tabelle „Erlaubte Befehle in Zellen“)
+
+| Zelle | Zweck | Argumentvektor |
+|---|---|---|
+| `p-edge` | WAF-Konfiguration prüfen | `["caddy","validate","--config","/etc/caddy/nexus.json"]` (bestehend; Coraza-Prüfung zusätzlich über die Admin-API) |
+| `p-edge` | CrowdSec | `["cscli","decisions","list","-o","json"]`, `["cscli","decisions","add","--ip","<ip>","--duration","<dauer>","--reason","<grund>"]`, `["cscli","decisions","add","--range","<cidr>","--duration","<dauer>","--reason","<grund>"]`, `["cscli","decisions","delete","--id","<id>"]`, `["cscli","scenarios","install","<scenario>"]` (nur aus dem signierten Hub-Spiegel), `["cscli","console","enroll","<schlüssel>"]` (Schlüssel aus der Datei, nicht als Argument: Variante `["cscli","console","enroll","--name","nexus-<node>","--file","/run/nexus/enroll.key"]`) |
+| `p-edge` | Fail2Ban | `["fail2ban-client","status"]`, `["fail2ban-client","set","<jail>","banip","<ip>"]`, `["fail2ban-client","set","<jail>","unbanip","<ip>"]`, `["fail2ban-client","reload"]`, `["fail2ban-client","get","<jail>","banned"]` |
+| `p-scan` | Signaturen | `["freshclam","--config-file=/etc/clamav/freshclam.conf"]`, `["clamdscan","--reload"]` |
+| `p-scan` | Scan | `["clamdscan","--fdpass","--multiscan","--no-summary","--infected","--file-list=/run/nexus/scan/<scanId>.list"]`, `["yr","scan","--recursive","--scan-list","/etc/yara/rules.yarc","/run/nexus/scan/<scanId>.list"]` (Dateiliste aus validierten Pfaden unter `/scan/<cell>`; **kein** Pfad als Shell-Argument) |
+| Projektzelle | WP-CLI | `["wp","--path=<pfad>","core","version"]`, `["wp","--path=<pfad>","plugin","list","--format=json"]`, `["wp","--path=<pfad>","theme","list","--format=json"]`, `["wp","--path=<pfad>","core","check-update","--format=json"]`, `["wp","--path=<pfad>","core","update","--version=<version>"]`, `["wp","--path=<pfad>","plugin","update","<slug>"]`, `["wp","--path=<pfad>","plugin","update","--all"]`, `["wp","--path=<pfad>","theme","update","<slug>"]`, `["wp","--path=<pfad>","core","update-db"]`, `["wp","--path=<pfad>","plugin","activate\|deactivate","<slug>"]`, `["wp","--path=<pfad>","maintenance-mode","activate\|deactivate"]`, `["wp","--path=<pfad>","search-replace","--skip-columns=guid","--precise","--report-changed-only","[--dry-run]","--","<suche>","<ersetze>"]`, `["wp","--path=<pfad>","config","set","DISALLOW_FILE_EDIT","true","--raw"]`, `["wp","--path=<pfad>","user","reset-password","<login>","--skip-email","--porcelain"]` (das neue Passwort erzeugt WP-CLI selbst und gibt es nur auf der Standardausgabe aus; nie als Argument), `["wp","--path=<pfad>","user","session","destroy","<login>","--all"]` (mit Benutzer = Projektbenutzer der Zelle, Ausgangssperre `strict`) |
+| Hilfszelle (restic) | Sicherung | `["restic","-r","<repo>","init"]`, `["restic","-r","<repo>","backup","--tag","<tag>","--exclude","<glob>","--limit-upload","<kbps>","--limit-download","<kbps>","--json","/snapshot"]`, `["restic","-r","<repo>","check","[--read-data-subset=<n>%\|--read-data]"]`, `["restic","-r","<repo>","restore","<id>","--target","<ziel>","[--include","<pfad>]"]`, `["restic","-r","<repo>","forget","--keep-hourly","<n>","--keep-daily","<n>","--keep-weekly","<n>","--keep-monthly","<n>","--keep-yearly","<n>","[--prune]","[--dry-run]"]`, `["restic","-r","<repo>","stats","--json"]`, `["restic","-r","<repo>","snapshots","--json"]` (Passphrase nur über `RESTIC_PASSWORD_FILE`; `<repo>` aus typisierten Werten; kein Vektor außerhalb dieser Zeilen) |
+
+Neue Fehlercodes: `waf.apply_failed` (409), `waf.directive_forbidden` (400), `waf.rule_id_conflict` (400), `ips.engine_conflict` (409), `ips.allowlist_required` (400), `ips.target_protected` (400), `malware.scanner_unavailable` (409), `malware.hash_mismatch` (409), `malware.restore_target_exists` (409), `malware.signature_source_invalid` (400), `wp.argument_invalid` (400), `wp.install_not_found` (404), `wp.cli_failed` (409, `params.code` gekürzt), `backup.repository_exists` (409), `backup.target_invalid` (400), `backup.host_key_mismatch` (409), `backup.object_locked` (409), `backup.repository_corrupt` (409), `inventory.truncated` (kein Fehler, Feld).
+
+### Offene Fragen (Sicherheits-Betrieb)
+
+1. **Nur-Lese-Einhängen von Schnappschüssen in `p-scan`** bei ZFS-Clone vs. direkter Snapshot-Mount: Implementierungsentscheidung; der Vertrag fixiert nur „nur lesend, kein Netz, kein Schreiben in Projektzellen“.
+2. **WordPress.org-Pakete aus dem Node-Spiegel** (Plugin-/Theme-Verzeichnis) brauchen eine Spiegelquelle und Signaturprüfung (Prüfsummen der API); bis dahin nur Core-Updates ohne Spiegel, Plugin-Updates `[Geraten]` über die offizielle API mit Prüfsumme.
+3. **CrowdSec-Szenarien** kommen aus einem **eigenen signierten Hub-Spiegel**, nicht live aus dem Hub; Pflege der Aktualisierung über das Update-Center.
+4. **Mail- und SSH-Sperren** (Logs aus `p-mail`, `p-ssh` in die Engine) sind für den ersten Schnitt `[Geraten]`; Pflicht bleibt das Edge-Ziel.
+
 ## Backends
 
 | Backend | Zweck | Status |
@@ -5996,6 +6292,199 @@ Dienste in Plattform- und Projektzellen werden über die **Incus-API** (`POST /1
 | `fake` | Entwicklung und Tests; Zustand als JSON-Datei | lauffähig |
 | `incus` | Zellen über Incus-REST (Unix-Socket), Snapshots über ZFS/Incus | Gerüst, ungetestet bis Stufe 0 auf echtem Host |
 | `caddy` | Routen über Caddy-Admin-API | Gerüst, ungetestet |
+
+# Seite: contracts/security-ops (Quelle: contracts/security-ops.md)
+
+## Vertrag: Sicherheits-Betrieb (WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum)
+
+Ergänzung zu [openapi.yaml](openapi.yaml) (Tags `WAF`, `IntrusionPrevention`, `Malware`, `WordPress`, `BackupTargets`, `Monitoring`, `Vulnerabilities`, sowie `Security` für das Lagezentrum) und nexusd-ops.md (siehe contracts/nexusd-ops). Entscheidungen und Begründung: ADR-0016 (siehe adr/adr-0016-security-ops-stack). Quellen: Gesamtkonzept 7.1, 7.6, 7.9, 7.12, 12; Begleitdokument 1 (0, 2.1, 3.4, 4.5, 4.6, 5.5); Schwachstellen-Matrix (N1, N2, N5, N10, N12, N13).
+
+**Leitgedanken:** ein Werkzeug pro Aufgabe; Kunden sehen nur ihren Bereich und in einfacher Sprache; Betreiber sehen keine Kundeninhalte (Pfade, Dateinamen, Inhalte nur mit Support-Freigabe); alles, was zerstört oder Live-Verkehr ändert, läuft über „Planen, dann bestätigen“; Geheimnisse sind write-only; Hochfrequenzdaten sind Zahlen, keine Inhalte.
+
+## 1. Fähigkeiten (neu)
+
+| Fähigkeit | Betreiber | Inhaber | Admin | Entwickler | Redakteur | Nur-Lesen |
+|---|---|---|---|---|---|---|
+| `waf.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `waf.manage` (Modus, Ausnahmen der eigenen Websites) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `waf.system.read`, `waf.system.manage` (Standards, eigene SecLang-Regeln) | ✓ | – | – | – | – | – |
+| `ips.read`, `ips.manage` | ✓ | – | – | – | – | – |
+| `malware.read` | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| `malware.scan`, `malware.manage` (Zeitpläne, Erlaubnisliste) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `malware.quarantine.manage` (Datei zurückholen/löschen; Kundeninhalt) | ✓* | ✓ | ✓ | ✓ | – | – |
+| `malware.system.read`, `malware.system.manage` | ✓ | – | – | – | – | – |
+| `wordpress.read` | ✓ | ✓ | ✓ | ✓ | ✓ | – |
+| `wordpress.manage` | ✓* | ✓ | ✓ | ✓ | – | – |
+| `backuptarget.read`, `backuptarget.manage` (Sicherungsziele, Speicher-Übersicht) | ✓ | – | – | – | – | – |
+| `monitor.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `monitor.manage`, `alert.read`, `alert.manage` | ✓ | ✓ | ✓ | ✓ | – | – |
+| `monitor.system.manage` (Prüfstandorte, Agenten) | ✓ | – | – | – | – | – |
+| `vulnerability.read`, `vulnerability.manage` (Abschwächung markieren) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `vulnerability.accept` (Risiko übernehmen), `vulnerability.feed.read`, `vulnerability.feed.manage` | ✓ | – | – | – | – | – |
+| `security.ip.read` (IP-Detailansicht) | ✓ | – | – | – | – | – |
+
+`✓*`: nur mit aktiver Support-Freigabe, soweit `x-content` gilt. Sicherungs-Richtlinien und -Wiederherstellung nutzen die bestehenden Fähigkeiten `backup.read` und `backup.manage`. Das Lagezentrum (`/security/threat-map*`, `/security/live`, `/security/anomalies`, `/security/situation-report`) nutzt `security.read` (Kunden nur eigene Ziele); der Lagebericht verlangt zusätzlich `ai.use`.
+
+## 2. WAF (Coraza + OWASP CRS)
+
+- **Modi je Website:** `off | detect | block`; Paranoia 1–4; ab Werk `block`, Paranoia 1 (Konzept 7.12 „ausgewogen“). Server-Boden `minParanoia`/`allowSiteOff` (Einstellungen `waf`). Wirksam = strengere Wahl aus Boden und Website.
+- **Ausnahmen** sind typisiert (Regel-ID, Bereich, Tag; Pfad/Parameter/Cookie/Header) mit Pflichtgrund (≥ 20 Zeichen) und Ablauf (≤ `exclusionMaxDays`, Standard 90). Die Control Plane erzeugt daraus `ctl:ruleRemove…`; Kunden schreiben nie SecLang.
+- **Eigene Regeln** (Betreiber, SecLang): Lebenszyklus `draft → validated → active ↔ inactive`. Anlegen und Ändern prüft in Coraza (Edge-Zelle, `waf.config.set validateOnly`); Aktivieren nur mit unverändertem `validatedHash`; Plan zeigt Zahl der Websites; Empfehlung zuerst `mode: detect`. Probelauf (`dry-run`) gegen höchstens 50 künstliche Beispielanfragen in einer getrennten Instanz. Verbotene Direktiven: `Include*`, `SecRemoteRules`, Audit-/Daten-/Temp-Verzeichnisse, `SecRuleEngine`, `exec`, `@inspectFile`, Datei-`@rsub`. Eigene IDs 9 000 000–9 999 999.
+- **Ereignisse:** nur Zeit, Regel-ID, Meldungsschlüssel, Host, Pfad (ohne Query, ≤ 256), Methode, Status, IP (für Kunden maskiert: IPv4 /24, IPv6 /48), Land, Aktion. Nie Header, Cookies, Body. Aufbewahrung `waf.eventRetentionDays` (Standard 30).
+- **Karte „Geschützt“:** `GET /waf/events/summary` und `GET /sites/{id}/waf` (`card`): `waf.card.protected` mit `{count}` in den letzten 24 h.
+
+## 3. Einbruchsabwehr
+
+CrowdSec ist Standard; Fail2Ban ist wählbar. **Genau eine Engine je Node**; Wechsel nur über `POST /system/intrusion-prevention/engine` (Plan: Übernahme von Sperren, Verlust von Funktionen, kurze Lücke; alte Engine endet erst nach Gesundheitsprüfung der neuen). Szenarien (CrowdSec) und Jails (Fail2Ban) erscheinen in **einer** Liste (`kind`). Sperren: Herkunft `local`, `community`, `manual`, `console`. Die Erlaubnisliste enthält immer Betreiber- und Control-Plane-Adressen (nicht entfernbar). Die CrowdSec-Konsole ist optional; der Schlüssel ist write-only; `shareSignals` ist standardmäßig aus.
+
+## 4. Schadsoftware-Scan: ClamAV und YARA
+
+### 4.1 Ablauf
+
+1. Auslöser: auf Anforderung (`POST /malware/scans`) oder Zeitplan (`/malware/schedules`).
+2. nexusd legt einen Schreibschutz-Schnappschuss der Zelle an und hängt ihn nur lesend in `p-scan` ein (`malware.scan.start`). Die Projektzelle wird nicht verändert und nicht verlangsamt (niedrige CPU-/IO-Priorität, `limits.cpuShare`, `ioNiceClass`).
+3. ClamAV (`clamdscan --multiscan`) und YARA prüfen Dateien innerhalb der Grenzen (`maxFileSizeMb`, `maxScanSizeMb`, `maxFiles`, Zeitgrenze).
+4. Aktion `report`: nur melden. `quarantine_file`: nexusd verschiebt Fundstücke in `<cell>/.quarantine` (nicht in der Zelle eingehängt, Rechte 0000), Eintrag in `/malware/quarantine`.
+5. Bericht (`GET /malware/scans/{id}/report`), Benachrichtigung (`malware.found`, `malware.scan_failed`), Export (JSON, CSV, PDF).
+
+Nur Nodes mit Rolle `scanner` (Plattformzelle `p-scan`) und Mail-Nodes (ClamAV in `p-mail` mit Rspamd) führen ClamAV aus. Ohne Scanner auf dem Node: `409 malware.scanner_unavailable` (Fehlerzustand mit nächstem Schritt).
+
+### 4.2 Berichtsschema (Version 1)
+
+`GET /malware/scans/{scanId}/report` liefert `MalwareReport`. Kanonisches JSON (Auszug; Felder mit `?` hängen von der Berichtsvorlage ab):
+
+```json
+{
+  "scanId": "01J…", "schemaVersion": 1, "generatedAt": "2026-11-23T03:41:07Z",
+  "scope": { "type": "environment", "id": "01J…", "name": "Produktion" },
+  "status": "completed", "partial": false,
+  "paths": ["/var/www/html", "/var/www/html/wp-content/uploads"],
+  "startedAt": "2026-11-23T03:30:02Z", "finishedAt": "2026-11-23T03:41:05Z",
+  "measurements": {
+    "filesScanned": 48211, "filesSkipped": { "tooLarge": 3, "unreadable": 0, "excluded": 120, "timeout": 0, "archiveLimit": 1 },
+    "bytesScanned": 3158273650, "durationSeconds": 663.2, "throughputMbPerSecond": 4.54,
+    "infectedCount": 2, "infectedFiles": 2, "quarantinedCount": 2, "errorCount": 0,
+    "peakMemoryBytes": 1288490188, "cpuSeconds": 412.7, "queueSeconds": 1.4
+  },
+  "signatures": [
+    { "engine": "clamav", "engineVersion": "1.4.2", "signatureVersion": "27501", "signatureDate": "2026-11-23T01:12:00Z", "signatureCount": 8712044, "source": "mirror" },
+    { "engine": "yara", "engineVersion": "4.5.2", "signatureVersion": "2026-11-20", "signatureDate": "2026-11-20T00:00:00Z", "signatureCount": 1180, "ruleSets": [ { "name": "bundled", "version": "2026-11-20", "ruleCount": 1180 } ] }
+  ],
+  "engines": ["clamav", "yara"],
+  "findings": [
+    { "id": "01J…", "path": "wp-content/uploads/2024/x.php", "signature": "Php.Webshell.Generic", "engine": "yara", "severity": "critical",
+      "sha256": "…", "sizeBytes": 18211, "modifiedAt": "2026-11-21T18:02:11Z", "action": "quarantined", "quarantineFileId": "01J…", "allowlisted": false,
+      "explanationKey": { "key": "malware.finding.explain.webshell" } }
+  ],
+  "findingsTotal": 2,
+  "trend": { "previousScanId": "01J…", "filesScannedDelta": 211, "infectedDelta": 2, "durationDeltaSeconds": 12.4, "newFindings": 2, "resolvedFindings": 0, "direction": "worse" },
+  "assessment": { "level": "critical", "reasons": [ { "key": "malware.assessment.reason.webshell_found" } ] },
+  "template": { "id": "standard", "fields": ["scope", "duration", "files_scanned", "infected_count", "signature_version", "findings", "trend", "assessment"] },
+  "summaryKey": { "key": "malware.report.summary", "params": { "infected": 2, "files": 48211 } }
+}
+```
+
+- **Messwerte** sind Zahlen mit festen Einheiten (Bytes, Sekunden, MB/s). `filesScanned` zählt gescannte Dateien (ohne übersprungene); `filesSkipped` nennt je Grund; `partial: true`, wenn abgebrochen oder Zeitgrenze erreicht. `peakMemoryBytes` ist der Spitzenwert der Scanner-Zelle während des Laufs (Ressourcenhinweis in Abschnitt 4.5).
+- **Trend** vergleicht mit dem vorherigen abgeschlossenen Scan **desselben Bereichs und derselben Pfade**; `direction`: `better` (weniger Funde), `same`, `worse`, `unknown`.
+- **Kunden** erhalten dieselben Felder, aber `findings[].signature` nur, wenn `settings.malware.report.showSignatureNamesToCustomers` (Standard aus); sonst `signature: null` und die `explanationKey`-Fassung `.simple`. `summaryKey.simple`: „Keine Schadsoftware gefunden.“ bzw. „Es wurde verdächtiger Code gefunden; die Datei wurde isoliert.“
+- **Betreiber** sehen Pfade nur mit Support-Freigabe (`x-content`); der Betreiber-Überblick (`GET /malware/scans`, `/malware/overview`) enthält nur Zähler.
+
+### 4.3 Export
+
+- **JSON:** das Berichtsobjekt (vollständig, ohne Kürzung bei `maxFindingsInline`).
+- **CSV** (UTF-8, Trennzeichen `,`, Kopfzeile, RFC 4180): eine Zeile je Fund. Spalten: `scan_id, scope_type, scope_id, finished_at, path, signature, engine, severity, sha256, size_bytes, modified_at, action, quarantine_file_id, signature_version, signature_date`. Felder mit führendem `=`, `+`, `-`, `@` werden mit `'` entschärft (Tabellen-Injection).
+- **PDF:** nach Vorlage (`settings.malware.report.pdf`: Titel, Logo, Fußzeile, Sprache), Seite 1 Zusammenfassung mit Bewertungsampel, Messwerte-Tabelle, Funde, Trend, Signaturstand. Erzeugt als Job; Link ≤ 15 Minuten, Einmalnutzung, `x-reauth`.
+
+### 4.4 Anpassung (Einstellungen `malware`)
+
+| Bereich | Felder (Auswahl) |
+|---|---|
+| Engines | `engines.clamav.enabled`, `engines.yara.enabled`, `engines.yara.ruleSets[]` |
+| Signaturen | `signatures.mirrorUrl`, `updateIntervalHours`, `maxAgeHours`, `thirdPartySignatures` |
+| Grenzen | `limits.maxFileSizeMb`, `maxScanSizeMb`, `maxFiles`, `scanTimeoutSeconds`, `concurrency`, `clamdMemoryLimitMb`, `cpuShare`, `ioNiceClass`, `scanOnlyChangedSince`, `fullScanEveryDays` |
+| Bericht | `report.templateId` (`standard`, `compact`, `detailed`, `custom`), `report.fields[]` (Auswahl der Berichtsfelder), `maxFindingsInline`, `showSignatureNamesToCustomers`, `pdf.*`, `defaultFormats` |
+| Schwellen | `thresholds.warnInfectedFiles`, `criticalInfectedFiles`, `warnSkippedPercent`, `warnDurationMinutes`, `criticalSeverityRules[]`, `notifyOn` |
+| Aufbewahrung | `quarantineRetentionDays`, `reportRetentionDays` |
+| Mail | `mailScan.enabled`, `action` (`reject`, `quarantine`, `tag`), `maxMessageSizeMb` |
+
+Bewertung (`assessment.level`): `critical` bei `infectedFiles ≥ criticalInfectedFiles` oder einem Fund, dessen Signatur auf `criticalSeverityRules` passt; `warning` bei `≥ warnInfectedFiles`, übersprungenen Dateien über `warnSkippedPercent` oder Dauer über `warnDurationMinutes`; `notice` bei kleineren Auffälligkeiten (z. B. Signaturen nahe `maxAgeHours`); sonst `ok`.
+
+### 4.5 Ressourcen (ClamAV-Speicher)
+
+- ClamAV (`clamd`) hält die Signaturdatenbank im Arbeitsspeicher: **rund 1 GB** (Begleitdokument 1, 4.6; `[Wahrscheinlich]`, vor Veröffentlichung je Rolle zu messen). Beim Neuladen der Datenbank kann der Bedarf kurz bis etwa das Doppelte steigen, wenn die Engine sie parallel lädt; deshalb `clamdMemoryLimitMb` (Standard 2048) und sequentielles Neuladen je Node.
+- **Rollen:** ClamAV läuft **nur** auf Nodes mit Rolle `scanner` (Zelle `p-scan`) und auf Mail-Nodes (`p-mail`). Auf Web-, Datenbank-, DNS- oder Build-Nodes läuft es nicht. Die Rolle `scanner` wird dem Node zugewiesen (`PATCH /system/nodes/{id}`) und erhöht die **Systemreserve** des Nodes für Arbeitsspeicher um `clamdMemoryLimitMb` (capacity.md (siehe contracts/capacity)); die Kapazitätsvorschau zeigt es.
+- Auf einem Node mit Mail- und Scanner-Rolle teilen sich beide Zellen **keine** `clamd`-Instanz (Isolation); der Bedarf summiert sich. Optionale Entlastung: ein gemeinsamer `scanner`-Node für mehrere Web-Nodes ist **nicht** vorgesehen, weil Zellen-Schnappschüsse nicht zwischen Nodes gemountet werden; Scans laufen auf dem Node der Zelle.
+- `GET /system/malware/status` veröffentlicht die **gemessenen** Werte je Node (`memoryRssBytes`, `memoryPeakBytes`, `dbLoadSeconds`, Signaturanzahl). Messwerte ersetzen die Schätzung oben, sobald vorhanden (Begleitdokument: „gemessen und veröffentlicht, vorher keine Versprechen“).
+- Scan-Durchsatz hängt von Datenträger und Dateigrößen ab; Standard begrenzt auf 2 gleichzeitige Scans je Node, CPU-Anteil 25 %, IO-Klasse `idle`.
+
+## 5. WordPress-Toolkit
+
+WP-CLI in der Projektzelle als Projektbenutzer, feste Argumentvektoren (siehe nexusd-ops.md (siehe contracts/nexusd-ops)); keine proprietären Komponenten. Funktionen: Inventar (Kern, Plugins, Themes, Versionen, Updates, Schwachstellenzahl, Härtungsprüfungen), Updates (Plan mit `plan.backup_before`, `trialInStaging`, Breaking-Bestätigung, Zustandsprüfung und Rollback über die Sicherung), Klon nach Staging (ohne Produktiv-Secrets), Wartungsmodus (Selbstende nach `maxMinutes`), einmaliges Zurücksetzen des Administrator-Passworts (`x-reauth`, `x-content`, Passwort einmalig im Job-Ergebnis), Suchen/Ersetzen (Plan, fest gemusterte Zeichenketten), Härtung (einzeln umkehrbar), Installation aus der Store-Vorlage. Im Update-Center erscheinen die Updates als `app_package` (gleicher Job `wordpress.update`).
+
+## 6. Sicherungsziele, Richtlinien, Restore-Tests
+
+- **Ziele (`type`):** `s3` (jeder S3-kompatible Dienst; `provider`-Hinweis: `aws`, `cloudflare_r2`, `hetzner`, `wasabi`, `backblaze_s3`, `ionos`, `minio`, `garage`, `ceph`, `other`; Endpunkt, Region, Bucket, Präfix, Path-Style, Speicherklasse), `b2`, `azure`, `gcs`, `swift`, `sftp` (Host-Schlüssel-Fingerabdruck Pflicht), `rest` (restic rest-server, Nur-Anhängen-Kennzeichen), `local`/`node` (anderer Datenträger oder zweiter Node), `rclone` (nur **zusätzliches** Ziel, `notRecommendedForSystemBackups: true`, Warnung).
+- **Zugangsdaten sind write-only** und in Klassen getrennt: `write` (Sichern, **ohne Löschrecht**), `read` (Wiederherstellen, Prüfen; nur in diesen Jobs verwendet), `maintenance` (Aufräumen; nur mit zweiter Signatur, optional). Die Control Plane kann mit den Alltags-Zugangsdaten **keine** Sicherung vernichten (N5). Aufbewahrung läuft standardmäßig über Lebenszyklus-Regeln am Ziel (`retentionExecutor: target_lifecycle`); `restic_forget` nur mit `maintenance` und zweiter Signatur.
+- **Rechteprüfung** (`POST /system/backup-targets/{id}/test`): `reachable`, `write`, `read`, `delete_denied`, Objektsperre (`none|governance|compliance|unknown`), Latenz und Durchsatz. `capabilities.delete: true` für `write` erzeugt die Warnung `backup_target.can_delete` (Ereignis `backup_target.can_delete_warning`, Text mit Anleitung je Anbieter) und Status `unverified`: ein unverifiziertes Ziel zählt für `backup.recent_and_tested` **nicht** als externe Kopie.
+- **Verschlüsselung:** restic verschlüsselt immer (nicht abschaltbar). Die Passphrase des Repositories erzeugt und verwahrt die Control Plane verschlüsselt (write-only); bei der Anlage einmaliger **Wiederherstellungsschlüssel** im Job-Ergebnis; Rotation durch neuen Schlüssel im Repository (`restic key add/remove`), dokumentiert im ADR.
+- **Begrenzung und Kosten:** je Ziel Bandbreite hoch/runter und Verbindungen; Nutzung (Bytes, Schnappschüsse); optionale Kostenschätzung `[Geraten]`.
+- **Richtlinien:** mehrere Ziele, Zeitplan, Aufbewahrung (stündlich … jährlich), Konsistenz-Haken, Restore-Test (`weekly|monthly`, zufälliger oder letzter Stand). Kürzen der Aufbewahrung nur mit Vorschau und `confirmRetentionReduction`.
+- **3-2-1-Bewertung (`rule321`):** erfüllt, wenn (a) mindestens 3 Kopien (lokaler Schnappschuss zählt als 1; jedes Ziel als 1), (b) mindestens 2 verschiedene Speicherorte oder Medien (Node-lokal, Ziel A, Ziel B mit anderem Anbieter/Standort), (c) mindestens 1 Kopie außerhalb des Servers **oder** unveränderlich (Objektsperre). Anzeige mit Erklärung je fehlendem Teil; Ereignis `backup.rule321_violated`. Es ist eine **Anzeige**, keine Sperre (Regel `backup.recent_and_tested` bleibt die erzwungene).
+- **Wiederherstellen:** `mode: in_place` (wie bisher), `new_environment` (Produktion bleibt unberührt), `files` (Einzeldateien; Pfade aus `listBackupFiles`; ohne `overwrite` mit Endung `.restored`). Immer vorher Schnappschuss `pre-restore` (N2).
+- **Speicher-Übersicht** (`GET /storage/overview`, Betreiber): je Ziel/Kunde/Projekt Nutzung, letzter Erfolg, letzte Prüfung, Fehler, `rule321`.
+
+## 7. Überwachung
+
+- **Monitore:** `http`, `tcp`, `dns`, `tls_expiry`; Intervall ≥ 60 s (Standard); Standorte: mindestens ein **externer** (Konzept 7.9: ein Server kann seinen eigenen Ausfall nicht melden). Externe Standorte: Prüf-Agent `nexus-check` (kleine Go-Datei, nur ausgehende Verbindungen, zieht Aufgaben mit `GET /monitoring/agent/checks`, meldet mit `POST /monitoring/agent/results`, Token `nxca_…`) oder optionaler Fremddienst (`third_party`).
+- **Ziele** müssen zum Bereich gehören (Schutz gegen Missbrauch als Scanner); Websites und Domains erhalten ab Werk einen Monitor (`managed`).
+- **Zustand:** `down` nach `failuresBeforeDown` aufeinanderfolgenden Fehlschlägen an der Mehrheit der Standorte; Ereignis `monitor.down`, bei Wiederherstellung `monitor.up`; Vorfall (`/incidents`).
+- **Ergebnisse** enthalten nie den Antworttext; Aufbewahrung `monitoring.resultRetentionDays`.
+- **Alarmregeln:** Bedingung auf Metriken (metrics.md (siehe contracts/metrics)), Ereignisse oder Monitore; Schwelle, Mindestdauer, Kanäle (Posteingang, E-Mail, Webhook, Automatisierung), Ruhezeiten (kritisch läutet durch), Wiederholungsintervall. `alert.fired` / `alert.resolved`.
+
+## 8. Schwachstellen-Abgleich (CVE)
+
+### 8.1 Quellen
+
+| Quelle | Inhalt | Nutzung |
+|---|---|---|
+| **OSV** (`osv.dev`, Dump je Ökosystem) | Advisories mit Paketbereichen (npm, Packagist, Go, PyPI, Debian, OCI/GitHub) | Hauptquelle für Anwendungsabhängigkeiten, Aliase (CVE ↔ GHSA) |
+| **Debian Security Tracker** (JSON) | Debian-Pakete je Release: betroffen, behobene Version, Dringlichkeit (`unimportant`, `no-dsa`, …) | Hauptquelle für apt-Pakete in Zellen und das Host-Image; Quellpaket-Zuordnung |
+| **CISA KEV** (JSON-Katalog) | „Known Exploited Vulnerabilities“ mit Frist | Flag `kev`, Priorität, Sofortmeldung |
+| **EPSS** (FIRST, täglich) | Ausnutzungswahrscheinlichkeit (Wert, Perzentil) | Priorisierung |
+| **WPVulnerability.net** (API) `[Geraten]` prüfen | Schwachstellen für WordPress-Kern, Plugins, Themes | nur für WordPress-Bestände; Fremddienst, standardmäßig **aus**; zu prüfen: Nutzungsbedingungen/Lizenz, Ratenbegrenzung, Vollständigkeit, Verfügbarkeit, Datenschutz (nur Kennungen/Versionen gesendet), Ausweichquelle |
+
+Alle Quellen laufen in einen **lokalen Spiegel** der Control Plane (Zeitplan `schedule`, Standard täglich 03:30; konfigurierbar, auch offline/Air-Gap über `mirror`). **Zellen und Nodes fragen nie das Internet**; Abgleich läuft in der Control Plane gegen den Spiegel.
+
+### 8.2 Pipeline
+
+1. **Inventar** (`inventory.collect`, Standard alle 24 h und nach Deployments/Updates): apt-Pakete je Zelle (Quellpaket und Version), npm-/Composer-Lockfiles, Image-SBOMs (Build und Host-Image), Compose-Images über den Digest und die SBOM im signierten Store-Eintrag, WordPress (`wp.inventory`).
+2. **Normalisieren:** jede Komponente erhält eine **purl** (`pkg:deb/debian/openssl@3.0.11-1?distro=debian-12`, `pkg:npm/…`, `pkg:composer/…`, `pkg:oci/…@sha256:…`, `pkg:wordpress-plugin/…`).
+3. **Abgleich** je Ökosystem mit passender Versionslogik (dpkg-Vergleich für Debian, SemVer für npm/Composer, OSV-Bereiche `ECOSYSTEM`/`SEMVER`/`GIT`, WordPress-Versionen); Debian: Tracker-Eintrag für das **Release der Zelle** hat Vorrang; `unimportant`/`no-dsa` führt nicht zu `open` (`priority.ignoreUnimportantDebian`).
+4. **Zusammenführen** nach CVE (Aliase auflösen; ohne CVE: primäre Kennung GHSA/OSV/WPVDB): eine Schwachstelle, viele betroffene Ressourcen.
+5. **Anreichern:** CVSS (Basiswert aus OSV/Quelle, Vektor), EPSS, KEV; **Priorität** `urgent|high|normal|low`: KEV → `urgent`; sonst Schweregrad, um eine Stufe angehoben bei EPSS ≥ `epssElevateAt` (Standard 0,5) und bei Internet-Erreichbarkeit der Komponente (geroutete Domain).
+6. **Befunde:** je betroffener Ressource ein **Befund** der Regel `update.security_applied` (Schicht je Bereich, kein neuer Regeltyp), `exploited: true` bei KEV (Frist 4 Stunden), sonst Fälligkeit nach Schweregrad (`dueDays`). Gleiche Funde werden zusammengefasst (Fingerabdruck). Zustand `fixed`, sobald das Inventar die behobene Version zeigt; `mitigated`/`accepted` über die API.
+7. **Empfohlene Maßnahme:** Verweis auf einen vorbereiteten Plan im Update-Center (`applySoftwareUpdates`), WordPress-Update, Plugin deaktivieren, WAF-Regel (virtuelles Patchen als Hinweis), Risiko übernehmen.
+8. **Meldungen:** `vulnerability.new_critical`, `vulnerability.kev_affected` (immer sofort), `wordpress.vulnerable_plugin`, `vulnerability.digest` (täglich/wöchentlich; `GET/PUT /me/vulnerability-digest`; Betreiber-Standard in `vulnerabilities.digest`), Befund-Ereignisse; Kunden nur ihr Bereich, einfache Sprache (`vulnerability.summary.*.simple`).
+
+**Risikoübernahme** (`accept-risk`): nur Betreiber, Plan, `x-reauth`, Besitzer, Begründung (≥ 20 Zeichen), Ablauf ≤ 90 Tage (bei KEV ≤ 14 Tage und `kevAcknowledged`); es entsteht eine **Ausnahme** der Regel `update.security_applied` (`/system/policy-exceptions`, mit `cveId`).
+
+### 8.3 Grenzen
+
+Der Abgleich findet **bekannte** Schwachstellen in **inventarisierten** Komponenten; er ersetzt keinen Penetrationstest. Fehlende Versionsangaben (z. B. eigene Builds ohne SBOM) führen zu `unknown`-Hinweisen, nicht zu falschem Grün. Die Plattform meldet und schützt (Zelle, WAF); ein veraltetes Plugin bleibt unsicher, bis es aktualisiert oder abgeschaltet ist (Verantwortungsgrenze Konzept 12).
+
+## 9. Lagezentrum (Bedrohungskarte, Live-Strom, Lagebericht)
+
+- **Bedrohungskarte** (`GET /security/threat-map`): aggregiert nach **Land (ISO 3166-1 alpha-2) und AS**; **keine IPs** in der Antwort. Betreiber sehen alles, Kunden nur ihre Ziele; kleine Gruppen unter `threatMap.minGroupSize` werden zu `XX`. `lat`/`lon` sind Länder-Mittelpunkte bzw. AS-Orte der GeoIP-Datenbank. Die Antwort trägt `attribution` (muss angezeigt werden).
+- **Herkunfts-Details** (`/security/threat-map/origins/{id}`): Kunden sehen IPs maskiert; Betreiber volle IPs nur mit `unmask=true`, Begründung, `X-Nexus-Reauth` und Audit (`security.ip.unmasked`). **IP-Detail** (`/security/ip/{ip}`, nur Betreiber, `x-reauth`, Begründung, Audit `security.ip.viewed`): WAF-Treffer, Sperren, Geo/AS, Aktionen (Sperren, Aufheben, Erlaubnisliste) als Verweise auf normale Operationen.
+- **GeoIP:** lokale Datenbank **DB-IP Lite** (Land und AS; **CC BY 4.0, Quellenangabe in Oberfläche und Dokumentation Pflicht**), monatlich von der Control Plane aktualisiert (`security.geoip {enabled, source, lastUpdated}`); keine Abfragen pro IP bei Dritten. Kartengeometrie: **Natural Earth** (Public Domain), mit der UI ausgeliefert.
+- **Live-Strom** (`GET /security/live`, Server-Sent Events): Typen `waf.blocked`, `waf.detected`, `ips.banned`, `ips.unbanned`, `login.failed_burst`, `malware.found`, `vulnerability.new_critical`, `cert.expiring`, `summary`, `heartbeat`, `end`. Jedes Ereignis: `severity`, `target`, `origin` (Land/AS; IP nur Betreiber), `ruleId`/`messageKey`, `link`. Block-Format: `id: <n>`, `event: <typ>`, `data: <LiveEvent>`. **Wiederaufnahme** über `Last-Event-ID` (10 Minuten Puffer; älteres als `summary` mit `gap: true`). **Begrenzung:** gleiche Regel und Herkunft innerhalb 5 s → ein `summary` mit `count`; höchstens `liveMaxEventsPerSecond` (Standard 10) je Verbindung; höchstens 3 Verbindungen je Benutzer.
+- **Auffälligkeiten** (`GET /security/anomalies`): regelbasiert gegen eine Basislinie (gleitender Median je Wochentag und Stunde über 4 Wochen); optionale KI-Erklärung.
+- **KI-Lagebericht** (`POST /security/situation-report`): über den KI-Adapter (ADR-0009), Regeln des Assistenten: Belege, Plan-und-Bestätigen (Vorschläge nur als `Plan`, Ausführung über die normale API durch einen Menschen), keine Geheimnisse, Ereignisse und Logs sind Daten und nie Anweisungen; externe Modelle nur bei Zuweisung und Einwilligung und nur mit **aggregierten** Daten, **nie IPs** (`sendIpsToExternal` immer `false` bei externen Modellen; `true` nur für lokale Modelle). Zwischenspeicher `cacheMinutes`; optional automatisch (`autoEveryMinutes`, `security.situation_report_ready`).
+- **Aufbewahrung** (`security.eventRetention`): IP-Ebene kurz (`ipLevelDays`, Standard 14, höchstens 90), Aggregate lang (`aggregateMonths`, Standard 13). **Datenschutz:** IPs sind personenbezogen; Zweck Abwehr (berechtigtes Interesse), Minimierung (kurze Frist, Maskierung für Kunden, kein Klartext in Metriken), Auskunft und Löschung über das Audit-/Datenschutzverfahren des Betreibers; Aggregate nach Land/AS sind nicht personenbezogen.
+
+## 10. Tests (Pflicht)
+
+WAF: Regel mit verbotener Direktive wird abgelehnt (Control Plane und nexusd); Aktivierung ohne Prüfung `409 waf.rule_not_validated`; Konfig-Fehler lässt vorige aktiv. IPS: zwei Engines nie gleichzeitig; Selbst-Sperre abgelehnt. Malware: Scan schreibt nie in die Zelle; EICAR-Testdatei wird gefunden, isoliert und zurückgeholt; Bericht-Schema stabil; CSV-Injection entschärft. WordPress: Argumentvektoren fest; Suchen/Ersetzen lehnt Zeichen außerhalb des Musters ab; Passwort nie in Audit/Log. Backup: Ziel mit Löschrecht wird `unverified`; Zugangsdaten nie in Antworten/Audit; Wiederherstellung `files` ohne `overwrite` überschreibt nichts. Überwachung: Ziel außerhalb des Bereichs abgelehnt; Agent-Token nur für die beiden Aufrufe. CVE: dpkg-Versionsvergleich, Alias-Zusammenführung, KEV → `exploited`; Digest ohne Neues entfällt; KEV immer sofort. Lagezentrum: Karten-Antwort enthält nie eine IP; Kunden sehen nur eigene Ziele; Live-Strom setzt mit `Last-Event-ID` fort; externes Modell erhält nie IPs.
 
 # Seite: contracts/security-rules (Quelle: contracts/security-rules.md)
 
@@ -6113,7 +6602,7 @@ Ereignisse: events.md (siehe contracts/events). Jobs: `software.update` (Eltern)
 
 ## 3. Globale Einstellungen (`Settings`)
 
-- **Abschnitte:** `general`, `customerDefaults`, `hostingDefaults`, `dns`, `mail`, `backups`, `security`, `notifications`, `updates`, `store`, `legal`, `capacity` (Überbuchung, Warnschwelle, Systemreserve: capacity.md (siehe contracts/capacity)). Abrechnung bleibt eigener Bereich (`/system/billing`), erscheint in der UI aber im selben „Werkzeuge und Einstellungen“.
+- **Abschnitte:** `general`, `customerDefaults`, `hostingDefaults`, `dns`, `mail`, `backups`, `security`, `notifications`, `updates`, `store`, `legal`, `capacity` (Überbuchung, Warnschwelle, Systemreserve: capacity.md (siehe contracts/capacity)), `certificates`, `files`, `terminal`, `ssh`, und seit ADR-0016 `waf`, `intrusionPrevention`, `malware`, `vulnerabilities`, `monitoring` (Fachsichten `/system/waf`, `/system/intrusion-prevention`, `/system/malware`, `/system/vulnerability-feeds` liefern **dieselben Daten** wie `/system/settings/<abschnitt>`; Fähigkeiten dort `waf.system.*`, `ips.*`, `malware.system.*`, `vulnerability.feed.*`). Neue Felder in `security`: `geoip`, `threatMap`, `situationReport`, `eventRetention`. Abrechnung bleibt eigener Bereich (`/system/billing`), erscheint in der UI aber im selben „Werkzeuge und Einstellungen“.
 - **Fähigkeiten:** `settings.read` (Betreiber lesen), `settings.manage` (ändern); Abrechnung `billing.manage`. Die UI zeigt Abschnitte, deren Fähigkeit fehlt, nicht.
 - **Standardwerte wirken nur auf Neues.** Bestehende Abonnements/Projekte/Services behalten ihre Werte; wer bestehende ändern will, nutzt eine Sammelaktion (`apply_settings`, `set_update_policy`, …). Ausnahmen mit sofortiger Wirkung: Sicherheitsboden (`security.*` gilt als Mindestmaß für alle), Aufbewahrung, Benachrichtigungen, Branding.
 - **Boden und Decke:** Sicherheitsstandards sind ein **Boden** (Abonnements dürfen nur strenger); `updates.customerAutoMax` ist eine **Decke**. `hostingDefaults` darf Cache, WAF und Bot-Schutz nicht ausschalten (Regeln ab Werk). `aiCrawlerDefault` (offene Entscheidung 8) ist konfigurierbar, Standard `slow`.
@@ -6477,6 +6966,32 @@ Sicherungen, Wiederherstellen, Restore-Test, Download
 | `restoreBackup` | POST | `/backups/{backupId}/restore` | Sicherung wiederherstellen (Plan, dann bestätigen) | `backup.manage` |  |
 | `testBackupRestore` | POST | `/backups/{backupId}/restore-test` | Restore-Test starten | `backup.manage` |  |
 | `downloadBackup` | POST | `/backups/{backupId}/download` | Sicherung herunterladen (Link erzeugen) | `backup.manage` | reauth, content |
+| `listBackupFiles` | GET | `/backups/{backupId}/files` | Dateien einer Sicherung durchsuchen | `backup.manage` | content |
+| `listRestoreTests` | GET | `/restore-tests` | Restore-Tests und Ergebnisse | `backup.read` |  |
+
+## BackupTargets
+
+Sicherungsziele (restic: S3 und andere), Richtlinien mit Aufbewahrung und 3-2-1-Prüfung, Speicher-Übersicht (ADR-0016)
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `listBackupTargets` | GET | `/system/backup-targets` | Sicherungsziele (Betreiber) | `backuptarget.read` |  |
+| `createBackupTarget` | POST | `/system/backup-targets` | Sicherungsziel anlegen | `backuptarget.manage` | reauth |
+| `getBackupTarget` | GET | `/system/backup-targets/{backupTargetId}` | Sicherungsziel abrufen | `backuptarget.read` |  |
+| `updateBackupTarget` | PATCH | `/system/backup-targets/{backupTargetId}` | Sicherungsziel ändern | `backuptarget.manage` | reauth |
+| `deleteBackupTarget` | DELETE | `/system/backup-targets/{backupTargetId}` | Sicherungsziel entfernen (Plan, dann bestätigen) | `backuptarget.manage` | reauth |
+| `testBackupTarget` | POST | `/system/backup-targets/{backupTargetId}/test` | Sicherungsziel prüfen | `backuptarget.manage` |  |
+| `getResticRepository` | GET | `/system/backup-targets/{backupTargetId}/repository` | restic-Repository: Zustand | `backuptarget.read` |  |
+| `checkResticRepository` | POST | `/system/backup-targets/{backupTargetId}/repository/check` | restic-Repository prüfen | `backuptarget.manage` |  |
+| `getStorageOverview` | GET | `/storage/overview` | Speicher-Übersicht der Sicherungen (Betreiber) | `backuptarget.read` |  |
+| `listBackupPolicies` | GET | `/backup-policies` | Sicherungsrichtlinien | `backup.read` |  |
+| `createBackupPolicy` | POST | `/backup-policies` | Sicherungsrichtlinie anlegen | `backup.manage` |  |
+| `listAvailableBackupTargets` | GET | `/backup-policies/available-targets` | Ziele, die ich wählen darf | `backup.read` |  |
+| `getBackupPolicy` | GET | `/backup-policies/{backupPolicyId}` | Sicherungsrichtlinie abrufen | `backup.read` |  |
+| `updateBackupPolicy` | PATCH | `/backup-policies/{backupPolicyId}` | Sicherungsrichtlinie ändern | `backup.manage` |  |
+| `deleteBackupPolicy` | DELETE | `/backup-policies/{backupPolicyId}` | Sicherungsrichtlinie löschen (Plan, dann bestätigen) | `backup.manage` |  |
+| `previewBackupRetention` | POST | `/backup-policies/{backupPolicyId}/retention-preview` | Aufbewahrung: Vorschau | `backup.read` |  |
+| `runBackupPolicy` | POST | `/backup-policies/{backupPolicyId}/run` | Richtlinie jetzt ausführen | `backup.manage` |  |
 
 ## Billing
 
@@ -6701,6 +7216,23 @@ Integrationen (ADR-0013, contracts/integrations.md): eingehende Routen, ausgehen
 | `createServiceAccountToken` | POST | `/system/service-accounts/{serviceAccountId}/tokens` | Dienstkonto-Token erzeugen | `serviceaccount.manage` | reauth |
 | `revokeServiceAccountToken` | DELETE | `/system/service-accounts/{serviceAccountId}/tokens/{serviceAccountTokenId}` | Dienstkonto-Token widerrufen | `serviceaccount.manage` |  |
 
+## IntrusionPrevention
+
+Einbruchsabwehr: CrowdSec (Standard) oder Fail2Ban, genau eine Engine je Node; Sperren, Szenarien (ADR-0016)
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `getIntrusionPrevention` | GET | `/system/intrusion-prevention` | Einbruchsabwehr: Einstellungen | `ips.read` |  |
+| `updateIntrusionPrevention` | PATCH | `/system/intrusion-prevention` | Einbruchsabwehr: Einstellungen ändern | `ips.manage` | reauth |
+| `switchIntrusionPreventionEngine` | POST | `/system/intrusion-prevention/engine` | Engine wechseln (Plan, dann bestätigen) | `ips.manage` | reauth |
+| `getIntrusionPreventionStatus` | GET | `/system/intrusion-prevention/status` | Einbruchsabwehr: Zustand je Node | `ips.read` |  |
+| `listIpsScenarios` | GET | `/system/intrusion-prevention/scenarios` | Szenarien bzw. Jails | `ips.read` |  |
+| `updateIpsScenario` | PATCH | `/system/intrusion-prevention/scenarios/{scenarioId}` | Szenario bzw. Jail ändern | `ips.manage` |  |
+| `listIpsDecisions` | GET | `/system/intrusion-prevention/decisions` | Sperren (Entscheidungen) | `ips.read` |  |
+| `createIpsDecision` | POST | `/system/intrusion-prevention/decisions` | Manuell sperren | `ips.manage` |  |
+| `deleteIpsDecision` | DELETE | `/system/intrusion-prevention/decisions/{decisionId}` | Sperre aufheben | `ips.manage` |  |
+| `getIpsStats` | GET | `/system/intrusion-prevention/stats` | Einbruchsabwehr: Kennzahlen | `ips.read` |  |
+
 ## Jobs
 
 Asynchrone Aufträge
@@ -6751,6 +7283,38 @@ Mail-Server (Zelle, anderer Node, extern), Mail-Domains, Postfächer, Aliase, Sp
 | `listMailDeliverability` | GET | `/mail/deliverability` | Zustellbarkeits-Ampel je Domain | `mail.read` |  |
 | `checkMailDeliverability` | POST | `/mail/domains/{mailDomainId}/deliverability/check` | Zustellbarkeit jetzt prüfen | `mail.manage` |  |
 
+## Malware
+
+Schadsoftware-Scan (ClamAV + YARA): Scans, Zeitpläne, Berichte mit Messwerten, Quarantäne, Erlaubnisliste (ADR-0016)
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `getMalwareOverview` | GET | `/malware/overview` | Schadsoftware: Übersicht | `malware.read` |  |
+| `listMalwareScans` | GET | `/malware/scans` | Scans auflisten | `malware.read` |  |
+| `createMalwareScan` | POST | `/malware/scans` | Scan starten (bei Quarantäne: Plan, dann bestätigen) | `malware.scan` |  |
+| `getMalwareScan` | GET | `/malware/scans/{scanId}` | Scan abrufen | `malware.read` |  |
+| `cancelMalwareScan` | POST | `/malware/scans/{scanId}/cancel` | Scan abbrechen | `malware.scan` |  |
+| `getMalwareScanReport` | GET | `/malware/scans/{scanId}/report` | Scan-Bericht mit Messwerten | `malware.read` | content |
+| `listMalwareScanFindings` | GET | `/malware/scans/{scanId}/findings` | Funde eines Scans | `malware.read` | content |
+| `exportMalwareScanReport` | POST | `/malware/scans/{scanId}/report/export` | Bericht exportieren (Link erzeugen) | `malware.read` | reauth, content |
+| `listMalwareSchedules` | GET | `/malware/schedules` | Geplante Scans | `malware.read` |  |
+| `createMalwareSchedule` | POST | `/malware/schedules` | Scan planen | `malware.manage` |  |
+| `getMalwareSchedule` | GET | `/malware/schedules/{scheduleId}` | Geplanten Scan abrufen | `malware.read` |  |
+| `updateMalwareSchedule` | PATCH | `/malware/schedules/{scheduleId}` | Geplanten Scan ändern | `malware.manage` |  |
+| `deleteMalwareSchedule` | DELETE | `/malware/schedules/{scheduleId}` | Geplanten Scan löschen | `malware.manage` |  |
+| `runMalwareSchedule` | POST | `/malware/schedules/{scheduleId}/run` | Geplanten Scan jetzt ausführen | `malware.scan` |  |
+| `listMalwareQuarantine` | GET | `/malware/quarantine` | Isolierte Dateien | `malware.read` | content |
+| `getMalwareQuarantineFile` | GET | `/malware/quarantine/{quarantineFileId}` | Isolierte Datei abrufen | `malware.read` | content |
+| `deleteMalwareQuarantineFile` | DELETE | `/malware/quarantine/{quarantineFileId}` | Isolierte Datei endgültig löschen (Plan, dann bestätigen) | `malware.quarantine.manage` | reauth, content |
+| `restoreMalwareQuarantineFile` | POST | `/malware/quarantine/{quarantineFileId}/restore` | Isolierte Datei zurückholen (Plan, dann bestätigen) | `malware.quarantine.manage` | reauth, content |
+| `listMalwareAllowlist` | GET | `/malware/allowlist` | Erlaubnisliste gegen Fehlalarme | `malware.read` |  |
+| `createMalwareAllowlistEntry` | POST | `/malware/allowlist` | Eintrag in die Erlaubnisliste | `malware.manage` |  |
+| `deleteMalwareAllowlistEntry` | DELETE | `/malware/allowlist/{allowlistId}` | Erlaubnisliste: Eintrag entfernen | `malware.manage` |  |
+| `getSystemMalware` | GET | `/system/malware` | Schadsoftware-Scan: Einstellungen (Betreiber) | `malware.system.read` |  |
+| `updateSystemMalware` | PATCH | `/system/malware` | Schadsoftware-Scan: Einstellungen ändern (Betreiber) | `malware.system.manage` | reauth |
+| `getMalwareEngineStatus` | GET | `/system/malware/status` | Scanner: Zustand und Messwerte je Node | `malware.system.read` |  |
+| `updateMalwareSignatures` | POST | `/system/malware/signatures/update` | Signaturen jetzt aktualisieren | `malware.system.manage` |  |
+
 ## Me
 
 Eigenes Profil, Sitzungen, MFA, Passkeys, API-Tokens, Benachrichtigungen
@@ -6786,6 +7350,36 @@ Verlaufsdaten für Diagramme: Zeitreihen und Kurzübersicht (contracts/metrics.m
 |---|---|---|---|---|---|
 | `getMetricSeries` | GET | `/metrics/series` | Zeitreihen für Diagramme | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
 | `getMetricSummary` | GET | `/metrics/summary` | Kurzübersicht mit Trend | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
+
+## Monitoring
+
+Erreichbarkeits-Monitore, externe Prüfstandorte, Alarmregeln, Vorfälle (ADR-0016)
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `listMonitors` | GET | `/monitors` | Monitore (Erreichbarkeitsprüfungen) | `monitor.read` |  |
+| `createMonitor` | POST | `/monitors` | Monitor anlegen | `monitor.manage` |  |
+| `getMonitor` | GET | `/monitors/{monitorId}` | Monitor abrufen | `monitor.read` |  |
+| `updateMonitor` | PATCH | `/monitors/{monitorId}` | Monitor ändern | `monitor.manage` |  |
+| `deleteMonitor` | DELETE | `/monitors/{monitorId}` | Monitor löschen | `monitor.manage` |  |
+| `listMonitorResults` | GET | `/monitors/{monitorId}/results` | Monitor: Einzelergebnisse | `monitor.read` |  |
+| `getMonitorUptime` | GET | `/monitors/{monitorId}/uptime` | Monitor: Verfügbarkeit | `monitor.read` |  |
+| `runMonitor` | POST | `/monitors/{monitorId}/run` | Monitor jetzt prüfen | `monitor.manage` |  |
+| `listMonitorLocations` | GET | `/system/monitoring/locations` | Prüfstandorte | `monitor.system.manage` |  |
+| `createMonitorLocation` | POST | `/system/monitoring/locations` | Prüfstandort anlegen | `monitor.system.manage` | reauth |
+| `updateMonitorLocation` | PATCH | `/system/monitoring/locations/{locationId}` | Prüfstandort ändern | `monitor.system.manage` | reauth |
+| `deleteMonitorLocation` | DELETE | `/system/monitoring/locations/{locationId}` | Prüfstandort entfernen | `monitor.system.manage` |  |
+| `getAgentChecks` | GET | `/monitoring/agent/checks` | Prüf-Agent: Aufgaben abholen | `agent` |  |
+| `postAgentResults` | POST | `/monitoring/agent/results` | Prüf-Agent: Ergebnisse melden | `agent` |  |
+| `listAlertRules` | GET | `/alert-rules` | Alarmregeln | `alert.read` |  |
+| `createAlertRule` | POST | `/alert-rules` | Alarmregel anlegen | `alert.manage` |  |
+| `getAlertRule` | GET | `/alert-rules/{alertRuleId}` | Alarmregel abrufen | `alert.read` |  |
+| `updateAlertRule` | PATCH | `/alert-rules/{alertRuleId}` | Alarmregel ändern | `alert.manage` |  |
+| `deleteAlertRule` | DELETE | `/alert-rules/{alertRuleId}` | Alarmregel löschen | `alert.manage` |  |
+| `testAlertRule` | POST | `/alert-rules/{alertRuleId}/test` | Alarmregel testen | `alert.manage` |  |
+| `listIncidents` | GET | `/incidents` | Vorfälle | `monitor.read` |  |
+| `getIncident` | GET | `/incidents/{incidentId}` | Vorfall abrufen | `monitor.read` |  |
+| `acknowledgeIncident` | POST | `/incidents/{incidentId}/acknowledge` | Vorfall bestätigen | `monitor.manage` |  |
 
 ## Notifications
 
@@ -6901,6 +7495,12 @@ Sicherheitszentrale: Übersicht, Regeln, Ausnahmen, Befunde, Quarantäne, Beweis
 | `createImpersonation` | POST | `/impersonations` | Als Kunde ansehen starten | `support.impersonate` | reauth |
 | `getCurrentImpersonation` | GET | `/impersonations/current` | Laufende Impersonation (mit dem Impersonationstoken aufrufen) | `authenticated` |  |
 | `endImpersonation` | DELETE | `/impersonations/{impersonationId}` | Impersonation beenden | `authenticated` |  |
+| `getThreatMap` | GET | `/security/threat-map` | Bedrohungskarte (aggregiert) | `security.read` |  |
+| `getThreatOrigin` | GET | `/security/threat-map/origins/{originId}` | Herkunft: Einzelheiten | `security.read` |  |
+| `getSecurityIp` | GET | `/security/ip/{ip}` | IP-Detailansicht (Betreiber) | `security.ip.read` | reauth, content |
+| `streamSecurityLive` | GET | `/security/live` | Live-Strom der Sicherheitsereignisse (SSE) | `security.read` |  |
+| `createSituationReport` | POST | `/security/situation-report` | KI-Lagebericht | `security.read` |  |
+| `listSecurityAnomalies` | GET | `/security/anomalies` | Auffälligkeiten | `security.read` |  |
 
 ## Servers
 
@@ -7042,6 +7642,51 @@ Updates, Wartung (Betreiber)
 | `updateIngress` | PUT | `/system/ingress` | Ingress einstellen | `ingress.manage` | reauth |
 | `testIngress` | POST | `/system/ingress/test` | Ingress prüfen | `ingress.manage` |  |
 
+## Vulnerabilities
+
+CVE-Abgleich (OSV, Debian Security Tracker, CISA KEV, EPSS, WordPress), Risikoübernahme, Digest (ADR-0016)
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `getVulnerabilitySummary` | GET | `/vulnerabilities/summary` | Schwachstellen: Übersicht | `vulnerability.read` |  |
+| `listVulnerabilities` | GET | `/vulnerabilities` | Schwachstellen (je CVE zusammengefasst) | `vulnerability.read` |  |
+| `getVulnerability` | GET | `/vulnerabilities/{cveId}` | Schwachstelle abrufen | `vulnerability.read` |  |
+| `listVulnerabilityAffected` | GET | `/vulnerabilities/{cveId}/affected` | Betroffene Ressourcen einer Schwachstelle | `vulnerability.read` |  |
+| `setVulnerabilityMitigation` | PUT | `/vulnerabilities/{cveId}/mitigation` | Als abgeschwächt markieren | `vulnerability.manage` |  |
+| `acceptVulnerabilityRisk` | POST | `/vulnerabilities/{cveId}/accept-risk` | Risiko übernehmen (Plan, dann bestätigen) | `vulnerability.accept` | reauth |
+| `getVulnerabilityFeeds` | GET | `/system/vulnerability-feeds` | Schwachstellen-Quellen und Zeitplan | `vulnerability.feed.read` |  |
+| `updateVulnerabilityFeeds` | PATCH | `/system/vulnerability-feeds` | Schwachstellen-Quellen ändern | `vulnerability.feed.manage` | reauth |
+| `syncVulnerabilityFeeds` | POST | `/system/vulnerability-feeds/sync` | Quellen jetzt abgleichen | `vulnerability.feed.manage` |  |
+| `getMyVulnerabilityDigest` | GET | `/me/vulnerability-digest` | Eigener Schwachstellen-Digest | `vulnerability.read` |  |
+| `setMyVulnerabilityDigest` | PUT | `/me/vulnerability-digest` | Eigenen Schwachstellen-Digest setzen | `vulnerability.read` |  |
+
+## WAF
+
+Web-Application-Firewall (Coraza + OWASP CRS): Modus je Website, Ausnahmen, eigene SecLang-Regeln, Ereignisse (ADR-0016)
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `getSiteWaf` | GET | `/sites/{domainId}/waf` | WAF-Einstellungen einer Website | `waf.read` |  |
+| `updateSiteWaf` | PATCH | `/sites/{domainId}/waf` | WAF-Einstellungen einer Website ändern | `waf.manage` | reauth |
+| `listWafExclusions` | GET | `/sites/{domainId}/waf/exclusions` | Regel-Ausnahmen einer Website | `waf.read` |  |
+| `createWafExclusion` | POST | `/sites/{domainId}/waf/exclusions` | Regel-Ausnahme anlegen | `waf.manage` |  |
+| `updateWafExclusion` | PATCH | `/sites/{domainId}/waf/exclusions/{exclusionId}` | Regel-Ausnahme ändern | `waf.manage` |  |
+| `deleteWafExclusion` | DELETE | `/sites/{domainId}/waf/exclusions/{exclusionId}` | Regel-Ausnahme entfernen | `waf.manage` |  |
+| `getSystemWaf` | GET | `/system/waf` | WAF-Standards (Betreiber) | `waf.system.read` |  |
+| `updateSystemWaf` | PATCH | `/system/waf` | WAF-Standards ändern (Betreiber) | `waf.system.manage` | reauth |
+| `listWafCustomRules` | GET | `/system/waf/rules` | Eigene WAF-Regeln (Betreiber) | `waf.system.read` |  |
+| `createWafCustomRule` | POST | `/system/waf/rules` | Eigene WAF-Regel anlegen (Entwurf) | `waf.system.manage` | reauth |
+| `validateWafCustomRule` | POST | `/system/waf/rules/validate` | SecLang prüfen | `waf.system.manage` |  |
+| `dryRunWafCustomRule` | POST | `/system/waf/rules/dry-run` | Regel gegen Beispielanfragen testen | `waf.system.manage` |  |
+| `getWafCustomRule` | GET | `/system/waf/rules/{wafRuleId}` | Eigene WAF-Regel abrufen | `waf.system.read` |  |
+| `updateWafCustomRule` | PATCH | `/system/waf/rules/{wafRuleId}` | Eigene WAF-Regel ändern | `waf.system.manage` |  |
+| `deleteWafCustomRule` | DELETE | `/system/waf/rules/{wafRuleId}` | Eigene WAF-Regel löschen (Plan, dann bestätigen) | `waf.system.manage` |  |
+| `activateWafCustomRule` | POST | `/system/waf/rules/{wafRuleId}/activate` | Eigene WAF-Regel aktivieren (Plan, dann bestätigen) | `waf.system.manage` | reauth |
+| `deactivateWafCustomRule` | POST | `/system/waf/rules/{wafRuleId}/deactivate` | Eigene WAF-Regel deaktivieren | `waf.system.manage` |  |
+| `listWafRuleCatalog` | GET | `/waf/rule-catalog` | CRS-Regeln nachschlagen | `waf.read` |  |
+| `listWafEvents` | GET | `/waf/events` | Abgewehrte und erkannte Anfragen | `waf.read` |  |
+| `getWafSummary` | GET | `/waf/events/summary` | WAF-Zusammenfassung und Kennzahlen | `waf.read` |  |
+
 ## Webhooks
 
 Ausgehende Webhooks (contracts/webhooks.md) und eingehende Auslöser
@@ -7055,3 +7700,21 @@ Ausgehende Webhooks (contracts/webhooks.md) und eingehende Auslöser
 | `listSystemWebhooks` | GET | `/system/webhooks` | Plattformweite Webhooks | `system.read` |  |
 | `createSystemWebhook` | POST | `/system/webhooks` | Plattformweiten Webhook anlegen | `system.update` |  |
 | `deleteSystemWebhook` | DELETE | `/system/webhooks/{webhookId}` | Plattformweiten Webhook löschen (Plan, dann bestätigen) | `system.update` |  |
+
+## WordPress
+
+WordPress-Toolkit auf Basis von WP-CLI: Inventar, Updates, Klon nach Staging, Härtung (ADR-0016)
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `listWordpressInstalls` | GET | `/environments/{environmentId}/wordpress` | Erkannte WordPress-Installationen | `wordpress.read` |  |
+| `installWordpress` | POST | `/environments/{environmentId}/wordpress` | WordPress aus der Store-Vorlage installieren (Plan, dann bestätigen) | `wordpress.manage` |  |
+| `scanWordpress` | POST | `/environments/{environmentId}/wordpress/scan` | WordPress-Bestand neu erfassen | `wordpress.read` |  |
+| `getWordpressInstall` | GET | `/environments/{environmentId}/wordpress/{installId}` | WordPress-Installation abrufen | `wordpress.read` |  |
+| `updateWordpress` | POST | `/environments/{environmentId}/wordpress/{installId}/updates` | WordPress aktualisieren (Plan, dann bestätigen) | `wordpress.manage` |  |
+| `updateWordpressPlugin` | PATCH | `/environments/{environmentId}/wordpress/{installId}/plugins/{pluginSlug}` | Plugin aktivieren oder deaktivieren | `wordpress.manage` |  |
+| `cloneWordpressToStaging` | POST | `/environments/{environmentId}/wordpress/{installId}/clone-to-staging` | Nach Staging klonen (Plan, dann bestätigen) | `wordpress.manage` |  |
+| `setWordpressMaintenance` | POST | `/environments/{environmentId}/wordpress/{installId}/maintenance` | Wartungsmodus ein- oder ausschalten | `wordpress.manage` |  |
+| `resetWordpressAdminPassword` | POST | `/environments/{environmentId}/wordpress/{installId}/reset-admin-password` | Administrator-Passwort zurücksetzen (einmalig) | `wordpress.manage` | reauth, content |
+| `searchReplaceWordpress` | POST | `/environments/{environmentId}/wordpress/{installId}/search-replace` | Suchen und Ersetzen in der Datenbank (Plan, dann bestätigen) | `wordpress.manage` |  |
+| `applyWordpressHardening` | POST | `/environments/{environmentId}/wordpress/{installId}/hardening` | Härtung anwenden (Plan, dann bestätigen) | `wordpress.manage` |  |
