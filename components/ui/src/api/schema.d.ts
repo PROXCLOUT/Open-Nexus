@@ -5471,6 +5471,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics/live": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live-Auslastung (SSE)
+         * @description **Server-Sent Events** (`text/event-stream`) für Übersichten mit Live-Auslastung. Alle `intervalSeconds` (Standard 5, 2–60) ein Ereignis `sample` mit `MetricLiveSample`-JSON je angefragtem Bereich: aktueller Wert je Metrik, Grenze (falls vorhanden), Prozent und Status (`ok`, `warning` ab `warnAtPct` der Kapazitätseinstellungen, `critical` ab 95 %). Dazu `heartbeat` alle 20 s und `end` bei Token-Ablauf. Ohne `ids` liefert der Strom für Betreiber alle Nodes (`scope=node`). Berechtigungen wie `GET /metrics/series`. Höchstens 3 Verbindungen je Benutzer (`429 metrics.live_limit`). Clients ohne SSE nutzen `GET /metrics/summary` im gleichen Takt.
+         */
+        get: operations["streamMetricsLive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dns/providers": {
         parameters: {
             query?: never;
@@ -13770,6 +13790,22 @@ export interface components {
             /** @description null, wenn `previous` fehlt oder 0 ist */
             changePct: number | null;
             sparkline: (number | null)[];
+        };
+        MetricLiveSample: {
+            /** @description Unix-Sekunden */
+            t: number;
+            scope: components["schemas"]["MetricScope"];
+            id: string;
+            label?: string;
+            values: {
+                metric: string;
+                unit: string;
+                value: number | null;
+                limit?: number | null;
+                pct?: number | null;
+                /** @enum {string} */
+                status: "ok" | "warning" | "critical" | "unknown";
+            }[];
         };
         MetricSummaryResponse: {
             scope: components["schemas"]["MetricScope"];
@@ -27188,6 +27224,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    streamMetricsLive: {
+        parameters: {
+            query?: {
+                scope?: components["schemas"]["MetricScope"];
+                ids?: string[];
+                metrics?: string;
+                intervalSeconds?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Messstrom (text/event-stream) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listDnsProviders: {

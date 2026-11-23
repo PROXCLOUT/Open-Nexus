@@ -5345,6 +5345,29 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
+  /metrics/live:
+    get:
+      tags: [Metrics]
+      summary: 'Live-Auslastung (SSE)'
+      description: >
+        **Server-Sent Events** (`text/event-stream`) für Übersichten mit Live-Auslastung. Alle `intervalSeconds`
+        (Standard 5, 2–60) ein Ereignis `sample` mit `MetricLiveSample`-JSON je angefragtem Bereich: aktueller Wert
+        je Metrik, Grenze (falls vorhanden), Prozent und Status (`ok`, `warning` ab `warnAtPct` der Kapazitätseinstellungen,
+        `critical` ab 95 %). Dazu `heartbeat` alle 20 s und `end` bei Token-Ablauf. Ohne `ids` liefert der Strom für
+        Betreiber alle Nodes (`scope=node`). Berechtigungen wie `GET /metrics/series`. Höchstens 3 Verbindungen je Benutzer
+        (`429 metrics.live_limit`). Clients ohne SSE nutzen `GET /metrics/summary` im gleichen Takt.
+      operationId: streamMetricsLive
+      x-capability: 'system.read (scope=node) | subscription.read | project.read | service.read'
+      parameters:
+        - { name: scope, in: query, schema: { $ref: '#/components/schemas/MetricScope' } }
+        - { name: ids, in: query, style: form, explode: false, schema: { type: array, items: { type: string } } }
+        - { name: metrics, in: query, schema: { type: string, default: 'cpu,memory,disk,net_in,net_out' } }
+        - { name: intervalSeconds, in: query, schema: { type: integer, minimum: 2, maximum: 60, default: 5 } }
+      responses:
+        '200': { description: 'Messstrom (text/event-stream)', content: { text/event-stream: { schema: { type: string, description: 'Blöcke `event: sample|heartbeat|end`, `data:` mit `MetricLiveSample`-JSON', x-data-schema: { $ref: '#/components/schemas/MetricLiveSample' } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
   # ───────────── Hosting: DNS, Zertifikate, Mail, Laufzeiten, Bibliothek, Ingress (ADR-0014, ADR-0015) ─────────────
   /dns/providers:
     get:
@@ -12886,6 +12909,26 @@ components:
         previous: { type: [number, 'null'] }
         changePct: { type: [number, 'null'], description: 'null, wenn `previous` fehlt oder 0 ist' }
         sparkline: { type: array, maxItems: 30, items: { type: [number, 'null'] } }
+    MetricLiveSample:
+      type: object
+      required: [t, scope, id, values]
+      properties:
+        t: { type: integer, description: 'Unix-Sekunden' }
+        scope: { $ref: '#/components/schemas/MetricScope' }
+        id: { type: string }
+        label: { type: string }
+        values:
+          type: array
+          items:
+            type: object
+            required: [metric, unit, value, status]
+            properties:
+              metric: { type: string }
+              unit: { type: string }
+              value: { type: [number, 'null'] }
+              limit: { type: [number, 'null'] }
+              pct: { type: [number, 'null'] }
+              status: { type: string, enum: [ok, warning, critical, unknown] }
     MetricSummaryResponse:
       type: object
       required: [scope, id, range, items]
