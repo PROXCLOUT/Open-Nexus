@@ -75,6 +75,8 @@ export const routes: RouteRecordRaw[] = [
       { path: 'system/ai', redirect: '/ai' },
       page(() => import('@/views/system/UpdatesView.vue'), { title: 'nav.updates', capabilities: ['system.update'] }, 'system/updates'),
       page(() => import('@/views/system/AuditView.vue'), { title: 'nav.audit', capabilities: ['system.read'] }, 'system/audit'),
+      page(() => import('@/views/docs/DocsView.vue'), { title: 'docs.title' }, 'docs'),
+      page(() => import('@/views/docs/DocsView.vue'), { title: 'docs.title' }, 'docs/:path(.*)'),
       page(() => import('@/components/customer/HelpRoute.vue'), { title: 'nav.help', capabilities: ['help.read'] }, 'help'),
       page(() => import('@/views/settings/NotificationSettingsView.vue'), { title: 'settings.notifications.title' }, 'settings/notifications'),
     ],
