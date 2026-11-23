@@ -27,10 +27,16 @@ func TestLifecycle(t *testing.T) {
 	if _, err := b.CellCreate(ctx, ops.CellCreateArgs{Name: "p-shop"}); code(err) != ops.CodeCellExists {
 		t.Fatalf("want cell.exists, got %v", err)
 	}
-	if _, err := b.RouteSet(ctx, ops.RouteSetArgs{Host: "a.example.com", Cell: "nope", Port: 80}); code(err) != ops.CodeCellNotFound {
+	if _, err := b.RouteSet(ctx, ops.RouteSetArgs{Host: "a.example.com", Cell: "nope", Service: "web", Port: 80}); code(err) != ops.CodeCellNotFound {
 		t.Fatalf("want cell.not_found, got %v", err)
 	}
-	r, err := b.RouteSet(ctx, ops.RouteSetArgs{Host: "a.example.com", Cell: "p-shop", Port: 80})
+	if _, err := b.RouteSet(ctx, ops.RouteSetArgs{Host: "a.example.com", Cell: "p-shop", Service: "web", Port: 80}); code(err) != ops.CodeServiceNotFound {
+		t.Fatalf("want service.not_found, got %v", err)
+	}
+	if _, err := b.WorkloadDeploy(ctx, ops.DeployArgs{Cell: "p-shop", Service: "web", Kind: "website", Runtime: "static"}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := b.RouteSet(ctx, ops.RouteSetArgs{Host: "a.example.com", Cell: "p-shop", Service: "web", Port: 80})
 	if err != nil || r.TLS != "active" {
 		t.Fatalf("%+v %v", r, err)
 	}

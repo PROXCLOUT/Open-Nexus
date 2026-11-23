@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/caddy"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
@@ -38,6 +39,11 @@ const (
 type Backend struct {
 	http  *http.Client
 	caddy *caddy.Client
+
+	// NodeDir holds the node identity (keys, join state); Mode is
+	// "standalone" or "worker". Both are set by main.
+	NodeDir string
+	Mode    string
 }
 
 // New connects to the Incus unix socket and the Caddy admin API.
@@ -365,6 +371,8 @@ func (b *Backend) checkSnapshot(ctx context.Context, a ops.SnapshotRef) error {
 	return ops.Errorf(ops.CodeSnapshotNotFound, "snapshot '%s' not found in cell '%s'", a.ID, a.Cell)
 }
 
+// Everything below is not implemented yet (UNTESTED SKELETON).
+
 // WorkloadDeploy is not implemented yet.
 func (b *Backend) WorkloadDeploy(context.Context, ops.DeployArgs) (ops.DeployResult, error) {
 	return ops.DeployResult{}, notImplemented("workload.deploy")
@@ -373,6 +381,75 @@ func (b *Backend) WorkloadDeploy(context.Context, ops.DeployArgs) (ops.DeployRes
 // WorkloadLogs is not implemented yet.
 func (b *Backend) WorkloadLogs(context.Context, ops.LogsArgs) (ops.LogsResult, error) {
 	return ops.LogsResult{}, notImplemented("workload.logs")
+}
+
+// WorkloadStart is not implemented yet.
+func (b *Backend) WorkloadStart(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error) {
+	return ops.WorkloadStatus{}, notImplemented("workload.start")
+}
+
+// WorkloadStop is not implemented yet.
+func (b *Backend) WorkloadStop(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error) {
+	return ops.WorkloadStatus{}, notImplemented("workload.stop")
+}
+
+// WorkloadRestart is not implemented yet.
+func (b *Backend) WorkloadRestart(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error) {
+	return ops.WorkloadStatus{}, notImplemented("workload.restart")
+}
+
+// WorkloadStatus is not implemented yet.
+func (b *Backend) WorkloadStatus(context.Context, ops.ServiceRef) (ops.WorkloadStatus, error) {
+	return ops.WorkloadStatus{}, notImplemented("workload.status")
+}
+
+// WorkloadDelete is not implemented yet.
+func (b *Backend) WorkloadDelete(context.Context, ops.WorkloadDeleteArgs) (ops.Empty, error) {
+	return ops.Empty{}, notImplemented("workload.delete")
+}
+
+// DatabaseCreate is not implemented yet.
+func (b *Backend) DatabaseCreate(context.Context, ops.DatabaseCreateArgs) (ops.DatabaseCreateResult, error) {
+	return ops.DatabaseCreateResult{}, notImplemented("database.create")
+}
+
+// DatabaseDelete is not implemented yet.
+func (b *Backend) DatabaseDelete(context.Context, ops.ServiceRef) (ops.Empty, error) {
+	return ops.Empty{}, notImplemented("database.delete")
+}
+
+// DatabaseRotatePassword is not implemented yet.
+func (b *Backend) DatabaseRotatePassword(context.Context, ops.ServiceRef) (ops.RotateResult, error) {
+	return ops.RotateResult{}, notImplemented("database.rotate_password")
+}
+
+// CellExport is not implemented yet.
+func (b *Backend) CellExport(context.Context, ops.ExportArgs) (ops.ExportResult, error) {
+	return ops.ExportResult{}, notImplemented("cell.export")
+}
+
+// CellImport is not implemented yet.
+func (b *Backend) CellImport(context.Context, ops.ImportArgs) (ops.Cell, error) {
+	return ops.Cell{}, notImplemented("cell.import")
+}
+
+// OpenExport is not implemented yet.
+func (b *Backend) OpenExport(string, string) ([]byte, error) {
+	return nil, notImplemented("exports")
+}
+
+// NodeInfo reports the node identity from NodeDir (set by main) and host data.
+func (b *Backend) NodeInfo(context.Context, ops.NoArgs) (ops.NodeInfo, error) {
+	mode := b.Mode
+	if mode == "" {
+		mode = "standalone"
+	}
+	info, err := node.Info(b.NodeDir, mode)
+	if err != nil {
+		return info, err
+	}
+	info.Backend = "incus"
+	return info, nil
 }
 
 // SystemUpdateApply is not implemented yet.

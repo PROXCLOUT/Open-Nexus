@@ -53,6 +53,10 @@ type opFunc func(ctx context.Context, args json.RawMessage) (any, error)
 
 // Handler serves /v1/ops and /v1/health.
 type Handler struct {
+	b backend.Backend
+	// Gate, if set, is consulted before every op except node.info; a non-nil
+	// error (node.not_joined) rejects the op. Used by worker mode.
+	Gate func() error
 	keys []ed25519.PublicKey
 	ops  map[string]opFunc
 	log  *slog.Logger
@@ -65,31 +69,43 @@ type Handler struct {
 
 // New builds a Handler that accepts requests signed by any of keys.
 func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger) *Handler {
-	h := &Handler{keys: keys, log: log, now: time.Now, cache: map[string]cached{}}
+	h := &Handler{b: b, keys: keys, log: log, now: time.Now, cache: map[string]cached{}}
 	h.ops = map[string]opFunc{
-		"host.info":           op(b.HostInfo),
-		"host.health":         op(b.HostHealth),
-		"cell.create":         op(b.CellCreate),
-		"cell.delete":         op(b.CellDelete),
-		"cell.start":          op(b.CellStart),
-		"cell.stop":           op(b.CellStop),
-		"cell.list":           op(b.CellList),
-		"route.set":           op(b.RouteSet),
-		"route.delete":        op(b.RouteDelete),
-		"route.list":          op(b.RouteList),
-		"snapshot.create":     op(b.SnapshotCreate),
-		"snapshot.list":       op(b.SnapshotList),
-		"snapshot.restore":    op(b.SnapshotRestore),
-		"snapshot.delete":     op(b.SnapshotDelete),
-		"workload.deploy":     op(b.WorkloadDeploy),
-		"workload.logs":       op(b.WorkloadLogs),
-		"system.update.apply": op(b.SystemUpdateApply),
+		"host.info":                op(b.HostInfo),
+		"host.health":              op(b.HostHealth),
+		"cell.create":              op(b.CellCreate),
+		"cell.delete":              op(b.CellDelete),
+		"cell.start":               op(b.CellStart),
+		"cell.stop":                op(b.CellStop),
+		"cell.list":                op(b.CellList),
+		"route.set":                op(b.RouteSet),
+		"route.delete":             op(b.RouteDelete),
+		"route.list":               op(b.RouteList),
+		"snapshot.create":          op(b.SnapshotCreate),
+		"snapshot.list":            op(b.SnapshotList),
+		"snapshot.restore":         op(b.SnapshotRestore),
+		"snapshot.delete":          op(b.SnapshotDelete),
+		"cell.export":              op(b.CellExport),
+		"cell.import":              op(b.CellImport),
+		"workload.deploy":          op(b.WorkloadDeploy),
+		"workload.logs":            op(b.WorkloadLogs),
+		"workload.start":           op(b.WorkloadStart),
+		"workload.stop":            op(b.WorkloadStop),
+		"workload.restart":         op(b.WorkloadRestart),
+		"workload.status":          op(b.WorkloadStatus),
+		"workload.delete":          op(b.WorkloadDelete),
+		"database.create":          op(b.DatabaseCreate),
+		"database.delete":          op(b.DatabaseDelete),
+		"database.rotate_password": op(b.DatabaseRotatePassword),
+		"node.info":                op(b.NodeInfo),
+		"system.update.apply":      op(b.SystemUpdateApply),
 	}
 	h.mux = http.NewServeMux()
 	h.mux.HandleFunc("GET /v1/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, 200, []byte(`{"ok":true}`))
 	})
 	h.mux.HandleFunc("POST /v1/ops", h.handleOps)
+	h.mux.HandleFunc("GET /v1/exports/{id}", h.handleExport)
 	return h
 }
 
@@ -193,6 +209,12 @@ func (h *Handler) execute(ctx context.Context, req request) (int, []byte) {
 		e := ops.Errorf(ops.CodeOpInvalid, "unknown op '%s'", req.Op)
 		return e.Status(), marshal(response{Error: e})
 	}
+	if h.Gate != nil && req.Op != "node.info" {
+		if err := h.Gate(); err != nil {
+			e := ops.Errorf(ops.CodeNodeNotJoined, "%v", err)
+			return e.Status(), marshal(response{Error: e})
+		}
+	}
 	res, err := fn(ctx, req.Args)
 	if err == nil {
 		return 200, marshal(response{OK: true, Result: res})
@@ -203,6 +225,26 @@ func (h *Handler) execute(ctx context.Context, req request) (int, []byte) {
 		oe = ops.Errorf(ops.CodeBackend, "backend failure")
 	}
 	return oe.Status(), marshal(response{Error: oe})
+}
+
+// handleExport streams an export. It is the only data connection outside
+// POST /v1/ops and the only one without a signature: the one-time transfer
+// token authorises it.
+func (h *Handler) handleExport(w http.ResponseWriter, r *http.Request) {
+	data, err := h.b.OpenExport(r.PathValue("id"), r.Header.Get("X-Nexus-Transfer-Token"))
+	if err != nil {
+		var oe *ops.Error
+		if !errors.As(err, &oe) {
+			h.log.Error("export failure", "err", err)
+			oe = ops.Errorf(ops.CodeBackend, "backend failure")
+		}
+		h.reply(w, oe.Status(), oe)
+		return
+	}
+	h.log.Info("export streamed", "bytes", len(data))
+	w.Header().Set("Content-Type", "application/octet-stream")
+	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
+	w.Write(data)
 }
 
 // verify checks signature first, then timestamp freshness.

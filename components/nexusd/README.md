@@ -10,7 +10,24 @@ Host-Agent — einziger privilegierter Prozess. Eine statische Go-Binärdatei, n
 
 ## Zweck
 
-Nimmt **signierte, typisierte** Operationen über `POST /v1/ops` an (Zellen, Routen, Snapshots, Deploy, Logs, Systemupdate) und führt sie über ein Backend aus. `GET /v1/health` ist unsigniert und liefert nur `{"ok":true}`.
+Nimmt **signierte, typisierte** Operationen über `POST /v1/ops` an (Zellen, Routen, Snapshots, Services, Datenbanken, Export/Import, Node-Identität, Systemupdate) und führt sie über ein Backend aus. `GET /v1/health` ist unsigniert und liefert nur `{"ok":true}`. `GET /v1/exports/{exportId}` ist die einzige weitere Verbindung (Zellen-Umzug, Transfer-Token statt Signatur).
+
+## Operationen
+
+Verbindlich ist [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md); hier die Übersicht.
+
+| Gruppe | Operationen | Hinweise |
+|---|---|---|
+| Host | `host.info`, `host.health`, `node.info` | `node.info`: Identität (Ed25519-Schlüssel SPKI-PEM, WireGuard-Schlüssel, `mode`, `joined`) |
+| Zellen | `cell.create`, `cell.delete`, `cell.start`, `cell.stop`, `cell.list` | |
+| Routen | `route.set`, `route.delete`, `route.list` | je **Service**: `{host, cell, service, port}`; unbekannter Service → `service.not_found` |
+| Snapshots | `snapshot.create`, `.list`, `.restore`, `.delete` | im fake-Backend enthält ein Snapshot den Service-Zustand der Zelle |
+| Umzug | `cell.export`, `cell.import`, `GET /v1/exports/{id}` | Transfer-Token: einmalig, 1 h gültig, Header `X-Nexus-Transfer-Token` |
+| Services | `workload.deploy` (`service`, `kind`: website/app/catalog), `.logs`, `.start`, `.stop`, `.restart`, `.status`, `.delete` | mehrere Services je Zelle, jeweils eigener Zustand und eigene Logs |
+| Datenbanken | `database.create`, `.delete`, `.rotate_password` | Passwort nur in der Antwort von `create` bzw. `rotate_password`, nie in Logs/Status |
+| System | `system.update.apply` | |
+
+Neue Fehlercodes: `service.not_found` (404), `database.not_found` (404), `export.not_found` (404), `workload.busy` (409), `database.exists` (409), `node.not_joined` (409). Zusätzlich `auth.invalid_transfer_token` (401) am Export-Endpunkt.
 
 ## Was nexusd bewusst nicht tut
 
@@ -35,6 +52,48 @@ nexusd keygen --out <dir>    # nexusd-client.key + nexusd-client.pub; überschre
 
 Den öffentlichen Schlüssel in die `trusted-keys`-Datei legen (mehrere PEM-Blöcke erlaubt); den privaten Schlüssel erhält das Control Plane.
 
+## Node verbinden (`nexusd join`)
+
+Ein frischer Worker wird **ohne SSH** verbunden: ein lokales Kommando (keine signierte Operation) tauscht ein Einmal-Token gegen Vertrauen.
+
+```sh
+nexusd join --control-plane https://panel.example.com --token nxjt_…
+nexusd --mode worker          # lauscht danach auf der zugewiesenen WireGuard-Adresse
+```
+
+Optionen: `--state-dir`, `--trusted-keys`, `--hostname`, `--endpoint`, `--insecure-dev` (erlaubt `http://`, **nur Entwicklung**; ohne Flag wird `http://` abgelehnt, bevor etwas gesendet oder erzeugt wird). `--panel` ist ein Alias für `--control-plane`; das Token kann auch über `NEXUSD_JOIN_TOKEN` kommen. Die URL ist die Basis ohne `/api/v1`.
+
+```text
+ Betreiber (Panel)            Control Plane                 neuer Worker (nexusd)
+ ─────────────────            ─────────────                 ─────────────────────
+ Join-Token erzeugen ───────► Token (nur Hash gespeichert)
+ Token + Befehl anzeigen ◄───
+                                                            nexusd join --control-plane … --token …
+                                                            1. Ed25519- und WireGuard-Schlüssel erzeugen (falls fehlend)
+                              POST /api/v1/nodes/register ◄─ 2. Token + öffentliche Schlüssel + Host-Infos (HTTPS)
+                              Token atomar verbrauchen,
+                              Node anlegen (joining),
+                              Node-Schlüssel vertrauen
+                              201 {nodeId, wireguard,        ─► 3. Control-Plane-Schlüssel → trusted-keys.pem,
+                                   controlPlanePublicKey,          nodeId → <state-dir>/node.json,
+                                   nexusdListen}                   WireGuard-Parameter → wireguard.json
+                                                            nexusd --mode worker (Listener auf nexusdListen)
+                              node.info über WireGuard ────► Schlüssel-Pinning, Node → online
+```
+
+Im State-Verzeichnis liegen `node.key`/`node.pub` (Ed25519), `wireguard.key` (privat, 0600), `wireguard.json` und `node.json` (existiert erst nach erfolgreichem Join). Private Schlüssel verlassen den Node nie; das Token wird nicht gespeichert und nicht geloggt. WireGuard selbst richtet das Host-Image anhand von `wireguard.json` ein (nexusd startet keine Hilfsprogramme).
+
+Im Modus `worker` beantwortet ein nicht verbundener Node nur `node.info`; alle anderen Operationen liefern `node.not_joined` (409).
+
+## Mehrere Nodes in der Entwicklung
+
+```sh
+make run-dev          # Node 1: 127.0.0.1:7701, Zustand in ./.dev/state
+make run-dev-node2    # Node 2: 127.0.0.1:7702, Zustand in ./.dev/node2, vertraut demselben Dev-Client-Schlüssel
+```
+
+Beide laufen mit dem fake-Backend und je eigener Identität. Ein Zellen-Umzug lässt sich damit durchspielen: `cell.export` auf Node 1 liefert `exportId`, `transferToken`, `sha256`; `cell.import` auf Node 2 mit `from.address` `127.0.0.1:7701` zieht den Strom.
+
 ## Konfiguration
 
 Flag oder Umgebungsvariable (Flag gewinnt).
@@ -47,14 +106,25 @@ Flag oder Umgebungsvariable (Flag gewinnt).
 | `--trusted-keys` | `NEXUSD_TRUSTED_KEYS` | `/etc/nexusd/trusted-keys.pem` |
 | `--incus-socket` | `NEXUSD_INCUS_SOCKET` | `/var/lib/incus/unix.socket` |
 | `--caddy-admin` | `NEXUSD_CADDY_ADMIN` | `http://127.0.0.1:2019` |
+| `--mode` | `NEXUSD_MODE` | `standalone` (`standalone` \| `worker`) |
+
+Ist der Node verbunden und weder `--listen` noch `NEXUSD_LISTEN` gesetzt, lauscht nexusd auf der von der Control Plane zugewiesenen Adresse (`node.json`).
 
 ## Backends
 
 | Backend | Status |
 |---|---|
-| `fake` | lauffähig, getestet; Zustand als JSON-Datei (atomar geschrieben), Routen sofort `tls: active`, `system.update.apply` simuliert den Neustart |
-| `incus` | Gerüst, **ungetestet** bis Stufe 0 auf echtem Host; `workload.deploy`, `workload.logs`, `system.update.apply` liefern noch `backend.error` |
-| Caddy-Routen | Gerüst, **ungetestet**; erwartet einen Caddy-HTTP-Server `nexus`, Zellen erreichbar als `<zelle>.incus` |
+| `fake` | lauffähig, getestet; Zustand als JSON-Datei (atomar geschrieben), Routen sofort `tls: active`, `system.update.apply` simuliert den Neustart. Services mit eigenem Zustand und Logs (append-only Ringpuffer, 1000 Zeilen, echte Zeitstempel, neue Zeilen nur bei Ereignissen wie Deploy/Start/Stop — dadurch stabil für `logs -f`). Nach Deploy/Start 2 s `starting`, danach `running`/`healthy`. Datenbankpasswörter werden nur als Hash gespeichert. Exporte liegen im Speicher (JSON-Schnappschuss des Zellenzustands). |
+| `incus` | Gerüst, **ungetestet** bis Stufe 0 auf echtem Host; alle `workload.*`, `database.*`, `cell.export`/`cell.import` und `system.update.apply` liefern noch `backend.error` (`node.info` funktioniert) |
+| Caddy-Routen | Gerüst, **ungetestet**; erwartet einen Caddy-HTTP-Server `nexus`, Services erreichbar als `<zelle>-<service>.incus` |
+
+### Fehlerfall simulieren (nur Entwicklung)
+
+Über Operationen gibt es bewusst keinen Weg, einen Fehler zu erzwingen. Das fake-Backend liest dafür die Umgebungsvariable `NEXUSD_FAKE_FAIL_SERVICE=<zelle>/<service>`; dieser Service meldet nach der Startphase `state: failed`, `health: unhealthy`. **Nur für die Entwicklung**, nicht für Produktion oder Tests gegen echte Backends:
+
+```sh
+NEXUSD_FAKE_FAIL_SERVICE=p-shop/web make run-dev
+```
 
 ## Sicherheit
 

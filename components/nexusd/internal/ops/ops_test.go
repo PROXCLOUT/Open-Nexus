@@ -35,7 +35,7 @@ func TestDeploySource(t *testing.T) {
 		{"https://h/x.git", "a\x01", false},
 	}
 	for _, c := range cases {
-		a := DeployArgs{Cell: "ab", Runtime: "static", Source: &Source{Git: c.git, Ref: c.ref}}
+		a := DeployArgs{Cell: "ab", Service: "web", Kind: "website", Runtime: "static", Source: &Source{Git: c.git, Ref: c.ref}}
 		if (a.Validate() == nil) != c.ok {
 			t.Errorf("%q %q: want ok=%v", c.git, c.ref, c.ok)
 		}

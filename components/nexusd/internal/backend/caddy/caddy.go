@@ -2,7 +2,7 @@
 //
 // UNTESTED SKELETON: written against the documented admin API, never run
 // against a real Caddy. It assumes a Caddy config with an HTTP server named
-// "nexus" and cells reachable as <cell>.incus.
+// "nexus" and services reachable as <cell>-<service>.incus.
 package caddy
 
 import (
@@ -21,7 +21,7 @@ import (
 
 const (
 	routesPath = "/config/apps/http/servers/nexus/routes"
-	idPrefix   = "nexus-route-"
+	idPrefix   = "nexus-route."
 )
 
 // Client talks to the Caddy admin API.
@@ -80,13 +80,22 @@ type caddyRoute struct {
 // Set replaces the route for a.Host. TLS stays "pending": certificate status
 // is not queried yet.
 func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs) (ops.Route, error) {
-	id := idPrefix + a.Host
+	id := routeID(a.Cell, a.Service, a.Host)
+	upstream := fmt.Sprintf("%s-%s.incus:%d", a.Cell, a.Service, a.Port) // service-aware: <cell>-<service>
+	// A moved route (other cell/service for the same host) must replace the old one.
+	if old, err := c.List(ctx); err == nil {
+		for _, r := range old {
+			if r.Host == a.Host && routeID(r.Cell, r.Service, r.Host) != id {
+				c.do(ctx, http.MethodDelete, "/id/"+routeID(r.Cell, r.Service, r.Host), nil, nil)
+			}
+		}
+	}
 	route := map[string]any{
 		"@id":   id,
 		"match": []any{map[string]any{"host": []string{a.Host}}},
 		"handle": []any{map[string]any{
 			"handler":   "reverse_proxy",
-			"upstreams": []any{map[string]any{"dial": fmt.Sprintf("%s.incus:%d", a.Cell, a.Port)}},
+			"upstreams": []any{map[string]any{"dial": upstream}},
 		}},
 	}
 	// Upsert without a window in which the live route is gone: PATCH replaces
@@ -98,8 +107,12 @@ func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs) (ops.Route, error)
 	if err != nil {
 		return ops.Route{}, err
 	}
-	return ops.Route{Host: a.Host, Cell: a.Cell, Port: a.Port, TLS: "pending"}, nil
+	return ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: "pending"}, nil
 }
+
+// routeID encodes cell, service and host: "nexus-route.<cell>.<service>.<host>".
+// Cell and service names contain no dots, so the id stays unambiguous.
+func routeID(cell, service, host string) string { return idPrefix + cell + "." + service + "." + host }
 
 // Delete removes the route for host.
 func (c *Client) Delete(ctx context.Context, host string) error {
@@ -107,15 +120,13 @@ func (c *Client) Delete(ctx context.Context, host string) error {
 	if err != nil {
 		return err
 	}
-	found := false
 	for _, r := range routes {
-		found = found || r.Host == host
+		if r.Host == host {
+			_, err = c.do(ctx, http.MethodDelete, "/id/"+routeID(r.Cell, r.Service, r.Host), nil, nil)
+			return err
+		}
 	}
-	if !found {
-		return ops.Errorf(ops.CodeRouteNotFound, "route '%s' not found", host)
-	}
-	_, err = c.do(ctx, http.MethodDelete, "/id/"+idPrefix+host, nil, nil)
-	return err
+	return ops.Errorf(ops.CodeRouteNotFound, "route '%s' not found", host)
 }
 
 // List returns the routes managed by nexusd (identified by @id prefix).
@@ -130,15 +141,14 @@ func (c *Client) List(ctx context.Context) ([]ops.Route, error) {
 			len(r.Handle) == 0 || len(r.Handle[0].Upstreams) == 0 {
 			continue
 		}
-		dial := r.Handle[0].Upstreams[0].Dial // "<cell>.incus:<port>"
-		name, port, ok := strings.Cut(dial, ":")
+		// cell and service come from the id; the dial address is "<cell>-<service>.incus:<port>"
+		parts := strings.SplitN(strings.TrimPrefix(r.ID, idPrefix), ".", 3)
+		_, port, ok := strings.Cut(r.Handle[0].Upstreams[0].Dial, ":")
 		p, _ := strconv.Atoi(port)
-		if !ok {
+		if !ok || len(parts) != 3 {
 			continue
 		}
-		out = append(out, ops.Route{
-			Host: r.Match[0].Host[0], Cell: strings.TrimSuffix(name, ".incus"), Port: p, TLS: "pending",
-		})
+		out = append(out, ops.Route{Host: r.Match[0].Host[0], Cell: parts[0], Service: parts[1], Port: p, TLS: "pending"})
 	}
 	return out, nil
 }

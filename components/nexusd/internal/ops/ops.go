@@ -21,6 +21,13 @@ const (
 	CodeCellExists       = "cell.exists"
 	CodeRouteNotFound    = "route.not_found"
 	CodeSnapshotNotFound = "snapshot.not_found"
+	CodeServiceNotFound  = "service.not_found"
+	CodeWorkloadBusy     = "workload.busy"
+	CodeDatabaseExists   = "database.exists"
+	CodeDatabaseNotFound = "database.not_found"
+	CodeExportNotFound   = "export.not_found"
+	CodeNodeNotJoined    = "node.not_joined"
+	CodeInvalidTransfer  = "auth.invalid_transfer_token"
 	CodeRequestConflict  = "request.conflict"
 	CodeOpInvalid        = "op.invalid"
 	CodeArgsInvalid      = "args.invalid"
@@ -51,7 +58,8 @@ func (e *Error) Status() int {
 		return 400
 	case strings.HasSuffix(e.Code, ".not_found"):
 		return 404
-	case e.Code == CodeCellExists, e.Code == CodeRequestConflict:
+	case e.Code == CodeCellExists, e.Code == CodeRequestConflict, e.Code == CodeWorkloadBusy,
+		e.Code == CodeDatabaseExists, e.Code == CodeNodeNotJoined:
 		return 409
 	}
 	return 500
@@ -86,10 +94,11 @@ type Cell struct {
 
 // Route maps a hostname to a port in a cell.
 type Route struct {
-	Host string `json:"host"`
-	Cell string `json:"cell"`
-	Port int    `json:"port"`
-	TLS  string `json:"tls"` // pending | active
+	Host    string `json:"host"`
+	Cell    string `json:"cell"`
+	Service string `json:"service"`
+	Port    int    `json:"port"`
+	TLS     string `json:"tls"` // pending | active
 }
 
 // Snapshot is a point-in-time copy of a cell.
@@ -146,17 +155,21 @@ func (a CellRef) Validate() error { return ValidName(a.Name) }
 
 // RouteSetArgs are the arguments of route.set.
 type RouteSetArgs struct {
-	Host string `json:"host"`
-	Cell string `json:"cell"`
-	Port int    `json:"port"`
+	Host    string `json:"host"`
+	Cell    string `json:"cell"`
+	Service string `json:"service"`
+	Port    int    `json:"port"`
 }
 
-// Validate checks host, cell and port.
+// Validate checks host, cell, service and port.
 func (a RouteSetArgs) Validate() error {
 	if err := ValidHost(a.Host); err != nil {
 		return err
 	}
 	if err := ValidName(a.Cell); err != nil {
+		return err
+	}
+	if err := ValidService(a.Service); err != nil {
 		return err
 	}
 	if a.Port < 1 || a.Port > 65535 {
@@ -215,64 +228,12 @@ func (a SnapshotRef) Validate() error {
 	return nil
 }
 
-// Source is a git source for workload.deploy.
-type Source struct {
-	Git string `json:"git"`
-	Ref string `json:"ref"`
-}
-
-// DeployArgs are the arguments of workload.deploy.
-type DeployArgs struct {
-	Cell    string  `json:"cell"`
-	Runtime string  `json:"runtime"`
-	Source  *Source `json:"source"`
-}
-
-// Validate checks cell, runtime and source.
-func (a DeployArgs) Validate() error {
-	if err := ValidName(a.Cell); err != nil {
-		return err
-	}
-	switch a.Runtime {
-	case "static", "php", "php-legacy", "compose":
-	default:
-		return invalid("runtime must be static, php, php-legacy or compose")
-	}
-	if s := a.Source; s != nil {
-		if err := validGit(s.Git); err != nil {
-			return err
-		}
-		if r := s.Ref; r == "" || len(r) > 255 || r[0] == '-' || strings.Contains(r, "..") ||
-			strings.IndexFunc(r, func(c rune) bool { return c <= ' ' || c == 0x7f }) >= 0 {
-			return invalid("source.ref must be non-empty, without whitespace, control characters or '..' and not start with '-'")
-		}
-	}
-	return nil
-}
-
 // validGit allows only https:// and ssh:// URLs with a host.
 func validGit(g string) error {
 	u, err := url.Parse(g)
 	if err != nil || len(g) > 512 || g[0] == '-' || (u.Scheme != "https" && u.Scheme != "ssh") ||
 		u.Host == "" || strings.IndexFunc(g, func(c rune) bool { return c <= ' ' || c == 0x7f }) >= 0 {
 		return invalid("source.git must be an https:// or ssh:// URL with a host")
-	}
-	return nil
-}
-
-// LogsArgs are the arguments of workload.logs.
-type LogsArgs struct {
-	Cell  string `json:"cell"`
-	Lines int    `json:"lines"`
-}
-
-// Validate checks cell and line count.
-func (a LogsArgs) Validate() error {
-	if err := ValidName(a.Cell); err != nil {
-		return err
-	}
-	if a.Lines < 1 || a.Lines > 1000 {
-		return invalid("lines must be 1-1000")
 	}
 	return nil
 }
@@ -362,6 +323,14 @@ type UpdateResult struct {
 func ValidName(s string) error {
 	if !cellName.MatchString(s) {
 		return invalid("invalid cell name")
+	}
+	return nil
+}
+
+// ValidService checks a service name (same rule as cell names).
+func ValidService(s string) error {
+	if !cellName.MatchString(s) {
+		return invalid("invalid service name")
 	}
 	return nil
 }

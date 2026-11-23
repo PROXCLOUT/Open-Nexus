@@ -24,13 +24,17 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/fake"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/incus"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 )
 
 func main() {
 	var err error
-	if len(os.Args) > 1 && os.Args[1] == "keygen" {
+	switch {
+	case len(os.Args) > 1 && os.Args[1] == "keygen":
 		err = keygen(os.Args[2:])
-	} else {
+	case len(os.Args) > 1 && os.Args[1] == "join":
+		err = join(os.Args[2:])
+	default:
 		err = serve(os.Args[1:])
 	}
 	if err != nil {
@@ -54,28 +58,49 @@ func serve(args []string) error {
 	keysPath := fs.String("trusted-keys", env("NEXUSD_TRUSTED_KEYS", "/etc/nexusd/trusted-keys.pem"), "PEM file with trusted Ed25519 public keys")
 	incusSock := fs.String("incus-socket", env("NEXUSD_INCUS_SOCKET", "/var/lib/incus/unix.socket"), "Incus unix socket")
 	caddyAdmin := fs.String("caddy-admin", env("NEXUSD_CADDY_ADMIN", "http://127.0.0.1:2019"), "Caddy admin API URL")
+	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
 	fs.Parse(args)
-
-	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
-
-	data, err := os.ReadFile(*keysPath)
+	if *mode != "standalone" && *mode != "worker" {
+		return fmt.Errorf("unknown mode %q", *mode)
+	}
+	joined, err := node.LoadJoined(*stateDir)
 	if err != nil {
 		return err
 	}
-	keys, err := api.ParseKeys(data)
-	if err != nil {
-		return fmt.Errorf("%s: %w", *keysPath, err)
+	listenSet := false
+	fs.Visit(func(f *flag.Flag) { listenSet = listenSet || f.Name == "listen" })
+	if joined != nil && !listenSet && os.Getenv("NEXUSD_LISTEN") == "" {
+		*listen = joined.NexusdListen // the address the control plane assigned (WireGuard IP)
+	}
+
+	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+
+	var keys []ed25519.PublicKey
+	data, err := os.ReadFile(*keysPath)
+	switch {
+	case err == nil:
+		if keys, err = api.ParseKeys(data); err != nil {
+			return fmt.Errorf("%s: %w", *keysPath, err)
+		}
+	case errors.Is(err, os.ErrNotExist) && *mode == "worker" && joined == nil:
+		log.Warn("worker not joined yet: no trusted keys; run `nexusd join`", "trustedKeys", *keysPath)
+	default:
+		return err
 	}
 
 	var b backend.Backend
 	switch *be {
 	case "fake":
-		b, err = fake.New(*stateDir)
+		fb, err := fake.New(*stateDir)
 		if err != nil {
 			return err
 		}
+		fb.Mode = *mode
+		b = fb
 	case "incus":
-		b = incus.New(*incusSock, *caddyAdmin)
+		ib := incus.New(*incusSock, *caddyAdmin)
+		ib.NodeDir, ib.Mode = *stateDir, *mode
+		b = ib
 	default:
 		return fmt.Errorf("unknown backend %q", *be)
 	}
@@ -84,8 +109,17 @@ func serve(args []string) error {
 	if err != nil {
 		return err
 	}
+	h := api.New(b, keys, log)
+	if *mode == "worker" {
+		h.Gate = func() error {
+			if j, err := node.LoadJoined(*stateDir); err != nil || j == nil {
+				return errors.New("node has not joined a control plane")
+			}
+			return nil
+		}
+	}
 	srv := &http.Server{
-		Handler:           api.New(b, keys, log),
+		Handler:           h,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		WriteTimeout:      150 * time.Second,
@@ -104,6 +138,39 @@ func serve(args []string) error {
 	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	return nil
+}
+
+// join registers this (fresh worker) node at the control plane with a
+// one-time token. It is a local command, not a signed operation.
+func join(args []string) error {
+	fs := flag.NewFlagSet("join", flag.ExitOnError)
+	cp := fs.String("control-plane", "", "control plane base URL (https://...)")
+	panel := fs.String("panel", "", "alias of --control-plane")
+	token := fs.String("token", os.Getenv("NEXUSD_JOIN_TOKEN"), "one-time join token (or NEXUSD_JOIN_TOKEN)")
+	stateDir := fs.String("state-dir", env("NEXUSD_STATE_DIR", "/var/lib/nexusd"), "state directory")
+	keysPath := fs.String("trusted-keys", env("NEXUSD_TRUSTED_KEYS", "/etc/nexusd/trusted-keys.pem"), "PEM file that receives the control plane public key")
+	hostname := fs.String("hostname", "", "node name suggestion")
+	endpoint := fs.String("endpoint", "", "public WireGuard endpoint host:port, if reachable")
+	insecure := fs.Bool("insecure-dev", false, "allow http:// control plane URLs (development only)")
+	fs.Parse(args)
+	if *cp == "" {
+		*cp = *panel
+	}
+	if *cp == "" {
+		return errors.New("join: --control-plane is required")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	res, err := node.Join(ctx, node.JoinOptions{
+		ControlPlane: *cp, Token: *token, StateDir: *stateDir, TrustedKeys: *keysPath,
+		Hostname: *hostname, Endpoint: *endpoint, InsecureDev: *insecure,
+	})
+	if err != nil {
+		return fmt.Errorf("join: %w", err)
+	}
+	fmt.Printf("joined as node %s (%s); control plane key written to %s\n", res.NodeID, res.Name, *keysPath)
+	fmt.Printf("start with: nexusd --mode worker --state-dir %s   (listens on %s)\n", *stateDir, res.NexusdListen)
 	return nil
 }
 

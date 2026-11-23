@@ -154,13 +154,13 @@ func TestReplayReturnsCachedResponse(t *testing.T) {
 func TestRejectsUnknownOpAndFields(t *testing.T) {
 	e := newEnv(t)
 	cases := map[string]string{
-		`{"requestId":"a","op":"shell.exec","args":{}}`:                             "op.invalid",
-		`{"requestId":"b","op":"cell.start","args":{"name":"ab","x":1}}`:            "op.invalid",
-		`{"requestId":"c","op":"host.info","args":{"x":1}}`:                         "op.invalid",
-		`{"requestId":"d","op":"host.info","extra":1}`:                              "op.invalid",
-		`{"requestId":"e","op":"cell.start","args":{"name":"Bad Name"}}`:            "args.invalid",
-		`{"requestId":"f","op":"workload.logs","args":{"cell":"abc","lines":1001}}`: "args.invalid",
-		`{"requestId":"","op":"host.info"}`:                                         "args.invalid",
+		`{"requestId":"a","op":"shell.exec","args":{}}`:                                             "op.invalid",
+		`{"requestId":"b","op":"cell.start","args":{"name":"ab","x":1}}`:                            "op.invalid",
+		`{"requestId":"c","op":"host.info","args":{"x":1}}`:                                         "op.invalid",
+		`{"requestId":"d","op":"host.info","extra":1}`:                                              "op.invalid",
+		`{"requestId":"e","op":"cell.start","args":{"name":"Bad Name"}}`:                            "args.invalid",
+		`{"requestId":"f","op":"workload.logs","args":{"cell":"abc","service":"web","lines":1001}}`: "args.invalid",
+		`{"requestId":"","op":"host.info"}`:                                                         "args.invalid",
 	}
 	for body, code := range cases {
 		r := e.post(body, e.now, e.priv)
@@ -174,7 +174,8 @@ func TestLifecycleOverHTTP(t *testing.T) {
 	e := newEnv(t)
 	steps := []struct{ op, args, code string }{
 		{"cell.create", `{"name":"p-shop","isolation":"standard","limits":{"cpu":2,"memoryMB":1024,"diskGB":10}}`, ""},
-		{"route.set", `{"host":"shop.example.com","cell":"p-shop","port":8080}`, ""},
+		{"workload.deploy", `{"cell":"p-shop","service":"web","kind":"website","runtime":"static","source":null,"image":null,"catalog":null,"port":null,"env":{}}`, ""},
+		{"route.set", `{"host":"shop.example.com","cell":"p-shop","service":"web","port":8080}`, ""},
 		{"snapshot.create", `{"cell":"p-shop","label":"before"}`, ""},
 		{"cell.stop", `{"name":"p-shop"}`, ""},
 		{"cell.delete", `{"name":"p-shop"}`, ""},

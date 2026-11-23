@@ -5,34 +5,44 @@ package fake
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
 type state struct {
-	Version   string                    `json:"version"`
-	Channel   string                    `json:"channel"`
-	Cells     map[string]ops.Cell       `json:"cells"`
-	Routes    map[string]ops.Route      `json:"routes"`
-	Snapshots map[string][]ops.Snapshot `json:"snapshots"` // by cell
+	Version   string                         `json:"version"`
+	Channel   string                         `json:"channel"`
+	Cells     map[string]ops.Cell            `json:"cells"`
+	Routes    map[string]ops.Route           `json:"routes"`
+	Snapshots map[string][]ops.Snapshot      `json:"snapshots"` // by cell
+	Services  map[string]map[string]*service `json:"services"`  // cell -> service -> service
+	SnapData  map[string]map[string]*service `json:"snapData"`  // "cell/snapshotId" -> services at snapshot time
 }
 
 // Backend is the fake backend.
 type Backend struct {
 	mu      sync.Mutex
 	path    string
+	dir     string
 	st      state
 	started time.Time
 	now     func() time.Time
+
+	// Mode is reported by node.info: "standalone" (default) or "worker".
+	Mode string
+	// failSvc ("<cell>/<service>") is unhealthy; set from NEXUSD_FAKE_FAIL_SERVICE (dev only).
+	failSvc string
+	exports map[string]*export
 }
 
 // New opens (or initialises) the state file in dir.
@@ -40,7 +50,10 @@ func New(dir string) (*Backend, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, err
 	}
-	b := &Backend{path: filepath.Join(dir, "state.json"), started: time.Now(), now: time.Now}
+	b := &Backend{
+		path: filepath.Join(dir, "state.json"), dir: dir, started: time.Now(), now: time.Now, Mode: "standalone",
+		failSvc: os.Getenv("NEXUSD_FAKE_FAIL_SERVICE"), exports: map[string]*export{},
+	}
 	data, err := os.ReadFile(b.path)
 	switch {
 	case err == nil:
@@ -65,6 +78,15 @@ func New(dir string) (*Backend, error) {
 	}
 	if b.st.Snapshots == nil {
 		b.st.Snapshots = map[string][]ops.Snapshot{}
+	}
+	if b.st.Services == nil {
+		b.st.Services = map[string]map[string]*service{}
+	}
+	if b.st.SnapData == nil {
+		b.st.SnapData = map[string]map[string]*service{}
+	}
+	if _, err := node.EnsureIdentity(dir); err != nil {
+		return nil, err
 	}
 	return b, nil
 }
@@ -148,6 +170,12 @@ func (b *Backend) CellDelete(_ context.Context, a ops.CellRef) (ops.Empty, error
 	}
 	delete(b.st.Cells, a.Name)
 	delete(b.st.Snapshots, a.Name)
+	delete(b.st.Services, a.Name)
+	for k := range b.st.SnapData {
+		if strings.HasPrefix(k, a.Name+"/") {
+			delete(b.st.SnapData, k)
+		}
+	}
 	for h, r := range b.st.Routes {
 		if r.Cell == a.Name {
 			delete(b.st.Routes, h)
@@ -197,7 +225,10 @@ func (b *Backend) RouteSet(_ context.Context, a ops.RouteSetArgs) (ops.Route, er
 	if _, err := b.cell(a.Cell); err != nil {
 		return ops.Route{}, err
 	}
-	r := ops.Route{Host: a.Host, Cell: a.Cell, Port: a.Port, TLS: "active"}
+	if _, ok := b.st.Services[a.Cell][a.Service]; !ok {
+		return ops.Route{}, ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", a.Service, a.Cell)
+	}
+	r := ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: "active"}
 	b.st.Routes[a.Host] = r
 	return r, b.save()
 }
@@ -242,6 +273,7 @@ func (b *Backend) SnapshotCreate(_ context.Context, a ops.SnapshotCreateArgs) (o
 		CreatedAt: b.ts(), SizeBytes: int64(c.Limits.DiskGB) << 24, // 16 MiB per disk GB
 	}
 	b.st.Snapshots[a.Cell] = append(b.st.Snapshots[a.Cell], s)
+	b.st.SnapData[a.Cell+"/"+s.ID] = cloneServices(b.st.Services[a.Cell])
 	return s, b.save()
 }
 
@@ -267,12 +299,15 @@ func (b *Backend) snapshotIndex(cell, id string) (int, error) {
 	return 0, ops.Errorf(ops.CodeSnapshotNotFound, "snapshot '%s' not found in cell '%s'", id, cell)
 }
 
-// SnapshotRestore checks the snapshot exists; the fake holds no cell data.
+// SnapshotRestore replaces the services of the cell with those captured by the snapshot.
 func (b *Backend) SnapshotRestore(_ context.Context, a ops.SnapshotRef) (ops.Empty, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	_, err := b.snapshotIndex(a.Cell, a.ID)
-	return ops.Empty{}, err
+	if _, err := b.snapshotIndex(a.Cell, a.ID); err != nil {
+		return ops.Empty{}, err
+	}
+	b.st.Services[a.Cell] = cloneServices(b.st.SnapData[a.Cell+"/"+a.ID])
+	return ops.Empty{}, b.save()
 }
 
 // SnapshotDelete removes a snapshot.
@@ -285,47 +320,8 @@ func (b *Backend) SnapshotDelete(_ context.Context, a ops.SnapshotRef) (ops.Empt
 	}
 	s := b.st.Snapshots[a.Cell]
 	b.st.Snapshots[a.Cell] = append(s[:i:i], s[i+1:]...)
+	delete(b.st.SnapData, a.Cell+"/"+a.ID)
 	return ops.Empty{}, b.save()
-}
-
-// WorkloadDeploy returns a revision (short hash of source and time).
-func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.DeployResult, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if _, err := b.cell(a.Cell); err != nil {
-		return ops.DeployResult{}, err
-	}
-	src := a.Runtime
-	if a.Source != nil {
-		src = a.Source.Git + "\n" + a.Source.Ref
-	}
-	now := b.now().UTC()
-	sum := sha256.Sum256([]byte(src + "\n" + now.Format(time.RFC3339Nano)))
-	ts := now.Format(time.RFC3339)
-	return ops.DeployResult{Revision: hex.EncodeToString(sum[:])[:12], StartedAt: ts, FinishedAt: ts}, nil
-}
-
-// WorkloadLogs returns synthetic log lines.
-func (b *Backend) WorkloadLogs(_ context.Context, a ops.LogsArgs) (ops.LogsResult, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if _, err := b.cell(a.Cell); err != nil {
-		return ops.LogsResult{}, err
-	}
-	now := b.now().UTC()
-	out := ops.LogsResult{Lines: make([]ops.LogLine, 0, a.Lines)}
-	for i := 0; i < a.Lines; i++ {
-		l := ops.LogLine{
-			Time:   now.Add(-time.Duration(a.Lines-i) * time.Second).Format(time.RFC3339),
-			Stream: "stdout",
-			Text:   fmt.Sprintf("[%s] synthetic log line %d", a.Cell, i+1),
-		}
-		if i%7 == 6 {
-			l.Stream = "stderr"
-		}
-		out.Lines = append(out.Lines, l)
-	}
-	return out, nil
 }
 
 // SystemUpdateApply stages a version and simulates the reboot: host.info
