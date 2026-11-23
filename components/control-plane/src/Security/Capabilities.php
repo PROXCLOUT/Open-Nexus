@@ -7,7 +7,7 @@ namespace App\Security;
 /** Single source of truth: which role may do what. */
 final class Capabilities
 {
-    private const READ = ['project.read', 'site.read', 'snapshot.read'];
+    private const READ = ['project.read', 'site.read', 'snapshot.read', 'help.request'];
     private const WRITE = ['site.write', 'site.deploy', 'site.logs', 'snapshot.create', 'domain.manage'];
     private const ADMIN = ['site.delete', 'snapshot.restore', 'project.manage'];
 

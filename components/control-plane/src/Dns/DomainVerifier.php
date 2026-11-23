@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Dns;
+
+use App\Entity\Domain;
+use App\Job\JobQueue;
+use App\Notification\Notifier;
+use Doctrine\ORM\EntityManagerInterface;
+
+/** Checks the TXT ownership proof; a verified domain gets routed by a `domain.attach` job. */
+final readonly class DomainVerifier
+{
+    public const MAX_AGE_DAYS = 7;
+
+    public function __construct(
+        private EntityManagerInterface $em,
+        private DnsResolver $dns,
+        private JobQueue $jobs,
+        private Notifier $notifier,
+    ) {
+    }
+
+    /** @return string the resulting status: pending, verified or failed */
+    public function check(Domain $domain, string $actor = 'system', ?\DateTimeImmutable $now = null): string
+    {
+        $now ??= new \DateTimeImmutable();
+        if (!$domain->isVerificationPending()) {
+            return $domain->getVerificationStatus();
+        }
+
+        $domain->recordCheck($now);
+        $token = $domain->getVerificationToken();
+        if ($token !== null && in_array($token, array_map('trim', $this->dns->txt(Domain::CHALLENGE_PREFIX.$domain->getHostname())), true)) {
+            $domain->markVerified();
+            $this->em->flush();
+            $this->jobs->enqueue('domain.attach', $domain->getProject(), $actor, $domain->getHostname(), ['domainId' => $domain->getId()]);
+
+            return 'verified';
+        }
+
+        $started = $domain->getVerificationStartedAt() ?? $now;
+        if ($started->modify('+'.self::MAX_AGE_DAYS.' days') <= $now) {
+            $domain->failVerification();
+            $this->notifier->notify(
+                'domain.verification_failed',
+                ['hostname' => $domain->getHostname()],
+                'warning',
+                'customer',
+                $domain->getProject()->getId(),
+                '/studio/domains',
+                'domain.verification_failed:'.$domain->getId().':'.$started->getTimestamp(),
+            );
+        }
+        $this->em->flush();
+
+        return $domain->getVerificationStatus();
+    }
+
+    /** Periodic run (nexus:reconcile) */
+    public function checkPending(?\DateTimeImmutable $now = null): int
+    {
+        $pending = $this->em->getRepository(Domain::class)->findBy(['verificationStatus' => 'pending']);
+        foreach ($pending as $domain) {
+            $this->check($domain, 'system', $now);
+        }
+
+        return count($pending);
+    }
+}

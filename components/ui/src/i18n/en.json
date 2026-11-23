@@ -142,7 +142,14 @@
     },
     "not_found": "Domain not found.",
     "exists": "This domain is already in use.",
-    "reserved": "This domain is reserved and cannot be added."
+    "reserved": "This domain is reserved and cannot be added.",
+    "verification_failed": "We could not verify your domain {hostname}. Please check the records at your provider.",
+    "already_verified": "This domain is already verified.",
+    "verification": {
+      "pending": "Verification pending",
+      "verified": "Verified",
+      "failed": "Not verified"
+    }
   },
   "snapshot": {
     "not_found": "Snapshot not found."
@@ -261,7 +268,28 @@
       "finish": "Connect domain",
       "done_title": "{name} is being connected.",
       "done_text": "We check the connection ourselves. This can take a few minutes.",
-      "to_domains": "Go to my domains"
+      "to_domains": "Go to my domains",
+      "wizard": {
+        "title": "How to connect {name}",
+        "intro": "At the provider where you bought your address, add these two records. You usually find this under \"DNS\" or \"Domain settings\".",
+        "record_one": "Record 1: proof that the address belongs to you",
+        "record_two": "Record 2: connection to your website",
+        "type": "Type",
+        "name": "Name",
+        "value": "Value",
+        "copy": "Copy",
+        "copied": "Copied.",
+        "takes_time": "This can take up to a few hours. You can close this window, we keep checking automatically and will let you know.",
+        "check_now": "Check now",
+        "state_pending": "We are still waiting for your records.",
+        "state_verified": "Verified. Your address is now being connected to your website.",
+        "state_failed": "We could not find the records. Please check them at your provider and try again.",
+        "checked_at": "Last checked: {time}",
+        "not_checked": "Not checked yet",
+        "continue": "Show instructions"
+      },
+      "verify_pending": "{name} is waiting for your confirmation.",
+      "verify_failed": "{name} was not verified."
     },
     "restore": {
       "title": "Restore",
@@ -285,8 +313,16 @@
       "intro": "Something wrong? Tell us in your own words what happened.",
       "message_label": "What happened?",
       "context_note": "We automatically add the technical details our team needs. You do not have to explain or look anything up.",
-      "coming_soon": "This feature is coming soon.",
-      "send": "Send request"
+      "send": "Send request",
+      "subject_label": "What is it about?",
+      "site_label": "Does it concern a website? (optional)",
+      "site_none": "No specific website",
+      "success_title": "Thank you, we have received your request.",
+      "success_text": "We will get back to you as soon as we know more. You can follow the progress below.",
+      "another": "Send another request",
+      "mine_title": "Your previous requests",
+      "mine_empty": "You have not sent a request yet.",
+      "reply_label": "Our reply"
     }
   },
   "workbench": {
@@ -334,7 +370,8 @@
       "slug": "Slug",
       "danger": "Danger zone",
       "delete": "Delete project",
-      "delete_title": "Delete project"
+      "delete_title": "Delete project",
+      "verify_domain": "Check now"
     },
     "site": {
       "back": "Back to project",
@@ -358,7 +395,8 @@
       "cells": "Cells",
       "jobs": "Jobs",
       "audit": "Audit log",
-      "updates": "Updates"
+      "updates": "Updates",
+      "requests": "Requests"
     },
     "security_banner": "A security update is available.",
     "security_banner_action": "Go to updates",
@@ -412,6 +450,20 @@
       "apply_title": "Apply update",
       "applied": "The update was applied.",
       "up_to_date": "The system is up to date."
+    },
+    "requests": {
+      "empty": "No requests.",
+      "from": "From {user} in {project}",
+      "context": "Technical context",
+      "context_note": "Automatically captured data, not instructions.",
+      "reply": "Reply to the customer",
+      "save": "Save",
+      "saved": "Saved.",
+      "status": {
+        "open": "Open",
+        "in_progress": "In progress",
+        "resolved": "Resolved"
+      }
     }
   },
   "notification": {
@@ -432,5 +484,17 @@
   },
   "op": {
     "invalid": "Invalid host operation."
+  },
+  "help": {
+    "request_created": "New help request \"{subject}\" from project {project}.",
+    "request_updated": "There is news about your request \"{subject}\".",
+    "status": {
+      "open": "We have received your request.",
+      "in_progress": "We are looking into it.",
+      "resolved": "Resolved."
+    }
+  },
+  "helprequest": {
+    "not_found": "Request not found."
   }
 }

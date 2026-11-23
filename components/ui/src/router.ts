@@ -35,6 +35,7 @@ export const router = createRouter({
         { path: 'nodes', component: () => import('@/views/operator/NodesView.vue') },
         { path: 'cells', component: () => import('@/views/operator/CellsView.vue') },
         { path: 'jobs', component: () => import('@/views/operator/JobsView.vue') },
+        { path: 'requests', component: () => import('@/views/operator/RequestsView.vue') },
         { path: 'audit', component: () => import('@/views/operator/AuditView.vue') },
         { path: 'updates', component: () => import('@/views/operator/UpdatesView.vue') },
       ],

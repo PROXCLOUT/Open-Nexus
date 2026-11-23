@@ -32,6 +32,7 @@ final readonly class SiteCreator
 
         $site = new Site($project, $name, $runtime, $gitUrl, $branch ?? 'main');
         $domain = new Domain($project, $site, $host);
+        $domain->markVerified(); // our own address, nothing to prove
         $this->em->persist($site);
         $this->em->persist($domain);
         try {

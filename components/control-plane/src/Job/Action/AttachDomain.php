@@ -25,6 +25,9 @@ final class AttachDomain extends AbstractAction
     {
         $project = $this->readyProject($job);
         $domain = $this->domain($job);
+        if (!$domain->isVerified()) {
+            return; // routed only after the ownership proof (see DomainVerifier)
+        }
 
         $route = $this->nexusd->call('route.set', ['host' => $domain->getHostname(), 'cell' => $project->getSlug(), 'port' => self::WORKLOAD_PORT], self::requestId($job, 'route.set'));
         $domain->setCertificate(($route['tls'] ?? 'pending') === 'active' ? 'active' : 'pending');

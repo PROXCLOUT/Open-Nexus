@@ -16,6 +16,7 @@ export const NAV: Record<ViewName, NavItem[]> = {
     { to: '/operator/nodes', label: 'operator.nav.nodes' },
     { to: '/operator/cells', label: 'operator.nav.cells' },
     { to: '/operator/jobs', label: 'operator.nav.jobs' },
+    { to: '/operator/requests', label: 'operator.nav.requests' },
     { to: '/operator/audit', label: 'operator.nav.audit' },
     { to: '/operator/updates', label: 'operator.nav.updates' },
   ],

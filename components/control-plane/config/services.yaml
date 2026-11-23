@@ -6,6 +6,9 @@ parameters:
     env(NEXUS_UPDATE_PUBKEY): ''
     env(NEXUS_UPDATE_MAX_AGE_DAYS): '14'
     env(NEXUS_BASE_DOMAIN): 'nexus.localhost'
+    env(NEXUS_PUBLIC_IPV4): ''
+    env(NEXUS_PUBLIC_IPV6): ''
+    env(NEXUS_EDGE_HOSTNAME): ''
 
 services:
     _defaults:
@@ -36,6 +39,15 @@ services:
         arguments:
             $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
 
+    App\Dns\DnsTarget:
+        arguments:
+            $ipv4: '%env(NEXUS_PUBLIC_IPV4)%'
+            $ipv6: '%env(NEXUS_PUBLIC_IPV6)%'
+            $edgeHostname: '%env(NEXUS_EDGE_HOSTNAME)%'
+            $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
+
+    App\Dns\DnsResolver: '@App\Dns\PhpDnsResolver'
+
     App\Project\HostnamePolicy:
         arguments:
             $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
@@ -46,3 +58,6 @@ when@test:
         App\Tests\Support\FakeNexusd:
             public: true
         App\Nexusd\NexusdClientInterface: '@App\Tests\Support\FakeNexusd'
+        App\Tests\Support\FakeDnsResolver:
+            public: true
+        App\Dns\DnsResolver: '@App\Tests\Support\FakeDnsResolver'

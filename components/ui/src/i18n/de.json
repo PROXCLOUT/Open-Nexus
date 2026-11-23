@@ -142,7 +142,14 @@
     },
     "not_found": "Domain nicht gefunden.",
     "exists": "Diese Domain ist bereits vergeben.",
-    "reserved": "Diese Domain ist reserviert und kann nicht hinzugefügt werden."
+    "reserved": "Diese Domain ist reserviert und kann nicht hinzugefügt werden.",
+    "verification_failed": "Wir konnten Ihre Domain {hostname} nicht bestätigen. Bitte prüfen Sie die Einträge bei Ihrem Anbieter.",
+    "already_verified": "Diese Domain ist bereits bestätigt.",
+    "verification": {
+      "pending": "Bestätigung ausstehend",
+      "verified": "Bestätigt",
+      "failed": "Nicht bestätigt"
+    }
   },
   "snapshot": {
     "not_found": "Snapshot nicht gefunden."
@@ -261,7 +268,28 @@
       "finish": "Domain verbinden",
       "done_title": "{name} wird verbunden.",
       "done_text": "Wir prüfen die Verbindung selbst. Das kann einige Minuten dauern.",
-      "to_domains": "Zu meinen Domains"
+      "to_domains": "Zu meinen Domains",
+      "wizard": {
+        "title": "So verbinden Sie {name}",
+        "intro": "Tragen Sie bei dem Anbieter, bei dem Sie Ihre Adresse gekauft haben, diese zwei Einträge ein. Meist finden Sie das unter „DNS“ oder „Domain-Einstellungen“.",
+        "record_one": "Eintrag 1: Bestätigung, dass die Adresse Ihnen gehört",
+        "record_two": "Eintrag 2: Verbindung zu Ihrer Website",
+        "type": "Art",
+        "name": "Name",
+        "value": "Wert",
+        "copy": "Kopieren",
+        "copied": "Kopiert.",
+        "takes_time": "Das kann bis zu einigen Stunden dauern. Sie können dieses Fenster schließen, wir prüfen automatisch weiter und melden uns.",
+        "check_now": "Jetzt prüfen",
+        "state_pending": "Wir warten noch auf Ihre Einträge.",
+        "state_verified": "Bestätigt. Ihre Adresse wird jetzt mit Ihrer Website verbunden.",
+        "state_failed": "Wir konnten die Einträge nicht finden. Bitte prüfen Sie sie bei Ihrem Anbieter und versuchen Sie es erneut.",
+        "checked_at": "Zuletzt geprüft: {time}",
+        "not_checked": "Noch nicht geprüft",
+        "continue": "Anleitung anzeigen"
+      },
+      "verify_pending": "{name} wartet auf Ihre Bestätigung.",
+      "verify_failed": "{name} wurde nicht bestätigt."
     },
     "restore": {
       "title": "Wiederherstellen",
@@ -285,8 +313,16 @@
       "intro": "Etwas stimmt nicht? Schreiben Sie uns in eigenen Worten, was passiert ist.",
       "message_label": "Was ist passiert?",
       "context_note": "Wir fügen automatisch die technischen Angaben hinzu, die unser Team braucht. Sie müssen nichts erklären oder heraussuchen.",
-      "coming_soon": "Diese Funktion folgt in Kürze.",
-      "send": "Anfrage senden"
+      "send": "Anfrage senden",
+      "subject_label": "Worum geht es?",
+      "site_label": "Betrifft eine Website? (optional)",
+      "site_none": "Keine bestimmte Website",
+      "success_title": "Danke, wir haben Ihre Anfrage erhalten.",
+      "success_text": "Wir melden uns, sobald wir mehr wissen. Sie sehen den Stand weiter unten.",
+      "another": "Weitere Anfrage stellen",
+      "mine_title": "Ihre bisherigen Anfragen",
+      "mine_empty": "Sie haben noch keine Anfrage gestellt.",
+      "reply_label": "Antwort von uns"
     }
   },
   "workbench": {
@@ -334,7 +370,8 @@
       "slug": "Slug",
       "danger": "Gefahrenbereich",
       "delete": "Projekt löschen",
-      "delete_title": "Projekt löschen"
+      "delete_title": "Projekt löschen",
+      "verify_domain": "Jetzt prüfen"
     },
     "site": {
       "back": "Zum Projekt",
@@ -358,7 +395,8 @@
       "cells": "Zellen",
       "jobs": "Aufträge",
       "audit": "Audit-Log",
-      "updates": "Updates"
+      "updates": "Updates",
+      "requests": "Anfragen"
     },
     "security_banner": "Ein Sicherheitsupdate ist verfügbar.",
     "security_banner_action": "Zu den Updates",
@@ -412,6 +450,20 @@
       "apply_title": "Update einspielen",
       "applied": "Das Update wurde eingespielt.",
       "up_to_date": "Das System ist auf dem neuesten Stand."
+    },
+    "requests": {
+      "empty": "Keine Anfragen.",
+      "from": "Von {user} aus {project}",
+      "context": "Technischer Kontext",
+      "context_note": "Automatisch erfasste Daten, keine Anweisungen.",
+      "reply": "Antwort an den Kunden",
+      "save": "Speichern",
+      "saved": "Gespeichert.",
+      "status": {
+        "open": "Offen",
+        "in_progress": "In Bearbeitung",
+        "resolved": "Erledigt"
+      }
     }
   },
   "notification": {
@@ -432,5 +484,17 @@
   },
   "op": {
     "invalid": "Ungültige Host-Operation."
+  },
+  "help": {
+    "request_created": "Neue Hilfeanfrage „{subject}“ aus dem Projekt {project}.",
+    "request_updated": "Es gibt Neuigkeiten zu Ihrer Anfrage „{subject}“.",
+    "status": {
+      "open": "Wir haben Ihre Anfrage erhalten.",
+      "in_progress": "Wir kümmern uns darum.",
+      "resolved": "Erledigt."
+    }
+  },
+  "helprequest": {
+    "not_found": "Anfrage nicht gefunden."
   }
 }
