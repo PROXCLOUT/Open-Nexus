@@ -142,7 +142,14 @@
     },
     "not_found": "Domaine introuvable.",
     "exists": "Ce domaine est déjà utilisé.",
-    "reserved": "Ce domaine est réservé et ne peut pas être ajouté."
+    "reserved": "Ce domaine est réservé et ne peut pas être ajouté.",
+    "verification_failed": "Nous n'avons pas pu vérifier votre domaine {hostname}. Veuillez contrôler les entrées chez votre fournisseur.",
+    "already_verified": "Ce domaine est déjà vérifié.",
+    "verification": {
+      "pending": "Vérification en attente",
+      "verified": "Vérifié",
+      "failed": "Non vérifié"
+    }
   },
   "snapshot": {
     "not_found": "Sauvegarde introuvable."
@@ -280,7 +287,28 @@
       "finish": "Connecter le domaine",
       "done_title": "{name} est en cours de connexion.",
       "done_text": "Nous vérifions la connexion nous-mêmes. Cela peut prendre quelques minutes.",
-      "to_domains": "Aller à mes domaines"
+      "to_domains": "Aller à mes domaines",
+      "wizard": {
+        "title": "Comment connecter {name}",
+        "intro": "Chez le fournisseur où vous avez acheté votre adresse, ajoutez ces deux entrées. Vous les trouvez en général sous « DNS » ou « Paramètres du domaine ».",
+        "record_one": "Entrée 1 : preuve que l'adresse vous appartient",
+        "record_two": "Entrée 2 : lien vers votre site web",
+        "type": "Type",
+        "name": "Nom",
+        "value": "Valeur",
+        "copy": "Copier",
+        "copied": "Copié.",
+        "takes_time": "Cela peut prendre jusqu'à quelques heures. Vous pouvez fermer cette fenêtre, nous continuons à vérifier automatiquement et vous prévenons.",
+        "check_now": "Vérifier maintenant",
+        "state_pending": "Nous attendons encore vos entrées.",
+        "state_verified": "Vérifié. Votre adresse est en cours de connexion à votre site web.",
+        "state_failed": "Nous n'avons pas trouvé les entrées. Veuillez les contrôler chez votre fournisseur et réessayer.",
+        "checked_at": "Dernière vérification : {time}",
+        "not_checked": "Pas encore vérifié",
+        "continue": "Afficher les instructions"
+      },
+      "verify_pending": "{name} attend votre confirmation.",
+      "verify_failed": "{name} n'a pas été vérifié."
     },
     "restore": {
       "title": "Restaurer",
@@ -304,8 +332,16 @@
       "intro": "Un problème ? Dites-nous avec vos propres mots ce qui s'est passé.",
       "message_label": "Que s'est-il passé ?",
       "context_note": "Nous ajoutons automatiquement les informations techniques dont notre équipe a besoin. Vous n'avez rien à expliquer ni à rechercher.",
-      "coming_soon": "Cette fonctionnalité arrivera bientôt.",
-      "send": "Envoyer la demande"
+      "send": "Envoyer la demande",
+      "subject_label": "De quoi s'agit-il ?",
+      "site_label": "Concerne-t-il un site web ? (facultatif)",
+      "site_none": "Aucun site en particulier",
+      "success_title": "Merci, nous avons bien reçu votre demande.",
+      "success_text": "Nous revenons vers vous dès que nous en savons plus. Vous suivez l'avancement ci-dessous.",
+      "another": "Envoyer une autre demande",
+      "mine_title": "Vos demandes précédentes",
+      "mine_empty": "Vous n'avez pas encore envoyé de demande.",
+      "reply_label": "Notre réponse"
     }
   },
   "workbench": {
@@ -353,7 +389,8 @@
       "slug": "Slug",
       "danger": "Zone à risque",
       "delete": "Supprimer le projet",
-      "delete_title": "Supprimer le projet"
+      "delete_title": "Supprimer le projet",
+      "verify_domain": "Vérifier maintenant"
     },
     "site": {
       "back": "Retour au projet",
@@ -377,7 +414,8 @@
       "cells": "Cellules",
       "jobs": "Tâches",
       "audit": "Journal d'audit",
-      "updates": "Mises à jour"
+      "updates": "Mises à jour",
+      "requests": "Demandes"
     },
     "security_banner": "Une mise à jour de sécurité est disponible.",
     "security_banner_action": "Aller aux mises à jour",
@@ -431,6 +469,32 @@
       "apply_title": "Installer la mise à jour",
       "applied": "La mise à jour a été installée.",
       "up_to_date": "Le système est à jour."
+    },
+    "requests": {
+      "empty": "Aucune demande.",
+      "from": "De {user} dans {project}",
+      "context": "Contexte technique",
+      "context_note": "Données collectées automatiquement, pas des instructions.",
+      "reply": "Réponse au client",
+      "save": "Enregistrer",
+      "saved": "Enregistré.",
+      "status": {
+        "open": "Ouverte",
+        "in_progress": "En cours",
+        "resolved": "Résolue"
+      }
     }
+  },
+  "help": {
+    "request_created": "Nouvelle demande d'aide « {subject} » du projet {project}.",
+    "request_updated": "Il y a du nouveau concernant votre demande « {subject} ».",
+    "status": {
+      "open": "Nous avons bien reçu votre demande.",
+      "in_progress": "Nous nous en occupons.",
+      "resolved": "Résolu."
+    }
+  },
+  "helprequest": {
+    "not_found": "Demande introuvable."
   }
 }

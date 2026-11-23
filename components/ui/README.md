@@ -20,6 +20,8 @@ src/
   components/   AppShell, StateCard, Badge, Button, Dialog, PlanConfirm, JobProgress,
                 EmptyState, Field, Advanced, NotificationBell, CommandPalette, LogViewer, …
   views/        studio/ · workbench/ · operator/ · LoginView
+                studio/HelpView (Hilfeanfrage „Etwas stimmt nicht“), studio/DomainWizard (DNS-Anleitung, „Jetzt prüfen“),
+                operator/RequestsView (Anfragen mit aufklappbarem technischem Kontext, Status und Antwort)
   i18n/         de.json (Quelle), en.json, fr.json, es.json
   router.ts     Routen /login, /studio, /workbench, /operator; Rechteprüfung
   nav.ts        Navigation je Sicht

@@ -9,6 +9,8 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Hinzugefügt
 
+- Hilfeanfragen („Etwas stimmt nicht“): `POST/GET /projects/{id}/help-requests`, Betrieb `GET /system/help-requests` und `PATCH /system/help-requests/{id}`; technischer Kontext wird serverseitig erfasst und nur dem Betrieb gezeigt; Benachrichtigungen `help.request_created` und `help.request_updated`; Studio-Formular mit Statusliste, Operator-Seite „Anfragen“
+- Domains: Eigentumsnachweis per TXT-Eintrag (`verification`, `dnsTarget`), `POST /domains/{id}/verify`, Routing erst nach Nachweis, periodische Prüfung in `nexus:reconcile` (nach 7 Tagen `failed` plus `domain.verification_failed`); Studio-Assistent mit DNS-Anleitung und Kopierknöpfen; neue Umgebungsvariablen `NEXUS_PUBLIC_IPV4`, `NEXUS_PUBLIC_IPV6`, `NEXUS_EDGE_HOSTNAME`
 - Verbindliche Verträge in `contracts/`: öffentliche REST-API v1 (OpenAPI), signierte nexusd-Operationen, signierter Update-Feed, Mehrsprachigkeitsregeln
 - nexusd (Go, nur Standardbibliothek): signierte, typisierte Operationen mit Replay-Schutz; Fake-Backend lauffähig, Incus- und Caddy-Backends als ungetestete Gerüste
 - Control Plane (Symfony 8.1, PHP 8.4, Doctrine, Messenger auf DB-Queue): alle 33 API-Operationen, Rollen und Fähigkeiten, Plan-und-Bestätigen, Jobs, Audit, Reconciler (meldet nur Drift), Update-Prüfung mit Benachrichtigung und Einspielen

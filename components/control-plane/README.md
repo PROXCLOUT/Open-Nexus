@@ -29,6 +29,8 @@ src/
   Nexusd/         NexusdClientInterface, NexusdClient (Signatur, Fehler-Mapping), NexusdException
   Job/            JobQueue, RunJob(+Handler), JobAction, Action/* (ein Typ pro Klasse, idempotent)
   Project/        ProjectCreator, SiteCreator, SnapshotTaker, SlugGenerator
+  Dns/            DnsResolver (PhpDnsResolver), DnsTarget, DomainVerifier (TXT-Eigentumsnachweis)
+  Help/           HelpContextCollector (technischer Kontext von Hilfeanfragen)
   Notification/   Notifier (idempotent per dedupeKey), NotificationFeed (Sichtbarkeit, Lesestand pro Benutzer)
   Update/         UpdateChecker, FeedSource, Channel
   Reconcile/      Reconciler (Soll/Ist, Drift)
@@ -84,6 +86,8 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `NEXUS_UPDATE_PUBKEY` | nur dev/test (`.env.dev`, `.env.test`) | **In Produktion Pflicht**, kein Standardwert; ohne Wert verweigert der UpdateChecker den Dienst. PEM-Text oder Pfad |
 | `NEXUS_UPDATE_MAX_AGE_DAYS` | `14` | Feeds mit älterem `generatedAt` werden verworfen; je Kanal gilt zusätzlich: nie älter als der zuletzt gesehene Feed |
 | `NEXUS_BASE_DOMAIN` | `nexus.localhost` | Standardadresse neuer Websites: `<site>.<projekt>.<domain>` |
+| `NEXUS_PUBLIC_IPV4` / `NEXUS_PUBLIC_IPV6` | leer | Ziel für A-/AAAA-Eintrag eigener Domains (IPv4 hat Vorrang) |
+| `NEXUS_EDGE_HOSTNAME` | leer | Ziel für CNAME, wenn keine IP gesetzt ist |
 
 ## Befehle
 
@@ -92,7 +96,7 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `nexus:user:create <email> <name> [--operator] [--locale=de] [--password=…]` | Benutzer anlegen (Passwort wird sonst abgefragt) |
 | `nexus:dev:seed` | Demo-Daten, idempotent, nicht in `prod` |
 | `nexus:updates:check` | Feed prüfen, Signatur verifizieren, einmal je Version benachrichtigen (stündlich) |
-| `nexus:reconcile` | Soll (Projekte) gegen `cell.list`; neue Abweichung → Notification `cell.drift`; löscht abgelaufene API-Tokens |
+| `nexus:reconcile` | Soll (Projekte) gegen `cell.list`; neue Abweichung → Notification `cell.drift`; prüft offene Domain-Eigentumsnachweise (7 Tage, dann `failed`); löscht abgelaufene API-Tokens |
 | `nexus:dev:sign-feed` | Dev-Feeds mit frischem `generatedAt` neu signieren (`scripts/dev.sh` ruft es bei jedem Start auf). Privater Dev-Schlüssel `var/dev-update.key` (gitignoriert, wird bei Bedarf erzeugt; dann `fixtures/update-feed/dev-update.pub` mit committen), nie produktiv verwenden |
 | `messenger:consume async` | Worker für Jobs |
 
@@ -103,7 +107,13 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 
 ## Domains
 
-Benutzer können keine Hostnamen unter `NEXUS_BASE_DOMAIN`, den Panel-Host (`DEFAULT_URI`) oder `localhost` anlegen (`422 domain.reserved`); diese Adressen vergibt nur `SiteCreator`. **Nächster Schritt:** DNS-Eigentumsnachweis per TXT-Eintrag, bevor eine fremde Domain geroutet wird.
+Benutzer können keine Hostnamen unter `NEXUS_BASE_DOMAIN`, den Panel-Host (`DEFAULT_URI`) oder `localhost` anlegen (`422 domain.reserved`); diese Adressen vergibt nur `SiteCreator` (vorab verifiziert).
+
+**Eigentumsnachweis:** Eine vom Benutzer angelegte Domain startet mit `verification.status = pending` und wird **nicht** geroutet. Der Kunde setzt den TXT-Eintrag `_opennexus-challenge.<hostname>` mit dem zufälligen Token (`verification.txtValue`) und lässt die Domain auf `dnsTarget` zeigen (A/AAAA aus `NEXUS_PUBLIC_IPV4`/`NEXUS_PUBLIC_IPV6`, sonst CNAME auf `NEXUS_EDGE_HOSTNAME`, ohne Angabe `edge.<NEXUS_BASE_DOMAIN>`). `POST /domains/{id}/verify` startet den Job `domain.verify`; `nexus:reconcile` prüft alle `pending`-Domains regelmäßig. Bei Treffer: `verified`, danach Job `domain.attach` (`route.set`). Nach 7 Tagen ohne Treffer: `failed` plus Benachrichtigung `domain.verification_failed`; erneutes Prüfen startet eine neue Frist. Die DNS-Abfrage läuft über das Interface `DnsResolver` (Produktion `dns_get_record`, Tests `FakeDnsResolver`). Bestehende Domains gelten nach der Migration als verifiziert.
+
+## Hilfeanfragen
+
+`POST /projects/{id}/help-requests` legt eine Anfrage an und erfasst serverseitig den technischen Kontext (Website-Status, letzte 3 Deployments, letzte Job-Fehler, letzte 50 Logzeilen über `workload.logs`, Zertifikats-/Verifikationsstatus der Domains, User-Agent, Sprache). Der Kontext erscheint **nie** in Kundenantworten, nur unter `GET /system/help-requests` (`system.read`). Logzeilen sind Daten und werden als Text gespeichert, nie als Anweisung gelesen. `PATCH /system/help-requests/{id}` setzt Status/Antwort und benachrichtigt den Kunden (`help.request_updated`); neue Anfragen erzeugen `help.request_created` für den Betrieb. Fähigkeit `help.request` hat jede Rolle mit Projektzugriff.
 
 ## Tests
 
@@ -111,7 +121,7 @@ Benutzer können keine Hostnamen unter `NEXUS_BASE_DOMAIN`, den Panel-Host (`DEF
 bin/phpunit
 ```
 
-WebTestCase gegen SQLite (`var/test.db`), `sync://`-Transport und ein In-Memory-`FakeNexusd` (`tests/Support`) statt echtem Host. Abgedeckt: Login, Rechte (Kunde sieht fremdes Projekt und `/system/*` nicht), Projekt → Job → Zelle, Deploy mit `pre-deploy`-Snapshot, Plan/Bestätigen (Restore, Löschen), lokalisierte Fehlertitel, UpdateChecker (gültig, einmalig, Security = critical, ungültige Signatur, veralteter/älterer Feed, fehlerhafte Release, ohne Public Key; Tests signieren ihren Feed selbst), Update einspielen (Version gebunden), Reconciler, reservierte Hostnamen, nexusd-Fehler → 502, abstürzende Jobs, Login-Rate-Limit, Logout, `gitUrl`-Schema, Job-Sichtbarkeit.
+WebTestCase gegen SQLite (`var/test.db`), `sync://`-Transport und ein In-Memory-`FakeNexusd` (`tests/Support`) statt echtem Host. Abgedeckt: Login, Rechte (Kunde sieht fremdes Projekt und `/system/*` nicht), Projekt → Job → Zelle, Deploy mit `pre-deploy`-Snapshot, Plan/Bestätigen (Restore, Löschen), lokalisierte Fehlertitel, UpdateChecker (gültig, einmalig, Security = critical, ungültige Signatur, veralteter/älterer Feed, fehlerhafte Release, ohne Public Key; Tests signieren ihren Feed selbst), Update einspielen (Version gebunden), Reconciler, Domain-Eigentumsnachweis (pending → verified → Route, ohne Nachweis keine Route, Ablauf nach 7 Tagen), Hilfeanfragen (Kontext nur für Betrieb, fremdes Projekt 404, Statuswechsel → Kundenbenachrichtigung), reservierte Hostnamen, nexusd-Fehler → 502, abstürzende Jobs, Login-Rate-Limit, Logout, `gitUrl`-Schema, Job-Sichtbarkeit.
 
 ## Bewusst nicht enthalten
 

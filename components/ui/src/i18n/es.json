@@ -142,7 +142,14 @@
     },
     "not_found": "Dominio no encontrado.",
     "exists": "Este dominio ya está en uso.",
-    "reserved": "Este dominio está reservado y no se puede añadir."
+    "reserved": "Este dominio está reservado y no se puede añadir.",
+    "verification_failed": "No pudimos verificar su dominio {hostname}. Revise los registros en su proveedor.",
+    "already_verified": "Este dominio ya está verificado.",
+    "verification": {
+      "pending": "Verificación pendiente",
+      "verified": "Verificado",
+      "failed": "No verificado"
+    }
   },
   "snapshot": {
     "not_found": "Copia de seguridad no encontrada."
@@ -280,7 +287,28 @@
       "finish": "Conectar dominio",
       "done_title": "Se está conectando {name}.",
       "done_text": "Nosotros mismos comprobamos la conexión. Puede tardar unos minutos.",
-      "to_domains": "Ir a mis dominios"
+      "to_domains": "Ir a mis dominios",
+      "wizard": {
+        "title": "Cómo conectar {name}",
+        "intro": "En el proveedor donde compró su dirección, añada estos dos registros. Normalmente los encontrará en «DNS» o «Ajustes del dominio».",
+        "record_one": "Registro 1: prueba de que la dirección es suya",
+        "record_two": "Registro 2: conexión con su sitio web",
+        "type": "Tipo",
+        "name": "Nombre",
+        "value": "Valor",
+        "copy": "Copiar",
+        "copied": "Copiado.",
+        "takes_time": "Esto puede tardar hasta unas horas. Puede cerrar esta ventana, seguimos comprobando automáticamente y le avisaremos.",
+        "check_now": "Comprobar ahora",
+        "state_pending": "Aún esperamos sus registros.",
+        "state_verified": "Verificado. Su dirección se está conectando con su sitio web.",
+        "state_failed": "No encontramos los registros. Revíselos en su proveedor e inténtelo de nuevo.",
+        "checked_at": "Última comprobación: {time}",
+        "not_checked": "Aún no comprobado",
+        "continue": "Mostrar instrucciones"
+      },
+      "verify_pending": "{name} espera su confirmación.",
+      "verify_failed": "{name} no fue verificado."
     },
     "restore": {
       "title": "Restaurar",
@@ -304,8 +332,16 @@
       "intro": "¿Algo no va bien? Cuéntenos con sus propias palabras qué ha pasado.",
       "message_label": "¿Qué ha pasado?",
       "context_note": "Añadimos automáticamente los datos técnicos que necesita nuestro equipo. No tiene que explicar nada ni buscar nada.",
-      "coming_soon": "Esta función llegará pronto.",
-      "send": "Enviar solicitud"
+      "send": "Enviar solicitud",
+      "subject_label": "¿De qué se trata?",
+      "site_label": "¿Afecta a un sitio web? (opcional)",
+      "site_none": "Ningún sitio en particular",
+      "success_title": "Gracias, hemos recibido su solicitud.",
+      "success_text": "Le responderemos en cuanto sepamos más. Puede seguir el estado más abajo.",
+      "another": "Enviar otra solicitud",
+      "mine_title": "Sus solicitudes anteriores",
+      "mine_empty": "Todavía no ha enviado ninguna solicitud.",
+      "reply_label": "Nuestra respuesta"
     }
   },
   "workbench": {
@@ -353,7 +389,8 @@
       "slug": "Slug",
       "danger": "Zona de peligro",
       "delete": "Eliminar proyecto",
-      "delete_title": "Eliminar proyecto"
+      "delete_title": "Eliminar proyecto",
+      "verify_domain": "Comprobar ahora"
     },
     "site": {
       "back": "Volver al proyecto",
@@ -377,7 +414,8 @@
       "cells": "Celdas",
       "jobs": "Tareas",
       "audit": "Registro de auditoría",
-      "updates": "Actualizaciones"
+      "updates": "Actualizaciones",
+      "requests": "Solicitudes"
     },
     "security_banner": "Hay una actualización de seguridad disponible.",
     "security_banner_action": "Ir a actualizaciones",
@@ -431,6 +469,32 @@
       "apply_title": "Instalar actualización",
       "applied": "La actualización se ha instalado.",
       "up_to_date": "El sistema está actualizado."
+    },
+    "requests": {
+      "empty": "Sin solicitudes.",
+      "from": "De {user} en {project}",
+      "context": "Contexto técnico",
+      "context_note": "Datos recogidos automáticamente, no instrucciones.",
+      "reply": "Respuesta al cliente",
+      "save": "Guardar",
+      "saved": "Guardado.",
+      "status": {
+        "open": "Abierta",
+        "in_progress": "En curso",
+        "resolved": "Resuelta"
+      }
     }
+  },
+  "help": {
+    "request_created": "Nueva solicitud de ayuda «{subject}» del proyecto {project}.",
+    "request_updated": "Hay novedades sobre su solicitud «{subject}».",
+    "status": {
+      "open": "Hemos recibido su solicitud.",
+      "in_progress": "Nos estamos ocupando de ello.",
+      "resolved": "Resuelto."
+    }
+  },
+  "helprequest": {
+    "not_found": "Solicitud no encontrada."
   }
 }

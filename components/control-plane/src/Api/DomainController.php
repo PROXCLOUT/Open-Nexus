@@ -8,6 +8,7 @@ use App\Entity\Domain;
 use App\Entity\Project;
 use App\Entity\Site;
 use App\Entity\User;
+use App\Dns\DnsTarget;
 use App\Job\JobQueue;
 use App\Project\HostnamePolicy;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -26,6 +27,7 @@ final class DomainController extends ApiController
         private readonly JobQueue $jobs,
         private readonly HostnamePolicy $hostnames,
         private readonly EntityManagerInterface $em,
+        private readonly DnsTarget $dnsTarget,
     ) {
     }
 
@@ -34,7 +36,7 @@ final class DomainController extends ApiController
     {
         $project = $this->access->load(Project::class, $projectId, 'project.read');
 
-        return $this->json(array_map(static fn (Domain $d) => $d->toArray(), $project->getDomains()->toArray()));
+        return $this->json(array_map(fn (Domain $d) => $d->toArray($this->dnsTarget->describe()), $project->getDomains()->toArray()));
     }
 
     #[Route('/projects/{projectId}/domains', methods: 'POST')]
@@ -63,9 +65,26 @@ final class DomainController extends ApiController
         } catch (UniqueConstraintViolationException) { // lost a race against the check above
             throw new ProblemException(409, 'domain.exists', ['hostname' => $hostname]);
         }
-        $this->jobs->enqueue('domain.attach', $project, $user->getEmail(), $hostname, ['domainId' => $domain->getId()]);
+        // No routing yet: `domain.attach` runs once the ownership proof succeeded (DomainVerifier)
 
-        return $this->json($domain->toArray(), 201);
+        return $this->json($domain->toArray($this->dnsTarget->describe()), 201);
+    }
+
+    #[Route('/domains/{domainId}/verify', methods: 'POST')]
+    public function verify(string $domainId, #[CurrentUser] User $user): JsonResponse
+    {
+        $domain = $this->access->load(Domain::class, $domainId, 'domain.manage');
+        if ($domain->isVerified()) {
+            throw new ProblemException(409, 'domain.already_verified', ['hostname' => $domain->getHostname()]);
+        }
+        if ($domain->getVerificationStatus() === 'failed') {
+            $domain->restartVerification();
+            $this->em->flush();
+        }
+
+        return $this->accepted($this->jobs->enqueue(
+            'domain.verify', $domain->getProject(), $user->getEmail(), $domain->getHostname(), ['domainId' => $domain->getId()],
+        ));
     }
 
     #[Route('/domains/{domainId}', methods: 'DELETE')]

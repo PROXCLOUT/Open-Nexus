@@ -27,6 +27,7 @@ const jobs = useLoad(() => unwrap(api.GET('/jobs', { params: { query: { projectI
 
 const siteTone = { online: 'ok', deploying: 'info', stopped: 'warn', error: 'danger' } as const
 const certTone = { pending: 'info', active: 'ok', failed: 'danger' } as const
+const verifyTone = { pending: 'info', verified: 'ok', failed: 'danger' } as const
 const jobTone = { queued: 'neutral', running: 'info', succeeded: 'ok', failed: 'danger' } as const
 
 // Forms
@@ -45,6 +46,11 @@ const createSite = () => submit(
 const createDomain = () => submit(
   () => unwrap(api.POST('/projects/{projectId}/domains', { ...path(), body: domainForm.value })),
   () => { domainForm.value.hostname = ''; return domains.reload() },
+)
+
+const verifyDomain = (id: string) => submit(
+  () => unwrap(api.POST('/domains/{domainId}/verify', { params: { path: { domainId: id } } })),
+  () => domains.reload(),
 )
 
 // Snapshot job + confirmable actions
@@ -100,8 +106,14 @@ function onPlanDone() { pending.value?.done(); push(t('common.done')) }
       <h2 id="h-dom">{{ t('workbench.project.domains') }}</h2>
       <ul class="list">
         <li v-for="dom in domains.data.value" :key="dom.id" class="row between">
-          <span>{{ dom.hostname }} <Badge :tone="certTone[dom.certificate]">{{ t(`domain.certificate.${dom.certificate}`) }}</Badge></span>
-          <Button variant="ghost" @click="deleteDomain(dom.id)">{{ t('common.delete') }}</Button>
+          <span>{{ dom.hostname }} <Badge :tone="certTone[dom.certificate]">{{ t(`domain.certificate.${dom.certificate}`) }}</Badge> <Badge :tone="verifyTone[dom.verification.status]">{{ t(`domain.verification.${dom.verification.status}`) }}</Badge></span>
+          <span class="row">
+            <Button v-if="dom.verification.status !== 'verified'" @click="verifyDomain(dom.id)">{{ t('workbench.project.verify_domain') }}</Button>
+            <Button variant="ghost" @click="deleteDomain(dom.id)">{{ t('common.delete') }}</Button>
+          </span>
+        </li>
+        <li v-for="dom in domains.data.value?.filter((x) => x.verification.status !== 'verified')" :key="`${dom.id}-dns`" class="muted mono">
+          {{ `${dom.verification.txtName} TXT ${dom.verification.txtValue}` }} · {{ `${dom.hostname} ${dom.dnsTarget.type} ${dom.dnsTarget.value}` }}
         </li>
       </ul>
       <form v-if="sites.data.value?.length" class="row" @submit.prevent="createDomain">
