@@ -14,13 +14,6 @@ use App\Api\ProblemException;
  */
 final class HostingNotAvailableController
 {
-    #[Op('GET', '/certificates', 'listCertificates', 'certificate.read')]
-    #[Op('POST', '/certificates', 'createCertificate', 'certificate.manage')]
-    #[Op('POST', '/certificates/custom', 'uploadCustomCertificate', 'certificate.manage')]
-    #[Op('GET', '/certificates/{certificateId}', 'getCertificate', 'certificate.read')]
-    #[Op('PATCH', '/certificates/{certificateId}', 'updateCertificate', 'certificate.manage')]
-    #[Op('DELETE', '/certificates/{certificateId}', 'deleteCertificate', 'certificate.manage')]
-    #[Op('POST', '/certificates/{certificateId}/renew', 'renewCertificate', 'certificate.manage')]
     #[Op('GET', '/mail/servers', 'listMailServers', 'mailserver.read')]
     #[Op('POST', '/mail/servers', 'createMailServer', 'mailserver.manage')]
     #[Op('GET', '/mail/servers/{mailServerId}', 'getMailServer', 'mailserver.read')]

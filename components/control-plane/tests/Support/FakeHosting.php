@@ -59,6 +59,7 @@ final class FakeHosting
         return match (true) {
             str_starts_with($op, 'platform.') => $this->platform($op, $args),
             str_starts_with($op, 'dns.') => $this->dns($op, $args),
+            str_starts_with($op, 'edge.') => $this->edge($op, $args),
             default => [], // other areas: empty result until they are implemented
         };
     }
@@ -112,6 +113,37 @@ final class FakeHosting
                 $this->zones[$zone]['serial'] = ++$this->serial;
 
                 return ['zone' => $zone, 'serial' => $this->serial];
+            default:
+                return [];
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function edge(string $op, array $args): array
+    {
+        $host = $args['host'] ?? null;
+        switch ($op) {
+            case 'edge.route.set':
+                $this->certs[$host] ??= ['host' => $host, 'issuer' => $args['tls']['issuer'], 'challenge' => $args['tls']['challenge'], 'status' => 'issued', 'notBefore' => '2026-11-01T00:00:00Z', 'notAfter' => '2027-02-01T00:00:00Z', 'lastError' => null];
+
+                return ['host' => $host, 'tls' => 'active'];
+            case 'edge.cert.status':
+                $list = array_values(array_filter($this->certs, static fn (array $c) => $host === null || $c['host'] === $host));
+
+                return ['certs' => array_map(fn (array $c) => array_replace($c, $this->certStatus[$c['host']] ?? []), $list)];
+            case 'edge.cert.renew':
+                isset($this->certs[$host]) || throw new NexusdException('route.not_found', 404);
+                $this->certs[$host]['notAfter'] = '2027-05-01T00:00:00Z';
+
+                return ['status' => 'renewing'];
+            case 'edge.cert.custom.set':
+                $this->certs[$host] = ['host' => $host, 'issuer' => $args['issuer'], 'challenge' => null, 'status' => 'issued', 'notBefore' => '2026-11-01T00:00:00Z', 'notAfter' => '2027-11-01T00:00:00Z', 'lastError' => null, 'hasKey' => $args['keyPem'] !== ''];
+
+                return ['notAfter' => '2027-11-01T00:00:00Z'];
+            case 'edge.cert.delete':
+                unset($this->certs[$host]);
+
+                return [];
             default:
                 return [];
         }
