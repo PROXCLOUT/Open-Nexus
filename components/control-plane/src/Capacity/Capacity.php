@@ -131,6 +131,9 @@ final class Capacity
         }
         foreach ($byNode as $items) {
             $node = $items[0]['node'];
+            if (!$this->known($node)) {
+                continue; // a node that has not reported its hardware yet has no known capacity: nothing to refuse against
+            }
             $allocated = $this->allocated($node);
             foreach (self::RESOURCES as $resource => [$key]) {
                 $delta = 0.0;
@@ -163,6 +166,9 @@ final class Capacity
     {
         $steps = [];
         foreach ($changes as $c) {
+            if (!$this->known($c['node'])) {
+                continue;
+            }
             $allocated = $this->allocated($c['node']);
             foreach (self::RESOURCES as $resource => [$key]) {
                 $after = $allocated[$resource] - (float) ($c['before'][$key] ?? 0) + (float) ($c['after'][$key] ?? 0);
@@ -266,6 +272,13 @@ final class Capacity
             'memory' => $latest[1] / 1048576,
             'disk' => $latest[1] / self::GB,
         }, 2);
+    }
+
+    private function known(Node $node): bool
+    {
+        $info = $node->toArray(0);
+
+        return isset($info['cpuCount'], $info['memoryTotalMB']);
     }
 
     private function status(float $pct): string

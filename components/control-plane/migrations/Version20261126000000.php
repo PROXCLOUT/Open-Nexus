@@ -31,7 +31,7 @@ final class Version20261126000000 extends AbstractMigration
         $t->addColumn('user_id', 'string', ['length' => 26]);
         $t->addColumn('touched_at', 'integer');
         $t->setPrimaryKey(['id']);
-        $t->addIndex(['user_id'], 'IDX_METRIC_LIVE_USER');
+        $t->addIndex(['user_id'], 'IDX_DDAEE4F5A76ED395');
     }
 
     public function down(Schema $schema): void
