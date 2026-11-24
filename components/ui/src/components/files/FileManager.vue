@@ -187,7 +187,24 @@ function askDelete() {
 const extractTarget = computed(() => (single.value && isExtractable(single.value.name) ? single.value : null))
 const extract = () => extractTarget.value && runOp({ op: 'extract', paths: [fullPath(extractTarget.value)], target: path.value }, t('files.done_extract'), t('files.extract'))
 async function download(e: FileEntry) {
-  try { window.location.assign((await filesApi.download(props.scope, fullPath(e))).url) } catch (err) { push(errorMessage(err), 'danger') }
+  try { window.location.assign((await filesApi.download(props.scope, fullPath(e))).url); return } catch (err) {
+    // No stream relay (development stack): text files up to 5 MiB are handed over from the content endpoint.
+    if (e.type === 'file') {
+      try {
+        const f = await filesApi.read(props.scope, fullPath(e))
+        if (f.content != null) {
+          const url = URL.createObjectURL(new Blob([f.content], { type: 'text/plain;charset=utf-8' }))
+          const a = document.createElement('a')
+          a.href = url
+          a.download = e.name
+          a.click()
+          setTimeout(() => URL.revokeObjectURL(url), 10_000)
+          return
+        }
+      } catch { /* fall through to the original error */ }
+    }
+    push(errorMessage(err), 'danger')
+  }
 }
 
 // ── Upload: drag & drop and button. Text (UTF-8, up to 5 MiB) goes through the content endpoint; binary needs the upload relay. ──
@@ -244,10 +261,61 @@ async function doUpload(files: File[], overwrite: boolean) {
 }
 
 const parent = computed(() => (path.value === '/' ? null : parentPath(path.value)))
+
+// ── Editor tabs: several files open at once; unsaved changes are asked about before a tab is left or closed ──
+const tabs = ref<string[]>([])
+const editorDirty = ref(false)
+watch(openFile, (f) => { if (f && !tabs.value.includes(f)) tabs.value.push(f) }, { immediate: true })
+watch([() => props.scope.environmentId, () => props.scope.serviceId], () => { tabs.value = openFile.value ? [openFile.value] : [] })
+const leaveOk = () => !editorDirty.value || window.confirm(t('files.unsaved_confirm'))
+function switchTab(f: string) { if (f !== openFile.value && leaveOk()) go(parentPath(f), f) }
+function closeTab(f: string) {
+  if (f === openFile.value && !leaveOk()) return
+  tabs.value = tabs.value.filter((x) => x !== f)
+  if (f !== openFile.value) return
+  const next = tabs.value[tabs.value.length - 1]
+  if (next) go(parentPath(next), next)
+  else go(path.value)
+}
+
+// ── Search in subfolders (names): walks the tree below the current folder, bounded ──
+const deep = ref<{ term: string; busy: boolean; hits: { path: string; type: string }[]; capped: boolean } | null>(null)
+async function searchDeep() {
+  const term = filter.value.trim().toLowerCase()
+  if (!term) { push(t('files.search_need_term'), 'info'); return }
+  deep.value = { term, busy: true, hits: [], capped: false }
+  const queue = [path.value]
+  let walked = 0
+  while (queue.length && deep.value) {
+    if (walked++ >= 150 || deep.value.hits.length >= 200) { deep.value.capped = true; break }
+    const dir = queue.shift() as string
+    try {
+      for (const e of (await filesApi.list(props.scope, dir)).entries) {
+        const full = joinPath(dir, e.name)
+        if (e.name.toLowerCase().includes(term)) deep.value.hits.push({ path: full, type: e.type })
+        if (e.type === 'dir') queue.push(full)
+      }
+    } catch { /* unreadable folder: skip */ }
+  }
+  if (deep.value) deep.value.busy = false
+}
+function openHit(h: { path: string; type: string }) {
+  deep.value = null
+  if (h.type === 'dir') go(h.path)
+  else go(parentPath(h.path), h.path)
+}
 </script>
 
 <template>
-  <FileEditorPane v-if="openFile" :scope="scope" :path="openFile" :can-write="write" @close="go(path)" @saved="load" />
+  <div v-if="openFile" class="editor">
+    <div class="tabs" role="tablist" :aria-label="t('files.open_files')">
+      <span v-for="f in tabs" :key="f" class="tab" :class="{ on: f === openFile }">
+        <button type="button" role="tab" :aria-selected="f === openFile" class="tabbtn" @click="switchTab(f)">{{ baseName(f) }}<span v-if="f === openFile && editorDirty" class="dot" :title="t('files.unsaved')" /></button>
+        <button type="button" class="x" :aria-label="t('files.close_tab', { name: baseName(f) })" @click="closeTab(f)">{{ '×' }}</button>
+      </span>
+    </div>
+    <FileEditorPane :scope="scope" :path="openFile" :can-write="write" @close="go(path)" @saved="load" @dirty="editorDirty = $event" />
+  </div>
   <div v-else class="fm" @dragover.prevent="write && (dragging = true)" @dragleave.self="dragging = false" @drop.prevent="onDrop">
     <p v-if="listing?.ephemeral" class="banner warn" role="status"><AlertTriangle :size="18" aria-hidden="true" /> {{ t('files.ephemeral_banner') }}</p>
 
@@ -265,6 +333,7 @@ const parent = computed(() => (path.value === '/' ? null : parentPath(path.value
         <Search :size="15" aria-hidden="true" />
         <input v-model="filter" type="search" class="control" :placeholder="t('files.filter')" :aria-label="t('files.filter')" />
       </label>
+      <Button size="s" :icon="Search" @click="searchDeep">{{ t('files.search_deep') }}</Button>
       <Button size="s" :icon="RefreshCw" :busy="loading" @click="load">{{ t('files.reload') }}</Button>
     </div>
 
@@ -352,6 +421,15 @@ const parent = computed(() => (path.value === '/' ? null : parentPath(path.value
 
     <ConfirmDialog v-if="delSingle" :title="t('files.delete_title', { count: 1 })" :text="t('files.delete_text_one', { name: delSingle.name })" :confirm-label="t('files.delete')" danger :action="() => filesApi.op(scope, { op: 'delete', paths: [fullPath(delSingle!)] })" @close="delSingle = null" @done="delSingle = null; selected = new Set(); push(t('files.done_delete')); load()" />
 
+    <Dialog v-if="deep" :title="t('files.search_deep_title', { term: deep.term })" @close="deep = null">
+      <p v-if="deep.busy" class="muted" role="status">{{ t('files.search_running') }}</p>
+      <p v-else-if="deep.hits.length === 0" class="muted">{{ t('files.search_none') }}</p>
+      <ul v-else class="plain hits">
+        <li v-for="h in deep.hits" :key="h.path"><button type="button" class="hit" @click="openHit(h)"><Folder v-if="h.type === 'dir'" :size="16" aria-hidden="true" /><File v-else :size="16" aria-hidden="true" /><span class="mono">{{ h.path }}</span></button></li>
+      </ul>
+      <p v-if="deep.capped" class="muted small">{{ t('files.search_capped') }}</p>
+    </Dialog>
+
     <Dialog v-if="askOverwrite" :title="t('files.overwrite_title')" @close="askOverwrite = null">
       <p>{{ t('files.overwrite_text') }}</p>
       <template #footer>
@@ -403,5 +481,16 @@ tr.on { background: var(--accent-soft); }
 .ic.folder { color: var(--accent); }
 .lt { font-size: var(--fs-s); margin-left: var(--sp-2); }
 .pad { padding: var(--sp-3); margin: 0; }
+.tabs { display: flex; gap: 2px; flex-wrap: wrap; margin-bottom: var(--sp-2); border-bottom: 1px solid var(--border); }
+.tab { display: inline-flex; align-items: center; border: 1px solid var(--border); border-bottom: 0; border-radius: var(--radius-s) var(--radius-s) 0 0; background: var(--surface-2); }
+.tab.on { background: var(--surface); border-color: var(--accent); font-weight: 600; }
+.tabbtn, .x { all: unset; cursor: pointer; padding: 0.35rem 0.6rem; min-height: 1.8rem; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; }
+.x { padding: 0.35rem 0.5rem; color: var(--text-2); }
+.tabbtn:focus-visible, .x:focus-visible { outline: 2px solid var(--focus); }
+.dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--warn); }
+.hits { display: grid; gap: 2px; max-height: 22rem; overflow: auto; }
+.hit { all: unset; cursor: pointer; display: flex; gap: var(--sp-2); align-items: center; padding: 0.3rem var(--sp-2); width: 100%; box-sizing: border-box; border-radius: var(--radius-s); }
+.hit:hover { background: var(--surface-2); }
+.hit:focus-visible { outline: 2px solid var(--focus); }
 @media (max-width: 720px) { .hide { display: none; } .filter .control { width: 8rem; } }
 </style>

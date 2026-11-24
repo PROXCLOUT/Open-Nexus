@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Mail, Lock, RefreshCw, Receipt } from 'lucide-vue-next'
+import { Mail, Lock, RefreshCw, Receipt, LayoutGrid } from 'lucide-vue-next'
 import { api, unwrap, errorMessage, useLoad, ApiError } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useToasts } from '@/composables/useToasts'
-import { useTabQuery } from '@/composables/useTabQuery'
+import { activeSection } from '@/navContext'
 import { buildChanges, getPath, hasChanges, setPath } from '@/utils/settingsForm'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
@@ -27,7 +28,12 @@ const { push } = useToasts()
 
 const schema = useLoad(() => unwrap(api.GET('/system/settings/schema')))
 const sections = computed(() => schema.data.value?.sections ?? [])
-const active = useTabQuery(computed(() => sections.value.map((s) => s.id)))
+const route = useRoute()
+const router = useRouter()
+const active = computed({
+  get: () => activeSection(route, sections.value.map((s) => s.id)),
+  set: (id: string) => { void router.push({ name: 'system-settings-section', params: { section: id } }) },
+})
 const current = computed(() => sections.value.find((s) => s.id === active.value))
 const writable = computed(() => !!current.value && can(current.value.capability))
 const tx = (key: string | undefined, fallback = '') => (key && te(key) ? t(key) : fallback)
@@ -56,7 +62,17 @@ async function load(id: SectionId) {
     version.value = Number(res.version ?? 0)
   } catch (e) { loadError.value = errorMessage(e) } finally { loading.value = false }
 }
-watch(() => current.value?.id, (id) => { if (id) void load(id) }, { immediate: true })
+watch(() => current.value?.id, (id) => { if (id) void load(id).then(focusField) }, { immediate: true })
+
+/** Deep link `?field=<path>` from the settings hub search: scroll to the field and focus its control. */
+async function focusField() {
+  const path = typeof route.query.field === 'string' ? route.query.field : ''
+  if (!path) return
+  await nextTick()
+  const el = document.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`)
+  el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  el?.querySelector<HTMLElement>('input, select, textarea, button')?.focus({ preventScroll: true })
+}
 
 const fields = computed(() => current.value?.fields ?? [])
 const changes = computed(() => buildChanges(fields.value, original.value, draft.value))
@@ -127,6 +143,7 @@ async function testMail() {
 
 <template>
   <PageHeader :title="t('settings.page_title')" :subtitle="t('settings.page_subtitle')">
+    <Button to="/system/settings" :icon="LayoutGrid">{{ t('hub.all_settings') }}</Button>
     <Button v-if="can('billing.read')" to="/billing" :icon="Receipt">{{ t('settings.billing_link') }}</Button>
   </PageHeader>
   <LoadState :loading="schema.loading.value" :error="schema.error.value" :ready="!!schema.data.value" :lines="6" @retry="schema.reload()">

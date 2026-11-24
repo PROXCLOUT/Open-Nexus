@@ -6,6 +6,7 @@ namespace App\Hosting\Runtime;
 
 use App\Api\Body;
 use App\Api\ProblemException;
+use App\Hosting\Php\PhpDirectives;
 
 /** Validates the runtime parts of a service (`PhpSettings`, `NodeSettings`) and turns them into what is stored and what nexusd receives. */
 final class RuntimeSpecs
@@ -15,17 +16,18 @@ final class RuntimeSpecs
     /**
      * @param array<string, mixed>|null $raw     `website.php`; null = defaults
      * @param string                    $runtime `php` or `php-legacy`
+     * @param string|null               $keepVersion the version already in use: it stays valid even after its end of life (only choosing it anew is refused)
      *
      * @return array<string, mixed> normalized `PhpSettings` (all keys set)
      *
      * @throws ProblemException 422 validation.failed|runtime.version_eol|runtime.extension_forbidden
      */
-    public static function php(?array $raw, string $runtime, ?\DateTimeImmutable $now = null): array
+    public static function php(?array $raw, string $runtime, ?\DateTimeImmutable $now = null, ?string $keepVersion = null): array
     {
         $b = Body::of($raw ?? []);
         $version = $b->optionalString('version', 1, 10) ?? RuntimeCatalog::PHP_DEFAULT;
         isset(RuntimeCatalog::PHP_VERSIONS[$version]) || throw ProblemException::invalid('website.php.version', 'one of: '.implode(', ', array_keys(RuntimeCatalog::PHP_VERSIONS)));
-        RuntimeCatalog::isEol('php', $version, $now) && throw new ProblemException(422, 'runtime.version_eol', ['version' => $version]);
+        $version !== $keepVersion && RuntimeCatalog::isEol('php', $version, $now) && throw new ProblemException(422, 'runtime.version_eol', ['version' => $version]);
         $engines = RuntimeCatalog::PHP_ENGINES[$runtime];
         $engine = $b->optionalString('engine', 1, 20) ?? $engines[0];
         in_array($engine, $engines, true) || throw ProblemException::invalid('website.php.engine', 'one of: '.implode(', ', $engines));
@@ -49,7 +51,49 @@ final class RuntimeSpecs
             'maxInputVars' => $b->optionalInt('maxInputVars', 100, 100000) ?? 1000,
             'opcache' => ['enabled' => $opcache->optionalBool('enabled') ?? true, 'validateTimestamps' => $opcache->optionalBool('validateTimestamps') ?? true],
             'extensions' => array_values($extensions),
+        ] + self::phpExtended($b);
+    }
+
+    /**
+     * The directives added with the PHP settings page: errors, time zone, OPcache memory, sessions, URL wrappers, own disabled functions,
+     * the FPM pool and the "Erweitert" allowlist. Every key has a default, so older stored specs stay valid.
+     *
+     * @return array<string, mixed>
+     */
+    private static function phpExtended(Body $b): array
+    {
+        $level = $b->optionalString('errorReporting', 1, 20) ?? 'recommended';
+        isset(PhpDirectives::ERROR_LEVELS[$level]) || throw ProblemException::invalid('website.php.errorReporting', 'one of: '.implode(', ', array_keys(PhpDirectives::ERROR_LEVELS)));
+        $zone = $b->optionalString('dateTimezone', 1, 64) ?? 'UTC';
+        in_array($zone, \DateTimeZone::listIdentifiers(), true) || throw ProblemException::invalid('website.php.dateTimezone', 'IANA time zone like Europe/Berlin');
+        $fpm = Body::of($b->optionalObject('fpm') ?? []);
+        $pm = $fpm->optionalString('pm', 1, 20) ?? 'dynamic';
+        in_array($pm, ['dynamic', 'ondemand', 'static'], true) || throw ProblemException::invalid('website.php.fpm.pm', 'dynamic, ondemand or static');
+
+        return [
+            'displayErrors' => $b->optionalBool('displayErrors') ?? false,
+            'errorReporting' => $level,
+            'dateTimezone' => $zone,
+            'opcacheMemoryConsumption' => $b->optionalInt('opcacheMemoryConsumption', 32, 1024) ?? 128,
+            'sessionGcMaxlifetime' => $b->optionalInt('sessionGcMaxlifetime', 60, 604800) ?? 1440,
+            'allowUrlFopen' => $b->optionalBool('allowUrlFopen') ?? true,
+            'disableFunctions' => PhpDirectives::functions($b->optionalList('disableFunctions', 0, 200) ?? [], 'website.php.disableFunctions'),
+            'fpm' => ['pm' => $pm, 'maxChildren' => $fpm->optionalInt('maxChildren', 1, 200) ?? 5, 'maxRequests' => $fpm->optionalInt('maxRequests', 0, 10000) ?? 500],
+            'advanced' => PhpDirectives::advanced($b->optionalObject('advanced') ?? []),
         ];
+    }
+
+    /**
+     * A stored `PhpSettings` with every key present (specs stored before the PHP settings page lack the newer keys). Never throws: a stored EOL
+     * version is not rejected here, only when somebody chooses it.
+     *
+     * @param array<string, mixed> $stored
+     *
+     * @return array<string, mixed>
+     */
+    public static function phpFilled(array $stored): array
+    {
+        return array_replace(self::php(null, 'php'), $stored);
     }
 
     /**

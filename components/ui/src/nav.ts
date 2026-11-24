@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit, FolderKanban, Store, Settings2, Receipt, PackageCheck, BookOpen, PackagePlus, Mail,
+  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit, FolderKanban, Store, Settings2, Receipt, PackageCheck, BookOpen, PackagePlus, FolderTree, FileCode2,
 } from 'lucide-vue-next'
 
 export type NavGroupId = 'hosting' | 'automation' | 'system'
@@ -37,6 +37,7 @@ export const NAV: NavItem[] = [
   { id: 'domains', to: '/domains', icon: Globe, label: 'nav.domains', group: 'hosting', capabilities: ['domain.read'], shortcut: 'd', tier: 'main' },
   { id: 'backups', to: '/backups', icon: DatabaseBackup, label: 'nav.backups', group: 'hosting', capabilities: ['backup.read'], shortcut: 'b', tier: 'main' },
   { id: 'mail', to: '/mail', icon: Mail, label: 'nav.mail', group: 'hosting', capabilities: ['mail.read'], shortcut: 'm', tier: 'more' },
+  { id: 'files', to: '/files', icon: FolderTree, label: 'nav.files', group: 'hosting', capabilities: ['files.read'], shortcut: 'g', tier: 'more' },
   { id: 'store', to: '/store', icon: Store, label: 'nav.store', group: 'hosting', capabilities: ['extension.read', 'extension.manage'], shortcut: 't', tier: 'more' },
   { id: 'software', to: '/software', icon: PackageCheck, label: 'nav.software', group: 'hosting', capabilities: ['software.read'], shortcut: 'f', tier: 'more' },
   { id: 'automations', to: '/automations', icon: Workflow, label: 'nav.automations', group: 'automation', capabilities: ['automation.read'], shortcut: 'w', tier: 'more' },
@@ -47,6 +48,7 @@ export const NAV: NavItem[] = [
   { id: 'storeadmin', to: '/system/store-items', icon: PackagePlus, label: 'nav.storeadmin', group: 'system', capabilities: ['store.manage'], shortcut: 'x', tier: 'more' },
   { id: 'plans', to: '/plans', icon: Layers, label: 'nav.plans', group: 'system', capabilities: ['serviceplan.manage'], shortcut: 'p', tier: 'more' },
   { id: 'servers', to: '/system/nodes', icon: Server, label: 'nav.servers', group: 'system', capabilities: ['node.manage'], shortcut: 'v', tier: 'more' },
+  { id: 'php', to: '/system/php', icon: FileCode2, label: 'nav.php', group: 'system', capabilities: ['php.system.read'], shortcut: 'q', tier: 'more' },
   { id: 'updates', to: '/system/updates', icon: RefreshCw, label: 'nav.updates', group: 'system', capabilities: ['system.update'], shortcut: 'u', tier: 'more' },
   { id: 'billing', to: '/billing', icon: Receipt, label: 'nav.billing', group: 'system', capabilities: ['billing.read'], shortcut: 'r', tier: 'more' },
   { id: 'settings', to: '/system/settings', icon: Settings2, label: 'nav.settings', group: 'system', capabilities: ['settings.read'], shortcut: 'i', tier: 'more' },

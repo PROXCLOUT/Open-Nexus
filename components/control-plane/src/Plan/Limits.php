@@ -15,7 +15,7 @@ final class Limits
         'maxProjects' => 1, 'maxEnvironmentsPerProject' => 1, 'buildCpu' => 0.1, 'buildMemoryMB' => 256, 'buildDiskGB' => 1, 'buildTimeoutMinutes' => 1,
     ];
     /** Limits that older plans do not carry: key => default (kept optional so existing plans stay valid, ADR-0019) */
-    public const OPTIONAL = ['maxTemporaryAddresses' => 5];
+    public const OPTIONAL = ['maxTemporaryAddresses' => 5, 'maxCronJobs' => 10];
     /** Limits with a floating point value */
     private const FLOAT = ['cpu', 'buildCpu'];
 

@@ -13,6 +13,7 @@ use App\Entity\Service;
 use App\Entity\TerminalSession;
 use App\Entity\User;
 use App\Event\Events;
+use App\Hosting\AccessGate;
 use App\Hosting\Files\FileGateway;
 use App\Hosting\Files\SignedLinks;
 use App\Security\Access;
@@ -34,6 +35,7 @@ final class TerminalController extends ApiController
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly Access $access,
+        private readonly AccessGate $gate,
         private readonly FileGateway $files,
         private readonly SignedLinks $links,
         private readonly Events $events,
@@ -45,6 +47,7 @@ final class TerminalController extends ApiController
     public function create(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'terminal');
         $this->settings->get('terminal.enabled', '1') === '0' && throw new ProblemException(403, 'terminal.disabled');
         $b = Body::from($request);
         $target = $this->files->target($environment, $b->optionalString('serviceId', 1, 26));

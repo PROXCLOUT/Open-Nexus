@@ -14,6 +14,8 @@ import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField, { type Option } from '@/components/ui/SelectField.vue'
+import { ACCESS_KEYS, overrideState, overridesBody, type AccessKey, type OverrideState } from '@/utils/access'
+import { forgetAccess } from '@/composables/useObjectContext'
 import type { Subscription } from '@/api/types'
 
 /** Settings: rename, plan change, limit overrides, move to another server, delete. Heavy actions run through plan/confirm. */
@@ -86,6 +88,19 @@ function applyOverrides() {
     onDone: done(t('subscriptions.limits_applied')),
   })
 }
+// Access switches: follow the plan or force on/off for this subscription (takes effect at once, no plan/confirm)
+const accessForm = reactive(Object.fromEntries(ACCESS_KEYS.map((k) => [k, overrideState(props.subscription.accessOverrides, k)])) as Record<AccessKey, OverrideState>)
+const savingAccess = ref(false)
+const accessOptions = computed<Option[]>(() => [{ value: 'inherit', label: t('access.inherit') }, { value: 'on', label: t('access.on') }, { value: 'off', label: t('access.off') }])
+async function saveAccess() {
+  savingAccess.value = true
+  try {
+    await unwrap(api.PUT('/subscriptions/{subscriptionId}/access-overrides', { params: id(), body: { overrides: overridesBody(accessForm) } }))
+    forgetAccess(props.subscription.id)
+    push(t('access.saved'))
+    emit('changed')
+  } catch (e) { push(errorMessage(e), 'danger') } finally { savingAccess.value = false }
+}
 function remove() {
   confirmPlan({
     title: t('subscriptions.delete_title', { name: props.subscription.name }),
@@ -136,6 +151,16 @@ function remove() {
           <TextField v-for="k in limitKeys" :key="k" v-model="overrides[k]" type="number" :min="0" :label="t(`limits.${k}`)" :placeholder="String(subscription.limits[k])" :hint="t('limits.override_hint')" :help="k === 'cpu' ? t('limits.cpu_help') : undefined" />
         </div>
         <div><Button type="submit" variant="primary">{{ t('subscriptions.review_plan') }}</Button></div>
+      </form>
+    </Card>
+
+    <Card v-if="can('subscription.limits')" :title="t('access.title')">
+      <p class="muted">{{ t('access.override_hint') }}</p>
+      <form class="form" @submit.prevent="saveAccess">
+        <div class="form-row">
+          <SelectField v-for="k in ACCESS_KEYS" :key="k" v-model="accessForm[k]" :label="t(`access.${k}`)" :options="accessOptions" :hint="t('access.current_effective', { state: subscription.access?.[k] === false ? t('access.off') : t('access.on') })" :help="t(`access.${k}_help`)" />
+        </div>
+        <div><Button type="submit" variant="primary" :busy="savingAccess">{{ t('common.save') }}</Button></div>
       </form>
     </Card>
 

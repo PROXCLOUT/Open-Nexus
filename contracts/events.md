@@ -149,6 +149,16 @@ Ergänzt `update.*` (Plattform) und `extension.update_available` (Erweiterungen)
 | `software.eol_approaching` | `component`, `version`, `eolDate`, `service`, `subscription`, `daysLeft` | `warning` | customer, developer (je Abonnement, 180/90/30 Tage vorher) | EOL-Überwachung | `/software` |
 | `software.eol_reached` | `component`, `version`, `eolDate`, `service`, `subscription` | `critical` | customer, developer, operator | EOL-Überwachung | `/software` |
 
+### PHP
+
+Patchstand und Sicherheitslage der PHP-Services ([security-ops.md](security-ops.md) Abschnitt 8, `GET /system/php`). EOL einer PHP-Version meldet `software.eol_reached` (Komponente `php`).
+
+| Ereignis | Parameter | Schweregrad | Empfänger | Auslöser | Link |
+|---|---|---|---|---|---|
+| `php.vulnerable_version` | `service`, `version`, `cve`, `severity`, `fixedIn`, `subscription` | `critical` | customer, developer, operator | PHP-Prüfung (Wartungslauf, `POST /system/php/check`), einmal je Service und Patchstand | `/services/{id}` |
+| `php.upgraded` | `service`, `from`, `to`, `subscription` | `info` | customer, developer | Job `php.apply` / `php.upgrade_bulk` | `/services/{id}` |
+| `php.upgrade_failed` | `service`, `version`, `code`, `rolledBack`, `subscription` | `warning` | customer, developer, operator | Job `php.apply` (Zustandsprüfung fehlgeschlagen, Rollback versucht) | `/services/{id}` |
+
 ## Abrechnung (Connector)
 
 Quelle: [billing.md](billing.md). Nur mit aktivem Abrechnungs-Connector. Kundentexte einfach und ohne Fachwörter („Ihre Zahlung ist fehlgeschlagen. Bitte prüfen Sie Ihr Zahlungsmittel.“); Beträge in `amount` sind kleinste Währungseinheit plus `currency`. `customer` = Inhaber und Admins des Kunden. Webhooks und Automatisierungen des Abonnements erhalten diese Ereignisse (haben `subscriptionId`), enthalten aber nie Anbieter-Schlüssel oder Kartendaten.
@@ -246,6 +256,7 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 | `terminal.session_ended` | `environment`, `user`, `reason`, `minutes` | `info` | – | Sitzungsende |
 | `ssh.key_added` | `environment`, `username`, `fingerprint` | `info` | customer | SSH-Benutzer/Schlüssel hinzugefügt |
 | `ssh.key_removed` | `environment`, `username`, `fingerprint` | `info` | customer | Schlüssel entfernt |
+| `cron.job_failed` | `job`, `environment`, `exitCode` | `warning` | customer, developer | Lauf eines Cron-Jobs mit `notifyOnFailure` endet mit Exit-Code ≠ 0 (auch Zeitüberschreitung, 124) |
 
 Laufzeiten: EOL-Hinweise für PHP und Node.js nutzen die bestehenden Ereignisse `software.eol_approaching` und `software.eol_reached` (Komponenten `php`, `node`). Drift einer Plattformzelle: bestehendes `cell.drift`.
 

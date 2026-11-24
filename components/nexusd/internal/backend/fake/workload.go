@@ -53,6 +53,8 @@ type service struct {
 	PasswordHash string `json:"passwordHash,omitempty"`
 	RotatedAt    string `json:"rotatedAt,omitempty"`
 
+	Php *phpState `json:"php,omitempty"` // settings of php.config.set
+
 	Unhealthy bool `json:"unhealthy,omitempty"` // first deploy failed verification
 	Deploying bool `json:"-"`                   // set while a deploy runs; guards workload.busy
 }

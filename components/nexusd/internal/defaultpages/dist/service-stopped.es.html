@@ -1,0 +1,31 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark"><title>Este sitio web está en pausa - {{productName}}</title><style>
+:root{color-scheme:light;--bg:#f4f6f9;--surface:#fff;--surface-2:#eff2f6;--border:#d5dbe5;--text:#111722;--text-2:#465064;--text-3:#596377;--accent:#2459d1;--on-accent:#fff;--ring:#e8eefb;--glow:none;--tex:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#070b12;--surface:#0d1420;--surface-2:#121b2a;--border:#27344b;--text:#e9eef7;--text-2:#aeb9cc;--text-3:#8f9cb2;--accent:#1fb6ec;--on-accent:#03121b;--ring:rgba(76,211,255,.12);--glow:0 0 0 1px rgba(76,211,255,.5),0 0 28px rgba(76,211,255,.25);--tex:linear-gradient(rgba(76,211,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(76,211,255,.03) 1px,transparent 1px),radial-gradient(60rem 28rem at 70% -8rem,rgba(40,120,255,.14),transparent 70%)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#070b12;--surface:#0d1420;--surface-2:#121b2a;--border:#27344b;--text:#e9eef7;--text-2:#aeb9cc;--text-3:#8f9cb2;--accent:#1fb6ec;--on-accent:#03121b;--ring:rgba(76,211,255,.12);--glow:0 0 0 1px rgba(76,211,255,.5),0 0 28px rgba(76,211,255,.25);--tex:linear-gradient(rgba(76,211,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(76,211,255,.03) 1px,transparent 1px),radial-gradient(60rem 28rem at 70% -8rem,rgba(40,120,255,.14),transparent 70%)}
+{{brandCss}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px;background-color:var(--bg);background-image:var(--tex);background-size:48px 48px,48px 48px,auto;color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
+main{width:100%;max-width:34rem;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:32px 28px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 12px 32px rgba(17,23,34,.08)}
+.brand{display:flex;align-items:center;gap:10px;margin:0 0 28px;color:var(--text-2);font-weight:600;font-size:.9375rem;letter-spacing:.01em}
+.brand .logo{display:inline-flex;width:28px;height:28px;color:var(--accent)}
+.brand .logo svg{width:100%;height:100%;display:block}
+.status{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:var(--ring);color:var(--accent);box-shadow:var(--glow);margin:0 0 20px}
+.status svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+h1{margin:0 0 12px;font-size:1.625rem;line-height:1.25;font-weight:700;letter-spacing:-.01em}
+p{margin:0 0 14px;color:var(--text-2)}
+.host{display:inline-block;max-width:100%;overflow-wrap:anywhere;font:600 .9375rem/1.4 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 8px}
+.custom{color:var(--text)}
+.owner{margin:24px 0 0;padding:16px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
+.owner p{margin:0 0 12px;font-size:.9375rem}
+.owner p:last-child{margin-bottom:0}
+.owner .label{display:block;margin:0 0 4px;color:var(--text-3);font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:600;text-decoration:none}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+footer{margin-top:20px;color:var(--text-3);font-size:.8125rem;text-align:center}
+@media (max-width:480px){main{padding:24px 18px}h1{font-size:1.4rem}.btn{width:100%}}
+@media (prefers-reduced-motion:no-preference){.status{animation:rise .5s ease both}@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}}
+</style></head><body><main><p class="brand"><span class="logo" aria-hidden="true">{{logo}}</span><span>{{productName}}</span></p><div class="status" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="12" r="10"/><line x1="10" x2="10" y1="15" y2="9"/><line x1="14" x2="14" y1="15" y2="9"/></svg></div><h1>Este sitio web está en pausa temporalmente</h1><p>El servicio de <span class="host">{{hostname}}</span> no está en marcha en este momento. Inténtelo de nuevo más tarde.</p>
+{{customText}}
+<!--panel--><section class="owner"><p><span class="label">Para propietarios</span>Inicie el servicio en el panel para que el sitio web vuelva a estar disponible.</p><p><a class="btn" href="{{panelUrl}}" rel="noopener noreferrer">Abrir el panel</a></p></section><!--/panel--></main><footer>Proporcionado por {{productName}}</footer></body></html>

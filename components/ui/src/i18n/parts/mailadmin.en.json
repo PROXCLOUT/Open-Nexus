@@ -257,5 +257,6 @@
   "mailadmin.settings.wm_logo_example": "https://example.com/logo.png",
   "mailadmin.settings.wm_version": "Roundcube version",
   "mailadmin.settings.wm_version_hint": "Fixed and for information only. It changes with platform updates.",
-  "mailadmin.settings.wm_version_example": "1.6.9"
+  "mailadmin.settings.wm_version_example": "1.6.9",
+  "mailadmin.tab.webmail": "Webmail and calendar"
 }

@@ -30,6 +30,8 @@ const { can, simple } = useAuth()
 const { data: env, loading, error, reload } = useLoad(() => unwrap(api.GET('/environments/{environmentId}', { params: { path: { environmentId: props.id } } })))
 useObjectContext(computed(() => env.value ? {
   name: env.value.name,
+  subscriptionId: env.value.subscriptionId,
+  trail: [{ type: 'subscription' as const, id: env.value.subscriptionId }, { type: 'project' as const, id: env.value.projectId }],
   status: { badge: 'project' as const, kind: 'environment', value: env.value.status },
   parent: { type: 'project' as const, id: env.value.projectId },
 } : null))

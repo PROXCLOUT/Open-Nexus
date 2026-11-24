@@ -85,10 +85,14 @@ type Backend interface {
 	FilesChmod(context.Context, ops.FilesChmodArgs) (ops.FilesChangedResult, error)
 	FilesExtract(context.Context, ops.FilesExtractArgs) (ops.FilesExtractedResult, error)
 	FilesCompress(context.Context, ops.FilesCompressArgs) (ops.FilesCompressedResult, error)
+	CronSet(context.Context, ops.CronSetArgs) (ops.CronSetResult, error)
+	CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error)
 	DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error)
 	DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error)
 	MailWebmailSet(context.Context, ops.MailWebmailSetArgs) (ops.MailWebmailSetResult, error)
 	MailWebmailLoginSet(context.Context, ops.MailWebmailLoginSetArgs) (ops.Empty, error)
+	EdgePagesSet(context.Context, ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error)
+	PhpConfigSet(context.Context, ops.PhpConfigSetArgs) (ops.PhpConfigSetResult, error)
 	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
 	SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error)
 	SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error)
@@ -261,6 +265,26 @@ func (Unsupported) MailWebmailSet(context.Context, ops.MailWebmailSetArgs) (ops.
 // MailWebmailLoginSet is not implemented.
 func (Unsupported) MailWebmailLoginSet(context.Context, ops.MailWebmailLoginSetArgs) (ops.Empty, error) {
 	return ops.Empty{}, unsupported("mail.webmail.login.set")
+}
+
+// EdgePagesSet is not implemented.
+func (Unsupported) EdgePagesSet(context.Context, ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error) {
+	return ops.EdgePagesSetResult{}, unsupported("edge.pages.set")
+}
+
+// CronSet is not implemented.
+func (Unsupported) CronSet(context.Context, ops.CronSetArgs) (ops.CronSetResult, error) {
+	return ops.CronSetResult{}, unsupported("cron.set")
+}
+
+// CronRun is not implemented.
+func (Unsupported) CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error) {
+	return ops.CronRunResult{}, unsupported("cron.run")
+}
+
+// PhpConfigSet is not implemented.
+func (Unsupported) PhpConfigSet(context.Context, ops.PhpConfigSetArgs) (ops.PhpConfigSetResult, error) {
+	return ops.PhpConfigSetResult{}, unsupported("php.config.set")
 }
 
 // SSHUserSet is not implemented.

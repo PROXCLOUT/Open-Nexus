@@ -107,6 +107,8 @@ final class Capabilities
         'database.admin' => 'oOAD',
         'ssh.read' => 'oOAD',
         'ssh.manage' => 'oOAD',
+        'cron.read' => 'oOADE',
+        'cron.manage' => 'oOAD',
         'package.read' => 'oOADE',
         'package.manage' => 'oOAD',
         'store.read' => 'o',
@@ -142,6 +144,10 @@ final class Capabilities
         'vulnerability.feed.read' => 'o',
         'vulnerability.feed.manage' => 'o',
         'security.ip.read' => 'o',
+        'php.system.read' => 'o',
+        'php.system.manage' => 'o',
+        'php.read' => 'oOADER',
+        'php.manage' => 'oOAD',
     ];
 
     /** A descriptive `x-capability` with several alternatives (`a | b (scope=…)`): checked per scope in code, not by the listener */

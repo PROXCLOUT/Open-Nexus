@@ -7,6 +7,7 @@ api:
         - ../src/Placeholder/GatewayController.php
         - ../src/Hosting/DbAdmin/DbAdminDevRelay.php
         - ../src/Hosting/Mail/WebmailDevRelay.php
+        - ../src/Hosting/DefaultPages/DefaultPagesDevRelay.php
 
 # The AI gateway lives outside /api/v1 (Bearer = AI key)
 gateway:
@@ -21,4 +22,9 @@ dbadmin_dev_relay:
 # Development only: stands in for the edge that forwards /webmail/<token>/ to Roundcube in the mail cell (404 outside dev/test)
 webmail_dev_relay:
     resource: ../src/Hosting/Mail/WebmailDevRelay.php
+    type: attribute
+
+# Development only: shows the default pages without an edge (404 outside dev/test)
+default_pages_dev_relay:
+    resource: ../src/Hosting/DefaultPages/DefaultPagesDevRelay.php
     type: attribute

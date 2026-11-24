@@ -17,6 +17,7 @@ import ServiceDeployments from './ServiceDeployments.vue'
 import ServiceLogs from './ServiceLogs.vue'
 import ServiceEnv from './ServiceEnv.vue'
 import ServiceSettings from './ServiceSettings.vue'
+import ServicePhp from './ServicePhp.vue'
 
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
@@ -26,6 +27,8 @@ const { run } = useJobAction()
 const { data: service, loading, error, reload } = useLoad(() => unwrap(api.GET('/services/{serviceId}', { params: { path: { serviceId: props.id } } })))
 useObjectContext(computed(() => service.value ? {
   name: service.value.name,
+  subscriptionId: service.value.subscriptionId,
+  trail: [{ type: 'subscription' as const, id: service.value.subscriptionId }, { type: 'project' as const, id: service.value.projectId }, { type: 'environment' as const, id: service.value.environmentId }],
   status: { badge: 'status' as const, kind: 'service', value: service.value.status },
   parent: { type: 'project' as const, id: service.value.projectId },
   dots: service.value.status === 'error' ? { overview: 'danger' as const } : undefined,
@@ -41,6 +44,7 @@ const allowed = computed(() => {
     ...(technical && can('service.logs') ? ['logs'] : []),
     ...(technical && can('service.env.read') && s?.kind !== 'database' ? ['env'] : []),
     ...(s?.kind !== 'database' ? ['domains'] : []),
+    ...(s?.runtime && ['php', 'php-legacy'].includes(s.runtime.kind) && can('php.read') ? ['php'] : []),
     'settings',
   ]
 })
@@ -72,6 +76,7 @@ function control(action: 'start' | 'stop' | 'restart') {
       <ServiceLogs v-else-if="tab === 'logs'" :service="service" />
       <ServiceEnv v-else-if="tab === 'env'" :service="service" />
       <DomainTable v-else-if="tab === 'domains'" :subscription-id="service.subscriptionId" :service-id="service.id" />
+      <ServicePhp v-else-if="tab === 'php'" :service="service" @changed="reload" />
       <ServiceSettings v-else-if="tab === 'settings'" :service="service" @changed="reload" />
     </template>
   </LoadState>

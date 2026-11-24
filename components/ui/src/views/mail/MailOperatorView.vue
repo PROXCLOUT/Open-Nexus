@@ -12,7 +12,7 @@ import SpamPanel from './operator/SpamPanel.vue'
 import type { S } from '@/api/types'
 
 const { t } = useI18n()
-const allowed = ['servers', 'queue', 'settings', 'spam']
+const allowed = ['servers', 'queue', 'spam', 'webmail', 'settings']
 const tab = useTabQuery(ref(allowed))
 const tabs = computed(() => allowed.map((x) => ({ id: x, label: t(`mailadmin.tab.${x}`) })))
 
@@ -35,6 +35,6 @@ void load()
   <p v-if="error" class="err" role="alert">{{ error }}</p>
   <ServersPanel v-if="tab === 'servers'" :servers="servers" :loading="loading" @changed="load" />
   <QueuePanel v-else-if="tab === 'queue'" :servers="servers" />
-  <MailSettingsPanel v-else-if="tab === 'settings'" />
+  <MailSettingsPanel v-else-if="tab === 'settings' || tab === 'webmail'" />
   <SpamPanel v-else :servers="servers" />
 </template>

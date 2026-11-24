@@ -1,0 +1,130 @@
+# Cron-Jobs, Zugangsschalter, Struktur, Dateibrowser-Hierarchie, SSH je Abonnement
+# Format: key|de|en|fr|es
+nav.files|Dateien|Files|Fichiers|Archivos
+environment.tab.cron|Cron-Jobs|Cron jobs|Tâches cron|Tareas cron
+feature.disabled_for_subscription|Dieser Bereich ist für Ihr Abonnement nicht freigeschaltet ({feature}).|This area is not enabled for your subscription ({feature}).|Cette zone n'est pas activée pour votre abonnement ({feature}).|Esta área no está habilitada para su suscripción ({feature}).
+cron.schedule_invalid|Der Zeitplan ist ungültig. Erwartet werden fünf Felder: Minute, Stunde, Tag, Monat, Wochentag.|The schedule is invalid. Five fields are expected: minute, hour, day, month, weekday.|Le calendrier n'est pas valide. Cinq champs sont attendus : minute, heure, jour, mois, jour de la semaine.|El horario no es válido. Se esperan cinco campos: minuto, hora, día, mes, día de la semana.
+cron.interval_too_short|Cron-Jobs dürfen höchstens alle {minutes} Minuten laufen.|Cron jobs may run at most every {minutes} minutes.|Les tâches cron ne peuvent s'exécuter qu'toutes les {minutes} minutes au plus.|Las tareas cron pueden ejecutarse como máximo cada {minutes} minutos.
+cronjob.not_found|Cron-Job nicht gefunden.|Cron job not found.|Tâche cron introuvable.|Tarea cron no encontrada.
+cron.title|Cron-Jobs|Cron jobs|Tâches cron|Tareas cron
+cron.subtitle|Befehle, die automatisch zu festen Zeiten laufen, zum Beispiel Aufräumarbeiten oder Berichte.|Commands that run automatically at fixed times, for example clean-up work or reports.|Commandes exécutées automatiquement à heures fixes, par exemple nettoyages ou rapports.|Comandos que se ejecutan automáticamente a horas fijas, por ejemplo limpiezas o informes.
+cron.new|Neuer Cron-Job|New cron job|Nouvelle tâche cron|Nueva tarea cron
+cron.edit|Cron-Job bearbeiten|Edit cron job|Modifier la tâche cron|Editar tarea cron
+cron.name|Name|Name|Nom|Nombre
+cron.name_hint|Eine kurze Bezeichnung, damit Sie den Job in der Liste wiederfinden.|A short label so you can find the job in the list.|Un nom court pour retrouver la tâche dans la liste.|Un nombre corto para reconocer la tarea en la lista.
+cron.name_example|Nächtliche Bereinigung|Nightly clean-up|Nettoyage nocturne|Limpieza nocturna
+cron.presets|Häufige Zeitpläne|Common schedules|Calendriers courants|Horarios habituales
+cron.preset.every5|Alle 5 Minuten|Every 5 minutes|Toutes les 5 minutes|Cada 5 minutos
+cron.preset.every15|Alle 15 Minuten|Every 15 minutes|Toutes les 15 minutes|Cada 15 minutos
+cron.preset.hourly|Stündlich|Hourly|Toutes les heures|Cada hora
+cron.preset.daily3|Täglich um 03:00|Daily at 03:00|Tous les jours à 03:00|Diario a las 03:00
+cron.preset.weekly|Montags um 03:00|Mondays at 03:00|Le lundi à 03:00|Los lunes a las 03:00
+cron.preset.monthly|Monatlich am 1.|Monthly on the 1st|Le 1er du mois|El día 1 de cada mes
+cron.schedule|Zeitplan|Schedule|Calendrier|Horario
+cron.schedule_hint|Fünf Felder: Minute, Stunde, Tag, Monat, Wochentag (0 bis 7, Sonntag ist 0 oder 7). Mindestens alle 5 Minuten.|Five fields: minute, hour, day, month, weekday (0 to 7, Sunday is 0 or 7). At most every 5 minutes.|Cinq champs : minute, heure, jour, mois, jour de la semaine (0 à 7, dimanche vaut 0 ou 7). Au plus toutes les 5 minutes.|Cinco campos: minuto, hora, día, mes, día de la semana (0 a 7, el domingo es 0 o 7). Como máximo cada 5 minutos.
+cron.schedule_help|Ein Stern bedeutet jeden Wert. */15 heißt alle 15 Einheiten, 1-5 ein Bereich, 1,15 eine Liste. Beispiel: 30 2 * * 1-5 ist werktags um 02:30.|An asterisk means every value. */15 means every 15 units, 1-5 a range, 1,15 a list. Example: 30 2 * * 1-5 is weekdays at 02:30.|Une étoile signifie chaque valeur. */15 signifie toutes les 15 unités, 1-5 une plage, 1,15 une liste. Exemple : 30 2 * * 1-5 correspond aux jours ouvrés à 02:30.|Un asterisco significa cada valor. */15 significa cada 15 unidades, 1-5 un rango, 1,15 una lista. Ejemplo: 30 2 * * 1-5 son los días laborables a las 02:30.
+cron.next_runs|Nächste Starts|Next runs|Prochains lancements|Próximas ejecuciones
+cron.command|Befehl|Command|Commande|Comando
+cron.command_hint|Eine Zeile. Der Befehl läuft in Ihrer Umgebung (nie auf dem Server selbst) als Projektbenutzer.|One line. The command runs inside your environment (never on the server itself) as the project user.|Une ligne. La commande s'exécute dans votre environnement (jamais sur le serveur lui-même) en tant qu'utilisateur du projet.|Una línea. El comando se ejecuta en su entorno (nunca en el propio servidor) como usuario del proyecto.
+cron.command_help|Pfade sind relativ zum Wurzelordner des gewählten Services. Ausgabe und Exit-Code sehen Sie im Verlauf.|Paths are relative to the root folder of the chosen service. You see output and exit code in the history.|Les chemins sont relatifs au dossier racine du service choisi. La sortie et le code de sortie figurent dans l'historique.|Las rutas son relativas a la carpeta raíz del servicio elegido. La salida y el código de salida aparecen en el historial.
+cron.service|Service|Service|Service|Servicio
+cron.service_env|Wurzel der Umgebung|Environment root|Racine de l'environnement|Raíz del entorno
+cron.service_hint|In welchem Service-Ordner der Befehl startet.|Which service folder the command starts in.|Dans quel dossier de service la commande démarre.|En qué carpeta de servicio se inicia el comando.
+cron.timezone|Zeitzone|Time zone|Fuseau horaire|Zona horaria
+cron.timezone_hint|In dieser Zeitzone gilt der Zeitplan (Sommerzeit inklusive).|The schedule applies in this time zone (including daylight saving time).|Le calendrier s'applique dans ce fuseau horaire (heure d'été comprise).|El horario se aplica en esta zona horaria (incluido el horario de verano).
+cron.timeout|Zeitlimit in Sekunden|Time limit in seconds|Délai maximal en secondes|Límite de tiempo en segundos
+cron.timeout_hint|Läuft der Befehl länger, wird er beendet (Exit-Code 124). 1 bis 3600.|If the command runs longer it is stopped (exit code 124). 1 to 3600.|Si la commande dure plus longtemps, elle est arrêtée (code 124). 1 à 3600.|Si el comando tarda más, se detiene (código 124). De 1 a 3600.
+cron.enabled|Aktiv|Enabled|Actif|Activo
+cron.enabled_hint|Ausgeschaltete Jobs bleiben gespeichert, laufen aber nicht von selbst.|Disabled jobs stay saved but do not run on their own.|Les tâches désactivées restent enregistrées mais ne s'exécutent pas seules.|Las tareas desactivadas se conservan pero no se ejecutan solas.
+cron.notify|Bei Fehler benachrichtigen|Notify on failure|Notifier en cas d'échec|Avisar si falla
+cron.notify_hint|Sie erhalten eine Benachrichtigung, wenn ein Lauf mit einem Fehler endet.|You get a notification when a run ends with an error.|Vous recevez une notification lorsqu'une exécution se termine par une erreur.|Recibirá un aviso cuando una ejecución termine con error.
+cron.state_on|Aktiv|Enabled|Actif|Activo
+cron.state_off|Aus|Off|Désactivé|Apagado
+cron.last_run|Letzter Lauf|Last run|Dernière exécution|Última ejecución
+cron.never|Noch nie gelaufen|Never run|Jamais exécutée|Nunca ejecutada
+cron.ok|Erfolgreich|Succeeded|Réussie|Correcta
+cron.exit|Fehler (Exit {code})|Failed (exit {code})|Échec (code {code})|Error (salida {code})
+cron.run_now|Jetzt ausführen|Run now|Exécuter maintenant|Ejecutar ahora
+cron.run_ok|Lauf erfolgreich beendet.|Run finished successfully.|Exécution terminée avec succès.|Ejecución finalizada correctamente.
+cron.run_failed|Der Lauf endete mit Exit-Code {code}.|The run ended with exit code {code}.|L'exécution s'est terminée avec le code {code}.|La ejecución terminó con el código {code}.
+cron.history|Verlauf|History|Historique|Historial
+cron.history_title|Verlauf von {name}|History of {name}|Historique de {name}|Historial de {name}
+cron.history_empty|Dieser Job ist noch nicht gelaufen.|This job has not run yet.|Cette tâche n'a pas encore été exécutée.|Esta tarea aún no se ha ejecutado.
+cron.duration_ms|{ms} ms|{ms} ms|{ms} ms|{ms} ms
+cron.output|Ausgabe|Output|Sortie|Salida
+cron.output_empty|Keine Ausgabe.|No output.|Aucune sortie.|Sin salida.
+cron.trigger_schedule|nach Zeitplan|scheduled|planifiée|programada
+cron.trigger_manual|von Hand|manual|manuelle|manual
+cron.saved|Cron-Job gespeichert.|Cron job saved.|Tâche cron enregistrée.|Tarea cron guardada.
+cron.deleted|Cron-Job gelöscht.|Cron job deleted.|Tâche cron supprimée.|Tarea cron eliminada.
+cron.delete_title|Cron-Job {name} löschen?|Delete cron job {name}?|Supprimer la tâche cron {name} ?|¿Eliminar la tarea cron {name}?
+cron.delete_text|Der Job wird aus dem Zeitplan entfernt, der Verlauf wird mitgelöscht. Ihre Dateien bleiben unverändert.|The job is removed from the schedule and its history is deleted. Your files stay untouched.|La tâche est retirée du calendrier et son historique est supprimé. Vos fichiers restent inchangés.|La tarea se elimina del horario y se borra su historial. Sus archivos no cambian.
+cron.empty_title|Noch keine Cron-Jobs|No cron jobs yet|Aucune tâche cron|Aún no hay tareas cron
+cron.empty_text|Legen Sie einen Job an, damit ein Befehl regelmäßig von selbst läuft.|Create a job so a command runs regularly on its own.|Créez une tâche pour qu'une commande s'exécute régulièrement d'elle-même.|Cree una tarea para que un comando se ejecute de forma periódica.
+cron.where_runs|Die Befehle laufen in der Zelle dieser Umgebung als Projektbenutzer, nie auf dem Server selbst.|The commands run inside the cell of this environment as the project user, never on the server itself.|Les commandes s'exécutent dans la cellule de cet environnement en tant qu'utilisateur du projet, jamais sur le serveur lui-même.|Los comandos se ejecutan en la celda de este entorno como usuario del proyecto, nunca en el propio servidor.
+cron.h.every_minutes|Alle {n} Minuten|Every {n} minutes|Toutes les {n} minutes|Cada {n} minutos
+cron.h.hourly|Jede Stunde zur Minute {minute}|Every hour at minute {minute}|Toutes les heures à la minute {minute}|Cada hora en el minuto {minute}
+cron.h.every_hours|Alle {n} Stunden zur Minute {minute}|Every {n} hours at minute {minute}|Toutes les {n} heures à la minute {minute}|Cada {n} horas en el minuto {minute}
+cron.h.daily|Jeden Tag um {time}|Every day at {time}|Tous les jours à {time}|Todos los días a las {time}
+cron.h.weekly|Jeden {days} um {time}|Every {days} at {time}|Chaque {days} à {time}|Cada {days} a las {time}
+cron.h.monthly|Am {days}. jedes Monats um {time}|On day {days} of every month at {time}|Le {days} de chaque mois à {time}|El día {days} de cada mes a las {time}
+cron.h.fields|Minute {minute}, Stunde {hour}, Tag {day}, Monat {month}, Wochentag {weekday}|Minute {minute}, hour {hour}, day {day}, month {month}, weekday {weekday}|Minute {minute}, heure {hour}, jour {day}, mois {month}, jour de semaine {weekday}|Minuto {minute}, hora {hour}, día {day}, mes {month}, día de la semana {weekday}
+access.title|Zugänge dieses Abonnements|Access of this subscription|Accès de cet abonnement|Accesos de esta suscripción
+access.plan_hint|Was Kunden mit diesem Plan nutzen dürfen. Betreiber sind nie eingeschränkt. Das einzelne Abonnement kann abweichen.|What customers on this plan may use. Operators are never restricted. A single subscription can differ.|Ce que les clients de ce plan peuvent utiliser. Les opérateurs ne sont jamais limités. Un abonnement peut différer.|Lo que pueden usar los clientes de este plan. Los operadores nunca están limitados. Cada suscripción puede diferir.
+access.override_hint|Hier weichen Sie für dieses Abonnement vom Plan ab. Die Änderung gilt sofort, ohne Neustart.|Here you deviate from the plan for this subscription. The change applies at once, without a restart.|Vous dérogez ici au plan pour cet abonnement. La modification s'applique immédiatement, sans redémarrage.|Aquí se aparta del plan para esta suscripción. El cambio se aplica al instante, sin reinicio.
+access.ssh|SSH und SFTP|SSH and SFTP|SSH et SFTP|SSH y SFTP
+access.ssh_hint|Benutzer, Schlüssel, Passwörter und Verbindungsdaten.|Users, keys, passwords and connection details.|Utilisateurs, clés, mots de passe et données de connexion.|Usuarios, claves, contraseñas y datos de conexión.
+access.ssh_help|Ist der Schalter aus, verschwindet der Bereich bei Kunden und die Schnittstelle antwortet mit einer Sperre. Bestehende Zugänge bleiben gespeichert.|When off, the area disappears for customers and the API answers with a block. Existing logins stay stored.|Lorsqu'il est désactivé, la zone disparaît pour les clients et l'API répond par un blocage. Les accès existants restent enregistrés.|Si está apagado, el área desaparece para los clientes y la API responde con un bloqueo. Los accesos existentes se conservan.
+access.files|Dateibrowser und Editor|File browser and editor|Navigateur de fichiers et éditeur|Explorador de archivos y editor
+access.files_hint|Dateien ansehen, hochladen und im Browser bearbeiten.|View, upload and edit files in the browser.|Afficher, téléverser et modifier des fichiers dans le navigateur.|Ver, subir y editar archivos en el navegador.
+access.files_help|Betrifft nur die Browser-Oberfläche und die Dateischnittstelle, nicht SFTP.|Affects only the browser interface and the file API, not SFTP.|Ne concerne que l'interface du navigateur et l'API de fichiers, pas SFTP.|Afecta solo a la interfaz del navegador y a la API de archivos, no a SFTP.
+access.terminal|Web-Terminal|Web terminal|Terminal web|Terminal web
+access.terminal_hint|Eine Kommandozeile im Browser.|A command line in the browser.|Une ligne de commande dans le navigateur.|Una línea de comandos en el navegador.
+access.terminal_help|Laufende Sitzungen enden erst mit ihrem Zeitlimit, neue lassen sich nicht öffnen.|Running sessions end with their time limit, new ones cannot be opened.|Les sessions en cours se terminent à leur délai maximal, aucune nouvelle ne peut être ouverte.|Las sesiones en curso terminan con su límite de tiempo; no se pueden abrir nuevas.
+access.cron|Cron-Jobs|Cron jobs|Tâches cron|Tareas cron
+access.cron_hint|Befehle zu festen Zeiten ausführen.|Run commands at fixed times.|Exécuter des commandes à heures fixes.|Ejecutar comandos a horas fijas.
+access.cron_help|Bereits angelegte Jobs bleiben gespeichert, laufen aber nicht mehr, solange der Schalter aus ist.|Jobs already created stay stored but do not run while the switch is off.|Les tâches déjà créées restent enregistrées mais ne s'exécutent plus tant que l'interrupteur est désactivé.|Las tareas ya creadas se conservan pero no se ejecutan mientras el interruptor esté apagado.
+access.inherit|Wie im Plan|As in the plan|Comme dans le plan|Como en el plan
+access.on|Eingeschaltet|On|Activé|Activado
+access.off|Ausgeschaltet|Off|Désactivé|Desactivado
+access.current_effective|Aktuell wirksam: {state}|Currently in effect: {state}|Actuellement en vigueur : {state}|Vigente ahora: {state}
+access.saved|Zugänge gespeichert.|Access saved.|Accès enregistrés.|Accesos guardados.
+structure.title|Aufbau|Structure|Structure|Estructura
+structure.aria|Abonnement, Projekte, Umgebungen und Services|Subscription, projects, environments and services|Abonnement, projets, environnements et services|Suscripción, proyectos, entornos y servicios
+structure.no_projects|Noch keine Projekte.|No projects yet.|Aucun projet pour l'instant.|Aún no hay proyectos.
+structure.project|Projekt|Project|Projet|Proyecto
+structure.environment|Umgebung|Environment|Environnement|Entorno
+structure.service|Service|Service|Service|Servicio
+files.hier.title|Dateien|Files|Fichiers|Archivos
+files.hier.subtitle|Alle Dateien nach Abonnement, Projekt, Umgebung und Service geordnet.|All files ordered by subscription, project, environment and service.|Tous les fichiers classés par abonnement, projet, environnement et service.|Todos los archivos ordenados por suscripción, proyecto, entorno y servicio.
+files.hier.root|Alle Abonnements|All subscriptions|Tous les abonnements|Todas las suscripciones
+files.hier.this_subscription|Dieses Abonnement|This subscription|Cet abonnement|Esta suscripción
+files.hier.aria|Ort in der Struktur|Location in the structure|Emplacement dans la structure|Ubicación en la estructura
+files.hier.subscriptions|Abonnements|Subscriptions|Abonnements|Suscripciones
+files.hier.projects|Projekte|Projects|Projets|Proyectos
+files.hier.environments|Umgebungen|Environments|Environnements|Entornos
+files.hier.services|Services|Services|Services|Servicios
+files.hier.n_envs|{count} Umgebungen|{count} environments|{count} environnements|{count} entornos
+files.hier.n_services|{count} Services|{count} services|{count} services|{count} servicios
+files.hier.env_root|Wurzel der Umgebung|Environment root|Racine de l'environnement|Raíz del entorno
+files.hier.env_root_hint|Alle Dateien der Umgebung|All files of the environment|Tous les fichiers de l'environnement|Todos los archivos del entorno
+files.hier.empty_title|Keine Abonnements|No subscriptions|Aucun abonnement|Sin suscripciones
+files.hier.empty_text|Sobald ein Abonnement mit Projekten besteht, erscheinen die Dateien hier.|As soon as a subscription with projects exists, its files appear here.|Dès qu'un abonnement avec des projets existe, ses fichiers apparaissent ici.|En cuanto exista una suscripción con proyectos, sus archivos aparecerán aquí.
+files.hier.no_projects|Keine Projekte|No projects|Aucun projet|Sin proyectos
+files.open_files|Geöffnete Dateien|Open files|Fichiers ouverts|Archivos abiertos
+files.close_tab|{name} schließen|Close {name}|Fermer {name}|Cerrar {name}
+files.search_deep|In Unterordnern suchen|Search subfolders|Rechercher dans les sous-dossiers|Buscar en subcarpetas
+files.search_deep_title|Treffer für {term}|Results for {term}|Résultats pour {term}|Resultados para {term}
+files.search_need_term|Tippen Sie zuerst einen Namen in das Filterfeld.|First type a name in the filter field.|Saisissez d'abord un nom dans le champ de filtre.|Escriba primero un nombre en el campo de filtro.
+files.search_running|Suche läuft ...|Searching ...|Recherche en cours ...|Buscando ...
+files.search_none|Nichts gefunden.|Nothing found.|Aucun résultat.|No se encontró nada.
+files.search_capped|Die Suche wurde begrenzt. Verfeinern Sie den Namen oder starten Sie in einem tieferen Ordner.|The search was limited. Refine the name or start in a deeper folder.|La recherche a été limitée. Affinez le nom ou démarrez dans un dossier plus profond.|La búsqueda se limitó. Afine el nombre o empiece en una carpeta más profunda.
+sftp.sub_title|SSH und SFTP dieses Abonnements|SSH and SFTP of this subscription|SSH et SFTP de cet abonnement|SSH y SFTP de esta suscripción
+sftp.sub_text|Wählen Sie die Umgebung. Darunter verwalten Sie Benutzer, Schlüssel und Passwörter und sehen Host, Port und das Anmeldeformat mit Kopierknöpfen.|Choose the environment. Below you manage users, keys and passwords and see host, port and login format with copy buttons.|Choisissez l'environnement. Vous gérez ensuite utilisateurs, clés et mots de passe et voyez hôte, port et format de connexion avec boutons de copie.|Elija el entorno. Debajo gestiona usuarios, claves y contraseñas y ve host, puerto y formato de acceso con botones de copia.
+sftp.sub_environment|Umgebung|Environment|Environnement|Entorno
+sftp.sub_environment_hint|Jede Umgebung hat eigene Zugänge.|Every environment has its own logins.|Chaque environnement a ses propres accès.|Cada entorno tiene sus propios accesos.
+sftp.open_terminal|Web-Terminal öffnen|Open web terminal|Ouvrir le terminal web|Abrir terminal web
+sftp.sub_empty_title|Noch keine Umgebung|No environment yet|Aucun environnement|Aún no hay entorno
+sftp.sub_empty_text|Legen Sie zuerst ein Projekt an, dann können Sie SSH- und SFTP-Zugänge einrichten.|Create a project first, then you can set up SSH and SFTP access.|Créez d'abord un projet, vous pourrez ensuite configurer les accès SSH et SFTP.|Cree primero un proyecto; después podrá configurar accesos SSH y SFTP.
+subscriptions.tab.files|Dateien|Files|Fichiers|Archivos
+subscriptions.tab.ssh|SSH und SFTP|SSH and SFTP|SSH et SFTP|SSH y SFTP

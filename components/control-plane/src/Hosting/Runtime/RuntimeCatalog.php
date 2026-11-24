@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace App\Hosting\Runtime;
 
+use App\Hosting\Php\PhpFeed;
+
 /**
  * The runtimes of the (signed) store as constants: versions with end of life, engines, the extension allowlist, the changeable `php.ini` keys.
  * `GET /runtimes` answers from here; `ServiceSpec` validates against it. Filtering by `settings.hostingDefaults.availableRuntimes` is not part of this stage.
  */
 final class RuntimeCatalog
 {
-    public const PHP_VERSIONS = ['8.1' => '2025-12-31', '8.2' => '2026-12-31', '8.3' => '2027-12-31', '8.4' => '2028-12-31'];
+    public const PHP_VERSIONS = ['8.1' => '2025-12-31', '8.2' => '2026-12-31', '8.3' => '2027-12-31', '8.4' => '2028-12-31', '8.5' => '2029-12-31'];
     public const NODE_VERSIONS = ['18' => '2025-04-30', '20' => '2026-04-30', '22' => '2027-04-30', '24' => '2028-04-30'];
     public const PHP_DEFAULT = '8.4';
     public const NODE_DEFAULT = '24';
     public const PHP_ENGINES = ['php' => ['frankenphp', 'php-fpm'], 'php-legacy' => ['apache-fpm']];
     public const PHP_EXTENSIONS = ['bcmath', 'curl', 'gd', 'intl', 'mbstring', 'mysqli', 'opcache', 'pdo_mysql', 'pdo_pgsql', 'pgsql', 'redis', 'sodium', 'xml', 'zip', 'imagick', 'apcu'];
-    public const INI_KEYS = ['memoryLimit', 'uploadMaxFilesize', 'postMaxSize', 'maxExecutionTime', 'maxInputVars', 'opcache.enabled', 'opcache.validateTimestamps'];
+    public const INI_KEYS = ['memoryLimit', 'uploadMaxFilesize', 'postMaxSize', 'maxExecutionTime', 'maxInputVars', 'opcache.enabled', 'opcache.validateTimestamps', 'displayErrors', 'errorReporting', 'dateTimezone', 'opcacheMemoryConsumption', 'sessionGcMaxlifetime', 'allowUrlFopen'];
     public const PACKAGE_MANAGERS = ['npm', 'pnpm', 'yarn'];
     /** Warning window of `eol_soon` in days */
     private const SOON_DAYS = 180;
@@ -101,6 +103,16 @@ final class RuntimeCatalog
         };
         $eol = $version === null ? null : (self::versions($runtime === 'node' ? 'node' : 'php')[$version] ?? null);
 
-        return ['kind' => $runtime, 'version' => $version, 'eolDate' => $eol, 'eolStatus' => $eol === null ? 'supported' : self::eolStatus($eol, $now), 'updateAvailable' => null];
+        $info = ['kind' => $runtime, 'version' => $version, 'eolDate' => $eol, 'eolStatus' => $eol === null ? 'supported' : self::eolStatus($eol, $now), 'updateAvailable' => null];
+        if (in_array($runtime, ['php', 'php-legacy'], true) && $version !== null && isset(self::PHP_VERSIONS[$version])) {
+            // exact patch level (the platform always installs the newest patch of a minor version; older ones stay until they are upgraded)
+            $patch = $spec['phpState']['patch'] ?? PhpFeed::latest($version);
+            $latest = PhpFeed::latest($version);
+            $info['patchVersion'] = $patch;
+            $info['securityStatus'] = PhpFeed::status($patch, $now);
+            $info['updateAvailable'] = version_compare($patch, $latest, '<') ? $latest : null;
+        }
+
+        return $info;
     }
 }

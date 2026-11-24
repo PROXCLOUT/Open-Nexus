@@ -92,6 +92,8 @@ var seedArgs = map[string][]string{
 	"platform.cell.status":     {`{}`, `{"role":"mail"}`},
 	"ingress.tunnel.set":       {`{"enabled":true,"tunnelToken":"abcdefghijklmnopqrstuvwxyz0123456789==","originUrl":"http://127.0.0.1:18080"}`, `{"enabled":false,"originUrl":"http://127.0.0.1:18080"}`},
 	"ingress.tunnel.status":    {`{}`},
+	"cron.set":                 {`{"cell":` + fc + `,"jobs":[{"id":"job12345678","schedule":"*/5 * * * *","timezone":"Europe/Berlin","command":"php artisan schedule:run","service":null,"enabled":true,"timeoutSeconds":300}]}`},
+	"cron.run":                 {`{"cell":` + fc + `,"jobId":"job12345678"}`},
 	"files.list":               {`{"cell":` + fc + `,"service":null,"path":"/","limit":100}`},
 	"files.stat":               {`{"cell":` + fc + `,"service":` + fs + `,"path":"/www/index.php"}`},
 	"files.read":               {`{"cell":` + fc + `,"service":null,"path":"/www/index.php","maxBytes":65536}`},
@@ -107,6 +109,7 @@ var seedArgs = map[string][]string{
 	"dbadmin.stop":             {`{"cell":` + fc + `,"service":` + fs + `}`},
 	"mail.webmail.set":         {`{"enabled":true,"hostname":"webmail.host.example","calendar":true,"contacts":true,"productName":"Post","logoUrl":"https://host.example/logo.png"}`, `{"enabled":false,"hostname":null,"calendar":false,"contacts":false,"productName":"Webmail","logoUrl":null}`},
 	"mail.webmail.login.set":   {`{"tokenHash":"` + strings.Repeat("ab", 32) + `","address":"info@alpha.example","expiresInSeconds":120}`},
+	"php.config.set":           {`{"cell":` + fc + `,"service":` + fs + `,"version":"8.3","ini":{"memory_limit":"256M","display_errors":"0"},"fpm":{"pm":"dynamic","maxChildren":5,"maxRequests":500},"extensions":["intl"],"disableFunctions":["exec"]}`},
 	"ssh.user.set":             {`{"cell":` + fc + `,"service":null,"login":"deploy@myshop","username":"deploy","publicKeys":["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkDzLZ0RJ3mj06D9iP6WkrHv5l0BAwEYQg8noAa"],"passwordHash":null,"shell":false,"enabled":true}`},
 	"ssh.user.delete":          {`{"cell":` + fc + `,"login":"deploy@myshop"}`},
 	"ssh.gateway.set":          {`{"enabled":true,"port":2222,"allowedKeyTypes":["ed25519","ecdsa","rsa"],"rsaMinBits":3072,"ftps":{"enabled":false}}`},
@@ -131,7 +134,7 @@ const forbidden = ";&|$`<>\\\"'"
 
 // freeText are the fields that may carry arbitrary (but never executed)
 // text; everything else is identifier-like.
-var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true}
+var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "html": true, "logoSvg": true}
 
 func walk(t *testing.T, key string, v any) {
 	switch x := v.(type) {

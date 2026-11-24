@@ -5,7 +5,7 @@ import { MAIN_LIMIT, NAV, navLayout } from '../nav'
 import { CONTEXTS, activeSection, backTarget, contextOfRoute, sectionPath, visibleSections, type ContextType } from '../navContext'
 
 const READ = ['subscription.read', 'project.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read']
-const operator = [...READ, 'customer.create', 'serviceplan.manage', 'node.manage', 'system.read', 'system.update', 'extension.read', 'store.manage', 'software.read', 'billing.read', 'settings.read', 'ai.use', 'ai.manage', 'service.logs', 'service.env.read', 'service.deploy', 'automation.manage']
+const operator = [...READ, 'customer.create', 'serviceplan.manage', 'node.manage', 'system.read', 'system.update', 'extension.read', 'store.manage', 'software.read', 'billing.read', 'settings.read', 'php.system.read', 'ai.use', 'ai.manage', 'service.logs', 'service.env.read', 'service.deploy', 'automation.manage']
 const customer = [...READ, 'extension.read', 'software.read', 'billing.read', 'ai.use']
 const can = (caps: string[]) => (...needed: string[]) => needed.some((n) => n === 'authenticated' || caps.includes(n))
 
@@ -28,7 +28,7 @@ describe('global sidebar level', () => {
   })
 
   it('every visible entry lands in exactly one tier', () => {
-    const l = navLayout(operator)
+    const l = navLayout([...operator, 'files.read'])
     const all = [...l.main, ...l.more.flatMap((g) => g.items), ...l.footer].map((i) => i.id)
     expect(new Set(all).size).toBe(all.length)
     expect(all.sort()).toEqual(NAV.map((n) => n.id).sort())

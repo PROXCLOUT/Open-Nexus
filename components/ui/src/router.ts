@@ -22,6 +22,7 @@ declare module 'vue-router' {
 const page = (file: () => Promise<unknown>, meta: RouteRecordRaw['meta'], path: string, props: RouteRecordRaw['props'] = false): RouteRecordRaw =>
   ({ path, component: file, meta, props } as RouteRecordRaw)
 
+const named = (name: string, route: RouteRecordRaw): RouteRecordRaw => ({ ...route, name })
 
 function detailOf(parent: { label: string; to: string }, caps: string[], context?: ContextType) {
   return { title: parent.label, parent, detail: true, capabilities: caps, context }
@@ -58,16 +59,22 @@ export const routes: RouteRecordRaw[] = [
         page(() => import('@/views/files/FilesWorkspaceView.vue'), detailOf(projects, [SECTION_CAPS[section]], 'environment'), `environments/:id/:section(${section})`, (r) => ({ id: r.params.id, scope: 'environment', section })),
         ...(section === 'sftp' ? [] : [page(() => import('@/views/files/FilesWorkspaceView.vue'), detailOf(services, [SECTION_CAPS[section]], 'service'), `services/:id/:section(${section})`, (r: { params: Record<string, string | string[]> }) => ({ id: r.params.id, scope: 'service', section }))]),
       ]),
+      page(() => import('@/views/cron/CronView.vue'), detailOf(projects, ['cron.read'], 'environment'), 'environments/:id/cron', idOnly),
+      named('system-files', page(() => import('@/views/files/FilesRootView.vue'), { title: 'nav.files', capabilities: ['files.read'] }, 'files')),
       page(() => import('@/views/projects/EnvironmentView.vue'), detailOf(projects, ['project.read'], 'environment'), 'environments/:id/:section?', idOnly),
       page(() => import('@/views/store/StoreView.vue'), { title: 'nav.store', capabilities: ['extension.read', 'extension.manage'] }, 'store'),
       page(() => import('@/views/store/StoreItemView.vue'), detailOf({ label: 'nav.store', to: '/store' }, ['extension.read', 'extension.manage']), 'store/:id', true),
-      page(() => import('@/views/store-admin/StoreAdminView.vue'), { title: 'nav.storeadmin', capabilities: ['store.manage'] }, 'system/store-items'),
+      named('system-store-items', page(() => import('@/views/store-admin/StoreAdminView.vue'), { title: 'nav.storeadmin', capabilities: ['store.manage'] }, 'system/store-items')),
       page(() => import('@/views/store-admin/StoreItemEditView.vue'), detailOf({ label: 'nav.storeadmin', to: '/system/store-items' }, ['store.manage']), 'system/store-items/:id', true),
       page(() => import('@/views/software/SoftwareView.vue'), { title: 'nav.software', capabilities: ['software.read'] }, 'software'),
       page(() => import('@/views/security/SecurityView.vue'), { title: 'nav.security' }, 'security'),
       page(() => import('@/views/security/FindingView.vue'), detailOf({ label: 'nav.security', to: '/security' }, ['security.read']), 'security/findings/:id', true),
       page(() => import('@/views/security/QuarantineView.vue'), detailOf({ label: 'nav.security', to: '/security' }, ['security.read']), 'security/quarantines/:id', true),
-      page(() => import('@/views/settings/GlobalSettingsView.vue'), { title: 'nav.settings', capabilities: ['settings.read'] }, 'system/settings'),
+      named('system-settings', page(() => import('@/views/settings/SettingsHubView.vue'), { title: 'nav.settings', capabilities: ['settings.read'] }, 'system/settings')),
+      named('system-settings-section', page(() => import('@/views/settings/GlobalSettingsView.vue'), { title: 'settings.page_title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['settings.read'] }, 'system/settings/:section')),
+      named('system-utilization', page(() => import('@/views/settings/UtilizationView.vue'), { title: 'util.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['system.read'] }, 'system/utilization')),
+      named('notifications', page(() => import('@/views/notifications/NotificationsView.vue'), { title: 'notifc.title' }, 'notifications')),
+      named('system-default-pages', page(() => import('@/views/settings/DefaultPagesView.vue'), { title: 'defaultpages.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['settings.read'] }, 'system/default-pages')),
       page(() => import('@/views/bulk/BulkView.vue'), detailOf({ label: 'nav.audit', to: '/system/audit?tab=bulk' }, []), 'bulk/:id', true),
       page(() => import('@/views/billing/BillingView.vue'), { title: 'nav.billing', capabilities: ['billing.read'] }, 'billing'),
       page(() => import('@/views/billing/BillingReturn.vue'), { title: 'nav.billing', parent: { label: 'nav.billing', to: '/billing' }, capabilities: ['billing.read'] }, 'billing/return'),
@@ -82,22 +89,23 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/automations/AutomationView.vue'), detailOf(automations, ['automation.read']), 'automations/:id', true),
       page(() => import('@/views/automations/AutomationView.vue'), detailOf(automations, ['automation.read']), 'automations/:id/runs/:runId', true),
       { path: 'approvals', redirect: '/automations?tab=approvals' },
-      page(() => import('@/views/ai/AiView.vue'), { title: 'nav.ai', capabilities: ['ai.use', 'ai.manage'] }, 'ai'),
+      named('ai', page(() => import('@/views/ai/AiView.vue'), { title: 'nav.ai', capabilities: ['ai.use', 'ai.manage'] }, 'ai')),
       page(() => import('@/views/system/PlansView.vue'), { title: 'nav.plans', capabilities: ['serviceplan.manage'] }, 'plans'),
-      page(() => import('@/views/system/ServersView.vue'), { title: 'nav.servers', capabilities: ['node.manage'] }, 'system/nodes'),
+      named('system-nodes', page(() => import('@/views/system/ServersView.vue'), { title: 'nav.servers', capabilities: ['node.manage'] }, 'system/nodes')),
       page(() => import('@/views/system/ServerView.vue'), detailOf({ label: 'nav.servers', to: '/system/nodes' }, ['node.manage']), 'system/nodes/:id', idOnly),
       { path: 'system/cells', redirect: '/system/nodes?tab=cells' },
       { path: 'system/ai', redirect: '/ai' },
-      page(() => import('@/views/system/UpdatesView.vue'), { title: 'nav.updates', capabilities: ['system.update'] }, 'system/updates'),
+      named('system-php', page(() => import('@/views/system/PhpView.vue'), { title: 'nav.php', capabilities: ['php.system.read'] }, 'system/php')),
+      named('system-updates', page(() => import('@/views/system/UpdatesView.vue'), { title: 'nav.updates', capabilities: ['system.update'] }, 'system/updates')),
       page(() => import('@/views/system/AuditView.vue'), { title: 'nav.audit', capabilities: ['system.read'] }, 'system/audit'),
       page(() => import('@/views/docs/DocsView.vue'), { title: 'docs.title' }, 'docs'),
       page(() => import('@/views/docs/DocsView.vue'), { title: 'docs.title' }, 'docs/:path(.*)'),
       page(() => import('@/components/customer/HelpRoute.vue'), { title: 'nav.help', capabilities: ['help.read'] }, 'help'),
-      page(() => import('@/views/settings/NotificationSettingsView.vue'), { title: 'settings.notifications.title' }, 'settings/notifications'),
       // E-Mail: Kunden und Betreiber (Domains, Postfächer, Spam, Webmail); Betreiber-Teil (Server, Warteschlange, Einstellungen) unter system/mail
       page(() => import('@/views/mail/MailView.vue'), { title: 'nav.mail', capabilities: ['mail.read'] }, 'mail'),
       page(() => import('@/views/mail/MailDomainView.vue'), detailOf(mail, ['mail.read']), 'mail/domains/:id/:section?', idOnly),
       { ...page(() => import('@/views/mail/MailOperatorView.vue'), { title: 'mailadmin.title', parent: mail, capabilities: ['mailserver.read'] }, 'system/mail'), name: 'system-mail' },
+      named('settings-notifications', page(() => import('@/views/settings/NotificationSettingsView.vue'), { title: 'settings.notifications.title' }, 'settings/notifications')),
     ],
   },
   // Standalone command center: its own layout (no AppShell: no sidebar, no top bar) and its own lazy chunk

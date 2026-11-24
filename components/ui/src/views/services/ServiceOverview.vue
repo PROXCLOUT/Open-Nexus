@@ -18,7 +18,7 @@ import type { Service } from '@/api/types'
 
 const props = defineProps<{ service: Service }>()
 const emit = defineEmits<{ changed: [] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { can, simple } = useAuth()
 const { confirmPlan, showSecrets } = useDialogs()
 
@@ -33,6 +33,8 @@ const sentence = computed(() => {
   if (s.status === 'deploying' || s.status === 'provisioning') return t('services.sentence.working', { name: s.name })
   return t('services.sentence.error', { name: s.name })
 })
+// The preview page is served by the control plane in development only; in production the edge shows it to visitors.
+const previewUrl = computed(() => (import.meta.env.DEV ? `/__default-pages/empty-site?lang=${locale.value.slice(0, 2)}` : ''))
 const safeUrl = computed(() => (props.service.url && /^https?:\/\//.test(props.service.url) ? props.service.url : undefined))
 
 function rotate() {
@@ -52,6 +54,10 @@ function rotate() {
   <div class="stack">
     <p v-if="simple" class="sentence">{{ sentence }}</p>
     <DiagnosisCard v-if="service.diagnosis && service.status === 'error'" :diagnosis="service.diagnosis" @done="emit('changed')" />
+    <Card v-if="service.kind === 'website' && !service.currentDeploymentId" :title="t('defaultpages.nocontent_title')">
+      <p class="muted">{{ t('defaultpages.nocontent') }}</p>
+      <p v-if="previewUrl"><a :href="previewUrl" target="_blank" rel="noopener noreferrer"><ExternalLink :size="14" aria-hidden="true" /> {{ t('defaultpages.nocontent_preview') }}</a></p>
+    </Card>
     <p v-if="service.pendingRedeploy" class="banner">{{ t('services.pending_redeploy') }}</p>
 
     <div class="cols-2">

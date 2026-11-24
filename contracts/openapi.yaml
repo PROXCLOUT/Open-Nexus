@@ -88,6 +88,7 @@ tags:
   - { name: DNS, description: 'DNS-Anbieter, Zonen, Einträge, Vorlagen, Import/Export, Prüfung (ADR-0014)' }
   - { name: Certificates, description: 'TLS-Zertifikate je Hostname: Let''s Encrypt (HTTP-01, DNS-01, Staging), eigene Zertifikate (ADR-0014)' }
   - { name: Mail, description: 'Mail-Server (Zelle, anderer Node, extern), Mail-Domains, Postfächer, Aliase, Spam, Zustellbarkeit (ADR-0014)' }
+  - { name: PHP, description: 'PHP-Versionen mit Patchstand und Sicherheitslage, PHP-Einstellungen je Service, Sicherheitsupdates einzeln und gesammelt' }
   - { name: Runtimes, description: 'Laufzeiten (PHP, Node.js), Dateimanager, Web-Terminal, SSH/SFTP je Umgebung' }
   - { name: StoreAdmin, description: 'Store verwalten: eigene Einträge, Versionen und Installationsskripte (Betreiber, ADR-0018)' }
   - { name: StoreSources, description: 'Erweiterungsbibliothek: Pakete (npm, apt) in Zellen, Bibliotheksquellen und Spiegel (ADR-0015)' }
@@ -881,6 +882,21 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /subscriptions/{subscriptionId}/access-overrides:
+    parameters: [ { $ref: '#/components/parameters/subscriptionId' } ]
+    put:
+      tags: [Subscriptions]
+      summary: 'Zugangsschalter des Abonnements überschreiben'
+      description: >
+        Ersetzt die Überschreibungen von `ssh`, `files`, `terminal` und `cron`; `null` oder fehlend folgt dem Serviceplan (`access`). Wirkt sofort, ohne Plan und ohne Neustart; laufende Terminal-Sitzungen bleiben bis zu ihrem Ende. Antwort: das Abonnement mit den wirksamen Schaltern.
+      operationId: setSubscriptionAccessOverrides
+      x-capability: subscription.limits
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [overrides], properties: { overrides: { $ref: '#/components/schemas/AccessOverrides' } } } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /subscriptions/{subscriptionId}/suspend:
     parameters: [ { $ref: '#/components/parameters/subscriptionId' } ]
@@ -3750,8 +3766,24 @@ paths:
         - { $ref: '#/components/parameters/sort' }
         - { name: unread, in: query, schema: { type: boolean } }
         - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: severity, in: query, schema: { type: string, enum: [info, warning, critical] } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/NotificationCategory' } }
       responses:
         '200': { description: Für den Benutzer sichtbare Benachrichtigungen, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Alle sichtbaren Benachrichtigungen als gelesen markieren
+      description: 'Mit `category`/`severity`/`subscriptionId` nur die passenden (gleiche Filter wie die Liste).'
+      operationId: markAllNotificationsRead
+      x-capability: authenticated
+      parameters:
+        - { name: severity, in: query, schema: { type: string, enum: [info, warning, critical] } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/NotificationCategory' } }
+        - { name: subscriptionId, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'Anzahl neu gelesener', content: { application/json: { schema: { type: object, required: [marked], properties: { marked: { type: integer } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /notifications/{notificationId}/read:
     parameters: [ { $ref: '#/components/parameters/notificationId' } ]
@@ -4258,6 +4290,216 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SettingsPatch' } } } }
       responses:
         '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/SettingsSection' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────── Standardseiten (Betreiber) ─────────────
+  /system/default-pages:
+    get:
+      tags: [Settings]
+      summary: 'Standardseiten und ihre Anpassung lesen (Betreiber)'
+      description: >
+        Zustand der Standardseiten, die Besucher sehen, wenn eine Website noch keine Einstiegsdatei hat (`empty-site`), eine Domain noch nichts bedient
+        (`not-connected`), ein Dienst pausiert ist (`service-stopped`), Wartung oder Sperre gilt (`maintenance`, `suspended`) oder der Dienst nicht antwortet (`error-502`).
+        `mode: opennexus` = eingebaute Seiten mit der Marke OpenNexus; `mode: custom` = eigener Name, eigene Akzentfarbe, eigenes (bereinigtes) Logo, optional
+        Zusatztext je Seite und Sprache. Verhalten der Edge und der Website-Zellen: contracts/nexusd-ops.md, „Standardseiten“.
+      operationId: getDefaultPages
+      x-capability: settings.read
+      responses:
+        '200': { description: Einstellung, content: { application/json: { schema: { $ref: '#/components/schemas/DefaultPagesSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Settings]
+      summary: 'Standardseiten anpassen oder auf Standard zurücksetzen (Betreiber)'
+      description: >
+        Ersetzt die Anpassung (`version` Pflicht, sonst `409 default_pages.version_conflict`). `reset: true` stellt den Standard wieder her (alle anderen Felder ignoriert).
+        Das Logo wird **serverseitig bereinigt** (nur `<svg>`; Skripte, `foreignObject`, Bilder, Verweise, Animation und externe Adressen werden entfernt; was danach
+        nicht sicher darstellbar ist, ergibt `422 default_pages.invalid` mit `params.field`, `params.reason`). `accentColor` ist `#rrggbb`; die Schriftfarbe auf Flächen
+        wählt die Seite nach Kontrast. Zusatztexte höchstens 500 Zeichen, reiner Text. Antwort `200` mit dem gespeicherten Stand und `jobId`: der Job `default_pages.apply`
+        sendet die fertigen Seiten per `edge.pages.set` an alle Nodes (wiederholbar, idempotent). Audit: `default_pages.changed` (Feldnamen, nie das Logo).
+      operationId: updateDefaultPages
+      x-capability: settings.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DefaultPagesUpdate' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/DefaultPagesSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/default-pages/{name}/preview:
+    parameters:
+      - { name: name, in: path, required: true, schema: { $ref: '#/components/schemas/DefaultPageName' } }
+      - { name: lang, in: query, required: false, schema: { $ref: '#/components/schemas/Locale' }, description: 'Sprache (Standard `de`)' }
+      - { name: theme, in: query, required: false, schema: { type: string, enum: [auto, light, dark], default: auto }, description: 'Farbschema erzwingen (sonst `prefers-color-scheme`)' }
+      - { name: raw, in: query, required: false, schema: { type: boolean, default: false }, description: '`true`: unausgefüllte Vorlage mit Platzhaltern (`{{hostname}}`, `{{panelUrl}}`, …) für die Live-Vorschau im Browser' }
+    get:
+      tags: [Settings]
+      summary: 'Gerenderte Standardseite ansehen (Vorschau)'
+      description: >
+        Liefert das fertige HTML mit dem gespeicherten Stand (Beispiel-Host `beispiel.de`, Panel-Link auf dieses Panel). Die Antwort ist nur zur Anzeige in einem
+        `iframe sandbox` bestimmt (`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:`).
+      operationId: previewDefaultPage
+      x-capability: settings.read
+      responses:
+        '200': { description: HTML, content: { text/html: { schema: { type: string } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  # ───────────── PHP: Versionen, Einstellungen, Sicherheitsupdates ─────────────
+  /system/php:
+    get:
+      tags: [PHP]
+      summary: 'PHP-Versionen, Patchstand und Sicherheitslage (Betreiber)'
+      description: >
+        Katalog der PHP-Versionen 8.1 bis 8.5 als Image-Tags (`php:<version>`) mit **genauer Patchversion**, Veröffentlichungs- und EOL-Datum, Sicherheitsstatus aus dem Feed
+        (`ok` / `vulnerable` mit CVE-Kennungen und Schweregrad / `eol`), Freigabe für Kunden, Standardversion und den Services, die sie nutzen (Anzahl und die ersten 50).
+        `handler` ist immer `php-fpm` (FrankenPHP als zweite Engine); **php-cgi wird nie angeboten** (`cgiAvailable: false`): Fehler der Klasse CVE-2024-4577 (Argument-Einschleusung
+        über CGI → Fernausführung von Code) betreffen den CGI-Weg; ein behobener Patchstand bleibt trotzdem der einzige vollständige Schutz. `feedAsOf` nennt den Stand der Feed-Daten.
+      operationId: getPhpCatalog
+      x-capability: php.system.read
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PhpCatalog' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/php/settings:
+    put:
+      tags: [PHP]
+      summary: 'Globale PHP-Einstellungen ändern (Betreiber)'
+      description: >
+        Standardversion (muss freigegeben und unterstützt sein: `422 php.version_disabled` / `runtime.version_eol`), automatische Patch-Updates (Standard an), Basisliste
+        der gesperrten Funktionen (`disable_functions`; Kunden können nur ergänzen) und Pause zwischen Services bei Sammel-Updates. Auditiert (`php.settings.changed`).
+      operationId: updatePhpSettings
+      x-capability: php.system.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PhpGlobalSettingsInput' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/PhpGlobalSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/php/versions/{version}:
+    parameters: [ { name: version, in: path, required: true, schema: { type: string, pattern: '^8\.[1-5]$' }, description: 'PHP-Nebenversion', example: '8.4' } ]
+    patch:
+      tags: [PHP]
+      summary: 'PHP-Version für Kunden freigeben oder sperren (Betreiber)'
+      description: >
+        Gesperrte Versionen sind für **neue** Auswahl nicht wählbar (`422 php.version_disabled`); laufende Services behalten sie. Die Standardversion lässt sich nicht sperren
+        (`409 php.default_cannot_be_disabled`), EOL-Versionen nicht freigeben (`422 runtime.version_eol`). Auditiert (`php.version.enabled|disabled`).
+      operationId: setPhpVersionEnabled
+      x-capability: php.system.manage
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [enabled], properties: { enabled: { type: boolean, description: 'Für Kunden wählbar', example: true } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PhpVersionInfo' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/php/plans:
+    get:
+      tags: [PHP]
+      summary: 'PHP-Richtlinie je Tarif (Betreiber)'
+      description: 'Je Tarif: Standardversion, automatische Patch-Updates und gesperrte Direktiven mit Begründung; `effective` zeigt die Werte nach Vererbung vom Server.'
+      operationId: listPhpPlanPolicies
+      x-capability: php.system.read
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/PhpPlanPolicy' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/php/plans/{planId}:
+    parameters: [ { $ref: '#/components/parameters/planId' } ]
+    put:
+      tags: [PHP]
+      summary: 'PHP-Richtlinie eines Tarifs setzen (Betreiber)'
+      description: >
+        `defaultVersion` (`null` = Standard des Servers), `autoPatch` (`null` = erbt), `locked`: Direktiven, die Kunden dieses Tarifs nicht ändern dürfen, je mit Begründung
+        (`key`: eine Direktive wie `memoryLimit`, oder `version`, `extensions`, `fpm`, `disableFunctions`, `advanced`). Gesperrtes Ändern: `422 php.directive_locked`. Betreiber sind nicht gesperrt.
+      operationId: setPhpPlanPolicy
+      x-capability: php.system.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PhpPlanPolicyInput' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/PhpPlanPolicy' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/php/check:
+    post:
+      tags: [PHP]
+      summary: 'PHP-Sicherheitslage jetzt prüfen (Betreiber)'
+      description: >
+        Gleicht alle PHP-Services mit dem Feed ab und löst je Service und Patchstand **einmal** `php.vulnerable_version` aus (für EOL: `software.eol_reached`). Läuft sonst
+        planmäßig mit dem Wartungslauf; dort werden im Wartungsfenster auch automatische Patch-Updates angestoßen (`php.apply`, Auslöser `system`).
+      operationId: checkPhpSecurity
+      x-capability: php.system.manage
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/PhpCheckResult' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/php/upgrades:
+    post:
+      tags: [PHP]
+      summary: 'Betroffene Services auf den neuesten Patchstand bringen (Plan, dann bestätigen)'
+      description: >
+        Ohne `confirm: true` die Vorschau (`200`): je Service `would_change` (von → nach) oder `skipped` (`php.already_current`, `php.minor_upgrade_required` bei EOL, `service.not_found`),
+        dazu `planHash` und die Pause zwischen den Services. `scope`: `vulnerable` (Standard: nur Services mit bekannter Schwachstelle), `patches` (jeder mit neuerem Patchstand); `serviceIds` (≤ 200) wählt
+        gezielt. Mit `confirm: true` und `planHash` (`409 bulk.plan_changed` bei Abweichung) entsteht der Job `php.upgrade_bulk` (`202`): die Services werden **nacheinander** mit Pause
+        (`staggerSeconds`) aktualisiert, jeder für sich mit Zustandsprüfung und **automatischem Rollback**; ein Fehler stoppt die anderen nicht (Job `failed` mit `php.upgrade_partial`, Ergebnis je Service
+        unter `result.items`). Nur Patchstände innerhalb der Nebenversion; Nebenversions-Sprünge gibt es nur je Service.
+      operationId: upgradePhpServices
+      x-capability: php.system.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PhpBulkRequest' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/PhpBulkPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /services/{serviceId}/php:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    get:
+      tags: [PHP]
+      summary: 'PHP-Einstellungen eines Services'
+      description: >
+        Version mit Patchstand und Sicherheitsstatus, wählbare Versionen (nur vom Betreiber freigegebene und die laufende; mit Hinweis `eol`/`eol_soon` und Kompatibilität `upgrade`/`downgrade`),
+        alle Direktiven mit Wert, Standard, Grenzen, Sperre durch den Tarif (`locked` mit Begründung), Erweiterungen (nur aus der Allowlist),
+        `disable_functions` (Basisliste des Betreibers + eigene Ergänzungen), FPM-Pool mit Obergrenze aus den Ressourcen der Zelle und die Möglichkeit eines Patch-Updates.
+        `open_basedir` ist fest (`openBasedir.fixed`). Nur für `website`-Services mit PHP-Laufzeit (sonst `409 service.kind_invalid`).
+      operationId: getServicePhp
+      x-capability: php.read
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/ServicePhp' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    put:
+      tags: [PHP]
+      summary: 'PHP-Einstellungen ändern (Plan, dann bestätigen)'
+      description: >
+        Angegebene Felder ersetzen die aktuellen (`opcache` und `fpm` feldweise; Listen und `advanced` als Ganzes). Ohne `confirm: true` liefert der Server den Plan (`200`) mit `changed`
+        (geänderte Direktiven) und `warnings` (z. B. `php.warning.minor_upgrade`, `php.warning.display_errors`, `php.warning.memory_pressure`). Mit `confirm: true` entsteht der Job `php.apply` (`202`):
+        bei Versionswechsel zuerst eine Sicherung, dann Laufzeit aus dem Node-Store, `php.config.set` (**sanftes Neuladen** von FPM, kein Neustart), Zustandsprüfung und bei Fehlschlag
+        **automatischer Rollback** (`php.upgrade_health_failed`, Ereignis `php.upgrade_failed`). Fehler: `422 php.version_disabled`, `php.directive_locked` (`params.directive`, `params.reason`),
+        `php.directive_forbidden` (Schlüssel nicht in der Allowlist, z. B. `open_basedir`), `php.fpm_exceeds_limits`, `runtime.extension_forbidden`, `runtime.version_eol`; `409 php.no_change`, `service.not_running`.
+        Funktionsliste: Kunden können `disableFunctions` nur um eigene Einträge ergänzen; die Basisliste ändert nur der Betreiber.
+      operationId: updateServicePhp
+      x-capability: php.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PhpSettingsInput' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/PhpApplyPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /services/{serviceId}/php/upgrade:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    post:
+      tags: [PHP]
+      summary: 'PHP-Version aktualisieren (Plan, dann bestätigen)'
+      description: >
+        `target: patch` bringt den Service auf den neuesten Patchstand seiner Nebenversion (sicher: nur Fehlerkorrekturen; `409 php.already_current`, wenn nichts zu tun ist); `target: "8.4"` usw. wechselt die
+        Nebenversion (mit Kompatibilitätshinweis im Plan und **Sicherung vorher**). Ablauf und Rollback wie bei `PUT /services/{serviceId}/php`.
+      operationId: upgradeServicePhp
+      x-capability: php.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PhpUpgradeRequest' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/PhpApplyPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -5592,6 +5834,25 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
+  /metrics/breakdown:
+    get:
+      tags: [Metrics]
+      summary: 'Aufschlüsselung der Auslastung nach Node, Abonnement oder Service'
+      description: >
+        Tabelle und „größte Verbraucher“ für die Auslastungsseite: je Ziel der Wert (`current`), Durchschnitt und Spitze des Zeitraums, die Grenze, der Anteil `pct`
+        und ein Mini-Verlauf (höchstens 30 Werte). Sortiert nach `current` absteigend. `by=node` nur Betreiber (`system.read`); `by=subscription` und `by=service`
+        liefern nur Ziele, die der Benutzer sehen darf (Betreiber: alle, höchstens 200 Ziele, `truncated`). Messwerte ohne Kundeninhalt.
+      operationId: getMetricBreakdown
+      x-capability: 'system.read (by=node) | subscription.read | service.read'
+      parameters:
+        - { name: by, in: query, required: true, schema: { type: string, enum: [node, subscription, service] } }
+        - { name: metric, in: query, schema: { $ref: '#/components/schemas/MetricName' } }
+        - { name: range, in: query, schema: { type: string, enum: ['1h', '24h', '7d', '30d'], default: '24h' } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: Aufschlüsselung, content: { application/json: { schema: { $ref: '#/components/schemas/MetricBreakdown' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /metrics/live:
     get:
       tags: [Metrics]
@@ -6733,7 +6994,7 @@ paths:
       tags: [Runtimes]
       summary: 'Verfügbare Laufzeiten und Versionen'
       description: >
-        Aus dem signierten Store: `php` (8.1 bis 8.4), `node` (18, 20, 22, 24 LTS), `static`, `php-legacy` (Apache + php-fpm, `.htaccess`). Je Version `eolDate`/`eolStatus` (EOL-Versionen sind nicht neu wählbar), Standardversion, bei PHP die **Erweiterungs-Allowlist** und die änderbaren `php.ini`-Werte (Teilmenge), bei Node die Paketmanager. Gefiltert nach `settings.hostingDefaults.availableRuntimes`.
+        Aus dem signierten Store: `php` (8.1 bis 8.5), `node` (18, 20, 22, 24 LTS), `static`, `php-legacy` (Apache + php-fpm, `.htaccess`). Je Version `eolDate`/`eolStatus` (EOL-Versionen sind nicht neu wählbar), Standardversion, bei PHP die **Erweiterungs-Allowlist** und die änderbaren `php.ini`-Werte (Teilmenge), bei Node die Paketmanager. Gefiltert nach `settings.hostingDefaults.availableRuntimes`.
       operationId: listRuntimes
       x-capability: authenticated
       responses:
@@ -6845,6 +7106,90 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /environments/{environmentId}/cron-jobs:
+    parameters: [ { $ref: '#/components/parameters/environmentId' } ]
+    get:
+      tags: [Runtimes]
+      summary: 'Cron-Jobs der Umgebung auflisten'
+      description: >
+        Sortierfelder: `name`, `createdAt`. `403 feature.disabled_for_subscription`, wenn `access.cron` des Abonnements aus ist.
+      operationId: listCronJobs
+      x-capability: cron.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/CronJobList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Runtimes]
+      summary: 'Cron-Job anlegen'
+      description: >
+        Der Befehl läuft **in der Zelle** der Umgebung als unprivilegierter Projektbenutzer (nie auf dem Host); die Control Plane schreibt die Crontab über `cron.set`, der Cron-Dienst der Zelle führt sie aus. `schedule`: fünf Felder (Minute Stunde Tag Monat Wochentag; Zahlen, Listen, Bereiche, Schritte), **mindestens alle 5 Minuten**, in der Zeitzone `timezone` (Standard `Europe/Berlin`). Limit `maxCronJobs` je Umgebung (`409 limit.exceeded`). `422 cron.schedule_invalid`, `422 cron.interval_too_short`.
+      operationId: createCronJob
+      x-capability: cron.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CronJobInput' } } } }
+      responses:
+        '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/CronJob' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /environments/{environmentId}/cron-jobs/{cronJobId}:
+    parameters: [ { $ref: '#/components/parameters/environmentId' }, { $ref: '#/components/parameters/cronJobId' } ]
+    put:
+      tags: [Runtimes]
+      summary: 'Cron-Job ersetzen'
+      description: 'Ersetzt alle Felder (auch `enabled`); die Crontab der Zelle wird neu geschrieben.'
+      operationId: updateCronJob
+      x-capability: cron.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CronJobInput' } } } }
+      responses:
+        '200': { description: 'Gespeichert', content: { application/json: { schema: { $ref: '#/components/schemas/CronJob' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Runtimes]
+      summary: 'Cron-Job löschen'
+      description: 'Entfernt den Job aus der Crontab; der Laufverlauf wird mitgelöscht.'
+      operationId: deleteCronJob
+      x-capability: cron.manage
+      responses:
+        '204': { description: 'Gelöscht' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /environments/{environmentId}/cron-jobs/{cronJobId}/run:
+    parameters: [ { $ref: '#/components/parameters/environmentId' }, { $ref: '#/components/parameters/cronJobId' } ]
+    post:
+      tags: [Runtimes]
+      summary: 'Cron-Job jetzt ausführen'
+      description: 'Führt den Job sofort einmal aus (auch wenn `enabled: false`), wartet auf das Ende und liefert den Lauf. `409 environment.not_ready`, wenn die Zelle nicht läuft.'
+      operationId: runCronJob
+      x-capability: cron.manage
+      responses:
+        '200': { description: 'Lauf beendet', content: { application/json: { schema: { $ref: '#/components/schemas/CronJobRun' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /environments/{environmentId}/cron-jobs/{cronJobId}/runs:
+    parameters: [ { $ref: '#/components/parameters/environmentId' }, { $ref: '#/components/parameters/cronJobId' } ]
+    get:
+      tags: [Runtimes]
+      summary: 'Laufverlauf eines Cron-Jobs'
+      description: 'Neueste zuerst; aufbewahrt werden die letzten 50 Läufe.'
+      operationId: listCronJobRuns
+      x-capability: cron.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/CronJobRunList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /environments/{environmentId}/files:
     parameters: [ { $ref: '#/components/parameters/environmentId' } ]
     get:
@@ -9767,6 +10112,7 @@ components:
     aliasId: { name: aliasId, in: path, required: true, schema: { type: string } }
     appPasswordId: { name: appPasswordId, in: path, required: true, schema: { type: string } }
     sshUserId: { name: sshUserId, in: path, required: true, schema: { type: string } }
+    cronJobId: { name: cronJobId, in: path, required: true, schema: { type: string } }
     terminalSessionId: { name: terminalSessionId, in: path, required: true, schema: { type: string } }
     packageId: { name: packageId, in: path, required: true, schema: { type: string } }
     storeSourceId: { name: storeSourceId, in: path, required: true, schema: { type: string } }
@@ -9894,7 +10240,7 @@ components:
         `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`,
         `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`,
         `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`,
-        `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
+        `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
       required: [id, type, status, createdAt]
       properties:
         id: { type: string }
@@ -10095,6 +10441,7 @@ components:
         buildDiskGB: { type: integer, minimum: 1 }
         buildTimeoutMinutes: { type: integer, minimum: 1, maximum: 240 }
         maxTemporaryAddresses: { type: integer, minimum: 0, default: 5, description: 'Temporäre Adressen (ADR-0019), die ein Kunde selbst ausstellen darf; optional, fehlend = 5. Automatisch vergebene Adressen zählen nicht.' }
+        maxCronJobs: { type: integer, minimum: 0, default: 10, description: 'Cron-Jobs je Umgebung; optional, fehlend = 10. 0 = keine Cron-Jobs.' }
     LimitOverrides:
       type: object
       description: 'Wie `Limits`, alle Felder optional; fehlend oder `null` = Wert des Serviceplans'
@@ -10113,6 +10460,25 @@ components:
         buildDiskGB: { type: [integer, 'null'], minimum: 1 }
         buildTimeoutMinutes: { type: [integer, 'null'], minimum: 1, maximum: 240 }
         maxTemporaryAddresses: { type: [integer, 'null'], minimum: 0 }
+        maxCronJobs: { type: [integer, 'null'], minimum: 0 }
+    AccessSwitches:
+      type: object
+      description: >
+        Zugangsschalter eines Abonnements (Plan-Vorgabe und Überschreibung je Abonnement): `ssh` (SSH/SFTP-Zugang), `files` (Dateibrowser und Editor), `terminal` (Web-Terminal), `cron` (Cron-Jobs).
+        Ein abgeschalteter Bereich antwortet für Kunden mit `403 feature.disabled_for_subscription`; Betreiber sind nicht eingeschränkt. Fehlend = eingeschaltet.
+      properties:
+        ssh: { type: boolean, default: true, description: 'SSH/SFTP-Benutzer, Schlüssel, Passwörter und Verbindungsdaten' }
+        files: { type: boolean, default: true, description: 'Dateibrowser und Code-Editor' }
+        terminal: { type: boolean, default: true, description: Web-Terminal }
+        cron: { type: boolean, default: true, description: Cron-Jobs }
+    AccessOverrides:
+      type: object
+      description: 'Wie `AccessSwitches`, je Schalter `null` oder fehlend = Wert des Serviceplans'
+      properties:
+        ssh: { type: [boolean, 'null'] }
+        files: { type: [boolean, 'null'] }
+        terminal: { type: [boolean, 'null'] }
+        cron: { type: [boolean, 'null'] }
     PlanAiDefaults:
       type: object
       description: 'Standard-KI-Zuweisung für Abonnements dieses Plans (greift, wenn weder Abonnement noch Kunde eine Zuweisung haben)'
@@ -10133,6 +10499,7 @@ components:
         securityTier: { $ref: '#/components/schemas/SecurityTier' }
         selfService: { type: boolean, default: false, description: 'Kundeninhaber/-admins dürfen Abonnements mit diesem Plan selbst anlegen' }
         ai: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/PlanAiDefaults' } ] }
+        access: { $ref: '#/components/schemas/AccessSwitches' }
     ServicePlan:
       allOf:
         - $ref: '#/components/schemas/ServicePlanInput'
@@ -10187,6 +10554,8 @@ components:
         securityTier: { $ref: '#/components/schemas/SecurityTier' }
         limits: { $ref: '#/components/schemas/Limits' }
         limitOverrides: { $ref: '#/components/schemas/LimitOverrides' }
+        access: { $ref: '#/components/schemas/AccessSwitches', description: 'Wirksame Zugangsschalter (Plan, überlagert von `accessOverrides`)' }
+        accessOverrides: { $ref: '#/components/schemas/AccessOverrides' }
         usage: { $ref: '#/components/schemas/Usage' }
         projectCount: { type: integer }
         permissions: { type: array, items: { type: string } }
@@ -11102,10 +11471,29 @@ components:
       properties:
         enabled: { type: boolean }
         minSeverity: { type: string, enum: [info, warning, critical] }
+    NotificationCategory: { type: string, enum: [security, monitoring, updates, backups, services, account], description: 'Ereignisfamilie; Zuordnung aus dem Ereignisschlüssel (contracts/events.md)' }
+    NotificationChannels:
+      type: object
+      description: 'Je Kategorie die Kanäle, auf denen Benachrichtigungen ankommen. Fehlt ein Eintrag, gilt: alle Kanäle an. Kritische Meldungen erscheinen immer im Panel.'
+      additionalProperties:
+        type: object
+        properties:
+          panel: { type: boolean }
+          email: { type: boolean }
+          webhook: { type: boolean }
+    NotificationDigest:
+      type: object
+      required: [frequency]
+      properties:
+        frequency: { type: string, enum: [off, daily, weekly], default: 'off', description: 'Sammelmail statt Einzelmails für Meldungen unterhalb von `critical`' }
+        at: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', default: '08:00' }
+        weekday: { type: integer, minimum: 1, maximum: 7, default: 1, description: '1 = Montag; nur bei `weekly`' }
     NotificationSettings:
       type: object
       required: [email, quietHours, webhooks]
       properties:
+        channels: { $ref: '#/components/schemas/NotificationChannels' }
+        digest: { $ref: '#/components/schemas/NotificationDigest' }
         securityDigest: { $ref: '#/components/schemas/SecurityDigest' }
         email: { $ref: '#/components/schemas/EmailSettings' }
         quietHours: { $ref: '#/components/schemas/QuietHours' }
@@ -11114,6 +11502,8 @@ components:
       type: object
       required: [email, quietHours]
       properties:
+        channels: { $ref: '#/components/schemas/NotificationChannels' }
+        digest: { $ref: '#/components/schemas/NotificationDigest' }
         securityDigest: { $ref: '#/components/schemas/SecurityDigest' }
         email: { $ref: '#/components/schemas/EmailSettings' }
         quietHours: { $ref: '#/components/schemas/QuietHours' }
@@ -11125,6 +11515,7 @@ components:
         key: { type: string, description: 'Ereignisschlüssel, z. B. update.available (contracts/events.md)' }
         params: { type: object, additionalProperties: true }
         severity: { type: string, enum: [info, warning, critical] }
+        category: { $ref: '#/components/schemas/NotificationCategory' }
         audience: { type: string, enum: [customer, developer, operator] }
         customerId: { type: [string, 'null'] }
         subscriptionId: { type: [string, 'null'] }
@@ -12781,6 +13172,8 @@ components:
         senderName: { type: [string, 'null'], maxLength: 80 }
         replyTo: { type: [string, 'null'], format: email }
         digestTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', default: '08:00', description: 'Tagesübersicht (Zeitzone aus `general.timezone`)' }
+        defaultMinSeverity: { type: string, enum: [info, warning, critical], default: warning, description: 'Standard für neue Benutzer: ab welcher Stufe E-Mails kommen (gilt nur für Neues)' }
+        defaultDigest: { type: string, enum: [off, daily, weekly], default: 'off', description: 'Standard für neue Benutzer: Sammelmail statt Einzelmails (gilt nur für Neues)' }
     SettingsUpdates:
       type: object
       description: 'Updates: Kanal, Wartungsfenster, automatische Sicherheitsupdates; Decke und Standard für Kunden-Software'
@@ -12855,6 +13248,45 @@ components:
         - $ref: '#/components/schemas/SettingsMalware'
         - $ref: '#/components/schemas/SettingsVulnerabilities'
         - $ref: '#/components/schemas/SettingsMonitoring'
+    DefaultPageName: { type: string, enum: [empty-site, not-connected, service-stopped, maintenance, suspended, error-502] }
+    DefaultPageInfo:
+      type: object
+      required: [name, status, retryAfter]
+      properties:
+        name: { $ref: '#/components/schemas/DefaultPageName' }
+        status: { type: integer, example: 200, description: 'HTTP-Status der Seite (200, 404, 502, 503)' }
+        retryAfter: { type: [integer, 'null'], description: 'Sekunden für `Retry-After` (nur 503)' }
+    DefaultPageTexts:
+      type: object
+      description: 'Zusatztext je Seite und Sprache (reiner Text, höchstens 500 Zeichen); fehlende Einträge = kein Zusatztext'
+      additionalProperties:
+        type: object
+        propertyNames: { enum: [de, en, fr, es] }
+        additionalProperties: { type: string, maxLength: 500 }
+    DefaultPagesSettings:
+      type: object
+      required: [version, mode, productName, accentColor, logoSvg, texts, pages, appliedAt, jobId]
+      properties:
+        version: { type: integer, readOnly: true }
+        mode: { type: string, enum: [opennexus, custom], description: '`opennexus`: eingebaute Seiten; `custom`: eigene Marke' }
+        productName: { type: string, minLength: 1, maxLength: 60, example: OpenNexus, description: 'Name in Kopf, Titel und Fußzeile' }
+        accentColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$', example: '#2459D1', description: 'Akzent für Ring und Schaltfläche; null = Standard' }
+        logoSvg: { type: [string, 'null'], maxLength: 16384, description: 'Bereinigtes Inline-SVG; null = OpenNexus-Logo' }
+        texts: { $ref: '#/components/schemas/DefaultPageTexts' }
+        pages: { type: array, items: { $ref: '#/components/schemas/DefaultPageInfo' }, readOnly: true }
+        appliedAt: { type: [string, 'null'], format: date-time, readOnly: true, description: 'Letzte erfolgreiche Übernahme auf alle Nodes' }
+        jobId: { type: [string, 'null'], readOnly: true, description: 'Job `default_pages.apply` der letzten Änderung' }
+    DefaultPagesUpdate:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        reset: { type: boolean, default: false, description: 'Auf Standard zurücksetzen' }
+        mode: { type: string, enum: [opennexus, custom] }
+        productName: { type: string, minLength: 1, maxLength: 60 }
+        accentColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        logoSvg: { type: [string, 'null'], maxLength: 32768, description: 'Roh-SVG; wird bereinigt' }
+        texts: { $ref: '#/components/schemas/DefaultPageTexts' }
     SettingsPatch:
       type: object
       required: [version, changes]
@@ -13877,6 +14309,30 @@ components:
               limit: { type: [number, 'null'] }
               pct: { type: [number, 'null'] }
               status: { type: string, enum: [ok, warning, critical, unknown] }
+    MetricBreakdownRow:
+      type: object
+      required: [scope, id, label, unit, current, avg, max, sparkline]
+      properties:
+        scope: { $ref: '#/components/schemas/MetricScope' }
+        id: { type: string }
+        label: { type: string }
+        unit: { type: string }
+        current: { type: [number, 'null'] }
+        avg: { type: [number, 'null'] }
+        max: { type: [number, 'null'] }
+        limit: { type: [number, 'null'] }
+        pct: { type: [number, 'null'], description: 'current / limit in Prozent, wenn eine Grenze bekannt ist' }
+        status: { type: string, enum: [ok, warning, critical, unknown] }
+        sparkline: { type: array, items: { type: [number, 'null'] } }
+    MetricBreakdown:
+      type: object
+      required: [by, metric, range, items, truncated]
+      properties:
+        by: { type: string, enum: [node, subscription, service] }
+        metric: { $ref: '#/components/schemas/MetricName' }
+        range: { type: string }
+        truncated: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/MetricBreakdownRow' } }
     MetricSummaryResponse:
       type: object
       required: [scope, id, range, items]
@@ -13966,6 +14422,18 @@ components:
             cpu: { type: [number, 'null'], minimum: 0 }
             memory: { type: [integer, 'null'], minimum: 0 }
             disk: { type: [integer, 'null'], minimum: 0 }
+        thresholds:
+          type: object
+          description: 'Schwellen je Ressource für Auslastungsanzeige und Alarmfarbe (Prozent der Grenze). `null` = `warnAtPct` bzw. 95 % kritisch.'
+          properties:
+            cpu: { $ref: '#/components/schemas/SettingsThreshold' }
+            memory: { $ref: '#/components/schemas/SettingsThreshold' }
+            disk: { $ref: '#/components/schemas/SettingsThreshold' }
+    SettingsThreshold:
+      type: object
+      properties:
+        warnAtPct: { type: [integer, 'null'], minimum: 50, maximum: 99, description: 'Warnschwelle in Prozent' }
+        criticalAtPct: { type: [integer, 'null'], minimum: 60, maximum: 100, description: 'Kritische Schwelle in Prozent, größer als die Warnschwelle' }
 
     # ───────── Als Kunde ansehen (contracts/support-access.md) ─────────
     ImpersonationStatus: { type: string, enum: [pending_approval, active, ended, expired, revoked, denied] }
@@ -14719,7 +15187,7 @@ components:
       type: object
       description: 'PHP-Einstellungen eines `website`-Services (Teilmenge von `php.ini`; freie `php.ini`-Zeilen gibt es nicht)'
       properties:
-        version: { type: string, enum: ['8.1', '8.2', '8.3', '8.4'], description: 'EOL-Versionen sind nicht neu wählbar (`422 runtime.version_eol`)' }
+        version: { type: string, enum: ['8.1', '8.2', '8.3', '8.4', '8.5'], description: 'EOL-Versionen sind nicht neu wählbar (`422 runtime.version_eol`)' }
         engine: { $ref: '#/components/schemas/PhpEngine' }
         workerMode: { type: boolean, default: false, description: 'Nur `frankenphp`: Anwendung bleibt im Speicher' }
         memoryLimit: { type: string, pattern: '^[0-9]{1,5}M$', default: 256M }
@@ -14729,6 +15197,15 @@ components:
         maxInputVars: { type: integer, minimum: 100, maximum: 100000, default: 1000 }
         opcache: { type: object, properties: { enabled: { type: boolean, default: true }, validateTimestamps: { type: boolean, default: true } } }
         extensions: { type: array, items: { type: string }, description: 'Nur aus der Allowlist von `GET /runtimes` (`422 runtime.extension_forbidden`)' }
+        displayErrors: { type: boolean, description: 'Standard: aus' }
+        errorReporting: { type: string, enum: [recommended, all, errors_only], description: 'Standard: recommended' }
+        dateTimezone: { type: string, description: 'IANA-Zeitzone, Standard UTC' }
+        opcacheMemoryConsumption: { type: integer, minimum: 32, maximum: 1024, description: 'MB, Standard 128' }
+        sessionGcMaxlifetime: { type: integer, minimum: 60, maximum: 604800, description: 'Sekunden, Standard 1440' }
+        allowUrlFopen: { type: boolean, description: 'Standard: an' }
+        disableFunctions: { type: array, items: { type: string }, description: 'Eigene Ergänzungen zur Basisliste des Betreibers' }
+        fpm: { $ref: '#/components/schemas/PhpFpm' }
+        advanced: { type: object, additionalProperties: { type: string }, description: 'Nur Schlüssel der Allowlist' }
     NodeSettings:
       type: object
       description: 'Node.js-Einstellungen eines `app`-Services mit `runtime: node`'
@@ -14750,6 +15227,8 @@ components:
         eolDate: { type: [string, 'null'], format: date }
         eolStatus: { $ref: '#/components/schemas/EolStatus' }
         updateAvailable: { type: [string, 'null'], description: 'Neuere Patchversion (Update-Center, N12)' }
+        patchVersion: { type: string, description: 'PHP: genauer Patchstand' }
+        securityStatus: { $ref: '#/components/schemas/PhpSecurityStatus' }
     RuntimeVersion:
       type: object
       required: [version, eolStatus, default]
@@ -14768,8 +15247,253 @@ components:
               versions: { type: array, items: { $ref: '#/components/schemas/RuntimeVersion' } }
               engines: { type: array, items: { $ref: '#/components/schemas/PhpEngine' } }
               extensionsAllowlist: { type: array, items: { type: string }, description: 'PHP: erlaubte Erweiterungen' }
-              iniKeys: { type: array, items: { type: string, enum: [memoryLimit, uploadMaxFilesize, postMaxSize, maxExecutionTime, maxInputVars, opcache.enabled, opcache.validateTimestamps] } }
+              iniKeys: { type: array, items: { type: string, enum: [memoryLimit, uploadMaxFilesize, postMaxSize, maxExecutionTime, maxInputVars, opcache.enabled, opcache.validateTimestamps, displayErrors, errorReporting, dateTimezone, opcacheMemoryConsumption, sessionGcMaxlifetime, allowUrlFopen] } }
               packageManagers: { type: array, items: { type: string, enum: [npm, pnpm, yarn] } }
+    # ───────── PHP: Versionen, Einstellungen, Sicherheitsupdates ─────────
+    PhpSecurityStatus: { type: string, enum: [ok, vulnerable, eol], description: '`vulnerable` (bekannte Schwachstelle im Patchstand) geht vor `eol`' }
+    PhpAdvisory:
+      type: object
+      required: [id, severity, fixedIn]
+      properties:
+        id: { type: string, example: CVE-2024-4577, description: 'CVE-Kennung' }
+        severity: { type: string, enum: [low, medium, high, critical] }
+        cvss: { type: number, example: 9.8 }
+        kev: { type: boolean, description: 'In der CISA-Liste ausgenutzter Schwachstellen' }
+        fixedIn: { type: string, example: 8.3.8, description: 'Erster Patchstand ohne den Fehler' }
+        summaryKey: { type: string, example: php.advisory.cve_2024_4577 }
+    PhpSecurity:
+      type: object
+      required: [status, advisories]
+      properties:
+        status: { $ref: '#/components/schemas/PhpSecurityStatus' }
+        worstSeverity: { type: [string, 'null'], enum: [low, medium, high, critical, null] }
+        advisories: { type: array, items: { $ref: '#/components/schemas/PhpAdvisory' } }
+    PhpServiceRow:
+      type: object
+      required: [serviceId, name, version, patchVersion, security]
+      properties:
+        serviceId: { type: string }
+        name: { type: string }
+        subscriptionId: { type: [string, 'null'] }
+        projectId: { type: string }
+        environmentId: { type: string }
+        version: { type: string, example: '8.3' }
+        patchVersion: { type: string, example: 8.3.7 }
+        patchKnown: { type: boolean, description: 'false: Patchstand nicht erfasst, angenommen wird der neueste' }
+        security: { $ref: '#/components/schemas/PhpSecurity' }
+        eolStatus: { $ref: '#/components/schemas/EolStatus' }
+        upgradePatch: { type: [string, 'null'], description: 'Neuerer Patchstand der gleichen Nebenversion' }
+        autoPatch: { type: boolean }
+    PhpVersionInfo:
+      type: object
+      required: [version, imageTag, patchVersion, eolDate, eolStatus, enabled, default, handler, security, services]
+      properties:
+        version: { type: string, example: '8.4' }
+        imageTag: { type: string, example: 'php:8.4' }
+        patchVersion: { type: string, example: 8.4.15, description: 'Neuester Patchstand' }
+        releasedAt: { type: string, format: date }
+        patchReleasedAt: { type: string, format: date }
+        eolDate: { type: string, format: date }
+        eolStatus: { $ref: '#/components/schemas/EolStatus' }
+        enabled: { type: boolean, description: 'Für Kunden wählbar' }
+        default: { type: boolean }
+        handler: { type: string, enum: [php-fpm] }
+        security: { $ref: '#/components/schemas/PhpSecurity' }
+        services:
+          type: object
+          required: [count, vulnerable, items]
+          properties:
+            count: { type: integer }
+            vulnerable: { type: integer }
+            items: { type: array, items: { $ref: '#/components/schemas/PhpServiceRow' } }
+    PhpGlobalSettings:
+      type: object
+      required: [enabledVersions, defaultVersion, autoPatch, baseDisabledFunctions, upgradeStaggerSeconds]
+      properties:
+        enabledVersions: { type: object, additionalProperties: { type: boolean } }
+        defaultVersion: { type: string, example: '8.4' }
+        autoPatch: { type: boolean, description: 'Automatische Patch-Updates im Wartungsfenster (Standard an)' }
+        baseDisabledFunctions: { type: array, items: { type: string }, description: 'Immer gesperrte Funktionen; Kunden können ergänzen' }
+        upgradeStaggerSeconds: { type: integer, minimum: 0, maximum: 600, description: 'Pause zwischen Services bei Sammel-Updates' }
+    PhpGlobalSettingsInput:
+      type: object
+      properties:
+        defaultVersion: { type: string, example: '8.4' }
+        autoPatch: { type: boolean }
+        baseDisabledFunctions: { type: array, maxItems: 200, items: { type: string, pattern: '^[a-z_][a-z0-9_]{1,63}$' }, example: [exec, system] }
+        upgradeStaggerSeconds: { type: integer, minimum: 0, maximum: 600, example: 30 }
+    PhpCatalog:
+      type: object
+      required: [feedAsOf, handler, cgiAvailable, settings, summary, versions]
+      properties:
+        feedAsOf: { type: string, format: date }
+        handler: { type: string, enum: [php-fpm] }
+        cgiAvailable: { type: boolean, description: 'Immer false: php-cgi wird nie angeboten (CVE-2024-4577-Klasse)' }
+        settings: { $ref: '#/components/schemas/PhpGlobalSettings' }
+        summary:
+          type: object
+          required: [services, vulnerable, eol, patchAvailable]
+          properties: { services: { type: integer }, vulnerable: { type: integer }, eol: { type: integer }, patchAvailable: { type: integer } }
+        versions: { type: array, items: { $ref: '#/components/schemas/PhpVersionInfo' } }
+    PhpLock:
+      type: object
+      required: [key, reason]
+      properties:
+        key: { type: string, example: memoryLimit, description: 'Direktive (z. B. `memoryLimit`, `advanced.max_input_time`) oder Bereich (`version`, `extensions`, `fpm`, `disableFunctions`, `advanced`)' }
+        reason: { type: string, minLength: 3, maxLength: 200, example: 'Im Tarif Basic fest auf 256 MB begrenzt' }
+    PhpPlanPolicy:
+      type: object
+      required: [planId, name, defaultVersion, autoPatch, locked]
+      properties:
+        planId: { type: string }
+        name: { type: string }
+        defaultVersion: { type: [string, 'null'] }
+        autoPatch: { type: [boolean, 'null'] }
+        locked: { type: array, items: { $ref: '#/components/schemas/PhpLock' } }
+        effective:
+          type: object
+          properties: { defaultVersion: { type: string }, autoPatch: { type: boolean } }
+    PhpPlanPolicyInput:
+      type: object
+      properties:
+        defaultVersion: { type: [string, 'null'], example: '8.3' }
+        autoPatch: { type: [boolean, 'null'] }
+        locked: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/PhpLock' } }
+    PhpCheckResult:
+      type: object
+      required: [vulnerable, eol, alerted]
+      properties: { vulnerable: { type: integer }, eol: { type: integer }, alerted: { type: integer, description: 'Neu ausgelöste Meldungen' } }
+    PhpBulkRequest:
+      type: object
+      properties:
+        scope: { type: string, enum: [vulnerable, patches], default: vulnerable, example: vulnerable }
+        serviceIds: { type: array, minItems: 1, maxItems: 200, items: { type: string } }
+        staggerSeconds: { type: integer, minimum: 0, maximum: 600, example: 30 }
+        confirm: { type: boolean }
+        planHash: { type: string, description: 'Aus dem Plan; Pflicht mit `confirm`' }
+    PhpBulkItem:
+      type: object
+      required: [serviceId, status]
+      properties:
+        serviceId: { type: string }
+        name: { type: [string, 'null'] }
+        subscriptionId: { type: [string, 'null'] }
+        status: { type: string, enum: [would_change, skipped] }
+        reason: { type: [string, 'null'] }
+        from: { type: [string, 'null'], example: 8.3.7 }
+        to: { type: [string, 'null'], example: 8.3.28 }
+        security: { type: string }
+        severity: { type: [string, 'null'] }
+    PhpBulkPlan:
+      allOf:
+        - { $ref: '#/components/schemas/Plan' }
+        - type: object
+          required: [items, planHash]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PhpBulkItem' } }
+            planHash: { type: string }
+            staggerSeconds: { type: integer }
+            counts: { type: object, additionalProperties: { type: integer } }
+    PhpSettingsInput:
+      type: object
+      description: 'Teilmenge von `PhpSettings`; nur angegebene Felder ändern sich'
+      properties:
+        version: { type: string, enum: ['8.1', '8.2', '8.3', '8.4', '8.5'] }
+        memoryLimit: { type: string, pattern: '^[0-9]{1,5}M$', example: 256M }
+        uploadMaxFilesize: { type: string, pattern: '^[0-9]{1,4}M$', example: 64M }
+        postMaxSize: { type: string, pattern: '^[0-9]{1,4}M$', example: 64M }
+        maxExecutionTime: { type: integer, minimum: 1, maximum: 600, example: 30 }
+        maxInputVars: { type: integer, minimum: 100, maximum: 100000, example: 1000 }
+        displayErrors: { type: boolean, example: false }
+        errorReporting: { type: string, enum: [recommended, all, errors_only] }
+        dateTimezone: { type: string, example: Europe/Berlin }
+        opcache: { type: object, properties: { enabled: { type: boolean }, validateTimestamps: { type: boolean } } }
+        opcacheMemoryConsumption: { type: integer, minimum: 32, maximum: 1024, example: 128 }
+        sessionGcMaxlifetime: { type: integer, minimum: 60, maximum: 604800, example: 1440 }
+        allowUrlFopen: { type: boolean }
+        extensions: { type: array, items: { type: string } }
+        disableFunctions: { type: array, maxItems: 200, items: { type: string, pattern: '^[a-z_][a-z0-9_]{1,63}$' }, description: 'Eigene Ergänzungen zur Basisliste des Betreibers' }
+        fpm: { $ref: '#/components/schemas/PhpFpm' }
+        advanced: { type: object, additionalProperties: { type: [string, integer, boolean] }, description: 'Nur Schlüssel der Allowlist (`422 php.directive_forbidden`)' }
+        confirm: { type: boolean }
+    PhpFpm:
+      type: object
+      properties:
+        pm: { type: string, enum: [dynamic, ondemand, static], example: dynamic }
+        maxChildren: { type: integer, minimum: 1, maximum: 200, example: 5, description: 'Höchstens Zellen-Speicher / 64 MB (`422 php.fpm_exceeds_limits`)' }
+        maxRequests: { type: integer, minimum: 0, maximum: 10000, example: 500 }
+    PhpApplyPlan:
+      allOf:
+        - { $ref: '#/components/schemas/Plan' }
+        - type: object
+          properties:
+            changed: { type: array, items: { type: string }, description: 'Geänderte Direktiven' }
+            warnings:
+              type: array
+              items: { type: object, required: [key], properties: { key: { type: string, description: 'i18n-Schlüssel `php.warning.*`' }, params: { type: object, additionalProperties: true } } }
+    PhpUpgradeRequest:
+      type: object
+      required: [target]
+      properties:
+        target: { type: string, example: patch, description: '`patch` oder eine Nebenversion wie `8.4`' }
+        confirm: { type: boolean }
+    PhpDirective:
+      type: object
+      required: [id, ini, group, type, value, default]
+      properties:
+        id: { type: string, example: memoryLimit }
+        ini: { type: string, example: memory_limit }
+        group: { type: string, enum: [basic, advanced] }
+        type: { type: string, enum: [size, int, bool, enum, timezone, regex] }
+        value: { type: [string, integer, boolean, 'null'] }
+        default: { type: [string, integer, boolean, 'null'] }
+        min: { type: integer }
+        max: { type: integer }
+        options: { type: array, items: { type: string } }
+        locked: { type: [string, 'null'], description: 'Begründung, wenn der Tarif die Direktive für den Betrachter sperrt' }
+        lockedByPlan: { type: [string, 'null'] }
+    ServicePhp:
+      type: object
+      required: [serviceId, runtime, handler, version, patchVersion, security, settings, versions, directives]
+      properties:
+        serviceId: { type: string }
+        runtime: { type: string, enum: [php, php-legacy] }
+        handler: { type: string, enum: [php-fpm] }
+        engine: { $ref: '#/components/schemas/PhpEngine' }
+        version: { type: string }
+        patchVersion: { type: string }
+        patchKnown: { type: boolean }
+        eolDate: { type: [string, 'null'], format: date }
+        eolStatus: { $ref: '#/components/schemas/EolStatus' }
+        security: { $ref: '#/components/schemas/PhpSecurity' }
+        upgrade: { type: object, properties: { patch: { type: [string, 'null'] }, autoPatch: { type: boolean } } }
+        settings: { $ref: '#/components/schemas/PhpSettings' }
+        versions:
+          type: array
+          items:
+            type: object
+            required: [version, patchVersion, eolStatus, current, selectable]
+            properties:
+              version: { type: string }
+              patchVersion: { type: string }
+              eolDate: { type: string, format: date }
+              eolStatus: { $ref: '#/components/schemas/EolStatus' }
+              current: { type: boolean }
+              selectable: { type: boolean }
+              warning: { type: [string, 'null'], enum: [eol, eol_soon, null] }
+              compatibility: { type: [string, 'null'], enum: [upgrade, downgrade, null] }
+        directives: { type: array, items: { $ref: '#/components/schemas/PhpDirective' } }
+        extensions:
+          type: object
+          properties: { allowed: { type: array, items: { type: string } }, enabled: { type: array, items: { type: string } }, locked: { type: [string, 'null'] } }
+        disableFunctions:
+          type: object
+          properties: { base: { type: array, items: { type: string } }, own: { type: array, items: { type: string } }, effective: { type: array, items: { type: string } }, locked: { type: [string, 'null'] } }
+        fpm:
+          type: object
+          properties: { values: { $ref: '#/components/schemas/PhpFpm' }, maxChildrenAllowed: { type: integer }, memoryMB: { type: integer }, mbPerWorker: { type: integer }, locked: { type: [string, 'null'] } }
+        openBasedir: { type: object, properties: { fixed: { type: boolean } } }
+        locked: { type: array, items: { $ref: '#/components/schemas/PhpLock' } }
     SshKeyType: { type: string, enum: [ed25519, ecdsa, rsa] }
     SshPublicKey:
       type: object
@@ -14821,6 +15545,45 @@ components:
             generatedPassword: { type: [string, 'null'], description: 'Nur in dieser Antwort; danach nie wieder lesbar (nur neu setzen)' }
     SshUserList:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/SshUser' } } } } ]
+    CronJobInput:
+      type: object
+      required: [name, schedule, command]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 60, example: 'Nächtliche Bereinigung', description: 'Anzeigename des Jobs' }
+        schedule: { type: string, example: '0 3 * * 1', description: 'Fünf Felder (Minute Stunde Tag Monat Wochentag), mindestens alle 5 Minuten; Beispiel: jeden Montag um 03:00' }
+        command: { type: string, minLength: 1, maxLength: 2000, example: 'php artisan schedule:run', description: 'Befehl, ausgeführt von `/bin/sh -c` in der Zelle als Projektbenutzer; eine Zeile, keine Steuerzeichen' }
+        serviceId: { type: [string, 'null'], description: 'Optional: Service, in dessen Wurzelverzeichnis der Befehl läuft; `null` = Wurzel der Umgebung' }
+        enabled: { type: boolean, default: true, description: 'Ausgeschaltete Jobs bleiben gespeichert, laufen aber nicht zeitgesteuert' }
+        notifyOnFailure: { type: boolean, default: false, description: 'Benachrichtigung der Abonnement-Verantwortlichen, wenn ein Lauf mit Fehler endet' }
+        timeoutSeconds: { type: integer, minimum: 1, maximum: 3600, default: 300, description: 'Läuft der Befehl länger, wird er beendet (Exit-Code 124)' }
+        timezone: { type: string, default: 'Europe/Berlin', example: 'Europe/Berlin', description: 'IANA-Zeitzone, in der `schedule` gilt' }
+    CronJob:
+      allOf:
+        - $ref: '#/components/schemas/CronJobInput'
+        - type: object
+          required: [id, environmentId, enabled, notifyOnFailure, timeoutSeconds, timezone, createdAt]
+          properties:
+            id: { type: string }
+            environmentId: { type: string }
+            lastRunAt: { type: [string, 'null'], format: date-time }
+            lastExitCode: { type: [integer, 'null'] }
+            createdAt: { type: string, format: date-time }
+    CronJobList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CronJob' } } } } ]
+    CronJobRun:
+      type: object
+      required: [id, jobId, trigger, status, startedAt, durationMs, exitCode, outputTail]
+      properties:
+        id: { type: string }
+        jobId: { type: string }
+        trigger: { type: string, enum: [schedule, manual] }
+        status: { type: string, enum: [success, failed, timeout] }
+        startedAt: { type: string, format: date-time }
+        durationMs: { type: integer }
+        exitCode: { type: integer, description: '124 = Zeitüberschreitung' }
+        outputTail: { type: string, description: 'Letzte höchstens 8 KiB Ausgabe (Standardausgabe und Fehler)' }
+    CronJobRunList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CronJobRun' } } } } ]
     EnvironmentSsh:
       type: object
       required: [enabled, host, port, usernamePattern, allowedKeyTypes, ftp]
@@ -16326,7 +17089,7 @@ components:
         maxMonitorsPerSubscription: { type: integer, minimum: 1, maximum: 1000, default: 50 }
         autoMonitorDomains: { type: boolean, default: true, description: 'Jede geroutete Domain erhält einen Monitor' }
         requireExternalLocation: { type: boolean, default: true }
-        resultRetentionDays: { type: integer, minimum: 7, maximum: 730, default: 90 }
+        resultRetentionDays: { type: integer, minimum: 7, maximum: 730, default: 30 }
         defaultFailuresBeforeDown: { type: integer, minimum: 1, maximum: 10, default: 2 }
         tlsWarnDays: { type: integer, minimum: 1, maximum: 90, default: 14 }
 
