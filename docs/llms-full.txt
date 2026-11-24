@@ -447,7 +447,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 ## Entwickler
 
 - API (siehe entwickler/api) [Stand: verfügbar (Entwicklungsstand) für Anmeldung, Tokens, Listen, Aufträge, Benachrichtigungen und Webhooks]: So sprechen Sie die öffentliche REST-API an: Anmeldung, Tokens, Plan-und-Bestätigen, Listen, Fehler und Webhooks prüfen.
-- CLI `nexus` (siehe entwickler/cli) [Stand: verfügbar (Entwicklungsstand)]: Die Kommandozeile für OpenNexus OS: anmelden, Services deployen, Logs verfolgen, Sicherungen anlegen.
+- CLI `nexus` (siehe entwickler/cli) [Stand: verfügbar]: Die Kommandozeile für OpenNexus OS: anmelden, Services deployen, Logs verfolgen, Sicherungen anlegen und wiederherstellen.
 - Datenbanken (siehe entwickler/datenbanken) [Stand: verfügbar (Entwicklungsstand) für MariaDB und PostgreSQL als Service, Passwort-Erneuerung und Sicherungen mit Konsistenz]: Wie Sie eine Datenbank als eigenen Service anlegen, sie mit Ihrer Anwendung verbinden und Passwörter erneuern.
 - KI-Gateway (siehe entwickler/ki-gateway) [Stand: in Umsetzung]: Wie Sie die Ihrem Abonnement zugewiesenen KI-Modelle aus eigenen Programmen nutzen, über eine Schnittstelle im OpenAI-Format.
 - Logs und Diagnose (siehe entwickler/logs-und-diagnose) [Stand: verfügbar (Entwicklungsstand) für Logs, Gesundheit und Fehlerzustände mit nächstem Schritt]: Wie Sie Logzeilen lesen, den Zustand eines Services prüfen und die Diagnose durch die KI nutzen.
@@ -945,6 +945,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | 0014 (siehe adr/adr-0014-hosting-stack-dev-host) | Hosting-Stack: Mail = Postfix + Dovecot + Rspamd in Mail-Zelle, Entwicklungs-Host mit Plattformzellen, Cloudflare Tunnel/Let's Encrypt, Synchronisation mehrerer Server | angenommen |
 | 0015 (siehe adr/adr-0015-extension-library) | Erweiterungsbibliothek: Compose, npm, apt, sysext; nur in Zellen, geprüfte Lieferkette | angenommen |
 | 0016 (siehe adr/adr-0016-security-ops-stack) | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
+| 0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
 | 0009 (siehe adr/adr-0009-ai-adapter) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Offene Produktfragen (noch keine ADR): open-decisions.md (siehe adr/open-decisions).
@@ -1636,6 +1637,32 @@ Betreiber erwarten von einer Hosting-Distribution den Funktionsumfang, den Plesk
   7. **Aufbewahrungsfristen** für IP-Ebene rechtlich prüfen (DSGVO); Standardwerte 14 Tage/13 Monate sind `[Geraten]`.
   8. **Messwerte ClamAV** je Rolle vor Veröffentlichung (Begleitdokument 4.6).
   9. **CrowdSec-Hub-Spiegel** und Signierung der Szenarien.
+
+# Seite: adr/adr-0017-pruefpunkt-1-entscheidungen (Quelle: docs/decisions/adr-0017-pruefpunkt-1-entscheidungen.md)
+
+## ADR-0017: Entscheidungen aus Prüfpunkt 1 (zweite Signatur, Unumkehrbares, nexusd-Ausfall)
+
+| | |
+|---|---|
+| Status | angenommen |
+| Datum | 2026-11-24 |
+| Konfidenz | `[Wahrscheinlich]` |
+| Anlass | Unabhängige Prüfung Prüfpunkt 1, Abschnitt 6 (offene Architekturentscheidungen) |
+
+## Kontext
+
+Die unabhängige Prüfung vor dem ersten Einsatz mit echten Daten fand 8 hohe Befunde. Drei davon brauchen Grundsatzentscheidungen: Wie unabhängig muss die zweite Signatur sein (B-04/B-05)? Was gilt als unumkehrbar (B-03)? Was passiert bei einem Ausfall von nexusd (B-01/B-07)?
+
+## Entscheidungen
+
+1. **Eigene Genehmiger-Passkeys, an den Node gebunden.** Genehmiger werden nur lokal am Server registriert (`nexusd approver add`). Sie haben eine eigene Herkunft (`origin`/`rpId`) und sind getrennt von den Anmelde-Passkeys der Control Plane. Ein Anmelde-Passkey wird als Genehmigung abgelehnt. Die Challenge enthält die Node-Kennung, sodass eine Freigabe nur auf genau einem Server gilt. Hardware-Schlüssel sind empfohlen, aber keine Pflicht.
+2. **Automatischer Schnappschuss vor jeder Datenvernichtung.** Vor `files.delete`, `files.write` (Überschreiben), `files.move` über Bestehendes, `workload.delete` mit `purgeData`, `database.delete` und `snapshot.restore` legt **nexusd selbst** einen geschützten Schnappschuss an. Dieser lässt sich nur mit zweiter Signatur löschen und läuft nach einer Frist ab. Endgültig verloren ist etwas nur durch Löschen einer Zelle oder eines geschützten Schnappschusses mit zweiter Signatur. Der Alltag bleibt damit schnell, und eine übernommene Control Plane kann nichts endgültig vernichten.
+3. **Firewallregeln unabhängig von nexusd laden (sicher geschlossen).** nexusd schreibt die Zellenregeln atomar auf Platte. Ein eigener systemd-Dienst (`opennexus-cell-firewall`) lädt sie vor `incus.service`. Schlägt das Laden fehl, starten die Zellen nicht. Gestoppte oder zum Löschen markierte Zellen bekommen `boot.autostart=false`. Ein Ausfall von nexusd nimmt laufende Websites nicht vom Netz, aber keine Zelle läuft je ohne Regeln.
+
+## Konsequenzen
+
+- Der nexusd-Vertrag ändert sich: Die Challenge enthält die Node-Kennung, und eine Genehmigung mit dem Typ Anmelde-Passkey ist ausgeschlossen. Dazu kommt `snapshot.protected` mit eigener Ablauffrist sowie der Firewall-Dienst samt Abnahmetest (T-01).
+- Die Umsetzung erfolgt in Stufe A der Aufgabenliste aus dem Prüfbericht. Danach folgt eine erneute Vorlage „echte Daten“ mit den Abnahmetests auf der VM.
 
 # Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md)
 
@@ -4183,13 +4210,13 @@ Ein ausgehender Webhook ist signiert. Prüfen Sie den rohen Anfragetext mit dem 
 
 ## CLI `nexus`
 
-Die Kommandozeile für OpenNexus OS: anmelden, Services deployen, Logs verfolgen, Sicherungen anlegen.
+Die Kommandozeile für OpenNexus OS: anmelden, Services deployen, Logs verfolgen, Sicherungen anlegen und wiederherstellen.
 
-[Stand: verfügbar (Entwicklungsstand). Achtung: Die CLI spricht derzeit noch das ältere Modell mit Projekten und Websites an. Die Befehle werden auf das Modell mit Abonnements, Projekten und Umgebungen angepasst. Die Befehlsnamen unten folgen dem heutigen Stand.]
+[Stand: verfügbar. Die CLI folgt dem Modell Kunde → Abonnement → Projekt → Umgebung → Services, Domains und Sicherungen.]
 
 ## Worum geht es?
 
-Die CLI `nexus` ist ein Programm für Ihre Kommandozeile. Sie nutzt ausschließlich die öffentliche API. Alles, was die CLI kann, geht auch über das Panel und umgekehrt.
+Die CLI `nexus` ist ein Programm für Ihre Kommandozeile. Sie nutzt ausschließlich die öffentliche API. Alles, was die CLI kann, geht auch über das Panel und umgekehrt. Wenige Dinge gehen bewusst nur im Panel (siehe „Was nur im Panel geht“).
 
 ## Installation
 
@@ -4206,53 +4233,77 @@ Sie brauchen Go 1.24 oder neuer. Die CLI hat keine weiteren Abhängigkeiten.
 nexus login --server https://panel.example.org
 ```
 
-Das Passwort wird ohne Anzeige eingegeben. Für Skripte:
+Die CLI fragt E-Mail und Passwort (ohne Anzeige). Ist die Zwei-Faktor-Anmeldung aktiv, folgt die Frage nach dem Code aus Ihrer Authenticator-App. Mit `--mfa-method recovery` geben Sie stattdessen einen Wiederherstellungscode ein. Konten, die nur Passkeys nutzen, können sich in der CLI nicht anmelden; nehmen Sie dann ein persönliches Token.
+
+Die Zugangsdaten stehen in `~/.config/nexus/config.json` mit Rechten `0600`. Mit `nexus logout` widerrufen Sie das Token und löschen es lokal.
+
+### Für Skripte und CI: persönliches Token
+
+Für Automatisierung empfehlen wir ein persönliches Token statt Ihres Passworts. Es gilt nur für ein Abonnement (oder Projekt), enthält nur die Fähigkeiten, die Sie vergeben, und läuft nach höchstens 90 Tagen ab.
 
 ```sh
-echo "$PASSWORT" | nexus login --email dev@example.org --password-stdin
+nexus tokens create ci --cap service.deploy,service.read -s "Acme Hosting" --expires-days 30
+nexus tokens list
+nexus tokens revoke ci                     # wirkt sofort
+export NEXUS_SERVER=https://panel.example.org NEXUS_TOKEN=nxt_…
 ```
 
-Passwörter gehören nie in Befehlsargumente, denn sie landen sonst in der Verlaufsdatei der Shell.
+Der Token-Wert erscheint nur bei `create`. Speichern Sie ihn sicher, am besten im Geheimnis-Speicher Ihrer CI. `nexus login --token-stdin` speichert ein Token in der Konfigurationsdatei.
 
-Die Zugangsdaten stehen in `~/.config/nexus/config.json` mit Rechten `0600`. Mit `nexus logout` widerrufen Sie das Token und löschen die Datei.
-
-Für CI und Skripte setzen Sie `NEXUS_SERVER` und `NEXUS_TOKEN`. Diese Werte haben Vorrang.
+Passwörter gehören nie in Befehlsargumente, denn sie landen sonst in der Verlaufsdatei der Shell. Nutzen Sie `--password-stdin`.
 
 ## Planen, dann bestätigen
 
-Zerstörende Befehle wie `delete`, `remove`, `rollback`, `restore` oder `system updates apply` zeigen zuerst den Plan:
+Zerstörende Befehle wie `delete`, `remove`, `rollback`, `restore`, `promote` oder `system updates apply` zeigen zuerst den Plan:
 
 ```text
 Folgendes wird passieren:
-  - Zuerst wird eine Sicherung des aktuellen Stands angelegt.
-  - Die Website wird auf den Stand vom 2026-11-23 15:39:54 zurückgesetzt.
+  - Zuerst wird automatisch eine Sicherung angelegt.
+  - Der Service wird auf den Stand vom 2026-11-23 15:39:54 (abc123) zurückgesetzt.
+  - Seit 2026-11-23 15:39:54 gehen verloren: 12 geänderte Dateien, 40 neue Datenbankzeilen.
 Das lässt sich nicht rückgängig machen.
 Fortfahren? [j/N]
 ```
 
-Plan und Frage gehen auf die Fehlerausgabe. Die Standardausgabe bleibt maschinenlesbar. Mit `--yes` überspringen Sie die Frage. Ohne Terminal und ohne `--yes` führt die CLI nichts aus.
+Bei Rollback und Wiederherstellung nennt der Plan, was verloren geht. Plan und Frage gehen auf die Fehlerausgabe. Die Standardausgabe bleibt maschinenlesbar. Mit `--yes` überspringen Sie die Frage. Ohne Terminal und ohne `--yes` führt die CLI nichts aus.
+
+## Erneute Bestätigung
+
+Bei sensiblen Aktionen (zum Beispiel Projekt oder Service löschen, Token erzeugen) verlangt der Server eine erneute Bestätigung. Die CLI fragt dann Ihr Passwort noch einmal (mit `--reauth totp` den Code Ihrer Authenticator-App) und wiederholt den Befehl. Ohne Terminal geben Sie `--password-stdin` an und liefern das Passwort über die Standardeingabe.
+
+## Was nur im Panel geht
+
+Manche Aktionen sind unumkehrbar und brauchen eine zweite Signatur per Passkey: `projects purge`, `envs purge` und `backups delete`. Ein Terminal kann das nicht leisten. Die CLI zeigt den Plan und weist dann mit einer Erklärung ab (Exit-Code 2). Führen Sie die Aktion im Panel aus.
 
 ## Befehle (Auswahl)
 
-Alle Befehle akzeptieren `--json`, `--yes`, `--lang`, `--verbose` und `--server`.
+Alle Befehle akzeptieren `--json`, `--yes`, `--lang`, `--verbose`, `--server` sowie die Eingrenzung `-s/--subscription`, `-p/--project` und `-e/--env`. Listen laden alle Seiten; mit `--page` und `--per-page` holen Sie eine einzelne, mit `--q` und `--sort` suchen und sortieren Sie.
 
 | Befehl | Wirkung |
 |---|---|
 | `nexus login` / `logout` / `whoami` | Anmelden, abmelden, eigene Rechte anzeigen. |
-| `nexus sites list` / `show` / `create` / `delete` | Websites verwalten. |
-| `nexus deploy <site> [--ref REF] [--no-wait]` | Deployment starten und auf das Ende warten. |
-| `nexus deployments <site>` | Verlauf der Deployments. |
-| `nexus rollback <site> <deploymentId>` | Zurücksetzen (Plan, dann Bestätigung). |
-| `nexus logs <site> [-n 200] [-f]` | Logs anzeigen, mit `-f` live. |
-| `nexus domains list` / `add` / `remove` | Domains verwalten. |
-| `nexus snapshots list` / `create` | Sicherungen anzeigen und anlegen. |
-| `nexus restore <snapshotId>` | Wiederherstellen (Plan, dann Bestätigung). |
-| `nexus jobs list` / `show <id> [--wait]` | Aufträge anzeigen. |
+| `nexus tokens list` / `create` / `revoke` | Persönliche Tokens verwalten. |
+| `nexus customers list` / `show` | Kunden anzeigen. |
+| `nexus subscriptions list` / `show` | Abonnements anzeigen. |
+| `nexus projects list` / `show` / `create` / `delete` | Projekte verwalten. `delete` markiert nur, die Daten bleiben bis zum Ende der Karenzzeit. |
+| `nexus envs list` / `show` / `clone` / `promote` | Umgebungen anzeigen, klonen (Staging, Vorschau) und nach Produktion übernehmen. |
+| `nexus services list` / `show` / `create` | Services anzeigen und anlegen (Website, App, Datenbank, Katalog). |
+| `nexus services deploy <service> [--ref REF]` | Deployment starten und auf das Ende warten. |
+| `nexus services rollback <service> [deploymentId]` | Zurücksetzen (Plan, dann Bestätigung). |
+| `nexus services logs <service> [-n 200] [-f] [--since 10m]` | Logs anzeigen, mit `-f` live. |
+| `nexus services restart` / `start` / `stop` / `delete` | Service steuern oder löschen. |
+| `nexus services env get` / `set` / `unset` | Umgebungsvariablen. Geheimnisse sind nie lesbar. |
+| `nexus domains list` / `add` / `verify` / `remove` | Domains verwalten. `add` nennt den TXT-Eintrag und das DNS-Ziel. |
+| `nexus backups list` / `create` / `restore` | Sicherungen anzeigen, anlegen und wiederherstellen. |
+| `nexus jobs list` / `show` / `wait` | Aufträge anzeigen und abwarten. |
 | `nexus notifications [--unread]` | Benachrichtigungen anzeigen. |
-| `nexus system nodes` / `cells` / `audit` | Betrieb, nur für Betreiber. |
-| `nexus system updates [check\|channel <c>\|apply]` | Updates prüfen und einspielen, nur für Betreiber. |
+| `nexus system nodes` / `cells` / `updates` | Betrieb, nur für Betreiber. |
+| `nexus audit` | Audit-Log, nur für Betreiber. |
+| `nexus docs` | Adressen der API-Dokumentation und von `llms.txt` ausgeben. |
 
-Websites, Projekte und Domains können Sie per ID oder Namen angeben. Bei Mehrdeutigkeit grenzen Sie mit `--project` ein oder nehmen Sie die ID.
+Projekte, Umgebungen, Services, Domains und Sicherungen können Sie per ID oder Namen angeben. Eine Umgebung nennen Sie zum Beispiel `shop/staging`. Bei Mehrdeutigkeit grenzen Sie mit `-s`, `-p` oder `-e` ein oder nehmen die ID.
+
+Befehle, die einen Auftrag starten, warten bis zum Ende. Mit `--no-wait` erhalten Sie nur die Auftrags-ID.
 
 ## Exit-Codes
 
@@ -4260,18 +4311,19 @@ Websites, Projekte und Domains können Sie per ID oder Namen angeben. Bei Mehrde
 |---|---|
 | 0 | Erfolg. |
 | 1 | Fehler, etwa vom Server oder im Netz. |
-| 2 | Falscher Aufruf, oder keine Bestätigung ohne Terminal. |
+| 2 | Falscher Aufruf, keine Bestätigung ohne Terminal oder Aktion nur im Panel. |
 | 3 | Vom Benutzer abgebrochen. |
 | 4 | Auftrag fehlgeschlagen. |
 
 ## Beispiele
 
 ```sh
-nexus login --server http://127.0.0.1:8080
-nexus deploy shop --ref main                  # wartet auf den Auftrag
-nexus logs shop -n 100 -f                     # Strg+C beendet
-nexus snapshots create shop --label "vor Relaunch"
-nexus rollback shop 01H…                      # Plan, dann Bestätigung
+nexus login --server https://panel.example.org
+nexus services deploy web -e shop/production --ref main   # wartet auf den Auftrag
+nexus services logs web -e shop/production -f --since 15m # Strg+C beendet
+nexus backups create -e shop/production --label "vor Relaunch"
+nexus services rollback web -e shop/production            # Plan, dann Bestätigung
+nexus services list --json | jq -r '.items[] | .name'     # Skripte nutzen --json
 ```
 
 Logs sind Daten. Die CLI entfernt Steuerzeichen, bevor sie den Text ausgibt.
@@ -4279,7 +4331,7 @@ Logs sind Daten. Die CLI entfernt Steuerzeichen, bevor sie den Text ausgibt.
 ## Gut zu wissen
 
 - Der vollständige Befehlsstand steht im Komponenten-README.
-- Die CLI kennt Deutsch und Englisch. Mit `--lang` oder `NEXUS_LANG` wählen Sie die Sprache.
+- Die CLI kennt Deutsch, Englisch, Französisch und Spanisch. Mit `--lang` oder `NEXUS_LANG` wählen Sie die Sprache.
 
 # Seite: contracts/README (Quelle: contracts/README.md)
 

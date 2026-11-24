@@ -46,7 +46,7 @@ Für Agenten: Zuerst das Glossar und die Konzepte lesen, dann die Anleitungen zu
 ## Entwickler
 
 - [API](handbuch/entwickler/api.md): So sprechen Sie die öffentliche REST-API an: Anmeldung, Tokens, Plan-und-Bestätigen, Listen, Fehler und Webhooks prüfen. [Stand: verfügbar (Entwicklungsstand) für Anmeldung, Tokens, Listen, Aufträge, Benachrichtigungen und Webhooks]
-- [CLI `nexus`](handbuch/entwickler/cli.md): Die Kommandozeile für OpenNexus OS: anmelden, Services deployen, Logs verfolgen, Sicherungen anlegen. [Stand: verfügbar (Entwicklungsstand)]
+- [CLI `nexus`](handbuch/entwickler/cli.md): Die Kommandozeile für OpenNexus OS: anmelden, Services deployen, Logs verfolgen, Sicherungen anlegen und wiederherstellen. [Stand: verfügbar]
 - [Datenbanken](handbuch/entwickler/datenbanken.md): Wie Sie eine Datenbank als eigenen Service anlegen, sie mit Ihrer Anwendung verbinden und Passwörter erneuern. [Stand: verfügbar (Entwicklungsstand) für MariaDB und PostgreSQL als Service, Passwort-Erneuerung und Sicherungen mit Konsistenz]
 - [KI-Gateway](handbuch/entwickler/ki-gateway.md): Wie Sie die Ihrem Abonnement zugewiesenen KI-Modelle aus eigenen Programmen nutzen, über eine Schnittstelle im OpenAI-Format. [Stand: in Umsetzung]
 - [Logs und Diagnose](handbuch/entwickler/logs-und-diagnose.md): Wie Sie Logzeilen lesen, den Zustand eines Services prüfen und die Diagnose durch die KI nutzen. [Stand: verfügbar (Entwicklungsstand) für Logs, Gesundheit und Fehlerzustände mit nächstem Schritt]
@@ -102,4 +102,5 @@ Für Agenten: Zuerst das Glossar und die Konzepte lesen, dann die Anleitungen zu
 - [ADR-0014: Hosting-Stack (Mail, DNS, TLS, Ingress) und Entwicklungs-Host](decisions/adr-0014-hosting-stack-dev-host.md): ADR-0014: Hosting-Stack (Mail, DNS, TLS, Ingress) und Entwicklungs-Host
 - [ADR-0015: Erweiterungsbibliothek (Compose, npm, apt, sysext)](decisions/adr-0015-extension-library.md): ADR-0015: Erweiterungsbibliothek (Compose, npm, apt, sysext)
 - [ADR-0016: Sicherheits- und Betriebs-Stack (WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum)](decisions/adr-0016-security-ops-stack.md): ADR-0016: Sicherheits- und Betriebs-Stack (WAF, Einbruchsabwehr, Schadsoftware, WordPress, Sicherungen, Überwachung, Schwachstellen, Lagezentrum)
+- [ADR-0017: Entscheidungen aus Prüfpunkt 1 (zweite Signatur, Unumkehrbares, nexusd-Ausfall)](decisions/adr-0017-pruefpunkt-1-entscheidungen.md): ADR-0017: Entscheidungen aus Prüfpunkt 1 (zweite Signatur, Unumkehrbares, nexusd-Ausfall)
 - [Offene Entscheidungen](decisions/open-decisions.md): Quelle: Gesamtkonzept Kapitel 20.

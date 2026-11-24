@@ -14,6 +14,7 @@ use App\Api\ProblemException;
  */
 final class ReservedNotAvailableController
 {
+    #[Op('POST', '/environments/{environmentId}/ssh-users/{sshUserId}/password', 'setSshUserPassword', 'ssh.manage')] // SFTP-Passwort: folgt mit dem nächsten Control-Plane-Schritt
     #[Op('GET', '/system/integrations', 'listIntegrations', 'integration.read')]
     #[Op('POST', '/system/integrations', 'createIntegration', 'integration.manage')]
     #[Op('GET', '/system/integrations/templates', 'listIntegrationTemplates', 'integration.read')]
