@@ -121,6 +121,30 @@ func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs, upstream, tls stri
 	return ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: tls}, nil
 }
 
+// DenyID is the @id of the route that refuses requests from the cell network.
+const DenyID = "nexus-deny-cells"
+
+// EnsureDenyFrom makes the first route of the edge refuse (403, connection
+// closed) every request whose source address is in ranges: cells must not
+// reach the services of other customers through the edge and around the
+// protection at the Cloudflare border (B-10). Customer traffic arrives
+// through the tunnel's proxy device, from the loopback of the edge cell. The
+// route is replaced if present and inserted at index 0 otherwise, so the
+// order of the customer routes behind it does not matter.
+func (c *Client) EnsureDenyFrom(ctx context.Context, ranges []string) error {
+	route := map[string]any{
+		"@id":      DenyID,
+		"match":    []any{map[string]any{"remote_ip": map[string]any{"ranges": ranges}}},
+		"handle":   []any{map[string]any{"handler": "static_response", "status_code": 403, "close": true}},
+		"terminal": true,
+	}
+	status, err := c.do(ctx, http.MethodPatch, "/id/"+DenyID, route, nil)
+	if status == http.StatusNotFound {
+		_, err = c.do(ctx, http.MethodPut, routesPath+"/0", route, nil)
+	}
+	return err
+}
+
 // routeID encodes cell, service and host: "nexus-route.<cell>.<service>.<host>".
 // Cell and service names contain no dots, so the id stays unambiguous.
 func routeID(cell, service, host string) string { return idPrefix + cell + "." + service + "." + host }

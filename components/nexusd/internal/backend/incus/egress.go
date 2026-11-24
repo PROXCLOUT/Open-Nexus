@@ -176,25 +176,55 @@ func (b *Backend) applyNft(ctx context.Context) error {
 		cells = append(cells, c)
 	}
 	script := []byte(buildRuleset(b.Network, cells))
-	if _, err = b.Exec.Run(ctx, hostexec.Nft, []string{"-f", "-"}, script); err != nil {
+	// 1. dry check: a script nft would refuse never reaches the disk
+	if _, err = b.Exec.Run(ctx, hostexec.Nft, []string{"-c", "-f", "-"}, script); err != nil {
 		return err
 	}
-	// Persist what was applied: cells autostart at boot, possibly before
-	// anybody asks nexusd for anything. RestoreFirewall (called at nexusd
-	// start, and nexusd.service is ordered before incus.service) loads this
-	// file without needing Incus.
-	return fsutil.WriteAtomic(b.firewallFile(), script, 0o600)
+	// 2. persist atomically (temp file, fsync, rename): cells autostart at
+	// boot, possibly before anybody asks nexusd for anything. The systemd
+	// unit opennexus-cell-firewall.service loads exactly this file before
+	// incus.service and incus refuses to start without it (B-01), so cells
+	// never run without rules, with or without a healthy nexusd.
+	if err := fsutil.WriteAtomic(b.firewallFile(), script, 0o600); err != nil {
+		return err
+	}
+	// 3. load (one atomic nft transaction)
+	_, err = b.Exec.Run(ctx, hostexec.Nft, []string{"-f", "-"}, script)
+	return err
 }
 
-func (b *Backend) firewallFile() string { return filepath.Join(b.NodeDir, "nft-opennexus.nft") }
+// FirewallFile is the name of the persisted ruleset inside the state
+// directory; opennexus-cell-firewall.service and host-setup.sh use it.
+const FirewallFile = "nft-opennexus.nft"
 
-// RestoreFirewall re-applies the last applied ruleset (no-op on a fresh host).
+func (b *Backend) firewallFile() string { return filepath.Join(b.NodeDir, FirewallFile) }
+
+// SeedFirewall writes the closed baseline (no cell may leave the bridge)
+// if there is no ruleset yet, and reports whether it did. host-setup.sh
+// calls it (`nexusd firewall init`) before the cell firewall service is
+// enabled: the service needs a file to load on a fresh host.
+func SeedFirewall(stateDir, bridge string) (bool, error) {
+	path := filepath.Join(stateDir, FirewallFile)
+	if _, err := os.Stat(path); err == nil {
+		return false, nil
+	} else if !os.IsNotExist(err) {
+		return false, err
+	}
+	if err := os.MkdirAll(stateDir, 0o700); err != nil {
+		return false, err
+	}
+	return true, fsutil.WriteAtomic(path, []byte(buildRuleset(bridge, nil)), 0o600)
+}
+
+// RestoreFirewall re-applies the last applied ruleset. A missing file is
+// an error once the node has cells to protect; on a host without a
+// ruleset the baseline is seeded first (fail closed, never "no table").
 func (b *Backend) RestoreFirewall(ctx context.Context) error {
+	if _, err := SeedFirewall(b.NodeDir, b.Network); err != nil {
+		return err
+	}
 	script, err := os.ReadFile(b.firewallFile())
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
 		return err
 	}
 	_, err = b.Exec.Run(ctx, hostexec.Nft, []string{"-f", "-"}, script)

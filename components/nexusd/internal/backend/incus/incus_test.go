@@ -80,7 +80,7 @@ func TestCellCreateRequestShape(t *testing.T) {
 	}
 	// firewall was applied before the first start; both addresses are in the final table
 	f := nftFake(b)
-	if len(f.Calls) == 0 || f.Calls[0] != hostexec.Nft+" -f -" {
+	if len(f.Calls) < 2 || f.Calls[0] != hostexec.Nft+" -c -f -" || f.Calls[1] != hostexec.Nft+" -f -" {
 		t.Fatalf("nft calls: %v", f.Calls)
 	}
 	last := string(f.Stdin[len(f.Stdin)-1])
@@ -232,6 +232,8 @@ func startCaddy(t *testing.T, b *Backend, got *[]string) {
 			http.Error(w, "unknown id", 404)
 		case r.Method == "POST":
 			routes = append(routes, body)
+		case r.Method == "PUT" && strings.HasSuffix(r.URL.Path, "/routes/0"): // inserts at index 0, as Caddy does
+			routes = append([]json.RawMessage{body}, routes...)
 		}
 	})}
 	go srv.Serve(ln)

@@ -21,6 +21,7 @@ func TestNICFiltersOnEveryCell(t *testing.T) {
 	if nic["ipv4.address"] != "10.77.0.10" || nic["security.port_isolation"] != "true" {
 		t.Errorf("static address and port isolation must stay: %v", nic)
 	}
+	startCaddy(t, b, nil)
 	if _, err := b.PlatformCellEnsure(context.Background(), edgeArgs); err != nil {
 		t.Fatal(err)
 	}

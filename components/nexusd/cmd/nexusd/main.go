@@ -50,6 +50,8 @@ func main() {
 		err = approverCmd(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "events":
 		err = eventsCmd(os.Args[2:])
+	case len(os.Args) > 1 && os.Args[1] == "firewall":
+		err = firewallCmd(os.Args[2:])
 	default:
 		err = serve(os.Args[1:])
 	}
@@ -317,6 +319,30 @@ func approverCmd(args []string) error {
 		return nil
 	}
 	return fmt.Errorf("approver: unknown subcommand %q", args[0])
+}
+
+// firewallCmd: "nexusd firewall init" writes the closed baseline ruleset of
+// the cell bridge if the node has none yet. opennexus-cell-firewall.service
+// loads this file before incus.service (B-01); host-setup.sh runs the
+// command before it enables the service. It never overwrites an existing file.
+func firewallCmd(args []string) error {
+	if len(args) == 0 || args[0] != "init" {
+		return errors.New("firewall: init")
+	}
+	fs := flag.NewFlagSet("firewall init", flag.ExitOnError)
+	stateDir := fs.String("state-dir", env("NEXUSD_STATE_DIR", "/var/lib/nexusd"), "state directory")
+	network := fs.String("network", env("NEXUSD_NETWORK", "nexusbr0"), "Incus bridge for cells")
+	fs.Parse(args[1:])
+	created, err := incus.SeedFirewall(*stateDir, *network)
+	if err != nil {
+		return err
+	}
+	if created {
+		fmt.Printf("baseline ruleset written to %s\n", filepath.Join(*stateDir, incus.FirewallFile))
+	} else {
+		fmt.Printf("%s exists: unchanged\n", filepath.Join(*stateDir, incus.FirewallFile))
+	}
+	return nil
 }
 
 // eventsCmd: "nexusd events verify" checks the hash chain of the local log.
