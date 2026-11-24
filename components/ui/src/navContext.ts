@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  LayoutDashboard, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban,
+  LayoutDashboard, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban, FolderOpen, Cable, SquareTerminal,
 } from 'lucide-vue-next'
 import { hasAnyCapability } from '@/nav'
 
@@ -9,7 +9,8 @@ import { hasAnyCapability } from '@/nav'
  * object (what used to be tabs) with "Zurück zu <Eltern>" on top. The route decides: `meta.context` names the type,
  * `params.id` the object and `params.section` the active section (legacy `?tab=` links keep working).
  * Hierarchy (ADR-0007/0010): Kunde → Abonnement → Projekt → Umgebung / Service.
- * Sections that do not exist yet (Dateien, Terminal: ADR-0014) stay out of the sidebar instead of leading nowhere.
+ * Dateien, FTP/SFTP-Zugänge and Terminal (views/files, views/sftp, views/terminal) are sections of Umgebung and Service; they follow the
+ * capabilities `files.read`, `ssh.read`, `terminal.use` (the terminal is hidden in the simple view).
  */
 export type ContextType = 'customer' | 'subscription' | 'project' | 'environment' | 'service'
 
@@ -81,6 +82,9 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'services', icon: Boxes, capabilities: ['service.read'] },
       { id: 'domains', icon: Globe, capabilities: ['domain.read'] },
       { id: 'backups', icon: DatabaseBackup, capabilities: ['backup.read'] },
+      { id: 'files', icon: FolderOpen, capabilities: ['files.read'] },
+      { id: 'sftp', icon: Cable, capabilities: ['ssh.read'] },
+      { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true },
       { id: 'egress', icon: ShieldHalf, advanced: true },
     ],
   },
@@ -92,6 +96,8 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'logs', icon: ScrollText, capabilities: ['service.logs'], advanced: true },
       { id: 'env', icon: KeyRound, capabilities: ['service.env.read'], advanced: true },
       { id: 'domains', icon: Globe },
+      { id: 'files', icon: FolderOpen, capabilities: ['files.read'] },
+      { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true },
       { id: 'settings', icon: Settings2 },
     ],
   },
