@@ -31,6 +31,13 @@ func storeSeed(phase, script, service string) string {
 		`,"scriptSha256":"` + hex.EncodeToString(sum[:]) + `","env":{"APP_TOKEN":"secret-value"},"secretKeys":["APP_TOKEN"],"timeoutSeconds":120}`
 }
 
+// restic seeds: a valid FTPS target plus the credential class and the op-specific fields.
+const rsFTP = `{"type":"ftp","config":{"host":"ftp.example.com","port":21,"username":"backup","path":"/nexus","ftpTls":"explicit"}}`
+
+func rsBase(class, rest string) string {
+	return `{"target":` + rsFTP + `,"credentials":{` + class + `:{"password":"pw"}},"passphrase":"` + strings.Repeat("p", 43) + `"` + rest + `}`
+}
+
 var (
 	limits  = `{"cpu":1,"memoryMB":512,"diskGB":5}`
 	deployW = `{"cell":` + fc + `,"service":` + fs + `,"label":"Shop","kind":"website","runtime":"static","source":null,"image":null,"catalog":null,"port":null,"env":{"A":"b"}}`
@@ -108,6 +115,16 @@ var seedArgs = map[string][]string{
 	"dbadmin.start":            {`{"cell":` + fc + `,"service":` + fs + `,"tool":"phpmyadmin","sessionToken":"` + strings.Repeat("a", 43) + `","ttlSeconds":3600,"idleSeconds":900,"readOnly":true,"credentialRef":"cell-secret:` + testSvc + `/DB_PASSWORD"}`},
 	"dbadmin.stop":             {`{"cell":` + fc + `,"service":` + fs + `}`},
 	"php.config.set":           {`{"cell":` + fc + `,"service":` + fs + `,"version":"8.3","ini":{"memory_limit":"256M","display_errors":"0"},"fpm":{"pm":"dynamic","maxChildren":5,"maxRequests":500},"extensions":["intl"],"disableFunctions":["exec"]}`},
+	"backup.restic.init":       {rsBase(`"write"`, ``)},
+	"backup.restic.backup":     {rsBase(`"write"`, `,"cell":`+fc+`,"snapshotId":"snap-1","tags":["policy:p1"],"excludes":["*.tmp"],"limits":{"uploadKbps":1024,"downloadKbps":null,"connections":5},"hooks":["database.flush"],"databases":true,"mail":false`), rsBase(`"write"`, `,"cell":"platform","snapshotId":null,"tags":[],"excludes":[],"limits":{"uploadKbps":null,"downloadKbps":null,"connections":0},"hooks":[]`)},
+	"backup.restic.check":      {rsBase(`"read"`, `,"readData":"subset","subsetPercent":5`), rsBase(`"read"`, `,"readData":"none","subsetPercent":0`)},
+	"backup.restic.restore":    {rsBase(`"read"`, `,"resticSnapshotId":"0123abcd","to":{"cell":`+fc+`,"mode":"files","paths":["/app/file-1.dat"],"overwrite":false}`), rsBase(`"read"`, `,"resticSnapshotId":"0123abcd","to":{"cell":`+fc+`,"mode":"new_cell","overwrite":false}`)},
+	"backup.restic.forget":     {rsBase(`"maintenance"`, `,"policy":{"hourly":0,"daily":7,"weekly":4,"monthly":6,"yearly":0},"prune":true,"dryRun":false`), rsBase(`"read"`, `,"policy":{"hourly":24,"daily":7,"weekly":4,"monthly":6,"yearly":1},"prune":false,"dryRun":true`)},
+	"backup.restic.status":     {rsBase(`"read"`, ``)},
+	"backup.restic.snapshots":  {rsBase(`"read"`, ``), rsBase(`"read"`, `,"cell":`+fc)},
+	"backup.restic.ls":         {rsBase(`"read"`, `,"resticSnapshotId":"0123abcd","path":"/","limit":500`)},
+	"backup.restic.verify":     {rsBase(`"read"`, `,"resticSnapshotId":"0123abcd","cell":`+fc)},
+	"backup.target.test":       {`{"target":` + rsFTP + `,"credentials":{"write":{"password":"pw"}},"probe":true}`},
 	"ssh.user.set":             {`{"cell":` + fc + `,"service":null,"login":"deploy@myshop","username":"deploy","publicKeys":["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkDzLZ0RJ3mj06D9iP6WkrHv5l0BAwEYQg8noAa"],"passwordHash":null,"shell":false,"enabled":true}`},
 	"ssh.user.delete":          {`{"cell":` + fc + `,"login":"deploy@myshop"}`},
 	"ssh.gateway.set":          {`{"enabled":true,"port":2222,"allowedKeyTypes":["ed25519","ecdsa","rsa"],"rsaMinBits":3072,"ftps":{"enabled":false}}`},
@@ -124,6 +141,7 @@ var hostileSeeds = []string{
 var validationCodes = map[string]bool{
 	CodePlatformRoleInvalid: true, CodeIngressOrigin: true, CodeFilesPathInvalid: true, CodeFilesPathDenied: true,
 	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true, CodeSshKeyInvalid: true,
+	CodeBackupTargetInvalid: true,
 }
 
 // forbidden are characters that must never survive validation in
@@ -132,7 +150,7 @@ const forbidden = ";&|$`<>\\\"'"
 
 // freeText are the fields that may carry arbitrary (but never executed)
 // text; everything else is identifier-like.
-var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "html": true, "logoSvg": true}
+var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "credentials": true, "html": true, "logoSvg": true}
 
 func walk(t *testing.T, key string, v any) {
 	switch x := v.(type) {
@@ -183,7 +201,7 @@ func checkArgs(t *testing.T, op string, data []byte) {
 	}
 	walk(t, "", tree)
 	if spec.Target != nil {
-		if tg := spec.Target(args); strings.ContainsAny(tg, "\n\r\x00") || tg == "" {
+		if tg := spec.Target(args); strings.ContainsAny(tg, "\n\r\x00") || tg == "" && op != "backup.restic.forget" { // forget: a dry run needs no approval
 			t.Fatalf("approval target must be a single non-empty line: %q", tg)
 		}
 	}

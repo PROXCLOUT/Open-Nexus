@@ -77,11 +77,19 @@ type Backend struct {
 	// scriptRuns records store.script.run calls (memory only, no env values).
 	scriptRuns  []ScriptRun
 	dbadmin     map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
+	restic      resticState               // simulated restic repositories (memory only, no credentials)
 	sshUsers    map[string]sshUserRec
 	sshGateway  *ops.SSHGatewaySetArgs
 	sshHostKeys []string
 
 	// Test and dev hooks.
+	// restic simulation hooks (key: target identity, e.g. "ftp:host/path"): FailTargets maps to an error code every
+	// restic op on that target answers; Corrupt makes `restic check` report errors; FailVerify (key: restic snapshot id)
+	// makes the restore test's database.answers check fail.
+	FailTargets map[string]string
+	Corrupt     map[string]bool
+	FailVerify  map[string]bool
+
 	FailHealth   map[string]bool                                                   // "<cell>/<service>" fails its deploy verification
 	BaselineFail map[string]string                                                 // check id -> detail: that baseline check fails
 	QuiesceFails bool                                                              // quiesce hooks fail: snapshots become "crash"
@@ -105,6 +113,7 @@ func New(dir string) (*Backend, error) {
 		failSvc: os.Getenv("NEXUSD_FAKE_FAIL_SERVICE"), exports: map[string]*export{},
 		PurgeGrace: DefaultPurgeGrace, BuildQueueMax: 8, slots: make(chan struct{}, 1),
 		FailHealth: map[string]bool{}, BaselineFail: map[string]string{},
+		FailTargets: map[string]string{}, Corrupt: map[string]bool{}, FailVerify: map[string]bool{},
 	}
 	data, err := os.ReadFile(b.path)
 	switch {

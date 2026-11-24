@@ -125,6 +125,7 @@ final class FakeNexusd implements NexusdClientInterface
             'node.isolate' => $this->isolateNode($args),
             'node.release' => $this->releaseNode(),
             'node.baseline' => $this->baseline(),
+            'backup.target.test', 'backup.restic.init', 'backup.restic.backup', 'backup.restic.status', 'backup.restic.check', 'backup.restic.restore', 'backup.restic.snapshots', 'backup.restic.ls', 'backup.restic.verify', 'backup.restic.forget' => $this->restic($op, $args),
             default => $this->hosting->handle($op, $args), // the hosting stack (FakeHosting); operations nobody tests yet answer an empty result
         };
         $this->emit($op, $args, $requestId, $approval);
@@ -514,5 +515,44 @@ final class FakeNexusd implements NexusdClientInterface
             'node' => ['cpuPercent' => 12.5, 'memoryUsedBytes' => 8 * 1073741824, 'memoryTotalBytes' => 64 * 1073741824, 'diskUsedBytes' => 50 * 1073741824, 'diskTotalBytes' => 500 * 1073741824, 'netInBytes' => 3000 * $n, 'netOutBytes' => 6000 * $n],
             'cells' => $cells,
         ];
+    }
+
+    /** What `backup.target.test` reports (merged over the default: an S3-like target that refuses deleting) */
+    public array $targetTest = [];
+    /** @var array<string, array<string, mixed>> resticSnapshotId => snapshot (cell, bytes, files) */
+    public array $resticSnapshots = [];
+    /** What `backup.restic.verify` reports (merged over the default) */
+    public array $verify = [];
+
+    /** @param array<string, mixed> $args @return array<string, mixed> restic and target operations of the backup targets (simulated: sizes derive from a counter) */
+    private function restic(string $op, array $args): array
+    {
+        $type = $args['target']['type'] ?? '';
+        if ($op === 'backup.target.test') {
+            $ftp = $type === 'ftp';
+
+            return $this->targetTest + ['reachable' => true, 'write' => true, 'read' => true, 'deleteDenied' => $ftp ? false : true, 'appendOnlyEnforceable' => !$ftp, 'objectLock' => 'none', 'latencyMs' => 12.5, 'throughputMbPerSecond' => ['up' => 80.0, 'down' => 120.0]];
+        }
+
+        return match ($op) {
+            'backup.restic.init' => ['repositoryId' => 'repo-'.substr(hash('sha256', json_encode($args['target'])), 0, 12), 'version' => 2, 'created' => true],
+            'backup.restic.backup' => $this->resticBackup($args),
+            'backup.restic.status' => ['snapshotCount' => count($this->resticSnapshots), 'rawBytes' => 3 * 1048576 * max(1, count($this->resticSnapshots)), 'storedBytes' => 1048576 * max(1, count($this->resticSnapshots)), 'lastBackupAt' => gmdate('Y-m-d\TH:i:s\Z'), 'locks' => 0],
+            'backup.restic.check' => ['ok' => true, 'errors' => 0, 'packsChecked' => 12, 'durationSeconds' => 2.5],
+            'backup.restic.restore' => ['filesRestored' => 42, 'bytes' => 1048576, 'preRestoreSnapshotId' => in_array($args['to']['mode'], ['in_place', 'files', 'databases'], true) ? 'snap-pre-'.(++$this->counter) : null],
+            'backup.restic.snapshots' => ['snapshots' => array_values(array_map(static fn (string $id, array $s) => ['resticSnapshotId' => $id, 'time' => gmdate('Y-m-d\TH:i:s\Z'), 'cell' => $s['cell'], 'tags' => [], 'bytes' => $s['bytes'], 'files' => $s['files']], array_keys($this->resticSnapshots), $this->resticSnapshots))],
+            'backup.restic.ls' => ['entries' => $args['path'] === '/' ? [['name' => 'app', 'type' => 'dir', 'sizeBytes' => null, 'modifiedAt' => null], ['name' => 'index.html', 'type' => 'file', 'sizeBytes' => 1024, 'modifiedAt' => '2026-01-01T00:00:00Z']] : [['name' => 'main.php', 'type' => 'file', 'sizeBytes' => 2048, 'modifiedAt' => '2026-01-02T00:00:00Z']], 'truncated' => false],
+            'backup.restic.verify' => $this->verify + ['ok' => true, 'checks' => [['id' => 'restore', 'ok' => true], ['id' => 'files', 'ok' => true]], 'durationSeconds' => 4.0],
+            default => ['removedSnapshots' => 0, 'keptSnapshots' => count($this->resticSnapshots), 'reclaimedBytes' => 0],
+        };
+    }
+
+    /** @param array<string, mixed> $args @return array<string, mixed> */
+    private function resticBackup(array $args): array
+    {
+        $id = sprintf('%08x', crc32(json_encode($args['target']).(++$this->counter)));
+        $this->resticSnapshots[$id] = ['cell' => $args['cell'], 'bytes' => 5 * 1048576, 'files' => 120];
+
+        return ['resticSnapshotId' => $id, 'filesNew' => 12, 'filesChanged' => 3, 'bytesAdded' => 1048576, 'bytesTotal' => 5 * 1048576, 'durationSeconds' => 3.5];
     }
 }

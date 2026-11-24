@@ -77,8 +77,15 @@ func (e *Error) Error() string { return e.Code + ": " + e.Message }
 func (e *Error) Status() int {
 	switch e.Code {
 	case CodeOpInvalid, CodeArgsInvalid, CodeStoreScriptHash, CodePort25Forbidden, CodeEgressInvalid, CodePolicyViolation, CodeEventsAfterInvalid,
-		CodePlatformRoleInvalid, CodeIngressOrigin, CodeFilesPathInvalid, CodeFilesArchiveUnsafe, CodeFilesModeInvalid, CodeSshKeyInvalid:
+		CodePlatformRoleInvalid, CodeIngressOrigin, CodeFilesPathInvalid, CodeFilesArchiveUnsafe, CodeFilesModeInvalid, CodeSshKeyInvalid,
+		CodeBackupTargetInvalid:
 		return 400
+	case CodeBackupRepoNotFound, CodeBackupPathNotFound:
+		return 404
+	case CodeBackupWrongPassphrase:
+		return 403
+	case CodeBackupTargetDown:
+		return 502
 	case CodeFilesPathDenied:
 		return 403
 	case CodeFilesTooLarge:
@@ -94,7 +101,8 @@ func (e *Error) Status() int {
 	case CodeCellExists, CodeRequestConflict, CodeWorkloadBusy, CodeDatabaseExists, CodeNodeNotJoined,
 		CodeCellQuarantined, CodeCellNotQuarantined, CodeCellPendingDeletion, CodeCellNotPending,
 		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeIsolated, CodeEvidenceProtected,
-		CodePlatformCellProtected, CodeFilesConflict, CodeFilesExists, CodeSshLoginExists:
+		CodePlatformCellProtected, CodeFilesConflict, CodeFilesExists, CodeSshLoginExists,
+		CodeBackupRepoExists, CodeBackupHostKeyMismatch, CodeBackupObjectLocked:
 		return 409
 	}
 	switch {

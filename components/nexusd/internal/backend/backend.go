@@ -89,6 +89,18 @@ type Backend interface {
 	CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error)
 	DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error)
 	DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error)
+
+	// Backups to targets with restic (contracts/nexusd-ops.md, "restic").
+	ResticInit(context.Context, ops.ResticInitArgs) (ops.ResticInitResult, error)
+	ResticBackup(context.Context, ops.ResticBackupArgs) (ops.ResticBackupResult, error)
+	ResticCheck(context.Context, ops.ResticCheckArgs) (ops.ResticCheckResult, error)
+	ResticRestore(context.Context, ops.ResticRestoreArgs) (ops.ResticRestoreResult, error)
+	ResticForget(context.Context, ops.ResticForgetArgs) (ops.ResticForgetResult, error)
+	ResticStatus(context.Context, ops.ResticStatusArgs) (ops.ResticStatusResult, error)
+	ResticSnapshots(context.Context, ops.ResticSnapshotsArgs) (ops.ResticSnapshotsResult, error)
+	ResticLs(context.Context, ops.ResticLsArgs) (ops.ResticLsResult, error)
+	ResticVerify(context.Context, ops.ResticVerifyArgs) (ops.ResticVerifyResult, error)
+	BackupTargetTest(context.Context, ops.BackupTargetTestArgs) (ops.BackupTargetTestResult, error)
 	EdgePagesSet(context.Context, ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error)
 	PhpConfigSet(context.Context, ops.PhpConfigSetArgs) (ops.PhpConfigSetResult, error)
 	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
@@ -253,6 +265,56 @@ func (Unsupported) DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAd
 // DbAdminStop is not implemented.
 func (Unsupported) DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error) {
 	return ops.Empty{}, unsupported("dbadmin.stop")
+}
+
+// ResticInit is not implemented.
+func (Unsupported) ResticInit(context.Context, ops.ResticInitArgs) (ops.ResticInitResult, error) {
+	return ops.ResticInitResult{}, unsupported("backup.restic.init")
+}
+
+// ResticBackup is not implemented.
+func (Unsupported) ResticBackup(context.Context, ops.ResticBackupArgs) (ops.ResticBackupResult, error) {
+	return ops.ResticBackupResult{}, unsupported("backup.restic.backup")
+}
+
+// ResticCheck is not implemented.
+func (Unsupported) ResticCheck(context.Context, ops.ResticCheckArgs) (ops.ResticCheckResult, error) {
+	return ops.ResticCheckResult{}, unsupported("backup.restic.check")
+}
+
+// ResticRestore is not implemented.
+func (Unsupported) ResticRestore(context.Context, ops.ResticRestoreArgs) (ops.ResticRestoreResult, error) {
+	return ops.ResticRestoreResult{}, unsupported("backup.restic.restore")
+}
+
+// ResticForget is not implemented.
+func (Unsupported) ResticForget(context.Context, ops.ResticForgetArgs) (ops.ResticForgetResult, error) {
+	return ops.ResticForgetResult{}, unsupported("backup.restic.forget")
+}
+
+// ResticStatus is not implemented.
+func (Unsupported) ResticStatus(context.Context, ops.ResticStatusArgs) (ops.ResticStatusResult, error) {
+	return ops.ResticStatusResult{}, unsupported("backup.restic.status")
+}
+
+// ResticSnapshots is not implemented.
+func (Unsupported) ResticSnapshots(context.Context, ops.ResticSnapshotsArgs) (ops.ResticSnapshotsResult, error) {
+	return ops.ResticSnapshotsResult{}, unsupported("backup.restic.snapshots")
+}
+
+// ResticLs is not implemented.
+func (Unsupported) ResticLs(context.Context, ops.ResticLsArgs) (ops.ResticLsResult, error) {
+	return ops.ResticLsResult{}, unsupported("backup.restic.ls")
+}
+
+// ResticVerify is not implemented.
+func (Unsupported) ResticVerify(context.Context, ops.ResticVerifyArgs) (ops.ResticVerifyResult, error) {
+	return ops.ResticVerifyResult{}, unsupported("backup.restic.verify")
+}
+
+// BackupTargetTest is not implemented.
+func (Unsupported) BackupTargetTest(context.Context, ops.BackupTargetTestArgs) (ops.BackupTargetTestResult, error) {
+	return ops.BackupTargetTestResult{}, unsupported("backup.target.test")
 }
 
 // EdgePagesSet is not implemented.

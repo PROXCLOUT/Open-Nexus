@@ -8774,8 +8774,8 @@ paths:
       tags: [BackupTargets]
       summary: 'Sicherungsziele (Betreiber)'
       description: >
-        Ziele für Offsite-Sicherungen mit restic: `s3`, `sftp`, `b2`, `local` (anderer Datenträger bzw. zweiter
-        Node). Zugangsdaten werden nie gelesen. Sortierfelder: `name`, `createdAt`.
+        Ziele für Offsite-Sicherungen mit restic: `s3`, `sftp`, `ftp` (FTPS; über rclone), `b2`, `local` (anderer Datenträger bzw. zweiter
+        Node) und weitere. Zugangsdaten werden nie gelesen. Sortierfelder: `name`, `createdAt`.
       operationId: listBackupTargets
       x-capability: backuptarget.read
       parameters:
@@ -8868,7 +8868,10 @@ paths:
       summary: 'Sicherungsziel prüfen'
       description: >
         Schreibt ein Probeobjekt, liest es zurück (`read`), versucht es zu löschen (`write` muss abgelehnt werden)
-        und liest `objectLock`. Antwort `200` mit `BackupTargetTestResult` (`checks`, jede mit `ok`); Fehlschlag
+        und liest `objectLock`. **FTP/FTPS kann Nur-Anhängen nicht erzwingen:** `delete_denied` ist dort immer `false`,
+        die Antwort enthält die Warnung `backup_target.ftp_cannot_enforce_append_only` mit der Empfehlung, die
+        Aufbewahrung serverseitig zu regeln oder ein Ziel mit Nur-Anhängen (restic rest-server `--append-only`, SFTP
+        mit eingeschränktem Benutzer, Objektsperre) zu wählen. Antwort `200` mit `BackupTargetTestResult` (`checks`, jede mit `ok`); Fehlschlag
         hinterlässt kein Geheimnis in der Antwort.
       operationId: testBackupTarget
       x-capability: backuptarget.manage
@@ -9062,13 +9065,65 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /backup-policies/{backupPolicyId}/restore-test:
+    parameters: [ { $ref: '#/components/parameters/backupPolicyId' } ]
+    post:
+      tags: [BackupTargets]
+      summary: 'Wiederherstellungstest jetzt ausführen'
+      description: >
+        Stellt die neueste (oder eine zufällige, je `restoreTest.sample`) Sicherung der Richtlinie aus dem Ziel in
+        eine **temporäre Kopie** der Umgebung wieder her, prüft, dass Zelle und Datenbanken starten und antworten,
+        und verwirft die Kopie. Das Ergebnis erscheint in `GET /restore-tests`; erst ein bestandener Test lässt die
+        Sicherung als „geprüft“ zählen. Dieselbe Prüfung läuft automatisch je `restoreTest.frequency` (Standard
+        monatlich). Job `backup_policy.restore_test`.
+      operationId: runBackupPolicyRestoreTest
+      x-capability: backup.manage
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /backup-runs:
+    get:
+      tags: [BackupTargets]
+      summary: 'Sicherungsläufe (Verlauf)'
+      description: >
+        Verlauf der Läufe der Richtlinien im sichtbaren Bereich: Beginn, Dauer, Größe, neue und geänderte Dateien,
+        Zustand und Protokoll-Auszug (`log`, ohne Zugangsdaten und Dateiinhalte). Sortierfelder: `startedAt`,
+        `sizeBytes`, `durationSeconds`.
+      operationId: listBackupRuns
+      x-capability: backup.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: policyId, in: query, schema: { type: string } }
+        - { name: targetId, in: query, schema: { type: string } }
+        - { name: environmentId, in: query, schema: { type: string } }
+        - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: string, enum: [running, succeeded, failed] } }
+      responses:
+        '200': { description: 'Liste', content: { application/json: { schema: { $ref: '#/components/schemas/BackupRunList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /backup-runs/{backupRunId}:
+    parameters: [ { $ref: '#/components/parameters/backupRunId' } ]
+    get:
+      tags: [BackupTargets]
+      summary: 'Sicherungslauf abrufen'
+      operationId: getBackupRun
+      x-capability: backup.read
+      responses:
+        '200': { description: 'Lauf', content: { application/json: { schema: { $ref: '#/components/schemas/BackupRun' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /backups/{backupId}/files:
     parameters: [ { $ref: '#/components/parameters/backupId' } ]
     get:
       tags: [Backups]
       summary: 'Dateien einer Sicherung durchsuchen'
       description: >
-        Verzeichnisbaum einer Sicherung (aus dem restic-Schnappschuss bzw. lokalen Schnappschuss) für die
+        Verzeichnisbaum einer Sicherung (aus dem restic-Schnappschuss des Laufs bzw. lokalen Schnappschuss; ohne Index `409 backup.no_file_index`) für die
         Wiederherstellung **einzelner Dateien**: `path` (Standard `/`), Einträge mit Name, Art, Größe,
         Änderungszeit. Es werden nur Namen und Metadaten gezeigt, nie Inhalte (`x-content`: Betreiber brauchen eine
         Support-Freigabe).
@@ -9949,6 +10004,7 @@ components:
     installId: { name: installId, in: path, required: true, schema: { type: string } }
     backupTargetId: { name: backupTargetId, in: path, required: true, schema: { type: string } }
     backupPolicyId: { name: backupPolicyId, in: path, required: true, schema: { type: string } }
+    backupRunId: { name: backupRunId, in: path, required: true, schema: { type: string } }
     monitorId: { name: monitorId, in: path, required: true, schema: { type: string } }
     locationId: { name: locationId, in: path, required: true, schema: { type: string } }
     alertRuleId: { name: alertRuleId, in: path, required: true, schema: { type: string } }
@@ -16345,7 +16401,7 @@ components:
         hardening: { type: string, enum: [none, recommended], default: recommended }
 
     # ───────── Sicherungsziele, Richtlinien ─────────
-    BackupTargetType: { type: string, enum: [s3, b2, azure, gcs, swift, sftp, rest, local, node, rclone] }
+    BackupTargetType: { type: string, enum: [s3, b2, azure, gcs, swift, sftp, ftp, rest, local, node, rclone], description: '`ftp` läuft über das rclone-Backend unter restic (`restic -r rclone:…`); **Nur verschlüsselt: FTPS (explizites TLS, Standard, oder implizites TLS). Unverschlüsseltes FTP gibt es nicht** (Projektregel, auch nicht als Option). `sftp` ist für „FTP-ähnliche“ Server die bessere Wahl.' }
     S3Provider: { type: string, enum: [aws, cloudflare_r2, hetzner, wasabi, backblaze_s3, ionos, minio, garage, ceph, other] }
     BackupTargetCapabilities:
       type: object
@@ -16365,10 +16421,12 @@ components:
         storageClass: { type: [string, 'null'], maxLength: 40, description: 's3: z. B. STANDARD_IA' }
         accountName: { type: [string, 'null'], maxLength: 63, description: 'azure: Speicherkonto' }
         container: { type: [string, 'null'], maxLength: 63, description: 'azure, swift' }
-        host: { type: [string, 'null'], description: 'sftp' }
-        port: { type: [integer, 'null'], minimum: 1, maximum: 65535, default: 22 }
-        username: { type: [string, 'null'], description: 'sftp' }
-        path: { type: [string, 'null'], maxLength: 500, description: 'sftp, local: Verzeichnis' }
+        host: { type: [string, 'null'], description: 'sftp, ftp' }
+        port: { type: [integer, 'null'], minimum: 1, maximum: 65535, default: 22, description: 'sftp: 22; ftp: 21 (explizites TLS und unverschlüsselt) bzw. 990 (implizit)' }
+        username: { type: [string, 'null'], description: 'sftp, ftp' }
+        path: { type: [string, 'null'], maxLength: 500, description: 'sftp, ftp, local: Verzeichnis' }
+        ftpTls: { type: [string, 'null'], enum: [explicit, implicit, null], description: 'ftp: Transportverschlüsselung. `explicit` (FTPS mit STARTTLS, Standard) oder `implicit` (FTPS, Port 990). **Klartext-FTP wird nicht angeboten**: `none` und ähnliche Werte sind `422 validation.failed`. Für „FTP-ähnliche“ Server ist SFTP die bessere Wahl.' }
+        ftpTlsVerify: { type: boolean, default: true, description: 'ftp: Serverzertifikat prüfen (Abschalten nur mit Hinweis in `warnings`)' }
         hostKeyFingerprint: { type: [string, 'null'], pattern: '^SHA256:[A-Za-z0-9+/]{43}$', description: 'sftp: Pflicht (Fingerabdruck wird festgelegt, keine Vertrauen-beim-ersten-Mal-Verbindung)' }
         appendOnly: { type: boolean, description: 'rest: Server läuft im Nur-Anhängen-Modus' }
         nodeId: { type: [string, 'null'], description: 'node/local: zweiter Node (Replikation)' }
@@ -16379,7 +16437,7 @@ components:
       description: >
         Write-only, nie lesbar. Klassen: `write` (Sichern, kein Löschen), `read` (Wiederherstellen, Prüfen), `maintenance` (Löschen/Aufräumen, nur mit zweiter Signatur). Inhalt je `type`:
         s3 `{accessKeyId, secretAccessKey}`, b2 `{keyId, applicationKey}`, azure `{accountKey|sasToken}`, gcs `{serviceAccountJson}`, swift `{username, password, projectId}`,
-        sftp `{privateKey, passphrase?}`, rest `{username, password}`, rclone `{remoteConfig}`, local/node ohne Zugangsdaten.
+        sftp `{privateKey, passphrase?}`, ftp `{password}`, rest `{username, password}`, rclone `{remoteConfig}`, local/node ohne Zugangsdaten.
       properties:
         write: { type: object, additionalProperties: true }
         read: { type: object, additionalProperties: true }
@@ -16401,6 +16459,7 @@ components:
         usage: { type: string, enum: [primary, additional], default: primary, description: '`additional`: nur als zusätzliches Ziel (Pflicht bei `rclone`)' }
         regionKey: { type: [string, 'null'], description: 'Kundentaugliche Ortsangabe (i18n-Schlüssel oder Text)' }
         monthlyCostEstimate: { type: [object, 'null'], description: '`[Geraten]` Schätzung, anbieterspezifisch', properties: { currency: { type: string }, perGbMonth: { type: number }, perGbEgress: { type: number } } }
+        acknowledgeDeleteRisk: { type: boolean, default: false, description: 'Betreiber nimmt zur Kenntnis, dass das Ziel Löschen durch die Sicherungs-Zugangsdaten nicht verhindern kann (N5, z. B. FTP): Zustand `degraded` statt `unverified`, das Ziel zählt als externe Kopie mit Hinweis' }
     BackupTargetInput:
       allOf:
         - $ref: '#/components/schemas/BackupTargetBody'
@@ -16433,6 +16492,8 @@ components:
         lastSuccessAt: { type: [string, 'null'], format: date-time }
         monthlyCostEstimate: { type: [object, 'null'], additionalProperties: true }
         usedByPolicies: { type: integer }
+        acknowledgeDeleteRisk: { type: boolean }
+        recoveryKey: { type: [string, 'null'], description: 'Notfallschlüssel (restic-Passphrase des Repositories): **nur in der Antwort von `createBackupTarget`**, nie wieder lesbar; ohne ihn sind die Sicherungen verloren, wenn die Control Plane verloren geht. Die Oberfläche bietet den Download an.' }
         createdAt: { type: string, format: date-time }
     BackupTargetTestResult:
       type: object
@@ -16487,17 +16548,29 @@ components:
         name: { type: string, maxLength: 80 }
         enabled: { type: boolean, default: true }
         scope: { type: object, required: [type], properties: { type: { type: string, enum: [system, subscription, project, environment] }, id: { type: [string, 'null'] } } }
-        schedule: { type: object, properties: { cron: { type: string, pattern: '^\S+ \S+ \S+ \S+ \S+$' }, timezone: { type: string } } }
+        schedule:
+          type: object
+          description: 'Entweder `cron` oder `frequency` (mit `at`, bei `weekly` `weekday`, bei `monthly` `dayOfMonth`); der Server rechnet `frequency` in `cron` um und liefert immer `cron` zurück.'
+          properties:
+            cron: { type: string, pattern: '^\S+ \S+ \S+ \S+ \S+$' }
+            frequency: { type: string, enum: [hourly, daily, weekly, monthly] }
+            at: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', description: 'Uhrzeit HH:MM (bei `hourly` zählt nur die Minute)' }
+            weekday: { type: integer, minimum: 0, maximum: 6, description: '0 = Sonntag' }
+            dayOfMonth: { type: integer, minimum: 1, maximum: 28 }
+            timezone: { type: string }
         retention: { $ref: '#/components/schemas/BackupRetention' }
         targetIds: { type: array, minItems: 1, maxItems: 8, items: { type: string } }
         consistencyHooks: { type: array, items: { $ref: '#/components/schemas/BackupConsistencyHook' } }
         restoreTest: { $ref: '#/components/schemas/BackupRestoreTestSchedule' }
+        includeDatabases: { type: boolean, default: true, description: 'Datenbanken per Dump mitsichern (konsistent, nicht nur Dateien)' }
+        includeMail: { type: boolean, default: false, description: 'E-Mail-Postfächer mitsichern (Bereich `system` und Abonnements mit Postfächern)' }
         confirmRetentionReduction: { type: boolean, default: false }
     BackupPolicyInput:
       allOf:
         - $ref: '#/components/schemas/BackupPolicyBody'
         - type: object
           required: [name, scope, schedule, retention, targetIds]
+          description: '`scope.id` ist Pflicht außer bei `system`.'
     BackupPolicyUpdate: { $ref: '#/components/schemas/BackupPolicyBody' }
     BackupPolicy:
       type: object
@@ -16512,6 +16585,10 @@ components:
         targetRefs: { type: array, items: { type: object, required: [id, name, type], properties: { id: { type: string }, name: { type: string }, type: { $ref: '#/components/schemas/BackupTargetType' }, regionKey: { type: [string, 'null'] }, status: { type: string } } } }
         consistencyHooks: { type: array, items: { $ref: '#/components/schemas/BackupConsistencyHook' } }
         restoreTest: { $ref: '#/components/schemas/BackupRestoreTestSchedule' }
+        includeDatabases: { type: boolean }
+        includeMail: { type: boolean }
+        lastRun: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/BackupRun' } ] }
+        nextRestoreTestAt: { type: [string, 'null'], format: date-time }
         status: { type: string, enum: [ok, failing, paused] }
         rule321: { $ref: '#/components/schemas/Rule321' }
         lastRunAt: { type: [string, 'null'], format: date-time }
@@ -16527,11 +16604,35 @@ components:
       type: object
       required: [keep, remove]
       properties: { keep: { type: integer }, remove: { type: integer }, oldestKept: { type: [string, 'null'], format: date-time }, removeBefore: { type: [string, 'null'], format: date-time }, lockedByObjectLock: { type: integer, description: 'Wegen Objektsperre noch nicht löschbar' } }
+    BackupRun:
+      type: object
+      required: [id, policyId, targetId, status, startedAt]
+      properties:
+        id: { type: string }
+        policyId: { type: string }
+        policyName: { type: string }
+        targetId: { type: string }
+        targetName: { type: string }
+        targetType: { $ref: '#/components/schemas/BackupTargetType' }
+        environmentId: { type: [string, 'null'] }
+        backupId: { type: [string, 'null'], description: 'Sicherung (für `listBackupFiles`, `restoreBackup`); null bei Läufen des Bereichs `system`' }
+        trigger: { type: string, enum: [schedule, manual] }
+        status: { type: string, enum: [running, succeeded, failed] }
+        resticSnapshotId: { type: [string, 'null'] }
+        sizeBytes: { type: [integer, 'null'], description: 'Neu gespeicherte Bytes dieses Laufs (nach Deduplizierung)' }
+        totalBytes: { type: [integer, 'null'], description: 'Gesamtgröße der gesicherten Daten' }
+        filesNew: { type: [integer, 'null'] }
+        filesChanged: { type: [integer, 'null'] }
+        durationSeconds: { type: [number, 'null'] }
+        errorCode: { type: [string, 'null'] }
+        log: { type: array, items: { type: string }, description: 'Protokoll-Auszug (Schlüssel und Zahlen, keine Zugangsdaten)' }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
     AvailableBackupTarget:
       type: object
       required: [id, name, type]
       properties: { id: { type: string }, name: { type: string }, type: { $ref: '#/components/schemas/BackupTargetType' }, regionKey: { type: [string, 'null'] }, immutable: { type: boolean }, usage: { type: string, enum: [primary, additional] } }
-    RestoreMode: { type: string, enum: [in_place, new_environment, files] }
+    RestoreMode: { type: string, enum: [in_place, new_environment, files, databases], description: '`databases`: nur die Datenbanken (`serviceIds`, leer = alle) aus der Sicherung wiederherstellen, Dateien bleiben unberührt' }
     RestoreBackupRequest:
       allOf:
         - $ref: '#/components/schemas/Confirm'
@@ -16541,6 +16642,7 @@ components:
             targetEnvironmentName: { type: string, maxLength: 63, description: 'Bei `new_environment`: Name der neuen Umgebung (Limit `maxEnvironmentsPerProject`)' }
             paths: { type: array, maxItems: 500, items: { type: string, maxLength: 1024 }, description: 'Bei `files`: Pfade aus `listBackupFiles`; es wird vorher ein Schnappschuss angelegt, bestehende Dateien werden nicht überschrieben, sondern mit Endung `.restored` abgelegt, außer `overwrite: true`' }
             overwrite: { type: boolean, default: false }
+            serviceIds: { type: array, maxItems: 50, items: { type: string }, description: 'Bei `databases`: Datenbank-Services; leer = alle der Umgebung' }
             sourceTargetId: { type: [string, 'null'], description: 'Wiederherstellen aus diesem Ziel (restic) statt dem lokalen Schnappschuss' }
     BackupFileEntry:
       type: object
@@ -17061,6 +17163,8 @@ components:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/BackupFileEntry' } } } } ]
     BackupPolicyList:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/BackupPolicy' } } } } ]
+    BackupRunList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/BackupRun' } } } } ]
     BackupTargetList:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/BackupTarget' } } } } ]
     IncidentList:

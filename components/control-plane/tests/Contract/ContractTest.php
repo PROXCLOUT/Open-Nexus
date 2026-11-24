@@ -35,7 +35,7 @@ final class ContractTest extends KernelTestCase
 
     public function testContractHasAllOperations(): void
     {
-        self::assertCount(604, self::operations());
+        self::assertCount(607, self::operations());
     }
 
     public function testEveryOperationIsRoutedWithItsCapability(): void

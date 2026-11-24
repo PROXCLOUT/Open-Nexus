@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"enabled\":true,\"port\":2222,\"allowedKeyTypes\":[\"ed25519\",\"ecdsa\",\"rsa\"],\"rsaMinBits\":3072,\"ftps\":{\"enabled\":false}}")

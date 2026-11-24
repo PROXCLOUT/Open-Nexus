@@ -104,7 +104,7 @@ final readonly class EnvironmentJobs implements JobAction
      * The clone's cell holds the services of the source under the same names; their rows are copied. Secrets are not: they
      * become `missing`. Databases get new credentials; services without missing secrets get their (public) environment.
      */
-    private function cloneServices(Environment $source, Environment $target, Job $job): void
+    public function cloneServices(Environment $source, Environment $target, Job $job): void
     {
         if ($this->em->getRepository(Service::class)->count(['environment' => $target]) > 0) {
             return; // retry
