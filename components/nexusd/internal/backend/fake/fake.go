@@ -75,6 +75,9 @@ type Backend struct {
 	// scriptRuns records store.script.run calls (memory only, no env values).
 	scriptRuns []ScriptRun
 	dbadmin    map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
+	sshUsers   map[string]sshUserRec
+	sshGateway *ops.SSHGatewaySetArgs
+	sshHostKeys []string
 
 	// Test and dev hooks.
 	FailHealth   map[string]bool                                                   // "<cell>/<service>" fails its deploy verification

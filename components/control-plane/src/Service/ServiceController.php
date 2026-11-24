@@ -25,6 +25,7 @@ use App\Job\JobQueue;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\Security\Access;
+use App\Store\StoreCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -40,6 +41,7 @@ final class ServiceController extends ApiController
         private readonly Cells $cells,
         private readonly JobQueue $jobs,
         private readonly PhpPolicy $phpPolicy,
+        private readonly StoreCatalog $store,
     ) {
     }
 
@@ -63,6 +65,7 @@ final class ServiceController extends ApiController
         $parsed = $this->phpPolicy->onCreate($environment, ServiceSpec::parse($body, $name), $body->optionalObject('website') ?? []);
 
         return $this->accepted($this->creator->create($environment, $name, $parsed, $user));
+        return $this->accepted($this->creator->create($environment, $name, ServiceSpec::parse($body, $name, $this->store->template(...)), $user));
     }
 
     #[Op('GET', '/services/{serviceId}', 'getService', 'service.read')]
@@ -77,7 +80,7 @@ final class ServiceController extends ApiController
         $service = $this->access->load(Service::class, $serviceId);
         $body = Body::from($request);
         $body->has('kind') && $body->string('kind') !== $service->getKind() && throw ProblemException::invalid('kind', 'immutable');
-        $spec = ServiceSpec::update($service, $body);
+        $spec = ServiceSpec::update($service, $body, $this->store->template(...));
         if ($spec !== $service->getSpec()) {
             if ($service->getKind() === 'website' && isset($spec['php'])) {
                 // the same rules as `PUT /services/{id}/php`: enabled versions, locks of the plan, limits of the cell

@@ -23,7 +23,12 @@ final class ServiceSpec
      *
      * @throws ProblemException 422 validation.failed, 404 catalog.not_found
      */
-    public static function parse(Body $body, string $name): array
+    /**
+     * @param callable(string): (array<string, mixed>|null)|null $resolveTemplate defaults to {@see Store::template()}
+     *
+     * @return array{kind: string, spec: array<string, mixed>, secrets: array<string, string>}
+     */
+    public static function parse(Body $body, string $name, ?callable $resolveTemplate = null): array
     {
         $kind = $body->string('kind');
         in_array($kind, Service::KINDS, true) || throw ProblemException::invalid('kind', 'one of: '.implode(', ', Service::KINDS));
@@ -31,12 +36,13 @@ final class ServiceSpec
             $body->has($other) && throw ProblemException::invalid($other, 'must be absent for kind '.$kind);
         }
         $part = $body->object($kind);
+        $template = $resolveTemplate ?? static fn (string $id): ?array => Store::template($id);
 
         return match ($kind) {
             'website' => ['kind' => $kind, 'spec' => self::website(Body::of($part)), 'secrets' => []],
             'app' => ['kind' => $kind, 'spec' => self::app(Body::of($part)), 'secrets' => []],
             'database' => ['kind' => $kind, 'spec' => self::database(Body::of($part), $name), 'secrets' => []],
-            default => self::catalog(Body::of($part)),
+            default => self::catalog(Body::of($part), $template),
         };
     }
 
@@ -45,8 +51,9 @@ final class ServiceSpec
      *
      * @return array<string, mixed> the new spec
      */
-    public static function update(Service $service, Body $body): array
+    public static function update(Service $service, Body $body, ?callable $resolveTemplate = null): array
     {
+        $template = $resolveTemplate ?? static fn (string $id): ?array => Store::template($id);
         foreach (['website', 'app', 'database', 'catalog'] as $part) {
             $part !== $service->getKind() && $body->has($part) && throw ProblemException::invalid($part, 'does not match kind '.$service->getKind());
         }
@@ -55,7 +62,7 @@ final class ServiceSpec
         return match ($service->getKind()) {
             'website' => $body->has('website') ? self::website(Body::of($body->object('website')), $spec['php']['version'] ?? null) + array_intersect_key($spec, ['phpState' => 1]) : $spec,
             'app' => $body->has('app') ? self::app(Body::of($body->object('app'))) : $spec,
-            'catalog' => $body->has('catalog') ? ['inputs' => self::catalogInputs(Store::template($spec['catalogId']) ?? [], Body::of($body->object('catalog')))['plain']] + $spec : $spec,
+            'catalog' => $body->has('catalog') ? ['inputs' => self::catalogInputs($template($spec['catalogId']) ?? [], Body::of($body->object('catalog')))['plain']] + $spec : $spec,
             default => $body->has('database') ? throw ProblemException::invalid('database', 'immutable') : $spec,
         };
     }
@@ -139,15 +146,19 @@ final class ServiceSpec
         return ['engine' => $engine, 'version' => $b->string('version', 1, 20), 'databaseName' => $database, 'sizeMB' => null, 'passwordRotatedAt' => null];
     }
 
-    /** @return array{kind: string, spec: array<string, mixed>, secrets: array<string, string>} */
-    private static function catalog(Body $b): array
+    /**
+     * @param callable(string): (array<string, mixed>|null) $resolveTemplate
+     *
+     * @return array{kind: string, spec: array<string, mixed>, secrets: array<string, string>}
+     */
+    private static function catalog(Body $b, callable $resolveTemplate): array
     {
-        $item = Store::template($b->string('catalogId')) ?? throw ProblemException::notFound('catalog.not_found');
+        $item = $resolveTemplate($b->string('catalogId')) ?? throw ProblemException::notFound('catalog.not_found');
         $inputs = self::catalogInputs($item, $b);
 
         return [
             'kind' => 'catalog',
-            'spec' => ['catalogId' => $item['id'], 'version' => $item['version'], 'inputs' => $inputs['plain'], 'port' => $item['port']],
+            'spec' => ['catalogId' => $item['id'], 'version' => $item['version'], 'inputs' => $inputs['plain'], 'port' => $item['port'] ?? null],
             'secrets' => $inputs['secret'],
         ];
     }
