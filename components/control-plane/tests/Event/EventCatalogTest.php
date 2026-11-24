@@ -11,8 +11,6 @@ use Symfony\Component\Yaml\Yaml;
 /** contracts/events.md, the catalog in code and the four dictionaries stay in step. */
 final class EventCatalogTest extends TestCase
 {
-    private const DOC_ONLY = ['automation.message']; // sent by the automation engine (Phase 3), no catalog row yet
-
     /** @return list<string> event keys of the first column of the tables in events.md */
     private function documented(): array
     {
@@ -24,7 +22,7 @@ final class EventCatalogTest extends TestCase
 
     public function testEveryDocumentedEventIsInTheCatalogAndViceVersa(): void
     {
-        $documented = array_diff($this->documented(), self::DOC_ONLY);
+        $documented = $this->documented();
 
         self::assertEqualsCanonicalizing($documented, EventCatalog::keys());
     }

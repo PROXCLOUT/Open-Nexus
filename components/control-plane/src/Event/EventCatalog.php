@@ -60,6 +60,7 @@ final class EventCatalog
         'help.request_created' => ['info', self::OP, '/help'],
         'help.request_updated' => ['info', self::CUSTOMER, '/help'],
         'automation.run_failed' => ['warning', self::ALL, '/automations/{automationId}/runs/{runId}'],
+        'automation.message' => ['info', self::ALL, '/automations/{automationId}/runs/{runId}'],
         'approval.requested' => ['info', self::ALL, '/approvals'],
         'capacity.warning' => ['warning', self::OP, '/system/nodes/{nodeId}'],
         'capacity.critical' => ['critical', self::OP, '/system/nodes/{nodeId}'],

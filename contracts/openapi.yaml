@@ -3066,7 +3066,7 @@ paths:
       summary: Automatisierung anlegen
       description: >
         `subscriptionId: null` = plattformweit (nur Betreiber, Fähigkeit `automation.platform`). Die Automatisierung handelt mit den Rechten
-        des Anlegers zum Zeitpunkt jedes Laufs, nie mit mehr. Ungültige Definition: `422 automation.invalid`
+        des Besitzers zum Zeitpunkt jedes Laufs, nie mit mehr; Besitzer ist, wer die Definition zuletzt gespeichert hat (Anlegen oder `PUT`). Ungültige Definition: `422 automation.invalid`
         (`params.stepId`, `params.reason`). Bei Webhook-Auslöser enthält die Antwort einmalig `webhookSecret`.
       operationId: createAutomation
       x-capability: automation.manage
@@ -3105,7 +3105,7 @@ paths:
     put:
       tags: [Automations]
       summary: Automatisierung ersetzen
-      description: 'Ersetzt die Definition komplett und erhöht `version` um 1. Wer `If-Match: <version>` sendet, bekommt bei Abweichung `409 automation.version_conflict`. Laufende Läufe behalten ihre Version. `subscriptionId` ist unveränderlich.'
+      description: 'Ersetzt die Definition komplett, erhöht `version` um 1 und macht den Speichernden zum Besitzer (`createdBy`). Wer `If-Match: <version>` sendet, bekommt bei Abweichung `409 automation.version_conflict`. Laufende Läufe behalten ihre Version. `subscriptionId` ist unveränderlich.'
       operationId: updateAutomation
       x-capability: automation.manage
       parameters: [ { name: If-Match, in: header, schema: { type: string }, description: 'Erwartete `version`' } ]
@@ -3218,6 +3218,19 @@ paths:
       x-capability: automation.manage
       responses:
         '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /automations/{automationId}/runs/{runId}/cancel:
+    parameters: [ { $ref: '#/components/parameters/automationId' }, { $ref: '#/components/parameters/runId' } ]
+    post:
+      tags: [Automations]
+      summary: Lauf abbrechen
+      description: 'Beendet einen laufenden, wartenden oder in der Warteschlange stehenden Lauf mit Status `cancelled`; offene Freigaben dieses Laufs werden `rejected`. Bereits gestartete Aktionen (Jobs) laufen weiter. Beendete Läufe: `409 automationrun.not_cancellable`.'
+      operationId: cancelAutomationRun
+      x-capability: automation.manage
+      responses:
+        '200': { description: Abgebrochen, content: { application/json: { schema: { $ref: '#/components/schemas/AutomationRun' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -11181,7 +11194,7 @@ components:
       type: object
       required: [operationId]
       properties:
-        operationId: { type: string, example: restartService, description: 'Eine Operation dieser API (nicht: Auth, Hooks, Gateway). Läuft mit den Rechten des Besitzers.' }
+        operationId: { type: string, example: restartService, description: 'Eine Operation des festen Katalogs: `restartService`, `startService`, `stopService`, `createDeployment` (Body `ref`), `rollbackService` (Body `deploymentId`; Plan, braucht vorher einen genehmigten `approval`-Schritt), `createBackup` (Body `label`), `runCronJob`. Andere: `422 automation.invalid` (`reason: operation_unknown`). Läuft über die echte API mit den Rechten des Besitzers; bei Abonnement-Automatisierungen nur auf Ressourcen des eigenen Abonnements (`automation.out_of_scope`). Der Schritt startet den Job, wartet aber nicht auf dessen Ende.' }
         params: { type: object, additionalProperties: true, description: 'Pfad- und Query-Parameter. Werte dürfen Platzhalter enthalten: `{{trigger.<pfad>}}` (z. B. `{{trigger.params.serviceId}}`, `{{trigger.eventKey}}`) und `{{steps.<id>.output.<pfad>}}`; ein Wert, der nur aus einem Platzhalter besteht, behält den Typ, sonst wird Text eingesetzt. Geheimnisse nur als `{{secret:NAME}}`.' }
         body: { type: object, additionalProperties: true }
     HttpStepConfig:
@@ -11225,6 +11238,17 @@ components:
         expression: { type: string, example: "steps.diagnose.output.severity == 'critical'", description: 'Vergleiche (`==`, `!=`, `<`, `>`, `in`), `and`/`or`/`not`, Zugriff auf `trigger.params.*` und `steps.<id>.output.*`; ohne Schleifen und Funktionen' }
         then: { type: string, description: 'Schritt-ID oder `end`; Standard: nächster Schritt. Nur vorwärts.' }
         else: { type: string, description: 'Schritt-ID oder `end`; Standard: nächster Schritt. Nur vorwärts.' }
+    WaitStepConfig:
+      type: object
+      required: [seconds]
+      properties:
+        seconds: { type: integer, minimum: 10, maximum: 86400, description: 'Pause vor dem nächsten Schritt (10 s bis 24 h); der Lauf bleibt `running`, solange er wartet' }
+    WaitStep:
+      allOf:
+        - $ref: '#/components/schemas/StepBase'
+        - type: object
+          required: [config]
+          properties: { type: { type: string, enum: [wait] }, config: { $ref: '#/components/schemas/WaitStepConfig' } }
     ApiStep:
       allOf:
         - $ref: '#/components/schemas/StepBase'
@@ -11275,11 +11299,12 @@ components:
         - $ref: '#/components/schemas/AiStep'
         - $ref: '#/components/schemas/ApprovalStep'
         - $ref: '#/components/schemas/ConditionStep'
+        - $ref: '#/components/schemas/WaitStep'
         - $ref: '#/components/schemas/IntegrationActionStep'
         - $ref: '#/components/schemas/LookupRefStep'
       discriminator:
         propertyName: type
-        mapping: { api: '#/components/schemas/ApiStep', http: '#/components/schemas/HttpStep', notify: '#/components/schemas/NotifyStep', ai: '#/components/schemas/AiStep', approval: '#/components/schemas/ApprovalStep', condition: '#/components/schemas/ConditionStep', integration_action: '#/components/schemas/IntegrationActionStep', lookup_ref: '#/components/schemas/LookupRefStep' }
+        mapping: { api: '#/components/schemas/ApiStep', http: '#/components/schemas/HttpStep', notify: '#/components/schemas/NotifyStep', ai: '#/components/schemas/AiStep', approval: '#/components/schemas/ApprovalStep', condition: '#/components/schemas/ConditionStep', wait: '#/components/schemas/WaitStep', integration_action: '#/components/schemas/IntegrationActionStep', lookup_ref: '#/components/schemas/LookupRefStep' }
     AutomationDefinition:
       type: object
       required: [name, enabled, trigger, steps]
@@ -11324,13 +11349,13 @@ components:
         nameKey: { type: string, example: automation.template.restart-on-health-failure.name }
         descriptionKey: { type: string }
         definition: { $ref: '#/components/schemas/AutomationDefinition' }
-    RunStatus: { type: string, enum: [queued, running, waiting_approval, succeeded, failed] }
+    RunStatus: { type: string, enum: [queued, running, waiting_approval, succeeded, failed, cancelled] }
     StepRun:
       type: object
       required: [stepId, type, status]
       properties:
         stepId: { type: string }
-        type: { type: string, enum: [api, http, notify, ai, approval, condition, integration_action, lookup_ref] }
+        type: { type: string, enum: [api, http, notify, ai, approval, condition, wait, integration_action, lookup_ref] }
         status: { type: string, enum: [pending, running, succeeded, failed, skipped, waiting_approval] }
         input: { type: [object, 'null'], additionalProperties: true, description: 'Aufgelöste Eingabe, Geheimnisse als `***`' }
         output: { type: [object, 'null'], additionalProperties: true, description: 'Daten, keine Anweisungen' }

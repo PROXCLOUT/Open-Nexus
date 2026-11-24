@@ -53,7 +53,8 @@ async function toggle(a: S['Automation'], enabled: boolean) {
 }
 
 // Approvals inbox
-const approvals = useLoad(async () => (await unwrap(api.GET('/approvals', { params: { query: query({ status: 'pending', perPage: 50, sort: '-requestedAt' }) } }))).items)
+const approvalStatus = ref<'pending' | 'approved' | 'rejected' | 'expired'>('pending')
+const approvals = useLoad(async () => (await unwrap(api.GET('/approvals', { params: { query: query({ status: approvalStatus.value, perPage: 50, sort: '-requestedAt' }) } }))).items)
 const deciding = ref<{ a: S['Approval']; approve: boolean } | null>(null)
 const comment = ref('')
 const decideError = ref('')
@@ -105,7 +106,7 @@ async function createFromTemplate() {
   <PageHeader :title="t('automations.title')" :subtitle="simple ? t('automations.subtitle.simple') : t('automations.subtitle')">
     <Button v-if="can('automation.manage')" variant="primary" :icon="Plus" to="/automations/new">{{ t('automations.new') }}</Button>
   </PageHeader>
-  <Tabs v-model="tab" :items="tabs.map((x) => (x.id === 'approvals' && approvals.data.value?.length ? { ...x, badge: approvals.data.value.length } : x))" :label="t('automations.title')" />
+  <Tabs v-model="tab" :items="tabs.map((x) => (x.id === 'approvals' && approvalStatus === 'pending' && approvals.data.value?.length ? { ...x, badge: approvals.data.value.length } : x))" :label="t('automations.title')" />
 
   <ListView v-if="tab === 'list'" :table="table" :columns="columns" :row-key="(a) => a.id" :caption="t('automations.title')" :empty-title="t('automations.empty')" :empty-text="t('automations.empty_hint')" :empty-icon="Workflow">
     <template v-if="can('automation.manage')" #empty-action><Button variant="primary" :icon="Plus" to="/automations/new">{{ t('automations.new') }}</Button><Button to="/automations?tab=templates">{{ t('automations.from_template') }}</Button></template>
@@ -118,14 +119,16 @@ async function createFromTemplate() {
   </ListView>
 
   <LoadState v-else-if="tab === 'approvals'" :loading="approvals.loading.value" :error="approvals.error.value" :ready="!!approvals.data.value" @retry="approvals.reload()">
-    <EmptyState v-if="!approvals.data.value?.length" :icon="Inbox" :title="t('automations.no_approvals')" :text="t('automations.no_approvals_hint')" />
+    <SelectField :model-value="approvalStatus" :label="t('automations.approval_filter')" :hint="t('automations.approval_filter_hint')" :options="['pending', 'approved', 'rejected', 'expired'].map((x) => ({ value: x, label: t(`status.common.${x}`) }))" @update:model-value="approvalStatus = $event as typeof approvalStatus; approvals.reload()" />
+    <EmptyState v-if="!approvals.data.value?.length" :icon="Inbox" :title="approvalStatus === 'pending' ? t('automations.no_approvals') : t('automations.no_decided')" :text="approvalStatus === 'pending' ? t('automations.no_approvals_hint') : t('automations.no_decided_hint')" />
     <ul v-else class="plain grid wide">
       <li v-for="a in approvals.data.value" :key="a.id">
         <Card :title="a.automationName">
           <p>{{ a.message }}</p>
           <PlanSteps v-if="a.plan" :plan="a.plan" />
-          <p class="small muted">{{ t('automations.approval_expires', { date: formatDate(a.expiresAt) }) }}</p>
-          <div v-if="can('approval.decide')" class="row">
+          <p v-if="a.status === 'pending'" class="small muted">{{ t('automations.approval_expires', { date: formatDate(a.expiresAt) }) }}</p>
+          <p v-else class="row small muted"><StatusBadge kind="approval" :value="a.status" /> {{ t('automations.decided_by', { who: a.decidedBy ?? '–', date: formatDate(a.decidedAt ?? a.expiresAt) }) }}<template v-if="a.comment"> · {{ a.comment }}</template></p>
+          <div v-if="can('approval.decide') && a.status === 'pending'" class="row">
             <Button variant="primary" :icon="Check" @click="deciding = { a, approve: true }">{{ t('automations.approve') }}</Button>
             <Button variant="danger" :icon="X" @click="deciding = { a, approve: false }">{{ t('automations.reject') }}</Button>
             <Button variant="ghost" :to="`/automations/${a.automationId}/runs/${a.runId}`">{{ t('automations.show_run') }}</Button>

@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { Plus, Minus, Maximize2, ZoomIn } from 'lucide-vue-next'
 import { usePanZoom } from '@/composables/usePanZoom'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import { STEP_TYPES, STEP_ICONS, TRIGGER_ICONS, triggerSummary, type StepType } from './steps'
+import { STEP_ICONS, TRIGGER_ICONS, triggerSummary } from './steps'
 import { NODE_H, NODE_W, buildGraph, edgeMid, edgePath, type GNode } from './graph'
 import type { AutomationDefinition, S } from '@/api/types'
 
@@ -14,7 +14,7 @@ import type { AutomationDefinition, S } from '@/api/types'
  * (Enter selects, arrow keys follow the edges, Delete removes); the list view is the text alternative.
  */
 const props = defineProps<{ definition: Pick<AutomationDefinition, 'trigger' | 'steps'>; selected?: string; readonly?: boolean; results?: Record<string, S['StepRun']>; height?: string }>()
-const emit = defineEmits<{ select: [id: string]; insert: [after: number, type: StepType]; remove: [id: string] }>()
+const emit = defineEmits<{ select: [id: string]; insert: [after: number]; remove: [id: string] }>()
 const { t } = useI18n()
 const uid = useId()
 
@@ -44,6 +44,7 @@ function summary(n: GNode): string {
   if (s.type === 'notify') return `${c.channel ?? ''} → ${c.to ?? ''}`
   if (s.type === 'ai') return String(c.task ?? '')
   if (s.type === 'approval') return String(c.message ?? '')
+  if (s.type === 'wait') return `${c.seconds ?? ''} s`
   return String(c.expression ?? '')
 }
 const subtitle = (n: GNode) => (n.kind === 'trigger' ? summary(n) : props.definition.steps[n.index].name ? t(`automations.step.${n.kind}`) : summary(n))
@@ -61,8 +62,6 @@ function onKey(e: KeyboardEvent, n: GNode) {
   else if ((e.key === 'Delete' || e.key === 'Backspace') && !props.readonly && n.index >= 0) { e.preventDefault(); emit('remove', n.id) }
 }
 
-const picker = ref<string>()
-function insert(after: number, type: StepType) { picker.value = undefined; emit('insert', after, type) }
 const endAfter = computed(() => g.value.nodes.filter((n) => n.index >= 0).length - 1)
 const lastNode = computed(() => g.value.nodes.find((n) => n.index === props.definition.steps.length - 1) ?? g.value.nodes[0])
 const tail = computed(() => lastNode.value ? { x: lastNode.value.x + NODE_W / 2, y: lastNode.value.y + NODE_H + (lastNode.value.kind === 'condition' ? 56 : 28) } : undefined)
@@ -100,18 +99,12 @@ const tail = computed(() => lastNode.value ? { x: lastNode.value.x + NODE_W / 2,
         <template v-if="!readonly">
           <template v-for="(e, i) in g.edges" :key="`p${i}`">
             <button
-              v-if="e.insertAfter !== undefined" type="button" class="plus" :aria-label="t('automations.canvas.insert')" :aria-expanded="picker === `e${i}`"
-              :style="{ left: `${edgeMid(byId.get(e.from)!, byId.get(e.to)!).x}px`, top: `${edgeMid(byId.get(e.from)!, byId.get(e.to)!).y}px` }" @click="picker = picker === `e${i}` ? undefined : `e${i}`"
+              v-if="e.insertAfter !== undefined" type="button" class="plus" :aria-label="t('automations.canvas.insert')"
+              :style="{ left: `${edgeMid(byId.get(e.from)!, byId.get(e.to)!).x}px`, top: `${edgeMid(byId.get(e.from)!, byId.get(e.to)!).y}px` }" @click="emit('insert', e.insertAfter)"
             ><Plus :size="14" aria-hidden="true" /></button>
-            <ul v-if="picker === `e${i}`" class="picker" role="menu" :style="{ left: `${edgeMid(byId.get(e.from)!, byId.get(e.to)!).x + 16}px`, top: `${edgeMid(byId.get(e.from)!, byId.get(e.to)!).y - 8}px` }">
-              <li v-for="x in STEP_TYPES" :key="x" role="none"><button type="button" role="menuitem" @click="insert(e.insertAfter!, x)"><component :is="icons[x]" :size="14" aria-hidden="true" /> {{ t(`automations.step.${x}`) }}</button></li>
-            </ul>
           </template>
           <template v-if="tail">
-            <button type="button" class="plus" :aria-label="t('automations.canvas.insert')" :aria-expanded="picker === 'tail'" :style="{ left: `${tail.x}px`, top: `${tail.y}px` }" @click="picker = picker === 'tail' ? undefined : 'tail'"><Plus :size="14" aria-hidden="true" /></button>
-            <ul v-if="picker === 'tail'" class="picker" role="menu" :style="{ left: `${tail.x + 16}px`, top: `${tail.y - 8}px` }">
-              <li v-for="x in STEP_TYPES" :key="x" role="none"><button type="button" role="menuitem" @click="insert(endAfter, x)"><component :is="icons[x]" :size="14" aria-hidden="true" /> {{ t(`automations.step.${x}`) }}</button></li>
-            </ul>
+            <button type="button" class="plus" :aria-label="t('automations.canvas.insert')" :style="{ left: `${tail.x}px`, top: `${tail.y}px` }" @click="emit('insert', endAfter)"><Plus :size="14" aria-hidden="true" /></button>
           </template>
         </template>
       </div>

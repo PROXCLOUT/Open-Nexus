@@ -93,9 +93,10 @@
 | `help.request_created` | `subject`, `subscription`, `customer` | `info` | operator | neue Hilfeanfrage | `/help` |
 | `help.request_updated` | `subject`, `status` (`open`, `in_progress`, `resolved`) | `info` | customer (Abonnement der Anfrage) | Antwort oder Statuswechsel; Status-Texte `help.status.*` | `/help` |
 | `automation.run_failed` | `automation`, `run`, `step`, `code` | `warning` | owners der Automatisierung (`customer`/`developer` des Abonnements, plattformweit `operator`) | Lauf endet mit `failed` | `/automations/{id}/runs/{runId}` |
+| `automation.message` | `subject`, `message`, `automation` (Text vom Besitzer, nicht übersetzt) | vom Schritt (`info`, `warning`, `critical`) | je nach Schritt `to`: `owners` = customer, `members` = customer + developer, `operators` = operator (plattformweit; dort auch bei `owners`/`members`) | Schritt `notify` | `/automations/{id}/runs/{runId}` |
 | `approval.requested` | `automation`, `approval`, `message` | `info` | customer, developer (Abonnement), plattformweit `operator`; nur Benutzer mit Fähigkeit `approval.decide` | Schritt `approval` | `/approvals` |
 
-Zusätzlich löst die Automatisierungs-Engine selbst Ereignisse aus, auf die wiederum Automatisierungen hören dürfen: `automation.run_failed` (oben). Es gibt keine Ereignisse für erfolgreiche Läufe (Läufe sind über die API abrufbar); eine Automatisierung, die auf eigene Ereignisse lauscht, wird bei Rekursion nach Tiefe 3 abgebrochen (`automation.loop_detected`).
+Zusätzlich löst die Automatisierungs-Engine selbst Ereignisse aus, auf die wiederum Automatisierungen hören dürfen: `automation.run_failed` und `approval.requested` (oben) sowie `automation.message` des Schritts `notify`; sie tragen `params.depth` (Rekursionstiefe) und `ids.automationId`/`ids.runId`. Eine Automatisierung startet nie von einem Ereignis, das sie selbst ausgelöst hat. Es gibt keine Ereignisse für erfolgreiche Läufe (Läufe sind über die API abrufbar); eine Automatisierung, die auf eigene Ereignisse lauscht, wird bei Rekursion nach Tiefe 3 abgebrochen (`automation.loop_detected`).
 
 ## Sicherheit (Fortress)
 

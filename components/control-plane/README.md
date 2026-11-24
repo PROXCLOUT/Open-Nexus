@@ -4,7 +4,7 @@ Produktlogik, öffentliche API (`contracts/openapi.yaml`), Rechte, Soll-Zustand,
 
 | | |
 |---|---|
-| Status | Phase 3 Teil A und B: Modell **Kunde → Abonnement → Projekt → Umgebung → Services/Domains/Sicherungen**, Store, Topologie, Verifikation von Deployments, Fehlerzustände; **Sicherheit (Fortress)**: Anmeldung mit MFA/Passkeys, erneute Bestätigung, zweite Signatur, Support-Freigaben und „Als Kunde ansehen“, Audit-Kette, feste Regeln, Befunde, Ausnahmen, Quarantäne. **Hosting** (DNS, Zertifikate, Mail, Dateien, Terminal-Sitzungen, SSH/SFTP, Ingress, Pakete, Laufzeiten, Store-Quellen: siehe „Hosting“); KI, Automatisierungen, WAF/Einbruchsabwehr/Malware/WordPress, Sicherungsziele, Monitoring, Schwachstellen sind geroutet und antworten `501 feature.not_available` |
+| Status | Phase 3 Teil A und B: Modell **Kunde → Abonnement → Projekt → Umgebung → Services/Domains/Sicherungen**, Store, Topologie, Verifikation von Deployments, Fehlerzustände; **Sicherheit (Fortress)**: Anmeldung mit MFA/Passkeys, erneute Bestätigung, zweite Signatur, Support-Freigaben und „Als Kunde ansehen“, Audit-Kette, feste Regeln, Befunde, Ausnahmen, Quarantäne. **Hosting** (DNS, Zertifikate, Mail, Dateien, Terminal-Sitzungen, SSH/SFTP, Ingress, Pakete, Laufzeiten, Store-Quellen: siehe „Hosting“); WAF/Einbruchsabwehr/Malware/WordPress, Sicherungsziele, Monitoring, Schwachstellen sind geroutet und antworten `501 feature.not_available` |
 | Technik | PHP 8.4, Symfony 8 (modularer Monolith), Doctrine ORM, Messenger (Doctrine-Transport), PostgreSQL (Produktion) / SQLite (Entwicklung, Tests) |
 | Spezifikation | [docs/architecture/control-plane.md](../../docs/architecture/control-plane.md), [ADR-0007](../../docs/decisions/adr-0007-panel-structure.md), [ADR-0010](../../docs/decisions/adr-0010-project-layer-fortress.md), [ADR-0011](../../docs/decisions/adr-0011-environments-security-contracts.md) |
 | Verträge | [openapi.yaml](../../contracts/openapi.yaml), [nexusd-ops.md](../../contracts/nexusd-ops.md), [events.md](../../contracts/events.md), [error-states.md](../../contracts/error-states.md), [webhooks.md](../../contracts/webhooks.md), [update-feed.md](../../contracts/update-feed.md), [i18n.md](../../contracts/i18n.md) |
@@ -64,7 +64,7 @@ src/
   Overview/       Übersicht (rollenabhängig), Suche
   Reconcile/      periodische Abgleichung (nexus:reconcile)
   Hosting/        DNS (Anbieter, Zonen, Einträge, BIND), Certificate, Mail, Files (Dateimanager), Terminal, Ssh, Ingress, Package (Pakete, Store-Quellen), Runtime (PHP/Node), Platform (Plattformzellen), PortForwards
-  Placeholder/    501-Platzhalter: KI/Automatisierungen/Gateway, Sicherheit/Anmeldung/Audit, Plattformbereiche (Einstellungen, Software, Sammelaktionen, Abrechnung, Registrierung), Integrationen/Dienstkonten/Metriken/Kapazität/Impersonation
+  Placeholder/    501-Platzhalter: Sicherheit/Anmeldung/Audit, Plattformbereiche (Einstellungen, Software, Sammelaktionen, Abrechnung, Registrierung), Integrationen/Dienstkonten/Metriken/Kapazität/Impersonation
   Entity/         alle Doctrine-Entitäten (ULID-Ids)
   Console/        nexus:* Befehle
 translations/     messages.{de,en,fr,es}.yaml (Fehlertitel, Plan-Schritte, E-Mails; fr/es = englischer Text)
@@ -161,6 +161,7 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `nexus:dev:seed` | Demo-Daten, idempotent, nicht in `prod` |
 | `nexus:dev:sign-feed` | signiert `fixtures/update-feed/*.json` mit dem Dev-Schlüssel (`var/dev-update.key`) nach `var/update-feed/` (nur Entwicklung) |
 | `nexus:updates:check` | Feed prüfen (Signatur, Frische), einmal je Version benachrichtigen |
+| `nexus:automations:tick` | Zeitpläne der Automatisierungen starten, fällige (wartende) Läufe fortsetzen, abgelaufene Freigaben schließen (alle 30 s) |
 | `nexus:maintenance:run` | Sicherheitsupdate im Wartungsfenster automatisch einspielen (nie während einer Verschiebung), Kunden vorab informieren |
 | `nexus:reconcile` | Nodes abfragen, Drift melden (`cell.drift`), Domain-Nachweise prüfen (7 Tage), Service-Gesundheit, Sicherungs-Aufbewahrung, abgelaufene Tokens löschen |
 | `nexus:security:run [--checkpoint]` | Node-Ereignisse in die Audit-Kette übernehmen, Prüfpunkt und Kopie, Ablauf von Freigaben/Ausnahmen, Sicherheitsregeln prüfen |
@@ -229,12 +230,12 @@ Abgedeckt: Vertrag ↔ Code (alle Operationen, Fähigkeiten), Isolation zwischen
 
 - Sicherheit: Download von Sicherungen und Beweisen (`downloadBackup`, `downloadEvidence`: geschützt, aber `501`), Kopie der Audit-Kette nach `s3`/`sftp`, Regeln ohne Datenquelle (`secrets.repo_scan`, `runtime.supported`) bleiben `unknown`, Projekt-Tokens begrenzen nur Projekt-Ressourcen (nicht Abonnement-Ressourcen), Wiederherstellung aus der Quarantäne ersetzt je Anfrage die Zelle einer Sicherung (weitere Zellen werden an Ort und Stelle freigegeben), Texte der neuen Hosting-/Sicherheits-Ereignisse sind generisch
 - Bereiche WAF, Einbruchsabwehr, Malware, WordPress, Sicherungsziele und -richtlinien, Schwachstellen, Lagezentrum: nur geroutet (`501`)
-- KI-Modul und Automatisierungs-Engine, Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Registrierung, Integrationen, Dienstkonten, die übrigen Einstellungsabschnitte, „Als Kunde ansehen“: alle zugehörigen Operationen antworten `501 feature.not_available`
+- Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Registrierung, Integrationen, Dienstkonten, die übrigen Einstellungsabschnitte, „Als Kunde ansehen“: alle zugehörigen Operationen antworten `501 feature.not_available`
 - `usage` der Abonnements, Projekte und Umgebungen meldet CPU/Speicher/Platte weiter als 0/`null` (die Messwerte stehen unter `/metrics/*`), Anfragen/Antwortzeit/Fehler brauchen einen Edge-Zähler, Sicherungsziele und KI-Anbieter in der Topologie, HTTP-Sonde der Gesundheitsprüfung
 
 - Bereiche WAF, Einbruchsabwehr, Malware, WordPress, Sicherungsziele und -richtlinien, Monitoring, Schwachstellen, Lagezentrum und Live-Metriken: nur geroutet (`501`)
 - Hosting (siehe oben): WebSocket-Relais des Terminals und Strom-Relais für Datei-Download/-Upload binär, Cloudflare-Tunnel-Hostnamen, OSV-Abgleich, Sekundär-DNS (TSIG), DNSBL/PTR-Prüfung, periodischer Zertifikats-Abgleich
-- KI-Modul und Automatisierungs-Engine, Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Registrierung, Integrationen, Dienstkonten, Metriken, Kapazität, „Als Kunde ansehen“: alle zugehörigen Operationen antworten `501 feature.not_available`
+- Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Registrierung, Integrationen, Dienstkonten, Metriken, Kapazität, „Als Kunde ansehen“: alle zugehörigen Operationen antworten `501 feature.not_available`
 - CPU-/Speicher-/Plattenmessung (`usage` meldet 0/`null`), Sicherungsziele und KI-Anbieter in der Topologie, HTTP-Sonde der Gesundheitsprüfung
 - geplante Sicherungen (`kind: scheduled`) ohne Zeitplan; Aufbewahrung vergisst nur die Zeilen (`snapshot.delete` braucht eine Signatur eines Menschen)
 - Vorschau-Umgebungen laufen nicht von selbst ab (`expiresAt` wird gespeichert, noch nicht ausgewertet)
