@@ -6,7 +6,8 @@
 #
 # Standard: Dienste, Konfiguration, Firewall-Tabellen, sudoers-Eintrag, Hilfsprogramm und
 # die Gruppe opennexus werden entfernt. Zellen, Speicherpool, Bruecke und Pakete BLEIBEN,
-# solange du es nicht ausdruecklich verlangst:
+# solange du es nicht ausdruecklich verlangst. Die Zellen werden aber GESTOPPT (und ihr
+# Autostart abgeschaltet), bevor die Firewall faellt: keine Zelle laeuft ohne Regeln weiter.
 #   --purge-data       loescht ALLE Zellen (inkl. p-*), die Bruecke, den Incus-Pool und
 #                      /var/lib/opennexus (auch pool.img). Nicht rueckgaengig. Braucht --yes.
 #   --remove-packages  entfernt incus, cloudflared und die Cloudflare-Paketquelle samt Schluessel
@@ -28,7 +29,7 @@ for a in "$@"; do
     --remove-packages) RMPKG=1 ;;
     --pool-name=*) POOL_NAME="${a#*=}" ;;
     --bridge=*) BRIDGE="${a#*=}" ;;
-    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $a" >&2; exit 2 ;;
   esac
 done
@@ -45,13 +46,28 @@ have() { command -v "$1" >/dev/null 2>&1; }
 [ "$PURGE" = 0 ] || [ "$YES" = 1 ] || [ "$DRY_RUN" = 1 ] || die "--purge-data loescht alle Zellen und Daten unwiderruflich: zusaetzlich --yes angeben"
 [ "$DRY_RUN" = 1 ] && note "TROCKENLAUF: es wird nichts veraendert."
 
+# B-01/T-01b: Die Zellen duerfen nie ohne Regeln weiterlaufen. Ohne --purge-data BLEIBEN sie, also werden sie
+# VOR dem Entfernen der Firewall-Tabellen gestoppt und bekommen boot.autostart=false (kein Neustart-Wiederkehren).
+step "Zellen stoppen, bevor die Firewall faellt (Zellen ohne Regeln laufen nie weiter)"
+if have incus; then
+  for n in $(incus list --format csv -c n 2>/dev/null | grep -E '^(c|p|b)-' || true); do
+    try incus config set "$n" boot.autostart=false
+    try incus stop --force "$n"
+  done
+else
+  note "incus nicht installiert: keine Zellen"
+fi
+
 step "Dienste anhalten und entfernen"
-for u in nexusd cloudflared opennexus-host-firewall; do
+for u in nexusd cloudflared opennexus-cell-firewall opennexus-host-firewall; do
   if systemctl list-unit-files "$u.service" 2>/dev/null | grep -q "$u.service"; then
     try systemctl disable --now "$u.service"
   fi
   run rm -f "/etc/systemd/system/$u.service"
 done
+run rm -f /etc/systemd/system/incus.service.d/10-opennexus-cell-firewall.conf /etc/systemd/system/incus-startup.service.d/10-opennexus-cell-firewall.conf
+run rm -f /etc/systemd/system/incus.service.requires/opennexus-cell-firewall.service
+run rm -f /etc/apt/preferences.d/cloudflare
 run systemctl daemon-reload
 
 step "Firewall-Tabellen entfernen"
