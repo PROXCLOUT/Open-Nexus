@@ -70,11 +70,13 @@ function toggle() {
     <template v-if="customer">
       <PageHeader :title="customer.name" :subtitle="customer.contactEmail">
         <template #status><StatusBadge kind="customer" :value="customer.status" /></template>
-        <ImpersonateButton :customer-id="customer.id" />
-        <Button v-if="customer.permissions.includes('customer.update')" :icon="Pencil" @click="editing = true">{{ t('common.edit') }}</Button>
-        <Button v-if="can('customer.suspend')" :variant="customer.status === 'active' ? 'danger' : 'primary'" :icon="customer.status === 'active' ? PauseCircle : PlayCircle" @click="toggle">
-          {{ customer.status === 'active' ? t('customers.suspend') : t('customers.resume') }}
-        </Button>
+        <Button v-if="customer.permissions.includes('customer.update')" variant="primary" :icon="Pencil" @click="editing = true">{{ t('common.edit') }}</Button>
+        <template #more>
+          <ImpersonateButton :customer-id="customer.id" />
+          <Button v-if="can('customer.suspend')" :variant="customer.status === 'active' ? 'danger' : 'primary'" :icon="customer.status === 'active' ? PauseCircle : PlayCircle" @click="toggle">
+            {{ customer.status === 'active' ? t('customers.suspend') : t('customers.resume') }}
+          </Button>
+        </template>
       </PageHeader>
 
       <div v-if="tab === 'overview'" class="stack">

@@ -61,8 +61,10 @@ function control(action: 'start' | 'stop' | 'restart') {
           <Button v-if="service.status === 'stopped'" variant="primary" :icon="Play" @click="control('start')">{{ t('services.start') }}</Button>
           <template v-else-if="service.status === 'online' || service.status === 'error'">
             <Button :icon="RotateCw" @click="control('restart')">{{ t('services.restart') }}</Button>
-            <Button :icon="Square" @click="control('stop')">{{ t('services.stop') }}</Button>
           </template>
+        </template>
+        <template v-if="can('service.control') && (service.status === 'online' || service.status === 'error')" #more>
+          <Button :icon="Square" @click="control('stop')">{{ t('services.stop') }}</Button>
         </template>
       </PageHeader>
       <ServiceOverview v-if="tab === 'overview'" :service="service" @changed="reload" />
