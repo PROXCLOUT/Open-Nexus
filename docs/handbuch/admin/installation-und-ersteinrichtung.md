@@ -82,7 +82,7 @@ Bis das Image verfügbar ist, betreiben Sie die Control Plane selbst. Diese Vari
 | Variable | Bedeutung |
 |---|---|
 | `APP_ENV=prod` | Schaltet den Produktionsmodus ein. |
-| `APP_SECRET` | Eigenes Geheimnis. Es schützt auch die gespeicherten Geheimnisse. |
+| `APP_SECRET` | Eigenes, zufälliges Geheimnis (mindestens 32 Zeichen, z. B. `openssl rand -base64 48`). Es schützt auch die gespeicherten Geheimnisse und die Bestätigungs-Token. Mit dem Dev-Wert aus `.env` oder einem zu kurzen Wert startet die Control Plane in `prod` nicht. Nicht in `.env` im Repo, sondern als Umgebungsvariable oder in einer Datei `0600` außerhalb des Repos. |
 | `DATABASE_URL` | PostgreSQL-Verbindung. |
 | `NEXUS_UPDATE_PUBKEY` | Öffentlicher Schlüssel für den Update-Feed. In Produktion Pflicht. |
 | `NEXUS_BASE_DOMAIN` | Basis-Domain für Plattform-Adressen. |
