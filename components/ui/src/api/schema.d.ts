@@ -6419,6 +6419,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/environments/{environmentId}/ssh-users/{sshUserId}/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * SFTP-/SSH-Passwort neu setzen oder erzeugen
+         * @description Setzt `passwordAuth: true`. Ohne `password` im Body wird ein starkes Passwort erzeugt und **einmal** zurückgegeben. `403 ssh.password_auth_disabled`, wenn in den Einstellungen abgeschaltet.
+         */
+        post: operations["setSshUserPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/environments/{environmentId}/ssh-users/{sshUserId}": {
         parameters: {
             query?: never;
@@ -14894,9 +14914,17 @@ export interface components {
             /** Format: date-time */
             readonly addedAt?: string;
         };
+        /** @description Mindestens eines: `publicKeys` (nicht leer) oder `passwordAuth: true` (wenn `ssh.allowPasswordAuth` in den Einstellungen an ist). Ohne `password` erzeugt der Server ein starkes Passwort und gibt es **einmal** in `SshUserCreated.generatedPassword` zurück. */
         SshUserInput: {
             username: string;
-            publicKeys: components["schemas"]["SshPublicKey"][];
+            publicKeys?: components["schemas"]["SshPublicKey"][];
+            /**
+             * @description SFTP-/SSH-Anmeldung mit Passwort (für FTP-Programme wie FileZilla). Fehlversuche sperrt die Einbruchsabwehr (CrowdSec/Fail2Ban).
+             * @default false
+             */
+            passwordAuth: boolean;
+            /** @description Optional eigenes Passwort (mind. `ssh.passwordMinLength`); sonst wird eines erzeugt */
+            password?: string;
             /**
              * @description false = nur SFTP
              * @default false
@@ -14915,6 +14943,9 @@ export interface components {
             environmentId: string;
             username: string;
             publicKeys: components["schemas"]["SshPublicKey"][];
+            passwordAuth?: boolean;
+            /** Format: date-time */
+            passwordSetAt?: string | null;
             shell: boolean;
             serviceId?: string | null;
             enabled: boolean;
@@ -14924,6 +14955,10 @@ export interface components {
             lastLoginAt?: string | null;
             /** Format: date-time */
             createdAt: string;
+        };
+        SshUserCreated: components["schemas"]["SshUser"] & {
+            /** @description Nur in dieser Antwort; danach nie wieder lesbar (nur neu setzen) */
+            generatedPassword?: string | null;
         };
         SshUserList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["SshUser"][];
@@ -15134,6 +15169,13 @@ export interface components {
              * @default false
              */
             ftpLegacy: boolean;
+            /**
+             * @description SFTP-/SSH-Anmeldung mit Passwort erlauben (Kundenwunsch: FTP-Programme). Fehlversuche sperrt die Einbruchsabwehr.
+             * @default true
+             */
+            allowPasswordAuth: boolean;
+            /** @default 16 */
+            passwordMinLength: number;
         };
         /**
          * @description Art der Quelle eines Store-Eintrags
@@ -28968,19 +29010,54 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Angelegt */
+            /** @description Angelegt (mit einmalig sichtbarem Passwort, falls erzeugt) */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SshUser"];
+                    "application/json": components["schemas"]["SshUserCreated"];
                 };
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    setSshUserPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: string;
+                sshUserId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    password?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Gesetzt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        generatedPassword?: string | null;
+                        /** Format: date-time */
+                        passwordSetAt?: string;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getSshUser: {

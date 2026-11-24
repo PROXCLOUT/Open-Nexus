@@ -6354,11 +6354,27 @@ paths:
         - { $ref: '#/components/parameters/reauth' }
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SshUserInput' } } } }
       responses:
-        '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/SshUser' } } } }
+        '201': { description: 'Angelegt (mit einmalig sichtbarem Passwort, falls erzeugt)', content: { application/json: { schema: { $ref: '#/components/schemas/SshUserCreated' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /environments/{environmentId}/ssh-users/{sshUserId}/password:
+    post:
+      tags: [Runtimes]
+      summary: 'SFTP-/SSH-Passwort neu setzen oder erzeugen'
+      description: 'Setzt `passwordAuth: true`. Ohne `password` im Body wird ein starkes Passwort erzeugt und **einmal** zurückgegeben. `403 ssh.password_auth_disabled`, wenn in den Einstellungen abgeschaltet.'
+      operationId: setSshUserPassword
+      x-capability: ssh.manage
+      x-reauth: true
+      parameters:
+        - { name: environmentId, in: path, required: true, schema: { type: string } }
+        - { name: sshUserId, in: path, required: true, schema: { type: string } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { password: { type: string, writeOnly: true, minLength: 16, maxLength: 128 } } } } } }
+      responses:
+        '200': { description: 'Gesetzt', content: { application/json: { schema: { type: object, properties: { generatedPassword: { type: [string, 'null'] }, passwordSetAt: { type: string, format: date-time } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /environments/{environmentId}/ssh-users/{sshUserId}:
     parameters: [ { $ref: '#/components/parameters/environmentId' }, { $ref: '#/components/parameters/sshUserId' } ]
     get:
@@ -13698,10 +13714,13 @@ components:
         addedAt: { type: string, format: date-time, readOnly: true }
     SshUserInput:
       type: object
-      required: [username, publicKeys]
+      required: [username]
+      description: 'Mindestens eines: `publicKeys` (nicht leer) oder `passwordAuth: true` (wenn `ssh.allowPasswordAuth` in den Einstellungen an ist). Ohne `password` erzeugt der Server ein starkes Passwort und gibt es **einmal** in `SshUserCreated.generatedPassword` zurück.'
       properties:
         username: { type: string, pattern: '^[a-z][a-z0-9_-]{2,31}$' }
-        publicKeys: { type: array, minItems: 1, maxItems: 10, items: { $ref: '#/components/schemas/SshPublicKey' } }
+        publicKeys: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/SshPublicKey' } }
+        passwordAuth: { type: boolean, default: false, description: 'SFTP-/SSH-Anmeldung mit Passwort (für FTP-Programme wie FileZilla). Fehlversuche sperrt die Einbruchsabwehr (CrowdSec/Fail2Ban).' }
+        password: { type: string, writeOnly: true, minLength: 16, maxLength: 128, description: 'Optional eigenes Passwort (mind. `ssh.passwordMinLength`); sonst wird eines erzeugt' }
         shell: { type: boolean, default: false, description: 'false = nur SFTP' }
         serviceId: { type: [string, 'null'], description: 'Wurzel des Zugangs: Service der Umgebung (null = Umgebungswurzel)' }
     SshUserUpdate:
@@ -13718,12 +13737,20 @@ components:
         environmentId: { type: string }
         username: { type: string }
         publicKeys: { type: array, items: { $ref: '#/components/schemas/SshPublicKey' } }
+        passwordAuth: { type: boolean }
+        passwordSetAt: { type: [string, 'null'], format: date-time }
         shell: { type: boolean }
         serviceId: { type: [string, 'null'] }
         enabled: { type: boolean }
         status: { type: string, enum: [active, disabled, provisioning, error] }
         lastLoginAt: { type: [string, 'null'], format: date-time }
         createdAt: { type: string, format: date-time }
+    SshUserCreated:
+      allOf:
+        - { $ref: '#/components/schemas/SshUser' }
+        - type: object
+          properties:
+            generatedPassword: { type: [string, 'null'], description: 'Nur in dieser Antwort; danach nie wieder lesbar (nur neu setzen)' }
     SshUserList:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/SshUser' } } } } ]
     EnvironmentSsh:
@@ -13874,6 +13901,8 @@ components:
         allowedKeyTypes: { type: array, items: { $ref: '#/components/schemas/SshKeyType' }, default: [ed25519, ecdsa, rsa] }
         rsaMinBits: { type: integer, enum: [3072, 4096], default: 3072 }
         ftpLegacy: { type: boolean, default: false, description: 'FTPS als Altlast anbieten (nie unverschlüsseltes FTP); Einschalten verlangt erneute Bestätigung' }
+        allowPasswordAuth: { type: boolean, default: true, description: 'SFTP-/SSH-Anmeldung mit Passwort erlauben (Kundenwunsch: FTP-Programme). Fehlversuche sperrt die Einbruchsabwehr.' }
+        passwordMinLength: { type: integer, minimum: 12, maximum: 64, default: 16 }
 
     # ───────── Erweiterungsbibliothek (ADR-0015) ─────────
     StoreSourceType: { type: string, enum: [compose, npm, apt, sysext, template], description: 'Art der Quelle eines Store-Eintrags' }
