@@ -840,6 +840,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subscriptions/{subscriptionId}/access-overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Zugangsschalter des Abonnements überschreiben
+         * @description Ersetzt die Überschreibungen von `ssh`, `files`, `terminal` und `cron`; `null` oder fehlend folgt dem Serviceplan (`access`). Wirkt sofort, ohne Plan und ohne Neustart; laufende Terminal-Sitzungen bleiben bis zu ihrem Ende. Antwort: das Abonnement mit den wirksamen Schaltern.
+         */
+        put: operations["setSubscriptionAccessOverrides"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/subscriptions/{subscriptionId}/suspend": {
         parameters: {
             query?: never;
@@ -6740,6 +6762,105 @@ export interface paths {
         patch: operations["updateSshUser"];
         trace?: never;
     };
+    "/environments/{environmentId}/cron-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Cron-Jobs der Umgebung auflisten
+         * @description Sortierfelder: `name`, `createdAt`. `403 feature.disabled_for_subscription`, wenn `access.cron` des Abonnements aus ist.
+         */
+        get: operations["listCronJobs"];
+        put?: never;
+        /**
+         * Cron-Job anlegen
+         * @description Der Befehl läuft **in der Zelle** der Umgebung als unprivilegierter Projektbenutzer (nie auf dem Host); die Control Plane schreibt die Crontab über `cron.set`, der Cron-Dienst der Zelle führt sie aus. `schedule`: fünf Felder (Minute Stunde Tag Monat Wochentag; Zahlen, Listen, Bereiche, Schritte), **mindestens alle 5 Minuten**, in der Zeitzone `timezone` (Standard `Europe/Berlin`). Limit `maxCronJobs` je Umgebung (`409 limit.exceeded`). `422 cron.schedule_invalid`, `422 cron.interval_too_short`.
+         */
+        post: operations["createCronJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/cron-jobs/{cronJobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cron-Job ersetzen
+         * @description Ersetzt alle Felder (auch `enabled`); die Crontab der Zelle wird neu geschrieben.
+         */
+        put: operations["updateCronJob"];
+        post?: never;
+        /**
+         * Cron-Job löschen
+         * @description Entfernt den Job aus der Crontab; der Laufverlauf wird mitgelöscht.
+         */
+        delete: operations["deleteCronJob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/cron-jobs/{cronJobId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cron-Job jetzt ausführen
+         * @description Führt den Job sofort einmal aus (auch wenn `enabled: false`), wartet auf das Ende und liefert den Lauf. `409 environment.not_ready`, wenn die Zelle nicht läuft.
+         */
+        post: operations["runCronJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/cron-jobs/{cronJobId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Laufverlauf eines Cron-Jobs
+         * @description Neueste zuerst; aufbewahrt werden die letzten 50 Läufe.
+         */
+        get: operations["listCronJobRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/environments/{environmentId}/files": {
         parameters: {
             query?: never;
@@ -9681,6 +9802,11 @@ export interface components {
              * @default 5
              */
             maxTemporaryAddresses: number;
+            /**
+             * @description Cron-Jobs je Umgebung; optional, fehlend = 10. 0 = keine Cron-Jobs.
+             * @default 10
+             */
+            maxCronJobs: number;
         };
         /** @description Wie `Limits`, alle Felder optional; fehlend oder `null` = Wert des Serviceplans */
         LimitOverrides: {
@@ -9698,6 +9824,37 @@ export interface components {
             buildDiskGB?: number | null;
             buildTimeoutMinutes?: number | null;
             maxTemporaryAddresses?: number | null;
+            maxCronJobs?: number | null;
+        };
+        /** @description Zugangsschalter eines Abonnements (Plan-Vorgabe und Überschreibung je Abonnement): `ssh` (SSH/SFTP-Zugang), `files` (Dateibrowser und Editor), `terminal` (Web-Terminal), `cron` (Cron-Jobs). Ein abgeschalteter Bereich antwortet für Kunden mit `403 feature.disabled_for_subscription`; Betreiber sind nicht eingeschränkt. Fehlend = eingeschaltet. */
+        AccessSwitches: {
+            /**
+             * @description SSH/SFTP-Benutzer, Schlüssel, Passwörter und Verbindungsdaten
+             * @default true
+             */
+            ssh: boolean;
+            /**
+             * @description Dateibrowser und Code-Editor
+             * @default true
+             */
+            files: boolean;
+            /**
+             * @description Web-Terminal
+             * @default true
+             */
+            terminal: boolean;
+            /**
+             * @description Cron-Jobs
+             * @default true
+             */
+            cron: boolean;
+        };
+        /** @description Wie `AccessSwitches`, je Schalter `null` oder fehlend = Wert des Serviceplans */
+        AccessOverrides: {
+            ssh?: boolean | null;
+            files?: boolean | null;
+            terminal?: boolean | null;
+            cron?: boolean | null;
         };
         /** @description Standard-KI-Zuweisung für Abonnements dieses Plans (greift, wenn weder Abonnement noch Kunde eine Zuweisung haben) */
         PlanAiDefaults: {
@@ -9720,6 +9877,7 @@ export interface components {
              */
             selfService: boolean;
             ai?: null | components["schemas"]["PlanAiDefaults"];
+            access?: components["schemas"]["AccessSwitches"];
         };
         ServicePlan: components["schemas"]["ServicePlanInput"] & {
             id: string;
@@ -9778,6 +9936,9 @@ export interface components {
             securityTier: components["schemas"]["SecurityTier"];
             limits: components["schemas"]["Limits"];
             limitOverrides: components["schemas"]["LimitOverrides"];
+            /** @description Wirksame Zugangsschalter (Plan, überlagert von `accessOverrides`) */
+            access?: components["schemas"]["AccessSwitches"];
+            accessOverrides?: components["schemas"]["AccessOverrides"];
             usage: components["schemas"]["Usage"];
             projectCount: number;
             permissions: string[];
@@ -15975,6 +16136,76 @@ export interface components {
         SshUserList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["SshUser"][];
         };
+        CronJobInput: {
+            /**
+             * @description Anzeigename des Jobs
+             * @example Nächtliche Bereinigung
+             */
+            name: string;
+            /**
+             * @description Fünf Felder (Minute Stunde Tag Monat Wochentag), mindestens alle 5 Minuten; Beispiel: jeden Montag um 03:00
+             * @example 0 3 * * 1
+             */
+            schedule: string;
+            /**
+             * @description Befehl, ausgeführt von `/bin/sh -c` in der Zelle als Projektbenutzer; eine Zeile, keine Steuerzeichen
+             * @example php artisan schedule:run
+             */
+            command: string;
+            /** @description Optional: Service, in dessen Wurzelverzeichnis der Befehl läuft; `null` = Wurzel der Umgebung */
+            serviceId?: string | null;
+            /**
+             * @description Ausgeschaltete Jobs bleiben gespeichert, laufen aber nicht zeitgesteuert
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * @description Benachrichtigung der Abonnement-Verantwortlichen, wenn ein Lauf mit Fehler endet
+             * @default false
+             */
+            notifyOnFailure: boolean;
+            /**
+             * @description Läuft der Befehl länger, wird er beendet (Exit-Code 124)
+             * @default 300
+             */
+            timeoutSeconds: number;
+            /**
+             * @description IANA-Zeitzone, in der `schedule` gilt
+             * @default Europe/Berlin
+             * @example Europe/Berlin
+             */
+            timezone: string;
+        };
+        CronJob: components["schemas"]["CronJobInput"] & {
+            id: string;
+            environmentId: string;
+            /** Format: date-time */
+            lastRunAt?: string | null;
+            lastExitCode?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CronJobList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["CronJob"][];
+        };
+        CronJobRun: {
+            id: string;
+            jobId: string;
+            /** @enum {string} */
+            trigger: "schedule" | "manual";
+            /** @enum {string} */
+            status: "success" | "failed" | "timeout";
+            /** Format: date-time */
+            startedAt: string;
+            durationMs: number;
+            /** @description 124 = Zeitüberschreitung */
+            exitCode: number;
+            /** @description Letzte höchstens 8 KiB Ausgabe (Standardausgabe und Fehler) */
+            outputTail: string;
+        };
+        CronJobRunList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["CronJobRun"][];
+        };
         EnvironmentSsh: {
             /** @description Gateway aktiv (`settings.ssh.enabled`) und Plan erlaubt es */
             enabled: boolean;
@@ -19084,6 +19315,7 @@ export interface components {
         aliasId: string;
         appPasswordId: string;
         sshUserId: string;
+        cronJobId: string;
         terminalSessionId: string;
         packageId: string;
         storeSourceId: string;
@@ -20551,6 +20783,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setSubscriptionAccessOverrides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    overrides: components["schemas"]["AccessOverrides"];
+                };
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -30690,6 +30953,178 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listCronJobs: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CronJobInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJob"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CronJobInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJob"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lauf beendet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobRun"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listCronJobRuns: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+            };
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobRunList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listEnvironmentFiles: {

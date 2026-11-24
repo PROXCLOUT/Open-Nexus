@@ -178,5 +178,7 @@
   "limits.buildDiskGB": "Build: espacio en disco (GB)",
   "limits.buildDiskGB_help": "Espacio para dependencias y archivos intermedios.",
   "limits.buildTimeoutMinutes": "Build: tiempo máx. (minutos)",
-  "limits.buildTimeoutMinutes_help": "El build se detiene después."
+  "limits.buildTimeoutMinutes_help": "El build se detiene después.",
+  "limits.maxCronJobs": "Tareas cron por entorno",
+  "limits.maxCronJobs_help": "Cuántas tareas cron puede tener como máximo un entorno. 0 bloquea las tareas cron. Sin valor se aplican 10."
 }

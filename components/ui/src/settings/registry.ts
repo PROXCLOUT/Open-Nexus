@@ -2,7 +2,7 @@ import type { Component } from 'vue'
 import type { RouteLocationRaw, Router } from 'vue-router'
 import {
   Palette, Languages, ShieldAlert, ShieldBan, ScanSearch, KeyRound, UserCog, Code2, Globe2, TerminalSquare, Clock, Database, Network, Globe, BadgeCheck, Mail, Inbox, Filter, AppWindow,
-  DatabaseBackup, Target, ListChecks, Gauge, BellRing, Bell, RefreshCw, Store, Plug, Sparkles, Server, Wrench, FolderOpen, Siren,
+  DatabaseBackup, Target, ListChecks, Gauge, BellRing, Bell, RefreshCw, Store, Plug, Sparkles, Server, Wrench, FolderOpen, Siren, PanelTop,
 } from 'lucide-vue-next'
 
 /**
@@ -55,6 +55,7 @@ export const HUB: HubEntry[] = [
     ...generic('general', 'branding.productName'), keywords: ['branding', 'logo', 'marke', 'name', 'farbe', 'hostname'],
     status: (s, t) => (s.general ? t('hub.status.general', { name: String(get(s.general, 'branding.productName') ?? ''), host: String(get(s.general, 'panelHostname') ?? '–') }) : null),
   }),
+  E('default-pages', 'general', 'system-default-pages', PanelTop, ['settings.read'], { keywords: ['standardseite', 'default page', 'platzhalter', 'leere website', 'wartungsseite', 'index.html', 'branding'] }),
   E('region', 'general', 'system-settings-section', Languages, ['settings.read'], {
     ...generic('general', 'defaultLocale'), keywords: ['sprache', 'language', 'zeitzone', 'timezone', 'locale', 'region'],
     status: (s, t) => (s.general ? t('hub.status.region', { locale: String(get(s.general, 'defaultLocale') ?? ''), tz: String(get(s.general, 'timezone') ?? 'UTC') }) : null),

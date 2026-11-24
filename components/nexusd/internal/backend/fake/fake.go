@@ -48,6 +48,7 @@ type state struct {
 	Evidence      map[string]bool                `json:"evidence"`  // "cell/snapshotId" -> protected from deletion
 	Hold          map[string]*hold               `json:"hold"`      // cell -> quarantine or deletion info
 	StashedRoutes map[string][]ops.Route         `json:"stashedRoutes"`
+	Cron          map[string][]ops.CronJob       `json:"cron,omitempty"` // cell -> crontab jobs (cron.set)
 	IsolatedAt    string                         `json:"isolatedAt,omitempty"`
 	Baseline      *ops.BaselineResult            `json:"baseline,omitempty"`
 	BaselineAt    string                         `json:"baselineAt,omitempty"`

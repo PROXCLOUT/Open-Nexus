@@ -34,6 +34,8 @@ final class FakeHosting
     public array $files = [];
     /** @var list<array<string, mixed>> */
     public array $terminals = [];
+    /** @var array<string, list<array<string, mixed>>> cell => jobs of the last `cron.set` */
+    public array $cron = [];
     /** @var array<string, array<string, mixed>> `cell/service` => running dbadmin session (args of `dbadmin.start`) */
     public array $dbadmin = [];
     /** @var array<string, list<array<string, mixed>>> cell/service => packages */
@@ -64,6 +66,7 @@ final class FakeHosting
             str_starts_with($op, 'edge.') => $this->edge($op, $args),
             str_starts_with($op, 'files.') => $this->filesOp($op, $args),
             $op === 'terminal.open' => $this->terminal($args),
+            str_starts_with($op, 'cron.') => $this->cronOp($op, $args),
             $op === 'store.script.run' => $this->storeScript($args),
             str_starts_with($op, 'dbadmin.') => $this->dbadmin($op, $args),
             str_starts_with($op, 'ingress.') || $op === 'node.ports.set' => $this->ingress($op, $args),
@@ -286,6 +289,25 @@ final class FakeHosting
 
                 return ['ticket' => $this->next('tk-'), 'size' => $bucket[$path]['size'], 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 60)];
         }
+    }
+
+    /** @return array<string, mixed> */
+    private function cronOp(string $op, array $args): array
+    {
+        if ($op === 'cron.set') {
+            $this->cron[$args['cell']] = $args['jobs'];
+
+            return ['installed' => count($args['jobs']), 'active' => count(array_filter($args['jobs'], static fn (array $j) => $j['enabled']))];
+        }
+        foreach ($this->cron[$args['cell']] ?? [] as $job) {
+            if ($job['id'] === $args['jobId']) {
+                $code = preg_match('/\bexit\s+([0-9]{1,3})\b/', $job['command'], $m) === 1 ? (int) $m[1] : 0;
+
+                return ['exitCode' => $code, 'durationMs' => 42, 'output' => "[fake] {$job['command']}\n", 'startedAt' => gmdate('Y-m-d\TH:i:s\Z', 1_800_000_000 + ++$this->counter)];
+            }
+        }
+
+        throw new NexusdException('cron.not_found', 404);
     }
 
     /** @return array<string, mixed> */

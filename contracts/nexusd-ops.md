@@ -404,6 +404,17 @@ Alle `files.*` wirken **in der Zelle** über die Incus-Datei-API (kein Prozessau
 
 Die **Schnappschüsse vor dem Speichern** (N3) legt nexusd **selbst** an (ADR-0017 Nr. 2, Abschnitt „Geschützte Schnappschüsse“); die Control Plane muss und kann das nicht übernehmen oder auslassen. Zusätzliche Schnappschüsse der Control Plane über `snapshot.create` bleiben möglich. Fehlercodes: `files.path_invalid` (400), `files.path_denied` (403), `files.not_found` (404), `files.conflict` (409), `files.exists` (409), `files.too_large` (413), `files.not_text` (415), `files.archive_unsafe` (400), `files.mode_invalid` (400).
 
+### Cron (`cron.*`)
+
+| op | args | result |
+|---|---|---|
+| `cron.set` | `{cell, jobs:[{id, schedule, timezone, command, service\|null, enabled, timeoutSeconds}]}` | `{installed, active}` |
+| `cron.run` | `{cell, jobId}` | `{exitCode, durationMs, output, startedAt}` (`output`: die letzten 8 KiB; `exitCode` 124 = Zeitüberschreitung; unbekannte `jobId`: `cron.not_found` 404) |
+
+`cron.set` ersetzt die **gesamte** Liste der Jobs der Zelle (leere Liste entfernt die Crontab). nexusd validiert: höchstens 100 Jobs, `id` 8–32 Buchstaben/Ziffern, `schedule` genau fünf numerische Felder (Zahlen, Listen, Bereiche, Schritte; keine Namen, keine `@`-Makros) mit **Abstand von mindestens 5 Minuten** zwischen zwei Starts (`args.invalid`), `timezone` ein IANA-Name, `command` eine Zeile (1–2000 Zeichen, keine Steuerzeichen), `timeoutSeconds` 1–3600, `service` (falls gesetzt) ein Service der Zelle: sein Wurzelverzeichnis ist das Arbeitsverzeichnis.
+
+**Keine Ausnahme von „keine Shell“ auf dem Host:** nexusd führt **nichts** aus. `cron.set` schreibt `/etc/cron.d/nexus` **in der Zelle** (eine Zeile je Job im Aufbau `<schedule> project nexus-cron <id> <timeout> <tz> -- '<command>'`, der Befehl als **ein** einfach angeführtes Argument; ausgeschaltete Jobs als Kommentar). Den Befehl führt der **Cron-Dienst der Zelle** als unprivilegierter Projektbenutzer aus; der Wrapper `nexus-cron` setzt die Zeitzone, erzwingt die Zeitüberschreitung und meldet das Ergebnis. `cron.run` stößt denselben Wrapper für einen **bereits gespeicherten** Job an („jetzt ausführen“); der Aufrufer sendet nur die `jobId`, nie einen Befehl. Das Fake-Backend schreibt die Crontab in `<state-dir>/cells/<zelle>/.nexus/crontab` (über `files.*` nicht erreichbar) und simuliert Läufe (`exit N` im Befehl gibt Exit-Code N, `sleep` gibt 124); das Incus-Backend meldet bis zur Umsetzung `backend.error`.
+
 ### Terminal (Web-Shell in der Zelle)
 
 | op | args | result |

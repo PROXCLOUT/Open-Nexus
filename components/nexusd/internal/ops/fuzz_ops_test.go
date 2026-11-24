@@ -38,6 +38,10 @@ func FuzzArgs_cell_update_limits(f *testing.F) { fuzzOp(f, "cell.update_limits")
 
 func FuzzArgs_compose_check(f *testing.F) { fuzzOp(f, "compose.check") }
 
+func FuzzArgs_cron_run(f *testing.F) { fuzzOp(f, "cron.run") }
+
+func FuzzArgs_cron_set(f *testing.F) { fuzzOp(f, "cron.set") }
+
 func FuzzArgs_database_create(f *testing.F) { fuzzOp(f, "database.create") }
 
 func FuzzArgs_database_delete(f *testing.F) { fuzzOp(f, "database.delete") }

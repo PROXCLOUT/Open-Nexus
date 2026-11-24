@@ -169,6 +169,7 @@ final class EventCatalog
         'terminal.session_ended' => ['info', [], null],
         'ssh.key_added' => ['info', ['customer'], null],
         'ssh.key_removed' => ['info', ['customer'], null],
+        'cron.job_failed' => ['warning', ['customer', 'developer'], '/environments/{environmentId}/cron'],
         'waf.attack_spike' => ['warning', ['operator', 'customer', 'developer'], null],
         'waf.rules_invalid' => ['warning', ['operator'], null],
         'intrusion.ban_spike' => ['warning', ['operator'], null],

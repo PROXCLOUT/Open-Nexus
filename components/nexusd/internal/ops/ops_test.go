@@ -131,6 +131,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		"files.read", "files.write", "files.mkdir", "files.delete", "files.move", "files.copy", "files.chmod", "files.extract", "files.compress",
 		// ADR-0018
 		"store.script.run"}
+	want = append(want, "cron.set", "cron.run")
 	want = append(want, "dbadmin.start", "dbadmin.stop") // database administration in the browser
 	want = append(want, "edge.pages.set")                // default pages of the edge
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")

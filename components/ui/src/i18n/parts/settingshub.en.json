@@ -337,5 +337,7 @@
   "settings.notifications.defaultMinSeverity.option.critical": "Critical",
   "settings.notifications.defaultDigest.option.off": "Off",
   "settings.notifications.defaultDigest.option.daily": "Daily",
-  "settings.notifications.defaultDigest.option.weekly": "Weekly"
+  "settings.notifications.defaultDigest.option.weekly": "Weekly",
+  "hub.entry.default-pages.title": "Default pages",
+  "hub.entry.default-pages.desc": "What visitors see when a website is still empty, stopped or under maintenance"
 }
