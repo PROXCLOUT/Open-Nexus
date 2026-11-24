@@ -101,6 +101,8 @@ type Backend interface {
 	ResticLs(context.Context, ops.ResticLsArgs) (ops.ResticLsResult, error)
 	ResticVerify(context.Context, ops.ResticVerifyArgs) (ops.ResticVerifyResult, error)
 	BackupTargetTest(context.Context, ops.BackupTargetTestArgs) (ops.BackupTargetTestResult, error)
+	MailWebmailSet(context.Context, ops.MailWebmailSetArgs) (ops.MailWebmailSetResult, error)
+	MailWebmailLoginSet(context.Context, ops.MailWebmailLoginSetArgs) (ops.Empty, error)
 	EdgePagesSet(context.Context, ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error)
 	PhpConfigSet(context.Context, ops.PhpConfigSetArgs) (ops.PhpConfigSetResult, error)
 	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
@@ -315,6 +317,16 @@ func (Unsupported) ResticVerify(context.Context, ops.ResticVerifyArgs) (ops.Rest
 // BackupTargetTest is not implemented.
 func (Unsupported) BackupTargetTest(context.Context, ops.BackupTargetTestArgs) (ops.BackupTargetTestResult, error) {
 	return ops.BackupTargetTestResult{}, unsupported("backup.target.test")
+}
+
+// MailWebmailSet is not implemented.
+func (Unsupported) MailWebmailSet(context.Context, ops.MailWebmailSetArgs) (ops.MailWebmailSetResult, error) {
+	return ops.MailWebmailSetResult{}, unsupported("mail.webmail.set")
+}
+
+// MailWebmailLoginSet is not implemented.
+func (Unsupported) MailWebmailLoginSet(context.Context, ops.MailWebmailLoginSetArgs) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("mail.webmail.login.set")
 }
 
 // EdgePagesSet is not implemented.

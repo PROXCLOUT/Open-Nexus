@@ -114,6 +114,8 @@ var seedArgs = map[string][]string{
 	"files.compress":           {`{"cell":` + fc + `,"service":null,"paths":["/www"],"target":"/www.tar.gz","format":"tar.gz"}`},
 	"dbadmin.start":            {`{"cell":` + fc + `,"service":` + fs + `,"tool":"phpmyadmin","sessionToken":"` + strings.Repeat("a", 43) + `","ttlSeconds":3600,"idleSeconds":900,"readOnly":true,"credentialRef":"cell-secret:` + testSvc + `/DB_PASSWORD"}`},
 	"dbadmin.stop":             {`{"cell":` + fc + `,"service":` + fs + `}`},
+	"mail.webmail.set":         {`{"enabled":true,"hostname":"webmail.host.example","calendar":true,"contacts":true,"productName":"Post","logoUrl":"https://host.example/logo.png"}`, `{"enabled":false,"hostname":null,"calendar":false,"contacts":false,"productName":"Webmail","logoUrl":null}`},
+	"mail.webmail.login.set":   {`{"tokenHash":"` + strings.Repeat("ab", 32) + `","address":"info@alpha.example","expiresInSeconds":120}`},
 	"php.config.set":           {`{"cell":` + fc + `,"service":` + fs + `,"version":"8.3","ini":{"memory_limit":"256M","display_errors":"0"},"fpm":{"pm":"dynamic","maxChildren":5,"maxRequests":500},"extensions":["intl"],"disableFunctions":["exec"]}`},
 	"backup.restic.init":       {rsBase(`"write"`, ``)},
 	"backup.restic.backup":     {rsBase(`"write"`, `,"cell":`+fc+`,"snapshotId":"snap-1","tags":["policy:p1"],"excludes":["*.tmp"],"limits":{"uploadKbps":1024,"downloadKbps":null,"connections":5},"hooks":["database.flush"],"databases":true,"mail":false`), rsBase(`"write"`, `,"cell":"platform","snapshotId":null,"tags":[],"excludes":[],"limits":{"uploadKbps":null,"downloadKbps":null,"connections":0},"hooks":[]`)},

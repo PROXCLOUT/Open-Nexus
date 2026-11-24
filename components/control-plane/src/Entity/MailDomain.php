@@ -50,9 +50,9 @@ class MailDomain implements Scoped
     #[ORM\Column]
     private bool $allowExternalForwarding = false;
 
-    /** @var array{level: string, action: string, allowList: list<string>, blockList: list<string>} */
+    /** @var array{level: string, score?: float|null, action: string, allowList: list<string>, blockList: list<string>, virusScan?: bool} */
     #[ORM\Column(type: 'json')]
-    private array $spam = ['level' => 'balanced', 'action' => 'junk_folder', 'allowList' => [], 'blockList' => []];
+    private array $spam = ['level' => 'balanced', 'score' => null, 'action' => 'junk_folder', 'allowList' => [], 'blockList' => [], 'virusScan' => true];
 
     /** @var array{status: string, checks: list<array<string, mixed>>, checkedAt: string|null} */
     #[ORM\Column(type: 'json')]
@@ -207,13 +207,13 @@ class MailDomain implements Scoped
         }
     }
 
-    /** @return array{level: string, action: string, allowList: list<string>, blockList: list<string>} */
+    /** @return array{level: string, score?: float|null, action: string, allowList: list<string>, blockList: list<string>, virusScan?: bool} */
     public function getSpam(): array
     {
         return $this->spam;
     }
 
-    /** @param array{level: string, action: string, allowList: list<string>, blockList: list<string>} $spam */
+    /** @param array{level: string, score?: float|null, action: string, allowList: list<string>, blockList: list<string>, virusScan?: bool} $spam */
     public function setSpam(array $spam): void
     {
         $this->spam = $spam;

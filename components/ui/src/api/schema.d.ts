@@ -6842,6 +6842,253 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mail/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Globale Mail-Einstellungen (Betreiber)
+         * @description Mailserver-Rolle für alle Mail-Domains: Versand-Grenzen, größte Nachricht, Greylisting, Spam-Standard, Virenprüfung (Rspamd-Antivirus gegen ClamAV in `p-mail`) und Webmail mit Kalender und Kontakten (Roundcube, CalDAV/CardDAV in der Mail-Zelle, ADR-0020). Liegt unter dem Abschnitt `mail` des Einstellungs-Hubs (`mailRole.hosting`).
+         */
+        get: operations["getMailPlatformSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Globale Mail-Einstellungen ändern
+         * @description `version` zur Konfliktprüfung (`409`). Änderungen an Webmail, Kalender oder Virenprüfung werden in die Mail-Zelle geschrieben (`mail.webmail.set`, `mail.domain.set`). `x-reauth`.
+         */
+        patch: operations["updateMailPlatformSettings"];
+        trace?: never;
+    };
+    "/mail/servers/{mailServerId}/queue/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Nachrichten der Mailwarteschlange
+         * @description Tabelle der Warteschlange (Absender, Empfänger, Größe, Alter, Zustand, Grund), **ohne Betreff und ohne Inhalt**. Sortierfelder: `queuedAt`, `sizeBytes`. Filter `status`.
+         */
+        get: operations["listMailQueueMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/servers/{mailServerId}/queue/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aktion auf der Mailwarteschlange
+         * @description `retry` (erneut zustellen), `hold` (anhalten), `release` (Anhalten aufheben), `delete` (löschen, zerstörend) und `flush` (alle zurückgestellten sofort erneut versuchen). `delete` und `flush` antworten ohne `confirm: true` mit dem Plan (200), mit `confirm: true` führen sie aus. `ids` (höchstens 100) nennt die Nachrichten; `flush` nimmt keine `ids`.
+         */
+        post: operations["actMailQueue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/servers/{mailServerId}/spam/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Spam- und Virenstatistik eines Mail-Servers
+         * @description Je Tag Anzahl Ham, Spam und Viren (alle Domains des Servers), nur Zahlen. `days` 1 bis 90, Standard 14.
+         */
+        get: operations["getMailServerSpamStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/spam/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Spam- und Virenstatistik einer Domain
+         * @description Je Tag Anzahl Ham, Spam und Viren der Domain, nur Zahlen. `days` 1 bis 90, Standard 14.
+         */
+        get: operations["getMailSpamStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/quarantine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Quarantäne einer Domain
+         * @description Nachrichten, die als Virus oder sehr wahrscheinlich Spam zurückgehalten wurden (Absender, Empfänger, Betreff gekürzt, Grund, Punktzahl). Inhalte werden nie angezeigt. Aufbewahrung laut `retentionDays` (Standard 14 Tage), danach löscht die Mail-Zelle sie.
+         */
+        get: operations["listMailQuarantine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/quarantine/{quarantineId}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                quarantineId: components["parameters"]["quarantineId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Nachricht aus der Quarantäne freigeben
+         * @description Stellt die Nachricht dem Empfänger zu. Viren werden nur vom Betreiber freigegeben (`403`), Spam auch vom Kunden.
+         */
+        post: operations["releaseMailQuarantine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/quarantine/{quarantineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                quarantineId: components["parameters"]["quarantineId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Nachricht aus der Quarantäne löschen */
+        delete: operations["deleteMailQuarantine"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        /** Weiterleitung des Postfachs lesen */
+        get: operations["getMailForward"];
+        /**
+         * Weiterleitung des Postfachs setzen
+         * @description Leitet eingehende Post an andere Adressen weiter (höchstens 5), optional mit Kopie im Postfach. Externe Ziele nur, wenn die Domain `allowExternalForwarding` erlaubt (`422 mail.forwarding_external_forbidden`).
+         */
+        put: operations["setMailForward"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/webmail-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Webmail öffnen (Einmal-Anmeldung)
+         * @description Erzeugt eine **kurzlebige, einmal einlösbare** Anmeldung (120 Sekunden) für Roundcube in der Mail-Zelle. Nur wer das Postfach verwalten darf (Kundenrolle mit `mail.manage`) oder der Betreiber **mit Support-Zugriff** darf; das Passwort wird nie benötigt, nie übertragen, nie gespeichert. Der Token steht nur in der Antwort; gespeichert wird sein Hash. Antwort `url`: `https://<Webmail-Host>/?_nxsso=<token>` (Host aus `webmail.url` der globalen Mail-Einstellungen) oder, wenn keiner eingestellt ist, `/webmail/<token>/` (Weiterleitung der Edge; in der Entwicklung nur ein Hinweis). `409 mail.webmail_disabled`, wenn Webmail nicht angeboten wird.
+         */
+        post: operations["createMailWebmailSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/groupware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Kalender und Kontakte: Daten für Handy und Thunderbird
+         * @description CalDAV- und CardDAV-Adressen des Postfachs (Radicale in der Mail-Zelle, ADR-0020) mit Benutzername und dem Hinweis, ein **App-Passwort** zu verwenden. `enabled: false`, wenn der Betreiber Kalender und Kontakte nicht anbietet.
+         */
+        get: operations["getMailGroupwareSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runtimes": {
         parameters: {
             query?: never;
@@ -12358,7 +12605,7 @@ export interface components {
         /** @enum {string} */
         SupportGrantStatus: "pending" | "active" | "expired" | "revoked";
         /** @enum {string} */
-        SupportContentType: "logs" | "env" | "database" | "backups" | "evidence";
+        SupportContentType: "logs" | "env" | "database" | "backups" | "evidence" | "mail";
         SupportAccessGrantInput: {
             scope: {
                 /** @enum {string} */
@@ -16145,17 +16392,30 @@ export interface components {
         };
         MailSpamSettings: {
             /**
+             * @description `custom` nutzt `score` (Rspamd-Schwelle für „Spam“)
              * @default balanced
              * @enum {string}
              */
-            level: "relaxed" | "balanced" | "strict";
+            level: "relaxed" | "balanced" | "strict" | "custom";
+            /** @description Nur bei `level: custom`: ab dieser Punktzahl gilt eine Nachricht als Spam (balanced entspricht 15) */
+            score?: number | null;
             /**
+             * @description `mark` setzt „[Spam]“ in den Betreff, `junk_folder` verschiebt in den Ordner Junk, `reject` weist ab
              * @default junk_folder
              * @enum {string}
              */
             action: "mark" | "junk_folder" | "reject";
+            /** @description Erlaubte Absender (Adressen oder Domains) */
             allowList?: string[];
+            /** @description Gesperrte Absender (Adressen oder Domains) */
             blockList?: string[];
+            /**
+             * @description Virenprüfung dieser Domain; nur änderbar, wenn `virusScanLocked` false ist
+             * @default true
+             */
+            virusScan: boolean;
+            /** @description true: der Betreiber schreibt die Virenprüfung vor */
+            readonly virusScanLocked?: boolean;
         };
         MailDeliverabilityCheck: {
             /** @enum {string} */
@@ -16199,6 +16459,250 @@ export interface components {
             autoconfigUrl?: string | null;
             /** @description Inhalt für einen QR-Code (Konfigurationsprofil ohne Passwort) */
             qrPayload?: string | null;
+        };
+        /** @description Globale Mail-Einstellungen (Betreiber), Teil von `SettingsMail.mailRole.hosting` */
+        MailPlatformSettings: {
+            readonly version?: number;
+            /** @description Standard-Mail-Server für neue Domains */
+            defaultServerId?: string | null;
+            /**
+             * @description Standardgröße eines Postfachs in MB
+             * @default 1024
+             */
+            defaultQuotaMB: number;
+            /**
+             * @description Höchstzahl ausgehender Nachrichten je Postfach und Stunde (Schutz vor Missbrauch)
+             * @default 200
+             */
+            defaultSendLimitPerHour: number;
+            /**
+             * @description Größte Nachricht in MB (Postfix `message_size_limit`)
+             * @default 25
+             */
+            maxMessageSizeMB: number;
+            /**
+             * @description Unbekannte Absender zunächst kurz zurückweisen (hält Spam ab, verzögert erste Mails um Minuten)
+             * @default false
+             */
+            greylisting: boolean;
+            /**
+             * @default none
+             * @enum {string}
+             */
+            dmarcDefaultPolicy: "none" | "quarantine" | "reject";
+            /**
+             * @description Automatische Einrichtung für Thunderbird und Outlook (`autoconfig.<domain>`)
+             * @default true
+             */
+            autoconfigEnabled: boolean;
+            /** @description Standard für neue Domains und Aufbewahrung der Quarantäne */
+            spam?: {
+                /**
+                 * @default balanced
+                 * @enum {string}
+                 */
+                defaultLevel: "relaxed" | "balanced" | "strict";
+                /**
+                 * @default junk_folder
+                 * @enum {string}
+                 */
+                defaultAction: "mark" | "junk_folder" | "reject";
+                /**
+                 * @description So lange bleiben Quarantäne-Nachrichten
+                 * @default 14
+                 */
+                quarantineRetentionDays: number;
+            };
+            /** @description Virenprüfung: Rspamd-Antivirus-Modul gegen ClamAV in der Mail-Zelle */
+            antivirus?: {
+                /** @default true */
+                enabled: boolean;
+                /**
+                 * @default quarantine
+                 * @enum {string}
+                 */
+                action: "reject" | "quarantine" | "tag";
+                /**
+                 * @description Kunden können die Virenprüfung ihrer Domain nicht abschalten
+                 * @default true
+                 */
+                lockedForCustomers: boolean;
+            };
+            /** @description Webmail (Roundcube) mit Kalender und Kontakten (Radicale), nur in der Mail-Zelle (ADR-0020) */
+            webmail?: {
+                /** @default false */
+                enabled: boolean;
+                /** @description Adresse, z. B. `webmail.<Server-Domain>` (ADR-0019); null: Weiterleitung `/webmail/<token>/` */
+                url?: null | components["schemas"]["Hostname"];
+                /**
+                 * @description Kalender (CalDAV) und Einladungen per iMIP
+                 * @default true
+                 */
+                calendarEnabled: boolean;
+                /**
+                 * @description Adressbuch (CardDAV)
+                 * @default true
+                 */
+                contactsEnabled: boolean;
+                /**
+                 * @description Name im Kopf der Anmeldeseite und im Browser-Tab
+                 * @default Webmail
+                 */
+                productName: string;
+                /**
+                 * Format: uri
+                 * @description Logo (https), erscheint in Roundcube
+                 */
+                logoUrl?: string | null;
+                /** @description Festgeschriebene Roundcube-Version (Image-Digest in der Plattform-Image-Tabelle) */
+                readonly version?: string;
+            };
+            readonly status?: {
+                /** @enum {string} */
+                webmail?: "off" | "provisioning" | "online" | "error";
+                /** @enum {string} */
+                antivirus?: "off" | "online" | "signatures_old" | "error";
+                /** Format: date-time */
+                signaturesAt?: string | null;
+            };
+        };
+        MailPlatformSettingsUpdate: {
+            version: number;
+            defaultServerId?: string | null;
+            defaultQuotaMB?: number;
+            defaultSendLimitPerHour?: number;
+            maxMessageSizeMB?: number;
+            greylisting?: boolean;
+            /** @enum {string} */
+            dmarcDefaultPolicy?: "none" | "quarantine" | "reject";
+            autoconfigEnabled?: boolean;
+            spam?: {
+                /** @enum {string} */
+                defaultLevel?: "relaxed" | "balanced" | "strict";
+                /** @enum {string} */
+                defaultAction?: "mark" | "junk_folder" | "reject";
+                quarantineRetentionDays?: number;
+            };
+            antivirus?: {
+                enabled?: boolean;
+                /** @enum {string} */
+                action?: "reject" | "quarantine" | "tag";
+                lockedForCustomers?: boolean;
+            };
+            webmail?: {
+                enabled?: boolean;
+                url?: null | components["schemas"]["Hostname"];
+                calendarEnabled?: boolean;
+                contactsEnabled?: boolean;
+                productName?: string;
+                /** Format: uri */
+                logoUrl?: string | null;
+            };
+        };
+        MailQueueMessage: {
+            /** @description Postfix-Queue-ID */
+            id: string;
+            /** @description Absender (Umschlag); leer bei Rückläufern */
+            from: string;
+            /** @description Empfänger (Umschlag) */
+            to: string[];
+            sizeBytes: number;
+            /** Format: date-time */
+            queuedAt: string;
+            ageSeconds: number;
+            /** @enum {string} */
+            status: "active" | "deferred" | "held";
+            /** @description Kurzcode der Zurückstellung, z. B. `connection_timed_out`, `greylisted`, `blocked_by_recipient` */
+            reason?: string | null;
+            attempts?: number;
+        };
+        MailQueueMessageList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["MailQueueMessage"][];
+        };
+        MailQueueAction: {
+            /** @enum {string} */
+            action: "retry" | "hold" | "release" | "delete" | "flush";
+            /** @description Queue-IDs; bei `flush` nicht erlaubt */
+            ids?: string[];
+            /**
+             * @description Bei `delete` und `flush` nötig, sonst kommt der Plan zurück
+             * @default false
+             */
+            confirm: boolean;
+        };
+        MailQueueActionResult: {
+            action: string;
+            affected: number;
+        };
+        MailSpamStats: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            days: {
+                /** Format: date */
+                date: string;
+                ham: number;
+                spam: number;
+                virus: number;
+            }[];
+        };
+        MailQuarantineItem: {
+            id: string;
+            from: string;
+            to: string;
+            /** @description Betreff, gekürzt; bei Viren leer */
+            subject?: string | null;
+            /** @enum {string} */
+            reason: "spam" | "virus";
+            /** @description Rspamd-Punktzahl (Spam) */
+            score?: number | null;
+            /** @description Signaturname (Viren), nur für den Betreiber */
+            virusName?: string | null;
+            /** Format: date-time */
+            receivedAt: string;
+            /** @description false bei Viren für Kunden */
+            canRelease?: boolean;
+        };
+        MailQuarantineList: components["schemas"]["PageMeta"] & {
+            retentionDays: number;
+            items: components["schemas"]["MailQuarantineItem"][];
+        };
+        MailForward: {
+            enabled: boolean;
+            destinations?: string[];
+            /**
+             * @description Kopie bleibt im Postfach
+             * @default true
+             */
+            keepCopy: boolean;
+        };
+        MailWebmailSession: {
+            /** @description Adresse zum Öffnen im Browser (enthält den Einmal-Token) */
+            url: string;
+            /**
+             * Format: date-time
+             * @description Bis dahin einlösbar (120 Sekunden), nur einmal
+             */
+            expiresAt: string;
+            /** @description true: Entwicklungsmodus, Webmail läuft nur auf dem echten Server */
+            devNotice?: boolean;
+        };
+        MailGroupwareSetup: {
+            enabled: boolean;
+            /** @description Volle Adresse */
+            username: string;
+            /** @example https://mail.beispiel.de/dav/anna@beispiel.de/calendar/ */
+            caldavUrl?: string | null;
+            /** @example https://mail.beispiel.de/dav/anna@beispiel.de/contacts/ */
+            carddavUrl?: string | null;
+            /** @description Für Handy-Apps mit automatischer Erkennung */
+            wellKnownUrl?: string | null;
+            /**
+             * @description Immer ein App-Passwort verwenden, nicht das Postfach-Passwort
+             * @enum {string}
+             */
+            passwordHint?: "app_password";
         };
         /** @description Erweiterung von `SettingsMail.mailRole` (Mail-Hosting) */
         SettingsMailHosting: {
@@ -31707,6 +32211,359 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getMailPlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailPlatformSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateMailPlatformSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailPlatformSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailPlatformSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMailQueueMessages: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: "active" | "deferred" | "held";
+            };
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailQueueMessageList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    actMailQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailQueueAction"];
+            };
+        };
+        responses: {
+            /** @description Plan oder Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"] | components["schemas"]["MailQueueActionResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMailServerSpamStats: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSpamStats"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMailSpamStats: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailSpamStats"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMailQuarantine: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                reason?: "spam" | "virus";
+            };
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailQuarantineList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    releaseMailQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                quarantineId: components["parameters"]["quarantineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Freigegeben */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        released: boolean;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteMailQuarantine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                quarantineId: components["parameters"]["quarantineId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMailForward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailForward"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setMailForward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MailForward"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailForward"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createMailWebmailSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Erzeugt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailWebmailSession"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getMailGroupwareSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailGroupwareSetup"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listRuntimes: {

@@ -32,7 +32,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
  */
 final class SupportAccessController extends ApiController
 {
-    public const CONTENT_TYPES = ['logs', 'env', 'database', 'backups', 'evidence'];
+    public const CONTENT_TYPES = ['logs', 'env', 'database', 'backups', 'evidence', 'mail'];
 
     public function __construct(
         private readonly EntityManagerInterface $em,

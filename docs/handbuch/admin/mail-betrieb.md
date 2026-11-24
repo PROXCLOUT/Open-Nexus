@@ -1,0 +1,137 @@
+# Mail-Betrieb
+
+So richten Sie den Mailserver ein, betreiben ihn mit Warteschlange, Replikation und Quarantäne und stellen die globalen Mail-Einstellungen ein, einschließlich Webmail, Kalender und Virenprüfung.
+
+> Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend). Die Oberflächen für Server, Domains, Postfächer und Einstellungen sind vorhanden. Die Mail-Zelle, Roundcube, Radicale und clamd laufen auf einem echten Host erst nach der Abnahme in Stufe 0 und 3.
+
+## Worum geht es?
+
+Der Mailserver besteht aus drei Diensten in einer eigenen Plattformzelle `p-mail`: **Postfix** nimmt Post an und versendet sie, **Dovecot** hält die Postfächer und den IMAP-Zugang bereit, **Rspamd** prüft Spam und Viren und signiert mit DKIM. Webmail (Roundcube) und Kalender und Kontakte (Radicale) laufen in derselben Zelle. Keine Kundenzelle bekommt einen Mail-Dienst.
+
+Pro Mail-Domain gibt es genau einen **aktiven** Mailserver. Ein Standby-Server kann die Postfächer spiegeln, nimmt aber keine Post an, bis Sie ihn bewusst aktivieren.
+
+## Mail-Server anlegen
+
+1. Öffnen Sie **Server** und wählen Sie den Server, der die Rolle **Mail** übernimmt.
+2. Setzen Sie die Rolle **Mail** und bestätigen Sie den Plan. Das System legt die Zelle `p-mail` an und startet die Dienste.
+3. Prüfen Sie den Server mit **Prüfen**. Die Prüfung misst PTR (Reverse-DNS), ob Port 25 eingehend erreichbar ist, die TLS-Zertifikate und den Selbsttest der Dienste.
+4. Legen Sie diesen Server als **Standard** fest, wenn er neue Domains übernehmen soll.
+
+Der Server braucht eine **öffentliche IP-Adresse**, auf der Port 25 offen ist. Der Tunnel-Modus reicht dafür nicht, weil Mail nicht über den HTTP-Tunnel läuft (siehe [ADR-0014](../../decisions/adr-0014-hosting-stack-dev-host.md)).
+
+### PTR, Port 25 und Smarthost
+
+- **PTR (Reverse-DNS):** Die IP-Adresse muss auf den Mail-Hostnamen zurückzeigen. Ohne PTR nehmen viele Empfänger Post nicht an. Den PTR setzt Ihr Hoster; die Prüfung zeigt, ob er stimmt.
+- **Port 25:** Eingehend geht Port 25 nur zur Mail-Zelle. Ausgehend ist Port 25 für alle anderen Zellen gesperrt, auch im Standardmodus. Ein Hoster kann Port 25 zusätzlich sperren; dann hilft nur eine Anfrage beim Hoster.
+- **Smarthost:** Wenn Ihr Hoster Port 25 ausgehend sperrt, versenden Sie über einen Relay-Server (Smarthost) mit Port 587 oder 465 und Zugangsdaten. Die Zugangsdaten sind Geheimnisse; sie werden nie angezeigt. Bei einem Smarthost erreicht die Mail-Zelle nur dieses Ziel.
+
+## Replikation
+
+Ein Standby-Server spiegelt die Postfächer der Domain per Dovecot-Replikation über einen verschlüsselten WireGuard-Tunnel. Die DKIM-Schlüssel wandern direkt zwischen den Servern, nie über die Control Plane.
+
+1. Öffnen Sie den aktiven Mailserver und wählen Sie **Replikation**.
+2. Wählen Sie den Standby-Server und die Domains. Bestätigen Sie den Plan.
+3. Der Verzug steht in der Warteschlange (`lagSeconds`). Ein großer Verzug bedeutet, dass ein Umschalten Post verlieren könnte.
+
+**Umschalten** ist kein automatischer Vorgang. Sie planen den Wechsel, bestätigen ihn und prüfen danach die MX-Einträge. Automatisches Umschalten gibt es bewusst nicht, weil zwei aktive Server doppelten Versand erzeugen würden.
+
+## Warteschlange
+
+Die Warteschlange zeigt Nachrichten, die noch nicht zugestellt sind: Absender, Empfänger, Größe, Alter und einen Kurzgrund. **Betreff und Inhalt zeigt sie nie.** Wählen Sie Nachrichten aus und führen Sie eine Aktion aus:
+
+| Aktion | Wirkung | Bestätigung |
+|---|---|---|
+| **Erneut versuchen** (`retry`) | sofortige neue Zustellung | nein |
+| **Anhalten** (`hold`) und **Freigeben** (`release`) | Nachricht bleibt liegen oder wird wieder eingereiht | nein |
+| **Löschen** (`delete`) | Nachricht wird endgültig entfernt | Plan, dann Bestätigung |
+| **Alle sofort versuchen** (`flush`) | alle zurückgestellten Nachrichten werden erneut versucht | Plan, dann Bestätigung |
+
+Höchstens 100 Nachrichten je Aktion. Jede ausgeführte Aktion erscheint im Protokoll als `mail.queue.action` ohne Adressen und Inhalte.
+
+Häufige Gründe für Verzögerung (`reason`): der Empfänger antwortet nicht, der Empfänger lehnt aus Sicherheitsgründen ab (Reputation, Sperrliste), oder die DNS-Auflösung schlägt fehl. Bei Ablehnungen durch große Anbieter prüfen Sie zuerst PTR, SPF, DKIM und DMARC in der Zustellbarkeits-Ampel.
+
+## Globale Einstellungen
+
+Die globalen Mail-Einstellungen finden Sie unter **Einstellungen**, Bereich **E-Mail**. Sie gelten für alle Mail-Domains des Servers, soweit eine Domain nichts anderes setzt.
+
+### Versandgrenzen
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| Standardgröße Postfach | 1024 MB | Größe neuer Postfächer (mindestens 50 MB). |
+| Versandlimit je Stunde | 200 | Höchstzahl ausgehender Nachrichten je Postfach und Stunde. Schutz vor Missbrauch. |
+| Größte Nachricht | 25 MB | Obergrenze 100 MB (Postfix). |
+
+Missbrauch, etwa ein plötzlicher Versandschub aus einem Postfach, führt zur automatischen Sperre des Postfachs. Die Sperre heben Sie im Postfach selbst auf, sobald der Fall geklärt ist.
+
+### Greylisting
+
+**Greylisting** weist unbekannte Absender zunächst kurz zurück. Das hält einen Großteil des Spams ab, verzögert aber die erste Nachricht eines neuen Absenders um einige Minuten. Die Einstellung ist standardmäßig aus.
+
+### DMARC-Standard
+
+Die Standardrichtlinie für neue Domains: `none` (nur beobachten), `quarantine` oder `reject`. Starten Sie mit `none`, bis die Berichte zeigen, dass Ihre Post sauber authentifiziert wird.
+
+### Spam-Standard und Quarantäne
+
+- **Stufe für neue Domains:** gelockert, ausgewogen (Standard) oder streng.
+- **Aktion:** markieren, in den Spam-Ordner verschieben (Standard) oder abweisen.
+- **Aufbewahrung der Quarantäne:** 14 Tage Standard, 1 bis 90 Tage einstellbar. Danach löscht die Mail-Zelle die Nachrichten.
+
+### Virenprüfung
+
+Die Virenprüfung läuft in Rspamd mit dem Antivirus-Modul gegen **clamd** (ClamAV) in `p-mail`. ClamAV braucht rund 1 GB Arbeitsspeicher; Sie sehen den Verbrauch in der Kapazitätsrechnung der Mail-Rolle.
+
+- **Virenprüfung ist standardmäßig an.** Verdächtige Nachrichten landen in der Quarantäne (Aktion `quarantine`); Alternativen sind `reject` (abweisen) und `tag` (nur markieren). Wir empfehlen `quarantine`.
+- **Für Kunden sperren:** Mit **Kunden dürfen die Virenprüfung nicht abschalten** (`lockedForCustomers`, Standard an) verhindern Sie, dass Kunden die Prüfung ihrer Domain ausschalten. Das schützt Ihre übrigen Kunden.
+- Nur Betreiber geben Viren aus der Quarantäne frei. Kunden sehen Viren in der Liste, können sie aber nicht zustellen.
+
+**Status:** Die Einstellungen zeigen den Stand der Virensignaturen (`signaturesAt`). Ist er veraltet, meldet die Oberfläche `signatures_old`.
+
+### Webmail und Kalender aktivieren
+
+1. Öffnen Sie **Einstellungen**, Bereich **E-Mail**, Abschnitt **Webmail**.
+2. Schalten Sie **Webmail** ein.
+3. Tragen Sie die **Adresse** ein, zum Beispiel `webmail.<Ihre Server-Domain>`. Die Adresse muss unter einer Server-Domain liegen (siehe [Domain mit dem Server verbinden](server-domains.md)), damit das Platzhalter-Zertifikat greift. Ohne Adresse gilt der Rückfall `/webmail/<token>/` über die Edge.
+4. Wählen Sie **Kalender** und **Kontakte** einzeln an oder ab.
+5. Setzen Sie **Produktname** (bis 40 Zeichen) und optional ein **Logo** (nur `https`). Der Name erscheint auf der Anmeldeseite und im Browser-Tab.
+6. Bestätigen Sie mit Ihrer erneuten Anmeldung. Das System schreibt die Einstellungen in die Mail-Zelle.
+
+Die Version von Roundcube (1.6.9) ist festgeschrieben und ändert sich nur mit einem bewussten Update der Mail-Zelle. Der Status zeigt `off`, `provisioning`, `online` oder `error`.
+
+### Support-Zugriff für Webmail-Anmeldung
+
+Betreiber können sich in ein Kundenpostfach nur einloggen, wenn der Kunde den Zugriff freigegeben hat. Der Zugriff gilt dem Inhaltstyp **Mail** und ist zeitlich begrenzt und begründet (höchstens 24 Stunden, siehe [Sicherheit](../kunden/sicherheit.md)).
+
+1. Öffnen Sie das Postfach und wählen Sie **Webmail öffnen**.
+2. Ohne aktive Support-Freigabe antwortet das System mit `403`. Fordern Sie die Freigabe an oder bitten Sie den Kunden darum.
+3. Mit Freigabe erzeugt das System eine Einmal-Anmeldung von 120 Sekunden. Ihr Passwort wird nicht benötigt und nicht übertragen.
+
+Jede Sitzung erscheint im Protokoll als `mail.webmail.session.created` (ohne Token und ohne Hash), zusammen mit dem Grund der Freigabe.
+
+## Statistik
+
+Die Statistik zeigt je Tag die Zahl der Nachrichten als **Ham** (sauber), **Spam** und **Viren**, für den ganzen Server oder je Domain. Der Zeitraum ist 1 bis 90 Tage, Standard 14. Die Zahlen stammen aus der Rspamd-Statistik; Adressen und Inhalte erscheinen nicht.
+
+Die Statistik hilft beim Einstellen des Spam-Filters: Steigt der Spam-Anteil deutlich, prüfen Sie die Stufe.
+
+## Wenn etwas nicht klappt
+
+| Zustand | Ursache | Nächster Schritt |
+|---|---|---|
+| Zustellung zu Großanbietern abgelehnt | PTR fehlt, SPF oder DKIM falsch, IP auf einer Sperrliste. | Prüfung ausführen, Befunde beheben, bei Sperrliste den Anbieter kontaktieren. |
+| Port 25 ausgehend antwortet nicht | Der Hoster sperrt Port 25. | Smarthost einrichten. |
+| Warteschlange wächst | Empfänger nicht erreichbar oder Ablehnung. | Gründe in der Warteschlange lesen, Aktion `retry` oder `hold` wählen. |
+| Replikation mit großem Verzug | Netzwerk zum Standby gestört oder überlastet. | Verbindung prüfen, Replikation neu setzen. |
+| Webmail-Status `error` | Roundcube oder Radicale antwortet nicht. | Mail-Zelle prüfen, Dienst neu starten, Protokoll lesen. |
+| Signaturen veraltet (`signatures_old`) | Der Signatur-Spiegel ist nicht erreichbar. | Spiegel und Netzverbindung der Mail-Zelle prüfen. |
+| `403` bei Webmail-Anmeldung | Keine aktive Support-Freigabe. | Freigabe anfordern. |
+
+## Siehe auch
+
+- [Globale Einstellungen](globale-einstellungen.md)
+- [Domain mit dem Server verbinden](server-domains.md)
+- [Server verbinden](server-verbinden.md)
+- [Protokoll und Audit](protokoll-und-audit.md)
+- [E-Mail (für Kunden)](../kunden/e-mail.md)
+- [ADR-0014](../../decisions/adr-0014-hosting-stack-dev-host.md), [ADR-0020](../../decisions/adr-0020-webmail-calendar.md)

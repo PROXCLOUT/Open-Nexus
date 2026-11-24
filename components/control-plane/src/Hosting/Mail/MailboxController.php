@@ -180,6 +180,36 @@ final class MailboxController extends ApiController
         return $this->json($mailbox->getAutoresponder());
     }
 
+    #[Op('GET', '/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward', 'getMailForward', 'mail.read')]
+    public function showForward(string $mailDomainId, string $mailboxId): JsonResponse
+    {
+        return $this->json($this->find($mailDomainId, $mailboxId)->getForward());
+    }
+
+    #[Op('PUT', '/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward', 'setMailForward', 'mail.manage')]
+    public function setForward(string $mailDomainId, string $mailboxId, Request $request): JsonResponse
+    {
+        $mailbox = $this->editable($this->find($mailDomainId, $mailboxId));
+        $domain = $mailbox->getDomain();
+        $b = Body::from($request);
+        $enabled = $b->optionalBool('enabled') ?? throw ProblemException::invalid('enabled', 'required');
+        $keep = $b->optionalBool('keepCopy') ?? true;
+        $own = $mailbox->address();
+        $targets = [];
+        foreach ($enabled ? ($b->optionalList('destinations', 1, 5) ?? throw ProblemException::invalid('destinations', 'required when enabled')) : [] as $d) {
+            is_string($d) && filter_var($d, FILTER_VALIDATE_EMAIL) !== false || throw ProblemException::invalid('destinations', 'e-mail addresses');
+            $d = strtolower($d);
+            $d === $own && throw new ProblemException(422, 'mail.alias_loop');
+            substr($d, (int) strrpos($d, '@') + 1) === $domain->getDomain() || $domain->allowsExternalForwarding() || throw new ProblemException(422, 'mail.forwarding_external_forbidden');
+            $targets[$d] = $d;
+        }
+        $mailbox->setForward(array_values($targets), $keep);
+        HostingErrors::guard(fn () => $this->domains->pushMailbox($mailbox));
+        $this->em->flush();
+
+        return $this->json($mailbox->getForward());
+    }
+
     /** @return array{string|null, bool} hash (argon2id) of the given password, and whether the job has to make a one-time password */
     private function password(Body $b): array
     {

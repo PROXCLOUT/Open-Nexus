@@ -106,6 +106,10 @@ func FuzzArgs_ingress_tunnel_set(f *testing.F) { fuzzOp(f, "ingress.tunnel.set")
 
 func FuzzArgs_ingress_tunnel_status(f *testing.F) { fuzzOp(f, "ingress.tunnel.status") }
 
+func FuzzArgs_mail_webmail_login_set(f *testing.F) { fuzzOp(f, "mail.webmail.login.set") }
+
+func FuzzArgs_mail_webmail_set(f *testing.F) { fuzzOp(f, "mail.webmail.set") }
+
 func FuzzArgs_node_baseline(f *testing.F) { fuzzOp(f, "node.baseline") }
 
 func FuzzArgs_node_decommission(f *testing.F) { fuzzOp(f, "node.decommission") }

@@ -454,6 +454,39 @@ final class FakeHosting
                 return ['selector' => $args['selector'], 'publicKey' => 'PUBKEY-'.$args['selector'], 'dnsName' => $args['selector'].'._domainkey.'.$domain, 'dnsValue' => 'v=DKIM1; k=rsa; p=PUBKEY-'.$args['selector']];
             case 'mail.queue.status':
                 return $this->queue + ['active' => 2, 'deferred' => 1, 'oldestAgeSeconds' => 30, 'topDeferReasons' => [['reason' => 'greylisted', 'count' => 1]], 'replication' => $this->mailReplication];
+            case 'mail.queue.list':
+                $all = array_values(array_filter($this->queueMessages, static fn (array $m) => ($args['status'] ?? 'all') === 'all' || $m['status'] === $args['status']));
+
+                return ['total' => count($all), 'messages' => array_slice($all, (int) $args['offset'], (int) $args['limit'])];
+            case 'mail.queue.action':
+                $this->queueActions[] = $args;
+                $hit = array_values(array_filter($this->queueMessages, static fn (array $m) => in_array($m['id'], $args['ids'], true)));
+                if ($args['action'] === 'delete') {
+                    $this->queueMessages = array_values(array_filter($this->queueMessages, static fn (array $m) => !in_array($m['id'], $args['ids'], true)));
+                }
+
+                return ['affected' => $args['action'] === 'flush' ? count($this->queueMessages) : count($hit)];
+            case 'mail.quarantine.list':
+                $items = array_values(array_filter($this->quarantine, static fn (array $q) => $q['domain'] === $domain && ($args['reason'] === 'all' || $q['reason'] === $args['reason'])));
+
+                return ['total' => count($items), 'retentionDays' => 14, 'items' => array_map(static fn (array $q) => array_diff_key($q, ['domain' => 1]), $items)];
+            case 'mail.quarantine.release':
+            case 'mail.quarantine.delete':
+                $before = count($this->quarantine);
+                $this->quarantine = array_values(array_filter($this->quarantine, static fn (array $q) => !($q['domain'] === $domain && $q['id'] === $args['id'])));
+                count($this->quarantine) < $before || throw new NexusdException('mail.quarantine_not_found', 404);
+
+                return $op === 'mail.quarantine.release' ? ['released' => true] : [];
+            case 'mail.spam.stats':
+                return ['days' => array_map(static fn (int $i) => ['date' => gmdate('Y-m-d', strtotime('-'.$i.' days')), 'ham' => 100 - $i, 'spam' => 10 + $i, 'virus' => $i % 3], range(0, (int) $args['days'] - 1))];
+            case 'mail.webmail.set':
+                $this->webmail = $args;
+
+                return ['state' => $args['enabled'] ? 'online' : 'off', 'version' => '1.6.9', 'hostname' => $args['hostname']];
+            case 'mail.webmail.login.set':
+                $this->webmailLogins[$args['tokenHash']] = $args;
+
+                return [];
             case 'mail.selftest':
                 return ['checks' => array_map(fn (string $id, bool $ok) => ['id' => $id, 'ok' => $ok, 'detail' => null], array_keys($this->selftest), array_values($this->selftest))];
             case 'mail.replication.set':
@@ -468,6 +501,22 @@ final class FakeHosting
 
     /** @var list<array<string, mixed>> */
     public array $replicationCalls = [];
+    /** @var list<array<string, mixed>> what `mail.queue.list` reports */
+    public array $queueMessages = [
+        ['id' => 'A1B2C3D4E5', 'from' => 'news@example.org', 'to' => ['info@alpha.example'], 'sizeBytes' => 20480, 'queuedAt' => '2026-12-01T10:00:00Z', 'status' => 'deferred', 'reason' => 'greylisted', 'attempts' => 2],
+        ['id' => 'F6G7H8I9J0', 'from' => 'info@alpha.example', 'to' => ['x@remote.example', 'y@remote.example'], 'sizeBytes' => 2048, 'queuedAt' => '2026-12-01T11:00:00Z', 'status' => 'active', 'reason' => null, 'attempts' => 0],
+    ];
+    /** @var list<array<string, mixed>> */
+    public array $queueActions = [];
+    /** @var list<array<string, mixed>> what `mail.quarantine.list` reports (with the `domain` it belongs to) */
+    public array $quarantine = [
+        ['domain' => 'alpha.example', 'id' => 'Q0000SPAM1', 'from' => 'spam@bad.example', 'to' => 'info@alpha.example', 'subject' => 'Win now', 'reason' => 'spam', 'score' => 18.5, 'virusName' => null, 'receivedAt' => '2026-12-01T09:00:00Z'],
+        ['domain' => 'alpha.example', 'id' => 'Q0000VIRU1', 'from' => 'mal@bad.example', 'to' => 'info@alpha.example', 'subject' => null, 'reason' => 'virus', 'score' => null, 'virusName' => 'Win.Test.EICAR_HDB-1', 'receivedAt' => '2026-12-01T08:00:00Z'],
+    ];
+    /** @var array<string, mixed> the last `mail.webmail.set` */
+    public array $webmail = [];
+    /** @var array<string, array<string, mixed>> token hash => `mail.webmail.login.set` */
+    public array $webmailLogins = [];
 
     public function next(string $prefix): string
     {

@@ -28,6 +28,7 @@ final readonly class MailDomains
         private Events $events,
         private Settings $settings,
         private Lookup $lookup,
+        private MailPlatformSettings $platformSettings,
     ) {
     }
 
@@ -83,9 +84,17 @@ final readonly class MailDomains
             ($relay['password'] ?? null) === null || $relayArgs['password'] = $this->secrets->decrypt($relay['password']);
         }
 
+        $global = $this->platformSettings->get();
+        $spam = $d->getSpam();
+        // the virus scan is mandatory while the operator locks it, otherwise the choice of the domain counts
+        $virusScan = $global['antivirus']['enabled'] && ($global['antivirus']['lockedForCustomers'] || ($spam['virusScan'] ?? true));
+        $spamArgs = ['level' => $spam['level'], 'action' => $spam['action'], 'allowList' => $spam['allowList'], 'blockList' => $spam['blockList'], 'virusScan' => $virusScan];
+        $spam['level'] === 'custom' && $spamArgs['score'] = (float) ($spam['score'] ?? 15);
+
         return [
-            'domain' => $d->getDomain(), 'dkim' => ['selector' => $d->getDkim()['selector'], 'generate' => $generate], 'catchAll' => $d->getCatchAll(), 'maxMessageMB' => 25, 'relay' => $relayArgs,
-            'spam' => $d->getSpam(), 'sendLimitPerHour' => $d->getSendLimitPerHour() ?? $server->getSendLimit(), 'dmarcReports' => true,
+            'domain' => $d->getDomain(), 'dkim' => ['selector' => $d->getDkim()['selector'], 'generate' => $generate], 'catchAll' => $d->getCatchAll(), 'maxMessageMB' => $global['maxMessageSizeMB'], 'relay' => $relayArgs,
+            'spam' => $spamArgs, 'sendLimitPerHour' => $d->getSendLimitPerHour() ?? $server->getSendLimit(), 'dmarcReports' => true,
+            'greylisting' => $global['greylisting'], 'antivirus' => ['enabled' => $global['antivirus']['enabled'], 'action' => $global['antivirus']['action']], 'quarantineRetentionDays' => $global['spam']['quarantineRetentionDays'],
         ];
     }
 
@@ -193,6 +202,11 @@ final readonly class MailDomains
         }
         $args = ['domain' => $domain->getDomain(), 'localPart' => $mailbox->getLocalPart(), 'quotaMB' => $mailbox->getQuotaMB(), 'enabled' => $mailbox->isEnabled(), 'sendLimitPerHour' => $mailbox->getSendLimitPerHour(), 'displayName' => $mailbox->getDisplayName() ?? ''];
         $mailbox->getPasswordHash() === null || $args['passwordHash'] = $mailbox->getPasswordHash();
+        $forward = $mailbox->getForward();
+        if ($forward['enabled']) {
+            $args['forward'] = $forward['destinations'];
+            $args['forwardKeepCopy'] = $forward['keepCopy'];
+        }
         $auto = $mailbox->getAutoresponder();
         $auto['enabled'] && $args['autoresponder'] = array_filter(['enabled' => true, 'subject' => $auto['subject'], 'body' => $auto['body'], 'from' => $auto['from'], 'until' => $auto['until']], static fn ($v) => $v !== null);
         $result = $this->platform->call($this->node($domain->getServer()), 'mail.mailbox.set', $args, $requestId);

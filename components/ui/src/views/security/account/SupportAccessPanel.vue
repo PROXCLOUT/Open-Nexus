@@ -24,7 +24,7 @@ import { useSubscriptionPick } from './useSubscriptionPick'
 const { t } = useI18n()
 const { push } = useToasts()
 const { selected, options } = useSubscriptionPick()
-const CONTENT = ['logs', 'env', 'database', 'backups', 'evidence'] as const
+const CONTENT = ['logs', 'env', 'database', 'backups', 'evidence', 'mail'] as const
 const { data, loading, error, reload } = useLoad(async () => (selected.value ? (await unwrap(api.GET('/subscriptions/{subscriptionId}/support-access', { params: { path: { subscriptionId: selected.value }, query: query({ perPage: 50, sort: '-createdAt' }) } }))).items : []))
 watch(selected, () => { void reload() })
 

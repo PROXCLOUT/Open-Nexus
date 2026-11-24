@@ -303,6 +303,218 @@ final class MailTest extends HostingTestCase
         self::assertNotNull($approvals);
     }
 
+    /** @return array<string, mixed> */
+    private function settings(array $changes, ?array $current = null): array
+    {
+        $current ??= $this->api('GET', '/mail/settings', $this->operator);
+
+        return $this->api('PATCH', '/mail/settings', $this->operator, ['version' => $current['version']] + $changes);
+    }
+
+    public function testGlobalSettingsAreVersionedValidatedAndPushedToTheMailCell(): void
+    {
+        $this->domain();
+        $s = $this->api('GET', '/mail/settings', $this->operator);
+        self::assertSame([0, 25, false, true, false], [$s['version'], $s['maxMessageSizeMB'], $s['greylisting'], $s['antivirus']['lockedForCustomers'], $s['webmail']['enabled']]);
+        $this->api('GET', '/mail/settings', $this->owner);
+        self::assertSame(403, $this->statusCode());
+
+        $saved = $this->settings(['maxMessageSizeMB' => 40, 'greylisting' => true, 'webmail' => ['enabled' => true, 'url' => 'webmail.host.example', 'productName' => 'Post']], $s);
+        self::assertSame([1, 40, true, 'online'], [$saved['version'], $saved['maxMessageSizeMB'], $saved['greylisting'], $saved['status']['webmail']]);
+        self::assertSame('1.6.9', $saved['webmail']['version']);
+        self::assertTrue($this->nexusd->hosting->webmail['enabled']);
+        self::assertSame(['webmail.host.example', 'Post'], [$this->nexusd->hosting->webmail['hostname'], $this->nexusd->hosting->webmail['productName']]);
+        $domainCalls = $this->nexusd->callsOf('mail.domain.set');
+        self::assertSame([40, true], [end($domainCalls)['maxMessageMB'], end($domainCalls)['greylisting']]);
+
+        $this->api('PATCH', '/mail/settings', $this->operator, ['version' => 0, 'greylisting' => false]);
+        $this->assertProblem(409, 'settings.version_conflict');
+        foreach ([['maxMessageSizeMB' => 500], ['webmail' => ['url' => 'not a host']], ['webmail' => ['logoUrl' => 'http://x.example/l.png']], ['webmail' => ['productName' => '<b>x</b>']], ['spam' => ['defaultLevel' => 'wild']], ['antivirus' => ['action' => 'ignore']]] as $bad) {
+            $this->api('PATCH', '/mail/settings', $this->operator, ['version' => 1] + $bad);
+            self::assertSame(422, $this->statusCode(), json_encode($bad));
+        }
+        $this->api('PATCH', '/mail/settings', $this->owner, ['version' => 1, 'greylisting' => true]);
+        self::assertSame(403, $this->statusCode());
+    }
+
+    public function testSpamLevelsVirusScanLockAndStatistics(): void
+    {
+        $domain = $this->domain();
+        $d = "/mail/domains/{$domain['id']}";
+        $spam = $this->api('GET', "$d/spam", $this->owner);
+        self::assertSame([true, true], [$spam['virusScan'], $spam['virusScanLocked']]);
+        $this->api('PUT', "$d/spam", $this->owner, ['level' => 'custom', 'score' => 2, 'action' => 'mark']);
+        self::assertSame(422, $this->statusCode(), 'score below 3');
+        $this->api('PUT', "$d/spam", $this->owner, ['level' => 'custom', 'action' => 'mark']);
+        self::assertSame(422, $this->statusCode(), 'custom needs a score');
+        $custom = $this->api('PUT', "$d/spam", $this->owner, ['level' => 'custom', 'score' => 9.5, 'action' => 'mark', 'allowList' => [], 'blockList' => ['bad.example']]);
+        self::assertSame(['custom', 9.5, 'mark'], [$custom['level'], $custom['score'], $custom['action']]);
+        $calls = $this->nexusd->callsOf('mail.domain.set');
+        self::assertSame([9.5, true], [end($calls)['spam']['score'], end($calls)['spam']['virusScan']]);
+
+        // locked by the operator: the customer cannot switch it off
+        $this->api('PUT', "$d/spam", $this->owner, ['level' => 'balanced', 'action' => 'junk_folder', 'virusScan' => false]);
+        $this->assertProblem(422, 'mail.virus_scan_locked');
+        $this->settings(['antivirus' => ['lockedForCustomers' => false]]);
+        $off = $this->api('PUT', "$d/spam", $this->owner, ['level' => 'balanced', 'action' => 'junk_folder', 'virusScan' => false]);
+        self::assertSame([false, false], [$off['virusScan'], $off['virusScanLocked']]);
+        $calls = $this->nexusd->callsOf('mail.domain.set');
+        self::assertFalse(end($calls)['spam']['virusScan']);
+        // the operator switching virus scanning off globally wins over the domain
+        $this->settings(['antivirus' => ['enabled' => false]]);
+        $calls = $this->nexusd->callsOf('mail.domain.set');
+        self::assertFalse(end($calls)['antivirus']['enabled']);
+
+        $stats = $this->api('GET', "$d/spam/stats?days=7", $this->owner);
+        self::assertCount(7, $stats['days']);
+        self::assertSame(['date', 'ham', 'spam', 'virus'], array_keys($stats['days'][0]));
+        self::assertLessThan($stats['days'][6]['date'], $stats['days'][0]['date']);
+        $this->api('GET', "$d/spam/stats?days=400", $this->owner);
+        self::assertSame(422, $this->statusCode());
+        $server = $this->api('GET', '/mail/servers', $this->operator)['items'][0];
+        self::assertCount(14, $this->api('GET', "/mail/servers/{$server['id']}/spam/stats", $this->operator)['days']);
+        $this->api('GET', "/mail/servers/{$server['id']}/spam/stats", $this->owner);
+        self::assertSame(403, $this->statusCode());
+    }
+
+    public function testQuarantineCustomersReleaseSpamButOnlyOperatorsReleaseViruses(): void
+    {
+        $domain = $this->domain();
+        $q = "/mail/domains/{$domain['id']}/quarantine";
+        $list = $this->api('GET', $q, $this->owner);
+        self::assertSame([2, 14], [$list['total'], $list['retentionDays']]);
+        $byReason = array_column($list['items'], null, 'reason');
+        self::assertSame([null, null, false], [$byReason['virus']['subject'], $byReason['virus']['virusName'], $byReason['virus']['canRelease']], 'customers see no virus name and cannot release');
+        self::assertSame([true, 'Win now'], [$byReason['spam']['canRelease'], $byReason['spam']['subject']]);
+        $op = array_column($this->api('GET', $q, $this->operator)['items'], null, 'reason');
+        self::assertSame('Win.Test.EICAR_HDB-1', $op['virus']['virusName']);
+        self::assertCount(1, $this->api('GET', $q.'?reason=spam', $this->owner)['items']);
+
+        $this->api('POST', "$q/Q0000VIRU1/release", $this->owner);
+        $this->assertProblem(403, 'mail.quarantine_virus_operator_only');
+        $released = $this->api('POST', "$q/Q0000SPAM1/release", $this->owner);
+        self::assertTrue($released['released']);
+        $this->api('POST', "$q/Q0000SPAM1/release", $this->owner);
+        $this->assertProblem(404, 'mail.quarantine_not_found');
+        $this->client->request('DELETE', '/api/v1'.$q.'/Q0000VIRU1', server: ['HTTP_AUTHORIZATION' => 'Bearer '.$this->login($this->owner)]);
+        self::assertSame(204, $this->statusCode());
+        self::assertSame([], $this->api('GET', $q, $this->owner)['items']);
+        $this->api('GET', $q, $this->other);
+        self::assertSame(404, $this->statusCode());
+    }
+
+    public function testQueueIsATableWithPlannedDeleteAndFlush(): void
+    {
+        $server = $this->server();
+        $base = "/mail/servers/{$server['id']}/queue";
+        $list = $this->api('GET', $base.'/messages', $this->operator);
+        self::assertSame(2, $list['total']);
+        self::assertSame('F6G7H8I9J0', $list['items'][0]['id'], 'newest first');
+        self::assertSame(['id', 'from', 'to', 'sizeBytes', 'queuedAt', 'ageSeconds', 'status', 'reason', 'attempts'], array_keys($list['items'][0]));
+        self::assertSame(['A1B2C3D4E5'], array_column($this->api('GET', $base.'/messages?status=deferred', $this->operator)['items'], 'id'));
+        self::assertSame(['F6G7H8I9J0'], array_column($this->api('GET', $base.'/messages?q=remote.example', $this->operator)['items'], 'id'));
+        self::assertSame(['A1B2C3D4E5'], array_column($this->api('GET', $base.'/messages?sort=sizeBytes&perPage=1&page=2', $this->operator)['items'], 'id'));
+        $this->api('GET', $base.'/messages', $this->owner);
+        self::assertSame(403, $this->statusCode());
+
+        $retry = $this->api('POST', $base.'/actions', $this->operator, ['action' => 'retry', 'ids' => ['A1B2C3D4E5']]);
+        self::assertSame(['retry', 1], [$retry['action'], $retry['affected']]);
+        // delete and flush are planned first: nothing happens without `confirm`
+        $plan = $this->api('POST', $base.'/actions', $this->operator, ['action' => 'delete', 'ids' => ['A1B2C3D4E5']]);
+        self::assertSame(['mail.queue.delete', true], [$plan['action'], $plan['destructive']]);
+        self::assertCount(1, $this->nexusd->hosting->queueActions);
+        $done = $this->api('POST', $base.'/actions', $this->operator, ['action' => 'delete', 'ids' => ['A1B2C3D4E5'], 'confirm' => true]);
+        self::assertSame(1, $done['affected']);
+        self::assertSame(1, $this->api('GET', $base.'/messages', $this->operator)['total']);
+        $flush = $this->api('POST', $base.'/actions', $this->operator, ['action' => 'flush']);
+        self::assertSame('mail.queue.flush', $flush['action']);
+        self::assertSame(1, $this->api('POST', $base.'/actions', $this->operator, ['action' => 'flush', 'confirm' => true])['affected']);
+
+        foreach ([['action' => 'explode', 'ids' => ['A1B2C3D4E5']], ['action' => 'retry'], ['action' => 'retry', 'ids' => ['bad id; rm']], ['action' => 'flush', 'ids' => ['A1B2C3D4E5']]] as $bad) {
+            $this->api('POST', $base.'/actions', $this->operator, $bad);
+            self::assertSame(422, $this->statusCode(), json_encode($bad));
+        }
+        $this->api('POST', $base.'/actions', $this->owner, ['action' => 'retry', 'ids' => ['A1B2C3D4E5']]);
+        self::assertSame(403, $this->statusCode());
+    }
+
+    public function testForwardingAndGroupwareSetup(): void
+    {
+        $domain = $this->domain();
+        $box = $this->mailbox($domain);
+        $f = "/mail/domains/{$domain['id']}/mailboxes/{$box['id']}/forward";
+        $initial = $this->api('GET', $f, $this->owner);
+        self::assertSame([false, true], [$initial['enabled'], $initial['keepCopy']]);
+        $this->api('PUT', $f, $this->owner, ['enabled' => true, 'destinations' => ['me@elsewhere.example'], 'keepCopy' => true]);
+        $this->assertProblem(422, 'mail.forwarding_external_forbidden');
+        $this->api('PUT', $f, $this->owner, ['enabled' => true, 'destinations' => ['info@alpha.example']]);
+        $this->assertProblem(422, 'mail.alias_loop');
+        $this->api('PATCH', "/mail/domains/{$domain['id']}", $this->owner, ['allowExternalForwarding' => true]);
+        $set = $this->api('PUT', $f, $this->owner, ['enabled' => true, 'destinations' => ['Me@Elsewhere.example'], 'keepCopy' => false]);
+        self::assertSame([true, ['me@elsewhere.example'], false], [$set['enabled'], $set['destinations'], $set['keepCopy']]);
+        self::assertSame(['me@elsewhere.example'], $this->nexusd->hosting->mailboxes['alpha.example/info']['forward']);
+        self::assertFalse($this->nexusd->hosting->mailboxes['alpha.example/info']['forwardKeepCopy']);
+        $off = $this->api('PUT', $f, $this->owner, ['enabled' => false]);
+        self::assertSame([false, []], [$off['enabled'], $off['destinations']]);
+        self::assertArrayNotHasKey('forward', $this->nexusd->hosting->mailboxes['alpha.example/info']);
+
+        $g = "/mail/domains/{$domain['id']}/mailboxes/{$box['id']}/groupware";
+        self::assertFalse($this->api('GET', $g, $this->owner)['enabled']);
+        $this->settings(['webmail' => ['enabled' => true, 'calendarEnabled' => true, 'contactsEnabled' => false]]);
+        $dav = $this->api('GET', $g, $this->owner);
+        self::assertSame([true, 'info@alpha.example', 'app_password', null], [$dav['enabled'], $dav['username'], $dav['passwordHint'], $dav['carddavUrl']]);
+        self::assertSame('https://mail.nexus-host.example/dav/info@alpha.example/calendar/', $dav['caldavUrl']);
+    }
+
+    public function testWebmailSessionIsOneTimeHashedAndNeverContainsThePassword(): void
+    {
+        $domain = $this->domain();
+        $box = $this->mailbox($domain);
+        $path = "/mail/domains/{$domain['id']}/mailboxes/{$box['id']}/webmail-session";
+        $this->api('POST', $path, $this->owner);
+        $this->assertProblem(409, 'mail.webmail_disabled');
+        $this->settings(['webmail' => ['enabled' => true]]);
+
+        $session = $this->api('POST', $path, $this->owner);
+        self::assertSame(201, $this->statusCode(), json_encode($session));
+        self::assertMatchesRegularExpression('#^/webmail/[A-Za-z0-9_-]{43}/$#', $session['url']);
+        self::assertTrue($session['devNotice']);
+        self::assertLessThanOrEqual(125, strtotime($session['expiresAt']) - time());
+        $token = explode('/', $session['url'])[2];
+        $logins = $this->nexusd->hosting->webmailLogins;
+        self::assertSame([hash('sha256', $token)], array_keys($logins), 'the cell learns the hash, not the token');
+        self::assertSame(['info@alpha.example', 120], [$logins[hash('sha256', $token)]['address'], $logins[hash('sha256', $token)]['expiresInSeconds']]);
+        self::assertStringNotContainsString($token, json_encode($logins));
+        self::assertStringNotContainsString('a-very-long-secret-password', json_encode([$session, $logins]));
+
+        // the relay of the development mode shows the notice
+        $this->client->request('GET', $session['url']);
+        self::assertSame(200, $this->statusCode());
+        self::assertStringContainsString('Entwicklungsmodus', $this->client->getResponse()->getContent());
+        $this->client->request('GET', '/webmail/'.str_repeat('a', 43).'/');
+        self::assertSame(404, $this->statusCode());
+
+        // with an address of its own the link points to Roundcube and carries the token
+        $this->settings(['webmail' => ['url' => 'webmail.host.example']]);
+        $real = $this->api('POST', $path, $this->owner);
+        self::assertStringStartsWith('https://webmail.host.example/?_nxsso=', $real['url']);
+        self::assertFalse($real['devNotice']);
+
+        // strangers see nothing, an operator needs a support grant for `mail`
+        $this->api('POST', $path, $this->other);
+        self::assertSame(404, $this->statusCode());
+        $this->api('POST', $path, $this->operator);
+        $this->assertProblem(403, 'support.access_required');
+        $grant = "/subscriptions/{$this->subscription->getId()}/support-access";
+        $this->api('POST', $grant, $this->owner, ['scope' => ['type' => 'subscription'], 'reason' => 'Webmail-Problem prüfen', 'durationMinutes' => 30, 'contentTypes' => ['logs']]);
+        $this->api('POST', $path, $this->operator);
+        $this->assertProblem(403, 'support.access_required');
+        $this->api('POST', $grant, $this->owner, ['scope' => ['type' => 'subscription'], 'reason' => 'Webmail-Problem prüfen', 'durationMinutes' => 30, 'contentTypes' => ['mail']]);
+        self::assertSame(201, $this->statusCode());
+        $this->api('POST', $path, $this->operator);
+        self::assertSame(201, $this->statusCode());
+    }
+
     public function testCustomersNeverSeeForeignMail(): void
     {
         $domain = $this->domain();
@@ -316,6 +528,8 @@ final class MailTest extends HostingTestCase
             ['GET', $d.'/mailboxes'], ['POST', $d.'/mailboxes'], ['GET', $d.'/mailboxes/'.$box['id']], ['PATCH', $d.'/mailboxes/'.$box['id']], ['DELETE', $d.'/mailboxes/'.$box['id']],
             ['POST', $d.'/mailboxes/'.$box['id'].'/password'], ['GET', $d.'/mailboxes/'.$box['id'].'/app-passwords'], ['POST', $d.'/mailboxes/'.$box['id'].'/app-passwords'],
             ['GET', $d.'/mailboxes/'.$box['id'].'/autoresponder'], ['PUT', $d.'/mailboxes/'.$box['id'].'/autoresponder'],
+            ['GET', $d.'/mailboxes/'.$box['id'].'/forward'], ['PUT', $d.'/mailboxes/'.$box['id'].'/forward'], ['POST', $d.'/mailboxes/'.$box['id'].'/webmail-session'], ['GET', $d.'/mailboxes/'.$box['id'].'/groupware'],
+            ['GET', $d.'/spam/stats'], ['GET', $d.'/quarantine'], ['POST', $d.'/quarantine/X1234567/release'], ['DELETE', $d.'/quarantine/X1234567'],
             ['GET', $d.'/aliases'], ['POST', $d.'/aliases'], ['PATCH', $d.'/aliases/'.$alias['id']], ['DELETE', $d.'/aliases/'.$alias['id']], ['POST', $d.'/deliverability/check'],
         ] as [$method, $path]) {
             $this->api($method, $path, $this->other, ['enabled' => true]);

@@ -225,6 +225,8 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"backup.restic.ls":         bind(b.ResticLs),
 		"backup.restic.verify":     bind(b.ResticVerify),
 		"backup.target.test":       bind(b.BackupTargetTest),
+		"mail.webmail.set":         bind(b.MailWebmailSet),
+		"mail.webmail.login.set":   bind(b.MailWebmailLoginSet),
 		"edge.pages.set":           bind(b.EdgePagesSet),
 		"php.config.set":           bind(b.PhpConfigSet),
 		"ssh.user.set":             bind(b.SSHUserSet),

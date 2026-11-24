@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"enabled\":true,\"hostname\":\"webmail.host.example\",\"calendar\":true,\"contacts\":true,\"productName\":\"Post\",\"logoUrl\":\"https://host.example/logo.png\"}")
