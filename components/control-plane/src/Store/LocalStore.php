@@ -28,6 +28,7 @@ final readonly class LocalStore
     private const SOURCES = ['script', 'compose', 'npm', 'apt'];
     private const RESERVED_ENV = ['PATH', 'HOME', 'IFS', 'ENV', 'BASH_ENV', 'SHELL', 'USER', 'LOGNAME', 'PWD', 'OLDPWD', 'SHELLOPTS', 'PS4', 'CDPATH', 'GLOBIGNORE', 'LANG', 'LC_ALL'];
     private const CODE_FIELDS = ['source', 'inputs', 'permissions', 'egress', 'resources', 'scripts', 'timeoutSeconds'];
+    private const INPUT_TO_CATALOG = ['text' => 'string', 'password' => 'secret', 'number' => 'int', 'bool' => 'bool', 'select' => 'select'];
 
     public function __construct(private EntityManagerInterface $em, private ScriptChecker $checker)
     {
@@ -215,6 +216,23 @@ final readonly class LocalStore
         return ['mode' => $mode, 'planIds' => $mode === 'plans' ? $plans : []];
     }
 
+    public function parseKind(Body $b, ?string $current = null): string
+    {
+        if (!$b->has('kind')) {
+            return $current ?? 'extension';
+        }
+        $kind = $b->string('kind');
+        in_array($kind, StoreItem::KINDS, true) || throw ProblemException::invalid('kind', 'one of: '.implode(', ', StoreItem::KINDS));
+
+        return $kind;
+    }
+
+    /** @param array<string, mixed> $content */
+    public function assertKindWithContent(string $kind, array $content): void
+    {
+        ($kind !== 'template' || ($content['source']['type'] ?? '') === 'script') || throw ProblemException::invalid('source.type', 'script required for a template');
+    }
+
     /** Errors block (422 `storeitem.script_invalid`), warnings are returned. @param array<string, mixed> $content @return list<array<string, mixed>> */
     public function assertValid(array $content): array
     {
@@ -312,7 +330,7 @@ final readonly class LocalStore
     public function adminView(StoreItem $item, array $permissions): array
     {
         return [
-            'id' => $item->getId(), 'kind' => 'extension', 'name' => $item->getName(), 'description' => $item->getDescription(), 'icon' => $item->getIcon(),
+            'id' => $item->getId(), 'kind' => $item->getKind(), 'name' => $item->getName(), 'description' => $item->getDescription(), 'icon' => $item->getIcon(),
             'category' => $item->getCategory(), 'trust' => 'local', 'status' => $item->getStatus(), 'visibility' => $item->getVisibility(),
             'headVersion' => $item->getHeadVersion(), 'publishedVersion' => $item->getPublishedVersion(), 'versions' => count($this->versions($item)),
             'installations' => $this->installationCount($item->getId()), 'createdAt' => $item->getCreatedAt()->format('Y-m-d\TH:i:s\Z'),
@@ -359,21 +377,41 @@ final readonly class LocalStore
         }
         $latest = $this->version($item, $item->getPublishedVersion());
         $c = $latest->getContent();
+        $base = [
+            'id' => $item->getId(), 'kind' => $item->getKind(), 'name' => $item->getName(), 'category' => $item->getCategory(), 'descriptionKey' => 'store.local.description',
+            'description' => $item->getDescription(), 'version' => $latest->getVersion(), 'icon' => $item->getIcon(), 'trust' => 'local', 'publisher' => null, 'channel' => 'stable',
+            'digest' => $latest->getDigest(), 'minResources' => ['memoryMB' => $c['resources']['memoryMB'], 'diskGB' => $c['resources']['diskGB']],
+            'source' => $c['source'], 'local' => ['status' => $item->getStatus(), 'visibility' => $item->getVisibility()], 'releases' => $releases,
+        ];
+        if ($item->getKind() === 'template') {
+            return $base + [
+                'inputs' => $this->catalogInputs($c['inputs']), 'databases' => 0, 'manifest' => null, 'port' => null,
+            ];
+        }
         $hex = substr($latest->getDigest(), 7);
 
-        return [
-            'id' => $item->getId(), 'kind' => 'extension', 'name' => $item->getName(), 'category' => $item->getCategory(), 'descriptionKey' => 'store.local.description',
-            'description' => $item->getDescription(), 'version' => $latest->getVersion(), 'icon' => $item->getIcon(), 'trust' => 'local', 'publisher' => null, 'channel' => 'stable',
-            'digest' => $latest->getDigest(), 'inputs' => $c['inputs'], 'minResources' => ['memoryMB' => $c['resources']['memoryMB'], 'diskGB' => $c['resources']['diskGB']],
-            'source' => $c['source'], 'local' => ['status' => $item->getStatus(), 'visibility' => $item->getVisibility()],
+        return $base + [
+            'inputs' => $c['inputs'],
             'manifest' => [
                 'id' => $item->getId(), 'name' => $item->getName(), 'version' => $latest->getVersion(), 'class' => 'connector', 'publisher' => 'local',
                 'source' => ['repository' => 'local:'.$item->getId(), 'commit' => substr($hex, 0, 40)], 'license' => 'proprietary', 'digest' => $latest->getDigest(),
                 'compatibility' => ['opennexus' => '>=1.0 <2.0', 'api' => 'v1'], 'permissions' => $c['permissions'], 'network' => ['egress' => $c['egress']],
                 'resources' => ['memory_mb' => $c['resources']['memoryMB'], 'cpu' => $c['resources']['cpu']], 'trust' => 'local', 'channel' => 'stable', 'support' => 'maintained',
             ],
-            'releases' => $releases,
         ];
+    }
+
+    /** @param list<array<string, mixed>> $inputs @return list<array<string, mixed>> */
+    private function catalogInputs(array $inputs): array
+    {
+        $out = [];
+        foreach ($inputs as $field) {
+            $type = self::INPUT_TO_CATALOG[$field['type']] ?? throw new \LogicException('unknown input type');
+            $out[] = ['key' => $field['key'], 'type' => $type, 'required' => $field['required'], 'default' => $field['default']]
+                + ($type === 'select' ? ['options' => $field['options']] : []);
+        }
+
+        return $out;
     }
 
     /** @return list<array<string, mixed>> published and enabled entries visible to the user (catalog shape) */

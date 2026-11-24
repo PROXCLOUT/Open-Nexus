@@ -214,6 +214,9 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"dbadmin.start":            bind(b.DbAdminStart),
 		"dbadmin.stop":             bind(b.DbAdminStop),
 		"edge.pages.set":           bind(b.EdgePagesSet),
+		"ssh.user.set":             bind(b.SSHUserSet),
+		"ssh.user.delete":          bind(b.SSHUserDelete),
+		"ssh.gateway.set":          bind(b.SSHGatewaySet),
 	}
 	for name := range ops.Specs {
 		if h.run[name] == nil {

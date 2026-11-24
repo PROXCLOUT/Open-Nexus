@@ -40,6 +40,22 @@ final readonly class StoreCatalog
         return $item === null ? null : $this->local->catalogItem($item);
     }
 
+    /** One-click templates including local script-based entries (`ServiceSpec`, `ServiceCreator`). @return array<string, mixed>|null */
+    public function template(string $id): ?array
+    {
+        if (($item = Store::template($id)) !== null) {
+            return $item;
+        }
+        if (!str_starts_with($id, 'local.')) {
+            return null;
+        }
+        $entity = $this->local->entity($id);
+
+        return $entity !== null && $entity->getKind() === 'template' && $entity->getPublishedVersion() !== null
+            ? $this->local->catalogItem($entity)
+            : null;
+    }
+
     /** What the customer Store shows: static entries, and local ones only when published, enabled and visible to the user. @return array<string, mixed>|null */
     public function findVisible(string $id, User $user): ?array
     {

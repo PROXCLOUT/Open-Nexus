@@ -198,8 +198,10 @@ func TestPlatformEdgeEnsure(t *testing.T) {
 	if err != nil || res.Changed || len(m.execs) != n+1 { // exactly the marker test
 		t.Fatalf("not idempotent: %+v %v (%d new execs)", res, err, len(m.execs)-n)
 	}
-	if _, err := b.PlatformCellEnsure(ctx, ops.PlatformCellEnsureArgs{Role: "ssh", Version: "1", Image: dg}); err == nil {
-		t.Error("ssh is not implemented and must say so")
+	if res, err := b.PlatformCellEnsure(ctx, ops.PlatformCellEnsureArgs{Role: "ssh", Version: "1", Image: dg}); err != nil {
+		t.Fatal("ssh platform cell:", err)
+	} else if res.Cell != "p-ssh" || res.Role != "ssh" {
+		t.Fatalf("ssh cell: %+v", res)
 	}
 	// the mail role only creates the cell and puts it into the port-25 set
 	if _, err := b.PlatformCellEnsure(ctx, ops.PlatformCellEnsureArgs{Role: "mail", Version: "1", Image: dg}); err != nil {
