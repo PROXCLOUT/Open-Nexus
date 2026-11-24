@@ -67,6 +67,7 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/security/FindingView.vue'), detailOf({ label: 'nav.security', to: '/security' }, ['security.read']), 'security/findings/:id', true),
       page(() => import('@/views/security/QuarantineView.vue'), detailOf({ label: 'nav.security', to: '/security' }, ['security.read']), 'security/quarantines/:id', true),
       page(() => import('@/views/settings/GlobalSettingsView.vue'), { title: 'nav.settings', capabilities: ['settings.read'] }, 'system/settings'),
+      page(() => import('@/views/settings/DefaultPagesView.vue'), { title: 'defaultpages.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['settings.read'] }, 'system/default-pages'),
       page(() => import('@/views/bulk/BulkView.vue'), detailOf({ label: 'nav.audit', to: '/system/audit?tab=bulk' }, []), 'bulk/:id', true),
       page(() => import('@/views/billing/BillingView.vue'), { title: 'nav.billing', capabilities: ['billing.read'] }, 'billing'),
       page(() => import('@/views/billing/BillingReturn.vue'), { title: 'nav.billing', parent: { label: 'nav.billing', to: '/billing' }, capabilities: ['billing.read'] }, 'billing/return'),
