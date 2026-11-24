@@ -166,5 +166,17 @@
   "services.name_example": "Mi tienda → mi-tienda",
   "services.name_invalid": "Empiece con una letra; al menos 2 caracteres.",
   "validation.failed_field": "Revise el campo «{field}».",
-  "field.name": "Nombre"
+  "field.name": "Nombre",
+  "limits.maxProjects": "Proyectos (máx.)",
+  "limits.maxProjects_help": "Cuántos proyectos puede tener la suscripción. Cada proyecto es una unidad separada y aislada (p. ej. web y tienda).",
+  "limits.maxEnvironmentsPerProject": "Entornos por proyecto",
+  "limits.maxEnvironmentsPerProject_help": "Producción más p. ej. staging/vista previa. 1 = solo producción.",
+  "limits.buildCpu": "Build: núcleos de CPU",
+  "limits.buildCpu_help": "Potencia para builds (p. ej. npm run build). Los builds se aíslan y no deben ralentizar el servidor.",
+  "limits.buildMemoryMB": "Build: memoria (MB)",
+  "limits.buildMemoryMB_help": "Memoria por build.",
+  "limits.buildDiskGB": "Build: espacio en disco (GB)",
+  "limits.buildDiskGB_help": "Espacio para dependencias y archivos intermedios.",
+  "limits.buildTimeoutMinutes": "Build: tiempo máx. (minutos)",
+  "limits.buildTimeoutMinutes_help": "El build se detiene después."
 }

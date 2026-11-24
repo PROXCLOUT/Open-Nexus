@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LIMIT_KEYS, type LimitKey } from '@/utils/limits'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -29,8 +30,7 @@ const savingName = ref(false)
 const plans = ref<Option[]>([])
 const planItems = ref<Record<string, Record<string, number | null | undefined>>>({})
 const planId = ref(props.subscription.planId)
-type LimitKey = 'cpu' | 'memoryMB' | 'diskGB' | 'maxServices' | 'maxDomains' | 'maxDatabases' | 'backupRetentionDays'
-const limitKeys: LimitKey[] = ['cpu', 'memoryMB', 'diskGB', 'maxServices', 'maxDomains', 'maxDatabases', 'backupRetentionDays']
+const limitKeys: LimitKey[] = [...LIMIT_KEYS]
 const overrides = reactive<Record<LimitKey, string>>(Object.fromEntries(limitKeys.map((k) => [k, props.subscription.limitOverrides[k] == null ? '' : String(props.subscription.limitOverrides[k])])) as Record<LimitKey, string>)
 
 onMounted(async () => {

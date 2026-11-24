@@ -166,5 +166,17 @@
   "services.name_example": "Mein Shop → mein-shop",
   "services.name_invalid": "Bitte mit einem Buchstaben beginnen; mindestens 2 Zeichen.",
   "validation.failed_field": "Bitte prüfen Sie das Feld „{field}“.",
-  "field.name": "Name"
+  "field.name": "Name",
+  "limits.maxProjects": "Projekte (max.)",
+  "limits.maxProjects_help": "Wie viele Projekte das Abonnement haben darf. Jedes Projekt ist eine eigene, getrennte Einheit (z. B. Website und Shop).",
+  "limits.maxEnvironmentsPerProject": "Umgebungen pro Projekt",
+  "limits.maxEnvironmentsPerProject_help": "Produktion plus z. B. Staging/Vorschau. 1 = nur Produktion.",
+  "limits.buildCpu": "Build: CPU-Kerne",
+  "limits.buildCpu_help": "Rechenleistung für Builds (z. B. npm run build). Builds laufen getrennt und dürfen den Server nicht ausbremsen.",
+  "limits.buildMemoryMB": "Build: Arbeitsspeicher (MB)",
+  "limits.buildMemoryMB_help": "Speicher je Build.",
+  "limits.buildDiskGB": "Build: Speicherplatz (GB)",
+  "limits.buildDiskGB_help": "Platz für Abhängigkeiten und Zwischenstände eines Builds.",
+  "limits.buildTimeoutMinutes": "Build: Zeitlimit (Minuten)",
+  "limits.buildTimeoutMinutes_help": "Danach wird ein Build abgebrochen."
 }

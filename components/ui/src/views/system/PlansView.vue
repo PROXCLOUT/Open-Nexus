@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LIMIT_KEYS, LIMIT_DEFAULTS, type LimitKey } from '@/utils/limits'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Layers, Plus, Pencil, Trash2 } from 'lucide-vue-next'
@@ -17,7 +18,7 @@ import SelectField from '@/components/ui/SelectField.vue'
 import type { S } from '@/api/types'
 
 type Plan = S['ServicePlan']
-const { t } = useI18n()
+const { t, te } = useI18n()
 const { push } = useToasts()
 
 const table = useTable<Plan>((p) => unwrap(api.GET('/plans', { params: { query: query(p) } })), { sort: 'name' })
@@ -28,8 +29,7 @@ const columns = computed(() => [
   { key: 'subscriptions', label: t('plans.subscriptions'), sortable: true },
   { key: 'actions', label: t('common.actions'), align: 'end' as const },
 ])
-const limitKeys = ['cpu', 'memoryMB', 'diskGB', 'maxServices', 'maxDomains', 'maxDatabases', 'backupRetentionDays'] as const
-type LimitKey = (typeof limitKeys)[number]
+const limitKeys = LIMIT_KEYS
 
 const models = ref<S['AiModel'][]>([])
 onMounted(async () => { models.value = (await unwrap(api.GET('/system/ai/models', { params: { query: query({ perPage: 100 }) } })).catch(() => ({ items: [] as S['AiModel'][] }))).items.filter((m) => m.enabled) })
@@ -52,7 +52,7 @@ function open(p: Plan | 'new') {
   form.description = base?.description ?? ''
   form.isolation = base?.isolation ?? 'standard'
   form.selfService = base?.selfService ?? false
-  for (const k of limitKeys) form.limits[k] = base ? String(base.limits[k]) : { cpu: '1', memoryMB: '1024', diskGB: '10', maxServices: '5', maxDomains: '5', maxDatabases: '2', backupRetentionDays: '14' }[k]
+  for (const k of limitKeys) form.limits[k] = String(base?.limits[k] ?? LIMIT_DEFAULTS[k])
   form.aiModels = [...(base?.ai?.modelIds ?? [])]
   form.aiQuota = base?.ai?.monthlyTokenQuota == null ? '' : String(base.ai.monthlyTokenQuota)
 }
@@ -64,7 +64,7 @@ async function save() {
   try {
     const body: S['ServicePlanInput'] = {
       name: form.name, description: form.description || null, isolation: form.isolation, selfService: form.selfService,
-      limits: Object.fromEntries(limitKeys.map((k) => [k, Number(form.limits[k])])) as unknown as S['Limits'],
+      limits: Object.fromEntries(limitKeys.map((k) => [k, Number(form.limits[k])])) as Record<LimitKey, number>,
       ai: form.aiModels.length ? { modelIds: form.aiModels, defaultModelId: form.aiModels[0], monthlyTokenQuota: form.aiQuota === '' ? null : Number(form.aiQuota), purposes: ['assistant'] } : null,
     }
     const e = editing.value
@@ -105,7 +105,7 @@ const remove = (p: Plan) => async () => {
     <TextField v-model="form.name" :label="t('common.name')" :hint="t('plans.name_hint')" :example="t('plans.name_example')" required />
     <TextField v-model="form.description" :label="t('plans.description')" :hint="t('plans.description_hint')" />
     <div class="form-row">
-      <TextField v-for="k in limitKeys" :key="k" v-model="form.limits[k]" type="number" :min="0" :label="t(`limits.${k}`)" :hint="t('plans.limit_hint')" :help="k === 'cpu' ? t('limits.cpu_help') : undefined" required />
+      <TextField v-for="k in limitKeys" :key="k" v-model="form.limits[k]" type="number" :min="0" :label="t(`limits.${k}`)" :hint="t('plans.limit_hint')" :help="te(`limits.${k}_help`) ? t(`limits.${k}_help`) : undefined" required />
     </div>
     <div class="form-row">
       <SelectField v-model="form.isolation" :label="t('subscriptions.isolation')" :options="['standard', 'hardened', 'dedicated'].map((i) => ({ value: i, label: t(`isolation.${i}`) }))" :hint="t('plans.isolation_hint')" :help="t('plans.isolation_help')" />

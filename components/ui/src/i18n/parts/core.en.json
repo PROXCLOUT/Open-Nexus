@@ -166,5 +166,17 @@
   "services.name_example": "My Shop → my-shop",
   "services.name_invalid": "Please start with a letter; at least 2 characters.",
   "validation.failed_field": "Please check the field \"{field}\".",
-  "field.name": "Name"
+  "field.name": "Name",
+  "limits.maxProjects": "Projects (max.)",
+  "limits.maxProjects_help": "How many projects the subscription may have. Each project is a separate, isolated unit (e.g. website and shop).",
+  "limits.maxEnvironmentsPerProject": "Environments per project",
+  "limits.maxEnvironmentsPerProject_help": "Production plus e.g. staging/preview. 1 = production only.",
+  "limits.buildCpu": "Build: CPU cores",
+  "limits.buildCpu_help": "Compute for builds (e.g. npm run build). Builds run separately and must not slow the server down.",
+  "limits.buildMemoryMB": "Build: memory (MB)",
+  "limits.buildMemoryMB_help": "Memory per build.",
+  "limits.buildDiskGB": "Build: disk (GB)",
+  "limits.buildDiskGB_help": "Space for dependencies and intermediate build files.",
+  "limits.buildTimeoutMinutes": "Build: time limit (minutes)",
+  "limits.buildTimeoutMinutes_help": "A build is stopped after this."
 }
