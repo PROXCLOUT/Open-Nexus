@@ -14,7 +14,7 @@ use App\Entity\Service;
 use App\Event\Events;
 use App\Job\JobAction;
 use App\Job\JobFailure;
-use App\Domain\Hostnames;
+use App\Domain\TemporaryAddresses;
 use App\Nexusd\Cells;
 use App\Nexusd\Label;
 use App\Security\Secrets;
@@ -36,7 +36,7 @@ final readonly class EnvironmentJobs implements JobAction
         private DeployRunner $runner,
         private EnvStore $env,
         private Secrets $secrets,
-        private Hostnames $hostnames,
+        private TemporaryAddresses $addresses,
         private Removal $removal,
         private Events $events,
     ) {
@@ -125,7 +125,7 @@ final readonly class EnvironmentJobs implements JobAction
                 $this->em->flush();
                 $copy->setCurrentDeploymentId($deployment->getId());
             }
-            $original->isDatabase() || $this->em->persist(new Domain($target, $this->hostnames->platformAddress($copy), $copy, true)); // custom domains are not taken over
+            $original->isDatabase() || $this->em->persist($this->addresses->automatic($copy)); // custom domains are not taken over
             $copies[] = [$original, $copy];
         }
         $this->em->flush();
