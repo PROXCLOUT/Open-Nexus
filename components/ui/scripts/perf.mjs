@@ -28,8 +28,8 @@ async function once(path, login) {
     window.__lcp = 0
     new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime }).observe({ type: 'largest-contentful-paint', buffered: true })
   })
-  await page.goto(base + path, { waitUntil: 'networkidle' })
-  await page.waitForTimeout(400)
+  await page.goto(base + path, { waitUntil: 'load' })
+  await page.waitForTimeout(2500) // the live-metrics stream (SSE) never goes idle
   const m = await page.evaluate(() => ({
     fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0,
     lcp: window.__lcp,
