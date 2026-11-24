@@ -88,7 +88,7 @@ final class AlertController extends ApiController
         $rule = $this->rules->find($alertRuleId, 'alert.manage');
         $now = time();
         $breach = $this->evaluator->breach($rule, $now);
-        $sent = $this->notifier->notify($rule, 'alert.fired', $this->evaluator->params($rule, $breach), [], new \DateTimeImmutable('@'.$now), true);
+        $sent = $this->notifier->notify($rule, 'alert.test', $this->evaluator->params($rule, $breach), [], new \DateTimeImmutable('@'.$now), true);
 
         return $this->json(['sent' => $sent['sent'], 'wouldFire' => $breach['met'], 'currentValue' => $breach['value'], 'failed' => $sent['failed']]);
     }

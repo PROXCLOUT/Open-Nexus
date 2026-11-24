@@ -855,3 +855,5 @@
 "notification.alert.fired.body": "The alert rule {rule} fired (scope: {scope}, value: {value}, threshold: {threshold}, severity: {severity})."
 "notification.alert.resolved.subject": "Alert resolved: {rule}"
 "notification.alert.resolved.body": "The alert rule {rule} is back to normal. Duration: {durationSeconds} seconds."
+"notification.alert.test.subject": "Test message: {rule}"
+"notification.alert.test.body": "This is a test message of the alert rule {rule}. No alert was fired."

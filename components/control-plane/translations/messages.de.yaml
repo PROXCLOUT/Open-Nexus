@@ -855,3 +855,5 @@
 "notification.alert.fired.body": "Die Alarmregel {rule} wurde ausgelöst (Bereich: {scope}, Wert: {value}, Schwelle: {threshold}, Schweregrad: {severity})."
 "notification.alert.resolved.subject": "Alarm beendet: {rule}"
 "notification.alert.resolved.body": "Die Alarmregel {rule} ist wieder in Ordnung. Dauer: {durationSeconds} Sekunden."
+"notification.alert.test.subject": "Testmeldung: {rule}"
+"notification.alert.test.body": "Dies ist eine Testmeldung der Alarmregel {rule}. Es wurde kein Alarm ausgelöst."

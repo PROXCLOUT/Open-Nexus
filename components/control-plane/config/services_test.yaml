@@ -13,3 +13,4 @@ services:
     App\Monitoring\Locations: { public: true }
     App\Monitoring\AlertEvaluator: { public: true }
     App\Monitoring\Uptime: { public: true }
+    App\Monitoring\AlertNotifier: { public: true }

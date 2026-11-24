@@ -67,6 +67,7 @@ final readonly class Results
             return;
         }
         $down = [];
+        $pending = 0;
         $reporting = 0;
         $stale = max(self::MIN_STALE_SECONDS, self::STALE_INTERVALS * $monitor->getIntervalSeconds());
         foreach ($monitor->getLocations() as $locationId) {
@@ -77,10 +78,15 @@ final readonly class Results
             ++$reporting;
             if (count($latest) >= $monitor->getFailuresBeforeDown() && array_sum(array_column($latest, 'ok')) === 0) {
                 $down[] = $locationId;
+            } elseif ($latest[0]['ok'] === 0) {
+                ++$pending; // failed, but not often enough in a row yet
             }
         }
         if ($reporting === 0) {
             return; // nothing current to judge: the state stays
+        }
+        if ($down === [] && $pending > 0) {
+            return; // a failure that has not repeated often enough yet: the state stays
         }
         $status = count($down) * 2 > $reporting ? 'down' : ($down !== [] ? 'degraded' : 'up');
         $monitor->setStatus($status, $now);

@@ -120,7 +120,7 @@ final readonly class Locations
             if ($location->getSilentNotifiedAt() === null) {
                 $location->markSilent('silent', $now);
                 $this->em->flush();
-                $this->events->publish('monitor.location_silent', ['location' => $location->getName(), 'minutes' => intdiv($quiet, 60)], ['locationId' => $location->getId()], 'monitor.location_silent:'.$location->getId().':'.$since->getTimestamp());
+                $this->events->publish('monitor.location_silent', ['location' => $location->getName(), 'minutes' => intdiv($quiet, 60)], ['locationId' => $location->getId()]);
                 ++$raised;
             } elseif ($quiet >= self::UNREACHABLE_SECONDS && $location->getStatus() === 'silent') {
                 $location->markSilent('unreachable', $location->getSilentNotifiedAt());
