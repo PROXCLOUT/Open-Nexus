@@ -53,7 +53,7 @@ final class ServiceSpec
         $spec = $service->getSpec();
 
         return match ($service->getKind()) {
-            'website' => $body->has('website') ? self::website(Body::of($body->object('website'))) : $spec,
+            'website' => $body->has('website') ? self::website(Body::of($body->object('website')), $spec['php']['version'] ?? null) + array_intersect_key($spec, ['phpState' => 1]) : $spec,
             'app' => $body->has('app') ? self::app(Body::of($body->object('app'))) : $spec,
             'catalog' => $body->has('catalog') ? ['inputs' => self::catalogInputs(Store::template($spec['catalogId']) ?? [], Body::of($body->object('catalog')))['plain']] + $spec : $spec,
             default => $body->has('database') ? throw ProblemException::invalid('database', 'immutable') : $spec,
@@ -61,12 +61,12 @@ final class ServiceSpec
     }
 
     /** @return array<string, mixed> */
-    private static function website(Body $b): array
+    private static function website(Body $b, ?string $keepVersion = null): array
     {
         $runtime = $b->string('runtime');
         in_array($runtime, self::RUNTIMES, true) || throw ProblemException::invalid('website.runtime', 'one of: '.implode(', ', self::RUNTIMES));
 
-        $php = in_array($runtime, ['php', 'php-legacy'], true) ? ['php' => RuntimeSpecs::php($b->optionalObject('php'), $runtime)] : [];
+        $php = in_array($runtime, ['php', 'php-legacy'], true) ? ['php' => RuntimeSpecs::php($b->optionalObject('php'), $runtime, null, $keepVersion)] : [];
         $php === [] && $b->optionalObject('php') !== null && throw ProblemException::invalid('website.php', 'only with runtime php or php-legacy');
 
         return [

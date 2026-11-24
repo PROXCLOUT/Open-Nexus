@@ -19,6 +19,8 @@ use App\Api\Filters;
 use App\Project\Environments;
 use App\Security\Visibility;
 use App\Entity\User;
+use App\Hosting\Php\PhpPolicy;
+use App\Hosting\Runtime\RuntimeSpecs;
 use App\Job\JobQueue;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
@@ -37,6 +39,7 @@ final class ServiceController extends ApiController
         private readonly EnvStore $env,
         private readonly Cells $cells,
         private readonly JobQueue $jobs,
+        private readonly PhpPolicy $phpPolicy,
     ) {
     }
 
@@ -57,7 +60,9 @@ final class ServiceController extends ApiController
         $body = Body::from($request);
         $name = $body->string('name', 2, 41);
 
-        return $this->accepted($this->creator->create($environment, $name, ServiceSpec::parse($body, $name), $user));
+        $parsed = $this->phpPolicy->onCreate($environment, ServiceSpec::parse($body, $name), $body->optionalObject('website') ?? []);
+
+        return $this->accepted($this->creator->create($environment, $name, $parsed, $user));
     }
 
     #[Op('GET', '/services/{serviceId}', 'getService', 'service.read')]
@@ -67,13 +72,17 @@ final class ServiceController extends ApiController
     }
 
     #[Op('PATCH', '/services/{serviceId}', 'updateService', 'service.manage')]
-    public function update(string $serviceId, Request $request): JsonResponse
+    public function update(string $serviceId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $service = $this->access->load(Service::class, $serviceId);
         $body = Body::from($request);
         $body->has('kind') && $body->string('kind') !== $service->getKind() && throw ProblemException::invalid('kind', 'immutable');
         $spec = ServiceSpec::update($service, $body);
         if ($spec !== $service->getSpec()) {
+            if ($service->getKind() === 'website' && isset($spec['php'])) {
+                // the same rules as `PUT /services/{id}/php`: enabled versions, locks of the plan, limits of the cell
+                $this->phpPolicy->assertChange($service, RuntimeSpecs::phpFilled($service->getSpec()['php'] ?? []), $spec['php'], $user->isOperator());
+            }
             $service->setSpec($spec);
             $service->markPendingRedeploy();
         }
