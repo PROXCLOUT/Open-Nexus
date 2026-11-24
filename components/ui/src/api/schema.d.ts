@@ -17914,7 +17914,7 @@ export interface components {
             hardening: "none" | "recommended";
         };
         /**
-         * @description `ftp` läuft über das rclone-Backend unter restic (`restic -r rclone:…`); **FTPS (explizites TLS) ist Standard**, unverschlüsseltes FTP nur mit ausdrücklicher Betreiber-Zustimmung (`config.allowPlainFtp`). `sftp` ist für „FTP-ähnliche“ Server die bessere Wahl.
+         * @description `ftp` läuft über das rclone-Backend unter restic (`restic -r rclone:…`); **Nur verschlüsselt: FTPS (explizites TLS, Standard, oder implizites TLS). Unverschlüsseltes FTP gibt es nicht** (Projektregel, auch nicht als Option). `sftp` ist für „FTP-ähnliche“ Server die bessere Wahl.
          * @enum {string}
          */
         BackupTargetType: "s3" | "b2" | "azure" | "gcs" | "swift" | "sftp" | "ftp" | "rest" | "local" | "node" | "rclone";
@@ -17964,15 +17964,10 @@ export interface components {
             /** @description sftp, ftp, local: Verzeichnis */
             path?: string | null;
             /**
-             * @description ftp: Transportverschlüsselung. `explicit` (FTPS mit STARTTLS, Standard), `implicit` (FTPS auf Port 990) oder `none` (Klartext, nur mit `allowPlainFtp: true`, sonst `422 backup_target.plain_ftp_not_allowed`). Bei `none` laufen Zugangsdaten und Dateinamen unverschlüsselt über das Netz; die Sicherungsdaten selbst sind trotzdem von restic verschlüsselt.
+             * @description ftp: Transportverschlüsselung. `explicit` (FTPS mit STARTTLS, Standard) oder `implicit` (FTPS, Port 990). **Klartext-FTP wird nicht angeboten**: `none` und ähnliche Werte sind `422 validation.failed`. Für „FTP-ähnliche“ Server ist SFTP die bessere Wahl.
              * @enum {string|null}
              */
-            ftpTls?: "explicit" | "implicit" | "none" | null;
-            /**
-             * @description ftp: Betreiber stimmt ausdrücklich unverschlüsseltem FTP zu (rote Warnung in der Oberfläche, Audit `backup_target.plain_ftp_allowed`)
-             * @default false
-             */
-            allowPlainFtp: boolean;
+            ftpTls?: "explicit" | "implicit" | null;
             /**
              * @description ftp: Serverzertifikat prüfen (Abschalten nur mit Hinweis in `warnings`)
              * @default true
@@ -18092,8 +18087,6 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             usedByPolicies?: number;
-            /** @description true bei `ftp` mit `ftpTls: none`: Zugangsdaten und Metadaten laufen unverschlüsselt (rote Warnung) */
-            insecureTransport?: boolean;
             acknowledgeDeleteRisk?: boolean;
             /** @description Notfallschlüssel (restic-Passphrase des Repositories): **nur in der Antwort von `createBackupTarget`**, nie wieder lesbar; ohne ihn sind die Sicherungen verloren, wenn die Control Plane verloren geht. Die Oberfläche bietet den Download an. */
             recoveryKey?: string | null;
