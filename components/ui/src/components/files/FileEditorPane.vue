@@ -140,7 +140,7 @@ defineExpose({ dirty })
       <h2 class="name"><span class="mono">{{ name }}</span></h2>
       <Badge v-if="dirty" tone="warn" dot>{{ t('files.unsaved') }}</Badge>
       <Badge v-else-if="readOnly" tone="neutral">{{ t('files.read_only') }}</Badge>
-      <span class="meta muted">{{ formatBytes(size) }}<template v-if="mtime"> {{ formatDate(mtime) }}</template></span>
+      <span class="meta muted">{{ formatBytes(size) }}<span v-if="mtime">{{ " | " }}{{ formatDate(mtime) }}</span></span>
       <span class="grow" />
       <Button size="s" :icon="Search" @click="editor?.openSearch()">{{ t('files.search_replace') }}</Button>
       <Button v-if="downloadUrl || readonlyReason" size="s" :icon="Download" @click="download">{{ t('files.download') }}</Button>

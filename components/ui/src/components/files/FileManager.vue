@@ -255,7 +255,7 @@ const parent = computed(() => (path.value === '/' ? null : parentPath(path.value
       <nav class="crumbs" :aria-label="t('files.path')">
         <template v-for="(c, i) in crumbs" :key="c.path">
           <button type="button" class="crumb" :aria-current="i === crumbs.length - 1 ? 'location' : undefined" @click="go(c.path)">
-            <Home v-if="c.root" :size="15" aria-hidden="true" /><span :class="{ 'sr-only': c.root }">{{ c.root ? t('files.root') : c.name }}</span>
+            <Home v-if="c.root" :size="15" aria-hidden="true" /><span>{{ c.root ? t('files.root') : c.name }}</span>
           </button>
           <span v-if="i < crumbs.length - 1" class="sep" aria-hidden="true">{{ '/' }}</span>
         </template>

@@ -49,8 +49,8 @@ export async function install(p, role = 'operator') {
     const path = u.pathname.replace('/api/v1', '')
     const m = route.request().method()
     if (path === '/me' && m === 'GET') {
-      const res = await route.fetch()
-      return json(route, { ...(await res.json()), ...ME[role] })
+      // Complete mock: the dev API may not be reachable or may know other accounts
+      return json(route, { id: 'u1', email: 'demo@example.test', name: 'Demo', locale: 'de', security: { mfaEnabled: true, mfaRequired: false, passkeys: 1 }, memberships: [{ scope: 'platform', id: null, name: null, role: 'operator', capabilities: [] }], capabilities: [], ...ME[role] })
     }
     if (path === '/projects/p1') return json(route, project)
     if (path === '/environments/e1') return json(route, env)
@@ -71,7 +71,7 @@ export async function install(p, role = 'operator') {
     if (path === '/system/settings') return json(route, { ssh: { allowPasswordAuth: true, passwordMinLength: 16, allowedKeyTypes: ['ed25519', 'ecdsa', 'rsa'] } })
     if (path === '/environments/e1/terminal-sessions' && m === 'POST') return json(route, { id: 't1', environmentId: 'e1', serviceId: null, wsUrl: 'wss://127.0.0.1:1/ws/terminal/x', expiresAt: iso(30), recording: false })
     if (path.startsWith('/environments/e1/') || path.startsWith('/environments/e1')) return json(route, { status: 501, code: 'not_implemented', title: 'Nicht implementiert' }, 501)
-    return route.fallback()
+    return json(route, { items: [], total: 0, page: 1, perPage: 25, alerts: [], counts: {}, recentJobs: [] })
   })
 }
 
