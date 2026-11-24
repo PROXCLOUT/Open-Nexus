@@ -13,7 +13,7 @@
 | davon getestet (PHPUnit fragt den Pfad an) | **355** (77 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **163** |
-| nexusd-Operationen im Vertrag / im Code | 142 / 103 |
+| nexusd-Operationen im Vertrag / im Code | 142 / 108 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 31 / 9 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
@@ -21,12 +21,12 @@ Testläufe auf `main` (2026-11-24):
 
 | Suite | Aufruf | Ergebnis |
 |---|---|---|
-| Control Plane (PHPUnit) | `bin/phpunit` | 382 Tests, 11932 Assertions grün (Stand 2026-11-24, Laufzeit ca. 16 min) |
-| UI (Vitest) | `npx vitest run` | 248 Tests grün (22 Testdateien) |
+| Control Plane (PHPUnit) | `bin/phpunit` | 479 Tests, 13666 Assertions grün (Stand 2026-11-24, Laufzeit ca. 33 min) |
+| UI (Vitest) | `npx vitest run` | 341 Tests grün (32 Testdateien) |
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 471 Testmethoden, nexusd 410 Go-Tests/Fuzz-Ziele, UI 334 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 471 Testmethoden, nexusd 439 Go-Tests/Fuzz-Ziele, UI 334 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -89,14 +89,14 @@ Weitere Bereiche ohne eigene API-Operationen:
 | Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ✓ (/docs) · `scripts/build-docs.mjs` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |
 | Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ✓ (/world): teils echt (10), teils 501 (5) | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
 | CLI `nexus` | ✅ umgesetzt + getestet | CLI: 92 Befehle in der README, 89 davon passen auf den aktuellen Vertrag | Die Befehlstabelle in `internal/cli/spec.go` wird in `make test` gegen `openapi.yaml` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |
-| Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (0 weitere Dateien). |
+| Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (44 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
 
 ## Größte Lücken (Kurzliste)
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 63 umgesetzt, 37 Stub und 39 nur im Vertrag.
+1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 69 umgesetzt, 36 Stub und 34 nur im Vertrag.
 2. 163 von 626 API-Operationen (26 %) antworten noch 501.
 3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) (29); Automatisierungen & Freigaben (17).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
@@ -124,9 +124,9 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 
 | Punkt | Stufe | Befund im Code | Quelle |
 |---|---|---|---|
-| OS-Image (Debian 13, mkosi, UKI) | Stufe 0 | Dateien außer README in components/os-image: 0; Treffer „mkosi“ im Code: 0 | docs/architecture/os-image.md |
-| A/B-Updates mit Rollback (systemd-sysupdate) | Stufe 0 | Treffer „sysupdate“ im Code: 0; nexusd-Op system.update.apply ist im Incus-Backend ein Stub | ADR-0001 |
-| dm-verity / unveränderliches Root-Dateisystem | Stufe 0 | Treffer „dm-verity“ im Code: 0 | Konzept Kap. 5 |
+| OS-Image (Debian 13, mkosi, UKI) | Stufe 0 | Dateien außer README in components/os-image: 44; Treffer „mkosi“ im Code: 21 | docs/architecture/os-image.md |
+| A/B-Updates mit Rollback (systemd-sysupdate) | Stufe 0 | Treffer „sysupdate“ im Code: 6; nexusd-Op system.update.apply ist im Incus-Backend ein Stub | ADR-0001 |
+| dm-verity / unveränderliches Root-Dateisystem | Stufe 0 | Treffer „dm-verity“ im Code: 1 | Konzept Kap. 5 |
 | TUF-artige signierte Update-Kanäle (stable/candidate/edge) | Stufe 0–1 | Treffer „tuf“ als Wort im Code: 0; vorhanden ist ein Ed25519-signierter Feed (SignFeedCommand, UpdateChecker) | contracts/update-feed.md |
 | sysext-Rollen / Erweiterungen als Systemabbilder | Stufe 1–4 | Treffer „sysext“ im Code: 2 | ADR-0015 |
 | Dichte-Test mit 100 Zellen (Messbericht) | Stufe 0 | Kein Messbericht im Repository; nichts lief auf echter Hardware | docs/roadmap/first-30-days.md |
@@ -1004,7 +1004,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.
 
-Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 103; Fake-Backend umgesetzt: 96; Incus umgesetzt: 63; Handler (backend-unabhängig): 3.
+Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 108; Fake-Backend umgesetzt: 96; Incus umgesetzt: 69; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1058,12 +1058,12 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `platform.cell.ensure` | Plattform-Zellen | ✓ | nicht unterstützt | Stub | API/Ops, Incus (Mock) |
 | `platform.cell.status` | Plattform-Zellen | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `node.ports.set` | Plattform-Zellen | nur Vertrag | – | – | – |
-| `edge.route.set` | Edge (Caddy in `p-edge`) | nur Vertrag | – | – | – |
-| `edge.cert.status` | Edge (Caddy in `p-edge`) | nur Vertrag | – | – | – |
-| `edge.cert.renew` | Edge (Caddy in `p-edge`) | nur Vertrag | – | – | – |
+| `edge.route.set` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
+| `edge.cert.status` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
+| `edge.cert.renew` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `edge.cert.custom.set` | Edge (Caddy in `p-edge`) | nur Vertrag | – | – | – |
-| `edge.cert.delete` | Edge (Caddy in `p-edge`) | nur Vertrag | – | – | – |
-| `edge.acme.set` | Edge (Caddy in `p-edge`) | nur Vertrag | – | – | – |
+| `edge.cert.delete` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
+| `edge.acme.set` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `edge.pages.set` | Edge (Caddy in `p-edge`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `dns.zone.set` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `dns.zone.delete` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
@@ -1119,7 +1119,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `ssh.user.set` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `ssh.user.delete` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
 | `ssh.gateway.set` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `waf.config.set` | WAF (Edge, Coraza in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `waf.config.set` | WAF (Edge, Coraza in `p-edge`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `ips.config.set` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `ips.decisions.list` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `ips.ban` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
