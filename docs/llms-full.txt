@@ -352,6 +352,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Erste Schritte (siehe kunden/erste-schritte)
 - Übersicht verstehen (siehe kunden/uebersicht-verstehen)
 - Website anlegen (siehe kunden/website-anlegen)
+- Software-Updates und Sicherheitslücken (siehe kunden/software-updates-und-sicherheitsluecken)
 - Domain verbinden (siehe kunden/domain-verbinden)
 - E-Mail (siehe kunden/e-mail)
 - Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse)
@@ -370,6 +371,9 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Kunden und Abonnements (siehe admin/kunden-und-abonnements)
 - Servicepläne und Limits (siehe admin/serviceplaene-und-limits)
 - PHP-Versionen und Sicherheit (siehe admin/php-versionen-und-sicherheit)
+- Software-Update-Center (siehe admin/software-update-center)
+- Schwachstellen (CVE) (siehe admin/schwachstellen-und-cve)
+- Sammelaktionen (siehe admin/sammelaktionen)
 - Server verbinden (siehe admin/server-verbinden)
 - Domain mit dem Server verbinden (siehe admin/server-domains)
 - Mail-Betrieb (siehe admin/mail-betrieb)
@@ -428,6 +432,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung) [Stand: in Umsetzung]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
 - Sicherheit (siehe kunden/sicherheit) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
+- Software-Updates und Sicherheitslücken (siehe kunden/software-updates-und-sicherheitsluecken) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Was Sie tun, wenn Ihre Website ein Update oder eine Sicherheitslücke meldet.
 - Team einladen (siehe kunden/team-einladen) [Stand: verfügbar (Entwicklungsstand)]: So laden Sie Kollegen oder Dienstleister ein, mit einer Rolle, die genau zu ihrer Aufgabe passt.
 - Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse) [Stand: verfügbar (Entwicklungsstand)]: So bekommen Sie in Sekunden eine Adresse wie blue-fox-4f2a.apps.example.com für Ihre Website, zum Testen oder zum Zeigen an Kunden.
 - Übersicht verstehen (siehe kunden/uebersicht-verstehen) [Stand: verfügbar (Entwicklungsstand)]: Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht.
@@ -447,10 +452,13 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Mail-Betrieb (siehe admin/mail-betrieb) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So richten Sie den Mailserver ein, betreiben ihn mit Warteschlange, Replikation und Quarantäne und stellen die globalen Mail-Einstellungen ein, einschließlich Webmail, Kalender und Virenprüfung.
 - PHP-Versionen, Einstellungen und Sicherheitsupdates (siehe admin/php-versionen-und-sicherheit) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11); die Incus-Umsetzung von `php]: Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
 - Protokoll und Audit (siehe admin/protokoll-und-audit) [Stand: verfügbar (Entwicklungsstand) für das Anzeigen des Protokolls]: Was im Protokoll steht, was niemals hineinkommt, wie die Prüfsummen-Kette funktioniert und wie Sie eine Kopie außerhalb des Servers einrichten.
+- Sammelaktionen (siehe admin/sammelaktionen) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Wie Sie viele Abonnements, Services, Domains oder Kunden auf einmal ändern: mit Vorschau je Element, gestaffelter Ausführung, Ergebnis je Element und Abbruch.
+- Schwachstellen (CVE) erkennen und beheben (siehe admin/schwachstellen-und-cve) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Wie Sie sehen, welche bekannten Sicherheitslücken auf Ihrem Server und bei Ihren Kunden vorkommen, wie Sie sie beheben, abschwächen oder befristet akzeptieren und wie Sie regelmäßig davon erfahren.
 - Domain mit dem Server verbinden (siehe admin/server-domains) [Stand: verfügbar (Entwicklungsstand) für das Verbinden, die Gesundheitsprüfung und die temporären Adressen]: So verbinden Sie eine eigene Domain mit einem Server, damit Ihre Kunden und Sie temporäre Adressen wie blue-fox-4f2a.apps.example.com ausstellen können.
 - Server verbinden (siehe admin/server-verbinden) [Stand: verfügbar (Entwicklungsstand) für den Beitrittsablauf und die Verwaltung der Server]: So nehmen Sie einen weiteren Server in Ihren Verbund auf. Es braucht keinen SSH-Zugang.
 - Servicepläne und Limits (siehe admin/serviceplaene-und-limits) [Stand: verfügbar (Entwicklungsstand) für Servicepläne, Limits und Obergrenzen]: Wie Sie Servicepläne als Vorlagen anlegen, welche Limits sie setzen und wie die Decke funktioniert.
 - Sicherheit (siehe admin/sicherheit) [Stand: in Umsetzung]: Wie die Festung aufgebaut ist, welche Regeln gelten, wie Befunde, Quarantäne und Ausnahmen funktionieren und was Sie als Betreiber tun müssen.
+- Software-Update-Center (siehe admin/software-update-center) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Wie Sie sehen, welche Software wo läuft, Updates für viele Websites auf einmal einspielen und festlegen, was automatisch geschehen darf.
 - Standardseiten (siehe admin/standardseiten) [Stand: verfügbar (Entwicklungsstand) für Einstellungen, Vorschau und Verteilung an die Server]: Welche Seite Besucher sehen, wenn eine Website noch keine Inhalte hat oder ein Dienst nicht erreichbar ist, und wie Sie sie mit Ihrer eigenen Marke versehen.
 - Store und Erweiterungen (siehe admin/store-und-erweiterungen) [Stand: in Umsetzung]: Wie der Store aufgebaut ist, was Vorlagen und Erweiterungen unterscheidet und wie Sie Vertrauen, Updates und Entfernen steuern.
 - Updates und Wartung (siehe admin/updates-und-wartung) [Stand: in Umsetzung]: Wie Sie Updates für die Plattform prüfen, einspielen, verschieben und automatisch im Wartungsfenster erlauben.
@@ -3047,6 +3055,88 @@ Kunden sehen nur Einträge ihres eigenen Abonnements. Nicht sichtbar sind Server
 | `audit.export_failed` | Die Kopie kann nicht geschrieben werden. | Prüfen Sie Ziel, Zugangsdaten und Netz. Nach drei Fehlschlägen erscheint die Meldung. |
 | `audit.export_not_delete_protected` | Das Ziel hat keinen Löschschutz. | Aktivieren Sie den Löschschutz am Ziel. |
 
+# Seite: admin/sammelaktionen (Quelle: docs/handbuch/admin/sammelaktionen.md)
+
+## Sammelaktionen
+
+Wie Sie viele Abonnements, Services, Domains oder Kunden auf einmal ändern: mit Vorschau je Element, gestaffelter Ausführung, Ergebnis je Element und Abbruch.
+
+[Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11). Nicht alle Aktionen des Vertrags sind schon freigeschaltet (siehe unten).]
+
+## So geht es
+
+1. Setzen Sie in einer Liste (Abonnements, Services, Domains, Kunden) Häkchen. Es erscheint eine **Leiste oben**, die beim Scrollen sichtbar bleibt: „3 ausgewählt“. Mit **Alle N passenden** wählen Sie alles, was dem Filter entspricht (höchstens 200 je Aktion).
+2. Wählen Sie eine **Aktion** (nur Aktionen, die Sie überhaupt ausführen dürften, werden angeboten) und füllen Sie die Parameter aus.
+3. **Plan:** je Element *wird geändert*, *übersprungen* mit Grund (zum Beispiel „bereits angehalten“) oder *nicht erlaubt*. Der Plan führt dieselben Prüfungen aus wie die Einzelaktion; was die Einzelaktion ablehnt, wird auch hier nie ausgeführt.
+4. **Bestätigen.** Die Elemente laufen **gestaffelt** (bis zu 5 gleichzeitig, Gruppen im Abstand von 5 Sekunden). Sie sehen den Fortschritt je Element und, bei Fehlern, Ursache und nächsten Schritt.
+5. **Abbrechen** stoppt, was noch nicht gestartet ist; Laufendes wird zu Ende geführt, nichts bricht mittendrin ab. **Fehlgeschlagene wiederholen** legt eine neue Sammelaktion nur für diese Elemente an; Rechte und Zustand werden neu geprüft.
+
+Einstellbar: **Bei Fehler weitermachen** (Standard) oder **anhalten** (die übrigen Elemente werden *abgebrochen*). Eine Wiederholung mit demselben `idempotencyKey` liefert dieselbe Sammelaktion.
+
+## Aktionen
+
+| Liste | Aktionen |
+|---|---|
+| Abonnements | Tarif wechseln, anhalten, fortsetzen, Limits überschreiben, Update-Richtlinie setzen |
+| Services | starten, stoppen, neu starten, neu ausrollen, Software aktualisieren (PHP-Patchstand) |
+| Domains | Eigentumsnachweis erneut prüfen |
+| Kunden (Betreiber) | anhalten, fortsetzen |
+| Software-Updates | siehe Software-Update-Center (siehe admin/software-update-center) |
+
+Noch nicht freigeschaltet (Antwort `bulk.action_not_allowed`): Abonnements auf anderen Server verschieben, Sicherheitsstufe setzen, Mitglied hinzufügen, Einstellungen anwenden, Löschen markieren; Kunden: Standardtarif setzen. Aktionen mit zweiter Signatur (endgültiges Löschen) sind grundsätzlich nicht stapelbar.
+
+## Grenzen und Schutz
+
+- Höchstens 200 Elemente je Anfrage, 10 bestätigte Sammelaktionen pro Minute und Person, 3 gleichzeitig laufende.
+- Jede Elementaktion läuft mit Ihren Rechten und wird einzeln im Protokoll festgehalten (mit der Kennung der Sammelaktion).
+- Sammelaktionen setzen keine Schutzregeln außer Kraft; Elemente in Quarantäne werden übersprungen.
+- Ihre Sammelaktionen finden Sie unter **System → Protokoll → Sammelaktionen**; Betreiber sehen alle.
+
+# Seite: admin/schwachstellen-und-cve (Quelle: docs/handbuch/admin/schwachstellen-und-cve.md)
+
+## Schwachstellen (CVE) erkennen und beheben
+
+Wie Sie sehen, welche bekannten Sicherheitslücken auf Ihrem Server und bei Ihren Kunden vorkommen, wie Sie sie beheben, abschwächen oder befristet akzeptieren und wie Sie regelmäßig davon erfahren.
+
+[Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11). Der Bestand kommt aus den Daten der Control Plane (PHP-Patchstände, Basispakete der Laufzeit-Images, Erweiterungen). Pakete innerhalb der Zellen (apt, npm, composer) kommen mit dem nexusd-Inventar `inventory.collect`, das noch fehlt.]
+
+## Worum geht es?
+
+Eine **CVE** ist eine veröffentlichte Sicherheitslücke in einer Software mit einer festen Kennung (zum Beispiel CVE-2024-4577). OpenNexus OS gleicht den Bestand täglich mit einer **signierten Datenquelle** im OSV-Format ab. Die Quelle trägt außerdem, ob eine Lücke bereits **aktiv ausgenutzt** wird (CISA KEV) und wie wahrscheinlich das ist (EPSS). Das Panel schickt keine Anfragen an Fremddienste.
+
+## Wo Sie es sehen
+
+**Sicherheit → Schwachstellen.** Kunden sehen denselben Reiter unter **Sicherheit → Sicherheitslücken**, in einfachen Worten („Für Ihre Website gibt es ein wichtiges Sicherheitsupdate“), und nur das Eigene.
+
+- **Kacheln:** offene kritische und hohe Schwachstellen, aktiv ausgenutzte, Stand des Abgleichs.
+- **Liste:** je CVE Schweregrad, Priorität, Zahl der Betroffenen, behobene Version und Zustand. Filter nach Zustand, Schweregrad, „aktiv ausgenutzt“ und „Update verfügbar“.
+- **Einzelansicht:** Beschreibung, betroffene Komponenten mit Versionsbereich, die betroffenen Ressourcen mit installierter und behobener Version, Fälligkeit und die Wege zur Lösung.
+
+Die **Priorität** ist *dringend* bei aktiver Ausnutzung (KEV) oder hoher EPSS-Wahrscheinlichkeit, sonst *hoch* (kritisch/hoch), *normal* oder *niedrig*. **Fällig** ist ein Fund nach 1 Tag (kritisch), 7 (hoch), 30 (mittel); aktiv ausgenutzte nach 4 Stunden. Die Fristen stellen Sie in den Einstellungen ein.
+
+## Drei Wege, eine Schwachstelle zu erledigen
+
+1. **Update einspielen.** Der Knopf **Update einspielen** öffnet den Plan des Software-Update-Centers (siehe Software-Updates (siehe admin/software-update-center)). Nach dem Update gleicht der nächste Lauf neu ab; der Fund wird *behoben*.
+2. **Abschwächen** (Betreiber, Entwickler). Wenn die Ressource anders geschützt ist (Plugin abgeschaltet, Zugriff gesperrt, WAF-Regel), halten Sie das mit einer Begründung (mindestens 20 Zeichen) und einem **Prüftermin** (höchstens 90 Tage) fest. Der Fund bleibt sichtbar; nach dem Termin ist er wieder fällig.
+3. **Risiko übernehmen** (nur Betreiber, erneute Anmeldung nötig). Es entsteht eine **befristete Ausnahme** der Regel „Sicherheitsupdates eingespielt“ (sichtbar unter Sicherheit → Ausnahmen, mit CVE-Kennung) mit Besitzer, Begründung und Ablauf. Höchstens 90 Tage; bei **aktiv ausgenutzten** Schwachstellen höchstens **14 Tage** und nur mit ausdrücklicher Bestätigung. Die Ausnahme verlängert sich nie von selbst; Sie können sie jederzeit widerrufen. Die Meldung „wird ausgenutzt“ bleibt trotzdem sichtbar.
+
+## Regelmäßig informiert werden
+
+- **Sofort:** neue kritische Funde (`vulnerability.new_critical`) und jeder Treffer mit aktiver Ausnutzung (`vulnerability.kev_affected`) gehen an Betreiber und die Betroffenen, je CVE und Abonnement einmal. Das lässt sich nicht abschalten.
+- **Zusammenfassung:** Jede Person stellt unter **Sicherheit → Schwachstellen → Meine Zusammenfassung** ein, wie oft (aus, täglich, wöchentlich), ab welchem Schweregrad und um welche Uhrzeit (UTC) sie eine E-Mail mit den **neuen** Funden ihres Bereichs möchte. Ohne Neues kommt keine Mail (einstellbar).
+- **Datenquelle gestört:** Ist die Quelle länger als zwei Zeitplan-Zyklen nicht abgleichbar, erhalten Betreiber einmal täglich `vulnerability.feed_failed`.
+
+## Datenquellen und Zeitplan (Betreiber)
+
+Unter **Sicherheit → Schwachstellen → Datenquellen** sehen Sie je Quelle Zustand (aktuell, veraltet, Fehler, aus), letzten Abgleich und Zahl der Einträge. Zeitplan: stündlich, täglich (Standard 03:30 Uhr) oder wöchentlich. **Jetzt abgleichen** startet einen Lauf (höchstens alle 10 Minuten).
+
+Die Datei ist wie der Update-Feed **signiert**. Bei ungültiger Signatur, zu altem oder älterem als dem zuletzt geladenen Stand ändert sich nichts; der Fehler steht an der Quelle. Quellen: OSV (Hauptquelle), CISA KEV, EPSS. Der Debian Security Tracker und der WordPress-Fremddienst (standardmäßig aus; es würden nur Plugin-Kennungen abgefragt, nie Kundenadressen) sind einstellbar, liefern in dieser Version aber noch keine Daten.
+
+## Grenzen
+
+- Der Debian-Abgleich vergleicht die **Upstream-Nummer** (Epoche und Revision abgeschnitten). Ein Sicherheits-Backport der Distribution mit gleicher Nummer gilt bis zur Quelle „Debian Security Tracker“ noch als betroffen.
+- Ressourcen ohne Kunden (Server, Images) erscheinen erst mit dem nexusd-Inventar.
+
 # Seite: admin/server-domains (Quelle: docs/handbuch/admin/server-domains.md)
 
 ## Domain mit dem Server verbinden
@@ -3380,6 +3470,52 @@ Jedes Ereignis ist mit dem vorherigen verkettet. Eine Lücke oder eine Änderung
 | `approval.required` oder `approval.invalid` | Die zweite Signatur fehlt oder ist ungültig. | Wiederholen Sie die Freigabe mit dem registrierten Passkey. |
 | `audit.chain_broken` (kritisch) | Eine Lücke oder Änderung in der Kette. | Sichern Sie die Beweise, prüfen Sie den Befund. Ziehen Sie den Vorgang nicht vorschnell zurück. |
 | `support.access_required` | Kein aktiver Support-Zugriff. | Beantragen Sie eine Freigabe beim Kunden. |
+
+# Seite: admin/software-update-center (Quelle: docs/handbuch/admin/software-update-center.md)
+
+## Software-Update-Center
+
+Wie Sie sehen, welche Software wo läuft, Updates für viele Websites auf einmal einspielen und festlegen, was automatisch geschehen darf.
+
+[Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11). Automatisch und im Plan zuverlässig abgedeckt sind PHP-Patchstände, Erweiterungen und die Plattform. Staging-Probelauf, WordPress-Kern/Plugins/Themes und Datenbank-Nebenversionen folgen.]
+
+## Worum geht es?
+
+Ein Ort für alles, was sich aktualisieren lässt. Sie sehen den **Bestand**, die **verfügbaren Updates** und die **Richtlinie**, die bestimmt, was von selbst passiert. Nichts ändert sich ohne Plan und Bestätigung; automatisch geschehen höchstens Sicherheitskorrekturen im Wartungsfenster.
+
+## Bestand (Betreiber)
+
+**System → Updates & Wartung → Software-Bestand** zeigt je Produkt die installierten Versionen mit Zahl der Websites, die neueste verfügbare Version, ob ein Sicherheitsupdate dabei ist, das Ende des Supports und die betroffenen Projekte und Services. Er stammt aus den Daten der Control Plane: PHP-Patchstände, Node.js, Datenbanken, Katalog-Vorlagen, installierte Erweiterungen und die Plattform. **Jetzt prüfen** lädt den Update-Feed neu.
+
+## Updates einspielen
+
+**Software-Updates** (Menü „Mehr“) listet, was Sie einspielen dürfen. Betreiber sehen alles, Kunden nur ihre Abonnements; Kunden ohne Entwicklerrolle sehen nur einen Satz je Update, keine Versionsnummern.
+
+1. Wählen Sie ein oder mehrere Updates (Tabelle mit Auswahl, Seite oder Filter).
+2. **Plan ansehen:** je Ziel *wird geändert*, *übersprungen* (mit Grund) oder *nicht erlaubt*, dazu Hinweise, mögliche Ausfallzeit und nötige Sicherung. Es ist noch nichts passiert.
+3. Optionen: **jetzt** oder **im Wartungsfenster** (Standard; die Zeiten stehen an einer einzigen Stelle: Einstellungen → Updates), bei einem Fehler **weitermachen** oder **anhalten**.
+4. **Bestätigen.** Der Plan ist an einen Prüfwert gebunden; hat sich inzwischen etwas geändert, wird neu geplant (`bulk.plan_changed`).
+5. Je Ziel läuft ein eigener Auftrag unter einer **Sammelaktion**. PHP-Updates machen eine Zustandsprüfung und **setzen bei einem Fehler zurück**. Das Ergebnis je Ziel sehen Sie unter dem Protokoll der Sammelaktion; Fehlgeschlagene lassen sich gezielt wiederholen.
+
+Regeln: Sprünge mit Breaking Changes nur einzeln und mit ausdrücklicher Bestätigung je Ziel; angepinnte Versionen nur mit „Pin überschreiben“; die Plattform nie zusammen mit Kundenzielen; eine Erweiterung, die mehr Rechte verlangt, wird nicht stillschweigend aktualisiert, sie braucht die Zustimmung im normalen Weg. Der **Staging-Probelauf** ist noch nicht verfügbar (Ziel wird *übersprungen*).
+
+## Richtlinien (automatische Updates)
+
+Je **Abonnement** und je **Projekt** gibt es eine Richtlinie (Software-Updates → Richtlinie):
+
+| Stufe | Bedeutung |
+|---|---|
+| Aus | Nichts automatisch. |
+| Nur Sicherheit | Sicherheitskorrekturen im Wartungsfenster (Standard). |
+| Auch Nebenversionen | Zusätzlich neue Nebenversionen; bewusste Entscheidung des Kunden. |
+
+Wirksam ist immer die **strengere** Stufe aus Server-Obergrenze (Einstellungen → Updates → `customerAutoMax`, Standard „Nur Sicherheit“), Abonnement und Projekt. Nie automatisch: Hauptversionen, Sprünge der Laufzeit oder Datenbank. **Pins** (zum Beispiel `php` auf `8.3.*`) halten eine Version fest; sie ersetzen kein EOL-Hinweis. **Ankündigung:** Vor dem automatischen Einspielen erhalten Kunden `software.update_auto_scheduled`; eingespielt wird erst nach den eingestellten Tagen (Standard 3) und nur im Wartungsfenster. Danach folgt `software.update_applied` oder `software.update_failed`.
+
+Der Lauf `nexus:vulnerabilities:check` erledigt Ankündigung und Einspielen; ohne ihn wird nichts automatisch aktualisiert. Automatisch aktualisiert werden derzeit PHP-Patchstände.
+
+## Sammelaktionen
+
+Siehe Sammelaktionen (siehe admin/sammelaktionen).
 
 # Seite: admin/standardseiten (Quelle: docs/handbuch/admin/standardseiten.md)
 
@@ -4764,6 +4900,35 @@ Die Zeitreise erlaubt es, auf den Stand von gestern 14:00 Uhr zurückzugehen. Vo
 | Der Restore-Test ist fehlgeschlagen. | Die Sicherung ließ sich nicht sauber zurückspielen. | Legen Sie eine neue Sicherung an und testen Sie sie. Melden Sie den Fehler über Hilfe anfordern (siehe kunden/hilfe-anfordern). |
 | Die letzte Sicherung ist nicht getestet. | Der Test fehlt. | Starten Sie den Restore-Test. |
 
+# Seite: kunden/software-updates-und-sicherheitsluecken (Quelle: docs/handbuch/kunden/software-updates-und-sicherheitsluecken.md)
+
+## Software-Updates und Sicherheitslücken
+
+Was Sie tun, wenn Ihre Website ein Update oder eine Sicherheitslücke meldet.
+
+[Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11).]
+
+## Was Sie sehen
+
+- Unter **Software-Updates** steht, was bei Ihnen aktualisiert werden kann, in einem Satz: „Für Ihre Website ist ein Sicherheitsupdate bereit.“ Versionsnummern sehen nur Entwickler.
+- Unter **Sicherheit → Sicherheitslücken** sehen Sie, ob für Ihre Websites bekannte Sicherheitslücken vorliegen. „Alles ist auf dem sicheren Stand“ heißt: nichts zu tun.
+
+## Update einspielen
+
+1. Klicken Sie **Jetzt aktualisieren**.
+2. Sie sehen einen Plan. Es passiert nichts, bevor Sie bestätigen.
+3. Wir sichern bei Bedarf vorher und prüfen danach, ob Ihre Website läuft. Wenn nicht, gehen wir **automatisch zurück**; Sie erhalten eine Nachricht.
+
+Meist dauert das nur Sekunden, kurz nach einem Update kann die Seite einen Moment neu laden.
+
+## Automatisch
+
+Sicherheitsupdates für PHP spielen wir im Wartungsfenster automatisch ein, **nachdem wir Sie vorher informiert haben** (Standard: 3 Tage). Unter **Software-Updates → Richtlinie** können Sie das ausschalten oder eine Version festhalten. Neue Funktionen und große Versionssprünge spielen wir nie automatisch ein.
+
+## Wenn eine Lücke aktiv ausgenutzt wird
+
+Dann informieren wir Sie sofort per Nachricht. Bitte spielen Sie das Update zeitnah ein. Können Sie das nicht, melden Sie sich über **Hilfe anfordern**.
+
 # Seite: kunden/team-einladen (Quelle: docs/handbuch/kunden/team-einladen.md)
 
 ## Team einladen
@@ -5216,6 +5381,7 @@ Verbindliche Schnittstellen zwischen den Komponenten. Änderungen hier **zuerst*
 | [openapi.yaml](openapi.yaml) | UI/CLI ↔ Control Plane | Öffentliche REST-API v1 (Kunden, Abonnements, Projekte, Umgebungen, Services, Domains, Sicherheitszentrale, Audit, Store, Server, Automatisierungen, KI, KI-Gateway, globale Einstellungen, Software-Update-Center, Sammelaktionen, Abrechnung, Integrationen und Dienstkonten, Metriken, DNS, Zertifikate, Mail, Laufzeiten mit Dateimanager/Terminal/SSH, Erweiterungsbibliothek, Ingress, WAF, Einbruchsabwehr, Schadsoftware-Scan, WordPress-Toolkit, Sicherungsziele und -richtlinien, Überwachung, Schwachstellen, Sicherheits-Lagezentrum) — einzige Quelle; UI-Typen werden daraus generiert |
 | nexusd-ops.md (siehe contracts/nexusd-ops) | Control Plane ↔ nexusd (je Node) | Signierte, typisierte Host-Operationen mit Akteur und zweiter Signatur; Quarantäne, Ausgangssperre, Compose-Prüfung, Ereignisstrom; Node verbinden; Zellen-Umzug; Plattform-Zellen (`p-edge|dns|mail|ssh`), Edge-/DNS-/Mail-/Ingress-Operationen, Laufzeiten, Pakete, Dateien, Terminal, SSH-Gateway, feste Argumentvektoren |
 | update-feed.md (siehe contracts/update-feed) | Update-Server ↔ Control Plane | Signierter Update-Feed, Kanäle, Benachrichtigung |
+| vulnerability-feed.md (siehe contracts/vulnerability-feed) | Vendor ↔ Control Plane | Signierter Schwachstellen-Feed (OSV, KEV, EPSS), Abgleich, Befunde |
 | events.md (siehe contracts/events) | Control Plane intern, Webhooks, Automatisierungen | Ereigniskatalog: eine Liste für Benachrichtigungen, Webhooks und Automatisierungs-Auslöser |
 | webhooks.md (siehe contracts/webhooks) | Control Plane ↔ Kunden-Systeme | Zustellung: E-Mail, ausgehende Webhooks (CloudEvents, Signatur), Ruhezeiten; eingehende Webhooks (HMAC) |
 | i18n.md (siehe contracts/i18n) | alle | Mehrsprachigkeit: Schlüssel statt Text |
@@ -6096,6 +6262,9 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Einstellungen | `settings.section_not_found` (404), `settings.version_conflict` (409), `settings.invalid` (422, `params.field`, `params.reason`: u. a. `contrast`, `operator_without_mfa`, `below_floor`, `plan_not_purchasable`), `settings.signup_requires_billing` (409), `settings.mail_test_failed` (502, `params.reason`: `connect`, `auth`, `tls`, `rejected`) |
 | Software | `software.target_not_found` (404), `software.update_not_available` (409), `software.downgrade_forbidden` (422), `software.version_invalid` (422), `software.breaking_not_acknowledged` (Elementgrund), `software.pinned` (Elementgrund), `software.policy_forbids` (Elementgrund), `software.policy_exceeds_ceiling` (422, `params.ceiling`), `software.policy_invalid` (422), `software.template_unsupported` (Elementgrund), `software.trial_unavailable` (Elementgrund), `software.platform_not_batchable` (422), `software.in_progress` (409) |
 | Sammelaktionen | `bulk.not_found` (404), `bulk.too_many` (422, `params.max`), `bulk.empty` (422), `bulk.filter_invalid` (422), `bulk.action_not_allowed` (422), `bulk.plan_changed` (409), `bulk.nothing_to_do` (409), `bulk.limit_reached` (409), `bulk.not_retryable` (409), `bulk.not_cancelable` (409) |
+| Sammelaktionen (Q14, zusätzlich) | `bulk.rate_limited` (429, `params.perMinute`), `bulk.resource_not_found` (404), `bulk.no_change` (409, Element wird `skipped`), `service.already_running` (409) |
+| Software-Update-Center (Q14) | `software.target_not_found` (404, als `skipped`), `software.pinned` (409, als `skipped`), `software.trial_unavailable` (409), `software.template_unsupported` (409), `software.platform_not_batchable` (422), `software.downgrade_forbidden` (422), `software.policy_exceeds_ceiling` (422, `params.max`), `software.breaking_not_acknowledged` (409), `update.version_changed` (409, `params.available`) |
+| Schwachstellen (Q14) | `vulnerability.not_found` (404), `vulnerability.resource_not_affected` (404), `vulnerability.already_fixed` (409), `vulnerability.review_too_far` (422, `params.maxDays`), `vulnerability.kev_expiry_too_far` (422, `params.maxDays`), `vulnerability.kev_acknowledgement_required` (422), `vulnerability.nothing_to_accept` (409), `vulnerability.sync_rate_limited` (429, `params.minutes`), `vulnerability.sync_running` (409); Feed-Fehler (Zustand der Quelle, Auftrag `vulnerability.sync`): `vulnerability.feed_signature`, `…_stale`, `…_rollback`, `…_shape`, `…_generatedAt`, `…_record`, `…_unavailable`, `…_insecure` |
 | Abrechnung | `billing.not_enabled` (409; Webhook: 404), `billing.key_invalid` (422), `billing.mode_mismatch` (422), `billing.provider_error` (502, `params.provider`, `params.providerCode`), `billing.price_not_found` (422), `billing.price_currency_mismatch` (422), `billing.plan_not_purchasable` (422), `billing.checkout_in_progress` (409, `params.checkoutId`), `billing.portal_unavailable` (409), `billing.webhook_signature_invalid` (401), `billing.webhook_timestamp_stale` (401), `billing.webhook_payload_too_large` (413), `invoice.not_found` (404) |
 | Selbstregistrierung | `signup.disabled` (404), `signup.invalid_token` (404, unbekannt oder abgelaufen), `signup.plan_not_allowed` (422), `signup.terms_required` (422) |
 
@@ -7693,6 +7862,16 @@ Ereignisse: events.md (siehe contracts/events). Jobs: `software.update` (Eltern)
 - **Audit/Ereignis:** `settings.section.changed` (Feldnamen, Vorher/Nachher ohne Geheimnisse), Ereignis `settings.changed`. Optimistische Sperre über `version` (`409 settings.version_conflict`).
 - **Formular-Erzeugung:** `GET /system/settings/schema` liefert je Feld `labelKey`, `hintKey`, `helpKey`, `exampleKey` (siehe i18n.md (siehe contracts/i18n)); ein Test stellt sicher, dass jedes Feld der Abschnittsschemas im Schema vorkommt und alle vier Schlüssel in `de` und `en` existieren.
 
+## 4. Umsetzungsstand (Q14)
+
+**Update-Center.** Bestand (`InstalledSoftware`) aus den Daten der Control Plane: PHP-Services mit Patchstand, Node-Apps, Datenbanken, Katalog-Vorlagen, installierte Erweiterungen; Plattform über den Update-Feed. Verfügbare Updates: PHP-Patchstände (Auslöser: neuer Patchstand im Feed), neuere veröffentlichte Versionen installierter Erweiterungen und Vorlagen, die Plattform (nur Betreiber). Einspielen läuft als Sammelaktion (`resource: software`, Aktion `apply`): PHP über `php.apply` (Sicherung nur bei Nebenversion, Zustandsprüfung, Rollback), Erweiterungen über `extension.update` (mehr Rechte nie stillschweigend: `extension.permission_change_requires_consent` → `skipped`), Plattform über `system.update`. `when: maintenance_window` verzögert die Kind-Jobs bis zum nächsten Fenster von `MaintenanceSettings` (einzige Quelle). Richtlinien (`auto`, `pins`, `notifyDaysBefore`) liegen je Abonnement und Projekt; wirksam ist die strengere Stufe aus Server-Decke (`updates.customerAutoMax`, Standard `security_only`), Abonnement und Projekt. Automatisch (`nexus:vulnerabilities:check`) werden nur PHP-Patchstände eingespielt, erst nach der Ankündigung (`software.update_auto_scheduled`) und `notifyDaysBefore` Tagen, nur im Fenster, nie Hauptversionen, nie bei Pin.
+
+Noch nicht umgesetzt: `trialInStaging` (Ziel `skipped` mit `software.trial_unavailable`), App-Pakete (WordPress-Kern/Plugins/Themes: Q17), Datenbank-Nebenversionen (kein Feed), `software.update_item` als eigener Kind-Job (die Kind-Jobs haben ihre normale Art: `php.apply`, `extension.update`, `system.update`; die Ereignisse `software.update_applied|failed` entstehen beim Abschluss der Sammelaktion).
+
+**Sammelaktionen.** Der Eltern-Job `bulk.run` hat keinen Worker: er bleibt `running`, bis alle Kind-Jobs beendet sind, und wird beim Lesen (`GET /bulk/operations*`) oder vom Zeitgeber (`nexus:vulnerabilities:check`) geschlossen. Jedes Element läuft über **dieselbe Einzelaktion** (Controller-Methode mit der `x-item-capability` als Fähigkeit): der Plan ist der Plan der Einzelaktion (soweit sie einen hat), die Ausführung ihr Auftrag; ein Element, das die Einzelaktion verweigert, ist `skipped` (409/422/404) oder `forbidden` (403). Staffelung: je `concurrency` Elemente eine Gruppe, Gruppen im Abstand von 5 Sekunden (`DelayStamp`); `onError: stop` und Abbruch werden vor dem Start jedes Kind-Jobs geprüft (`bulk.canceled`). Wiederholen und Idempotenz wie oben; `planHash` bindet Aktion, Parameter und das Ergebnis je Element.
+
+Umgesetzte Aktionen: Abonnements `change_plan`, `suspend`, `resume`, `set_limit_overrides`, `set_update_policy`; Services `start`, `stop`, `restart`, `redeploy`, `update_software`; Domains `verify`; Kunden `suspend`, `resume`; Software `apply`. **Noch `422 bulk.action_not_allowed`:** Abonnements `move_node`, `set_security_tier`, `add_member`, `apply_settings`, `delete`; Kunden `set_default_plan`. Eltern-Jobs sind nur für den Auslöser und Betreiber sichtbar (nicht für andere Inhaber des Kunden).
+
 # Seite: contracts/support-access (Quelle: contracts/support-access.md)
 
 ## Vertrag: Support-Zugriff und „Als Kunde ansehen“
@@ -7826,6 +8005,59 @@ Befehl `bin/console nexus:maintenance:run` (alle paar Minuten per Timer; prüft 
 Das Ändern der Einstellungen steht im Audit-Log (`system.maintenance.update`).
 
 Weitere Zustellwege (E-Mail, Webhook, Ruhezeiten; Push folgt) sind in webhooks.md (siehe contracts/webhooks) beschrieben.
+
+# Seite: contracts/vulnerability-feed (Quelle: contracts/vulnerability-feed.md)
+
+## Vertrag: Schwachstellen-Feed (OSV, signiert)
+
+Ergänzung zu security-ops.md (siehe contracts/security-ops) (Schwachstellen-Abgleich, ADR-0016) und update-feed.md (siehe contracts/update-feed) (Signatur, Frische, Herabstufung). Der Feed ist **eine** signierte Datei `vulnerabilities.json` mit Signatur `vulnerabilities.json.sig` neben den Kanal-Dateien (`NEXUS_UPDATE_FEED`, Schlüssel `NEXUS_UPDATE_PUBKEY`). Die Control Plane lädt nie ungeprüfte Daten und fragt keine Fremddienste ab.
+
+## Aufbau
+
+```json
+{
+  "schema": "opennexus-vulnerability-feed/1",
+  "vulnerabilities": [ { /* OSV-Eintrag, siehe unten */ } ],
+  "kev":  [ { "cveId": "CVE-2024-4577", "dueDate": "2024-07-03" } ],
+  "epss": [ { "cveId": "CVE-2024-4577", "score": 0.94, "percentile": 0.999 } ],
+  "generatedAt": "2026-11-23T14:02:09Z"
+}
+```
+
+`vulnerabilities[]` folgt dem [OSV-Schema](https://ossf.github.io/osv-schema/): `id`, `aliases[]`, `summary`, `details`, `published`, `modified`, `severity[]` (CVSS-Vektor), `affected[].package.{ecosystem,name,purl}`, `affected[].ranges[].events[]` (`introduced`, `fixed`, `last_affected`), `references[]`. Zusatzfeld `database_specific.cvss_score` (Zahl), weil OSV nur den Vektor trägt; daraus entsteht der Schweregrad (≥ 9,0 kritisch, ≥ 7,0 hoch, ≥ 4,0 mittel). Ein CVE-Alias wird zur Kennung; sonst gilt `id`.
+
+**Ökosysteme:** `Debian:<n>` → `debian`, `npm`, `Packagist` → `packagist`, `WordPress` → `wordpress`, `Go`, `PyPI`, alles andere `oci`. Versionsbereiche mit mehreren `introduced`/`fixed`-Paaren (je Nebenversion) sind erlaubt: der Abgleich sortiert die Ereignisse und nennt die **nächste behobene Version oberhalb** der installierten.
+
+## Prüfung (wie update-feed.md (siehe contracts/update-feed))
+
+1. Signatur (Ed25519) über die Rohbytes mit `NEXUS_UPDATE_PUBKEY`; sonst `vulnerability.feed_signature`.
+2. Form (`schema`, `vulnerabilities[]`, jede Kennung `^[A-Za-z0-9._:-]{3,40}$`): `vulnerability.feed_shape` bzw. `…_record`.
+3. `generatedAt`: nicht in der Zukunft, nicht älter als `NEXUS_UPDATE_MAX_AGE_DAYS` (`…_stale`), **nie älter als der zuletzt geladene Feed** (`…_rollback`: ein älterer Feed könnte einen Eintrag verbergen).
+4. Bei jedem Fehler bleibt der alte Datenstand unverändert; der Zustand der Quelle wird `failed` (`lastError`), und nach zwei Zeitplan-Zyklen ohne Erfolg meldet die Plattform einmal je Tag `vulnerability.feed_failed`.
+
+## Abgleich
+
+Der **Bestand** (`InstalledSoftware`) liefert je Ressource Pakete `{ecosystem, name, version}`:
+
+| Ressource | Pakete |
+|---|---|
+| PHP-Service | `debian/php` (genauer Patchstand), `debian/openssl`, bei `php-fpm` auch `debian/nginx` (Image-Grundstand, überschreibbar durch `spec.components`, sobald nexusd `inventory.collect` liefert) |
+| Node-App | `debian/nodejs` (Hauptversion) |
+| Erweiterung (Store) | `wordpress/wordpress` für WordPress-Einträge, sonst `oci/<Store-ID>` |
+
+Je Treffer entsteht ein **Befund** je CVE, Ressource und Komponente (`open`, `mitigated`, `accepted`, `fixed`). Ein Befund wird `fixed`, wenn die installierte Version den Bereich verlässt oder die Komponente verschwindet, und wieder `open`, wenn sie zurückkehrt. Eine aktive Ausnahme mit `cveId` (Risikoübernahme, Regel `update.security_applied`) macht ihn `accepted`; eine nicht abgelaufene Abschwächung `mitigated`; beides endet von selbst.
+
+**Meldungen:** kritische Funde `vulnerability.new_critical`, jeder KEV-Treffer `vulnerability.kev_affected`; je CVE und Abonnement einmal (Dedupe-Schlüssel), nie im Digest verzögert. **Fälligkeit:** `settings.vulnerabilities.dueDays` (kritisch 1, hoch 7, mittel 30 Tage; KEV 0 = 4 Stunden). **Priorität:** `urgent` bei KEV (`priority.kevIsCritical`) oder EPSS ≥ `priority.epssElevateAt`.
+
+## Zeitplan
+
+`nexus:vulnerabilities:check` (alle paar Minuten, in `scripts/dev.sh` im Zeitgeber): lädt den Feed zum eingestellten Zeitpunkt (`schedule`), gleicht den Bestand bei **jedem** Lauf neu ab (Versionen ändern sich durch Updates), verschickt fällige Digests (`/me/vulnerability-digest`), kündigt automatische Software-Updates an und führt sie im Wartungsfenster aus, schließt Sammelaktionen, deren Elemente beendet sind.
+
+## Grenzen dieser Stufe
+
+- Quellen `debian_security_tracker` und `wpvulnerability` sind einstellbar, liefern aber noch keine Daten (Zustand `disabled`/`stale`); der Abgleich vergleicht Debian-Versionen nach der Upstream-Nummer (Epoche und Revision abgeschnitten).
+- Pakete **innerhalb** der Zellen (apt, npm, composer, SBOM) setzen nexusd `inventory.collect` voraus; diese Operation ist noch nicht im Fake und im Incus-Backend umgesetzt.
+- Bereich „Node“ und „Image“ (Ressourcen ohne Kunde) folgen mit dem nexusd-Inventar; `nodeId`-Filter ohne Wirkung.
 
 # Seite: contracts/webhooks (Quelle: contracts/webhooks.md)
 

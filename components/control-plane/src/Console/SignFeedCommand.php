@@ -57,6 +57,18 @@ final readonly class SignFeedCommand
             $io->writeln("signed {$channel->value}.json");
         }
 
+        // The vulnerability feed (OSV format, contracts/vulnerability-feed.md) travels the same way
+        $vulnerabilities = dirname($this->source).'/vulnerability-feed/vulnerabilities.json';
+        if (is_file($vulnerabilities)) {
+            $feed = json_decode(file_get_contents($vulnerabilities), true, flags: JSON_THROW_ON_ERROR);
+            $feed['generatedAt'] = gmdate('Y-m-d\TH:i:s\Z');
+            $json = json_encode($feed, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
+            file_put_contents("{$this->target}/vulnerabilities.json", $json);
+            openssl_sign($json, $signature, $key, 0);
+            file_put_contents("{$this->target}/vulnerabilities.json.sig", base64_encode($signature)."\n");
+            $io->writeln('signed vulnerabilities.json');
+        }
+
         return 0;
     }
 }

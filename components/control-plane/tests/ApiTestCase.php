@@ -63,6 +63,7 @@ abstract class ApiTestCase extends WebTestCase
         foreach (['stable', 'candidate', 'edge'] as $channel) {
             $this->writeFeed($channel);
         }
+        $this->writeVulnerabilityFeed();
         // The control plane's own signing identity (handed to joining nodes)
         openssl_pkey_export(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_ED25519]), $pem);
         file_put_contents($this->feedDir.'/nexusd.key', $pem);
@@ -80,6 +81,16 @@ abstract class ApiTestCase extends WebTestCase
         openssl_sign($json, $signature, $this->feedKey, 0);
         file_put_contents("{$this->feedDir}/{$channel}.json", $json);
         file_put_contents("{$this->feedDir}/{$channel}.json.sig", base64_encode($signature));
+    }
+
+    /** The signed vulnerability feed (fixture, OSV format); `$override` replaces top-level fields, e.g. `vulnerabilities` */
+    protected function writeVulnerabilityFeed(array $override = []): void
+    {
+        $feed = json_decode(file_get_contents(dirname(__DIR__).'/fixtures/vulnerability-feed/vulnerabilities.json'), true);
+        $json = json_encode($override + ['generatedAt' => gmdate('Y-m-d\TH:i:s\Z')] + $feed);
+        openssl_sign($json, $signature, $this->feedKey, 0);
+        file_put_contents($this->feedDir.'/vulnerabilities.json', $json);
+        file_put_contents($this->feedDir.'/vulnerabilities.json.sig', base64_encode($signature));
     }
 
     protected function user(string $email, bool $operator = false, string $locale = 'de'): User

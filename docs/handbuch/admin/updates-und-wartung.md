@@ -4,6 +4,8 @@ Wie Sie Updates für die Plattform prüfen, einspielen, verschieben und automati
 
 > Stand: in Umsetzung. Prüfung des Update-Feeds, Einspielen mit Plan und Bestätigung sowie das Wartungsfenster sind im Code angelegt. Das Update-Center im Panel, die Kanal-Auswahl in der Oberfläche und die Regeln für Kundenabonnements sind in Umsetzung.
 
+Updates für Websites und Erweiterungen Ihrer Kunden behandelt das [Software-Update-Center](software-update-center.md); bekannte Sicherheitslücken die Seite [Schwachstellen](schwachstellen-und-cve.md).
+
 ## Worum geht es?
 
 OpenNexus OS wird als unveränderliches Image gepflegt. Ein Update ersetzt das Basissystem als Ganzes, und bei Fehlern gibt es einen Rückweg. Updates kommen über einen signierten Feed. Sie entscheiden, wann sie eingespielt werden, außer bei Sicherheitsupdates.

@@ -14,6 +14,10 @@ class PolicyException
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
+    /** Set when the exception accepts the risk of one vulnerability (`acceptVulnerabilityRisk`) */
+    #[ORM\Column(length: 40, nullable: true)]
+    private ?string $cveId = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -70,6 +74,16 @@ class PolicyException
         return $this->expiresAt;
     }
 
+    public function getCveId(): ?string
+    {
+        return $this->cveId;
+    }
+
+    public function forCve(?string $cveId): void
+    {
+        $this->cveId = $cveId;
+    }
+
     public function revoke(): void
     {
         $this->revokedAt = new \DateTimeImmutable();
@@ -108,6 +122,7 @@ class PolicyException
             'createdAt' => Wire::iso($this->createdAt),
             'expiresAt' => Wire::iso($this->expiresAt),
             'revokedAt' => Wire::iso($this->revokedAt),
+            'cveId' => $this->cveId,
         ];
     }
 }

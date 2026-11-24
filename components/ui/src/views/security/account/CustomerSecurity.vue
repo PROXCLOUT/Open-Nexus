@@ -16,6 +16,7 @@ import TokensPanel from './TokensPanel.vue'
 import WarningsPanel from './WarningsPanel.vue'
 import ReportSuspicion from './ReportSuspicion.vue'
 import SupportAccessPanel from './SupportAccessPanel.vue'
+import VulnerabilitiesPanel from '../panels/VulnerabilitiesPanel.vue'
 import { defineComponent, h } from 'vue'
 
 /** "Sicherheit" for customers (Festung 2.2): MFA, sessions and devices, sign-in history, team, tokens, warnings, report a suspicion, support access. Nothing more. */
@@ -28,6 +29,7 @@ const TABS = [
   { id: 'team', show: () => can('subscription.read'), component: TeamReview },
   { id: 'tokens', show: () => true, component: TokensPanel },
   { id: 'warnings', show: () => can('security.read'), component: WarningsPanel },
+  { id: 'vulnerabilities', show: () => can('vulnerability.read'), component: VulnerabilitiesPanel },
   { id: 'support', show: () => can('support.access.manage'), component: SupportAccessPanel },
   { id: 'report', show: () => can('help.create'), component: ReportSuspicion },
 ]

@@ -38,6 +38,7 @@ final readonly class SecurityJobs implements JobAction
         private Audit $audit,
         private CellLifecycle $lifecycle,
         private Cells $cells,
+        private \App\Vulnerability\Matcher $matcher,
     ) {
     }
 
@@ -95,6 +96,7 @@ final readonly class SecurityJobs implements JobAction
     {
         $owner = $this->em->find(User::class, $p['ownerUserId']) ?? throw new JobFailure('user.not_found');
         $exception = new PolicyException($p['ruleId'], $p['scopeType'], $p['scopeId'], $p['reason'], $owner, (string) $p['userId'], new \DateTimeImmutable($p['expiresAt']));
+        $exception->forCve(is_string($p['cveId'] ?? null) ? $p['cveId'] : null);
         $this->em->persist($exception);
         $this->em->flush();
         [$subscription, $project] = $this->scopeOf($p['scopeType'], $p['scopeId']);
@@ -104,6 +106,7 @@ final readonly class SecurityJobs implements JobAction
         ]);
         $this->events->publish('policy.exception_created', ['rule' => $p['ruleId'], 'scope' => $project?->getName() ?? $subscription?->getName() ?? 'server', 'expiresAt' => $exception->getExpiresAt()->format('Y-m-d\TH:i:s\Z')], array_filter(['exceptionId' => $exception->getId(), 'customerId' => $subscription?->customerId(), 'subscriptionId' => $subscription?->getId()]));
         Rules::exists($p['ruleId']) && $this->runner->runAll([$p['ruleId']]); // `capacity.allocatable` is no detective rule
+        $exception->getCveId() === null || $this->matcher->run(); // the findings of the accepted vulnerability become `accepted` at once
 
         return ['exceptionId' => $exception->getId()];
     }
@@ -116,6 +119,7 @@ final readonly class SecurityJobs implements JobAction
         $this->em->flush();
         $this->audit->log('policy.exception_revoked', ['category' => 'security', 'policy_id' => $exception->getRuleId(), 'resource' => ['type' => 'policy_exception', 'id' => $exception->getId()], 'metadata' => ['rule' => $exception->getRuleId()]]);
         Rules::exists($exception->getRuleId()) && $this->runner->runAll([$exception->getRuleId()]); // the rule is back: violations become findings at once
+        $exception->getCveId() === null || $this->matcher->run(); // an accepted vulnerability is due again
 
         return ['exceptionId' => $exception->getId()];
     }

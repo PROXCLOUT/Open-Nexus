@@ -129,7 +129,15 @@ describe('action table', () => {
     const def = BULK_ACTIONS.subscriptions.find((a) => a.id === 'set_update_policy')!
     expect(paramsComplete(def, {})).toBe(false)
     expect(buildParams(def, { policy: 'security_only' })).toEqual({ policy: { auto: 'security_only' } })
-    const plan = BULK_ACTIONS.customers.find((a) => a.id === 'set_default_plan')!
+    const plan = BULK_ACTIONS.subscriptions.find((a) => a.id === 'change_plan')!
     expect(buildParams(plan, { planId: 'p1' })).toEqual({ planId: 'p1' })
+  })
+
+  it('offers only actions the control plane carries out', () => {
+    const ids = (r: keyof typeof BULK_ACTIONS) => BULK_ACTIONS[r].map((a) => a.id)
+    expect(ids('subscriptions')).toEqual(['change_plan', 'suspend', 'resume', 'set_limit_overrides', 'set_update_policy'])
+    expect(ids('customers')).toEqual(['suspend', 'resume'])
+    expect(ids('domains')).toEqual(['verify'])
+    expect(ids('services')).toContain('update_software')
   })
 })

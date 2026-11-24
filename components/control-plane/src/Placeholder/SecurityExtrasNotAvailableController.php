@@ -8,7 +8,7 @@ use App\Api\Op;
 use App\Api\ProblemException;
 
 /**
- * Security extras and operations (WAF, intrusion prevention, malware, WordPress, backup targets and policies, monitoring, vulnerabilities, situation centre, live metrics).
+ * Security extras and operations (WAF, intrusion prevention, malware, WordPress, backup targets and policies, monitoring, situation centre, live metrics).
  * Every operation is routed (so `tests/Contract` can prove contract and code agree) and answers 501 `feature.not_available`.
  * The capability of each operation is enforced first by `CapabilityListener`; operations of agents authenticate themselves later.
  */
@@ -25,17 +25,6 @@ final class SecurityExtrasNotAvailableController
     #[Op('POST', '/environments/{environmentId}/wordpress/{installId}/reset-admin-password', 'resetWordpressAdminPassword', 'wordpress.manage')]
     #[Op('POST', '/environments/{environmentId}/wordpress/{installId}/search-replace', 'searchReplaceWordpress', 'wordpress.manage')]
     #[Op('POST', '/environments/{environmentId}/wordpress/{installId}/hardening', 'applyWordpressHardening', 'wordpress.manage')]
-    #[Op('GET', '/vulnerabilities/summary', 'getVulnerabilitySummary', 'vulnerability.read')]
-    #[Op('GET', '/vulnerabilities', 'listVulnerabilities', 'vulnerability.read')]
-    #[Op('GET', '/vulnerabilities/{cveId}', 'getVulnerability', 'vulnerability.read')]
-    #[Op('GET', '/vulnerabilities/{cveId}/affected', 'listVulnerabilityAffected', 'vulnerability.read')]
-    #[Op('PUT', '/vulnerabilities/{cveId}/mitigation', 'setVulnerabilityMitigation', 'vulnerability.manage')]
-    #[Op('POST', '/vulnerabilities/{cveId}/accept-risk', 'acceptVulnerabilityRisk', 'vulnerability.accept')]
-    #[Op('GET', '/system/vulnerability-feeds', 'getVulnerabilityFeeds', 'vulnerability.feed.read')]
-    #[Op('PATCH', '/system/vulnerability-feeds', 'updateVulnerabilityFeeds', 'vulnerability.feed.manage')]
-    #[Op('POST', '/system/vulnerability-feeds/sync', 'syncVulnerabilityFeeds', 'vulnerability.feed.manage')]
-    #[Op('GET', '/me/vulnerability-digest', 'getMyVulnerabilityDigest', 'vulnerability.read')]
-    #[Op('PUT', '/me/vulnerability-digest', 'setMyVulnerabilityDigest', 'vulnerability.read')]
     #[Op('GET', '/security/threat-map', 'getThreatMap', 'security.read')]
     #[Op('GET', '/security/threat-map/origins/{originId}', 'getThreatOrigin', 'security.read')]
     #[Op('GET', '/security/ip/{ip}', 'getSecurityIp', 'security.ip.read')]

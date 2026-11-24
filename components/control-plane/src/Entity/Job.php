@@ -11,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(columns: ['subscription_id'])]
 #[ORM\Index(columns: ['customer_id'])]
 #[ORM\Index(columns: ['project_id'])]
+#[ORM\Index(columns: ['parent_job_id'])]
 class Job
 {
     /** First try plus the retries configured in messenger.yaml */
@@ -43,6 +44,10 @@ class Job
     /** The actor nexusd must see when this job acts for an acting support session (`support:<id>;obo=<id>`, B-11); null = derived from the initiator */
     #[ORM\Column(length: 128, nullable: true)]
     private ?string $nexusdActor = null;
+
+    /** The bulk operation or software batch this job belongs to (`Job.parentJobId`); null for ordinary jobs */
+    #[ORM\Column(length: 26, nullable: true)]
+    private ?string $parentJobId = null;
 
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
@@ -96,6 +101,31 @@ class Job
     public function getType(): string
     {
         return $this->type;
+    }
+
+    public function getParentJobId(): ?string
+    {
+        return $this->parentJobId;
+    }
+
+    public function setParentJobId(?string $id): void
+    {
+        $this->parentJobId = $id;
+    }
+
+    public function getResult(): ?array
+    {
+        return $this->result;
+    }
+
+    public function getCreatedAt(): \DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function getFinishedAt(): ?\DateTimeImmutable
+    {
+        return $this->finishedAt;
     }
 
     public function getCustomerId(): ?string
@@ -237,7 +267,7 @@ class Job
             'customerId' => $this->customerId,
             'subscriptionId' => $this->subscriptionId,
             'projectId' => $this->projectId,
-            'parentJobId' => null, // bulk operations and software batches come later
+            'parentJobId' => $this->parentJobId,
             'attempts' => $this->attempts,
             'error' => $this->errorCode === null ? null : ['code' => $this->errorCode, 'params' => Wire::object($this->errorParams)],
             'diagnosis' => $diagnosis,

@@ -126,7 +126,7 @@ Oder alles zusammen: `scripts/dev.sh`. Ohne Worker bleiben Projekte und Umgebung
 
 Demo-Zugänge (nur Entwicklung): `admin@example.test`/`admin` (Betreiber), `kunde@example.test`/`kunde` (Inhaber „Bäckerei Müller“, Plan Starter: Projekt „Website“, Produktion mit Website und Domain), `agentur@example.test`/`agentur` (Inhaber „Agentur Nord“, Plan Developer: Projekt „Shop“ mit Produktion und Staging, App aus Git + PostgreSQL), `dev@example.test`/`dev` (Entwickler im Abonnement „Agentur Shop“). Mit `NEXUSD_URL_2=http://127.0.0.1:7702` legt der Seed einen zweiten Node an.
 
-Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Benutzer: `messenger:consume async delivery --time-limit=3600`, stündlich (oder öfter) `nexus:updates:check` und `nexus:reconcile`, alle paar Minuten `nexus:maintenance:run`.
+Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Benutzer: `messenger:consume async delivery --time-limit=3600`, stündlich (oder öfter) `nexus:updates:check` und `nexus:reconcile`, alle paar Minuten `nexus:maintenance:run` und `nexus:vulnerabilities:check`.
 
 ## Umgebungsvariablen
 
@@ -162,6 +162,7 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `nexus:dev:sign-feed` | signiert `fixtures/update-feed/*.json` mit dem Dev-Schlüssel (`var/dev-update.key`) nach `var/update-feed/` (nur Entwicklung) |
 | `nexus:updates:check` | Feed prüfen (Signatur, Frische), einmal je Version benachrichtigen |
 | `nexus:maintenance:run` | Sicherheitsupdate im Wartungsfenster automatisch einspielen (nie während einer Verschiebung), Kunden vorab informieren |
+| `nexus:vulnerabilities:check` | Schwachstellen-Feed zum Zeitplan laden (signiert), Bestand abgleichen, Digests senden, automatische PHP-Patchstände nach Ankündigung im Wartungsfenster einspielen, Sammelaktionen schließen (alle paar Minuten) |
 | `nexus:reconcile` | Nodes abfragen, Drift melden (`cell.drift`), Domain-Nachweise prüfen (7 Tage), Service-Gesundheit, Sicherungs-Aufbewahrung, abgelaufene Tokens löschen |
 | `nexus:security:run [--checkpoint]` | Node-Ereignisse in die Audit-Kette übernehmen, Prüfpunkt und Kopie, Ablauf von Freigaben/Ausnahmen, Sicherheitsregeln prüfen |
 | `messenger:consume async delivery` | Worker für Jobs (`async`) und E-Mail/Webhook-Zustellung (`delivery`) |

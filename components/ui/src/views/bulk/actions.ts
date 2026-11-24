@@ -11,19 +11,17 @@ export interface ActionDef {
   destructive?: boolean
 }
 
-/** Binding: contracts/openapi.yaml `x-item-capability` of the four /bulk operations. */
+/**
+ * Binding: contracts/openapi.yaml `x-item-capability` of the four /bulk operations. Only actions the control plane carries out are offered;
+ * `move_node`, `set_security_tier`, `add_member`, `apply_settings`, `delete` (subscriptions) and `set_default_plan` (customers) answer `422 bulk.action_not_allowed` until their single actions can be planned per item.
+ */
 export const BULK_ACTIONS: Record<BulkResource, ActionDef[]> = {
   subscriptions: [
     { id: 'change_plan', cap: 'subscription.limits', params: [{ id: 'planId', kind: 'plan', required: true }] },
     { id: 'suspend', cap: 'subscription.suspend', params: [] },
     { id: 'resume', cap: 'subscription.suspend', params: [] },
     { id: 'set_limit_overrides', cap: 'subscription.limits', params: [{ id: 'overrides', kind: 'json', required: true }] },
-    { id: 'move_node', cap: 'project.move', params: [{ id: 'nodeId', kind: 'node', required: true }] },
     { id: 'set_update_policy', cap: 'software.policy.manage', params: [{ id: 'policy', kind: 'auto', required: true }] },
-    { id: 'set_security_tier', cap: 'subscription.security.manage', params: [{ id: 'securityTier', kind: 'tier', required: true }] },
-    { id: 'add_member', cap: 'subscription.members.manage', params: [{ id: 'email', kind: 'email', required: true }, { id: 'role', kind: 'role', required: true }] },
-    { id: 'apply_settings', cap: 'subscription.security.manage', params: [{ id: 'settings', kind: 'json', required: true }] },
-    { id: 'delete', cap: 'subscription.delete', params: [], destructive: true },
   ],
   services: [
     { id: 'start', cap: 'service.control', params: [] },
@@ -36,7 +34,6 @@ export const BULK_ACTIONS: Record<BulkResource, ActionDef[]> = {
   customers: [
     { id: 'suspend', cap: 'customer.suspend', params: [] },
     { id: 'resume', cap: 'customer.suspend', params: [] },
-    { id: 'set_default_plan', cap: 'customer.update', params: [{ id: 'planId', kind: 'plan', required: true }] },
   ],
 }
 
