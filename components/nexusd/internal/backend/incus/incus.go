@@ -253,6 +253,51 @@ type instanceSpec struct {
 	Extra                        map[string]string
 }
 
+// nicFilters are the Incus bridged-NIC options that make the bridge port drop
+// frames with a foreign source MAC, IPv4 or IPv6 address. The egress rules
+// bind to the cell's IP; without these a root user in a cell could take
+// over the address of another cell (or of p-mail) and inherit its rules.
+// The bridge has no IPv6: ipv6_filtering drops all IPv6 from the cell.
+var nicFilters = map[string]string{
+	"security.mac_filtering":  "true",
+	"security.ipv4_filtering": "true",
+	"security.ipv6_filtering": "true",
+}
+
+// ensureNICFilters brings the NIC of an instance created before the filters
+// existed up to date. Called before every start (the change applies to the
+// next start of the instance).
+func (b *Backend) ensureNICFilters(ctx context.Context, in instance) error {
+	nic, ok := in.ExpandedDevices["eth0"]
+	if !ok || nic["type"] != "nic" {
+		return nil
+	}
+	missing := false
+	for k, v := range nicFilters {
+		if nic[k] != v {
+			missing = true
+		}
+	}
+	if !missing {
+		return nil
+	}
+	merged := map[string]string{}
+	for k, v := range nic {
+		merged[k] = v
+	}
+	for k, v := range nicFilters {
+		merged[k] = v
+	}
+	return b.do(ctx, http.MethodPatch, "/1.0/instances/"+url.PathEscape(in.Name), map[string]any{"devices": map[string]any{"eth0": merged}}, nil)
+}
+
+// setAutostart records whether Incus may start the instance at boot. A cell
+// that was stopped on purpose (cell.stop, cell.delete) must not come back
+// after a reboot or an Incus restart (B-07); cell.start turns it on again.
+func (b *Backend) setAutostart(ctx context.Context, name string, on bool) error {
+	return b.patchConfig(ctx, name, map[string]string{"boot.autostart": strconv.FormatBool(on)})
+}
+
 func (b *Backend) createInstance(ctx context.Context, sp instanceSpec) error {
 	fp, err := b.baseImage(ctx, sp.VM)
 	if err != nil {
@@ -263,6 +308,9 @@ func (b *Backend) createInstance(ctx context.Context, sp instanceSpec) error {
 		typ = "virtual-machine"
 	}
 	nic := map[string]string{"type": "nic", "network": b.Network, "name": "eth0", "ipv4.address": sp.IP}
+	for k, v := range nicFilters { // a cell cannot take over the MAC or an address of another cell (B-02)
+		nic[k] = v
+	}
 	cfg := map[string]string{
 		"limits.cpu":    strconv.Itoa(sp.Limits.CPU),
 		"limits.memory": fmt.Sprintf("%dMiB", sp.Limits.MemoryMB),
@@ -377,8 +425,8 @@ func (b *Backend) CellDelete(ctx context.Context, a ops.CellRef) (ops.CellDelete
 		}
 	}
 	after := time.Now().Add(PurgeGrace).UTC().Format(time.RFC3339)
-	err = b.do(ctx, http.MethodPatch, "/1.0/instances/"+url.PathEscape(a.Name),
-		map[string]any{"config": map[string]string{keyPurge: after}}, nil)
+	// a cell marked for deletion never autostarts, even if it was stopped already
+	err = b.patchConfig(ctx, a.Name, map[string]string{keyPurge: after, "boot.autostart": "false"})
 	return ops.CellDeleteResult{State: "pending_deletion", PurgeAfter: after}, err
 }
 
@@ -390,9 +438,20 @@ func (b *Backend) action(ctx context.Context, name, action string) (ops.Cell, er
 	if in.Config[keyPurge] != "" && action == "start" {
 		return ops.Cell{}, ops.Errorf(ops.CodeCellPendingDeletion, "cell '%s' is pending deletion", name)
 	}
-	if action == "start" && in.Config[keyIP] != "" {
-		// the firewall rules exist before the cell can send a single packet
-		if err := b.applyNft(ctx); err != nil {
+	if action == "start" {
+		if in.Config[keyIP] != "" {
+			// the firewall rules exist before the cell can send a single packet
+			if err := b.applyNft(ctx); err != nil {
+				return ops.Cell{}, err
+			}
+		}
+		if err := b.ensureNICFilters(ctx, in); err != nil {
+			return ops.Cell{}, err
+		}
+	}
+	if action == "stop" {
+		// first: if nexusd or the host dies right after, the cell stays down
+		if err := b.setAutostart(ctx, name, false); err != nil {
 			return ops.Cell{}, err
 		}
 	}
@@ -400,6 +459,11 @@ func (b *Backend) action(ctx context.Context, name, action string) (ops.Cell, er
 		map[string]any{"action": action, "timeout": 60, "force": action == "stop"}, nil)
 	if err != nil {
 		return ops.Cell{}, err
+	}
+	if action == "start" {
+		if err := b.setAutostart(ctx, name, true); err != nil {
+			return ops.Cell{}, err
+		}
 	}
 	in, err = b.instance(ctx, name)
 	return in.cell(), err
@@ -622,8 +686,9 @@ func (b *Backend) CellUndelete(ctx context.Context, a ops.CellRef) (ops.Cell, er
 	if in.Config[keyPurge] == "" {
 		return ops.Cell{}, ops.Errorf(ops.CodeCellNotPending, "cell '%s' is not pending deletion", a.Name)
 	}
-	err = b.do(ctx, http.MethodPatch, "/1.0/instances/"+url.PathEscape(a.Name),
-		map[string]any{"config": map[string]string{keyPurge: ""}}, nil)
+	// back to the state it has: a running cell autostarts again, a stopped one
+	// stays down until cell.start
+	err = b.patchConfig(ctx, a.Name, map[string]string{keyPurge: "", "boot.autostart": strconv.FormatBool(in.Status == "Running")})
 	if err != nil {
 		return ops.Cell{}, err
 	}
