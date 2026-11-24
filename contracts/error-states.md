@@ -93,6 +93,7 @@ Regeln:
 | `files.path_denied` | Dieser Pfad ist nicht zugänglich. | Pfad, Regel | anderen Pfad wählen |
 | `files.archive_unsafe` | Das Archiv enthält Pfade oder Verknüpfungen außerhalb des Zielordners oder überschreitet die Grenzen. | erster Eintrag, Regel | Archiv prüfen/neu packen |
 | `terminal.unavailable` | Das Terminal ist ausgeschaltet oder die Zelle läuft nicht. | Einstellung, Zellenzustand | Service starten → `startService`; Betreiber: `settings.terminal` |
+| `dbadmin.unavailable` | Die Datenbank-Verwaltung im Browser ist ausgeschaltet, das Werkzeug passt nicht zur Engine oder die Datenbank läuft nicht. | Einstellung `database.adminTools`, Engine, Dienstzustand | Datenbank starten → `startService`; Betreiber: Einstellung `database.adminTools` |
 | `ssh.key_invalid` | Der öffentliche Schlüssel ist nicht zulässig (Typ, Länge, Format oder Optionen). | Grund | anderen Schlüssel erzeugen (Text: `ssh-keygen -t ed25519`) |
 | `waf.rule_invalid` | Die eigene WAF-Regel ist ungültig oder verwendet nicht erlaubte Direktiven. | Zeile, Fehlercode der Prüfung | Regel ändern → `updateWafCustomRule`; erneut prüfen → `validateWafCustomRule` |
 | `waf.false_positive_suspected` | Die WAF blockiert wiederholt dieselbe Anfrage einer eigenen Funktion; vermutlich Fehlalarm. | Regel-ID, Pfad, Zahl der Treffer | Ausnahme mit Grund und Ablauf → `createWafExclusion`; zuerst Modus `detect` → `updateSiteWaf` |

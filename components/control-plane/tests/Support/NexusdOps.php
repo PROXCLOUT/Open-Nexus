@@ -142,6 +142,8 @@ final class NexusdOps
             'files.compress' => ['cell' => 'cell', 'service' => 'svc|null', 'paths' => 'any', 'target' => 'any', 'format' => 'any'],
             'files.download.prepare' => ['cell' => 'cell', 'service' => 'svc|null', 'path' => 'any', 'maxBytes' => 'any'],
             'terminal.open' => ['cell' => 'cell', 'service' => 'svc|null', 'cols' => 'any', 'rows' => 'any', 'maxMinutes' => 'any', 'idleMinutes' => 'any', 'record' => 'any'],
+            'dbadmin.start' => $service + ['tool' => 'enum:phpmyadmin|adminer', 'sessionToken' => 'str', 'ttlSeconds' => 'int', 'idleSeconds' => 'int', 'readOnly' => 'bool', 'credentialRef' => 'str'],
+            'dbadmin.stop' => $service,
             'ssh.user.set' => ['cell' => 'cell', 'service' => 'svc|null', 'login' => 'any', 'username' => 'any', 'publicKeys' => 'any', 'passwordHash' => 'str|null', 'shell' => 'any', 'enabled' => 'any'],
             'ssh.user.delete' => ['cell' => 'cell', 'login' => 'any'],
             'ssh.gateway.set' => ['enabled' => 'any', 'port' => 'any', 'allowedKeyTypes' => 'any', 'rsaMinBits' => 'any', 'ftps' => 'any'],

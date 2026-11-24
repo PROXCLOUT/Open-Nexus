@@ -28,7 +28,7 @@ final class ContentAccess
     private const TYPE = [
         'getServiceLogs' => 'logs', 'diagnoseService' => 'logs', 'listSystemHelpRequests' => 'logs',
         'listServiceEnv' => 'env', 'patchServiceEnv' => 'env',
-        'rotateDatabasePassword' => 'database',
+        'rotateDatabasePassword' => 'database', 'createDatabaseAdminSession' => 'database',
         'downloadBackup' => 'backups',
         'downloadEvidence' => 'evidence',
     ];
