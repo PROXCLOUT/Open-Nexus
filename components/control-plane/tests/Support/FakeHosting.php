@@ -14,6 +14,12 @@ final class FakeHosting
 {
     /** @var array<string, array<string, mixed>> role => platform cell */
     public array $platform = [];
+    public \App\Tests\SecurityOps\FakeMalware $malware;
+    public function __construct()
+    {
+        $this->malware = new \App\Tests\SecurityOps\FakeMalware();
+    }
+
     /** @var array<string, array<string, mixed>> zone => {serial, dnssec, rrsets: key => rrset} */
     public array $zones = [];
     /** @var array<string, array<string, mixed>> host => certificate */
@@ -48,6 +54,8 @@ final class FakeHosting
     public array $resolve = [];
     /** `edge.cert.status` of a host: status/lastError override */
     public array $certStatus = [];
+    /** WAF and intrusion prevention (own fake: tests/Support/FakeSecurityOps) */
+    public ?FakeSecurityOps $secOps = null;
     private int $serial = 2026000000;
     private int $counter = 0;
 
@@ -70,6 +78,8 @@ final class FakeHosting
             str_starts_with($op, 'package.') => $this->packages($op, $args),
             str_starts_with($op, 'mail.') => $this->mail($op, $args),
             str_starts_with($op, 'ssh.') => $this->ssh($op, $args),
+            str_starts_with($op, 'malware.') => $this->malware->handle($op, $args),
+            str_starts_with($op, 'waf.') || str_starts_with($op, 'ips.') => ($this->secOps ??= new FakeSecurityOps())->handle($op, $args),
             default => [], // other areas: empty result until they are implemented
         };
     }

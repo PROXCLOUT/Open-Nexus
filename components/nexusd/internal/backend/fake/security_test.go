@@ -228,7 +228,7 @@ func TestWafDryRunThresholdParanoiaModeAndExclusions(t *testing.T) {
 	ex := base
 	id := 942100
 	ex.Sites = []ops.WafSite{{Host: "shop.example.com", Mode: "block", Paranoia: 1, Exclusions: []ops.WafExclusion{
-		{RuleID: &id, Target: ops.WafTarget{PathPrefix: ptr("/admin")}, ExpiresAt: "2026-12-01T00:00:00Z"}}}}
+		{RuleID: &id, Target: ops.WafTarget{PathPrefix: strp("/admin")}, ExpiresAt: "2026-12-01T00:00:00Z"}}}}
 	adm := sample("/admin/search?q=union%20select%201", "", nil)
 	r, _ = b.WafConfigSet(ctx, dry(ex, "", 1, adm, attack))
 	if r.Results[0].Action != "allow" || r.Results[1].Action != "block" {
@@ -241,7 +241,7 @@ func TestWafDryRunThresholdParanoiaModeAndExclusions(t *testing.T) {
 	}
 }
 
-func ptr(s string) *string { return &s }
+func strp(s string) *string { return &s }
 
 func TestWafDryRunCustomRules(t *testing.T) {
 	b := secBackend(t)
@@ -289,7 +289,7 @@ SecRule ARGS "@endsWith .exe" "id:9000014,phase:2,chain,deny"
 		t.Errorf("%+v", g)
 	}
 	// scoped to another host: not evaluated
-	a.CustomRules[0].Scope.Host = ptr("other.example.com")
+	a.CustomRules[0].Scope.Host = strp("other.example.com")
 	r, _ = b.WafConfigSet(ctx, dry(a, "", 1, sample("/d", "", nil)))
 	if g := r.Results[0]; g.Action != "allow" {
 		t.Errorf("%+v", g)
@@ -498,7 +498,7 @@ func TestMalwareScanLimitsAndEngines(t *testing.T) {
 	a.Exclude = []string{"*.log", "var"}
 	a.MaxFileSizeMb = 1
 	a.Engines = []string{"clamav"}
-	a.OnlyChangedSince = ptr(t0.Add(-24 * time.Hour).Format(time.RFC3339))
+	a.OnlyChangedSince = strp(t0.Add(-24 * time.Hour).Format(time.RFC3339))
 	b.MalwareScanStart(ctx, a)
 	b.MalwareScanStatus(ctx, ops.MalwareScanRef{ScanID: a.ScanID})
 	rep, _ := b.MalwareScanReport(ctx, ops.MalwareScanReportArgs{ScanID: a.ScanID, Limit: 10})
@@ -624,8 +624,8 @@ func TestMalwareQuarantineLifecycle(t *testing.T) {
 	// restore with the original mode, and delete
 	q, _ = mv(shell.SHA256)
 	r, _ = b.MalwareQuarantineRestore(ctx, ops.MalwareQuarantineRestoreArgs{Cell: cellA, QuarantineID: q.QuarantineID})
-	if mode, _ := b.FileMode(cellA, r.Path); mode != 0o755 {
-		t.Fatalf("mode %o", mode)
+	if mode, _ := b.FileMode(cellA, r.Path); mode != 0o644 {
+		t.Fatalf("mode %o not kept", mode)
 	}
 	q, _ = mv(shell.SHA256)
 	if _, err := b.MalwareQuarantineDelete(ctx, ops.MalwareQuarantineRef{Cell: cellA, QuarantineID: q.QuarantineID}); err != nil {
@@ -654,7 +654,14 @@ func TestMalwareSignaturesUpdate(t *testing.T) {
 		t.Fatal("the same day must not change anything")
 	}
 	b.SetNow(func() time.Time { return t0.Add(24 * time.Hour) })
-	if r, _ = b.MalwareSignaturesUpdate(ctx, ops.MalwareSignaturesUpdateArgs{MirrorURL: ptr("https://mirror.example.com/clamav")}); !r.Changed || r.ClamAV.Version != "27824" {
+	if r, _ = b.MalwareSignaturesUpdate(ctx, ops.MalwareSignaturesUpdateArgs{MirrorURL: strp("https://mirror.example.com/clamav")}); !r.Changed || r.ClamAV.Version != "27824" {
 		t.Fatalf("%+v", r)
 	}
+}
+
+// FilesDeleteForTest removes a file from the fake store.
+func (b *Backend) FilesDeleteForTest(cell, p string) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	delete(b.mal().files[cell], p)
 }

@@ -41,6 +41,8 @@ final readonly class SeedCommand
         private ServiceCreator $services,
         private JobQueue $jobs,
         private CapacitySettings $capacity,
+        private \App\SecurityOps\Waf\WafEventSimulator $wafSimulator,
+        private \App\SecurityOps\Ips\IpsSimulator $ipsSimulator,
         #[Autowire('%kernel.environment%')]
         private string $environment,
         /** Optional second (fake) node for trying out placement and moves */
@@ -99,6 +101,10 @@ final readonly class SeedCommand
             $this->em->flush();
             $this->jobs->enqueue('environment.create', 'system', $staging->cellId(), ['environmentId' => $staging->getId(), 'copyData' => true], $staging, ['type' => 'environment', 'id' => $staging->getId()]);
         }
+
+        // demo hits and bans for the WAF and intrusion prevention views (only once)
+        $this->em->getRepository(\App\Entity\WafEvent::class)->findOneBy([]) === null && $this->wafSimulator->run(120);
+        $this->em->getRepository(\App\Entity\IpsDecision::class)->findOneBy([]) === null && $this->ipsSimulator->run(60);
 
         $io->success('Demo data ready. Projects start as "provisioning" until a worker runs: bin/console messenger:consume async delivery -vv');
         $io->table(['E-Mail', 'Password', 'Role'], [
