@@ -87,6 +87,8 @@ type Backend interface {
 	FilesCompress(context.Context, ops.FilesCompressArgs) (ops.FilesCompressedResult, error)
 	DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error)
 	DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error)
+	MailWebmailSet(context.Context, ops.MailWebmailSetArgs) (ops.MailWebmailSetResult, error)
+	MailWebmailLoginSet(context.Context, ops.MailWebmailLoginSetArgs) (ops.Empty, error)
 }
 
 // Unsupported can be embedded by a backend scaffold: every fortress
@@ -246,4 +248,14 @@ func (Unsupported) DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAd
 // DbAdminStop is not implemented.
 func (Unsupported) DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error) {
 	return ops.Empty{}, unsupported("dbadmin.stop")
+}
+
+// MailWebmailSet is not implemented.
+func (Unsupported) MailWebmailSet(context.Context, ops.MailWebmailSetArgs) (ops.MailWebmailSetResult, error) {
+	return ops.MailWebmailSetResult{}, unsupported("mail.webmail.set")
+}
+
+// MailWebmailLoginSet is not implemented.
+func (Unsupported) MailWebmailLoginSet(context.Context, ops.MailWebmailLoginSetArgs) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("mail.webmail.login.set")
 }

@@ -36,6 +36,7 @@ final class MailDomainController extends ApiController
         private readonly Access $access,
         private readonly MailDomains $domains,
         private readonly JobQueue $jobs,
+        private readonly MailPlatformSettings $platformSettings,
         #[Autowire('%env(NEXUS_BASE_DOMAIN)%')]
         private readonly string $baseDomain,
     ) {
@@ -138,16 +139,19 @@ final class MailDomainController extends ApiController
         $host = $domain->getServer()->getHostname();
         $name = $domain->getDomain();
 
+        $global = $this->platformSettings->get();
+        $autoconfig = $global['autoconfigEnabled'] ? 'https://autoconfig.'.$name.'/mail/config-v1.1.xml' : null;
+
         return $this->json([
             'username' => '<name>@'.$name, 'imap' => ['host' => $host, 'port' => 993, 'security' => 'tls'], 'smtp' => ['host' => $host, 'port' => 587, 'security' => 'starttls'],
-            'webmailUrl' => null, 'autoconfigUrl' => 'https://autoconfig.'.$name.'/mail/config-v1.1.xml', 'qrPayload' => null,
+            'webmailUrl' => $this->webmailUrl(), 'autoconfigUrl' => $autoconfig, 'qrPayload' => $autoconfig,
         ]);
     }
 
     #[Op('GET', '/mail/domains/{mailDomainId}/spam', 'getMailSpamSettings', 'mail.read')]
     public function spam(string $mailDomainId): JsonResponse
     {
-        return $this->json($this->access->load(MailDomain::class, $mailDomainId)->getSpam());
+        return $this->json($this->spamView($this->access->load(MailDomain::class, $mailDomainId)));
     }
 
     #[Op('PUT', '/mail/domains/{mailDomainId}/spam', 'setMailSpamSettings', 'mail.manage')]
@@ -157,14 +161,32 @@ final class MailDomainController extends ApiController
         $b = Body::from($request);
         $level = $b->string('level');
         $action = $b->string('action');
-        in_array($level, ['relaxed', 'balanced', 'strict'], true) || throw ProblemException::invalid('level', 'relaxed, balanced or strict');
+        in_array($level, ['relaxed', 'balanced', 'strict', 'custom'], true) || throw ProblemException::invalid('level', 'relaxed, balanced, strict or custom');
         in_array($action, ['mark', 'junk_folder', 'reject'], true) || throw ProblemException::invalid('action', 'mark, junk_folder or reject');
+        $score = null;
+        if ($level === 'custom') {
+            $raw = $b->all()['score'] ?? null;
+            is_int($raw) || is_float($raw) ? $score = (float) $raw : throw ProblemException::invalid('score', 'number 3-30 for level custom');
+            $score >= 3 && $score <= 30 || throw ProblemException::invalid('score', 'number 3-30 for level custom');
+        }
+        $locked = $this->platformSettings->antivirusLocked();
+        $virusScan = $b->has('virusScan') ? ($b->optionalBool('virusScan') ?? true) : ($domain->getSpam()['virusScan'] ?? true);
+        $locked && $virusScan === false && throw new ProblemException(422, 'mail.virus_scan_locked');
         $list = fn (string $key): array => array_values(array_unique(array_map(static fn ($e) => is_string($e) && preg_match(self::SPAM_ENTRY, $e) === 1 ? strtolower($e) : throw ProblemException::invalid($key, 'addresses or domains'), $b->optionalList($key, 0, 200) ?? [])));
-        $domain->setSpam(['level' => $level, 'action' => $action, 'allowList' => $list('allowList'), 'blockList' => $list('blockList')]);
+        $domain->setSpam(['level' => $level, 'score' => $score, 'action' => $action, 'allowList' => $list('allowList'), 'blockList' => $list('blockList'), 'virusScan' => $virusScan]);
         HostingErrors::guard(fn () => $this->domains->push($domain));
         $this->em->flush();
 
-        return $this->json($domain->getSpam());
+        return $this->json($this->spamView($domain));
+    }
+
+    /** @return array<string, mixed> `MailSpamSettings` */
+    private function spamView(MailDomain $domain): array
+    {
+        $spam = $domain->getSpam() + ['score' => null, 'virusScan' => true];
+        $locked = $this->platformSettings->antivirusLocked();
+
+        return ['virusScan' => $locked ? true : (bool) $spam['virusScan'], 'virusScanLocked' => $locked] + $spam;
     }
 
     #[Op('GET', '/mail/deliverability', 'listMailDeliverability', 'mail.read')]
@@ -225,6 +247,14 @@ final class MailDomainController extends ApiController
     {
         $used = (int) $this->em->createQuery('SELECT COALESCE(SUM(m.usedMB), 0) FROM '.Mailbox::class.' m WHERE m.domain = :d')->setParameter('d', $domain)->getSingleScalarResult();
 
-        return $domain->toArray($this->mailboxCount($domain), $used, $this->access->permissions($domain, ['mail.']));
+        return ['webmailUrl' => $this->webmailUrl()] + $domain->toArray($this->mailboxCount($domain), $used, $this->access->permissions($domain, ['mail.']));
+    }
+
+    /** Address of the webmail from the global settings, null when it is not offered */
+    private function webmailUrl(): ?string
+    {
+        $w = $this->platformSettings->get()['webmail'];
+
+        return $w['enabled'] && $w['url'] !== null ? 'https://'.$w['url'].'/' : null;
     }
 }

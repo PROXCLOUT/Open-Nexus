@@ -35,6 +35,7 @@ const projects = { label: 'nav.projects', to: '/projects' }
 const services = { label: 'nav.services', to: '/services' }
 const domains = { label: 'nav.domains', to: '/domains' }
 const automations = { label: 'nav.automations', to: '/automations' }
+const mail = { label: 'nav.mail', to: '/mail' }
 
 /** Capability per section of the files workspace (Umgebung/Service) */
 const SECTION_CAPS = { files: 'files.read', sftp: 'ssh.read', terminal: 'terminal.use' } as const
@@ -93,6 +94,10 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/docs/DocsView.vue'), { title: 'docs.title' }, 'docs/:path(.*)'),
       page(() => import('@/components/customer/HelpRoute.vue'), { title: 'nav.help', capabilities: ['help.read'] }, 'help'),
       page(() => import('@/views/settings/NotificationSettingsView.vue'), { title: 'settings.notifications.title' }, 'settings/notifications'),
+      // E-Mail: Kunden und Betreiber (Domains, Postfächer, Spam, Webmail); Betreiber-Teil (Server, Warteschlange, Einstellungen) unter system/mail
+      page(() => import('@/views/mail/MailView.vue'), { title: 'nav.mail', capabilities: ['mail.read'] }, 'mail'),
+      page(() => import('@/views/mail/MailDomainView.vue'), detailOf(mail, ['mail.read']), 'mail/domains/:id/:section?', idOnly),
+      { ...page(() => import('@/views/mail/MailOperatorView.vue'), { title: 'mailadmin.title', parent: mail, capabilities: ['mailserver.read'] }, 'system/mail'), name: 'system-mail' },
     ],
   },
   // Standalone command center: its own layout (no AppShell: no sidebar, no top bar) and its own lazy chunk

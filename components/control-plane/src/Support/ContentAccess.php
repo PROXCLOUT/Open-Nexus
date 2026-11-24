@@ -9,6 +9,7 @@ use App\Audit\Audit;
 use App\Entity\Backup;
 use App\Entity\Environment;
 use App\Entity\Evidence;
+use App\Entity\MailDomain;
 use App\Entity\Service;
 use App\Entity\Subscription;
 use App\Entity\SupportAccess;
@@ -31,6 +32,7 @@ final class ContentAccess
         'rotateDatabasePassword' => 'database', 'createDatabaseAdminSession' => 'database',
         'downloadBackup' => 'backups',
         'downloadEvidence' => 'evidence',
+        'createMailWebmailSession' => 'mail',
     ];
 
     public function __construct(
@@ -110,8 +112,14 @@ final class ContentAccess
             $attributes->has('serviceId') => $this->em->find(Service::class, $attributes->get('serviceId'))?->getEnvironment(),
             $attributes->has('environmentId') => $this->em->find(Environment::class, $attributes->get('environmentId')),
             $attributes->has('backupId') => $this->em->find(Backup::class, $attributes->get('backupId'))?->getEnvironment(),
+            $attributes->has('mailDomainId') => $this->em->find(MailDomain::class, (string) $attributes->get('mailDomainId')),
             default => null,
         };
+        if ($found instanceof MailDomain) {
+            $subscription = $this->em->find(Subscription::class, (string) $found->subscriptionId());
+
+            return $subscription === null ? null : [$subscription, null, null];
+        }
         if ($found instanceof Environment) {
             $subscription = $this->em->find(Subscription::class, (string) $found->subscriptionId());
 

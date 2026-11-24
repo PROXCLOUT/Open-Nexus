@@ -213,6 +213,8 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"files.compress":           bind(b.FilesCompress),
 		"dbadmin.start":            bind(b.DbAdminStart),
 		"dbadmin.stop":             bind(b.DbAdminStop),
+		"mail.webmail.set":         bind(b.MailWebmailSet),
+		"mail.webmail.login.set":   bind(b.MailWebmailLoginSet),
 	}
 	for name := range ops.Specs {
 		if h.run[name] == nil {

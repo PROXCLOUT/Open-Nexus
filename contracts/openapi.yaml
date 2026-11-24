@@ -6547,6 +6547,187 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /mail/settings:
+    get:
+      tags: [Mail]
+      summary: 'Globale Mail-Einstellungen (Betreiber)'
+      description: >
+        Mailserver-Rolle für alle Mail-Domains: Versand-Grenzen, größte Nachricht, Greylisting, Spam-Standard, Virenprüfung (Rspamd-Antivirus gegen ClamAV in `p-mail`) und Webmail mit Kalender und Kontakten (Roundcube, CalDAV/CardDAV in der Mail-Zelle, ADR-0020). Liegt unter dem Abschnitt `mail` des Einstellungs-Hubs (`mailRole.hosting`).
+      operationId: getMailPlatformSettings
+      x-capability: mailserver.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/MailPlatformSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [Mail]
+      summary: 'Globale Mail-Einstellungen ändern'
+      description: >
+        `version` zur Konfliktprüfung (`409`). Änderungen an Webmail, Kalender oder Virenprüfung werden in die Mail-Zelle geschrieben (`mail.webmail.set`, `mail.domain.set`). `x-reauth`.
+      operationId: updateMailPlatformSettings
+      x-capability: mailserver.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MailPlatformSettingsUpdate' } } } }
+      responses:
+        '200': { description: 'Gespeichert', content: { application/json: { schema: { $ref: '#/components/schemas/MailPlatformSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /mail/servers/{mailServerId}/queue/messages:
+    parameters: [ { $ref: '#/components/parameters/mailServerId' } ]
+    get:
+      tags: [Mail]
+      summary: 'Nachrichten der Mailwarteschlange'
+      description: >
+        Tabelle der Warteschlange (Absender, Empfänger, Größe, Alter, Zustand, Grund), **ohne Betreff und ohne Inhalt**. Sortierfelder: `queuedAt`, `sizeBytes`. Filter `status`.
+      operationId: listMailQueueMessages
+      x-capability: mailserver.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: status, in: query, schema: { type: string, enum: [active, deferred, held] } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/MailQueueMessageList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /mail/servers/{mailServerId}/queue/actions:
+    parameters: [ { $ref: '#/components/parameters/mailServerId' } ]
+    post:
+      tags: [Mail]
+      summary: 'Aktion auf der Mailwarteschlange'
+      description: >
+        `retry` (erneut zustellen), `hold` (anhalten), `release` (Anhalten aufheben), `delete` (löschen, zerstörend) und `flush` (alle zurückgestellten sofort erneut versuchen). `delete` und `flush` antworten ohne `confirm: true` mit dem Plan (200), mit `confirm: true` führen sie aus. `ids` (höchstens 100) nennt die Nachrichten; `flush` nimmt keine `ids`.
+      operationId: actMailQueue
+      x-capability: mailserver.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MailQueueAction' } } } }
+      responses:
+        '200': { description: 'Plan oder Ergebnis', content: { application/json: { schema: { oneOf: [ { $ref: '#/components/schemas/Plan' }, { $ref: '#/components/schemas/MailQueueActionResult' } ] } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /mail/servers/{mailServerId}/spam/stats:
+    parameters: [ { $ref: '#/components/parameters/mailServerId' } ]
+    get:
+      tags: [Mail]
+      summary: 'Spam- und Virenstatistik eines Mail-Servers'
+      description: 'Je Tag Anzahl Ham, Spam und Viren (alle Domains des Servers), nur Zahlen. `days` 1 bis 90, Standard 14.'
+      operationId: getMailServerSpamStats
+      x-capability: mailserver.read
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 90, default: 14 } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/MailSpamStats' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /mail/domains/{mailDomainId}/spam/stats:
+    parameters: [ { $ref: '#/components/parameters/mailDomainId' } ]
+    get:
+      tags: [Mail]
+      summary: 'Spam- und Virenstatistik einer Domain'
+      description: 'Je Tag Anzahl Ham, Spam und Viren der Domain, nur Zahlen. `days` 1 bis 90, Standard 14.'
+      operationId: getMailSpamStats
+      x-capability: mail.read
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 90, default: 14 } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/MailSpamStats' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /mail/domains/{mailDomainId}/quarantine:
+    parameters: [ { $ref: '#/components/parameters/mailDomainId' } ]
+    get:
+      tags: [Mail]
+      summary: 'Quarantäne einer Domain'
+      description: >
+        Nachrichten, die als Virus oder sehr wahrscheinlich Spam zurückgehalten wurden (Absender, Empfänger, Betreff gekürzt, Grund, Punktzahl). Inhalte werden nie angezeigt. Aufbewahrung laut `retentionDays` (Standard 14 Tage), danach löscht die Mail-Zelle sie.
+      operationId: listMailQuarantine
+      x-capability: mail.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { name: reason, in: query, schema: { type: string, enum: [spam, virus] } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/MailQuarantineList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /mail/domains/{mailDomainId}/quarantine/{quarantineId}/release:
+    parameters: [ { $ref: '#/components/parameters/mailDomainId' }, { $ref: '#/components/parameters/quarantineId' } ]
+    post:
+      tags: [Mail]
+      summary: 'Nachricht aus der Quarantäne freigeben'
+      description: 'Stellt die Nachricht dem Empfänger zu. Viren werden nur vom Betreiber freigegeben (`403`), Spam auch vom Kunden.'
+      operationId: releaseMailQuarantine
+      x-capability: mail.manage
+      responses:
+        '200': { description: 'Freigegeben', content: { application/json: { schema: { type: object, required: [released], properties: { released: { type: boolean } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /mail/domains/{mailDomainId}/quarantine/{quarantineId}:
+    parameters: [ { $ref: '#/components/parameters/mailDomainId' }, { $ref: '#/components/parameters/quarantineId' } ]
+    delete:
+      tags: [Mail]
+      summary: 'Nachricht aus der Quarantäne löschen'
+      operationId: deleteMailQuarantine
+      x-capability: mail.manage
+      responses:
+        '204': { description: 'Gelöscht' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward:
+    parameters: [ { $ref: '#/components/parameters/mailDomainId' }, { $ref: '#/components/parameters/mailboxId' } ]
+    get:
+      tags: [Mail]
+      summary: 'Weiterleitung des Postfachs lesen'
+      operationId: getMailForward
+      x-capability: mail.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/MailForward' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Mail]
+      summary: 'Weiterleitung des Postfachs setzen'
+      description: 'Leitet eingehende Post an andere Adressen weiter (höchstens 5), optional mit Kopie im Postfach. Externe Ziele nur, wenn die Domain `allowExternalForwarding` erlaubt (`422 mail.forwarding_external_forbidden`).'
+      operationId: setMailForward
+      x-capability: mail.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MailForward' } } } }
+      responses:
+        '200': { description: 'Gespeichert', content: { application/json: { schema: { $ref: '#/components/schemas/MailForward' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /mail/domains/{mailDomainId}/mailboxes/{mailboxId}/webmail-session:
+    parameters: [ { $ref: '#/components/parameters/mailDomainId' }, { $ref: '#/components/parameters/mailboxId' } ]
+    post:
+      tags: [Mail]
+      summary: 'Webmail öffnen (Einmal-Anmeldung)'
+      description: >
+        Erzeugt eine **kurzlebige, einmal einlösbare** Anmeldung (120 Sekunden) für Roundcube in der Mail-Zelle. Nur wer das Postfach verwalten darf (Kundenrolle mit `mail.manage`) oder der Betreiber **mit Support-Zugriff** darf; das Passwort wird nie benötigt, nie übertragen, nie gespeichert. Der Token steht nur in der Antwort; gespeichert wird sein Hash. Antwort `url`: `https://<Webmail-Host>/?_nxsso=<token>` (Host aus `webmail.url` der globalen Mail-Einstellungen) oder, wenn keiner eingestellt ist, `/webmail/<token>/` (Weiterleitung der Edge; in der Entwicklung nur ein Hinweis). `409 mail.webmail_disabled`, wenn Webmail nicht angeboten wird.
+      operationId: createMailWebmailSession
+      x-capability: mail.manage
+      x-content: true
+      responses:
+        '201': { description: 'Erzeugt', content: { application/json: { schema: { $ref: '#/components/schemas/MailWebmailSession' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /mail/domains/{mailDomainId}/mailboxes/{mailboxId}/groupware:
+    parameters: [ { $ref: '#/components/parameters/mailDomainId' }, { $ref: '#/components/parameters/mailboxId' } ]
+    get:
+      tags: [Mail]
+      summary: 'Kalender und Kontakte: Daten für Handy und Thunderbird'
+      description: >
+        CalDAV- und CardDAV-Adressen des Postfachs (Radicale in der Mail-Zelle, ADR-0020) mit Benutzername und dem Hinweis, ein **App-Passwort** zu verwenden. `enabled: false`, wenn der Betreiber Kalender und Kontakte nicht anbietet.
+      operationId: getMailGroupwareSetup
+      x-capability: mail.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/MailGroupwareSetup' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /runtimes:
     get:
       tags: [Runtimes]
@@ -11615,7 +11796,7 @@ components:
         retentionUntil: { type: string, format: date-time }
     # ───────── Support-Zugriff ─────────
     SupportGrantStatus: { type: string, enum: [pending, active, expired, revoked] }
-    SupportContentType: { type: string, enum: [logs, env, database, backups, evidence] }
+    SupportContentType: { type: string, enum: [logs, env, database, backups, evidence, mail] }
     SupportAccessGrantInput:
       type: object
       required: [scope, reason, durationMinutes]
@@ -14348,10 +14529,13 @@ components:
       type: object
       required: [level, action]
       properties:
-        level: { type: string, enum: [relaxed, balanced, strict], default: balanced }
-        action: { type: string, enum: [mark, junk_folder, reject], default: junk_folder }
-        allowList: { type: array, maxItems: 200, items: { type: string } }
-        blockList: { type: array, maxItems: 200, items: { type: string } }
+        level: { type: string, enum: [relaxed, balanced, strict, custom], default: balanced, description: '`custom` nutzt `score` (Rspamd-Schwelle für „Spam“)' }
+        score: { type: [number, 'null'], minimum: 3, maximum: 30, description: 'Nur bei `level: custom`: ab dieser Punktzahl gilt eine Nachricht als Spam (balanced entspricht 15)' }
+        action: { type: string, enum: [mark, junk_folder, reject], default: junk_folder, description: '`mark` setzt „[Spam]“ in den Betreff, `junk_folder` verschiebt in den Ordner Junk, `reject` weist ab' }
+        allowList: { type: array, maxItems: 200, items: { type: string }, description: 'Erlaubte Absender (Adressen oder Domains)' }
+        blockList: { type: array, maxItems: 200, items: { type: string }, description: 'Gesperrte Absender (Adressen oder Domains)' }
+        virusScan: { type: boolean, default: true, description: 'Virenprüfung dieser Domain; nur änderbar, wenn `virusScanLocked` false ist' }
+        virusScanLocked: { type: boolean, readOnly: true, description: 'true: der Betreiber schreibt die Virenprüfung vor' }
     MailDeliverabilityCheck:
       type: object
       required: [id, status]
@@ -14383,6 +14567,139 @@ components:
         webmailUrl: { type: [string, 'null'] }
         autoconfigUrl: { type: [string, 'null'] }
         qrPayload: { type: [string, 'null'], description: 'Inhalt für einen QR-Code (Konfigurationsprofil ohne Passwort)' }
+    MailPlatformSettings:
+      type: object
+      description: 'Globale Mail-Einstellungen (Betreiber), Teil von `SettingsMail.mailRole.hosting`'
+      properties:
+        version: { type: integer, readOnly: true }
+        defaultServerId: { type: [string, 'null'], description: 'Standard-Mail-Server für neue Domains' }
+        defaultQuotaMB: { type: integer, minimum: 50, default: 1024, description: 'Standardgröße eines Postfachs in MB' }
+        defaultSendLimitPerHour: { type: integer, minimum: 1, default: 200, description: 'Höchstzahl ausgehender Nachrichten je Postfach und Stunde (Schutz vor Missbrauch)' }
+        maxMessageSizeMB: { type: integer, minimum: 1, maximum: 100, default: 25, description: 'Größte Nachricht in MB (Postfix `message_size_limit`)' }
+        greylisting: { type: boolean, default: false, description: 'Unbekannte Absender zunächst kurz zurückweisen (hält Spam ab, verzögert erste Mails um Minuten)' }
+        dmarcDefaultPolicy: { type: string, enum: [none, quarantine, reject], default: none }
+        autoconfigEnabled: { type: boolean, default: true, description: 'Automatische Einrichtung für Thunderbird und Outlook (`autoconfig.<domain>`)' }
+        spam:
+          type: object
+          description: 'Standard für neue Domains und Aufbewahrung der Quarantäne'
+          properties:
+            defaultLevel: { type: string, enum: [relaxed, balanced, strict], default: balanced }
+            defaultAction: { type: string, enum: [mark, junk_folder, reject], default: junk_folder }
+            quarantineRetentionDays: { type: integer, minimum: 1, maximum: 90, default: 14, description: 'So lange bleiben Quarantäne-Nachrichten' }
+        antivirus:
+          type: object
+          description: 'Virenprüfung: Rspamd-Antivirus-Modul gegen ClamAV in der Mail-Zelle'
+          properties:
+            enabled: { type: boolean, default: true }
+            action: { type: string, enum: [reject, quarantine, tag], default: quarantine }
+            lockedForCustomers: { type: boolean, default: true, description: 'Kunden können die Virenprüfung ihrer Domain nicht abschalten' }
+        webmail:
+          type: object
+          description: 'Webmail (Roundcube) mit Kalender und Kontakten (Radicale), nur in der Mail-Zelle (ADR-0020)'
+          properties:
+            enabled: { type: boolean, default: false }
+            url: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/Hostname' } ], description: 'Adresse, z. B. `webmail.<Server-Domain>` (ADR-0019); null: Weiterleitung `/webmail/<token>/`' }
+            calendarEnabled: { type: boolean, default: true, description: 'Kalender (CalDAV) und Einladungen per iMIP' }
+            contactsEnabled: { type: boolean, default: true, description: 'Adressbuch (CardDAV)' }
+            productName: { type: string, maxLength: 40, default: 'Webmail', description: 'Name im Kopf der Anmeldeseite und im Browser-Tab' }
+            logoUrl: { type: [string, 'null'], format: uri, maxLength: 300, description: 'Logo (https), erscheint in Roundcube' }
+            version: { type: string, readOnly: true, description: 'Festgeschriebene Roundcube-Version (Image-Digest in der Plattform-Image-Tabelle)' }
+        status:
+          type: object
+          readOnly: true
+          properties:
+            webmail: { type: string, enum: [off, provisioning, online, error] }
+            antivirus: { type: string, enum: [off, online, signatures_old, error] }
+            signaturesAt: { type: [string, 'null'], format: date-time }
+    MailPlatformSettingsUpdate:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        defaultServerId: { type: [string, 'null'] }
+        defaultQuotaMB: { type: integer, minimum: 50 }
+        defaultSendLimitPerHour: { type: integer, minimum: 1 }
+        maxMessageSizeMB: { type: integer, minimum: 1, maximum: 100 }
+        greylisting: { type: boolean }
+        dmarcDefaultPolicy: { type: string, enum: [none, quarantine, reject] }
+        autoconfigEnabled: { type: boolean }
+        spam: { type: object, properties: { defaultLevel: { type: string, enum: [relaxed, balanced, strict] }, defaultAction: { type: string, enum: [mark, junk_folder, reject] }, quarantineRetentionDays: { type: integer, minimum: 1, maximum: 90 } } }
+        antivirus: { type: object, properties: { enabled: { type: boolean }, action: { type: string, enum: [reject, quarantine, tag] }, lockedForCustomers: { type: boolean } } }
+        webmail: { type: object, properties: { enabled: { type: boolean }, url: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/Hostname' } ] }, calendarEnabled: { type: boolean }, contactsEnabled: { type: boolean }, productName: { type: string, maxLength: 40 }, logoUrl: { type: [string, 'null'], format: uri, maxLength: 300 } } }
+    MailQueueMessage:
+      type: object
+      required: [id, from, to, sizeBytes, queuedAt, ageSeconds, status]
+      properties:
+        id: { type: string, description: 'Postfix-Queue-ID' }
+        from: { type: string, description: 'Absender (Umschlag); leer bei Rückläufern' }
+        to: { type: array, items: { type: string }, description: 'Empfänger (Umschlag)' }
+        sizeBytes: { type: integer }
+        queuedAt: { type: string, format: date-time }
+        ageSeconds: { type: integer }
+        status: { type: string, enum: [active, deferred, held] }
+        reason: { type: [string, 'null'], description: 'Kurzcode der Zurückstellung, z. B. `connection_timed_out`, `greylisted`, `blocked_by_recipient`' }
+        attempts: { type: integer }
+    MailQueueMessageList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/MailQueueMessage' } } } } ]
+    MailQueueAction:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [retry, hold, release, delete, flush] }
+        ids: { type: array, maxItems: 100, items: { type: string, pattern: '^[A-Za-z0-9]{6,30}$' }, description: 'Queue-IDs; bei `flush` nicht erlaubt' }
+        confirm: { type: boolean, default: false, description: 'Bei `delete` und `flush` nötig, sonst kommt der Plan zurück' }
+    MailQueueActionResult:
+      type: object
+      required: [action, affected]
+      properties: { action: { type: string }, affected: { type: integer } }
+    MailSpamStats:
+      type: object
+      required: [from, to, days]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        days:
+          type: array
+          items: { type: object, required: [date, ham, spam, virus], properties: { date: { type: string, format: date }, ham: { type: integer }, spam: { type: integer }, virus: { type: integer } } }
+    MailQuarantineItem:
+      type: object
+      required: [id, from, to, reason, receivedAt]
+      properties:
+        id: { type: string }
+        from: { type: string }
+        to: { type: string }
+        subject: { type: [string, 'null'], maxLength: 120, description: 'Betreff, gekürzt; bei Viren leer' }
+        reason: { type: string, enum: [spam, virus] }
+        score: { type: [number, 'null'], description: 'Rspamd-Punktzahl (Spam)' }
+        virusName: { type: [string, 'null'], description: 'Signaturname (Viren), nur für den Betreiber' }
+        receivedAt: { type: string, format: date-time }
+        canRelease: { type: boolean, description: 'false bei Viren für Kunden' }
+    MailQuarantineList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items, retentionDays], properties: { retentionDays: { type: integer }, items: { type: array, items: { $ref: '#/components/schemas/MailQuarantineItem' } } } } ]
+    MailForward:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+        destinations: { type: array, maxItems: 5, items: { type: string, format: email } }
+        keepCopy: { type: boolean, default: true, description: 'Kopie bleibt im Postfach' }
+    MailWebmailSession:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url: { type: string, description: 'Adresse zum Öffnen im Browser (enthält den Einmal-Token)' }
+        expiresAt: { type: string, format: date-time, description: 'Bis dahin einlösbar (120 Sekunden), nur einmal' }
+        devNotice: { type: boolean, description: 'true: Entwicklungsmodus, Webmail läuft nur auf dem echten Server' }
+    MailGroupwareSetup:
+      type: object
+      required: [enabled, username]
+      properties:
+        enabled: { type: boolean }
+        username: { type: string, description: 'Volle Adresse' }
+        caldavUrl: { type: [string, 'null'], example: 'https://mail.beispiel.de/dav/anna@beispiel.de/calendar/' }
+        carddavUrl: { type: [string, 'null'], example: 'https://mail.beispiel.de/dav/anna@beispiel.de/contacts/' }
+        wellKnownUrl: { type: [string, 'null'], description: 'Für Handy-Apps mit automatischer Erkennung' }
+        passwordHint: { type: string, enum: [app_password], description: 'Immer ein App-Passwort verwenden, nicht das Postfach-Passwort' }
     SettingsMailHosting:
       type: object
       description: 'Erweiterung von `SettingsMail.mailRole` (Mail-Hosting)'

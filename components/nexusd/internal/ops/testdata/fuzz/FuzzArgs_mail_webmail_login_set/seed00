@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"tokenHash\":\"abababababababababababababababababababababababababababababababab\",\"address\":\"info@alpha.example\",\"expiresInSeconds\":120}")

@@ -73,8 +73,10 @@ type Backend struct {
 	failSvc string
 	exports map[string]*export
 	// scriptRuns records store.script.run calls (memory only, no env values).
-	scriptRuns []ScriptRun
-	dbadmin    map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
+	scriptRuns    []ScriptRun
+	dbadmin       map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
+	webmail       ops.MailWebmailSetArgs    // last mail.webmail.set (memory only)
+	webmailLogins map[string]webmailLogin   // token hash -> one-time webmail sign-in (memory only)
 
 	// Test and dev hooks.
 	FailHealth   map[string]bool                                                   // "<cell>/<service>" fails its deploy verification

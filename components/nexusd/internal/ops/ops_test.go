@@ -131,7 +131,8 @@ func TestEveryOpHasASpec(t *testing.T) {
 		"files.read", "files.write", "files.mkdir", "files.delete", "files.move", "files.copy", "files.chmod", "files.extract", "files.compress",
 		// ADR-0018
 		"store.script.run"}
-	want = append(want, "dbadmin.start", "dbadmin.stop") // database administration in the browser
+	want = append(want, "dbadmin.start", "dbadmin.stop")              // database administration in the browser
+	want = append(want, "mail.webmail.set", "mail.webmail.login.set") // webmail, calendar and contacts in the mail cell (ADR-0020)
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {
 			t.Errorf("op %s has no spec", n)

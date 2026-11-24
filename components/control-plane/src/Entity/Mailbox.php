@@ -40,6 +40,9 @@ class Mailbox implements Scoped
     #[ORM\Column(type: 'json')]
     private array $forward = [];
 
+    #[ORM\Column]
+    private bool $forwardKeepCopy = true;
+
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
@@ -168,6 +171,18 @@ class Mailbox implements Scoped
     public function setAutoresponder(array $autoresponder): void
     {
         $this->autoresponder = $autoresponder + $this->autoresponder;
+    }
+
+    /** @return array{enabled: bool, destinations: list<string>, keepCopy: bool} */
+    public function getForward(): array
+    {
+        return ['enabled' => $this->forward !== [], 'destinations' => $this->forward, 'keepCopy' => $this->forwardKeepCopy];
+    }
+
+    /** @param list<string> $destinations empty = forwarding off */
+    public function setForward(array $destinations, bool $keepCopy): void
+    {
+        [$this->forward, $this->forwardKeepCopy] = [$destinations, $keepCopy];
     }
 
     public function markDeleted(\DateTimeImmutable $purgeAfter): void

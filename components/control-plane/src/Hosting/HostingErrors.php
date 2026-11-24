@@ -19,7 +19,7 @@ final class HostingErrors
         'ssh.key_invalid' => 422, 'ssh.login_exists' => 409, 'terminal.limit' => 409, 'cell.quarantined' => 409,
         'runtime.version_unavailable' => 422, 'runtime.version_eol' => 422, 'runtime.extension_forbidden' => 422, 'runtime.command_invalid' => 422,
         'package.integrity_mismatch' => 409, 'package.snapshot_unknown' => 422, 'package.not_deactivated' => 409, 'package.not_found' => 404,
-        'dns.record_invalid' => 422, 'dns.zone_exists' => 409, 'mail.grace_period_active' => 409, 'ingress.origin_forbidden' => 422,
+        'dns.record_invalid' => 422, 'dns.zone_exists' => 409, 'mail.grace_period_active' => 409, 'mail.quarantine_not_found' => 404, 'ingress.origin_forbidden' => 422,
     ];
 
     /**
