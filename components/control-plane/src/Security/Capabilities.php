@@ -107,6 +107,8 @@ final class Capabilities
         'database.admin' => 'oOAD',
         'ssh.read' => 'oOAD',
         'ssh.manage' => 'oOAD',
+        'cron.read' => 'oOADE',
+        'cron.manage' => 'oOAD',
         'package.read' => 'oOADE',
         'package.manage' => 'oOAD',
         'store.read' => 'o',

@@ -29,6 +29,8 @@ const { can, simple } = useAuth()
 const { data: project, loading, error, reload } = useLoad(() => unwrap(api.GET('/projects/{projectId}', { params: { path: { projectId: props.id } } })))
 useObjectContext(computed(() => project.value ? {
   name: project.value.name,
+  subscriptionId: project.value.subscriptionId,
+  trail: [{ type: 'subscription' as const, id: project.value.subscriptionId }],
   status: { badge: 'project' as const, kind: 'project', value: project.value.status },
   parent: { type: 'subscription' as const, id: project.value.subscriptionId, name: project.value.subscriptionName ?? undefined },
   counts: { environments: project.value.environmentCount, services: project.value.usage?.services ?? 0, domains: project.value.usage?.domains ?? 0 },

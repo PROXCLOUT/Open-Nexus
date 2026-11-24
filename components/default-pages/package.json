@@ -1,0 +1,10 @@
+{
+  "name": "@opennexus/default-pages",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../../scripts/build-default-pages.mjs",
+    "check": "node ../../scripts/build-default-pages.mjs --check",
+    "test": "node --test tests/"
+  }
+}

@@ -840,6 +840,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/subscriptions/{subscriptionId}/access-overrides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Zugangsschalter des Abonnements überschreiben
+         * @description Ersetzt die Überschreibungen von `ssh`, `files`, `terminal` und `cron`; `null` oder fehlend folgt dem Serviceplan (`access`). Wirkt sofort, ohne Plan und ohne Neustart; laufende Terminal-Sitzungen bleiben bis zu ihrem Ende. Antwort: das Abonnement mit den wirksamen Schaltern.
+         */
+        put: operations["setSubscriptionAccessOverrides"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/subscriptions/{subscriptionId}/suspend": {
         parameters: {
             query?: never;
@@ -3693,6 +3715,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Alle sichtbaren Benachrichtigungen als gelesen markieren
+         * @description Mit `category`/`severity`/`subscriptionId` nur die passenden (gleiche Filter wie die Liste).
+         */
+        post: operations["markAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/{notificationId}/read": {
         parameters: {
             query?: never;
@@ -4240,6 +4282,59 @@ export interface paths {
          * @description Teiländerung (JSON-Merge-Patch auf `changes`; Listen werden ersetzt). `version` ist Pflicht; bei Abweichung `409 settings.version_conflict`. **Erneute Bestätigung** (`X-Nexus-Reauth`) ist Pflicht, sobald eines der geänderten Felder im Schema `reauth: true` trägt (z. B. Panel-Hostname, SMTP, Sicherheit, Selbstregistrierung, Store, Aufbewahrung); sonst nicht (`x-reauth` hier = bedingt). Ungültige Werte: `422 settings.invalid` (`params.field`, `params.reason`); `security.operatorIpAllowlist` ohne die eigene IP: `422 security.ip_lockout`. Jede Änderung wird auditiert (`settings.section.changed`, nur Feldnamen und Vorher/Nachher ohne Geheimnisse) und löst das Ereignis `settings.changed` aus. Standardwerte wirken nur auf Neues; Plan, dann bestätigen gilt hier nicht, weil nichts Bestehendes verändert wird.
          */
         patch: operations["updateSystemSettingsSection"];
+        trace?: never;
+    };
+    "/system/default-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Standardseiten und ihre Anpassung lesen (Betreiber)
+         * @description Zustand der Standardseiten, die Besucher sehen, wenn eine Website noch keine Einstiegsdatei hat (`empty-site`), eine Domain noch nichts bedient (`not-connected`), ein Dienst pausiert ist (`service-stopped`), Wartung oder Sperre gilt (`maintenance`, `suspended`) oder der Dienst nicht antwortet (`error-502`). `mode: opennexus` = eingebaute Seiten mit der Marke OpenNexus; `mode: custom` = eigener Name, eigene Akzentfarbe, eigenes (bereinigtes) Logo, optional Zusatztext je Seite und Sprache. Verhalten der Edge und der Website-Zellen: contracts/nexusd-ops.md, „Standardseiten“.
+         */
+        get: operations["getDefaultPages"];
+        /**
+         * Standardseiten anpassen oder auf Standard zurücksetzen (Betreiber)
+         * @description Ersetzt die Anpassung (`version` Pflicht, sonst `409 default_pages.version_conflict`). `reset: true` stellt den Standard wieder her (alle anderen Felder ignoriert). Das Logo wird **serverseitig bereinigt** (nur `<svg>`; Skripte, `foreignObject`, Bilder, Verweise, Animation und externe Adressen werden entfernt; was danach nicht sicher darstellbar ist, ergibt `422 default_pages.invalid` mit `params.field`, `params.reason`). `accentColor` ist `#rrggbb`; die Schriftfarbe auf Flächen wählt die Seite nach Kontrast. Zusatztexte höchstens 500 Zeichen, reiner Text. Antwort `200` mit dem gespeicherten Stand und `jobId`: der Job `default_pages.apply` sendet die fertigen Seiten per `edge.pages.set` an alle Nodes (wiederholbar, idempotent). Audit: `default_pages.changed` (Feldnamen, nie das Logo).
+         */
+        put: operations["updateDefaultPages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/default-pages/{name}/preview": {
+        parameters: {
+            query?: {
+                /** @description Sprache (Standard `de`) */
+                lang?: components["schemas"]["Locale"];
+                /** @description Farbschema erzwingen (sonst `prefers-color-scheme`) */
+                theme?: "auto" | "light" | "dark";
+                /** @description `true`: unausgefüllte Vorlage mit Platzhaltern (`{{hostname}}`, `{{panelUrl}}`, …) für die Live-Vorschau im Browser */
+                raw?: boolean;
+            };
+            header?: never;
+            path: {
+                name: components["schemas"]["DefaultPageName"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Gerenderte Standardseite ansehen (Vorschau)
+         * @description Liefert das fertige HTML mit dem gespeicherten Stand (Beispiel-Host `beispiel.de`, Panel-Link auf dieses Panel). Die Antwort ist nur zur Anzeige in einem `iframe sandbox` bestimmt (`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:`).
+         */
+        get: operations["previewDefaultPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/system/software": {
@@ -5651,6 +5746,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aufschlüsselung der Auslastung nach Node, Abonnement oder Service
+         * @description Tabelle und „größte Verbraucher“ für die Auslastungsseite: je Ziel der Wert (`current`), Durchschnitt und Spitze des Zeitraums, die Grenze, der Anteil `pct` und ein Mini-Verlauf (höchstens 30 Werte). Sortiert nach `current` absteigend. `by=node` nur Betreiber (`system.read`); `by=subscription` und `by=service` liefern nur Ziele, die der Benutzer sehen darf (Betreiber: alle, höchstens 200 Ziele, `truncated`). Messwerte ohne Kundeninhalt.
+         */
+        get: operations["getMetricBreakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/metrics/live": {
         parameters: {
             query?: never;
@@ -6645,6 +6760,105 @@ export interface paths {
          * @description `publicKeys` ersetzen die Liste (Hinzufügen/Entfernen ist je Schlüssel auditiert: `ssh.key_added|removed`), `shell` (Einschalten braucht `x-reauth`, bedingt), `enabled`. Wirkt sofort am Gateway; offene Sitzungen eines entfernten Schlüssels werden beendet.
          */
         patch: operations["updateSshUser"];
+        trace?: never;
+    };
+    "/environments/{environmentId}/cron-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Cron-Jobs der Umgebung auflisten
+         * @description Sortierfelder: `name`, `createdAt`. `403 feature.disabled_for_subscription`, wenn `access.cron` des Abonnements aus ist.
+         */
+        get: operations["listCronJobs"];
+        put?: never;
+        /**
+         * Cron-Job anlegen
+         * @description Der Befehl läuft **in der Zelle** der Umgebung als unprivilegierter Projektbenutzer (nie auf dem Host); die Control Plane schreibt die Crontab über `cron.set`, der Cron-Dienst der Zelle führt sie aus. `schedule`: fünf Felder (Minute Stunde Tag Monat Wochentag; Zahlen, Listen, Bereiche, Schritte), **mindestens alle 5 Minuten**, in der Zeitzone `timezone` (Standard `Europe/Berlin`). Limit `maxCronJobs` je Umgebung (`409 limit.exceeded`). `422 cron.schedule_invalid`, `422 cron.interval_too_short`.
+         */
+        post: operations["createCronJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/cron-jobs/{cronJobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Cron-Job ersetzen
+         * @description Ersetzt alle Felder (auch `enabled`); die Crontab der Zelle wird neu geschrieben.
+         */
+        put: operations["updateCronJob"];
+        post?: never;
+        /**
+         * Cron-Job löschen
+         * @description Entfernt den Job aus der Crontab; der Laufverlauf wird mitgelöscht.
+         */
+        delete: operations["deleteCronJob"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/cron-jobs/{cronJobId}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cron-Job jetzt ausführen
+         * @description Führt den Job sofort einmal aus (auch wenn `enabled: false`), wartet auf das Ende und liefert den Lauf. `409 environment.not_ready`, wenn die Zelle nicht läuft.
+         */
+        post: operations["runCronJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/cron-jobs/{cronJobId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Laufverlauf eines Cron-Jobs
+         * @description Neueste zuerst; aufbewahrt werden die letzten 50 Läufe.
+         */
+        get: operations["listCronJobRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/environments/{environmentId}/files": {
@@ -9649,6 +9863,11 @@ export interface components {
              * @default 5
              */
             maxTemporaryAddresses: number;
+            /**
+             * @description Cron-Jobs je Umgebung; optional, fehlend = 10. 0 = keine Cron-Jobs.
+             * @default 10
+             */
+            maxCronJobs: number;
         };
         /** @description Wie `Limits`, alle Felder optional; fehlend oder `null` = Wert des Serviceplans */
         LimitOverrides: {
@@ -9666,6 +9885,37 @@ export interface components {
             buildDiskGB?: number | null;
             buildTimeoutMinutes?: number | null;
             maxTemporaryAddresses?: number | null;
+            maxCronJobs?: number | null;
+        };
+        /** @description Zugangsschalter eines Abonnements (Plan-Vorgabe und Überschreibung je Abonnement): `ssh` (SSH/SFTP-Zugang), `files` (Dateibrowser und Editor), `terminal` (Web-Terminal), `cron` (Cron-Jobs). Ein abgeschalteter Bereich antwortet für Kunden mit `403 feature.disabled_for_subscription`; Betreiber sind nicht eingeschränkt. Fehlend = eingeschaltet. */
+        AccessSwitches: {
+            /**
+             * @description SSH/SFTP-Benutzer, Schlüssel, Passwörter und Verbindungsdaten
+             * @default true
+             */
+            ssh: boolean;
+            /**
+             * @description Dateibrowser und Code-Editor
+             * @default true
+             */
+            files: boolean;
+            /**
+             * @description Web-Terminal
+             * @default true
+             */
+            terminal: boolean;
+            /**
+             * @description Cron-Jobs
+             * @default true
+             */
+            cron: boolean;
+        };
+        /** @description Wie `AccessSwitches`, je Schalter `null` oder fehlend = Wert des Serviceplans */
+        AccessOverrides: {
+            ssh?: boolean | null;
+            files?: boolean | null;
+            terminal?: boolean | null;
+            cron?: boolean | null;
         };
         /** @description Standard-KI-Zuweisung für Abonnements dieses Plans (greift, wenn weder Abonnement noch Kunde eine Zuweisung haben) */
         PlanAiDefaults: {
@@ -9688,6 +9938,7 @@ export interface components {
              */
             selfService: boolean;
             ai?: null | components["schemas"]["PlanAiDefaults"];
+            access?: components["schemas"]["AccessSwitches"];
         };
         ServicePlan: components["schemas"]["ServicePlanInput"] & {
             id: string;
@@ -9746,6 +9997,9 @@ export interface components {
             securityTier: components["schemas"]["SecurityTier"];
             limits: components["schemas"]["Limits"];
             limitOverrides: components["schemas"]["LimitOverrides"];
+            /** @description Wirksame Zugangsschalter (Plan, überlagert von `accessOverrides`) */
+            access?: components["schemas"]["AccessSwitches"];
+            accessOverrides?: components["schemas"]["AccessOverrides"];
             usage: components["schemas"]["Usage"];
             projectCount: number;
             permissions: string[];
@@ -10940,7 +11194,37 @@ export interface components {
             /** @enum {string} */
             minSeverity: "info" | "warning" | "critical";
         };
+        /**
+         * @description Ereignisfamilie; Zuordnung aus dem Ereignisschlüssel (contracts/events.md)
+         * @enum {string}
+         */
+        NotificationCategory: "security" | "monitoring" | "updates" | "backups" | "services" | "account";
+        /** @description Je Kategorie die Kanäle, auf denen Benachrichtigungen ankommen. Fehlt ein Eintrag, gilt: alle Kanäle an. Kritische Meldungen erscheinen immer im Panel. */
+        NotificationChannels: {
+            [key: string]: {
+                panel?: boolean;
+                email?: boolean;
+                webhook?: boolean;
+            };
+        };
+        NotificationDigest: {
+            /**
+             * @description Sammelmail statt Einzelmails für Meldungen unterhalb von `critical`
+             * @default off
+             * @enum {string}
+             */
+            frequency: "off" | "daily" | "weekly";
+            /** @default 08:00 */
+            at: string;
+            /**
+             * @description 1 = Montag; nur bei `weekly`
+             * @default 1
+             */
+            weekday: number;
+        };
         NotificationSettings: {
+            channels?: components["schemas"]["NotificationChannels"];
+            digest?: components["schemas"]["NotificationDigest"];
             securityDigest?: components["schemas"]["SecurityDigest"];
             email: components["schemas"]["EmailSettings"];
             quietHours: components["schemas"]["QuietHours"];
@@ -10948,6 +11232,8 @@ export interface components {
             webhooks: components["schemas"]["Webhook"][];
         };
         NotificationSettingsInput: {
+            channels?: components["schemas"]["NotificationChannels"];
+            digest?: components["schemas"]["NotificationDigest"];
             securityDigest?: components["schemas"]["SecurityDigest"];
             email: components["schemas"]["EmailSettings"];
             quietHours: components["schemas"]["QuietHours"];
@@ -10961,6 +11247,7 @@ export interface components {
             };
             /** @enum {string} */
             severity: "info" | "warning" | "critical";
+            category?: components["schemas"]["NotificationCategory"];
             /** @enum {string} */
             audience: "customer" | "developer" | "operator";
             customerId?: string | null;
@@ -12632,7 +12919,7 @@ export interface components {
             /** @example local.my-tool */
             id: string;
             /** @enum {string} */
-            kind: "extension";
+            kind: "extension" | "template";
             name: string;
             /** @description Markdown, vom Betreiber (nicht übersetzt) */
             description?: string | null;
@@ -13071,6 +13358,18 @@ export interface components {
              * @default 08:00
              */
             digestTime: string;
+            /**
+             * @description Standard für neue Benutzer: ab welcher Stufe E-Mails kommen (gilt nur für Neues)
+             * @default warning
+             * @enum {string}
+             */
+            defaultMinSeverity: "info" | "warning" | "critical";
+            /**
+             * @description Standard für neue Benutzer: Sammelmail statt Einzelmails (gilt nur für Neues)
+             * @default off
+             * @enum {string}
+             */
+            defaultDigest: "off" | "daily" | "weekly";
         };
         /** @description Updates: Kanal, Wartungsfenster, automatische Sicherheitsupdates; Decke und Standard für Kunden-Software */
         SettingsUpdates: {
@@ -13132,6 +13431,68 @@ export interface components {
         };
         /** @description Ein Abschnitt; Form je `{section}` (siehe `SystemSettings`) */
         SettingsSection: components["schemas"]["SettingsGeneral"] | components["schemas"]["SettingsCustomerDefaults"] | components["schemas"]["SettingsHostingDefaults"] | components["schemas"]["SettingsDns"] | components["schemas"]["SettingsMail"] | components["schemas"]["SettingsBackups"] | components["schemas"]["SettingsSecurity"] | components["schemas"]["SettingsNotifications"] | components["schemas"]["SettingsUpdates"] | components["schemas"]["SettingsStore"] | components["schemas"]["SettingsLegal"] | components["schemas"]["SettingsCapacity"] | components["schemas"]["SettingsCertificates"] | components["schemas"]["SettingsFiles"] | components["schemas"]["SettingsTerminal"] | components["schemas"]["SettingsSsh"] | components["schemas"]["SettingsWaf"] | components["schemas"]["SettingsIntrusionPrevention"] | components["schemas"]["SettingsMalware"] | components["schemas"]["SettingsVulnerabilities"] | components["schemas"]["SettingsMonitoring"];
+        /** @enum {string} */
+        DefaultPageName: "empty-site" | "not-connected" | "service-stopped" | "maintenance" | "suspended" | "error-502";
+        DefaultPageInfo: {
+            name: components["schemas"]["DefaultPageName"];
+            /**
+             * @description HTTP-Status der Seite (200, 404, 502, 503)
+             * @example 200
+             */
+            status: number;
+            /** @description Sekunden für `Retry-After` (nur 503) */
+            retryAfter: number | null;
+        };
+        /** @description Zusatztext je Seite und Sprache (reiner Text, höchstens 500 Zeichen); fehlende Einträge = kein Zusatztext */
+        DefaultPageTexts: {
+            [key: string]: {
+                [key: string]: string;
+            };
+        };
+        DefaultPagesSettings: {
+            readonly version: number;
+            /**
+             * @description `opennexus`: eingebaute Seiten; `custom`: eigene Marke
+             * @enum {string}
+             */
+            mode: "opennexus" | "custom";
+            /**
+             * @description Name in Kopf, Titel und Fußzeile
+             * @example OpenNexus
+             */
+            productName: string;
+            /**
+             * @description Akzent für Ring und Schaltfläche; null = Standard
+             * @example #2459D1
+             */
+            accentColor: string | null;
+            /** @description Bereinigtes Inline-SVG; null = OpenNexus-Logo */
+            logoSvg: string | null;
+            texts: components["schemas"]["DefaultPageTexts"];
+            readonly pages: components["schemas"]["DefaultPageInfo"][];
+            /**
+             * Format: date-time
+             * @description Letzte erfolgreiche Übernahme auf alle Nodes
+             */
+            readonly appliedAt: string | null;
+            /** @description Job `default_pages.apply` der letzten Änderung */
+            readonly jobId: string | null;
+        };
+        DefaultPagesUpdate: {
+            version: number;
+            /**
+             * @description Auf Standard zurücksetzen
+             * @default false
+             */
+            reset: boolean;
+            /** @enum {string} */
+            mode?: "opennexus" | "custom";
+            productName?: string;
+            accentColor?: string | null;
+            /** @description Roh-SVG; wird bereinigt */
+            logoSvg?: string | null;
+            texts?: components["schemas"]["DefaultPageTexts"];
+        };
         SettingsPatch: {
             /** @description Stand des Abschnitts beim Lesen */
             version: number;
@@ -14665,6 +15026,29 @@ export interface components {
                 status: "ok" | "warning" | "critical" | "unknown";
             }[];
         };
+        MetricBreakdownRow: {
+            scope: components["schemas"]["MetricScope"];
+            id: string;
+            label: string;
+            unit: string;
+            current: number | null;
+            avg: number | null;
+            max: number | null;
+            limit?: number | null;
+            /** @description current / limit in Prozent, wenn eine Grenze bekannt ist */
+            pct?: number | null;
+            /** @enum {string} */
+            status?: "ok" | "warning" | "critical" | "unknown";
+            sparkline: (number | null)[];
+        };
+        MetricBreakdown: {
+            /** @enum {string} */
+            by: "node" | "subscription" | "service";
+            metric: components["schemas"]["MetricName"];
+            range: string;
+            truncated: boolean;
+            items: components["schemas"]["MetricBreakdownRow"][];
+        };
         MetricSummaryResponse: {
             scope: components["schemas"]["MetricScope"];
             id: string;
@@ -14779,6 +15163,18 @@ export interface components {
                 memory?: number | null;
                 disk?: number | null;
             };
+            /** @description Schwellen je Ressource für Auslastungsanzeige und Alarmfarbe (Prozent der Grenze). `null` = `warnAtPct` bzw. 95 % kritisch. */
+            thresholds?: {
+                cpu?: components["schemas"]["SettingsThreshold"];
+                memory?: components["schemas"]["SettingsThreshold"];
+                disk?: components["schemas"]["SettingsThreshold"];
+            };
+        };
+        SettingsThreshold: {
+            /** @description Warnschwelle in Prozent */
+            warnAtPct?: number | null;
+            /** @description Kritische Schwelle in Prozent, größer als die Warnschwelle */
+            criticalAtPct?: number | null;
         };
         /** @enum {string} */
         ImpersonationStatus: "pending_approval" | "active" | "ended" | "expired" | "revoked" | "denied";
@@ -15800,6 +16196,76 @@ export interface components {
         };
         SshUserList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["SshUser"][];
+        };
+        CronJobInput: {
+            /**
+             * @description Anzeigename des Jobs
+             * @example Nächtliche Bereinigung
+             */
+            name: string;
+            /**
+             * @description Fünf Felder (Minute Stunde Tag Monat Wochentag), mindestens alle 5 Minuten; Beispiel: jeden Montag um 03:00
+             * @example 0 3 * * 1
+             */
+            schedule: string;
+            /**
+             * @description Befehl, ausgeführt von `/bin/sh -c` in der Zelle als Projektbenutzer; eine Zeile, keine Steuerzeichen
+             * @example php artisan schedule:run
+             */
+            command: string;
+            /** @description Optional: Service, in dessen Wurzelverzeichnis der Befehl läuft; `null` = Wurzel der Umgebung */
+            serviceId?: string | null;
+            /**
+             * @description Ausgeschaltete Jobs bleiben gespeichert, laufen aber nicht zeitgesteuert
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * @description Benachrichtigung der Abonnement-Verantwortlichen, wenn ein Lauf mit Fehler endet
+             * @default false
+             */
+            notifyOnFailure: boolean;
+            /**
+             * @description Läuft der Befehl länger, wird er beendet (Exit-Code 124)
+             * @default 300
+             */
+            timeoutSeconds: number;
+            /**
+             * @description IANA-Zeitzone, in der `schedule` gilt
+             * @default Europe/Berlin
+             * @example Europe/Berlin
+             */
+            timezone: string;
+        };
+        CronJob: components["schemas"]["CronJobInput"] & {
+            id: string;
+            environmentId: string;
+            /** Format: date-time */
+            lastRunAt?: string | null;
+            lastExitCode?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CronJobList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["CronJob"][];
+        };
+        CronJobRun: {
+            id: string;
+            jobId: string;
+            /** @enum {string} */
+            trigger: "schedule" | "manual";
+            /** @enum {string} */
+            status: "success" | "failed" | "timeout";
+            /** Format: date-time */
+            startedAt: string;
+            durationMs: number;
+            /** @description 124 = Zeitüberschreitung */
+            exitCode: number;
+            /** @description Letzte höchstens 8 KiB Ausgabe (Standardausgabe und Fehler) */
+            outputTail: string;
+        };
+        CronJobRunList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["CronJobRun"][];
         };
         EnvironmentSsh: {
             /** @description Gateway aktiv (`settings.ssh.enabled`) und Plan erlaubt es */
@@ -18218,7 +18684,7 @@ export interface components {
             autoMonitorDomains: boolean;
             /** @default true */
             requireExternalLocation: boolean;
-            /** @default 90 */
+            /** @default 30 */
             resultRetentionDays: number;
             /** @default 2 */
             defaultFailuresBeforeDown: number;
@@ -19002,6 +19468,7 @@ export interface components {
         aliasId: string;
         appPasswordId: string;
         sshUserId: string;
+        cronJobId: string;
         terminalSessionId: string;
         packageId: string;
         storeSourceId: string;
@@ -20470,6 +20937,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setSubscriptionAccessOverrides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    overrides: components["schemas"]["AccessOverrides"];
+                };
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -25176,6 +25674,8 @@ export interface operations {
                 sort?: components["parameters"]["sort"];
                 unread?: boolean;
                 subscriptionId?: string;
+                severity?: "info" | "warning" | "critical";
+                category?: components["schemas"]["NotificationCategory"];
             };
             header?: never;
             path?: never;
@@ -25190,6 +25690,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: {
+                severity?: "info" | "warning" | "critical";
+                category?: components["schemas"]["NotificationCategory"];
+                subscriptionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Anzahl neu gelesener */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        marked: number;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -26133,6 +26660,85 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDefaultPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Einstellung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultPagesSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateDefaultPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultPagesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultPagesSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewDefaultPage: {
+        parameters: {
+            query?: {
+                /** @description Sprache (Standard `de`) */
+                lang?: components["schemas"]["Locale"];
+                /** @description Farbschema erzwingen (sonst `prefers-color-scheme`) */
+                theme?: "auto" | "light" | "dark";
+                /** @description `true`: unausgefüllte Vorlage mit Platzhaltern (`{{hostname}}`, `{{panelUrl}}`, …) für die Live-Vorschau im Browser */
+                raw?: boolean;
+            };
+            header?: never;
+            path: {
+                name: components["schemas"]["DefaultPageName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description HTML */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listSoftwareInventory: {
@@ -28606,6 +29212,33 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getMetricBreakdown: {
+        parameters: {
+            query: {
+                by: "node" | "subscription" | "service";
+                metric?: components["schemas"]["MetricName"];
+                range?: "1h" | "24h" | "7d" | "30d";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aufschlüsselung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricBreakdown"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     streamMetricsLive: {
         parameters: {
             query?: {
@@ -30474,6 +31107,178 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listCronJobs: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CronJobInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJob"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CronJobInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJob"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    runCronJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lauf beendet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobRun"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listCronJobRuns: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+            };
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+                cronJobId: components["parameters"]["cronJobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronJobRunList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listEnvironmentFiles: {

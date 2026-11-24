@@ -16,6 +16,7 @@ use App\Entity\Service;
 use App\Entity\SshUser;
 use App\Entity\User;
 use App\Event\Events;
+use App\Hosting\AccessGate;
 use App\Hosting\ConditionalReauth;
 use App\Hosting\Files\FileGateway;
 use App\Job\JobQueue;
@@ -35,6 +36,7 @@ final class SshController extends ApiController
     public function __construct(
         private readonly EntityManagerInterface $em,
         private readonly Access $access,
+        private readonly AccessGate $gate,
         private readonly SshGateway $gateway,
         private readonly FileGateway $files,
         private readonly ConditionalReauth $reauth,
@@ -50,6 +52,7 @@ final class SshController extends ApiController
     public function connection(string $environmentId): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'ssh');
         $s = $this->gateway->settings();
         $slug = SshGateway::slug($environment);
 
@@ -65,6 +68,7 @@ final class SshController extends ApiController
     public function list(string $environmentId, Request $request): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'ssh');
         $qb = $this->em->createQueryBuilder()->select('u')->from(SshUser::class, 'u')->where('u.environment = :e')->setParameter('e', $environment);
 
         return $this->json(Page::from($request)->query($qb, 'u', ['u.username'], ['username' => 'u.username', 'createdAt' => 'u.createdAt'], 'username', static fn (SshUser $u) => $u->toArray()));
@@ -74,6 +78,7 @@ final class SshController extends ApiController
     public function create(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'ssh');
         $b = Body::from($request);
         $shell = $b->optionalBool('shell') ?? false;
         $shell && $this->reauth->require($request, $user);
@@ -225,6 +230,7 @@ final class SshController extends ApiController
     private function find(string $environmentId, string $id): SshUser
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'ssh');
         $sshUser = $this->em->find(SshUser::class, $id);
 
         return $sshUser !== null && $sshUser->getEnvironment()->getId() === $environment->getId() ? $sshUser : throw ProblemException::notFound('sshuser.not_found');

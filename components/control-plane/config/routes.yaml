@@ -6,6 +6,7 @@ api:
     exclude:
         - ../src/Placeholder/GatewayController.php
         - ../src/Hosting/DbAdmin/DbAdminDevRelay.php
+        - ../src/Hosting/DefaultPages/DefaultPagesDevRelay.php
 
 # The AI gateway lives outside /api/v1 (Bearer = AI key)
 gateway:
@@ -15,4 +16,9 @@ gateway:
 # Development only: stands in for the edge that forwards /dbadmin/<token>/ into the cell (404 outside dev/test)
 dbadmin_dev_relay:
     resource: ../src/Hosting/DbAdmin/DbAdminDevRelay.php
+    type: attribute
+
+# Development only: shows the default pages without an edge (404 outside dev/test)
+default_pages_dev_relay:
+    resource: ../src/Hosting/DefaultPages/DefaultPagesDevRelay.php
     type: attribute

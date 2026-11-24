@@ -246,6 +246,7 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 | `terminal.session_ended` | `environment`, `user`, `reason`, `minutes` | `info` | – | Sitzungsende |
 | `ssh.key_added` | `environment`, `username`, `fingerprint` | `info` | customer | SSH-Benutzer/Schlüssel hinzugefügt |
 | `ssh.key_removed` | `environment`, `username`, `fingerprint` | `info` | customer | Schlüssel entfernt |
+| `cron.job_failed` | `job`, `environment`, `exitCode` | `warning` | customer, developer | Lauf eines Cron-Jobs mit `notifyOnFailure` endet mit Exit-Code ≠ 0 (auch Zeitüberschreitung, 124) |
 
 Laufzeiten: EOL-Hinweise für PHP und Node.js nutzen die bestehenden Ereignisse `software.eol_approaching` und `software.eol_reached` (Komponenten `php`, `node`). Drift einer Plattformzelle: bestehendes `cell.drift`.
 

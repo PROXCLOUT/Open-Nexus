@@ -33,7 +33,7 @@ final class NexusdOps
             'cell.quarantine' => $cell + ['evidence' => ['memory' => 'bool']],
             'cell.compare' => $cell + ['other' => 'cell'],
             'cell.release' => $cell + ['replacement?' => 'cell'],
-            'route.set' => ['host' => 'str', 'cell' => 'cell', 'service' => 'svc', 'port' => 'int', 'redirect?' => ['to' => 'str', 'status' => 'int', 'until' => 'str']],
+            'route.set' => ['host' => 'str', 'cell' => 'cell', 'service' => 'svc', 'port' => 'int', 'page?' => 'enum:maintenance|suspended|service-stopped', 'redirect?' => ['to' => 'str', 'status' => 'int', 'until' => 'str']],
             'route.delete' => ['host' => 'str'],
             'snapshot.create' => ['cell' => 'cell', 'label' => 'str', 'quiesce' => 'bool'],
             'snapshot.list' => ['cell' => 'cell'],
@@ -147,9 +147,12 @@ final class NexusdOps
             'terminal.open' => ['cell' => 'cell', 'service' => 'svc|null', 'cols' => 'any', 'rows' => 'any', 'maxMinutes' => 'any', 'idleMinutes' => 'any', 'record' => 'any'],
             'dbadmin.start' => $service + ['tool' => 'enum:phpmyadmin|adminer', 'sessionToken' => 'str', 'ttlSeconds' => 'int', 'idleSeconds' => 'int', 'readOnly' => 'bool', 'credentialRef' => 'str'],
             'dbadmin.stop' => $service,
+            'edge.pages.set' => ['pages' => 'map', 'branding' => ['productName' => 'str', 'accent' => 'str|null', 'logoSvg' => 'str|null'], 'panelUrl' => 'str|null'],
             'ssh.user.set' => ['cell' => 'cell', 'service' => 'svc|null', 'login' => 'any', 'username' => 'any', 'publicKeys' => 'any', 'passwordHash' => 'str|null', 'shell' => 'any', 'enabled' => 'any'],
             'store.script.run' => ['cell' => 'cell', 'service' => 'svc|null', 'itemId' => 'any', 'version' => 'any', 'phase' => 'any', 'script' => 'any', 'scriptSha256' => 'any', 'env' => 'map', 'secretKeys' => 'list', 'timeoutSeconds' => 'any'],
             'ssh.user.delete' => ['cell' => 'cell', 'login' => 'any'],
+            'cron.set' => ['cell' => 'cell', 'jobs' => 'list'],
+            'cron.run' => ['cell' => 'cell', 'jobId' => 'str'],
             'ssh.gateway.set' => ['enabled' => 'any', 'port' => 'any', 'allowedKeyTypes' => 'any', 'rsaMinBits' => 'any', 'ftps' => 'any'],
         ];
     }

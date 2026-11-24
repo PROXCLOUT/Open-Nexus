@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"pages\":{},\"branding\":{\"productName\":\"OpenNexus\",\"accent\":null,\"logoSvg\":null},\"panelUrl\":null}")

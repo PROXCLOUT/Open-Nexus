@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PauseCircle, PlayCircle, Users, Package, Boxes, Globe } from 'lucide-vue-next'
+import { PauseCircle, PlayCircle } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useObjectContext } from '@/composables/useObjectContext'
@@ -23,18 +23,24 @@ import DomainTable from '@/views/domains/DomainTable.vue'
 import BackupsPanel from '@/views/backups/BackupsPanel.vue'
 import SubscriptionAiPanel from '@/views/ai/SubscriptionAiPanel.vue'
 import SubscriptionSettings from './SubscriptionSettings.vue'
+import SubscriptionTree from '@/views/structure/SubscriptionTree.vue'
+import FilesHierarchy from '@/views/files/FilesHierarchy.vue'
+import SubscriptionSsh from '@/views/sftp/SubscriptionSsh.vue'
+import { accessAllowed } from '@/utils/access'
 import UpdatePolicyForm from '@/views/software/UpdatePolicyForm.vue'
 import ImpersonateButton from '@/components/domain/ImpersonateButton.vue'
 
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
-const { can, simple } = useAuth()
+const { can, simple, isOperator } = useAuth()
 const { confirmPlan } = useDialogs()
 const { push } = useToasts()
 
 const { data: sub, loading, error, reload } = useLoad(() => unwrap(api.GET('/subscriptions/{subscriptionId}', { params: { path: { subscriptionId: props.id } } })))
 useObjectContext(computed(() => sub.value ? {
   name: sub.value.name,
+  subscriptionId: sub.value.id,
+  trail: [],
   status: { badge: 'status' as const, kind: 'subscription', value: sub.value.status },
   parent: sub.value.customerId ? { type: 'customer' as const, id: sub.value.customerId, name: sub.value.customerName } : undefined,
   counts: { projects: sub.value.projectCount, services: sub.value.usage.services ?? 0, domains: sub.value.usage.domains ?? 0 },
@@ -47,6 +53,8 @@ const TABS: { id: string; show: () => boolean; component?: Component; props: () 
   { id: 'services', show: () => true, component: ServiceTable, props: () => ({ subscriptionId: sub.value?.id }) },
   { id: 'domains', show: () => true, component: DomainTable, props: () => ({ subscriptionId: sub.value?.id }) },
   { id: 'backups', show: () => true, component: BackupsPanel, props: () => ({ subscriptionId: sub.value?.id }) },
+  { id: 'files', show: () => can('files.read') && accessAllowed(sub.value?.access, 'files', isOperator.value), component: FilesHierarchy, props: () => ({ subscriptionId: sub.value?.id }) },
+  { id: 'ssh', show: () => can('ssh.read') && accessAllowed(sub.value?.access, 'ssh', isOperator.value), component: SubscriptionSsh, props: () => ({ subscriptionId: sub.value?.id, access: sub.value?.access }) },
   { id: 'team', show: () => true, component: MembersPanel, props: () => ({ scope: 'subscription', id: sub.value?.id, canManage: can('subscription.members.manage') }) },
   { id: 'ai', show: () => can('ai.use'), component: SubscriptionAiPanel, props: () => ({ subscriptionId: sub.value?.id }) },
   { id: 'updates', show: () => can('software.read'), component: UpdatePolicyForm, props: () => ({ scope: 'subscription', id: sub.value?.id }) },
@@ -116,14 +124,8 @@ function toggle() {
           </div>
         </Card>
         <div class="stack">
-        <Card :title="t('subscriptions.map.title')">
-          <ul class="plain tree" :aria-label="t('subscriptions.map.aria')">
-            <li><RouterLink v-if="sub.customerId" :to="`/customers/${sub.customerId}`" class="node"><Users :size="16" aria-hidden="true" /> {{ sub.customerName }}</RouterLink></li>
-            <li class="l1"><span class="node here" aria-current="page"><Package :size="16" aria-hidden="true" /> {{ sub.name }}</span></li>
-            <li class="l2"><RouterLink :to="{ query: { tab: 'projects' } }" class="node"><FolderKanban :size="16" aria-hidden="true" /> {{ t('nav.projects') }} <span class="n">{{ sub.projectCount }}</span></RouterLink></li>
-            <li class="l2"><RouterLink :to="{ query: { tab: 'services' } }" class="node"><Boxes :size="16" aria-hidden="true" /> {{ t('nav.services') }} <span class="n">{{ sub.usage.services ?? 0 }}</span></RouterLink></li>
-            <li class="l2"><RouterLink :to="{ query: { tab: 'domains' } }" class="node"><Globe :size="16" aria-hidden="true" /> {{ t('nav.domains') }} <span class="n">{{ sub.usage.domains ?? 0 }}</span></RouterLink></li>
-          </ul>
+        <Card :title="t('structure.title')">
+          <SubscriptionTree :subscription-id="sub.id" :subscription-name="sub.name" />
         </Card>
         <Card :title="t('subscriptions.details')">
           <dl class="kv">

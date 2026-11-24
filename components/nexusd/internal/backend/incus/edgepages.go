@@ -1,0 +1,99 @@
+package incus
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/defaultpages"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+)
+
+// Default pages. The pushed pages (edge.pages.set) are kept on the node in NodeDir/edge-pages.json; website cells read
+// them when they are deployed (empty-site fallback).
+//
+// NOT DONE AND UNTESTED on a real host: copying the pages into p-edge and loading them into the edge Caddy
+// (defaultpages.EdgeCaddyfile describes the intended handlers). Until then the edge shows Caddy's own error page for
+// route.set `page` and for failing upstreams.
+
+func (b *Backend) pagesFile() string { return filepath.Join(b.NodeDir, "edge-pages.json") }
+
+func (b *Backend) loadPages() *defaultpages.Custom {
+	if b.NodeDir == "" {
+		return nil
+	}
+	raw, err := os.ReadFile(b.pagesFile())
+	if err != nil {
+		return nil
+	}
+	var c defaultpages.Custom
+	if json.Unmarshal(raw, &c) != nil {
+		return nil
+	}
+	return &c
+}
+
+// EdgePagesSet stores the pushed pages; an empty set removes them.
+func (b *Backend) EdgePagesSet(_ context.Context, a ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error) {
+	now := time.Now().UTC().Format(time.RFC3339)
+	if b.NodeDir == "" {
+		return ops.EdgePagesSetResult{}, ops.Errorf(ops.CodeBackend, "edge.pages.set needs a node directory")
+	}
+	if len(a.Pages) == 0 {
+		if err := os.Remove(b.pagesFile()); err != nil && !os.IsNotExist(err) {
+			return ops.EdgePagesSetResult{}, ops.Errorf(ops.CodeBackend, "remove pages: %v", err)
+		}
+		return ops.EdgePagesSetResult{AppliedAt: now}, nil
+	}
+	c := defaultpages.Custom{Pages: map[string]string{}, ProductName: a.Branding.ProductName, AppliedAt: now}
+	total := 0
+	for k, p := range a.Pages {
+		c.Pages[k] = p.HTML
+		total += len(p.HTML)
+	}
+	if a.Branding.Accent != nil {
+		c.Accent = *a.Branding.Accent
+	}
+	if a.Branding.LogoSvg != nil {
+		c.LogoSVG = *a.Branding.LogoSvg
+	}
+	if a.PanelURL != nil {
+		c.PanelURL = *a.PanelURL
+	}
+	raw, _ := json.Marshal(c)
+	if err := fsutil.WriteAtomic(b.pagesFile(), raw, 0o600); err != nil {
+		return ops.EdgePagesSetResult{}, ops.Errorf(ops.CodeBackend, "store pages: %v", err)
+	}
+	return ops.EdgePagesSetResult{Pages: len(a.Pages), Bytes: total, AppliedAt: now}, nil
+}
+
+// emptySiteFiles are the files a website cell gets in defaultpages.PagesDir: empty-site in every language, prepared for
+// Caddy's `templates` directive.
+func (b *Backend) emptySiteFiles() map[string][]byte {
+	c := b.loadPages()
+	out := map[string][]byte{}
+	for _, lang := range defaultpages.Languages {
+		page, err := c.Page("empty-site", lang)
+		if err != nil {
+			continue
+		}
+		out["empty-site."+lang+".html"] = []byte(defaultpages.CaddyTemplate(page))
+	}
+	return out
+}
+
+// putEmptySite writes the empty-site pages into a website cell (root-owned, 0644).
+func (b *Backend) putEmptySite(ctx context.Context, cell string) error {
+	if _, err := b.run(ctx, cell, []string{"/usr/bin/mkdir", "-p", defaultpages.PagesDir}, execOpts{}); err != nil {
+		return err
+	}
+	for name, content := range b.emptySiteFiles() {
+		if err := b.putFile(ctx, cell, defaultpages.PagesDir+"/"+name, content, "0644", 0, 0); err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -146,7 +146,7 @@ final class PlatformTest extends ApiTestCase
             $this->api($method, $path, $owner);
             self::assertSame(403, $this->statusCode(), "owner {$method} {$path}: capability first");
         }
-        foreach ([['GET', '/system/settings'], ['GET', '/security/threat-map'], ['GET', "/customers/{$customer->getId()}/billing"], ['GET', '/waf/events'], ['GET', '/bulk/operations']] as [$method, $path]) {
+        foreach ([['GET', '/system/software'], ['GET', '/security/threat-map'], ['GET', "/customers/{$customer->getId()}/billing"], ['GET', '/waf/events'], ['GET', '/bulk/operations']] as [$method, $path]) {
             $this->api($method, $path, $method === 'GET' && str_starts_with($path, '/system') ? $operator : $owner);
             $this->assertProblem(501, 'feature.not_available', "{$method} {$path}");
         }

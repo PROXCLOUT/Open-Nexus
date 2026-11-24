@@ -11,6 +11,7 @@ use App\Api\Plan;
 use App\Api\ProblemException;
 use App\Audit\Audit;
 use App\Entity\Environment;
+use App\Hosting\AccessGate;
 use App\Entity\Service;
 use App\Entity\User;
 use App\Event\Events;
@@ -27,6 +28,7 @@ final class FilesController extends ApiController
 
     public function __construct(
         private readonly Access $access,
+        private readonly AccessGate $gate,
         private readonly FileGateway $files,
         private readonly SignedLinks $links,
         private readonly Events $events,
@@ -38,6 +40,7 @@ final class FilesController extends ApiController
     public function list(string $environmentId, Request $request): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'files');
         $target = $this->files->target($environment, $this->query($request, 'serviceId'));
         $path = $this->files->path($this->query($request, 'path') ?? '/');
         $result = $this->files->call($target, 'files.list', ['path' => $path, 'limit' => 1000]);
@@ -50,6 +53,7 @@ final class FilesController extends ApiController
     public function content(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'files');
         $target = $this->files->target($environment, $this->query($request, 'serviceId'));
         $path = $this->files->path($this->query($request, 'path') ?? throw ProblemException::invalid('path', 'required'));
         $result = $this->files->call($target, 'files.read', ['path' => $path, 'maxBytes' => FileGateway::MAX_TEXT_BYTES]);
@@ -75,6 +79,7 @@ final class FilesController extends ApiController
     public function put(string $environmentId, Request $request): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'files');
         $b = Body::from($request);
         $target = $this->files->target($environment, $b->optionalString('serviceId', 1, 26));
         $path = $this->files->path($b->string('path', 1, 1024));
@@ -92,6 +97,7 @@ final class FilesController extends ApiController
     public function upload(string $environmentId, Request $request): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'files');
         $target = $this->files->target($environment, $this->field($request, 'serviceId'));
         $directory = $this->files->path($this->field($request, 'path') ?? throw ProblemException::invalid('path', 'required'));
         $overwrite = filter_var($request->request->get('overwrite', false), FILTER_VALIDATE_BOOLEAN);
@@ -123,6 +129,7 @@ final class FilesController extends ApiController
     public function download(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'files');
         $b = Body::from($request);
         $target = $this->files->target($environment, $b->optionalString('serviceId', 1, 26));
         $path = $this->files->path($b->string('path', 1, 1024));
@@ -134,6 +141,7 @@ final class FilesController extends ApiController
     public function ops(string $environmentId, Request $request): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'files');
         $b = Body::from($request);
         $op = $b->string('op');
         in_array($op, self::OPS, true) || throw ProblemException::invalid('op', 'one of: '.implode(', ', self::OPS));

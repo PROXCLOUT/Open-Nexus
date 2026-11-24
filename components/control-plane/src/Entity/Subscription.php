@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Entity;
 
+use App\Plan\Access;
 use App\Plan\Limits;
 use App\Security\Scoped;
 use Doctrine\ORM\Mapping as ORM;
@@ -25,6 +26,10 @@ class Subscription implements Scoped
     /** @var array<string, mixed>|null see App\Security\SecuritySettings; null = the defaults of the tier */
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $securitySettings = null;
+
+    /** @var array<string, bool>|null overrides of the plan's access switches (ssh, files, terminal, cron) */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $accessOverrides = null;
 
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
@@ -145,6 +150,24 @@ class Subscription implements Scoped
         $this->limitOverrides = $overrides;
     }
 
+    /** @return array<string, bool> */
+    public function getAccessOverrides(): array
+    {
+        return $this->accessOverrides ?? [];
+    }
+
+    /** @param array<string, bool> $overrides */
+    public function setAccessOverrides(array $overrides): void
+    {
+        $this->accessOverrides = $overrides;
+    }
+
+    /** Effective access switches: the plan's, overlaid with the overrides @return array<string, bool> */
+    public function effectiveAccess(): array
+    {
+        return Access::effective($this->plan->getAccess(), $this->accessOverrides);
+    }
+
     /** @return array<string, mixed>|null */
     public function getSecuritySettings(): ?array
     {
@@ -184,6 +207,8 @@ class Subscription implements Scoped
             'billingStatus' => null, // only with an active billing connector
             'limits' => $this->effectiveLimits(),
             'limitOverrides' => Wire::object(array_filter($this->limitOverrides, static fn ($v) => $v !== null)),
+            'access' => $this->effectiveAccess(),
+            'accessOverrides' => Wire::object($this->getAccessOverrides()),
             'usage' => $usage,
             'permissions' => $permissions,
             'createdAt' => Wire::iso($this->createdAt),
