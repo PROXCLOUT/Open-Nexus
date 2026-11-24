@@ -99,3 +99,6 @@ dialog { backdrop-filter: var(--glass-blur); }
 /* Page changes: short fade-up. */
 .main > * { animation: rise var(--dur) ease-out both; }
 @keyframes rise { from { opacity: 0; transform: translateY(0.35rem); } }
+
+/* Long unbreakable tokens (domains, IDs, URLs) must wrap instead of widening the page on small screens */
+h1, h2, h3, h4, p, li, dd, dt, td, th, label, .card { overflow-wrap: anywhere; }

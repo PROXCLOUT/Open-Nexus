@@ -105,3 +105,27 @@ describe('templates', () => {
     expect(offenders).toEqual([])
   })
 })
+
+// Regression: in a scoped <style>, `:global(X) .y` compiles to just `X` (Vue drops the rest), which once sized the
+// <html> element to 44 px in simple mode. Global context selectors belong in a non-scoped <style> block.
+import { readFileSync as readFileSync2, readdirSync as readdirSync2, statSync as statSync2 } from 'node:fs'
+import { join as join2 } from 'node:path'
+describe('scoped styles', () => {
+  it('never combine :global(...) with a following selector', () => {
+    const offenders: string[] = []
+    const walk = (dir: string) => {
+      for (const n of readdirSync2(dir)) {
+        const f = join2(dir, n)
+        if (statSync2(f).isDirectory()) walk(f)
+        else if (f.endsWith('.vue')) {
+          const src = readFileSync2(f, 'utf8')
+          for (const m of src.matchAll(/<style[^>]*\bscoped\b[^>]*>([\s\S]*?)<\/style>/g)) {
+            if (/:global\([^)]*\)\s*[.#\w[:]/.test(m[1])) offenders.push(f)
+          }
+        }
+      }
+    }
+    walk(join2(__dirname, '..'))
+    expect(offenders).toEqual([])
+  })
+})

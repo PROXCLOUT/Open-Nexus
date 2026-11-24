@@ -19,7 +19,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 
 <template>
   <div ref="root" class="more" @keydown.esc="open = false">
-    <button type="button" class="trigger" :aria-expanded="open" :aria-controls="id" :aria-label="t('list.more_actions')" :title="t('list.more_actions')" @click="open = !open">
+    <button type="button" class="trigger ovm-trigger" :aria-expanded="open" :aria-controls="id" :aria-label="t('list.more_actions')" :title="t('list.more_actions')" @click="open = !open">
       <Ellipsis :size="18" aria-hidden="true" />
     </button>
     <div v-show="open" :id="id" class="panel" role="group" :aria-label="t('list.more_actions')" @click="open = false"><slot /></div>
@@ -30,7 +30,12 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 .more { position: relative; }
 .trigger { display: inline-grid; place-items: center; width: var(--control-h); height: var(--control-h); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); cursor: pointer; }
 .trigger:hover { background: var(--surface-2); }
-:global([data-simple]) .trigger { width: var(--touch); height: var(--touch); }
 .panel { position: absolute; right: 0; top: calc(100% + var(--sp-1)); z-index: 30; display: grid; gap: var(--sp-1); min-width: 13rem; padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-2); }
 .panel :deep(.btn), .panel :deep(button), .panel :deep(a) { width: 100%; justify-content: flex-start; }
+</style>
+
+<style>
+/* Not scoped on purpose: in a scoped block `:global([data-simple]) .trigger` compiles to `[data-simple]` alone
+   and would size the <html> element. */
+[data-simple] .ovm-trigger { width: var(--touch); height: var(--touch); }
 </style>
