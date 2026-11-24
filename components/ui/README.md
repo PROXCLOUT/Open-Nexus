@@ -29,7 +29,7 @@ src/
     layout/     AppShell, SidebarNav (GlobalNav, ContextNav, NavLink), NotificationBell, UserMenu, CommandPalette, AssistantPanel
   views/        OverviewView · customers/ · subscriptions/ · services/ (+ kinds/) · domains/ · backups/ ·
                 automations/ · ai/ · system/ (Pläne, Server, Updates, Protokoll) · help/ · settings/ · LoginView
-  i18n/         de.json (Quelle), en.json, fr.json, es.json (flach: "bereich.ding": "Text")
+  i18n/         de.json (Quelle), en.json, fr.json, es.json (flach: "bereich.ding": "Text") plus parts/; je Sprache ein eigener Chunk (bundle.<sprache>.ts), nur die aktive Sprache wird vor dem Start geladen, Englisch bei fehlenden Schlüsseln
   nav.ts        Navigationstabelle mit Fähigkeiten, Kurzbefehlen und Ebene (Haupt, Mehr, Fuß)
   navContext.ts Kontextkonfiguration je Objekttyp (Bereiche, Zurück-Ziel)
   router.ts     Routen, Fähigkeitsprüfung je Route (meta.capabilities)
@@ -249,3 +249,10 @@ Datenmodell der Oberfläche: **Kunde → Abonnement → Projekt → Umgebung →
 - Kein QR-Code bei der TOTP-Einrichtung (Schlüssel und `otpauth`-Link statt Bild; keine Abhängigkeit).
 - Fehlertexte neuer Codes: Die UI übersetzt `problem.code`, wo ein Schlüssel existiert, sonst gilt der vorübersetzte `title` der API.
 - Tarif-/Preis-Filter und Statusfilter der Sammelaktions-Historie sind im Vertrag nicht beschrieben (werden mitgesendet).
+
+## Werkzeuge (Skripte)
+
+- `npm run contrast`: WCAG-2.2-AA-Kontraste aller Text-, Status- und Rahmen-Tokens, hell und dunkel (`scripts/contrast.mjs`).
+- `npm run a11y`: axe-core über die Hauptseiten je Rolle (Betreiber, Entwickler, Kunde), hell und dunkel; braucht `vite preview --port 5187` (Build) und die Dev-API auf :8080; Exit 1 bei serious/critical.
+- `npm run perf`: Startgröße (JS gzip) und FCP/LCP gegen `vite preview` in headless Chromium.
+- `node scripts/i18n-unused.mjs [--only=<Regex>] [--delete]`: ungenutzte Schlüssel; Familien mit Server- oder berechneten Schlüsseln (`settings.*`, `finding.*`, `error_state.*`, `*.tab.*`) sind Fehlalarme.

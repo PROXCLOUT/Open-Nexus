@@ -66,6 +66,10 @@ ul.plain { list-style: none; margin: 0; padding: 0; }
 .entity-link { color: var(--text); font-weight: 600; text-decoration: none; }
 .entity-link:hover { color: var(--accent); text-decoration: underline; }
 
+/* Simple view: every interactive element is at least 44 x 44 px (WCAG 2.5.8 / AAA 2.5.5). */
+[data-simple] :is(.btn, .control, .icon-btn, button, select, input:not([type="checkbox"], [type="radio"]), summary) { min-height: var(--touch); }
+[data-simple] :is(.icon-btn, .btn-icon) { min-width: var(--touch); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
 }

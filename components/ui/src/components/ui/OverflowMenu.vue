@@ -30,7 +30,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 .more { position: relative; }
 .trigger { display: inline-grid; place-items: center; width: var(--control-h); height: var(--control-h); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); cursor: pointer; }
 .trigger:hover { background: var(--surface-2); }
-:global(.simple) .trigger { width: var(--touch); height: var(--touch); }
+:global([data-simple]) .trigger { width: var(--touch); height: var(--touch); }
 .panel { position: absolute; right: 0; top: calc(100% + var(--sp-1)); z-index: 30; display: grid; gap: var(--sp-1); min-width: 13rem; padding: var(--sp-2); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-2); }
 .panel :deep(.btn), .panel :deep(button), .panel :deep(a) { width: 100%; justify-content: flex-start; }
 </style>
