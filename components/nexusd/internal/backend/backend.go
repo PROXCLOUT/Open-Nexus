@@ -85,6 +85,8 @@ type Backend interface {
 	FilesChmod(context.Context, ops.FilesChmodArgs) (ops.FilesChangedResult, error)
 	FilesExtract(context.Context, ops.FilesExtractArgs) (ops.FilesExtractedResult, error)
 	FilesCompress(context.Context, ops.FilesCompressArgs) (ops.FilesCompressedResult, error)
+	DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error)
+	DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error)
 }
 
 // Unsupported can be embedded by a backend scaffold: every fortress
@@ -234,4 +236,14 @@ func (Unsupported) FilesExtract(context.Context, ops.FilesExtractArgs) (ops.File
 // FilesCompress is not implemented.
 func (Unsupported) FilesCompress(context.Context, ops.FilesCompressArgs) (ops.FilesCompressedResult, error) {
 	return ops.FilesCompressedResult{}, unsupported("files.compress")
+}
+
+// DbAdminStart is not implemented.
+func (Unsupported) DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error) {
+	return ops.DbAdminStartResult{}, unsupported("dbadmin.start")
+}
+
+// DbAdminStop is not implemented.
+func (Unsupported) DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("dbadmin.stop")
 }

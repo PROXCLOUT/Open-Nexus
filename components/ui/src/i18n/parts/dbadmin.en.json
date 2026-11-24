@@ -1,0 +1,17 @@
+{
+  "services.dbadmin.title": "Manage the database in the browser ({tool})",
+  "services.dbadmin.what": "{tool} is a program that lets you view and edit your database in the browser: browse tables, change entries, import and export data.",
+  "services.dbadmin.login_auto": "Sign-in is automatic. You do not have to type anything.",
+  "services.dbadmin.password_never": "The database password is never shown and never leaves the server.",
+  "services.dbadmin.only_this": "{tool} runs only for this one database and only for a short time.",
+  "services.dbadmin.read_only": "Read only",
+  "services.dbadmin.read_only_hint": "You can look at data, but not change or delete anything.",
+  "services.dbadmin.read_only_example": "For a quick look into a live database.",
+  "services.dbadmin.read_only_badge": "read only",
+  "services.dbadmin.open": "Open in {tool}",
+  "services.dbadmin.open_short": "{tool}",
+  "services.dbadmin.active_until": "Session active until {date}",
+  "services.dbadmin.reopen": "Open again",
+  "services.dbadmin.end": "End session",
+  "services.dbadmin.ended": "The session has ended."
+}

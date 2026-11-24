@@ -34,6 +34,8 @@ final class FakeHosting
     public array $files = [];
     /** @var list<array<string, mixed>> */
     public array $terminals = [];
+    /** @var array<string, array<string, mixed>> `cell/service` => running dbadmin session (args of `dbadmin.start`) */
+    public array $dbadmin = [];
     /** @var array<string, list<array<string, mixed>>> cell/service => packages */
     public array $packages = [];
     /** @var array<string, mixed> */
@@ -63,6 +65,7 @@ final class FakeHosting
             str_starts_with($op, 'files.') => $this->filesOp($op, $args),
             $op === 'terminal.open' => $this->terminal($args),
             $op === 'store.script.run' => $this->storeScript($args),
+            str_starts_with($op, 'dbadmin.') => $this->dbadmin($op, $args),
             str_starts_with($op, 'ingress.') || $op === 'node.ports.set' => $this->ingress($op, $args),
             str_starts_with($op, 'package.') => $this->packages($op, $args),
             str_starts_with($op, 'mail.') => $this->mail($op, $args),
@@ -291,6 +294,20 @@ final class FakeHosting
         $this->terminals[] = $args;
 
         return ['ticket' => $this->next('term-'), 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 60)];
+    }
+
+    /** @return array<string, mixed> */
+    private function dbadmin(string $op, array $args): array
+    {
+        $key = $args['cell'].'/'.$args['service'];
+        if ($op === 'dbadmin.stop') {
+            unset($this->dbadmin[$key]);
+
+            return [];
+        }
+        $this->dbadmin[$key] = $args;
+
+        return ['listenPort' => 8080, 'startedAt' => gmdate('Y-m-d\TH:i:s\Z')];
     }
 
     /** @return array<string, mixed> */

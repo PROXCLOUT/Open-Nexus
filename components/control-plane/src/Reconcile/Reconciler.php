@@ -11,6 +11,7 @@ use App\Entity\Backup;
 use App\Entity\Service;
 use App\Entity\Subscription;
 use App\Event\Events;
+use App\Hosting\DbAdmin\DatabaseAdminSessions;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\Node\CellScanner;
@@ -39,6 +40,7 @@ final readonly class Reconciler
         private Events $events,
         private Settings $settings,
         private Capacity $capacity,
+        private DatabaseAdminSessions $dbAdmin,
     ) {
     }
 
@@ -53,6 +55,7 @@ final readonly class Reconciler
         $this->probeServices();
         $this->applyRetention();
         $this->capacity->notify();
+        $this->dbAdmin->expire();
 
         return $this->reportDrift();
     }

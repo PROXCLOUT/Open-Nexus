@@ -44,6 +44,10 @@ func FuzzArgs_database_delete(f *testing.F) { fuzzOp(f, "database.delete") }
 
 func FuzzArgs_database_rotate_password(f *testing.F) { fuzzOp(f, "database.rotate_password") }
 
+func FuzzArgs_dbadmin_start(f *testing.F) { fuzzOp(f, "dbadmin.start") }
+
+func FuzzArgs_dbadmin_stop(f *testing.F) { fuzzOp(f, "dbadmin.stop") }
+
 func FuzzArgs_files_chmod(f *testing.F) { fuzzOp(f, "files.chmod") }
 
 func FuzzArgs_files_compress(f *testing.F) { fuzzOp(f, "files.compress") }
