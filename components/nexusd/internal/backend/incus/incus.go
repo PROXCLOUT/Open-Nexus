@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
@@ -86,6 +87,9 @@ type Backend struct {
 	// for the first healthy answer (tests shorten all three).
 	sleep      func(time.Duration)
 	wait, poll time.Duration
+
+	dbadminMu sync.Mutex
+	dbadmin   map[string]context.CancelFunc // "<cell>/<service>" -> ttl timer cancel
 }
 
 // New connects to the Incus unix socket and the Caddy admin API
