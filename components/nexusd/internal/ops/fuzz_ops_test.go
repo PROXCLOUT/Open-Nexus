@@ -221,3 +221,15 @@ func FuzzArgs_workload_start(f *testing.F) { fuzzOp(f, "workload.start") }
 func FuzzArgs_workload_status(f *testing.F) { fuzzOp(f, "workload.status") }
 
 func FuzzArgs_workload_stop(f *testing.F) { fuzzOp(f, "workload.stop") }
+
+func FuzzArgs_wp_admin_reset_password(f *testing.F) { fuzzOp(f, "wp.admin.reset_password") }
+
+func FuzzArgs_wp_hardening(f *testing.F) { fuzzOp(f, "wp.hardening") }
+
+func FuzzArgs_wp_inventory(f *testing.F) { fuzzOp(f, "wp.inventory") }
+
+func FuzzArgs_wp_maintenance(f *testing.F) { fuzzOp(f, "wp.maintenance") }
+
+func FuzzArgs_wp_search_replace(f *testing.F) { fuzzOp(f, "wp.search_replace") }
+
+func FuzzArgs_wp_update(f *testing.F) { fuzzOp(f, "wp.update") }

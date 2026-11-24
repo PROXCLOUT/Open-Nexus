@@ -16999,7 +16999,7 @@ components:
       type: object
       required: [id, status]
       properties:
-        id: { type: string, enum: [file_permissions, disallow_file_edit, xmlrpc_disabled, user_enumeration, config_protected, debug_off, default_admin] }
+        id: { type: string, enum: [file_permissions, disallow_file_edit, xmlrpc_disabled, user_enumeration, config_protected, debug_off, default_admin, table_prefix], description: '`default_admin` und `table_prefix` sind nur Hinweise (nicht automatisch behebbar)' }
         status: { type: string, enum: [ok, fail, unknown, not_applicable] }
         titleKey: { type: string }
         detail: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/I18nText' } ] }
@@ -17024,6 +17024,8 @@ components:
         updatesAvailable: { type: object, properties: { core: { type: boolean }, plugins: { type: integer }, themes: { type: integer } } }
         vulnerabilityCounts: { type: object, properties: { critical: { type: integer }, high: { type: integer }, medium: { type: integer }, low: { type: integer } } }
         hardening: { type: array, items: { $ref: '#/components/schemas/WordpressHardeningCheck' } }
+        checksums: { type: string, enum: [ok, fail, unknown], description: 'WordPress-Kerndateien gegen die offiziellen Prüfsummen (`wp core verify-checksums`)' }
+        updateType: { type: [string, 'null'], enum: [patch, major, null], description: 'Art der Kern-Aktualisierung nach WordPress-Zählung: `major` = erste zwei Zahlen ändern sich (6.4 auf 6.7)' }
         stagingEnvironmentId: { type: [string, 'null'] }
         fromStoreTemplate: { type: boolean }
         summaryKey: { $ref: '#/components/schemas/I18nText' }

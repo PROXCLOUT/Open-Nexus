@@ -167,6 +167,17 @@ var seedArgs = map[string][]string{
 	"malware.quarantine.move":    {`{"cell":` + fc + `,"path":"www/shell.php","sha256":"` + strings.Repeat("a", 64) + `","scanId":"scan-0001abcd"}`},
 	"malware.quarantine.restore": {`{"cell":` + fc + `,"quarantineId":"q-aaaaaaaa-0001","keepNonExecutable":true}`},
 	"malware.quarantine.delete":  {`{"cell":` + fc + `,"quarantineId":"q-aaaaaaaa-0001"}`},
+	"wp.inventory":               {`{"cell":` + fc + `,"service":` + fs + `}`, `{"cell":` + fc + `,"service":` + fs + `,"paths":["/srv/project/www","/srv/project/blog"]}`},
+	"wp.update": {
+		`{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www","mode":"core","core":{"version":"6.7.1"},"plugins":[],"themes":[],"state":null,"dryRun":false}`,
+		`{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www","mode":"plugins","core":null,"plugins":["akismet","*"],"themes":[],"state":null,"dryRun":true}`,
+		`{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www","mode":"themes","core":null,"plugins":[],"themes":["twentytwentyfour"],"state":null,"dryRun":false}`,
+		`{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www","mode":"plugin_state","core":null,"plugins":[],"themes":[],"state":{"slug":"akismet","active":false},"dryRun":false}`,
+	},
+	"wp.maintenance":          {`{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www","enabled":true}`},
+	"wp.hardening":            {`{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www","checks":["debug_off","xmlrpc_disabled"],"mode":"apply"}`, `{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www","checks":[],"mode":"check"}`},
+	"wp.admin.reset_password": {`{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www"}`, `{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www","userLogin":"site admin"}`},
+	"wp.search_replace":       {`{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www","search":"http://old.example.com","replace":"https://new.example.com","tables":"prefix","dryRun":true}`},
 }
 
 // Generic hostile seeds, tried against every op.

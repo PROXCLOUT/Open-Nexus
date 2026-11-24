@@ -90,7 +90,7 @@ var readOnly = map[string]bool{
 	"snapshot.list": true, "snapshot.diff": true, "cell.compare": true, "compose.check": true, "workload.logs": true,
 	"workload.status": true, "platform.cell.status": true, "ingress.tunnel.status": true, "files.list": true,
 	"files.stat": true, "files.read": true, "metrics.sample": true,
-	"ips.decisions.list": true, "malware.scan.status": true, "malware.scan.report": true,
+	"ips.decisions.list": true, "malware.scan.status": true, "malware.scan.report": true, "wp.inventory": true,
 	"backup.restic.check": true, "backup.restic.status": true, "backup.restic.snapshots": true, "backup.restic.ls": true,
 }
 

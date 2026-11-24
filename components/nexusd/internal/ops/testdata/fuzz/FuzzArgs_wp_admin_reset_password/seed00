@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"cell\":\"c-01h00000000000000000000001\",\"service\":\"s-01h00000000000000000000001\",\"path\":\"/srv/project/www\"}")

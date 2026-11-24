@@ -19283,8 +19283,11 @@ export interface components {
             vulnerabilities?: components["schemas"]["WordpressVuln"][];
         };
         WordpressHardeningCheck: {
-            /** @enum {string} */
-            id: "file_permissions" | "disallow_file_edit" | "xmlrpc_disabled" | "user_enumeration" | "config_protected" | "debug_off" | "default_admin";
+            /**
+             * @description `default_admin` und `table_prefix` sind nur Hinweise (nicht automatisch behebbar)
+             * @enum {string}
+             */
+            id: "file_permissions" | "disallow_file_edit" | "xmlrpc_disabled" | "user_enumeration" | "config_protected" | "debug_off" | "default_admin" | "table_prefix";
             /** @enum {string} */
             status: "ok" | "fail" | "unknown" | "not_applicable";
             titleKey?: string;
@@ -19322,6 +19325,16 @@ export interface components {
                 low?: number;
             };
             hardening?: components["schemas"]["WordpressHardeningCheck"][];
+            /**
+             * @description WordPress-Kerndateien gegen die offiziellen Prüfsummen (`wp core verify-checksums`)
+             * @enum {string}
+             */
+            checksums?: "ok" | "fail" | "unknown";
+            /**
+             * @description Art der Kern-Aktualisierung nach WordPress-Zählung: `major` = erste zwei Zahlen ändern sich (6.4 auf 6.7)
+             * @enum {string|null}
+             */
+            updateType?: "patch" | "major" | null;
             stagingEnvironmentId?: string | null;
             fromStoreTemplate?: boolean;
             summaryKey?: components["schemas"]["I18nText"];

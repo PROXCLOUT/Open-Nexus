@@ -63,7 +63,7 @@ final class JobController extends ApiController
 
         // One-time secrets: only the initiating user, only the first read
         $secrets = [];
-        if ($job->getSecrets() !== null && $job->getActorUserId() === $user->getId()) {
+        if ($job->getSecrets() !== null && $job->isFinished() && $job->getActorUserId() === $user->getId()) { // not before the job has ended: a poll while it runs must not use the secret up
             $secrets = json_decode($this->secrets->decrypt($job->getSecrets()), true, flags: JSON_THROW_ON_ERROR);
             $job->setSecrets(null);
             $this->em->flush();

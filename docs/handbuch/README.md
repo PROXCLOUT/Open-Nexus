@@ -88,6 +88,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Übersicht verstehen](kunden/uebersicht-verstehen.md)
 - [Website anlegen](kunden/website-anlegen.md)
 - [Software-Updates und Sicherheitslücken](kunden/software-updates-und-sicherheitsluecken.md)
+- [WordPress verwalten](kunden/wordpress-verwalten.md)
 - [Domain verbinden](kunden/domain-verbinden.md)
 - [E-Mail](kunden/e-mail.md)
 - [Temporäre Adresse ausstellen](kunden/temporaere-adresse.md)

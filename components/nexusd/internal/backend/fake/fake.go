@@ -91,6 +91,8 @@ type Backend struct {
 	webmailLogins map[string]webmailLogin // token hash -> one-time webmail sign-in (memory only)
 	sec           secState                // WAF, intrusion prevention and malware scan (memory only)
 	SecHooks                              // test and dev hooks of the security fakes
+	wp            map[string]*wpSite      // simulated WordPress installations "<cell>|<service>|<path>" (memory only)
+	wpFail        map[string]bool         // components whose simulated update fails
 
 	// Test and dev hooks.
 	// restic simulation hooks (key: target identity, e.g. "ftp:host/path"): FailTargets maps to an error code every
