@@ -8,13 +8,13 @@
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **560** |
-| davon umgesetzt in der Control Plane (nicht 501) | **318** (57 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **258** (81 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **573** |
+| davon umgesetzt in der Control Plane (nicht 501) | **331** (58 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **272** (82 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **242** |
-| nexusd-Operationen im Vertrag / im Code | 125 / 59 |
-| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 31 / 9 |
+| nexusd-Operationen im Vertrag / im Code | 126 / 60 |
+| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 33 / 9 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 29 / 8 |
 
 Testläufe auf `main` (2026-11-24):
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 28 Go-Tests grün |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 340 Testmethoden, nexusd 191 Go-Tests/Fuzz-Ziele, UI 216 `it/test`-Blöcke, CLI 35 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 352 Testmethoden, nexusd 199 Go-Tests/Fuzz-Ziele, UI 228 `it/test`-Blöcke, CLI 35 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -78,7 +78,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd monitor.* (nur Vertrag) · CLI – | 23 von 23 umgesetzten Operationen getestet |
 | KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | 📝 im Vertrag geplant | API 0/29 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Automatisierungen & Freigaben | 📝 im Vertrag geplant | API 0/17 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
-| Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI – | 2 von 9 umgesetzten Operationen getestet |
+| Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI – | 3 von 9 umgesetzten Operationen getestet |
 | Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 12/12 · UI – · nexusd pkg.* (nur Vertrag) · CLI – | 9 von 12 umgesetzten Operationen getestet |
 | Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 16/16 · UI – · nexusd files.* (Incus), terminal/ssh/runtime (nur Vertrag) · CLI – | 1 von 16 umgesetzten Operationen getestet |
 
@@ -96,8 +96,8 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 125 nexusd-Operationen im Vertrag, davon im Incus-Backend 39 umgesetzt, 17 Stub und 66 nur im Vertrag.
-2. 242 von 560 API-Operationen (43 %) antworten noch 501.
+1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 126 nexusd-Operationen im Vertrag, davon im Incus-Backend 40 umgesetzt, 17 Stub und 66 nur im Vertrag.
+2. 242 von 573 API-Operationen (42 %) antworten noch 501.
 3. Bereiche ohne eine einzige umgesetzte Operation: Sicherungsziele & Richtlinien (restic, 3-2-1) (17); Sicherheitsstack: WAF (20); Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban) (10); Sicherheitsstack: Schadsoftware-Scan (25); Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) (29); Automatisierungen & Freigaben (17).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
@@ -189,6 +189,8 @@ Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt
 ## Anhang A: Alle API-Operationen
 
 Spalten: **Impl.** ✓ = umgesetzt (nicht 501), 501 = Platzhalter, ? = nicht geroutet; **Test** ✓ = PHPUnit fragt den Pfad an; **Echt** ✓ = in `RealNexusdTest`; **UI** ✓ = eine UI-Seite ruft sie auf; **CLI** ✓ = ein CLI-Befehl ruft sie auf.
+
+Achtung: 13 Operationen sind keinem Bereich zugeordnet (listStoreItems, createStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts).
 
 ### Anmeldung, MFA, Passkeys, Sitzungen, Tokens
 
@@ -880,7 +882,7 @@ Spalten: **Impl.** ✓ = umgesetzt (nicht 501), 501 = Platzhalter, ? = nicht ger
 | `listStore` | GET `/api/v1/store` | authenticated | ✓ | ✓ | – | ✓ | – | Store: App-Vorlagen und Erweiterungen |
 | `getStoreItem` | GET `/api/v1/store/{storeItemId}` | authenticated | ✓ | ✓ | – | ✓ | – | Store-Eintrag abrufen |
 | `listProjectExtensions` | GET `/api/v1/projects/{projectId}/extensions` | extension.read | ✓ | – | – | ✓ | – | Installierte Erweiterungen des Projekts |
-| `installExtension` | POST `/api/v1/projects/{projectId}/extensions` | extension.manage | ✓ | – | – | ✓ | – | Erweiterung installieren (Plan, dann bestätigen) |
+| `installExtension` | POST `/api/v1/projects/{projectId}/extensions` | extension.manage | ✓ | ✓ | – | ✓ | – | Erweiterung installieren (Plan, dann bestätigen) |
 | `getExtensionInstallation` | GET `/api/v1/projects/{projectId}/extensions/{installationId}` | extension.read | ✓ | – | – | – | – | Installierte Erweiterung abrufen |
 | `setExtensionEnabled` | PATCH `/api/v1/projects/{projectId}/extensions/{installationId}` | extension.manage | ✓ | – | – | ✓ | – | Erweiterung ein- oder ausschalten |
 | `removeExtension` | DELETE `/api/v1/projects/{projectId}/extensions/{installationId}` | extension.manage | ✓ | – | – | ✓ | – | Erweiterung entfernen (Plan, dann bestätigen) |
@@ -925,11 +927,29 @@ Spalten: **Impl.** ✓ = umgesetzt (nicht 501), 501 = Platzhalter, ? = nicht ger
 | `createTerminalSession` | POST `/api/v1/environments/{environmentId}/terminal-sessions` | terminal.use | ✓ | – | – | – | – | Web-Terminal öffnen |
 | `closeTerminalSession` | DELETE `/api/v1/environments/{environmentId}/terminal-sessions/{terminalSessionId}` | terminal.use | ✓ | – | – | – | – | Terminal-Sitzung beenden |
 
+### (nicht zugeordnet)
+
+| operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
+|---|---|---|---|---|---|---|---|---|
+| `listStoreItems` | GET `/api/v1/system/store/items` | store.read | ✓ | ✓ | – | ✓ | – | Eigene Store-Einträge auflisten (Betreiber, mit Entwürfen und deaktivierten) |
+| `createStoreItem` | POST `/api/v1/system/store/items` | store.manage | ✓ | ✓ | – | ✓ | – | Store-Eintrag anlegen (Entwurf) |
+| `getStoreItemAdmin` | GET `/api/v1/system/store/items/{storeItemId}` | store.read | ✓ | ✓ | – | ✓ | – | Store-Eintrag mit Arbeitsversion abrufen |
+| `updateStoreItem` | PATCH `/api/v1/system/store/items/{storeItemId}` | store.manage | ✓ | ✓ | – | ✓ | – | Store-Eintrag ändern |
+| `deleteStoreItem` | DELETE `/api/v1/system/store/items/{storeItemId}` | store.manage | ✓ | ✓ | – | ✓ | – | Store-Eintrag löschen (Plan, dann bestätigen) |
+| `publishStoreItem` | POST `/api/v1/system/store/items/{storeItemId}/publish` | store.manage | ✓ | ✓ | – | – | – | Arbeitsversion veröffentlichen (Plan, dann bestätigen) |
+| `disableStoreItem` | POST `/api/v1/system/store/items/{storeItemId}/disable` | store.manage | ✓ | ✓ | – | – | – | Store-Eintrag deaktivieren (Plan, dann bestätigen) |
+| `enableStoreItem` | POST `/api/v1/system/store/items/{storeItemId}/enable` | store.manage | ✓ | ✓ | – | – | – | Deaktivierten Store-Eintrag wieder aktivieren |
+| `listStoreItemVersions` | GET `/api/v1/system/store/items/{storeItemId}/versions` | store.read | ✓ | ✓ | – | ✓ | – | Versionen eines Eintrags (neueste zuerst, ohne Skripttext) |
+| `getStoreItemVersion` | GET `/api/v1/system/store/items/{storeItemId}/versions/{version}` | store.read | ✓ | ✓ | – | ✓ | – | Eine Version mit Skripten abrufen |
+| `testRunStoreItem` | POST `/api/v1/system/store/items/{storeItemId}/versions/{version}/test-run` | store.manage | ✓ | ✓ | – | ✓ | – | Testlauf der Skripte in einer Wegwerf-Kopie einer Umgebung |
+| `listStoreItemInstallations` | GET `/api/v1/system/store/items/{storeItemId}/installations` | store.read | ✓ | ✓ | – | ✓ | – | Installationen eines Eintrags (welche Version wo läuft) |
+| `checkStoreScripts` | POST `/api/v1/system/store/scripts/check` | store.manage | ✓ | ✓ | – | ✓ | – | Skripte prüfen, ohne zu speichern |
+
 ## Anhang B: nexusd-Operationen je Backend
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.
 
-Im Vertrag: 125 Operationen; im Code mit Läufer und Schema: 59; Fake-Backend umgesetzt: 41; Incus umgesetzt: 39; Handler (backend-unabhängig): 3.
+Im Vertrag: 126 Operationen; im Code mit Läufer und Schema: 60; Fake-Backend umgesetzt: 42; Incus umgesetzt: 40; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1027,6 +1047,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `files.compress` | Dateien (Dateimanager, ohne Shell) | ✓ | nicht unterstützt | umgesetzt | API/Ops |
 | `files.download.prepare` | Dateien (Dateimanager, ohne Shell) | nur Vertrag | – | – | – |
 | `terminal.open` | Terminal (Web-Shell in der Zelle) | nur Vertrag | – | – | – |
+| `store.script.run` | Store-Skripte (`store.script.run`, ADR-0018) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `ssh.user.set` | SSH-Gateway (`p-ssh`) | nur Vertrag | – | – | – |
 | `ssh.user.delete` | SSH-Gateway (`p-ssh`) | nur Vertrag | – | – | – |
 | `ssh.gateway.set` | SSH-Gateway (`p-ssh`) | nur Vertrag | – | – | – |
@@ -1078,6 +1099,8 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/environments/:id/:section?` | (Detail) | project.read | 36 | teils echt (29), teils 501 (7) |
 | `/store` | nav.store | extension.read, extension.manage | 1 | echte Daten |
 | `/store/:id` | (Detail) | extension.read, extension.manage | 2 | echte Daten |
+| `/system/store-items` | nav.storeadmin | store.manage | 2 | echte Daten |
+| `/system/store-items/:id` | (Detail) | store.manage | 9 | echte Daten |
 | `/software` | nav.software | software.read | 7 | teils echt (1), teils 501 (6) |
 | `/security` | nav.security | – | 43 | teils echt (42), teils 501 (1) |
 | `/security/findings/:id` | (Detail) | security.read | 4 | echte Daten |
@@ -1130,6 +1153,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | ai | `/ai` | automation | ai.use, ai.manage | more |
 | security | `/security` | system | authenticated | more |
 | world | `/world` | system | system.read | more |
+| storeadmin | `/system/store-items` | system | store.manage | more |
 | plans | `/plans` | system | serviceplan.manage | more |
 | servers | `/system/nodes` | system | node.manage | more |
 | updates | `/system/updates` | system | system.update | more |
@@ -1139,7 +1163,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 258 verschiedene Operationen auf, davon 79 noch 501: `diagnoseService`, `downloadEvidence`, `listAutomations`, `createAutomation`, `listAutomationTemplates`, `getAutomation`, `updateAutomation`, `setAutomationEnabled`, `deleteAutomation`, `rotateAutomationWebhookSecret`, `runAutomation`, `testAutomation`, `listAutomationRuns`, `getAutomationRun`, `retryAutomationRun`, `listApprovals`, `approveApproval`, `rejectApproval`, `listAiProviders`, `createAiProvider`, `updateAiProvider`, `deleteAiProvider`, `checkAiProvider`, `pullAiModel`, `listAiModels`, `createAiModel`, `updateAiModel`, `deleteAiModel`, `purgeAiModel`, `listAiAssignments`, `createAiAssignment`, `updateAiAssignment`, `deleteAiAssignment`, `getAiUsage`, `getSubscriptionAi`, `grantAiConsent`, `revokeAiConsent`, `listAiKeys`, `createAiKey`, `revokeAiKey`, `getSystemSettingsSchema`, `testSystemMail`, `listSoftwareInventory`, `checkSoftwareUpdates`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
+UI ruft 268 verschiedene Operationen auf, davon 79 noch 501: `diagnoseService`, `downloadEvidence`, `listAutomations`, `createAutomation`, `listAutomationTemplates`, `getAutomation`, `updateAutomation`, `setAutomationEnabled`, `deleteAutomation`, `rotateAutomationWebhookSecret`, `runAutomation`, `testAutomation`, `listAutomationRuns`, `getAutomationRun`, `retryAutomationRun`, `listApprovals`, `approveApproval`, `rejectApproval`, `listAiProviders`, `createAiProvider`, `updateAiProvider`, `deleteAiProvider`, `checkAiProvider`, `pullAiModel`, `listAiModels`, `createAiModel`, `updateAiModel`, `deleteAiModel`, `purgeAiModel`, `listAiAssignments`, `createAiAssignment`, `updateAiAssignment`, `deleteAiAssignment`, `getAiUsage`, `getSubscriptionAi`, `grantAiConsent`, `revokeAiConsent`, `listAiKeys`, `createAiKey`, `revokeAiKey`, `getSystemSettingsSchema`, `testSystemMail`, `listSoftwareInventory`, `checkSoftwareUpdates`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
 
 ## Anhang D: CLI `nexus`
 
