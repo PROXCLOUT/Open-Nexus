@@ -107,6 +107,8 @@ func (e *Error) Status() int {
 		return 409
 	}
 	switch {
+	case dnsStatus[e.Code] != 0:
+		return dnsStatus[e.Code]
 	case securityStatus[e.Code] != 0:
 		return securityStatus[e.Code]
 	case strings.HasPrefix(e.Code, "auth."):

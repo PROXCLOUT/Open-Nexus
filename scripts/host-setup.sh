@@ -29,6 +29,7 @@ ALLOW_TCP=()              # zusaetzlich offene Eingangs-Ports (Standard: 22, dam
 SSH_GATEWAY_PORT=2222     # vorbereiteter Port fuer das SSH-Gateway (0 = nicht oeffnen)
 NEXUSD_PORT=7710          # TCP-Port (nur 127.0.0.1) des echten nexusd; 7701/7702 belegt der simulierte Dev-Stack
 NEXUSD_TCP=1              # 0: nur der Unix-Socket (B-12: kein TCP-Listener, den ein Tunnel erreichen koennte)
+DNS_PUBLIC=0              # 1: Port 53 (tcp/udp) von aussen oeffnen (Nameserver-Adresse, p-dns; docs/platform/dns.md)
 APPROVAL_LISTEN=""        # Freigabeseite von nexusd (eigene Herkunft, B-04), z. B. 0.0.0.0:7720
 APPROVAL_ORIGIN=""        # https-Herkunft der Freigabeseite (eigener Hostname = eigene rpId), z. B. https://freigabe.example.com
 APPROVAL_CERT=""          # TLS-Zertifikat/-Schluessel der Freigabeseite (PEM); ohne: nur hinter einem Terminator, den DU betreibst
@@ -64,6 +65,8 @@ Optionen:
   --bridge-addr <cidr>    Adresse der Zellenbruecke (Standard 10.77.0.1/24, nur IPv4, /16-/28)
   --allow-tcp <port>      weiteren TCP-Port eingehend oeffnen (wiederholbar; 22 ist immer offen)
   --ssh-gateway-port <p>  Port des SSH-Gateways (Standard 2222; 0 = nicht oeffnen)
+  --public-dns            Port 53 (tcp und udp) von aussen oeffnen, damit p-dns (PowerDNS) als Nameserver antwortet.
+                          Nur auf einem Node, der die Nameserver-Adresse traegt (docs/platform/dns.md).
   --nexusd-port <p>       lokaler TCP-Port des echten nexusd (Standard 7710; nur 127.0.0.1)
   --no-nexusd-tcp         nexusd lauscht nur auf dem Unix-Socket (kein TCP-Port). Empfohlen, sobald die Control
                           Plane den Socket nutzt (NEXUSD_URL=unix:///run/nexusd/nexusd.sock) (B-12).
@@ -96,6 +99,7 @@ while [ $# -gt 0 ]; do
     --ssh-gateway-port) SSH_GATEWAY_PORT="${2:?}"; shift ;;
     --nexusd-port) NEXUSD_PORT="${2:?}"; shift ;;
     --no-nexusd-tcp) NEXUSD_TCP=0 ;;
+    --public-dns) DNS_PUBLIC=1 ;;
     --approval-listen) APPROVAL_LISTEN="${2:?--approval-listen braucht host:port}"; shift ;;
     --approval-origin) APPROVAL_ORIGIN="${2:?--approval-origin braucht eine https-URL}"; shift ;;
     --approval-tls-cert) APPROVAL_CERT="${2:?}"; shift ;;
@@ -304,6 +308,9 @@ for p in "${ALLOW_TCP[@]:-}"; do [ -z "$p" ] || PORTS="$PORTS, $p"; done
 # Port muss hier offen sein, sonst ist die UI vom Host aus nicht mehr erreichbar -> --allow-tcp 5173
 case " $PORTS, " in *" 5173,"*) ;; *) note "Hinweis: Port 5173 (Dev-UI) ist NICHT offen. Fuer Zugriff vom Windows-Host: --allow-tcp 5173" ;; esac
 [ "$SSH_GATEWAY_PORT" = 0 ] || PORTS="$PORTS, $SSH_GATEWAY_PORT"
+# Port 53 nur auf ausdruecklichen Wunsch (--public-dns); die Weiterleitung in p-dns setzt node.ports.set, nicht dieses Skript.
+DNS_RULES=""
+[ "$DNS_PUBLIC" = 0 ] || DNS_RULES="iifname != \"$BRIDGE\" meta l4proto { tcp, udp } th dport 53 accept   # Nameserver (p-dns)"
 write_file "$CONF_DIR/host.nft" 0644 root:root <<EOF
 # Von scripts/host-setup.sh erzeugt. Nur die eigene Tabelle; Incus und nexusd haben eigene.
 # Die Zellen-Regeln (Ausgang, Port 25, Isolation) pflegt nexusd in der Tabelle "opennexus".
@@ -320,6 +327,7 @@ table inet opennexus_host {
 		# SSH und konfigurierte Ports: NIE aus der Zellenbruecke (B-10). Eine Zelle erreicht
 		# den Host nur fuer DHCP und DNS, nicht sshd, nicht die Dev-Oberflaeche.
 		iifname != "$BRIDGE" tcp dport { $PORTS } accept
+		$DNS_RULES
 		# Die Zellen duerfen vom Host nur DHCP und DNS (Incus-dnsmasq auf der Bruecke):
 		iifname "$BRIDGE" udp dport { 53, 67 } accept
 		iifname "$BRIDGE" tcp dport 53 accept

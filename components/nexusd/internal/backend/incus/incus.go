@@ -107,6 +107,8 @@ type Backend struct {
 
 	dbadminMu sync.Mutex
 	dbadmin   map[string]context.CancelFunc // "<cell>/<service>" -> session timer cancel
+
+	dns dnsRuntime // PowerDNS in p-dns (dns.go)
 }
 
 // New connects to the Incus unix socket and the Caddy admin API

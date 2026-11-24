@@ -22,7 +22,7 @@ import (
 )
 
 // Platform cells are cells the platform itself runs in: p-edge (Caddy),
-// later p-dns, p-mail, p-ssh. They have a fixed address (.2 edge, .3 dns,
+// later p-dns (PowerDNS, dns.go), p-mail, p-ssh. They have a fixed address (.2 edge, .3 dns,
 // .4 mail, .5 ssh), are NOT listed by cell.list and are NOT port isolated:
 // project cells can reach them, they reach project cells.
 //
@@ -71,11 +71,11 @@ ExecReload=
 // PlatformCellEnsure creates (once) and starts a platform cell p-<role>.
 // Idempotent. Role edge is provisioned (Caddy from Debian packages), mail is
 // created as a bare cell (member of the port-25 set), ssh runs OpenSSH in
-// p-ssh, dns still answers "not implemented". The image digest is recorded but, without a signed
+// p-ssh, dns runs PowerDNS (dns.go). The image digest is recorded but, without a signed
 // store on the development host, not verified (platform.image_unverified is
 // not enforced); the base image is the pinned Debian 13 image.
 func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsureArgs) (ops.PlatformCell, error) {
-	if a.Role == "dns" || a.Role == "scan" {
+	if a.Role == "scan" {
 		return ops.PlatformCell{}, notImplemented("platform.cell.ensure role " + a.Role)
 	}
 	name := "p-" + a.Role
@@ -126,7 +126,16 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 			return ops.PlatformCell{}, err
 		}
 	}
-	return ops.PlatformCell{Cell: name, Role: a.Role, Version: a.Version, ImageDigest: a.Image.Digest, State: "running", Changed: changed}, nil
+	restarted := false
+	if a.Role == "dns" {
+		r, err := b.provisionDNS(ctx)
+		if err != nil {
+			return ops.PlatformCell{}, err
+		}
+		restarted = r
+		changed = changed || r
+	}
+	return ops.PlatformCell{Cell: name, Role: a.Role, Version: a.Version, ImageDigest: a.Image.Digest, State: "running", Changed: changed, Restarted: restarted}, nil
 }
 
 // PlatformCellStatus lists platform cells (read only).
@@ -149,6 +158,12 @@ func (b *Backend) PlatformCellStatus(ctx context.Context, a ops.PlatformCellStat
 					st.Health = "healthy"
 				} else {
 					st.Health = "unhealthy"
+				}
+			}
+			if role == "dns" {
+				st.Health = "unhealthy"
+				if b.dnsHealthy(ctx) {
+					st.Health = "healthy"
 				}
 			}
 		}

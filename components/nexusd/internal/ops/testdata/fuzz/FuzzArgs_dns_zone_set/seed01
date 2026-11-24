@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"zone\":\"example.org\",\"kind\":\"secondary\",\"nameservers\":[\"ns1.example.net\"],\"soaContact\":\"hostmaster.example.org\",\"defaultTtl\":300,\"dnssec\":false,\"masters\":[\"10.9.0.1\"],\"tsigKey\":\"axfr-main\"}")

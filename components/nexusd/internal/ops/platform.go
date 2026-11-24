@@ -8,7 +8,7 @@ import (
 
 // Plattform-Zellen und Ingress (contracts/nexusd-ops.md, "Plattform-Zellen und
 // Hosting-Operationen"). Implemented by the incus backend: platform.cell.ensure
-// (edge fully, mail as bare cell, ssh via OpenSSH in p-ssh, dns refused as not implemented),
+// (edge fully, mail as bare cell, ssh via OpenSSH in p-ssh, dns PowerDNS in p-dns),
 // platform.cell.status, ingress.tunnel.set, ingress.tunnel.status.
 
 // Error codes of this section.

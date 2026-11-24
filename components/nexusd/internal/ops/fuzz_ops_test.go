@@ -72,6 +72,18 @@ func FuzzArgs_dbadmin_start(f *testing.F) { fuzzOp(f, "dbadmin.start") }
 
 func FuzzArgs_dbadmin_stop(f *testing.F) { fuzzOp(f, "dbadmin.stop") }
 
+func FuzzArgs_dns_record_delete(f *testing.F) { fuzzOp(f, "dns.record.delete") }
+
+func FuzzArgs_dns_record_set(f *testing.F) { fuzzOp(f, "dns.record.set") }
+
+func FuzzArgs_dns_secondary_set(f *testing.F) { fuzzOp(f, "dns.secondary.set") }
+
+func FuzzArgs_dns_zone_delete(f *testing.F) { fuzzOp(f, "dns.zone.delete") }
+
+func FuzzArgs_dns_zone_set(f *testing.F) { fuzzOp(f, "dns.zone.set") }
+
+func FuzzArgs_dns_zone_status(f *testing.F) { fuzzOp(f, "dns.zone.status") }
+
 func FuzzArgs_edge_pages_set(f *testing.F) { fuzzOp(f, "edge.pages.set") }
 
 func FuzzArgs_files_chmod(f *testing.F) { fuzzOp(f, "files.chmod") }
@@ -106,10 +118,6 @@ func FuzzArgs_ingress_tunnel_set(f *testing.F) { fuzzOp(f, "ingress.tunnel.set")
 
 func FuzzArgs_ingress_tunnel_status(f *testing.F) { fuzzOp(f, "ingress.tunnel.status") }
 
-func FuzzArgs_mail_webmail_login_set(f *testing.F) { fuzzOp(f, "mail.webmail.login.set") }
-
-func FuzzArgs_mail_webmail_set(f *testing.F) { fuzzOp(f, "mail.webmail.set") }
-
 func FuzzArgs_ips_ban(f *testing.F) { fuzzOp(f, "ips.ban") }
 
 func FuzzArgs_ips_config_set(f *testing.F) { fuzzOp(f, "ips.config.set") }
@@ -117,6 +125,10 @@ func FuzzArgs_ips_config_set(f *testing.F) { fuzzOp(f, "ips.config.set") }
 func FuzzArgs_ips_decisions_list(f *testing.F) { fuzzOp(f, "ips.decisions.list") }
 
 func FuzzArgs_ips_unban(f *testing.F) { fuzzOp(f, "ips.unban") }
+
+func FuzzArgs_mail_webmail_login_set(f *testing.F) { fuzzOp(f, "mail.webmail.login.set") }
+
+func FuzzArgs_mail_webmail_set(f *testing.F) { fuzzOp(f, "mail.webmail.set") }
 
 func FuzzArgs_malware_quarantine_delete(f *testing.F) { fuzzOp(f, "malware.quarantine.delete") }
 
