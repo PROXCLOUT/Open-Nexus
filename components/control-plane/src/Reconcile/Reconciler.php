@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Reconcile;
 
 use App\Capacity\Capacity;
+use App\Domain\DomainRenamer;
 use App\Domain\DomainVerifier;
 use App\Entity\Backup;
 use App\Entity\Service;
@@ -32,6 +33,7 @@ final readonly class Reconciler
         private NodeMonitor $nodes,
         private CellScanner $scanner,
         private DomainVerifier $domains,
+        private DomainRenamer $renames,
         private TokenService $tokens,
         private Cells $cells,
         private Events $events,
@@ -45,6 +47,8 @@ final readonly class Reconciler
     {
         $this->tokens->purgeExpired();
         $this->domains->checkPending();
+        $this->renames->resume();
+        $this->renames->expireRedirects();
         $this->nodes->poll();
         $this->probeServices();
         $this->applyRetention();

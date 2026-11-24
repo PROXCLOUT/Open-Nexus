@@ -6,6 +6,7 @@ namespace App\Hosting\Ssh;
 
 use App\Api\ApiController;
 use App\Api\Body;
+use App\Audit\Audit;
 use App\Api\Op;
 use App\Api\Page;
 use App\Api\Plan;
@@ -40,6 +41,8 @@ final class SshController extends ApiController
         private readonly Events $events,
         private readonly JobQueue $jobs,
         private readonly Settings $settings,
+        private readonly SshPassword $passwords,
+        private readonly Audit $audit,
     ) {
     }
 
@@ -52,7 +55,7 @@ final class SshController extends ApiController
 
         return $this->json([
             'enabled' => $s['enabled'], 'host' => $this->gateway->host(), 'port' => $s['port'], 'usernamePattern' => '<user>@'.$slug, 'hostKeyFingerprints' => $this->gateway->hostKeys(),
-            'allowedKeyTypes' => $s['allowedKeyTypes'],
+            'allowedKeyTypes' => $s['allowedKeyTypes'], 'loginSuffix' => $slug, 'allowPasswordAuth' => $this->passwords->allowed(), 'passwordMinLength' => $this->passwords->minLength(),
             'ftp' => ['status' => ($s['ftps']['enabled'] ?? false) ? 'ftps' : 'off', 'host' => ($s['ftps']['enabled'] ?? false) ? $this->gateway->host() : null, 'port' => ($s['ftps']['enabled'] ?? false) ? ($s['ftps']['port'] ?? 990) : null],
             'exampleCommand' => sprintf('sftp -P %d <user>@%s@%s', $s['port'], $slug, $this->gateway->host()),
         ]);
@@ -80,18 +83,57 @@ final class SshController extends ApiController
         $max = (int) $this->settings->get('ssh.maxUsers', '20');
         $this->em->getRepository(SshUser::class)->count(['environment' => $environment]) >= $max && throw ProblemException::conflict('limit.exceeded', ['limit' => 'maxSshUsers', 'max' => $max]);
         $target = $this->files->target($environment, $b->optionalString('serviceId', 1, 26));
-        $keys = $this->keys($b->optionalList('publicKeys', 1, self::MAX_KEYS) ?? throw ProblemException::invalid('publicKeys', 'required'));
+        $keys = $this->keys($b->optionalList('publicKeys', 0, self::MAX_KEYS) ?? []);
+        $given = $this->givenPassword($b);
+        $passwordAuth = ($b->optionalBool('passwordAuth') ?? false) || $given !== null;
+        $keys !== [] || $passwordAuth || throw ProblemException::invalid('publicKeys', 'required (or passwordAuth)');
+        $generated = null;
+        if ($passwordAuth) {
+            $this->passwords->assertAllowed();
+            $given === null || $this->passwords->assertValid($given);
+            $password = $given ?? $generated = $this->passwords->generate();
+        }
 
         $this->gateway->ensure($environment->getProject()->getNode());
         $sshUser = new SshUser($environment, $username, $keys, $shell, $target instanceof Service ? $target->getId() : null);
+        isset($password) && $sshUser->setPassword($this->passwords->hash($password));
         $this->push($sshUser, $target);
         $this->em->persist($sshUser);
         $this->em->flush();
         foreach ($keys as $key) {
             $this->keyEvent('ssh.key_added', $environment, $username, $key['fingerprint']);
         }
+        // never the password or its hash: only that there is one
+        $this->audit->record($user->getEmail(), 'ssh.user.created', $username, ['environmentId' => $environment->getId(), 'keys' => count($keys), 'passwordAuth' => isset($password), 'shell' => $shell, 'projectId' => $environment->projectId()], $environment->getSubscription());
 
-        return $this->json($sshUser->toArray(), 201);
+        return $this->json($sshUser->toArray() + ['generatedPassword' => $generated], 201);
+    }
+
+    #[Op('POST', '/environments/{environmentId}/ssh-users/{sshUserId}/password', 'setSshUserPassword', 'ssh.manage')]
+    public function setPassword(string $environmentId, string $sshUserId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $sshUser = $this->find($environmentId, $sshUserId);
+        $given = $this->givenPassword(Body::from($request));
+        $this->passwords->assertAllowed();
+        $given === null || $this->passwords->assertValid($given);
+        $password = $given ?? $this->passwords->generate();
+
+        $sshUser->setPassword($this->passwords->hash($password));
+        $environment = $sshUser->getEnvironment();
+        $this->push($sshUser, $this->files->target($environment, $sshUser->getServiceId()));
+        $this->em->flush();
+        $this->audit->record($user->getEmail(), 'ssh.password_set', $sshUser->getUsername(), ['environmentId' => $environment->getId(), 'method' => $given === null ? 'generated' : 'password', 'projectId' => $environment->projectId()], $environment->getSubscription());
+
+        return $this->json(['generatedPassword' => $given === null ? $password : null, 'passwordSetAt' => $sshUser->toArray()['passwordSetAt']]);
+    }
+
+    /** The password as sent (no trimming: spaces are part of it) */
+    private function givenPassword(Body $b): ?string
+    {
+        $value = $b->all()['password'] ?? null;
+        $value === null || is_string($value) || throw ProblemException::invalid('password', 'string');
+
+        return $value === '' ? throw ProblemException::invalid('password', 'min length '.$this->passwords->minLength()) : $value;
     }
 
     #[Op('GET', '/environments/{environmentId}/ssh-users/{sshUserId}', 'getSshUser', 'ssh.read')]
@@ -146,7 +188,10 @@ final class SshController extends ApiController
         $environment = $sshUser->getEnvironment();
         $this->files->call($target, 'ssh.user.set', [
             'login' => $sshUser->getUsername().'@'.SshGateway::slug($environment), 'username' => $sshUser->getUsername(),
-            'publicKeys' => array_map(static fn (array $k) => $k['publicKey'], $sshUser->getPublicKeys()), 'shell' => $sshUser->hasShell(), 'enabled' => $sshUser->isEnabled(),
+            'publicKeys' => array_map(static fn (array $k) => $k['publicKey'], $sshUser->getPublicKeys()),
+            // only the hash, and only while the setting allows password logins
+            'passwordHash' => $this->passwords->allowed() ? $sshUser->getPasswordHash() : null,
+            'shell' => $sshUser->hasShell(), 'enabled' => $sshUser->isEnabled(),
         ]);
         $sshUser->setStatus('active');
     }

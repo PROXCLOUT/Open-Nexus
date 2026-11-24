@@ -12,19 +12,23 @@ use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class DomainJobs implements JobAction
 {
-    public function __construct(private EntityManagerInterface $em, private DomainVerifier $verifier, private DomainRouter $router)
+    public function __construct(private EntityManagerInterface $em, private DomainVerifier $verifier, private DomainRouter $router, private DomainRenamer $renamer)
     {
     }
 
     public static function types(): array
     {
-        return ['domain.verify', 'domain.route', 'domain.delete'];
+        return ['domain.verify', 'domain.route', 'domain.delete', 'domain.rename'];
     }
 
     public function run(Job $job): ?array
     {
         $domain = $this->em->find(Domain::class, $job->getPayload()['domainId']) ?? throw new JobFailure('domain.not_found');
         $domain->getEnvironment()->getStatus() === 'provisioning' && throw JobFailure::notReady();
+
+        if ($job->getType() === 'domain.rename') {
+            return $this->renamer->run($domain, $job);
+        }
 
         match ($job->getType()) {
             'domain.verify' => $this->verifier->check($domain, $job->getActor()),

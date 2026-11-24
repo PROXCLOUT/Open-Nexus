@@ -35,6 +35,18 @@ class Domain implements InProject
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $verificationStartedAt;
 
+    /** The DNS zone (of a provider we manage) that carries this hostname; null = the customer sets the records at the registrar */
+    #[ORM\Column(length: 26, nullable: true)]
+    private ?string $dnsZoneId = null;
+
+    /** @var list<array{hostname: string, redirectUntil: string|null}> earlier names after a rename; `redirectUntil` set = still a 301 to the current name */
+    #[ORM\Column(type: 'json', options: ['default' => '[]'])]
+    private array $previousHostnames = [];
+
+    /** @var array{hostname: string, redirectDays: int, token: string|null, startedAt: string}|null a rename waiting for the proof of the new name */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $pendingRename = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -101,6 +113,56 @@ class Domain implements InProject
     public function getHostname(): string
     {
         return $this->hostname;
+    }
+
+    public function getDnsZoneId(): ?string
+    {
+        return $this->dnsZoneId;
+    }
+
+    public function linkZone(?string $zoneId): void
+    {
+        $this->dnsZoneId = $zoneId;
+    }
+
+    /** @return list<array{hostname: string, redirectUntil: string|null}> */
+    public function getPreviousHostnames(): array
+    {
+        return $this->previousHostnames;
+    }
+
+    /** @param list<array{hostname: string, redirectUntil: string|null}> $previous */
+    public function setPreviousHostnames(array $previous): void
+    {
+        $this->previousHostnames = array_values($previous);
+    }
+
+    /** @return array{hostname: string, redirectDays: int, token: string|null, startedAt: string}|null */
+    public function getPendingRename(): ?array
+    {
+        return $this->pendingRename;
+    }
+
+    public function startRename(string $hostname, int $redirectDays, bool $needsProof): void
+    {
+        $this->pendingRename = ['hostname' => $hostname, 'redirectDays' => $redirectDays, 'token' => $needsProof ? bin2hex(random_bytes(16)) : null, 'startedAt' => (new \DateTimeImmutable())->format(\DATE_ATOM)];
+    }
+
+    public function clearRename(): void
+    {
+        $this->pendingRename = null;
+    }
+
+    /** The new name is routed: from now on this domain is `$hostname`; the old one is remembered (with its 301 until `$redirectUntil`) */
+    public function applyRename(string $hostname, bool $platform, ?\DateTimeImmutable $redirectUntil): void
+    {
+        $previous = array_values(array_filter($this->previousHostnames, static fn (array $p) => $p['hostname'] !== $hostname));
+        $previous[] = ['hostname' => $this->hostname, 'redirectUntil' => $redirectUntil?->format(\DATE_ATOM)];
+        $this->previousHostnames = $previous;
+        $this->hostname = $hostname;
+        $this->platform = $platform;
+        $this->pendingRename = null;
+        $this->markVerified();
     }
 
     public function isPlatform(): bool
@@ -182,8 +244,17 @@ class Domain implements InProject
             'environmentId' => $this->environment->getId(),
             'customerId' => $this->environment->customerId(),
             'serviceId' => $this->service?->getId(),
+            'dnsZoneId' => $this->dnsZoneId,
+            'previousHostnames' => $this->previousHostnames,
+            'pendingRename' => $this->pendingRename === null ? null : ['hostname' => $this->pendingRename['hostname'], 'redirectDays' => $this->pendingRename['redirectDays'], 'startedAt' => $this->pendingRename['startedAt']],
             'certificate' => $this->certificate,
-            'verification' => [
+            'verification' => $this->pendingRename !== null && $this->pendingRename['token'] !== null ? [
+                // while a rename waits for its proof, the customer has to act on the NEW name
+                'status' => 'pending',
+                'txtName' => self::CHALLENGE_PREFIX.$this->pendingRename['hostname'],
+                'txtValue' => $this->pendingRename['token'],
+                'checkedAt' => Wire::iso($this->verificationCheckedAt),
+            ] : [
                 'status' => $this->verificationStatus,
                 'txtName' => $this->verificationToken === null ? null : self::CHALLENGE_PREFIX.$this->hostname,
                 'txtValue' => $this->verificationToken,
