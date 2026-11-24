@@ -20,7 +20,10 @@ vi.mock('../api/client', async () => {
   const { default: createClient } = await import('openapi-fetch')
   return { api: createClient({ baseUrl: 'http://localhost/api/v1', fetch: (r: Request) => globalThis.fetch(r) }) }
 })
-function stubFetch(handler: (r: Request) => Promise<Response>) { vi.stubGlobal('fetch', vi.fn(handler)) }
+function stubFetch(handler: (r: Request) => Promise<Response>) {
+  // the API client calls fetch(Request); the relay upload calls fetch(url, init)
+  vi.stubGlobal('fetch', vi.fn((input: Request | string, init?: RequestInit) => handler(input instanceof Request ? input : new Request(input, init))))
+}
 
 describe('file paths and breadcrumbs', () => {
   it('normalizes and never leaves the root', () => {
@@ -165,6 +168,37 @@ describe('saving with expectedMtime: 409 handling', () => {
     await filesApi.save({ environmentId: 'e1' }, '/n.txt', '', null)
     expect(body.expectedMtime).toBeNull()
     expect(body.serviceId).toBeNull()
+  })
+
+  it('binary upload: link from the control plane, then the raw file to the relay', async () => {
+    const sent: { url: string; method: string; type: string | null; body: unknown }[] = []
+    stubFetch(async (r: Request) => {
+      sent.push({ url: r.url, method: r.method, type: r.headers.get('Content-Type'), body: r.url.endsWith('/upload-link') ? await r.json() : r.body ? 'raw' : null })
+      if (r.url.endsWith('/upload-link')) return new Response(JSON.stringify({ url: 'http://localhost/stream/upload/tok', method: 'POST', expiresAt: '2026-01-01T00:01:00Z', maxBytes: 104857600 }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response('{"ok":true,"result":{"size":3}}', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+    const file = new File([new Uint8Array([0, 1, 2])], 'logo.png', { type: 'image/png' })
+    await filesApi.uploadBinary({ environmentId: 'e1', serviceId: 's1' }, '/img', file, false)
+    expect(sent[0].url).toContain('/environments/e1/files/upload-link')
+    expect(sent[0].body).toMatchObject({ path: '/img', name: 'logo.png', overwrite: false, sizeBytes: 3, serviceId: 's1' })
+    expect(sent[1]).toMatchObject({ url: 'http://localhost/stream/upload/tok', method: 'POST', type: 'application/octet-stream' })
+  })
+
+  it('without a relay the multipart endpoint is the fallback; a relay refusal becomes an ApiError with its code', async () => {
+    const urls: string[] = []
+    stubFetch(async (r: Request) => {
+      urls.push(r.url)
+      return r.url.endsWith('/upload-link') ? problem(409, 'files.stream_unavailable') : new Response('{"path":"/a","mtime":"2026-01-01T00:00:00Z","size":1,"snapshotId":null,"ephemeral":false}', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+    await filesApi.uploadBinary({ environmentId: 'e1' }, '/', new File(['x'], 'a.txt'), false)
+    expect(urls.map((u) => u.split('/files/')[1])).toEqual(['upload-link', 'upload'])
+
+    stubFetch(async (r: Request) => r.url.endsWith('/upload-link')
+      ? new Response(JSON.stringify({ url: 'http://localhost/stream/upload/t', method: 'POST', expiresAt: 'x', maxBytes: 1 }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      : new Response('{"ok":false,"error":{"code":"files.too_large"}}', { status: 413 }))
+    const err = await filesApi.uploadBinary({ environmentId: 'e1' }, '/', new File(['xx'], 'a.bin'), false).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect([(err as ApiError).problem.status, (err as ApiError).problem.code]).toEqual([413, 'files.too_large'])
   })
 
   it('delete of folders asks for a plan first (confirm false), then confirms', async () => {

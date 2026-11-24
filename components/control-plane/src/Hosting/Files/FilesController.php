@@ -12,6 +12,7 @@ use App\Api\ProblemException;
 use App\Audit\Audit;
 use App\Entity\Environment;
 use App\Hosting\AccessGate;
+use App\Hosting\Stream\StreamRelay;
 use App\Entity\Service;
 use App\Entity\User;
 use App\Event\Events;
@@ -33,6 +34,7 @@ final class FilesController extends ApiController
         private readonly SignedLinks $links,
         private readonly Events $events,
         private readonly Audit $audit,
+        private readonly StreamRelay $relay,
     ) {
     }
 
@@ -123,6 +125,33 @@ final class FilesController extends ApiController
         }
 
         return $this->json($saved);
+    }
+
+    #[Op('POST', '/environments/{environmentId}/files/upload-link', 'createEnvironmentFileUpload', 'files.write')]
+    public function uploadLink(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $environment = $this->access->load(Environment::class, $environmentId);
+        $this->gate->require($environment, 'files');
+        $this->relay->enabled() || throw ProblemException::conflict('files.stream_unavailable');
+        $b = Body::from($request);
+        $target = $this->files->target($environment, $b->optionalString('serviceId', 1, 26));
+        $directory = $this->files->path($b->string('path', 1, 1024));
+        $name = $this->fileName($b->string('name', 1, 255));
+        $overwrite = $b->optionalBool('overwrite') ?? false;
+        $max = $this->files->limit('uploadLimitMB', 100) * 1048576;
+        $size = $b->optionalInt('sizeBytes', 0, PHP_INT_MAX);
+        $size !== null && $size > $max && throw new ProblemException(413, 'files.too_large');
+        $path = rtrim($directory, '/').'/'.$name;
+        $exists = $this->exists($target, $path);
+        $exists && !$overwrite && throw ProblemException::conflict('files.exists');
+        $exists && $this->files->snapshot($environment, 'pre-upload '.$path);
+
+        $result = $this->files->call($target, 'files.upload.prepare', ['dir' => $directory, 'name' => $name, 'maxBytes' => $max, 'overwrite' => $overwrite]);
+        $token = $this->relay->register($environment->getProject()->getNode(), StreamRelay::UPLOAD, (string) ($result['ticket'] ?? ''), $max);
+        // the bytes never pass the control plane: this records the authorization, nexusd's own event (`nexusd.files.upload.prepare`) the storing
+        $this->audit->record($user->getEmail(), 'files.uploaded', $environment->cellId(), ['environmentId' => $environment->getId(), 'projectId' => $environment->projectId(), 'path' => $path, 'stage' => 'authorized'], $environment->getSubscription());
+
+        return $this->json(['url' => $this->links->url('download', '/stream/upload/'.$token), 'method' => 'POST', 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + SignedLinks::TTL), 'maxBytes' => $max]);
     }
 
     #[Op('POST', '/environments/{environmentId}/files/download', 'createEnvironmentFileDownload', 'files.read')]
@@ -281,11 +310,19 @@ final class FilesController extends ApiController
     {
         $result = $this->files->call($target, 'files.download.prepare', ['path' => $path, 'maxBytes' => $this->files->limit('downloadLimitMB', 500) * 1048576]);
         $environment = $target instanceof Service ? $target->getEnvironment() : $target;
-        $token = $this->links->make('files', ['uid' => $user->getId(), 'path' => $path, 'node' => $environment->getProject()->getNode()->getId(), 'cell' => $environment->cellId()], (string) ($result['ticket'] ?? ''));
         $this->audit->record($user->getEmail(), 'files.downloaded', $environment->cellId(), ['environmentId' => $environment->getId(), 'projectId' => $environment->projectId(), 'path' => $path], $environment->getSubscription());
+        $size = isset($result['size']) ? (int) $result['size'] : null;
+        $expires = gmdate('Y-m-d\TH:i:s\Z', time() + SignedLinks::TTL);
+        if ($this->relay->enabled()) {
+            // the stream relay serves the bytes (binary exact, never through the control plane); the sha256 stays empty (the relay does not hash)
+            $token = $this->relay->register($environment->getProject()->getNode(), StreamRelay::DOWNLOAD, (string) ($result['ticket'] ?? ''), $size ?? 0, basename($path) === '' ? 'download' : basename($path));
 
-        // nexusd's prepare gives no checksum of the content: `sha256` stays empty until the stream relay computes it
-        return ['url' => $this->links->url('download', '/downloads/files/'.$token), 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + SignedLinks::TTL), 'sha256' => '', 'sizeBytes' => isset($result['size']) ? (int) $result['size'] : null];
+            return ['url' => $this->links->url('download', '/stream/download/'.$token), 'expiresAt' => $expires, 'sha256' => '', 'sizeBytes' => $size];
+        }
+        $token = $this->links->make('files', ['uid' => $user->getId(), 'path' => $path, 'node' => $environment->getProject()->getNode()->getId(), 'cell' => $environment->cellId()], (string) ($result['ticket'] ?? ''));
+
+        // nexusd's prepare gives no checksum of the content: `sha256` stays empty (no relay: the address is the signed link, served by the relay of a later stage)
+        return ['url' => $this->links->url('download', '/downloads/files/'.$token), 'expiresAt' => $expires, 'sha256' => '', 'sizeBytes' => $size];
     }
 
     private function fileName(string $name): string

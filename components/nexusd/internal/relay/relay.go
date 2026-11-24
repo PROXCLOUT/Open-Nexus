@@ -15,6 +15,7 @@
 package relay
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -33,10 +34,14 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ws"
 )
+
+// TerminalSubprotocol is what the browser asks for (contract TerminalSession); the relay answers it.
+const TerminalSubprotocol = "nexus.terminal.v1"
 
 // Limits.
 const (
@@ -381,7 +386,7 @@ func (r *Relay) handleTerminal(w http.ResponseWriter, req *http.Request) {
 	}
 	down, err := ws.Upgrade(w, req, maxTerminalMsg, func(o string) bool {
 		return r.originOK(o) || strings.EqualFold(o, "http://"+req.Host) || strings.EqualFold(o, "https://"+req.Host)
-	})
+	}, TerminalSubprotocol)
 	if err != nil {
 		up.Close(ws.CloseGoingAway, "")
 		return
@@ -400,13 +405,21 @@ func pump(a, b *ws.Conn) {
 			_ = b.Close(ws.CloseNormal, "")
 		})
 	}
-	copyTo := func(src, dst *ws.Conn, done chan<- struct{}) {
+	// closedSeen: nexusd told the browser why the session ended; if the node side just vanishes, the browser hears node_offline
+	var closedSeen atomic.Bool
+	copyTo := func(src, dst *ws.Conn, fromNode bool, done chan<- struct{}) {
 		defer close(done)
 		defer stop()
 		for {
 			op, data, err := src.ReadMessage()
 			if err != nil {
+				if fromNode && !closedSeen.Load() {
+					_ = dst.WriteMessage(ws.OpText, []byte(`{"type":"closed","reason":"node_offline"}`))
+				}
 				return
+			}
+			if fromNode && op == ws.OpText && bytes.Contains(data, []byte(`"type":"closed"`)) {
+				closedSeen.Store(true)
 			}
 			if dst.WriteMessage(op, data) != nil {
 				return
@@ -414,8 +427,8 @@ func pump(a, b *ws.Conn) {
 		}
 	}
 	d1, d2 := make(chan struct{}), make(chan struct{})
-	go copyTo(a, b, d1)
-	go copyTo(b, a, d2)
+	go copyTo(a, b, false, d1)
+	go copyTo(b, a, true, d2)
 	<-d1
 	<-d2
 }

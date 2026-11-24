@@ -36,7 +36,7 @@ func main() {
 
 func run(args []string) error {
 	fs := flag.NewFlagSet("nexus-relay", flag.ContinueOnError)
-	listen := fs.String("listen", env("NEXUS_RELAY_LISTEN", "127.0.0.1:7710"), "address of the browser-facing listener (behind the panel's reverse proxy, which terminates TLS)")
+	listen := fs.String("listen", env("NEXUS_RELAY_LISTEN", "127.0.0.1:7720"), "address of the browser-facing listener (behind the panel's reverse proxy, which terminates TLS)")
 	keys := fs.String("trusted-keys", env("NEXUS_RELAY_TRUSTED_KEYS", "/etc/nexus-relay/trusted-keys.pem"), "PEM file with the Ed25519 public key(s) of the control plane")
 	origins := fs.String("allowed-origin", env("NEXUS_RELAY_ALLOWED_ORIGINS", ""), "comma separated origins of the panel (https://panel.example.com); same-origin requests need none")
 	public := fs.Bool("allow-public-nodes", os.Getenv("NEXUS_RELAY_ALLOW_PUBLIC_NODES") == "1", "accept node addresses outside private ranges (development only)")

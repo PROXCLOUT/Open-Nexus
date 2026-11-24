@@ -4,6 +4,8 @@ parameters:
     # Dev only: a second (fake) node, added by nexus:dev:seed
     env(NEXUSD_URL_2): ''
     env(NEXUSD_KEY): '../nexusd/.dev/nexusd-client.key'
+    # Stream relay (nexus-relay: terminal WebSocket, binary file up-/download), e.g. http://127.0.0.1:7720; empty = not set up (signed links, text upload only)
+    env(RELAY_URL): ''
     # Dev: var/update-feed (signed copies of fixtures/update-feed by nexus:dev:sign-feed)
     env(NEXUS_UPDATE_FEED): 'var/update-feed'
     # No default key: dev/test set it in .env.dev/.env.test, production must provide its own (UpdateChecker refuses to run without)
@@ -42,6 +44,8 @@ services:
         exclude: ['../src/Entity/', '../src/Kernel.php']
 
     App\Nexusd\NexusdClients: '@App\Nexusd\HttpNexusdClients'
+
+    App\Hosting\Stream\StreamRelay: '@App\Hosting\Stream\HttpStreamRelay'
 
     App\Metrics\MetricStore: '@App\Metrics\SqlMetricStore'
 
@@ -87,6 +91,9 @@ when@test:
         App\Capacity\Capacity: { public: true, autowire: true }
         App\Node\NodeMonitor: { public: true, autowire: true }
         App\Nexusd\NexusdClients: '@App\Tests\Support\FakeFleet'
+        # the stream relay is a recording fake (tests switch it on)
+        App\Tests\Support\FakeStreamRelay: { public: true }
+        App\Hosting\Stream\StreamRelay: '@App\Tests\Support\FakeStreamRelay'
         # the integration test builds real clients (tests/Integration)
         App\Nexusd\Signer: { public: true, autowire: true }
         App\Nexusd\Actor: { public: true, autowire: true }

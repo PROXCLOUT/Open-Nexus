@@ -277,7 +277,7 @@ func TestTerminalThroughTheRelay(t *testing.T) {
 	_ = c.WriteMessage(ws.OpText, []byte(`{"type":"ping"}`))
 	readUntil(t, c, `"type":"pong"`)
 	_ = c.WriteMessage(ws.OpBinary, []byte("exit\r"))
-	readUntil(t, c, `"reason":"exit"`)
+	readUntil(t, c, `"reason":"closed_by_user"`)
 	// the token is spent
 	if _, err := wsDial(t, g, "/ws/terminal/"+token, nil); err == nil {
 		t.Error("a used token must not open a terminal")
@@ -410,6 +410,43 @@ func TestUnixSocketNode(t *testing.T) {
 	other := sha256.Sum256([]byte("other"))
 	if st := g.registerRaw(map[string]any{"kind": "terminal", "tokenHash": hex.EncodeToString(other[:]), "node": "unix:/run/../etc/x", "ticket": tk, "maxBytes": 0, "fileName": ""}, true); st != 400 {
 		t.Errorf("a socket path with .. is refused: %d", st)
+	}
+}
+
+// A node that ends the stream without telling why is "node_offline" for the browser; the sub-protocol of the UI is answered.
+func TestNodeVanishingIsNodeOfflineAndTheSubprotocolIsAnswered(t *testing.T) {
+	g := newRig(t, nil)
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := ws.Upgrade(w, r, 1<<20, nil)
+		if err != nil {
+			return
+		}
+		_ = c.WriteMessage(ws.OpBinary, []byte("hello"))
+		c.Close(ws.CloseGoingAway, "")
+	}))
+	defer stub.Close()
+	raw := make([]byte, 32)
+	_, _ = rand.Read(raw)
+	token := base64.RawURLEncoding.EncodeToString(raw)
+	sum := sha256.Sum256([]byte(token))
+	if st := g.registerRaw(map[string]any{"kind": "terminal", "tokenHash": hex.EncodeToString(sum[:]), "node": stub.URL, "ticket": strings.Repeat("a", 43), "maxBytes": 0, "fileName": ""}, true); st != 200 {
+		t.Fatalf("register: %d", st)
+	}
+	// raw handshake, the way a browser asks with `new WebSocket(url, 'nexus.terminal.v1')`
+	nc, err := net.Dial("tcp", strings.TrimPrefix(g.rs.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer nc.Close()
+	_, _ = nc.Write([]byte("GET /ws/terminal/" + token + " HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Protocol: nexus.terminal.v1\r\n\r\n"))
+	_ = nc.SetReadDeadline(time.Now().Add(5 * time.Second))
+	got, _ := io.ReadAll(nc)
+	text := string(got)
+	if !strings.HasPrefix(text, "HTTP/1.1 101") || !strings.Contains(text, "Sec-WebSocket-Protocol: nexus.terminal.v1") {
+		t.Fatalf("handshake: %q", text)
+	}
+	if !strings.Contains(text, `"reason":"node_offline"`) {
+		t.Errorf("the browser must be told: %q", text)
 	}
 }
 

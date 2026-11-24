@@ -2,7 +2,7 @@
  * Thin typed wrappers around the file endpoints of one environment (optionally narrowed to one service root).
  * Errors are thrown as `ApiError` (see `unwrap`); the callers translate `problem.code`.
  */
-import { api, unwrap } from '@/composables/useApi'
+import { api, unwrap, ApiError } from '@/composables/useApi'
 import type { S } from '@/api/types'
 
 export interface FileScope { environmentId: string; serviceId?: string | null }
@@ -37,7 +37,30 @@ export const filesApi = {
   download: (s: FileScope, path: string) =>
     unwrap(api.POST('/environments/{environmentId}/files/download', { params: { path: p(s) }, body: { path, serviceId: s.serviceId ?? null } })),
 
-  /** Binary upload (multipart). The relay may not exist yet: callers treat 404/501/415 as "not available yet". */
+  /** Address for a binary upload through the stream relay (`409 files.stream_unavailable`: no relay set up). */
+  uploadLink: (s: FileScope, dir: string, name: string, overwrite: boolean, sizeBytes: number) =>
+    unwrap(api.POST('/environments/{environmentId}/files/upload-link', { params: { path: p(s) }, body: { path: dir, name, overwrite, sizeBytes, serviceId: s.serviceId ?? null } })),
+
+  /**
+   * Binary upload: the raw bytes go to the stream relay (never through the control plane); without a relay the multipart
+   * endpoint is the fallback (text only: the callers treat 404/501/415 as "not available yet").
+   */
+  uploadBinary: async (s: FileScope, dir: string, file: File, overwrite: boolean) => {
+    let link: Awaited<ReturnType<typeof filesApi.uploadLink>>
+    try {
+      link = await filesApi.uploadLink(s, dir, file.name, overwrite, file.size)
+    } catch (e) {
+      if (e instanceof ApiError && e.problem.code === 'files.stream_unavailable') return filesApi.upload(s, dir, file, overwrite)
+      throw e
+    }
+    const res = await fetch(link.url, { method: link.method, headers: { 'Content-Type': 'application/octet-stream' }, body: file })
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: { code?: string } } | null
+      throw new ApiError({ type: 'about:blank', status: res.status, title: res.statusText, code: body?.error?.code ?? 'error.unknown' })
+    }
+  },
+
+  /** Multipart upload (text only; the fallback of `uploadBinary`). */
   upload: (s: FileScope, dir: string, file: File, overwrite: boolean) => {
     const fd = new FormData()
     fd.append('path', dir)

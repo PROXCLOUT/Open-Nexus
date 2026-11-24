@@ -849,6 +849,8 @@
 "cronjob.not_found": "Cron-Job nicht gefunden."
 "terminal.disabled": "Das Terminal ist ausgeschaltet."
 "terminal.limit": "Es sind schon drei Terminal-Sitzungen offen."
+"files.stream_unavailable": "Der binäre Datei-Upload ist auf diesem Server nicht eingerichtet."
+"relay.unavailable": "Der Datenstrom-Dienst ist gerade nicht erreichbar."
 "dbadmin.disabled": "Die Datenbank-Verwaltung im Browser ist ausgeschaltet."
 "dbadmin.tool_unsupported": "Dieses Werkzeug passt nicht zu dieser Datenbank ({tool})."
 "database.not_ready": "Die Datenbank läuft noch nicht. Bitte versuchen Sie es gleich noch einmal."

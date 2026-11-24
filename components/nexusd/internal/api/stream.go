@@ -28,6 +28,7 @@ const (
 	maxTerminalMsg   = 1 << 20
 	terminalChunk    = 32 << 10
 	terminalTickRate = time.Second
+	idleWarning      = 60 * time.Second
 )
 
 func (h *Handler) registerStreams() {
@@ -126,7 +127,7 @@ func runTerminal(c *ws.Conn, sess backend.TerminalSession, lim backend.TerminalL
 				}
 			}
 			if err != nil {
-				end("exit")
+				end("closed_by_user")
 				return
 			}
 		}
@@ -134,6 +135,7 @@ func runTerminal(c *ws.Conn, sess backend.TerminalSession, lim backend.TerminalL
 	// limits
 	go func() {
 		start := time.Now()
+		var warnedFor int64
 		t := time.NewTicker(terminalTickRate)
 		defer t.Stop()
 		for {
@@ -143,11 +145,18 @@ func runTerminal(c *ws.Conn, sess backend.TerminalSession, lim backend.TerminalL
 			case now := <-t.C:
 				switch {
 				case lim.MaxDuration > 0 && now.Sub(start) >= lim.MaxDuration:
-					end("max_duration")
+					end("max_time")
 					return
 				case lim.Idle > 0 && now.Sub(time.Unix(0, last.Load())) >= lim.Idle:
 					end("idle")
 					return
+				case lim.Idle > idleWarning && now.Sub(time.Unix(0, last.Load())) >= lim.Idle-idleWarning:
+					// once per idle period: the UI shows the countdown (contract TerminalSession)
+					if last.Load() != warnedFor {
+						warnedFor = last.Load()
+						b, _ := json.Marshal(map[string]any{"type": "warning", "key": "terminal.idle_warning", "params": map[string]int{"seconds": int(idleWarning / time.Second)}})
+						_ = c.WriteMessage(ws.OpText, b)
+					}
 				}
 			}
 		}
@@ -163,7 +172,7 @@ func runTerminal(c *ws.Conn, sess backend.TerminalSession, lim backend.TerminalL
 		switch op {
 		case ws.OpBinary:
 			if _, err := sess.Write(data); err != nil {
-				end("exit")
+				end("closed_by_user")
 				return
 			}
 		case ws.OpText:

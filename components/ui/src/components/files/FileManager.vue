@@ -239,18 +239,19 @@ async function doUpload(files: File[], overwrite: boolean) {
       const ex = byName.get(f.name)
       if (ex && !overwrite) continue
       try {
-        const bytes = new Uint8Array(await f.arrayBuffer())
-        const kind = classifyUpload(f, bytes)
-        if (kind === 'too_large') { push(t('files.upload_too_large', { name: f.name }), 'danger'); continue }
-        if (kind === 'text') {
+        // Big files are never read into memory here: they go to the stream relay as they are (the server decides about the limit)
+        const big = f.size > TEXT_UPLOAD_LIMIT
+        const bytes = big ? undefined : new Uint8Array(await f.arrayBuffer())
+        const kind = big ? 'binary' : classifyUpload(f, bytes)
+        if (kind === 'text' && bytes) {
           await filesApi.save(props.scope, joinPath(path.value, f.name), new TextDecoder().decode(bytes), ex?.mtime ?? null)
         } else {
-          await filesApi.upload(props.scope, path.value, f, overwrite)
+          await filesApi.uploadBinary(props.scope, path.value, f, overwrite)
         }
         ok++
       } catch (e) {
         const status = e instanceof ApiError ? e.problem.status : 0
-        // The binary relay is not there yet (404/501/415, or the connection ends): say so calmly, once.
+        // No binary relay (404/501/415 from the fallback, or the connection ends): say so calmly, once.
         if (status === 404 || status === 405 || status === 415 || status === 501 || !(e instanceof ApiError)) push(t('files.upload_binary_later', { name: f.name }), 'info')
         else push(`${f.name}: ${errorMessage(e)}`, 'danger')
       }

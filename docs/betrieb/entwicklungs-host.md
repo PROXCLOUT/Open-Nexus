@@ -69,9 +69,12 @@ Alle Schritte laufen als signierte Operationen (die Control Plane macht das; zum
 1. **Edge-Zelle anlegen:** `platform.cell.ensure {role:"edge", version:"1.0.0", image:{digest:"sha256:…"}}`. nexusd importiert `images:debian/13` einmal, **merkt sich den Fingerabdruck** (`/var/lib/opennexus/nexusd/incus-images.json`), legt `p-edge` an, installiert Caddy aus den Debian-Paketen und konfiguriert es (Admin-API nur über einen Unix-Socket auf dem Host). Das dauert beim ersten Mal einige Minuten (Image, `apt`). Der `digest` wird im Entwicklungs-Host nur aufgezeichnet, nicht gegen einen Store geprüft.
 2. **Projektzelle:** `cell.create {name:"c-<ulid>", isolation:"standard", limits:{…}}`.
 3. **Website deployen:** `workload.deploy {cell, service:"s-<ulid>", kind:"website", runtime:"static"|"php", source:{git,ref}|null, …}`. Beim ersten Deploy richtet nexusd die Zelle ein (Benutzer `project`, `git`, Caddy, bei PHP `php-fpm` aus Debian). Ohne `source` entsteht eine Platzhalterseite. Der Deploy wird erst nach bestandener Gesundheitsprüfung wirksam; sonst Rückfall (`outcome: rolled_back`).
+   PHP-Einstellungen: das Feld `php` (`version`, `engine`, `workerMode`, `settings`, `extensions`) wird streng geprüft (gleiche Muster wie `php.config.set`, Erweiterungs-Allowlist, sonst `args.invalid`/`runtime.extension_forbidden`) und als `php_admin_value[...]` in den FPM-Pool der Zelle geschrieben (bleibt bei `workload.restart` erhalten). Debian 13 liefert nur PHP 8.4 (andere Version: `runtime.version_unavailable`); `frankenphp` wird vorerst von php-fpm bedient, `workerMode` geht nicht. **Auf echtem Host ungetestet** (nur Incus-Mock).
    Node.js: `kind:"app"`, `runtime:"auto"`, `source`, `port` — nexusd erkennt `package.json`, führt `npm ci --ignore-scripts` aus und startet `npm start` als Systemdienst mit `PORT=<port>`. Einen freien Startbefehl gibt es nicht (Vertrag: Argumentlisten über `runtime.install`, noch nicht umgesetzt).
 4. **Route:** `route.set {host, cell, service, port}` (Website: Port 80, App: der Deploy-Port). Caddy in `p-edge` leitet nach Host-Header an `<Zellenadresse>:<port>`.
-5. **Dateien:** `files.list|read|write|…` arbeiten in `/srv/project` der Zelle (Website: `/srv/project/www`).
+5. **Dateien:** `files.list|read|write|…` arbeiten in `/srv/project` der Zelle (Website: `/srv/project/www`). Binärer Up-/Download und das Terminal laufen über den Stream-Relay (siehe unten).
+6. **Cron:** `cron.set {cell, jobs}` schreibt `/etc/cron.d/nexus` **in der Zelle** (Paket `cron`, Wrapper `/usr/local/bin/nexus-cron`, Jobs als Projektbenutzer); `cron.run {cell, jobId}` startet denselben Wrapper mit festem Argumentvektor. Der Befehl kommt nie vom Aufrufer von `cron.run`, nur aus den gespeicherten Jobs. **Auf echtem Host ungetestet.**
+7. **Standardseiten:** `edge.pages.set` kopiert die Seiten nach `p-edge` (`/usr/share/opennexus/default-pages`) und installiert die Fehlerroute (502/503/504 → `error-502`); `route.set` mit `page` (`maintenance`, `suspended`, `service-stopped`) liefert die Seite statt Weiterleitung. **Auf echtem Host ungetestet** (die Caddy-JSON ist gegen die Admin-API nur als Mock geprüft).
 
 ### Datenbank-Admin im Browser (Edge)
 
@@ -81,9 +84,21 @@ Alle Schritte laufen als signierte Operationen (die Control Plane macht das; zum
 |---|---|
 | **Produktion** | Caddy in **`p-edge`** muss Anfragen mit Pfad `/dbadmin/<token>/` an **`<zellen-ip>:<listenPort>`** der Datenbank-Zelle weiterleiten (Token-Gate wie im PHP-Router der Sitzung). Das ist **nicht** derselbe Mechanismus wie der Vite-Dev-Relay der Control Plane. |
 | **Entwicklung (UI)** | **`DbAdminDevRelay`** in der Control Plane — nur lokale Oberfläche/Hinweisseite, kein echter Incus-Pfad. |
-| **Incus-Host (dieser Schritt)** | nexusd setzt Route/Edge für dbadmin **nicht** automatisch; Anbindung in `p-edge` / `DatabaseAdminSessions` folgt separat (E2E-Track). |
+| **Incus-Host** | nexusd legt mit `dbadmin.start` die Route im Edge-Caddy an (`nexus-session.dbadmin.<zelle>.<service>`: Pfad `/dbadmin/<token>/*` auf jeder Host-Adresse → `<zellen-ip>:<listenPort>`, vor den Kundenrouten, nach der Sperre für das Zellennetz) und entfernt sie bei `dbadmin.stop`, Ablauf und Leerlauf. Den Token-Hash prüft der Router in der Zelle. **Auf echtem Host ungetestet.** Die gleiche Mechanik (`/webmail/<token>/`) ist für Roundcube vorbereitet; es gibt noch keine Operation dafür (Mail-Zelle, Q10). |
 
-Ohne produktive Edge-Route erreicht der Browser die Zelle nicht, auch wenn `dbadmin.start` in der Zelle erfolgreich war.
+Ohne laufende Edge-Zelle (`p-edge`) gibt es keine Route; dann ist das Werkzeug nur auf der Zellenadresse erreichbar.
+
+### Terminal und binärer Datei-Up-/Download (Stream-Relay)
+
+Der Browser spricht nie mit nexusd. `terminal.open`, `files.download.prepare` und `files.upload.prepare` geben Einmal-Tickets aus (60 s); die Bytes fließen über **`nexus-relay`** (zweites Programm des nexusd-Moduls, `make build` baut es nach `components/nexusd/bin/nexus-relay`). Der Relay führt nichts aus und berührt kein Dateisystem; Dateien gehen Stück für Stück in die Zelle (Incus-Datei-API), das Terminal ist ein Incus-Exec-WebSocket mit festem Argumentvektor `["/bin/bash","-l"]` als Projektbenutzer **in der Zelle**. Begründung, warum der Relay ein eigenes Programm im nexusd-Modul ist (und nicht PHP oder nexusd): `contracts/nexusd-ops.md`, Abschnitt „Stream-Relay“.
+
+Einrichten (Control Plane und Relay auf derselben Maschine, nexusd per Unix-Socket oder `127.0.0.1:7710`):
+
+1. Den **öffentlichen** Schlüssel der Control Plane (derselbe wie `--trust-key` für nexusd) als Datei bereitstellen und den Relay starten: `nexus-relay --trusted-keys /etc/nexus-relay/trusted-keys.pem --listen 127.0.0.1:7720` (Umgebung `NEXUS_RELAY_LISTEN`, `NEXUS_RELAY_TRUSTED_KEYS`; `--allowed-origin https://panel.example.com`, wenn die Oberfläche von einer anderen Adresse kommt; ohne Option gilt nur die eigene Adresse). Der Relay hört bewusst nur auf Loopback; **7720**, weil 7710 nexusd gehört.
+2. Das Panel-Reverse-Proxy (bzw. in der Entwicklung der Vite-Proxy, schon eingetragen) leitet **`/ws/*`** (mit WebSocket-Upgrade) und **`/stream/*`** an den Relay. Beim Cloudflare Tunnel gehört der Pfad zur selben Hostname-Route wie das Panel.
+3. In der Control Plane `RELAY_URL=http://127.0.0.1:7720` setzen (leer = kein Relay: signierte Adressen und Text-Upload als Rückfall). Der Knoten wird dem Relay als `unix:/run/nexusd/nexusd.sock` oder `http://<ip>:<port>` genannt (nur Adressen aus Loopback/privaten Bereichen, keine Namen).
+
+Entwicklung ohne Host: `make run-dev` und `make run-dev-relay` in `components/nexusd`, die Control Plane mit `RELAY_URL=http://127.0.0.1:7720` — das fake-Backend liefert eine simulierte Shell und echte Dateien der Sandbox. **Auf echtem Host ungetestet:** Terminal (Exec-WebSocket), Upload/Download gegen die echte Incus-Datei-API, WebSocket über Reverse-Proxy und Tunnel.
 
 ## Domain über den Cloudflare Tunnel
 
@@ -153,7 +168,7 @@ sudo bash scripts/host-uninstall.sh --remove-packages    # zusaetzlich incus, cl
 - **Ereignisprotokoll (B-20):** ist `events.log` nicht schreibbar oder fast voll (< 4 MiB), lehnt nexusd alle ändernden Operationen ab (Lesen geht weiter). **Platzalarm nötig.**
 - **Zweite Signatur (ADR-0017 Nr. 1):** Genehmiger werden nur lokal registriert (`nexusd approver add --login-origin …`), mit eigener Herkunft/`rpId`. Die Challenge enthält die Node-Kennung (`node.info.nodeId`): eine Freigabe gilt nur auf dem einen Server. Ein Anmelde-Passkey wird abgelehnt. Die eigene Genehmigungsseite (andere Herkunft, zeigt Aktion und Ziel selbst an) ist **noch nicht gebaut** (Stufe B); bis dahin ist die zweite Signatur gegen eine übernommene Control Plane nur dann unabhängig, wenn der Genehmiger-Passkey auf der Konsole mit eigener Herkunft registriert wurde.
 - **Zellen untereinander:** Bruecken-Port-Isolation (Projektzellen erreichen nur nicht isolierte Ports, d. h. Plattformzellen), kein gemeinsames Netz.
-- **Kein SSH-Zugang für Kunden auf dem Host**; Terminal, SSH-Gateway, DNS und Mail sind noch nicht umgesetzt.
+- **Kein SSH-Zugang für Kunden auf dem Host**; das Terminal ist eine Shell **in der Zelle** (Ausnahme im Vertrag, `internal/nosh` pinnt sie), SSH-Gateway auf dem Host, DNS und Mail sind noch nicht umgesetzt.
 - **Jeder, der in der Gruppe `opennexus` ist,** darf mit nexusd sprechen — Operationen verlangen aber eine Ed25519-Signatur der Control Plane. Die Gruppe schützt nur vor lokalen Fremden.
 - **`--dev-redeploy`** = faktisch root für den Setup-Benutzer (siehe oben). Nie auf einem Host mit echten Daten; das Setup verweigert es dort (Markerdateien) und räumt es bei einem Lauf ohne die Option wieder weg.
 - **Cloudflare-Token** nur in der Control Plane eingeben; nexusd legt es in `/etc/cloudflared/token` (0600) ab.
@@ -162,4 +177,6 @@ sudo bash scripts/host-uninstall.sh --remove-packages    # zusaetzlich incus, cl
 
 ## Noch nicht umgesetzt (Stand dieses Schritts)
 
-`terminal.open` (Incus-Exec-WebSocket, feste Argumentliste), SSH-Gateway (`p-ssh`, `ssh.user.*`, `ssh.gateway.set`), `files.download.prepare`, `platform.cell.ensure` für `dns` und `ssh` (`mail` legt nur die Zelle an), `node.ports.set`, `edge.*` (Zertifikate, ACME, Custom-Zertifikate), DNS, Mail, `runtime.*`, `package.*`, Datenbanken, `cell.clone`/Export/Import, Quarantäne, `node.baseline`. Diese Operationen antworten `backend.error` bzw. `op.invalid` (Operation unbekannt). `terminal.open` braucht einen eng gefassten, geprüften Test-Ausnahmefall für den Argumentvektor `["/bin/bash","-l"]`, weil der N4-Test Shell-Zeichenketten verbietet; das ist bewusst noch nicht gebaut.
+SSH-Gateway (`p-ssh`, `ssh.user.*`, `ssh.gateway.set`) nur als Mock-getestetes Gerüst, `platform.cell.ensure` für `dns` und `ssh` (`mail` legt nur die Zelle an), `node.ports.set`, `edge.*` (Zertifikate, ACME, Custom-Zertifikate), DNS, Mail (auch die Webmail-Sitzungsroute: keine Operation), `runtime.*`, `package.*`, `workload.deploy` mit `runtime: "node"` und freien Startbefehlen, `cell.clone`/Export/Import, Quarantäne, `node.baseline`. Diese Operationen antworten `backend.error` bzw. `op.invalid` (Operation unbekannt).
+
+Seit Q4 (Mock-getestet, **auf echtem Host ungetestet**): `php` in `workload.deploy`, `cron.set`/`cron.run`, `edge.pages.set` mit Fehlerroute und Seitenroute, Sitzungsroute `/dbadmin/<token>/`, `terminal.open`, `files.download.prepare`, `files.upload.prepare` und der Stream-Relay.

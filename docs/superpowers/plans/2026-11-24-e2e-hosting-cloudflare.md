@@ -309,6 +309,8 @@ EOF
 
 ### Task 5: Host-Setup auf OpenNexusReal (Track H)
 
+> **Stand Q4 (Arbeitsplan, Version 1.2): Was der Host-Lauf schon vorfindet.** Im echten nexusd (nur gegen Incus-Mock getestet, **auf echtem Host ungetestet**) gibt es jetzt: `php`/`node` in `workload.deploy` (kein `op.invalid` mehr für den Control-Plane-Payload), `cron.set`/`cron.run`, `edge.pages.set` mit Fehlerroute und `route.set page`, die Edge-Route `/dbadmin/<token>/` (kommt mit `dbadmin.start`, Task 2 ist damit auch auf der Edge-Seite fertig), `terminal.open`, `files.download.prepare`, `files.upload.prepare` und den Stream-Relay `nexus-relay` (Setup: `docs/betrieb/entwicklungs-host.md`, „Terminal und binärer Datei-Up-/Download“; **zusätzlich zu Step 4**: `nexus-relay` starten, Panel-Proxy `/ws/*` und `/stream/*`, `RELAY_URL` in der Control Plane). Beim ersten Lauf zuerst beobachten: Pool-Datei `php_admin_value` (PHP-Version 8.4 im Debian-13-Image), `cron.service` in der Zelle, Edge-Caddy-JSON (`errors`, Seitenroute), Exec-WebSocket des Terminals, Upload/Download großer Dateien durch den Tunnel.
+
 **Files:**
 - Runbook: `scripts/host-setup.sh`, `docs/betrieb/entwicklungs-host.md`
 - Config: Control-Plane `.env` / `NEXUSD_URL=http://127.0.0.1:7710` (nicht committen mit Secrets)
@@ -505,6 +507,8 @@ EOF
 ---
 
 ### Task 9: Zugang abnehmen (Track A) + Gesamt-Checkliste
+
+> **Stand Q4:** Für „In phpMyAdmin öffnen“ legt nexusd die Edge-Route selbst an (siehe Task 5, Stand Q4). Zusätzlich abnehmbar, sobald der Relay läuft: Terminal in der Umgebung öffnen (`echo $USER` → `project`, `pwd` → Wurzel des Services), eine Binärdatei (Bild, ZIP > 5 MiB) hoch- und wieder herunterladen und per `sha256sum` vergleichen, einen Cron-Job „Jetzt ausführen“.
 
 **Files:** Doku-Update in Spec/Plan-Checkboxen.
 

@@ -173,7 +173,7 @@ func TestTerminalOverWebSocket(t *testing.T) {
 	readUntil(t, c, `"type":"pong"`)
 	// exit ends the session with a closed frame
 	_ = c.WriteMessage(ws.OpBinary, []byte("exit\r"))
-	readUntil(t, c, `"reason":"exit"`)
+	readUntil(t, c, `"reason":"closed_by_user"`)
 	// the ticket works once
 	nc, _ := net.Dial("tcp", strings.TrimPrefix(e.srv.URL, "http://"))
 	defer nc.Close()
@@ -236,7 +236,7 @@ func TestTerminalLimitsEndTheSession(t *testing.T) {
 		lim          backend.TerminalLimits
 	}{
 		{"idle", "idle", backend.TerminalLimits{Idle: 1500 * time.Millisecond}},
-		{"max", "max_duration", backend.TerminalLimits{MaxDuration: 1500 * time.Millisecond}},
+		{"max", "max_time", backend.TerminalLimits{MaxDuration: 1500 * time.Millisecond}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sess := newFakeSession()
@@ -262,6 +262,26 @@ func TestTerminalLimitsEndTheSession(t *testing.T) {
 			}
 		})
 	}
+}
+
+// 60 s before the idle limit the browser gets the countdown message (contract TerminalSession), once.
+func TestTerminalIdleWarning(t *testing.T) {
+	sess := newFakeSession()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		c, err := ws.Upgrade(w, r, maxTerminalMsg, nil)
+		if err != nil {
+			return
+		}
+		runTerminal(c, sess, backend.TerminalLimits{Idle: 62 * time.Second})
+	}))
+	defer srv.Close()
+	nc, _ := net.Dial("tcp", strings.TrimPrefix(srv.URL, "http://"))
+	c, err := ws.Dial(context.Background(), nc, "x", "/", nil, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close(ws.CloseNormal, "")
+	readUntil(t, c, `"key":"terminal.idle_warning","params":{"seconds":60}`)
 }
 
 func TestResizeOutOfRangeIsIgnored(t *testing.T) {

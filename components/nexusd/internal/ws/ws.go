@@ -74,8 +74,10 @@ func headerHas(h http.Header, name, token string) bool {
 }
 
 // Upgrade performs the server handshake. originOK, if set, decides about the Origin header (nil: not checked).
+// protos are the sub-protocols the server speaks: the first one the client offers is answered (a browser drops the
+// connection when it asked for a sub-protocol and gets none).
 // On failure an HTTP error was written already.
-func Upgrade(w http.ResponseWriter, r *http.Request, maxMsg int64, originOK func(origin string) bool) (*Conn, error) {
+func Upgrade(w http.ResponseWriter, r *http.Request, maxMsg int64, originOK func(origin string) bool, protos ...string) (*Conn, error) {
 	fail := func(code int, msg string) (*Conn, error) {
 		http.Error(w, msg, code)
 		return nil, errors.New(msg)
@@ -105,7 +107,22 @@ func Upgrade(w http.ResponseWriter, r *http.Request, maxMsg int64, originOK func
 		return nil, err
 	}
 	_ = nc.SetDeadline(time.Time{})
-	resp := "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + acceptKey(key) + "\r\n\r\n"
+	chosen := ""
+	for _, offered := range r.Header.Values("Sec-WebSocket-Protocol") {
+		for _, o := range strings.Split(offered, ",") {
+			o = strings.TrimSpace(o)
+			for _, p := range protos {
+				if chosen == "" && o == p {
+					chosen = p
+				}
+			}
+		}
+	}
+	resp := "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + acceptKey(key) + "\r\n"
+	if chosen != "" {
+		resp += "Sec-WebSocket-Protocol: " + chosen + "\r\n"
+	}
+	resp += "\r\n"
 	if _, err := brw.WriteString(resp); err != nil {
 		nc.Close()
 		return nil, err

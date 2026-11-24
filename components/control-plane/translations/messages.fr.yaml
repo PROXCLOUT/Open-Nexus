@@ -849,6 +849,8 @@
 "cronjob.not_found": "Cron job not found."
 "terminal.disabled": "The terminal is switched off."
 "terminal.limit": "Three terminal sessions are open already."
+"files.stream_unavailable": "Binary file upload is not set up on this server."
+"relay.unavailable": "The stream service is not reachable right now."
 "dbadmin.disabled": "L'administration de la base de données dans le navigateur est désactivée."
 "dbadmin.tool_unsupported": "Cet outil ne convient pas à cette base de données ({tool})."
 "database.not_ready": "La base de données n'est pas encore démarrée. Veuillez réessayer dans un instant."

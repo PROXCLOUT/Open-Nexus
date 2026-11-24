@@ -5,7 +5,7 @@ export CGO_ENABLED := 0
 FUZZTIME ?= 2s
 FUZZ_TARGETS = $(shell grep -ho 'func FuzzArgs_[A-Za-z0-9_]*' internal/ops/fuzz_ops_test.go | sed 's/func //')
 
-.PHONY: build test fuzz fuzz-gen run-dev run-dev-node2
+.PHONY: build test fuzz fuzz-gen run-dev run-dev-node2 run-dev-relay
 
 build:
 	go build -trimpath -o $(BIN) ./cmd/nexusd
@@ -39,3 +39,9 @@ run-dev: build
 run-dev-node2: build
 	@test -f .dev/nexusd-client.key || $(BIN) keygen --out .dev
 	$(BIN) --backend fake --listen 127.0.0.1:7702 --state-dir .dev/node2 --trusted-keys .dev/nexusd-client.pub --approvers .dev/approvers.json
+
+# Stream relay for the web terminal and binary file up-/download on 127.0.0.1:7720 (the Vite dev server proxies /ws and /stream to it).
+# The control plane needs RELAY_URL=http://127.0.0.1:7720 and the same dev client key (NEXUSD_KEY) as nexusd.
+run-dev-relay: build
+	@test -f .dev/nexusd-client.key || $(BIN) keygen --out .dev
+	bin/nexus-relay --trusted-keys .dev/nexusd-client.pub
