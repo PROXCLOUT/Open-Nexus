@@ -55,6 +55,8 @@ const (
 	CodeNodeIsolated        = "node.isolated"
 	CodeEvidenceProtected   = "snapshot.evidence_protected"
 	CodeStoreScriptHash     = "store.script_hash_mismatch"
+	CodeSshKeyInvalid       = "ssh.key_invalid"
+	CodeSshLoginExists      = "ssh.login_exists"
 )
 
 // Error is an operation error with a stable code. Message is for logs only.
@@ -75,7 +77,7 @@ func (e *Error) Error() string { return e.Code + ": " + e.Message }
 func (e *Error) Status() int {
 	switch e.Code {
 	case CodeOpInvalid, CodeArgsInvalid, CodeStoreScriptHash, CodePort25Forbidden, CodeEgressInvalid, CodePolicyViolation, CodeEventsAfterInvalid,
-		CodePlatformRoleInvalid, CodeIngressOrigin, CodeFilesPathInvalid, CodeFilesArchiveUnsafe, CodeFilesModeInvalid:
+		CodePlatformRoleInvalid, CodeIngressOrigin, CodeFilesPathInvalid, CodeFilesArchiveUnsafe, CodeFilesModeInvalid, CodeSshKeyInvalid:
 		return 400
 	case CodeFilesPathDenied:
 		return 403
@@ -92,7 +94,7 @@ func (e *Error) Status() int {
 	case CodeCellExists, CodeRequestConflict, CodeWorkloadBusy, CodeDatabaseExists, CodeNodeNotJoined,
 		CodeCellQuarantined, CodeCellNotQuarantined, CodeCellPendingDeletion, CodeCellNotPending,
 		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeIsolated, CodeEvidenceProtected,
-		CodePlatformCellProtected, CodeFilesConflict, CodeFilesExists:
+		CodePlatformCellProtected, CodeFilesConflict, CodeFilesExists, CodeSshLoginExists:
 		return 409
 	}
 	switch {

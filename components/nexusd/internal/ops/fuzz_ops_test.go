@@ -110,6 +110,12 @@ func FuzzArgs_snapshot_list(f *testing.F) { fuzzOp(f, "snapshot.list") }
 
 func FuzzArgs_snapshot_restore(f *testing.F) { fuzzOp(f, "snapshot.restore") }
 
+func FuzzArgs_ssh_gateway_set(f *testing.F) { fuzzOp(f, "ssh.gateway.set") }
+
+func FuzzArgs_ssh_user_delete(f *testing.F) { fuzzOp(f, "ssh.user.delete") }
+
+func FuzzArgs_ssh_user_set(f *testing.F) { fuzzOp(f, "ssh.user.set") }
+
 func FuzzArgs_store_script_run(f *testing.F) { fuzzOp(f, "store.script.run") }
 
 func FuzzArgs_system_update_apply(f *testing.F) { fuzzOp(f, "system.update.apply") }
