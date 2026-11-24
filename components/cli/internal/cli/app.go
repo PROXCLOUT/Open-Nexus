@@ -42,8 +42,13 @@ func usageErr(msg string) error { return &exitError{ExitUsage, msg} }
 // globals are the flags every command accepts.
 type globals struct {
 	json, yes, verbose bool
+	noWait             bool
+	passwordStdin      bool
 	lang, server       string
+	subscription       string
 	project            string
+	env                string
+	reauth             string // password (default) or totp
 }
 
 // App holds all dependencies, so tests can inject streams, HTTP and time.
@@ -69,6 +74,9 @@ type App struct {
 	opts globals
 	cfg  Config
 	in   *bufio.Reader
+	// reauthToken is the short-lived X-Nexus-Reauth value (POST /auth/reauth).
+	reauthToken   string
+	tokenOverride string
 }
 
 // NewApp wires the app to the real process environment.
@@ -112,18 +120,19 @@ func init() {
 		"login":         cmdLogin,
 		"logout":        cmdLogout,
 		"whoami":        cmdWhoami,
+		"tokens":        cmdTokens,
+		"customers":     cmdCustomers,
+		"subscriptions": cmdSubscriptions,
 		"projects":      cmdProjects,
-		"sites":         cmdSites,
-		"deploy":        cmdDeploy,
-		"deployments":   cmdDeployments,
-		"rollback":      cmdRollback,
-		"logs":          cmdLogs,
+		"envs":          cmdEnvs,
+		"services":      cmdServices,
 		"domains":       cmdDomains,
-		"snapshots":     cmdSnapshots,
-		"restore":       cmdRestore,
+		"backups":       cmdBackups,
 		"jobs":          cmdJobs,
 		"notifications": cmdNotifications,
 		"system":        cmdSystem,
+		"audit":         cmdAudit,
+		"docs":          cmdDocs,
 	}
 }
 
@@ -131,6 +140,7 @@ func init() {
 func (a *App) Run(args []string) int {
 	a.cat = loadCatalog()
 	a.lang = detectLang("", a.Getenv)
+	a.reauthToken = ""
 	cfg, err := a.loadConfig()
 	if err != nil {
 		fmt.Fprintln(a.Stderr, a.T("err.prefix")+": "+a.T("err.config", "error", err.Error()))
@@ -161,8 +171,13 @@ func (a *App) finish(err error) int {
 	}
 	fmt.Fprintln(a.Stderr, a.T("err.prefix")+": "+err.Error())
 	var pe *APIError
-	if errors.As(err, &pe) && pe.Status == http.StatusUnauthorized {
-		fmt.Fprintln(a.Stderr, a.T("err.login_hint"))
+	if errors.As(err, &pe) {
+		switch {
+		case pe.Status == http.StatusUnauthorized && pe.Code != "mfa.invalid_code" && pe.Code != "auth.invalid_credentials":
+			fmt.Fprintln(a.Stderr, a.T("err.login_hint"))
+		case strings.HasPrefix(pe.Code, "approval.") || pe.Code == "serviceaccount.human_approval_required":
+			fmt.Fprintln(a.Stderr, a.T("err.approval_hint"))
+		}
 	}
 	return ExitError
 }
@@ -219,6 +234,13 @@ func (a *App) newFlags(name string) (*flag.FlagSet, *globals) {
 	fs.StringVar(&g.server, "server", "", "")
 	fs.StringVar(&g.project, "project", "", "")
 	fs.StringVar(&g.project, "p", "", "")
+	fs.StringVar(&g.subscription, "subscription", "", "")
+	fs.StringVar(&g.subscription, "s", "", "")
+	fs.StringVar(&g.env, "env", "", "")
+	fs.StringVar(&g.env, "e", "", "")
+	fs.StringVar(&g.reauth, "reauth", "password", "")
+	fs.BoolVar(&g.noWait, "no-wait", false, "")
+	fs.BoolVar(&g.passwordStdin, "password-stdin", false, "")
 	return fs, g
 }
 
