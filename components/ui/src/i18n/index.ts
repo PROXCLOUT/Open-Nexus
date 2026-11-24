@@ -1,19 +1,15 @@
 import { createI18n } from 'vue-i18n'
 import type { Locale } from '@/api/types'
-import de from './de.json'
-import en from './en.json'
-import fr from './fr.json'
-import es from './es.json'
 
 /**
- * Feature areas keep their texts in `parts/<bereich>.<sprache>.json` (flat keys like the base files);
- * all parts are merged into the base file of the same language. Keys must stay unique across files.
+ * Each language is its own chunk (`bundle.<lang>.ts`: base file plus `parts/<area>.<lang>.json`, keys unique across files).
+ * Only the active language is loaded before the first render; English (fallback for gaps) only when a key is missing.
  */
-const partFiles = import.meta.glob('./parts/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, string>>
-function withParts(base: Record<string, string>, locale: string): Record<string, string> {
-  const out = { ...base }
-  for (const [file, messages] of Object.entries(partFiles)) if (file.endsWith(`.${locale}.json`)) Object.assign(out, messages)
-  return out
+const loaders: Record<Locale, () => Promise<{ default: Record<string, string> }>> = {
+  de: () => import('./bundle.de'),
+  en: () => import('./bundle.en'),
+  fr: () => import('./bundle.fr'),
+  es: () => import('./bundle.es'),
 }
 
 export const LOCALES: Locale[] = ['de', 'en', 'fr', 'es']
@@ -45,14 +41,38 @@ export const i18n = createI18n({
   fallbackLocale: 'en',
   // Message files are flat ({"a.b": "…"}) so that `a.b` and `a.b.simple` can coexist; resolve keys literally.
   messageResolver: (messages: unknown, path: string) => (messages as Record<string, string>)[path] ?? null,
-  messages: { de: withParts(de, 'de'), en: withParts(en, 'en'), fr: withParts(fr, 'fr'), es: withParts(es, 'es') },
+  messages: {},
   datetimeFormats: { de: dateTime, en: dateTime, fr: dateTime, es: dateTime },
   numberFormats: { de: number, en: number, fr: number, es: number },
+  // English is the complete fallback, but only fetched when a key is really missing in the active language.
+  missing: (_locale: string, key: string) => { void loadLocale('en').catch(() => {}); return key },
   missingWarn: false,
   fallbackWarn: false,
 })
 
-export function setLocale(locale: Locale) {
+const loading = new Map<Locale, Promise<void>>()
+
+/** Loads the messages of a language once. */
+export function loadLocale(locale: Locale): Promise<void> {
+  let p = loading.get(locale)
+  if (!p) {
+    p = loaders[locale]().then((m) => { i18n.global.setLocaleMessage(locale, m.default) })
+    p.catch(() => loading.delete(locale))
+    loading.set(locale, p)
+  }
+  return p
+}
+
+/** Loads the active language before the first render; English (fallback) only on demand, see `missing`. */
+export async function initI18n(): Promise<void> {
+  const locale = i18n.global.locale.value as Locale
+  await loadLocale(locale)
+  if (typeof document !== 'undefined') document.documentElement.lang = locale
+}
+
+/** Switches the language; the messages are loaded first, so the UI never shows raw keys. */
+export async function setLocale(locale: Locale): Promise<void> {
+  await loadLocale(locale)
   i18n.global.locale.value = locale
   if (typeof document !== 'undefined') document.documentElement.lang = locale
   try { localStorage.setItem(LOCALE_KEY, locale) } catch { /* storage unavailable */ }

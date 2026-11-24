@@ -35,7 +35,7 @@ function stepDemo() {
   }
   demoSeries.value = m
 }
-onMounted(() => { for (let i = 0; i < 30; i++) stepDemo(); timer = setInterval(stepDemo, 2000) })
+onMounted(() => { for (let i = 0; i < 30; i++) stepDemo(); timer = setInterval(() => { if (document.visibilityState !== 'hidden') stepDemo() }, 2000) })
 onBeforeUnmount(() => clearInterval(timer))
 watch(() => w.capacity.data.value, stepDemo)
 

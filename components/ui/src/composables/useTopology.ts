@@ -308,7 +308,7 @@ export function useTopology(source: () => Promise<Topology> = loadTopology, inte
       error.value = false
     } catch { error.value = true } finally { busy = false; loading.value = false }
   }
-  onMounted(() => { void refresh(); timer = setInterval(refresh, intervalMs) })
+  onMounted(() => { void refresh(); timer = setInterval(() => { if (document.visibilityState !== 'hidden') void refresh() }, intervalMs) })
   onUnmounted(() => clearInterval(timer))
   return { topology, loading, error, updatedAt, refresh, count: computed(() => topology.value.nodes.length) }
 }
