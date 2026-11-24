@@ -6525,7 +6525,7 @@ export interface paths {
         get: operations["getEnvironmentFileContent"];
         /**
          * Textdatei speichern
-         * @description Schreibt `content` an `path`. `expectedMtime` verhindert das Überschreiben fremder Änderungen: `409 files.conflict` mit der aktuellen `mtime` (neue Datei: `expectedMtime: null`). **Vor dem Speichern entsteht ein Schnappschuss** (N3; wird innerhalb von `settings.files.snapshotMinIntervalSeconds` wiederverwendet); `snapshotId` kommt zurück, die UI bietet „Zurück zum Stand vor dem Speichern“ (Wiederherstellen über `POST /backups/{id}/restore`, Plan zeigt die Folgen). Größe höchstens `settings.files.editorMaxKB` (`413 files.too_large`).
+         * @description Schreibt `content` an `path`. `expectedMtime` verhindert das Überschreiben fremder Änderungen: `409 files.conflict` mit der aktuellen Änderungszeit in `params.currentMtime` (neue Datei: `expectedMtime: null`). **Vor dem Speichern entsteht ein Schnappschuss** (N3; wird innerhalb von `settings.files.snapshotMinIntervalSeconds` wiederverwendet); `snapshotId` kommt zurück, die UI bietet „Zurück zum Stand vor dem Speichern“ (Wiederherstellen über `POST /backups/{id}/restore`, Plan zeigt die Folgen). Größe höchstens `settings.files.editorMaxKB` (`413 files.too_large`).
          */
         put: operations["putEnvironmentFileContent"];
         post?: never;
@@ -15018,6 +15018,15 @@ export interface components {
             };
             /** @example sftp -P 2222 deploy@mein-projekt-produktion@ssh.panel.example */
             exampleCommand?: string;
+            /**
+             * @description Teil nach dem `@` im Anmeldenamen dieser Umgebung (Anmeldebezeichnung, keine Adresse – N14)
+             * @example mein-projekt-produktion
+             */
+            loginSuffix?: string;
+            /** @description Wirksame Einstellung `ssh.allowPasswordAuth` (für Kunden lesbar) */
+            allowPasswordAuth?: boolean;
+            /** @description Wirksame Mindestlänge für eigene Passwörter */
+            passwordMinLength?: number;
         };
         /** @enum {string} */
         FileEntryType: "file" | "dir" | "symlink";

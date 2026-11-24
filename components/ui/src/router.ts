@@ -35,6 +35,9 @@ const projects = { label: 'nav.projects', to: '/projects' }
 const services = { label: 'nav.services', to: '/services' }
 const automations = { label: 'nav.automations', to: '/automations' }
 
+/** Capability per section of the files workspace (Umgebung/Service) */
+const SECTION_CAPS = { files: 'files.read', sftp: 'ssh.read', terminal: 'terminal.use' } as const
+
 export const routes: RouteRecordRaw[] = [
   { path: '/login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
   {
@@ -48,6 +51,11 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/subscriptions/SubscriptionView.vue'), detailOf(subscriptions, ['subscription.read'], 'subscription'), 'subscriptions/:id/:section?', idOnly),
       page(() => import('@/views/projects/ProjectsView.vue'), { title: 'nav.projects', capabilities: ['project.read'] }, 'projects'),
       page(() => import('@/views/projects/ProjectView.vue'), detailOf(projects, ['project.read'], 'project'), 'projects/:id/:section?', idOnly),
+      // Dateien, FTP/SFTP, Terminal: eigene Ansicht je Bereich (vor der allgemeinen `:section?`-Route, die Regex-Segmente gewinnen ohnehin)
+      ...(['files', 'sftp', 'terminal'] as const).flatMap((section) => [
+        page(() => import('@/views/files/FilesWorkspaceView.vue'), detailOf(projects, [SECTION_CAPS[section]], 'environment'), `environments/:id/:section(${section})`, (r) => ({ id: r.params.id, scope: 'environment', section })),
+        ...(section === 'sftp' ? [] : [page(() => import('@/views/files/FilesWorkspaceView.vue'), detailOf(services, [SECTION_CAPS[section]], 'service'), `services/:id/:section(${section})`, (r: { params: Record<string, string | string[]> }) => ({ id: r.params.id, scope: 'service', section }))]),
+      ]),
       page(() => import('@/views/projects/EnvironmentView.vue'), detailOf(projects, ['project.read'], 'environment'), 'environments/:id/:section?', idOnly),
       page(() => import('@/views/store/StoreView.vue'), { title: 'nav.store', capabilities: ['extension.read', 'extension.manage'] }, 'store'),
       page(() => import('@/views/store/StoreItemView.vue'), detailOf({ label: 'nav.store', to: '/store' }, ['extension.read', 'extension.manage']), 'store/:id', true),

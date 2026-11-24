@@ -7163,6 +7163,7 @@ Domains, Eigentumsnachweis, Routing auf Services
 | `getDomain` | GET | `/domains/{domainId}` | Domain abrufen | `domain.read` |  |
 | `updateDomain` | PATCH | `/domains/{domainId}` | Domain auf einen Service routen | `domain.manage` |  |
 | `deleteDomain` | DELETE | `/domains/{domainId}` | Domain entfernen (Plan, dann bestätigen) | `domain.manage` |  |
+| `renameDomain` | POST | `/domains/{domainId}/rename` | Domain umbenennen (Hostname ändern; Plan, dann bestätigen) | `domain.manage` |  |
 | `verifyDomain` | POST | `/domains/{domainId}/verify` | Eigentumsnachweis jetzt prüfen (TXT-Eintrag) | `domain.manage` |  |
 
 ## Environments
