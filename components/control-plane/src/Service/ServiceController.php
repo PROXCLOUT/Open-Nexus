@@ -23,6 +23,7 @@ use App\Job\JobQueue;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\Security\Access;
+use App\Store\StoreCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -37,6 +38,7 @@ final class ServiceController extends ApiController
         private readonly EnvStore $env,
         private readonly Cells $cells,
         private readonly JobQueue $jobs,
+        private readonly StoreCatalog $store,
     ) {
     }
 
@@ -57,7 +59,7 @@ final class ServiceController extends ApiController
         $body = Body::from($request);
         $name = $body->string('name', 2, 41);
 
-        return $this->accepted($this->creator->create($environment, $name, ServiceSpec::parse($body, $name), $user));
+        return $this->accepted($this->creator->create($environment, $name, ServiceSpec::parse($body, $name, $this->store->template(...)), $user));
     }
 
     #[Op('GET', '/services/{serviceId}', 'getService', 'service.read')]
@@ -72,7 +74,7 @@ final class ServiceController extends ApiController
         $service = $this->access->load(Service::class, $serviceId);
         $body = Body::from($request);
         $body->has('kind') && $body->string('kind') !== $service->getKind() && throw ProblemException::invalid('kind', 'immutable');
-        $spec = ServiceSpec::update($service, $body);
+        $spec = ServiceSpec::update($service, $body, $this->store->template(...));
         if ($spec !== $service->getSpec()) {
             $service->setSpec($spec);
             $service->markPendingRedeploy();
