@@ -91,6 +91,13 @@ type caddyRoute struct {
 	} `json:"handle"`
 }
 
+// Load replaces Caddy's whole running configuration (POST /load). Used when provisioning the edge: Debian's package
+// starts Caddy with its Caddyfile once and autosaves that config, which `--resume` would otherwise keep preferring.
+func (c *Client) Load(ctx context.Context, config []byte) error {
+	_, err := c.do(ctx, http.MethodPost, "/load", json.RawMessage(config), nil)
+	return err
+}
+
 // Set replaces the route for a.Host; tls is reported as given (the caller
 // knows whether TLS terminates at a tunnel edge).
 func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs, upstream, tls string) (ops.Route, error) {

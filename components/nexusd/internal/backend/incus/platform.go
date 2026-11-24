@@ -227,7 +227,16 @@ func (b *Backend) provisionEdge(ctx context.Context) error {
 			return err
 		}
 	}
-	if !waitFor(ctx, 30*time.Second, time.Second, func() bool { _, err := b.caddy.List(ctx, "pending"); return err == nil }) {
+	// The admin API answers, but the running config may be the package's autosaved Caddyfile config (no "nexus" server):
+	// load ours explicitly; Caddy then autosaves it and --resume keeps it across restarts.
+	if !waitFor(ctx, 30*time.Second, time.Second, func() bool {
+		if _, err := b.caddy.List(ctx, "pending"); err == nil {
+			return true
+		}
+		_ = b.caddy.Load(ctx, []byte(edgeConfig))
+		_, err := b.caddy.List(ctx, "pending")
+		return err == nil
+	}) {
 		return ops.Errorf(ops.CodeBackend, "edge Caddy admin API does not answer on %s", b.AdminSocket)
 	}
 	if err := b.applyEdgePages(ctx); err != nil {
@@ -393,7 +402,8 @@ func (b *Backend) writeToken(token string) error {
 		return fmt.Errorf("mkdir: %w", os.ErrPermission)
 	}
 	owner, group := -1, -1
-	if u, err := user.Lookup("cloudflared"); err == nil {
+	// only root can hand the file to another user (nexusd runs as root; tests and dev runs do not)
+	if u, err := user.Lookup("cloudflared"); err == nil && os.Geteuid() == 0 {
 		owner, _ = strconv.Atoi(u.Uid)
 		group, _ = strconv.Atoi(u.Gid)
 	}
