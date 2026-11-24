@@ -25,7 +25,7 @@
   "defaultpages.text_label": "Extra text: {page} ({lang})",
   "defaultpages.text_hint": "Plain text, at most 500 characters. Leave empty for no extra text.",
   "defaultpages.text_help": "Line breaks are kept, formatting and links are not. Do not put internal details here, the page is public.",
-  "defaultpages.text_example": "Questions? Write to us at support@example.com.",
+  "defaultpages.text_example": "Questions? We are happy to help.",
   "defaultpages.applied": "Last applied on all servers: {at}",
   "defaultpages.pending": "Changes are being sent to all servers.",
   "defaultpages.save": "Save and apply",

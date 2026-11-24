@@ -94,13 +94,15 @@ async function save(reset = false) {
   try {
     const body = reset
       ? { version: settings.value.version, reset: true }
-      : { version: settings.value.version, mode: custom.value ? 'custom' as const : 'opennexus' as const, productName: draft.productName, accentColor: draft.accent || null, logoSvg: draft.logoSvg, texts: { ...texts } }
+      : { version: settings.value.version, reset: false, mode: custom.value ? 'custom' as const : 'opennexus' as const, productName: draft.productName, accentColor: draft.accent || null, logoSvg: draft.logoSvg, texts: { ...texts } }
     settings.value = await unwrap(api.PUT('/system/default-pages', { body }))
     push(t(reset ? 'defaultpages.reset_done' : 'defaultpages.saved'))
   } catch (e) { failure.value = errorMessage(e) } finally { busy.value = false; confirmReset.value = false }
 }
 
-const pageOptions = computed(() => PAGES.map((p) => ({ value: p, label: t(`defaultpages.page.${p}`) })))
+// Shown as an image (never as markup in the panel); the logo has no xmlns, so it gets one for the data address only.
+const logoSrc = computed(() => `data:image/svg+xml;charset=utf-8,${encodeURIComponent((draft.logoSvg ?? '').replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"'))}`)
+const pageOptions =computed(() => PAGES.map((p) => ({ value: p, label: t(`defaultpages.page.${p}`) })))
 const langOptions = LANGS.map((l) => ({ value: l, label: l.toUpperCase() }))
 const themeOptions = computed(() => (['auto', 'light', 'dark'] as const).map((x) => ({ value: x, label: t(`defaultpages.theme.${x}`) })))
 </script>
@@ -122,7 +124,7 @@ const themeOptions = computed(() => (['auto', 'light', 'dark'] as const).map((x)
               <span class="label">{{ t('defaultpages.logo') }}</span>
               <p class="muted small">{{ t('defaultpages.logo_hint') }}</p>
               <div class="row">
-                <span v-if="draft.logoSvg" class="logo-prev" aria-hidden="true" v-html="draft.logoSvg" />
+                <img v-if="draft.logoSvg" class="logo-prev" alt="" :src="logoSrc" />
                 <label class="btn-file" :class="{ off: !custom || !canEdit }">
                   <Upload :size="16" aria-hidden="true" /> {{ t('defaultpages.logo_upload') }}
                   <input type="file" accept=".svg,image/svg+xml" :disabled="!custom || !canEdit" @change="onLogo" />
@@ -173,8 +175,7 @@ const themeOptions = computed(() => (['auto', 'light', 'dark'] as const).map((x)
 .swatch { width: var(--control-h); height: var(--control-h); padding: 2px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface); }
 .label { font-weight: 600; font-size: var(--fs); }
 .row { display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap; }
-.logo-prev { display: inline-flex; width: 2.5rem; height: 2.5rem; color: var(--accent); }
-.logo-prev :deep(svg) { width: 100%; height: 100%; }
+.logo-prev { width: 2.5rem; height: 2.5rem; object-fit: contain; }
 .btn-file { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: var(--touch); padding: 0 var(--sp-4); border: 1px solid var(--border-strong); border-radius: var(--radius); cursor: pointer; position: relative; }
 .btn-file.off { opacity: 0.5; cursor: not-allowed; }
 .btn-file input { position: absolute; inset: 0; opacity: 0; cursor: inherit; }

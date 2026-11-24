@@ -25,7 +25,7 @@
   "defaultpages.text_label": "Texto adicional: {page} ({lang})",
   "defaultpages.text_hint": "Texto sin formato, máximo 500 caracteres. Déjelo vacío para no añadir texto.",
   "defaultpages.text_help": "Los saltos de línea se conservan; el formato y los enlaces no. No incluya datos internos, la página es pública.",
-  "defaultpages.text_example": "¿Preguntas? Escríbanos a support@example.com.",
+  "defaultpages.text_example": "¿Preguntas? Estaremos encantados de ayudarle.",
   "defaultpages.applied": "Última aplicación en todos los servidores: {at}",
   "defaultpages.pending": "Los cambios se están enviando a todos los servidores.",
   "defaultpages.save": "Guardar y aplicar",

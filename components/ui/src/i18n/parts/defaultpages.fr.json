@@ -25,7 +25,7 @@
   "defaultpages.text_label": "Texte complémentaire : {page} ({lang})",
   "defaultpages.text_hint": "Texte brut, 500 caractères au maximum. Laissez vide pour aucun texte.",
   "defaultpages.text_help": "Les retours à la ligne sont conservés, pas la mise en forme ni les liens. N'indiquez pas de détails internes, la page est publique.",
-  "defaultpages.text_example": "Des questions ? Écrivez-nous à support@example.com.",
+  "defaultpages.text_example": "Des questions ? Nous vous aidons volontiers.",
   "defaultpages.applied": "Dernière application sur tous les serveurs : {at}",
   "defaultpages.pending": "Les modifications sont en cours d'envoi à tous les serveurs.",
   "defaultpages.save": "Enregistrer et appliquer",

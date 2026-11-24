@@ -25,7 +25,7 @@
   "defaultpages.text_label": "Zusatztext: {page} ({lang})",
   "defaultpages.text_hint": "Reiner Text, höchstens 500 Zeichen. Leer lassen für keinen Zusatztext.",
   "defaultpages.text_help": "Zeilenumbrüche bleiben erhalten, Formatierungen und Links nicht. Nennen Sie hier keine internen Angaben, die Seite ist öffentlich.",
-  "defaultpages.text_example": "Fragen? Schreiben Sie uns an support@example.com.",
+  "defaultpages.text_example": "Fragen? Wir helfen Ihnen gern weiter.",
   "defaultpages.applied": "Zuletzt auf allen Servern übernommen: {at}",
   "defaultpages.pending": "Änderungen werden gerade an alle Server übertragen.",
   "defaultpages.save": "Speichern und übernehmen",
