@@ -57,6 +57,7 @@ var seedArgs = map[string][]string{
 	"host.health":         {`null`},
 	"node.baseline":       {`{}`},
 	"node.info":           {`null`},
+	"metrics.sample":      {`null`, `{}`, `{"cells":[` + fc + `]}`},
 	"node.isolate":        {`{"evidence":{"memory":true}}`},
 	"node.release":        {`{}`},
 	"node.decommission":   {`{}`},

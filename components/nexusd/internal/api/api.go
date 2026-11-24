@@ -165,6 +165,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"host.health":                bind(b.HostHealth),
 		"node.baseline":              bind(b.NodeBaseline),
 		"node.info":                  bind(b.NodeInfo),
+		"metrics.sample":             bind(b.MetricsSample),
 		"node.isolate":               bind(b.NodeIsolate),
 		"node.release":               bind(b.NodeRelease),
 		"node.decommission":          bind(h.decommission),
