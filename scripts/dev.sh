@@ -16,12 +16,16 @@ start() { # name, command...
   "$@" >"$LOGS/$name.log" 2>&1 &
 }
 
-start nexusd make -C "$ROOT/components/nexusd" run-dev
+# NEXUS_REAL_NEXUSD=1: use the host's real nexusd (scripts/host-setup.sh, NEXUSD_URL/NEXUSD_KEY from .env.local) instead of the fake,
+# and do not create demo data (it would create real cells); create the first operator with nexus:user:create.
+if [ "${NEXUS_REAL_NEXUSD:-0}" != 1 ]; then
+  start nexusd make -C "$ROOT/components/nexusd" run-dev
+fi
 
 cd "$CP"
 if [ ! -f var/data.db ]; then
   php bin/console doctrine:migrations:migrate --no-interaction >"$LOGS/setup.log" 2>&1
-  php bin/console nexus:dev:seed >>"$LOGS/setup.log" 2>&1
+  [ "${NEXUS_REAL_NEXUSD:-0}" = 1 ] || php bin/console nexus:dev:seed >>"$LOGS/setup.log" 2>&1
 fi
 # Signed copy of the dev update feed with fresh generatedAt in var/update-feed (gitignored: tracked files stay untouched)
 php bin/console nexus:dev:sign-feed >>"$LOGS/setup.log" 2>&1
@@ -39,7 +43,7 @@ cat <<MSG
 OpenNexus OS dev stack running (logs: $LOGS)
   UI            http://${NEXUS_UI_HOST:-localhost}:5173
   Control plane http://127.0.0.1:8080
-  nexusd (fake) http://127.0.0.1:7701
+  nexusd        $([ "${NEXUS_REAL_NEXUSD:-0}" = 1 ] && echo "real (host, NEXUSD_URL)" || echo "fake http://127.0.0.1:7701")
 
 Logins (email / password)
   admin@example.test   / admin    (operator)
