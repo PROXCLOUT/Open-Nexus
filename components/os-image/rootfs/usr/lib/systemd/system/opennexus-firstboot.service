@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenNexus first boot (Knoten einrichten, Firewall-Grundsperre, Beitritts-Anleitung)
+Documentation=file:///usr/share/doc/opennexus/os-image.md
+DefaultDependencies=no
+After=local-fs.target systemd-repart.service systemd-firstboot.service systemd-tmpfiles-setup.service systemd-sysusers.service
+Before=opennexus-cell-firewall.service nexusd.service sysinit.target
+ConditionPathExists=!/var/lib/opennexus/.firstboot-done
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/opennexus/firstboot
+
+[Install]
+WantedBy=sysinit.target

@@ -1,0 +1,69 @@
+#!/bin/bash
+# Erstboot: liest die Knotenkonfiguration, legt die geschlossene Firewall-Grundsperre an (vor Incus),
+# schreibt /etc/opennexus/nexusd.env. Die Schluessel des Knotens (Ed25519 + WireGuard) erzeugt nexusd selbst
+# beim ersten Start (node.EnsureIdentity); sie verlassen den Knoten nie. Danach gibt opennexus-issue die
+# Beitritts- und Genehmiger-Anleitung auf der Konsole aus.
+#
+# Konfiguration (Reihenfolge): systemd-Credential "opennexus.node-conf", sonst Datei /efi/opennexus/node.conf
+# bzw. /boot/opennexus/node.conf (vom USB-/Cloud-Installer abgelegt). Format KEY=VALUE:
+#   LOGIN_ORIGIN=https://panel.example.com     (Pflicht)
+#   TRUST_KEY_FILE=trust.pub                    (optional, neben node.conf: oeffentlicher Schluessel der Control Plane)
+#   NODE_HOSTNAME=node1                         (optional)
+#   CELL_NETWORK=nexusbr0  CELL_SUBNET=10.77.0.0/24  POOL=default   (optional)
+set -euo pipefail
+CONF=/etc/opennexus
+STATE=/var/lib/opennexus
+mkdir -p "$CONF" "$STATE/nexusd"
+
+src=""
+if [ -n "${CREDENTIALS_DIRECTORY:-}" ] && [ -r "$CREDENTIALS_DIRECTORY/opennexus.node-conf" ]; then
+  src="$CREDENTIALS_DIRECTORY/opennexus.node-conf"
+else
+  for f in /efi/opennexus/node.conf /boot/opennexus/node.conf; do [ -r "$f" ] && { src="$f"; break; }; done
+fi
+
+LOGIN_ORIGIN=""; TRUST_KEY_FILE=""; NODE_HOSTNAME=""; CELL_NETWORK="nexusbr0"; CELL_SUBNET="10.77.0.0/24"; POOL="default"
+if [ -n "$src" ]; then
+  while IFS='=' read -r k v; do
+    case "$k" in
+      LOGIN_ORIGIN) LOGIN_ORIGIN="$v" ;; TRUST_KEY_FILE) TRUST_KEY_FILE="$v" ;; NODE_HOSTNAME) NODE_HOSTNAME="$v" ;;
+      CELL_NETWORK) CELL_NETWORK="$v" ;; CELL_SUBNET) CELL_SUBNET="$v" ;; POOL) POOL="$v" ;;
+      ''|'#'*) ;; *) echo "firstboot: unbekannter Schluessel $k ignoriert" >&2 ;;
+    esac
+  done <"$src"
+fi
+
+[[ "$CELL_NETWORK" =~ ^[a-z][a-z0-9]{0,14}$ ]] || { echo "firstboot: CELL_NETWORK ungueltig" >&2; exit 1; }
+[[ "$CELL_SUBNET" =~ ^[0-9.]+/[0-9]+$ ]] || { echo "firstboot: CELL_SUBNET ungueltig" >&2; exit 1; }
+[[ "$POOL" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "firstboot: POOL ungueltig" >&2; exit 1; }
+[ -z "$NODE_HOSTNAME" ] || { [[ "$NODE_HOSTNAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] && hostnamectl set-hostname "$NODE_HOSTNAME"; }
+
+# Geschlossene Grundsperre (ueberschreibt nie eine vorhandene Regeldatei); ohne sie startet Incus nicht.
+/usr/libexec/opennexus/nexusd firewall init --state-dir "$STATE/nexusd" --network "$CELL_NETWORK"
+
+if [ -z "$LOGIN_ORIGIN" ]; then
+  echo "firstboot: keine node.conf mit LOGIN_ORIGIN gefunden - nexusd bleibt aus. Siehe Konsole (opennexus-issue)." >&2
+  # kein .firstboot-done: beim naechsten Start erneut versuchen
+  exit 0
+fi
+[[ "$LOGIN_ORIGIN" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || { echo "firstboot: LOGIN_ORIGIN ungueltig" >&2; exit 1; }
+
+if [ -n "$TRUST_KEY_FILE" ] && [ ! -e "$STATE/nexusd/trusted-keys.pem" ]; then
+  tk="$(dirname "$src")/$TRUST_KEY_FILE"
+  case "$TRUST_KEY_FILE" in */*|.*) echo "firstboot: TRUST_KEY_FILE ohne Pfad" >&2; exit 1 ;; esac
+  if grep -q 'PRIVATE KEY' "$tk"; then echo "firstboot: privater Schluessel abgelehnt" >&2; exit 1; fi
+  install -m 0644 -o root -g root "$tk" "$STATE/nexusd/trusted-keys.pem"
+fi
+
+[ -e "$CONF/approvers.json" ] || { echo '[]' >"$CONF/approvers.json"; chmod 0644 "$CONF/approvers.json"; }
+umask 022
+cat >"$CONF/nexusd.env" <<EOF
+NEXUSD_LOGIN_ORIGIN=$LOGIN_ORIGIN
+NEXUSD_NETWORK=$CELL_NETWORK
+NEXUSD_SUBNET=$CELL_SUBNET
+NEXUSD_POOL=$POOL
+EOF
+install -d -m 0755 /etc/sysupdate.d
+[ -e "$CONF/channel" ] || { echo stable >"$CONF/channel"; /usr/libexec/opennexus/set-channel stable; }
+touch "$STATE/.firstboot-done"
+echo "firstboot: Knoten eingerichtet; nexusd wird gestartet"

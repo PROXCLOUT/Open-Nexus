@@ -1,0 +1,3 @@
+# Drittquelle (Cloudflare), nur das Paket cloudflared. Der Schluessel wird von build.sh geladen und gegen den
+# Fingerabdruck aus pins.json geprueft (gleiche Regel wie scripts/host-setup.sh, B-13).
+deb [signed-by=/etc/apt/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main

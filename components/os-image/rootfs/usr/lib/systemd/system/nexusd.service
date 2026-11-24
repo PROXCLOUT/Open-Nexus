@@ -1,0 +1,44 @@
+[Unit]
+Description=OpenNexus nexusd (privilegierter Host-Agent)
+Documentation=file:///usr/share/doc/opennexus/os-image.md
+After=network.target incus.socket opennexus-cell-firewall.service opennexus-firstboot.service
+Wants=incus.socket
+Requires=opennexus-cell-firewall.service
+# Erst nach der Ersteinrichtung (opennexus-firstboot schreibt nexusd.env aus node.conf).
+ConditionPathExists=/etc/opennexus/nexusd.env
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/opennexus/nexusd.env
+ExecStart=/usr/libexec/opennexus/nexusd --backend incus \
+  --listen unix:/run/nexusd/nexusd.sock --socket-group opennexus \
+  --state-dir /var/lib/opennexus/nexusd \
+  --trusted-keys /var/lib/opennexus/nexusd/trusted-keys.pem \
+  --approvers /etc/opennexus/approvers.json \
+  --cloudflared-dir /etc/cloudflared \
+  --edge-caddy-binary /usr/lib/opennexus/edge-caddy/caddy \
+  --edge-caddy-entry /usr/lib/opennexus/edge-caddy/caddy.entry.json \
+  --edge-caddy-pubkey /usr/lib/opennexus/edge-caddy/store-pubkey.pem
+RuntimeDirectory=nexusd
+RuntimeDirectoryMode=0755
+Restart=on-failure
+RestartSec=3
+# Haertung wie scripts/host-setup.sh (Stufe A/B): nexusd bleibt root (Incus, nft, systemctl), /etc ist
+# nicht beschreibbar, /usr ist ohnehin schreibgeschuetzt (dm-verity).
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/opennexus /run/nexusd /etc/cloudflared
+PrivateTmp=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

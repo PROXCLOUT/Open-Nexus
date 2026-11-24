@@ -1,0 +1,22 @@
+# Unified Kernel Image (enthaelt Roothash und Kommandozeile) in die ESP. Boot-Counting: die Datei
+# heisst nach dem Schreiben ...+3.efi; systemd-boot zaehlt herunter, systemd-bless-boot entfernt den Zaehler
+# erst, wenn das Gesundheitstor besteht (opennexus-health-gate.service). Bei 0 Versuchen faellt systemd-boot
+# auf das aeltere UKI zurueck (= vorheriger Slot).
+[Transfer]
+Verify=yes
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=https://updates.opennexus.example/os/stable
+MatchPattern=opennexus-os_@v.efi
+
+[Target]
+Type=regular-file
+Path=/EFI/Linux
+PathRelativeTo=boot
+MatchPattern=opennexus-os_@v+@l-@d.efi opennexus-os_@v+@l.efi opennexus-os_@v.efi
+Mode=0444
+TriesLeft=3
+TriesDone=0
+InstancesMax=2

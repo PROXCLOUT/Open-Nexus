@@ -1,0 +1,15 @@
+enable opennexus-cell-firewall.service
+enable opennexus-firstboot.service
+enable opennexus-health-gate.service
+enable opennexus-issue.service
+enable nexusd.service
+enable incus.socket
+enable incus.service
+enable systemd-bless-boot.service
+enable systemd-boot-update.service
+enable systemd-repart.service
+enable systemd-timesyncd.service
+enable systemd-resolved.service
+enable systemd-sysupdate.timer
+disable ssh.service
+disable cloudflared.service

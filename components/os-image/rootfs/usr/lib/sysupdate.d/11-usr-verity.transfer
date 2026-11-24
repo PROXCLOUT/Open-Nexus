@@ -1,0 +1,17 @@
+# dm-verity-Hashbaum zum /usr der gleichen Version.
+[Transfer]
+Verify=yes
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=https://updates.opennexus.example/os/stable
+MatchPattern=opennexus-os_@v.usr-x86-64-verity.@u.raw.zst
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=usr-verity_@v
+MatchPartitionType=usr-verity
+ReadOnly=1
+InstancesMax=2

@@ -1,0 +1,62 @@
+#!/bin/bash
+# Gesundheitstor: bestanden = nexusd laeuft, Incus laeuft, Zellen-Firewall geladen.
+# Bestanden -> exit 0 -> boot-complete.target -> systemd-bless-boot entfernt den Boot-Zaehler (+3).
+# Nicht bestanden -> exit 1 -> Zaehler bleibt; bei aktivem Boot-Counting Neustart (Rollback nach 3 Versuchen).
+set -u
+TIMEOUT="${GATE_TIMEOUT:-180}"
+CONF=/etc/opennexus
+log() { echo "health-gate: $*" | systemd-cat -t opennexus-health-gate -p "${2:-info}" 2>/dev/null || echo "health-gate: $*" >&2; }
+
+# Abnahmehilfe (VM-Test "erzwungenes Rollback"): steht in /etc/opennexus/force-gate-fail die IMAGE_VERSION des
+# laufenden Systems, scheitert das Tor genau fuer diese Version. Die alte Version ist davon nicht betroffen,
+# sonst gaebe es keinen Rollback. Es kann das Tor nur schliessen, nie oeffnen.
+current_version() { sed -n 's/^IMAGE_VERSION=//p' /usr/lib/os-release | tr -d '"'; }
+if [ -r "$CONF/force-gate-fail" ] && [ "$(tr -d '[:space:]' <"$CONF/force-gate-fail")" = "$(current_version)" ]; then
+  FORCED=1
+else
+  FORCED=0
+fi
+
+check_firewall() {
+  systemctl is-active --quiet opennexus-cell-firewall.service && nft list table inet opennexus >/dev/null 2>&1
+}
+check_incus() {
+  systemctl is-active --quiet incus.service && [ -S /var/lib/incus/unix.socket ]
+}
+check_nexusd() {
+  systemctl is-active --quiet nexusd.service && [ -S /run/nexusd/nexusd.sock ]
+}
+# Ein noch nicht eingerichteter Knoten (kein nexusd.env) braucht nur die Firewall: sonst wuerde die
+# Erstinstallation ohne node.conf nie "gut" und ginge in eine Neustartschleife.
+configured() { [ -e "$CONF/nexusd.env" ]; }
+
+failed=""
+deadline=$((SECONDS + TIMEOUT))
+while :; do
+  failed=""
+  check_firewall || failed="$failed firewall"
+  if configured; then
+    check_incus || failed="$failed incus"
+    check_nexusd || failed="$failed nexusd"
+  fi
+  [ "$FORCED" = 0 ] || failed="$failed forced"
+  [ -z "$failed" ] && break
+  [ "$FORCED" = 1 ] && break
+  [ "$SECONDS" -lt "$deadline" ] || break
+  sleep 3
+done
+
+if [ -z "$failed" ]; then
+  log "ok"
+  exit 0
+fi
+
+log "FAILED:$failed" err
+# Boot-Counting aktiv? systemd-boot setzt LoaderBootCountPath nur fuer UKIs mit +N im Namen.
+if ls /sys/firmware/efi/efivars/LoaderBootCountPath-* >/dev/null 2>&1; then
+  log "Boot-Zaehler aktiv: Neustart, systemd-boot zaehlt herunter und faellt nach 3 Versuchen zurueck" warning
+  systemctl --no-block reboot
+else
+  log "kein Boot-Counting (Erstinstallation oder Entwicklungsstart): kein Neustart" warning
+fi
+exit 1

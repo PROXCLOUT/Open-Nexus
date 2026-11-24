@@ -1,0 +1,17 @@
+#!/bin/bash
+# Update-Kanal waehlen: stable | candidate | edge (contracts/update-feed.md).
+# Schreibt je Transfer ein Drop-in /etc/sysupdate.d/<transfer>.transfer.d/10-channel.conf mit der Kanal-URL.
+# Die Signaturpruefung (Verify=yes, GPG-Schluesselring des Herausgebers) bleibt in jedem Kanal gleich.
+set -euo pipefail
+ch="${1:-}"
+case "$ch" in stable|candidate|edge) ;; *) echo "usage: set-channel stable|candidate|edge" >&2; exit 2 ;; esac
+src="/usr/lib/opennexus/channels/$ch.conf"
+[ -r "$src" ] || { echo "set-channel: $src fehlt" >&2; exit 1; }
+for t in /usr/lib/sysupdate.d/*.transfer; do
+  n="$(basename "$t")"
+  install -d -m 0755 "/etc/sysupdate.d/$n.d"
+  install -m 0644 "$src" "/etc/sysupdate.d/$n.d/10-channel.conf"
+done
+install -d -m 0755 /etc/opennexus
+echo "$ch" >/etc/opennexus/channel
+echo "set-channel: $ch"

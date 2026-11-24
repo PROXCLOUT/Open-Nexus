@@ -1,0 +1,17 @@
+# Signatur des Verity-Wurzelhashs (der Kernel prueft sie gegen den eingebauten Schluessel).
+[Transfer]
+Verify=yes
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=https://updates.opennexus.example/os/stable
+MatchPattern=opennexus-os_@v.usr-x86-64-verity-sig.@u.raw.zst
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=usr-verity-sig_@v
+MatchPartitionType=usr-verity-sig
+ReadOnly=1
+InstancesMax=2

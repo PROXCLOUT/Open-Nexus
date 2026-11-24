@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "arch": "x86-64",
+  "debian": {
+    "release": "trixie",
+    "snapshot": "20261120T000000Z",
+    "mirror": "https://snapshot.debian.org/archive/debian/20261120T000000Z/",
+    "securityMirror": "https://snapshot.debian.org/archive/debian-security/20261120T000000Z/"
+  },
+  "sourceDateEpoch": 1795132800,
+  "cloudflared": {
+    "version": "2026.11.0",
+    "repo": "https://pkg.cloudflare.com/cloudflared",
+    "keyFingerprint": "CC94B39C77AE7342A68B89628A682D308D4E5E73",
+    "note": "Version vor dem ersten Root-Build gegen das Cloudflare-Repo pruefen (apt-cache policy cloudflared); build.sh bricht ab, wenn sie dort fehlt."
+  },
+  "updates": {
+    "base": "https://updates.opennexus.example/os",
+    "channels": ["stable", "candidate", "edge"],
+    "triesLeft": 3
+  }
+}

@@ -1,0 +1,18 @@
+[Unit]
+Description=OpenNexus health gate (nexusd, Incus, Firewall) - blesses the boot
+Documentation=file:///usr/share/doc/opennexus/os-image.md
+After=multi-user.target nexusd.service incus.service opennexus-cell-firewall.service
+Wants=nexusd.service incus.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Wartet bis zu 180 s. Scheitert das Tor, wird boot-complete.target nicht erreicht, systemd-bless-boot
+# laeuft nicht, der Boot-Zaehler des UKI bleibt; das Skript startet bei aktivem Boot-Counting neu, bis
+# systemd-boot nach 3 Versuchen auf das vorherige UKI (= vorheriger /usr-Slot) zurueckfaellt.
+Environment=GATE_TIMEOUT=180
+ExecStart=/usr/libexec/opennexus/health-gate
+TimeoutStartSec=240
+
+[Install]
+WantedBy=multi-user.target

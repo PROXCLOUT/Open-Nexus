@@ -1,0 +1,27 @@
+#!/bin/bash
+# Schreibt /run/issue.d/50-opennexus.issue: Fingerabdruck des Knotenschluessels und was als Naechstes zu tun ist.
+# Nur oeffentliche Angaben; der private Schluessel wird nie ausgegeben.
+set -u
+out=/run/issue.d/50-opennexus.issue
+mkdir -p /run/issue.d
+pub=/var/lib/opennexus/nexusd/node.pub
+fp="(noch nicht erzeugt)"
+[ -r "$pub" ] && fp="$(sha256sum "$pub" | cut -c1-32)"
+ver="$(sed -n 's/^IMAGE_VERSION=//p' /usr/lib/os-release | tr -d '"')"
+{
+  echo "OpenNexus OS ${ver:-?} - Kanal $(cat /etc/opennexus/channel 2>/dev/null || echo stable)"
+  echo "Knoten-Fingerabdruck (sha256, 32 Zeichen): $fp"
+  if [ ! -e /etc/opennexus/nexusd.env ]; then
+    echo
+    echo "Dieser Knoten ist noch nicht eingerichtet. Lege auf der ESP /opennexus/node.conf an (LOGIN_ORIGIN=https://<panel>)"
+    echo "oder uebergib das Credential opennexus.node-conf, und starte neu."
+  else
+    echo
+    echo "Beitritt:     In der Control Plane unter System -> Server einen Beitritts-Token erzeugen, dann auf diesem Knoten:"
+    echo "              /usr/libexec/opennexus/nexusd join --control-plane <https://panel> --token <token> --state-dir /var/lib/opennexus/nexusd --trusted-keys /var/lib/opennexus/nexusd/trusted-keys.pem"
+    echo "Genehmiger:   Zweite Signatur fuer riskante Aktionen (andere Herkunft als die Anmeldung, ADR-0017):"
+    echo "              /usr/libexec/opennexus/nexusd approver add --name <Name> --credential-id <ID> --public-key <Datei> --rp-id <rp> --origin https://<freigabe-host>"
+    echo "Vergleiche den Fingerabdruck oben mit dem in der Control Plane, bevor du den Beitritt bestaetigst."
+  fi
+  echo
+} >"$out"

@@ -1,0 +1,18 @@
+# /usr der naechsten Version in den freien Slot (A/B). Quelle: signierter Kanal (Standard: stable);
+# Kanalwechsel schreibt /etc/sysupdate.d/10-usr.transfer.d/10-channel.conf (opennexus-set-channel).
+[Transfer]
+Verify=yes
+ProtectVersion=%A
+
+[Source]
+Type=url-file
+Path=https://updates.opennexus.example/os/stable
+MatchPattern=opennexus-os_@v.usr-x86-64.@u.raw.zst
+
+[Target]
+Type=partition
+Path=auto
+MatchPattern=usr_@v
+MatchPartitionType=usr
+ReadOnly=1
+InstancesMax=2

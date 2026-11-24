@@ -1,0 +1,6 @@
+build/
+mkosi.extra/
+mkosi.pkgmngr/etc/apt/keyrings/
+*.key
+*.pem
+!pubkeys/*.pem

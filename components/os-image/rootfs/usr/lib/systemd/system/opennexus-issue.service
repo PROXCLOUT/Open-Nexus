@@ -1,0 +1,12 @@
+[Unit]
+Description=OpenNexus console banner (node key, join and approver instructions)
+After=nexusd.service opennexus-firstboot.service
+Wants=nexusd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/libexec/opennexus/issue
+
+[Install]
+WantedBy=multi-user.target

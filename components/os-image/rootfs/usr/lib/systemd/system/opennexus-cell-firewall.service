@@ -1,0 +1,20 @@
+[Unit]
+Description=OpenNexus cell firewall (nftables table inet opennexus, written by nexusd)
+Documentation=file:///usr/share/doc/opennexus/os-image.md
+DefaultDependencies=no
+After=local-fs.target opennexus-firstboot.service
+Before=incus.service incus-startup.service network-pre.target
+Wants=network-pre.target
+# Bewusst ohne Existenz-Bedingung: fehlt die Regeldatei, soll der Dienst FEHLSCHLAGEN (und mit ihm Incus).
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/usr/sbin/nft -c -f /var/lib/opennexus/nexusd/nft-opennexus.nft
+ExecStart=/usr/sbin/nft -f /var/lib/opennexus/nexusd/nft-opennexus.nft
+# reload statt restart: ein Restart wuerde ueber Requires= auch Incus neu starten
+ExecReload=/usr/sbin/nft -f /var/lib/opennexus/nexusd/nft-opennexus.nft
+
+[Install]
+WantedBy=sysinit.target
+RequiredBy=incus.service

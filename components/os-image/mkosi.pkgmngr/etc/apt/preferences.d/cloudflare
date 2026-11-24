@@ -1,0 +1,8 @@
+# Aus der Cloudflare-Quelle kommt nur cloudflared, und nur in der gepinnten Version (B-13).
+Package: *
+Pin: origin pkg.cloudflare.com
+Pin-Priority: -1
+
+Package: cloudflared
+Pin: version 2026.11.0
+Pin-Priority: 1001
