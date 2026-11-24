@@ -23,15 +23,20 @@ const TerminalPanel = defineAsyncComponent(() => import('@/views/terminal/Termin
 const { data: env, loading, error, reload } = useLoad(async () => {
   if (props.scope === 'environment') {
     const e = await unwrap(api.GET('/environments/{environmentId}', { params: { path: { environmentId: props.id } } }))
-    return { name: e.name, projectId: e.projectId, environmentId: e.id, serviceId: null as string | null, status: { badge: 'project' as const, kind: 'environment', value: e.status }, database: false }
+    return { name: e.name, subscriptionId: e.subscriptionId, projectId: e.projectId, environmentId: e.id, serviceId: null as string | null, status: { badge: 'project' as const, kind: 'environment', value: e.status }, database: false }
   }
   const s = await unwrap(api.GET('/services/{serviceId}', { params: { path: { serviceId: props.id } } }))
-  return { name: s.name, projectId: s.projectId, environmentId: s.environmentId, serviceId: s.id as string | null, status: { badge: 'status' as const, kind: 'service', value: s.status }, database: s.kind === 'database' }
+  return { name: s.name, subscriptionId: s.subscriptionId, projectId: s.projectId, environmentId: s.environmentId, serviceId: s.id as string | null, status: { badge: 'status' as const, kind: 'service', value: s.status }, database: s.kind === 'database' }
 })
 
 useObjectContext(computed(() => env.value ? {
   name: env.value.name,
   status: env.value.status,
+  subscriptionId: env.value.subscriptionId,
+  trail: props.scope === 'environment'
+    ? [{ type: 'subscription' as const, id: env.value.subscriptionId }, { type: 'project' as const, id: env.value.projectId }]
+    : [{ type: 'subscription' as const, id: env.value.subscriptionId }, { type: 'project' as const, id: env.value.projectId }, { type: 'environment' as const, id: env.value.environmentId }],
+  crumbSection: `${props.scope === 'environment' ? 'environment' : 'services'}.tab.${props.section}`,
   parent: { type: 'project' as const, id: env.value.projectId },
 } : null))
 

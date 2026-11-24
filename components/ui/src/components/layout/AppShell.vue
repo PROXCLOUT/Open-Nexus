@@ -8,6 +8,8 @@ import { usePrefs } from '@/composables/usePrefs'
 import { useDialogs } from '@/composables/useDialogs'
 import { useShortcuts } from '@/composables/useShortcuts'
 import { useCrumbState } from '@/composables/useCrumbs'
+import { useObjectState, useTrailCrumbs } from '@/composables/useObjectContext'
+import { CONTEXTS, contextOfRoute } from '@/navContext'
 import { useNavCounts } from '@/composables/useNavCounts'
 import { useContextNav } from '@/composables/useContextNav'
 import { usePolling } from '@/composables/usePolling'
@@ -38,6 +40,8 @@ const { navGroups } = useAuth()
 const { sidebarCollapsed, assistantOpen } = usePrefs()
 const { planDialog, secretDialog, paletteOpen, closePlan, closeSecrets } = useDialogs()
 const { detailTitle, clear } = useCrumbState()
+const trailCrumbs = useTrailCrumbs(t)
+const { object: currentObject } = useObjectState()
 const { refresh: refreshCounts } = useNavCounts()
 usePolling(refreshCounts, 60_000)
 const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
@@ -70,6 +74,15 @@ router.afterEach((to, from) => { if (to.path !== from.path) clear() })
 const crumbs = computed<Crumb[]>(() => {
   const list: Crumb[] = [{ label: t('nav.overview'), to: '/' }]
   const m = route.meta as { title?: string; parent?: { label: string; to: string }; detail?: boolean }
+  const obj = currentObject.value
+  const ctx = contextOfRoute(route)
+  if (obj?.trail && ctx && m.detail) {
+    // Abonnement > Projekt > Umgebung > Service > Bereich: the same chain on every page of the structure
+    list.push(...trailCrumbs.value.map((c) => ({ label: c.label, to: c.to })))
+    if (obj.crumbSection) list.push({ label: obj.name, to: CONTEXTS[ctx.type].base(ctx.id) }, { label: t(obj.crumbSection) })
+    else list.push({ label: obj.name })
+    return list
+  }
   if (m.parent) list.push({ label: t(m.parent.label), to: m.parent.to })
   if (m.title && route.path !== '/') list.push({ label: m.detail ? detailTitle.value || t('common.loading') : t(m.title) })
   return list

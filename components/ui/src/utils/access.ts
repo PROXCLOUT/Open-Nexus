@@ -1,7 +1,7 @@
 import type { components } from '@/api/schema'
 
 /** Access switches of a subscription (plan default, overridable per subscription): contract `AccessSwitches`. */
-export type AccessSwitches = components['schemas']['AccessSwitches']
+export type AccessSwitches = Partial<components['schemas']['AccessSwitches']>
 export type AccessOverrides = components['schemas']['AccessOverrides']
 export const ACCESS_KEYS = ['ssh', 'files', 'terminal', 'cron'] as const
 export type AccessKey = (typeof ACCESS_KEYS)[number]

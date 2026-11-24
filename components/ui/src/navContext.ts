@@ -1,8 +1,9 @@
 import type { Component } from 'vue'
 import {
-  LayoutDashboard, Network, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban, FolderOpen, Cable, SquareTerminal,
+  LayoutDashboard, Network, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban, FolderOpen, Cable, SquareTerminal, Clock,
 } from 'lucide-vue-next'
 import { hasAnyCapability } from '@/nav'
+import { accessAllowed, type AccessKey, type AccessSwitches } from '@/utils/access'
 
 /**
  * Contextual sidebar: ONE configuration per object type. Inside an object the sidebar shows the sections of that
@@ -22,6 +23,8 @@ export interface ContextSection {
   capabilities?: string[]
   /** Hidden in the simple (customer) view */
   advanced?: boolean
+  /** Hidden when the access switch of the subscription is off (operators always see it) */
+  access?: AccessKey
 }
 
 export interface ContextConfig {
@@ -56,6 +59,8 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'services', icon: Boxes },
       { id: 'domains', icon: Globe },
       { id: 'backups', icon: DatabaseBackup },
+      { id: 'files', icon: FolderOpen, capabilities: ['files.read'], access: 'files' },
+      { id: 'ssh', icon: Cable, capabilities: ['ssh.read'], access: 'ssh' },
       { id: 'team', icon: Users },
       { id: 'ai', icon: Sparkles, capabilities: ['ai.use'] },
       { id: 'updates', icon: RefreshCw, capabilities: ['software.read'] },
@@ -82,9 +87,10 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'services', icon: Boxes, capabilities: ['service.read'] },
       { id: 'domains', icon: Globe, capabilities: ['domain.read'] },
       { id: 'backups', icon: DatabaseBackup, capabilities: ['backup.read'] },
-      { id: 'files', icon: FolderOpen, capabilities: ['files.read'] },
-      { id: 'sftp', icon: Cable, capabilities: ['ssh.read'] },
-      { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true },
+      { id: 'files', icon: FolderOpen, capabilities: ['files.read'], access: 'files' },
+      { id: 'sftp', icon: Cable, capabilities: ['ssh.read'], access: 'ssh' },
+      { id: 'cron', icon: Clock, capabilities: ['cron.read'], access: 'cron' },
+      { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true, access: 'terminal' },
       { id: 'egress', icon: ShieldHalf, advanced: true },
     ],
   },
@@ -96,8 +102,8 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'logs', icon: ScrollText, capabilities: ['service.logs'], advanced: true },
       { id: 'env', icon: KeyRound, capabilities: ['service.env.read'], advanced: true },
       { id: 'domains', icon: Globe },
-      { id: 'files', icon: FolderOpen, capabilities: ['files.read'] },
-      { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true },
+      { id: 'files', icon: FolderOpen, capabilities: ['files.read'], access: 'files' },
+      { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true, access: 'terminal' },
       { id: 'settings', icon: Settings2 },
     ],
   },
@@ -142,10 +148,10 @@ export function activeSection(
   return typeof id === 'string' && allowed.includes(id) ? id : (allowed[0] ?? '')
 }
 
-export interface VisibleCtx { can: (...needed: string[]) => boolean; simple: boolean }
+export interface VisibleCtx { can: (...needed: string[]) => boolean; simple: boolean; access?: AccessSwitches | null; operator?: boolean }
 
 export function visibleSections(type: ContextType, ctx: VisibleCtx): ContextSection[] {
-  return CONTEXTS[type].sections.filter((s) => (!s.advanced || !ctx.simple) && (!s.capabilities || ctx.can(...s.capabilities)))
+  return CONTEXTS[type].sections.filter((s) => (!s.advanced || !ctx.simple) && (!s.capabilities || ctx.can(...s.capabilities)) && (!s.access || accessAllowed(ctx.access, s.access, ctx.operator)))
 }
 
 export function sectionPath(type: ContextType, id: string, section: string): string {

@@ -35,6 +35,8 @@ const { push } = useToasts()
 const { data: sub, loading, error, reload } = useLoad(() => unwrap(api.GET('/subscriptions/{subscriptionId}', { params: { path: { subscriptionId: props.id } } })))
 useObjectContext(computed(() => sub.value ? {
   name: sub.value.name,
+  subscriptionId: sub.value.id,
+  trail: [],
   status: { badge: 'status' as const, kind: 'subscription', value: sub.value.status },
   parent: sub.value.customerId ? { type: 'customer' as const, id: sub.value.customerId, name: sub.value.customerName } : undefined,
   counts: { projects: sub.value.projectCount, services: sub.value.usage.services ?? 0, domains: sub.value.usage.domains ?? 0 },

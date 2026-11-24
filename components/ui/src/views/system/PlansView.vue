@@ -15,6 +15,7 @@ import FormDialog from '@/components/ui/FormDialog.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import { ACCESS_KEYS } from '@/utils/access'
 import type { S } from '@/api/types'
 
 type Plan = S['ServicePlan']
@@ -40,6 +41,7 @@ const form = reactive({
   name: '', description: '', isolation: 'standard' as S['Isolation'], selfService: false,
   limits: Object.fromEntries(limitKeys.map((k) => [k, ''])) as Record<LimitKey, string>,
   aiModels: [] as string[], aiQuota: '',
+  access: { ssh: true, files: true, terminal: true, cron: true } as Record<(typeof ACCESS_KEYS)[number], boolean>,
 })
 const busy = ref(false)
 const error = ref('')
@@ -52,6 +54,7 @@ function open(p: Plan | 'new') {
   form.description = base?.description ?? ''
   form.isolation = base?.isolation ?? 'standard'
   form.selfService = base?.selfService ?? false
+  for (const k of ACCESS_KEYS) form.access[k] = base?.access?.[k] ?? true
   for (const k of limitKeys) form.limits[k] = String(base?.limits[k] ?? LIMIT_DEFAULTS[k])
   form.aiModels = [...(base?.ai?.modelIds ?? [])]
   form.aiQuota = base?.ai?.monthlyTokenQuota == null ? '' : String(base.ai.monthlyTokenQuota)
@@ -63,7 +66,7 @@ async function save() {
   error.value = ''
   try {
     const body: S['ServicePlanInput'] = {
-      name: form.name, description: form.description || null, isolation: form.isolation, selfService: form.selfService,
+      name: form.name, description: form.description || null, isolation: form.isolation, selfService: form.selfService, access: { ...form.access },
       limits: Object.fromEntries(limitKeys.map((k) => [k, Number(form.limits[k])])) as Record<LimitKey, number>,
       ai: form.aiModels.length ? { modelIds: form.aiModels, defaultModelId: form.aiModels[0], monthlyTokenQuota: form.aiQuota === '' ? null : Number(form.aiQuota), purposes: ['assistant'] } : null,
     }
@@ -111,6 +114,11 @@ const remove = (p: Plan) => async () => {
       <SelectField v-model="form.isolation" :label="t('subscriptions.isolation')" :options="['standard', 'hardened', 'dedicated'].map((i) => ({ value: i, label: t(`isolation.${i}`) }))" :hint="t('plans.isolation_hint')" :help="t('plans.isolation_help')" />
     </div>
     <Switch v-model="form.selfService" :label="t('plans.self_service')" :hint="t('plans.self_service_hint')" />
+    <fieldset class="access">
+      <legend>{{ t('access.title') }}</legend>
+      <p class="muted small">{{ t('access.plan_hint') }}</p>
+      <Switch v-for="k in ACCESS_KEYS" :key="k" v-model="form.access[k]" :label="t(`access.${k}`)" :hint="t(`access.${k}_hint`)" :help="t(`access.${k}_help`)" />
+    </fieldset>
     <fieldset v-if="models.length" class="fs">
       <legend>{{ t('plans.ai_defaults') }}</legend>
       <label v-for="m in models" :key="m.id" class="chk"><input type="checkbox" :checked="form.aiModels.includes(m.id)" @change="toggleModel(m.id)" /><span>{{ m.displayName }}</span></label>
@@ -121,6 +129,9 @@ const remove = (p: Plan) => async () => {
 </template>
 
 <style scoped>
+.access { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); display: grid; gap: var(--sp-3); }
+.access legend { font-weight: 600; padding: 0 var(--sp-2); }
+
 .fs { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--sp-3); display: grid; gap: var(--sp-2); margin: 0; }
 legend { font-weight: 600; padding: 0 var(--sp-1); }
 .chk { display: flex; gap: var(--sp-2); align-items: center; min-height: 2.25rem; cursor: pointer; }
