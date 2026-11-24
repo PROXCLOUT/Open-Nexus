@@ -81,6 +81,7 @@ func serve(args []string) error {
 	cfDir := fs.String("cloudflared-dir", env("NEXUSD_CLOUDFLARED_DIR", "/etc/cloudflared"), "cloudflared configuration directory")
 	imgFP := fs.String("image-fingerprint", env("NEXUSD_IMAGE_FINGERPRINT", ""), "expected fingerprint of images:debian/13 (empty: pin on first use)")
 	approvers := fs.String("approvers", env("NEXUSD_APPROVERS", "/etc/nexusd/approvers.json"), "registered approvers (second signature, N5)")
+	loginOrigin := fs.String("login-origin", env("NEXUSD_LOGIN_ORIGIN", ""), "origin(s) of the control plane login, comma separated; approvers on the same origin/rpId are refused (ADR-0017). Required for --backend incus")
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
 	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
 	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
@@ -99,6 +100,11 @@ func serve(args []string) error {
 	}
 
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	// The node id (derived from node.pub) is part of every approval
+	// challenge: it must exist and stay stable from the first request on.
+	if _, err := node.EnsureIdentity(*stateDir); err != nil {
+		return fmt.Errorf("node identity: %w", err)
+	}
 
 	var keys []ed25519.PublicKey
 	data, err := os.ReadFile(*keysPath)
@@ -111,6 +117,11 @@ func serve(args []string) error {
 		log.Warn("worker not joined yet: no trusted keys; run `nexusd join`", "trustedKeys", *keysPath)
 	default:
 		return err
+	}
+
+	loginOrigins := splitList(*loginOrigin)
+	if *be == "incus" && len(loginOrigins) == 0 {
+		return errors.New("--login-origin (or NEXUSD_LOGIN_ORIGIN) is required with --backend incus: approvers must not share the control plane login origin")
 	}
 
 	var b backend.Backend
@@ -154,7 +165,8 @@ func serve(args []string) error {
 		lns = append(lns, ln)
 	}
 	h, err := api.New(b, keys, log, api.Options{
-		StateDir: *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
+		LoginOrigins: loginOrigins,
+		StateDir:     *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },
 		Decommission: func() error { return node.Decommission(*stateDir) },
 	})
@@ -263,8 +275,9 @@ func approverCmd(args []string) error {
 	keyFile := fs.String("public-key", "", "SPKI PEM file of the credential public key (ECDSA P-256 or Ed25519)")
 	rp := fs.String("rp-id", "", "WebAuthn relying party id")
 	origin := fs.String("origin", "", "expected origin, https://...")
+	loginOrigin := fs.String("login-origin", env("NEXUSD_LOGIN_ORIGIN", ""), "origin(s) of the control plane login: an approver may not use it (ADR-0017)")
 	fs.Parse(args[1:])
-	store := approval.Store{Path: *file}
+	store := approval.Store{Path: *file, LoginOrigins: splitList(*loginOrigin)}
 	actor := eventlog.Actor{Type: "system", ID: "console"}
 	record := func(action string, meta map[string]any) error {
 		l, err := eventlog.Open(filepath.Join(*stateDir, api.EventLogFile), func() string { return node.ID(*stateDir) })
@@ -388,4 +401,15 @@ func writeNew(path, typ string, der []byte, mode os.FileMode) error {
 		return err
 	}
 	return f.Close()
+}
+
+// splitList splits a comma separated list and drops empty items.
+func splitList(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }

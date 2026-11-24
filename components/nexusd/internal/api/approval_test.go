@@ -70,6 +70,7 @@ func (p *passkey) register(t *testing.T, dir string) {
 // asrt describes one assertion; zero values mean "correct".
 type asrt struct {
 	op, target  string
+	node        string // "" = this node ("node_unknown" in tests)
 	notAfter    time.Time
 	envNotAfter time.Time // envelope value differing from the signed one
 	nonce       string
@@ -80,6 +81,7 @@ type asrt struct {
 	count       *uint32
 	signWith    *passkey // sign with another key
 	envType     string
+	crossOrigin bool
 }
 
 func (p *passkey) assertion(a asrt) string {
@@ -100,13 +102,20 @@ func (p *passkey) assertion(a asrt) string {
 	if a.typ == "" {
 		a.typ = "webauthn.get"
 	}
+	if a.node == "" {
+		a.node = "node_unknown"
+	}
 	if a.challenge == "" {
-		a.challenge = approval.Challenge(a.op, a.target, a.nonce, a.notAfter.UTC().Format(time.RFC3339))
+		a.challenge = approval.Challenge(a.op, a.node, a.target, a.nonce, a.notAfter.UTC().Format(time.RFC3339))
 	}
 	if a.envType == "" {
 		a.envType = "webauthn"
 	}
-	cdj, _ := json.Marshal(map[string]any{"type": a.typ, "challenge": a.challenge, "origin": a.origin})
+	cd := map[string]any{"type": a.typ, "challenge": a.challenge, "origin": a.origin}
+	if a.crossOrigin {
+		cd["crossOrigin"] = true
+	}
+	cdj, _ := json.Marshal(cd)
 	rp := sha256.Sum256([]byte(a.rp))
 	cnt := p.count + 1
 	if a.count != nil {
@@ -203,6 +212,8 @@ func TestApprovalRejections(t *testing.T) {
 		{"more than 10 minutes", a.key.assertion(asrt{op: "snapshot.delete", target: target, notAfter: a.now.Add(11 * time.Minute)}), "approval.invalid"},
 		{"other target (wrong body)", a.key.assertion(asrt{op: "snapshot.delete", target: "c-01h00000000000000000000002/" + id, notAfter: na}), "approval.invalid"},
 		{"notAfter extended after signing", a.key.assertion(asrt{op: "snapshot.delete", target: target, notAfter: na, envNotAfter: na.Add(4 * time.Minute)}), "approval.invalid"},
+		{"approval made for another node (B-05)", a.key.assertion(asrt{op: "snapshot.delete", node: "node_0123456789abcdef", target: target, notAfter: na}), "approval.invalid"},
+		{"cross-origin assertion", a.key.assertion(asrt{op: "snapshot.delete", target: target, notAfter: na, crossOrigin: true}), "approval.invalid"},
 		{"other op", a.key.assertion(asrt{op: "cell.purge", target: target, notAfter: na}), "approval.invalid"},
 		{"foreign challenge", a.key.assertion(asrt{op: "snapshot.delete", target: target, notAfter: na, challenge: "AAAA"}), "approval.invalid"},
 		{"wrong rp id", a.key.assertion(asrt{op: "snapshot.delete", target: target, notAfter: na, rp: "evil.example.com"}), "approval.invalid"},
@@ -369,5 +380,95 @@ func TestNodeDecommission(t *testing.T) {
 	}
 	if r := e.call("host.info", `null`); r.Status != 401 {
 		t.Fatalf("a decommissioned node trusts nobody: %+v", r)
+	}
+}
+
+// T-05 (B-05): the same approval is accepted on the node it was made for and
+// refused by another node.
+func TestApprovalIsBoundToTheNode(t *testing.T) {
+	mk := func(id string) *approvalEnv {
+		dir := t.TempDir()
+		e := newEnvIn(t, dir, Options{NodeID: func() string { return id }})
+		k := newPasskey(false)
+		k.register(t, dir)
+		e.must("cell.create", `{"name":"@cellA","isolation":"standard","limits":{"cpu":1,"memoryMB":512,"diskGB":5}}`)
+		return &approvalEnv{env: e, key: k}
+	}
+	n1, n2 := mk("node_aaaaaaaaaaaaaaaa"), mk("node_bbbbbbbbbbbbbbbb")
+	id1, id2 := n1.snapshot(), n2.snapshot()
+	n2.key = n1.key // the same human, registered on both nodes
+	n2.key.register(t, n2.dir)
+	na := n1.now.Add(5 * time.Minute)
+	nonce := "nonce-nodebinding-0123456"
+	// same snapshot id in both fakes is not guaranteed; the target is what the approval names
+	asr := n1.key.assertion(asrt{op: "snapshot.delete", node: "node_aaaaaaaaaaaaaaaa", target: names.Replace("@cellA/" + id1), notAfter: na, nonce: nonce})
+	if r := n2.callA("snapshot.delete", `{"cell":"@cellA","id":"`+id1+`"}`, asr); r.Error.Code != "approval.invalid" {
+		t.Fatalf("node 2 must refuse an approval made for node 1: %+v", r)
+	}
+	if r := n1.callA("snapshot.delete", `{"cell":"@cellA","id":"`+id1+`"}`, asr); !r.OK {
+		t.Fatalf("node 1: %+v", r)
+	}
+	_ = id2
+}
+
+// T-04 (B-04, ADR-0017 #1): a credential on the control plane login origin
+// (or rpId) is not accepted as approver, neither at registration nor when
+// the approvers file was edited by hand.
+func TestApproverMustNotShareTheLoginOrigin(t *testing.T) {
+	dir := t.TempDir()
+	login := []string{testOrigin}
+	st := approval.Store{Path: filepath.Join(dir, "approvers.json"), LoginOrigins: login}
+	k := newPasskey(false)
+	for _, c := range []struct{ origin, rp string }{
+		{testOrigin, testRP}, {testOrigin + "/", "other.example.com"}, {"https://approve.example.com", testRP},
+		{"https://approve.example.com", "example.com"}, {"https://approve.panel.example.com", "approve.panel.example.com"},
+	} {
+		err := st.Add(approval.Approver{Name: "A", CredentialID: k.cred, PublicKey: k.pubPEM(), RPID: c.rp, Origin: c.origin})
+		if err == nil {
+			t.Errorf("%+v must be refused", c)
+		}
+	}
+	if err := st.Add(approval.Approver{Name: "A", CredentialID: k.cred, PublicKey: k.pubPEM(), RPID: "approve.example.org", Origin: "https://approve.example.org"}); err != nil {
+		t.Fatalf("a separate origin is fine: %v", err)
+	}
+	// hand-edited file: approver with the login origin; the assertion is refused
+	e := newEnvIn(t, t.TempDir(), Options{LoginOrigins: login})
+	k2 := newPasskey(false)
+	k2.register(t, e.dir) // plain Store without login origins: the file is edited "by hand"
+	e.must("cell.create", `{"name":"@cellA","isolation":"standard","limits":{"cpu":1,"memoryMB":512,"diskGB":5}}`)
+	a := &approvalEnv{env: e, key: k2}
+	id := a.snapshot()
+	r := a.callA("snapshot.delete", `{"cell":"@cellA","id":"`+id+`"}`, a.valid("snapshot.delete", names.Replace("@cellA/"+id)))
+	if r.Error.Code != "approval.invalid" {
+		t.Fatalf("a login credential must not approve: %+v", r)
+	}
+}
+
+// T-22 (B-19): a corrupt or unreadable approval state fails closed.
+func TestCorruptApprovalStateFailsClosed(t *testing.T) {
+	a := newApprovalEnv(t, false)
+	id := a.snapshot()
+	args := `{"cell":"@cellA","id":"` + id + `"}`
+	good := a.valid("snapshot.delete", names.Replace("@cellA/"+id))
+	if r := a.callA("snapshot.delete", args, good); !r.OK {
+		t.Fatalf("%+v", r)
+	}
+	state := filepath.Join(a.dir, ApprovalStateFile)
+	if err := os.WriteFile(state, []byte("{garbage"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	id2 := a.snapshot()
+	r := a.callA("snapshot.delete", `{"cell":"@cellA","id":"`+id2+`"}`, a.valid("snapshot.delete", names.Replace("@cellA/"+id2)))
+	if r.OK || r.Error.Code != "backend.error" || r.Event == nil || r.Event.Severity != "critical" {
+		t.Fatalf("corrupt state must fail closed and be critical: %+v", r)
+	}
+	// the snapshot is still there, and the file was not silently reset
+	if data, _ := os.ReadFile(state); string(data) != "{garbage" {
+		t.Fatalf("state was rewritten: %s", data)
+	}
+	// a missing file is a fresh node, not an error
+	os.Remove(state)
+	if r := a.callA("snapshot.delete", `{"cell":"@cellA","id":"`+id2+`"}`, a.valid("snapshot.delete", names.Replace("@cellA/"+id2))); !r.OK {
+		t.Fatalf("missing state = empty: %+v", r)
 	}
 }

@@ -175,7 +175,7 @@ Typen:
 Cell     {name, label, state:"running"|"stopped"|"sleeping"|"quarantined"|"pending_deletion", isolation, limits:{cpu, memoryMB, diskGB}, egress:{mode, allow}, purgeAfter\|null, createdAt}
 Route    {host, cell, service, port, tls:"pending"|"active"}
 WorkloadStatus {service, label, kind:"website"|"app"|"catalog"|"database", state:"running"|"stopped"|"starting"|"failed"|"absent", health:"healthy"|"unhealthy"|"unknown", revision, startedAt, restarts}
-NodeInfo {hostname, version, channel, backend, publicKey (Ed25519, SPKI-PEM), wireguardPublicKey, mode:"standalone"|"worker", joined:bool, cpuCount, memoryTotalMB, uptimeSeconds}
+NodeInfo {nodeId, hostname, version, channel, backend, publicKey (Ed25519, SPKI-PEM), wireguardPublicKey, mode:"standalone"|"worker", joined:bool, cpuCount, memoryTotalMB, uptimeSeconds}
 Snapshot {id, cell, label, createdAt, sizeBytes, consistency:"application"|"crash"}
 ```
 
@@ -209,12 +209,14 @@ Die Control Plane allein darf nichts Unumkehrbares. Zerstörende Operationen mit
 Alle Binärfelder Base64url. **nexusd prüft sie selbst** und vertraut dabei nicht der Control Plane:
 
 1. `credentialId` gehört zu einem **registrierten Genehmiger** (`approvers` in der Node-Konfiguration, siehe unten), sonst `approval.unknown_credential`.
-2. `clientDataJSON`: `type` = `webauthn.get`, `origin` = konfigurierter `approver_origin`, `challenge` = Base64url(SHA-256(`op` + `"\n"` + Ziel + `"\n"` + `nonce` + `"\n"` + `notAfter`)) — `notAfter` exakt wie im Umschlag (RFC 3339), damit die Control Plane die Gültigkeit nicht verlängern kann; Ziel = die Kennung aus `args` (`cell`, `cell/id` bzw. `node` und Schlüssel-Fingerabdruck). So gilt die Signatur nur für diese Aktion auf diesem Ziel.
+2. `clientDataJSON`: `type` = `webauthn.get`, `origin` = konfigurierter `approver_origin`, `challenge` = Base64url(SHA-256(`op` + `"\n"` + `nodeId` + `"\n"` + Ziel + `"\n"` + `nonce` + `"\n"` + `notAfter`)) — `notAfter` exakt wie im Umschlag (RFC 3339), damit die Control Plane die Gültigkeit nicht verlängern kann; Ziel = die Kennung aus `args` (`cell`, `cell/id` bzw. `node` und Schlüssel-Fingerabdruck); `nodeId` = die Kennung **dieses** Nodes (`node.info.nodeId`, ADR-0017 Nr. 1). So gilt die Signatur nur für diese Aktion auf diesem Ziel **auf diesem Server**; ein anderer Node lehnt sie mit `approval.invalid` ab. `clientData.crossOrigin = true` wird abgelehnt.
 3. `authenticatorData`: `rpIdHash` passt zur konfigurierten `rp_id`, Flags UP und UV gesetzt, `signCount` größer als der gemerkte (Schutz gegen geklonte Schlüssel).
 4. `signature` über `authenticatorData || SHA-256(clientDataJSON)` mit dem öffentlichen Schlüssel des Genehmigers.
 5. `notAfter` nicht überschritten (höchstens 10 Minuten), `nonce` noch nie verwendet (nexusd merkt sie).
 
-Fehler: `approval.required` (fehlt), `approval.invalid` (Prüfung fehlgeschlagen), alle als `denied`-Ereignis. **Registrierung der Genehmiger** nur über die Node-Konfiguration (`/etc/nexusd/approvers.json`: `[{name, credentialId, publicKey (SPKI-PEM), rpId, origin}]`) bzw. das lokale Kommando `nexusd approver add` (Konsole, nie über eine Operation und nie über die Control Plane); Änderungen erzeugen ein Ereignis. Die Control Plane vermittelt nur: `POST /auth/approval-challenge` erzeugt die Challenge, der Passkey des Menschen signiert, die Antwort wandert unverändert in `approval`.
+Fehler: `approval.required` (fehlt), `approval.invalid` (Prüfung fehlgeschlagen), alle als `denied`-Ereignis. **Registrierung der Genehmiger** nur über die Node-Konfiguration (`/etc/nexusd/approvers.json`: `[{name, credentialId, publicKey (SPKI-PEM), rpId, origin}]`) bzw. das lokale Kommando `nexusd approver add` (Konsole, nie über eine Operation und nie über die Control Plane); Änderungen erzeugen ein Ereignis. **Genehmiger sind keine Anmelde-Passkeys (ADR-0017 Nr. 1):** Der Node kennt die Herkunft der Control-Plane-Anmeldung (`--login-origin`/`NEXUSD_LOGIN_ORIGIN`, bei `--backend incus` Pflicht). Ein Genehmiger, dessen `origin` gleich der Anmelde-Herkunft ist oder dessen `rpId` mit dem Host der Anmelde-Herkunft übereinstimmt oder dazu in Eltern-/Kind-Beziehung steht, wird bei `nexusd approver add` abgelehnt; eine Assertion mit so einer Herkunft ist `approval.invalid`. Genehmiger brauchen deshalb ein eigenes Credential mit eigener Herkunft (eigene Genehmigungsseite, Stufe B). Der Zustand der Zweitsignatur (`approval-state.json`: verbrauchte Nonces, Zähler) ist ein Sicherheitszustand: **fehlende Datei = leer, unlesbare oder defekte Datei = `backend.error` (Ereignis `critical`), nie stilles Zurücksetzen.**
+
+Die Control Plane vermittelt nur: `POST /auth/approval-challenge` erzeugt die Challenge, der Passkey des Menschen signiert, die Antwort wandert unverändert in `approval`.
 
 **Löschen ist erst Markieren:** `cell.delete` setzt `pending_deletion` und `purgeAfter` (Standard 7 Tage, konfigurierbar, nie unter 24 Stunden); `cell.undelete` macht es rückgängig; endgültig löscht nur `cell.purge` mit zweiter Signatur nach der Frist.
 

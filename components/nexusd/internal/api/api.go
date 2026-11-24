@@ -84,7 +84,10 @@ type Options struct {
 	TrustedKeysPath string
 	// DestructiveLimit lowers the 10 per hour limit (never raises it).
 	DestructiveLimit int
-	// NodeID provides the node_id of events.
+	// LoginOrigins are the origins of the control plane login; approvers on
+	// the same origin/rpId are refused (ADR-0017 #1).
+	LoginOrigins []string
+	// NodeID provides the node_id of events and of approval challenges.
 	NodeID func() string
 	// Decommission, if set, removes the node's other join state
 	// (WireGuard configuration) on node.decommission.
@@ -137,9 +140,10 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		return nil, err
 	}
 	h.appr = &approval.Verifier{
-		Approvers: approval.Store{Path: opt.ApproversPath},
+		Approvers: approval.Store{Path: opt.ApproversPath, LoginOrigins: opt.LoginOrigins},
 		StatePath: filepath.Join(opt.StateDir, ApprovalStateFile),
 		Now:       func() time.Time { return h.now() },
+		NodeID:    opt.NodeID,
 	}
 	if h.rl, err = ratelimit.New(filepath.Join(opt.StateDir, RateLimitFile), opt.DestructiveLimit, func() time.Time { return h.now() }); err != nil {
 		return nil, err
@@ -343,6 +347,7 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		ap, aerr := h.appr.Verify(req.Approval, req.Op, spec.Target(args))
 		if aerr != nil {
 			call.denied = true
+			call.critical = call.critical || aerr.Code == ops.CodeBackend // unreadable approval state
 			call.meta["approval_error"] = aerr.Code
 			return h.finish(call, nil, aerr)
 		}
