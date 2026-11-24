@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
+import { computed, type Component } from 'vue'
 
-defineProps<{ icon: Component; label: string; pressed?: boolean; badge?: number; disabled?: boolean }>()
+const props = defineProps<{ icon: Component; label: string; pressed?: boolean; badge?: number; disabled?: boolean }>()
+const name = computed(() => (props.badge ? `${props.label} ${props.badge > 99 ? '99+' : props.badge}` : props.label)) // the visible count must be part of the accessible name
 </script>
 
 <template>
-  <button type="button" class="icon-btn" :aria-label="label" :title="label" :aria-pressed="pressed" :disabled="disabled">
+  <button type="button" class="icon-btn" :aria-label="name" :title="label" :aria-pressed="pressed" :disabled="disabled">
     <component :is="icon" :size="18" aria-hidden="true" />
     <span v-if="badge" class="badge" aria-hidden="true">{{ badge > 99 ? '99+' : badge }}</span>
   </button>

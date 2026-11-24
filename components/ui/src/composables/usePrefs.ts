@@ -36,6 +36,8 @@ function applyDensity(d: Density) {
   if (typeof document !== 'undefined') document.documentElement.setAttribute('data-density', d)
 }
 watch(density, (v) => { write('nexus.density', v); applyDensity(v) }, { immediate: true })
+// Simple view: marker for CSS (touch targets of at least 44 px, see base.css).
+watch(simpleMode, (v) => { if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-simple', v) }, { immediate: true })
 watch(sidebarCollapsed, (v) => write('nexus.sidebar', v ? 'collapsed' : 'open'))
 watch(simplePref, (v) => { if (v !== null) write('nexus.simple', v ? '1' : '0') })
 

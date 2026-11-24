@@ -77,7 +77,7 @@ export function useLiveMetrics() {
   function startPolling() {
     source.value = 'poll'
     void poll()
-    timer = setInterval(() => { void poll() }, POLL_MS)
+    timer = setInterval(() => { if (document.visibilityState !== 'hidden') void poll() }, POLL_MS)
   }
 
   function onSample(s: S['MetricLiveSample']) {

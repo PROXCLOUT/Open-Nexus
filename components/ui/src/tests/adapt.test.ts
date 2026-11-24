@@ -1,6 +1,6 @@
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { i18n, setLocale } from '../i18n'
 import DiagnosisCard from '../components/domain/DiagnosisCard.vue'
 import PlanImpact from '../components/domain/PlanImpact.vue'
@@ -22,7 +22,7 @@ const diagnosis = {
 } as S['ErrorDiagnosis']
 
 describe('N13 diagnosis', () => {
-  setLocale('de')
+  beforeAll(async () => { await setLocale('de') })
   it('shows cause, evidence and a button for the next step', async () => {
     useAuth().me.value = { id: 'u', email: 'a@b.c', name: 'A', locale: 'de', memberships: [], capabilities: ['system.read'] } as Me
     const html = await render(DiagnosisCard, { diagnosis })
@@ -38,7 +38,7 @@ describe('N13 diagnosis', () => {
 
 describe('N2 impact', () => {
   it('renders lost and kept columns with real counts and "not measurable" for null', async () => {
-    setLocale('de')
+    await setLocale('de')
     const html = await render(PlanImpact, { impact: { since: '2026-11-01T10:00:00Z', changedFiles: 12, newFiles: null, removedFiles: 0, newDatabaseRows: 40, preRestoreBackup: true } })
     expect(html).toContain('Das geht verloren')
     expect(html).toContain('Das bleibt')

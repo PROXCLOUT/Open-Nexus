@@ -1,4 +1,4 @@
-import MiniSearch from 'minisearch'
+import type MiniSearch from 'minisearch'
 
 /** Shape of public/docs/index.json (written by scripts/build-docs.mjs). */
 export interface DocHeading { level: number; slug: string; text: string }
@@ -52,7 +52,9 @@ const MINI_OPTIONS = {
   searchOptions: { boost: { title: 3, heading: 2 }, prefix: true, fuzzy: 0.15, combineWith: 'AND' as const },
 }
 
-export function loadSearch(json: string | object): MiniSearch {
+/** MiniSearch is loaded here, not at start: it is only needed once docs are searched. */
+export async function loadSearch(json: string | object): Promise<MiniSearch> {
+  const { default: MiniSearch } = await import('minisearch')
   return MiniSearch.loadJSON(typeof json === 'string' ? json : JSON.stringify(json), MINI_OPTIONS)
 }
 
@@ -105,7 +107,7 @@ export function loadDocs(fetcher: (url: string) => Promise<Fetched> = (u) => fet
   cache ??= (async () => {
     const [a, b] = await Promise.all([fetcher(docsAsset('index.json')), fetcher(docsAsset('search.json'))])
     if (!a.ok || !b.ok) throw new Error('docs unavailable')
-    return { index: JSON.parse(await a.text()) as DocsIndex, search: loadSearch(await b.text()) }
+    return { index: JSON.parse(await a.text()) as DocsIndex, search: await loadSearch(await b.text()) }
   })().catch((e) => {
     cache = null
     throw e

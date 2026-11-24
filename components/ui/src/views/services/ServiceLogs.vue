@@ -43,7 +43,7 @@ void load()
 watch(count, load)
 watch(follow, (on) => {
   clearInterval(timer)
-  if (on) timer = setInterval(load, 3000)
+  if (on) timer = setInterval(() => { if (document.visibilityState !== 'hidden') void load() }, 3000)
 })
 onUnmounted(() => clearInterval(timer))
 

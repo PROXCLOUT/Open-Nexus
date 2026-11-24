@@ -10,6 +10,7 @@ import SecuritySeverity from '@/components/domain/SecuritySeverity.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Badge from '@/components/ui/Badge.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import FilterChips from '@/components/ui/FilterChips.vue'
 import type { S } from '@/api/types'
 import { tx } from '../util'
 
@@ -28,11 +29,11 @@ const opt = (prefix: string, values: string[]) => values.map((v) => ({ value: v,
 </script>
 
 <template>
-  <ListView :table="table" :columns="columns" :row-key="(f) => f.id" :caption="t('security.tab.findings')" :empty-title="t('security.findings.empty')" :empty-text="t('security.findings.empty_hint')" :empty-icon="SearchCheck" :filtered="!!filters.layer || !!filters.severity || filters.status !== 'open'">
+  <ListView :table="table" :columns="columns" :row-key="(f) => f.id" :caption="t('security.tab.findings')" :empty-title="t('security.findings.empty')" :empty-text="t('security.findings.empty_hint')" :empty-icon="SearchCheck" :row-to="(f) => `/security/findings/${f.id}`" :filtered="!!filters.layer || !!filters.severity || filters.status !== 'open'">
     <template #filters>
+      <FilterChips v-model="filters.status" :label="t('common.status')" :options="opt('security.findings.status', ['open', 'acknowledged', 'resolved'])" />
       <SelectField v-model="filters.layer" :label="t('security.findings.layer')" :options="opt('security.layer', ['server', 'subscription', 'project'])" :empty="t('common.all')" />
       <SelectField v-model="filters.severity" :label="t('security.findings.severity')" :options="opt('severity', ['critical', 'warning', 'info'])" :empty="t('common.all')" />
-      <SelectField v-model="filters.status" :label="t('common.status')" :options="opt('security.findings.status', ['open', 'acknowledged', 'resolved'])" :empty="t('common.all')" />
     </template>
     <template #cell-severity="{ row }"><SecuritySeverity :severity="row.severity" /></template>
     <template #cell-titleKey="{ row }">

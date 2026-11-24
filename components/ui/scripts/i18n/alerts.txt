@@ -1,0 +1,4 @@
+# Warnungen der Übersicht (Handlungsbedarf): die Schlüssel kommen vom Server (OverviewController), Texte unter events.*
+events.alert.subscription_error|Das Abonnement {subscription} hat einen Fehler.|The subscription {subscription} has an error.|L'abonnement {subscription} a une erreur.|La suscripción {subscription} tiene un error.
+events.alert.service_error|{service} in {subscription} hat einen Fehler.|{service} in {subscription} has an error.|{service} dans {subscription} a une erreur.|{service} en {subscription} tiene un error.
+events.update.security_available|Sicherheitsupdate {version} ist im Kanal {channel} verfügbar.|Security update {version} is available in the {channel} channel.|La mise à jour de sécurité {version} est disponible dans le canal {channel}.|La actualización de seguridad {version} está disponible en el canal {channel}.

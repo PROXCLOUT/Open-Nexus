@@ -9,6 +9,7 @@ import { formatDate } from '@/utils/format'
 import ListView from '@/components/domain/ListView.vue'
 import Badge, { type Tone } from '@/components/ui/Badge.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import FilterChips from '@/components/ui/FilterChips.vue'
 import type { BulkOperation } from '@/composables/useBulk'
 
 /** History of bulk actions (no page header: embedded as a tab of the log). */
@@ -33,10 +34,10 @@ const label = (o: BulkOperation) => t(`bulk.action.${o.resource}.${o.action}`)
 <template>
   <ListView
     :table="table" :columns="columns" :row-key="(o) => o.id" :caption="t('bulk.history.title')" :empty-title="t('bulk.history.empty')" :empty-text="t('bulk.history.empty_hint')"
-    :empty-icon="ListChecks" :filtered="!!filters.status || !!filters.resource" :searchable="false"
+    :empty-icon="ListChecks" :row-to="(o) => `/bulk/${o.id}`" :filtered="!!filters.status || !!filters.resource" :searchable="false"
   >
     <template #filters>
-      <SelectField v-model="filters.status" :label="t('common.status')" :empty="t('bulk.history.all')" :options="statuses.map((s) => ({ value: s, label: t(`bulk.status.${s}`) }))" />
+      <FilterChips v-model="filters.status" :label="t('common.status')" :options="statuses.map((s) => ({ value: s, label: t(`bulk.status.${s}`) }))" />
       <SelectField v-model="filters.resource" :label="t('bulk.col.resource')" :empty="t('bulk.history.all')" :options="resources.map((s) => ({ value: s, label: t(`bulk.resource.${s}`) }))" />
     </template>
     <template #cell-action="{ row }">

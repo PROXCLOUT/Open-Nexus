@@ -25,7 +25,7 @@ const blocked = computed(() => viewOnly.value && !props.safe && !props.to && !pr
 
 <template>
   <component
-    :is="to ? 'RouterLink' : href ? 'a' : 'button'" :to="to" :href="href" :target="href ? '_blank' : undefined" :rel="href ? 'noopener noreferrer' : undefined" :type="to || href ? undefined : type"
+    :is="to ? 'RouterLink' : href ? 'a' : 'button'" :to="to" v-bind="href ? { href, target: '_blank', rel: 'noopener noreferrer' } : to ? {} : { type }"
     class="btn" :class="[`v-${variant}`, `s-${size}`, { busy }]" :disabled="to || href ? undefined : disabled || busy || blocked" :aria-busy="busy || undefined" :title="blocked ? t('impersonation.blocked') : undefined"
   >
     <Loader2 v-if="busy" :size="16" class="spin" aria-hidden="true" />

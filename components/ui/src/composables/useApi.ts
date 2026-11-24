@@ -36,9 +36,16 @@ export async function unwrap<T>(request: Promise<Result<T>>): Promise<T> {
   return data as T
 }
 
-/** Translated message: t(code, params), falling back to the server's title. */
+/** True when the server answers 501: the feature exists in the contract but is not available yet. */
+export const isNotImplemented = (e: unknown): boolean => e instanceof ApiError && e.problem.status === 501
+
+/** The one shared "Bald verfügbar" text; `LoadState` shows it as a calm state instead of an error. */
+export const soonMessage = (): string => i18n.global.t('soon.text')
+
+/** Translated message: t(code, params), falling back to the server's title. A 501 is always the shared "soon" text. */
 export function errorMessage(e: unknown): string {
   const { t, te } = i18n.global
+  if (isNotImplemented(e)) return soonMessage()
   if (e instanceof ApiError) {
     const p = e.problem.params ?? {}
     // Validation errors name the field: say which one instead of a generic "input not valid"

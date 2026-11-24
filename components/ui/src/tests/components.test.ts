@@ -1,6 +1,6 @@
 import { createSSRApp, h, type Component } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { i18n, setLocale } from '../i18n'
 import Meter from '../components/ui/Meter.vue'
 import Sparkline from '../components/ui/Sparkline.vue'
@@ -21,7 +21,7 @@ async function render(component: Component, props: Record<string, unknown> = {},
 }
 
 describe('presentational components render', () => {
-  setLocale('de')
+  beforeAll(async () => { await setLocale('de') })
 
   it('Meter exposes its value to assistive technology and signals severity', async () => {
     const ok = await render(Meter, { value: 40, max: 100, label: 'Speicher' })

@@ -139,7 +139,7 @@ describe('docs role filtering', () => {
 })
 
 describe('docs UI', () => {
-  setLocale('de')
+  beforeAll(async () => { await setLocale('de') })
   const app = (component: unknown, props: Record<string, unknown>) => {
     const a = createSSRApp({ render: () => h(component as never, props) })
     a.use(i18n)

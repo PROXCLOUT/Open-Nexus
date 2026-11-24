@@ -89,7 +89,6 @@ function toggle() {
     <template v-if="sub">
       <PageHeader :title="sub.name" :subtitle="sub.customerName ? t('subscriptions.of_customer', { customer: sub.customerName }) : undefined">
         <template #status><StatusBadge kind="subscription" :value="sub.status" /></template>
-        <ImpersonateButton :customer-id="sub.customerId" />
         <template #meta>
           <dl class="facts">
             <div><dt>{{ t('subscriptions.plan') }}</dt><dd>{{ sub.planName }}</dd></div>
@@ -98,10 +97,13 @@ function toggle() {
             <div><dt>{{ t('subscriptions.last_backup') }}</dt><dd>{{ formatDate(sub.usage.lastBackupAt, 'short') }}</dd></div>
           </dl>
         </template>
-        <Button v-if="can('subscription.suspend')" :variant="sub.status === 'suspended' ? 'primary' : 'secondary'" :icon="sub.status === 'suspended' ? PlayCircle : PauseCircle" @click="toggle">
-          {{ sub.status === 'suspended' ? t('subscriptions.resume') : t('subscriptions.suspend') }}
-        </Button>
         <Button v-if="can('service.manage')" variant="primary" :to="`/services/new?subscription=${sub.id}`">{{ t('services.new') }}</Button>
+        <template #more>
+          <ImpersonateButton :customer-id="sub.customerId" />
+          <Button v-if="can('subscription.suspend')" :variant="sub.status === 'suspended' ? 'primary' : 'secondary'" :icon="sub.status === 'suspended' ? PlayCircle : PauseCircle" @click="toggle">
+            {{ sub.status === 'suspended' ? t('subscriptions.resume') : t('subscriptions.suspend') }}
+          </Button>
+        </template>
       </PageHeader>
 
       <div v-if="tab === 'overview'" class="layout-side">

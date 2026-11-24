@@ -30,7 +30,7 @@ function can(...needed: string[]): boolean {
 async function fetchMe() {
   me.value = await unwrap(api.GET('/me'))
   simpleDefault.value = simpleByDefault(me.value)
-  if (isLocale(me.value.locale)) setLocale(me.value.locale)
+  if (isLocale(me.value.locale)) await setLocale(me.value.locale)
 }
 
 export type MfaChallenge = Extract<S['LoginResult'], { mfaRequired: true }>
@@ -77,7 +77,7 @@ async function logout() {
 }
 
 async function changeLocale(locale: Locale) {
-  setLocale(locale)
+  await setLocale(locale)
   if (me.value) me.value = await unwrap(api.PATCH('/me', { body: { locale } }))
 }
 

@@ -1,0 +1,5 @@
+{
+  "events.alert.subscription_error": "Das Abonnement {subscription} hat einen Fehler.",
+  "events.alert.service_error": "{service} in {subscription} hat einen Fehler.",
+  "events.update.security_available": "Sicherheitsupdate {version} ist im Kanal {channel} verfügbar."
+}

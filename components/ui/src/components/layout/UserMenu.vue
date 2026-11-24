@@ -37,9 +37,9 @@ function settings() {
 
 <template>
   <div class="um" @keydown.esc="open = false">
-    <button type="button" class="trigger" :aria-expanded="open" :aria-controls="id" :aria-label="t('user.menu')" @click="open = !open">
+    <button type="button" class="trigger" :aria-expanded="open" :aria-controls="id" @click="open = !open">
       <span class="avatar" aria-hidden="true"><UserRound :size="18" /></span>
-      <span class="who"><strong class="truncate">{{ me?.name }}</strong></span>
+      <span class="who"><strong class="truncate">{{ me?.name }}</strong><span class="sr-only"> {{ t('user.menu') }}</span></span>
     </button>
     <div v-if="open" :id="id" class="menu" role="region" :aria-label="t('user.menu')">
       <div class="id"><strong>{{ me?.name }}</strong><span class="muted small truncate">{{ me?.email }}</span></div>

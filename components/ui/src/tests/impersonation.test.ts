@@ -1,6 +1,6 @@
 import { createSSRApp, h } from 'vue'
 import { renderToString } from 'vue/server-renderer'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Minimal browser storage for the node test environment.
 function memoryStorage(): Storage {
@@ -100,7 +100,7 @@ describe('countdown and auto-return', () => {
 })
 
 describe('view mode blocks writes', () => {
-  setLocale('de')
+  beforeAll(async () => { await setLocale('de') })
   const render = (props: Record<string, unknown>) => renderToString(createSSRApp({ render: () => h(Button, props, () => 'Speichern') }).use(i18n))
 
   it('disables primary, danger and submit buttons with a tooltip, but not neutral or safe ones', async () => {

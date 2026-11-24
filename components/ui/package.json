@@ -11,7 +11,10 @@
     "test": "vitest run",
     "docs": "node ../../scripts/build-docs.mjs",
     "prebuild": "npm run docs",
-    "pretest": "npm run docs"
+    "pretest": "npm run docs",
+    "a11y": "node scripts/a11y.mjs",
+    "contrast": "node scripts/contrast.mjs",
+    "perf": "node scripts/perf.mjs"
   },
   "dependencies": {
     "lucide-vue-next": "^1.0.0",
@@ -22,10 +25,12 @@
     "vue-router": "^5.5.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
     "@types/node": "^26.6.6",
     "@vitejs/plugin-vue": "^6.0.11",
     "marked": "^18.2.1",
     "openapi-typescript": "^7.13.0",
+    "playwright-core": "^1.65.1",
     "typescript": "~5.9",
     "vite": "^8.3.8",
     "vitest": "^5.1.1",

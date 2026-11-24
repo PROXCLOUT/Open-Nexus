@@ -34,14 +34,14 @@ const METRICS: MetricId[] = ['cpu', 'memory', 'disk']
           <div v-for="m in METRICS" :key="m" class="row2" :class="`lv-${levelOf(n.now[m])}`">
             <dt>{{ t(`live.${m}`) }}</dt>
             <dd class="val mono">{{ n.now[m] == null ? '–' : `${n.now[m]} %` }}</dd>
-            <span class="spark">
+            <dd class="spark">
               <Sparkline v-if="n.history[m].length > 1" :points="n.history[m]" :width="96" :height="28" :label="t('live.trend', { label: t(`live.${m}`), value: n.now[m] ?? 0 })" />
-            </span>
-            <span class="lvl small">
+            </dd>
+            <dd class="lvl small">
               <template v-if="levelOf(n.now[m]) === 'critical'"><XCircle :size="14" aria-hidden="true" /> {{ t('live.level.critical') }}</template>
               <template v-else-if="levelOf(n.now[m]) === 'warning'"><AlertTriangle :size="14" aria-hidden="true" /> {{ t('live.level.warning') }}</template>
               <template v-else-if="n.now[m] == null"><span class="faint">{{ t('live.none') }}</span></template>
-            </span>
+            </dd>
           </div>
         </dl>
       </li>
