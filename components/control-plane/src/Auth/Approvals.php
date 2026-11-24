@@ -42,6 +42,8 @@ final class Approvals
         private readonly Access $access,
         private readonly Audit $audit,
         private readonly NexusdClients $clients,
+        /** Base URL of the approval page of nexusd (own origin, B-04); '' = the browser ceremony of the panel (login origin: nexusd refuses it in production) */
+        private readonly string $approvalPageUrl = '',
     ) {
     }
 
@@ -56,7 +58,7 @@ final class Approvals
     {
         isset(self::OPS[$op]) || throw new ProblemException(422, 'approval.op_unsupported', ['op' => $op]);
         $passkeys = $this->auth->passkeys($user);
-        $passkeys === [] && throw new ProblemException(403, 'approval.no_approver');
+        $passkeys === [] && $this->approvalPageUrl === '' && throw new ProblemException(403, 'approval.no_approver');
         [$name, $node] = $this->resolve($op, $target['type'], $target['id']);
         $nodeId = $this->nodeId($node);
 
@@ -72,7 +74,21 @@ final class Approvals
             'expiresAt' => $notAfter,
             'digest' => $challenge,
             'nonce' => $nonce,
+            'approvalUrl' => $this->approvalUrl($op, $name, $nonce, $notAfter),
         ];
+    }
+
+    /**
+     * The link to the approval page of nexusd, or null. The data travel in the fragment (never sent to a server); the page shows operation, target, the node
+     * (from its own nexusd) and the expiry, and computes the challenge itself. The control plane relays the result (`ApprovalAssertion.envelope`).
+     */
+    private function approvalUrl(string $op, string $target, string $nonce, string $notAfter): ?string
+    {
+        if ($this->approvalPageUrl === '') {
+            return null;
+        }
+
+        return rtrim($this->approvalPageUrl, '/').'/approve#'.http_build_query(['op' => $op, 'target' => $target, 'nonce' => $nonce, 'notAfter' => $notAfter], '', '&', PHP_QUERY_RFC3986);
     }
 
     /** The challenge nexusd expects (`approval.Challenge` in nexusd): Base64url(SHA-256(op "\n" nodeId "\n" target "\n" nonce "\n" notAfter)) */
@@ -134,9 +150,22 @@ final class Approvals
      */
     public function fromAssertion(array $approval, User $user, string $op, string $target): array
     {
+        // two forms: the assertion of the panel's own browser ceremony (`credential`) or the envelope the approval page of nexusd produced (`envelope`)
+        $envelope = $approval['envelope'] ?? null;
         $credential = $approval['credential'] ?? null;
         $response = is_array($credential) ? ($credential['response'] ?? null) : null;
-        if (!is_string($approval['optionsId'] ?? null) || !is_array($credential) || !is_string($credential['id'] ?? null) || !is_array($response)) {
+        if (is_array($envelope)) {
+            foreach (['credentialId', 'clientDataJSON', 'authenticatorData', 'signature'] as $field) {
+                is_string($envelope[$field] ?? null) && $envelope[$field] !== '' || throw new ProblemException(403, 'approval.invalid');
+            }
+            if (!is_string($approval['optionsId'] ?? null) || ($envelope['type'] ?? 'webauthn') !== 'webauthn') {
+                throw new ProblemException(403, 'approval.invalid');
+            }
+            $credential = ['id' => $envelope['credentialId']];
+            $response = ['clientDataJSON' => $envelope['clientDataJSON'], 'authenticatorData' => $envelope['authenticatorData'], 'signature' => $envelope['signature']];
+            $approval['nonce'] = $envelope['nonce'] ?? null; // must be the stored ones, checked below
+            $approval['notAfter'] = $envelope['notAfter'] ?? null;
+        } elseif (!is_string($approval['optionsId'] ?? null) || !is_array($credential) || !is_string($credential['id'] ?? null) || !is_array($response)) {
             throw new ProblemException(403, 'approval.invalid');
         }
         foreach (['clientDataJSON', 'authenticatorData', 'signature'] as $field) {

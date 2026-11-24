@@ -11627,11 +11627,29 @@ components:
             expiresAt: { type: string, format: date-time, description: 'Entspricht `notAfter` der zweiten Signatur (höchstens 10 Minuten)' }
             digest: { type: string, description: 'SHA-256 über Operation, Ziel und Nonce; steckt in der Challenge' }
             nonce: { type: string, description: 'Einmalwert; geht mit der Signatur an nexusd' }
+            approvalUrl: { type: [string, 'null'], description: 'Link auf die Freigabeseite, die nexusd selbst auf eigener Herkunft ausliefert (B-04, ADR-0017): sie zeigt Aktion, Ziel, Server und Ablauf, berechnet die Challenge selbst und liefert die Freigabe als `ApprovalAssertion.envelope` zurück. `null`, wenn keine Freigabeseite eingerichtet ist (dann Browser-Zeremonie über `publicKey`, die ein nexusd in Produktion ablehnt).' }
     ApprovalAssertion:
       type: object
-      description: 'Zweite Signatur eines Menschen; wird unverändert an nexusd gereicht, der sie selbst prüft.'
-      required: [optionsId, credential]
-      properties: { optionsId: { type: string }, credential: { $ref: '#/components/schemas/AuthenticationResponseJSON' }, nonce: { type: string }, notAfter: { type: string, format: date-time } }
+      description: 'Zweite Signatur eines Menschen; wird unverändert an nexusd gereicht, der sie selbst prüft. Entweder `credential` (Browser-Zeremonie des Panels) oder `envelope` (der Text, den die Freigabeseite von nexusd liefert; die Control Plane reicht ihn nur weiter).'
+      required: [optionsId]
+      properties:
+        optionsId: { type: string }
+        credential: { $ref: '#/components/schemas/AuthenticationResponseJSON' }
+        envelope: { $ref: '#/components/schemas/ApprovalEnvelope' }
+        nonce: { type: string }
+        notAfter: { type: string, format: date-time }
+    ApprovalEnvelope:
+      type: object
+      description: 'Die Freigabe, wie die Freigabeseite von nexusd sie erzeugt (Felder wie `approval` in contracts/nexusd-ops.md).'
+      required: [credentialId, clientDataJSON, authenticatorData, signature]
+      properties:
+        type: { type: string, enum: [webauthn] }
+        credentialId: { type: string }
+        clientDataJSON: { type: string }
+        authenticatorData: { type: string }
+        signature: { type: string }
+        nonce: { type: string }
+        notAfter: { type: string, format: date-time }
     ConfirmApproval:
       allOf:
         - $ref: '#/components/schemas/Confirm'

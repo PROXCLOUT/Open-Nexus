@@ -6,6 +6,7 @@ namespace App\Job;
 
 use App\Audit\Audit;
 use App\Entity\Job;
+use App\Nexusd\Actor;
 use App\Nexusd\NexusdException;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
@@ -23,6 +24,7 @@ final class RunJobHandler
         private readonly EntityManagerInterface $em,
         private readonly Audit $audit,
         private readonly LoggerInterface $logger,
+        private readonly Actor $nexusdActor,
         #[AutowireIterator('nexus.job_action')]
         private readonly iterable $actions,
     ) {
@@ -40,7 +42,7 @@ final class RunJobHandler
         $action = $this->action($job->getType());
 
         try {
-            $result = $action->run($job);
+            $result = $this->nexusdActor->as($job->getActorUserId(), $job->getActor(), static fn () => $action->run($job), $job->getNexusdActor());
         } catch (\Throwable $e) {
             if (!$e instanceof NexusdException && !$e instanceof JobFailure) {
                 $this->logger->error('Job {id} ({type}) crashed: {message}', ['id' => $job->getId(), 'type' => $job->getType(), 'message' => $e->getMessage(), 'exception' => $e]);

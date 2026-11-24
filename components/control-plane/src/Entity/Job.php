@@ -40,6 +40,10 @@ class Job
     #[ORM\Column(type: 'text', nullable: true)]
     private ?string $secrets = null;
 
+    /** The actor nexusd must see when this job acts for an acting support session (`support:<id>;obo=<id>`, B-11); null = derived from the initiator */
+    #[ORM\Column(length: 128, nullable: true)]
+    private ?string $nexusdActor = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -118,6 +122,16 @@ class Job
     public function getActor(): string
     {
         return $this->actor;
+    }
+
+    public function getNexusdActor(): ?string
+    {
+        return $this->nexusdActor;
+    }
+
+    public function setNexusdActor(?string $actor): void
+    {
+        $this->nexusdActor = $actor;
     }
 
     public function getActorUserId(): ?string

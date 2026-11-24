@@ -119,7 +119,7 @@ type Handler struct {
 	appr   *approval.Verifier
 	rl     *ratelimit.Limiter
 
-	// started: requests signed at or before this second are refused, so a
+	// started: requests signed before the second of this start are refused, so a
 	// request captured before a restart cannot be replayed after it, when the
 	// in-memory replay cache is empty (B-16). Clients with a clock behind get
 	// auth.stale_timestamp and retry with a fresh timestamp.
@@ -617,7 +617,7 @@ func (h *Handler) authenticateNode(r *http.Request, payload []byte) (actor, bool
 	if d := h.now().Sub(time.Unix(secs, 0)); d > maxSkew || d < -maxSkew {
 		return actor{}, false, ops.Errorf(ops.CodeStaleTimestamp, "timestamp outside +-%s", maxSkew)
 	}
-	if secs <= h.started.Unix() {
+	if secs < h.started.Unix() {
 		return actor{}, false, ops.Errorf(ops.CodeStaleTimestamp, "request signed before this nexusd started")
 	}
 	if nodeHdr != "" && nodeHdr != h.opt.NodeID() {
