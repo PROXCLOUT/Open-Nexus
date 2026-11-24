@@ -30,6 +30,7 @@ final readonly class SecurityMaintenance
         private ChecksRunner $runner,
         private Findings $findings,
         private Events $events,
+        private \App\SecurityOps\SecurityOpsMaintenance $secOps,
     ) {
     }
 
@@ -51,6 +52,7 @@ final readonly class SecurityMaintenance
         $done['exported'] = $this->export->push($checkpoint);
         $done['checks'] = $this->runner->runAll();
         $done['overdue'] = $this->findings->announceOverdue();
+        $done += $this->secOps->run();
 
         return $done;
     }

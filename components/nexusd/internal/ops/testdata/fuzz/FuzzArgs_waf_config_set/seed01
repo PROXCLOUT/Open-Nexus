@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"sites\":[],\"crsVersion\":\"4.8.0\",\"anomalyThreshold\":{\"inbound\":5,\"outbound\":4},\"bodyLimits\":{\"requestKb\":128,\"uploadMb\":16},\"customRules\":[],\"validateOnly\":true,\"dryRun\":{\"secLang\":\"\",\"paranoia\":2,\"includeCrs\":true,\"samples\":[{\"method\":\"GET\",\"path\":\"/a?x=%27%20or%201%3D1\",\"headers\":{\"Host\":\"a.example.com\"},\"body\":\"\"}]}}")

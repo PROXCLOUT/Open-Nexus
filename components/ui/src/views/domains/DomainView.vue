@@ -15,6 +15,7 @@ import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import DomainRenameDialog from '@/components/domain/DomainRenameDialog.vue'
 import DomainDnsPanel from '@/components/domain/DomainDnsPanel.vue'
+import SiteWafCard from '@/components/security/waf/SiteWafCard.vue'
 import PreviousHostnames from '@/components/domain/PreviousHostnames.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Button from '@/components/ui/Button.vue'
@@ -81,6 +82,7 @@ function remove() {
                 <dt>{{ t('common.created') }}</dt><dd>{{ formatDate(domain.createdAt) }}</dd>
               </dl>
             </Card>
+            <SiteWafCard v-if="can('waf.read')" :domain-id="domain.id" :hostname="domain.hostname" />
             <Card v-if="domain.previousHostnames?.length" :title="t('domains.prev.title')">
               <p class="muted">{{ simple ? t('domains.prev.text.simple') : t('domains.prev.text') }}</p>
               <PreviousHostnames :items="domain.previousHostnames" />

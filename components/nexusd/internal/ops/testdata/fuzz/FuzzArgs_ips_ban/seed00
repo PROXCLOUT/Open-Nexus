@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"target\":\"203.0.113.7\",\"durationSeconds\":3600,\"reason\":\"Brute force: ssh, 10 tries.\"}")

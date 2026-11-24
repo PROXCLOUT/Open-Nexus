@@ -16,6 +16,7 @@ import EnvironmentPromoteDialog from '@/components/domain/EnvironmentPromoteDial
 import ComposeCheckDialog from '@/components/domain/ComposeCheckDialog.vue'
 import EnvironmentCreateDialog from '@/components/domain/EnvironmentCreateDialog.vue'
 import Card from '@/components/ui/Card.vue'
+import MalwareSiteCard from '@/components/security/malware/MalwareSiteCard.vue'
 import Button from '@/components/ui/Button.vue'
 import ServiceTable from '@/views/services/ServiceTable.vue'
 import DomainTable from '@/views/domains/DomainTable.vue'
@@ -88,6 +89,7 @@ const active = computed(() => TABS.find((x) => x.id === tab.value))
             <template v-if="env.purgeAfter"><dt>{{ t('environment.purge_label') }}</dt><dd>{{ formatDate(env.purgeAfter) }}</dd></template>
           </dl>
         </Card>
+        <MalwareSiteCard :environment-id="id" :environment-name="env.name" />
       </div>
       <component :is="active.component" v-else-if="active?.component" :key="active.id" v-bind="active.props()" />
       <EnvironmentCreateDialog v-if="creating" :project-id="env.projectId" @close="creating = false" @created="router.push(`/projects/${env.projectId}?tab=environments`)" />

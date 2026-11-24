@@ -8354,6 +8354,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/intrusion-prevention/allowlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vertrauenswürdige Adressen (Erlaubnisliste)
+         * @description Die Erlaubnisliste der Einbruchsabwehr als eigene Liste: IP oder Bereich (CIDR), Notiz, optionales Ablaufdatum und Quelle. Adressen mit `source: operator` (Betreiber-Allowlist) und `source: control_plane` (Adressen der Control Plane und der Nodes) sind immer enthalten und **nicht entfernbar** (`removable: false`): sie schützen vor Selbst-Aussperren. Sortierfelder: `createdAt`, `expiresAt`. Abgelaufene Einträge werden nicht mehr angewendet.
+         */
+        get: operations["listIpsAllowlist"];
+        put?: never;
+        /**
+         * Adresse vertrauen (Erlaubnisliste)
+         * @description Nimmt eine IP oder einen Bereich in die Erlaubnisliste auf („Vertrauen“): sie wird nie gesperrt, bestehende Sperren der Adresse werden aufgehoben. Bereiche größer als `/16` (IPv4) bzw. `/32` (IPv6) werden abgelehnt (`422 ips.range_too_broad`). `note` ist Pflicht, `expiresAt` optional (ohne Ablauf gilt der Eintrag dauerhaft). Wirkt auf allen Nodes (nexusd `ips.config.set`). Auditiert (`ips.allowlist.changed`).
+         */
+        post: operations["createIpsAllowlistEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/intrusion-prevention/allowlist/{ipsAllowlistId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ipsAllowlistId: components["parameters"]["ipsAllowlistId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Vertrauen entziehen
+         * @description Entfernt einen Eintrag der Erlaubnisliste (Verschärfung, sofort wirksam). Einträge mit `removable: false` lassen sich nicht entfernen (`422 ips.allowlist_required`). Auditiert (`ips.allowlist.changed`).
+         */
+        delete: operations["deleteIpsAllowlistEntry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/intrusion-prevention/decisions/{decisionId}/trust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decisionId: components["parameters"]["decisionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gesperrte Adresse vertrauen
+         * @description Kurzweg für „Entsperren und künftig vertrauen“: hebt die Sperre auf (nexusd `ips.unban`) und nimmt das Ziel der Sperre in die Erlaubnisliste auf (wie `createIpsAllowlistEntry`). Auditiert (`ips.decision.deleted`, `ips.allowlist.changed`).
+         */
+        post: operations["trustIpsDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/malware/exports/{exportToken}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportToken: components["parameters"]["exportToken"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Berichtsexport herunterladen
+         * @description Liefert die Datei eines Berichtsexports (`exportMalwareScanReport`). Der Link ist höchstens 15 Minuten gültig und **einmal** nutzbar; wer ihn aufruft, muss angemeldet sein und die Fähigkeit `malware.read` für den Bereich des Scans haben (sonst `404`). Danach `404 malware.export_expired`.
+         */
+        get: operations["downloadMalwareExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/malware/overview": {
         parameters: {
             query?: never;
@@ -8383,7 +8473,7 @@ export interface paths {
         };
         /**
          * Scans auflisten
-         * @description Neueste zuerst (Standard `sort=-createdAt`). Sortierfelder: `createdAt`, `finishedAt`, `infectedCount`. Kunden sehen nur eigene Bereiche.
+         * @description Neueste zuerst (Standard `sort=-createdAt`). Sortierfelder: `createdAt`, `finishedAt`, `infectedCount`. Kunden sehen nur eigene Bereiche. `from`/`to` grenzen den Zeitraum (`createdAt`) ein.
          */
         get: operations["listMalwareScans"];
         put?: never;
@@ -17984,6 +18074,8 @@ export interface components {
         WafExclusionStatus: "active" | "expired" | "disabled";
         /** @description Genau eines von `ruleId`, `ruleIdRange` oder `ruleTag` */
         WafExclusionInput: {
+            /** @description Optional: Ereignis, aus dem die Ausnahme entstand („Aus Ereignis ausnehmen“); Regel und Pfad werden daraus vorbelegt und müssen zur Website passen */
+            fromEventId?: string;
             ruleId?: number;
             ruleIdRange?: {
                 from: number;
@@ -18140,6 +18232,10 @@ export interface components {
             }[];
         };
         WafRuleCatalogItem: {
+            /** @description Serverweit angeschaltet (nicht in `settings.waf.disabledRuleIds`) */
+            enabled?: boolean;
+            /** @description Schlüssel einer einfachen Erklärung der Regel */
+            explainKey?: string;
             /** @example 942100 */
             id: number;
             /** @example waf.rule.942100.title */
@@ -18206,6 +18302,8 @@ export interface components {
         };
         /** @description WAF (Coraza + OWASP CRS). Ab Werk an; `defaultMode` nie `off`. */
         SettingsWaf: {
+            /** @description Regeln des Core Rule Set, die serverweit abgeschaltet sind (nicht für Regeln der Gruppe critical) */
+            disabledRuleIds?: number[];
             readonly version?: number;
             /**
              * @default block
@@ -18284,6 +18382,8 @@ export interface components {
             allowlist?: {
                 cidr: string;
                 note?: string | null;
+                /** Format: date-time */
+                expiresAt?: string | null;
             }[];
             /**
              * @description Anmeldeschutz: welche Dienste Missbrauch melden
@@ -18329,7 +18429,38 @@ export interface components {
             /** @description Leer/fehlend = alle Nodes */
             nodeIds?: string[];
         };
+        IpsAllowlistEntry: {
+            id: string;
+            /** @example 203.0.113.0/24 */
+            cidr: string;
+            note?: string | null;
+            /** @enum {string} */
+            source: "operator" | "control_plane" | "manual" | "trusted_from_ban";
+            removable: boolean;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            createdBy?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        IpsAllowlistInput: {
+            /** @example 203.0.113.7 */
+            cidr: string;
+            note: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
+        IpsAllowlistList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["IpsAllowlistEntry"][];
+        };
+        IpsTrustRequest: {
+            note?: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+        };
         IpsStatus: {
+            /** @description Adresse, von der die Anfrage kommt (nie sperrbar; die Oberfläche warnt davor) */
+            yourIp?: string | null;
             nodes: {
                 nodeId: string;
                 nodeName?: string;
@@ -18567,6 +18698,8 @@ export interface components {
         };
         MalwareReportExportRequest: {
             format: components["schemas"]["MalwareReportFormat"];
+            /** @description Optional: Auswahl und Reihenfolge der CSV-Spalten (Standard: alle) */
+            columns?: ("scan_id" | "scope_type" | "scope_id" | "finished_at" | "path" | "signature" | "engine" | "severity" | "sha256" | "size_bytes" | "modified_at" | "action" | "quarantine_file_id" | "signature_version" | "signature_date")[];
         };
         MalwareScheduleBody: {
             name?: string;
@@ -18654,6 +18787,15 @@ export interface components {
             createdAt: string;
         };
         MalwareOverview: {
+            /** @description Messwerte der letzten abgeschlossenen Scans (älteste zuerst, höchstens 60), für Verlaufsdiagramme */
+            history?: {
+                /** Format: date-time */
+                t: string;
+                scanId?: string;
+                filesScanned: number;
+                infectedCount: number;
+                durationSeconds: number;
+            }[];
             /** @enum {string} */
             state: "clean" | "findings" | "never_scanned" | "unavailable";
             summaryKey?: components["schemas"]["I18nText"];
@@ -20534,6 +20676,8 @@ export interface components {
         scheduleId: string;
         quarantineFileId: string;
         allowlistId: string;
+        ipsAllowlistId: string;
+        exportToken: string;
         installId: string;
         backupTargetId: string;
         backupPolicyId: string;
@@ -34719,6 +34863,141 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    listIpsAllowlist: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsAllowlistList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createIpsAllowlistEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IpsAllowlistInput"];
+            };
+        };
+        responses: {
+            /** @description Aufgenommen */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsAllowlistEntry"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteIpsAllowlistEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ipsAllowlistId: components["parameters"]["ipsAllowlistId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entfernt */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    trustIpsDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decisionId: components["parameters"]["decisionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["IpsTrustRequest"];
+            };
+        };
+        responses: {
+            /** @description Aufgenommen */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IpsAllowlistEntry"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadMalwareExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exportToken: components["parameters"]["exportToken"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Datei */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                    "text/csv": string;
+                    "application/pdf": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getMalwareOverview: {
         parameters: {
             query?: {
@@ -34747,6 +35026,8 @@ export interface operations {
     listMalwareScans: {
         parameters: {
             query?: {
+                from?: string;
+                to?: string;
                 /** @description Seite, ab 1 */
                 page?: components["parameters"]["page"];
                 /** @description Einträge je Seite */

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"active\":true,\"origin\":\"manual\",\"limit\":100,\"cursor\":\"dec-000001\"}")

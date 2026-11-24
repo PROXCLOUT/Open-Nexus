@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"engine\":\"fail2ban\",\"scenarios\":[],\"banDurationSeconds\":600,\"allowlist\":[\"127.0.0.1\"],\"communityBlocklist\":false,\"shareSignals\":false,\"console\":null,\"protectedServices\":[]}")

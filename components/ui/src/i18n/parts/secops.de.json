@@ -1,0 +1,8 @@
+{
+  "secops.title": "Sicherheit: Web-Firewall, Einbruchsabwehr und Virenscan",
+  "secops.subtitle": "Schützt alle Websites auf diesem Server vor Angriffen: Web-Firewall, automatische Sperren und Virenscan.",
+  "secops.tab.waf": "Web-Firewall (WAF)",
+  "secops.tab.ips": "Einbruchsabwehr",
+  "secops.tab.malware": "Virenscan",
+  "nav.secops": "Web-Schutz"
+}

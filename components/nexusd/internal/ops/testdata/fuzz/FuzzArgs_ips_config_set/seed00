@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"engine\":\"crowdsec\",\"scenarios\":[{\"id\":\"sshd\",\"enabled\":true,\"maxRetry\":5,\"findTimeSeconds\":600,\"banDurationSeconds\":3600}],\"banDurationSeconds\":3600,\"allowlist\":[\"10.0.0.1\",\"192.0.2.0/24\"],\"communityBlocklist\":true,\"shareSignals\":false,\"console\":{\"enrollmentKey\":\"abcdefghij0123456789\",\"enabled\":true},\"protectedServices\":[\"web\",\"ssh\"]}")

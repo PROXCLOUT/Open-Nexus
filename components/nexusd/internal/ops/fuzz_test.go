@@ -47,6 +47,10 @@ var (
 	pemKey  = "-----BEGIN PUBLIC KEY-----\\nMCowBQYDK2VwAyEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\\n-----END PUBLIC KEY-----\\n"
 )
 
+const wafSeed = `{"sites":[{"host":"shop.example.com","mode":"block","paranoia":2,"exclusions":[{"ruleId":942100,"target":{"pathPrefix":"/admin","variable":"ARGS","name":"q"},"expiresAt":"2030-01-01T00:00:00Z"}]}],` +
+	`"crsVersion":"4.8.0","anomalyThreshold":{"inbound":5,"outbound":4},"bodyLimits":{"requestKb":128,"uploadMb":16},` +
+	`"customRules":[{"id":9000001,"mode":"block","secLang":"SecRule REQUEST_URI \"@contains /secret\" \"id:9000001,phase:1,deny,status:403\"","scope":{"host":null}}],"validateOnly":false,"dryRun":null}`
+
 // seedArgs holds valid arguments per op (the committed seed corpus).
 var seedArgs = map[string][]string{
 	"host.info":           {`null`, `{}`},
@@ -130,6 +134,20 @@ var seedArgs = map[string][]string{
 	"ssh.user.set":             {`{"cell":` + fc + `,"service":null,"login":"deploy@myshop","username":"deploy","publicKeys":["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkDzLZ0RJ3mj06D9iP6WkrHv5l0BAwEYQg8noAa"],"passwordHash":null,"shell":false,"enabled":true}`},
 	"ssh.user.delete":          {`{"cell":` + fc + `,"login":"deploy@myshop"}`},
 	"ssh.gateway.set":          {`{"enabled":true,"port":2222,"allowedKeyTypes":["ed25519","ecdsa","rsa"],"rsaMinBits":3072,"ftps":{"enabled":false}}`},
+	"waf.config.set":           {wafSeed, `{"sites":[],"crsVersion":"4.8.0","anomalyThreshold":{"inbound":5,"outbound":4},"bodyLimits":{"requestKb":128,"uploadMb":16},"customRules":[],"validateOnly":true,"dryRun":{"secLang":"","paranoia":2,"includeCrs":true,"samples":[{"method":"GET","path":"/a?x=%27%20or%201%3D1","headers":{"Host":"a.example.com"},"body":""}]}}`},
+	"ips.config.set": {`{"engine":"crowdsec","scenarios":[{"id":"sshd","enabled":true,"maxRetry":5,"findTimeSeconds":600,"banDurationSeconds":3600}],"banDurationSeconds":3600,"allowlist":["10.0.0.1","192.0.2.0/24"],"communityBlocklist":true,"shareSignals":false,"console":{"enrollmentKey":"abcdefghij0123456789","enabled":true},"protectedServices":["web","ssh"]}`,
+		`{"engine":"fail2ban","scenarios":[],"banDurationSeconds":600,"allowlist":["127.0.0.1"],"communityBlocklist":false,"shareSignals":false,"console":null,"protectedServices":[]}`},
+	"ips.decisions.list":         {`{"active":true,"origin":"manual","limit":100,"cursor":"dec-000001"}`, `{"active":false,"limit":1}`},
+	"ips.ban":                    {`{"target":"203.0.113.7","durationSeconds":3600,"reason":"Brute force: ssh, 10 tries."}`, `{"target":"2001:db8::/48","durationSeconds":60,"reason":"x"}`},
+	"ips.unban":                  {`{"decisionId":"dec-000001"}`},
+	"malware.scan.start":         {`{"scanId":"scan-0001abcd","cell":` + fc + `,"paths":["www","uploads/2026"],"exclude":["*.log","cache/*"],"maxFileSizeMb":25,"maxScanSizeMb":4096,"maxFiles":100000,"timeoutSeconds":1800,"engines":["clamav","yara"],"onlyChangedSince":"2026-11-01T00:00:00Z","concurrency":2}`},
+	"malware.scan.status":        {`{"scanId":"scan-0001abcd"}`},
+	"malware.scan.report":        {`{"scanId":"scan-0001abcd","cursor":"10","limit":100}`},
+	"malware.scan.cancel":        {`{"scanId":"scan-0001abcd"}`},
+	"malware.signatures.update":  {`{}`, `{"mirrorUrl":"https://mirror.example.com/clamav"}`},
+	"malware.quarantine.move":    {`{"cell":` + fc + `,"path":"www/shell.php","sha256":"` + strings.Repeat("a", 64) + `","scanId":"scan-0001abcd"}`},
+	"malware.quarantine.restore": {`{"cell":` + fc + `,"quarantineId":"q-aaaaaaaa-0001","keepNonExecutable":true}`},
+	"malware.quarantine.delete":  {`{"cell":` + fc + `,"quarantineId":"q-aaaaaaaa-0001"}`},
 }
 
 // Generic hostile seeds, tried against every op.
@@ -142,6 +160,7 @@ var hostileSeeds = []string{
 // validationCodes are the further codes an argument decoder may answer.
 var validationCodes = map[string]bool{
 	CodePlatformRoleInvalid: true, CodeIngressOrigin: true, CodeFilesPathInvalid: true, CodeFilesPathDenied: true,
+	CodeWafDirectiveForbidden: true, CodeWafRuleIDConflict: true, CodeMalwareSignatureSourceInvalid: true,
 	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true, CodeSshKeyInvalid: true,
 	CodeBackupTargetInvalid: true,
 }
@@ -152,7 +171,7 @@ const forbidden = ";&|$`<>\\\"'"
 
 // freeText are the fields that may carry arbitrary (but never executed)
 // text; everything else is identifier-like.
-var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "credentials": true, "html": true, "logoSvg": true}
+var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "html": true, "logoSvg": true, "secLang": true, "headers": true, "body": true}
 
 func walk(t *testing.T, key string, v any) {
 	switch x := v.(type) {

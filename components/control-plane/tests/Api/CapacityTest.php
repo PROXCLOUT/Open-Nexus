@@ -230,7 +230,7 @@ final class CapacityTest extends ApiTestCase
         self::assertSame(403, $this->statusCode());
         $this->api('GET', '/system/settings/nonsense', $this->operator);
         self::assertSame(404, $this->statusCode());
-        $this->api('GET', '/system/settings/waf', $this->operator);
+        $this->api('GET', '/system/settings/vulnerabilities', $this->operator);
         self::assertSame(501, $this->statusCode(), 'other sections come later');
     }
 

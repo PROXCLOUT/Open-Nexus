@@ -106,6 +106,8 @@ func (e *Error) Status() int {
 		return 409
 	}
 	switch {
+	case securityStatus[e.Code] != 0:
+		return securityStatus[e.Code]
 	case strings.HasPrefix(e.Code, "auth."):
 		return 401
 	case strings.HasSuffix(e.Code, ".not_found"):

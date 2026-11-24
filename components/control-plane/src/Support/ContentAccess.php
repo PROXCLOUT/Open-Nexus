@@ -108,6 +108,16 @@ final class ContentAccess
 
             return $subscription === null ? null : [$subscription, $evidence->getProjectId(), $evidence->getEnvironmentId()];
         }
+        if ($attributes->has('scanId') || $attributes->has('quarantineFileId') || $attributes->has('exportToken')) {
+            $scan = match (true) {
+                $attributes->has('scanId') => $this->em->find(\App\Entity\MalwareScan::class, (string) $attributes->get('scanId')),
+                $attributes->has('quarantineFileId') => $this->em->find(\App\Entity\MalwareQuarantineFile::class, (string) $attributes->get('quarantineFileId')),
+                default => ($export = $this->em->find(\App\Entity\MalwareExport::class, hash('sha256', (string) $attributes->get('exportToken')))) === null ? null : $this->em->find(\App\Entity\MalwareScan::class, $export->getScanId()),
+            };
+            $subscription = $scan?->subscriptionId() === null ? null : $this->em->find(Subscription::class, $scan->subscriptionId());
+
+            return $subscription === null ? null : [$subscription, $scan->projectId() ?: null, $scan->getEnvironmentId()];
+        }
         $found = match (true) {
             $attributes->has('serviceId') => $this->em->find(Service::class, $attributes->get('serviceId'))?->getEnvironment(),
             $attributes->has('environmentId') => $this->em->find(Environment::class, $attributes->get('environmentId')),

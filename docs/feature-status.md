@@ -8,12 +8,12 @@
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **607** |
-| davon umgesetzt in der Control Plane (nicht 501) | **389** (64 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **316** (81 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **612** |
+| davon umgesetzt in der Control Plane (nicht 501) | **449** (73 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **352** (78 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
-| im Vertrag geplant, antwortet 501 `feature.not_available` | **218** |
-| nexusd-Operationen im Vertrag / im Code | 133 / 79 |
+| im Vertrag geplant, antwortet 501 `feature.not_available` | **163** |
+| nexusd-Operationen im Vertrag / im Code | 133 / 92 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 41 / 29 / 9 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 29 / 8 |
 
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 28 Go-Tests grün |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 424 Testmethoden, nexusd 287 Go-Tests/Fuzz-Ziele, UI 274 `it/test`-Blöcke, CLI 35 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 448 Testmethoden, nexusd 321 Go-Tests/Fuzz-Ziele, UI 306 `it/test`-Blöcke, CLI 35 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -62,9 +62,9 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Sicherheit: Quarantäne | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (9) · nexusd cell.quarantine/release, node.isolate · CLI – | 7 von 9 umgesetzten Operationen getestet |
 | Sicherheit: Support-Zugriff & „Als Kunde ansehen“ | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (4) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
 | Audit (manipulationssicheres Protokoll) | ✅ umgesetzt + getestet | API 7/7 · UI ✓ (6) · nexusd Ereignisstrom · CLI ✓ (1) | 7 von 7 umgesetzten Operationen getestet |
-| Sicherheitsstack: WAF | 📝 im Vertrag geplant | API 0/20 · UI – · nexusd waf.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
-| Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban) | 📝 im Vertrag geplant | API 0/10 · UI – · nexusd ips.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
-| Sicherheitsstack: Schadsoftware-Scan | 📝 im Vertrag geplant | API 0/25 · UI – · nexusd malware.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
+| Sicherheitsstack: WAF | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd waf.* (nur Vertrag) · CLI – | 18 von 20 umgesetzten Operationen getestet |
+| Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 14/14 · UI – · nexusd ips.* (nur Vertrag) · CLI – | 0 von 14 umgesetzten Operationen getestet |
+| Sicherheitsstack: Schadsoftware-Scan | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 26/26 · UI – · nexusd malware.* (nur Vertrag) · CLI – | 18 von 26 umgesetzten Operationen getestet |
 | Sicherheitsstack: Schwachstellen (CVE) | 📝 im Vertrag geplant | API 0/11 · UI Demo/„Bald verfügbar“ · nexusd inventory.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
 | WordPress-Toolkit | 📝 im Vertrag geplant | API 0/11 · UI – · nexusd wp.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply · CLI – | 12 von 12 umgesetzten Operationen getestet |
@@ -102,9 +102,9 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 133 nexusd-Operationen im Vertrag, davon im Incus-Backend 50 umgesetzt, 26 Stub und 54 nur im Vertrag.
-2. 218 von 607 API-Operationen (36 %) antworten noch 501.
-3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: WAF (20); Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban) (10); Sicherheitsstack: Schadsoftware-Scan (25); Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) (29); Automatisierungen & Freigaben (17).
+1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 133 nexusd-Operationen im Vertrag, davon im Incus-Backend 50 umgesetzt, 39 Stub und 41 nur im Vertrag.
+2. 163 von 612 API-Operationen (27 %) antworten noch 501.
+3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) (29); Automatisierungen & Freigaben (17).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
 6. Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.
@@ -561,71 +561,76 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `getSiteWaf` | GET `/api/v1/sites/{domainId}/waf` | waf.read | 501 | – | – | – | – | WAF-Einstellungen einer Website |
-| `updateSiteWaf` | PATCH `/api/v1/sites/{domainId}/waf` | waf.manage | 501 | – | – | – | – | WAF-Einstellungen einer Website ändern |
-| `listWafExclusions` | GET `/api/v1/sites/{domainId}/waf/exclusions` | waf.read | 501 | – | – | – | – | Regel-Ausnahmen einer Website |
-| `createWafExclusion` | POST `/api/v1/sites/{domainId}/waf/exclusions` | waf.manage | 501 | – | – | – | – | Regel-Ausnahme anlegen |
-| `updateWafExclusion` | PATCH `/api/v1/sites/{domainId}/waf/exclusions/{exclusionId}` | waf.manage | 501 | – | – | – | – | Regel-Ausnahme ändern |
-| `deleteWafExclusion` | DELETE `/api/v1/sites/{domainId}/waf/exclusions/{exclusionId}` | waf.manage | 501 | – | – | – | – | Regel-Ausnahme entfernen |
-| `getSystemWaf` | GET `/api/v1/system/waf` | waf.system.read | 501 | – | – | – | – | WAF-Standards (Betreiber) |
-| `updateSystemWaf` | PATCH `/api/v1/system/waf` | waf.system.manage | 501 | – | – | – | – | WAF-Standards ändern (Betreiber) |
-| `listWafCustomRules` | GET `/api/v1/system/waf/rules` | waf.system.read | 501 | – | – | – | – | Eigene WAF-Regeln (Betreiber) |
-| `createWafCustomRule` | POST `/api/v1/system/waf/rules` | waf.system.manage | 501 | – | – | – | – | Eigene WAF-Regel anlegen (Entwurf) |
-| `validateWafCustomRule` | POST `/api/v1/system/waf/rules/validate` | waf.system.manage | 501 | – | – | – | – | SecLang prüfen |
-| `dryRunWafCustomRule` | POST `/api/v1/system/waf/rules/dry-run` | waf.system.manage | 501 | – | – | – | – | Regel gegen Beispielanfragen testen |
-| `getWafCustomRule` | GET `/api/v1/system/waf/rules/{wafRuleId}` | waf.system.read | 501 | – | – | – | – | Eigene WAF-Regel abrufen |
-| `updateWafCustomRule` | PATCH `/api/v1/system/waf/rules/{wafRuleId}` | waf.system.manage | 501 | – | – | – | – | Eigene WAF-Regel ändern |
-| `deleteWafCustomRule` | DELETE `/api/v1/system/waf/rules/{wafRuleId}` | waf.system.manage | 501 | – | – | – | – | Eigene WAF-Regel löschen (Plan, dann bestätigen) |
-| `activateWafCustomRule` | POST `/api/v1/system/waf/rules/{wafRuleId}/activate` | waf.system.manage | 501 | – | – | – | – | Eigene WAF-Regel aktivieren (Plan, dann bestätigen) |
-| `deactivateWafCustomRule` | POST `/api/v1/system/waf/rules/{wafRuleId}/deactivate` | waf.system.manage | 501 | – | – | – | – | Eigene WAF-Regel deaktivieren |
-| `listWafRuleCatalog` | GET `/api/v1/waf/rule-catalog` | waf.read | 501 | – | – | – | – | CRS-Regeln nachschlagen |
-| `listWafEvents` | GET `/api/v1/waf/events` | waf.read | 501 | – | – | – | – | Abgewehrte und erkannte Anfragen |
-| `getWafSummary` | GET `/api/v1/waf/events/summary` | waf.read | 501 | – | – | – | – | WAF-Zusammenfassung und Kennzahlen |
+| `getSiteWaf` | GET `/api/v1/sites/{domainId}/waf` | waf.read | ✓ | ✓ | – | – | – | WAF-Einstellungen einer Website |
+| `updateSiteWaf` | PATCH `/api/v1/sites/{domainId}/waf` | waf.manage | ✓ | ✓ | – | – | – | WAF-Einstellungen einer Website ändern |
+| `listWafExclusions` | GET `/api/v1/sites/{domainId}/waf/exclusions` | waf.read | ✓ | – | – | – | – | Regel-Ausnahmen einer Website |
+| `createWafExclusion` | POST `/api/v1/sites/{domainId}/waf/exclusions` | waf.manage | ✓ | ✓ | – | – | – | Regel-Ausnahme anlegen |
+| `updateWafExclusion` | PATCH `/api/v1/sites/{domainId}/waf/exclusions/{exclusionId}` | waf.manage | ✓ | ✓ | – | – | – | Regel-Ausnahme ändern |
+| `deleteWafExclusion` | DELETE `/api/v1/sites/{domainId}/waf/exclusions/{exclusionId}` | waf.manage | ✓ | – | – | – | – | Regel-Ausnahme entfernen |
+| `getSystemWaf` | GET `/api/v1/system/waf` | waf.system.read | ✓ | ✓ | – | – | – | WAF-Standards (Betreiber) |
+| `updateSystemWaf` | PATCH `/api/v1/system/waf` | waf.system.manage | ✓ | ✓ | – | – | – | WAF-Standards ändern (Betreiber) |
+| `listWafCustomRules` | GET `/api/v1/system/waf/rules` | waf.system.read | ✓ | ✓ | – | – | – | Eigene WAF-Regeln (Betreiber) |
+| `createWafCustomRule` | POST `/api/v1/system/waf/rules` | waf.system.manage | ✓ | ✓ | – | – | – | Eigene WAF-Regel anlegen (Entwurf) |
+| `validateWafCustomRule` | POST `/api/v1/system/waf/rules/validate` | waf.system.manage | ✓ | ✓ | – | – | – | SecLang prüfen |
+| `dryRunWafCustomRule` | POST `/api/v1/system/waf/rules/dry-run` | waf.system.manage | ✓ | ✓ | – | – | – | Regel gegen Beispielanfragen testen |
+| `getWafCustomRule` | GET `/api/v1/system/waf/rules/{wafRuleId}` | waf.system.read | ✓ | ✓ | – | – | – | Eigene WAF-Regel abrufen |
+| `updateWafCustomRule` | PATCH `/api/v1/system/waf/rules/{wafRuleId}` | waf.system.manage | ✓ | ✓ | – | – | – | Eigene WAF-Regel ändern |
+| `deleteWafCustomRule` | DELETE `/api/v1/system/waf/rules/{wafRuleId}` | waf.system.manage | ✓ | ✓ | – | – | – | Eigene WAF-Regel löschen (Plan, dann bestätigen) |
+| `activateWafCustomRule` | POST `/api/v1/system/waf/rules/{wafRuleId}/activate` | waf.system.manage | ✓ | ✓ | – | – | – | Eigene WAF-Regel aktivieren (Plan, dann bestätigen) |
+| `deactivateWafCustomRule` | POST `/api/v1/system/waf/rules/{wafRuleId}/deactivate` | waf.system.manage | ✓ | ✓ | – | – | – | Eigene WAF-Regel deaktivieren |
+| `listWafRuleCatalog` | GET `/api/v1/waf/rule-catalog` | waf.read | ✓ | ✓ | – | – | – | CRS-Regeln nachschlagen |
+| `listWafEvents` | GET `/api/v1/waf/events` | waf.read | ✓ | ✓ | – | – | – | Abgewehrte und erkannte Anfragen |
+| `getWafSummary` | GET `/api/v1/waf/events/summary` | waf.read | ✓ | ✓ | – | – | – | WAF-Zusammenfassung und Kennzahlen |
 
 ### Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban)
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `getIntrusionPrevention` | GET `/api/v1/system/intrusion-prevention` | ips.read | 501 | – | – | – | – | Einbruchsabwehr: Einstellungen |
-| `updateIntrusionPrevention` | PATCH `/api/v1/system/intrusion-prevention` | ips.manage | 501 | – | – | – | – | Einbruchsabwehr: Einstellungen ändern |
-| `switchIntrusionPreventionEngine` | POST `/api/v1/system/intrusion-prevention/engine` | ips.manage | 501 | – | – | – | – | Engine wechseln (Plan, dann bestätigen) |
-| `getIntrusionPreventionStatus` | GET `/api/v1/system/intrusion-prevention/status` | ips.read | 501 | – | – | – | – | Einbruchsabwehr: Zustand je Node |
-| `listIpsScenarios` | GET `/api/v1/system/intrusion-prevention/scenarios` | ips.read | 501 | – | – | – | – | Szenarien bzw. Jails |
-| `updateIpsScenario` | PATCH `/api/v1/system/intrusion-prevention/scenarios/{scenarioId}` | ips.manage | 501 | – | – | – | – | Szenario bzw. Jail ändern |
-| `listIpsDecisions` | GET `/api/v1/system/intrusion-prevention/decisions` | ips.read | 501 | – | – | – | – | Sperren (Entscheidungen) |
-| `createIpsDecision` | POST `/api/v1/system/intrusion-prevention/decisions` | ips.manage | 501 | – | – | – | – | Manuell sperren |
-| `deleteIpsDecision` | DELETE `/api/v1/system/intrusion-prevention/decisions/{decisionId}` | ips.manage | 501 | – | – | – | – | Sperre aufheben |
-| `getIpsStats` | GET `/api/v1/system/intrusion-prevention/stats` | ips.read | 501 | – | – | – | – | Einbruchsabwehr: Kennzahlen |
+| `getIntrusionPrevention` | GET `/api/v1/system/intrusion-prevention` | ips.read | ✓ | – | – | – | – | Einbruchsabwehr: Einstellungen |
+| `updateIntrusionPrevention` | PATCH `/api/v1/system/intrusion-prevention` | ips.manage | ✓ | – | – | – | – | Einbruchsabwehr: Einstellungen ändern |
+| `switchIntrusionPreventionEngine` | POST `/api/v1/system/intrusion-prevention/engine` | ips.manage | ✓ | – | – | – | – | Engine wechseln (Plan, dann bestätigen) |
+| `getIntrusionPreventionStatus` | GET `/api/v1/system/intrusion-prevention/status` | ips.read | ✓ | – | – | – | – | Einbruchsabwehr: Zustand je Node |
+| `listIpsScenarios` | GET `/api/v1/system/intrusion-prevention/scenarios` | ips.read | ✓ | – | – | – | – | Szenarien bzw. Jails |
+| `updateIpsScenario` | PATCH `/api/v1/system/intrusion-prevention/scenarios/{scenarioId}` | ips.manage | ✓ | – | – | – | – | Szenario bzw. Jail ändern |
+| `listIpsDecisions` | GET `/api/v1/system/intrusion-prevention/decisions` | ips.read | ✓ | – | – | – | – | Sperren (Entscheidungen) |
+| `createIpsDecision` | POST `/api/v1/system/intrusion-prevention/decisions` | ips.manage | ✓ | – | – | – | – | Manuell sperren |
+| `deleteIpsDecision` | DELETE `/api/v1/system/intrusion-prevention/decisions/{decisionId}` | ips.manage | ✓ | – | – | – | – | Sperre aufheben |
+| `getIpsStats` | GET `/api/v1/system/intrusion-prevention/stats` | ips.read | ✓ | – | – | – | – | Einbruchsabwehr: Kennzahlen |
+| `listIpsAllowlist` | GET `/api/v1/system/intrusion-prevention/allowlist` | ips.read | ✓ | – | – | – | – | Vertrauenswürdige Adressen (Erlaubnisliste) |
+| `createIpsAllowlistEntry` | POST `/api/v1/system/intrusion-prevention/allowlist` | ips.manage | ✓ | – | – | – | – | Adresse vertrauen (Erlaubnisliste) |
+| `deleteIpsAllowlistEntry` | DELETE `/api/v1/system/intrusion-prevention/allowlist/{ipsAllowlistId}` | ips.manage | ✓ | – | – | – | – | Vertrauen entziehen |
+| `trustIpsDecision` | POST `/api/v1/system/intrusion-prevention/decisions/{decisionId}/trust` | ips.manage | ✓ | – | – | – | – | Gesperrte Adresse vertrauen |
 
 ### Sicherheitsstack: Schadsoftware-Scan
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `getMalwareOverview` | GET `/api/v1/malware/overview` | malware.read | 501 | – | – | – | – | Schadsoftware: Übersicht |
-| `listMalwareScans` | GET `/api/v1/malware/scans` | malware.read | 501 | – | – | – | – | Scans auflisten |
-| `createMalwareScan` | POST `/api/v1/malware/scans` | malware.scan | 501 | – | – | – | – | Scan starten (bei Quarantäne: Plan, dann bestätigen) |
-| `getMalwareScan` | GET `/api/v1/malware/scans/{scanId}` | malware.read | 501 | – | – | – | – | Scan abrufen |
-| `cancelMalwareScan` | POST `/api/v1/malware/scans/{scanId}/cancel` | malware.scan | 501 | – | – | – | – | Scan abbrechen |
-| `getMalwareScanReport` | GET `/api/v1/malware/scans/{scanId}/report` | malware.read | 501 | – | – | – | – | Scan-Bericht mit Messwerten |
-| `listMalwareScanFindings` | GET `/api/v1/malware/scans/{scanId}/findings` | malware.read | 501 | – | – | – | – | Funde eines Scans |
-| `exportMalwareScanReport` | POST `/api/v1/malware/scans/{scanId}/report/export` | malware.read | 501 | – | – | – | – | Bericht exportieren (Link erzeugen) |
-| `listMalwareSchedules` | GET `/api/v1/malware/schedules` | malware.read | 501 | – | – | – | – | Geplante Scans |
-| `createMalwareSchedule` | POST `/api/v1/malware/schedules` | malware.manage | 501 | – | – | – | – | Scan planen |
-| `getMalwareSchedule` | GET `/api/v1/malware/schedules/{scheduleId}` | malware.read | 501 | – | – | – | – | Geplanten Scan abrufen |
-| `updateMalwareSchedule` | PATCH `/api/v1/malware/schedules/{scheduleId}` | malware.manage | 501 | – | – | – | – | Geplanten Scan ändern |
-| `deleteMalwareSchedule` | DELETE `/api/v1/malware/schedules/{scheduleId}` | malware.manage | 501 | – | – | – | – | Geplanten Scan löschen |
-| `runMalwareSchedule` | POST `/api/v1/malware/schedules/{scheduleId}/run` | malware.scan | 501 | – | – | – | – | Geplanten Scan jetzt ausführen |
-| `listMalwareQuarantine` | GET `/api/v1/malware/quarantine` | malware.read | 501 | – | – | – | – | Isolierte Dateien |
-| `getMalwareQuarantineFile` | GET `/api/v1/malware/quarantine/{quarantineFileId}` | malware.read | 501 | – | – | – | – | Isolierte Datei abrufen |
-| `deleteMalwareQuarantineFile` | DELETE `/api/v1/malware/quarantine/{quarantineFileId}` | malware.quarantine.manage | 501 | – | – | – | – | Isolierte Datei endgültig löschen (Plan, dann bestätigen) |
-| `restoreMalwareQuarantineFile` | POST `/api/v1/malware/quarantine/{quarantineFileId}/restore` | malware.quarantine.manage | 501 | – | – | – | – | Isolierte Datei zurückholen (Plan, dann bestätigen) |
-| `listMalwareAllowlist` | GET `/api/v1/malware/allowlist` | malware.read | 501 | – | – | – | – | Erlaubnisliste gegen Fehlalarme |
-| `createMalwareAllowlistEntry` | POST `/api/v1/malware/allowlist` | malware.manage | 501 | – | – | – | – | Eintrag in die Erlaubnisliste |
-| `deleteMalwareAllowlistEntry` | DELETE `/api/v1/malware/allowlist/{allowlistId}` | malware.manage | 501 | – | – | – | – | Erlaubnisliste: Eintrag entfernen |
-| `getSystemMalware` | GET `/api/v1/system/malware` | malware.system.read | 501 | – | – | – | – | Schadsoftware-Scan: Einstellungen (Betreiber) |
-| `updateSystemMalware` | PATCH `/api/v1/system/malware` | malware.system.manage | 501 | – | – | – | – | Schadsoftware-Scan: Einstellungen ändern (Betreiber) |
-| `getMalwareEngineStatus` | GET `/api/v1/system/malware/status` | malware.system.read | 501 | – | – | – | – | Scanner: Zustand und Messwerte je Node |
-| `updateMalwareSignatures` | POST `/api/v1/system/malware/signatures/update` | malware.system.manage | 501 | – | – | – | – | Signaturen jetzt aktualisieren |
+| `downloadMalwareExport` | GET `/api/v1/malware/exports/{exportToken}` | malware.read | ✓ | – | – | – | – | Berichtsexport herunterladen |
+| `getMalwareOverview` | GET `/api/v1/malware/overview` | malware.read | ✓ | ✓ | – | – | – | Schadsoftware: Übersicht |
+| `listMalwareScans` | GET `/api/v1/malware/scans` | malware.read | ✓ | ✓ | – | – | – | Scans auflisten |
+| `createMalwareScan` | POST `/api/v1/malware/scans` | malware.scan | ✓ | ✓ | – | – | – | Scan starten (bei Quarantäne: Plan, dann bestätigen) |
+| `getMalwareScan` | GET `/api/v1/malware/scans/{scanId}` | malware.read | ✓ | ✓ | – | – | – | Scan abrufen |
+| `cancelMalwareScan` | POST `/api/v1/malware/scans/{scanId}/cancel` | malware.scan | ✓ | ✓ | – | – | – | Scan abbrechen |
+| `getMalwareScanReport` | GET `/api/v1/malware/scans/{scanId}/report` | malware.read | ✓ | ✓ | – | – | – | Scan-Bericht mit Messwerten |
+| `listMalwareScanFindings` | GET `/api/v1/malware/scans/{scanId}/findings` | malware.read | ✓ | ✓ | – | – | – | Funde eines Scans |
+| `exportMalwareScanReport` | POST `/api/v1/malware/scans/{scanId}/report/export` | malware.read | ✓ | – | – | – | – | Bericht exportieren (Link erzeugen) |
+| `listMalwareSchedules` | GET `/api/v1/malware/schedules` | malware.read | ✓ | – | – | – | – | Geplante Scans |
+| `createMalwareSchedule` | POST `/api/v1/malware/schedules` | malware.manage | ✓ | – | – | – | – | Scan planen |
+| `getMalwareSchedule` | GET `/api/v1/malware/schedules/{scheduleId}` | malware.read | ✓ | – | – | – | – | Geplanten Scan abrufen |
+| `updateMalwareSchedule` | PATCH `/api/v1/malware/schedules/{scheduleId}` | malware.manage | ✓ | – | – | – | – | Geplanten Scan ändern |
+| `deleteMalwareSchedule` | DELETE `/api/v1/malware/schedules/{scheduleId}` | malware.manage | ✓ | – | – | – | – | Geplanten Scan löschen |
+| `runMalwareSchedule` | POST `/api/v1/malware/schedules/{scheduleId}/run` | malware.scan | ✓ | – | – | – | – | Geplanten Scan jetzt ausführen |
+| `listMalwareQuarantine` | GET `/api/v1/malware/quarantine` | malware.read | ✓ | ✓ | – | – | – | Isolierte Dateien |
+| `getMalwareQuarantineFile` | GET `/api/v1/malware/quarantine/{quarantineFileId}` | malware.read | ✓ | ✓ | – | – | – | Isolierte Datei abrufen |
+| `deleteMalwareQuarantineFile` | DELETE `/api/v1/malware/quarantine/{quarantineFileId}` | malware.quarantine.manage | ✓ | ✓ | – | – | – | Isolierte Datei endgültig löschen (Plan, dann bestätigen) |
+| `restoreMalwareQuarantineFile` | POST `/api/v1/malware/quarantine/{quarantineFileId}/restore` | malware.quarantine.manage | ✓ | ✓ | – | – | – | Isolierte Datei zurückholen (Plan, dann bestätigen) |
+| `listMalwareAllowlist` | GET `/api/v1/malware/allowlist` | malware.read | ✓ | ✓ | – | – | – | Erlaubnisliste gegen Fehlalarme |
+| `createMalwareAllowlistEntry` | POST `/api/v1/malware/allowlist` | malware.manage | ✓ | ✓ | – | – | – | Eintrag in die Erlaubnisliste |
+| `deleteMalwareAllowlistEntry` | DELETE `/api/v1/malware/allowlist/{allowlistId}` | malware.manage | ✓ | ✓ | – | – | – | Erlaubnisliste: Eintrag entfernen |
+| `getSystemMalware` | GET `/api/v1/system/malware` | malware.system.read | ✓ | ✓ | – | – | – | Schadsoftware-Scan: Einstellungen (Betreiber) |
+| `updateSystemMalware` | PATCH `/api/v1/system/malware` | malware.system.manage | ✓ | ✓ | – | – | – | Schadsoftware-Scan: Einstellungen ändern (Betreiber) |
+| `getMalwareEngineStatus` | GET `/api/v1/system/malware/status` | malware.system.read | ✓ | ✓ | – | – | – | Scanner: Zustand und Messwerte je Node |
+| `updateMalwareSignatures` | POST `/api/v1/system/malware/signatures/update` | malware.system.manage | ✓ | ✓ | – | – | – | Signaturen jetzt aktualisieren |
 
 ### Sicherheitsstack: Schwachstellen (CVE)
 
@@ -990,7 +995,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.
 
-Im Vertrag: 133 Operationen; im Code mit Läufer und Schema: 79; Fake-Backend umgesetzt: 72; Incus umgesetzt: 50; Handler (backend-unabhängig): 3.
+Im Vertrag: 133 Operationen; im Code mit Läufer und Schema: 92; Fake-Backend umgesetzt: 85; Incus umgesetzt: 50; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1096,19 +1101,19 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `ssh.user.set` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `ssh.user.delete` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
 | `ssh.gateway.set` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `waf.config.set` | WAF (Edge, Coraza in `p-edge`) | nur Vertrag | – | – | – |
-| `ips.config.set` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | nur Vertrag | – | – | – |
-| `ips.decisions.list` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | nur Vertrag | – | – | – |
-| `ips.ban` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | nur Vertrag | – | – | – |
-| `ips.unban` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | nur Vertrag | – | – | – |
-| `malware.scan.start` | Schadsoftware (`p-scan`, Quarantäne) | nur Vertrag | – | – | – |
-| `malware.scan.status` | Schadsoftware (`p-scan`, Quarantäne) | nur Vertrag | – | – | – |
-| `malware.scan.report` | Schadsoftware (`p-scan`, Quarantäne) | nur Vertrag | – | – | – |
-| `malware.scan.cancel` | Schadsoftware (`p-scan`, Quarantäne) | nur Vertrag | – | – | – |
-| `malware.signatures.update` | Schadsoftware (`p-scan`, Quarantäne) | nur Vertrag | – | – | – |
-| `malware.quarantine.move` | Schadsoftware (`p-scan`, Quarantäne) | nur Vertrag | – | – | – |
-| `malware.quarantine.restore` | Schadsoftware (`p-scan`, Quarantäne) | nur Vertrag | – | – | – |
-| `malware.quarantine.delete` | Schadsoftware (`p-scan`, Quarantäne) | nur Vertrag | – | – | – |
+| `waf.config.set` | WAF (Edge, Coraza in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `ips.config.set` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `ips.decisions.list` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `ips.ban` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `ips.unban` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `malware.scan.start` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `malware.scan.status` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `malware.scan.report` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `malware.scan.cancel` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `malware.signatures.update` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `malware.quarantine.move` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `malware.quarantine.restore` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `malware.quarantine.delete` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `wp.inventory` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
 | `wp.update` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
 | `wp.clone` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |

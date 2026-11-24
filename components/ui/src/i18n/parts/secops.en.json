@@ -1,0 +1,8 @@
+{
+  "secops.title": "Security: web firewall, intrusion prevention and virus scan",
+  "secops.subtitle": "Protects all websites on this server against attacks: web firewall, automatic bans and virus scan.",
+  "secops.tab.waf": "Web firewall (WAF)",
+  "secops.tab.ips": "Intrusion prevention",
+  "secops.tab.malware": "Virus scan",
+  "nav.secops": "Web protection"
+}
