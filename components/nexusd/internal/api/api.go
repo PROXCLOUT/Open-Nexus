@@ -32,7 +32,9 @@ import (
 const (
 	maxSkew    = 60 * time.Second
 	replayTTL  = 10 * time.Minute
-	maxBody    = 8 << 20 // files.write carries up to 5 MiB of content
+	maxCache   = 4096              // replay cache entries; oldest are dropped first
+	opTimeout  = 140 * time.Second // below the server WriteTimeout (150 s)
+	maxBody    = 8 << 20           // files.write carries up to 5 MiB of content
 	maxReqIDLn = 64
 )
 
@@ -110,6 +112,7 @@ type Handler struct {
 
 	mu    sync.Mutex // serialises operations; guards cache
 	cache map[string]cached
+	order []string // request ids in insertion (= expiry) order, for O(1) eviction
 
 	denyMu    sync.Mutex // caps the log rate of unauthenticated denials
 	denyStart time.Time
@@ -276,14 +279,12 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	ctx, cancel := context.WithTimeout(r.Context(), opTimeout)
+	defer cancel()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.now()
-	for id, c := range h.cache {
-		if now.After(c.expires) {
-			delete(h.cache, id)
-		}
-	}
+	h.evict(now)
 	hash := sha256.Sum256(body)
 	if c, ok := h.cache[req.RequestID]; ok {
 		if c.hash != hash {
@@ -296,12 +297,26 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	status, out := h.execute(r.Context(), req, act)
+	status, out := h.execute(ctx, req, act)
 	if status < 500 { // transient backend failures must stay retryable
 		h.cache[req.RequestID] = cached{hash: hash, status: status, body: out, expires: now.Add(replayTTL)}
+		h.order = append(h.order, req.RequestID)
 	}
 	h.log.Info("op", "requestId", req.RequestID, "op", req.Op, "status", status, "ms", time.Since(start).Milliseconds())
 	writeJSON(w, status, out)
+}
+
+// evict drops expired replay-cache entries from the front of the insertion
+// queue (all entries share one TTL) and enforces the size cap. Caller holds mu.
+func (h *Handler) evict(now time.Time) {
+	n := 0
+	for n < len(h.order) && (len(h.order)-n >= maxCache || now.After(h.cache[h.order[n]].expires)) {
+		delete(h.cache, h.order[n])
+		n++
+	}
+	if n > 0 {
+		h.order = append(h.order[:0], h.order[n:]...)
+	}
 }
 
 // execute runs the pipeline: gate, strict decoding, second signature,

@@ -159,16 +159,40 @@ func Canonical(v any) ([]byte, error) {
 }
 
 func canonicalizeJSON(raw []byte) ([]byte, error) {
+	doc, err := decodeJSON(raw)
+	if err != nil {
+		return nil, err
+	}
+	return encodeCanonical(doc)
+}
+
+func decodeJSON(raw []byte) (any, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var doc any
-	if err := dec.Decode(&doc); err != nil {
+	err := dec.Decode(&doc)
+	return doc, err
+}
+
+// decodeDoc decodes a JSON object into a generic map (numbers kept exact).
+func decodeDoc(raw []byte) (map[string]any, error) {
+	doc, err := decodeJSON(raw)
+	if err != nil {
 		return nil, err
 	}
+	m, ok := doc.(map[string]any)
+	if !ok {
+		return nil, errors.New("eventlog: event is not a JSON object")
+	}
+	return m, nil
+}
+
+// encodeCanonical writes doc with sorted keys (map order), no HTML escaping.
+func encodeCanonical(doc any) ([]byte, error) {
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
 	enc.SetEscapeHTML(false)
-	if err := enc.Encode(doc); err != nil { // maps are written with sorted keys
+	if err := enc.Encode(doc); err != nil {
 		return nil, err
 	}
 	return bytes.TrimRight(out.Bytes(), "\n"), nil
@@ -184,18 +208,12 @@ func hashOf(prev string, canonicalWithoutHash []byte) string {
 
 // withoutHash returns the canonical JSON of the event with "hash" removed.
 func withoutHash(raw []byte) ([]byte, error) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	var m map[string]any
-	if err := dec.Decode(&m); err != nil {
-		return nil, err
-	}
-	delete(m, "hash")
-	b, err := json.Marshal(m)
+	m, err := decodeDoc(raw)
 	if err != nil {
 		return nil, err
 	}
-	return canonicalizeJSON(b)
+	delete(m, "hash")
+	return encodeCanonical(m)
 }
 
 // Append fills the chain fields of e (event_id, seq, prev_hash, hash and, if
@@ -237,17 +255,23 @@ func (l *Log) Append(e Event) (Event, error) {
 	e.EventID = "nev_" + ops.NewULID(now, rand.Reader)
 	e.Seq = l.seq + 1
 	e.PrevHash = l.head
-	e.Hash = ""
-	body, err := Canonical(e)
+	// One marshal+decode pass; the hash input is the document without "hash".
+	raw, err := json.Marshal(e)
 	if err != nil {
 		return e, err
 	}
-	nohash, err := withoutHash(body)
+	doc, err := decodeDoc(raw)
+	if err != nil {
+		return e, err
+	}
+	delete(doc, "hash")
+	nohash, err := encodeCanonical(doc)
 	if err != nil {
 		return e, err
 	}
 	e.Hash = hashOf(e.PrevHash, nohash)
-	line, err := Canonical(e)
+	doc["hash"] = e.Hash
+	line, err := encodeCanonical(doc)
 	if err != nil {
 		return e, err
 	}

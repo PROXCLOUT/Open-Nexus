@@ -34,7 +34,7 @@ var names = strings.NewReplacer(
 const testActor = "user:01J0TESTUSER"
 
 type env struct {
-	t    *testing.T
+	t    testing.TB
 	srv  *httptest.Server
 	priv ed25519.PrivateKey
 	pub  ed25519.PublicKey
@@ -44,13 +44,13 @@ type env struct {
 	now  time.Time
 }
 
-func newEnvIn(t *testing.T, dir string, opt Options) *env {
+func newEnvIn(t testing.TB, dir string, opt Options) *env {
 	t.Helper()
 	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
 	return startEnv(t, dir, opt, pub, priv)
 }
 
-func startEnv(t *testing.T, dir string, opt Options, pub ed25519.PublicKey, priv ed25519.PrivateKey) *env {
+func startEnv(t testing.TB, dir string, opt Options, pub ed25519.PublicKey, priv ed25519.PrivateKey) *env {
 	t.Helper()
 	b, err := fake.New(dir)
 	if err != nil {
@@ -70,7 +70,7 @@ func startEnv(t *testing.T, dir string, opt Options, pub ed25519.PublicKey, priv
 	return e
 }
 
-func newEnv(t *testing.T) *env { return newEnvIn(t, t.TempDir(), Options{}) }
+func newEnv(t testing.TB) *env { return newEnvIn(t, t.TempDir(), Options{}) }
 
 // restart builds a new handler over the same state directory (a nexusd restart).
 func (e *env) restart() *env {
