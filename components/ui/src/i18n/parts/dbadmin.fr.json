@@ -1,0 +1,17 @@
+{
+  "services.dbadmin.title": "Gérer la base de données dans le navigateur ({tool})",
+  "services.dbadmin.what": "{tool} est un programme qui vous permet de consulter et de modifier votre base de données dans le navigateur : parcourir les tables, modifier des entrées, importer et exporter des données.",
+  "services.dbadmin.login_auto": "La connexion est automatique. Vous n’avez rien à saisir.",
+  "services.dbadmin.password_never": "Le mot de passe de la base de données n’est jamais affiché et ne quitte pas le serveur.",
+  "services.dbadmin.only_this": "{tool} ne fonctionne que pour cette base de données et seulement pour une courte durée.",
+  "services.dbadmin.read_only": "Lecture seule",
+  "services.dbadmin.read_only_hint": "Vous pouvez consulter les données, mais ni les modifier ni les supprimer.",
+  "services.dbadmin.read_only_example": "Pour jeter un coup d’œil à une base de données en production.",
+  "services.dbadmin.read_only_badge": "lecture seule",
+  "services.dbadmin.open": "Ouvrir dans {tool}",
+  "services.dbadmin.open_short": "{tool}",
+  "services.dbadmin.active_until": "Session active jusqu’au {date}",
+  "services.dbadmin.reopen": "Rouvrir",
+  "services.dbadmin.end": "Terminer",
+  "services.dbadmin.ended": "La session est terminée."
+}

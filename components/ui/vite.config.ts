@@ -9,7 +9,8 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
-    proxy: { '/api': 'http://127.0.0.1:8080' },
+    // /dbadmin: in development the control plane shows a notice instead of the tool (in production the edge forwards into the cell)
+    proxy: { '/api': 'http://127.0.0.1:8080', '/dbadmin': 'http://127.0.0.1:8080' },
   },
   test: { environment: 'node', setupFiles: ['./src/tests/setup.ts'] },
 })

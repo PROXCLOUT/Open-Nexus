@@ -13,6 +13,7 @@ import CopyField from '@/components/ui/CopyField.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Badge from '@/components/ui/Badge.vue'
 import DiagnosisCard from '@/components/domain/DiagnosisCard.vue'
+import DatabaseAdminPanel from '@/components/domain/DatabaseAdminPanel.vue'
 import type { Service } from '@/api/types'
 
 const props = defineProps<{ service: Service }>()
@@ -102,6 +103,7 @@ function rotate() {
       <p class="small muted"><KeyRound :size="14" aria-hidden="true" /> {{ t('services.db.password_hidden') }}
         <template v-if="service.database.passwordRotatedAt"> {{ t('services.db.rotated_at', { date: formatDate(service.database.passwordRotatedAt, 'short') }) }}</template></p>
       <Button v-if="can('service.manage')" :icon="KeyRound" @click="rotate">{{ t('services.db.rotate') }}</Button>
+      <DatabaseAdminPanel v-if="can('database.admin')" :service-id="service.id" :engine="service.database.engine" :disabled="service.status !== 'online'" />
     </Card>
   </div>
 </template>

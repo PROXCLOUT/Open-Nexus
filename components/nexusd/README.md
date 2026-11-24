@@ -25,6 +25,7 @@ Verbindlich ist [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md); hier d
 | Umzug | `cell.export`, `cell.import`, `GET /v1/exports/{id}` | Transfer-Token: einmalig, 1 h gültig, Header `X-Nexus-Transfer-Token` |
 | Services | `workload.deploy` (`service`, `kind`: website/app/catalog), `.logs`, `.start`, `.stop`, `.restart`, `.status`, `.delete` | mehrere Services je Zelle, jeweils eigener Zustand und eigene Logs |
 | Datenbanken | `database.create`, `.delete`, `.rotate_password` | Passwort nur in der Antwort von `create` bzw. `rotate_password`, nie in Logs/Status |
+| Datenbank im Browser | `dbadmin.start`, `dbadmin.stop` | phpMyAdmin/Adminer je Datenbank in der Zelle; Token nur als Hash gemerkt, nie das Datenbank-Passwort im Op (nur `credentialRef`); Fake-Backend lauffähig, Incus-Backend Gerüst, ungetestet |
 | System | `system.update.apply` | |
 
 Neue Fehlercodes: `service.not_found` (404), `database.not_found` (404), `export.not_found` (404), `workload.busy` (409), `database.exists` (409), `node.not_joined` (409). Zusätzlich `auth.invalid_transfer_token` (401) am Export-Endpunkt.

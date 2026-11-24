@@ -1,0 +1,17 @@
+{
+  "services.dbadmin.title": "Datenbank im Browser verwalten ({tool})",
+  "services.dbadmin.what": "{tool} ist ein Programm, mit dem Sie Ihre Datenbank im Browser ansehen und bearbeiten: Tabellen durchsuchen, Einträge ändern, Daten ein- und ausspielen.",
+  "services.dbadmin.login_auto": "Die Anmeldung erfolgt automatisch. Sie müssen nichts eintippen.",
+  "services.dbadmin.password_never": "Das Datenbank-Passwort wird nie angezeigt und verlässt den Server nicht.",
+  "services.dbadmin.only_this": "{tool} läuft nur für diese eine Datenbank und nur für kurze Zeit.",
+  "services.dbadmin.read_only": "Nur lesen",
+  "services.dbadmin.read_only_hint": "Sie können Daten ansehen, aber nichts verändern oder löschen.",
+  "services.dbadmin.read_only_example": "Zum Nachschauen in einer Produktiv-Datenbank.",
+  "services.dbadmin.read_only_badge": "nur lesen",
+  "services.dbadmin.open": "In {tool} öffnen",
+  "services.dbadmin.open_short": "{tool}",
+  "services.dbadmin.active_until": "Sitzung aktiv bis {date}",
+  "services.dbadmin.reopen": "Erneut öffnen",
+  "services.dbadmin.end": "Beenden",
+  "services.dbadmin.ended": "Die Sitzung wurde beendet."
+}

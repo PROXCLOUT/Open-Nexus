@@ -43,6 +43,19 @@ Verbinden Sie Ihre Anwendung über die Variablen, die das Panel verwaltet. Die V
 3. Das neue Passwort erscheint **einmalig** im Ergebnis des Auftrags.
 4. Verbundene Services erhalten es über verwaltete Variablen.
 
+## Datenbank im Browser verwalten (phpMyAdmin und Adminer)
+
+Auf der Seite der Datenbank finden Sie die Schaltfläche **In phpMyAdmin öffnen** (MariaDB) oder **In Adminer öffnen** (PostgreSQL). Damit sehen und bearbeiten Sie Ihre Daten im Browser: Tabellen durchsuchen, Einträge ändern, Daten ein- und ausspielen.
+
+- **Die Anmeldung erfolgt automatisch.** Das Datenbank-Passwort wird nie angezeigt und verlässt den Server nicht.
+- Das Werkzeug läuft **nur für diese eine Datenbank** und nur für kurze Zeit. Unter der Schaltfläche steht „Sitzung aktiv bis …“; mit **Beenden** schließen Sie die Sitzung sofort. Ohne Nutzung endet sie von selbst.
+- Mit **Nur lesen** können Sie Daten ansehen, aber nichts ändern oder löschen, zum Beispiel für einen kurzen Blick in eine Produktiv-Datenbank.
+- Die Schaltfläche verlangt eine erneute Bestätigung (Passwort oder Passkey). Sie steht auch in der Liste der Services, wenn Sie nur eine Datenbank suchen.
+- Betreiber brauchen für die Datenbank eines Kunden eine aktive Support-Freigabe.
+- Betreiber können die Funktion abschalten, die Werkzeuge wählen und die Dauer begrenzen (Einstellung `database.adminTools`).
+
+> Stand: Die Control Plane, nexusd (Fake-Backend) und die Oberfläche sind umgesetzt. Das Werkzeug in der Zelle (Incus-Backend) ist ein Gerüst und wartet auf Stufe 0 auf einem echten Host. In der Entwicklung zeigt `/dbadmin/<token>/` nur eine Hinweisseite.
+
 ## Sicherungen
 
 Eine Datenbank wird mit der Umgebung gesichert. Zwei Konsistenzarten:

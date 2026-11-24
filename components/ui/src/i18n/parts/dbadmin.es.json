@@ -1,0 +1,17 @@
+{
+  "services.dbadmin.title": "Gestionar la base de datos en el navegador ({tool})",
+  "services.dbadmin.what": "{tool} es un programa que le permite ver y editar su base de datos en el navegador: explorar tablas, modificar entradas, importar y exportar datos.",
+  "services.dbadmin.login_auto": "El inicio de sesión es automático. No tiene que escribir nada.",
+  "services.dbadmin.password_never": "La contraseña de la base de datos nunca se muestra y no sale del servidor.",
+  "services.dbadmin.only_this": "{tool} funciona solo para esta base de datos y solo durante poco tiempo.",
+  "services.dbadmin.read_only": "Solo lectura",
+  "services.dbadmin.read_only_hint": "Puede ver los datos, pero no modificar ni borrar nada.",
+  "services.dbadmin.read_only_example": "Para echar un vistazo a una base de datos en producción.",
+  "services.dbadmin.read_only_badge": "solo lectura",
+  "services.dbadmin.open": "Abrir en {tool}",
+  "services.dbadmin.open_short": "{tool}",
+  "services.dbadmin.active_until": "Sesión activa hasta {date}",
+  "services.dbadmin.reopen": "Abrir de nuevo",
+  "services.dbadmin.end": "Terminar",
+  "services.dbadmin.ended": "La sesión ha terminado."
+}

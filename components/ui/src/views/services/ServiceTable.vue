@@ -12,6 +12,8 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Button from '@/components/ui/Button.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import BulkBar from '@/components/domain/BulkBar.vue'
+import DatabaseAdminRowButton from '@/components/domain/DatabaseAdminRowButton.vue'
+import { canOpenDbAdmin } from '@/utils/dbadmin'
 import { useSelection } from '@/composables/useSelection'
 import { availableActions } from '@/views/bulk/actions'
 import type { Service } from '@/api/types'
@@ -37,7 +39,7 @@ const columns = computed(() => [
   ...(!props.subscriptionId && !props.projectId && !props.environmentId ? [{ key: 'subscriptionId', label: t('services.subscription'), hideSmall: true, sortable: false }] : []),
   { key: 'kind', label: t('services.kind'), hideSmall: true },
   { key: 'status', label: t('common.status'), sortable: true },
-  ...(can('service.control') ? [{ key: 'actions', label: t('common.actions'), align: 'end' as const }] : []),
+  ...(can('service.control') || can('database.admin') ? [{ key: 'actions', label: t('common.actions'), align: 'end' as const }] : []),
 ])
 const kindIcon = { website: Globe, app: GitBranch, database: Database, catalog: LayoutGrid } as const
 const kinds = ['website', 'app', 'database', 'catalog']
@@ -75,10 +77,13 @@ defineExpose({ reload: () => table.reload() })
     <template #cell-status="{ row }"><StatusBadge kind="service" :value="row.status" /></template>
     <template #cell-actions="{ row }">
       <div class="row end">
+        <DatabaseAdminRowButton v-if="canOpenDbAdmin({ kind: row.kind, status: row.status, engine: row.database?.engine, allowed: can('database.admin') })" :service-id="row.id" :engine="row.database!.engine" />
+        <template v-if="can('service.control')">
         <Button v-if="row.status === 'stopped'" size="s" variant="ghost" :icon="Play" @click="control(row, 'start')">{{ t('services.start') }}</Button>
         <template v-else-if="row.status === 'online' || row.status === 'error'">
           <Button size="s" variant="ghost" :icon="RotateCw" @click="control(row, 'restart')">{{ t('services.restart') }}</Button>
           <Button size="s" variant="ghost" :icon="Square" @click="control(row, 'stop')">{{ t('services.stop') }}</Button>
+        </template>
         </template>
       </div>
     </template>
