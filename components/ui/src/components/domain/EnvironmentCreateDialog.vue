@@ -12,7 +12,7 @@ import StepIntro from '@/components/ui/StepIntro.vue'
 import HowItWorks from '@/components/ui/HowItWorks.vue'
 
 /** New staging clone or preview environment: collects the data, then the plan (with "secrets are not copied") is confirmed. */
-const props = defineProps<{ projectId: string }>()
+const props = defineProps<{ projectId: string; onDone?: (environmentId: string) => void }>()
 const emit = defineEmits<{ close: []; created: [] }>()
 const { t } = useI18n()
 const { confirmPlan } = useDialogs()
@@ -33,7 +33,7 @@ function submit() {
   confirmPlan({
     title: t('environment.create_title'),
     request: (confirm) => api.POST('/projects/{projectId}/environments', { params: { path: { projectId: props.projectId } }, body: { confirm, ...body } }),
-    onDone: () => { push(t('environment.created')); emit('created') },
+    onDone: (job) => { push(t('environment.created')); props.onDone?.(job.resource?.id ?? ''); emit('created') },
   })
   emit('close')
 }

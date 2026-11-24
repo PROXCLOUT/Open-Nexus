@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  LayoutDashboard, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban, FolderOpen, Cable, SquareTerminal,
+  LayoutDashboard, Network, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban, FolderOpen, Cable, SquareTerminal,
 } from 'lucide-vue-next'
 import { hasAnyCapability } from '@/nav'
 
@@ -12,7 +12,7 @@ import { hasAnyCapability } from '@/nav'
  * Dateien, FTP/SFTP-Zugänge and Terminal (views/files, views/sftp, views/terminal) are sections of Umgebung and Service; they follow the
  * capabilities `files.read`, `ssh.read`, `terminal.use` (the terminal is hidden in the simple view).
  */
-export type ContextType = 'customer' | 'subscription' | 'project' | 'environment' | 'service'
+export type ContextType = 'customer' | 'subscription' | 'project' | 'environment' | 'service' | 'domain'
 
 export interface ContextSection {
   /** Section id = value of `params.section` (the first section is the default and has no suffix) */
@@ -99,6 +99,13 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'files', icon: FolderOpen, capabilities: ['files.read'] },
       { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true },
       { id: 'settings', icon: Settings2 },
+    ],
+  },
+  domain: {
+    type: 'domain', base: (id) => `/domains/${id}`, kind: 'nav.ctx.kind.domain', labelPrefix: 'domains.tab', list: { to: '/domains', label: 'nav.domains' },
+    sections: [
+      { id: 'overview', icon: LayoutDashboard },
+      { id: 'dns', icon: Network, capabilities: ['dns.read'] },
     ],
   },
 }

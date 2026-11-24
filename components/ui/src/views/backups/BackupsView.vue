@@ -8,7 +8,7 @@ import { useLoad } from '@/composables/useApi'
 import { allSubscriptions } from '@/api/lists'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
-import SelectField from '@/components/ui/SelectField.vue'
+import EntityPicker from '@/components/ui/EntityPicker.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Button from '@/components/ui/Button.vue'
 import BackupsPanel from './BackupsPanel.vue'
@@ -28,7 +28,7 @@ watch(subs, (list) => { if (list?.length && !list.some((s) => s.id === selected.
       <Button variant="primary" to="/subscriptions">{{ t('nav.subscriptions') }}</Button>
     </EmptyState>
     <div v-else class="stack">
-      <SelectField v-model="selected" class="pick" :label="t('backups.subscription')" :options="subs.map((s) => ({ value: s.id, label: s.customerName ? `${s.name} (${s.customerName})` : s.name }))" />
+      <EntityPicker v-model="selected" kind="subscription" class="pick" :label="t('backups.subscription')" />
       <BackupsPanel :key="selected" :subscription-id="selected || undefined" />
     </div>
   </LoadState>

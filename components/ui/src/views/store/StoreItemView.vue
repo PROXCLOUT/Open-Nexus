@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Download, Plus, BadgeCheck, ShieldCheck, Users } from 'lucide-vue-next'
-import { api, unwrap, useLoad, query } from '@/composables/useApi'
+import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useCrumbTitle } from '@/composables/useCrumbs'
 import { useDialogs } from '@/composables/useDialogs'
@@ -14,8 +14,9 @@ import ExtensionPermissionList from '@/components/domain/ExtensionPermissionList
 import Card from '@/components/ui/Card.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
-import SelectField, { type Option } from '@/components/ui/SelectField.vue'
+import EntityPicker from '@/components/ui/EntityPicker.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
+import type { S } from '@/api/types'
 
 /** Store entry: manifest facts, permissions in plain words and the install flow (project choice, explicit acceptance, plan). */
 const props = defineProps<{ id: string }>()
@@ -31,21 +32,13 @@ useCrumbTitle(computed(() => item.value?.name))
 const manifest = computed(() => item.value?.manifest ?? null)
 const permissions = computed(() => manifest.value?.permissions ?? [])
 const egress = computed(() => manifest.value?.network?.egress ?? [])
-const projects = ref<Option[]>([])
 const projectId = ref('')
 const accepted = ref(false)
 const trustIcon = { official: BadgeCheck, verified: ShieldCheck, community: Users } as const
 const description = computed(() => (item.value && te(item.value.descriptionKey) ? t(item.value.descriptionKey) : ''))
 const canInstall = computed(() => item.value?.kind === 'extension' && can('extension.manage'))
 
-onMounted(async () => {
-  if (!can('extension.manage')) return
-  try {
-    const list = await unwrap(api.GET('/projects', { params: { query: query({ perPage: 100, sort: 'name', status: 'active' }) } }))
-    projects.value = list.items.map((p) => ({ value: p.id, label: p.subscriptionName ? `${p.name} (${p.subscriptionName})` : p.name }))
-    if (projects.value.length === 1) projectId.value = projects.value[0].value
-  } catch { /* the install section stays empty without projects */ }
-})
+const activeProject = (p: S['Project']) => p.status === 'active'
 
 function install() {
   const it = item.value
@@ -100,9 +93,10 @@ function install() {
           <Card v-if="canInstall" :title="t('store.install')">
             <StepIntro :what="t('store.install_what')" :next="t('store.install_next')" />
             <form class="form top" @submit.prevent="install">
-              <SelectField
-                v-model="projectId" required :label="t('store.install_project')" :options="projects" :empty="t('common.choose')" :hint="t('store.install_project_hint')"
-                :help="t('store.install_project_help')" :example="t('store.install_project_example')"
+              <EntityPicker
+                v-model="projectId" kind="project" required :label="t('store.install_project')" :empty="t('common.choose')" :hint="t('store.install_project_hint')"
+                :help="t('store.install_project_help')" :example="t('store.install_project_example')" :filter="activeProject"
+                @loaded="(l) => { if (l.length === 1) projectId = (l[0] as S['Project']).id }"
               />
               <label class="accept">
                 <input v-model="accepted" type="checkbox" />
