@@ -129,6 +129,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		// hosting stack (contract: platform cells, ingress, files)
 		"platform.cell.ensure", "platform.cell.status", "ingress.tunnel.set", "ingress.tunnel.status", "files.list", "files.stat",
 		"files.read", "files.write", "files.mkdir", "files.delete", "files.move", "files.copy", "files.chmod", "files.extract", "files.compress"}
+	want = append(want, "dbadmin.start", "dbadmin.stop") // database administration in the browser
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {
 			t.Errorf("op %s has no spec", n)

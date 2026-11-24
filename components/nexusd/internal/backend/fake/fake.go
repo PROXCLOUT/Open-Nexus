@@ -72,6 +72,7 @@ type Backend struct {
 	// failSvc ("<cell>/<service>") is unhealthy; set from NEXUSD_FAKE_FAIL_SERVICE (dev only).
 	failSvc string
 	exports map[string]*export
+	dbadmin map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
 
 	// Test and dev hooks.
 	FailHealth   map[string]bool                                                   // "<cell>/<service>" fails its deploy verification

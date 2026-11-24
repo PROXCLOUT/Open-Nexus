@@ -210,6 +210,8 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"files.chmod":              bind(b.FilesChmod),
 		"files.extract":            bind(b.FilesExtract),
 		"files.compress":           bind(b.FilesCompress),
+		"dbadmin.start":            bind(b.DbAdminStart),
+		"dbadmin.stop":             bind(b.DbAdminStop),
 	}
 	for name := range ops.Specs {
 		if h.run[name] == nil {
