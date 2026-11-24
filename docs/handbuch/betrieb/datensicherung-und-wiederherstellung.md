@@ -74,3 +74,5 @@ Die Zeitreise soll einen früheren Stand zunächst unter einer temporären Adres
 | `backup.restore_test_failed` | Die Sicherung lässt sich nicht sauber zurückspielen. | Neue Sicherung anlegen, Restore-Test wiederholen, Ursache untersuchen. |
 | `backup.in_progress` (409) | Eine Sicherung läuft schon. | Warten, dann erneut versuchen. |
 | `backup.last_verified` (409) | Die letzte geprüfte Sicherung darf nicht gelöscht werden. | Legen Sie zuerst eine neue geprüfte Sicherung an. |
+
+Externe Ziele, Richtlinien, Läufe und Restore-Tests: [Externe Sicherungen](../admin/externe-sicherungen.md).

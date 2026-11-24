@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  LayoutDashboard, Network, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban, FolderOpen, Cable, SquareTerminal, Clock,
+  LayoutDashboard, Network, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban, FolderOpen, Cable, SquareTerminal, Clock, FileCode2,
 } from 'lucide-vue-next'
 import { hasAnyCapability } from '@/nav'
 import { accessAllowed, type AccessKey, type AccessSwitches } from '@/utils/access'
@@ -102,6 +102,7 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'logs', icon: ScrollText, capabilities: ['service.logs'], advanced: true },
       { id: 'env', icon: KeyRound, capabilities: ['service.env.read'], advanced: true },
       { id: 'domains', icon: Globe },
+      { id: 'php', icon: FileCode2, capabilities: ['php.read'] },
       { id: 'files', icon: FolderOpen, capabilities: ['files.read'], access: 'files' },
       { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true, access: 'terminal' },
       { id: 'settings', icon: Settings2 },

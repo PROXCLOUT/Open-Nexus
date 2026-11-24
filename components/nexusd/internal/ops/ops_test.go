@@ -137,6 +137,9 @@ func TestEveryOpHasASpec(t *testing.T) {
 		"malware.scan.report", "malware.scan.cancel", "malware.signatures.update", "malware.quarantine.move", "malware.quarantine.restore",
 		"malware.quarantine.delete") // security operations (ADR-0016)
 	want = append(want, "edge.pages.set") // default pages of the edge
+	want = append(want, "php.config.set") // PHP settings and graceful FPM reload
+	want = append(want, "backup.restic.init", "backup.restic.backup", "backup.restic.check", "backup.restic.restore", "backup.restic.forget",
+		"backup.restic.status", "backup.restic.snapshots", "backup.restic.ls", "backup.restic.verify", "backup.target.test") // restic
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {
@@ -147,7 +150,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		t.Errorf("%d specs, %d ops in the contract", len(Specs), len(want))
 	}
 	// second signature and rate limit follow the contract list
-	approval := map[string]bool{"cell.purge": true, "snapshot.delete": true, "node.decommission": true, "host.keys.rotate": true}
+	approval := map[string]bool{"cell.purge": true, "snapshot.delete": true, "node.decommission": true, "host.keys.rotate": true, "backup.restic.forget": true}
 	for n, s := range Specs {
 		if (s.Target != nil) != approval[n] {
 			t.Errorf("%s: approval mismatch", n)

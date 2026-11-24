@@ -173,7 +173,7 @@ func (a WafConfigSetArgs) Validate() error {
 	}
 	seen := map[string]bool{}
 	for _, s := range a.Sites {
-		if len(s.Host) > 253 || !hostRe.MatchString(s.Host) || seen[s.Host] {
+		if len(s.Host) > 253 || !wafHostRe.MatchString(s.Host) || seen[s.Host] {
 			return invalid("site host must be a unique lower-case host name")
 		}
 		seen[s.Host] = true
@@ -216,7 +216,7 @@ func (a WafConfigSetArgs) Validate() error {
 		if r.Mode != "detect" && r.Mode != "block" {
 			return invalid("custom rule mode must be detect or block")
 		}
-		if r.Scope.Host != nil && (len(*r.Scope.Host) > 253 || !hostRe.MatchString(*r.Scope.Host)) {
+		if r.Scope.Host != nil && (len(*r.Scope.Host) > 253 || !wafHostRe.MatchString(*r.Scope.Host)) {
 			return invalid("invalid custom rule scope host")
 		}
 	}

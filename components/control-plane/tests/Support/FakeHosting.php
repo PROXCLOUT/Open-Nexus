@@ -79,12 +79,28 @@ final class FakeHosting
             str_starts_with($op, 'dbadmin.') => $this->dbadmin($op, $args),
             str_starts_with($op, 'ingress.') || $op === 'node.ports.set' => $this->ingress($op, $args),
             str_starts_with($op, 'package.') => $this->packages($op, $args),
+            $op === 'php.config.set' => $this->phpConfig($args),
             str_starts_with($op, 'mail.') => $this->mail($op, $args),
             str_starts_with($op, 'ssh.') => $this->ssh($op, $args),
             str_starts_with($op, 'malware.') => $this->malware->handle($op, $args),
             str_starts_with($op, 'waf.') || str_starts_with($op, 'ips.') => ($this->secOps ??= new FakeSecurityOps())->handle($op, $args),
             default => [], // other areas: empty result until they are implemented
         };
+    }
+
+    /** @var array<string, array<string, mixed>> `cell/service` => last `php.config.set` */
+    public array $php = [];
+    /** @var array<string, string> minor version => patch the node store installs (default: the newest of the feed) */
+    public array $phpPatch = [];
+
+    /** @param array<string, mixed> $args @return array<string, mixed> */
+    private function phpConfig(array $args): array
+    {
+        $key = $args['cell'].'/'.$args['service'];
+        $this->php[$key] = ['reloads' => ($this->php[$key]['reloads'] ?? 0) + 1] + $args;
+        $patch = $this->phpPatch[$args['version']] ?? \App\Hosting\Php\PhpFeed::latest($args['version']);
+
+        return ['version' => $patch, 'handler' => 'php-fpm', 'validated' => true, 'reload' => 'graceful', 'appliedAt' => gmdate('Y-m-d\TH:i:s\Z')];
     }
 
     /** @var list<array<string, mixed>> store.script.run calls (env values are NOT kept) */

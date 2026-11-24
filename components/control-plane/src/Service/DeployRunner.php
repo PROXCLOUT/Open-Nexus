@@ -11,6 +11,7 @@ use App\Entity\Deployment;
 use App\Entity\Job;
 use App\Entity\Service;
 use App\Event\Events;
+use App\Hosting\Php\PhpApplier;
 use App\Hosting\Runtime\RuntimeInstaller;
 use App\Hosting\Runtime\RuntimeSpecs;
 use App\Job\JobFailure;
@@ -34,6 +35,7 @@ final readonly class DeployRunner
         private DomainRouter $router,
         private Events $events,
         private RuntimeInstaller $runtimes,
+        private PhpApplier $php,
     ) {
     }
 
@@ -64,6 +66,7 @@ final readonly class DeployRunner
         $this->em->flush();
         $this->runtimes->install($service, $job);
         $result = $this->cells->call($service, 'workload.deploy', $this->payload($service, $deployment->getRef()), $job->step('workload.deploy'));
+        $this->php->configure($service, $job);
 
         $check = $this->check($service);
         $verified = ($result['outcome'] ?? 'switched') === 'switched' && ($result['verified'] ?? true) === true;

@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"pages\":{\"empty-site.de\":{\"html\":\"\\u003c!doctype html\\u003e\\u003ctitle\\u003ex\\u003c/title\\u003e{{hostname}}\",\"sha256\":\"4999513a058add5828a41b8693711ce3bfee386c944b8e5e2bbbe011a1bf5dce\"},\"error-502.en\":{\"html\":\"\\u003cp\\u003e{{hostname}}\\u003c/p\\u003e\",\"sha256\":\"7f80998142349176a66562f73023329cf740a298bf50742960a536dcb7403287\"}},\"branding\":{\"productName\":\"Acme\",\"accent\":\"#2459d1\",\"logoSvg\":\"<svg viewBox=\\\"0 0 8 8\\\"><path d=\\\"M0 0h8v8z\\\"/></svg>\"},\"panelUrl\":\"https://panel.example.com\"}")

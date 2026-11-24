@@ -8,12 +8,12 @@
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **599** |
-| davon umgesetzt in der Control Plane (nicht 501) | **417** (70 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **323** (77 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **612** |
+| davon umgesetzt in der Control Plane (nicht 501) | **449** (73 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **352** (78 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
-| im Vertrag geplant, antwortet 501 `feature.not_available` | **182** |
-| nexusd-Operationen im Vertrag / im Code | 129 / 81 |
+| im Vertrag geplant, antwortet 501 `feature.not_available` | **163** |
+| nexusd-Operationen im Vertrag / im Code | 133 / 92 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 41 / 29 / 9 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 29 / 8 |
 
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 28 Go-Tests grün |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 423 Testmethoden, nexusd 295 Go-Tests/Fuzz-Ziele, UI 294 `it/test`-Blöcke, CLI 35 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 448 Testmethoden, nexusd 321 Go-Tests/Fuzz-Ziele, UI 306 `it/test`-Blöcke, CLI 35 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -55,8 +55,8 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (nur Vertrag) · CLI – | 19 von 21 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd cert.* (nur Vertrag) · CLI – | 6 von 7 umgesetzten Operationen getestet |
 | Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 34/34 · UI – · nexusd mail.* (nur Vertrag) · CLI – | 23 von 34 umgesetzten Operationen getestet |
-| Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) (6/9) | API 6/9 · UI ✓ (5) · nexusd snapshot.*, cell.export/import · CLI ✓ (1) | 6 von 6 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend); 3 noch 501 |
-| Sicherungsziele & Richtlinien (restic, 3-2-1) | 📝 im Vertrag geplant | API 0/17 · UI – · nexusd restic.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
+| Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) (8/9) | API 8/9 · UI ✓ (5) · nexusd snapshot.*, cell.export/import · CLI ✓ (1) | 8 von 8 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend); 1 noch 501 |
+| Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd restic.* (nur Vertrag) · CLI – | 18 von 20 umgesetzten Operationen getestet |
 | Server (Nodes) & Zellen | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (10) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI – | 17 von 19 umgesetzten Operationen getestet |
 | Sicherheit: Regeln, Befunde, Ausnahmen, Beweise | ✅ umgesetzt + getestet (13/20) | API 13/20 · UI ✓ (12) · nexusd – · CLI – | 13 von 13 umgesetzten Operationen getestet; 7 noch 501 |
 | Sicherheit: Quarantäne | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (9) · nexusd cell.quarantine/release, node.isolate · CLI – | 7 von 9 umgesetzten Operationen getestet |
@@ -96,9 +96,9 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 129 nexusd-Operationen im Vertrag, davon im Incus-Backend 49 umgesetzt, 29 Stub und 48 nur im Vertrag.
-2. 182 von 599 API-Operationen (30 %) antworten noch 501.
-3. Bereiche ohne eine einzige umgesetzte Operation: Sicherungsziele & Richtlinien (restic, 3-2-1) (17); Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) (29); Automatisierungen & Freigaben (17).
+1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 133 nexusd-Operationen im Vertrag, davon im Incus-Backend 50 umgesetzt, 39 Stub und 41 nur im Vertrag.
+2. 163 von 612 API-Operationen (27 %) antworten noch 501.
+3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) (29); Automatisierungen & Freigaben (17).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
 6. Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.
@@ -191,7 +191,7 @@ Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt
 
 Spalten: **Impl.** ✓ = umgesetzt (nicht 501), 501 = Platzhalter, ? = nicht geroutet; **Test** ✓ = PHPUnit fragt den Pfad an; **Echt** ✓ = in `RealNexusdTest`; **UI** ✓ = eine UI-Seite ruft sie auf; **CLI** ✓ = ein CLI-Befehl ruft sie auf.
 
-Achtung: 13 Operationen sind keinem Bereich zugeordnet (listStoreItems, createStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts).
+Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreItems, createStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts).
 
 ### Anmeldung, MFA, Passkeys, Sitzungen, Tokens
 
@@ -435,30 +435,33 @@ Achtung: 13 Operationen sind keinem Bereich zugeordnet (listStoreItems, createSt
 | `restoreBackup` | POST `/api/v1/backups/{backupId}/restore` | backup.manage | ✓ | ✓ | ✓ | ✓ | – | Sicherung wiederherstellen (Plan, dann bestätigen) |
 | `testBackupRestore` | POST `/api/v1/backups/{backupId}/restore-test` | backup.manage | ✓ | ✓ | – | ✓ | – | Restore-Test starten |
 | `downloadBackup` | POST `/api/v1/backups/{backupId}/download` | backup.manage | 501 | – | – | – | – | Sicherung herunterladen (Link erzeugen) |
-| `listBackupFiles` | GET `/api/v1/backups/{backupId}/files` | backup.manage | 501 | – | – | – | – | Dateien einer Sicherung durchsuchen |
-| `listRestoreTests` | GET `/api/v1/restore-tests` | backup.read | 501 | – | – | – | – | Restore-Tests und Ergebnisse |
+| `listBackupFiles` | GET `/api/v1/backups/{backupId}/files` | backup.manage | ✓ | ✓ | – | – | – | Dateien einer Sicherung durchsuchen |
+| `listRestoreTests` | GET `/api/v1/restore-tests` | backup.read | ✓ | ✓ | – | – | – | Restore-Tests und Ergebnisse |
 
 ### Sicherungsziele & Richtlinien (restic, 3-2-1)
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listBackupTargets` | GET `/api/v1/system/backup-targets` | backuptarget.read | 501 | – | – | – | – | Sicherungsziele (Betreiber) |
-| `createBackupTarget` | POST `/api/v1/system/backup-targets` | backuptarget.manage | 501 | – | – | – | – | Sicherungsziel anlegen |
-| `getBackupTarget` | GET `/api/v1/system/backup-targets/{backupTargetId}` | backuptarget.read | 501 | – | – | – | – | Sicherungsziel abrufen |
-| `updateBackupTarget` | PATCH `/api/v1/system/backup-targets/{backupTargetId}` | backuptarget.manage | 501 | – | – | – | – | Sicherungsziel ändern |
-| `deleteBackupTarget` | DELETE `/api/v1/system/backup-targets/{backupTargetId}` | backuptarget.manage | 501 | – | – | – | – | Sicherungsziel entfernen (Plan, dann bestätigen) |
-| `testBackupTarget` | POST `/api/v1/system/backup-targets/{backupTargetId}/test` | backuptarget.manage | 501 | – | – | – | – | Sicherungsziel prüfen |
-| `getResticRepository` | GET `/api/v1/system/backup-targets/{backupTargetId}/repository` | backuptarget.read | 501 | – | – | – | – | restic-Repository: Zustand |
-| `checkResticRepository` | POST `/api/v1/system/backup-targets/{backupTargetId}/repository/check` | backuptarget.manage | 501 | – | – | – | – | restic-Repository prüfen |
-| `getStorageOverview` | GET `/api/v1/storage/overview` | backuptarget.read | 501 | – | – | – | – | Speicher-Übersicht der Sicherungen (Betreiber) |
-| `listBackupPolicies` | GET `/api/v1/backup-policies` | backup.read | 501 | – | – | – | – | Sicherungsrichtlinien |
-| `createBackupPolicy` | POST `/api/v1/backup-policies` | backup.manage | 501 | – | – | – | – | Sicherungsrichtlinie anlegen |
-| `listAvailableBackupTargets` | GET `/api/v1/backup-policies/available-targets` | backup.read | 501 | – | – | – | – | Ziele, die ich wählen darf |
-| `getBackupPolicy` | GET `/api/v1/backup-policies/{backupPolicyId}` | backup.read | 501 | – | – | – | – | Sicherungsrichtlinie abrufen |
-| `updateBackupPolicy` | PATCH `/api/v1/backup-policies/{backupPolicyId}` | backup.manage | 501 | – | – | – | – | Sicherungsrichtlinie ändern |
-| `deleteBackupPolicy` | DELETE `/api/v1/backup-policies/{backupPolicyId}` | backup.manage | 501 | – | – | – | – | Sicherungsrichtlinie löschen (Plan, dann bestätigen) |
-| `previewBackupRetention` | POST `/api/v1/backup-policies/{backupPolicyId}/retention-preview` | backup.read | 501 | – | – | – | – | Aufbewahrung: Vorschau |
-| `runBackupPolicy` | POST `/api/v1/backup-policies/{backupPolicyId}/run` | backup.manage | 501 | – | – | – | – | Richtlinie jetzt ausführen |
+| `listBackupTargets` | GET `/api/v1/system/backup-targets` | backuptarget.read | ✓ | ✓ | – | – | – | Sicherungsziele (Betreiber) |
+| `createBackupTarget` | POST `/api/v1/system/backup-targets` | backuptarget.manage | ✓ | ✓ | – | – | – | Sicherungsziel anlegen |
+| `getBackupTarget` | GET `/api/v1/system/backup-targets/{backupTargetId}` | backuptarget.read | ✓ | ✓ | – | – | – | Sicherungsziel abrufen |
+| `updateBackupTarget` | PATCH `/api/v1/system/backup-targets/{backupTargetId}` | backuptarget.manage | ✓ | ✓ | – | – | – | Sicherungsziel ändern |
+| `deleteBackupTarget` | DELETE `/api/v1/system/backup-targets/{backupTargetId}` | backuptarget.manage | ✓ | ✓ | – | – | – | Sicherungsziel entfernen (Plan, dann bestätigen) |
+| `testBackupTarget` | POST `/api/v1/system/backup-targets/{backupTargetId}/test` | backuptarget.manage | ✓ | ✓ | – | – | – | Sicherungsziel prüfen |
+| `getResticRepository` | GET `/api/v1/system/backup-targets/{backupTargetId}/repository` | backuptarget.read | ✓ | ✓ | – | – | – | restic-Repository: Zustand |
+| `checkResticRepository` | POST `/api/v1/system/backup-targets/{backupTargetId}/repository/check` | backuptarget.manage | ✓ | ✓ | – | – | – | restic-Repository prüfen |
+| `getStorageOverview` | GET `/api/v1/storage/overview` | backuptarget.read | ✓ | ✓ | – | – | – | Speicher-Übersicht der Sicherungen (Betreiber) |
+| `listBackupPolicies` | GET `/api/v1/backup-policies` | backup.read | ✓ | – | – | – | – | Sicherungsrichtlinien |
+| `createBackupPolicy` | POST `/api/v1/backup-policies` | backup.manage | ✓ | ✓ | – | – | – | Sicherungsrichtlinie anlegen |
+| `listAvailableBackupTargets` | GET `/api/v1/backup-policies/available-targets` | backup.read | ✓ | ✓ | – | – | – | Ziele, die ich wählen darf |
+| `getBackupPolicy` | GET `/api/v1/backup-policies/{backupPolicyId}` | backup.read | ✓ | ✓ | – | – | – | Sicherungsrichtlinie abrufen |
+| `updateBackupPolicy` | PATCH `/api/v1/backup-policies/{backupPolicyId}` | backup.manage | ✓ | ✓ | – | – | – | Sicherungsrichtlinie ändern |
+| `deleteBackupPolicy` | DELETE `/api/v1/backup-policies/{backupPolicyId}` | backup.manage | ✓ | – | – | – | – | Sicherungsrichtlinie löschen (Plan, dann bestätigen) |
+| `previewBackupRetention` | POST `/api/v1/backup-policies/{backupPolicyId}/retention-preview` | backup.read | ✓ | ✓ | – | – | – | Aufbewahrung: Vorschau |
+| `runBackupPolicy` | POST `/api/v1/backup-policies/{backupPolicyId}/run` | backup.manage | ✓ | ✓ | – | – | – | Richtlinie jetzt ausführen |
+| `runBackupPolicyRestoreTest` | POST `/api/v1/backup-policies/{backupPolicyId}/restore-test` | backup.manage | ✓ | ✓ | – | – | – | Wiederherstellungstest jetzt ausführen |
+| `listBackupRuns` | GET `/api/v1/backup-runs` | backup.read | ✓ | ✓ | – | – | – | Sicherungsläufe (Verlauf) |
+| `getBackupRun` | GET `/api/v1/backup-runs/{backupRunId}` | backup.read | ✓ | ✓ | – | – | – | Sicherungslauf abrufen |
 
 ### Server (Nodes) & Zellen
 
@@ -958,6 +961,16 @@ Achtung: 13 Operationen sind keinem Bereich zugeordnet (listStoreItems, createSt
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
+| `getPhpCatalog` | GET `/api/v1/system/php` | php.system.read | ✓ | ✓ | – | – | – | PHP-Versionen, Patchstand und Sicherheitslage (Betreiber) |
+| `updatePhpSettings` | PUT `/api/v1/system/php/settings` | php.system.manage | ✓ | ✓ | – | – | – | Globale PHP-Einstellungen ändern (Betreiber) |
+| `setPhpVersionEnabled` | PATCH `/api/v1/system/php/versions/{version}` | php.system.manage | ✓ | ✓ | – | – | – | PHP-Version für Kunden freigeben oder sperren (Betreiber) |
+| `listPhpPlanPolicies` | GET `/api/v1/system/php/plans` | php.system.read | ✓ | – | – | – | – | PHP-Richtlinie je Tarif (Betreiber) |
+| `setPhpPlanPolicy` | PUT `/api/v1/system/php/plans/{planId}` | php.system.manage | ✓ | ✓ | – | – | – | PHP-Richtlinie eines Tarifs setzen (Betreiber) |
+| `checkPhpSecurity` | POST `/api/v1/system/php/check` | php.system.manage | ✓ | ✓ | – | – | – | PHP-Sicherheitslage jetzt prüfen (Betreiber) |
+| `upgradePhpServices` | POST `/api/v1/system/php/upgrades` | php.system.manage | ✓ | ✓ | – | – | – | Betroffene Services auf den neuesten Patchstand bringen (Plan, dann bestätigen) |
+| `getServicePhp` | GET `/api/v1/services/{serviceId}/php` | php.read | ✓ | ✓ | – | ✓ | – | PHP-Einstellungen eines Services |
+| `updateServicePhp` | PUT `/api/v1/services/{serviceId}/php` | php.manage | ✓ | ✓ | – | ✓ | – | PHP-Einstellungen ändern (Plan, dann bestätigen) |
+| `upgradeServicePhp` | POST `/api/v1/services/{serviceId}/php/upgrade` | php.manage | ✓ | ✓ | – | ✓ | – | PHP-Version aktualisieren (Plan, dann bestätigen) |
 | `listStoreItems` | GET `/api/v1/system/store/items` | store.read | ✓ | ✓ | – | – | – | Eigene Store-Einträge auflisten (Betreiber, mit Entwürfen und deaktivierten) |
 | `createStoreItem` | POST `/api/v1/system/store/items` | store.manage | ✓ | ✓ | – | – | – | Store-Eintrag anlegen (Entwurf) |
 | `getStoreItemAdmin` | GET `/api/v1/system/store/items/{storeItemId}` | store.read | ✓ | ✓ | – | ✓ | – | Store-Eintrag mit Arbeitsversion abrufen |
@@ -976,7 +989,7 @@ Achtung: 13 Operationen sind keinem Bereich zugeordnet (listStoreItems, createSt
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.
 
-Im Vertrag: 129 Operationen; im Code mit Läufer und Schema: 81; Fake-Backend umgesetzt: 74; Incus umgesetzt: 49; Handler (backend-unabhängig): 3.
+Im Vertrag: 133 Operationen; im Code mit Läufer und Schema: 92; Fake-Backend umgesetzt: 85; Incus umgesetzt: 50; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1058,6 +1071,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `ingress.tunnel.set` | Ingress (`cloudflared`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `ingress.tunnel.status` | Ingress (`cloudflared`) | ✓ | nicht unterstützt | umgesetzt | API/Ops |
 | `runtime.install` | Laufzeiten und Pakete (in Projektzellen) | nur Vertrag | – | – | – |
+| `php.config.set` | Laufzeiten und Pakete (in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
 | `package.resolve` | Laufzeiten und Pakete (in Projektzellen) | nur Vertrag | – | – | – |
 | `package.install` | Laufzeiten und Pakete (in Projektzellen) | nur Vertrag | – | – | – |
 | `package.remove` | Laufzeiten und Pakete (in Projektzellen) | nur Vertrag | – | – | – |
@@ -1101,13 +1115,16 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `wp.hardening` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
 | `wp.admin.reset_password` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
 | `wp.search_replace` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
-| `backup.restic.init` | restic (Sicherung auf Ziele) | nur Vertrag | – | – | – |
-| `backup.restic.backup` | restic (Sicherung auf Ziele) | nur Vertrag | – | – | – |
-| `backup.restic.check` | restic (Sicherung auf Ziele) | nur Vertrag | – | – | – |
-| `backup.restic.restore` | restic (Sicherung auf Ziele) | nur Vertrag | – | – | – |
-| `backup.restic.forget` | restic (Sicherung auf Ziele) | nur Vertrag | – | – | – |
-| `backup.restic.status` | restic (Sicherung auf Ziele) | nur Vertrag | – | – | – |
-| `backup.target.test` | restic (Sicherung auf Ziele) | nur Vertrag | – | – | – |
+| `backup.restic.init` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `backup.restic.backup` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `backup.restic.check` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `backup.restic.restore` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `backup.restic.forget` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `backup.restic.status` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `backup.restic.snapshots` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `backup.restic.ls` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `backup.restic.verify` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `backup.target.test` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `inventory.collect` | Inventar für den Schwachstellen-Abgleich | nur Vertrag | – | – | – |
 | `dbadmin.start` | Datenbank-Verwaltung im Browser (`dbadmin.*`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `dbadmin.stop` | Datenbank-Verwaltung im Browser (`dbadmin.*`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
@@ -1123,11 +1140,11 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/customers` | nav.customers | customer.create | 15 | teils echt (8), teils 501 (7) |
 | `/customers/:id/:section?` | (Detail) | customer.create | 35 | teils echt (23), teils 501 (12) |
 | `/subscriptions` | nav.subscriptions | subscription.read | 13 | teils echt (6), teils 501 (7) |
-| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 75 | teils echt (57), teils 501 (18) |
+| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 74 | teils echt (56), teils 501 (18) |
 | `/projects` | nav.projects | project.read | 3 | echte Daten |
-| `/projects/:id/:section?` | (Detail) | project.read | 58 | teils echt (47), teils 501 (11) |
+| `/projects/:id/:section?` | (Detail) | project.read | 57 | teils echt (46), teils 501 (11) |
 | `/environments/:id/cron` | (Detail) | cron.read | 12 | echte Daten |
-| `/environments/:id/:section?` | (Detail) | project.read | 42 | teils echt (35), teils 501 (7) |
+| `/environments/:id/:section?` | (Detail) | project.read | 41 | teils echt (34), teils 501 (7) |
 | `/store` | nav.store | extension.read, extension.manage | 1 | echte Daten |
 | `/store/:id` | (Detail) | extension.read, extension.manage | 2 | echte Daten |
 | `/system/store-items/:id` | (Detail) | store.manage | 9 | echte Daten |
@@ -1140,7 +1157,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/billing/return` | nav.billing | billing.read | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/services` | nav.services | service.read | 12 | teils echt (5), teils 501 (7) |
 | `/services/new` | services.new | service.manage | 3 | echte Daten |
-| `/services/:id/:section?` | (Detail) | service.read | 40 | teils echt (32), teils 501 (8) |
+| `/services/:id/:section?` | (Detail) | service.read | 43 | teils echt (35), teils 501 (8) |
 | `/domains` | nav.domains | domain.read | 21 | teils echt (14), teils 501 (7) |
 | `/domains/:id/:section?` | (Detail) | domain.read | 22 | echte Daten |
 | `/backups` | nav.backups | backup.read | 5 | echte Daten |
@@ -1183,6 +1200,8 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | storeadmin | `/system/store-items` | system | store.manage | more |
 | plans | `/plans` | system | serviceplan.manage | more |
 | servers | `/system/nodes` | system | node.manage | more |
+| php | `/system/php` | system | php.system.read | more |
+| backuptargets | `/system/backup-targets` | system | backuptarget.read | more |
 | updates | `/system/updates` | system | system.update | more |
 | billing | `/billing` | system | billing.read | more |
 | settings | `/system/settings` | system | settings.read | more |
@@ -1190,7 +1209,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 263 verschiedene Operationen auf, davon 65 noch 501: `diagnoseService`, `downloadEvidence`, `listAutomations`, `createAutomation`, `listAutomationTemplates`, `getAutomation`, `updateAutomation`, `setAutomationEnabled`, `deleteAutomation`, `rotateAutomationWebhookSecret`, `runAutomation`, `testAutomation`, `listAutomationRuns`, `getAutomationRun`, `retryAutomationRun`, `listApprovals`, `approveApproval`, `rejectApproval`, `listAiProviders`, `listAiModels`, `listAiAssignments`, `createAiAssignment`, `updateAiAssignment`, `deleteAiAssignment`, `getSubscriptionAi`, `grantAiConsent`, `revokeAiConsent`, `listAiKeys`, `createAiKey`, `revokeAiKey`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
+UI ruft 266 verschiedene Operationen auf, davon 65 noch 501: `diagnoseService`, `downloadEvidence`, `listAutomations`, `createAutomation`, `listAutomationTemplates`, `getAutomation`, `updateAutomation`, `setAutomationEnabled`, `deleteAutomation`, `rotateAutomationWebhookSecret`, `runAutomation`, `testAutomation`, `listAutomationRuns`, `getAutomationRun`, `retryAutomationRun`, `listApprovals`, `approveApproval`, `rejectApproval`, `listAiProviders`, `listAiModels`, `listAiAssignments`, `createAiAssignment`, `updateAiAssignment`, `deleteAiAssignment`, `getSubscriptionAi`, `grantAiConsent`, `revokeAiConsent`, `listAiKeys`, `createAiKey`, `revokeAiKey`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
 
 ## Anhang D: CLI `nexus`
 

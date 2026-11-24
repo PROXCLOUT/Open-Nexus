@@ -266,6 +266,9 @@ class Service implements InProject
             unset($spec['port']); // internal: where the edge reaches the catalog service
         }
 
+        $runtime = \App\Hosting\Runtime\RuntimeCatalog::info($this->kind, $spec);
+        unset($spec['phpState']); // server-side state (installed patch level), not part of what a client edits
+
         return [
             'id' => $this->id,
             'subscriptionId' => $this->environment->subscriptionId(),
@@ -277,7 +280,7 @@ class Service implements InProject
             'diagnosis' => $this->status === 'error' ? $this->diagnosis : null,
             'url' => $url,
             'health' => $this->healthArray(),
-            'runtime' => \App\Hosting\Runtime\RuntimeCatalog::info($this->kind, $spec),
+            'runtime' => $runtime,
             'currentDeploymentId' => $this->currentDeploymentId,
             'pendingRedeploy' => $this->pendingRedeploy,
             $this->kind => $spec,

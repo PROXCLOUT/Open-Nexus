@@ -21,7 +21,7 @@ var securityStatus = map[string]int{
 	CodeMalwareSignatureSourceInvalid: 400,
 }
 
-var hostRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$`)
+var wafHostRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$`)
 
 // validTime checks an RFC 3339 timestamp.
 func validTime(s string) error {

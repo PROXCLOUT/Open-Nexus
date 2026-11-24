@@ -4337,6 +4337,202 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/php": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PHP-Versionen, Patchstand und Sicherheitslage (Betreiber)
+         * @description Katalog der PHP-Versionen 8.1 bis 8.5 als Image-Tags (`php:<version>`) mit **genauer Patchversion**, Veröffentlichungs- und EOL-Datum, Sicherheitsstatus aus dem Feed (`ok` / `vulnerable` mit CVE-Kennungen und Schweregrad / `eol`), Freigabe für Kunden, Standardversion und den Services, die sie nutzen (Anzahl und die ersten 50). `handler` ist immer `php-fpm` (FrankenPHP als zweite Engine); **php-cgi wird nie angeboten** (`cgiAvailable: false`): Fehler der Klasse CVE-2024-4577 (Argument-Einschleusung über CGI → Fernausführung von Code) betreffen den CGI-Weg; ein behobener Patchstand bleibt trotzdem der einzige vollständige Schutz. `feedAsOf` nennt den Stand der Feed-Daten.
+         */
+        get: operations["getPhpCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/php/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Globale PHP-Einstellungen ändern (Betreiber)
+         * @description Standardversion (muss freigegeben und unterstützt sein: `422 php.version_disabled` / `runtime.version_eol`), automatische Patch-Updates (Standard an), Basisliste der gesperrten Funktionen (`disable_functions`; Kunden können nur ergänzen) und Pause zwischen Services bei Sammel-Updates. Auditiert (`php.settings.changed`).
+         */
+        put: operations["updatePhpSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/php/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description PHP-Nebenversion
+                 * @example 8.4
+                 */
+                version: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * PHP-Version für Kunden freigeben oder sperren (Betreiber)
+         * @description Gesperrte Versionen sind für **neue** Auswahl nicht wählbar (`422 php.version_disabled`); laufende Services behalten sie. Die Standardversion lässt sich nicht sperren (`409 php.default_cannot_be_disabled`), EOL-Versionen nicht freigeben (`422 runtime.version_eol`). Auditiert (`php.version.enabled|disabled`).
+         */
+        patch: operations["setPhpVersionEnabled"];
+        trace?: never;
+    };
+    "/system/php/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * PHP-Richtlinie je Tarif (Betreiber)
+         * @description Je Tarif: Standardversion, automatische Patch-Updates und gesperrte Direktiven mit Begründung; `effective` zeigt die Werte nach Vererbung vom Server.
+         */
+        get: operations["listPhpPlanPolicies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/php/plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: components["parameters"]["planId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * PHP-Richtlinie eines Tarifs setzen (Betreiber)
+         * @description `defaultVersion` (`null` = Standard des Servers), `autoPatch` (`null` = erbt), `locked`: Direktiven, die Kunden dieses Tarifs nicht ändern dürfen, je mit Begründung (`key`: eine Direktive wie `memoryLimit`, oder `version`, `extensions`, `fpm`, `disableFunctions`, `advanced`). Gesperrtes Ändern: `422 php.directive_locked`. Betreiber sind nicht gesperrt.
+         */
+        put: operations["setPhpPlanPolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/php/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PHP-Sicherheitslage jetzt prüfen (Betreiber)
+         * @description Gleicht alle PHP-Services mit dem Feed ab und löst je Service und Patchstand **einmal** `php.vulnerable_version` aus (für EOL: `software.eol_reached`). Läuft sonst planmäßig mit dem Wartungslauf; dort werden im Wartungsfenster auch automatische Patch-Updates angestoßen (`php.apply`, Auslöser `system`).
+         */
+        post: operations["checkPhpSecurity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/php/upgrades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Betroffene Services auf den neuesten Patchstand bringen (Plan, dann bestätigen)
+         * @description Ohne `confirm: true` die Vorschau (`200`): je Service `would_change` (von → nach) oder `skipped` (`php.already_current`, `php.minor_upgrade_required` bei EOL, `service.not_found`), dazu `planHash` und die Pause zwischen den Services. `scope`: `vulnerable` (Standard: nur Services mit bekannter Schwachstelle), `patches` (jeder mit neuerem Patchstand); `serviceIds` (≤ 200) wählt gezielt. Mit `confirm: true` und `planHash` (`409 bulk.plan_changed` bei Abweichung) entsteht der Job `php.upgrade_bulk` (`202`): die Services werden **nacheinander** mit Pause (`staggerSeconds`) aktualisiert, jeder für sich mit Zustandsprüfung und **automatischem Rollback**; ein Fehler stoppt die anderen nicht (Job `failed` mit `php.upgrade_partial`, Ergebnis je Service unter `result.items`). Nur Patchstände innerhalb der Nebenversion; Nebenversions-Sprünge gibt es nur je Service.
+         */
+        post: operations["upgradePhpServices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/php": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * PHP-Einstellungen eines Services
+         * @description Version mit Patchstand und Sicherheitsstatus, wählbare Versionen (nur vom Betreiber freigegebene und die laufende; mit Hinweis `eol`/`eol_soon` und Kompatibilität `upgrade`/`downgrade`), alle Direktiven mit Wert, Standard, Grenzen, Sperre durch den Tarif (`locked` mit Begründung), Erweiterungen (nur aus der Allowlist), `disable_functions` (Basisliste des Betreibers + eigene Ergänzungen), FPM-Pool mit Obergrenze aus den Ressourcen der Zelle und die Möglichkeit eines Patch-Updates. `open_basedir` ist fest (`openBasedir.fixed`). Nur für `website`-Services mit PHP-Laufzeit (sonst `409 service.kind_invalid`).
+         */
+        get: operations["getServicePhp"];
+        /**
+         * PHP-Einstellungen ändern (Plan, dann bestätigen)
+         * @description Angegebene Felder ersetzen die aktuellen (`opcache` und `fpm` feldweise; Listen und `advanced` als Ganzes). Ohne `confirm: true` liefert der Server den Plan (`200`) mit `changed` (geänderte Direktiven) und `warnings` (z. B. `php.warning.minor_upgrade`, `php.warning.display_errors`, `php.warning.memory_pressure`). Mit `confirm: true` entsteht der Job `php.apply` (`202`): bei Versionswechsel zuerst eine Sicherung, dann Laufzeit aus dem Node-Store, `php.config.set` (**sanftes Neuladen** von FPM, kein Neustart), Zustandsprüfung und bei Fehlschlag **automatischer Rollback** (`php.upgrade_health_failed`, Ereignis `php.upgrade_failed`). Fehler: `422 php.version_disabled`, `php.directive_locked` (`params.directive`, `params.reason`), `php.directive_forbidden` (Schlüssel nicht in der Allowlist, z. B. `open_basedir`), `php.fpm_exceeds_limits`, `runtime.extension_forbidden`, `runtime.version_eol`; `409 php.no_change`, `service.not_running`. Funktionsliste: Kunden können `disableFunctions` nur um eigene Einträge ergänzen; die Basisliste ändert nur der Betreiber.
+         */
+        put: operations["updateServicePhp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/php/upgrade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * PHP-Version aktualisieren (Plan, dann bestätigen)
+         * @description `target: patch` bringt den Service auf den neuesten Patchstand seiner Nebenversion (sicher: nur Fehlerkorrekturen; `409 php.already_current`, wenn nichts zu tun ist); `target: "8.4"` usw. wechselt die Nebenversion (mit Kompatibilitätshinweis im Plan und **Sicherung vorher**). Ablauf und Rollback wie bei `PUT /services/{serviceId}/php`.
+         */
+        post: operations["upgradeServicePhp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/software": {
         parameters: {
             query?: never;
@@ -6655,7 +6851,7 @@ export interface paths {
         };
         /**
          * Verfügbare Laufzeiten und Versionen
-         * @description Aus dem signierten Store: `php` (8.1 bis 8.4), `node` (18, 20, 22, 24 LTS), `static`, `php-legacy` (Apache + php-fpm, `.htaccess`). Je Version `eolDate`/`eolStatus` (EOL-Versionen sind nicht neu wählbar), Standardversion, bei PHP die **Erweiterungs-Allowlist** und die änderbaren `php.ini`-Werte (Teilmenge), bei Node die Paketmanager. Gefiltert nach `settings.hostingDefaults.availableRuntimes`.
+         * @description Aus dem signierten Store: `php` (8.1 bis 8.5), `node` (18, 20, 22, 24 LTS), `static`, `php-legacy` (Apache + php-fpm, `.htaccess`). Je Version `eolDate`/`eolStatus` (EOL-Versionen sind nicht neu wählbar), Standardversion, bei PHP die **Erweiterungs-Allowlist** und die änderbaren `php.ini`-Werte (Teilmenge), bei Node die Paketmanager. Gefiltert nach `settings.hostingDefaults.availableRuntimes`.
          */
         get: operations["listRuntimes"];
         put?: never;
@@ -8645,7 +8841,7 @@ export interface paths {
         };
         /**
          * Sicherungsziele (Betreiber)
-         * @description Ziele für Offsite-Sicherungen mit restic: `s3`, `sftp`, `b2`, `local` (anderer Datenträger bzw. zweiter Node). Zugangsdaten werden nie gelesen. Sortierfelder: `name`, `createdAt`.
+         * @description Ziele für Offsite-Sicherungen mit restic: `s3`, `sftp`, `ftp` (FTPS; über rclone), `b2`, `local` (anderer Datenträger bzw. zweiter Node) und weitere. Zugangsdaten werden nie gelesen. Sortierfelder: `name`, `createdAt`.
          */
         get: operations["listBackupTargets"];
         put?: never;
@@ -8700,7 +8896,7 @@ export interface paths {
         put?: never;
         /**
          * Sicherungsziel prüfen
-         * @description Schreibt ein Probeobjekt, liest es zurück (`read`), versucht es zu löschen (`write` muss abgelehnt werden) und liest `objectLock`. Antwort `200` mit `BackupTargetTestResult` (`checks`, jede mit `ok`); Fehlschlag hinterlässt kein Geheimnis in der Antwort.
+         * @description Schreibt ein Probeobjekt, liest es zurück (`read`), versucht es zu löschen (`write` muss abgelehnt werden) und liest `objectLock`. **FTP/FTPS kann Nur-Anhängen nicht erzwingen:** `delete_denied` ist dort immer `false`, die Antwort enthält die Warnung `backup_target.ftp_cannot_enforce_append_only` mit der Empfehlung, die Aufbewahrung serverseitig zu regeln oder ein Ziel mit Nur-Anhängen (restic rest-server `--append-only`, SFTP mit eingeschränktem Benutzer, Objektsperre) zu wählen. Antwort `200` mit `BackupTargetTestResult` (`checks`, jede mit `ok`); Fehlschlag hinterlässt kein Geheimnis in der Antwort.
          */
         post: operations["testBackupTarget"];
         delete?: never;
@@ -8888,6 +9084,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/backup-policies/{backupPolicyId}/restore-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wiederherstellungstest jetzt ausführen
+         * @description Stellt die neueste (oder eine zufällige, je `restoreTest.sample`) Sicherung der Richtlinie aus dem Ziel in eine **temporäre Kopie** der Umgebung wieder her, prüft, dass Zelle und Datenbanken starten und antworten, und verwirft die Kopie. Das Ergebnis erscheint in `GET /restore-tests`; erst ein bestandener Test lässt die Sicherung als „geprüft“ zählen. Dieselbe Prüfung läuft automatisch je `restoreTest.frequency` (Standard monatlich). Job `backup_policy.restore_test`.
+         */
+        post: operations["runBackupPolicyRestoreTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backup-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sicherungsläufe (Verlauf)
+         * @description Verlauf der Läufe der Richtlinien im sichtbaren Bereich: Beginn, Dauer, Größe, neue und geänderte Dateien, Zustand und Protokoll-Auszug (`log`, ohne Zugangsdaten und Dateiinhalte). Sortierfelder: `startedAt`, `sizeBytes`, `durationSeconds`.
+         */
+        get: operations["listBackupRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backup-runs/{backupRunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupRunId: components["parameters"]["backupRunId"];
+            };
+            cookie?: never;
+        };
+        /** Sicherungslauf abrufen */
+        get: operations["getBackupRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/backups/{backupId}/files": {
         parameters: {
             query?: never;
@@ -8899,7 +9156,7 @@ export interface paths {
         };
         /**
          * Dateien einer Sicherung durchsuchen
-         * @description Verzeichnisbaum einer Sicherung (aus dem restic-Schnappschuss bzw. lokalen Schnappschuss) für die Wiederherstellung **einzelner Dateien**: `path` (Standard `/`), Einträge mit Name, Art, Größe, Änderungszeit. Es werden nur Namen und Metadaten gezeigt, nie Inhalte (`x-content`: Betreiber brauchen eine Support-Freigabe).
+         * @description Verzeichnisbaum einer Sicherung (aus dem restic-Schnappschuss des Laufs bzw. lokalen Schnappschuss; ohne Index `409 backup.no_file_index`) für die Wiederherstellung **einzelner Dateien**: `path` (Standard `/`), Einträge mit Name, Art, Größe, Änderungszeit. Es werden nur Namen und Metadaten gezeigt, nie Inhalte (`x-content`: Betreiber brauchen eine Support-Freigabe).
          */
         get: operations["listBackupFiles"];
         put?: never;
@@ -9665,7 +9922,7 @@ export interface components {
         JobStatus: "queued" | "running" | "succeeded" | "failed";
         /** @description Siehe `Job`; Liste der Typen im Beschreibungstext */
         JobType: string;
-        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
+        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
         Job: {
             id: string;
             type: components["schemas"]["JobType"];
@@ -16074,7 +16331,7 @@ export interface components {
              * @description EOL-Versionen sind nicht neu wählbar (`422 runtime.version_eol`)
              * @enum {string}
              */
-            version?: "8.1" | "8.2" | "8.3" | "8.4";
+            version?: "8.1" | "8.2" | "8.3" | "8.4" | "8.5";
             engine?: components["schemas"]["PhpEngine"];
             /**
              * @description Nur `frankenphp`: Anwendung bleibt im Speicher
@@ -16099,6 +16356,28 @@ export interface components {
             };
             /** @description Nur aus der Allowlist von `GET /runtimes` (`422 runtime.extension_forbidden`) */
             extensions?: string[];
+            /** @description Standard: aus */
+            displayErrors?: boolean;
+            /**
+             * @description Standard: recommended
+             * @enum {string}
+             */
+            errorReporting?: "recommended" | "all" | "errors_only";
+            /** @description IANA-Zeitzone, Standard UTC */
+            dateTimezone?: string;
+            /** @description MB, Standard 128 */
+            opcacheMemoryConsumption?: number;
+            /** @description Sekunden, Standard 1440 */
+            sessionGcMaxlifetime?: number;
+            /** @description Standard: an */
+            allowUrlFopen?: boolean;
+            /** @description Eigene Ergänzungen zur Basisliste des Betreibers */
+            disableFunctions?: string[];
+            fpm?: components["schemas"]["PhpFpm"];
+            /** @description Nur Schlüssel der Allowlist */
+            advanced?: {
+                [key: string]: string;
+            };
         };
         /** @description Node.js-Einstellungen eines `app`-Services mit `runtime: node` */
         NodeSettings: {
@@ -16143,6 +16422,9 @@ export interface components {
             eolStatus: components["schemas"]["EolStatus"];
             /** @description Neuere Patchversion (Update-Center, N12) */
             updateAvailable?: string | null;
+            /** @description PHP: genauer Patchstand */
+            patchVersion?: string;
+            securityStatus?: components["schemas"]["PhpSecurityStatus"];
         };
         RuntimeVersion: {
             version: string;
@@ -16161,9 +16443,344 @@ export interface components {
                 engines?: components["schemas"]["PhpEngine"][];
                 /** @description PHP: erlaubte Erweiterungen */
                 extensionsAllowlist?: string[];
-                iniKeys?: ("memoryLimit" | "uploadMaxFilesize" | "postMaxSize" | "maxExecutionTime" | "maxInputVars" | "opcache.enabled" | "opcache.validateTimestamps")[];
+                iniKeys?: ("memoryLimit" | "uploadMaxFilesize" | "postMaxSize" | "maxExecutionTime" | "maxInputVars" | "opcache.enabled" | "opcache.validateTimestamps" | "displayErrors" | "errorReporting" | "dateTimezone" | "opcacheMemoryConsumption" | "sessionGcMaxlifetime" | "allowUrlFopen")[];
                 packageManagers?: ("npm" | "pnpm" | "yarn")[];
             }[];
+        };
+        /**
+         * @description `vulnerable` (bekannte Schwachstelle im Patchstand) geht vor `eol`
+         * @enum {string}
+         */
+        PhpSecurityStatus: "ok" | "vulnerable" | "eol";
+        PhpAdvisory: {
+            /**
+             * @description CVE-Kennung
+             * @example CVE-2024-4577
+             */
+            id: string;
+            /** @enum {string} */
+            severity: "low" | "medium" | "high" | "critical";
+            /** @example 9.8 */
+            cvss?: number;
+            /** @description In der CISA-Liste ausgenutzter Schwachstellen */
+            kev?: boolean;
+            /**
+             * @description Erster Patchstand ohne den Fehler
+             * @example 8.3.8
+             */
+            fixedIn: string;
+            /** @example php.advisory.cve_2024_4577 */
+            summaryKey?: string;
+        };
+        PhpSecurity: {
+            status: components["schemas"]["PhpSecurityStatus"];
+            /** @enum {string|null} */
+            worstSeverity?: "low" | "medium" | "high" | "critical" | null;
+            advisories: components["schemas"]["PhpAdvisory"][];
+        };
+        PhpServiceRow: {
+            serviceId: string;
+            name: string;
+            subscriptionId?: string | null;
+            projectId?: string;
+            environmentId?: string;
+            /** @example 8.3 */
+            version: string;
+            /** @example 8.3.7 */
+            patchVersion: string;
+            /** @description false: Patchstand nicht erfasst, angenommen wird der neueste */
+            patchKnown?: boolean;
+            security: components["schemas"]["PhpSecurity"];
+            eolStatus?: components["schemas"]["EolStatus"];
+            /** @description Neuerer Patchstand der gleichen Nebenversion */
+            upgradePatch?: string | null;
+            autoPatch?: boolean;
+        };
+        PhpVersionInfo: {
+            /** @example 8.4 */
+            version: string;
+            /** @example php:8.4 */
+            imageTag: string;
+            /**
+             * @description Neuester Patchstand
+             * @example 8.4.15
+             */
+            patchVersion: string;
+            /** Format: date */
+            releasedAt?: string;
+            /** Format: date */
+            patchReleasedAt?: string;
+            /** Format: date */
+            eolDate: string;
+            eolStatus: components["schemas"]["EolStatus"];
+            /** @description Für Kunden wählbar */
+            enabled: boolean;
+            default: boolean;
+            /** @enum {string} */
+            handler: "php-fpm";
+            security: components["schemas"]["PhpSecurity"];
+            services: {
+                count: number;
+                vulnerable: number;
+                items: components["schemas"]["PhpServiceRow"][];
+            };
+        };
+        PhpGlobalSettings: {
+            enabledVersions: {
+                [key: string]: boolean;
+            };
+            /** @example 8.4 */
+            defaultVersion: string;
+            /** @description Automatische Patch-Updates im Wartungsfenster (Standard an) */
+            autoPatch: boolean;
+            /** @description Immer gesperrte Funktionen; Kunden können ergänzen */
+            baseDisabledFunctions: string[];
+            /** @description Pause zwischen Services bei Sammel-Updates */
+            upgradeStaggerSeconds: number;
+        };
+        PhpGlobalSettingsInput: {
+            /** @example 8.4 */
+            defaultVersion?: string;
+            autoPatch?: boolean;
+            /**
+             * @example [
+             *       "exec",
+             *       "system"
+             *     ]
+             */
+            baseDisabledFunctions?: string[];
+            /** @example 30 */
+            upgradeStaggerSeconds?: number;
+        };
+        PhpCatalog: {
+            /** Format: date */
+            feedAsOf: string;
+            /** @enum {string} */
+            handler: "php-fpm";
+            /** @description Immer false: php-cgi wird nie angeboten (CVE-2024-4577-Klasse) */
+            cgiAvailable: boolean;
+            settings: components["schemas"]["PhpGlobalSettings"];
+            summary: {
+                services: number;
+                vulnerable: number;
+                eol: number;
+                patchAvailable: number;
+            };
+            versions: components["schemas"]["PhpVersionInfo"][];
+        };
+        PhpLock: {
+            /**
+             * @description Direktive (z. B. `memoryLimit`, `advanced.max_input_time`) oder Bereich (`version`, `extensions`, `fpm`, `disableFunctions`, `advanced`)
+             * @example memoryLimit
+             */
+            key: string;
+            /** @example Im Tarif Basic fest auf 256 MB begrenzt */
+            reason: string;
+        };
+        PhpPlanPolicy: {
+            planId: string;
+            name: string;
+            defaultVersion: string | null;
+            autoPatch: boolean | null;
+            locked: components["schemas"]["PhpLock"][];
+            effective?: {
+                defaultVersion?: string;
+                autoPatch?: boolean;
+            };
+        };
+        PhpPlanPolicyInput: {
+            /** @example 8.3 */
+            defaultVersion?: string | null;
+            autoPatch?: boolean | null;
+            locked?: components["schemas"]["PhpLock"][];
+        };
+        PhpCheckResult: {
+            vulnerable: number;
+            eol: number;
+            /** @description Neu ausgelöste Meldungen */
+            alerted: number;
+        };
+        PhpBulkRequest: {
+            /**
+             * @default vulnerable
+             * @example vulnerable
+             * @enum {string}
+             */
+            scope: "vulnerable" | "patches";
+            serviceIds?: string[];
+            /** @example 30 */
+            staggerSeconds?: number;
+            confirm?: boolean;
+            /** @description Aus dem Plan; Pflicht mit `confirm` */
+            planHash?: string;
+        };
+        PhpBulkItem: {
+            serviceId: string;
+            name?: string | null;
+            subscriptionId?: string | null;
+            /** @enum {string} */
+            status: "would_change" | "skipped";
+            reason?: string | null;
+            /** @example 8.3.7 */
+            from?: string | null;
+            /** @example 8.3.28 */
+            to?: string | null;
+            security?: string;
+            severity?: string | null;
+        };
+        PhpBulkPlan: components["schemas"]["Plan"] & {
+            items: components["schemas"]["PhpBulkItem"][];
+            planHash: string;
+            staggerSeconds?: number;
+            counts?: {
+                [key: string]: number;
+            };
+        };
+        /** @description Teilmenge von `PhpSettings`; nur angegebene Felder ändern sich */
+        PhpSettingsInput: {
+            /** @enum {string} */
+            version?: "8.1" | "8.2" | "8.3" | "8.4" | "8.5";
+            /** @example 256M */
+            memoryLimit?: string;
+            /** @example 64M */
+            uploadMaxFilesize?: string;
+            /** @example 64M */
+            postMaxSize?: string;
+            /** @example 30 */
+            maxExecutionTime?: number;
+            /** @example 1000 */
+            maxInputVars?: number;
+            /** @example false */
+            displayErrors?: boolean;
+            /** @enum {string} */
+            errorReporting?: "recommended" | "all" | "errors_only";
+            /** @example Europe/Berlin */
+            dateTimezone?: string;
+            opcache?: {
+                enabled?: boolean;
+                validateTimestamps?: boolean;
+            };
+            /** @example 128 */
+            opcacheMemoryConsumption?: number;
+            /** @example 1440 */
+            sessionGcMaxlifetime?: number;
+            allowUrlFopen?: boolean;
+            extensions?: string[];
+            /** @description Eigene Ergänzungen zur Basisliste des Betreibers */
+            disableFunctions?: string[];
+            fpm?: components["schemas"]["PhpFpm"];
+            /** @description Nur Schlüssel der Allowlist (`422 php.directive_forbidden`) */
+            advanced?: {
+                [key: string]: string | number | boolean;
+            };
+            confirm?: boolean;
+        };
+        PhpFpm: {
+            /**
+             * @example dynamic
+             * @enum {string}
+             */
+            pm?: "dynamic" | "ondemand" | "static";
+            /**
+             * @description Höchstens Zellen-Speicher / 64 MB (`422 php.fpm_exceeds_limits`)
+             * @example 5
+             */
+            maxChildren?: number;
+            /** @example 500 */
+            maxRequests?: number;
+        };
+        PhpApplyPlan: components["schemas"]["Plan"] & {
+            /** @description Geänderte Direktiven */
+            changed?: string[];
+            warnings?: {
+                /** @description i18n-Schlüssel `php.warning.*` */
+                key: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+            }[];
+        };
+        PhpUpgradeRequest: {
+            /**
+             * @description `patch` oder eine Nebenversion wie `8.4`
+             * @example patch
+             */
+            target: string;
+            confirm?: boolean;
+        };
+        PhpDirective: {
+            /** @example memoryLimit */
+            id: string;
+            /** @example memory_limit */
+            ini: string;
+            /** @enum {string} */
+            group: "basic" | "advanced";
+            /** @enum {string} */
+            type: "size" | "int" | "bool" | "enum" | "timezone" | "regex";
+            value: string | number | boolean | null;
+            default: string | number | boolean | null;
+            min?: number;
+            max?: number;
+            options?: string[];
+            /** @description Begründung, wenn der Tarif die Direktive für den Betrachter sperrt */
+            locked?: string | null;
+            lockedByPlan?: string | null;
+        };
+        ServicePhp: {
+            serviceId: string;
+            /** @enum {string} */
+            runtime: "php" | "php-legacy";
+            /** @enum {string} */
+            handler: "php-fpm";
+            engine?: components["schemas"]["PhpEngine"];
+            version: string;
+            patchVersion: string;
+            patchKnown?: boolean;
+            /** Format: date */
+            eolDate?: string | null;
+            eolStatus?: components["schemas"]["EolStatus"];
+            security: components["schemas"]["PhpSecurity"];
+            upgrade?: {
+                patch?: string | null;
+                autoPatch?: boolean;
+            };
+            settings: components["schemas"]["PhpSettings"];
+            versions: {
+                version: string;
+                patchVersion: string;
+                /** Format: date */
+                eolDate?: string;
+                eolStatus: components["schemas"]["EolStatus"];
+                current: boolean;
+                selectable: boolean;
+                /** @enum {string|null} */
+                warning?: "eol" | "eol_soon" | null;
+                /** @enum {string|null} */
+                compatibility?: "upgrade" | "downgrade" | null;
+            }[];
+            directives: components["schemas"]["PhpDirective"][];
+            extensions?: {
+                allowed?: string[];
+                enabled?: string[];
+                locked?: string | null;
+            };
+            disableFunctions?: {
+                base?: string[];
+                own?: string[];
+                effective?: string[];
+                locked?: string | null;
+            };
+            fpm?: {
+                values?: components["schemas"]["PhpFpm"];
+                maxChildrenAllowed?: number;
+                memoryMB?: number;
+                mbPerWorker?: number;
+                locked?: string | null;
+            };
+            openBasedir?: {
+                fixed?: boolean;
+            };
+            locked?: components["schemas"]["PhpLock"][];
         };
         /** @enum {string} */
         SshKeyType: "ed25519" | "ecdsa" | "rsa";
@@ -17994,8 +18611,11 @@ export interface components {
              */
             hardening: "none" | "recommended";
         };
-        /** @enum {string} */
-        BackupTargetType: "s3" | "b2" | "azure" | "gcs" | "swift" | "sftp" | "rest" | "local" | "node" | "rclone";
+        /**
+         * @description `ftp` läuft über das rclone-Backend unter restic (`restic -r rclone:…`); **Nur verschlüsselt: FTPS (explizites TLS, Standard, oder implizites TLS). Unverschlüsseltes FTP gibt es nicht** (Projektregel, auch nicht als Option). `sftp` ist für „FTP-ähnliche“ Server die bessere Wahl.
+         * @enum {string}
+         */
+        BackupTargetType: "s3" | "b2" | "azure" | "gcs" | "swift" | "sftp" | "ftp" | "rest" | "local" | "node" | "rclone";
         /** @enum {string} */
         S3Provider: "aws" | "cloudflare_r2" | "hetzner" | "wasabi" | "backblaze_s3" | "ionos" | "minio" | "garage" | "ceph" | "other";
         /** @description Ergebnis der Rechteprüfung. N5: `delete` für die Alltags-Zugangsdaten muss `false` sein. */
@@ -18030,14 +18650,27 @@ export interface components {
             accountName?: string | null;
             /** @description azure, swift */
             container?: string | null;
-            /** @description sftp */
+            /** @description sftp, ftp */
             host?: string | null;
-            /** @default 22 */
+            /**
+             * @description sftp: 22; ftp: 21 (explizites TLS und unverschlüsselt) bzw. 990 (implizit)
+             * @default 22
+             */
             port: number | null;
-            /** @description sftp */
+            /** @description sftp, ftp */
             username?: string | null;
-            /** @description sftp, local: Verzeichnis */
+            /** @description sftp, ftp, local: Verzeichnis */
             path?: string | null;
+            /**
+             * @description ftp: Transportverschlüsselung. `explicit` (FTPS mit STARTTLS, Standard) oder `implicit` (FTPS, Port 990). **Klartext-FTP wird nicht angeboten**: `none` und ähnliche Werte sind `422 validation.failed`. Für „FTP-ähnliche“ Server ist SFTP die bessere Wahl.
+             * @enum {string|null}
+             */
+            ftpTls?: "explicit" | "implicit" | null;
+            /**
+             * @description ftp: Serverzertifikat prüfen (Abschalten nur mit Hinweis in `warnings`)
+             * @default true
+             */
+            ftpTlsVerify: boolean;
             /** @description sftp: Pflicht (Fingerabdruck wird festgelegt, keine Vertrauen-beim-ersten-Mal-Verbindung) */
             hostKeyFingerprint?: string | null;
             /** @description rest: Server läuft im Nur-Anhängen-Modus */
@@ -18050,7 +18683,7 @@ export interface components {
              */
             rcloneBackend?: "webdav" | "nextcloud" | "dropbox" | "onedrive" | "gdrive" | "ftp" | null;
         };
-        /** @description Write-only, nie lesbar. Klassen: `write` (Sichern, kein Löschen), `read` (Wiederherstellen, Prüfen), `maintenance` (Löschen/Aufräumen, nur mit zweiter Signatur). Inhalt je `type`: s3 `{accessKeyId, secretAccessKey}`, b2 `{keyId, applicationKey}`, azure `{accountKey|sasToken}`, gcs `{serviceAccountJson}`, swift `{username, password, projectId}`, sftp `{privateKey, passphrase?}`, rest `{username, password}`, rclone `{remoteConfig}`, local/node ohne Zugangsdaten. */
+        /** @description Write-only, nie lesbar. Klassen: `write` (Sichern, kein Löschen), `read` (Wiederherstellen, Prüfen), `maintenance` (Löschen/Aufräumen, nur mit zweiter Signatur). Inhalt je `type`: s3 `{accessKeyId, secretAccessKey}`, b2 `{keyId, applicationKey}`, azure `{accountKey|sasToken}`, gcs `{serviceAccountJson}`, swift `{username, password, projectId}`, sftp `{privateKey, passphrase?}`, ftp `{password}`, rest `{username, password}`, rclone `{remoteConfig}`, local/node ohne Zugangsdaten. */
         BackupTargetCredentials: {
             write?: {
                 [key: string]: unknown;
@@ -18106,6 +18739,11 @@ export interface components {
                 perGbMonth?: number;
                 perGbEgress?: number;
             } | null;
+            /**
+             * @description Betreiber nimmt zur Kenntnis, dass das Ziel Löschen durch die Sicherungs-Zugangsdaten nicht verhindern kann (N5, z. B. FTP): Zustand `degraded` statt `unverified`, das Ziel zählt als externe Kopie mit Hinweis
+             * @default false
+             */
+            acknowledgeDeleteRisk: boolean;
         };
         BackupTargetInput: components["schemas"]["BackupTargetBody"] & {
             type: components["schemas"]["BackupTargetType"];
@@ -18147,6 +18785,9 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             usedByPolicies?: number;
+            acknowledgeDeleteRisk?: boolean;
+            /** @description Notfallschlüssel (restic-Passphrase des Repositories): **nur in der Antwort von `createBackupTarget`**, nie wieder lesbar; ohne ihn sind die Sicherungen verloren, wenn die Control Plane verloren geht. Die Oberfläche bietet den Download an. */
+            recoveryKey?: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -18256,14 +18897,32 @@ export interface components {
                 type: "system" | "subscription" | "project" | "environment";
                 id?: string | null;
             };
+            /** @description Entweder `cron` oder `frequency` (mit `at`, bei `weekly` `weekday`, bei `monthly` `dayOfMonth`); der Server rechnet `frequency` in `cron` um und liefert immer `cron` zurück. */
             schedule?: {
                 cron?: string;
+                /** @enum {string} */
+                frequency?: "hourly" | "daily" | "weekly" | "monthly";
+                /** @description Uhrzeit HH:MM (bei `hourly` zählt nur die Minute) */
+                at?: string;
+                /** @description 0 = Sonntag */
+                weekday?: number;
+                dayOfMonth?: number;
                 timezone?: string;
             };
             retention?: components["schemas"]["BackupRetention"];
             targetIds?: string[];
             consistencyHooks?: components["schemas"]["BackupConsistencyHook"][];
             restoreTest?: components["schemas"]["BackupRestoreTestSchedule"];
+            /**
+             * @description Datenbanken per Dump mitsichern (konsistent, nicht nur Dateien)
+             * @default true
+             */
+            includeDatabases: boolean;
+            /**
+             * @description E-Mail-Postfächer mitsichern (Bereich `system` und Abonnements mit Postfächern)
+             * @default false
+             */
+            includeMail: boolean;
             /** @default false */
             confirmRetentionReduction: boolean;
         };
@@ -18289,6 +18948,11 @@ export interface components {
             }[];
             consistencyHooks?: components["schemas"]["BackupConsistencyHook"][];
             restoreTest?: components["schemas"]["BackupRestoreTestSchedule"];
+            includeDatabases?: boolean;
+            includeMail?: boolean;
+            lastRun?: null | components["schemas"]["BackupRun"];
+            /** Format: date-time */
+            nextRestoreTestAt?: string | null;
             /** @enum {string} */
             status: "ok" | "failing" | "paused";
             rule321: components["schemas"]["Rule321"];
@@ -18315,6 +18979,36 @@ export interface components {
             /** @description Wegen Objektsperre noch nicht löschbar */
             lockedByObjectLock?: number;
         };
+        BackupRun: {
+            id: string;
+            policyId: string;
+            policyName?: string;
+            targetId: string;
+            targetName?: string;
+            targetType?: components["schemas"]["BackupTargetType"];
+            environmentId?: string | null;
+            /** @description Sicherung (für `listBackupFiles`, `restoreBackup`); null bei Läufen des Bereichs `system` */
+            backupId?: string | null;
+            /** @enum {string} */
+            trigger?: "schedule" | "manual";
+            /** @enum {string} */
+            status: "running" | "succeeded" | "failed";
+            resticSnapshotId?: string | null;
+            /** @description Neu gespeicherte Bytes dieses Laufs (nach Deduplizierung) */
+            sizeBytes?: number | null;
+            /** @description Gesamtgröße der gesicherten Daten */
+            totalBytes?: number | null;
+            filesNew?: number | null;
+            filesChanged?: number | null;
+            durationSeconds?: number | null;
+            errorCode?: string | null;
+            /** @description Protokoll-Auszug (Schlüssel und Zahlen, keine Zugangsdaten) */
+            log?: string[];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+        };
         AvailableBackupTarget: {
             id: string;
             name: string;
@@ -18324,8 +19018,11 @@ export interface components {
             /** @enum {string} */
             usage?: "primary" | "additional";
         };
-        /** @enum {string} */
-        RestoreMode: "in_place" | "new_environment" | "files";
+        /**
+         * @description `databases`: nur die Datenbanken (`serviceIds`, leer = alle) aus der Sicherung wiederherstellen, Dateien bleiben unberührt
+         * @enum {string}
+         */
+        RestoreMode: "in_place" | "new_environment" | "files" | "databases";
         RestoreBackupRequest: components["schemas"]["Confirm"] & {
             mode?: components["schemas"]["RestoreMode"];
             /** @description Bei `new_environment`: Name der neuen Umgebung (Limit `maxEnvironmentsPerProject`) */
@@ -18334,6 +19031,8 @@ export interface components {
             paths?: string[];
             /** @default false */
             overwrite: boolean;
+            /** @description Bei `databases`: Datenbank-Services; leer = alle der Umgebung */
+            serviceIds?: string[];
             /** @description Wiederherstellen aus diesem Ziel (restic) statt dem lokalen Schnappschuss */
             sourceTargetId?: string | null;
         };
@@ -19203,6 +19902,9 @@ export interface components {
         BackupPolicyList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["BackupPolicy"][];
         };
+        BackupRunList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["BackupRun"][];
+        };
         BackupTargetList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["BackupTarget"][];
         };
@@ -19475,6 +20177,7 @@ export interface components {
         installId: string;
         backupTargetId: string;
         backupPolicyId: string;
+        backupRunId: string;
         monitorId: string;
         locationId: string;
         alertRuleId: string;
@@ -26729,6 +27432,281 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getPhpCatalog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhpCatalog"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updatePhpSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhpGlobalSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhpGlobalSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setPhpVersionEnabled: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description PHP-Nebenversion
+                 * @example 8.4
+                 */
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Für Kunden wählbar
+                     * @example true
+                     */
+                    enabled: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhpVersionInfo"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPhpPlanPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PhpPlanPolicy"][];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPhpPlanPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                planId: components["parameters"]["planId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhpPlanPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhpPlanPolicy"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    checkPhpSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhpCheckResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    upgradePhpServices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhpBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan (ohne confirm): nichts wurde geändert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhpBulkPlan"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getServicePhp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServicePhp"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateServicePhp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhpSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Plan (ohne confirm): nichts wurde geändert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhpApplyPlan"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    upgradeServicePhp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhpUpgradeRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan (ohne confirm): nichts wurde geändert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhpApplyPlan"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listSoftwareInventory: {
@@ -34527,6 +35505,82 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    runBackupPolicyRestoreTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listBackupRuns: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                policyId?: string;
+                targetId?: string;
+                environmentId?: string;
+                subscriptionId?: string;
+                status?: "running" | "succeeded" | "failed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRunList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBackupRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupRunId: components["parameters"]["backupRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lauf */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRun"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listBackupFiles: {
