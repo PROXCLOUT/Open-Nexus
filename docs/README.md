@@ -98,3 +98,7 @@ Siehe [`../components/`](../components/) — je ein README für OS-Image, nexusd
 ## Handbuch (Kunden, Betreiber, Entwickler)
 
 Benutzer- und Betriebsdokumentation in einfacher Sprache, mit Stand-Kennzeichnung pro Funktion: [Handbuch](handbuch/README.md). Einstieg für Kunden: [Erste Schritte](handbuch/kunden/erste-schritte.md), für Betreiber: [Installation und Ersteinrichtung](handbuch/admin/installation-und-ersteinrichtung.md), Begriffe: [Glossar](handbuch/glossar.md).
+
+## Feature-Status
+
+Was ist umgesetzt, getestet, geplant? Ehrliche, aus dem Code erzeugte Übersicht: [Feature-Status](feature-status.md) (aktualisieren mit `node scripts/feature-status.mjs`).

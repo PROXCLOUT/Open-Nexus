@@ -128,3 +128,7 @@ Geplant: **AGPL-3.0**. Marke und Name vor Festlegung prüfen — siehe [docs/gov
 ## Handbuch
 
 Für Kunden, Betreiber, Entwickler und technische Admins: [Handbuch OpenNexus OS](docs/handbuch/README.md). Es beschreibt den Stand jeder Funktion ehrlich und verweist auf die Verträge. Begriffe erklärt das [Glossar](docs/handbuch/glossar.md).
+
+## Feature-Status
+
+Was läuft heute, was ist getestet, was geplant: [Feature-Status](docs/feature-status.md) (erzeugt aus dem Code, `node scripts/feature-status.mjs`).
