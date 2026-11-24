@@ -133,6 +133,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		"store.script.run"}
 	want = append(want, "cron.set", "cron.run")
 	want = append(want, "dbadmin.start", "dbadmin.stop") // database administration in the browser
+	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {
 			t.Errorf("op %s has no spec", n)

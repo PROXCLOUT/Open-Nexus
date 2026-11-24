@@ -57,10 +57,12 @@ final class StoreAdminController extends ApiController
         preg_match('/^[a-z0-9][a-z0-9-]{1,60}$/', $slug) === 1 || throw ProblemException::invalid('slug', 'lower case letters, digits and dashes');
         $this->em->find(StoreItem::class, 'local.'.$slug) === null && Store::find('local.'.$slug) === null || throw ProblemException::conflict('storeitem.id_exists');
         $content = LocalStore::merge(LocalStore::defaults(), $this->local->parseContent($b));
+        $kind = $this->local->parseKind($b);
+        $this->local->assertKindWithContent($kind, $content);
         $findings = $this->local->assertValid($content);
         $item = new StoreItem(
             $slug, $b->string('name', 1, 80), $b->optionalString('description', 0, 8000), $this->icon($b), $this->category($b) ?? 'other',
-            $b->has('visibility') ? $this->local->parseVisibility($b) : ['mode' => 'operators', 'planIds' => []], '1.0.0', $user->getEmail(),
+            $b->has('visibility') ? $this->local->parseVisibility($b) : ['mode' => 'operators', 'planIds' => []], '1.0.0', $user->getEmail(), $kind,
         );
         $this->em->persist($item);
         $this->em->persist(new StoreItemVersion($item->getId(), '1.0.0', $content, $b->optionalString('changelog', 0, 2000), $user->getEmail()));
@@ -85,11 +87,15 @@ final class StoreAdminController extends ApiController
         $b = Body::from($request);
         $changes = $this->local->parseContent($b);
         $head = $this->local->head($item);
-        $findings = $this->local->assertValid(LocalStore::merge($head->getContent(), $changes));
+        $merged = LocalStore::merge($head->getContent(), $changes);
+        $kind = $this->local->parseKind($b, $item->getKind());
+        $this->local->assertKindWithContent($kind, $merged);
+        $findings = $this->local->assertValid($merged);
         $name = $b->optionalString('name', 1, 80);
         $category = $this->category($b);
         $item->describe(
-            $name, $b->has('description'), $b->optionalString('description', 0, 8000), $b->has('icon'), $this->icon($b), $category, $b->has('visibility') ? $this->local->parseVisibility($b) : null,
+            $name, $b->has('description'), $b->optionalString('description', 0, 8000), $b->has('icon'), $this->icon($b), $category,
+            $b->has('visibility') ? $this->local->parseVisibility($b) : null, $b->has('kind') ? $kind : null,
         );
         $created = $this->local->applyContent($item, $changes, $b->optionalString('changelog', 0, 2000), $b->has('changelog'), $b->optionalString('version', 1, 40), $user);
         $this->em->flush();

@@ -12,7 +12,7 @@ use App\Entity\Job;
 use App\Entity\Service;
 use App\Entity\User;
 use App\Job\JobQueue;
-use App\Store\Store;
+use App\Store\StoreCatalog;
 use App\Subscription\Usage;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -25,6 +25,7 @@ final readonly class ServiceCreator
         private EnvStore $env,
         private TemporaryAddresses $addresses,
         private JobQueue $jobs,
+        private StoreCatalog $store,
     ) {
     }
 
@@ -39,7 +40,7 @@ final readonly class ServiceCreator
         $this->em->getRepository(Service::class)->findOneBy(['environment' => $environment, 'name' => $name]) !== null && throw ProblemException::conflict('service.exists');
 
         $kind = $parsed['kind'];
-        $databases = $kind === 'database' ? 1 : ($kind === 'catalog' ? (int) Store::template($parsed['spec']['catalogId'])['databases'] : 0);
+        $databases = $kind === 'database' ? 1 : ($kind === 'catalog' ? (int) ($this->store->template($parsed['spec']['catalogId'])['databases'] ?? 0) : 0);
         $kind === 'database' || $this->usage->assertRoom($environment, 'maxServices');
         $databases > 0 && $this->usage->assertRoom($environment, 'maxDatabases', $databases);
 

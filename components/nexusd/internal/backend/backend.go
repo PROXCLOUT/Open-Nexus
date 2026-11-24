@@ -89,6 +89,9 @@ type Backend interface {
 	CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error)
 	DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error)
 	DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error)
+	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
+	SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error)
+	SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error)
 }
 
 // Unsupported can be embedded by a backend scaffold: every fortress
@@ -258,4 +261,19 @@ func (Unsupported) CronSet(context.Context, ops.CronSetArgs) (ops.CronSetResult,
 // CronRun is not implemented.
 func (Unsupported) CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error) {
 	return ops.CronRunResult{}, unsupported("cron.run")
+}
+
+// SSHUserSet is not implemented.
+func (Unsupported) SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error) {
+	return ops.SSHUserSetResult{}, unsupported("ssh.user.set")
+}
+
+// SSHUserDelete is not implemented.
+func (Unsupported) SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("ssh.user.delete")
+}
+
+// SSHGatewaySet is not implemented.
+func (Unsupported) SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error) {
+	return ops.SSHGatewaySetResult{}, unsupported("ssh.gateway.set")
 }
