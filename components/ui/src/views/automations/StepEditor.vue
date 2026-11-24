@@ -111,6 +111,23 @@ const values = computed(() => (props.trigger && props.steps ? placeholdersFor(pr
         <TextField :model-value="c.timeoutMinutes" type="number" :min="5" :max="10080" :label="t('automations.cfg.timeout_minutes')" :hint="t('automations.cfg.timeout_minutes_hint')" @update:model-value="setNum('timeoutMinutes', $event)" />
       </template>
 
+      <template v-else-if="step.type === 'integration_action'">
+        <div class="form-row">
+          <TextField v-model="c.integrationKey" :label="t('automations.cfg.integration_key')" :hint="t('automations.cfg.integration_key_hint')" :example="t('automations.cfg.integration_key_example')" mono required :disabled="readonly" />
+          <TextField v-model="c.actionKey" :label="t('automations.cfg.action_key')" :hint="t('automations.cfg.action_key_hint')" :example="t('automations.cfg.action_key_example')" mono required :disabled="readonly" />
+        </div>
+        <JsonField v-model="c.input" :label="t('automations.cfg.action_input')" :hint="t('automations.cfg.action_input_hint')" :help="t('automations.cfg.action_input_help')" :example="t('automations.cfg.action_input_example')" :rows="5" />
+        <p class="small warn">{{ t('automations.cfg.action_write_note') }}</p>
+      </template>
+
+      <template v-else-if="step.type === 'lookup_ref'">
+        <div class="form-row">
+          <TextField v-model="c.integrationKey" :label="t('automations.cfg.integration_key')" :hint="t('automations.cfg.integration_key_hint')" :example="t('automations.cfg.integration_key_example')" mono required :disabled="readonly" />
+          <SelectField :model-value="c.resourceType" :label="t('automations.cfg.resource_type')" :hint="t('automations.cfg.resource_type_hint')" :options="['customer', 'subscription', 'project', 'service', 'domain'].map((x) => ({ value: x, label: t(`integrations.resource.${x}`) }))" :empty="t('automations.cfg.any_type')" @update:model-value="setOpt('resourceType', $event)" />
+        </div>
+        <TextField v-model="c.externalId" :label="t('automations.cfg.external_id')" :hint="t('automations.cfg.external_id_hint')" :help="t('automations.cfg.external_id_help')" :example="t('automations.cfg.external_id_example')" mono required :disabled="readonly" />
+      </template>
+
       <template v-else-if="step.type === 'wait'">
         <TextField :model-value="c.seconds" type="number" :min="10" :max="86400" :label="t('automations.cfg.seconds')" :hint="t('automations.cfg.seconds_hint')" :help="t('automations.cfg.seconds_help')" :example="t('automations.cfg.seconds_example')" required :disabled="readonly" @update:model-value="setNum('seconds', $event)" />
       </template>

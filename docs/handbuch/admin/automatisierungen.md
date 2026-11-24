@@ -2,7 +2,7 @@
 
 Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren.
 
-> Stand: verfügbar (Entwicklungsstand). Engine, Läufe, Freigaben, eingehende Webhooks und der visuelle Editor sind umgesetzt und mit gespielten Antworten getestet (Fake-Backend, keine echten Anbieter). Nicht enthalten: Geheimnisse in Schritten, Schritte aus Integrationen, das Warten auf das Ende eines gestarteten Auftrags. Siehe „Grenzen“ unten und [ADR-0008](../../decisions/adr-0008-automation-engine.md).
+> Stand: verfügbar (Entwicklungsstand). Engine, Läufe, Freigaben, eingehende Webhooks und der visuelle Editor sind umgesetzt und mit gespielten Antworten getestet (Fake-Backend, keine echten Anbieter). Nicht enthalten: Geheimnisse in Schritten, das Warten auf das Ende eines gestarteten Auftrags. Siehe „Grenzen“ unten und [ADR-0008](../../decisions/adr-0008-automation-engine.md).
 
 ## Worum geht es?
 
@@ -23,6 +23,7 @@ Unter dem Diagramm erscheint, was noch fehlt (leeres Pflichtfeld, Aktion ohne Fr
 | **Ereignis** | Ein Plattform-Ereignis passiert, zum Beispiel `service.health_failed`. Muster wie `service.*` und Gleichheitsfilter auf die Werte des Ereignisses sind möglich. Die Schlüssel stehen im [Ereigniskatalog](../../../contracts/events.md). |
 | **Webhook** | Ein Fremdsystem sendet eine signierte Anfrage (siehe unten). |
 | **Zeitplan** | Ein Cron-Ausdruck mit Zeitzone, etwa jeden Montag um 06:00 Uhr. Häufiger als alle 5 Minuten ist nicht erlaubt. |
+| **Eingehende Route** | Ein anderes System ruft eine Route einer [Integration](integrationen.md) auf und die Anfrage wurde geprüft. Auch für Automatisierungen eines Abonnements, dann nur mit passender Zuordnung. |
 | **Manuell** | Sie starten die Automatisierung selbst (auch wenn sie ausgeschaltet ist). |
 
 Eine Automatisierung eines Abonnements sieht nur Ereignisse dieses Abonnements. Eine plattformweite Automatisierung (nur Betreiber) sieht alle. Jedes Ereignis startet je Automatisierung höchstens einen Lauf.
@@ -37,6 +38,8 @@ Eine Automatisierung eines Abonnements sieht nur Ereignisse dieses Abonnements. 
 | **Sicherung anlegen** | Sichert eine Umgebung. |
 | **Cron-Job jetzt ausführen** | Startet einen geplanten Befehl einmal sofort. |
 | **Anfrage nach außen senden** (`http`) | Nur `https`, ohne interne Ziele, ohne Weiterleitungen, mit Zeit- und Größenlimit. |
+| **Aktion einer Integration** (`integration_action`) | Ruft eine benannte Abfrage einer [Integration](integrationen.md) auf (nur plattformweite Automatisierungen). Eine schreibende Aktion braucht davor einen genehmigten Freigabe-Schritt, außer sie ist als „ohne Freigabe nutzbar“ markiert. Weitergegeben werden nur die ausgewerteten Felder. |
+| **Externe Kennung nachschlagen** (`lookup_ref`) | Findet die Ressource in OpenNexus zu einer Kennung im anderen System. Kein Treffer ist kein Fehler: weiter mit einer Bedingung auf `found`. |
 | **KI fragen** (`ai`) | Logs eines Services einschätzen oder einen Text zusammenfassen. Nutzt das Modell, das Ihnen mit dem Zweck „Automatisierungen“ zugewiesen ist. Die Antwort ist nur Information. |
 | **Benachrichtigen** (`notify`) | Eine Nachricht an Besitzer, Mitglieder oder (nur plattformweit) Betreiber. |
 | **Freigabe einholen** (`approval`) | Hält den Lauf an, bis ein Mensch entscheidet. |

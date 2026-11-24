@@ -116,6 +116,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Updates und Wartung](admin/updates-und-wartung.md)
 - [Sicherheit](admin/sicherheit.md)
 - [KI verwalten](admin/ki-verwalten.md)
+- [Integrationen und Dienstkonten](admin/integrationen.md)
 - [Automatisierungen](admin/automatisierungen.md)
 - [Store und Erweiterungen](admin/store-und-erweiterungen.md)
 - [Abrechnung mit Stripe](admin/abrechnung-stripe.md)

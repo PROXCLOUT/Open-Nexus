@@ -381,6 +381,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Updates und Wartung (siehe admin/updates-und-wartung)
 - Sicherheit (siehe admin/sicherheit)
 - KI verwalten (siehe admin/ki-verwalten)
+- Integrationen und Dienstkonten (siehe admin/integrationen)
 - Automatisierungen (siehe admin/automatisierungen)
 - Store und Erweiterungen (siehe admin/store-und-erweiterungen)
 - Abrechnung mit Stripe (siehe admin/abrechnung-stripe)
@@ -429,7 +430,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Erste Schritte (siehe kunden/erste-schritte) [Stand: verfügbar (Entwicklungsstand)]: So melden Sie sich zum ersten Mal an, finden sich im Panel zurecht und legen Ihre erste Website an.
 - Hilfe anfordern (siehe kunden/hilfe-anfordern) [Stand: verfügbar (Entwicklungsstand)]: So schicken Sie eine Anfrage an den Betreiber, die den technischen Kontext gleich mitliefert.
 - KI nutzen (siehe kunden/ki-nutzen) [Stand: verfügbar (Entwicklungsstand)]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
-- Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung) [Stand: in Umsetzung]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
+- Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung) [Stand: umgesetzt, bisher nur gegen simulierte Antworten des Zahlungsdienstes getestet (Entwicklungsstand 2026-11)]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
 - Sicherheit (siehe kunden/sicherheit) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
 - Software-Updates und Sicherheitslücken (siehe kunden/software-updates-und-sicherheitsluecken) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Was Sie tun, wenn Ihre Website ein Update oder eine Sicherheitslücke meldet.
@@ -440,13 +441,14 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 
 ## Betreiber (Admin)
 
-- Abrechnung mit Stripe (siehe admin/abrechnung-stripe) [Stand: in Umsetzung]: Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern.
+- Abrechnung mit Stripe (siehe admin/abrechnung-stripe) [Stand: umgesetzt, bisher nur gegen simulierte Stripe-Antworten getestet (Entwicklungsstand 2026-11); ein Lauf mit einem echten Stripe-Testkonto steht noch aus]: Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern.
 - Automatisierungen (siehe admin/automatisierungen) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren.
 - Benachrichtigungen und Webhooks (siehe admin/benachrichtigungen-und-webhooks) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Webhooks, Ruhezeiten und die Wiederholung von Zustellungen]: Wie Meldungen an Personen und Fremdsysteme verteilt werden, welche Empfänger es gibt und wie Sie einen Webhook sicher prüfen.
 - Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung (siehe admin/externe-sicherungen) [Stand: verfügbar (Entwicklungsstand) mit simuliertem nexusd]: So sichern Sie Ihre Server und Kundenprojekte auf einen anderen Ort (zum Beispiel einen FTPS-, SFTP- oder S3-Server) und stellen sie bei Bedarf wieder her.
 - Fehlerbehebung (siehe admin/fehlerbehebung) [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]: Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes.
 - Globale Einstellungen (siehe admin/globale-einstellungen) [Stand: in Umsetzung]: Die plattformweiten Einstellungen, nach Bereichen geordnet, und wo Sie sie heute setzen.
 - Installation und Ersteinrichtung (siehe admin/installation-und-ersteinrichtung) [Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack]: Wie Sie OpenNexus OS heute lokal in Betrieb nehmen und wie die Installation als fertiges Image später aussehen soll.
+- Integrationen und Dienstkonten (siehe admin/integrationen) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie andere Systeme (zum Beispiel Plane oder ein eigenes Kundenportal) ohne Programmcode an OpenNexus anbinden und wie sich Fremdsysteme mit eng begrenztem Zugang bei OpenNexus melden.
 - KI verwalten (siehe admin/ki-verwalten) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
 - Kunden und Abonnements (siehe admin/kunden-und-abonnements) [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]: So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder.
 - Mail-Betrieb (siehe admin/mail-betrieb) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So richten Sie den Mailserver ein, betreiben ihn mit Warteschlange, Replikation und Quarantäne und stellen die globalen Mail-Einstellungen ein, einschließlich Webmail, Kalender und Virenprüfung.
@@ -1952,77 +1954,85 @@ Status dieser Liste: **offen** — vor Stufe-1-Produktentscheidungen klären; te
 
 Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern.
 
-[Stand: in Umsetzung. Im Repository gibt es derzeit keine Stripe-Anbindung. Die Architekturentscheidung dazu (ADR-0012) ist noch nicht im Hauptzweig. Die Schritte unten beschreiben das Ziel. Details folgen.]
+Stand: umgesetzt, bisher nur gegen simulierte Stripe-Antworten getestet (Entwicklungsstand 2026-11); ein Lauf mit einem echten Stripe-Testkonto steht noch aus. Selbstregistrierung und öffentliche Pläne sind Beta und nicht enthalten ([Backlog B1); Rechnungsversand, Steuerregister und Mahnschreiben bleiben bei Stripe.]
 
 ## Worum geht es?
 
-Ihre Kunden zahlen Abonnements über einen Zahlungsdienst. OpenNexus OS hält nur den Plan, den Status und die Zuordnung. Die Zahlung selbst, Rechnungen und Belege liegen beim Zahlungsdienst. Kartendaten verlassen den Dienst nie und gelangen nie auf Ihre Server.
+Ihre Kunden zahlen Abonnements über Stripe. OpenNexus OS hält nur den Plan, den geprüften Zahlungsstatus und die Zuordnung. Zahlung, Rechnungen, Steuern und Belege liegen bei Stripe. Kartendaten berühren Ihr Panel nie: Karten werden nur auf den von Stripe gehosteten Seiten eingegeben.
 
 ## Grundsätze
 
-- **Connector statt Nachbau:** Abrechnung ist ein Fachsystem. Die Anbindung läuft als Connector (Gesamtkonzept, Grundsatz 9).
-- **Zahlungsstatus nur aus geprüfter Quelle:** Der Status kommt vom Zahlungsdienst, nicht aus einem Klick im Panel.
-- **Keine Datenlöschung bei Zahlungsverzug:** Eine Sperre hält Dienste an, sie löscht nichts (Festung, Schicht 2).
+- **Connector statt Nachbau:** Ohne aktivierte Anbindung gibt es keine Abrechnung; Pläne vergeben Sie dann von Hand.
+- **Zahlungsstatus nur aus geprüfter Quelle:** Der Status kommt aus einem signierten Webhook oder aus einer aktiven Abfrage bei Stripe, nie aus der Adresse, mit der der Browser vom Bezahlen zurückkommt.
+- **Sperren, nie löschen:** Zahlungsverzug hält Dienste an. Daten, Sicherungen und Einstellungen bleiben unbegrenzt erhalten.
 
-## Einrichtung (Ziel)
+## Einrichtung
 
-1. Im Zahlungsdienst ein Testkonto anlegen und den Testmodus einrichten.
-2. Im Panel die Stripe-Anbindung für den Testmodus hinterlegen. Die Schlüssel werden verschlüsselt gespeichert und danach nicht mehr angezeigt.
-3. Preise der Serviceplane den Preisen im Zahlungsdienst zuordnen.
-4. Den Webhook-Endpunkt im Zahlungsdienst eintragen. Die Signatur wird geprüft.
-5. Einen Testkunden mit Testzahlung durchspielen.
-6. Erst danach auf den Livemodus umschalten und dieselben Schritte mit Livedaten ausführen.
+1. Legen Sie in Stripe einen **eingeschränkten Schlüssel** (`rk_test_…`) an. Er braucht Schreibrechte für Kunden, Abonnements, Produkte, Preise, Checkout- und Portal-Sitzungen sowie Leserechte für Rechnungen und Zahlungsmittel.
+2. Öffnen Sie **Abrechnung → Einstellungen**. Wählen Sie den Modus **Test**, tragen Sie Währung, Steuerverhalten und Rechnungspräfix ein und speichern Sie den Schlüssel. Er wird verschlüsselt abgelegt und danach nie wieder angezeigt, nur Anfang und die letzten vier Zeichen. Speichern verlangt Ihr Passwort erneut.
+3. Tragen Sie in Stripe unter *Entwickler → Webhooks* die **Webhook-Adresse** aus den Einstellungen ein (`…/api/v1/billing/webhooks/stripe`). Abonnieren Sie genau diese Ereignisse: `checkout.session.completed`, `customer.subscription.created`, `.updated`, `.deleted`, `invoice.paid`, `invoice.payment_failed`, `invoice.finalized`, `customer.updated`. Kopieren Sie das **Signaturgeheimnis** (`whsec_…`) in die Einstellungen.
+4. Aktivieren Sie in Stripe das **Kundenportal** (Zahlungsmittel ändern, Kündigung zum Periodenende, Planwechsel erlauben).
+5. Klicken Sie **Verbindung prüfen**. Das Panel fragt `GET /v1/account` bei `api.stripe.com` ab und zeigt Konto und Modus.
+6. Ordnen Sie unter **Preise** jedem Serviceplan einen Preis je Intervall zu (siehe unten).
+7. Spielen Sie einen Testkauf mit einer Teststripe-Karte durch. Erst danach wechseln Sie auf **Live** und wiederholen die Schritte mit Live-Schlüsseln. Der Wechsel setzt alle Preiszuordnungen zurück, weil Test und Live getrennte Daten haben; im Testmodus zeigt die Oberfläche dauerhaft ein Kennzeichen.
+
+Die Felder der Einstellungen: Schlüssel und Signaturgeheimnis (schreibgeschützt), Modus, Währung (z. B. `eur`), Steuerverhalten (Stripe Tax automatisch oder aus, Preise inklusive Steuer), Rechnungspräfix, Karenzzeit, Erinnerungstage, Vorwarnung und Abgleich-Intervall. Jedes Feld hat Hinweis, Hilfe und Beispiel direkt am Feld.
 
 ## Preise zuordnen
 
-Jeder Serviceplan soll einem Preis im Zahlungsdienst zugeordnet werden. Wie Preisänderungen für bestehende Abonnements wirken, legt das Konzept noch fest. Details folgen.
+Je Serviceplan und Intervall (Monat, Jahr) gibt es einen Preis in Stripe. Zwei Wege:
+
+- **Bestehenden Preis verknüpfen:** Preis-ID (`price_…`) eintragen. Das Panel prüft bei Stripe, dass der Preis aktiv, wiederkehrend, für das richtige Intervall und in der eingestellten Währung ist.
+- **Neu anlegen lassen:** Betrag eintragen und Preis-ID leer lassen. Das Panel legt Produkt und Preis bei Stripe an und liest sie zur Kontrolle zurück. Bestehende Preise werden nie verändert.
+
+Nur Pläne mit einem Preis im Status *ok* sind kaufbar. **Preise abgleichen** liest alle Preise erneut (archiviert, Währung geändert). Bestehende Abonnements ändern sich dadurch nicht.
+
+## Wie Kunden kaufen und wechseln
+
+- Der Kunde wählt Plan und Intervall und wird zur **Stripe-Bezahlseite** geleitet. Das Abonnement entsteht im Panel erst, wenn der **Webhook** die Zahlung bestätigt (oder der Abgleich sie nachholt). Das Panel prüft dabei Sitzung, Kunde, Plan und Preis gegen den eigenen Eintrag.
+- **Planwechsel** eines bezahlten Abonnements geschehen im Kundenportal von Stripe (Anteilsberechnung nach Ihrer Portal-Konfiguration). Die Limits wechseln erst, wenn ein verifizierter Webhook den neuen Preis bestätigt.
+- Löschen Sie ein bezahltes Abonnement, wird es bei Stripe **zum Periodenende gekündigt** (keine Rückerstattung, kein sofortiger Abbruch). Eine Kündigung durch den Kunden im Portal sperrt zum Periodenende.
+- Manuelle Planänderungen durch Sie am bezahlten Abonnement sind erlaubt, erzeugen aber bei der nächsten Abstimmung eine Abweichung, damit Sie den Preis bei Stripe nachziehen.
 
 ## Webhooks
 
-Der Zahlungsdienst meldet Zahlungsereignisse an das Panel. Das Panel prüft jede Nachricht über die Signatur und verarbeitet sie nur einmal. Ist die Signatur ungültig, wird die Nachricht verworfen.
+Jede Meldung wird geprüft: Signatur über den unveränderten Körper (HMAC-SHA256, Zeitstempel höchstens 5 Minuten alt, Vergleich in konstanter Zeit). Ungültige Meldungen werden mit 401 abgewiesen, zu viele ungültige je Adresse mit 429. Gültige Meldungen werden nach ihrer Ereignis-ID **nur einmal** verarbeitet; Wiederholungen antworten `duplicate`. Ältere Meldungen überschreiben nie einen neueren Stand. Das Panel liest das betroffene Objekt zusätzlich per API nach, bevor es etwas entscheidet. Der Körper wird nie gespeichert; **Abrechnung → Webhook-Ereignisse** zeigt nur Kennung, Art, Zeit und Ergebnis. Ein Geheimnis, das Sie ersetzen, gilt 24 Stunden parallel weiter (Rotation).
 
-## Ablauf bei ausbleibender Zahlung (Zielbild)
-
-Die genauen Fristen legt die Betreiberseite fest. Die Reihenfolge steht hier.
+## Ablauf bei ausbleibender Zahlung
 
 ```text
-Zahlung schlägt fehl (Webhook des Zahlungsdienstes)
-    │
-    ▼
-Kunde erhält Hinweis mit Link zur Zahlung
-    │
-    ▼
-Zahlungsfrist läuft
-    │   Daten bleiben vollständig, Dienste laufen weiter
-    │
-    ▼ Frist abgelaufen, keine Zahlung eingegangen
-Abonnement wird gesperrt (customer.suspended, Grund: Zahlung)
-    │   • keine neuen Anlagen
-    │   • Dienste werden angehalten, nicht gelöscht
-    │   • Sicherungen bleiben erhalten
-    │
-    ▼ Zahlung geht ein (Webhook)
-Abonnement wird entsperrt (subscription.resumed)
+invoice.payment_failed / Status past_due   → Benachrichtigung an Kunde und Betreiber, Karenzzeit beginnt
+Erinnerungen an den eingestellten Tagen     → Vorwarnung vor Ablauf
+Karenzzeit abgelaufen                       → aktive Abfrage bei Stripe (immer, vor jeder Folge)
+   Stripe: bezahlt/aktiv                    → zurück auf aktiv, keine Folge
+   Stripe: past_due oder unpaid             → Abonnement wird pausiert (Grund: Zahlung)
+Zahlung geht ein (Webhook oder Abgleich)    → Abonnement wird wieder freigegeben
 ```
 
-Eine endgültige Löschung ist davon getrennt. Sie verlangt eine eigene, angekündigte Frist, Plan-und-Bestätigen und die zweite Signatur.
+Pausieren bedeutet: Dienste stoppen, Domains zeigen eine Sperrseite; **nichts wird gelöscht**. Zahlung hebt nur eine Sperre aus Zahlungsgründen auf, nie eine Sperre durch Sie oder den Kunden. Ist Stripe nicht erreichbar oder der Schlüssel ungültig, wird **nicht** gesperrt (die Uhr ruht). Der Zeitgeber `nexus:billing:run` läuft alle paar Minuten und erledigt Erinnerungen, Vorwarnung, Abfrage und Sperre.
 
-## Abgleich
+## Ihre Übersichten
 
-Ein regelmäßiger Abgleich zwischen Panel und Zahlungsdienst ist vorgesehen. Er soll Abweichungen melden und nicht still korrigieren. Details folgen.
+- **Übersicht:** Umsatz je Monat (Näherung aus Stripe-Daten, jährliche Preise anteilig), Zahl der Abonnements je Status, Zahlungsverzug, Karenzzeiten, offene Abweichungen.
+- **Kunden und Zahlungen:** Zahlungsstand je Kunde und Abonnement; oben die **Zahlungsausfälle** mit Karenzende. „Öffnen“ zeigt die Seite des Kunden (nur lesend: Sie öffnen keine Bezahlseiten im Namen von Kunden).
+- **Abgleich:** liest alle verknüpften Abonnements und offene Bezahlsitzungen bei Stripe, korrigiert verpasste Ereignisse und meldet Unterschiede als Befund unter *Sicherheit → Befunde*. Eine Abweichung allein sperrt nie.
 
 ## Was Sie tun müssen
 
-- Die Einrichtung im Testmodus abschließen, bevor Sie Kunden anlegen.
-- Den Webhook-Endpunkt und die Signatur regelmäßig prüfen.
-- Gesperrte Abonnements im Blick behalten und Kunden auf Zahlungswege hinweisen.
+- Die Einrichtung im Testmodus abschließen, bevor Sie live gehen.
+- Das Portal in Stripe aktivieren und die Webhook-Ereignisse genau wie oben abonnieren.
+- Zahlungsausfälle regelmäßig ansehen und Befunde zur Abweichung bearbeiten.
 
 ## Wenn etwas nicht klappt
 
 | Symptom | Ursache | Nächster Schritt |
 |---|---|---|
-| Der Status im Panel weicht vom Zahlungsdienst ab. | Ein Webhook ist nicht angekommen oder ungültig. | Prüfen Sie den Webhook-Endpunkt und die Signatur. Der Abgleich holt den Stand nach. |
-| Ein Abonnement ist gesperrt, obwohl bezahlt wurde. | Die Zahlung ist noch nicht verbucht. | Warten Sie auf den Abgleich, dann prüfen Sie den Zahlungsdienst. |
+| Verbindung prüfen zeigt „Schlüssel ungültig“. | Schlüssel widerrufen oder eingeschränkt. | Neuen Schlüssel mit den genannten Rechten anlegen und speichern. |
+| „Modus passt nicht“. | `sk_live` im Testmodus oder umgekehrt. | Modus und Schlüssel angleichen. |
+| Webhook-Ereignisse zeigen 401 in Stripe. | Falsches Signaturgeheimnis oder Uhr des Servers weicht ab. | Geheimnis neu kopieren; Serverzeit prüfen. |
+| Kunde hat bezahlt, Abonnement fehlt. | Webhook nicht angekommen. | **Abgleich** starten; der Kunde kann auf der Rückkehrseite „Zahlung prüfen“ nutzen. |
+| Plan „nicht kaufbar“. | Kein gültiger Preis zugeordnet. | Unter **Preise** zuordnen oder neu anlegen lassen. |
+| Abonnement pausiert, obwohl bezahlt. | Zahlung noch nicht gemeldet. | **Abgleich** starten; die Freigabe folgt, sobald Stripe „bezahlt“ bestätigt. |
 
 Die Sicht des Kunden: Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung).
 
@@ -2032,7 +2042,7 @@ Die Sicht des Kunden: Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlun
 
 Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren.
 
-Stand: verfügbar (Entwicklungsstand). Engine, Läufe, Freigaben, eingehende Webhooks und der visuelle Editor sind umgesetzt und mit gespielten Antworten getestet (Fake-Backend, keine echten Anbieter). Nicht enthalten: Geheimnisse in Schritten, Schritte aus Integrationen, das Warten auf das Ende eines gestarteten Auftrags. Siehe „Grenzen“ unten und [ADR-0008 (siehe adr/adr-0008-automation-engine).]
+Stand: verfügbar (Entwicklungsstand). Engine, Läufe, Freigaben, eingehende Webhooks und der visuelle Editor sind umgesetzt und mit gespielten Antworten getestet (Fake-Backend, keine echten Anbieter). Nicht enthalten: Geheimnisse in Schritten, das Warten auf das Ende eines gestarteten Auftrags. Siehe „Grenzen“ unten und [ADR-0008 (siehe adr/adr-0008-automation-engine).]
 
 ## Worum geht es?
 
@@ -2053,6 +2063,7 @@ Unter dem Diagramm erscheint, was noch fehlt (leeres Pflichtfeld, Aktion ohne Fr
 | **Ereignis** | Ein Plattform-Ereignis passiert, zum Beispiel `service.health_failed`. Muster wie `service.*` und Gleichheitsfilter auf die Werte des Ereignisses sind möglich. Die Schlüssel stehen im Ereigniskatalog (siehe contracts/events). |
 | **Webhook** | Ein Fremdsystem sendet eine signierte Anfrage (siehe unten). |
 | **Zeitplan** | Ein Cron-Ausdruck mit Zeitzone, etwa jeden Montag um 06:00 Uhr. Häufiger als alle 5 Minuten ist nicht erlaubt. |
+| **Eingehende Route** | Ein anderes System ruft eine Route einer Integration (siehe admin/integrationen) auf und die Anfrage wurde geprüft. Auch für Automatisierungen eines Abonnements, dann nur mit passender Zuordnung. |
 | **Manuell** | Sie starten die Automatisierung selbst (auch wenn sie ausgeschaltet ist). |
 
 Eine Automatisierung eines Abonnements sieht nur Ereignisse dieses Abonnements. Eine plattformweite Automatisierung (nur Betreiber) sieht alle. Jedes Ereignis startet je Automatisierung höchstens einen Lauf.
@@ -2067,6 +2078,8 @@ Eine Automatisierung eines Abonnements sieht nur Ereignisse dieses Abonnements. 
 | **Sicherung anlegen** | Sichert eine Umgebung. |
 | **Cron-Job jetzt ausführen** | Startet einen geplanten Befehl einmal sofort. |
 | **Anfrage nach außen senden** (`http`) | Nur `https`, ohne interne Ziele, ohne Weiterleitungen, mit Zeit- und Größenlimit. |
+| **Aktion einer Integration** (`integration_action`) | Ruft eine benannte Abfrage einer Integration (siehe admin/integrationen) auf (nur plattformweite Automatisierungen). Eine schreibende Aktion braucht davor einen genehmigten Freigabe-Schritt, außer sie ist als „ohne Freigabe nutzbar“ markiert. Weitergegeben werden nur die ausgewerteten Felder. |
+| **Externe Kennung nachschlagen** (`lookup_ref`) | Findet die Ressource in OpenNexus zu einer Kennung im anderen System. Kein Treffer ist kein Fehler: weiter mit einer Bedingung auf `found`. |
 | **KI fragen** (`ai`) | Logs eines Services einschätzen oder einen Text zusammenfassen. Nutzt das Modell, das Ihnen mit dem Zweck „Automatisierungen“ zugewiesen ist. Die Antwort ist nur Information. |
 | **Benachrichtigen** (`notify`) | Eine Nachricht an Besitzer, Mitglieder oder (nur plattformweit) Betreiber. |
 | **Freigabe einholen** (`approval`) | Hält den Lauf an, bis ein Mensch entscheidet. |
@@ -2592,7 +2605,7 @@ Dazu laufen als Dienste:
 
 - der Worker für Aufgaben und Zustellung: `messenger:consume async delivery`
 - stündlich: `nexus:updates:check` und `nexus:reconcile`
-- alle paar Minuten: `nexus:maintenance:run`
+- alle paar Minuten: `nexus:maintenance:run`, `nexus:vulnerabilities:check` (Schwachstellen-Abgleich, Digests, automatische Updates) und `nexus:billing:run` (Abgleich und Mahnlauf der Abrechnung, tut nichts ohne aktivierten Connector)
 
 Alle Dienste laufen unter einem unprivilegierten Benutzer. Die Control Plane startet selbst keine Prozesse und läuft nie als root.
 
@@ -2608,6 +2621,117 @@ Alle Dienste laufen unter einem unprivilegierten Benutzer. Die Control Plane sta
 | Abonnements bleiben auf „provisioning“. | Der Worker läuft nicht. | Starten Sie den Worker und prüfen Sie die Logs. |
 | `/api/v1/health` antwortet nicht. | Die API läuft nicht oder der Port ist falsch. | Prüfen Sie den Dienst und den Port `8080`. |
 | Die Anmeldung schlägt fehl. | Konto fehlt oder falsches Passwort. | Legen Sie den Betreiber mit `nexus:user:create` neu an. |
+
+# Seite: admin/integrationen (Quelle: docs/handbuch/admin/integrationen.md)
+
+## Integrationen und Dienstkonten
+
+Wie Sie andere Systeme (zum Beispiel Plane oder ein eigenes Kundenportal) ohne Programmcode an OpenNexus anbinden und wie sich Fremdsysteme mit eng begrenztem Zugang bei OpenNexus melden.
+
+Stand: verfügbar (Entwicklungsstand). Verbindung, Geheimnisse, eigene API-Abfragen, eingehende Routen, Ereignis-Abonnements, Datenkarten, externe Kennungen, Portal-Anmeldung, Dienstkonten und die Schritte in Automatisierungen sind umgesetzt und mit gespielten Antworten getestet (kein echter Aufruf eines Fremdsystems). Siehe „Grenzen“ unten, [ADR-0013 (siehe adr/adr-0013-integrations) und contracts/integrations.md (siehe contracts/integrations).]
+
+## Worum geht es?
+
+Eine **Integration** ist eine Verbindung zu einem anderen System, die Sie selbst beschreiben, ohne Code. Sie besteht aus:
+
+| Teil | Wofür |
+|---|---|
+| **Verbindung** | Adresse, Anmeldung (API-Schlüssel, Bearer-Token, Benutzername und Passwort, OAuth 2 oder Signatur), Zeit- und Mengenlimits, Notschalter |
+| **Geheimnisse** | Schlüssel und Passwörter. Sie sind nur schreibbar: OpenNexus zeigt nie einen Wert, auch kein Anfangsstück |
+| **Aktionen** | Benannte Abfragen an das andere System („Issue anlegen“, „Rechnungen lesen“), mit Platzhaltern statt Code |
+| **Eingehende Routen** | Adressen bei OpenNexus, die das andere System aufruft („Vertrag unterschrieben“). Jeder Aufruf wird geprüft und zu einem Ereignis |
+| **Abonnements** | OpenNexus-Ereignisse, die an das andere System gehen |
+| **Karten** | Daten des anderen Systems im Kundenkontext (zum Beispiel offene Rechnungen) |
+| **Externe Kennungen** | Welche Kunde, welches Abonnement oder Projekt in OpenNexus zu welcher Kennung im anderen System gehört |
+
+Die Logik („wenn dies, dann das“) bleibt in den Automatisierungen (siehe admin/automatisierungen): Auslöser **Eingehende Route**, Schritte **Aktion einer Integration** und **Externe Kennung nachschlagen**.
+
+Wer darf das? Nur der Betreiber (Fähigkeiten `integration.read|manage` und `serviceaccount.read|manage`). Integrationen für Kunden gibt es in diesem Stand nicht.
+
+## Eine Integration anlegen
+
+1. **Einstellungen → Integrationen → Integration anlegen.** Wählen Sie eine **Vorlage** (Plane, eigenes Kundenportal) oder beginnen Sie leer. Eine Vorlage legt Routen, Aktionen und Karten gleich mit an, alle zunächst ausgeschaltet.
+2. Tragen Sie Name, Schlüssel und Adresse ein. Der Schlüssel steckt in den Adressen eingehender Routen und lässt sich später nicht ändern.
+3. Auf dem Reiter **Verbindung** unter **Geheimnisse** setzen Sie die Werte (oder lassen OpenNexus einen starken Wert erzeugen, den Sie genau einmal sehen).
+4. **Verbindung testen.** Der Test prüft Namensauflösung, Zieladresse, verschlüsselte Verbindung, Anmeldung und eine leichte Leseanfrage.
+5. Schalten Sie die Integration ein. Das geht nur, wenn alle genannten Geheimnisse gesetzt sind.
+
+Der Schalter oben ist ein **Notschalter**: Ausgeschaltet antworten eingehende Routen mit „nicht gefunden“, und Aktionen, Abonnements und Karten ruhen sofort. Nach 20 Fehlern in Folge schaltet sich die Integration selbst aus und meldet das.
+
+### Sicherheit der Verbindung
+
+- Nur `https`. Adressen im privaten Netz, auf dem Server selbst oder reservierte Bereiche sind gesperrt (auch IPv6 und IPv4-in-IPv6).
+- Bei **jedem** Aufruf wird die Adresse neu geprüft und nur mit der geprüften IP verbunden (kein Umbiegen per DNS). Weiterleitungen werden nie verfolgt. Zeit- und Größenlimits gelten immer.
+- Ein Aufruf darf nur den Host der Integration (und die zusätzlich erlaubten Hostnamen) erreichen.
+- Änderungen an Adresse, Anmeldung und Geheimnissen verlangen Ihr Passwort erneut.
+
+## Aktionen (eigene API-Abfragen)
+
+Eine Aktion beschreibt Methode, Pfad, Parameter, Kopfzeilen und Inhalt. Texte dürfen Platzhalter enthalten: `{{input.name}}` für Eingaben, dazu `run.id` und `step.id`. Vier Filter gibt es: `json`, `urlencode`, `default:"x"` und `truncate:N`. Es gibt keine Bedingungen, keine Schleifen und keinen Code; ein unbekannter Platzhalter wird beim Speichern abgelehnt.
+
+- **Pfad:** Werte werden vor dem Einsetzen URL-kodiert. Ein Host oder ein Schema im Pfad ist nicht möglich.
+- **Antwort auswerten:** Ein Feldname und ein Pfad in der Antwort (JSONPath nach RFC 9535, nur lesend, ohne Filter und ohne rekursive Suche). Weitergegeben werden nur diese Felder und der Statuscode, nie die ganze Antwort. Die Antwort ist Daten, nie eine Anweisung.
+- **Eingaben prüfen:** Ein JSON-Schema (ohne Verweise nach außen) prüft die Eingaben, bevor etwas gesendet wird.
+- **Wirkung:** *Lesend* oder *schreibend*. Eine schreibende Aktion wird nur mit Idempotenz-Schlüssel wiederholt. In Automatisierungen braucht sie davor einen genehmigten Freigabe-Schritt, außer Sie markieren sie mit erneuter Passwort-Bestätigung als **ohne Freigabe nutzbar**. Wechselt eine Aktion von lesend auf schreibend, erlischt die Markierung.
+
+### Testlauf
+
+Auf dem Reiter **Testlauf** wählen Sie eine Aktion und geben Beispiel-Eingaben ein.
+
+- **Probelauf:** zeigt die Anfrage, wie sie gesendet würde, mit maskierten Geheimnissen. Es wird nichts gesendet. Steht ein Geheimnis im Klartext in einer Vorlage, warnt der Probelauf und maskiert es.
+- **Echtlauf:** ruft das andere System wirklich auf. Die Antwort sehen Sie geschwärzt und auf 4 KiB gekürzt, dazu die ausgewerteten Felder. Eine schreibende Aktion läuft nur nach ausdrücklicher Bestätigung.
+
+## Eingehende Routen („eigene Routen“)
+
+Das andere System ruft `POST /api/v1/hooks/i/<Integration>/<Route>` auf. Jede Route legt fest, woran OpenNexus den Absender erkennt:
+
+| Verfahren | Prüfung |
+|---|---|
+| **Signatur (HMAC)** | HMAC-SHA256 oder -SHA512 über den Inhalt, optional mit Zeitstempel. Der Vergleich geschieht in konstanter Zeit. Mit Zeitstempel gilt ein Zeitfenster (Standard 5 Minuten), alte Anfragen werden abgewiesen |
+| **Gemeinsames Token** | Eine Kopfzeile enthält das Geheimnis. Schwächer: nur wenn das andere System nichts anderes kann |
+| **Nur erlaubte Adressen** | Ohne Prüfverfahren ist mindestens eine erlaubte Absender-Adresse Pflicht |
+
+Die Reihenfolge ist fest: unbekannte oder ausgeschaltete Route (immer dasselbe „nicht gefunden“), Anfragen je Minute, Größe, erlaubte Adressen, Signatur oder Token, Aufbau (JSON-Schema), Doppelte. Danach antwortet OpenNexus sofort (`202` oder Ihr eingestellter Status), alles Weitere läuft im Hintergrund.
+
+**Schutz gegen Wiederholung:** Mit Zeitstempel schützt das Zeitfenster; zusätzlich erkennt OpenNexus Nachrichten mit derselben Kennung (Pfad der Kennung einstellbar, sonst ein Hash aus Inhalt und Signatur) und verarbeitet sie nur einmal.
+
+**Zuordnung:** Aus der Nachricht werden mit Pfaden benannte Parameter gezogen (keine Ausdrücke), Pflichtparameter geprüft und externe Kennungen in OpenNexus-Kennungen übersetzt. Daraus entsteht das Ereignis `integration.<Integration>.<Route>`. Automatisierungen starten darauf über den Auslöser **Eingehende Route** (oder ein `event`-Muster wie `integration.*`).
+
+### Zustellprotokoll
+
+Reiter **Protokoll**: jede Anfrage an eine Route, auch abgewiesene, mit Ergebnis der Prüfung. Der Inhalt ist geschwärzt (Schlüssel wie `password`, `token`, `secret`) und auf 16 KiB gekürzt; Signatur-Kopfzeilen werden nie gespeichert. Aufbewahrung: einstellbar, Standard 14 Tage. **Erneut verarbeiten** wiederholt Zuordnung und Ereignis aus dem gespeicherten Inhalt (nur bei erfolgreicher oder fehlgeschlagener Zuordnung, nicht bei abgewiesenen oder doppelten Anfragen). Der Inhalt ist Daten des anderen Systems: er wird nie ausgeführt und nie als Vorlage ausgewertet.
+
+## Ereignis-Abonnements, Karten, Portal-Anmeldung
+
+- **Abonnements** senden OpenNexus-Ereignisse an das andere System, über eine Aktion oder als POST an einen Pfad (ohne Umformung im CloudEvents-Format). Es gehen nur Parameter und Kennungen hinaus, nie Kundeninhalte. Eigene Ereignisse der Integration sind ausgeschlossen (Schleifenschutz). Zustellung im Hintergrund mit Wiederholung.
+- **Karten** zeigen Daten des anderen Systems im Kundenkontext. Sie nutzen nur lesende Aktionen, nur bei Ressourcen, die mit der Integration verknüpft sind, und nur für Personen, die die Ressource sehen dürfen. Fällt das andere System aus, bleibt die Seite heil: „nicht erreichbar“ oder der letzte gute Wert, markiert als veraltet.
+- **Portal-Anmeldung:** `POST /integrations/<Integration>/sso-link` liefert eine Adresse mit einer signierten, höchstens 60 Sekunden gültigen Bestätigung (JWT, EdDSA). Das Portal prüft sie mit dem öffentlichen Schlüssel von `GET /integrations/sso/jwks`.
+- **Externe Kennungen:** `PUT /external-refs/<Art>/<ID>/<Integration>` verknüpft eine Ressource mit einer Kennung im anderen System; eindeutig je Integration und Art.
+
+## Dienstkonten
+
+Ein **Dienstkonto** ist ein Zugang für ein System statt für einen Menschen, zum Beispiel Ihr Kundenportal, das OpenNexus aufruft.
+
+- **Fähigkeiten:** nur eine Teilmenge Ihrer eigenen, nie die Verwaltung von Dienstkonten oder Integrationen, Freigaben, Audit oder Support. Wird Ihnen später eine Fähigkeit entzogen, verliert sie auch das Konto.
+- **Bereich:** die ganze Plattform oder ausgewählte Kunden bzw. Abonnements, nie mehr als Ihr eigener Bereich.
+- **Erlaubte Adressen:** empfohlen. Ein gestohlenes Token funktioniert dann nur von dort (`403`).
+- **Tokens** (`nxsa_…`): höchstens 90 Tage gültig, von OpenNexus nur als Hash gespeichert; den Wert sehen Sie nur einmal beim Erstellen. Erinnerung vor dem Ablauf (Ereignis `service_account.token_expiring`), Widerruf wirkt sofort, „zuletzt benutzt“ mit Adresse, Aufruf-Limit je Token. Ausschalten des Kontos macht alle Tokens unwirksam.
+- **Kein Mensch:** Ein Dienstkonto verwaltet keine Sitzungen, Passkeys oder Mehrfaktor-Anmeldung (alles unter `/me` und `/auth`) und bestätigt eine zerstörende Aktion nie selbst: `confirm: true` führt nicht aus, sondern wird mit `serviceaccount.human_approval_required` abgelehnt.
+- **Audit:** Aufrufe tragen als Akteur die Erweiterung `sa_<ID>` und den Anleger als „im Auftrag von“.
+
+## Die Beispiele
+
+**Plane** (Vorlage `plane`): Hilfe-Anfrage → Plane-Issue (Ereignis `help.request_created`, Schritt „Aktion einer Integration“ `create_issue`); Plane-Issue erledigt → Hilfe-Anfrage schließen (Route `issue_updated`, Schritt „Externe Kennung nachschlagen“). Die genauen Header, Feldnamen und Pfade der Vorlage sind aus dem Gedächtnis angenommen (`unverified`) und vor dem Einsatz gegen Ihre Plane-Version zu prüfen.
+
+**Eigenes Kundenportal** (Vorlage `client_portal`): Routen `customer_created`, `contract_signed`, `contract_cancelled` mit Signatur und Zeitstempel; Karten „Verträge“ und „Rechnungen“; Portal-Anmeldung. Das Portal ist führend für Verträge und Rechnungen, OpenNexus legt Kunden und Abonnements an. Zahlungsstatus kommt nur aus der Abrechnung.
+
+## Grenzen
+
+- Nur mit gespielten Antworten getestet: kein Aufruf eines echten Plane oder Portals.
+- Ein Dienstkonto kann zerstörende Aktionen noch nicht zur Freigabe vorlegen (die Freigabe-Warteschlange für Dienstkonten fehlt): Solche Aufrufe werden abgelehnt und müssen von einem Menschen ausgeführt werden.
+- Der Signaturschlüssel der Portal-Anmeldung wird aus dem Geheimnis der Control Plane abgeleitet; in Produktion soll er aus der Schlüsselverwaltung kommen.
+- Karten haben in der Oberfläche noch keinen Editor (nur über die API und Vorlagen).
+- Kundendefinierte Integrationen, eine Bereichsgrenze für Integrationen und `externalRefs` an den Ressourcen-Antworten selbst folgen später.
 
 # Seite: admin/ki-verwalten (Quelle: docs/handbuch/admin/ki-verwalten.md)
 
@@ -3677,6 +3801,8 @@ Der Store überwacht neue Versionen, Sicherheitshinweise, Support-Ende und geän
 Wie Sie Updates für die Plattform prüfen, einspielen, verschieben und automatisch im Wartungsfenster erlauben.
 
 [Stand: in Umsetzung. Prüfung des Update-Feeds, Einspielen mit Plan und Bestätigung sowie das Wartungsfenster sind im Code angelegt. Das Update-Center im Panel, die Kanal-Auswahl in der Oberfläche und die Regeln für Kundenabonnements sind in Umsetzung.]
+
+Updates für Websites und Erweiterungen Ihrer Kunden behandelt das Software-Update-Center (siehe admin/software-update-center); bekannte Sicherheitslücken die Seite Schwachstellen (siehe admin/schwachstellen-und-cve).
 
 ## Worum geht es?
 
@@ -4751,65 +4877,72 @@ Für Betreiber: KI verwalten (siehe admin/ki-verwalten).
 
 Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
 
-[Stand: in Umsetzung. Die Anbindung an den Zahlungsdienst Stripe ist geplant, aber noch nicht im Code. Die Details zum Ablauf folgen. Diese Seite beschreibt das Ziel.]
+[Stand: umgesetzt, bisher nur gegen simulierte Antworten des Zahlungsdienstes getestet (Entwicklungsstand 2026-11). Die Seite gibt es nur, wenn Ihr Betreiber die Abrechnung eingerichtet hat; sonst steht dort ein Hinweis, dass Ihr Hosting manuell abgerechnet wird.]
 
 ## Worum geht es?
 
-Ihr Abonnement kostet einen festen Betrag je Monat oder Jahr. Die Zahlung läuft über einen Zahlungsdienst. Sie sehen Ihre Rechnungen und den Zahlungsstatus im Panel, sofern der Betreiber die Anbindung aktiviert hat.
+Ihr Abonnement kostet einen festen Betrag je Monat oder Jahr. Bezahlt wird über den Zahlungsdienst Stripe. Im Panel sehen Sie Ihren Plan, die nächste Rechnung, Ihre Rechnungen und den Zahlungsstatus. Rechnungen, Steuern und Belege stammen vom Zahlungsdienst; das Panel zeigt sie nur an.
 
-## Was Sie sehen sollen
+## Was Sie sehen
 
-- Ihren aktuellen Plan und den Betrag.
-- Ihre Rechnungen als Liste mit Datum und Status.
-- Ob die letzte Zahlung eingegangen ist.
-- Eine Zahlungsseite des Anbieters, auf der Sie Ihre Zahlungsart ändern. Die Eingabe von Kartendaten erfolgt dort, nie in unserem Panel.
+- Je Abonnement den **Plan**, den **Preis**, das **Datum der nächsten Rechnung** und ob die Zahlung in Ordnung ist.
+- Ihre **Rechnungen** mit Nummer, Datum, Betrag, Status und Links zum PDF und zur Online-Ansicht.
+- Eine Zusammenfassung Ihrer **Zahlungsart** (Marke, letzte vier Ziffern, Ablauf). Mehr speichert das Panel nie.
+- Den Hinweis, ob der Stand frisch ist. Antwortet der Zahlungsdienst gerade nicht, sehen Sie den zuletzt gespeicherten Stand mit einem Hinweis; Ihre Websites laufen weiter.
+
+## Schritt für Schritt: Plan kaufen oder wechseln
+
+1. Öffnen Sie **Abrechnung** und wählen Sie **Plan kaufen oder wechseln**.
+2. Wählen Sie Plan und Intervall (Monat oder Jahr). Für einen neuen Kauf geben Sie dem Abonnement einen Namen. Möchten Sie ein bestehendes Abonnement wechseln, wählen Sie es aus.
+3. Sie wechseln zur **Seite des Zahlungsdienstes** und bezahlen dort. Kartendaten geben Sie nie im Panel ein.
+4. Sie kommen zurück ins Panel. Die Seite sagt „Wir prüfen Ihre Zahlung“ und fragt den bestätigten Stand ab. Das Abonnement erscheint erst, wenn der Zahlungsdienst die Zahlung bestätigt hat, meist nach wenigen Sekunden. Ein Klick oder die Adresse beim Zurückkommen ändern nichts.
+
+Planwechsel eines bezahlten Abonnements bestätigen Sie auf der Seite des Zahlungsdienstes; die neuen Limits gelten, sobald der Zahlungsdienst den neuen Preis bestätigt hat.
+
+## Schritt für Schritt: Zahlungsart ändern oder kündigen
+
+1. Öffnen Sie **Abrechnung** und wählen Sie **Zahlung und Rechnungen verwalten**.
+2. Sie gelangen in das **Kundenportal des Zahlungsdienstes**. Dort ändern Sie Karte, Rechnungsadresse oder kündigen zum Ende des bezahlten Zeitraums.
+3. Zurück im Panel aktualisiert sich der Stand.
+
+Das dürfen Inhaber und Administratoren Ihres Kunden. Mitarbeiter des Betreibers öffnen diese Seiten nie in Ihrem Namen.
 
 ## Ablauf bei ausbleibender Zahlung
 
-Wenn eine Zahlung fehlschlägt, passiert Folgendes. Die Fristen legt der Betreiber fest, sie stehen im Panel.
-
 ```text
 Zahlung schlägt fehl
-    │
+    │   Sie erhalten eine Nachricht mit Link zur Zahlung; oben im Panel erscheint ein Hinweis
     ▼
-Sie erhalten eine Benachrichtigung mit dem Hinweis und einem Link zur Zahlung
-    │
-    ▼
-Zahlungsfrist läuft  ──► Ihre Daten bleiben vollständig erhalten
-    │                    Ihre Websites laufen weiter
-    │
-    ▼ Frist abgelaufen, noch keine Zahlung
-Abonnement wird gesperrt
-    │   • Sie können nichts Neues anlegen
-    │   • Bestehende Dienste werden angehalten, nicht gelöscht  (Details folgen)
-    │   • Ihre Daten und Sicherungen bleiben erhalten
-    │
+Karenzzeit läuft (Standard 14 Tage)   ──► Ihre Daten bleiben vollständig, Ihre Websites laufen weiter
+    │   Erinnerungen an den eingestellten Tagen, eine Vorwarnung kurz vor dem Ende
+    ▼ Karenzzeit abgelaufen
+Der Betreiber fragt beim Zahlungsdienst nach, ob wirklich nicht bezahlt wurde
+    │   bezahlt → nichts passiert
+    ▼ nicht bezahlt
+Abonnement wird pausiert
+    │   • Websites werden angehalten, Domains zeigen eine Hinweisseite
+    │   • Daten, Sicherungen und Einstellungen bleiben erhalten
     ▼ Zahlung geht ein
 Abonnement wird wieder freigegeben
 ```
 
-Der entscheidende Punkt: Eine ausbleibende Zahlung führt nie zu sofortigem Datenverlust. Daten werden bei einer Sperre nicht gelöscht. Eine endgültige Löschung braucht eine angekündigte Frist.
-
-## Schritt für Schritt: Zahlungsart ändern
-
-1. Öffnen Sie **Abonnements** und wählen Sie Ihr Abonnement.
-2. Wählen Sie den Bereich für Rechnungen und Zahlung.
-3. Öffnen Sie die Zahlungsseite des Anbieters und hinterlegen Sie Ihre neue Zahlungsart dort.
-4. Die Bestätigung kommt zurück ins Panel. Der Status aktualisiert sich.
+Eine ausbleibende Zahlung führt nie zu Datenverlust. Eine Löschung braucht immer eine eigene, angekündigte Frist. Eine Pause durch den Betreiber oder durch Sie selbst hebt eine Zahlung nicht auf.
 
 ## Gut zu wissen
 
-- Rechnungen sind zusätzlich über Ihren Zahlungsdienst abrufbar. Das Panel zeigt die Liste, der Anbieter bleibt die Quelle für Belege.
-- Zahlungsstatus wird nur aus der geprüften Quelle übernommen, also vom Zahlungsdienst. Ein Klick im Panel allein ändert den Status nicht.
+- Der Zahlungsstatus kommt nur vom Zahlungsdienst (bestätigte Meldung oder aktive Abfrage), nie aus einem Klick im Panel.
 - Kartendaten gelangen nie auf unsere Server.
+- Steuern berechnet der Zahlungsdienst; das Panel zeigt sie nur an.
 
 ## Wenn etwas nicht klappt
 
 | Problem | Nächster Schritt |
 |---|---|
-| Die Zahlung wurde abgelehnt. | Prüfen Sie Ihre Zahlungsart und das Limit Ihrer Karte. Hinterlegen Sie eine andere Zahlungsart. |
-| Ihr Abonnement ist gesperrt, obwohl Sie bezahlt haben. | Die Freigabe kann einige Zeit dauern. Melden Sie sich über Hilfe anfordern (siehe kunden/hilfe-anfordern) mit dem Zahlungsbeleg. |
-| Sie finden keine Rechnung. | Prüfen Sie den Zeitraum. Bleibt sie unauffindbar, wenden Sie sich an den Betreiber. |
+| Die Zahlung wurde abgelehnt. | Öffnen Sie **Zahlung und Rechnungen verwalten** und hinterlegen Sie eine andere Zahlungsart. |
+| Nach dem Bezahlen fehlt das Abonnement. | Warten Sie eine Minute; die Rückkehrseite fragt weiter nach. Dauert es länger, melden Sie sich über Hilfe anfordern (siehe kunden/hilfe-anfordern) mit dem Zahlungsbeleg. |
+| Ihr Abonnement ist pausiert, obwohl Sie bezahlt haben. | Die Freigabe folgt, sobald der Zahlungsdienst die Zahlung meldet. Sonst Hilfe anfordern (siehe kunden/hilfe-anfordern). |
+| Sie finden keine Rechnung. | Prüfen Sie den Zeitraum. Rechnungen stehen auch im Kundenportal des Zahlungsdienstes. |
+| „Es läuft schon ein Bezahlvorgang.“ | Schließen Sie den offenen Bezahlvorgang ab oder warten Sie bis zu 30 Minuten. |
 
 Für Betreiber: Abrechnung mit Stripe (siehe admin/abrechnung-stripe).
 
@@ -5672,6 +5805,16 @@ Betreiber öffnen keine Bezahlseiten im Namen von Kunden. Zahlungsaktionen sind 
 ## Ausfallverhalten
 
 Anbieter nicht erreichbar → Lesen aus Zwischenspeicher mit `stale: true`, Aktionen `502 billing.provider_error`; Websites, Mail und laufende Abonnements bleiben unberührt, nichts wird gesperrt. Der Abgleich holt nach.
+
+## Umsetzung (Arbeitsplan Q16)
+
+Stand der Control Plane (`components/control-plane/src/Billing`), nur gegen simulierte Stripe-Antworten getestet:
+
+- **Umgesetzt:** alle Operationen des Tags `Billing` außer Selbstregistrierung (`/signup*` bleibt 501, Beta, Backlog B1). Der Webhook verarbeitet **synchron** in der Anfrage (statt über den Messenger): ein Fehler beim Nachlesen beim Anbieter liefert `503`, das Ereignis bleibt `failed` und wird bei der Wiederholung des Anbieters erneut verarbeitet (Deduplizierung greift nur bei nicht fehlgeschlagenen Ereignissen). Unbekannte Abonnements werden mit `ignored` quittiert; der Abgleich oder das Ereignis `checkout.session.completed` verknüpft sie.
+- **Additive Vertragsfelder:** `BillingOverview.subscriptions` (Zahlungsstand je verknüpftem Abonnement für die Betreiber-Sicht), `BillingPriceMappingInput.prices[].amount` (Produkt und Preis beim Anbieter anlegen, wenn `providerPriceId` fehlt), `BillingSettings(Input).invoicePrefix` (Stripe `invoice_prefix` je neuem Kunden, ergänzt um vier Zeichen der Kunden-ID), `Me.billingEnabled` (damit die Oberfläche ohne Connector `…/billing` nicht abfragt), `suspendedBy: billing` auch am Projekt.
+- **Betreiber-Endpunkte** (`/system/billing*`, `/billing/overview`) verlangen `billing.manage`, auch wenn der Vertrag `billing.read` nennt: Inhaber und Admins halten `billing.read` nur für ihren Kunden.
+- **Nicht umgesetzt:** nutzungsabhängige Positionen (der Vertrag definiert keine), Invoice Ninja (`422 billing.provider_unsupported`), Befund „fehlende Ereignisse über 1 h“, Rechnungsversand/Mahnschreiben (bleiben beim Anbieter). `nextInvoice` ist eine Näherung aus Periodenende und Preis (ohne Steuer).
+- **Zeitgeber:** `nexus:billing:run` (alle paar Minuten) führt den planmäßigen Abgleich (`reconcileIntervalMinutes`) und den Mahnlauf aus.
 
 # Seite: contracts/capacity (Quelle: contracts/capacity.md)
 
@@ -6840,6 +6983,15 @@ Die Zahlungsregeln bleiben unberührt: Zahlungsstatus kommt nur aus dem Abrechnu
 | `integration.manage` (anlegen, ändern, Geheimnisse, Tests, Notschalter, Kennungen setzen) | ✓ | – |
 | `serviceaccount.read`, `serviceaccount.manage` | ✓ | – |
 | `GET /cards`, `POST /integrations/{id}/sso-link`, `GET /integrations/sso/jwks` | Karten und Anmeldelinks: `authenticated` mit Sichtbarkeitsprüfung je Ressource; JWKS öffentlich | |
+
+## Umsetzung (Q15, Entwicklungsstand)
+
+- **Dienstkonten-Tokens** werden im Bearer-Authenticator erkannt (`nxsa_`): die Anfrage läuft als Anleger, aber nur mit den Fähigkeiten und dem Bereich des Kontos (Fähigkeiten UND aktuelle Rechte des Anlegers). Aufrufe unter `/me`, `/auth`, `/system/service-accounts` und `/system/integrations` antworten `403 serviceaccount.operation_not_allowed`. `confirm: true` antwortet `403 serviceaccount.human_approval_required`; die Freigabe-Warteschlange (`X-Nexus-Approval`) ist noch nicht gebaut, solche Aktionen führt ein Mensch aus.
+- **Aufruf-Limit** je Token (`429 serviceaccount.rate_limited`), Adressliste (`403 auth.ip_not_allowed`), ausgeschaltetes Konto `401 serviceaccount.disabled`.
+- **Eingehende Routen** verarbeiten die Zuordnung über Messenger nach der `202`-Antwort; die Rohnutzlast (höchstens 16 KiB) liegt nur verschlüsselt für die Wiederholung vor, angezeigt wird die geschwärzte Fassung.
+- **Ereignisse** `integration.<key>.<route>` sind dynamisch (nur Ereignis, ohne Benachrichtigung).
+- **Portal-Schlüssel:** Ed25519, per HKDF aus `APP_SECRET` abgeleitet (`purpose integration.sso`); `kid` = erste 16 Hexzeichen des SHA-256 des öffentlichen Schlüssels.
+- **Fehlercodes** (zusätzlich): `integration.sso_path_not_allowed`, `integration.sso_scope_not_allowed`, `integrationsubscription.loop`, `integrationroute.exists`, `integrationaction.exists`, `integrationcard.exists`, `serviceaccount.scope_invalid`, `serviceaccount.operation_not_allowed`, `serviceaccount.rate_limited`, `integration.rate_limited`.
 
 ## Offen
 

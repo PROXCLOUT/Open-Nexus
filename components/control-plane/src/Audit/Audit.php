@@ -29,7 +29,7 @@ final class Audit
         'audit' => 'audit', 'billing' => 'configuration', 'settings' => 'configuration', 'webhook' => 'configuration', 'domain' => 'configuration', 'egress' => 'network',
         'backup' => 'backup', 'snapshot' => 'backup', 'extension' => 'extension', 'ai' => 'ai', 'service' => 'deployment', 'deployment' => 'deployment',
         'update' => 'system', 'system' => 'system', 'maintenance' => 'system', 'node' => 'system', 'nexusd' => 'system',
-        'member' => 'access_control', 'security' => 'security', 'ssh' => 'access_control', 'database' => 'access_control',
+        'member' => 'access_control', 'security' => 'security', 'integration' => 'configuration', 'external_ref' => 'configuration', 'service_account' => 'access_control', 'ssh' => 'access_control', 'database' => 'access_control',
     ];
 
     private ?string $fallbackRequestId = null;
@@ -83,11 +83,15 @@ final class Audit
             $actor = ['type' => 'support', 'id' => $impersonation->getOperator()?->getId() ?? 'support', 'on_behalf_of' => $impersonation->getTargetUser()?->getId()];
             $metadata += ['impersonation_id' => $impersonation->getId(), 'mode' => $impersonation->getMode()];
         }
+        $serviceAccount = $request?->attributes->get('_service_account');
+        if ($serviceAccount instanceof \App\Entity\ServiceAccount) { // calls through a service account: actor `extension`, on behalf of its creator (contracts/integrations.md)
+            $actor = ['type' => 'extension', 'id' => 'sa_'.$serviceAccount->id, 'on_behalf_of' => $serviceAccount->creatorId];
+        }
         $session = $request?->attributes->get('_token');
         $source = ($event['source'] ?? []) + [
             'ip' => $request?->getClientIp(),
             'session_id' => $session instanceof ApiToken ? $session->getId() : null,
-            'token_id' => $session instanceof ApiToken && $session->isPersonal() ? $session->getId() : null,
+            'token_id' => $session instanceof ApiToken && $session->isPersonal() ? $session->getId() : $request?->attributes->get('_service_account_token')?->id,
         ];
         $project = $event['project_id'] ?? null;
         $layer = $event['layer'] ?? match (true) {

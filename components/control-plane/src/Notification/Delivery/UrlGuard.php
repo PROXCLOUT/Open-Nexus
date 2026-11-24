@@ -44,6 +44,12 @@ final readonly class UrlGuard
         return ['host' => $host, 'ips' => $ips];
     }
 
+    /** Development only (NEXUS_WEBHOOK_ALLOW_PRIVATE, never in prod): http and private targets are permitted */
+    public function allowsPrivate(): bool
+    {
+        return $this->allowPrivate;
+    }
+
     public static function isPublic(string $ip): bool
     {
         $packed = inet_pton($ip);

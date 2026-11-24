@@ -27,6 +27,10 @@ final readonly class Body
         if (!is_array($data) || array_is_list($data) && $data !== []) {
             throw new ProblemException(400, 'request.invalid_json');
         }
+        // A service account never confirms a plan itself: a human decides (ADR-0013 no. 6, like MCP)
+        if (($data['confirm'] ?? false) === true && $request->attributes->get('_service_account') !== null) {
+            throw new ProblemException(403, 'serviceaccount.human_approval_required');
+        }
 
         return new self($data);
     }

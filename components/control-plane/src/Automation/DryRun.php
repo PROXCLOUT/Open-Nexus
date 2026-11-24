@@ -31,6 +31,8 @@ final class DryRun
                 'notify' => ['plan.automation_step_notify', ['stepId' => $s['id'], 'channel' => (string) $c['channel']]],
                 'ai' => ['plan.automation_step_ai', ['stepId' => $s['id'], 'task' => (string) $c['task']]],
                 'approval' => ['plan.automation_step_approval', ['stepId' => $s['id']]],
+                'integration_action' => ['plan.automation_step_integration_action', ['stepId' => $s['id'], 'integration' => (string) $c['integrationKey'], 'action' => (string) $c['actionKey']]],
+                'lookup_ref' => ['plan.automation_step_lookup_ref', ['stepId' => $s['id'], 'integration' => (string) $c['integrationKey']]],
                 'wait' => ['plan.automation_step_wait', ['stepId' => $s['id'], 'seconds' => (int) $c['seconds']]],
                 default => self::condition($s, $context, $ids, count($steps), $next),
             };

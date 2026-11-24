@@ -9,6 +9,10 @@ use App\Automation\Action\AiAction;
 use App\Automation\Action\ApiAction;
 use App\Automation\Action\HttpAction;
 use App\Automation\Action\NotifyAction;
+use App\Integration\ActionRunner;
+use App\Integration\ExternalRefs;
+use App\Integration\Integrations;
+use App\Integration\Net\OutboundFailure;
 use App\Entity\Approval;
 use App\Entity\Automation;
 use App\Entity\AutomationRun;
@@ -53,6 +57,9 @@ final class Engine
         private readonly AiAction $ai,
         private readonly LoggerInterface $logger,
         private readonly ClockInterface $clock,
+        private readonly ActionRunner $integrationActions,
+        private readonly Integrations $integrations,
+        private readonly ExternalRefs $externalRefs,
     ) {
     }
 
@@ -332,9 +339,47 @@ final class Engine
                 return $this->notify->run($run, $step['id'], $automation->getName(), $config);
             case 'ai':
                 return $this->ai->run($owner, $run->getSubscriptionId(), $config);
+            case 'integration_action':
+                return $this->integrationAction($run, $owner, $step, $config, $index);
+            case 'lookup_ref':
+                $owner->grants()->has('integration.read') || throw new StepFailure('auth.forbidden');
+                $integration = $this->integrations->byKey((string) $config['integrationKey']) ?? throw new StepFailure('integration.not_found');
+                $type = isset($config['resourceType']) ? (string) $config['resourceType'] : null;
+
+                return ['input' => ['integration' => $integration->key, 'externalId' => (string) $config['externalId']] + ($type === null ? [] : ['resourceType' => $type]), 'output' => $this->externalRefs->lookup($integration, (string) $config['externalId'], $type)];
             default:
                 throw new StepFailure('automation.step_unsupported');
         }
+    }
+
+    /**
+     * Step `integration_action`: an action of an integration, run as the platform (integrations are operator business, not a right of the owner).
+     * An action that writes needs an approved `approval` step before it in this run, unless it is marked safe. The answer is data: only the mapped fields go on.
+     *
+     * @param array<string, mixed> $step
+     * @param array<string, mixed> $config resolved config
+     *
+     * @return array<string, mixed>
+     *
+     * @throws StepFailure
+     */
+    private function integrationAction(AutomationRun $run, User $owner, array $step, array $config, int $index): array
+    {
+        $integration = $this->integrations->byKey((string) $config['integrationKey']) ?? throw new StepFailure('integration.not_found');
+        $action = $this->em->getRepository(\App\Entity\IntegrationAction::class)->findOneBy(['integrationId' => $integration->id, 'key' => (string) $config['actionKey']]) ?? throw new StepFailure('integrationaction.not_found');
+        // the owner must still hold the right to read (or, for a writing action, to manage) integrations: a demoted owner cannot keep using them
+        $owner->grants()->has(($action->def['sideEffects'] ?? 'write') === 'write' ? 'integration.manage' : 'integration.read') || throw new StepFailure('auth.forbidden');
+        if (($action->def['sideEffects'] ?? 'write') === 'write' && !($action->def['safeForAutomations'] ?? false) && !$this->approvedBefore($run, $index)) {
+            throw new StepFailure('automation.approval_required');
+        }
+        $input = is_array($config['input'] ?? null) ? $config['input'] : [];
+        try {
+            $result = $this->integrationActions->run($integration, $action, $input, ['run' => $run->getId(), 'step' => $step['id']], true, 'automation:'.$run->getAutomationId());
+        } catch (OutboundFailure $f) {
+            throw new StepFailure($f->errorCode, $f->params, $f->retryable);
+        }
+
+        return ['input' => ['integration' => $integration->key, 'action' => $action->key, 'input' => $input], 'output' => $result['output']];
     }
 
     /**

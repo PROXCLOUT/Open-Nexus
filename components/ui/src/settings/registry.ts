@@ -158,7 +158,7 @@ export const HUB: HubEntry[] = [
     status: (s, t) => (s.store ? t(get(s.store, 'allowCommunity') ? 'hub.status.store_community' : 'hub.status.store_signed') : null),
   }),
   E('store-items', 'extensions', 'system-store-items', Server, ['store.manage'], { keywords: ['katalog', 'erweiterungen verwalten', 'einträge'] }),
-  E('integrations', 'extensions', 'system-integrations', Plug, ['settings.read'], { keywords: ['integration', 'sso', 'webhook', 'schnittstelle', 'drittanbieter'] }),
+  E('integrations', 'extensions', 'system-integrations', Plug, ['integration.read', 'serviceaccount.read'], { keywords: ['integration', 'sso', 'webhook', 'schnittstelle', 'drittanbieter'] }),
   E('ai', 'extensions', 'ai', Sparkles, ['ai.manage'], { keywords: ['ki', 'modell', 'ollama', 'assistent', 'anbieter'] }),
 ]
 

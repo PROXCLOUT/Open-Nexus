@@ -203,9 +203,15 @@ final class EventCatalog
         'security.situation_report_ready' => ['info', ['operator'], null],
     ];
 
+    /** `integration.<integrationKey>.<routeKey>`: the events of inbound routes (ADR-0013) are defined by the operator, not listed here (event only, no notification) */
+    public static function isIntegrationRoute(string $key): bool
+    {
+        return !isset(self::EVENTS[$key]) && preg_match('/^integration\.[a-z][a-z0-9_]{1,30}\.[a-z][a-z0-9_]{1,30}$/', $key) === 1;
+    }
+
     public static function has(string $key): bool
     {
-        return isset(self::EVENTS[$key]);
+        return isset(self::EVENTS[$key]) || self::isIntegrationRoute($key);
     }
 
     /** @return list<string> */
@@ -216,19 +222,19 @@ final class EventCatalog
 
     public static function severity(string $key): string
     {
-        return self::EVENTS[$key][0];
+        return self::EVENTS[$key][0] ?? 'info';
     }
 
     /** @return list<string> */
     public static function audiences(string $key): array
     {
-        return self::EVENTS[$key][1];
+        return self::EVENTS[$key][1] ?? [];
     }
 
     /** @param array<string, string> $ids */
     public static function link(string $key, array $ids): ?string
     {
-        $link = self::EVENTS[$key][2];
+        $link = self::EVENTS[$key][2] ?? null;
 
         return $link === null ? null : strtr($link, array_combine(array_map(static fn (string $k) => '{'.$k.'}', array_keys($ids)), $ids));
     }

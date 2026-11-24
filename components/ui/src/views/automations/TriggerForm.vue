@@ -21,7 +21,7 @@ const setTrigger = (type: string) => { props.draft.trigger = newTrigger(type as 
   <div class="form">
     <SelectField
       :model-value="draft.trigger.type" :label="t('automations.trigger_type')" :hint="t('automations.trigger_type_hint')" :help="t('automations.trigger_type_help')"
-      :options="['event', 'webhook', 'schedule'].map((x) => ({ value: x, label: t(`automations.trigger_${x}`) }))" :disabled="!editable" @update:model-value="setTrigger"
+      :options="['event', 'webhook', 'schedule', 'integration_route'].map((x) => ({ value: x, label: t(`automations.trigger_${x}`) }))" :disabled="!editable" @update:model-value="setTrigger"
     />
     <template v-if="draft.trigger.type === 'event'">
       <TextField v-model="draft.trigger.pattern" :label="t('automations.event_pattern')" :hint="t('automations.event_pattern_hint')" :example="t('automations.event_pattern_example')" mono required :disabled="!editable" @update:model-value="emit('dirty')" />
@@ -32,6 +32,14 @@ const setTrigger = (type: string) => { props.draft.trigger = newTrigger(type as 
         <TextField v-model="draft.trigger.cron" :label="t('automations.cron')" :hint="t('automations.cron_hint')" :help="t('automations.cron_help')" :example="t('automations.cron_example')" mono required :disabled="!editable" @update:model-value="emit('dirty')" />
         <TextField v-model="draft.trigger.timezone" :label="t('automations.timezone')" :hint="t('automations.timezone_hint')" :example="t('automations.timezone_example')" mono required :disabled="!editable" @update:model-value="emit('dirty')" />
       </div>
+    </template>
+    <template v-else-if="draft.trigger.type === 'integration_route'">
+      <p class="muted">{{ t('automations.route_intro') }}</p>
+      <div class="form-row">
+        <TextField v-model="draft.trigger.integrationKey" :label="t('automations.route_integration')" :hint="t('automations.route_integration_hint')" :example="t('automations.route_integration_example')" mono required :disabled="!editable" @update:model-value="emit('dirty')" />
+        <TextField v-model="draft.trigger.routeKey" :label="t('automations.route_key')" :hint="t('automations.route_key_hint')" :example="t('automations.route_key_example')" mono required :disabled="!editable" @update:model-value="emit('dirty')" />
+      </div>
+      <JsonField v-model="draft.trigger.filter" :label="t('automations.event_filter')" :hint="t('automations.event_filter_hint')" :help="t('automations.event_filter_help')" :rows="3" @update:model-value="emit('dirty')" />
     </template>
     <template v-else-if="draft.trigger.type === 'webhook'">
       <p class="muted">{{ t('automations.webhook_intro') }}</p>
