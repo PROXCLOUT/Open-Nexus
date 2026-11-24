@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Globe, Plus, ShieldCheck, Trash2, Link2, Pencil, Network } from 'lucide-vue-next'
+import { Globe, Plus, ShieldCheck, Trash2, Link2, Pencil, Network, Timer, Hourglass } from 'lucide-vue-next'
 import { api, unwrap, query, errorMessage } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
@@ -17,6 +17,9 @@ import SelectField from '@/components/ui/SelectField.vue'
 import FormDialog from '@/components/ui/FormDialog.vue'
 import DomainWizard from './DomainWizard.vue'
 import DomainRenameDialog from '@/components/domain/DomainRenameDialog.vue'
+import TemporaryAddressDialog from '@/components/domain/TemporaryAddressDialog.vue'
+import TemporaryExtendDialog from '@/components/domain/TemporaryExtendDialog.vue'
+import TemporaryBadge from '@/components/domain/TemporaryBadge.vue'
 import BulkBar from '@/components/domain/BulkBar.vue'
 import { useSelection } from '@/composables/useSelection'
 import { availableActions } from '@/views/bulk/actions'
@@ -64,6 +67,9 @@ function remove(d: Domain) {
 }
 
 const renaming = ref<Domain | null>(null)
+// Temporary addresses (ADR-0019): issue for this service, extend, turn into an own domain (= the rename flow)
+const issuing = ref(false)
+const extending = ref<Domain | null>(null)
 
 // Re-target: choose another service of the subscription
 const retarget = ref<Domain | null>(null)
@@ -94,10 +100,14 @@ async function saveRetarget() {
     <template #filters>
       <SelectField v-model="filters.verification" class="flt" :label="t('domains.verification')" :empty="t('common.all')" :options="['pending', 'verified', 'failed'].map((v) => ({ value: v, label: t(`status.verification.${v}`) }))" />
     </template>
-    <template v-if="can('domain.manage')" #actions><Button variant="primary" :icon="Plus" @click="adding = true">{{ t('domains.add') }}</Button></template>
+    <template v-if="can('domain.manage')" #actions>
+      <Button v-if="serviceId" :icon="Hourglass" @click="issuing = true">{{ t('temporary.issue') }}</Button>
+      <Button variant="primary" :icon="Plus" @click="adding = true">{{ t('domains.add') }}</Button>
+    </template>
     <template v-if="can('domain.manage')" #empty-action><Button variant="primary" :icon="Plus" @click="adding = true">{{ t('domains.add') }}</Button></template>
     <template #cell-hostname="{ row }">
       <RouterLink :to="`/domains/${row.id}`"><strong>{{ row.hostname }}</strong></RouterLink>
+      <TemporaryBadge v-if="row.kind === 'temporary'" class="prev" :expires-at="row.expiresAt" />
       <span v-if="row.previousHostnames?.length" class="muted prev">{{ t('domains.prev.formerly', { hostname: row.previousHostnames[row.previousHostnames.length - 1].hostname }) }}</span>
     </template>
     <template #cell-serviceId="{ row }">
@@ -109,7 +119,8 @@ async function saveRetarget() {
     <template #cell-actions="{ row }">
       <div class="row end">
         <Button v-if="row.verification.status !== 'verified'" size="s" variant="ghost" :icon="ShieldCheck" @click="verify(row)">{{ t('domains.check_now') }}</Button>
-        <Button size="s" variant="ghost" :icon="Pencil" @click="renaming = row">{{ t('domains.rename.action') }}</Button>
+        <Button v-if="row.kind === 'temporary'" size="s" variant="ghost" :icon="Timer" @click="extending = row">{{ t('temporary.extend') }}</Button>
+        <Button size="s" variant="ghost" :icon="Pencil" @click="renaming = row">{{ row.kind === 'temporary' ? t('temporary.convert') : t('domains.rename.action') }}</Button>
         <Button v-if="can('dns.read')" size="s" variant="ghost" :icon="Network" :to="`/domains/${row.id}/dns`">{{ t('domains.tab.dns') }}</Button>
         <Button size="s" variant="ghost" :icon="Link2" @click="openRetarget(row)">{{ t('domains.change_service') }}</Button>
         <Button size="s" variant="ghost" :icon="Trash2" @click="remove(row)">{{ t('common.delete') }}</Button>
@@ -117,6 +128,8 @@ async function saveRetarget() {
     </template>
   </ListView>
   <DomainWizard v-if="adding" :subscription-id="subscriptionId" :environment-id="environmentId" :service-id="serviceId" @close="adding = false" @changed="table.reload()" />
+  <TemporaryAddressDialog v-if="issuing && serviceId" :service-id="serviceId" :simple="simple" @close="issuing = false" @issued="table.reload()" />
+  <TemporaryExtendDialog v-if="extending" :domain="extending" @close="extending = null" @changed="table.reload()" />
   <DomainRenameDialog v-if="renaming" :domain="renaming" :simple="simple" @close="renaming = null" @renamed="table.reload()" />
   <FormDialog v-if="retarget" :title="t('domains.change_service')" :error="rtError" size="s" @close="retarget = null" @submit="saveRetarget">
     <SelectField v-model="newService" :label="t('domains.service')" :options="choices" :empty="t('domains.no_service')" />
