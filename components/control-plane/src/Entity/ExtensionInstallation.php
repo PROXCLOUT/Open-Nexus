@@ -29,6 +29,18 @@ class ExtensionInstallation implements InProject
     #[ORM\Column]
     private \DateTimeImmutable $installedAt;
 
+    /** Inputs of a local Store entry (ADR-0018): key => {v: value, s: secret}; secret values are encrypted (Secrets), never returned */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $inputs = null;
+
+    /** Service whose working directory the scripts use (null = project root of the cell) */
+    #[ORM\Column(length: 26, nullable: true)]
+    private ?string $serviceId = null;
+
+    /** @var array{phase: string, exitCode: int, at: string}|null */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $lastScript = null;
+
     /**
      * @param list<string> $grantedPermissions
      * @param list<string> $egress
@@ -106,6 +118,34 @@ class ExtensionInstallation implements InProject
     public function getDigest(): string
     {
         return $this->digest;
+    }
+
+    public function getEnvironmentId(): ?string
+    {
+        return $this->environmentId;
+    }
+
+    /** @return array<string, array{v: string, s: bool}> */
+    public function getInputs(): array
+    {
+        return $this->inputs ?? [];
+    }
+
+    /** @param array<string, array{v: string, s: bool}> $inputs */
+    public function setInputs(array $inputs, ?string $serviceId): void
+    {
+        $this->inputs = $inputs;
+        $this->serviceId = $serviceId;
+    }
+
+    public function getServiceId(): ?string
+    {
+        return $this->serviceId;
+    }
+
+    public function recordScript(string $phase, int $exitCode): void
+    {
+        $this->lastScript = ['phase' => $phase, 'exitCode' => $exitCode, 'at' => gmdate('Y-m-d\TH:i:s\Z')];
     }
 
     public function getStatus(): string

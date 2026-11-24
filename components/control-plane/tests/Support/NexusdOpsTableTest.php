@@ -25,7 +25,7 @@ final class NexusdOpsTableTest extends TestCase
                     $c === ',' && $depth === 0 ? $parts[] = '' : $parts[count($parts) - 1] .= $c;
                 }
                 foreach (array_filter(array_map('trim', $parts)) as $part) {
-                    preg_match('/^([A-Za-z]+)(\?)?/', $part, $f);
+                    preg_match('/^([A-Za-z0-9]+)(\?)?/', $part, $f);
                     $fields[isset($f[2]) ? 1 : 0][] = $f[1];
                 }
             }
