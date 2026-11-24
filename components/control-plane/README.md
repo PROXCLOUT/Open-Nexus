@@ -48,7 +48,8 @@ src/
   Project/        Projekte, Umgebungen, Projects (Anlegen, Platzierung), CellLifecycle (sperren, markieren, wiederherstellen, endgültig, Limits, Ausgangssperre),
                   CellMover (Umzug), Egress, Promotion, Removal, Jobs (Projekt, Umgebung, Knoten leeren/entfernen)
   Service/        Services (website/app/database/catalog), EnvStore (je Service, `assignedTo`, `missing`), Deployments (DeployRunner = Verifikation N10), Rollback
-  Store/          Store (Katalog: Vorlagen und Erweiterungen), StoreController, ExtensionController/-Jobs (Installation je Projekt, gepinnte Prüfsumme)
+  Store/          Store (Katalog: Vorlagen und Erweiterungen), StoreCatalog (Image-Katalog + eigene Einträge), StoreController, ExtensionController/-Jobs (Installation je Projekt, gepinnte Prüfsumme);
+                  Store-Editor (ADR-0018): LocalStore (Versionen, Sichtbarkeit), StoreAdminController (`/system/store/items`), StoreItemJobs (veröffentlichen, deaktivieren, löschen, Testlauf im Wegwerf-Klon), StoreScripts (Skripte der Eingaben über nexusd `store.script.run`, Geheimnisse verschlüsselt und geschwärzt), ScriptChecker
   Domain/         Domains je Umgebung, TXT-Nachweis, Routen (DomainRouter)
   Backup/         Sicherungen (Konsistenz, Beruhigung), RestoreImpact (`snapshot.diff`), Restore, Restore-Test mit Prüfpunkten
   Diagnosis/      Diagnoser: Fehlerzustände (N13) aus Fehlercodes, Beleg und nächster Schritt

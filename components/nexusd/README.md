@@ -26,6 +26,7 @@ Verbindlich ist [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md); hier d
 | Services | `workload.deploy` (`service`, `kind`: website/app/catalog), `.logs`, `.start`, `.stop`, `.restart`, `.status`, `.delete` | mehrere Services je Zelle, jeweils eigener Zustand und eigene Logs |
 | Datenbanken | `database.create`, `.delete`, `.rotate_password` | Passwort nur in der Antwort von `create` bzw. `rotate_password`, nie in Logs/Status |
 | System | `system.update.apply` | |
+| Store-Skripte (ADR-0018) | `store.script.run` | zweite geprüfte Ausnahme zu „keine Shell“ (neben dem Terminal): Skriptinhalt samt SHA-256 im signierten Body, root-eigene Datei 0755 in der Zelle, fester Argumentvektor als Projektbenutzer, Ausgabe geschwärzt und gekürzt, `uninstall` mit geschütztem Schnappschuss. Incus-Umsetzung nur gegen den Mock getestet |
 
 Neue Fehlercodes: `service.not_found` (404), `database.not_found` (404), `export.not_found` (404), `workload.busy` (409), `database.exists` (409), `node.not_joined` (409). Zusätzlich `auth.invalid_transfer_token` (401) am Export-Endpunkt.
 
