@@ -110,6 +110,16 @@ when@test:
             autowire: true
             arguments:
                 $http: '@App\Tests\Support\FakeAiHttp'
+        # integrations: calls to external systems go to the same recording fake (never the network)
+        App\Integration\Net\Outbound:
+            public: true
+            autowire: true
+            arguments:
+                $http: '@App\Tests\Support\FakeAiHttp'
+        App\Integration\ActionRunner: { public: true, autowire: true }
+        App\Integration\Housekeeping: { public: true, autowire: true }
+        App\Integration\Inbound\DeliveryProcessor: { public: true, autowire: true }
+        App\Integration\Subscription\DeliverSubscriptionHandler: { public: true, autowire: true, autoconfigure: true }
         # automations: a clock that tests can move forward (delays, back-off, expiry)
         App\Tests\Support\OffsetClock: { public: true }
         App\Automation\Engine:

@@ -15,7 +15,7 @@ use App\Entity\Service;
  */
 final class Catalog
 {
-    public const STEP_TYPES = ['api', 'http', 'notify', 'ai', 'approval', 'condition', 'wait'];
+    public const STEP_TYPES = ['api', 'http', 'notify', 'ai', 'approval', 'condition', 'wait', 'integration_action', 'lookup_ref'];
     public const MAX_STEPS = 30;
 
     /**

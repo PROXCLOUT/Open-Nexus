@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Security;
 
+use App\Api\ProblemException;
 use App\Api\ProblemResponder;
 use App\Entity\ApiToken;
+use App\Entity\ServiceAccount;
 use App\Entity\Subscription;
 use App\Entity\SupportAccess;
 use App\Entity\User;
+use App\Integration\ServiceAccount\ServiceAccounts;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -34,6 +37,7 @@ final class BearerTokenAuthenticator extends AbstractAuthenticator implements Au
         private readonly TokenService $tokens,
         private readonly ProblemResponder $problems,
         private readonly EntityManagerInterface $em,
+        private readonly ServiceAccounts $serviceAccounts,
     ) {
     }
 
@@ -45,7 +49,11 @@ final class BearerTokenAuthenticator extends AbstractAuthenticator implements Au
     public function authenticate(Request $request): Passport
     {
         $raw = substr((string) $request->headers->get('Authorization'), 7);
-        $user = str_starts_with($raw, self::IMPERSONATION_PREFIX) ? $this->impersonated($raw, $request) : $this->token($raw, $request);
+        $user = match (true) {
+            str_starts_with($raw, self::IMPERSONATION_PREFIX) => $this->impersonated($raw, $request),
+            str_starts_with($raw, ServiceAccounts::PREFIX) => $this->serviceAccount($raw, $request),
+            default => $this->token($raw, $request),
+        };
 
         return new SelfValidatingPassport(new UserBadge($user->getUserIdentifier(), static fn () => $user));
     }
@@ -62,6 +70,36 @@ final class BearerTokenAuthenticator extends AbstractAuthenticator implements Au
         }
 
         return $user;
+    }
+
+    /**
+     * A service account token (`nxsa_…`, ADR-0013): the request runs as the account's creator, but only with the capabilities and scope of the account and never
+     * with more than the creator holds right now. Switched-off accounts, revoked or expired tokens, addresses outside the allowlist and calls over the rate limit are refused.
+     */
+    private function serviceAccount(string $raw, Request $request): User
+    {
+        $token = $this->serviceAccounts->findToken($raw) ?? throw new BadCredentialsException();
+        $account = $this->em->find(ServiceAccount::class, $token->serviceAccountId) ?? throw new BadCredentialsException();
+        $token->status() === 'active' || throw new BadCredentialsException();
+        if (!$account->enabled) {
+            $request->attributes->set('_auth_error', 'serviceaccount.disabled');
+            throw new BadCredentialsException();
+        }
+        $ip = (string) $request->getClientIp();
+        $this->serviceAccounts->ipAllowed($account, $ip) || throw new ProblemException(403, 'auth.ip_not_allowed');
+        $creator = $this->em->find(User::class, $account->creatorId) ?? throw new BadCredentialsException();
+        $this->serviceAccounts->rate($account, $token) || throw new ProblemException(429, 'serviceaccount.rate_limited');
+        $creator->overrideGrants($this->serviceAccounts->grants($account, $creator));
+        $request->attributes->set('_service_account', $account);
+        $request->attributes->set('_service_account_token', $token);
+        if ($token->lastUsedAt === null || $token->lastUsedAt < new \DateTimeImmutable('-60 seconds')) {
+            $now = new \DateTimeImmutable();
+            $token->lastUsedAt = $account->lastUsedAt = $now;
+            $token->lastUsedIp = $ip;
+            $this->em->flush();
+        }
+
+        return $creator;
     }
 
     private function impersonated(string $raw, Request $request): User

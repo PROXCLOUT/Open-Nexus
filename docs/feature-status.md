@@ -9,12 +9,12 @@
 | Kennzahl | Wert |
 |---|---|
 | Operationen im API-Vertrag (`contracts/openapi.yaml`) | **629** |
-| davon umgesetzt in der Control Plane (nicht 501) | **513** (82 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **402** (78 % der umgesetzten) |
+| davon umgesetzt in der Control Plane (nicht 501) | **563** (90 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **441** (78 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
-| im Vertrag geplant, antwortet 501 `feature.not_available` | **116** |
+| im Vertrag geplant, antwortet 501 `feature.not_available` | **66** |
 | nexusd-Operationen im Vertrag / im Code | 142 / 109 |
-| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 35 / 5 |
+| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 44 / 36 / 5 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
 Testläufe auf `main` (2026-11-24):
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 545 Testmethoden, nexusd 445 Go-Tests/Fuzz-Ziele, UI 349 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 580 Testmethoden, nexusd 445 Go-Tests/Fuzz-Ziele, UI 358 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -48,7 +48,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 |---|---|---|---|
 | Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (17) · nexusd – · CLI ✓ (7) | 25 von 29 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 13/13 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 13 von 13 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
-| Kunden & Abonnements (inkl. Servicepläne) | 🟡 umgesetzt, teils ungetestet | API 32/32 · UI ✓ (28) · nexusd – · CLI ✓ (9) | 23 von 32 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
+| Kunden & Abonnements (inkl. Servicepläne) | 🟡 umgesetzt, teils ungetestet | API 32/32 · UI ✓ (28) · nexusd – · CLI ✓ (9) | 24 von 32 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Projekte & Umgebungen | 🧪 nur simuliert (Fake-Backend) | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend) |
 | Services & Deployments (Websites, Apps, Datenbanken) | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (16) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 16 von 19 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend) |
 | Domains | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (9) · nexusd route.* · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet |
@@ -72,8 +72,8 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Einstellungen (global, Branding) | ✅ umgesetzt + getestet (8/9) | API 8/9 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 7 von 8 umgesetzten Operationen getestet; 1 noch 501 |
 | Massenaktionen | 📝 im Vertrag geplant | API 0/8 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Abrechnung (Stripe-Connector, Selbstregistrierung) | 📝 im Vertrag geplant | API 0/19 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
-| Integrationen & Dienstkonten | 📝 im Vertrag geplant | API 0/50 · UI – · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
-| Webhooks (ausgehend/eingehend) | ✅ umgesetzt + getestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 6 von 7 umgesetzten Operationen getestet |
+| Integrationen & Dienstkonten | 🟡 umgesetzt, teils ungetestet | API 50/50 · UI ✓ (23) · nexusd – · CLI – | 39 von 50 umgesetzten Operationen getestet |
+| Webhooks (ausgehend/eingehend) | 🟡 umgesetzt, teils ungetestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 5 von 7 umgesetzten Operationen getestet |
 | Metriken (Verlauf, live) | 🧪 nur simuliert (Fake-Backend) | API 4/4 · UI ✓ (1) · nexusd metrics.sample · CLI – | 4 von 4 umgesetzten Operationen getestet |
 | Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd monitor.* (nur Vertrag) · CLI – | 23 von 23 umgesetzten Operationen getestet |
 | KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (13) · nexusd – · CLI – | 26 von 29 umgesetzten Operationen getestet |
@@ -97,8 +97,8 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 70 umgesetzt, 36 Stub und 33 nur im Vertrag.
-2. 116 von 629 API-Operationen (18 %) antworten noch 501.
-3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50).
+2. 66 von 629 API-Operationen (10 %) antworten noch 501.
+3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
 6. Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.
@@ -253,7 +253,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `listCustomers` | GET `/api/v1/customers` | customer.read | ✓ | ✓ | – | ✓ | ✓ | Kunden auflisten |
 | `createCustomer` | POST `/api/v1/customers` | customer.create | ✓ | ✓ | – | ✓ | ✓ | Kunden anlegen |
 | `getCustomer` | GET `/api/v1/customers/{customerId}` | customer.read | ✓ | ✓ | – | ✓ | ✓ | Kunden abrufen |
-| `updateCustomer` | PATCH `/api/v1/customers/{customerId}` | customer.update | ✓ | – | – | ✓ | – | Kunden ändern |
+| `updateCustomer` | PATCH `/api/v1/customers/{customerId}` | customer.update | ✓ | ✓ | – | ✓ | – | Kunden ändern |
 | `deleteCustomer` | DELETE `/api/v1/customers/{customerId}` | customer.delete | ✓ | ✓ | – | – | ✓ | Kunden löschen (Plan, dann bestätigen) |
 | `suspendCustomer` | POST `/api/v1/customers/{customerId}/suspend` | customer.suspend | ✓ | ✓ | – | ✓ | – | Kunden sperren (Plan, dann bestätigen) |
 | `resumeCustomer` | POST `/api/v1/customers/{customerId}/resume` | customer.suspend | ✓ | ✓ | – | ✓ | – | Kunden entsperren (Plan, dann bestätigen) |
@@ -757,62 +757,62 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listIntegrations` | GET `/api/v1/system/integrations` | integration.read | 501 | – | – | – | – | Integrationen auflisten |
-| `createIntegration` | POST `/api/v1/system/integrations` | integration.manage | 501 | – | – | – | – | Integration anlegen |
-| `listIntegrationTemplates` | GET `/api/v1/system/integrations/templates` | integration.read | 501 | – | – | – | – | Mitgelieferte Integrationsvorlagen |
-| `getIntegration` | GET `/api/v1/system/integrations/{integrationId}` | integration.read | 501 | – | – | – | – | Integration abrufen |
-| `updateIntegration` | PUT `/api/v1/system/integrations/{integrationId}` | integration.manage | 501 | – | – | – | – | Integration ersetzen |
-| `setIntegrationEnabled` | PATCH `/api/v1/system/integrations/{integrationId}` | integration.manage | 501 | – | – | – | – | Integration ein- oder ausschalten (Notschalter) |
-| `deleteIntegration` | DELETE `/api/v1/system/integrations/{integrationId}` | integration.manage | 501 | – | – | – | – | Integration löschen (Plan, dann bestätigen) |
-| `testIntegration` | POST `/api/v1/system/integrations/{integrationId}/test` | integration.manage | 501 | – | – | – | – | Verbindung testen |
-| `listIntegrationSecrets` | GET `/api/v1/system/integrations/{integrationId}/secrets` | integration.read | 501 | – | – | – | – | Geheimnisse (nur Metadaten) |
-| `setIntegrationSecret` | PUT `/api/v1/system/integrations/{integrationId}/secrets/{secretName}` | integration.manage | 501 | – | – | – | – | Geheimnis setzen oder erzeugen |
-| `deleteIntegrationSecret` | DELETE `/api/v1/system/integrations/{integrationId}/secrets/{secretName}` | integration.manage | 501 | – | – | – | – | Geheimnis entfernen |
-| `listIntegrationRoutes` | GET `/api/v1/system/integrations/{integrationId}/routes` | integration.read | 501 | – | – | – | – | Eingehende Routen auflisten |
-| `createIntegrationRoute` | POST `/api/v1/system/integrations/{integrationId}/routes` | integration.manage | 501 | – | – | – | – | Eingehende Route anlegen |
-| `getIntegrationRoute` | GET `/api/v1/system/integrations/{integrationId}/routes/{routeKey}` | integration.read | 501 | – | – | – | – | Route abrufen |
-| `updateIntegrationRoute` | PUT `/api/v1/system/integrations/{integrationId}/routes/{routeKey}` | integration.manage | 501 | – | – | – | – | Route ersetzen |
-| `deleteIntegrationRoute` | DELETE `/api/v1/system/integrations/{integrationId}/routes/{routeKey}` | integration.manage | 501 | – | – | – | – | Route löschen (Plan, dann bestätigen) |
-| `listIntegrationDeliveries` | GET `/api/v1/system/integrations/{integrationId}/deliveries` | integration.read | 501 | – | – | – | – | Zustellprotokoll (eingehend) |
-| `getIntegrationDelivery` | GET `/api/v1/system/integrations/{integrationId}/deliveries/{deliveryId}` | integration.read | 501 | – | – | – | – | Zustellung abrufen |
-| `redeliverIntegrationDelivery` | POST `/api/v1/system/integrations/{integrationId}/deliveries/{deliveryId}/redeliver` | integration.manage | 501 | – | – | – | – | Zustellung erneut verarbeiten |
-| `receiveIntegrationHook` | POST `/api/v1/hooks/i/{integrationKey}/{routeKey}` | public | 501 | – | – | – | – | Eingehende Integrationsroute (öffentlich) |
-| `listIntegrationActions` | GET `/api/v1/system/integrations/{integrationId}/actions` | integration.read | 501 | – | – | – | – | Ausgehende Aktionen auflisten |
-| `createIntegrationAction` | POST `/api/v1/system/integrations/{integrationId}/actions` | integration.manage | 501 | – | – | – | – | Ausgehende Aktion anlegen |
-| `getIntegrationAction` | GET `/api/v1/system/integrations/{integrationId}/actions/{actionKey}` | integration.read | 501 | – | – | – | – | Aktion abrufen |
-| `updateIntegrationAction` | PUT `/api/v1/system/integrations/{integrationId}/actions/{actionKey}` | integration.manage | 501 | – | – | – | – | Aktion ersetzen |
-| `deleteIntegrationAction` | DELETE `/api/v1/system/integrations/{integrationId}/actions/{actionKey}` | integration.manage | 501 | – | – | – | – | Aktion löschen (Plan, dann bestätigen) |
-| `testIntegrationAction` | POST `/api/v1/system/integrations/{integrationId}/actions/{actionKey}/test` | integration.manage | 501 | – | – | – | – | Aktion testen (Trockenlauf) |
-| `listIntegrationSubscriptions` | GET `/api/v1/system/integrations/{integrationId}/subscriptions` | integration.read | 501 | – | – | – | – | Ereignis-Abonnements auflisten |
-| `createIntegrationSubscription` | POST `/api/v1/system/integrations/{integrationId}/subscriptions` | integration.manage | 501 | – | – | – | – | Ereignis-Abonnement anlegen |
-| `getIntegrationSubscription` | GET `/api/v1/system/integrations/{integrationId}/subscriptions/{integrationSubscriptionId}` | integration.read | 501 | – | – | – | – | Ereignis-Abonnement abrufen |
-| `updateIntegrationSubscription` | PUT `/api/v1/system/integrations/{integrationId}/subscriptions/{integrationSubscriptionId}` | integration.manage | 501 | – | – | – | – | Ereignis-Abonnement ersetzen |
-| `deleteIntegrationSubscription` | DELETE `/api/v1/system/integrations/{integrationId}/subscriptions/{integrationSubscriptionId}` | integration.manage | 501 | – | – | – | – | Ereignis-Abonnement löschen |
-| `listIntegrationCards` | GET `/api/v1/system/integrations/{integrationId}/cards` | integration.read | 501 | – | – | – | – | Datenkarten auflisten |
-| `createIntegrationCard` | POST `/api/v1/system/integrations/{integrationId}/cards` | integration.manage | 501 | – | – | – | – | Datenkarte anlegen |
-| `getIntegrationCard` | GET `/api/v1/system/integrations/{integrationId}/cards/{cardKey}` | integration.read | 501 | – | – | – | – | Datenkarte abrufen |
-| `updateIntegrationCard` | PUT `/api/v1/system/integrations/{integrationId}/cards/{cardKey}` | integration.manage | 501 | – | – | – | – | Datenkarte ersetzen |
-| `deleteIntegrationCard` | DELETE `/api/v1/system/integrations/{integrationId}/cards/{cardKey}` | integration.manage | 501 | – | – | – | – | Datenkarte löschen |
-| `listCards` | GET `/api/v1/cards` | authenticated | 501 | – | – | – | – | Datenkarten für eine Ressource |
-| `createIntegrationSsoLink` | POST `/api/v1/integrations/{integrationId}/sso-link` | authenticated | 501 | – | – | – | – | Einmal-Anmeldelink zum Portal (kurzlebig, signiert) |
-| `getIntegrationSsoJwks` | GET `/api/v1/integrations/sso/jwks` | public | 501 | – | – | – | – | Öffentliche Schlüssel der Assertions |
-| `resolveExternalRef` | GET `/api/v1/external-refs/resolve` | integration.read | 501 | – | – | – | – | Externe Kennung zu OpenNexus-Ressource auflösen |
-| `setExternalRef` | PUT `/api/v1/external-refs/{resourceType}/{resourceId}/{integrationId}` | integration.manage | 501 | – | – | – | – | Externe Kennung setzen |
-| `removeExternalRef` | DELETE `/api/v1/external-refs/{resourceType}/{resourceId}/{integrationId}` | integration.manage | 501 | – | – | – | – | Externe Kennung entfernen |
-| `listServiceAccounts` | GET `/api/v1/system/service-accounts` | serviceaccount.read | 501 | – | – | – | – | Dienstkonten auflisten |
-| `createServiceAccount` | POST `/api/v1/system/service-accounts` | serviceaccount.manage | 501 | – | – | – | – | Dienstkonto anlegen |
-| `getServiceAccount` | GET `/api/v1/system/service-accounts/{serviceAccountId}` | serviceaccount.read | 501 | – | – | – | – | Dienstkonto abrufen |
-| `updateServiceAccount` | PUT `/api/v1/system/service-accounts/{serviceAccountId}` | serviceaccount.manage | 501 | – | – | – | – | Dienstkonto ersetzen |
-| `deleteServiceAccount` | DELETE `/api/v1/system/service-accounts/{serviceAccountId}` | serviceaccount.manage | 501 | – | – | – | – | Dienstkonto löschen (Plan, dann bestätigen) |
-| `listServiceAccountTokens` | GET `/api/v1/system/service-accounts/{serviceAccountId}/tokens` | serviceaccount.read | 501 | – | – | – | – | Tokens eines Dienstkontos (maskiert) |
-| `createServiceAccountToken` | POST `/api/v1/system/service-accounts/{serviceAccountId}/tokens` | serviceaccount.manage | 501 | – | – | – | – | Dienstkonto-Token erzeugen |
-| `revokeServiceAccountToken` | DELETE `/api/v1/system/service-accounts/{serviceAccountId}/tokens/{serviceAccountTokenId}` | serviceaccount.manage | 501 | – | – | – | – | Dienstkonto-Token widerrufen |
+| `listIntegrations` | GET `/api/v1/system/integrations` | integration.read | ✓ | ✓ | – | – | – | Integrationen auflisten |
+| `createIntegration` | POST `/api/v1/system/integrations` | integration.manage | ✓ | ✓ | – | – | – | Integration anlegen |
+| `listIntegrationTemplates` | GET `/api/v1/system/integrations/templates` | integration.read | ✓ | ✓ | – | – | – | Mitgelieferte Integrationsvorlagen |
+| `getIntegration` | GET `/api/v1/system/integrations/{integrationId}` | integration.read | ✓ | ✓ | – | ✓ | – | Integration abrufen |
+| `updateIntegration` | PUT `/api/v1/system/integrations/{integrationId}` | integration.manage | ✓ | ✓ | – | ✓ | – | Integration ersetzen |
+| `setIntegrationEnabled` | PATCH `/api/v1/system/integrations/{integrationId}` | integration.manage | ✓ | ✓ | – | ✓ | – | Integration ein- oder ausschalten (Notschalter) |
+| `deleteIntegration` | DELETE `/api/v1/system/integrations/{integrationId}` | integration.manage | ✓ | ✓ | – | ✓ | – | Integration löschen (Plan, dann bestätigen) |
+| `testIntegration` | POST `/api/v1/system/integrations/{integrationId}/test` | integration.manage | ✓ | ✓ | – | ✓ | – | Verbindung testen |
+| `listIntegrationSecrets` | GET `/api/v1/system/integrations/{integrationId}/secrets` | integration.read | ✓ | ✓ | – | – | – | Geheimnisse (nur Metadaten) |
+| `setIntegrationSecret` | PUT `/api/v1/system/integrations/{integrationId}/secrets/{secretName}` | integration.manage | ✓ | ✓ | – | ✓ | – | Geheimnis setzen oder erzeugen |
+| `deleteIntegrationSecret` | DELETE `/api/v1/system/integrations/{integrationId}/secrets/{secretName}` | integration.manage | ✓ | ✓ | – | ✓ | – | Geheimnis entfernen |
+| `listIntegrationRoutes` | GET `/api/v1/system/integrations/{integrationId}/routes` | integration.read | ✓ | ✓ | – | ✓ | – | Eingehende Routen auflisten |
+| `createIntegrationRoute` | POST `/api/v1/system/integrations/{integrationId}/routes` | integration.manage | ✓ | ✓ | – | ✓ | – | Eingehende Route anlegen |
+| `getIntegrationRoute` | GET `/api/v1/system/integrations/{integrationId}/routes/{routeKey}` | integration.read | ✓ | ✓ | – | – | – | Route abrufen |
+| `updateIntegrationRoute` | PUT `/api/v1/system/integrations/{integrationId}/routes/{routeKey}` | integration.manage | ✓ | ✓ | – | ✓ | – | Route ersetzen |
+| `deleteIntegrationRoute` | DELETE `/api/v1/system/integrations/{integrationId}/routes/{routeKey}` | integration.manage | ✓ | – | – | ✓ | – | Route löschen (Plan, dann bestätigen) |
+| `listIntegrationDeliveries` | GET `/api/v1/system/integrations/{integrationId}/deliveries` | integration.read | ✓ | ✓ | – | ✓ | – | Zustellprotokoll (eingehend) |
+| `getIntegrationDelivery` | GET `/api/v1/system/integrations/{integrationId}/deliveries/{deliveryId}` | integration.read | ✓ | ✓ | – | ✓ | – | Zustellung abrufen |
+| `redeliverIntegrationDelivery` | POST `/api/v1/system/integrations/{integrationId}/deliveries/{deliveryId}/redeliver` | integration.manage | ✓ | ✓ | – | ✓ | – | Zustellung erneut verarbeiten |
+| `receiveIntegrationHook` | POST `/api/v1/hooks/i/{integrationKey}/{routeKey}` | public | ✓ | ✓ | – | – | – | Eingehende Integrationsroute (öffentlich) |
+| `listIntegrationActions` | GET `/api/v1/system/integrations/{integrationId}/actions` | integration.read | ✓ | – | – | ✓ | – | Ausgehende Aktionen auflisten |
+| `createIntegrationAction` | POST `/api/v1/system/integrations/{integrationId}/actions` | integration.manage | ✓ | ✓ | – | ✓ | – | Ausgehende Aktion anlegen |
+| `getIntegrationAction` | GET `/api/v1/system/integrations/{integrationId}/actions/{actionKey}` | integration.read | ✓ | – | – | – | – | Aktion abrufen |
+| `updateIntegrationAction` | PUT `/api/v1/system/integrations/{integrationId}/actions/{actionKey}` | integration.manage | ✓ | ✓ | – | ✓ | – | Aktion ersetzen |
+| `deleteIntegrationAction` | DELETE `/api/v1/system/integrations/{integrationId}/actions/{actionKey}` | integration.manage | ✓ | – | – | ✓ | – | Aktion löschen (Plan, dann bestätigen) |
+| `testIntegrationAction` | POST `/api/v1/system/integrations/{integrationId}/actions/{actionKey}/test` | integration.manage | ✓ | ✓ | – | ✓ | – | Aktion testen (Trockenlauf) |
+| `listIntegrationSubscriptions` | GET `/api/v1/system/integrations/{integrationId}/subscriptions` | integration.read | ✓ | – | – | ✓ | – | Ereignis-Abonnements auflisten |
+| `createIntegrationSubscription` | POST `/api/v1/system/integrations/{integrationId}/subscriptions` | integration.manage | ✓ | ✓ | – | ✓ | – | Ereignis-Abonnement anlegen |
+| `getIntegrationSubscription` | GET `/api/v1/system/integrations/{integrationId}/subscriptions/{integrationSubscriptionId}` | integration.read | ✓ | ✓ | – | – | – | Ereignis-Abonnement abrufen |
+| `updateIntegrationSubscription` | PUT `/api/v1/system/integrations/{integrationId}/subscriptions/{integrationSubscriptionId}` | integration.manage | ✓ | – | – | ✓ | – | Ereignis-Abonnement ersetzen |
+| `deleteIntegrationSubscription` | DELETE `/api/v1/system/integrations/{integrationId}/subscriptions/{integrationSubscriptionId}` | integration.manage | ✓ | – | – | ✓ | – | Ereignis-Abonnement löschen |
+| `listIntegrationCards` | GET `/api/v1/system/integrations/{integrationId}/cards` | integration.read | ✓ | – | – | – | – | Datenkarten auflisten |
+| `createIntegrationCard` | POST `/api/v1/system/integrations/{integrationId}/cards` | integration.manage | ✓ | ✓ | – | – | – | Datenkarte anlegen |
+| `getIntegrationCard` | GET `/api/v1/system/integrations/{integrationId}/cards/{cardKey}` | integration.read | ✓ | – | – | – | – | Datenkarte abrufen |
+| `updateIntegrationCard` | PUT `/api/v1/system/integrations/{integrationId}/cards/{cardKey}` | integration.manage | ✓ | – | – | – | – | Datenkarte ersetzen |
+| `deleteIntegrationCard` | DELETE `/api/v1/system/integrations/{integrationId}/cards/{cardKey}` | integration.manage | ✓ | – | – | – | – | Datenkarte löschen |
+| `listCards` | GET `/api/v1/cards` | authenticated | ✓ | ✓ | – | – | – | Datenkarten für eine Ressource |
+| `createIntegrationSsoLink` | POST `/api/v1/integrations/{integrationId}/sso-link` | authenticated | ✓ | ✓ | – | – | – | Einmal-Anmeldelink zum Portal (kurzlebig, signiert) |
+| `getIntegrationSsoJwks` | GET `/api/v1/integrations/sso/jwks` | public | ✓ | ✓ | – | – | – | Öffentliche Schlüssel der Assertions |
+| `resolveExternalRef` | GET `/api/v1/external-refs/resolve` | integration.read | ✓ | ✓ | – | – | – | Externe Kennung zu OpenNexus-Ressource auflösen |
+| `setExternalRef` | PUT `/api/v1/external-refs/{resourceType}/{resourceId}/{integrationId}` | integration.manage | ✓ | ✓ | – | – | – | Externe Kennung setzen |
+| `removeExternalRef` | DELETE `/api/v1/external-refs/{resourceType}/{resourceId}/{integrationId}` | integration.manage | ✓ | ✓ | – | – | – | Externe Kennung entfernen |
+| `listServiceAccounts` | GET `/api/v1/system/service-accounts` | serviceaccount.read | ✓ | ✓ | – | – | – | Dienstkonten auflisten |
+| `createServiceAccount` | POST `/api/v1/system/service-accounts` | serviceaccount.manage | ✓ | ✓ | – | – | – | Dienstkonto anlegen |
+| `getServiceAccount` | GET `/api/v1/system/service-accounts/{serviceAccountId}` | serviceaccount.read | ✓ | ✓ | – | – | – | Dienstkonto abrufen |
+| `updateServiceAccount` | PUT `/api/v1/system/service-accounts/{serviceAccountId}` | serviceaccount.manage | ✓ | ✓ | – | – | – | Dienstkonto ersetzen |
+| `deleteServiceAccount` | DELETE `/api/v1/system/service-accounts/{serviceAccountId}` | serviceaccount.manage | ✓ | ✓ | – | – | – | Dienstkonto löschen (Plan, dann bestätigen) |
+| `listServiceAccountTokens` | GET `/api/v1/system/service-accounts/{serviceAccountId}/tokens` | serviceaccount.read | ✓ | ✓ | – | – | – | Tokens eines Dienstkontos (maskiert) |
+| `createServiceAccountToken` | POST `/api/v1/system/service-accounts/{serviceAccountId}/tokens` | serviceaccount.manage | ✓ | ✓ | – | – | – | Dienstkonto-Token erzeugen |
+| `revokeServiceAccountToken` | DELETE `/api/v1/system/service-accounts/{serviceAccountId}/tokens/{serviceAccountTokenId}` | serviceaccount.manage | ✓ | ✓ | – | – | – | Dienstkonto-Token widerrufen |
 
 ### Webhooks (ausgehend/eingehend)
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `receiveHook` | POST `/api/v1/hooks/{token}` | public | ✓ | ✓ | – | – | – | Eingehender Webhook-Auslöser |
+| `receiveHook` | POST `/api/v1/hooks/{token}` | public | ✓ | – | – | – | – | Eingehender Webhook-Auslöser |
 | `listSubscriptionWebhooks` | GET `/api/v1/subscriptions/{subscriptionId}/webhooks` | webhook.manage | ✓ | ✓ | – | ✓ | – | Webhooks eines Abonnements |
 | `createSubscriptionWebhook` | POST `/api/v1/subscriptions/{subscriptionId}/webhooks` | webhook.manage | ✓ | ✓ | – | ✓ | – | Webhook anlegen |
 | `deleteSubscriptionWebhook` | DELETE `/api/v1/subscriptions/{subscriptionId}/webhooks/{webhookId}` | webhook.manage | ✓ | ✓ | – | ✓ | – | Webhook löschen (Plan, dann bestätigen) |
@@ -1194,6 +1194,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/automations/:id/runs/:runId` | (Detail) | automation.read | 11 | echte Daten |
 | `/plans` | nav.plans | serviceplan.manage | 5 | echte Daten |
 | `/system/nodes/:id` | (Detail) | node.manage | 10 | echte Daten |
+| `/system/integrations/:id` | (Detail) | integration.read | 23 | echte Daten |
 | `/system/audit` | nav.audit | system.read | 14 | teils echt (6), teils 501 (8) |
 | `/docs` | docs.title | – | 0 | ohne API-Aufruf |
 | `/docs/:path(.*)` | docs.title | – | 0 | ohne API-Aufruf |
@@ -1239,7 +1240,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 300 verschiedene Operationen auf, davon 36 noch 501: `downloadEvidence`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
+UI ruft 323 verschiedene Operationen auf, davon 36 noch 501: `downloadEvidence`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
 
 ## Anhang D: CLI `nexus`
 

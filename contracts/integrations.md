@@ -349,6 +349,15 @@ Die Zahlungsregeln bleiben unberührt: Zahlungsstatus kommt nur aus dem Abrechnu
 | `serviceaccount.read`, `serviceaccount.manage` | ✓ | – |
 | `GET /cards`, `POST /integrations/{id}/sso-link`, `GET /integrations/sso/jwks` | Karten und Anmeldelinks: `authenticated` mit Sichtbarkeitsprüfung je Ressource; JWKS öffentlich | |
 
+## Umsetzung (Q15, Entwicklungsstand)
+
+- **Dienstkonten-Tokens** werden im Bearer-Authenticator erkannt (`nxsa_`): die Anfrage läuft als Anleger, aber nur mit den Fähigkeiten und dem Bereich des Kontos (Fähigkeiten UND aktuelle Rechte des Anlegers). Aufrufe unter `/me`, `/auth`, `/system/service-accounts` und `/system/integrations` antworten `403 serviceaccount.operation_not_allowed`. `confirm: true` antwortet `403 serviceaccount.human_approval_required`; die Freigabe-Warteschlange (`X-Nexus-Approval`) ist noch nicht gebaut, solche Aktionen führt ein Mensch aus.
+- **Aufruf-Limit** je Token (`429 serviceaccount.rate_limited`), Adressliste (`403 auth.ip_not_allowed`), ausgeschaltetes Konto `401 serviceaccount.disabled`.
+- **Eingehende Routen** verarbeiten die Zuordnung über Messenger nach der `202`-Antwort; die Rohnutzlast (höchstens 16 KiB) liegt nur verschlüsselt für die Wiederholung vor, angezeigt wird die geschwärzte Fassung.
+- **Ereignisse** `integration.<key>.<route>` sind dynamisch (nur Ereignis, ohne Benachrichtigung).
+- **Portal-Schlüssel:** Ed25519, per HKDF aus `APP_SECRET` abgeleitet (`purpose integration.sso`); `kid` = erste 16 Hexzeichen des SHA-256 des öffentlichen Schlüssels.
+- **Fehlercodes** (zusätzlich): `integration.sso_path_not_allowed`, `integration.sso_scope_not_allowed`, `integrationsubscription.loop`, `integrationroute.exists`, `integrationaction.exists`, `integrationcard.exists`, `serviceaccount.scope_invalid`, `serviceaccount.operation_not_allowed`, `serviceaccount.rate_limited`, `integration.rate_limited`.
+
 ## Offen
 
 - Plane: Headernamen, Signaturformat, Pfade und Feldnamen belegen (`unverified`).

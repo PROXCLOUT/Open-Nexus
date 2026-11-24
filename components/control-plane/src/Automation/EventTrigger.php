@@ -27,11 +27,14 @@ final readonly class EventTrigger
         $event = $published->event;
         $data = [...$event->getIds(), ...$event->getParams(), 'severity' => $event->getSeverity()]; // `trigger.params`: ids and params, params win
         try {
-            foreach ($this->em->getRepository(Automation::class)->findBy(['triggerType' => 'event', 'enabled' => true]) as $automation) {
+            foreach (array_merge(
+                $this->em->getRepository(Automation::class)->findBy(['triggerType' => 'event', 'enabled' => true]),
+                str_starts_with($event->getKey(), 'integration.') ? $this->em->getRepository(Automation::class)->findBy(['triggerType' => 'integration_route', 'enabled' => true]) : [],
+            ) as $automation) {
                 if (!$this->matches($automation, $event->getKey(), $event->getSubscriptionId(), $event->getIds()['automationId'] ?? null, $data)) {
                     continue;
                 }
-                $this->engine->start($automation, 'event', $event->getKey(), $data, 'event:'.$event->getId().':'.$automation->getId(), (int) ($data['depth'] ?? 0));
+                $this->engine->start($automation, $automation->getTriggerType() === 'integration_route' ? 'integration_route' : 'event', $event->getKey(), $data, 'event:'.$event->getId().':'.$automation->getId(), (int) ($data['depth'] ?? 0));
             }
         } catch (\Throwable $e) { // a broken automation must never break the code that published the event
             $this->logger->error('Automation trigger for {key} failed: {message}', ['key' => $event->getKey(), 'message' => $e->getMessage(), 'exception' => $e]);
@@ -48,7 +51,7 @@ final readonly class EventTrigger
         if (!$automation->isPlatform() && $automation->subscriptionId() !== $subscriptionId) {
             return false;
         }
-        $pattern = (string) ($trigger['pattern'] ?? '');
+        $pattern = ($trigger['type'] ?? '') === 'integration_route' ? 'integration.'.($trigger['integrationKey'] ?? '').'.'.($trigger['routeKey'] ?? '') : (string) ($trigger['pattern'] ?? '');
         $keyMatches = $pattern === '*' || $pattern === $key || (str_ends_with($pattern, '.*') && str_starts_with($key, substr($pattern, 0, -1)));
         if (!$keyMatches) {
             return false;

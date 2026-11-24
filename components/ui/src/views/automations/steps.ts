@@ -3,7 +3,7 @@ import { operationOf } from './catalog'
 import { Plug, Globe, Bell, Sparkles, UserCheck, GitBranch, Zap, Webhook, Clock, Cable, ArrowLeftRight, Search, Hourglass } from 'lucide-vue-next'
 
 export type StepType = AutomationStep['type']
-export const STEP_TYPES: StepType[] = ['api', 'http', 'notify', 'ai', 'approval', 'condition', 'wait']
+export const STEP_TYPES: StepType[] = ['api', 'http', 'notify', 'ai', 'approval', 'condition', 'wait', 'integration_action', 'lookup_ref']
 export type TriggerType = AutomationDefinition['trigger']['type']
 
 /** One icon per trigger and step type (single source for list, canvas and editor). */
@@ -30,13 +30,16 @@ export function newStep(type: StepType, id: string): AutomationStep {
     case 'approval': return { ...base, type, config: { message: '', timeoutMinutes: 60 } }
     case 'wait': return { ...base, type, config: { seconds: 60 } }
     case 'condition': return { ...base, type, config: { expression: '' } }
-    default: throw new Error(`step type ${type} is created from its integration`)
+    case 'integration_action': return { ...base, type, config: { integrationKey: '', actionKey: '', input: {} } }
+    case 'lookup_ref': return { ...base, type, config: { integrationKey: '', externalId: '{{trigger.params.portalCustomerId}}' } }
+    default: throw new Error(`unknown step type ${type as string}`)
   }
 }
 
 export function newTrigger(type: TriggerType): AutomationDefinition['trigger'] {
   if (type === 'event') return { type, pattern: 'service.health_failed' }
   if (type === 'schedule') return { type, cron: '0 6 * * 1', timezone: 'Europe/Berlin' }
+  if (type === 'integration_route') return { type, integrationKey: '', routeKey: '' }
   return { type: 'webhook' }
 }
 

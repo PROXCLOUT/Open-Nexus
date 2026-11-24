@@ -22,6 +22,8 @@ framework:
         routing:
             App\Job\RunJob: async
             App\Automation\AdvanceRun: async
+            App\Integration\Inbound\ProcessDelivery: async
+            App\Integration\Subscription\DeliverSubscription: delivery
             App\Notification\Delivery\SendNotificationMail: delivery
             App\Notification\Delivery\DeliverWebhook: delivery
 

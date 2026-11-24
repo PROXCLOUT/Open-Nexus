@@ -137,12 +137,13 @@ final class AutomationTest extends AiTestCase
         $bad($event, [['id' => 'h', 'type' => 'http', 'config' => ['method' => 'GET', 'url' => 'https://93.184.216.34/', 'headers' => ['X-A' => '{{secret:TOKEN}}']]]], 'h', 'secret_unsupported');
         $bad($event, [['id' => 'n', 'type' => 'notify', 'config' => ['channel' => 'notification', 'message' => '{{env.HOME}}']]], 'n', 'placeholder_unknown');
         $bad($event, [['id' => 'n', 'type' => 'notify', 'config' => ['channel' => 'notification', 'to' => 'operators', 'message' => 'x']]], 'n', 'operators_only_platform');
-        $bad($event, [['id' => 'x', 'type' => 'integration_action', 'config' => []]], 'x', 'step_type_unsupported');
+        $bad($event, [['id' => 'x', 'type' => 'integration_action', 'config' => []]], 'x', 'integration_platform_only');
         $bad($event, [$this->notifyStep('a'), $this->notifyStep('a')], 'a', 'step_id_duplicate');
         $bad(['type' => 'event', 'pattern' => 'nonsense.key'], [$this->notifyStep()], '', 'event_unknown');
         $bad(['type' => 'schedule', 'cron' => '* * * * *', 'timezone' => 'Europe/Berlin'], [$this->notifyStep()], '', 'schedule_too_frequent');
         $bad(['type' => 'schedule', 'cron' => '*/5 * * * *', 'timezone' => 'Mars/Base'], [$this->notifyStep()], '', 'timezone_invalid');
-        $bad(['type' => 'integration_route'], [$this->notifyStep()], '', 'trigger_unsupported');
+        $bad(['type' => 'integration_route'], [$this->notifyStep()], '', 'trigger_invalid');
+        $bad(['type' => 'webhook2'], [$this->notifyStep()], '', 'trigger_unsupported');
         $bad($event, array_map(fn (int $i) => $this->notifyStep("s{$i}"), range(1, 31)), '', 'steps_count');
     }
 

@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace App\Automation;
 
 use App\Api\ProblemException;
+use App\Entity\Integration;
+use App\Entity\IntegrationAction;
+use App\Entity\IntegrationRoute;
 use App\Event\EventCatalog;
+use App\Integration\ExternalRefs;
 use App\Hosting\Cron\CronSchedule;
 use App\Notification\Delivery\UnsafeWebhookUrl;
 use App\Notification\Delivery\UrlGuard;
+use Doctrine\ORM\EntityManagerInterface;
 
 /**
  * Checks and normalizes an `AutomationDefinition` (contracts/openapi.yaml). Unknown fields are dropped, so a definition holds exactly what the engine reads.
@@ -18,7 +23,7 @@ final readonly class DefinitionValidator
 {
     private const SEVERITIES = ['info', 'warning', 'critical'];
 
-    public function __construct(private UrlGuard $guard)
+    public function __construct(private UrlGuard $guard, private EntityManagerInterface $em)
     {
     }
 
@@ -47,7 +52,7 @@ final readonly class DefinitionValidator
         }
         $out = [];
         foreach ($steps as $s) {
-            $out[] = $this->step($s, $ids, $platform);
+            $out[] = $this->step($s, $ids, $platform, $steps);
         }
 
         return [
@@ -68,6 +73,7 @@ final readonly class DefinitionValidator
             'event' => $this->eventTrigger($t),
             'webhook' => ['type' => 'webhook'],
             'schedule' => $this->scheduleTrigger($t),
+            'integration_route' => $this->routeTrigger($t),
             default => self::bad('', 'trigger_unsupported'),
         };
     }
@@ -96,6 +102,71 @@ final readonly class DefinitionValidator
      *
      * @return array<string, mixed>
      */
+    private function routeTrigger(array $t): array
+    {
+        foreach (['integrationKey', 'routeKey'] as $field) {
+            is_string($t[$field] ?? null) && preg_match('/^[a-z][a-z0-9_]{1,30}$/', $t[$field]) === 1 || self::bad('', 'trigger_invalid');
+        }
+        $integration = $this->em->getRepository(Integration::class)->findOneBy(['key' => $t['integrationKey']]) ?? self::bad('', 'integration_unknown');
+        $this->em->getRepository(IntegrationRoute::class)->findOneBy(['integrationId' => $integration->id, 'key' => $t['routeKey']]) ?? self::bad('', 'route_unknown');
+        $filter = $t['filter'] ?? [];
+        is_array($filter) && count($filter) <= 10 || self::bad('', 'filter_invalid');
+        foreach ($filter as $k => $v) {
+            is_string($k) && preg_match('/^[A-Za-z][A-Za-z0-9_]{0,40}$/', $k) === 1 && is_scalar($v) || self::bad('', 'filter_invalid');
+        }
+
+        return ['type' => 'integration_route', 'integrationKey' => $t['integrationKey'], 'routeKey' => $t['routeKey']] + ($filter === [] ? [] : ['filter' => $filter]);
+    }
+
+    /**
+     * Step `integration_action`: an action of an integration (contracts/integrations.md, section 8). An action that writes needs an approved `approval` step
+     * before it, unless an operator marked it safe. Integrations are operator business: only platform automations may use the step.
+     *
+     * @param array<string, mixed>       $c
+     * @param list<array<string, mixed>> $all
+     *
+     * @return array<string, mixed>
+     */
+    private function integrationAction(string $id, array $c, bool $platform, int $position, array $all): array
+    {
+        $platform || self::bad($id, 'integration_platform_only');
+        is_string($c['integrationKey'] ?? null) && is_string($c['actionKey'] ?? null) || self::bad($id, 'config_invalid');
+        $integration = $this->em->getRepository(Integration::class)->findOneBy(['key' => $c['integrationKey']]) ?? self::bad($id, 'integration_unknown');
+        $action = $this->em->getRepository(IntegrationAction::class)->findOneBy(['integrationId' => $integration->id, 'key' => $c['actionKey']]) ?? self::bad($id, 'action_unknown');
+        $input = $c['input'] ?? [];
+        is_array($input) && strlen((string) json_encode($input)) <= 20000 || self::bad($id, 'config_invalid');
+        if (($action->def['sideEffects'] ?? 'write') === 'write' && !($action->def['safeForAutomations'] ?? false)) {
+            $approved = false;
+            foreach (array_slice($all, 0, $position) as $before) {
+                $approved = $approved || ($before['type'] ?? '') === 'approval';
+            }
+            $approved || self::bad($id, 'write_action_needs_approval');
+        }
+
+        return ['integrationKey' => $c['integrationKey'], 'actionKey' => $c['actionKey']] + ($input === [] ? [] : ['input' => $input]);
+    }
+
+    /**
+     * @param array<string, mixed> $c
+     *
+     * @return array<string, mixed>
+     */
+    private function lookupRef(string $id, array $c, bool $platform): array
+    {
+        $platform || self::bad($id, 'integration_platform_only');
+        is_string($c['integrationKey'] ?? null) && is_string($c['externalId'] ?? null) && $c['externalId'] !== '' && strlen($c['externalId']) <= 200 || self::bad($id, 'config_invalid');
+        $this->em->getRepository(Integration::class)->findOneBy(['key' => $c['integrationKey']]) ?? self::bad($id, 'integration_unknown');
+        $type = $c['resourceType'] ?? null;
+        $type === null || in_array($type, ExternalRefs::TYPES, true) || self::bad($id, 'config_invalid');
+
+        return ['integrationKey' => $c['integrationKey'], 'externalId' => $c['externalId']] + ($type === null ? [] : ['resourceType' => $type]);
+    }
+
+    /**
+     * @param array<string, mixed> $t
+     *
+     * @return array<string, mixed>
+     */
     private function scheduleTrigger(array $t): array
     {
         $cron = $t['cron'] ?? null;
@@ -114,10 +185,11 @@ final readonly class DefinitionValidator
     /**
      * @param array<string, mixed> $s
      * @param array<string, int>   $ids step id => position
+     * @param list<array<string, mixed>> $all all steps in order (for rules that look at earlier steps)
      *
      * @return array<string, mixed>
      */
-    private function step(array $s, array $ids, bool $platform): array
+    private function step(array $s, array $ids, bool $platform, array $all): array
     {
         $id = $s['id'];
         $type = $s['type'] ?? null;
@@ -136,6 +208,8 @@ final readonly class DefinitionValidator
             'notify' => $this->notify($id, $c, $platform),
             'ai' => $this->ai($id, $c),
             'approval' => $this->approval($id, $c),
+            'integration_action' => $this->integrationAction($id, $c, $platform, $ids[$id], $all),
+            'lookup_ref' => $this->lookupRef($id, $c, $platform),
             'condition' => $this->condition($id, $c, $ids),
             default => $this->wait($id, $c),
         };

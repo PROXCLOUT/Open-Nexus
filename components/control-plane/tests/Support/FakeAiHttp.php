@@ -40,6 +40,12 @@ final class FakeAiHttp implements HttpClientInterface
         $this->queue[] = new MockResponse($chunks, ['http_code' => 200, 'response_headers' => ['Content-Type: text/event-stream']]);
     }
 
+    /** Any prepared answer, e.g. a redirect */
+    public function queueRaw(MockResponse $response): void
+    {
+        $this->queue[] = $response;
+    }
+
     public function status(int $status): void
     {
         $this->queue[] = new MockResponse('', ['http_code' => $status]);

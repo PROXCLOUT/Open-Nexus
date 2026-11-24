@@ -35,6 +35,8 @@ export interface CatalogEntry { key: string; group: CatalogGroup; type: StepType
 export const CATALOG: CatalogEntry[] = [
   ...API_OPERATIONS.map((o): CatalogEntry => ({ key: `op.${o.id}`, group: 'act', type: 'api', operationId: o.id })),
   { key: 'type.http', group: 'act', type: 'http' },
+  { key: 'type.integration_action', group: 'act', type: 'integration_action' },
+  { key: 'type.lookup_ref', group: 'flow', type: 'lookup_ref' },
   { key: 'type.ai', group: 'act', type: 'ai' },
   { key: 'type.notify', group: 'inform', type: 'notify' },
   { key: 'type.approval', group: 'flow', type: 'approval' },
@@ -48,11 +50,14 @@ export function placeholdersFor(trigger: AutomationDefinition['trigger'], steps:
   const out = ['trigger.eventKey', 'trigger.params.service', 'trigger.params.serviceId', 'trigger.params.subscription']
   if (trigger.type === 'webhook') out.splice(0, out.length, 'trigger.params.body.field', 'trigger.params.headers.content-type')
   if (trigger.type === 'schedule') out.splice(0, out.length, 'trigger.params.scheduledAt')
+  if (trigger.type === 'integration_route') out.splice(0, out.length, 'trigger.eventKey', 'trigger.params.deliveryId', 'trigger.params.customerId', 'trigger.params.subscriptionId')
   for (const s of steps.slice(0, Math.max(0, index))) {
     if (s.type === 'ai') out.push(`steps.${s.id}.output.${(s.config as { task?: string }).task === 'summarize' ? 'summary' : 'answer'}`)
     else if (s.type === 'http') out.push(`steps.${s.id}.output.body`, `steps.${s.id}.output.status`)
     else if (s.type === 'api') out.push(`steps.${s.id}.output.id`)
     else if (s.type === 'condition') out.push(`steps.${s.id}.output.result`)
+    else if (s.type === 'integration_action') out.push(`steps.${s.id}.output.httpStatus`)
+    else if (s.type === 'lookup_ref') out.push(`steps.${s.id}.output.found`, `steps.${s.id}.output.resourceId`, `steps.${s.id}.output.customerId`, `steps.${s.id}.output.subscriptionId`)
   }
   return out
 }
@@ -80,6 +85,8 @@ export function stepProblems(step: AutomationStep, laterIds: string[] = []): str
       if (empty(c.expression)) out.push('expression')
       for (const b of ['then', 'else'] as const) if (typeof c[b] === 'string' && c[b] !== 'end' && !laterIds.includes(c[b] as string)) out.push(`branch.${b}`)
       break
+    case 'integration_action': if (empty(c.integrationKey) || empty(c.actionKey)) out.push('integration_action'); break
+    case 'lookup_ref': if (empty(c.integrationKey) || empty(c.externalId)) out.push('lookup_ref'); break
     case 'wait': {
       const s = Number(c.seconds)
       if (!Number.isInteger(s) || s < 10 || s > 86400) out.push('seconds')
