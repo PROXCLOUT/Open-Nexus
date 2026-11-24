@@ -59,6 +59,7 @@ final class RuntimeCatalog
         $versions = static function (string $kind) use ($now): array {
             $list = [];
             foreach (self::versions($kind) as $version => $eol) {
+                $version = (string) $version; // numeric keys are integers in PHP
                 $status = self::eolStatus($eol, $now);
                 $list[] = ['version' => $version, 'eolDate' => $eol, 'eolStatus' => $status, 'default' => $version === self::defaultVersion($kind), 'selectable' => $status !== 'eol'];
             }

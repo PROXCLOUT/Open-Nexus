@@ -53,6 +53,17 @@ final class RuntimeSpecs
     }
 
     /**
+     * Plain defaults (nothing chosen): the node needs no runtime installation and no `php` block. Keeps nexusd builds without the
+     * runtime operations working for the common case.
+     *
+     * @param array<string, mixed> $php
+     */
+    public static function isDefaultPhp(array $php, string $runtime): bool
+    {
+        return $php === self::php(null, $runtime);
+    }
+
+    /**
      * @param array<string, mixed> $raw `app.node`
      *
      * @return array<string, mixed> normalized `NodeSettings`
