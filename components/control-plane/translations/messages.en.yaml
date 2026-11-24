@@ -405,6 +405,7 @@
 "approval.no_approver": "A second signature needs a registered passkey."
 "approval.target_invalid": "This action does not fit the chosen target."
 "approval.one_per_cell": "The project has {cells} cells: each cell needs its own second signature (target: the environment)."
+"approval.node_unknown": "The server that holds the cell does not answer or does not report its id: the second signature cannot be bound to it."
 "security.rule_mode_not_allowed": "The mode {mode} is not allowed for the rule {rule}."
 "security.loosening_forbidden": "Settings can only become stricter. Loosening needs a time-limited exception."
 "security.tier_required": "This needs the security tier {tier}."

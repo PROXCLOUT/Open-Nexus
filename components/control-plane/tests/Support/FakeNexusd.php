@@ -82,7 +82,7 @@ final class FakeNexusd implements NexusdClientInterface
 
         $result = match ($op) {
             'host.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'uptimeSeconds' => 1, 'cpuCount' => 2, 'memoryTotalMB' => 1024, 'memoryUsedMB' => 100, 'backend' => 'fake'],
-            'node.info' => ['hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'wireguardPublicKey' => '', 'mode' => 'standalone', 'joined' => $this->joined, 'cpuCount' => 2, 'memoryTotalMB' => 1024, 'uptimeSeconds' => 1],
+            'node.info' => ['nodeId' => 'node_'.substr(hash('sha256', $this->address), 0, 16), 'hostname' => 'fake', 'version' => $this->version, 'channel' => 'stable', 'backend' => 'fake', 'publicKey' => $this->publicKey, 'wireguardPublicKey' => '', 'mode' => 'standalone', 'joined' => $this->joined, 'cpuCount' => 2, 'memoryTotalMB' => 1024, 'uptimeSeconds' => 1],
             'host.health' => ['ok' => true, 'checks' => [['name' => 'fake', 'ok' => true, 'detail' => '']]],
             'cell.create' => $this->createCell($args),
             'cell.clone' => $this->cloneCell($args),

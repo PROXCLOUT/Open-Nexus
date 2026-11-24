@@ -11,6 +11,8 @@ use App\Entity\Backup;
 use App\Entity\Challenge;
 use App\Entity\Environment;
 use App\Entity\Node;
+use App\Nexusd\NexusdClients;
+use App\Nexusd\NexusdException;
 use App\Entity\Project;
 use App\Entity\User;
 use App\Security\Access;
@@ -21,7 +23,8 @@ use Doctrine\ORM\EntityManagerInterface;
  * sign (operation, target, nonce, `notAfter`) and hands out the WebAuthn options; `envelope()` turns the browser's assertion plus the stored values into the
  * `approval` envelope of nexusd. nexusd verifies everything itself (registered approver, origin, challenge, signature, counter, nonce) and trusts nothing the control plane says.
  *
- * Challenge = Base64url(SHA-256(op "\n" target "\n" nonce "\n" notAfter)). Targets as nexusd expects them: `cell.purge` the cell name,
+ * Challenge = Base64url(SHA-256(op "\n" nodeId "\n" target "\n" nonce "\n" notAfter)). `nodeId` is the id the nexusd of the node that holds the target
+ * reports in `node.info` (ADR-0017 no. 1): an approval is valid on exactly that server. Targets as nexusd expects them: `cell.purge` the cell name,
  * `snapshot.delete` `<cell>/<snapshot id>`, `node.decommission` the literal `node`. One challenge covers exactly one cell: a project with several cells
  * needs one challenge (and one assertion) per environment.
  */
@@ -38,6 +41,7 @@ final class Approvals
         private readonly WebAuthn $webauthn,
         private readonly Access $access,
         private readonly Audit $audit,
+        private readonly NexusdClients $clients,
     ) {
     }
 
@@ -46,20 +50,21 @@ final class Approvals
      *
      * @return array<string, mixed> `ApprovalChallenge`
      *
-     * @throws ProblemException 403 approval.no_approver, 404, 422 approval.op_unsupported|approval.target_invalid|approval.one_per_cell
+     * @throws ProblemException 403 approval.no_approver, 404, 409 approval.node_unknown, 422 approval.op_unsupported|approval.target_invalid|approval.one_per_cell
      */
     public function challenge(User $user, string $op, array $target): array
     {
         isset(self::OPS[$op]) || throw new ProblemException(422, 'approval.op_unsupported', ['op' => $op]);
         $passkeys = $this->auth->passkeys($user);
         $passkeys === [] && throw new ProblemException(403, 'approval.no_approver');
-        $name = $this->targetName($op, $target['type'], $target['id']);
+        [$name, $node] = $this->resolve($op, $target['type'], $target['id']);
+        $nodeId = $this->nodeId($node);
 
         $nonce = WebAuthn::b64(random_bytes(18));
         $notAfter = gmdate('Y-m-d\TH:i:s\Z', time() + self::LIFETIME_MINUTES * 60);
-        $challenge = WebAuthn::b64(hash('sha256', $op."\n".$name."\n".$nonce."\n".$notAfter, true));
+        $challenge = self::digest($op, $nodeId, $name, $nonce, $notAfter);
         $session = $this->auth->currentSession();
-        $stored = $this->auth->challenge(Challenge::APPROVAL, $user, ['challenge' => $challenge, 'nonce' => $nonce, 'notAfter' => $notAfter, 'op' => $op, 'target' => $name], self::LIFETIME_MINUTES, $session?->getId());
+        $stored = $this->auth->challenge(Challenge::APPROVAL, $user, ['challenge' => $challenge, 'nonce' => $nonce, 'notAfter' => $notAfter, 'op' => $op, 'target' => $name, 'nodeId' => $nodeId], self::LIFETIME_MINUTES, $session?->getId());
 
         return [
             'optionsId' => $stored->getId(),
@@ -68,6 +73,12 @@ final class Approvals
             'digest' => $challenge,
             'nonce' => $nonce,
         ];
+    }
+
+    /** The challenge nexusd expects (`approval.Challenge` in nexusd): Base64url(SHA-256(op "\n" nodeId "\n" target "\n" nonce "\n" notAfter)) */
+    public static function digest(string $op, string $nodeId, string $target, string $nonce, string $notAfter): string
+    {
+        return WebAuthn::b64(hash('sha256', $op."\n".$nodeId."\n".$target."\n".$nonce."\n".$notAfter, true));
     }
 
     /**
@@ -155,8 +166,12 @@ final class Approvals
         ];
     }
 
-    /** The target string nexusd binds the signature to; checks the person may act on it */
-    private function targetName(string $op, string $type, string $id): string
+    /**
+     * The target string nexusd binds the signature to and the node that holds it; checks the person may act on it.
+     *
+     * @return array{string, Node}
+     */
+    private function resolve(string $op, string $type, string $id): array
     {
         $capability = self::OPS[$op];
         $match = [
@@ -167,32 +182,53 @@ final class Approvals
         in_array($type, $match, true) || throw new ProblemException(422, 'approval.target_invalid', ['op' => $op, 'type' => $type]);
 
         return match ($type) {
-            'environment' => $this->access->load(Environment::class, $id, $capability)->cellId(),
+            'environment' => $this->cellOf($this->access->load(Environment::class, $id, $capability)),
             'project' => $this->singleCell($this->access->load(Project::class, $id, $capability)),
             'backup' => $this->backupTarget($this->access->load(Backup::class, $id, $capability)),
             'node' => $this->nodeTarget($id, $capability),
         };
     }
 
-    private function nodeTarget(string $id, string $capability): string
+    /** The id the node's own nexusd gives itself; asked live, never cached (the approval must name the server that really executes it) */
+    private function nodeId(Node $node): string
     {
-        $this->access->load(Node::class, $id, $capability); // exists and may be acted on; nexusd names it just `node`
+        try {
+            $id = $this->clients->for($node)->call('node.info')['nodeId'] ?? null;
+        } catch (NexusdException) {
+            throw new ProblemException(409, 'approval.node_unknown');
+        }
 
-        return 'node';
+        return is_string($id) && $id !== '' ? $id : throw new ProblemException(409, 'approval.node_unknown');
     }
 
-    private function singleCell(Project $project): string
+    /** @return array{string, Node} */
+    private function nodeTarget(string $id, string $capability): array
+    {
+        $node = $this->access->load(Node::class, $id, $capability); // exists and may be acted on; nexusd names it just `node`
+
+        return ['node', $node];
+    }
+
+    /** @return array{string, Node} */
+    private function cellOf(Environment $environment): array
+    {
+        return [$environment->cellId(), $environment->getProject()->getNode()];
+    }
+
+    /** @return array{string, Node} */
+    private function singleCell(Project $project): array
     {
         $cells = $this->em->getRepository(Environment::class)->findBy(['project' => $project]);
         count($cells) === 1 || throw new ProblemException(422, 'approval.one_per_cell', ['cells' => count($cells)]);
 
-        return $cells[0]->cellId();
+        return $this->cellOf($cells[0]);
     }
 
-    private function backupTarget(Backup $backup): string
+    /** @return array{string, Node} */
+    private function backupTarget(Backup $backup): array
     {
         $backup->getNexusdId() !== null || throw new ProblemException(422, 'approval.target_invalid', ['op' => 'snapshot.delete', 'type' => 'backup']);
 
-        return $backup->getEnvironment()->cellId().'/'.$backup->getNexusdId();
+        return [$backup->getEnvironment()->cellId().'/'.$backup->getNexusdId(), $backup->getEnvironment()->getProject()->getNode()];
     }
 }
