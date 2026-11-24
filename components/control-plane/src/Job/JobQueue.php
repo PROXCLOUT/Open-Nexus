@@ -6,6 +6,7 @@ namespace App\Job;
 
 use App\Entity\Job;
 use App\Entity\User;
+use App\Nexusd\Actor;
 use App\Security\InProject;
 use App\Security\Scoped;
 use Doctrine\ORM\EntityManagerInterface;
@@ -15,7 +16,7 @@ final readonly class JobQueue
 {
     public const SYSTEM = 'system';
 
-    public function __construct(private EntityManagerInterface $em, private MessageBusInterface $bus)
+    public function __construct(private EntityManagerInterface $em, private MessageBusInterface $bus, private Actor $nexusdActor)
     {
     }
 
@@ -37,6 +38,7 @@ final readonly class JobQueue
             $resource,
             $scope instanceof InProject ? $scope->projectId() : null,
         );
+        $job->setNexusdActor($this->nexusdActor->impersonation()); // a job of an acting support session stays "support obo customer" at the node (B-11)
         $this->em->persist($job);
         $this->em->flush();
         $this->bus->dispatch(new RunJob($job->getId()));

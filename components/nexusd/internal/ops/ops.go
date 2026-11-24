@@ -34,6 +34,7 @@ const (
 	CodeArgsInvalid      = "args.invalid"
 	CodeInvalidSignature = "auth.invalid_signature"
 	CodeStaleTimestamp   = "auth.stale_timestamp"
+	CodeNodeMismatch     = "auth.node_mismatch" // request signed for another node, or without a node binding (B-05/B-16)
 	CodeBackend          = "backend.error"
 
 	CodeActorInvalid        = "actor.invalid"

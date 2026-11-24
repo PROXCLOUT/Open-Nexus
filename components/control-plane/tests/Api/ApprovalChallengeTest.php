@@ -50,6 +50,91 @@ final class ApprovalChallengeTest extends ApiTestCase
         self::assertNotSame($this->nexusd->call('node.info')['nodeId'], $this->fleet->for($worker)->call('node.info')['nodeId']);
     }
 
+    /** B-04: without a configured approval page of nexusd the challenge carries no link (the panel's own ceremony stays the fallback) */
+    public function testNoApprovalLinkWithoutAPage(): void
+    {
+        $owner = $this->user('owner@example.test');
+        $environment = $this->environment($this->customer('Node GmbH', $owner), 'one');
+        $this->authenticator($owner);
+
+        $challenge = $this->api('POST', '/auth/approval-challenge', $owner, ['op' => 'cell.purge', 'target' => ['type' => 'environment', 'id' => $environment->getId()]]);
+
+        self::assertArrayHasKey('approvalUrl', $challenge);
+        self::assertNull($challenge['approvalUrl']);
+    }
+
+    /** B-04: the link to nexusd's own page carries exactly the values the page shows and hashes (in the fragment, never sent to a server) */
+    public function testTheApprovalLinkCarriesWhatTheHumanSees(): void
+    {
+        $_ENV['NEXUSD_APPROVAL_URL'] = $_SERVER['NEXUSD_APPROVAL_URL'] = 'https://approve.example.test/';
+        putenv('NEXUSD_APPROVAL_URL=https://approve.example.test/');
+        try {
+            static::ensureKernelShutdown();
+            $this->setUp(); // a kernel that reads the setting
+            $owner = $this->user('owner@example.test');
+            $environment = $this->environment($this->customer('Node GmbH', $owner), 'one');
+            $this->authenticator($owner);
+            $challenge = $this->api('POST', '/auth/approval-challenge', $owner, ['op' => 'cell.purge', 'target' => ['type' => 'environment', 'id' => $environment->getId()]]);
+        } finally {
+            unset($_ENV['NEXUSD_APPROVAL_URL'], $_SERVER['NEXUSD_APPROVAL_URL']);
+            putenv('NEXUSD_APPROVAL_URL');
+        }
+
+        $url = parse_url($challenge['approvalUrl']);
+        self::assertSame('approve.example.test', $url['host']);
+        self::assertSame('/approve', $url['path']);
+        parse_str($url['fragment'], $fragment);
+        self::assertSame(['op' => 'cell.purge', 'target' => $environment->cellId(), 'nonce' => $challenge['nonce'], 'notAfter' => $challenge['expiresAt']], $fragment);
+        self::assertArrayNotHasKey('query', $url, 'nothing the server could log');
+    }
+
+    /** B-04: what the page of nexusd hands back is relayed unchanged; nexusd verifies it, the control plane only checks that it belongs to its own challenge */
+    public function testTheEnvelopeOfTheNexusdPageIsRelayedUnchanged(): void
+    {
+        $owner = $this->user('owner@example.test');
+        $environment = $this->environment($this->customer('Node GmbH', $owner), 'one');
+        $this->authenticator($owner);
+        $challenge = $this->api('POST', '/auth/approval-challenge', $owner, ['op' => 'cell.purge', 'target' => ['type' => 'environment', 'id' => $environment->getId()]]);
+        $assertion = $this->authenticator($owner)->assertion($challenge['publicKey']['challenge']);
+        $envelope = ['type' => 'webauthn', 'credentialId' => $assertion['id']] + $assertion['response'] + ['nonce' => $challenge['nonce'], 'notAfter' => $challenge['expiresAt']];
+        unset($envelope['userHandle']);
+        $approvals = static::getContainer()->get(Approvals::class);
+        $user = $this->managed($owner);
+
+        // another operation or target than the one the challenge was made for is refused
+        foreach ([['snapshot.delete', $environment->cellId()], ['cell.purge', 'c-01h00000000000000000000099']] as [$op, $target]) {
+            try {
+                $approvals->fromAssertion(['optionsId' => $challenge['optionsId'], 'envelope' => $envelope], $user, $op, $target);
+                self::fail('a foreign operation or target must be refused');
+            } catch (\App\Api\ProblemException $e) {
+                self::assertSame('approval.invalid', $e->errorCode);
+            }
+        }
+        // an incomplete envelope is refused
+        foreach (['signature', 'clientDataJSON', 'credentialId'] as $missing) {
+            try {
+                $approvals->fromAssertion(['optionsId' => $challenge['optionsId'], 'envelope' => array_diff_key($envelope, [$missing => 1])], $user, 'cell.purge', $environment->cellId());
+                self::fail("without {$missing}");
+            } catch (\App\Api\ProblemException $e) {
+                self::assertSame('approval.invalid', $e->errorCode);
+            }
+        }
+        $out = $approvals->fromAssertion(['optionsId' => $challenge['optionsId'], 'envelope' => $envelope], $user, 'cell.purge', $environment->cellId());
+
+        self::assertSame($envelope['signature'], $out['signature']);
+        self::assertSame($envelope['clientDataJSON'], $out['clientDataJSON']);
+        self::assertSame($envelope['credentialId'], $out['credentialId']);
+        self::assertSame($challenge['expiresAt'], $out['notAfter']);
+        self::assertSame($challenge['nonce'], $out['nonce']);
+        // one challenge, one use
+        try {
+            $approvals->fromAssertion(['optionsId' => $challenge['optionsId'], 'envelope' => $envelope], $user, 'cell.purge', $environment->cellId());
+            self::fail('the challenge is consumed');
+        } catch (\App\Api\ProblemException $e) {
+            self::assertSame('approval.invalid', $e->errorCode);
+        }
+    }
+
     public function testNoChallengeWhenTheNodeDoesNotSayWhoItIs(): void
     {
         $owner = $this->user('owner@example.test');

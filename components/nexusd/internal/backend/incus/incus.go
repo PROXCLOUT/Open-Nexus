@@ -41,6 +41,7 @@ const (
 	keyProtPre     = "user.opennexus.snapprot." // + snapshot id = RFC 3339 expiry of a protected snapshot
 	keyCellName    = "user.opennexus.label"
 	keyPurge       = "user.opennexus.purge_after"
+	keyQuar        = "user.opennexus.quarantine" // JSON quarantineMark while a cell is quarantined (B-22)
 	keyEgress      = "user.opennexus.egress"
 	keyIP          = "user.opennexus.ip"
 	keyRole        = "user.opennexus.role" // platform cells: edge | sshgw | mail
@@ -50,6 +51,14 @@ const (
 
 	imageServer = "https://images.linuxcontainers.org"
 	imageAlias  = "debian/13"
+)
+
+const (
+	// maxProcesses caps the processes (PIDs) per cell (B-14). Generous for
+	// PHP-FPM/Node workloads, far below a host's pid_max.
+	maxProcesses = 2048
+	// ioPriority is the Incus disk priority (0-10, default 5) of project cells.
+	ioPriority = "3"
 )
 
 var bridgeName = regexp.MustCompile(`^[a-z][a-z0-9]{0,14}$`)
@@ -75,6 +84,14 @@ type Backend struct {
 	CloudflaredDir string       // default /etc/cloudflared
 	MetricsURL     string       // cloudflared readiness endpoint, default http://127.0.0.1:20241
 	AdminSocket    string       // host end of the edge Caddy admin proxy
+	// Listen are the listen addresses of nexusd (for node.baseline,
+	// management.isolated); ExpectedPorts the TCP ports that may listen on a
+	// non-loopback address besides SSH and DNS (ports.expected).
+	Listen        []string
+	ExpectedPorts []int
+	// DevSudoersPath and ProcNetDir are overridden by tests.
+	DevSudoersPath string
+	ProcNetDir     string
 	// ImageFingerprint, if set, is the expected fingerprint of images:debian/13
 	// (refuse anything else); empty: the first pull is pinned (TOFU).
 	ImageFingerprint string
@@ -183,6 +200,9 @@ func (i instance) cell() ops.Cell {
 	}
 	if pa := i.Config[keyPurge]; pa != "" {
 		c.State, c.PurgeAfter = "pending_deletion", &pa
+	}
+	if i.Config[keyQuar] != "" {
+		c.State = "quarantined"
 	}
 	c.Limits.CPU, _ = strconv.Atoi(i.Config["limits.cpu"])
 	var mb, gb int
@@ -296,6 +316,25 @@ func (b *Backend) ensureNICFilters(ctx context.Context, in instance) error {
 	return b.do(ctx, http.MethodPatch, "/1.0/instances/"+url.PathEscape(in.Name), map[string]any{"devices": map[string]any{"eth0": merged}}, nil)
 }
 
+// ensureLimits brings an instance created before the process and I/O limits
+// (B-14) or the guest API switch (B-26) up to date; called before every start.
+func (b *Backend) ensureLimits(ctx context.Context, in instance) error {
+	want := map[string]string{"limits.disk.priority": ioPriority, "security.guestapi": "false"}
+	if in.Type != "virtual-machine" {
+		want["limits.processes"] = strconv.Itoa(maxProcesses)
+	}
+	patch := map[string]string{}
+	for k, v := range want {
+		if cur, ok := in.Config[k]; !ok || (k == "security.guestapi" && cur != v) {
+			patch[k] = v // an operator's own limits.processes / priority stays
+		}
+	}
+	if len(patch) == 0 {
+		return nil
+	}
+	return b.patchConfig(ctx, in.Name, patch)
+}
+
 // setAutostart records whether Incus may start the instance at boot. A cell
 // that was stopped on purpose (cell.stop, cell.delete) must not come back
 // after a reboot or an Incus restart (B-07); cell.start turns it on again.
@@ -322,9 +361,17 @@ func (b *Backend) createInstance(ctx context.Context, sp instanceSpec) error {
 		// every container gets its own uid/gid range on the host (a break-out
 		// in one cell does not carry uid rights into another)
 		"security.idmap.isolated": "true",
-		"boot.autostart":          "true",
-		keyIP:                     sp.IP,
-		keyCellName:               sp.Label,
+		// a fork bomb in one cell must not exhaust the PID table of the host (B-14);
+		// the I/O priority keeps a disk-hungry cell from starving the others
+		"limits.disk.priority": ioPriority,
+		// the guest API would expose user.opennexus.* (egress list, metadata) to the cell (B-26)
+		"security.guestapi": "false",
+		"boot.autostart":    "true",
+		keyIP:               sp.IP,
+		keyCellName:         sp.Label,
+	}
+	if !sp.VM { // limits.processes exists for containers only
+		cfg["limits.processes"] = strconv.Itoa(maxProcesses)
 	}
 	for k, v := range sp.Extra {
 		cfg[k] = v
@@ -424,6 +471,9 @@ func (b *Backend) CellDelete(ctx context.Context, a ops.CellRef) (ops.CellDelete
 	if err != nil {
 		return ops.CellDeleteResult{}, err
 	}
+	if in.Config[keyQuar] != "" { // the evidence stays until somebody releases the cell
+		return ops.CellDeleteResult{}, ops.Errorf(ops.CodeCellQuarantined, "cell '%s' is quarantined (evidence is kept)", a.Name)
+	}
 	if in.Status == "Running" {
 		if _, err := b.CellStop(ctx, a); err != nil {
 			return ops.CellDeleteResult{}, err
@@ -443,6 +493,9 @@ func (b *Backend) action(ctx context.Context, name, action string) (ops.Cell, er
 	if in.Config[keyPurge] != "" && action == "start" {
 		return ops.Cell{}, ops.Errorf(ops.CodeCellPendingDeletion, "cell '%s' is pending deletion", name)
 	}
+	if in.Config[keyQuar] != "" {
+		return ops.Cell{}, ops.Errorf(ops.CodeCellQuarantined, "cell '%s' is quarantined", name)
+	}
 	if action == "start" {
 		if in.Config[keyIP] != "" {
 			// the firewall rules exist before the cell can send a single packet
@@ -451,6 +504,9 @@ func (b *Backend) action(ctx context.Context, name, action string) (ops.Cell, er
 			}
 		}
 		if err := b.ensureNICFilters(ctx, in); err != nil {
+			return ops.Cell{}, err
+		}
+		if err := b.ensureLimits(ctx, in); err != nil {
 			return ops.Cell{}, err
 		}
 	}

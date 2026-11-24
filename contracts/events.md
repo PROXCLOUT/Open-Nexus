@@ -122,7 +122,7 @@ Zielgruppe `customer` gilt nur für Ereignisse mit Kundenbezug; Schicht-Server-E
 | `support.impersonation_started` | `operator`, `target`, `mode`, `reason`, `expiresAt` | `warning` | customer, operator (ohne Benachrichtigung des Kunden bei `notifyCustomer: false`; die Support-Liste zeigt es immer) | `createImpersonation` (aktiv) bzw. Bestätigung | `/subscriptions/{id}/security` |
 | `support.impersonation_ended` | `operator`, `target`, `mode`, `reason` (`ended`, `expired`, `revoked`, `denied`) | `info` | customer, operator | Ende, Ablauf, Widerruf | `/subscriptions/{id}/security` |
 | `support_access.expired` / `support_access.revoked` | `scope` | `info` | customer | Ablauf bzw. Widerruf | `/subscriptions/{id}/security` |
-| `audit.chain_broken` | `seq`, `reason` | `critical` | operator | `verifyAudit`, Aufnahme nexusd-Kette | `/system/audit` |
+| `audit.chain_broken` | `seq`, `reason` (`gap`, `hash_mismatch`, `rollback` = die Kette des Nodes ist kürzer oder anders als die übernommene (Protokoll gelöscht, gekürzt oder aus altem Stand wiederhergestellt), `unreachable` = der Node antwortet seit mehreren Runden nicht) | `critical` | operator | `verifyAudit`, Aufnahme nexusd-Kette | `/system/audit` |
 | `audit.export_failed` | `reason`, `lagEvents` | `warning` | operator | Export, 3 Fehlschläge in Folge | `/system/audit` |
 | `node.baseline_failed` | `node`, `checks` (Ids) | `critical` | operator | `node.baseline` | `/system/nodes` |
 | `node.quarantined` | `node`, `reason` | `critical` | operator | Job `node.quarantine` | `/system/nodes` |

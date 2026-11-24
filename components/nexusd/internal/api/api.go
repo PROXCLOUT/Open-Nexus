@@ -91,6 +91,10 @@ type Options struct {
 	LoginOrigins []string
 	// NodeID provides the node_id of events and of approval challenges.
 	NodeID func() string
+	// RequireNodeBinding makes X-Nexus-Node mandatory (except for node.info,
+	// the call that tells the client the id): a signed request is then valid
+	// on exactly this node (B-05, B-16). Set for the incus backend.
+	RequireNodeBinding bool
 	// Decommission, if set, removes the node's other join state
 	// (WireGuard configuration) on node.decommission.
 	Decommission func() error
@@ -115,6 +119,12 @@ type Handler struct {
 	appr   *approval.Verifier
 	rl     *ratelimit.Limiter
 
+	// started: requests signed before the second of this start are refused, so a
+	// request captured before a restart cannot be replayed after it, when the
+	// in-memory replay cache is empty (B-16). Clients with a clock behind get
+	// auth.stale_timestamp and retry with a fresh timestamp.
+	started time.Time
+
 	mu    sync.Mutex // serialises operations; guards cache
 	cache map[string]cached
 	order []string // request ids in insertion (= expiry) order, for O(1) eviction
@@ -136,7 +146,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		dir := opt.StateDir
 		opt.NodeID = func() string { return node.ID(dir) }
 	}
-	h := &Handler{b: b, keys: keys, log: log, now: time.Now, cache: map[string]cached{}, opt: opt}
+	h := &Handler{b: b, keys: keys, log: log, now: time.Now, cache: map[string]cached{}, opt: opt, started: time.Now()}
 	var err error
 	if h.events, err = eventlog.Open(filepath.Join(opt.StateDir, EventLogFile), opt.NodeID); err != nil {
 		return nil, err
@@ -301,7 +311,7 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 		h.reply(w, 400, ops.Errorf(ops.CodeArgsInvalid, "cannot read body"))
 		return
 	}
-	act, aerr := h.authenticate(r, body)
+	act, bound, aerr := h.authenticateNode(r, body)
 	if aerr != nil {
 		h.log.Warn("request rejected", "code", aerr.Code, "remote", r.RemoteAddr)
 		h.logDenied(aerr.Code)
@@ -316,6 +326,12 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 	}
 	if n := len(req.RequestID); n == 0 || n > maxReqIDLn {
 		e := ops.Errorf(ops.CodeArgsInvalid, "requestId must be 1-%d characters", maxReqIDLn)
+		h.reply(w, e.Status(), e)
+		return
+	}
+	if h.opt.RequireNodeBinding && !bound && req.Op != "node.info" {
+		e := ops.Errorf(ops.CodeNodeMismatch, "X-Nexus-Node is required (ask node.info for the id)")
+		h.logDenied(e.Code)
 		h.reply(w, e.Status(), e)
 		return
 	}
@@ -452,7 +468,7 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 			if perr != nil {
 				var oe *ops.Error
 				if !errors.As(perr, &oe) { // the cell's own errors (not found, quarantined) pass through
-					h.log.Error("protected snapshot failed: refusing to destroy data", "op", req.Op, "cell", cell, "err", perr)
+					h.log.Error("protected snapshot failed: refusing to destroy data", "op", req.Op, "cell", cell, "err", ops.Scrub(perr.Error()))
 					perr = ops.Errorf(ops.CodeBackend, "protected snapshot failed: nothing was changed")
 				}
 				return h.finish(call, nil, perr)
@@ -489,7 +505,7 @@ type call struct {
 func (h *Handler) finish(c *call, res any, err error) (int, []byte) {
 	var oe *ops.Error
 	if err != nil && !errors.As(err, &oe) {
-		h.log.Error("backend failure", "op", c.req.Op, "err", err)
+		h.log.Error("backend failure", "op", c.req.Op, "err", ops.Scrub(err.Error()))
 		oe = ops.Errorf(ops.CodeBackend, "backend failure")
 	}
 	result := "success"
@@ -578,16 +594,25 @@ func category(op string) string {
 	return "resource"
 }
 
-// authenticate checks the actor header and the signature over
-// timestamp "\n" actor "\n" payload (body, or the request URI for GET).
-func (h *Handler) authenticate(r *http.Request, payload []byte) (actor, *ops.Error) {
+// authenticateNode checks the actor header and the signature over
+// timestamp "\n" actor "\n" payload (body, or the request URI for GET) and reports whether the request carried a
+// node binding. With X-Nexus-Node the signed material is
+// timestamp "\n" actor "\n" "node:" id "\n" payload (a payload never starts
+// with "node:": bodies are JSON, GET payloads start with "/"); without it
+// the old form. The binding must name this node.
+func (h *Handler) authenticateNode(r *http.Request, payload []byte) (actor, bool, *ops.Error) {
 	ts := r.Header.Get("X-Nexus-Timestamp")
 	actorHdr := r.Header.Get("X-Nexus-Actor")
+	nodeHdr := r.Header.Get("X-Nexus-Node")
 	sig, err := base64.StdEncoding.DecodeString(r.Header.Get("X-Nexus-Signature"))
 	if err != nil || len(sig) != ed25519.SignatureSize {
-		return actor{}, ops.Errorf(ops.CodeInvalidSignature, "missing or malformed signature")
+		return actor{}, false, ops.Errorf(ops.CodeInvalidSignature, "missing or malformed signature")
 	}
-	msg := append([]byte(ts+"\n"+actorHdr+"\n"), payload...)
+	prefix := ts + "\n" + actorHdr + "\n"
+	if nodeHdr != "" {
+		prefix += "node:" + nodeHdr + "\n"
+	}
+	msg := append([]byte(prefix), payload...)
 	valid := false
 	h.keysMu.RLock()
 	for _, k := range h.keys {
@@ -598,20 +623,26 @@ func (h *Handler) authenticate(r *http.Request, payload []byte) (actor, *ops.Err
 	}
 	h.keysMu.RUnlock()
 	if !valid {
-		return actor{}, ops.Errorf(ops.CodeInvalidSignature, "signature does not match any trusted key")
+		return actor{}, false, ops.Errorf(ops.CodeInvalidSignature, "signature does not match any trusted key")
 	}
 	secs, err := strconv.ParseInt(ts, 10, 64)
 	if err != nil {
-		return actor{}, ops.Errorf(ops.CodeStaleTimestamp, "timestamp is not a unix time")
+		return actor{}, false, ops.Errorf(ops.CodeStaleTimestamp, "timestamp is not a unix time")
 	}
 	if d := h.now().Sub(time.Unix(secs, 0)); d > maxSkew || d < -maxSkew {
-		return actor{}, ops.Errorf(ops.CodeStaleTimestamp, "timestamp outside +-%s", maxSkew)
+		return actor{}, false, ops.Errorf(ops.CodeStaleTimestamp, "timestamp outside +-%s", maxSkew)
+	}
+	if secs < h.started.Unix() {
+		return actor{}, false, ops.Errorf(ops.CodeStaleTimestamp, "request signed before this nexusd started")
+	}
+	if nodeHdr != "" && nodeHdr != h.opt.NodeID() {
+		return actor{}, false, ops.Errorf(ops.CodeNodeMismatch, "request is signed for another node")
 	}
 	a, ok := parseActor(actorHdr)
 	if !ok {
-		return actor{}, ops.Errorf(ops.CodeActorInvalid, "X-Nexus-Actor must be <type>:<id>[;obo=<id>]")
+		return actor{}, false, ops.Errorf(ops.CodeActorInvalid, "X-Nexus-Actor must be <type>:<id>[;obo=<id>]")
 	}
-	return a, nil
+	return a, nodeHdr != "", nil
 }
 
 // logDenied records unauthenticated rejections in the local log, capped at
@@ -640,7 +671,10 @@ func (h *Handler) logDenied(code string) {
 // handleEvents serves GET /v1/events?after=<seq>&limit=<n> (signed, actor
 // system:ingest).
 func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
-	act, aerr := h.authenticate(r, []byte(r.URL.RequestURI()))
+	act, bound, aerr := h.authenticateNode(r, []byte(r.URL.RequestURI()))
+	if aerr == nil && h.opt.RequireNodeBinding && !bound {
+		aerr = ops.Errorf(ops.CodeNodeMismatch, "X-Nexus-Node is required")
+	}
 	if aerr == nil && (act.typ != "system" || act.id != "ingest") {
 		aerr = ops.Errorf(ops.CodeActorInvalid, "events are read by system:ingest")
 	}

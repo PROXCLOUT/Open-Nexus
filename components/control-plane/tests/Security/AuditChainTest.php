@@ -295,6 +295,66 @@ final class AuditChainTest extends ApiTestCase
         self::assertSame(0, $ingest->run($this->local), 'a broken node chain is not read any further until somebody looks');
     }
 
+    /** @return list<string> the reasons of the `audit.chain_broken` events of the chain */
+    private function breakReasons(\App\Entity\User $operator): array
+    {
+        return array_map(static fn (array $e) => $e['metadata']['reason'], $this->items('/system/audit?action=audit.chain_broken', $operator));
+    }
+
+    /** B-09: a node whose log was removed, cut or restored from an older state does not go quiet */
+    public function testAShortenedNodeLogIsReportedAsARollback(): void
+    {
+        $operator = $this->user('op@example.test', operator: true);
+        $this->nexusd->call('host.health');
+        $this->nexusd->call('cell.list');
+        $ingest = static::getContainer()->get(AuditIngest::class);
+        self::assertSame(2, $ingest->run($this->local));
+        $this->nexusd->eventLog = array_slice($this->nexusd->eventLog, 0, 1); // events.log cut back
+
+        self::assertSame(0, $ingest->run($this->local));
+
+        self::assertSame(['rollback'], $this->breakReasons($operator));
+        self::assertContains('audit.chain_broken', array_column($this->items('/notifications', $operator), 'key'));
+        $this->nexusd->call('host.health');
+        self::assertSame(0, $ingest->run($this->local), 'not read any further until somebody looks');
+    }
+
+    /** B-09: the real nexusd answers `events.after_invalid` when the cursor is beyond its log */
+    public function testAnAfterInvalidAnswerIsARollbackNotSilence(): void
+    {
+        $operator = $this->user('op@example.test', operator: true);
+        $this->nexusd->call('host.health');
+        $ingest = static::getContainer()->get(AuditIngest::class);
+        self::assertSame(1, $ingest->run($this->local));
+        $this->nexusd->eventsFailure = new \App\Nexusd\NexusdException('events.after_invalid', 400);
+
+        $ingest->run($this->local);
+
+        self::assertSame(['rollback'], $this->breakReasons($operator));
+    }
+
+    /** B-09: a node that stays silent is reported once after a number of rounds, and the intake continues when it answers again */
+    public function testALongSilentNodeIsReportedOnce(): void
+    {
+        $operator = $this->user('op@example.test', operator: true);
+        $this->nexusd->call('host.health');
+        $ingest = static::getContainer()->get(AuditIngest::class);
+        self::assertSame(1, $ingest->run($this->local));
+        $this->nexusd->eventsFailure = new \App\Nexusd\NexusdException('nexusd.unavailable');
+
+        for ($i = 1; $i < AuditIngest::UNREACHABLE_ROUNDS; ++$i) {
+            $ingest->run($this->local);
+        }
+        self::assertSame([], $this->breakReasons($operator), 'a short outage is no alarm');
+        $ingest->run($this->local);
+        $ingest->run($this->local);
+        self::assertSame(['unreachable'], $this->breakReasons($operator), 'reported once');
+
+        $this->nexusd->eventsFailure = null;
+        $this->nexusd->call('cell.list');
+        self::assertSame(1, $ingest->run($this->local), 'the intake goes on where it stood');
+    }
+
     public function testServiceActionsAreAuditedWithTheActorAndTheRequestId(): void
     {
         $owner = $this->user('owner@example.test');

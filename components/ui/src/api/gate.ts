@@ -9,6 +9,24 @@ import type { components } from './schema'
 
 export type ApprovalAssertion = components['schemas']['ApprovalAssertion']
 export type ApprovalTarget = components['schemas']['ApprovalChallengeInput']['target']
+export type ApprovalEnvelope = components['schemas']['ApprovalEnvelope']
+
+/**
+ * The text the approval page of nexusd hands out (JSON with the fields of nexusd's `approval`) as `ApprovalEnvelope`,
+ * with nonce and notAfter taken from OUR challenge (nexusd checks them against the signature anyway). Null if it is not complete.
+ */
+export function envelopeFromPage(text: string, nonce: string, notAfter: string): ApprovalEnvelope | null {
+  let env: unknown
+  try { env = JSON.parse(text.trim()) } catch { return null }
+  if (typeof env !== 'object' || env === null) return null
+  const e = env as Record<string, unknown>
+  const fields = ['credentialId', 'clientDataJSON', 'authenticatorData', 'signature'] as const
+  if (fields.some((f) => typeof e[f] !== 'string' || e[f] === '')) return null
+  return {
+    type: 'webauthn', credentialId: e.credentialId as string, clientDataJSON: e.clientDataJSON as string,
+    authenticatorData: e.authenticatorData as string, signature: e.signature as string, nonce, notAfter,
+  }
+}
 
 // ── Reauth token (X-Nexus-Reauth) ────────────────────────────────────────────────────────────────
 

@@ -12084,11 +12084,26 @@ export interface components {
             digest: string;
             /** @description Einmalwert; geht mit der Signatur an nexusd */
             nonce: string;
+            /** @description Link auf die Freigabeseite, die nexusd selbst auf eigener Herkunft ausliefert (B-04, ADR-0017): sie zeigt Aktion, Ziel, Server und Ablauf, berechnet die Challenge selbst und liefert die Freigabe als `ApprovalAssertion.envelope` zurück. `null`, wenn keine Freigabeseite eingerichtet ist (dann Browser-Zeremonie über `publicKey`, die ein nexusd in Produktion ablehnt). */
+            approvalUrl?: string | null;
         };
-        /** @description Zweite Signatur eines Menschen; wird unverändert an nexusd gereicht, der sie selbst prüft. */
+        /** @description Zweite Signatur eines Menschen; wird unverändert an nexusd gereicht, der sie selbst prüft. Entweder `credential` (Browser-Zeremonie des Panels) oder `envelope` (der Text, den die Freigabeseite von nexusd liefert; die Control Plane reicht ihn nur weiter). */
         ApprovalAssertion: {
             optionsId: string;
-            credential: components["schemas"]["AuthenticationResponseJSON"];
+            credential?: components["schemas"]["AuthenticationResponseJSON"];
+            envelope?: components["schemas"]["ApprovalEnvelope"];
+            nonce?: string;
+            /** Format: date-time */
+            notAfter?: string;
+        };
+        /** @description Die Freigabe, wie die Freigabeseite von nexusd sie erzeugt (Felder wie `approval` in contracts/nexusd-ops.md). */
+        ApprovalEnvelope: {
+            /** @enum {string} */
+            type?: "webauthn";
+            credentialId: string;
+            clientDataJSON: string;
+            authenticatorData: string;
+            signature: string;
             nonce?: string;
             /** Format: date-time */
             notAfter?: string;

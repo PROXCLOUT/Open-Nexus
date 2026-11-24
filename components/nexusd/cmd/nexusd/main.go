@@ -25,6 +25,7 @@ import (
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/api"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/approvepage"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/fake"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/incus"
@@ -85,6 +86,11 @@ func serve(args []string) error {
 	imgFP := fs.String("image-fingerprint", env("NEXUSD_IMAGE_FINGERPRINT", ""), "expected fingerprint of images:debian/13 (empty: pin on first use)")
 	approvers := fs.String("approvers", env("NEXUSD_APPROVERS", "/etc/nexusd/approvers.json"), "registered approvers (second signature, N5)")
 	loginOrigin := fs.String("login-origin", env("NEXUSD_LOGIN_ORIGIN", ""), "origin(s) of the control plane login, comma separated; approvers on the same origin/rpId are refused (ADR-0017). Required for --backend incus")
+	approvalListen := fs.String("approval-listen", env("NEXUSD_APPROVAL_LISTEN", ""), "listen address of the approval page (host:port); empty: no page. The page is a separate origin, never the control plane (B-04, ADR-0017)")
+	approvalOrigin := fs.String("approval-origin", env("NEXUSD_APPROVAL_ORIGIN", ""), "https origin the approval page is reached at (own host name = own rpId); required with --approval-listen")
+	approvalCert := fs.String("approval-tls-cert", env("NEXUSD_APPROVAL_TLS_CERT", ""), "TLS certificate of the approval page (PEM); empty: plain HTTP behind a terminator YOU control")
+	approvalKey := fs.String("approval-tls-key", env("NEXUSD_APPROVAL_TLS_KEY", ""), "TLS key of the approval page (PEM)")
+	expectedPorts := fs.String("expected-ports", env("NEXUSD_EXPECTED_PORTS", ""), "TCP ports besides 22 and 53 that may listen on a non-loopback address (node.baseline ports.expected), comma separated")
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
 	protectedGrace := fs.Duration("protected-snapshot-grace", 7*24*time.Hour, "how long the protected snapshots nexusd takes before destroying data live (at least 24h); expired ones are removed without approval")
 	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
@@ -152,6 +158,14 @@ func serve(args []string) error {
 			return fmt.Errorf("--subnet %q: want an IPv4 prefix of at most /28", *subnet)
 		}
 		ib.Pool, ib.Network, ib.Subnet, ib.CloudflaredDir, ib.ImageFingerprint = *pool, *network, sp, *cfDir, *imgFP
+		ib.Listen = splitList(*listen)
+		for _, p := range splitList(*expectedPorts) {
+			n, perr := strconv.Atoi(p)
+			if perr != nil || n < 1 || n > 65535 {
+				return fmt.Errorf("--expected-ports: %q is no port", p)
+			}
+			ib.ExpectedPorts = append(ib.ExpectedPorts, n)
+		}
 		if err := ib.Validate(); err != nil {
 			return err
 		}
@@ -172,9 +186,34 @@ func serve(args []string) error {
 		}
 		lns = append(lns, ln)
 	}
+	var pageCfg *approvepage.Config
+	if *approvalListen != "" || *approvalOrigin != "" {
+		if *approvalListen == "" || *approvalOrigin == "" {
+			return errors.New("--approval-listen and --approval-origin belong together")
+		}
+		if (*approvalCert == "") != (*approvalKey == "") {
+			return errors.New("--approval-tls-cert and --approval-tls-key belong together")
+		}
+		pageCfg = &approvepage.Config{Origin: *approvalOrigin}
+		if err := pageCfg.Validate(); err != nil {
+			return err
+		}
+		store := approval.Store{Path: *approvers, LoginOrigins: loginOrigins}
+		if store.ConflictsWithLogin(*approvalOrigin, pageCfg.RPID()) {
+			return errors.New("--approval-origin must not be (or be related to) the control plane login origin: the approval page needs its own origin and rpId (ADR-0017)")
+		}
+		pageCfg.NodeID = func() string { return node.ID(*stateDir) }
+		pageCfg.Approvers = store.List
+		if *approvalCert == "" {
+			log.Warn("approval page without TLS: it must sit behind a TLS terminator you control, not behind a provider account you do not control (B-12)")
+		}
+	} else if *be == "incus" {
+		log.Warn("no approval page configured (--approval-listen/--approval-origin): approvals cannot show the human what they sign (B-04)")
+	}
 	h, err := api.New(b, keys, log, api.Options{
-		LoginOrigins: loginOrigins,
-		StateDir:     *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
+		RequireNodeBinding: *be == "incus",
+		LoginOrigins:       loginOrigins,
+		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },
 		Decommission: func() error { return node.Decommission(*stateDir) },
 	})
@@ -234,11 +273,32 @@ func serve(args []string) error {
 	}()
 
 	log.Info("nexusd started", "listen", *listen, "backend", *be, "trustedKeys", len(keys))
-	errc := make(chan error, len(lns))
+	servers := len(lns)
+	errc := make(chan error, len(lns)+1)
 	for _, ln := range lns {
 		go func(ln net.Listener) { errc <- srv.Serve(ln) }(ln)
 	}
-	for range lns {
+	if pageCfg != nil { // the approval page: its own listener, its own origin, no operation behind it
+		pageLn, err := net.Listen("tcp", *approvalListen)
+		if err != nil {
+			return err
+		}
+		pageSrv := &http.Server{Handler: approvepage.Handler(*pageCfg), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
+		go func() {
+			<-ctx.Done()
+			pageSrv.Close()
+		}()
+		go func() {
+			if *approvalCert != "" {
+				errc <- pageSrv.ServeTLS(pageLn, *approvalCert, *approvalKey)
+			} else {
+				errc <- pageSrv.Serve(pageLn)
+			}
+		}()
+		servers++
+		log.Info("approval page", "listen", *approvalListen, "origin", *approvalOrigin, "tls", *approvalCert != "")
+	}
+	for i := 0; i < servers; i++ {
 		if err := <-errc; !errors.Is(err, http.ErrServerClosed) {
 			return err
 		}

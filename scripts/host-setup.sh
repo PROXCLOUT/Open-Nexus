@@ -28,6 +28,13 @@ BRIDGE_ADDR="10.77.0.1/24"  # Gateway der Bruecke; Zellen: .10 aufwaerts, Plattf
 ALLOW_TCP=()              # zusaetzlich offene Eingangs-Ports (Standard: 22, damit du dich nicht aussperrst)
 SSH_GATEWAY_PORT=2222     # vorbereiteter Port fuer das SSH-Gateway (0 = nicht oeffnen)
 NEXUSD_PORT=7710          # TCP-Port (nur 127.0.0.1) des echten nexusd; 7701/7702 belegt der simulierte Dev-Stack
+NEXUSD_TCP=1              # 0: nur der Unix-Socket (B-12: kein TCP-Listener, den ein Tunnel erreichen koennte)
+APPROVAL_LISTEN=""        # Freigabeseite von nexusd (eigene Herkunft, B-04), z. B. 0.0.0.0:7720
+APPROVAL_ORIGIN=""        # https-Herkunft der Freigabeseite (eigener Hostname = eigene rpId), z. B. https://freigabe.example.com
+APPROVAL_CERT=""          # TLS-Zertifikat/-Schluessel der Freigabeseite (PEM); ohne: nur hinter einem Terminator, den DU betreibst
+APPROVAL_KEY=""
+EXPECTED_PORTS=""         # weitere Ports, die auf einer Nicht-Loopback-Adresse lauschen duerfen (node.baseline ports.expected)
+IMAGE_FINGERPRINT=""      # erwarteter Fingerabdruck von images:debian/13 (B-15); ohne: Pin beim ersten Abruf, Baseline meldet image.verified rot
 DEV_REDEPLOY=0
 LOGIN_ORIGIN=""           # Pflicht: Herkunft der Control-Plane-Anmeldung (Genehmiger-Passkeys muessen eine ANDERE haben, ADR-0017)
 REPLACE_TRUST_KEY=0       # vorhandene trusted-keys.pem ersetzen (sonst bleibt sie, B-21)
@@ -58,6 +65,13 @@ Optionen:
   --allow-tcp <port>      weiteren TCP-Port eingehend oeffnen (wiederholbar; 22 ist immer offen)
   --ssh-gateway-port <p>  Port des SSH-Gateways (Standard 2222; 0 = nicht oeffnen)
   --nexusd-port <p>       lokaler TCP-Port des echten nexusd (Standard 7710; nur 127.0.0.1)
+  --no-nexusd-tcp         nexusd lauscht nur auf dem Unix-Socket (kein TCP-Port). Empfohlen, sobald die Control
+                          Plane den Socket nutzt (NEXUSD_URL=unix:///run/nexusd/nexusd.sock) (B-12).
+  --approval-listen <h:p> Freigabeseite von nexusd (B-04): Adresse, z. B. 0.0.0.0:7720. Mit --approval-origin.
+  --approval-origin <url> https-Herkunft der Freigabeseite, EIGENER Hostname (nicht die Herkunft der Anmeldung)
+  --approval-tls-cert <f> TLS-Zertifikat der Freigabeseite (PEM) und --approval-tls-key <f> (Schluessel)
+  --expected-ports <p,..> weitere Ports, die nach aussen lauschen duerfen (node.baseline ports.expected)
+  --image-fingerprint <h> erwarteter Fingerabdruck von images:debian/13 (B-15), bewusst ermittelt
   --login-origin <url>    Herkunft der Control-Plane-Anmeldung, z. B. https://panel.example.com. Pflicht:
                           nexusd lehnt Genehmiger-Passkeys mit gleicher Herkunft/rpId ab (ADR-0017).
   --replace-trust-key     eine vorhandene trusted-keys.pem durch --trust-key ersetzen (Standard: bleibt)
@@ -81,6 +95,13 @@ while [ $# -gt 0 ]; do
     --allow-tcp) ALLOW_TCP+=("${2:?}"); shift ;;
     --ssh-gateway-port) SSH_GATEWAY_PORT="${2:?}"; shift ;;
     --nexusd-port) NEXUSD_PORT="${2:?}"; shift ;;
+    --no-nexusd-tcp) NEXUSD_TCP=0 ;;
+    --approval-listen) APPROVAL_LISTEN="${2:?--approval-listen braucht host:port}"; shift ;;
+    --approval-origin) APPROVAL_ORIGIN="${2:?--approval-origin braucht eine https-URL}"; shift ;;
+    --approval-tls-cert) APPROVAL_CERT="${2:?}"; shift ;;
+    --approval-tls-key) APPROVAL_KEY="${2:?}"; shift ;;
+    --expected-ports) EXPECTED_PORTS="${2:?}"; shift ;;
+    --image-fingerprint) IMAGE_FINGERPRINT="${2:?}"; shift ;;
     --login-origin) LOGIN_ORIGIN="${2:?--login-origin braucht eine URL}"; shift ;;
     --replace-trust-key) REPLACE_TRUST_KEY=1 ;;
     --cloudflared-version) CLOUDFLARED_VERSION="${2:?--cloudflared-version braucht eine Version}"; shift ;;
@@ -149,6 +170,18 @@ case "$POOL_SIZE_GB" in ''|*[!0-9]*) die "--pool-size muss eine Zahl sein" ;; es
 case "$POOL_DRIVER" in auto|zfs|btrfs) ;; *) die "--pool-driver: auto | zfs | btrfs" ;; esac
 case "$SSH_GATEWAY_PORT" in ''|*[!0-9]*) die "--ssh-gateway-port muss eine Zahl sein" ;; esac
 case "$NEXUSD_PORT" in ''|*[!0-9]*) die "--nexusd-port muss eine Zahl sein" ;; esac
+# Freigabeseite (B-04): Adresse und Herkunft gehoeren zusammen, die Herkunft ist https und NICHT die der Anmeldung
+if [ -n "$APPROVAL_LISTEN" ] || [ -n "$APPROVAL_ORIGIN" ]; then
+  [ -n "$APPROVAL_LISTEN" ] && [ -n "$APPROVAL_ORIGIN" ] || die "--approval-listen und --approval-origin gehoeren zusammen"
+  [[ "$APPROVAL_LISTEN" =~ ^[A-Za-z0-9.:\[\]-]+:[0-9]+$ ]] || die "--approval-listen: host:port erwartet"
+  [[ "$APPROVAL_ORIGIN" =~ ^https://[a-z0-9.-]*[a-z][a-z0-9.-]*(:[0-9]+)?$ ]] || die "--approval-origin: https://hostname[:port] erwartet (ein Hostname, keine IP-Adresse, kein Pfad)"
+  [ "${APPROVAL_ORIGIN%%:[0-9]*}" != "${LOGIN_ORIGIN%%:[0-9]*}" ] || die "--approval-origin darf nicht die Herkunft der Anmeldung sein (ADR-0017): eigener Hostname noetig"
+  [ -z "$APPROVAL_CERT" ] || [ -r "$APPROVAL_CERT" ] || die "--approval-tls-cert nicht lesbar: $APPROVAL_CERT"
+  [ -z "$APPROVAL_KEY" ] || [ -r "$APPROVAL_KEY" ] || die "--approval-tls-key nicht lesbar: $APPROVAL_KEY"
+  { [ -n "$APPROVAL_CERT" ] && [ -n "$APPROVAL_KEY" ]; } || { [ -z "$APPROVAL_CERT" ] && [ -z "$APPROVAL_KEY" ]; } || die "--approval-tls-cert und --approval-tls-key gehoeren zusammen"
+fi
+[ -z "$EXPECTED_PORTS" ] || [[ "$EXPECTED_PORTS" =~ ^[0-9]+(,[0-9]+)*$ ]] || die "--expected-ports: Zahlen, durch Komma getrennt"
+[ -z "$IMAGE_FINGERPRINT" ] || [[ "$IMAGE_FINGERPRINT" =~ ^[0-9a-f]{12,64}$ ]] || die "--image-fingerprint: hexadezimaler Fingerabdruck erwartet"
 for p in "${ALLOW_TCP[@]:-}"; do
   [ -z "$p" ] || { case "$p" in *[!0-9]*) die "--allow-tcp: Zahl erwartet: $p" ;; esac; }
 done
@@ -259,10 +292,13 @@ fi
 # --------------------------------------------------------------------------
 # 5. Firewall des Hosts (nftables): eingehend alles zu ausser Erlaubtem
 # --------------------------------------------------------------------------
-step "Firewall: Tabelle inet opennexus_host (eingehend gesperrt)"
+step "Firewall: Tabelle inet opennexus_host (eingehend gesperrt, Ausgang des Tunnel-Benutzers begrenzt)"
+# Der Benutzer cloudflared muss existieren, bevor eine Regel ihn nennt (nft loest den Namen beim Laden auf).
+if getent passwd cloudflared >/dev/null; then note "Benutzer cloudflared existiert"; else run useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin cloudflared; fi
 # SSH (22) bleibt offen, sonst sperrst du dich auf einer entfernten VM aus. Web (80/443) braucht
 # NICHT eingehend offen zu sein: die Domains laufen ueber den ausgehenden Cloudflare Tunnel.
 PORTS="22"
+[ -z "$APPROVAL_LISTEN" ] || PORTS="$PORTS, ${APPROVAL_LISTEN##*:}" # die Freigabeseite von nexusd muss von aussen erreichbar sein
 for p in "${ALLOW_TCP[@]:-}"; do [ -z "$p" ] || PORTS="$PORTS, $p"; done
 # WICHTIG bei VirtualBox-NAT-Portweiterleitung (z. B. Windows -> VM:5173 fuer die Dev-UI): der weitergeleitete
 # Port muss hier offen sein, sonst ist die UI vom Host aus nicht mehr erreichbar -> --allow-tcp 5173
@@ -287,6 +323,18 @@ table inet opennexus_host {
 		# Die Zellen duerfen vom Host nur DHCP und DNS (Incus-dnsmasq auf der Bruecke):
 		iifname "$BRIDGE" udp dport { 53, 67 } accept
 		iifname "$BRIDGE" tcp dport 53 accept
+	}
+	# B-12: cloudflared ist ferngesteuert (Hostnamen und Ursprung stehen im Cloudflare-Konto). Wer das Konto
+	# hat, darf trotzdem nur den vorgesehenen Ursprung auf Loopback (18000-18999, ingress.tunnel.set), seinen
+	# eigenen Metrik-Port und den Resolver erreichen: weder nexusd noch die Control Plane noch Zellen,
+	# private Netze oder den Metadatendienst.
+	chain output {
+		type filter hook output priority -10; policy accept;
+		meta skuid "cloudflared" oifname "lo" tcp dport { 18000-18999, 20241 } accept
+		meta skuid "cloudflared" oifname "lo" udp dport 53 accept
+		meta skuid "cloudflared" oifname "lo" tcp dport 53 accept
+		meta skuid "cloudflared" oifname "lo" drop
+		meta skuid "cloudflared" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8 } drop
 	}
 }
 EOF
@@ -374,7 +422,7 @@ if [ "$DRY_RUN" = 0 ] && have apt-cache; then
   # Gegenprobe (T-13): kein anderes Paket mit Herkunft pkg.cloudflare.com darf eine Prioritaet >= 0 haben
   apt-cache policy cloudflared 2>/dev/null | sed 's/^/    | /'
 fi
-if getent passwd cloudflared >/dev/null; then note "Benutzer cloudflared existiert"; else run useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin cloudflared; fi
+# (Benutzer cloudflared: oben angelegt, die Firewall nennt ihn)
 # /etc/cloudflared: Gruppe cloudflared. nexusd (root) legt dort die Datei token ab (0600, Besitzer cloudflared);
 # das Token kommt aus der Control Plane, nie ueber Chat oder Kommandozeile.
 run install -d -m 2750 -o root -g cloudflared "$CF_DIR"
@@ -497,6 +545,16 @@ else
   systemctl start opennexus-cell-firewall.service
   systemctl reload opennexus-cell-firewall.service
 fi
+NEXUSD_LISTEN="unix:/run/nexusd/nexusd.sock"
+[ "$NEXUSD_TCP" = 0 ] || NEXUSD_LISTEN="$NEXUSD_LISTEN,127.0.0.1:$NEXUSD_PORT"
+# Zusaetzliche Optionen (Freigabeseite, erwartete Ports, Image-Fingerabdruck): nur, was angegeben wurde
+NEXUSD_EXTRA=""
+[ -z "$APPROVAL_LISTEN" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --approval-listen $APPROVAL_LISTEN --approval-origin $APPROVAL_ORIGIN"
+[ -z "$APPROVAL_CERT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --approval-tls-cert $APPROVAL_CERT --approval-tls-key $APPROVAL_KEY"
+[ -z "$EXPECTED_PORTS" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --expected-ports $EXPECTED_PORTS"
+[ -z "$IMAGE_FINGERPRINT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --image-fingerprint $IMAGE_FINGERPRINT"
+[ -n "$APPROVAL_LISTEN" ] || note "Keine Freigabeseite (--approval-listen/--approval-origin): Freigaben koennen dem Menschen nicht zeigen, was er signiert (B-04)."
+[ -n "$IMAGE_FINGERPRINT" ] || note "Kein --image-fingerprint: das Basis-Image wird beim ersten Abruf gepinnt (node.baseline image.verified bleibt rot) (B-15)."
 write_file /etc/systemd/system/nexusd.service 0644 root:root <<EOF
 [Unit]
 Description=OpenNexus nexusd (privilegierter Host-Agent)
@@ -508,10 +566,10 @@ Wants=incus.socket
 [Service]
 Type=simple
 ExecStart=$LIBEXEC_DIR/nexusd --backend incus \\
-  --listen unix:/run/nexusd/nexusd.sock,127.0.0.1:$NEXUSD_PORT --socket-group opennexus \\
+  --listen $NEXUSD_LISTEN --socket-group opennexus \\
   --state-dir $STATE_DIR/nexusd --trusted-keys $STATE_DIR/nexusd/trusted-keys.pem --approvers $CONF_DIR/approvers.json \\
   --login-origin $LOGIN_ORIGIN \\
-  --pool $POOL_NAME --network $BRIDGE --subnet $BRIDGE_NET --cloudflared-dir $CF_DIR
+  --pool $POOL_NAME --network $BRIDGE --subnet $BRIDGE_NET --cloudflared-dir $CF_DIR$NEXUSD_EXTRA
 RuntimeDirectory=nexusd
 RuntimeDirectoryMode=0755
 Restart=on-failure
@@ -525,6 +583,11 @@ ReadWritePaths=$STATE_DIR /run/nexusd $CF_DIR
 PrivateTmp=true
 ProtectKernelModules=true
 ProtectControlGroups=true
+ProtectKernelTunables=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 LockPersonality=true
 
@@ -605,7 +668,8 @@ step "Fertig"
 cat <<EOF
     Pool:        $CHOSEN ($POOL_NAME)
     Bruecke:     $BRIDGE ($BRIDGE_ADDR)
-    nexusd:      Unix-Socket /run/nexusd/nexusd.sock (Gruppe opennexus), TCP 127.0.0.1:$NEXUSD_PORT
+    nexusd:      Unix-Socket /run/nexusd/nexusd.sock (Gruppe opennexus)$([ "$NEXUSD_TCP" = 0 ] || printf ', TCP 127.0.0.1:%s' "$NEXUSD_PORT")
+    Freigabe:    $([ -n "$APPROVAL_LISTEN" ] && echo "$APPROVAL_ORIGIN (Seite auf $APPROVAL_LISTEN; Genehmiger: $APPROVAL_ORIGIN/approve#register)" || echo "KEINE Freigabeseite (--approval-listen/--approval-origin)")
     Firewall:    opennexus-cell-firewall.service laedt die Zellenregeln vor Incus (ohne sie startet keine Zelle)
     Anmeldung:   Genehmiger muessen eine andere Herkunft haben als $LOGIN_ORIGIN (nexusd approver add)
     Pruefen:     curl -s http://127.0.0.1:$NEXUSD_PORT/v1/health

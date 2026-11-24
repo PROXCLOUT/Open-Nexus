@@ -43,6 +43,9 @@ type nftCell struct {
 	Mode  string // default | strict
 	Allow []nftAllow
 	Mail  bool
+	// Quarantined cells exchange no packet with anybody (B-22): dropped
+	// before the established/related accept, in both directions.
+	Quarantined bool
 }
 
 // nftAllow is one resolved allow entry: destination prefixes and port list.
@@ -67,6 +70,11 @@ func buildRuleset(bridge string, cells []nftCell) string {
 		fmt.Fprintf(&s, "\t\telements = { %s }\n", strings.Join(mail, ", "))
 	}
 	s.WriteString("\t}\n\tchain forward {\n\t\ttype filter hook forward priority -5; policy accept;\n")
+	for _, c := range cells {
+		if c.Quarantined {
+			fmt.Fprintf(&s, "\t\tiifname %q ip saddr %s drop\n\t\toifname %q ip daddr %s drop\n", bridge, c.IP, bridge, c.IP)
+		}
+	}
 	s.WriteString("\t\tct state established,related accept\n")
 	fmt.Fprintf(&s, "\t\toifname %q ct state new drop\n", bridge)
 	fmt.Fprintf(&s, "\t\tiifname %q tcp dport 25 ip saddr != @mail_cells drop\n", bridge)
@@ -165,7 +173,7 @@ func (b *Backend) applyNft(ctx context.Context) error {
 		if perr != nil {
 			continue
 		}
-		c := nftCell{IP: ip, Mode: "default", Mail: in.Config[keyRole] == "mail"}
+		c := nftCell{IP: ip, Mode: "default", Mail: in.Config[keyRole] == "mail", Quarantined: in.Config[keyQuar] != ""}
 		eg := in.egress()
 		c.Mode = eg.Mode
 		for _, e := range eg.Allow {

@@ -89,6 +89,9 @@ func (b *Backend) runningCell(ctx context.Context, name string) (instance, error
 	if in.Config[keyPurge] != "" {
 		return in, ops.Errorf(ops.CodeCellPendingDeletion, "cell '%s' is pending deletion", name)
 	}
+	if in.Config[keyQuar] != "" {
+		return in, ops.Errorf(ops.CodeCellQuarantined, "cell '%s' is quarantined", name)
+	}
 	if in.Status != "Running" {
 		return in, ops.Errorf(ops.CodeBackend, "cell '%s' is not running", name)
 	}

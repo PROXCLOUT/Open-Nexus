@@ -152,6 +152,48 @@ final class ImpersonationTest extends ApiTestCase
         self::assertContains('support.impersonation.started', $lifecycle);
     }
 
+    /** B-11: the node's own chain says who acted: the support operator on behalf of the customer, never the customer */
+    public function testAnActingSessionIsSupportOnBehalfOfTheCustomerTowardsNexusd(): void
+    {
+        $actor = static::getContainer()->get(\App\Nexusd\Actor::class);
+        $requests = static::getContainer()->get('request_stack');
+        $session = $this->start($this->owner, 'act');
+        $access = $this->em->find(\App\Entity\SupportAccess::class, $session['id']);
+        self::assertSame('act', $access->getMode());
+
+        // the request of the acting session
+        $request = \Symfony\Component\HttpFoundation\Request::create('/projects');
+        $request->attributes->set('_impersonation', $access);
+        $requests->push($request);
+        try {
+            self::assertSame('support:'.$this->operator->getId().';obo='.$this->owner->getId(), $actor->current());
+            self::assertMatchesRegularExpression('/^support:[A-Za-z0-9._-]{1,64};obo=[A-Za-z0-9._-]{1,64}$/', $actor->current(), 'a valid actor for nexusd (X-Nexus-Actor)');
+            self::assertLessThanOrEqual(128, strlen($actor->current()));
+        } finally {
+            $requests->pop();
+        }
+        // a view session is no actor of changes: without the acting mode nothing changes
+        $view = $this->start($this->readonly, 'view');
+        $request = \Symfony\Component\HttpFoundation\Request::create('/projects');
+        $request->attributes->set('_impersonation', $this->em->find(\App\Entity\SupportAccess::class, $view['id']));
+        $requests->push($request);
+        try {
+            self::assertNull($actor->impersonation());
+        } finally {
+            $requests->pop();
+        }
+        self::assertNull($actor->impersonation(), 'no request, no impersonation');
+
+        // the job a change enqueues remembers the actor and shows it to nexusd when it runs later in the worker
+        $created = $this->apiWithToken('POST', "/environments/{$this->environment->getId()}/services", $session['token'], ['name' => 'api', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
+        $jobs = [$this->em->find(\App\Entity\Job::class, $created['id'])];
+        self::assertSame('support:'.$this->operator->getId().';obo='.$this->owner->getId(), $jobs[0]->getNexusdActor());
+        $seen = $actor->as($jobs[0]->getActorUserId(), $jobs[0]->getActor(), static fn () => $actor->current(), $jobs[0]->getNexusdActor());
+        self::assertSame($jobs[0]->getNexusdActor(), $seen);
+        // a manipulated stored value is not accepted as an actor
+        self::assertSame('user:'.$this->owner->getId(), $actor->as($this->owner->getId(), 'x', static fn () => $actor->current(), "user:x\nsupport:y;obo=z"));
+    }
+
     public function testStartRulesTargetsDurationFeatureSwitchAndCustomerVisibility(): void
     {
         $this->api('POST', '/impersonations', $this->operator, ['targetUserId' => $this->operator->getId(), 'reason' => 'Betreiber ansehen?', 'mode' => 'view']);

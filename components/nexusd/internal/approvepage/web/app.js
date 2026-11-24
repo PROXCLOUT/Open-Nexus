@@ -1,0 +1,187 @@
+'use strict';
+// nexusd approval page (B-04). No framework, no network except GET /approve/info
+// of this very origin. Everything shown comes from the link fragment (what the
+// control plane asks for) or from /approve/info (what nexusd itself says: node
+// id, rpId, approver credentials). The challenge is computed HERE from the
+// values the human sees; the control plane cannot supply a different one.
+
+const MAX_LIFETIME_MS = 10 * 60 * 1000; // nexusd refuses approvals with a longer notAfter
+
+const TEXT = {
+  de: {
+    title: 'Freigabe', loading: 'Lade …', noRequest: 'Diese Seite wird mit einer Freigabeanfrage aus der Verwaltungsoberfläche geöffnet. Es liegt keine Anfrage vor.',
+    badRequest: 'Die Anfrage ist unvollständig oder ungültig. Es wird nichts signiert.', expired: 'Die Anfrage ist abgelaufen. Fordere in der Verwaltungsoberfläche eine neue an.',
+    tooLong: 'Die Gültigkeit der Anfrage ist länger als erlaubt. Es wird nichts signiert.', noCredential: 'Auf diesem Server ist kein Genehmiger für diese Herkunft eingetragen (nexusd approver add).',
+    op: 'Aktion', target: 'Ziel', node: 'Server', expiry: 'Gültig bis', approve: 'Mit Passkey genehmigen', copy: 'Kopieren', copied: 'Kopiert.',
+    warn: 'Prüfe Aktion, Ziel und Server. Mit der Genehmigung erlaubst du genau diese eine Handlung auf genau diesem Server. Sie lässt sich nicht rückgängig machen.',
+    working: 'Warte auf den Passkey …', failed: 'Die Genehmigung ist fehlgeschlagen oder wurde abgebrochen.',
+    done: 'Genehmigt. Kopiere diesen Text und füge ihn in der Verwaltungsoberfläche ein. Er gilt nur für diese Anfrage und bis zum angegebenen Ablauf.',
+    register: 'Genehmiger registrieren. Das erzeugt einen neuen Passkey für diese Herkunft; eingetragen wird er erst durch den Befehl unten auf dem Server.',
+    create: 'Passkey erzeugen', registered: 'Passkey erzeugt. Speichere den Schlüssel als key.pem und führe den Befehl auf dem Server aus:',
+    ops: {
+      'cell.purge': 'Zelle endgültig löschen', 'snapshot.delete': 'Schnappschuss endgültig löschen', 'node.decommission': 'Server außer Betrieb nehmen',
+      'host.keys.rotate': 'Vertrauensschlüssel der Verwaltung ändern', 'mail.purge': 'Postfachdaten endgültig löschen',
+    },
+    unknownOp: 'Unbekannte Aktion (wird nur angezeigt, nicht erklärt)',
+  },
+  en: {
+    title: 'Approval', loading: 'Loading …', noRequest: 'Open this page with an approval request from the management interface. There is no request.',
+    badRequest: 'The request is incomplete or invalid. Nothing will be signed.', expired: 'The request has expired. Ask the management interface for a new one.',
+    tooLong: 'The request is valid for longer than allowed. Nothing will be signed.', noCredential: 'No approver is registered on this server for this origin (nexusd approver add).',
+    op: 'Action', target: 'Target', node: 'Server', expiry: 'Valid until', approve: 'Approve with passkey', copy: 'Copy', copied: 'Copied.',
+    warn: 'Check action, target and server. By approving you allow exactly this one action on exactly this server. It cannot be undone.',
+    working: 'Waiting for the passkey …', failed: 'The approval failed or was cancelled.',
+    done: 'Approved. Copy this text and paste it into the management interface. It is valid for this request only and until the stated expiry.',
+    register: 'Register an approver. This creates a new passkey for this origin; it only counts once the command below has been run on the server.',
+    create: 'Create passkey', registered: 'Passkey created. Save the key as key.pem and run the command on the server:',
+    ops: {
+      'cell.purge': 'Permanently delete a cell', 'snapshot.delete': 'Permanently delete a snapshot', 'node.decommission': 'Decommission the server',
+      'host.keys.rotate': 'Change the trust keys of the management', 'mail.purge': 'Permanently delete mailbox data',
+    },
+    unknownOp: 'Unknown action (shown, not explained)',
+  },
+};
+
+const RE = {
+  op: /^[a-z][a-z0-9]*(\.[a-z0-9_]+)+$/,
+  target: /^[A-Za-z0-9._\/:;,=@+-]{1,300}$/,
+  nonce: /^[A-Za-z0-9_-]{16,128}$/,
+  notAfter: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
+};
+
+function b64url(bytes) {
+  let s = '';
+  const a = new Uint8Array(bytes);
+  for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromB64url(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// parseFragment: "#op=..&target=..&nonce=..&notAfter=.." -> {op,target,nonce,notAfter} or null.
+function parseFragment(hash) {
+  const p = new URLSearchParams(String(hash).replace(/^#/, ''));
+  const req = { op: p.get('op'), target: p.get('target'), nonce: p.get('nonce'), notAfter: p.get('notAfter') };
+  for (const k of Object.keys(RE)) {
+    if (p.getAll(k).length !== 1 || typeof req[k] !== 'string' || !RE[k].test(req[k])) return null; // a repeated parameter is ambiguous: refuse
+  }
+  if (Number.isNaN(Date.parse(req.notAfter))) return null;
+  return req;
+}
+
+// challengeBytes: SHA-256(op "\n" nodeId "\n" target "\n" nonce "\n" notAfter), the
+// same as approval.Challenge in nexusd (nexusd compares it with clientDataJSON).
+async function challengeBytes(op, nodeId, target, nonce, notAfter, subtle) {
+  const data = new TextEncoder().encode([op, nodeId, target, nonce, notAfter].join('\n'));
+  return new Uint8Array(await (subtle || crypto.subtle).digest('SHA-256', data));
+}
+
+// envelope: the "approval" field of a nexusd request.
+function envelope(req, cred) {
+  return {
+    type: 'webauthn', credentialId: b64url(cred.rawId), clientDataJSON: b64url(cred.response.clientDataJSON),
+    authenticatorData: b64url(cred.response.authenticatorData), signature: b64url(cred.response.signature),
+    nonce: req.nonce, notAfter: req.notAfter,
+  };
+}
+
+function pem(der) {
+  const b = btoa(String.fromCharCode(...new Uint8Array(der)));
+  return '-----BEGIN PUBLIC KEY-----\n' + b.replace(/(.{64})/g, '$1\n').replace(/\n$/, '') + '\n-----END PUBLIC KEY-----\n';
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { parseFragment, challengeBytes, envelope, b64url, fromB64url, MAX_LIFETIME_MS };
+}
+
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const t = TEXT[(navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en'];
+  const status = (msg, bad) => { $('status').textContent = msg; $('status').className = bad ? 'warn' : ''; };
+  document.documentElement.lang = t === TEXT.de ? 'de' : 'en';
+  $('title').textContent = t.title;
+  document.title = 'OpenNexus ' + t.title;
+  status(t.loading);
+
+  const labels = { 'l-op': t.op, 'l-target': t.target, 'l-node': t.node, 'l-expiry': t.expiry };
+  for (const id of Object.keys(labels)) $(id).textContent = labels[id];
+
+  (async function main() {
+    let info;
+    try {
+      info = await (await fetch('/approve/info', { cache: 'no-store' })).json();
+    } catch (e) { status(t.failed, true); return; }
+
+    if (new URLSearchParams(location.hash.replace(/^#/, '')).has('register')) return registerMode(info);
+    if (!location.hash || location.hash === '#') { status(t.noRequest, true); return; }
+    const req = parseFragment(location.hash);
+    if (!req) { status(t.badRequest, true); return; }
+    const na = Date.parse(req.notAfter);
+    if (na <= Date.now()) { status(t.expired, true); return; }
+    if (na - Date.now() > MAX_LIFETIME_MS + 60 * 1000) { status(t.tooLong, true); return; }
+    if (!info.credentials.length) { status(t.noCredential, true); return; }
+
+    $('v-op').textContent = req.op + ' – ' + (t.ops[req.op] || t.unknownOp);
+    $('v-target').textContent = req.target;
+    $('v-node').textContent = info.nodeId; // from nexusd itself, not from the link
+    $('v-expiry').textContent = new Date(na).toLocaleString() + ' (' + req.notAfter + ')';
+    $('warn').textContent = t.warn;
+    $('approve').textContent = t.approve;
+    $('request').hidden = false;
+    status('');
+
+    $('approve').addEventListener('click', async () => {
+      $('approve').disabled = true;
+      status(t.working);
+      try {
+        const challenge = await challengeBytes(req.op, info.nodeId, req.target, req.nonce, req.notAfter);
+        const cred = await navigator.credentials.get({ publicKey: {
+          challenge, rpId: info.rpId, userVerification: 'required', timeout: 120000,
+          allowCredentials: info.credentials.map((c) => ({ type: 'public-key', id: fromB64url(c.id) })),
+        } });
+        $('envelope').value = JSON.stringify(envelope(req, cred));
+        $('result-text').textContent = t.done;
+        $('copy').textContent = t.copy;
+        $('result').hidden = false;
+        $('request').hidden = true;
+        status('');
+      } catch (e) {
+        $('approve').disabled = false;
+        status(t.failed, true);
+      }
+    });
+    $('copy').addEventListener('click', async () => {
+      $('envelope').select();
+      try { await navigator.clipboard.writeText($('envelope').value); status(t.copied); } catch (e) { document.execCommand('copy'); }
+    });
+  })();
+
+  function registerMode(info) {
+    status('');
+    $('register-text').textContent = t.register;
+    $('create').textContent = t.create;
+    $('register').hidden = false;
+    $('create').addEventListener('click', async () => {
+      try {
+        const cred = await navigator.credentials.create({ publicKey: {
+          challenge: crypto.getRandomValues(new Uint8Array(32)),
+          rp: { id: info.rpId, name: 'OpenNexus approval' },
+          user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'approver', displayName: 'Approver' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -8 }],
+          authenticatorSelection: { userVerification: 'required', residentKey: 'discouraged' }, attestation: 'none', timeout: 120000,
+        } });
+        const id = b64url(cred.rawId);
+        $('registered').value = t.registered + '\n\n' + pem(cred.response.getPublicKey()) + '\n' +
+          'nexusd approver add --name "NAME" --credential-id ' + id + ' --public-key key.pem --rp-id ' + info.rpId + ' --origin ' + info.origin + '\n';
+        $('registered').hidden = false;
+      } catch (e) { status(t.failed, true); }
+    });
+  }
+}

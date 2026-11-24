@@ -51,9 +51,41 @@ func (b *Backend) baseImage(ctx context.Context, vm bool) (string, error) {
 		if se, ok := err.(*statusError); !ok || se.status != http.StatusNotFound {
 			return "", err
 		}
-		// the cached image was pruned: fall through and import again; the
-		// pin is replaced (and says so in the file)
+		// the cached image was pruned: import it again, but only the pinned
+		// one is accepted (B-15). A different fingerprint under the alias is
+		// refused; a deliberate re-pin means deleting incus-images.json.
+		return b.reimport(ctx, typ, p)
 	}
+	meta, err := b.importImage(ctx, typ)
+	if err != nil {
+		return "", err
+	}
+	if b.ImageFingerprint != "" && meta != b.ImageFingerprint {
+		return "", ops.Errorf(ops.CodeBackend, "images:%s resolved to %s, expected %s", imageAlias, meta, b.ImageFingerprint)
+	}
+	pins[typ] = imagePin{Alias: imageAlias, Server: imageServer, Fingerprint: meta, PinnedAt: time.Now().UTC().Format(time.RFC3339)}
+	data, _ := json.MarshalIndent(pins, "", "  ")
+	if err := fsutil.WriteAtomic(b.pinPath(), data, 0o600); err != nil {
+		return "", err
+	}
+	return meta, nil
+}
+
+// reimport fetches the alias again after the cached image was pruned and
+// accepts the result only if it is the pinned fingerprint (B-15).
+func (b *Backend) reimport(ctx context.Context, typ string, p imagePin) (string, error) {
+	fp, err := b.importImage(ctx, typ)
+	if err != nil {
+		return "", err
+	}
+	if fp != p.Fingerprint {
+		return "", ops.Errorf(ops.CodeBackend, "images:%s now resolves to %s but %s is pinned: refusing (delete %s to re-pin deliberately)", imageAlias, fp, p.Fingerprint, b.pinPath())
+	}
+	return fp, nil
+}
+
+// importImage pulls images:debian/13 and returns its fingerprint.
+func (b *Backend) importImage(ctx context.Context, typ string) (string, error) {
 	var meta struct {
 		Fingerprint string `json:"fingerprint"`
 	}
@@ -69,14 +101,6 @@ func (b *Backend) baseImage(ctx context.Context, vm bool) (string, error) {
 	}
 	if len(meta.Fingerprint) < 12 {
 		return "", ops.Errorf(ops.CodeBackend, "image import returned no fingerprint")
-	}
-	if b.ImageFingerprint != "" && meta.Fingerprint != b.ImageFingerprint {
-		return "", ops.Errorf(ops.CodeBackend, "images:%s resolved to %s, expected %s", imageAlias, meta.Fingerprint, b.ImageFingerprint)
-	}
-	pins[typ] = imagePin{Alias: imageAlias, Server: imageServer, Fingerprint: meta.Fingerprint, PinnedAt: time.Now().UTC().Format(time.RFC3339)}
-	data, _ := json.MarshalIndent(pins, "", "  ")
-	if err := fsutil.WriteAtomic(b.pinPath(), data, 0o600); err != nil {
-		return "", err
 	}
 	return meta.Fingerprint, nil
 }

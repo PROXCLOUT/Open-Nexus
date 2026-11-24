@@ -15,6 +15,7 @@ build:
 test:
 	go vet ./...
 	go test ./...
+	@if command -v node >/dev/null; then node --test internal/approvepage/ >/dev/null && echo "ok approvepage (node)"; else echo "skip approvepage JS test: node missing"; fi
 
 # Fuzz every op argument decoder for FUZZTIME (default 2s) each.
 fuzz:

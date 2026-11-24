@@ -133,9 +133,13 @@ final class FakeNexusd implements NexusdClientInterface
         return $result;
     }
 
+    /** Makes `events()` fail (an unreachable node, or `events.after_invalid` after the node's log was cut) */
+    public ?\Throwable $eventsFailure = null;
+
     /** The node's own event stream (`GET /v1/events`): every successful call is one chained event, in the format of nexusd's log */
     public function events(int $after, int $limit = 500): array
     {
+        $this->eventsFailure === null || throw $this->eventsFailure;
         $events = array_values(array_filter($this->eventLog, static fn (array $e) => $e['seq'] > $after));
 
         return ['events' => array_slice($events, 0, $limit), 'lastSeq' => count($this->eventLog), 'headHash' => $this->eventLog === [] ? '' : $this->eventLog[count($this->eventLog) - 1]['hash']];

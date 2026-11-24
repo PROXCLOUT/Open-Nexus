@@ -29,6 +29,7 @@ type mockIncus struct {
 	instances map[string]map[string]any // name -> {name,status,type,config,expanded_devices,created_at}
 	posts     []map[string]any          // bodies of POST /1.0/instances
 	imagePost int
+	imageFP   string // fingerprint a pull resolves to (default fp-debian13-…)
 	images    map[string]bool
 	files     map[string][]byte // cell + "\x00" + path
 	fileHdr   map[string]http.Header
@@ -112,8 +113,12 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 		sync_(w, map[string]any{"status_code": 200, "metadata": meta})
 	case p == "/1.0/images" && r.Method == "POST":
 		m.imagePost++
-		m.images["fp-debian13-0123456789abcdef"] = true
-		m.async(w, map[string]any{"fingerprint": "fp-debian13-0123456789abcdef"})
+		fp := "fp-debian13-0123456789abcdef"
+		if m.imageFP != "" {
+			fp = m.imageFP
+		}
+		m.images[fp] = true
+		m.async(w, map[string]any{"fingerprint": fp})
 	case strings.HasPrefix(p, "/1.0/images/"):
 		if m.images[strings.TrimPrefix(p, "/1.0/images/")] {
 			sync_(w, map[string]any{})
@@ -202,9 +207,12 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 	case sub == "state" && r.Method == "PUT":
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
-		if body["action"] == "start" {
+		switch body["action"] {
+		case "start", "unfreeze":
 			in["status"] = "Running"
-		} else {
+		case "freeze":
+			in["status"] = "Frozen"
+		default:
 			in["status"] = "Stopped"
 		}
 		m.async(w, nil)

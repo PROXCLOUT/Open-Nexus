@@ -17,6 +17,8 @@ parameters:
     env(NEXUS_OPENAPI): ''
     # Ed25519 private key (PKCS#8 PEM) that signs the audit checkpoints; dev/test create one in var/audit.key, production must provide one
     env(NEXUS_AUDIT_KEY): ''
+    # Base URL of the approval page that nexusd serves on its OWN origin (nexusd --approval-origin, B-04); empty: no link in approval challenges
+    env(NEXUSD_APPROVAL_URL): ''
     env(NEXUS_PUBLIC_IPV4): ''
     env(NEXUS_PUBLIC_IPV6): ''
     env(NEXUS_EDGE_HOSTNAME): ''
@@ -44,6 +46,10 @@ services:
     App\Nexusd\NexusdClients: '@App\Nexusd\HttpNexusdClients'
 
     App\Metrics\MetricStore: '@App\Metrics\SqlMetricStore'
+
+    App\Auth\Approvals:
+        arguments:
+            $approvalPageUrl: '%env(NEXUSD_APPROVAL_URL)%'
 
     App\Update\FeedSource:
         arguments:

@@ -353,6 +353,8 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Übersicht verstehen (siehe kunden/uebersicht-verstehen)
 - Website anlegen (siehe kunden/website-anlegen)
 - Domain verbinden (siehe kunden/domain-verbinden)
+- E-Mail (siehe kunden/e-mail)
+- Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse)
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise)
 - Hilfe anfordern (siehe kunden/hilfe-anfordern)
 - KI nutzen (siehe kunden/ki-nutzen)
@@ -367,7 +369,10 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Globale Einstellungen (siehe admin/globale-einstellungen)
 - Kunden und Abonnements (siehe admin/kunden-und-abonnements)
 - Servicepläne und Limits (siehe admin/serviceplaene-und-limits)
+- PHP-Versionen und Sicherheit (siehe admin/php-versionen-und-sicherheit)
 - Server verbinden (siehe admin/server-verbinden)
+- Domain mit dem Server verbinden (siehe admin/server-domains)
+- Mail-Betrieb (siehe admin/mail-betrieb)
 - Welt-Übersicht (siehe admin/welt-uebersicht)
 - Updates und Wartung (siehe admin/updates-und-wartung)
 - Sicherheit (siehe admin/sicherheit)
@@ -416,6 +421,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 
 - Benachrichtigungen (siehe kunden/benachrichtigungen) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Benachrichtigungen im Panel und Ruhezeiten]: Welche Meldungen Sie bekommen, wie Sie sie einstellen und wann Sie nachts in Ruhe gelassen werden.
 - Domain verbinden (siehe kunden/domain-verbinden) [Stand: verfügbar (Entwicklungsstand)]: So verbinden Sie eine eigene Adresse wie www.ihre-firma.de mit Ihrer Website.
+- E-Mail (siehe kunden/e-mail) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So aktivieren Sie E-Mail für Ihre Domain, richten Postfächer ein und lesen Ihre Post im Mailprogramm, im Browser oder auf dem Handy.
 - Erste Schritte (siehe kunden/erste-schritte) [Stand: verfügbar (Entwicklungsstand)]: So melden Sie sich zum ersten Mal an, finden sich im Panel zurecht und legen Ihre erste Website an.
 - Hilfe anfordern (siehe kunden/hilfe-anfordern) [Stand: verfügbar (Entwicklungsstand)]: So schicken Sie eine Anfrage an den Betreiber, die den technischen Kontext gleich mitliefert.
 - KI nutzen (siehe kunden/ki-nutzen) [Stand: in Umsetzung]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
@@ -423,6 +429,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Sicherheit (siehe kunden/sicherheit) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
 - Team einladen (siehe kunden/team-einladen) [Stand: verfügbar (Entwicklungsstand)]: So laden Sie Kollegen oder Dienstleister ein, mit einer Rolle, die genau zu ihrer Aufgabe passt.
+- Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse) [Stand: verfügbar (Entwicklungsstand)]: So bekommen Sie in Sekunden eine Adresse wie blue-fox-4f2a.apps.example.com für Ihre Website, zum Testen oder zum Zeigen an Kunden.
 - Übersicht verstehen (siehe kunden/uebersicht-verstehen) [Stand: verfügbar (Entwicklungsstand)]: Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht.
 - Website anlegen (siehe kunden/website-anlegen) [Stand: verfügbar (Entwicklungsstand)]: So legen Sie eine Website an, die sofort unter einer Plattform-Adresse erreichbar ist.
 
@@ -431,15 +438,20 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Abrechnung mit Stripe (siehe admin/abrechnung-stripe) [Stand: in Umsetzung]: Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern.
 - Automatisierungen (siehe admin/automatisierungen) [Stand: in Umsetzung]: Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren.
 - Benachrichtigungen und Webhooks (siehe admin/benachrichtigungen-und-webhooks) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Webhooks, Ruhezeiten und die Wiederholung von Zustellungen]: Wie Meldungen an Personen und Fremdsysteme verteilt werden, welche Empfänger es gibt und wie Sie einen Webhook sicher prüfen.
+- Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung (siehe admin/externe-sicherungen) [Stand: verfügbar (Entwicklungsstand) mit simuliertem nexusd]: So sichern Sie Ihre Server und Kundenprojekte auf einen anderen Ort (zum Beispiel einen FTPS-, SFTP- oder S3-Server) und stellen sie bei Bedarf wieder her.
 - Fehlerbehebung (siehe admin/fehlerbehebung) [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]: Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes.
 - Globale Einstellungen (siehe admin/globale-einstellungen) [Stand: in Umsetzung]: Die plattformweiten Einstellungen, nach Bereichen geordnet, und wo Sie sie heute setzen.
 - Installation und Ersteinrichtung (siehe admin/installation-und-ersteinrichtung) [Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack]: Wie Sie OpenNexus OS heute lokal in Betrieb nehmen und wie die Installation als fertiges Image später aussehen soll.
 - KI verwalten (siehe admin/ki-verwalten) [Stand: in Umsetzung]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
 - Kunden und Abonnements (siehe admin/kunden-und-abonnements) [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]: So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder.
+- Mail-Betrieb (siehe admin/mail-betrieb) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So richten Sie den Mailserver ein, betreiben ihn mit Warteschlange, Replikation und Quarantäne und stellen die globalen Mail-Einstellungen ein, einschließlich Webmail, Kalender und Virenprüfung.
+- PHP-Versionen, Einstellungen und Sicherheitsupdates (siehe admin/php-versionen-und-sicherheit) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11); die Incus-Umsetzung von `php]: Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
 - Protokoll und Audit (siehe admin/protokoll-und-audit) [Stand: verfügbar (Entwicklungsstand) für das Anzeigen des Protokolls]: Was im Protokoll steht, was niemals hineinkommt, wie die Prüfsummen-Kette funktioniert und wie Sie eine Kopie außerhalb des Servers einrichten.
+- Domain mit dem Server verbinden (siehe admin/server-domains) [Stand: verfügbar (Entwicklungsstand) für das Verbinden, die Gesundheitsprüfung und die temporären Adressen]: So verbinden Sie eine eigene Domain mit einem Server, damit Ihre Kunden und Sie temporäre Adressen wie blue-fox-4f2a.apps.example.com ausstellen können.
 - Server verbinden (siehe admin/server-verbinden) [Stand: verfügbar (Entwicklungsstand) für den Beitrittsablauf und die Verwaltung der Server]: So nehmen Sie einen weiteren Server in Ihren Verbund auf. Es braucht keinen SSH-Zugang.
 - Servicepläne und Limits (siehe admin/serviceplaene-und-limits) [Stand: verfügbar (Entwicklungsstand) für Servicepläne, Limits und Obergrenzen]: Wie Sie Servicepläne als Vorlagen anlegen, welche Limits sie setzen und wie die Decke funktioniert.
 - Sicherheit (siehe admin/sicherheit) [Stand: in Umsetzung]: Wie die Festung aufgebaut ist, welche Regeln gelten, wie Befunde, Quarantäne und Ausnahmen funktionieren und was Sie als Betreiber tun müssen.
+- Standardseiten (siehe admin/standardseiten) [Stand: verfügbar (Entwicklungsstand) für Einstellungen, Vorschau und Verteilung an die Server]: Welche Seite Besucher sehen, wenn eine Website noch keine Inhalte hat oder ein Dienst nicht erreichbar ist, und wie Sie sie mit Ihrer eigenen Marke versehen.
 - Store und Erweiterungen (siehe admin/store-und-erweiterungen) [Stand: in Umsetzung]: Wie der Store aufgebaut ist, was Vorlagen und Erweiterungen unterscheidet und wie Sie Vertrauen, Updates und Entfernen steuern.
 - Updates und Wartung (siehe admin/updates-und-wartung) [Stand: in Umsetzung]: Wie Sie Updates für die Plattform prüfen, einspielen, verschieben und automatisch im Wartungsfenster erlauben.
 - Welt-Übersicht (siehe admin/welt-uebersicht) [Stand: in Umsetzung]: Die Welt-Übersicht zeigt Ihnen, wie Server, Zellen und Abonnements zusammenhängen.
@@ -650,6 +662,8 @@ Die Zeitreise soll einen früheren Stand zunächst unter einer temporären Adres
 | `backup.restore_test_failed` | Die Sicherung lässt sich nicht sauber zurückspielen. | Neue Sicherung anlegen, Restore-Test wiederholen, Ursache untersuchen. |
 | `backup.in_progress` (409) | Eine Sicherung läuft schon. | Warten, dann erneut versuchen. |
 | `backup.last_verified` (409) | Die letzte geprüfte Sicherung darf nicht gelöscht werden. | Legen Sie zuerst eine neue geprüfte Sicherung an. |
+
+Externe Ziele, Richtlinien, Läufe und Restore-Tests: Externe Sicherungen (siehe admin/externe-sicherungen).
 
 # Seite: betrieb/entwicklungsumgebung (Quelle: docs/handbuch/betrieb/entwicklungsumgebung.md)
 
@@ -946,6 +960,8 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | 0015 (siehe adr/adr-0015-extension-library) | Erweiterungsbibliothek: Compose, npm, apt, sysext; nur in Zellen, geprüfte Lieferkette | angenommen |
 | 0016 (siehe adr/adr-0016-security-ops-stack) | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
 | 0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
+| 0019 (siehe adr/adr-0019-server-domains-temporary-addresses) | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
+| 0020 (siehe adr/adr-0020-webmail-calendar) | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
 | 0009 (siehe adr/adr-0009-ai-adapter) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Offene Produktfragen (noch keine ADR): open-decisions.md (siehe adr/open-decisions).
@@ -1664,6 +1680,243 @@ Die unabhängige Prüfung vor dem ersten Einsatz mit echten Daten fand 8 hohe Be
 - Der nexusd-Vertrag ändert sich: Die Challenge enthält die Node-Kennung, und eine Genehmigung mit dem Typ Anmelde-Passkey ist ausgeschlossen. Dazu kommt `snapshot.protected` mit eigener Ablauffrist sowie der Firewall-Dienst samt Abnahmetest (T-01).
 - Die Umsetzung erfolgt in Stufe A der Aufgabenliste aus dem Prüfbericht. Danach folgt eine erneute Vorlage „echte Daten“ mit den Abnahmetests auf der VM.
 
+# Seite: adr/adr-0018-store-editor-install-scripts (Quelle: docs/decisions/adr-0018-store-editor-install-scripts.md)
+
+## ADR-0018: Bearbeitbarer Store mit Installationsskripten
+
+| | |
+|---|---|
+| Status | angenommen |
+| Datum | 2026-11-24 |
+| Konfidenz | `[Wahrscheinlich]` (Incus-Umsetzung nur gegen den Mock getestet) |
+| Ergänzt | ADR-0015 (siehe adr/adr-0015-extension-library) (Erweiterungsbibliothek), ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) Nr. 2 (geschützte Schnappschüsse), Begleitdokument 1 Kap. 5 (Manifest, Vertrauensstufen) |
+| Verträge | [openapi.yaml](../../contracts/openapi.yaml) (`/system/store/items`, Tag `StoreAdmin`), nexusd-ops.md (siehe contracts/nexusd-ops) (`store.script.run`) |
+
+## Kontext
+
+Der Store-Katalog war bisher Teil des Images. Betreiber wollen eigene Einträge anlegen, ändern, deaktivieren und löschen und dazu **Installationsskripte** hinterlegen (zum Beispiel „Paket X aus dem eigenen Repository holen, konfigurieren, Dienst anlegen“). Skripte sind ausführbarer Betreibercode: Sie dürfen weder den Host noch fremde Zellen erreichen, und ihre Wirkung muss nachvollziehbar und umkehrbar bleiben.
+
+## Entscheidung
+
+1. **Eigene Einträge des Betreibers** haben Vertrauensstufe `local` (neu in `TrustLevel`, nur für Betreiber-Einträge). Sie erscheinen im Kunden-Store (`GET /store`) nur, wenn sie `published` sind und die Sichtbarkeit (`all` | `plans` | `operators`) den Kunden einschließt. Katalogeinträge des Images (`official`, `verified`, `community`) sind unveränderlich und im Editor nur lesbar.
+2. **Versionen.** Jede Änderung an codewirksamen Feldern (`source`, `scripts`, `permissions`, `egress`, `resources`, `inputs`) erzeugt eine neue, **unveränderliche Version** (Versionsnummer `x.y.z`: der Betreiber nennt sie im `PATCH`, sonst zählt der Server die Patch-Stelle der letzten Version hoch, erste Version `1.0.0`; eine Nummer wird nie wiederverwendet, `409 storeitem.version_immutable`). Reine Textänderungen (Name, Beschreibung, Symbol, Kategorie, Sichtbarkeit) ändern keine Version. Jede Version trägt eine Prüfsumme (`digest` = SHA-256 über die kanonische Form). Installationen bleiben auf ihrer Version **gepinnt**, bis jemand bewusst aktualisiert; der Plan zeigt den Unterschied einschließlich Rechten und Netzzielen. Wachsen Rechte oder Netzziele, ist das Update nie automatisch und verlangt `acceptPermissions`/`acceptEgress` (wie bei Erweiterungen, N1).
+3. **Lebenszyklus:** `draft` → `published` → `disabled` (nicht installierbar, bestehende Installationen laufen weiter, Wiederaktivierung per `enable`) → gelöscht. **Löschen** nur ohne Installationen (`409 storeitem.in_use`, `params.installations`); Löschen und Deaktivieren laufen über Plan, dann bestätigen. Veröffentlichen verlangt eine gültige Version (Skriptprüfung ohne Fehler; bei Quelle `script` ein `install`-Skript; ein Testlauf wird empfohlen, nicht erzwungen) und versiegelt die Arbeitsversion. Die Arbeitsversion wird an Ort und Stelle geändert, solange sie nicht veröffentlicht ist; erst die nächste Änderung nach dem Veröffentlichen erzeugt eine neue Version. **Skript-Fehler:** schlägt `install` oder `healthcheck` fehl, schlägt der Job fehl (`store.script_failed`, Ausgabe am Job) und die Installation steht auf `failed`; schlägt `update` fehl, bleibt die Installation auf ihrer alten Version; schlägt `uninstall` fehl, wird die Erweiterung trotzdem deaktiviert (N1: Daten bleiben, ein kaputtes Skript blockiert das Entfernen nie), der Job trägt den Lauf und das Ereignis `store.script.run_failed` meldet es. Die Ausgangssperre des Projekts bleibt die Obergrenze: Ziele, die sie nicht erlaubt, sind für das Skript gesperrt (`egress.blocked_connection`); der Testlauf setzt in der Kopie genau die deklarierten Ziele.
+4. **Skripte** je Version: `install`, `update`, `uninstall`, optional `healthcheck`. POSIX-`sh`, höchstens 64 KiB je Skript, UTF-8. Umgebungsvariablen stammen aus den **Eingaben** des Eintrags (Typ `password` = Geheimnis: nur über die Umgebung, nie im Log, im Job-Ergebnis oder im Audit; im Ausgabetext durch `***` ersetzt). Sie deklarieren ihre Netzziele (`egress`, `host:port`); Obergrenze und Regeln (Port 25 nie, keine privaten Adressen) gelten wie überall. `timeoutSeconds` höchstens 1800, `runAs` nur `project`.
+5. **Ausführung nur in der Zielzelle**, nie auf dem Host, nie in einer anderen Zelle. Neue nexusd-Operation `store.script.run {cell, service|null, itemId, version, phase, script, scriptSha256, env, secretKeys, timeoutSeconds}`: Die Control Plane schickt den **Skriptinhalt** im signierten Body (nexusd holt nichts nach), nexusd prüft `sha256(script) == scriptSha256` und `phase ∈ {install, update, uninstall, healthcheck}`, legt das Skript unter `/opt/opennexus/store/<item>/<version>/<phase>.sh` an (Eigentümer root, Modus 0755: der Projektbenutzer kann es lesen und ausführen, nicht ändern) und startet per Incus-Exec den **festen Argumentvektor** `["/usr/bin/timeout","-k","10","<sekunden>","/bin/sh","-eu","<pfad>"]` als **unprivilegierten Projektbenutzer** mit der Umgebung des Eintrags. Ausgabe (stdout, stderr) ist auf je 64 KiB gekürzt, um bekannte Geheimniswerte geschwärzt und kommt als Ergebnis zurück; die Control Plane hängt sie ans Job-Protokoll. Vor `uninstall` legt nexusd selbst einen **geschützten Schnappschuss** an (ADR-0017 Nr. 2).
+6. **Zweite geprüfte Ausnahme** zu „nexusd startet keine Shell“, neben dem Terminal (Begründung wie dort: die Zelle ist die eigene, isolierte Umgebung des Kunden, Ausgangssperre, kein Zugriff auf Host, Verwaltungsverbindung und Nachbarzellen). Der Aufrufer bestimmt weder Argumentvektor noch Benutzer noch Pfad: nur Skriptinhalt (per Prüfsumme gebunden), Umgebungswerte und Sekunden. Der Quelltext-Test von nexusd bleibt scharf; die einzige Datei mit dem Interpreter-Namen ist `internal/backend/incus/storescript.go`, ihr Aufbau ist per Test festgenagelt.
+7. **Prüfung vor dem Veröffentlichen:** Größen-, Kodierungs- und Netzzielregeln hart; PHP startet keine Prozesse (AGENTS.md), daher läuft **kein `shellcheck`** in der Control Plane (`shellcheck: false` im Ergebnis; als nexusd-Hilfszelle später möglich); Warnungen (nicht blockierend) für offensichtlich riskante Muster (`curl|sh`, `wget|sh` von nicht deklarierten Hosts, `rm -rf /`, Zugriff auf `/proc/1/…`). Ein **Testlauf** („Dry Run“) führt das Skript in einer **Wegwerf-Kopie (Staging-Klon) einer gewählten Umgebung** aus und zeigt die Ausgabe; die Kopie wird danach gelöscht.
+8. **Audit und Ereignisse:** `store.item.created|updated|published|disabled|deleted`, `store.script.run_failed`. Audit trägt nur Metadaten (Eintrag, Version, Phase, Zelle, Prüfsumme, Exit-Code), nie Skriptinhalt-Ausgabe mit Geheimnissen.
+9. **Rechte:** Fähigkeit `store.manage` (Betreiber), Lesen `store.read` (Betreiber). Kunden bleiben bei `GET /store` und `extension.manage` am Projekt.
+
+## Alternativen
+
+- **Skripte auf dem Host:** bricht ADR-0001 und die Isolation. Nein.
+- **Skriptinhalt aus dem Katalog durch nexusd nachladen:** zweite Vertrauensquelle, Ausfallpfad, Versionsabweichung. Nein: Inhalt im signierten Body, durch Prüfsumme gebunden.
+- **Mutable Einträge ohne Versionen:** Installationen würden unbemerkt ihr Verhalten ändern. Nein.
+- **Beliebige Befehle statt Skripte:** das wäre ein Terminal ohne Sitzung und Audit. Nein.
+
+## Konsequenzen
+
+- Vertrag: Tag `StoreAdmin`, Pfade `/system/store/items…`, Schemas `StoreItemAdmin*`, `StoreScripts`, `StoreScriptRun`; `TrustLevel` erhält `local`; `StoreItem.source` darf zusätzlich `{type: script}` tragen (Quelle ist dann das Installationsskript, die Pakete holt es selbst).
+- Fehler: `storeitem.in_use` (409), `storeitem.not_editable` (409, Katalogeintrag des Images), `storeitem.invalid_state` (409), `storeitem.script_invalid` (422, `params.phase`, `params.reason`), `storeitem.version_immutable` (409), `storeitem.id_exists` (409), `store.script_failed` (409, Job), nexusd `store.script_hash_mismatch` (400).
+- Ereignisse: siehe Abschnitt 8.
+- Tests: Versionspinning, Rechtezuwachs braucht Zustimmung, Löschen bei Nutzung gesperrt, Skript geht nie an eine fremde Zelle, Geheimnisse nie im Log, Hash-Abweichung abgelehnt.
+- Offen: Schlüsselbasiertes Signieren der Skripte durch einen zweiten Betreiber (Vier-Augen) für Einträge mit Sichtbarkeit `all`; Vorlagen (`kind: template`) als Betreiber-Einträge (heute nur `kind: extension`); `shellcheck`-Bündelung im Image.
+
+# Seite: adr/adr-0019-server-domains-temporary-addresses (Quelle: docs/decisions/adr-0019-server-domains-temporary-addresses.md)
+
+## ADR-0019: Server-Domains und temporäre Adressen
+
+| | |
+|---|---|
+| Status | angenommen |
+| Datum | 2026-11-24 |
+| Konfidenz | `[Wahrscheinlich]` (Ablauf und Datenmodell stehen, der Lauf mit echtem Cloudflare und echtem Edge ist die Abnahme) |
+| Ergänzt / ersetzt teilweise | ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host) (Plattformadresse `<service>.<projekt>.<Basisdomain>`, Tunnel, TLS-Matrix) |
+| Verträge | [openapi.yaml](../../contracts/openapi.yaml) (Tags `Servers`, `Domains`: `connectServerDomain`, `listNodeServerDomains`, `listServerDomains`, `getServerDomain`, `updateServerDomain`, `disconnectServerDomain`, `checkServerDomain`, `issueTemporaryAddress`, `extendTemporaryAddress`), events.md (siehe contracts/events), audit-events.md (siehe contracts/audit-events), i18n.md (siehe contracts/i18n), nexusd-ops.md (siehe contracts/nexusd-ops) (Abschnitt Edge) |
+
+## Kontext
+
+Der Betreiber will an einem Server eine Domain verbinden und daraus **temporäre Adressen** ausstellen, etwa `zufallsname.domain.com`. Bisher bekam jeder Service eine Plattformadresse `<service>.<projekt>.<NEXUS_BASE_DOMAIN>` (eine globale Umgebungsvariable, mehrere Ebenen, z. B. `shop.shop.nexus.localhost`).
+
+Mehrere Ebenen sind das eigentliche Problem: Hinter Cloudflare deckt das Universal-SSL-Zertifikat und ein einzelnes Platzhalter-Zertifikat **nur ein Label** ab (`*.domain.com`, nicht `*.*.domain.com`). Eine Adresse wie `shop.shop.nexus.localhost` bekommt dort kein gültiges TLS und lässt sich nicht öffnen. Die neue Form muss deshalb **einstufig** sein: `<name>.<Server-Domain>`.
+
+## Entscheidung
+
+### 1. Server-Domain
+
+Eine **Server-Domain** gehört einem Node (ein Node kann mehrere haben, eine ist sein **Standard**) und ist keine Kundenressource: Betreiber (`node.manage`) verwalten sie. Eigenschaften: `hostname` (z. B. `apps.example.com` oder `example.com`), DNS-Anbieter (`/dns/providers`, z. B. Cloudflare, oder „manuell“), Zweck `temporary` (Vorrat für temporäre Adressen), `customerSelectable` (Kunden dürfen darauf Adressen ausstellen), Zustand `pending` → `verifying` → `configuring` → `ready` (oder `error`, `disconnecting`).
+
+**Verbinden** ist Plan-und-Bestätigen und ein Job `serverdomain.connect` in drei idempotenten Schritten:
+
+1. **Kontrolle:** mit DNS-Anbieter der funktionierende API-Zugriff (`verify`), sonst („manuell“) ein TXT-Eintrag `_opennexus-challenge.<hostname>` (bis zu 7 Tage; der Abgleich `nexus:reconcile` setzt den Job fort, sobald der Eintrag da ist).
+2. **Platzhalter-Eintrag** `*.<hostname>` auf das Ziel des Nodes (`DnsTarget`: A, AAAA oder CNAME, hinter dem Tunnel ein CNAME, bei Cloudflare proxied). Beim Anbieter automatisch (API, oder `dns.record.set` bei eigenem PowerDNS), sonst zeigt die Oberfläche den Eintrag zum Selbstsetzen.
+3. **Platzhalter-Zertifikat** `*.<hostname>` per DNS-01 (Edge, `edge.route.set` nur für das Zertifikat, Stand mit `edge.cert.status`). **Ein** Zertifikat für alle temporären Adressen.
+
+Danach `ready`, Ereignis `server_domain.connected`. Die **Gesundheitsprüfung** (`POST /server-domains/{id}/check`, außerdem periodisch im Abgleich) liest, ob der Platzhalter-Eintrag im DNS antwortet (Probe `nexus-probe.<hostname>`) und was der Edge zum Zertifikat meldet; eine bereite Domain mit fehlendem Eintrag oder Zertifikat wird `error` (`server_domain.unhealthy`) und kehrt bei Behebung zu `ready` zurück.
+
+**Trennen** ist Plan-und-Bestätigen (zerstörend): Der Plan nennt, wie viele temporäre Adressen darunter mit entfernt werden; der Job `serverdomain.disconnect` entfernt zuerst die Adressen (Routen), dann Zertifikat und Platzhalter-Eintrag.
+
+Namen unterhalb einer Server-Domain vergibt nur die Plattform: Kunden können dort keine eigene Domain anlegen (`422 domain.reserved`). Server-Domains dürfen sich nicht verschachteln (`409 serverdomain.exists`).
+
+### 2. Temporäre Adresse
+
+Eine temporäre Adresse ist eine `Domain` mit `kind: temporary`, `serverDomainId` und optional `expiresAt`. Sie nutzt Routing, Listen, Umbenennung und Edge-Logik der bestehenden Domains.
+
+- **Name:** Zufallsname `adjektiv-tier-xxxx` (englische Wortlisten, Kleinbuchstaben, ein Label, höchstens 40 Zeichen, `^[a-z][a-z0-9-]*$`, auf Kollision geprüft, nie ein reservierter Name wie `www`, `mail`, `admin`, `panel`, `api`) oder ein **eigenes Label** (3–40 Zeichen, gleiche Regeln, eindeutig).
+- **Kein Eigentumsnachweis** (die Platzhalter-Domain ist einmal bestätigt), **kein eigenes Zertifikat** (das Platzhalter-Zertifikat wird wiederverwendet). Die Adresse ist sofort `verified`.
+- **Ablauf:** optional (`expiresAt`, Voreinstellungen der Oberfläche 24 Stunden, 7 Tage, 30 Tage; höchstens 365 Tage voraus; Standard kein Ablauf). 24 Stunden vorher Ereignis `domain.temporary_expiring` (Benachrichtigung), danach wird die Route entfernt und die Adresse gelöscht (`domain.temporary_expired`). `POST /domains/{id}/extend` ändert oder löscht den Ablauf.
+- **Wer darf ausstellen:** `domain.manage`. Betreiber nutzen jede bereite Server-Domain des Nodes, **Kunden nur freigegebene (`customerSelectable`) Domains des Nodes, auf dem ihre Umgebung läuft** (`422 serverdomain.not_available`).
+- **Limit:** neues, **optionales** Limit `maxTemporaryAddresses` (Standard 5, fehlt es im Plan, gilt der Standard; bestehende Pläne bleiben gültig). Gezählt werden nur vom Kunden ausgestellte Adressen, nicht die automatisch vergebenen; sie zählen auch nicht gegen `maxDomains`.
+- **In eigene Domain umwandeln:** der bestehende Umbenennen-Ablauf (`renameDomain`) mit Nachweis des neuen Namens; mit dem Umbenennen endet die Leihe (`kind` wird `custom`, kein Ablauf). Die temporäre Adresse als Alias zu behalten ist nicht umgesetzt (die alte Adresse läuft über die 301-Weiterleitung weiter, solange `redirectDays > 0`).
+
+### 3. Plattformadressen neuer Services
+
+Ein neuer Service bekommt automatisch eine temporäre Adresse auf der **Standard-Domain seines Nodes** (die erste bereite, sonst die als Standard markierte), ohne Ablauf und ohne Limitzählung. Gibt es auf dem Node keine bereite Server-Domain, bleibt die alte Plattformadresse `<service>.<projekt>.<Basisdomain>` als **Rückfall** (so auch in der Entwicklung mit `nexus.localhost`).
+
+**Migration:** Bestehende Services behalten ihre alte Plattformadresse unverändert. Wer auf die neue Form wechseln will, stellt eine temporäre Adresse aus (oder benennt die Adresse um); die alte Adresse kann danach entfernt werden. Die Basisdomain `NEXUS_BASE_DOMAIN` bleibt für Panel, Nameserver und den Rückfall bestehen.
+
+### 4. Daten, Ereignisse, Audit
+
+- Tabelle `server_domains`; `domains` erhält `server_domain_id`, `expires_at`, `expiry_notified_at`, `auto_issued` (Migration `Version20261129000000`).
+- Ereignisse: `server_domain.connected|disconnected|unhealthy`, `domain.temporary_issued|expiring|expired` (events.md (siehe contracts/events)).
+- Audit: `server_domain.connect_requested|updated|disconnected`, `domain.temporary_issued|temporary_extended` (audit-events.md (siehe contracts/audit-events)); nie ein Anbieter-Token.
+
+### 5. nexusd
+
+**Keine neue Operation.** Platzhalter-Eintrag über die Anbieter-API oder `dns.record.set`, Zertifikat über `edge.route.set` (Wert `service:"-"`, `port:0` = nur Zertifikat), Stand über `edge.cert.status`, Entfernen über `edge.cert.delete`; temporäre Adressen sind gewöhnliche `route.set`/`route.delete`. Voraussetzung im Edge: ein geladenes Platzhalter-Zertifikat bedient jeden passenden Host (Caddy-Verhalten). Siehe nexusd-ops.md (siehe contracts/nexusd-ops), Abschnitt Edge.
+
+## Verworfene Alternativen
+
+- **Mehrstufige Namen beibehalten** (`<service>.<projekt>.<Basisdomain>`): scheitert hinter Cloudflare an TLS (ein Label pro Platzhalter).
+- **Zertifikat je temporäre Adresse:** Rate-Limits des Ausstellers (Let's Encrypt), Wartezeit beim Ausstellen, viele Ablaufdaten; ein Platzhalter-Zertifikat ist sofort verfügbar.
+- **Server-Domain als Kundenressource (`Certificate`/`DnsZone`):** beide gehören einem Abonnement; eine Server-Domain gehört dem Node und dem Betreiber. Der Zustand des Platzhalter-Zertifikats liegt deshalb an der Server-Domain selbst.
+
+## Folgen und bekannte Lücken
+
+- Der ACME-DNS-01-Anbieter des Edges kommt aus `edge.acme.set` (globale Einstellung); eigene Zugangsdaten je Server-Domain gibt es noch nicht.
+- Beim Anbieter „manuell“ kann das System den Platzhalter-Eintrag nur über die Gesundheitsprüfung bestätigen, nicht selbst setzen.
+- Das nexusd-Backend (Go) implementiert die Edge-Operationen für das reine Platzhalter-Zertifikat noch nicht; die Control Plane ist gegen die Fake-Implementierung getestet. Der erste Lauf auf dem Entwicklungs-Host ist die Abnahme.
+- Die temporäre Adresse als Alias nach „In eigene Domain umwandeln“ fehlt.
+
+# Seite: adr/adr-0020-webmail-calendar (Quelle: docs/decisions/adr-0020-webmail-calendar.md)
+
+## ADR-0020: Webmail, Kalender und Kontakte, Spam- und Virenprüfung in der Mail-Zelle
+
+| | |
+|---|---|
+| Status | angenommen |
+| Datum | 2026-11-24 |
+| Konfidenz | `[Wahrscheinlich]` (Entscheidung und Architektur stehen; der Anmeldeweg von Radicale gegen Dovecot und die Reife des CalDAV-Treibers im Roundcube-Kalender sind im Spike zu belegen, siehe 6) |
+| Ergänzt | ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host) (Mail = Postfix, Dovecot, Rspamd in `p-mail`; Webmail war dort `[Geraten]`), ADR-0016 (siehe adr/adr-0016-security-ops-stack) (ClamAV nur auf Mail- und Scanner-Nodes), ADR-0019 (siehe adr/adr-0019-server-domains-temporary-addresses) (einstufige Adressen `<name>.<Server-Domain>`) |
+| Verträge | [openapi.yaml](../../contracts/openapi.yaml) (`/mail/settings`, `/mail/servers/{id}/queue/*`, `/mail/servers/{id}/spam/stats`, `/mail/domains/{id}/quarantine*`, `/mail/domains/{id}/mailboxes/{id}/webmail-session`, `/mail/domains/{id}/mailboxes/{id}/groupware`), nexusd-ops.md (siehe contracts/nexusd-ops) (Abschnitt Mail: `mail.queue.*`, `mail.quarantine.*`, `mail.spam.stats`, `mail.webmail.set`, `mail.webmail.login.set`), audit-events.md (siehe contracts/audit-events) |
+
+## Kontext
+
+Kunden erwarten, ihre Post im Browser zu lesen, und zugleich Kalender und Adressbuch auf dem Handy oder in Thunderbird zu nutzen. docs/platform/mail.md nannte Webmail bisher nur als `[Geraten]` (Roundcube oder SnappyMail). Das Gesamtkonzept (7.3) hätte CalDAV und CardDAV mit Stalwart mitgeliefert; mit der Entscheidung für Postfix, Dovecot und Rspamd (ADR-0014) fehlt diese Funktion und muss getrennt gewählt werden.
+
+Zwei Anforderungen sind hart:
+
+- **Webmail läuft nie in einer Kundenzelle.** Eine Webmail-Oberfläche verarbeitet Zugangsdaten und Nachrichten; sie gehört zur Mail-Zelle, die ohnehin die Postfächer hält und unter der Festung steht.
+- **Ein Postfach-Passwort wird für Webmail nie gebraucht, nie übertragen und nie gespeichert.** Betreiber mit Support-Zugriff müssen sich ebenfalls ohne Passwort anmelden können, ohne dass das Passwort je in der Control Plane landet.
+
+Die Spam- und Virenprüfung läuft in derselben Zelle. ClamAV belegt rund 1 GB RAM und darf deshalb nur auf Nodes mit Rolle `mail` oder `scanner` laufen (ADR-0016).
+
+## Entscheidung
+
+### 1. Webmail = Roundcube, nur in `p-mail`
+
+- **Roundcube, festgeschriebene Version 1.6.9.** Der Image-Digest steht in der Plattform-Image-Tabelle und wird über `platform.cell.ensure` gegen den signierten Store-Eintrag geprüft (`platform.image_unverified`, 400). Ohne eingetragenen Digest geht Webmail nicht in Betrieb. Ein Versionswechsel ist ein bewusstes Update der Zelle, kein stiller Austausch.
+- **Ort:** ausschließlich in der Plattformzelle `p-mail` des Nodes. Projektzellen erreichen Roundcube nicht, Roundcube erreicht Projektzellen nicht.
+- **Adresse:** `settings.mail.webmail.url`, Vorschlag `webmail.<Server-Domain>` (ADR-0019; einstufig, damit das Platzhalter-Zertifikat greift). Die Edge leitet diesen Host an `p-mail` weiter. Ist keine Adresse gesetzt, gilt der Rückfall `/webmail/<token>/` über die Edge. In der Entwicklung zeigt dieser Weg nur einen Hinweis (`WebmailDevRelay`, wie die Hinweisseite von `/dbadmin/<token>/`); es läuft keine echte Roundcube-Instanz.
+- **Aktivierung:** `settings.mail.webmail.enabled` (Standard aus). Die Oberfläche zeigt, ob Webmail, Kalender und Kontakte laufen (`status.webmail`: `off`, `provisioning`, `online`, `error`).
+- **Anpassung:** `productName` (bis 40 Zeichen, im Kopf der Anmeldeseite und im Browser-Tab) und `logoUrl` (nur `https`, bis 300 Zeichen).
+
+### 2. Anmeldung ohne Passwort (SSO)
+
+Ablauf, wenn ein Kunde oder Betreiber Webmail öffnet:
+
+1. **Panel:** `POST /mail/domains/{id}/mailboxes/{id}/webmail-session` erzeugt ein Einmal-Token mit 120 Sekunden Gültigkeit. Das Panel speichert **nur den SHA-256 (Hex) des Tokens**.
+2. **nexusd:** Die Control Plane schickt den Hash über `mail.webmail.login.set {tokenHash, address, expiresInSeconds}` an die Mail-Zelle (`expiresInSeconds` 30 bis 300). Abgelaufene Einträge räumt nexusd auf.
+3. **Browser:** Die Antwort enthält `https://<Webmail-Host>/?_nxsso=<token>`. Das Token steht nur in dieser Antwort und in der Adresse des Browsers.
+4. **Plugin `nexus_sso`:** Roundcube nimmt `_nxsso` entgegen, bildet den SHA-256 und löst den Hash in der Zelle **genau einmal** ein. Der Eintrag wird danach gelöscht; ein zweites Einlösen schlägt fehl. Anschließend meldet das Plugin per **Dovecot-Master-Benutzer** an. Der Master-Schlüssel liegt nur in der Zelle und verlässt sie nicht.
+
+Wer darf eine Sitzung erzeugen:
+
+- der **Inhaber des Postfachs** (Kundenrolle mit `mail.manage`),
+- der **Betreiber mit Support-Zugriff** auf den Inhaltstyp `mail` (`x-content`; zeitlich begrenzte, begründete Freigabe nach support-access.md (siehe contracts/support-access)).
+
+Jede erzeugte Sitzung wird im Audit als `mail.webmail.session.created` festgehalten, ohne Token und ohne Hash. Ein Kunde ohne `mail.manage` und ein Betreiber ohne Freigabe erhalten `403`.
+
+Das Postfach-Passwort wird dafür nie benötigt. Zurücksetzen oder Ändern des Passworts ändert nichts am SSO-Weg.
+
+### 3. Kalender und Kontakte: Vergleich
+
+| Option | Lizenz | Technik | Wartung und Aufwand | Bewertung |
+|---|---|---|---|---|
+| **Radicale** | GPL-3.0 | Python, Dateispeicher je Kalender und Adressbuch | klein, überschaubarer Code, wenig bewegliche Teile | **gewählt** |
+| SabreDAV, mit Baikal als Oberfläche | SabreDAV BSD-3-Clause; Baikal GPL-Familie, vor Übernahme Lizenz prüfen `[Geraten]` | PHP, Datenbank | gut gepflegt, aber ein zweiter PHP-Stapel und eine Datenbank in der Mail-Zelle | **Rückfall**, falls Radicale im Spike scheitert |
+| Stalwart (eingebautes CalDAV und CardDAV) | AGPL-3.0 | Mailserver und Groupware in einem Dienst | würde den Postfix-, Dovecot- und Rspamd-Entscheid aus ADR-0014 aufheben | **verworfen** für diesen Stand; bleibt Alternative für einen späteren Adapter-Wechsel |
+| Nextcloud | AGPL-3.0 | eigener Dateispeicher, Datenbank, eigene Oberfläche | zu groß, zu viel Umfang für Kalender und Adressbuch | **verworfen** |
+
+Auf der Roundcube-Seite:
+
+- **Kalender:** das `calendar`-Plugin von Kolab mit `libcalendaring` (AGPL-3.0) und einem CalDAV-Speichertreiber, der gegen Radicale spricht.
+- **Kontakte:** RCMCardDAV (GPL-2.0-or-later) gegen Radicales Adressbücher.
+
+Beide Roundcube-Erweiterungen laufen als getrennte Programme in der Zelle; die Lizenzprüfung vor dem Release folgt ADR-0016 `[Geraten]`.
+
+### 4. Radicale in `p-mail`: Adressen, Anmeldung, Freigabe
+
+- **Adresse:** `https://<mail-hostname>/dav/`, über die Edge an `p-mail` (Zertifikat des Mail-Hostnamens, `mail.cert.sync`). Die Adressen je Postfach nennt `GET .../groupware` (`caldavUrl`, `carddavUrl`, `wellKnownUrl`).
+- **Anmeldung:** Radicale prüft Benutzername und Passwort gegen **Dovecot** (IMAP-Anmeldung). Ein **App-Passwort** funktioniert dort ebenso wie im Mailprogramm, und genau das empfehlen wir für Handy und Thunderbird (`passwordHint: app_password`). Das Hauptpasswort ist für Geräte nicht vorgesehen.
+- **Freigabe:** Kalender-Freigaben setzt nexusd als Radicale-Rechtedateien aus **festen Vorlagen** (privat, nur Lesen, Lesen und Schreiben). Freitext wird nie in die Datei geschrieben; Benutzernamen sind Adressen aus der Domain.
+- **Einladungen (iMIP):** Einladungen laufen als E-Mail über Postfix. Roundcube zeigt eingehende Einladungen und Antworten an; Radicale bekommt die Termine über den Kalender des Empfängers.
+
+### 5. Spam- und Virenprüfung in `p-mail`
+
+- **Rspamd** prüft Spam und signiert DKIM. Das **Antivirus-Modul** von Rspamd spricht **clamd** (ClamAV) in derselben Zelle an. ClamAV läuft nur auf Nodes mit Rolle `mail` oder `scanner` (ADR-0016).
+- **Virenprüfung ist standardmäßig an** (`settings.mail.antivirus.enabled: true`, Aktion `quarantine`). Der Betreiber kann sie für Kunden sperren (`lockedForCustomers`, Standard `true`): Kunden können die Prüfung ihrer Domain dann nicht abschalten.
+- **Spam-Stufen** je Domain: `relaxed`, `balanced` (Standard), `strict`; Aktion `mark`, `junk_folder` oder `reject`.
+- **Quarantäne:** Betreff gekürzt, Inhalt nie angezeigt. Aufbewahrung standardmäßig 14 Tage (1 bis 90 einstellbar), danach löscht die Mail-Zelle die Nachrichten.
+- **Freigabe:** Kunden dürfen **Spam** freigeben. **Viren gibt nur der Betreiber frei** (Kunde: `403`). Eine Freigabe stellt die Nachricht zu, ohne erneute Prüfung (`mail.quarantine.release`).
+- **Statistik:** Zähler für Ham, Spam und Viren je Tag, 1 bis 90 Tage (`mail.spam.stats`).
+
+### 6. Spike vor dem Bau (nicht umgesetzt, Abnahme dieser ADR)
+
+Die folgenden Punkte sind **nicht bewiesen**. Sie müssen in einem Spike auf einer Test-Mail-Zelle belegt werden, bevor die Kunden-Seite als verfügbar gilt:
+
+- `[Geraten]` **Anmeldeweg Radicale gegen Dovecot:** welches Auth-Verfahren (IMAP-Anmeldung über Radicales Auth-Plugin oder über den Dovecot-Auth-Socket) mit App-Passwörtern funktioniert, ohne dass Radicale je das Hauptpasswort speichert oder den Master-Schlüssel sieht.
+- `[Geraten]` **Reife des CalDAV-Treibers im Roundcube-Kalender:** Serientermine, Erinnerungen, Freigaben, Zeitzonen. Entscheidung nach dem Spike: Roundcube-Kalender mit Radicale, oder Rückfall SabreDAV.
+- `[Geraten]` **RCMCardDAV gegen Radicale:** Adressbücher anlegen, bearbeiten, mit Handy synchronisieren.
+- `[Wahrscheinlich]` **Geräte-Test:** iOS, Android (DAVx5 o. ä.) und Thunderbird mit App-Passwort, mit automatischer Erkennung über `wellKnownUrl`.
+- `[Wahrscheinlich]` **Speicher:** Roundcube, Radicale und clamd gemeinsam in `p-mail` innerhalb der Kapazitätsrechnung (`clamdMemoryLimitMb`, ADR-0016).
+
+Wird der Spike nicht bestanden, greift der Rückfall SabreDAV, ohne den Vertrag zu ändern: die Adressen unter `/dav/` und der Anmeldeweg bleiben gleich.
+
+## Konsequenzen
+
+- **nexusd-Operationen** (siehe nexusd-ops.md (siehe contracts/nexusd-ops), Abschnitt Mail): `mail.webmail.set`, `mail.webmail.login.set`, `mail.queue.status|list|action`, `mail.quarantine.list|release|delete`, `mail.spam.stats`. Umsetzung in der Control Plane und in nexusd folgt; bis dahin antworten die Endpunkte mit `501`.
+- **Einstellungen** (`SettingsMailHosting`): `webmail.enabled`, `webmail.url`, `webmail.calendarEnabled`, `webmail.contactsEnabled`, `webmail.productName`, `webmail.logoUrl`, `webmail.version` (nur lesen) und `antivirus.lockedForCustomers`. Änderungen erfordern eine erneute Bestätigung (`x-reauth`) und werden in die Mail-Zelle geschrieben.
+- **Edge:** ein weiterer Host unter der Server-Domain (`webmail.<Server-Domain>`) und die Weiterleitung nach `p-mail`; der Rückfall `/webmail/<token>/` bleibt bestehen.
+- **Audit:** `mail.webmail.session.created` (Postfach-Adresse, Art des Zugriffs; nie Token oder Hash). Queue-, Quarantäne- und Freigabeaktionen nach audit-events.md (siehe contracts/audit-events).
+- **Betrieb:** Roundcube und Radicale sind Teil der Mail-Zelle und verlangen Aktualisierungen mit dem Image. Die Version 1.6.9 wird bewusst gepflegt, nicht automatisch angehoben.
+- **Festung:** Webmail ist die sichtbarste Angriffsfläche der Mail-Zelle. Sitzungstoken sind einmal und 120 Sekunden gültig. Die Begrenzung von Fehlversuchen bei Passwort-Anmeldungen (Roundcube, Radicale) ist im Spike mitzuprüfen `[Geraten]`.
+
+## Verworfene Alternativen
+
+- **Passwort-Anmeldung in Roundcube:** Das Postfach-Passwort käme in den Browser und in das Protokoll der Oberfläche. Verworfen.
+- **SnappyMail:** kleinerer Umfang, schwächere Kalender- und Plugin-Lage. Verworfen zugunsten Roundcube.
+- **Webmail in einer Kundenzelle:** verletzt die Trennung von Kundenzelle und Plattform. Verworfen.
+- **Kalender über Stalwart:** siehe 3.
+- **Virenprüfung nur auf Anforderung:** eine Mail mit Schadsoftware käme ungeprüft an. Verworfen; die Standardeinstellung ist an.
+
+## Offene Fragen
+
+- Digest des Roundcube-Images und Eintrag in die Plattform-Image-Tabelle: bei der Umsetzung der Zelle `p-mail`.
+- Gruppenkalender (mehrere Postfächer teilen einen Kalender) über Radicale-Rechte: nach dem Spike entscheiden.
+- Automatische Aufbewahrung von Kalenderdaten im Sicherungskonzept (Restore-Test wie bei Postfächern) festlegen.
+
 # Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md)
 
 ## Offene Entscheidungen
@@ -1971,6 +2224,91 @@ Eingehende Webhooks starten Automatisierungen. Der Absender signiert mit einem Z
 | `timeout` | Der Empfänger antwortet nicht in 5 Sekunden. | Antworten Sie sofort und verarbeiten Sie im Hintergrund. |
 | Keine E-Mails | Worker läuft nicht, oder der Versandweg ist falsch. | Prüfen Sie den Worker und `MAILER_DSN`. |
 
+# Seite: admin/externe-sicherungen (Quelle: docs/handbuch/admin/externe-sicherungen.md)
+
+## Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung
+
+So sichern Sie Ihre Server und Kundenprojekte auf einen anderen Ort (zum Beispiel einen FTPS-, SFTP- oder S3-Server) und stellen sie bei Bedarf wieder her.
+
+[Stand: verfügbar (Entwicklungsstand) mit simuliertem nexusd. Der Lauf gegen echte restic-Ziele und echte FTPS-/SFTP-Server ist noch nicht abgenommen.]
+
+## Worum geht es?
+
+Eine Sicherung auf demselben Server schützt nicht vor einem Serverausfall. Darum legen Sie **Sicherungsziele** an (wohin gesichert wird) und **Richtlinien** (was, wann und wie lange). Die Daten werden **immer auf dem Server verschlüsselt**, bevor sie das Ziel erreichen (restic). Das Ziel sieht nur verschlüsselte Blöcke.
+
+## Welche Ziele gibt es?
+
+S3-kompatibel, Backblaze B2, Azure, Google Cloud, Swift, **SFTP**, **FTPS**, restic REST-Server, lokal oder zweiter Server, und rclone-Dienste als zusätzliche Ziele.
+
+**Empfehlung:** Nehmen Sie **SFTP**, wenn Ihr Anbieter es anbietet (zum Beispiel Hetzner Storage Box). Es ist verschlüsselt, prüft den Server-Fingerabdruck und lässt sich auf einen eigenen Benutzer beschränken. Nehmen Sie **FTPS**, wenn es nur FTP gibt.
+
+### FTP gibt es nur verschlüsselt
+
+Unverschlüsseltes FTP wird **nie** angeboten, auch nicht als Option: Zugangsdaten und Dateinamen würden im Klartext durch das Netz laufen. Zur Wahl stehen **FTPS mit explizitem TLS** (Standard, Port 21) und **FTPS mit implizitem TLS** (Port 990). Wenn Ihr Server nur Klartext-FTP kann, nutzen Sie ein anderes Ziel.
+
+Technisch läuft FTP über rclone unter restic (`restic -r rclone:…`); die Zugangsdaten stehen nur kurz in einer Datei im Arbeitsspeicher des Servers.
+
+### Warum FTP nur eingeschränkt sicher gegen Löschen ist
+
+Ein gutes Ziel erlaubt dem Sicherungs-Zugang nur **Anhängen**, nicht Löschen: Wer den Server übernimmt, kann dann auch die Sicherungen nicht löschen. FTP kann das **nicht erzwingen**. Beim Prüfen zeigt das System darum die Warnung „Dieses Ziel kann Löschen nicht verhindern“. Sie haben zwei Möglichkeiten:
+
+1. Regeln Sie die Aufbewahrung **serverseitig** beim Anbieter (Schnappschüsse des Speichers) oder wählen Sie ein Ziel mit Nur-Anhängen (restic REST-Server mit `--append-only`, SFTP mit eingeschränktem Benutzer, S3 mit Objektsperre).
+2. Bestätigen Sie das Risiko mit „Ich weiß, dass dieses Ziel Löschen nicht verhindern kann“. Das Ziel gilt dann als **eingeschränkt** (gelb) und zählt trotzdem als externe Kopie.
+
+## Ziel anlegen
+
+1. Öffnen Sie **System → Sicherungsziele → Ziel hinzufügen**.
+2. Wählen Sie die Art und füllen Sie die Felder aus (jedes Feld hat einen Hilfetext mit Beispiel).
+3. Das System **prüft** das Ziel: erreichbar, schreiben, lesen, Löschen verweigert, Objektsperre, Antwortzeit.
+4. Das Repository wird angelegt. Sie sehen einmalig den **Notfallschlüssel** und laden ihn herunter. **Ohne diesen Schlüssel sind die Sicherungen verloren, wenn die Control Plane verloren geht.** Bewahren Sie ihn getrennt vom Server auf (Passwortmanager, Safe).
+
+Zugangsdaten werden verschlüsselt gespeichert und nie wieder angezeigt.
+
+## Richtlinie anlegen
+
+Eine Richtlinie legt fest:
+
+- **Bereich:** ganzer Server (nur Betreiber), Abonnement, Projekt oder Umgebung.
+- **Zeitplan:** stündlich, täglich, wöchentlich, monatlich oder als Cron-Ausdruck. Die Vorschau zeigt die nächsten Läufe.
+- **Aufbewahrung:** wie viele stündliche, tägliche, wöchentliche, monatliche und jährliche Sicherungen bleiben. Beispiel: „Sie behalten: 7 tägliche, 4 wöchentliche und 6 monatliche Sicherungen.“ Pro Zeitraum bleibt die jeweils neueste.
+- **Ziele:** mindestens eines außerhalb des Servers.
+- **Datenbanken und E-Mail:** Datenbanken werden als konsistenter Dump mitgesichert (Standard an), Postfächer auf Wunsch.
+- **Wiederherstellungstest:** standardmäßig **monatlich**.
+
+Das System zeigt die **3-2-1-Regel**: drei Kopien (Livedaten, lokaler Schnappschuss, Kopie am Ziel), zwei Orte, eine Kopie außerhalb des Servers. Ziele mit Warnstatus „ungeprüft“ zählen nicht als externe Kopie.
+
+Wenn Sie die Aufbewahrung **verkürzen**, werden vorhandene Sicherungen gelöscht. Die Vorschau zeigt vorher, wie viele bleiben und wie viele entfallen; Sie müssen es ausdrücklich bestätigen.
+
+Kunden sehen nur Ziele, die Sie freigegeben haben (ohne Adresse und Zugangsdaten), und bleiben innerhalb der Aufbewahrung ihres Tarifs.
+
+## Läufe
+
+Unter **Läufe** sehen Sie jeden Lauf mit Beginn, Dauer, neu gespeicherter Größe, neuen und geänderten Dateien, Zustand und Protokoll. Fehlschläge melden wir beim zweiten Mal in Folge.
+
+## Wiederherstellen
+
+Wählen Sie eine Sicherung und dann:
+
+- **Ganze Umgebung** an Ort und Stelle (vorher entsteht automatisch eine Sicherung des jetzigen Standes),
+- **in eine neue Umgebung** (die laufende bleibt unberührt, ideal zum Prüfen),
+- **einzelne Dateien oder Ordner** (Sie blättern durch die Sicherung; bestehende Dateien werden nicht überschrieben, die Kopie bekommt die Endung `.restored`, außer Sie erlauben Überschreiben),
+- **nur Datenbanken**.
+
+Dateien und Datenbanken lassen sich nur aus einem externen Ziel wiederherstellen. Das System zeigt immer zuerst einen Plan, was passiert und was verloren geht.
+
+## Wiederherstellungstest
+
+Eine Sicherung zählt erst, wenn sie sich wiederherstellen lässt. Darum stellt das System regelmäßig (Standard monatlich) eine Stichprobe in eine **temporäre Kopie** wieder her, prüft, dass Dateien da sind und die Datenbank startet und antwortet, und verwirft die Kopie. Das Ergebnis steht unter **Wiederherstellungstests**; Sie können ihn auch sofort starten. Fehlschläge lösen eine Benachrichtigung aus.
+
+## Betrieb
+
+Der Planer läuft über `bin/console nexus:backup:run` (jede Minute per Cron oder Timer). Schritte und Fehlercodes: Fehlerbehebung (siehe admin/fehlerbehebung), Hintergrund: Datensicherung und Wiederherstellung (siehe betrieb/datensicherung-und-wiederherstellung).
+
+## Bekannte Grenzen
+
+- Die tatsächliche Bereinigung alter Sicherungen (`restic forget`) braucht die zweite Signatur und läuft nicht automatisch; bis dahin gilt die Aufbewahrung des Ziels (Lebenszyklus-Regeln) oder die Vorschau dient als Richtwert.
+- Wiederherstellungstests laufen für Umgebungen, nicht für den Bereich „ganzer Server“.
+
 # Seite: admin/fehlerbehebung (Quelle: docs/handbuch/admin/fehlerbehebung.md)
 
 ## Fehlerbehebung
@@ -2200,7 +2538,7 @@ Bis das Image verfügbar ist, betreiben Sie die Control Plane selbst. Diese Vari
 | Variable | Bedeutung |
 |---|---|
 | `APP_ENV=prod` | Schaltet den Produktionsmodus ein. |
-| `APP_SECRET` | Eigenes Geheimnis. Es schützt auch die gespeicherten Geheimnisse. |
+| `APP_SECRET` | Eigenes, zufälliges Geheimnis (mindestens 32 Zeichen, z. B. `openssl rand -base64 48`). Es schützt auch die gespeicherten Geheimnisse und die Bestätigungs-Token. Mit dem Dev-Wert aus `.env` oder einem zu kurzen Wert startet die Control Plane in `prod` nicht. Nicht in `.env` im Repo, sondern als Umgebungsvariable oder in einer Datei `0600` außerhalb des Repos. |
 | `DATABASE_URL` | PostgreSQL-Verbindung. |
 | `NEXUS_UPDATE_PUBKEY` | Öffentlicher Schlüssel für den Update-Feed. In Produktion Pflicht. |
 | `NEXUS_BASE_DOMAIN` | Basis-Domain für Plattform-Adressen. |
@@ -2388,6 +2726,209 @@ Sie möchten mehrere Kunden oder Abonnements gleichzeitig sperren oder einem Pla
 | Kunde hat noch Abonnements | Ein Kunde mit Abonnements lässt sich nicht löschen. | Löschen Sie zuerst die Abonnements. |
 | Letzter Inhaber | Der letzte Inhaber kann nicht entfernt werden. | Benennen Sie zuerst einen zweiten Inhaber. |
 
+# Seite: admin/mail-betrieb (Quelle: docs/handbuch/admin/mail-betrieb.md)
+
+## Mail-Betrieb
+
+So richten Sie den Mailserver ein, betreiben ihn mit Warteschlange, Replikation und Quarantäne und stellen die globalen Mail-Einstellungen ein, einschließlich Webmail, Kalender und Virenprüfung.
+
+[Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend). Die Oberflächen für Server, Domains, Postfächer und Einstellungen sind vorhanden. Die Mail-Zelle, Roundcube, Radicale und clamd laufen auf einem echten Host erst nach der Abnahme in Stufe 0 und 3.]
+
+## Worum geht es?
+
+Der Mailserver besteht aus drei Diensten in einer eigenen Plattformzelle `p-mail`: **Postfix** nimmt Post an und versendet sie, **Dovecot** hält die Postfächer und den IMAP-Zugang bereit, **Rspamd** prüft Spam und Viren und signiert mit DKIM. Webmail (Roundcube) und Kalender und Kontakte (Radicale) laufen in derselben Zelle. Keine Kundenzelle bekommt einen Mail-Dienst.
+
+Pro Mail-Domain gibt es genau einen **aktiven** Mailserver. Ein Standby-Server kann die Postfächer spiegeln, nimmt aber keine Post an, bis Sie ihn bewusst aktivieren.
+
+## Mail-Server anlegen
+
+1. Öffnen Sie **Server** und wählen Sie den Server, der die Rolle **Mail** übernimmt.
+2. Setzen Sie die Rolle **Mail** und bestätigen Sie den Plan. Das System legt die Zelle `p-mail` an und startet die Dienste.
+3. Prüfen Sie den Server mit **Prüfen**. Die Prüfung misst PTR (Reverse-DNS), ob Port 25 eingehend erreichbar ist, die TLS-Zertifikate und den Selbsttest der Dienste.
+4. Legen Sie diesen Server als **Standard** fest, wenn er neue Domains übernehmen soll.
+
+Der Server braucht eine **öffentliche IP-Adresse**, auf der Port 25 offen ist. Der Tunnel-Modus reicht dafür nicht, weil Mail nicht über den HTTP-Tunnel läuft (siehe ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host)).
+
+### PTR, Port 25 und Smarthost
+
+- **PTR (Reverse-DNS):** Die IP-Adresse muss auf den Mail-Hostnamen zurückzeigen. Ohne PTR nehmen viele Empfänger Post nicht an. Den PTR setzt Ihr Hoster; die Prüfung zeigt, ob er stimmt.
+- **Port 25:** Eingehend geht Port 25 nur zur Mail-Zelle. Ausgehend ist Port 25 für alle anderen Zellen gesperrt, auch im Standardmodus. Ein Hoster kann Port 25 zusätzlich sperren; dann hilft nur eine Anfrage beim Hoster.
+- **Smarthost:** Wenn Ihr Hoster Port 25 ausgehend sperrt, versenden Sie über einen Relay-Server (Smarthost) mit Port 587 oder 465 und Zugangsdaten. Die Zugangsdaten sind Geheimnisse; sie werden nie angezeigt. Bei einem Smarthost erreicht die Mail-Zelle nur dieses Ziel.
+
+## Replikation
+
+Ein Standby-Server spiegelt die Postfächer der Domain per Dovecot-Replikation über einen verschlüsselten WireGuard-Tunnel. Die DKIM-Schlüssel wandern direkt zwischen den Servern, nie über die Control Plane.
+
+1. Öffnen Sie den aktiven Mailserver und wählen Sie **Replikation**.
+2. Wählen Sie den Standby-Server und die Domains. Bestätigen Sie den Plan.
+3. Der Verzug steht in der Warteschlange (`lagSeconds`). Ein großer Verzug bedeutet, dass ein Umschalten Post verlieren könnte.
+
+**Umschalten** ist kein automatischer Vorgang. Sie planen den Wechsel, bestätigen ihn und prüfen danach die MX-Einträge. Automatisches Umschalten gibt es bewusst nicht, weil zwei aktive Server doppelten Versand erzeugen würden.
+
+## Warteschlange
+
+Die Warteschlange zeigt Nachrichten, die noch nicht zugestellt sind: Absender, Empfänger, Größe, Alter und einen Kurzgrund. **Betreff und Inhalt zeigt sie nie.** Wählen Sie Nachrichten aus und führen Sie eine Aktion aus:
+
+| Aktion | Wirkung | Bestätigung |
+|---|---|---|
+| **Erneut versuchen** (`retry`) | sofortige neue Zustellung | nein |
+| **Anhalten** (`hold`) und **Freigeben** (`release`) | Nachricht bleibt liegen oder wird wieder eingereiht | nein |
+| **Löschen** (`delete`) | Nachricht wird endgültig entfernt | Plan, dann Bestätigung |
+| **Alle sofort versuchen** (`flush`) | alle zurückgestellten Nachrichten werden erneut versucht | Plan, dann Bestätigung |
+
+Höchstens 100 Nachrichten je Aktion. Jede ausgeführte Aktion erscheint im Protokoll als `mail.queue.action` ohne Adressen und Inhalte.
+
+Häufige Gründe für Verzögerung (`reason`): der Empfänger antwortet nicht, der Empfänger lehnt aus Sicherheitsgründen ab (Reputation, Sperrliste), oder die DNS-Auflösung schlägt fehl. Bei Ablehnungen durch große Anbieter prüfen Sie zuerst PTR, SPF, DKIM und DMARC in der Zustellbarkeits-Ampel.
+
+## Globale Einstellungen
+
+Die globalen Mail-Einstellungen finden Sie unter **Einstellungen**, Bereich **E-Mail**. Sie gelten für alle Mail-Domains des Servers, soweit eine Domain nichts anderes setzt.
+
+### Versandgrenzen
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| Standardgröße Postfach | 1024 MB | Größe neuer Postfächer (mindestens 50 MB). |
+| Versandlimit je Stunde | 200 | Höchstzahl ausgehender Nachrichten je Postfach und Stunde. Schutz vor Missbrauch. |
+| Größte Nachricht | 25 MB | Obergrenze 100 MB (Postfix). |
+
+Missbrauch, etwa ein plötzlicher Versandschub aus einem Postfach, führt zur automatischen Sperre des Postfachs. Die Sperre heben Sie im Postfach selbst auf, sobald der Fall geklärt ist.
+
+### Greylisting
+
+**Greylisting** weist unbekannte Absender zunächst kurz zurück. Das hält einen Großteil des Spams ab, verzögert aber die erste Nachricht eines neuen Absenders um einige Minuten. Die Einstellung ist standardmäßig aus.
+
+### DMARC-Standard
+
+Die Standardrichtlinie für neue Domains: `none` (nur beobachten), `quarantine` oder `reject`. Starten Sie mit `none`, bis die Berichte zeigen, dass Ihre Post sauber authentifiziert wird.
+
+### Spam-Standard und Quarantäne
+
+- **Stufe für neue Domains:** gelockert, ausgewogen (Standard) oder streng.
+- **Aktion:** markieren, in den Spam-Ordner verschieben (Standard) oder abweisen.
+- **Aufbewahrung der Quarantäne:** 14 Tage Standard, 1 bis 90 Tage einstellbar. Danach löscht die Mail-Zelle die Nachrichten.
+
+### Virenprüfung
+
+Die Virenprüfung läuft in Rspamd mit dem Antivirus-Modul gegen **clamd** (ClamAV) in `p-mail`. ClamAV braucht rund 1 GB Arbeitsspeicher; Sie sehen den Verbrauch in der Kapazitätsrechnung der Mail-Rolle.
+
+- **Virenprüfung ist standardmäßig an.** Verdächtige Nachrichten landen in der Quarantäne (Aktion `quarantine`); Alternativen sind `reject` (abweisen) und `tag` (nur markieren). Wir empfehlen `quarantine`.
+- **Für Kunden sperren:** Mit **Kunden dürfen die Virenprüfung nicht abschalten** (`lockedForCustomers`, Standard an) verhindern Sie, dass Kunden die Prüfung ihrer Domain ausschalten. Das schützt Ihre übrigen Kunden.
+- Nur Betreiber geben Viren aus der Quarantäne frei. Kunden sehen Viren in der Liste, können sie aber nicht zustellen.
+
+**Status:** Die Einstellungen zeigen den Stand der Virensignaturen (`signaturesAt`). Ist er veraltet, meldet die Oberfläche `signatures_old`.
+
+### Webmail und Kalender aktivieren
+
+1. Öffnen Sie **Einstellungen**, Bereich **E-Mail**, Abschnitt **Webmail**.
+2. Schalten Sie **Webmail** ein.
+3. Tragen Sie die **Adresse** ein, zum Beispiel `webmail.<Ihre Server-Domain>`. Die Adresse muss unter einer Server-Domain liegen (siehe Domain mit dem Server verbinden (siehe admin/server-domains)), damit das Platzhalter-Zertifikat greift. Ohne Adresse gilt der Rückfall `/webmail/<token>/` über die Edge.
+4. Wählen Sie **Kalender** und **Kontakte** einzeln an oder ab.
+5. Setzen Sie **Produktname** (bis 40 Zeichen) und optional ein **Logo** (nur `https`). Der Name erscheint auf der Anmeldeseite und im Browser-Tab.
+6. Bestätigen Sie mit Ihrer erneuten Anmeldung. Das System schreibt die Einstellungen in die Mail-Zelle.
+
+Die Version von Roundcube (1.6.9) ist festgeschrieben und ändert sich nur mit einem bewussten Update der Mail-Zelle. Der Status zeigt `off`, `provisioning`, `online` oder `error`.
+
+### Support-Zugriff für Webmail-Anmeldung
+
+Betreiber können sich in ein Kundenpostfach nur einloggen, wenn der Kunde den Zugriff freigegeben hat. Der Zugriff gilt dem Inhaltstyp **Mail** und ist zeitlich begrenzt und begründet (höchstens 24 Stunden, siehe Sicherheit (siehe kunden/sicherheit)).
+
+1. Öffnen Sie das Postfach und wählen Sie **Webmail öffnen**.
+2. Ohne aktive Support-Freigabe antwortet das System mit `403`. Fordern Sie die Freigabe an oder bitten Sie den Kunden darum.
+3. Mit Freigabe erzeugt das System eine Einmal-Anmeldung von 120 Sekunden. Ihr Passwort wird nicht benötigt und nicht übertragen.
+
+Jede Sitzung erscheint im Protokoll als `mail.webmail.session.created` (ohne Token und ohne Hash), zusammen mit dem Grund der Freigabe.
+
+## Statistik
+
+Die Statistik zeigt je Tag die Zahl der Nachrichten als **Ham** (sauber), **Spam** und **Viren**, für den ganzen Server oder je Domain. Der Zeitraum ist 1 bis 90 Tage, Standard 14. Die Zahlen stammen aus der Rspamd-Statistik; Adressen und Inhalte erscheinen nicht.
+
+Die Statistik hilft beim Einstellen des Spam-Filters: Steigt der Spam-Anteil deutlich, prüfen Sie die Stufe.
+
+## Wenn etwas nicht klappt
+
+| Zustand | Ursache | Nächster Schritt |
+|---|---|---|
+| Zustellung zu Großanbietern abgelehnt | PTR fehlt, SPF oder DKIM falsch, IP auf einer Sperrliste. | Prüfung ausführen, Befunde beheben, bei Sperrliste den Anbieter kontaktieren. |
+| Port 25 ausgehend antwortet nicht | Der Hoster sperrt Port 25. | Smarthost einrichten. |
+| Warteschlange wächst | Empfänger nicht erreichbar oder Ablehnung. | Gründe in der Warteschlange lesen, Aktion `retry` oder `hold` wählen. |
+| Replikation mit großem Verzug | Netzwerk zum Standby gestört oder überlastet. | Verbindung prüfen, Replikation neu setzen. |
+| Webmail-Status `error` | Roundcube oder Radicale antwortet nicht. | Mail-Zelle prüfen, Dienst neu starten, Protokoll lesen. |
+| Signaturen veraltet (`signatures_old`) | Der Signatur-Spiegel ist nicht erreichbar. | Spiegel und Netzverbindung der Mail-Zelle prüfen. |
+| `403` bei Webmail-Anmeldung | Keine aktive Support-Freigabe. | Freigabe anfordern. |
+
+## Siehe auch
+
+- Globale Einstellungen (siehe admin/globale-einstellungen)
+- Domain mit dem Server verbinden (siehe admin/server-domains)
+- Server verbinden (siehe admin/server-verbinden)
+- Protokoll und Audit (siehe admin/protokoll-und-audit)
+- E-Mail (für Kunden) (siehe kunden/e-mail)
+- ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host), ADR-0020 (siehe adr/adr-0020-webmail-calendar)
+
+# Seite: admin/php-versionen-und-sicherheit (Quelle: docs/handbuch/admin/php-versionen-und-sicherheit.md)
+
+## PHP-Versionen, Einstellungen und Sicherheitsupdates
+
+Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
+
+[Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11); die Incus-Umsetzung von `php.config.set` ist ein Gerüst.]
+
+## Worum geht es?
+
+PHP-Fehler der Klasse **CVE-2024-4577** erlauben es Angreifern, über eine Webadresse Befehle auf dem Server auszuführen (Fernausführung von Code, „PHP zu Shell“). Behoben werden sie nur durch einen neueren **Patchstand** derselben PHP-Version (zum Beispiel 8.3.7 auf 8.3.8). Die Seite **System → PHP** zeigt deshalb für jede Website den genauen Patchstand und warnt, wenn er angreifbar ist.
+
+OpenNexus OS betreibt PHP ausschließlich als **php-fpm** (oder FrankenPHP), nie als php-cgi. Der CGI-Weg ist der Angriffsweg dieser Fehlerklasse und wird nicht angeboten. Ein veralteter Patchstand bleibt trotzdem ein Risiko und sollte aktualisiert werden.
+
+## Die Seite „PHP“ (Betreiber)
+
+Sie finden sie unter **System → PHP** (auch in den Einstellungen unter „Hosting“).
+
+- **Banner „Sicherheitsupdate verfügbar“:** Erscheint, sobald Websites einen Patchstand mit bekannter Lücke nutzen.
+- **Versionen 8.1 bis 8.5:** Je Version das Image (`php:8.4`), der neueste Patchstand, Erscheinungs- und Support-Ende-Datum, der Sicherheitsstatus (sicher, angreifbar mit CVE-Kennung und Schweregrad, ohne Support) und die Websites, die sie nutzen.
+- **Für Kunden wählbar:** Mit dem Schalter geben Sie Versionen frei oder sperren sie. Gesperrte Versionen sind nur für neue Auswahl nicht wählbar; laufende Websites behalten sie. Die Standardversion lässt sich nicht sperren, abgekündigte Versionen nicht freigeben.
+- **Standardversion, automatische Patch-Updates, Basisliste gesperrter Funktionen** und die **Pause zwischen Websites** bei Sammel-Updates.
+- **Richtlinie je Tarif:** eigene Standardversion, automatische Patch-Updates (Standard: an) und **gesperrte Einstellungen** mit Begründung. Kunden sehen eine gesperrte Einstellung mit dieser Begründung; Betreiber sind nicht gesperrt.
+
+Die Sicherheitsdaten stammen aus dem Feed (siehe `feedAsOf` in der Oberfläche). **Jetzt prüfen** gleicht alle Websites ab und meldet jede angreifbare Website einmal je Patchstand (Ereignis `php.vulnerable_version`).
+
+## Alle betroffenen aktualisieren
+
+1. Auf **Alle betroffenen aktualisieren** klicken. Es passiert noch nichts: Sie sehen die **Vorschau** je Website (von → nach) und welche übersprungen werden.
+2. Mit **Jetzt aktualisieren** bestätigen. Die Vorschau ist an einen Prüfwert gebunden; hat sich inzwischen etwas geändert, wird neu geplant.
+3. Die Websites werden **nacheinander mit Pause** aktualisiert. Jede wird geprüft; **schlägt die Zustandsprüfung fehl, wird sie automatisch zurückgesetzt**. Ein Fehler stoppt die anderen nicht; der Auftrag zeigt am Ende, welche fehlgeschlagen sind.
+
+Nebenversions-Sprünge (zum Beispiel 8.1 auf 8.4) gibt es nur einzeln je Website, mit Sicherung vorher.
+
+## Automatische Patch-Updates
+
+Im Wartungsfenster (Updates und Wartung (siehe admin/updates-und-wartung)) spielt der Wartungslauf Patchstände innerhalb derselben Version automatisch ein, wenn der Tarif es erlaubt (Standard: an). Es ändern sich keine Funktionen, nie die Hauptversion. Jede Website wird geprüft und bei Fehlern zurückgesetzt. Ein fehlgeschlagenes Update desselben Patchstands wird nicht ständig wiederholt.
+
+## PHP-Einstellungen einer Website (Reiter „PHP“)
+
+Kunden und Entwickler finden den Reiter **PHP** bei jeder PHP-Website. Kunden in der einfachen Ansicht sehen die Version und drei Einstellungen (Speicherlimit, Upload-Größe, Laufzeit).
+
+- **Version:** nur freigegebene; mit Hinweis bei bald oder nicht mehr unterstützten Versionen. Ein Versionswechsel legt vorher eine **Sicherung** an und zeigt einen Kompatibilitätshinweis.
+- **Direktiven:** Speicherlimit, Upload- und POST-Größe, Laufzeit, Eingabefelder, Fehleranzeige und -stufe, Zeitzone, OPcache, Sitzungsdauer, `allow_url_fopen`. Jedes Feld erklärt sich mit Hinweis, Hilfe und Beispiel.
+- **Erweiterungen** nur aus der Erlaubnisliste.
+- **Gesperrte Funktionen (`disable_functions`):** Die Basisliste legt der Betreiber fest; Kunden können nur ergänzen, nichts entfernen.
+- **`open_basedir`** ist fest auf das Verzeichnis der Umgebung gesetzt und nicht änderbar.
+- **Prozess-Pool (FPM):** Modus, maximale Prozesse (höchstens Speicher der Umgebung geteilt durch 64 MB) und Anfragen je Prozess.
+- **Erweitert:** weitere `php.ini`-Werte, aber nur aus einer festen Liste; andere Direktiven (zum Beispiel `auto_prepend_file`) werden abgelehnt.
+
+Jede Änderung zeigt zuerst einen **Plan** mit Warnungen (zum Beispiel sichtbare Fehlermeldungen oder zu viel Speicherbedarf). Nach der Bestätigung lädt PHP **sanft neu**, ohne Neustart der Website. Besteht die Zustandsprüfung nicht, wird der vorige Stand wiederhergestellt (Ereignis `php.upgrade_failed`).
+
+## Meldungen und Protokoll
+
+- `php.vulnerable_version`: Website mit angreifbarem Patchstand (Kunde, Entwickler, Betreiber).
+- `php.upgraded`, `php.upgrade_failed`: Ergebnis eines Updates.
+- Abgekündigte Versionen melden `software.eol_reached`.
+- Alle Änderungen stehen im Audit-Protokoll (siehe admin/protokoll-und-audit) (`php.settings.changed`, `php.version.enabled`, `php.upgraded`, `php.config.updated`).
+
+## Hinweis zum Stand
+
+Die Feed-Daten (Patchstände, Lücken) sind eingebettet, bis der signierte Store-Feed und der CVE-Abgleich angebunden sind. Die Incus-Umsetzung der Operation `php.config.set` ist ein Gerüst; getestet ist sie gegen den Fake.
+
 # Seite: admin/protokoll-und-audit (Quelle: docs/handbuch/admin/protokoll-und-audit.md)
 
 ## Protokoll und Audit
@@ -2470,6 +3011,56 @@ Kunden sehen nur Einträge ihres eigenen Abonnements. Nicht sichtbar sind Server
 | `audit.chain_broken` | Die Kette ist unterbrochen. | Sichern Sie die Beweise, lassen Sie die Lücke prüfen. |
 | `audit.export_failed` | Die Kopie kann nicht geschrieben werden. | Prüfen Sie Ziel, Zugangsdaten und Netz. Nach drei Fehlschlägen erscheint die Meldung. |
 | `audit.export_not_delete_protected` | Das Ziel hat keinen Löschschutz. | Aktivieren Sie den Löschschutz am Ziel. |
+
+# Seite: admin/server-domains (Quelle: docs/handbuch/admin/server-domains.md)
+
+## Domain mit dem Server verbinden
+
+So verbinden Sie eine eigene Domain mit einem Server, damit Ihre Kunden und Sie temporäre Adressen wie `blue-fox-4f2a.apps.example.com` ausstellen können.
+
+[Stand: verfügbar (Entwicklungsstand) für das Verbinden, die Gesundheitsprüfung und die temporären Adressen. Der Lauf mit echtem Cloudflare und echtem Edge ist noch nicht abgenommen.]
+
+## Worum geht es?
+
+Eine **Server-Domain** ist eine Domain, die Ihnen gehört und die Sie mit einem Server verbinden. Unterhalb dieser Domain vergibt das System **temporäre Adressen**: `<zufallsname>.apps.example.com`. Jeder neue Service bekommt so automatisch eine erreichbare Adresse, und Sie können weitere für Tests oder Vorschauen ausstellen, mit oder ohne Ablaufdatum.
+
+## Was ist ein Platzhalter und warum nur eine Ebene?
+
+Ein **Platzhalter** (englisch Wildcard) ist ein DNS-Eintrag `*.apps.example.com`. Das Sternchen steht für **einen** beliebigen Namen: `blue-fox-4f2a.apps.example.com` passt, `a.b.apps.example.com` nicht. Dazu gehört ein **Platzhalter-Zertifikat**, damit alle diese Adressen ein gültiges Schloss im Browser bekommen, ohne dass für jede Adresse ein eigenes Zertifikat bestellt werden muss.
+
+Warum nur eine Ebene? Cloudflare und die meisten Zertifikate decken mit einem Platzhalter **genau ein** Namensstück ab. Eine Adresse mit zwei Ebenen davor (`shop.shop.nexus.localhost`) bekäme dort kein gültiges Zertifikat. Darum sind die Adressen immer einstufig: `<name>.<Ihre Server-Domain>`.
+
+## Schritt für Schritt
+
+1. Öffnen Sie **Server**, wählen Sie den Server und dann den Reiter **Domains**.
+2. Klicken Sie auf **Domain verbinden** und geben Sie die Domain ein, z. B. `apps.example.com` (eine Subdomain Ihrer Hauptdomain ist üblich).
+3. Wählen Sie den **DNS-Anbieter**, bei dem die Domain liegt (z. B. Cloudflare), oder **manuell**. Einen neuen Anbieter legen Sie über **+ Neu** an. Mit einem Anbieter prüft das System den Zugriff und setzt den Platzhalter-Eintrag selbst; bei manuell setzen Sie zuerst einen TXT-Eintrag als Nachweis und danach den Platzhalter-Eintrag selbst.
+4. Prüfen Sie den **Plan** und bestätigen Sie. Das System legt den Platzhalter-Eintrag an und fordert das Platzhalter-Zertifikat an. Sie sehen den Fortschritt live.
+5. Sobald der Status **Bereit** zeigt, können temporäre Adressen ausgestellt werden.
+
+Optional: **Standard** (der Stern in der Liste) bestimmt, welche Domain neue Services automatisch nutzen. **Kunden dürfen nutzen** erlaubt Ihren Kunden, selbst temporäre Adressen darauf auszustellen.
+
+## Gesundheitsprüfung
+
+**Prüfen** liest, ob der Platzhalter-Eintrag im DNS antwortet und ob das Zertifikat gültig ist. Fehlt etwas, wechselt die Domain auf **Fehler** und Sie bekommen eine Meldung; sobald es behoben ist, wird sie von selbst wieder **Bereit**. Die Prüfung läuft auch regelmäßig im Hintergrund.
+
+## Trennen
+
+**Trennen** zeigt zuerst einen Plan: wie viele temporäre Adressen darunter mit entfernt werden (ihre Links funktionieren danach nicht mehr), dann Zertifikat und Platzhalter-Eintrag. Erst nach Ihrer Bestätigung passiert etwas.
+
+## Alte Adressen (Umstieg)
+
+Bestehende Services behalten ihre bisherige Plattformadresse. Gibt es auf dem Server keine bereite Server-Domain, bekommen neue Services weiterhin die alte Form. Wer umsteigen möchte, stellt eine temporäre Adresse aus; die alte kann danach entfernt werden.
+
+## Entwicklungs-Host mit Cloudflare Tunnel
+
+Wie Sie die Cloudflare-Domain Ihres Testservers als Server-Domain verbinden, steht in Entwicklungs-Host.
+
+## Siehe auch
+
+- Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse)
+- Server verbinden (siehe admin/server-verbinden)
+- ADR-0019 (siehe adr/adr-0019-server-domains-temporary-addresses)
 
 # Seite: admin/server-verbinden (Quelle: docs/handbuch/admin/server-verbinden.md)
 
@@ -2755,6 +3346,49 @@ Jedes Ereignis ist mit dem vorherigen verkettet. Eine Lücke oder eine Änderung
 | `audit.chain_broken` (kritisch) | Eine Lücke oder Änderung in der Kette. | Sichern Sie die Beweise, prüfen Sie den Befund. Ziehen Sie den Vorgang nicht vorschnell zurück. |
 | `support.access_required` | Kein aktiver Support-Zugriff. | Beantragen Sie eine Freigabe beim Kunden. |
 
+# Seite: admin/standardseiten (Quelle: docs/handbuch/admin/standardseiten.md)
+
+## Standardseiten
+
+Welche Seite Besucher sehen, wenn eine Website noch keine Inhalte hat oder ein Dienst nicht erreichbar ist, und wie Sie sie mit Ihrer eigenen Marke versehen.
+
+[Stand: verfügbar (Entwicklungsstand) für Einstellungen, Vorschau und Verteilung an die Server. Das Laden der Seiten in die Edge und die Rückfallseite in den Website-Zellen sind als Konfiguration erzeugt und getestet, aber noch nicht auf einem echten Server erprobt.]
+
+## Worum geht es?
+
+Eine Website ohne Einstiegsdatei (`index.html`, `index.htm` oder `index.php`) zeigt keine leere oder fehlerhafte Seite, sondern die Seite „Diese Website ist bereit“. Sobald der Inhaber eine Einstiegsdatei hochlädt, erscheint sie sofort; vorhandene Inhalte werden nie überdeckt. Für Apps gilt das nicht: Antwortet eine App nicht, zeigt die Edge „Die Website antwortet gerade nicht“.
+
+| Seite | Wann sie erscheint | Status |
+|---|---|---|
+| Website ohne Inhalte | Website ohne Einstiegsdatei | 200, nicht für Suchmaschinen |
+| Domain nicht verbunden | Domain zeigt auf den Server, hat aber keinen Dienst | 404 |
+| Dienst angehalten | Dienst ist pausiert oder gestoppt | 503 |
+| Wartung | Wartungsmodus | 503 |
+| Gesperrt | Abonnement gesperrt (neutral formuliert, ohne Grund) | 503 |
+| Dienst antwortet nicht | Der Dienst hinter einer Route fällt aus | 502 |
+
+Die Seiten gibt es auf Deutsch, Englisch, Französisch und Spanisch; Besucher sehen die Sprache ihres Browsers. Sie enthalten keine Pfade, Versionen oder Kundennamen. Für Inhaber steht ein kurzer Hinweis mit Link „Zum Panel“ darauf.
+
+## Anpassen (Betreiber)
+
+Öffnen Sie in den Einstellungen **Standardseiten**.
+
+1. Schalten Sie **Eigene Marke verwenden** ein.
+2. Tragen Sie Name und Akzentfarbe ein und laden Sie bei Bedarf ein Logo als SVG hoch. Skripte, eingebettete Bilder, Verweise und Animationen werden dabei entfernt.
+3. Wählen Sie rechts Seite und Sprache und schreiben Sie optional einen Zusatztext (höchstens 500 Zeichen, reiner Text).
+4. Die Vorschau zeigt Ihre Eingaben sofort, in Hell und Dunkel.
+5. **Speichern und übernehmen** überträgt die Seiten als Auftrag an alle Server. Ein ausgeschalteter Server erhält sie bei der nächsten Änderung.
+
+**Auf Standard zurücksetzen** entfernt alle Anpassungen. Jede Änderung steht im Audit-Protokoll (nur Feldnamen, nie das Logo).
+
+## Im Entwicklungsstack ansehen
+
+Im Entwicklungsmodus zeigt `/__default-pages/<seite>?lang=de` (zum Beispiel `empty-site`) die Seite mit dem gespeicherten Stand. Dienste ohne Bereitstellung zeigen in der Übersicht die Karte „Noch keine Inhalte“ mit Link zur Vorschau.
+
+## Technik
+
+Quelle der Seiten: `components/default-pages` (eine Vorlage, `node scripts/build-default-pages.mjs` erzeugt je Seite und Sprache eine Datei; Test: `node --test` im Ordner). Vertrag: nexusd-ops.md (siehe contracts/nexusd-ops), Abschnitt „Standardseiten“.
+
 # Seite: admin/store-und-erweiterungen (Quelle: docs/handbuch/admin/store-und-erweiterungen.md)
 
 ## Store und Erweiterungen
@@ -3009,6 +3643,19 @@ Verbinden Sie Ihre Anwendung über die Variablen, die das Panel verwaltet. Die V
 2. Prüfen Sie den Plan und bestätigen Sie. Für diese Aktion müssen Sie sich erneut bestätigen.
 3. Das neue Passwort erscheint **einmalig** im Ergebnis des Auftrags.
 4. Verbundene Services erhalten es über verwaltete Variablen.
+
+## Datenbank im Browser verwalten (phpMyAdmin und Adminer)
+
+Auf der Seite der Datenbank finden Sie die Schaltfläche **In phpMyAdmin öffnen** (MariaDB) oder **In Adminer öffnen** (PostgreSQL). Damit sehen und bearbeiten Sie Ihre Daten im Browser: Tabellen durchsuchen, Einträge ändern, Daten ein- und ausspielen.
+
+- **Die Anmeldung erfolgt automatisch.** Das Datenbank-Passwort wird nie angezeigt und verlässt den Server nicht.
+- Das Werkzeug läuft **nur für diese eine Datenbank** und nur für kurze Zeit. Unter der Schaltfläche steht „Sitzung aktiv bis …“; mit **Beenden** schließen Sie die Sitzung sofort. Ohne Nutzung endet sie von selbst.
+- Mit **Nur lesen** können Sie Daten ansehen, aber nichts ändern oder löschen, zum Beispiel für einen kurzen Blick in eine Produktiv-Datenbank.
+- Die Schaltfläche verlangt eine erneute Bestätigung (Passwort oder Passkey). Sie steht auch in der Liste der Services, wenn Sie nur eine Datenbank suchen.
+- Betreiber brauchen für die Datenbank eines Kunden eine aktive Support-Freigabe.
+- Betreiber können die Funktion abschalten, die Werkzeuge wählen und die Dauer begrenzen (Einstellung `database.adminTools`).
+
+[Stand: Die Control Plane, nexusd (Fake-Backend) und die Oberfläche sind umgesetzt. Das Werkzeug in der Zelle (Incus-Backend) ist ein Gerüst und wartet auf Stufe 0 auf einem echten Host. In der Entwicklung zeigt `/dbadmin/<token>/` nur eine Hinweisseite.]
 
 ## Sicherungen
 
@@ -3601,6 +4248,157 @@ Sie setzen Ziel-Eintrag ──► Zertifikat wird ausgestellt ──► Domain i
 
 Die Begriffe TXT, A und CNAME finden Sie auch im Glossar (siehe glossar).
 
+# Seite: kunden/e-mail (Quelle: docs/handbuch/kunden/e-mail.md)
+
+## E-Mail
+
+So aktivieren Sie E-Mail für Ihre Domain, richten Postfächer ein und lesen Ihre Post im Mailprogramm, im Browser oder auf dem Handy.
+
+[Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend). Postfächer, Aliase und App-Passwörter sind im Panel angelegt. Webmail, Kalender, Kontakte und Quarantäne sind festgelegt, aber noch nicht abgenommen. Was hier als Schritt steht und im Panel anders heißt, gilt nach der Abnahme.]
+
+## Worum geht es?
+
+Mit E-Mail hosten Sie die Post Ihrer Domain auf dem Server. Ihre Adresse lautet dann zum Beispiel `anna@ihre-firma.de`. Der Betreiber stellt den Mailserver; Sie verwalten Ihre Domain und Ihre Postfächer im Panel.
+
+Für Ihre Post heißt das:
+
+- Ihre Nachrichten kommen im Postfach an, unabhängig davon, welches Programm Sie nutzen.
+- Viren werden geprüft, Spam wird sortiert oder zurückgehalten.
+- Mit Webmail lesen Sie Ihre Post im Browser, Kalender und Adressbuch synchronisieren Sie mit Handy oder Thunderbird.
+
+## Mail aktivieren
+
+1. Öffnen Sie **E-Mail** im Panel und wählen Sie die Domain.
+2. Wählen Sie **Mail aktivieren**. Das System zeigt Ihnen zuerst, was sich ändert.
+3. Bestätigen Sie. Danach zeigt die Domain die DNS-Einträge, die Ihre Post zustellbar machen (MX, SPF, DKIM, DMARC). Setzen Sie sie beim DNS-Anbieter, oder lassen Sie sie automatisch setzen, wenn die Domain bei einem angebundenen Anbieter liegt.
+
+Solange die Einträge fehlen, kommen Nachrichten nicht zuverlässig an. Die Ampel zeigt das (siehe unten).
+
+## Postfächer
+
+1. Öffnen Sie die Domain und wählen Sie **Postfächer**.
+2. Wählen Sie **Postfach anlegen** und geben Sie den Teil vor dem @ ein, zum Beispiel `anna`.
+3. Vergeben Sie ein Passwort oder erzeugen Sie einen **Einmalpasswort-Link**, mit dem die Person ihr eigenes Passwort setzt.
+4. Legen Sie die Größe fest. Die Voreinstellung und das Versandlimit je Stunde setzt der Betreiber.
+
+Ein Postfach können Sie **ändern** (Größe, Anzeigename, Versandlimit) oder **sperren**. Löschen verlangt einen Plan und eine Bestätigung; die Post wird dabei zunächst in den Papierkorb verschoben.
+
+## App-Passwörter
+
+Für Handy, Tablet und Mailprogramme empfehlen wir ein **App-Passwort**. Das Postfach-Passwort bleibt damit geheim, und Sie können einzelne Geräte abmelden, ohne alles zu ändern.
+
+1. Öffnen Sie das Postfach und wählen Sie **App-Passwörter**.
+2. Wählen Sie **App-Passwort erzeugen** und benennen Sie das Gerät, zum Beispiel „iPhone Anna“.
+3. Das App-Passwort wird **einmalig** angezeigt. Tragen Sie es sofort im Gerät ein.
+4. Mit **Widerrufen** verliert das Gerät den Zugang sofort.
+
+## Aliase, Weiterleitung und Abwesenheitsnotiz
+
+- **Alias:** eine zusätzliche Adresse, deren Post in ein bestehendes Postfach geht, zum Beispiel `info@ihre-firma.de` an `anna@ihre-firma.de`.
+- **Weiterleitung:** eingehende Post eines Postfachs geht an bis zu fünf andere Adressen, optional mit Kopie im eigenen Postfach. Ziele außerhalb Ihrer Domain sind nur erlaubt, wenn der Betreiber das freigibt.
+- **Abwesenheitsnotiz:** Text, Betreff und Zeitraum. Die Notiz wird nur während des eingestellten Zeitraums versendet.
+
+Alle drei finden Sie im Postfach; das Panel führt Sie dorthin.
+
+## Mail-Programm einrichten
+
+Die Einrichtungsdaten zeigt das Panel zu jeder Domain und jedem Postfach. Sie gelten für Thunderbird, Outlook, Apple Mail und die meisten Handy-Programme:
+
+| Angabe | Wert |
+|---|---|
+| Benutzername | Ihre volle Adresse, z. B. `anna@ihre-firma.de` |
+| Passwort | Ihr App-Passwort (empfohlen) oder das Postfach-Passwort |
+| Posteingang (IMAP) | Host laut Panel, Port **993**, Verschlüsselung TLS |
+| Postausgang (SMTP) | Host laut Panel, Port **587** mit STARTTLS; alternativ Port **465** mit TLS |
+
+Unverschlüsselte Verbindungen (Ports 143 und 110) gibt es nicht.
+
+**Schneller geht es mit der Autokonfiguration:** Thunderbird und Outlook erkennen die Einstellungen automatisch, wenn Sie nur Adresse und Passwort eingeben. Auf dem Handy scannen Sie den **QR-Code** im Panel; das Gerät installiert dann ein Profil, in dem das Passwort nicht enthalten ist. Sie tragen dort also weiterhin Ihr App-Passwort ein.
+
+## Spam-Filter und Quarantäne
+
+Der Spam-Filter arbeitet je Domain mit drei Stufen:
+
+| Stufe | Wirkung |
+|---|---|
+| **Gelockert** | Nur sehr sicherer Spam wird behandelt. |
+| **Ausgewogen** | Standard. Verdächtige Post wird behandelt. |
+| **Streng** | Mehr Spam wird erkannt, dafür steigt die Gefahr, dass echte Post betroffen ist. |
+
+Was mit erkanntem Spam geschieht, legen Sie ebenfalls fest: **markieren** (Betreff mit Kennzeichen), in den **Spam-Ordner** verschieben oder **abweisen** (der Absender bekommt eine Meldung).
+
+**Quarantäne:** Nachrichten, die als Virus oder als sehr wahrscheinlich Spam gelten, werden zurückgehalten, nicht gelöscht. Im Panel unter **Quarantäne** sehen Sie Absender, Empfänger, gekürzten Betreff und den Grund. Den Inhalt sehen Sie dort nie.
+
+- **Spam** können Sie mit **Freigeben** dem Empfänger zustellen.
+- **Viren** gibt nur der Betreiber frei. Sie sehen sie in der Liste, können sie aber nicht zustellen.
+- Nach 14 Tagen (Voreinstellung) löscht das System die Nachrichten in der Quarantäne automatisch.
+
+Die **Virenprüfung** ist standardmäßig eingeschaltet. Hat der Betreiber sie für Kunden gesperrt, können Sie sie nicht abschalten.
+
+## Webmail öffnen
+
+1. Öffnen Sie das Postfach und wählen Sie **Webmail öffnen**.
+2. Das System öffnet die Webmail-Seite **angemeldet** in Ihrem Postfach. Sie geben dort kein Passwort ein.
+
+Der Zugang gilt nur für einen Versuch und 120 Sekunden. Ein Link aus der Adresszeile funktioniert danach nicht mehr; öffnen Sie Webmail wieder über das Panel.
+
+Webmail steht nur zur Verfügung, wenn der Betreiber es eingeschaltet hat. Sonst zeigt das Panel keine Schaltfläche.
+
+## Kalender und Kontakte auf dem Handy und in Thunderbird
+
+Kalender und Adressbuch liegen auf dem Server und synchronisieren sich mit Ihren Geräten. Die Adressen dafür zeigt das Panel im Postfach unter **Kalender und Kontakte**:
+
+- **Kalender:** CalDAV-Adresse, Benutzername ist Ihre volle Adresse.
+- **Adressbuch:** CardDAV-Adresse, derselbe Benutzername.
+- **Passwort:** immer ein **App-Passwort**, nicht das Postfach-Passwort.
+
+Auf dem Handy richten Sie Kalender und Kontakte mit einer CalDAV- und CardDAV-Unterstützung Ihres Geräts ein (zum Beispiel über eine App, die CalDAV unterstützt). Manche Geräte erkennen die Adressen selbst, wenn Sie nur Adresse und App-Passwort eingeben.
+
+In Thunderbird nutzen Sie die Erweiterungen für Kalender und Adressbuch mit denselben Adressen.
+
+Einladungen zu Terminen kommen als E-Mail; Ihre Antwort geht ebenfalls per E-Mail zurück.
+
+Der Betreiber kann Kalender oder Kontakte für alle Postfächer ausschalten. Dann fehlen die Adressen im Panel.
+
+## Ihre E-Mails kommen an
+
+Die **Ampel** zeigt für jede Domain, ob Ihre Post zuverlässig zugestellt wird:
+
+| Farbe | Bedeutung |
+|---|---|
+| **Grün** | Alles ist eingerichtet, die Einträge stimmen. |
+| **Gelb** | Etwas fehlt oder ist unvollständig, zum Beispiel ein Eintrag, der noch nicht gesetzt ist, oder ein Hinweis auf eine Sperrliste. Die Post kommt meist noch an. |
+| **Rot** | Post wird abgewiesen oder kommt nicht an. Handeln Sie sofort. |
+
+Die Prüfung läuft regelmäßig. Sie können sie nach einer Änderung auch selbst anstoßen; das ist höchstens alle fünf Minuten möglich.
+
+Dahinter stehen drei Verfahren, die Empfänger prüfen:
+
+- **SPF** legt fest, welche Server in Ihrem Namen Post senden dürfen.
+- **DKIM** signiert Ihre Nachrichten mit einem Schlüssel; der Empfänger prüft die Signatur.
+- **DMARC** sagt dem Empfänger, was bei einer fehlgeschlagenen SPF- oder DKIM-Prüfung zu tun ist, und schickt Ihnen Berichte, wenn Sie das möchten.
+
+Alle drei setzt das Panel für Sie, sobald Sie die Einträge übernehmen. Ändern Sie die Einträge beim DNS-Anbieter nicht von Hand, ohne das Panel zu informieren; sonst meldet die Ampel Rot.
+
+## Wenn etwas nicht klappt
+
+| Zustand | Ursache | Nächster Schritt |
+|---|---|---|
+| Ampel gelb oder rot, MX oder DKIM fehlt | Ein DNS-Eintrag wurde nicht gesetzt oder geändert. | Setzen Sie den angezeigten Eintrag und prüfen Sie erneut. |
+| Mailprogramm fragt ständig nach dem Passwort | Das Postfach-Passwort wurde geändert oder das App-Passwort widerrufen. | Erzeugen Sie ein neues App-Passwort und tragen Sie es ein. |
+| Nachricht fehlt im Postfach | Sie liegt in der Quarantäne oder im Spam-Ordner. | Suchen Sie zuerst dort. Spam können Sie freigeben. |
+| Versand bleibt stehen | Das Versandlimit je Stunde ist erreicht. | Warten Sie oder bitten Sie den Betreiber um eine Anpassung. |
+| Webmail-Link funktioniert nicht | Der Link ist abgelaufen (120 Sekunden) oder schon benutzt. | Öffnen Sie Webmail erneut über das Panel. |
+| Kalender synchronisiert nicht | Es wurde das Postfach-Passwort statt eines App-Passworts eingetragen. | Erzeugen Sie ein App-Passwort und tragen Sie es im Gerät ein. |
+
+## Siehe auch
+
+- Domain verbinden (siehe kunden/domain-verbinden)
+- Benachrichtigungen (siehe kunden/benachrichtigungen)
+- Sicherheit (siehe kunden/sicherheit)
+- Mail-Betrieb (siehe admin/mail-betrieb) (für Betreiber)
+- ADR-0020 (siehe adr/adr-0020-webmail-calendar)
+
 # Seite: kunden/erste-schritte (Quelle: docs/handbuch/kunden/erste-schritte.md)
 
 ## Erste Schritte
@@ -3982,6 +4780,40 @@ Beim Entfernen beendet das System die Zugänge der Person. Hat sie geteilte Zuga
 | Die Person hat die Einladung nicht erhalten. | Die E-Mail liegt im Spam oder die Adresse ist falsch. | Prüfen Sie die Adresse und senden Sie die Einladung neu. |
 | Der Link ist ungültig. | Die Einladung ist abgelaufen oder wurde schon genutzt. | Senden Sie eine neue Einladung. |
 | Die Person ist bereits Mitglied. | Sie wurde schon eingeladen. | Ändern Sie stattdessen die Rolle. |
+
+# Seite: kunden/temporaere-adresse (Quelle: docs/handbuch/kunden/temporaere-adresse.md)
+
+## Temporäre Adresse ausstellen
+
+So bekommen Sie in Sekunden eine Adresse wie `blue-fox-4f2a.apps.example.com` für Ihre Website, zum Testen oder zum Zeigen an Kunden.
+
+[Stand: verfügbar (Entwicklungsstand). Ob Sie temporäre Adressen selbst ausstellen dürfen, hängt von Ihrem Abonnement und davon ab, ob der Betreiber eine Domain dafür freigegeben hat.]
+
+## Worum geht es?
+
+Eine temporäre Adresse ist ein Name unterhalb einer Domain Ihres Betreibers. Sie brauchen keinen Nachweis und kein eigenes Zertifikat: Die Adresse funktioniert sofort, mit gültigem Schloss im Browser. Sie können ein **Ablaufdatum** setzen (24 Stunden, 7 Tage, 30 Tage oder keins). Nach Ablauf wird die Adresse entfernt; 24 Stunden vorher bekommen Sie eine Benachrichtigung.
+
+## Schritt für Schritt
+
+1. Öffnen Sie Ihren **Service** und dann **Domains**.
+2. Klicken Sie auf **Temporäre Adresse ausstellen**.
+3. Wählen Sie die **Domain** (meist gibt es nur eine).
+4. Nehmen Sie den vorgeschlagenen Zufallsnamen, würfeln Sie mit **Neu würfeln** einen anderen oder geben Sie einen **eigenen Namen** ein (Kleinbuchstaben, Ziffern und Bindestriche, 3 bis 40 Zeichen, beginnt mit einem Buchstaben). Namen wie `www`, `mail`, `admin`, `panel` oder `api` sind nicht möglich.
+5. Wählen Sie, wie lange die Adresse gelten soll. Die Vorschau zeigt die komplette Adresse.
+6. Klicken Sie auf **Ausstellen** und kopieren Sie die Adresse mit dem Kopieren-Knopf.
+
+## Verlängern und in eine eigene Domain umwandeln
+
+Temporäre Adressen tragen das Zeichen **Temporär** mit einem Countdown. **Verlängern** setzt ein neues Ablaufdatum oder hebt es auf. **In eigene Domain umwandeln** startet den Ablauf zum Umbenennen: Sie geben Ihre eigene Domain ein, weisen sie nach, und die temporäre Adresse endet.
+
+## Grenzen
+
+Wie viele temporäre Adressen Sie selbst ausstellen dürfen, steht in Ihrem Abonnement unter **Limits** (Standard 5). Adressen, die ein neuer Service automatisch bekommt, zählen nicht mit.
+
+## Siehe auch
+
+- Domain verbinden (siehe kunden/domain-verbinden) für eine eigene Adresse
+- Website anlegen (siehe kunden/website-anlegen)
 
 # Seite: kunden/uebersicht-verstehen (Quelle: docs/handbuch/kunden/uebersicht-verstehen.md)
 
@@ -4433,11 +5265,14 @@ ADR-0014/0015. Kategorien wie angegeben; `metadata` enthält nur Kennungen, Name
 
 - `dns.provider.created|updated|deleted|tested` (nur Typ und Name, nie das Token; Kategorie `configuration`, Token-Änderung zusätzlich `secret`), `dns.zone.created|deleted|dnssec_changed|synced|imported|exported` (Domain, Anbieter, Zahl der Einträge), `dns.record.created|updated|deleted` (`type`, `name`, `managed_by`, `protected_acknowledged: bool`; **nicht der Wert** bei TXT), `dns.template.applied`;
 - `certificate.requested|issued|renewed|failed|deleted|custom_uploaded` (Hostname, Aussteller, Challenge, bei `failed` Fehlercode; **nie ein privater Schlüssel**), `settings` des Abschnitts `certificates` über `settings.section.changed`;
+- `mail.queue.action` (Aktion, Anzahl betroffener Nachrichten; nie Absender, Empfänger, Betreff oder Inhalt), `mail.quarantine.released` (Domain, Kennung, Grund; nie Inhalt oder Adressen), `mail.webmail.session.created` (Postfach-Adresse, bei Betreiberzugriff der Grund der Freigabe; **nie Token, Hash oder Passwort**; ADR-0020);
 - `mail.server.created|updated|deleted|checked`, `mail.replication.set` (Server, Peer), `mail.domain.enabled|disabled|dkim_rotated|updated`, `mail.mailbox.created|updated|deleted|password_set|quota_changed` (Adresse; `password_set` mit `method: password|one_time`, **nie das Passwort oder der Hash**), `mail.app_password.created|revoked` (Präfix und ID), `mail.alias.created|updated|deleted`, `mail.autoresponder.changed` (nur `enabled`), `mail.spam.changed` (Stufe, Aktion), `mail.purge` (Domain/Postfach, zweite Signatur);
 - `runtime.version_changed` (Service, von/nach), `runtime.settings_changed` (Feldnamen, Vorher/Nachher der Zahlen/Schalter; Befehle nur Länge und erstes Programm), `sftp`/`ssh`: `ssh.user.created|updated|deleted|enabled|disabled`, `ssh.key_added|removed` (Fingerabdruck, Typ; nie der Schlüsseltext), `ssh.shell_enabled|disabled`, `ssh.gateway.changed` (Kategorie `access_control`);
 - `files.saved` (Pfad, Größe, `snapshot_id`, `ephemeral`; **nie der Inhalt**), `files.uploaded|deleted|moved|copied|extracted|compressed|chmod|downloaded` (Pfade und Zahlen; Kategorie `data_export` bei `downloaded`), `files.listed` wird nicht einzeln protokolliert; Betreiber auf Kundendateien: zusätzlich `support_access.used`;
 - `terminal.session.started|ended|killed` (Umgebung, Service, Grund, Dauer, `recording: bool`; **nie Ein- oder Ausgaben**; Kategorie `access_control`), `terminal.recording.changed` (Einstellung);
+- `store.item.created|updated|published|disabled|enabled|deleted` (Eintrag, Version, bei `updated` die Namen der geänderten Felder, `version_created`; **nie Skripttext oder Eingabewerte**), `store.script.run|run_failed` (Eintrag, Version, Phase, Umgebung, Prüfsumme des Skripts, Exit-Code, Dauer; **nie Ausgabe oder Umgebung**; Kategorie `extension`), `store.item.test_run` (Umgebung, Ergebnis);
 - `package.installed|removed|disabled|enabled|scan_overridden|scripts_allowed` (Quelle, Name, Version, Prüfsumme (gekürzt), Befunde-IDs, Begründung bei Skripten als Text des Benutzers), `store.source.created|updated|deleted|synced` (Typ, URL ohne Zugangsdaten, `trust`; Kategorie `extension`);
+- `server_domain.connect_requested|updated|disconnected` (Hostname, Node, Anbietertyp, `isDefault`, `customerSelectable`, Zahl der entfernten Adressen; Kategorie `network`; **nie ein Anbieter-Token**), `domain.temporary_issued|temporary_extended` (Hostname, Service, `expiresAt`; Kategorie `network`; ADR-0019);
 - `ingress.configured|tested|tunnel_token_set|enabled|disabled` (Modus; **nie Token**; Kategorie `network`), `platform_cell.ensured|updated` (Rolle, Version, Image-Digest; Kategorie `system`).
 
 nexusd-Ereignisse folgen dem Schema `nexusd.<op>` (z. B. `nexusd.dns.record.set`, `nexusd.mail.mailbox.set`, `nexusd.files.write`, `nexusd.terminal.open`, `nexusd.package.install`); `metadata` nennt nur Kennungen, Zonen-/Domainnamen, Zahlen und Prüfsummen.
@@ -4464,7 +5299,7 @@ Technik: ein einziger Erzeuger `AuditEvent::create()` mit fester Liste erlaubter
 ## Manipulationssicherheit
 
 - Nur anfügen; eine einzige schreibende Identität (Audit-Dienst), Lesen und Verwalten getrennt (`system.read` bzw. `audit.manage`).
-- Fortlaufende `seq` und `prev_hash`-Kette; Lücken oder Brüche lösen `audit.chain_broken` aus (`GET /system/audit/verify`, Regel `audit.chain_intact`).
+- Fortlaufende `seq` und `prev_hash`-Kette; Lücken oder Brüche lösen `audit.chain_broken` aus (`GET /system/audit/verify`, Regel `audit.chain_intact`). Bei der Übernahme der Kette eines Nodes gilt auch ein **Zurücksetzen** (`reason: rollback`: der Node meldet weniger Ereignisse als übernommen, `events.after_invalid`, oder einen anderen Kopf) und **anhaltende Stille** (`reason: unreachable`, nach 10 Runden ohne Antwort, einmal je Ausfall) als Alarm; ein bewusst neu aufgesetzter Node löst diesen Alarm ebenfalls aus, bis ein Betreiber den Cursor des Nodes zurücksetzt (dafür gibt es noch keine Bedienung, siehe Prüfbericht Stufe B).
 - **Prüfpunkte:** regelmäßig (Standard stündlich) ein Ed25519-signierter Prüfpunkt `{seq, hash, at, keyId}` (`/system/audit/checkpoints`), zusätzlich an den Exportort geschrieben. Der Signaturschlüssel liegt nicht in der Anwendung (Schlüsselverwaltung: Stufe 1).
 - **Kopie außerhalb** (`/system/audit/export`): S3 mit Object Lock, SFTP oder https-Empfänger; Löschschutz wird geprüft (`POST …/export/test`), Zugangsdaten sind write-only und erlauben nur Schreiben. Ohne Kopie ist `audit.offsite_copy` nicht grün. Eine Kette allein beweist nichts, wenn der Angreifer Anwendung und Speicher kontrolliert: erst die Kopie mit eigenen Zugangsdaten macht Manipulation erkennbar.
 - nexusd führt eine eigene Kette (nexusd-ops.md (siehe contracts/nexusd-ops), „Ereignisstrom“); die Control Plane übernimmt sie unverändert.
@@ -4742,6 +5577,7 @@ Regeln:
 | `files.path_denied` | Dieser Pfad ist nicht zugänglich. | Pfad, Regel | anderen Pfad wählen |
 | `files.archive_unsafe` | Das Archiv enthält Pfade oder Verknüpfungen außerhalb des Zielordners oder überschreitet die Grenzen. | erster Eintrag, Regel | Archiv prüfen/neu packen |
 | `terminal.unavailable` | Das Terminal ist ausgeschaltet oder die Zelle läuft nicht. | Einstellung, Zellenzustand | Service starten → `startService`; Betreiber: `settings.terminal` |
+| `dbadmin.unavailable` | Die Datenbank-Verwaltung im Browser ist ausgeschaltet, das Werkzeug passt nicht zur Engine oder die Datenbank läuft nicht. | Einstellung `database.adminTools`, Engine, Dienstzustand | Datenbank starten → `startService`; Betreiber: Einstellung `database.adminTools` |
 | `ssh.key_invalid` | Der öffentliche Schlüssel ist nicht zulässig (Typ, Länge, Format oder Optionen). | Grund | anderen Schlüssel erzeugen (Text: `ssh-keygen -t ed25519`) |
 | `waf.rule_invalid` | Die eigene WAF-Regel ist ungültig oder verwendet nicht erlaubte Direktiven. | Zeile, Fehlercode der Prüfung | Regel ändern → `updateWafCustomRule`; erneut prüfen → `validateWafCustomRule` |
 | `waf.false_positive_suspected` | Die WAF blockiert wiederholt dieselbe Anfrage einer eigenen Funktion; vermutlich Fehlalarm. | Regel-ID, Pfad, Zahl der Treffer | Ausnahme mit Grund und Ablauf → `createWafExclusion`; zuerst Modus `detect` → `updateSiteWaf` |
@@ -4843,8 +5679,15 @@ Regeln:
 | `service.deploy_failed` | `service`, `subscription`, `code` | `warning` | developer | Job `service.deploy` | `/services/{id}` |
 | `service.deploy_rolled_back` | `service`, `subscription`, `state` (Fehlerzustand, error-states.md (siehe contracts/error-states)) | `warning` | customer, developer | Job `service.deploy`: Prüfung oder Beobachtungszeit fehlgeschlagen, alte Version läuft weiter | `/services/{id}` |
 | `domain.verified` | `hostname` | `info` | customer | Job `domain.verify` | `/domains/{id}` |
+| `domain.renamed` | `oldHostname`, `hostname` | `info` | customer | Job `domain.rename` | `/domains/{id}` |
 | `domain.verification_failed` | `hostname` | `warning` | customer | TXT-Nachweis nach 7 Tagen nicht gefunden | `/domains/{id}` |
 | `domain.certificate_failed` | `hostname` | `warning` | customer, developer | Edge (ACME) | `/domains/{id}` |
+| `domain.temporary_issued` | `hostname` | `info` | – | `issueTemporaryAddress` (ADR-0019) | `/services/{id}` |
+| `domain.temporary_expiring` | `hostname`, `expiresAt` | `warning` | customer, developer | Reconcile: 24 Stunden vor `Domain.expiresAt` einer temporären Adresse (einmal je Ablaufzeit) | `/services/{id}` |
+| `domain.temporary_expired` | `hostname` | `info` | customer, developer | Reconcile: `expiresAt` erreicht, Route entfernt, Adresse gelöscht | `/services/{id}` |
+| `server_domain.connected` | `hostname`, `node` | `info` | operator | Job `serverdomain.connect`: Platzhalter-Eintrag und Zertifikat bereit (ADR-0019) | `/system/nodes/{id}` |
+| `server_domain.disconnected` | `hostname` | `info` | – | Job `serverdomain.disconnect` | `/system/nodes/{id}` |
+| `server_domain.unhealthy` | `hostname`, `reason` (`record_missing`\|`certificate`\|`verification_failed`) | `warning` | operator | Gesundheitsprüfung (Reconcile, `checkServerDomain`) oder Verbinden-Job: Platzhalter-Eintrag fehlt, Zertifikat fehlgeschlagen oder Nachweis nach 7 Tagen nicht gefunden | `/system/nodes/{id}` |
 | `backup.created` | `subscription`, `label`, `kind` | `info` | – | Job `backup.create` | `/subscriptions/{id}` |
 | `backup.failed` | `subscription`, `label`, `code` | `critical` | customer, developer, operator | Job `backup.create` | `/subscriptions/{id}` |
 | `backup.restore_test_failed` | `subscription`, `label`, `code` | `critical` | customer, developer, operator | Job `backup.restore_test` | `/subscriptions/{id}` |
@@ -4887,7 +5730,7 @@ Zielgruppe `customer` gilt nur für Ereignisse mit Kundenbezug; Schicht-Server-E
 | `support.impersonation_started` | `operator`, `target`, `mode`, `reason`, `expiresAt` | `warning` | customer, operator (ohne Benachrichtigung des Kunden bei `notifyCustomer: false`; die Support-Liste zeigt es immer) | `createImpersonation` (aktiv) bzw. Bestätigung | `/subscriptions/{id}/security` |
 | `support.impersonation_ended` | `operator`, `target`, `mode`, `reason` (`ended`, `expired`, `revoked`, `denied`) | `info` | customer, operator | Ende, Ablauf, Widerruf | `/subscriptions/{id}/security` |
 | `support_access.expired` / `support_access.revoked` | `scope` | `info` | customer | Ablauf bzw. Widerruf | `/subscriptions/{id}/security` |
-| `audit.chain_broken` | `seq`, `reason` | `critical` | operator | `verifyAudit`, Aufnahme nexusd-Kette | `/system/audit` |
+| `audit.chain_broken` | `seq`, `reason` (`gap`, `hash_mismatch`, `rollback` = die Kette des Nodes ist kürzer oder anders als die übernommene (Protokoll gelöscht, gekürzt oder aus altem Stand wiederhergestellt), `unreachable` = der Node antwortet seit mehreren Runden nicht) | `critical` | operator | `verifyAudit`, Aufnahme nexusd-Kette | `/system/audit` |
 | `audit.export_failed` | `reason`, `lagEvents` | `warning` | operator | Export, 3 Fehlschläge in Folge | `/system/audit` |
 | `node.baseline_failed` | `node`, `checks` (Ids) | `critical` | operator | `node.baseline` | `/system/nodes` |
 | `node.quarantined` | `node`, `reason` | `critical` | operator | Job `node.quarantine` | `/system/nodes` |
@@ -4913,6 +5756,16 @@ Ergänzt `update.*` (Plattform) und `extension.update_available` (Erweiterungen)
 | `software.update_failed` | `component`, `version`, `service`, `subscription`, `code`, `rolledBack` | `warning` | customer, developer, operator | Kind-Job `software.update_item` (Zustandsprüfung oder Einspielen fehlgeschlagen; Rollback ist erfolgt) | `/services/{id}` |
 | `software.eol_approaching` | `component`, `version`, `eolDate`, `service`, `subscription`, `daysLeft` | `warning` | customer, developer (je Abonnement, 180/90/30 Tage vorher) | EOL-Überwachung | `/software` |
 | `software.eol_reached` | `component`, `version`, `eolDate`, `service`, `subscription` | `critical` | customer, developer, operator | EOL-Überwachung | `/software` |
+
+### PHP
+
+Patchstand und Sicherheitslage der PHP-Services (security-ops.md (siehe contracts/security-ops) Abschnitt 8, `GET /system/php`). EOL einer PHP-Version meldet `software.eol_reached` (Komponente `php`).
+
+| Ereignis | Parameter | Schweregrad | Empfänger | Auslöser | Link |
+|---|---|---|---|---|---|
+| `php.vulnerable_version` | `service`, `version`, `cve`, `severity`, `fixedIn`, `subscription` | `critical` | customer, developer, operator | PHP-Prüfung (Wartungslauf, `POST /system/php/check`), einmal je Service und Patchstand | `/services/{id}` |
+| `php.upgraded` | `service`, `from`, `to`, `subscription` | `info` | customer, developer | Job `php.apply` / `php.upgrade_bulk` | `/services/{id}` |
+| `php.upgrade_failed` | `service`, `version`, `code`, `rolledBack`, `subscription` | `warning` | customer, developer, operator | Job `php.apply` (Zustandsprüfung fehlgeschlagen, Rollback versucht) | `/services/{id}` |
 
 ## Abrechnung (Connector)
 
@@ -4998,6 +5851,10 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 | `mail.mailbox_sending_blocked` | `address`, `reason` (`rate_limit`, `abuse`) | `critical` | customer, operator | Versandlimit/Missbrauchssperre greift |
 | `package.install_failed` | `name`, `service`, `code` | `warning` | developer | Job `package.install` |
 | `package.vulnerability_found` | `name`, `version`, `severity`, `count` | `warning` (ab `high`: `critical`) | developer, customer | Neuer OSV-Fund an einem installierten Paket |
+| `store.item.published` | `item`, `version` | `info` | operator | Job `store.item_publish` |
+| `store.item.disabled` | `item`, `installations` | `info` | operator | Job `store.item_disable` |
+| `store.item.deleted` | `item` | `info` | operator | Job `store.item_delete` |
+| `store.script.run_failed` | `item`, `version`, `phase`, `project`, `exitCode` | `warning` | operator, developer | Skript bei Installation, Update, Entfernen oder Testlauf endet mit Fehler (Ausgabe im Job, nie im Ereignis) |
 | `store.source_unreachable` | `source`, `code` | `warning` | operator | Quellenprüfung/-abgleich |
 | `ingress.tunnel_down` | `node` | `critical` | operator | Tunnel ohne Verbindung > 2 min |
 | `ingress.tunnel_recovered` | `node` | `info` | operator | Tunnel wieder verbunden |
@@ -5007,6 +5864,7 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 | `terminal.session_ended` | `environment`, `user`, `reason`, `minutes` | `info` | – | Sitzungsende |
 | `ssh.key_added` | `environment`, `username`, `fingerprint` | `info` | customer | SSH-Benutzer/Schlüssel hinzugefügt |
 | `ssh.key_removed` | `environment`, `username`, `fingerprint` | `info` | customer | Schlüssel entfernt |
+| `cron.job_failed` | `job`, `environment`, `exitCode` | `warning` | customer, developer | Lauf eines Cron-Jobs mit `notifyOnFailure` endet mit Exit-Code ≠ 0 (auch Zeitüberschreitung, 124) |
 
 Laufzeiten: EOL-Hinweise für PHP und Node.js nutzen die bestehenden Ereignisse `software.eol_approaching` und `software.eol_reached` (Komponenten `php`, `node`). Drift einer Plattformzelle: bestehendes `cell.drift`.
 
@@ -5151,7 +6009,7 @@ Das Panel ist ein Produkt mit Rollen-Modi (ADR-0007 (siehe adr/adr-0007-panel-st
 
 ## Fehlercodes (Problem `code`)
 
-Allgemein (unverändert): `auth.invalid_credentials` (401), `auth.unauthorized` (401), `auth.forbidden` (403, `params.capability`), `auth.too_many_attempts` (429, `params.retryAfter`), `validation.failed` (422, `params.field`), `request.invalid`, `request.invalid_json` (400), `internal.error` (500), `route.not_found` (404), `route.method_not_allowed` (405), `job.not_found`, `notification.not_found`, `helprequest.not_found`, `webhook.not_found`, `webhook.url_forbidden` (422), `webhook.limit_reached` (409), `update.none_available` (404), `update.version_changed` (409), `cell.not_found`, `deployment.not_found`, `deployment.in_progress` (409), `deployment.no_snapshot` (409; Rollback-Punkt fehlt), `deployment.is_current` (409), `domain.not_found`, `domain.exists` (409), `domain.reserved` (422), `domain.already_verified` (409), `op.invalid`, `nexusd.unavailable` (503), `nexusd.key_missing`, `nexusd.error`, Wartungsfenster `window.weekday`, `window.start`, `window.timezone` (422).
+Allgemein (unverändert): `auth.invalid_credentials` (401), `auth.unauthorized` (401), `auth.forbidden` (403, `params.capability`), `auth.too_many_attempts` (429, `params.retryAfter`), `validation.failed` (422, `params.field`), `request.invalid`, `request.invalid_json` (400), `internal.error` (500), `route.not_found` (404), `route.method_not_allowed` (405), `job.not_found`, `notification.not_found`, `helprequest.not_found`, `webhook.not_found`, `webhook.url_forbidden` (422), `webhook.limit_reached` (409), `update.none_available` (404), `update.version_changed` (409), `cell.not_found`, `deployment.not_found`, `deployment.in_progress` (409), `deployment.no_snapshot` (409; Rollback-Punkt fehlt), `deployment.is_current` (409), `domain.not_found`, `domain.exists` (409), `domain.reserved` (422), `domain.already_verified` (409), `domain.not_temporary` (409; Adresse ist keine temporäre), Server-Domains (ADR-0019): `serverdomain.not_found` (404), `serverdomain.exists` (409; schon verbunden oder überschneidet sich), `serverdomain.not_ready` (409), `serverdomain.not_available` (422; nicht auf dem Node des Services oder nicht für Kunden freigegeben), `serverdomain.default_required` (409), `serverdomain.disconnecting` (409), Job-Fehler `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.certificate_failed`, `serverdomain.record_missing` (`params.hostname`); Plan-Schlüssel `plan.serverdomain_verify_txt|verify_provider|record|record_manual|certificate|ready|disconnect_addresses|disconnect_certificate|disconnect_record`; Limit `limit.exceeded` mit `params.limit: maxTemporaryAddresses`; `op.invalid`, `nexusd.unavailable` (503), `nexusd.key_missing`, `nexusd.error`, Wartungsfenster `window.weekday`, `window.start`, `window.timezone` (422).
 
 Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 
@@ -5189,8 +6047,10 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Laufzeiten | `runtime.version_eol` (422), `runtime.version_unavailable` (422), `runtime.extension_forbidden` (422, `params.extension`), `runtime.command_invalid` (422, `params.field`), `runtime.lockfile_missing` (422), `runtime.setting_invalid` (422, `params.field`) |
 | Dateien | `files.path_invalid` (422), `files.path_denied` (403), `files.not_found` (404), `files.conflict` (409, `params.currentMtime`), `files.exists` (409), `files.too_large` (413, `params.maxKB`), `files.not_text` (415), `files.archive_unsafe` (422), `files.mode_invalid` (422) |
 | Terminal | `terminal.disabled` (403), `terminal.limit` (409), `terminal.not_found` (404), `terminal.zone_not_running` (409) |
+| Datenbank-Verwaltung im Browser | `dbadmin.disabled` (403), `dbadmin.tool_unsupported` (422, `params.tool`), `database.not_ready` (409) |
 | SSH | `sshuser.not_found` (404), `ssh.username_exists` (409), `ssh.key_invalid` (422, `params.reason`: `type_not_allowed`, `too_short`, `format`, `options_not_allowed`), `ssh.disabled` (409) |
 | Bibliothek und Pakete | `package.not_found` (404), `package.source_not_allowed` (422), `package.vulnerable` (422, `params.ids`), `package.license_forbidden` (422, `params.license`), `package.integrity_mismatch` (409), `package.plan_changed` (409), `package.not_deactivated` (409), `package.scripts_reason_required` (422), `package.too_many_dependencies` (422), `storesource.not_found` (404), `storesource.in_use` (409), `storesource.url_forbidden` (422), `storesource.unreachable` (502) |
+| Store-Verwaltung (ADR-0018) | `storeitem.id_exists` (409), `storeitem.not_editable` (409), `storeitem.invalid_state` (409), `storeitem.in_use` (409, `params.installations`), `storeitem.version_immutable` (409), `storeitem.script_invalid` (422, `params.phase`, `params.rule`), `storeitem.disabled` (409), `extension.input_missing` (422, `params.key`), `extension.environment_required` (422), `store.script_failed` (409, Job; `params.phase`, `params.exitCode`), `store.script_hash_mismatch` (nexusd, 400), Befunde `store.finding.*` (`pipe_to_shell`, `too_large`, `not_utf8`, `egress_invalid`, `egress_port25`, `egress_private`, `rm_root`, `no_scripts`, `shellcheck`) |
 | Ingress | `ingress.switch_needs_confirm` (409), `ingress.token_invalid` (422), `ingress.api_unreachable` (502), `ingress.mode_invalid` (422) |
 | Updates | `update.postpone_too_long` (422) |
 | Einstellungen | `settings.section_not_found` (404), `settings.version_conflict` (409), `settings.invalid` (422, `params.field`, `params.reason`: u. a. `contrast`, `operator_without_mfa`, `below_floor`, `plan_not_purchasable`), `settings.signup_requires_billing` (409), `settings.mail_test_failed` (502, `params.reason`: `connect`, `auth`, `tls`, `rejected`) |
@@ -5282,6 +6142,10 @@ Aktionen:
 | `extension.install` | `plan.install_extension` (`name`, `version`), `plan.extension_permissions` (`count`), `plan.extension_egress` (`count`) | nein |
 | `extension.update` | `plan.update_extension` (`name`, `from`, `to`), `plan.extension_permissions_added` (`count`) | nein |
 | `extension.remove` | `plan.remove_extension` (`name`), `plan.extension_data_retained` (`until`) | nein |
+| `store.item.publish` | `plan.store_publish` (`name`, `version`), `plan.store_publish_diff` (`added_permissions`, `added_egress`, `scripts_changed`), `plan.store_publish_warnings` (`count`) | nein |
+| `store.item.disable` | `plan.store_disable` (`name`), `plan.store_disable_installations` (`count`) | nein |
+| `store.item.enable` | `plan.store_enable` (`name`) | nein |
+| `store.item.delete` | `plan.store_delete` (`name`, `versions`) | ja |
 | `extension.purge` | `plan.purge_extension` (`name`) | ja |
 | `member.remove` | `plan.remove_member` (`email`), `plan.revoke_member_sessions`, `plan.rotate_shared_secrets` (`count`) | ja |
 | `customer.user_remove` | `plan.remove_customer_user` (`email`), `plan.revoke_member_sessions` | ja |
@@ -5842,14 +6706,15 @@ Header:
 |---|---|
 | `X-Nexus-Timestamp` | Unix-Sekunden |
 | `X-Nexus-Actor` | Wer handelt: `<typ>:<id>[;obo=<id>]`, `typ` aus `user`, `automation`, `agent`, `extension`, `support`, `system` (z. B. `user:01J…`, `support:01J…;obo=01J…`, `system:reconciler`); höchstens 128 ASCII-Zeichen. Pflicht bei jeder Operation (`401 actor.invalid` sonst). |
-| `X-Nexus-Signature` | Base64(Ed25519-Signatur über `timestamp + "\n" + actor + "\n" + rohBody`) |
+| `X-Nexus-Node` | Kennung des Nodes, für den die Anfrage bestimmt ist (`node.info.nodeId`). **Teil der Signatur**, wenn gesetzt. Beim Backend `incus` Pflicht für jede Operation außer `node.info` (die dem Client die Kennung nennt) und für `GET /v1/events` (`401 auth.node_mismatch` sonst). Eine Anfrage für einen anderen Node: `401 auth.node_mismatch`. |
+| `X-Nexus-Signature` | Base64(Ed25519-Signatur über `timestamp + "\n" + actor + "\n" + [ "node:" + nodeId + "\n" ] + rohBody`); die Zeile `node:` steht nur bei gesetztem `X-Nexus-Node` |
 
 Der Akteur ist **Teil der Signatur**: nexusd kann ihn nicht vom Aufrufer unterschieben lassen und schreibt ihn in jedes Ereignis. Bei `GET`-Aufrufen (`/v1/events`) steht statt `rohBody` die rohe Anfrage-URI (Pfad plus Query).
 
 Prüfung in nexusd:
 
 1. Signatur gegen konfigurierte öffentliche Schlüssel (`trusted_keys`, PEM/SPKI).
-2. Zeitstempel max. ±60 s Abweichung.
+2. Zeitstempel max. ±60 s Abweichung **und** nicht vor dem Start dieser nexusd-Instanz (`auth.stale_timestamp`): ein vor einem Neustart mitgeschnittener Auftrag lässt sich nicht wiederholen, obwohl der Wiederholungsspeicher (Schritt 3) leer ist. Ein Client mit nachgehender Uhr bekommt in der ersten Sekunde `auth.stale_timestamp` und wiederholt mit frischem Zeitstempel (B-16).
 3. `requestId` (max. 64 Zeichen) wird 10 min gemerkt, gebunden an den SHA-256 des rohen Bodys: gleiche `requestId` + gleicher Body → gespeicherte Antwort erneut (Idempotenz, Replay-Schutz); gleiche `requestId` + anderer Body → `request.conflict` (409). Antworten mit Status 5xx (z. B. `backend.error`) werden nicht gemerkt, der Retry wird erneut ausgeführt.
 4. Unbekannte `op`, unbekannte Felder oder Daten nach dem JSON-Objekt (Envelope und `args`) → Fehler `op.invalid`. Jedes Argument wird gegen ein festes Muster geprüft (N4): Kennungen, Pfade, Hostnamen, Zahlenbereiche; es gibt keinen freien Text, der an eine Shell gelangen könnte.
 5. Bei Operationen mit zweiter Signatur: `approval` prüfen (nächster Abschnitt).
@@ -5877,7 +6742,7 @@ Jede Antwort (auch Fehler, außer `401`/`op.invalid` vor der Prüfung) trägt ei
 
 `action` ist `nexusd.<op>`, `result` ist `success`, `failure` oder `denied` (Signatur-, Akteur-, Zweit-Signatur- oder Ratenfehler), `metadata` enthält nur Kennungen und Zahlen, nie `env`, Passwörter oder Tokens.
 
-Fehlercodes dieser Operationen: `service.not_found` (404), `workload.busy` (409), `database.exists` (409), `database.not_found` (404), `export.not_found` (404), `node.not_joined` (409), `actor.invalid` (401), `approval.required` (403), `approval.invalid` (403), `approval.unknown_credential` (403), `destructive.rate_limited` (429), `egress.port25_forbidden` (400), `egress.invalid` (400), `policy.violation` (400, `params.rules`), `cell.quarantined` (409), `cell.not_quarantined` (409), `cell.pending_deletion` (409), `cell.not_pending_deletion` (409), `cell.grace_period_active` (409), `build.timeout` (200 mit `outcome`), `build.queue_full` (409), `events.after_invalid` (400).
+Fehlercodes dieser Operationen: `service.not_found` (404), `workload.busy` (409), `database.exists` (409), `database.not_found` (404), `export.not_found` (404), `node.not_joined` (409), `actor.invalid` (401), `approval.required` (403), `approval.invalid` (403), `approval.unknown_credential` (403), `destructive.rate_limited` (429), `egress.port25_forbidden` (400), `egress.invalid` (400), `policy.violation` (400, `params.rules`), `cell.quarantined` (409), `cell.not_quarantined` (409), `cell.pending_deletion` (409), `cell.not_pending_deletion` (409), `cell.grace_period_active` (409), `build.timeout` (200 mit `outcome`), `build.queue_full` (409), `events.after_invalid` (400), `auth.node_mismatch` (401).
 
 `error.code` ist ein stabiler Schlüssel (siehe i18n.md (siehe contracts/i18n)); `message` ist nur für Logs (Englisch).
 HTTP-Status: 200 bei `ok`, 400 Validierung, 401 Signatur, 404 unbekannte Ressource, 409 Konflikt, 500 Backend.
@@ -5919,7 +6784,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.quarantine` | `{name, evidence:{memory:bool}}` | `{snapshotId, memoryDumpRef\|null, quarantinedAt}` |
 | `cell.compare` | `{name, other}` | `{added, removed, modified, truncated, paths:[{path, change}]}` (höchstens 1000 Pfade, nur Metadaten, nie Inhalte) |
 | `cell.release` | `{name, replacement?}` | `{cell:Cell, retired:string\|null}` |
-| `route.set` | `{host, cell, service, port}` | `Route` |
+| `route.set` | `{host, cell, service, port, redirect?:{to:"https://<neuer Host>", status:301, until:RFC3339}, page?:"maintenance"\|"suspended"\|"service-stopped"}` | `Route` (mit `page`: der Edge liefert statt der Weiterleitung an den Service die gleichnamige Standardseite mit ihrem Status, siehe „Standardseiten“; mit `redirect`: der Host antwortet nur noch mit `301` auf `to` bis `until`, danach entfernt ihn die Control Plane per `route.delete`; ältere Edges ohne Weiterleitung antworten `args.invalid`, die Control Plane entfernt dann die alte Route) |
 | `route.delete` | `{host}` | `{}` |
 | `route.list` | – | `{routes:[Route]}` |
 | `snapshot.create` | `{cell, label, quiesce:bool}` | `Snapshot` (mit `consistency:"application"\|"crash"`) |
@@ -5996,8 +6861,8 @@ Typen:
 Cell     {name, label, state:"running"|"stopped"|"sleeping"|"quarantined"|"pending_deletion", isolation, limits:{cpu, memoryMB, diskGB}, egress:{mode, allow}, purgeAfter\|null, createdAt}
 Route    {host, cell, service, port, tls:"pending"|"active"}
 WorkloadStatus {service, label, kind:"website"|"app"|"catalog"|"database", state:"running"|"stopped"|"starting"|"failed"|"absent", health:"healthy"|"unhealthy"|"unknown", revision, startedAt, restarts}
-NodeInfo {hostname, version, channel, backend, publicKey (Ed25519, SPKI-PEM), wireguardPublicKey, mode:"standalone"|"worker", joined:bool, cpuCount, memoryTotalMB, uptimeSeconds}
-Snapshot {id, cell, label, createdAt, sizeBytes, consistency:"application"|"crash"}
+NodeInfo {nodeId, hostname, version, channel, backend, publicKey (Ed25519, SPKI-PEM), wireguardPublicKey, mode:"standalone"|"worker", joined:bool, cpuCount, memoryTotalMB, uptimeSeconds}
+Snapshot {id, cell, label, createdAt, sizeBytes, consistency:"application"|"crash", protected:bool, expiresAt:string|null}
 ```
 
 Zeitangaben: RFC 3339, UTC.
@@ -6006,10 +6871,14 @@ Zeitangaben: RFC 3339, UTC.
 
 - `mode: "default"`: ausgehend nur Web (80/443) und DNS, dazu die Einträge aus `allow`. `mode: "strict"`: nur `allow` (und der interne Resolver).
 - `allow`-Einträge: `host:port` (DNS-Name, `*.name` oder IP/CIDR plus Port 1–65535), höchstens 100. **Port 25 wird nie zugelassen**: ein Eintrag mit Port 25, ein Bereich, der 25 enthält, oder ein Platzhalterport wird mit `egress.port25_forbidden` (400) abgelehnt, **unabhängig** davon, was die Control Plane vorab geprüft hat. Auch im Modus `default` ist Port 25 gesperrt (nftables-Regel der Zelle); Mailversand läuft über die Mail-Zelle.
-- Verwaltungsnetz und Nachbarzellen sind nie erreichbar, egal welcher `allow`-Eintrag.
+- Verwaltungsnetz und Nachbarzellen sind nie erreichbar, egal welcher `allow`-Eintrag. **nexusd lehnt jeden Eintrag ab (`egress.invalid`, 400), dessen IP/CIDR einen dieser Bereiche schneidet:** `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10` (CGNAT), `127.0.0.0/8`, `169.254.0.0/16` (Link-Local, Metadatendienst), `172.16.0.0/12`, `192.0.0.0/24`, `192.168.0.0/16`, `198.18.0.0/15`, `224.0.0.0/3` (Multicast und reserviert) sowie IPv6 `::`, `::1`, `::ffff:0:0/96`, `64:ff9b::/96`, `100::/64`, `fc00::/7`, `fe80::/10`, `ff00::/8`. Ein Präfix, das einen davon nur teilweise überdeckt (`0.0.0.0/0`, `8.0.0.0/5`), zählt als Schnitt. DNS-Namen werden beim Laden der Regeln aufgelöst; aufgelöste Adressen in diesen Bereichen erhalten **keine** Regel. Ausnahmen gibt es nur über die Node-Konfiguration, nie über eine Operation (Prüfung B-06).
+- Die Regeln sind **sicher geschlossen**: nexusd schreibt sie nach `nft -c` atomar nach `<state-dir>/nft-opennexus.nft`; der systemd-Dienst `opennexus-cell-firewall.service` lädt genau diese Datei vor `incus.service` (`Requires=`/`After=` im Incus-Drop-in, zusätzlich `ExecStartPre=nft list table inet opennexus`). Fehlt oder scheitert sie, startet Incus nicht, also keine Zelle. Auf einem frischen Host legt `nexusd firewall init` die geschlossene Grundsperre an (nichts verlässt die Brücke, Port 25 gesperrt). Ein Ausfall von nexusd nimmt laufende Zellen nicht vom Netz (ADR-0017 Nr. 3).
+- Jede Zelle bekommt am NIC `security.mac_filtering`, `security.ipv4_filtering` und `security.ipv6_filtering` (Adress- und MAC-Übernahme durch root in der Zelle ist damit am Bridge-Port verworfen); ältere Zellen erhalten sie beim nächsten Start. `cell.stop` und `cell.delete` setzen `boot.autostart=false`, `cell.start` (und `cell.undelete` einer laufenden Zelle) setzen es zurück: eine gestoppte oder zum Löschen markierte Zelle kehrt nach einem Neustart nicht wieder.
+- Der Edge-Caddy beantwortet Anfragen mit einer Quelladresse aus dem Zellennetz nie (erste Route `nexus-deny-cells`, 403): Zellen erreichen die Dienste anderer Kunden nicht am Rand-Schutz vorbei.
 
 ### Quarantäne und Freigabe
 
+- Im Backend `incus` (B-22): Netz = beide Richtungen der Zellenadresse in der nexusd-Tabelle gesperrt (vor `established`), Einfrieren = Incus `freeze`, der Beweis-Schnappschuss hat kein Ablaufdatum (nur `snapshot.delete` mit zweiter Signatur), `boot.autostart=false`. **Nicht** umgesetzt: `evidence.memory` (wird vor jeder Änderung mit `backend.error` abgelehnt), `cell.release` mit `replacement`, die Wartungsseite für die Routen (der Edge antwortet 502), `cell.compare`, `node.isolate`, `node.release`. `cell.start`/`cell.stop`/`cell.delete` und jede Operation in der Zelle (`files.*`, `workload.*`) liefern `cell.quarantined`.
 - `cell.quarantine` (idempotent): (1) Netz der Zelle trennen, Routen der Zelle zeigen auf eine neutrale Wartungsseite, (2) Zelle einfrieren, (3) Schnappschuss des Dateisystems (`snapshotId`, Kennzeichen `evidence`, nicht durch Aufbewahrungsregeln löschbar) und bei `evidence.memory: true` ein Speicherabbild (`memoryDumpRef`, im Beweisspeicher des Nodes, nie in der Zelle). Zustand `quarantined`; `cell.start`/`cell.stop`/`workload.*` liefern `cell.quarantined` (409).
 - Ein sauberer Stand entsteht mit `cell.clone` (aus einem Schnappschuss vor dem Vorfall) in eine **neue** Zelle; `cell.compare` listet Unterschiede (Pfade und Zahlen).
 - `cell.release {name, replacement}`: atomar übernimmt die Ersatzzelle die Routen der alten; die alte Zelle bleibt als `quarantined` erhalten (Name `<alte Kennung>` wird nicht wiederverwendet, die Ersatzzelle behält ihre eigene Kennung, die Control Plane trägt sie als neue `Environment.cellId` ein) und `retired` nennt sie. Ohne `replacement` hebt die Operation nur die Sperre auf (Fehlalarm). Beides erst nach der Freigabe durch eine berechtigte Person in der Control Plane.
@@ -6017,7 +6886,7 @@ Zeitangaben: RFC 3339, UTC.
 
 ### Basisprüfung (`node.baseline`)
 
-`checks[].id`: `ports.expected` (nur deklarierte Ports offen; `detail` nennt unerwartete), `image.verified` (Image-Prüfsumme/dm-verity-Zustand), `ssh.absent` (kein SSH-Daemon und keine Login-Shell **auf dem Host**; der SSH-Gateway läuft in `p-ssh`), `egress.default_deny` (Standard „alles zu“ ausgehend), `management.isolated` (nexusd lauscht nur auf Socket/WireGuard), `time.synced`, `keys.pinned` (Control-Plane-Schlüssel entsprechen der Konfiguration), `host.no_hosting_software` (kein Caddy, PowerDNS, Postfix, Dovecot, PHP, Node.js, sshd auf dem Host, ADR-0014), `ports.platform_only` (offene Ports entsprechen genau `node.ports.set`; Port 25 nur zu `p-mail`). Die Control Plane platziert keine Zellen auf einem Node, dessen letzte Basisprüfung fehlgeschlagen ist (Ereignis `node.baseline_failed`), außer per Ausnahme.
+`checks[].id`: `ports.expected` (nur deklarierte Ports offen; `detail` nennt unerwartete), `image.verified` (Image-Prüfsumme/dm-verity-Zustand), `ssh.absent` (kein SSH-Daemon und keine Login-Shell **auf dem Host**; der SSH-Gateway läuft in `p-ssh`), `egress.default_deny` (Standard „alles zu“ ausgehend), `management.isolated` (nexusd lauscht nur auf Socket/WireGuard), `time.synced`, `keys.pinned` (Control-Plane-Schlüssel entsprechen der Konfiguration), `dev.no_redeploy` (`/etc/sudoers.d/opennexus-dev-redeploy` fehlt, B-25), `host.no_hosting_software` (kein Caddy, PowerDNS, Postfix, Dovecot, PHP, Node.js, sshd auf dem Host, ADR-0014), `ports.platform_only` (offene Ports entsprechen genau `node.ports.set`; Port 25 nur zu `p-mail`). Das Backend `incus` prüft `egress.default_deny` (jede Zelle und die Brücke haben ein Standard-Drop in der **geladenen** Tabelle), `management.isolated` (nur Unix-Socket/Loopback als Listener, die Host-Tabelle `opennexus_host` mit `policy drop` ist geladen), `ports.expected` (nur 22, 53 und `--expected-ports` lauschen auf Nicht-Loopback-Adressen), `image.verified` (Pin gleich `--image-fingerprint`; ohne diese Option rot) und `dev.no_redeploy`; die übrigen Kennungen liefert es noch nicht. Die Control Plane platziert keine Zellen auf einem Node, dessen letzte Basisprüfung fehlgeschlagen ist (Ereignis `node.baseline_failed`), außer per Ausnahme.
 
 ### Zweite Signatur (N5)
 
@@ -6030,12 +6899,27 @@ Die Control Plane allein darf nichts Unumkehrbares. Zerstörende Operationen mit
 Alle Binärfelder Base64url. **nexusd prüft sie selbst** und vertraut dabei nicht der Control Plane:
 
 1. `credentialId` gehört zu einem **registrierten Genehmiger** (`approvers` in der Node-Konfiguration, siehe unten), sonst `approval.unknown_credential`.
-2. `clientDataJSON`: `type` = `webauthn.get`, `origin` = konfigurierter `approver_origin`, `challenge` = Base64url(SHA-256(`op` + `"\n"` + Ziel + `"\n"` + `nonce` + `"\n"` + `notAfter`)) — `notAfter` exakt wie im Umschlag (RFC 3339), damit die Control Plane die Gültigkeit nicht verlängern kann; Ziel = die Kennung aus `args` (`cell`, `cell/id` bzw. `node` und Schlüssel-Fingerabdruck). So gilt die Signatur nur für diese Aktion auf diesem Ziel.
+2. `clientDataJSON`: `type` = `webauthn.get`, `origin` = konfigurierter `approver_origin`, `challenge` = Base64url(SHA-256(`op` + `"\n"` + `nodeId` + `"\n"` + Ziel + `"\n"` + `nonce` + `"\n"` + `notAfter`)) — `notAfter` exakt wie im Umschlag (RFC 3339), damit die Control Plane die Gültigkeit nicht verlängern kann; Ziel = die Kennung aus `args` (`cell`, `cell/id` bzw. `node` und Schlüssel-Fingerabdruck); `nodeId` = die Kennung **dieses** Nodes (`node.info.nodeId`, ADR-0017 Nr. 1). So gilt die Signatur nur für diese Aktion auf diesem Ziel **auf diesem Server**; ein anderer Node lehnt sie mit `approval.invalid` ab. `clientData.crossOrigin = true` wird abgelehnt.
 3. `authenticatorData`: `rpIdHash` passt zur konfigurierten `rp_id`, Flags UP und UV gesetzt, `signCount` größer als der gemerkte (Schutz gegen geklonte Schlüssel).
 4. `signature` über `authenticatorData || SHA-256(clientDataJSON)` mit dem öffentlichen Schlüssel des Genehmigers.
 5. `notAfter` nicht überschritten (höchstens 10 Minuten), `nonce` noch nie verwendet (nexusd merkt sie).
 
-Fehler: `approval.required` (fehlt), `approval.invalid` (Prüfung fehlgeschlagen), alle als `denied`-Ereignis. **Registrierung der Genehmiger** nur über die Node-Konfiguration (`/etc/nexusd/approvers.json`: `[{name, credentialId, publicKey (SPKI-PEM), rpId, origin}]`) bzw. das lokale Kommando `nexusd approver add` (Konsole, nie über eine Operation und nie über die Control Plane); Änderungen erzeugen ein Ereignis. Die Control Plane vermittelt nur: `POST /auth/approval-challenge` erzeugt die Challenge, der Passkey des Menschen signiert, die Antwort wandert unverändert in `approval`.
+Fehler: `approval.required` (fehlt), `approval.invalid` (Prüfung fehlgeschlagen), alle als `denied`-Ereignis. **Registrierung der Genehmiger** nur über die Node-Konfiguration (`/etc/nexusd/approvers.json`: `[{name, credentialId, publicKey (SPKI-PEM), rpId, origin}]`) bzw. das lokale Kommando `nexusd approver add` (Konsole, nie über eine Operation und nie über die Control Plane); Änderungen erzeugen ein Ereignis. **Genehmiger sind keine Anmelde-Passkeys (ADR-0017 Nr. 1):** Der Node kennt die Herkunft der Control-Plane-Anmeldung (`--login-origin`/`NEXUSD_LOGIN_ORIGIN`, bei `--backend incus` Pflicht). Ein Genehmiger, dessen `origin` gleich der Anmelde-Herkunft ist oder dessen `rpId` mit dem Host der Anmelde-Herkunft übereinstimmt oder dazu in Eltern-/Kind-Beziehung steht, wird bei `nexusd approver add` abgelehnt; eine Assertion mit so einer Herkunft ist `approval.invalid`. Genehmiger brauchen deshalb ein eigenes Credential mit eigener Herkunft (eigene Genehmigungsseite, Stufe B). Der Zustand der Zweitsignatur (`approval-state.json`: verbrauchte Nonces, Zähler) ist ein Sicherheitszustand: **fehlende Datei = leer, unlesbare oder defekte Datei = `backend.error` (Ereignis `critical`), nie stilles Zurücksetzen.**
+
+Die Control Plane vermittelt nur: `POST /auth/approval-challenge` erzeugt die Challenge, der Passkey des Menschen signiert, die Antwort wandert unverändert in `approval`.
+
+**Freigabeseite von nexusd (B-04, Stufe B).** Damit der Mensch sieht, was er signiert, liefert nexusd selbst eine kleine statische Seite aus (`--approval-listen <host:port>`, `--approval-origin https://<eigener Hostname>`, optional `--approval-tls-cert`/`--approval-tls-key`; die Herkunft darf nicht (und nicht verwandt mit) der Anmelde-Herkunft sein, sonst startet nexusd nicht). Ihr Hostname ist die `rpId` der Genehmiger. Die Seite:
+
+- `GET /approve` (HTML), `/approve/app.js`, `/approve/app.css` und `GET /approve/info` (`{nodeId, rpId, origin, credentials:[{id, name}]}` — die Genehmiger **dieser** Herkunft). Sonst nichts: kein `POST`, keine Operation, kein Geheimnis. Antwort-Köpfe: `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`.
+- Die Anfrage steht im **Fragment** der URL (`/approve#op=…&target=…&nonce=…&notAfter=…`, wird von keinem Server gesehen). Die Seite zeigt Aktion, Ziel, **Server (aus `/approve/info`, also von nexusd selbst, nie aus dem Link)** und Ablauf, lehnt Unvollständiges, Abgelaufenes und mehr als 10 Minuten Gültigkeit ab, berechnet die Challenge selbst (`SHA-256(op "\n" nodeId "\n" target "\n" nonce "\n" notAfter)`), führt `navigator.credentials.get` mit `rpId` und den registrierten Genehmigern aus (UV erforderlich) und zeigt als Ergebnis den `approval`-Umschlag (JSON, Felder wie oben) zum Kopieren.
+- `/approve#register` erzeugt einen neuen Passkey für diese Herkunft und gibt den öffentlichen Schlüssel (SPKI-PEM) und den Befehl `nexusd approver add …` aus; eingetragen wird er nur auf der Konsole.
+- Die Control Plane liefert beim Anlegen der Challenge (`ApprovalChallenge.approvalUrl`, wenn `NEXUSD_APPROVAL_URL` gesetzt ist) den Link und nimmt den Umschlag als `ApprovalAssertion.envelope` entgegen; sie prüft nur, dass er zu ihrer eigenen Challenge (Operation, Ziel, Nonce, Ablauf, ein Benutzer, einmalig) gehört, und reicht ihn unverändert weiter. nexusd prüft alles selbst.
+
+Die Seite ist nur so vertrauenswürdig wie ihr Weg zum Browser: nicht über ein Anbieter-Konto ausliefern, dem der Betreiber nicht traut (Tunnel-Benutzer: Ausgangsregel, B-12).
+
+**Geschützte Schnappschüsse (ADR-0017 Nr. 2):** Vor `files.delete`, `files.write`/`files.move`/`files.copy` mit `overwrite: true`, `files.extract`, `workload.delete` mit `purgeData: true` und `database.delete` legt nexusd selbst einen Schnappschuss `auto:<op>` an, **bevor** die Operation läuft; scheitert er, läuft die Operation nicht (`backend.error`, nichts geändert). `snapshot.restore` legt davor den geschützten Schnappschuss `auto:snapshot.restore` an (`preRestoreSnapshotId`). Das Ereignis der Operation nennt `metadata.protected_snapshot` und `protected_until`. Ein geschützter Schnappschuss hat `protected: true` und `expiresAt` (Standard 7 Tage nach Anlage, Node-Konfiguration `--protected-snapshot-grace`, mindestens 24 Stunden). Er lässt sich **nur mit `snapshot.delete` samt zweiter Signatur** löschen; nach `expiresAt` entfernt ihn nexusd selbst ohne Freigabe (stündliche Bereinigung, Ereignis `nexusd.snapshot.expired`, nur wenn das Protokoll schreibbar ist). Endgültig verloren ist damit nur, was durch `cell.purge` oder `snapshot.delete` mit zweiter Signatur fällt oder deren Frist überlebt.
+
+**Ereignisprotokoll:** Eine Operation, die etwas ändert, wird abgelehnt (`backend.error`, Ereignis `critical`), solange das Protokoll nicht schreibbar ist (Datei nicht anfügbar oder weniger als 4 MiB frei). Lesende Operationen laufen weiter. Schlägt das Schreiben des Ereignisses nach der Operation fehl, antwortet nexusd mit `backend.error`, nie mit Erfolg ohne Nachweis (B-20).
 
 **Löschen ist erst Markieren:** `cell.delete` setzt `pending_deletion` und `purgeAfter` (Standard 7 Tage, konfigurierbar, nie unter 24 Stunden); `cell.undelete` macht es rückgängig; endgültig löscht nur `cell.purge` mit zweiter Signatur nach der Frist.
 
@@ -6068,7 +6952,28 @@ nexusd führt ein **eigenes, nur anfügendes, per Prüfsumme verkettetes Protoko
 | Abgelehnte Signaturen | `401` ohne `event` in der Antwort; nexusd schreibt `denied`-Ereignisse ins lokale Log (höchstens 30/min) |
 | Weitere Fehlercodes | `node.baseline_failed` (409), `node.isolated` (409; gesperrt: `cell.create|clone|import|release`, `build.run`), `snapshot.evidence_protected` (409), `cell.quarantined` (409 bei `cell.delete` einer Zelle in Quarantäne) |
 | Soft-Delete | `cell.undelete` ist bis zum tatsächlichen Purge möglich, nicht nur bis `purgeAfter` |
+| Store-Skripte (ADR-0018) | `store.script.run` trägt den Skriptinhalt im signierten Body (nexusd lädt nichts nach); Prüfsumme, Phase und Größen werden vor jeder Wirkung geprüft; Ausgabe ist geschwärzt (`secretKeys`) und auf 64 KiB je Strom gekürzt; `exitCode ≠ 0` ist ein Ergebnis, kein Fehler; `uninstall` legt zuerst einen geschützten Schnappschuss an; Ereignis-Metadaten enthalten nie `env` oder Skriptinhalt |
 | Compose-Prüfung beim Deploy | prüft die Compose-Datei aus der Quelle (Git) bzw. der Katalog-Vorlage; zusätzlich gelten absolute `devices`-Pfade und `driver_opts.device` als `compose.no_host_mounts`; nicht sicher lesbares YAML (Anker, Aliase, Merge-Keys, Duplikate, Tabs) → `args.invalid`, nie „keine Verstöße“ |
+
+### Standardseiten (Edge und Website-Zellen)
+
+Mit nexusd werden **eingebaute Standardseiten** ausgeliefert (Quelle `components/default-pages`, gebaut von `scripts/build-default-pages.mjs`: eine Vorlage, je Seite und Sprache eine Datei, reines HTML mit eingebettetem CSS, ohne Skript und ohne externe Anfragen, unter 30 KB, hell/dunkel per `prefers-color-scheme`). Die Control Plane kann sie mit `edge.pages.set` durch gebrandete Fassungen ersetzen; ohne diesen Aufruf gelten die eingebauten Seiten mit der Marke „OpenNexus“.
+
+| Seite | Wer liefert sie | Status | Weitere Kopfzeilen |
+|---|---|---|---|
+| `empty-site` | die **Website-Zelle** (`kind: website`, `static`, `php`, `php-legacy`) für `/` und Verzeichnisanfragen **ohne** `index.html`, `index.htm`, `index.php` | `200` | `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store` |
+| `not-connected` | der Edge für einen Host, der auf diesen Node zeigt, aber keine Route hat | `404` | `X-Robots-Tag`, `Cache-Control: no-store` |
+| `service-stopped` | der Edge für eine Route mit `page: "service-stopped"` (Service pausiert oder gestoppt) | `503` | `Retry-After: 300` |
+| `maintenance` | der Edge für eine Route mit `page: "maintenance"` | `503` | `Retry-After: 600` |
+| `suspended` | der Edge für eine Route mit `page: "suspended"` (Abonnement gesperrt; neutral formuliert, nennt weder Grund noch Kunde) | `503` | `Retry-After: 3600` |
+| `error-502` | der Edge, wenn der Upstream einer Route ausfällt (`502`, `503`, `504`); für `kind: app` **die einzige** Standardseite | `502` | `X-Robots-Tag`, `Cache-Control: no-store` |
+
+- **Nie überschreiben:** Die Rückfallseite der Website-Zelle erscheint nur, wenn die Anfrage auf ein Verzeichnis (`…/`) zielt und dort keine Einstiegsdatei liegt. Vorhandene Dateien, vorhandene Einstiegsdateien und PHP-Skripte werden nie ersetzt; sobald der Inhaber eine `index.*` hochlädt, gilt sie sofort (kein Neustart, keine Konfigurationsänderung). Eine leere Website erhält **keine** Platzhalterdatei mehr.
+- **Sprache:** nach `Accept-Language` (erste passende von `de`, `en`, `fr`, `es`; Rückfall `de`). `{{hostname}}` ersetzt der Edge bzw. die Website-Zelle je Anfrage durch den **HTML-maskierten** Host; in der Website-Zelle geschieht das über Caddys `templates` mit `{{.Req.Host | html}}`, jedes andere `{{` in der Seite wird vorher maskiert (kein Vorlagen-Aufruf aus gelieferten Texten). Die Seite nennt keine Pfade, Versionen, Kundennamen oder internen Adressen.
+- **Platzhalter der Vorlage:** `{{hostname}}`, `{{panelUrl}}`, `{{productName}}`, `{{logo}}`, `{{brandCss}}`, `{{customText}}`. Die Control Plane setzt alle außer `{{hostname}}` ein, bevor sie die Seiten sendet; `panelUrl: null` entfernt den Block „Zum Panel“ (`…`).
+- **Ablage:** nexusd speichert die gesendeten Seiten auf dem Node (`edge-pages.json`) und schreibt `empty-site` bei jedem `workload.deploy` einer Website nach `/usr/share/opennexus/default-pages/` der Zelle (root, 0644, für das Projekt nur lesbar). Ohne gesendete Seiten rendert nexusd die eingebauten Seiten ohne Panel-Link.
+- **Caddy (Incus-Backend):** Die Website-Zelle erhält ein Caddyfile mit `@noindex { path */; not file { try_files {path}index.html {path}index.htm {path}index.php } }` und einem `handle @noindex`, der `/empty-site.<sprache>.html` mit `templates` ausliefert; der Edge nutzt `handle_errors` für `502|503|504` und je Route-`page` einen eigenen Handler (Quelltext der Vorlagen: `internal/defaultpages/caddy.go`). **Nur als Text erzeugt und getestet, nicht auf einem echten Host erprobt**; das Laden der Seiten in `p-edge` und die Edge-Handler sind im Incus-Backend noch nicht verdrahtet (Gerüst).
+- **Betreiber-Anpassung:** Die Control Plane hält Marke (Name, Akzentfarbe, bereinigtes Logo) und eigene Zusatztexte je Seite und Sprache (`GET|PUT /system/default-pages`) und sendet nach jeder Änderung (Job `default_pages.apply`) die fertigen Seiten an **alle** Nodes. Die Seiten tragen immer den Hinweis auf `{{productName}}`; der Akzent färbt nur Flächen (Schaltfläche, Ring), die Textfarbe darauf wird nach Kontrast (mindestens 4,5:1) gewählt.
 
 ## Plattform-Zellen und Hosting-Operationen (ADR-0014, ADR-0015)
 
@@ -6107,8 +7012,11 @@ Caddy wird über seine **Admin-API** (Unix-Socket innerhalb der Zelle) mit einer
 | `edge.cert.custom.set` | `{host, certPem, keyPem, issuer:"custom"\|"cloudflare-origin"}` | `{notAfter}` (prüft Schlüssel-Zertifikat-Paar, Hostname, Ablauf; Schlüssel nur in der Zelle) |
 | `edge.cert.delete` | `{host}` | `{}` |
 | `edge.acme.set` | `{email, staging:bool, accountKeyPem?, dns01:{provider:"cloudflare"\|"pdns"\|null, apiToken?}, renewBeforeDays}` | `{accountKeyFingerprint}` (ACME-Konto; **gemeinsamer Konto-Schlüssel** aller Nodes, DNS-01-Anbieter für Platzhalter und Hosts hinter dem Tunnel; PowerDNS-Anbieter nutzt den lokalen HTTP-API-Schlüssel der Zelle `p-dns`) |
+| `edge.pages.set` | `{pages:{"<seite>.<sprache>":{html, sha256}}, branding:{productName, accent:"#rrggbb"\|null, logoSvg:string\|null}, panelUrl:"https://…"\|null}` | `{pages, bytes, appliedAt}` (setzt die **gesamte** Menge der Standardseiten des Nodes, ersetzt die alte; `{}` = nur die eingebauten Seiten, siehe „Standardseiten“; `seite` ∈ `empty-site`, `not-connected`, `service-stopped`, `maintenance`, `suspended`, `error-502`, `sprache` ∈ `de`, `en`, `fr`, `es`; je Seite höchstens 64 KiB, `sha256` über den UTF-8-Text, kein `<script>`, `<iframe>`, Ereignis-Attribut oder `javascript:` (`args.invalid`); `logoSvg` höchstens 16 KiB, reines `<svg>` ohne Skript, `foreignObject`, Bilder, Verweise, Animation oder externe Adressen; `productName` 1–60 Zeichen ohne Markup; ändert den Node, ist also nicht „nur lesend“) |
 
 `route.set` bleibt gültig und ist gleich `edge.route.set` mit `tls:{issuer:"letsencrypt", challenge:null, wildcard:false}` (Challenge automatisch). `route.delete`/`route.list` unverändert. `issuer: "none"` (nur Tunnel-Modus: TLS endet bei Cloudflare, Cloudflare ↔ Edge intern über Loopback/HTTP). `challenge: "http-01"` ohne öffentlichen Port 80 liefert `route.challenge_unavailable` (400).
+
+**Server-Domains (ADR-0019): keine neue Operation.** Das Platzhalter-Zertifikat `*.<domain>` reserviert die Control Plane mit `edge.route.set {host:"*.<domain>", cell:"p-edge", service:"-", port:0, tls:{issuer:"letsencrypt", challenge:"dns-01", wildcard:true}}` (`service:"-"`/`port:0` = nur Zertifikat, keine Route; der Edge legt sie nicht als Route an) und liest den Stand mit `edge.cert.status {host:"*.<domain>"}`; `edge.cert.delete` entfernt es beim Trennen. Der Platzhalter-Eintrag geht über den DNS-Anbieter (API) oder `dns.record.set`. Temporäre Adressen sind gewöhnliche `route.set`/`route.delete` je Hostname; der Edge bedient jeden Host, auf den ein geladenes Platzhalter-Zertifikat passt, damit (kein Zertifikat je Name). Der DNS-01-Anbieter dafür kommt aus `edge.acme.set`.
 
 ### DNS (PowerDNS in `p-dns`)
 
@@ -6131,9 +7039,9 @@ Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einste
 
 | op | args | result |
 |---|---|---|
-| `mail.domain.set` | `{domain, dkim:{selector, generate:bool}, catchAll:address\|null, maxMessageMB, relay:{mode:"direct"\|"smarthost", host?, port?, username?, password?}, spam:{level:"relaxed"\|"balanced"\|"strict", action:"mark"\|"junk_folder"\|"reject", allowList:[…], blockList:[…]}, sendLimitPerHour, dmarcReports:bool}` | `{domain, dkim:{selector, publicKey, dnsName, dnsValue}}` (**privater DKIM-Schlüssel entsteht in der Zelle** (`rspamadm dkim_keygen`) und verlässt sie nie; bei Replikation wandert er direkt zwischen den nexusd-Instanzen) |
+| `mail.domain.set` | `{domain, dkim:{selector, generate:bool}, catchAll:address\|null, maxMessageMB, relay:{mode:"direct"\|"smarthost", host?, port?, username?, password?}, spam:{level:"relaxed"\|"balanced"\|"strict"\|"custom", score?:number, action:"mark"\|"junk_folder"\|"reject", allowList:[…], blockList:[…], virusScan:bool}, sendLimitPerHour, dmarcReports:bool, greylisting:bool, antivirus:{enabled, action:"reject"\|"quarantine"\|"tag"}, quarantineRetentionDays}` | `{domain, dkim:{selector, publicKey, dnsName, dnsValue}}` (**privater DKIM-Schlüssel entsteht in der Zelle** (`rspamadm dkim_keygen`) und verlässt sie nie; bei Replikation wandert er direkt zwischen den nexusd-Instanzen) |
 | `mail.domain.delete` | `{domain}` | `{state:"pending_deletion", purgeAfter}` (**zerstörend**: Annahme und Versand stoppen, Postfachdaten bleiben im Papierkorb-Dataset der Zelle) |
-| `mail.mailbox.set` | `{domain, localPart, passwordHash?:string, quotaMB, enabled:bool, sendLimitPerHour\|null, displayName?, forward?:[address], autoresponder?:{enabled, subject, body, from?, until?}}` | `{address, usedMB, state}` (`passwordHash` im Dovecot-Format `{ARGON2ID}$…`; fehlt er, bleibt das Passwort unverändert; **nexusd erhält nie ein Klartextpasswort und loggt den Hash nie**: `mail.password_hash_invalid` (400) bei fremdem Schema; Konten ohne Hash können sich nicht anmelden) |
+| `mail.mailbox.set` | `{domain, localPart, passwordHash?:string, quotaMB, enabled:bool, sendLimitPerHour\|null, displayName?, forward?:[address], forwardKeepCopy?:bool, autoresponder?:{enabled, subject, body, from?, until?}}` | `{address, usedMB, state}` (`passwordHash` im Dovecot-Format `{ARGON2ID}$…`; fehlt er, bleibt das Passwort unverändert; **nexusd erhält nie ein Klartextpasswort und loggt den Hash nie**: `mail.password_hash_invalid` (400) bei fremdem Schema; Konten ohne Hash können sich nicht anmelden) |
 | `mail.mailbox.delete` | `{domain, localPart}` | `{state:"pending_deletion", purgeAfter}` (zerstörend; Maildir wird in den Papierkorb verschoben) |
 | `mail.purge` | `{domain, localPart?}` | `{purged}` (**2. Signatur**, zerstörend; löscht Papierkorb einer Domain oder eines Postfachs endgültig, erst nach `purgeAfter`, sonst `mail.grace_period_active` (409); Freigabe-Ziel `<mailCell>/<domain>` bzw. `<mailCell>/<domain>/<localPart>`, siehe „Klarstellungen“) |
 | `mail.alias.set` | `{domain, source:localPart\|"*", destinations:[address], keepCopy:bool}` | `{address}` |
@@ -6143,6 +7051,14 @@ Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einste
 | `mail.selftest` | `{hostname}` | `{checks:[{id, ok, detail}]}` (`smtp_listening`, `submission`, `imaps`, `tls_valid`, `rspamd`, `outbound25`; Ausgangstest verbindet nur zu einer festen, in nexusd eingebauten Liste öffentlicher Test-MX) |
 | `mail.cert.sync` | `{hostname}` | `{notAfter}` (kopiert Zertifikat und Schlüssel des Mail-Hostnamens **innerhalb des Nodes** aus dem Caddy-Speicher von `p-edge` in `p-mail` und lädt Postfix/Dovecot neu; der Schlüssel läuft nie über die Control Plane) |
 | `mail.replication.set` | `{role:"none"\|"primary"\|"standby", peer:{address, nodeKey}\|null, domains:[domain]}` | `{role, status}` (Dovecot-Replikation `dsync` über WireGuard, TLS; DKIM-Schlüssel der `domains` werden zum Standby übertragen; `standby` nimmt keine Mail an und versendet nicht; `peer.nodeKey` = gepinnter Ed25519-Schlüssel des Partners) |
+| `mail.queue.list` | `{status:"all"\|"active"\|"deferred"\|"held", limit, offset}` | `{total, messages:[{id, from, to:[address], sizeBytes, queuedAt, status, reason\|null, attempts}]}` (lesend, `postqueue -j`; **kein Betreff, kein Inhalt**; `reason` ist ein Kurzcode, nie der Freitext des Partnerservers; höchstens 200 je Aufruf) |
+| `mail.queue.action` | `{action:"retry"\|"hold"\|"release"\|"delete"\|"flush", ids:[queueId]}` | `{affected}` (`postqueue -i`, `postsuper -h/-H/-d`, `postqueue -f`; `ids` höchstens 100 und je `^[A-Za-z0-9]{6,30}$`; `flush` ohne `ids`; die Control Plane verlangt für `delete` und `flush` die Bestätigung des Plans) |
+| `mail.quarantine.list` | `{domain, reason:"all"\|"spam"\|"virus", limit, offset}` | `{total, retentionDays, items:[{id, from, to, subject\|null, reason, score\|null, virusName\|null, receivedAt}]}` (lesend; Betreff auf 120 Zeichen gekürzt, bei Viren leer; Inhalt nie) |
+| `mail.quarantine.release` | `{domain, id}` | `{released:bool}` (stellt die Nachricht dem Empfänger zu, `rspamc`-Neueinlieferung ohne erneute Prüfung; `mail.quarantine_not_found` (404)) |
+| `mail.quarantine.delete` | `{domain, id}` | `{}` (zerstörend, nur diese Nachricht) |
+| `mail.spam.stats` | `{domain\|null, days}` | `{days:[{date, ham, spam, virus}]}` (lesend, Zähler aus Rspamd-Statistik; `domain: null` = alle Domains der Zelle; `days` 1 bis 90) |
+| `mail.webmail.set` | `{enabled:bool, hostname\|null, calendar:bool, contacts:bool, productName, logoUrl\|null}` | `{state:"off"\|"online", version, hostname}` (Webmail-Dienste in `p-mail`, ADR-0020: Roundcube (festgeschriebene Version, Image-Digest aus `platform.cell.ensure`), Radicale für CalDAV/CardDAV, `nexus_sso`-Plugin; Konfiguration aus festen Vorlagen, `productName` 1 bis 40 Zeichen ohne Steuerzeichen, `logoUrl` nur `https`; **Roundcube und Radicale laufen nie in Kundenzellen**; die Edge leitet `hostname` an `p-mail` weiter) |
+| `mail.webmail.login.set` | `{tokenHash, address, expiresInSeconds}` | `{}` (hinterlegt den **SHA-256 (Hex) eines Einmal-Tokens** für das `nexus_sso`-Plugin; `expiresInSeconds` 30 bis 300; das Plugin löst ihn genau einmal ein und meldet per Dovecot-Master-Benutzer an, **das Postfach-Passwort kommt nie vor**; der Master-Schlüssel liegt nur in der Zelle; abgelaufene Einträge räumt nexusd auf; `mail.mailbox_not_found` (404)) |
 
 ### Ingress (`cloudflared`)
 
@@ -6151,17 +7067,20 @@ Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einste
 | `ingress.tunnel.set` | `{enabled:bool, tunnelToken?, originUrl:"http://127.0.0.1:<port>"}` | `{enabled, state:"connected"\|"connecting"\|"stopped"\|"error", connections, version}` (schreibt `/etc/cloudflared/token` (0600) und die Ursprungsadresse; ferngesteuerter Tunnel: Hostnamen veröffentlicht die Control Plane über die Cloudflare-API, **nicht** nexusd; Start/Stopp von `cloudflared.service` über die systemd-D-Bus-Schnittstelle mit fester Einheit, kein Prozessaufruf; Token wird nie zurückgegeben) |
 | `ingress.tunnel.status` | `{}` | `{state, connections, version, lastConnectedAt}` (lesend) |
 
-`originUrl` darf nur auf Loopback (`127.0.0.1`/`::1`) zeigen (`ingress.origin_forbidden`, 400); `tunnelToken` hat das Muster `^[A-Za-z0-9_=-]{20,2048}$`.
+`originUrl` darf nur auf Loopback (`127.0.0.1`/`::1`) zeigen und nur auf einen Port **18000–18999** (`ingress.origin_forbidden`, 400); die Host-Firewall lässt den Benutzer `cloudflared` auf Loopback genau diesen Bereich, seinen Metrik-Port und DNS erreichen (B-12, B-26); `tunnelToken` hat das Muster `^[A-Za-z0-9_=-]{20,2048}$`.
 
 ### Laufzeiten und Pakete (in Projektzellen)
 
 | op | args | result |
 |---|---|---|
 | `runtime.install` | `{cell, service, kind:"php"\|"node", version, settings}` | `{kind, version, storeDigest, restarted:bool}` (hängt die Laufzeit aus dem Node-Store (`/store/<prüfsumme>`, nur lesend, Begleitdokument 5.2) in die Zelle ein und wendet Einstellungen an) |
+| `php.config.set` | `{cell, service, version:"8.1"\|…\|"8.5", ini:{<schluessel>:<zeichenkette>}, fpm:{pm:"dynamic"\|"ondemand"\|"static", maxChildren, maxRequests}, extensions:[…], disableFunctions:[…]}` | `{version (genaue Patchversion, z. B. "8.3.28"), handler:"php-fpm", validated:bool, reload:"graceful", appliedAt}` (schreibt Pool-Datei und ini-Drop-in des Dienstes aus typisierten Werten, prüft mit festem `php-fpm<ver> -t` und lädt **nur bei bestandener Prüfung** sanft nach (`systemctl reload`); eine fehlgeschlagene Prüfung lässt die vorige Konfiguration aktiv. Nur `website` mit Laufzeit `php`/`php-legacy`, sonst `op.invalid`) |
 | `package.resolve` | `{cell, service, source:"npm"\|"apt", name, version\|null, snapshot?}` | `{resolved:{name, version, integrity\|sha256, license}, tree:[{name, version, integrity\|sha256, license, hasInstallScript:bool}], totalBytes}` (**nur lesend**: npm `install --package-lock-only --ignore-scripts` in einem leeren Arbeitsverzeichnis, apt `install --simulate`; führt keinen Paketcode aus und legt nichts im Service ab) |
 | `package.install` | `{cell, service, source:"npm"\|"apt", name, version, integrity (npm: sha512-…) \| sha256 (apt), snapshot? (apt, Pflicht), allowScripts:bool, dev?:bool}` | `{resolved:[{name, version, integrity}], scriptsSkipped:[name], installedAt}` |
 | `package.remove` | `{cell, service, source, name}` | `{removed:[name]}` (zerstörend; nur für deaktivierte Pakete zulässig: `package.not_deactivated` (409)) |
 | `package.list` | `{cell, service, source?}` | `{packages:[{source, name, version, integrity\|sha256, enabled, scriptsAllowed}]}` (lesend) |
+
+`php.config.set`: Die ini-Schlüssel stammen aus einer **festen Allowlist** (`memory_limit`, `upload_max_filesize`, `post_max_size`, `max_execution_time`, `max_input_vars`, `max_input_time`, `max_file_uploads`, `display_errors`, `log_errors`, `error_reporting`, `date.timezone`, `opcache.enable`, `opcache.validate_timestamps`, `opcache.memory_consumption`, `session.gc_maxlifetime`, `session.cookie_samesite`, `session.use_strict_mode`, `allow_url_fopen`, `short_open_tag`, `default_charset`, `realpath_cache_size`, `realpath_cache_ttl`, `output_buffering`, `zlib.output_compression`); Werte werden je Schlüssel geprüft (Größen `^[0-9]{1,5}M$`, Zahlenbereiche, Wahrheitswerte `"0"`/`"1"`), Zeilenumbrüche und alles andere sind `args.invalid`. **Nie angeboten:** `php-cgi` (Klasse CVE-2024-4577: Argument-Einschleusung über CGI; nur php-fpm und FrankenPHP), freie ini-Zeilen, `open_basedir` (fest auf das Web-Wurzelverzeichnis der Umgebung) und `disable_functions` als ini-Wert (eigene Liste `disableFunctions`; die Basisliste der Plattform kommt immer dazu). Der Aufruf ist idempotent (gleiche Werte → gleiche Dateien); Versionswechsel innerhalb der Nebenversion ziehen den neuesten Patchstand aus dem Node-Store (`runtime.install` zuvor).
 
 `runtime.install` und `package.*` sind **Zellen-Operationen**: sie wirken nur im Dataset und Dateisystem der angegebenen Zelle. Es gibt keine Operation, die `apt`/`npm` auf dem Host oder in einer Plattformzelle ausführt (`platform.cell_protected`). Regeln:
 
@@ -6173,7 +7092,7 @@ Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einste
 
 ### Dateien (Dateimanager, ohne Shell)
 
-Alle `files.*` wirken **in der Zelle** über die Incus-Datei-API (kein Prozessaufruf, kein Shell); `root` ist das Web-/App-Wurzelverzeichnis des Services bzw. der Umgebung, das nexusd aus Zelle und Service **selbst** ableitet (kein Argument). Pfadregeln, von nexusd unabhängig von der Control Plane durchgesetzt: relativ zu `root`, normalisiert, höchstens 1024 Zeichen, kein `..`, kein NUL, keine Steuerzeichen; **Symlinks werden in der Zelle aufgelöst** und der aufgelöste Pfad muss unter `root` liegen (`files.path_invalid`, 400), auch bei Hardlinks und Zeitfenster-Wechseln (Auflösen und Öffnen als eine Operation, `RESOLVE_BENEATH`-gleichwertig); versteckte Systempfade sind verboten (`files.path_denied`, 403: u. a. `/.nexus/**`, `.git/config`, die Umgebungsdatei des Services, Pfade außerhalb von `root`). Größen sind begrenzt.
+Alle `files.*` wirken **in der Zelle** über die Incus-Datei-API (kein Prozessaufruf, kein Shell); `root` ist das Web-/App-Wurzelverzeichnis des Services bzw. der Umgebung, das nexusd aus Zelle und Service **selbst** ableitet (kein Argument). Pfadregeln, von nexusd unabhängig von der Control Plane durchgesetzt: relativ zu `root`, normalisiert, höchstens 1024 Zeichen, kein `..`, kein NUL, keine Steuerzeichen; **Symlinks werden in der Zelle aufgelöst** (`realpath`) und der aufgelöste Pfad muss unter `root` liegen (`files.path_invalid`, 400); die Sperrliste gilt für den **angefragten und den aufgelösten** Pfad (ein Link auf `.releases` oder `.git/config` öffnet nichts, B-23). Das Auflösen und das Öffnen sind **nicht atomar** (die Incus-Datei-API kennt kein `RESOLVE_BENEATH`; ein Prozess der Zelle kann den Pfad dazwischen austauschen): die Zelle ist die Sicherheitsgrenze, der Fehlerfall bleibt in ihr (nexusd liest oder schreibt als root der Zelle eine Datei der Zelle, kein Weg auf den Host). Ein fester Helfer in der Zelle mit `openat2(RESOLVE_BENEATH)` ist nicht gebaut; versteckte Systempfade sind verboten (`files.path_denied`, 403: u. a. `/.nexus/**`, `.git/config`, die Umgebungsdatei des Services, Pfade außerhalb von `root`). Größen sind begrenzt.
 
 | op | args | result |
 |---|---|---|
@@ -6190,7 +7109,18 @@ Alle `files.*` wirken **in der Zelle** über die Incus-Datei-API (kein Prozessau
 | `files.compress` | `{cell, service\|null, paths:[path], target:path, format:"zip"\|"tar.gz"}` | `{bytes}` (Grenze `maxBytes`) |
 | `files.download.prepare` | `{cell, service\|null, path, maxBytes}` | `{ticket, size, expiresAt}` (Einmal-Ticket, 60 s; nexusd liefert den Strom unter `GET /v1/files/{ticket}` über WireGuard an die Control Plane, die ihn an den Browser weiterreicht; wie bei Exporten ist die Signaturpflicht durch das Ticket ersetzt) |
 
-Die **Schnappschüsse vor dem Speichern** (N3) legt die Control Plane vor `files.write`, `files.delete`, `files.move` (mit `overwrite`) und `files.extract` über `snapshot.create` an; nexusd selbst fügt nichts hinzu. Fehlercodes: `files.path_invalid` (400), `files.path_denied` (403), `files.not_found` (404), `files.conflict` (409), `files.exists` (409), `files.too_large` (413), `files.not_text` (415), `files.archive_unsafe` (400), `files.mode_invalid` (400).
+Die **Schnappschüsse vor dem Speichern** (N3) legt nexusd **selbst** an (ADR-0017 Nr. 2, Abschnitt „Geschützte Schnappschüsse“); die Control Plane muss und kann das nicht übernehmen oder auslassen. Zusätzliche Schnappschüsse der Control Plane über `snapshot.create` bleiben möglich. Fehlercodes: `files.path_invalid` (400), `files.path_denied` (403), `files.not_found` (404), `files.conflict` (409), `files.exists` (409), `files.too_large` (413), `files.not_text` (415), `files.archive_unsafe` (400), `files.mode_invalid` (400).
+
+### Cron (`cron.*`)
+
+| op | args | result |
+|---|---|---|
+| `cron.set` | `{cell, jobs:[{id, schedule, timezone, command, service\|null, enabled, timeoutSeconds}]}` | `{installed, active}` |
+| `cron.run` | `{cell, jobId}` | `{exitCode, durationMs, output, startedAt}` (`output`: die letzten 8 KiB; `exitCode` 124 = Zeitüberschreitung; unbekannte `jobId`: `cron.not_found` 404) |
+
+`cron.set` ersetzt die **gesamte** Liste der Jobs der Zelle (leere Liste entfernt die Crontab). nexusd validiert: höchstens 100 Jobs, `id` 8–32 Buchstaben/Ziffern, `schedule` genau fünf numerische Felder (Zahlen, Listen, Bereiche, Schritte; keine Namen, keine `@`-Makros) mit **Abstand von mindestens 5 Minuten** zwischen zwei Starts (`args.invalid`), `timezone` ein IANA-Name, `command` eine Zeile (1–2000 Zeichen, keine Steuerzeichen), `timeoutSeconds` 1–3600, `service` (falls gesetzt) ein Service der Zelle: sein Wurzelverzeichnis ist das Arbeitsverzeichnis.
+
+**Keine Ausnahme von „keine Shell“ auf dem Host:** nexusd führt **nichts** aus. `cron.set` schreibt `/etc/cron.d/nexus` **in der Zelle** (eine Zeile je Job im Aufbau `<schedule> project nexus-cron <id> <timeout> <tz> -- '<command>'`, der Befehl als **ein** einfach angeführtes Argument; ausgeschaltete Jobs als Kommentar). Den Befehl führt der **Cron-Dienst der Zelle** als unprivilegierter Projektbenutzer aus; der Wrapper `nexus-cron` setzt die Zeitzone, erzwingt die Zeitüberschreitung und meldet das Ergebnis. `cron.run` stößt denselben Wrapper für einen **bereits gespeicherten** Job an („jetzt ausführen“); der Aufrufer sendet nur die `jobId`, nie einen Befehl. Das Fake-Backend schreibt die Crontab in `<state-dir>/cells/<zelle>/.nexus/crontab` (über `files.*` nicht erreichbar) und simuliert Läufe (`exit N` im Befehl gibt Exit-Code N, `sleep` gibt 124); das Incus-Backend meldet bis zur Umsetzung `backend.error`.
 
 ### Terminal (Web-Shell in der Zelle)
 
@@ -6199,6 +7129,16 @@ Die **Schnappschüsse vor dem Speichern** (N3) legt die Control Plane vor `files
 | `terminal.open` | `{cell, service\|null, cols (20–500), rows (5–200), maxMinutes (1–60), idleMinutes (1–60), record:bool}` | `{ticket, expiresAt}` (Einmal-Ticket, 60 s; die Control Plane verbindet ihren WebSocket mit `GET /v1/terminal/{ticket}` von nexusd über WireGuard und reicht Frames durch) |
 
 **Begründung der Ausnahme „Shell“:** nexusd führt **keine Shell auf dem Host** aus und nimmt keine Befehle entgegen. `terminal.open` startet über den **Incus-Exec-WebSocket** der Zelle einen interaktiven Prozess mit **festem Argumentvektor** `["/bin/bash","-l"]`, **festem Benutzer** (unprivilegierter Projektbenutzer, uid/gid der Zelle, nie root), **fester Umgebung** (`TERM=xterm-256color`, `HOME`, `LANG`, `PATH`; keine Variablen vom Aufrufer) und Arbeitsverzeichnis `root` des Services. Das ist erlaubt, weil (1) die Zelle die eigene, isolierte Umgebung des Kunden ist (ADR-0002; Befehle im Terminal sind so wirksam wie ein `RUN` im Dockerfile des Kunden), (2) der Host, die Verwaltungsverbindung, Geheimnisse anderer Projekte und Nachbarzellen von der Zelle aus nicht erreichbar sind (Ausgangssperre, kein gemeinsames Netz), (3) Zugang nur mit erneuter Bestätigung, Berechtigung, Laufzeitgrenze und Audit besteht. Verboten bleibt jede Variante, bei der Eingaben des Aufrufers Argumente, Benutzer oder Umgebung des gestarteten Prozesses bestimmen. Frames: binäre PTY-Daten, JSON für `resize`/`ping`; Leerlauf-Timeout und harte Obergrenze trennt nexusd selbst (`closed`-Frame mit `reason`). Mitschnitt nur mit `record: true` (in den Beweisspeicher des Nodes, nie in Logs). `terminal.open` auf eine Zelle in Quarantäne: `cell.quarantined`.
+
+### Store-Skripte (`store.script.run`, ADR-0018)
+
+| op | args | result |
+|---|---|---|
+| `store.script.run` | `{cell, service\|null, itemId, version, phase:"install"\|"update"\|"uninstall"\|"healthcheck", script (UTF-8, 1 Byte–64 KiB), scriptSha256 (hex), env:{NAME:wert} (höchstens 64, Namen `^[A-Z][A-Z0-9_]{0,63}$`, nicht `PATH`/`HOME`/`IFS`/`ENV`/`LD_*`/`NEXUS_*` u. a.; Wert höchstens 8 KiB), secretKeys:[NAME] (Teilmenge von `env`), timeoutSeconds (1–1800)}` | `{exitCode, stdout, stderr (je höchstens 64 KiB, Ende bleibt), truncated, timedOut, durationMs, scriptPath}` |
+
+Ein von 0 verschiedener `exitCode` ist **kein** Operationsfehler: die Control Plane entscheidet (Job schlägt fehl, `store.script.run_failed`). Die Operation ist `async` (hält die globale Sperre nicht) und nicht lesend. Vor `phase: "uninstall"` legt nexusd selbst einen geschützten Schnappschuss `auto:store.script.run` an (ADR-0017 Nr. 2).
+
+**Begründung der zweiten Ausnahme „Shell“ (neben dem Terminal):** nexusd führt keine Shell auf dem Host aus. `store.script.run` prüft `sha256(script) == scriptSha256` (`store.script_hash_mismatch`, 400), schreibt das Skript über die Incus-Datei-API nach `/opt/opennexus/store/<itemId>/<version>/<phase>.sh` (Eigentümer root, Modus 0755: lesbar und ausführbar, für den Projektbenutzer nicht änderbar) und startet über Incus-Exec in der Zelle den **festen Argumentvektor** `["/usr/bin/timeout","-k","10","<timeoutSeconds>","/bin/sh","-eu","<pfad>"]` als **unprivilegierten Projektbenutzer** (uid/gid der Zelle, nie root) mit der Umgebung des Aufrufers (nur die validierten `env`-Einträge zusätzlich zu `HOME`, `PATH`, `LC_ALL`; keine Variablen, die Shell oder Lader beeinflussen). Erlaubt, weil (1) die Zelle die eigene, isolierte Umgebung des Kunden ist (ADR-0002), (2) Host, Verwaltungsverbindung und Nachbarzellen von dort nicht erreichbar sind (Ausgangssperre), (3) der Inhalt per Prüfsumme an die vom Betreiber veröffentlichte Version gebunden und in der Control Plane auditiert ist. Verboten bleibt jede Variante, bei der Eingaben Argumentvektor, Benutzer, Pfad oder Interpreter bestimmen. Werte aus `secretKeys` ersetzt nexusd in `stdout`/`stderr` durch `***`; sie erscheinen nie im Ereignis (Metadaten: `cell`, `service`, `item_id`, `phase`, `script_sha256`, `exit_code`, `timed_out`, `duration_ms`). Die Incus-Umsetzung ist bisher nur gegen den Mock getestet.
 
 ### SSH-Gateway (`p-ssh`)
 
@@ -6227,11 +7167,11 @@ Dienste in Plattform- und Projektzellen werden über die **Incus-API** (`POST /1
 | Projektzelle | apt (nur Snapshot, nur Zelle) | `["apt-get","update","-o","Dir::Etc::sourcelist=/dev/null","-o","Dir::Etc::sourceparts=/etc/apt/sources.list.d/nexus-snapshot.sources.d"]` (Pfade fest), `["apt-get","install","-y","--no-install-recommends","--","<name>=<version>"]`, `["apt-get","install","--simulate","--no-install-recommends","--","<name>=<version>"]`, `["apt-get","remove","-y","--","<name>"]`, `["dpkg-query","-W","-f=${Package} ${Version}\n","<name>"]` |
 | beliebige Zelle | Dienststatus | `["systemctl","is-active","<unit>"]`, `["systemctl","restart","<unit>"]` mit `<unit>` aus `^(nexus-s-[0-9a-hjkmnp-tv-z]{26}|php8\.[1-4]-fpm|frankenphp|caddy|pdns|postfix|dovecot|rspamd|sshd)\.service$` |
 
-**Host-Dienste:** `cloudflared.service` (Entwicklungs-Host) steuert nexusd über die systemd-D-Bus-Schnittstelle (`StartUnit`/`StopUnit`/`RestartUnit` auf diese eine, feste Einheit), nicht über einen Prozessaufruf. Der Host führt sonst keine Hosting-Software aus (Basisprüfung `host.no_hosting_software`: kein Caddy, PowerDNS, Postfix, Dovecot, PHP, Node.js, sshd auf dem Host).
+**Host-Dienste:** `cloudflared.service` (Entwicklungs-Host) steuert nexusd über die systemd-D-Bus-Schnittstelle (`StartUnit`/`StopUnit`/`RestartUnit` auf diese eine, feste Einheit), nicht über einen Prozessaufruf. *Stand der Umsetzung (B-26):* der Entwicklungs-Host nutzt `systemctl` (feste Argumentvektoren in `hostexec`) und die Pfade `/etc/opennexus/…` (Genehmiger, `host.nft`) und `/var/lib/opennexus/nexusd/…` (Zustand, `trusted-keys.pem`) statt `/etc/nexusd/…`. Der Host führt sonst keine Hosting-Software aus (Basisprüfung `host.no_hosting_software`: kein Caddy, PowerDNS, Postfix, Dovecot, PHP, Node.js, sshd auf dem Host).
 
 ### Fehlercodes dieser Operationen
 
-`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409).
+`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409), `store.script_hash_mismatch` (400).
 
 ### Offene Fragen (Plattform-Zellen)
 
@@ -6304,14 +7244,17 @@ nexusd führt `restic` mit festem Argumentvektor **auf dem Node** aus (Host-Werk
 | op | args | result |
 |---|---|---|
 | `backup.restic.init` | `{target:{type, config}, credentials:{write}, passphrase}` | `{repositoryId, version, created:bool}` (`restic init`; `backup.repository_exists` 409) |
-| `backup.restic.backup` | `{target, credentials:{write}, passphrase, cell, snapshotId, tags:[…], excludes:[glob], limits:{uploadKbps, downloadKbps, connections}, hooks:[…]}` | `{resticSnapshotId, filesNew, filesChanged, bytesAdded, bytesTotal, durationSeconds}` (`restic backup` **von einem Schreibschutz-Schnappschuss**; Konsistenz-Haken liefen vorher über `snapshot.create` mit `quiesce`) |
+| `backup.restic.backup` | `{target, credentials:{write}, passphrase, cell, snapshotId, tags:[…], excludes:[glob], limits:{uploadKbps, downloadKbps, connections}, hooks:[…], databases?:bool, mail?:bool}` | `{resticSnapshotId, filesNew, filesChanged, bytesAdded, bytesTotal, durationSeconds}` (`restic backup` **von einem Schreibschutz-Schnappschuss**; Konsistenz-Haken liefen vorher über `snapshot.create` mit `quiesce`; `databases` legt konsistente Datenbank-Dumps in den Schnappschuss, `mail` nimmt die Postfächer der Zelle mit; Bereich `system`: `cell: "platform"` und `snapshotId: null` sichern den Node-Zustand, die Plattformzellen und den Dump der Control-Plane-Datenbank) |
 | `backup.restic.check` | `{target, credentials:{read}, passphrase, readData:"none"\|"subset"\|"all", subsetPercent}` | `{ok, errors:int, packsChecked, durationSeconds}` (`restic check [--read-data-subset=<n>%\|--read-data]`) |
-| `backup.restic.restore` | `{target, credentials:{read}, passphrase, resticSnapshotId, to:{cell, mode:"in_place"\|"new_cell"\|"files", paths?:[…], overwrite:bool}}` | `{filesRestored, bytes, preRestoreSnapshotId\|null}` (`restic restore --target … [--include …]`; legt vorher `snapshot.restore`-Schnappschuss an, N2; Einzeldateien landen ohne `overwrite` mit Endung `.restored`) |
+| `backup.restic.restore` | `{target, credentials:{read}, passphrase, resticSnapshotId, to:{cell, mode:"in_place"\|"new_cell"\|"files"\|"databases", paths?:[…], services?:[…], overwrite:bool}}` | `{filesRestored, bytes, preRestoreSnapshotId\|null}` (`restic restore --target … [--include …]`; legt vorher `snapshot.restore`-Schnappschuss an, N2; Einzeldateien landen ohne `overwrite` mit Endung `.restored`; `databases` spielt nur die Datenbank-Dumps der `services` zurück) |
 | `backup.restic.forget` | `{target, credentials:{maintenance}, passphrase, policy:{hourly, daily, weekly, monthly, yearly}, prune:bool, dryRun:bool}` | `{removedSnapshots, keptSnapshots, reclaimedBytes}` (**2. Signatur**, zerstörend; nur wenn `retentionExecutor: restic_forget`; `dryRun` ohne zweite Signatur; bei Objektsperre nur nicht gesperrte Objekte, `backup.object_locked` meldet Rest) |
 | `backup.restic.status` | `{target, credentials:{read}, passphrase}` | `{snapshotCount, rawBytes, storedBytes, lastBackupAt, locks}` (lesend) |
-| `backup.target.test` | `{target, credentials:{write, read?}, probe:true}` | `{reachable, write, read, deleteDenied\|null, objectLock:"none"\|"governance"\|"compliance"\|"unknown", latencyMs, throughputMbPerSecond:{up, down}, hostKeyFingerprint?}` (schreibt ein Probeobjekt `nexus-probe-<ulid>`, liest es, versucht es mit den **Schreib**-Zugangsdaten zu löschen; die Probe wird, wenn löschbar, entfernt, bei Sperre bleibt sie bis zum Fristablauf) |
+| `backup.restic.snapshots` | `{target, credentials:{read}, passphrase, cell?}` | `{snapshots:[{resticSnapshotId, time, cell, tags:[…], bytes, files}]}` (`restic snapshots --json`, lesend) |
+| `backup.restic.ls` | `{target, credentials:{read}, passphrase, resticSnapshotId, path, limit}` | `{entries:[{name, type:"file"\|"dir"\|"symlink", sizeBytes\|null, modifiedAt\|null}], truncated:bool}` (`restic ls --json <id> <pfad>`, nur eine Ebene; nur Namen und Metadaten, nie Inhalte) |
+| `backup.restic.verify` | `{target, credentials:{read}, passphrase, resticSnapshotId, cell}` | `{ok, checks:[{id, ok, detail?}], durationSeconds}` (Wiederherstellungstest: stellt den Schnappschuss in eine **temporäre** Zelle wieder her, prüft Dateien, Datenbank-Start und -Antwort (N6), löscht die Kopie; `checks.id`: `restore`, `files`, `database.starts`, `database.answers`) |
+| `backup.target.test` | `{target, credentials:{write, read?}, probe:true}` | `{reachable, write, read, deleteDenied\|null, objectLock:"none"\|"governance"\|"compliance"\|"unknown", latencyMs, throughputMbPerSecond:{up, down}, hostKeyFingerprint?}` (`appendOnlyEnforceable:bool` – bei `ftp` immer `false`; schreibt ein Probeobjekt `nexus-probe-<ulid>`, liest es, versucht es mit den **Schreib**-Zugangsdaten zu löschen; die Probe wird, wenn löschbar, entfernt, bei Sperre bleibt sie bis zum Fristablauf) |
 
-Zieltypen und Zuordnung zu restic: `s3` → `s3:`-Backend (`provider` setzt Standardwerte wie Path-Style und Region), `b2` → `b2:`, `azure` → `azure:`, `gcs` → `gs:`, `swift` → `swift:`, `sftp` → `sftp:` (Host-Schlüssel-Abgleich gegen `hostKeyFingerprint`, **keine** Vertrauen-beim-ersten-Mal-Verbindung: `backup.host_key_mismatch` 409), `rest` → `rest:` (restic rest-server; `appendOnly` wird gemeldet, nicht erzwungen), `local`/`node` → Verzeichnis bzw. zweiter Node über die WireGuard-Verbindung (nexusd-zu-nexusd-Replikation von Repository-Dateien), `rclone` → `rclone:` mit **temporärer** `rclone.conf` auf `tmpfs` (nur zusätzliche Ziele; i18n-Warnung; Backends `webdav`, `nextcloud`, `dropbox`, `onedrive`, `gdrive`, `ftp`). Ungültige Kombinationen: `backup.target_invalid` (400).
+Zieltypen und Zuordnung zu restic: `s3` → `s3:`-Backend (`provider` setzt Standardwerte wie Path-Style und Region), `b2` → `b2:`, `azure` → `azure:`, `gcs` → `gs:`, `swift` → `swift:`, `sftp` → `sftp:` (Host-Schlüssel-Abgleich gegen `hostKeyFingerprint`, **keine** Vertrauen-beim-ersten-Mal-Verbindung: `backup.host_key_mismatch` 409), `rest` → `rest:` (restic rest-server; `appendOnly` wird gemeldet, nicht erzwungen), `local`/`node` → Verzeichnis bzw. zweiter Node über die WireGuard-Verbindung (nexusd-zu-nexusd-Replikation von Repository-Dateien), `ftp` → `rclone:` mit **temporärer** `rclone.conf` des Typs `ftp` (`host`, `port`, `user`, Passwort verschleiert, `explicit_tls=true` für `ftpTls: explicit`, `tls=true` für `implicit`, `no_check_certificate` nur bei `ftpTlsVerify: false`); **nur verschlüsselt: FTPS `explicit` (Standard) oder `implicit`; `ftpTls: none` (Klartext) gibt es nicht und wird mit `backup.target_invalid` (400) abgelehnt**; FTP kann Nur-Anhängen nicht erzwingen, `backup.target.test` meldet `deleteDenied: false` und `appendOnlyEnforceable: false`; `rclone` → `rclone:` mit **temporärer** `rclone.conf` auf `tmpfs` (nur zusätzliche Ziele; i18n-Warnung; Backends `webdav`, `nextcloud`, `dropbox`, `onedrive`, `gdrive`, `ftp`). Ungültige Kombinationen: `backup.target_invalid` (400).
 
 ### Inventar für den Schwachstellen-Abgleich
 
@@ -6343,6 +7286,12 @@ Neue Fehlercodes: `waf.apply_failed` (409), `waf.directive_forbidden` (400), `wa
 3. **CrowdSec-Szenarien** kommen aus einem **eigenen signierten Hub-Spiegel**, nicht live aus dem Hub; Pflege der Aktualisierung über das Update-Center.
 4. **Mail- und SSH-Sperren** (Logs aus `p-mail`, `p-ssh` in die Engine) sind für den ersten Schnitt `[Geraten]`; Pflicht bleibt das Edge-Ziel.
 
+### Grenzen je Zelle und Fehlerausgabe (Prüfpunkt 1, Stufe B)
+
+- Jede Container-Zelle: `limits.processes` (2048), `limits.disk.priority` (3), `security.guestapi=false` (B-14, B-26); ältere Zellen werden beim Start nachgerüstet, ein vom Betreiber gesetzter Wert bleibt. Virtuelle Maschinen: ohne `limits.processes` (gibt es dort nicht).
+- Das Basis-Image wird nach dem ersten Abruf an den Fingerabdruck gebunden; ein erneuter Abruf mit anderem Fingerabdruck wird abgelehnt (B-15).
+- Zugangsdaten in Fehlermeldungen von Werkzeugen der Zelle (URL mit `user:token@`, `Authorization`, `token=`, bekannte Token-Muster) werden entfernt, bevor nexusd sie loggt (B-24). `source.git` darf weiterhin Zugangsdaten in der URL tragen (siehe „Offene Entscheidungen“ im Prüfbericht).
+
 ## Backends
 
 | Backend | Zweck | Status |
@@ -6350,6 +7299,15 @@ Neue Fehlercodes: `waf.apply_failed` (409), `waf.directive_forbidden` (400), `wa
 | `fake` | Entwicklung und Tests; Zustand als JSON-Datei | lauffähig |
 | `incus` | Zellen über Incus-REST (Unix-Socket), Snapshots über ZFS/Incus | Gerüst, ungetestet bis Stufe 0 auf echtem Host |
 | `caddy` | Routen über Caddy-Admin-API | Gerüst, ungetestet |
+
+## Datenbank-Verwaltung im Browser (`dbadmin.*`)
+
+| op | args | result |
+|---|---|---|
+| `dbadmin.start` | `{cell, service, tool:"phpmyadmin"\|"adminer", sessionToken (32+ Zeichen, nur Hash wird gespeichert), ttlSeconds (≤ 28800), idleSeconds, readOnly:bool, credentialRef}` | `{listenPort, startedAt}` |
+| `dbadmin.stop` | `{cell, service}` | `{}` |
+
+Das Werkzeug läuft **in der Zelle der Umgebung** aus einem festgeschriebenen Image/Paket (Store, Prüfsumme), gebunden nur an die Zellenadresse. Die Edge leitet `/dbadmin/<token>/` nach Prüfung des Token-Hashes an die Zelle weiter (Weiterleitung analog Terminal/Datei-Relay). Die Anmeldung an der Datenbank setzt nexusd über die Konfiguration des Werkzeugs (`signon`/Login-Plugin) mit dem in der Zelle hinterlegten Dienstpasswort – das Passwort verlässt die Zelle nicht und steht nie im Op-Body. `readOnly` nutzt einen eigenen DB-Benutzer mit `SELECT`. Nach `idleSeconds` ohne Anfrage oder nach `ttlSeconds` beendet nexusd das Werkzeug selbst.
 
 # Seite: contracts/security-ops (Quelle: contracts/security-ops.md)
 
@@ -7050,6 +8008,9 @@ Sicherungsziele (restic: S3 und andere), Richtlinien mit Aufbewahrung und 3-2-1-
 | `deleteBackupPolicy` | DELETE | `/backup-policies/{backupPolicyId}` | Sicherungsrichtlinie löschen (Plan, dann bestätigen) | `backup.manage` |  |
 | `previewBackupRetention` | POST | `/backup-policies/{backupPolicyId}/retention-preview` | Aufbewahrung: Vorschau | `backup.read` |  |
 | `runBackupPolicy` | POST | `/backup-policies/{backupPolicyId}/run` | Richtlinie jetzt ausführen | `backup.manage` |  |
+| `runBackupPolicyRestoreTest` | POST | `/backup-policies/{backupPolicyId}/restore-test` | Wiederherstellungstest jetzt ausführen | `backup.manage` |  |
+| `listBackupRuns` | GET | `/backup-runs` | Sicherungsläufe (Verlauf) | `backup.read` |  |
+| `getBackupRun` | GET | `/backup-runs/{backupRunId}` | Sicherungslauf abrufen | `backup.read` |  |
 
 ## Billing
 
@@ -7165,6 +8126,8 @@ Domains, Eigentumsnachweis, Routing auf Services
 | `deleteDomain` | DELETE | `/domains/{domainId}` | Domain entfernen (Plan, dann bestätigen) | `domain.manage` |  |
 | `renameDomain` | POST | `/domains/{domainId}/rename` | Domain umbenennen (Hostname ändern; Plan, dann bestätigen) | `domain.manage` |  |
 | `verifyDomain` | POST | `/domains/{domainId}/verify` | Eigentumsnachweis jetzt prüfen (TXT-Eintrag) | `domain.manage` |  |
+| `issueTemporaryAddress` | POST | `/services/{serviceId}/temporary-addresses` | Temporäre Adresse ausstellen (<name>.<Server-Domain>) | `domain.manage` |  |
+| `extendTemporaryAddress` | POST | `/domains/{domainId}/extend` | Ablauf einer temporären Adresse ändern oder aufheben | `domain.manage` |  |
 
 ## Environments
 
@@ -7291,6 +8254,10 @@ Einbruchsabwehr: CrowdSec (Standard) oder Fail2Ban, genau eine Engine je Node; S
 | `createIpsDecision` | POST | `/system/intrusion-prevention/decisions` | Manuell sperren | `ips.manage` |  |
 | `deleteIpsDecision` | DELETE | `/system/intrusion-prevention/decisions/{decisionId}` | Sperre aufheben | `ips.manage` |  |
 | `getIpsStats` | GET | `/system/intrusion-prevention/stats` | Einbruchsabwehr: Kennzahlen | `ips.read` |  |
+| `listIpsAllowlist` | GET | `/system/intrusion-prevention/allowlist` | Vertrauenswürdige Adressen (Erlaubnisliste) | `ips.read` |  |
+| `createIpsAllowlistEntry` | POST | `/system/intrusion-prevention/allowlist` | Adresse vertrauen (Erlaubnisliste) | `ips.manage` |  |
+| `deleteIpsAllowlistEntry` | DELETE | `/system/intrusion-prevention/allowlist/{ipsAllowlistId}` | Vertrauen entziehen | `ips.manage` |  |
+| `trustIpsDecision` | POST | `/system/intrusion-prevention/decisions/{decisionId}/trust` | Gesperrte Adresse vertrauen | `ips.manage` |  |
 
 ## Jobs
 
@@ -7341,6 +8308,19 @@ Mail-Server (Zelle, anderer Node, extern), Mail-Domains, Postfächer, Aliase, Sp
 | `deleteMailAlias` | DELETE | `/mail/domains/{mailDomainId}/aliases/{aliasId}` | Alias löschen | `mail.manage` |  |
 | `listMailDeliverability` | GET | `/mail/deliverability` | Zustellbarkeits-Ampel je Domain | `mail.read` |  |
 | `checkMailDeliverability` | POST | `/mail/domains/{mailDomainId}/deliverability/check` | Zustellbarkeit jetzt prüfen | `mail.manage` |  |
+| `getMailPlatformSettings` | GET | `/mail/settings` | Globale Mail-Einstellungen (Betreiber) | `mailserver.read` |  |
+| `updateMailPlatformSettings` | PATCH | `/mail/settings` | Globale Mail-Einstellungen ändern | `mailserver.manage` | reauth |
+| `listMailQueueMessages` | GET | `/mail/servers/{mailServerId}/queue/messages` | Nachrichten der Mailwarteschlange | `mailserver.read` |  |
+| `actMailQueue` | POST | `/mail/servers/{mailServerId}/queue/actions` | Aktion auf der Mailwarteschlange | `mailserver.manage` |  |
+| `getMailServerSpamStats` | GET | `/mail/servers/{mailServerId}/spam/stats` | Spam- und Virenstatistik eines Mail-Servers | `mailserver.read` |  |
+| `getMailSpamStats` | GET | `/mail/domains/{mailDomainId}/spam/stats` | Spam- und Virenstatistik einer Domain | `mail.read` |  |
+| `listMailQuarantine` | GET | `/mail/domains/{mailDomainId}/quarantine` | Quarantäne einer Domain | `mail.read` |  |
+| `releaseMailQuarantine` | POST | `/mail/domains/{mailDomainId}/quarantine/{quarantineId}/release` | Nachricht aus der Quarantäne freigeben | `mail.manage` |  |
+| `deleteMailQuarantine` | DELETE | `/mail/domains/{mailDomainId}/quarantine/{quarantineId}` | Nachricht aus der Quarantäne löschen | `mail.manage` |  |
+| `getMailForward` | GET | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward` | Weiterleitung des Postfachs lesen | `mail.read` |  |
+| `setMailForward` | PUT | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward` | Weiterleitung des Postfachs setzen | `mail.manage` |  |
+| `createMailWebmailSession` | POST | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/webmail-session` | Webmail öffnen (Einmal-Anmeldung) | `mail.manage` | content |
+| `getMailGroupwareSetup` | GET | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/groupware` | Kalender und Kontakte: Daten für Handy und Thunderbird | `mail.read` |  |
 
 ## Malware
 
@@ -7348,6 +8328,7 @@ Schadsoftware-Scan (ClamAV + YARA): Scans, Zeitpläne, Berichte mit Messwerten, 
 
 | operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
 |---|---|---|---|---|---|
+| `downloadMalwareExport` | GET | `/malware/exports/{exportToken}` | Berichtsexport herunterladen | `malware.read` | content |
 | `getMalwareOverview` | GET | `/malware/overview` | Schadsoftware: Übersicht | `malware.read` |  |
 | `listMalwareScans` | GET | `/malware/scans` | Scans auflisten | `malware.read` |  |
 | `createMalwareScan` | POST | `/malware/scans` | Scan starten (bei Quarantäne: Plan, dann bestätigen) | `malware.scan` |  |
@@ -7409,6 +8390,7 @@ Verlaufsdaten für Diagramme: Zeitreihen und Kurzübersicht (contracts/metrics.m
 |---|---|---|---|---|---|
 | `getMetricSeries` | GET | `/metrics/series` | Zeitreihen für Diagramme | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
 | `getMetricSummary` | GET | `/metrics/summary` | Kurzübersicht mit Trend | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
+| `getMetricBreakdown` | GET | `/metrics/breakdown` | Aufschlüsselung der Auslastung nach Node, Abonnement oder Service | `system.read (by=node) | subscription.read | service.read` |  |
 | `streamMetricsLive` | GET | `/metrics/live` | Live-Auslastung (SSE) | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
 
 ## Monitoring
@@ -7448,6 +8430,7 @@ Benachrichtigungen (Ereigniskatalog: contracts/events.md)
 | operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
 |---|---|---|---|---|---|
 | `listNotifications` | GET | `/notifications` | Benachrichtigungen auflisten | `authenticated` |  |
+| `markAllNotificationsRead` | POST | `/notifications/read-all` | Alle sichtbaren Benachrichtigungen als gelesen markieren | `authenticated` |  |
 | `markNotificationRead` | POST | `/notifications/{notificationId}/read` | Benachrichtigung als gelesen markieren | `authenticated` |  |
 
 ## Overview
@@ -7457,6 +8440,23 @@ Rollenabhängige Startseite
 | operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
 |---|---|---|---|---|---|
 | `getOverview` | GET | `/overview` | Rollenabhängige Übersicht | `authenticated` |  |
+
+## PHP
+
+PHP-Versionen mit Patchstand und Sicherheitslage, PHP-Einstellungen je Service, Sicherheitsupdates einzeln und gesammelt
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `getPhpCatalog` | GET | `/system/php` | PHP-Versionen, Patchstand und Sicherheitslage (Betreiber) | `php.system.read` |  |
+| `updatePhpSettings` | PUT | `/system/php/settings` | Globale PHP-Einstellungen ändern (Betreiber) | `php.system.manage` |  |
+| `setPhpVersionEnabled` | PATCH | `/system/php/versions/{version}` | PHP-Version für Kunden freigeben oder sperren (Betreiber) | `php.system.manage` |  |
+| `listPhpPlanPolicies` | GET | `/system/php/plans` | PHP-Richtlinie je Tarif (Betreiber) | `php.system.read` |  |
+| `setPhpPlanPolicy` | PUT | `/system/php/plans/{planId}` | PHP-Richtlinie eines Tarifs setzen (Betreiber) | `php.system.manage` |  |
+| `checkPhpSecurity` | POST | `/system/php/check` | PHP-Sicherheitslage jetzt prüfen (Betreiber) | `php.system.manage` |  |
+| `upgradePhpServices` | POST | `/system/php/upgrades` | Betroffene Services auf den neuesten Patchstand bringen (Plan, dann bestätigen) | `php.system.manage` | reauth |
+| `getServicePhp` | GET | `/services/{serviceId}/php` | PHP-Einstellungen eines Services | `php.read` |  |
+| `updateServicePhp` | PUT | `/services/{serviceId}/php` | PHP-Einstellungen ändern (Plan, dann bestätigen) | `php.manage` |  |
+| `upgradeServicePhp` | POST | `/services/{serviceId}/php/upgrade` | PHP-Version aktualisieren (Plan, dann bestätigen) | `php.manage` |  |
 
 ## Plans
 
@@ -7502,6 +8502,12 @@ Laufzeiten (PHP, Node.js), Dateimanager, Web-Terminal, SSH/SFTP je Umgebung
 | `getSshUser` | GET | `/environments/{environmentId}/ssh-users/{sshUserId}` | SSH-Benutzer abrufen | `ssh.read` |  |
 | `updateSshUser` | PATCH | `/environments/{environmentId}/ssh-users/{sshUserId}` | SSH-Benutzer ändern (Schlüssel, Shell, sperren) | `ssh.manage` | reauth |
 | `deleteSshUser` | DELETE | `/environments/{environmentId}/ssh-users/{sshUserId}` | SSH-Benutzer löschen (Plan, dann bestätigen) | `ssh.manage` |  |
+| `listCronJobs` | GET | `/environments/{environmentId}/cron-jobs` | Cron-Jobs der Umgebung auflisten | `cron.read` |  |
+| `createCronJob` | POST | `/environments/{environmentId}/cron-jobs` | Cron-Job anlegen | `cron.manage` |  |
+| `updateCronJob` | PUT | `/environments/{environmentId}/cron-jobs/{cronJobId}` | Cron-Job ersetzen | `cron.manage` |  |
+| `deleteCronJob` | DELETE | `/environments/{environmentId}/cron-jobs/{cronJobId}` | Cron-Job löschen | `cron.manage` |  |
+| `runCronJob` | POST | `/environments/{environmentId}/cron-jobs/{cronJobId}/run` | Cron-Job jetzt ausführen | `cron.manage` |  |
+| `listCronJobRuns` | GET | `/environments/{environmentId}/cron-jobs/{cronJobId}/runs` | Laufverlauf eines Cron-Jobs | `cron.read` |  |
 | `listEnvironmentFiles` | GET | `/environments/{environmentId}/files` | Verzeichnis auflisten (Dateimanager) | `files.read` | content |
 | `getEnvironmentFileContent` | GET | `/environments/{environmentId}/files/content` | Textdatei lesen | `files.read` | content |
 | `putEnvironmentFileContent` | PUT | `/environments/{environmentId}/files/content` | Textdatei speichern | `files.write` | content |
@@ -7569,6 +8575,13 @@ Nodes verbinden, Zellen mit Soll/Ist, Platzierung (Betreiber)
 
 | operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
 |---|---|---|---|---|---|
+| `listServerDomains` | GET | `/server-domains` | Server-Domains, die der Aufrufer für temporäre Adressen nutzen darf | `domain.read` |  |
+| `getServerDomain` | GET | `/server-domains/{serverDomainId}` | Server-Domain abrufen | `system.read` |  |
+| `updateServerDomain` | PATCH | `/server-domains/{serverDomainId}` | Server-Domain einstellen (Standard, für Kunden freigeben) | `node.manage` |  |
+| `disconnectServerDomain` | DELETE | `/server-domains/{serverDomainId}` | Server-Domain trennen (Plan, dann bestätigen) | `node.manage` |  |
+| `checkServerDomain` | POST | `/server-domains/{serverDomainId}/check` | Gesundheitsprüfung jetzt (Platzhalter-Eintrag und Zertifikat) | `node.manage` |  |
+| `listNodeServerDomains` | GET | `/system/nodes/{nodeId}/domains` | Mit dem Server verbundene Domains | `system.read` |  |
+| `connectServerDomain` | POST | `/system/nodes/{nodeId}/domains` | Domain mit dem Server verbinden (Plan, dann bestätigen) | `node.manage` |  |
 | `registerNode` | POST | `/nodes/register` | Worker-Node registrieren (Einmal-Token) | `public` |  |
 | `listNodes` | GET | `/system/nodes` | Nodes auflisten | `system.read` |  |
 | `listJoinTokens` | GET | `/system/nodes/join-tokens` | Join-Tokens auflisten | `node.manage` |  |
@@ -7604,6 +8617,8 @@ Websites, Apps, Datenbanken, Katalogdienste einer Umgebung; Deployments, Logs, U
 | `createDeployment` | POST | `/services/{serviceId}/deployments` | Deployment starten | `service.deploy` |  |
 | `getDeployment` | GET | `/services/{serviceId}/deployments/{deploymentId}` | Deployment abrufen | `service.read` |  |
 | `rollbackService` | POST | `/services/{serviceId}/rollback` | Rollback (Plan, dann bestätigen) | `service.deploy` |  |
+| `createDatabaseAdminSession` | POST | `/services/{serviceId}/database/admin-session` | Datenbank im Browser verwalten (phpMyAdmin / Adminer) – kurzlebige Sitzung | `database.admin` | reauth, content |
+| `deleteDatabaseAdminSession` | DELETE | `/services/{serviceId}/database/admin-session` | Datenbank-Verwaltungssitzung beenden | `database.admin` |  |
 | `rotateDatabasePassword` | POST | `/services/{serviceId}/database/rotate-password` | Datenbankpasswort erneuern (Plan, dann bestätigen) | `service.manage` | content |
 
 ## Settings
@@ -7618,6 +8633,9 @@ Globale Einstellungen (Betreiber), generisch renderbar über /system/settings/sc
 | `testSystemMail` | POST | `/system/settings/mail/test` | Testmail über das SMTP-Relay senden | `settings.manage` |  |
 | `getSystemSettingsSection` | GET | `/system/settings/{section}` | Einen Abschnitt der Einstellungen lesen | `settings.read` |  |
 | `updateSystemSettingsSection` | PATCH | `/system/settings/{section}` | Einen Abschnitt der Einstellungen ändern (Teiländerung) | `settings.manage` | reauth |
+| `getDefaultPages` | GET | `/system/default-pages` | Standardseiten und ihre Anpassung lesen (Betreiber) | `settings.read` |  |
+| `updateDefaultPages` | PUT | `/system/default-pages` | Standardseiten anpassen oder auf Standard zurücksetzen (Betreiber) | `settings.manage` |  |
+| `previewDefaultPage` | GET | `/system/default-pages/{name}/preview` | Gerenderte Standardseite ansehen (Vorschau) | `settings.read` |  |
 
 ## Software
 
@@ -7642,6 +8660,26 @@ Signierter Katalog: App-Vorlagen (Einmalklick) und Erweiterungen
 |---|---|---|---|---|---|
 | `listStore` | GET | `/store` | Store: App-Vorlagen und Erweiterungen | `authenticated` |  |
 | `getStoreItem` | GET | `/store/{storeItemId}` | Store-Eintrag abrufen | `authenticated` |  |
+
+## StoreAdmin
+
+Store verwalten: eigene Einträge, Versionen und Installationsskripte (Betreiber, ADR-0018)
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `listStoreItems` | GET | `/system/store/items` | Eigene Store-Einträge auflisten (Betreiber, mit Entwürfen und deaktivierten) | `store.read` |  |
+| `createStoreItem` | POST | `/system/store/items` | Store-Eintrag anlegen (Entwurf) | `store.manage` |  |
+| `getStoreItemAdmin` | GET | `/system/store/items/{storeItemId}` | Store-Eintrag mit Arbeitsversion abrufen | `store.read` |  |
+| `updateStoreItem` | PATCH | `/system/store/items/{storeItemId}` | Store-Eintrag ändern | `store.manage` |  |
+| `deleteStoreItem` | DELETE | `/system/store/items/{storeItemId}` | Store-Eintrag löschen (Plan, dann bestätigen) | `store.manage` | reauth |
+| `publishStoreItem` | POST | `/system/store/items/{storeItemId}/publish` | Arbeitsversion veröffentlichen (Plan, dann bestätigen) | `store.manage` | reauth |
+| `disableStoreItem` | POST | `/system/store/items/{storeItemId}/disable` | Store-Eintrag deaktivieren (Plan, dann bestätigen) | `store.manage` |  |
+| `enableStoreItem` | POST | `/system/store/items/{storeItemId}/enable` | Deaktivierten Store-Eintrag wieder aktivieren | `store.manage` |  |
+| `listStoreItemVersions` | GET | `/system/store/items/{storeItemId}/versions` | Versionen eines Eintrags (neueste zuerst, ohne Skripttext) | `store.read` |  |
+| `getStoreItemVersion` | GET | `/system/store/items/{storeItemId}/versions/{version}` | Eine Version mit Skripten abrufen | `store.read` |  |
+| `testRunStoreItem` | POST | `/system/store/items/{storeItemId}/versions/{version}/test-run` | Testlauf der Skripte in einer Wegwerf-Kopie einer Umgebung | `store.manage` |  |
+| `listStoreItemInstallations` | GET | `/system/store/items/{storeItemId}/installations` | Installationen eines Eintrags (welche Version wo läuft) | `store.read` |  |
+| `checkStoreScripts` | POST | `/system/store/scripts/check` | Skripte prüfen, ohne zu speichern | `store.manage` |  |
 
 ## StoreSources
 
@@ -7675,6 +8713,7 @@ Abonnements = Berechtigungs-, Kontingent- und Abrechnungsgrenze (Decke); Team, S
 | `deleteSubscription` | DELETE | `/subscriptions/{subscriptionId}` | Abonnement löschen (Plan, dann bestätigen) | `subscription.delete` | reauth |
 | `changeSubscriptionPlan` | POST | `/subscriptions/{subscriptionId}/change-plan` | Serviceplan wechseln (Plan, dann bestätigen) | `subscription.limits` |  |
 | `setSubscriptionLimitOverrides` | PUT | `/subscriptions/{subscriptionId}/limit-overrides` | Limits überschreiben (Plan, dann bestätigen) | `subscription.limits` |  |
+| `setSubscriptionAccessOverrides` | PUT | `/subscriptions/{subscriptionId}/access-overrides` | Zugangsschalter des Abonnements überschreiben | `subscription.limits` |  |
 | `suspendSubscription` | POST | `/subscriptions/{subscriptionId}/suspend` | Abonnement sperren (Plan, dann bestätigen) | `subscription.suspend` |  |
 | `resumeSubscription` | POST | `/subscriptions/{subscriptionId}/resume` | Abonnement entsperren (Plan, dann bestätigen) | `subscription.suspend` |  |
 | `listSubscriptionMembers` | GET | `/subscriptions/{subscriptionId}/members` | Team des Abonnements auflisten | `subscription.members.manage` |  |
