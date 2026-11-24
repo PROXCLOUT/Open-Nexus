@@ -89,6 +89,7 @@ tags:
   - { name: Certificates, description: 'TLS-Zertifikate je Hostname: Let''s Encrypt (HTTP-01, DNS-01, Staging), eigene Zertifikate (ADR-0014)' }
   - { name: Mail, description: 'Mail-Server (Zelle, anderer Node, extern), Mail-Domains, Postfächer, Aliase, Spam, Zustellbarkeit (ADR-0014)' }
   - { name: Runtimes, description: 'Laufzeiten (PHP, Node.js), Dateimanager, Web-Terminal, SSH/SFTP je Umgebung' }
+  - { name: StoreAdmin, description: 'Store verwalten: eigene Einträge, Versionen und Installationsskripte (Betreiber, ADR-0018)' }
   - { name: StoreSources, description: 'Erweiterungsbibliothek: Pakete (npm, apt) in Zellen, Bibliotheksquellen und Spiegel (ADR-0015)' }
   - { name: WAF, description: 'Web-Application-Firewall (Coraza + OWASP CRS): Modus je Website, Ausnahmen, eigene SecLang-Regeln, Ereignisse (ADR-0016)' }
   - { name: IntrusionPrevention, description: 'Einbruchsabwehr: CrowdSec (Standard) oder Fail2Ban, genau eine Engine je Node; Sperren, Szenarien (ADR-0016)' }
@@ -6777,6 +6778,220 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  # ───────────── Store-Verwaltung (ADR-0018) ─────────────
+  /system/store/items:
+    get:
+      tags: [StoreAdmin]
+      summary: 'Eigene Store-Einträge auflisten (Betreiber, mit Entwürfen und deaktivierten)'
+      description: >
+        Nur Einträge des Betreibers (Vertrauensstufe `local`); die Katalogeinträge des Images stehen unter `GET /store`.
+        Sortierfelder: `name`, `updatedAt`, `status`. Filter: `status`, `category`.
+      operationId: listStoreItems
+      x-capability: store.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/StoreItemStatus' } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/StoreCategory' } }
+      responses:
+        '200': { description: 'Einträge', content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemAdminList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [StoreAdmin]
+      summary: 'Store-Eintrag anlegen (Entwurf)'
+      description: >
+        Legt einen Entwurf mit Version `1.0.0` an. `slug` ergibt die Kennung `local.<slug>` (unveränderlich, `409 storeitem.id_exists`).
+        Der Eintrag ist erst nach `publish` für Kunden sichtbar. Skripte werden geprüft (`422 storeitem.script_invalid`).
+      operationId: createStoreItem
+      x-capability: store.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemCreate' } } } }
+      responses:
+        '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemAdminDetail' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/store/items/{storeItemId}:
+    parameters: [ { $ref: '#/components/parameters/storeItemId' } ]
+    get:
+      tags: [StoreAdmin]
+      summary: 'Store-Eintrag mit Arbeitsversion abrufen'
+      description: 'Enthält die Arbeitsversion (`head`, mit Skripten) und eine Kurzfassung der veröffentlichten Version.'
+      operationId: getStoreItemAdmin
+      x-capability: store.read
+      responses:
+        '200': { description: 'Eintrag', content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemAdminDetail' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [StoreAdmin]
+      summary: 'Store-Eintrag ändern'
+      description: >
+        Textfelder (`name`, `description`, `icon`, `category`, `visibility`) ändern keine Version. Codewirksame Felder
+        (`source`, `inputs`, `permissions`, `egress`, `resources`, `scripts`, `timeoutSeconds`) ändern die Arbeitsversion:
+        ist sie noch nicht veröffentlicht, wird sie an Ort und Stelle geändert, sonst entsteht die nächste Version
+        (`version` im Body, sonst Patch-Stelle +1). Veröffentlichte Versionen sind unveränderlich. Installationen bleiben
+        auf ihrer Version gepinnt. Katalogeinträge des Images sind nicht änderbar (`409 storeitem.not_editable`).
+      operationId: updateStoreItem
+      x-capability: store.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemUpdate' } } } }
+      responses:
+        '200': { description: 'Gespeichert', content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemAdminDetail' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [StoreAdmin]
+      summary: 'Store-Eintrag löschen (Plan, dann bestätigen)'
+      description: >
+        Nur ohne Installationen (`409 storeitem.in_use`, `params.installations`); sonst zuerst deaktivieren und Installationen
+        entfernen. Löscht alle Versionen unwiderruflich. Sensible Aktion: `X-Nexus-Reauth`.
+      operationId: deleteStoreItem
+      x-capability: store.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/store/items/{storeItemId}/publish:
+    parameters: [ { $ref: '#/components/parameters/storeItemId' } ]
+    post:
+      tags: [StoreAdmin]
+      summary: 'Arbeitsversion veröffentlichen (Plan, dann bestätigen)'
+      description: >
+        Macht die Arbeitsversion unveränderlich und für Kunden installierbar (gemäß `visibility`). Der Plan nennt die
+        Unterschiede zur bisher veröffentlichten Version (neue Rechte, neue Netzziele, geänderte Skripte) und Warnungen der
+        Skriptprüfung. Fehler der Skriptprüfung blockieren (`422 storeitem.script_invalid`). Bereits veröffentlichte
+        Arbeitsversion: `409 storeitem.invalid_state`. Sensible Aktion: `X-Nexus-Reauth`.
+      operationId: publishStoreItem
+      x-capability: store.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/store/items/{storeItemId}/disable:
+    parameters: [ { $ref: '#/components/parameters/storeItemId' } ]
+    post:
+      tags: [StoreAdmin]
+      summary: 'Store-Eintrag deaktivieren (Plan, dann bestätigen)'
+      description: 'Nicht mehr installierbar und im Kunden-Store ausgeblendet; bestehende Installationen laufen weiter (der Plan nennt ihre Zahl). Rückweg: `enable`.'
+      operationId: disableStoreItem
+      x-capability: store.manage
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/store/items/{storeItemId}/enable:
+    parameters: [ { $ref: '#/components/parameters/storeItemId' } ]
+    post:
+      tags: [StoreAdmin]
+      summary: 'Deaktivierten Store-Eintrag wieder aktivieren'
+      description: 'Nur bei Status `disabled` und vorhandener veröffentlichter Version (`409 storeitem.invalid_state`).'
+      operationId: enableStoreItem
+      x-capability: store.manage
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/store/items/{storeItemId}/versions:
+    parameters: [ { $ref: '#/components/parameters/storeItemId' } ]
+    get:
+      tags: [StoreAdmin]
+      summary: 'Versionen eines Eintrags (neueste zuerst, ohne Skripttext)'
+      description: 'Mit Zahl der Installationen je Version. Sortierfelder: `createdAt`.'
+      operationId: listStoreItemVersions
+      x-capability: store.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+      responses:
+        '200': { description: 'Versionen', content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemVersionList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /system/store/items/{storeItemId}/versions/{version}:
+    parameters: [ { $ref: '#/components/parameters/storeItemId' }, { $ref: '#/components/parameters/storeItemVersion' } ]
+    get:
+      tags: [StoreAdmin]
+      summary: 'Eine Version mit Skripten abrufen'
+      description: 'Zeigt Skripttexte, Eingaben, Rechte, Netzziele. Der Unterschied zwischen zwei Versionen ergibt sich aus zwei Abrufen.'
+      operationId: getStoreItemVersion
+      x-capability: store.read
+      responses:
+        '200': { description: 'Version', content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemVersion' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /system/store/items/{storeItemId}/versions/{version}/test-run:
+    parameters: [ { $ref: '#/components/parameters/storeItemId' }, { $ref: '#/components/parameters/storeItemVersion' } ]
+    post:
+      tags: [StoreAdmin]
+      summary: 'Testlauf der Skripte in einer Wegwerf-Kopie einer Umgebung'
+      description: >
+        Klont die gewählte Umgebung (Schnappschuss, dann `cell.clone` ohne Daten-Geheimnisse) in eine temporäre Zelle, führt
+        `install` und, falls vorhanden, `healthcheck` aus und verwirft die Kopie. Ergebnis im Job unter `result`
+        (`StoreTestRunResult`). Eingaben vom Typ `password` werden nur als Geheimnis weitergereicht. Der Testlauf berührt
+        die gewählte Umgebung selbst nicht. Skripte laufen nie auf dem Host.
+      operationId: testRunStoreItem
+      x-capability: store.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StoreTestRunBody' } } } }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/store/items/{storeItemId}/installations:
+    parameters: [ { $ref: '#/components/parameters/storeItemId' } ]
+    get:
+      tags: [StoreAdmin]
+      summary: 'Installationen eines Eintrags (welche Version wo läuft)'
+      description: 'Sortierfelder: `installedAt`. Filter: `version`, `status`.'
+      operationId: listStoreItemInstallations
+      x-capability: store.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: version, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ExtensionStatus' } }
+      responses:
+        '200': { description: 'Installationen', content: { application/json: { schema: { $ref: '#/components/schemas/StoreItemInstallationList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /system/store/scripts/check:
+    post:
+      tags: [StoreAdmin]
+      summary: 'Skripte prüfen, ohne zu speichern'
+      description: 'Größe, Form, Netzziele; `shellcheck`, falls vorhanden (`shellcheck: true` im Ergebnis). Warnungen blockieren nicht, Fehler schon.'
+      operationId: checkStoreScripts
+      x-capability: store.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StoreScriptCheckBody' } } } }
+      responses:
+        '200': { description: 'Befunde', content: { application/json: { schema: { $ref: '#/components/schemas/StoreScriptCheckResult' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /system/ingress:
     get:
       tags: [System]
@@ -9165,6 +9380,7 @@ components:
     terminalSessionId: { name: terminalSessionId, in: path, required: true, schema: { type: string } }
     packageId: { name: packageId, in: path, required: true, schema: { type: string } }
     storeSourceId: { name: storeSourceId, in: path, required: true, schema: { type: string } }
+    storeItemVersion: { name: version, in: path, required: true, schema: { type: string, example: 1.0.0 } }
 
     # Sicherheits-Betrieb (ADR-0016)
     exclusionId: { name: exclusionId, in: path, required: true, schema: { type: string } }
@@ -9288,7 +9504,7 @@ components:
         `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`,
         `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`,
         `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`,
-        `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
+        `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
       required: [id, type, status, createdAt]
       properties:
         id: { type: string }
@@ -9299,7 +9515,7 @@ components:
           description: 'Betroffene oder neu entstehende Ressource'
           required: [type, id]
           properties:
-            type: { type: string, enum: [customer, subscription, project, environment, service, backup, domain, node, quarantine, finding, extension, automation, automation_run, ai_provider, ai_model, webhook, system, bulk, billing, malware_scan, wordpress, backup_target, backup_policy, waf_rule, vulnerability_feed] }
+            type: { type: string, enum: [customer, subscription, project, environment, service, backup, domain, node, quarantine, finding, extension, storeitem, automation, automation_run, ai_provider, ai_model, webhook, system, bulk, billing, malware_scan, wordpress, backup_target, backup_policy, waf_rule, vulnerability_feed] }
             id: { type: string }
         customerId: { type: [string, 'null'] }
         subscriptionId: { type: [string, 'null'] }
@@ -9793,7 +10009,8 @@ components:
         publisher: { type: [string, 'null'] }
         channel: { $ref: '#/components/schemas/Channel' }
         digest: { type: [string, 'null'] }
-        inputs: { type: array, items: { $ref: '#/components/schemas/CatalogInputField' }, description: 'Nur `template`; sonst leer' }
+        description: { type: [string, 'null'], description: 'Freitext des Betreibers (Markdown) bei `trust: local`; sonst null, dann gilt `descriptionKey`' }
+        inputs: { type: array, items: { $ref: '#/components/schemas/CatalogInputField' }, description: 'Nur `template`; bei `trust: local` die Eingaben des Eintrags (`StoreItemInputField`), die bei der Installation ausgefüllt werden (`ExtensionInstallBody.inputs`)' }
         minResources: { type: object, properties: { memoryMB: { type: integer }, diskGB: { type: integer } } }
         databases: { type: integer, description: 'Mitgelieferte Datenbanken (zählen auf `maxDatabases`)' }
         manifest: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ExtensionManifest' } ], description: 'Nur `extension`' }
@@ -11365,7 +11582,7 @@ components:
     StoreKind: { type: string, enum: [template, extension] }
     StoreCategory: { type: string, enum: [cms, files, automation, monitoring, analytics, security, development, integration, other] }
     ExtensionClass: { type: string, enum: [declarative, connector, system] }
-    TrustLevel: { type: string, enum: [official, verified, community] }
+    TrustLevel: { type: string, enum: [official, verified, community, local], description: '`local` = vom Betreiber selbst angelegter Eintrag (ADR-0018)' }
     ExtensionManifest:
       type: object
       description: 'Manifest einer Erweiterung (Begleitdokument 5.3). Dokumentformat mit eigenen Schlüsseln (`memory_mb`), signiert; Schema versioniert.'
@@ -11428,6 +11645,8 @@ components:
         environmentId: { type: [string, 'null'] }
         acceptPermissions: { type: array, items: { type: string }, description: 'Muss genau `manifest.permissions` entsprechen' }
         acceptEgress: { type: array, items: { type: string } }
+        inputs: { type: object, additionalProperties: { type: [string, number, boolean] }, description: 'Nur Einträge mit `trust: local` und Eingaben: Werte je `key`; Pflichtfelder fehlen → `422 extension.input_missing` (`params.key`); `password` bleibt verschlüsselt, nie im Job oder Log' }
+        serviceId: { type: [string, 'null'], description: 'Service der Umgebung, in dem das Skript läuft (Arbeitsverzeichnis); sonst Projektwurzel' }
     ExtensionUpdateBody:
       type: object
       properties:
@@ -11726,6 +11945,223 @@ components:
         - type: object
           required: [items]
           properties: { items: { type: array, items: { $ref: '#/components/schemas/StoreItem' } } }
+
+    # ───────── Store-Verwaltung (ADR-0018) ─────────
+    StoreItemStatus: { type: string, enum: [draft, published, disabled], description: 'draft = nie veröffentlicht; published = installierbar; disabled = nicht installierbar, Installationen laufen weiter' }
+    StoreVisibilityMode: { type: string, enum: [all, plans, operators], description: 'all = alle Kunden; plans = nur Kunden mit einem der Pläne in `planIds`; operators = nur Betreiber (Erprobung)' }
+    StoreScriptPhase: { type: string, enum: [install, update, uninstall, healthcheck] }
+    StoreItemVisibility:
+      type: object
+      required: [mode, planIds]
+      properties:
+        mode: { $ref: '#/components/schemas/StoreVisibilityMode' }
+        planIds: { type: array, items: { type: string }, description: 'Nur bei `plans`' }
+    StoreScripts:
+      type: object
+      description: 'POSIX-`sh`, UTF-8, höchstens 64 KiB je Skript. `null` = kein Skript für die Phase. Läuft nur in der Zielzelle als Projektbenutzer (ADR-0018).'
+      properties:
+        install: { type: [string, 'null'], maxLength: 65536 }
+        update: { type: [string, 'null'], maxLength: 65536 }
+        uninstall: { type: [string, 'null'], maxLength: 65536 }
+        healthcheck: { type: [string, 'null'], maxLength: 65536 }
+    StoreItemInputField:
+      type: object
+      description: 'Eingabe, die der Kunde bei der Installation ausfüllt; wird dem Skript als Umgebungsvariable `key` übergeben. `password` ist ein Geheimnis (nie im Log).'
+      required: [key, type, label, required]
+      properties:
+        key: { type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$', example: SITE_TITLE, description: 'Name der Umgebungsvariable (nicht `PATH`, `HOME`, `LD_*`, `NEXUS_*` u. a.)' }
+        type: { type: string, enum: [text, password, number, bool, select] }
+        label: { type: string, maxLength: 120, example: 'Titel der Website' }
+        hint: { type: [string, 'null'], maxLength: 200, description: 'Kurzer Hinweis unter dem Feld' }
+        help: { type: [string, 'null'], maxLength: 1000, description: 'Ausführliche Hilfe (Markdown)' }
+        example: { type: [string, 'null'], maxLength: 200 }
+        required: { type: boolean }
+        default: { type: [string, number, boolean, 'null'] }
+        options: { type: array, items: { type: string }, description: 'Nur bei `select`' }
+    StoreItemResources:
+      type: object
+      properties:
+        memoryMB: { type: integer, minimum: 0, maximum: 65536 }
+        diskGB: { type: integer, minimum: 0, maximum: 4096 }
+        cpu: { type: number, minimum: 0, maximum: 64 }
+    StoreItemSourceScript:
+      type: object
+      description: 'Quelle ist das Installationsskript selbst (es holt Pakete, Dateien oder Images selbst; Ziele über `egress`)'
+      required: [type]
+      properties: { type: { type: string, enum: [script] } }
+    StoreItemVersionSummary:
+      type: object
+      required: [version, digest, sealed, createdAt, installations]
+      properties:
+        version: { type: string, example: 1.0.0 }
+        digest: { type: string, description: '`sha256:…` über die kanonische Form der codewirksamen Felder' }
+        sealed: { type: boolean, description: 'true = veröffentlicht, unveränderlich' }
+        changelog: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        publishedAt: { type: [string, 'null'], format: date-time }
+        installations: { type: integer, description: 'Installationen, die genau diese Version nutzen' }
+        hasScripts: { type: boolean }
+        permissions: { type: array, items: { type: string } }
+        egress: { type: array, items: { type: string } }
+    StoreItemVersion:
+      description: 'Eine Version mit Skripten'
+      allOf:
+        - $ref: '#/components/schemas/StoreItemVersionSummary'
+        - type: object
+          required: [source, inputs, scripts, timeoutSeconds, runAs, resources, scriptSha256]
+          properties:
+            source: { $ref: '#/components/schemas/StoreItemSource' }
+            inputs: { type: array, items: { $ref: '#/components/schemas/StoreItemInputField' } }
+            resources: { $ref: '#/components/schemas/StoreItemResources' }
+            scripts: { $ref: '#/components/schemas/StoreScripts' }
+            scriptSha256: { type: object, additionalProperties: { type: string }, description: 'Phase → SHA-256 (hex) des Skripts; nexusd prüft sie' }
+            timeoutSeconds: { type: integer, minimum: 1, maximum: 1800 }
+            runAs: { type: string, enum: [project] }
+    StoreItemAdmin:
+      type: object
+      required: [id, kind, name, category, trust, status, visibility, headVersion, versions, installations, createdAt, updatedAt]
+      properties:
+        id: { type: string, example: local.my-tool }
+        kind: { type: string, enum: [extension] }
+        name: { type: string }
+        description: { type: [string, 'null'], description: 'Markdown, vom Betreiber (nicht übersetzt)' }
+        icon: { type: [string, 'null'], description: 'Name eines Lucide-Symbols' }
+        category: { $ref: '#/components/schemas/StoreCategory' }
+        trust: { type: string, enum: [local] }
+        status: { $ref: '#/components/schemas/StoreItemStatus' }
+        visibility: { $ref: '#/components/schemas/StoreItemVisibility' }
+        headVersion: { type: string, description: 'Arbeitsversion' }
+        publishedVersion: { type: [string, 'null'], description: 'Was Kunden installieren' }
+        versions: { type: integer }
+        installations: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        createdBy: { type: string }
+        permissions: { type: array, items: { type: string }, description: 'Fähigkeiten des Benutzers' }
+    StoreItemAdminDetail:
+      allOf:
+        - $ref: '#/components/schemas/StoreItemAdmin'
+        - type: object
+          required: [head]
+          properties:
+            head: { $ref: '#/components/schemas/StoreItemVersion' }
+            published: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemVersionSummary' } ] }
+            versionCreated: { type: boolean, description: 'Nur nach `PATCH`: true, wenn eine neue Version entstand' }
+            findings: { type: array, items: { $ref: '#/components/schemas/StoreScriptFinding' } }
+    StoreItemAdminList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/StoreItemAdmin' } } }
+    StoreItemVersionList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/StoreItemVersionSummary' } } }
+    StoreItemInstallation:
+      type: object
+      required: [installationId, projectId, projectName, version, status, installedAt]
+      properties:
+        installationId: { type: string }
+        projectId: { type: string }
+        projectName: { type: string }
+        environmentId: { type: [string, 'null'] }
+        version: { type: string }
+        status: { $ref: '#/components/schemas/ExtensionStatus' }
+        installedAt: { type: string, format: date-time }
+    StoreItemInstallationList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/StoreItemInstallation' } } }
+    StoreItemContent:
+      type: object
+      description: 'Codewirksame Felder; jede Änderung betrifft die Arbeitsversion'
+      properties:
+        source: { $ref: '#/components/schemas/StoreItemSource' }
+        inputs: { type: array, maxItems: 40, items: { $ref: '#/components/schemas/StoreItemInputField' } }
+        permissions: { type: array, maxItems: 100, items: { type: string }, description: 'Fähigkeiten, die die Erweiterung braucht (wie `ExtensionManifest.permissions`)' }
+        egress: { type: array, maxItems: 100, items: { type: string, example: 'registry.example.org:443' }, description: '`host:port`; Port 25 und private Adressen nie' }
+        resources: { $ref: '#/components/schemas/StoreItemResources' }
+        scripts: { $ref: '#/components/schemas/StoreScripts' }
+        timeoutSeconds: { type: integer, minimum: 1, maximum: 1800, default: 300 }
+        changelog: { type: [string, 'null'], maxLength: 2000 }
+    StoreItemCreate:
+      allOf:
+        - $ref: '#/components/schemas/StoreItemContent'
+        - type: object
+          required: [slug, name]
+          properties:
+            slug: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$', example: my-tool, description: 'Ergibt `local.<slug>`' }
+            name: { type: string, minLength: 1, maxLength: 80 }
+            description: { type: [string, 'null'], maxLength: 8000 }
+            icon: { type: [string, 'null'], maxLength: 60 }
+            category: { $ref: '#/components/schemas/StoreCategory' }
+            visibility: { $ref: '#/components/schemas/StoreItemVisibility' }
+    StoreItemUpdate:
+      allOf:
+        - $ref: '#/components/schemas/StoreItemContent'
+        - type: object
+          properties:
+            name: { type: string, minLength: 1, maxLength: 80 }
+            description: { type: [string, 'null'], maxLength: 8000 }
+            icon: { type: [string, 'null'], maxLength: 60 }
+            category: { $ref: '#/components/schemas/StoreCategory' }
+            visibility: { $ref: '#/components/schemas/StoreItemVisibility' }
+            version: { type: string, description: 'Nummer der neuen Version, falls eine entsteht (sonst Patch-Stelle +1)' }
+    StoreScriptFinding:
+      type: object
+      required: [phase, severity, rule]
+      properties:
+        phase: { oneOf: [ { $ref: '#/components/schemas/StoreScriptPhase' }, { type: 'null' } ] }
+        severity: { type: string, enum: [error, warning] }
+        rule: { type: string, example: store.finding.pipe_to_shell, description: 'i18n-Schlüssel `store.finding.*`' }
+        line: { type: [integer, 'null'] }
+        params: { type: object, additionalProperties: true }
+    StoreScriptCheckBody:
+      type: object
+      required: [scripts]
+      properties:
+        scripts: { $ref: '#/components/schemas/StoreScripts' }
+        egress: { type: array, items: { type: string } }
+    StoreScriptCheckResult:
+      type: object
+      required: [ok, findings, shellcheck]
+      properties:
+        ok: { type: boolean, description: 'false, sobald ein Befund `error` ist' }
+        shellcheck: { type: boolean, description: 'true, wenn `shellcheck` zur Verfügung stand' }
+        findings: { type: array, items: { $ref: '#/components/schemas/StoreScriptFinding' } }
+    StoreTestRunBody:
+      type: object
+      required: [environmentId]
+      properties:
+        environmentId: { type: string, description: 'Umgebung, die geklont wird (Staging empfohlen); die Umgebung selbst bleibt unberührt' }
+        inputs: { type: object, additionalProperties: { type: [string, number, boolean] }, description: 'Werte für die Eingaben des Eintrags' }
+    StoreScriptRunResult:
+      type: object
+      required: [phase, exitCode, stdout, stderr]
+      properties:
+        phase: { $ref: '#/components/schemas/StoreScriptPhase' }
+        exitCode: { type: integer }
+        stdout: { type: string, description: 'Geschwärzt (Geheimnisse `***`), höchstens 64 KiB' }
+        stderr: { type: string }
+        truncated: { type: boolean }
+        timedOut: { type: boolean }
+        durationMs: { type: integer }
+    StoreTestRunResult:
+      type: object
+      description: '`Job.result` von `store.item_test_run`'
+      required: [itemId, version, environmentId, passed, runs]
+      properties:
+        itemId: { type: string }
+        version: { type: string }
+        environmentId: { type: string }
+        passed: { type: boolean }
+        runs: { type: array, items: { $ref: '#/components/schemas/StoreScriptRunResult' } }
 
     # ───────── Globale Einstellungen ─────────
     SettingsSectionId: { type: string, enum: [general, customerDefaults, hostingDefaults, dns, mail, backups, security, notifications, updates, store, legal, capacity, certificates, files, terminal, ssh, waf, intrusionPrevention, malware, vulnerabilities, monitoring] }
@@ -13990,7 +14426,8 @@ components:
         - $ref: '#/components/schemas/StoreItemSourceApt'
         - $ref: '#/components/schemas/StoreItemSourceSysext'
         - $ref: '#/components/schemas/StoreItemSourceTemplate'
-      discriminator: { propertyName: type, mapping: { compose: '#/components/schemas/StoreItemSourceCompose', npm: '#/components/schemas/StoreItemSourceNpm', apt: '#/components/schemas/StoreItemSourceApt', sysext: '#/components/schemas/StoreItemSourceSysext', template: '#/components/schemas/StoreItemSourceTemplate' } }
+        - $ref: '#/components/schemas/StoreItemSourceScript'
+      discriminator: { propertyName: type, mapping: { compose: '#/components/schemas/StoreItemSourceCompose', npm: '#/components/schemas/StoreItemSourceNpm', apt: '#/components/schemas/StoreItemSourceApt', sysext: '#/components/schemas/StoreItemSourceSysext', template: '#/components/schemas/StoreItemSourceTemplate', script: '#/components/schemas/StoreItemSourceScript' } }
     PackageSource: { type: string, enum: [npm, apt] }
     PackageStatus: { type: string, enum: [installing, active, disabled, failed, removing] }
     PackageFinding:
