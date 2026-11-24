@@ -13,7 +13,10 @@ import (
 	"time"
 )
 
-type httpWriter = http.ResponseWriter
+type (
+	httpWriter  = http.ResponseWriter
+	httpRequest = http.Request
+)
 
 // fakeAPI is an httptest server that records every call.
 type fakeAPI struct {
@@ -132,13 +135,32 @@ func newSession(t *testing.T, f *fakeAPI, o sessionOpts) *session {
 
 func (s *session) run(args ...string) int { return s.app.Run(args) }
 
+// page wraps items in the list envelope {items,total,page,perPage}.
+func page(items ...any) map[string]any {
+	if items == nil {
+		items = []any{}
+	}
+	return map[string]any{"items": items, "total": len(items), "page": 1, "perPage": 100}
+}
+
 // standard fixtures
 var (
-	proj1 = map[string]any{"id": "p1", "name": "Shop", "slug": "shop", "isolation": "standard", "status": "ready", "createdAt": "2026-01-02T03:04:05+00:00"}
-	site1 = map[string]any{"id": "s1", "projectId": "p1", "name": "web", "runtime": "php", "status": "online"}
+	sub1  = map[string]any{"id": "sb1", "name": "Acme Hosting", "customerId": "c1", "customerName": "Acme", "planName": "Pro", "status": "active", "projectCount": 1, "createdAt": "2026-01-02T03:04:05Z"}
+	proj1 = map[string]any{"id": "p1", "subscriptionId": "sb1", "subscriptionName": "Acme Hosting", "name": "Shop", "slug": "shop", "status": "active", "environmentCount": 2, "createdAt": "2026-01-02T03:04:05Z"}
+	env1  = map[string]any{"id": "e1", "projectId": "p1", "kind": "production", "name": "production", "status": "active", "createdAt": "2026-01-02T03:04:05Z"}
+	env2  = map[string]any{"id": "e2", "projectId": "p1", "kind": "staging", "name": "staging", "status": "active", "createdAt": "2026-01-02T03:04:05Z"}
+	svc1  = map[string]any{"id": "s1", "projectId": "p1", "environmentId": "e1", "name": "web", "kind": "website", "status": "running", "currentDeploymentId": "d2"}
 )
 
 func (f *fakeAPI) fixtures() {
-	f.json("GET /api/v1/projects", 200, []any{proj1})
-	f.json("GET /api/v1/projects/p1/sites", 200, []any{site1})
+	f.json("GET /api/v1/subscriptions", 200, page(sub1))
+	f.json("GET /api/v1/projects", 200, page(proj1))
+	f.json("GET /api/v1/projects/p1/environments", 200, page(env1, env2))
+	f.json("GET /api/v1/services", 200, page(svc1))
+}
+
+// jobOK registers a 202 response for pattern and a finished job j1.
+func (f *fakeAPI) jobOK(pattern string) {
+	f.json(pattern, 202, map[string]any{"id": "j1", "type": "service.deploy", "status": "queued", "createdAt": "2026-01-02T03:04:05Z"})
+	f.json("GET /api/v1/jobs/j1", 200, map[string]any{"id": "j1", "type": "service.deploy", "status": "succeeded", "createdAt": "2026-01-02T03:04:05Z"})
 }

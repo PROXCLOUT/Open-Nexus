@@ -93,5 +93,8 @@ func (a *App) effective() (server, token string) {
 	if a.opts.server != "" {
 		server = a.opts.server
 	}
+	if a.tokenOverride != "" {
+		token = a.tokenOverride
+	}
 	return server, token
 }
