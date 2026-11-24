@@ -166,7 +166,6 @@
   "dns.form.what.simple": "Hier legen Sie fest, wohin Ihre Adresse führt, zum Beispiel zu Ihrer Website oder Ihrem E-Mail-Dienst.",
   "dns.form.next": "Der Eintrag wird beim DNS-Anbieter übernommen. Es kann einige Minuten bis Stunden dauern, bis er überall sichtbar ist („Jetzt prüfen“).",
   "dns.field.type": "Art des Eintrags",
-  "dns.field.type_example": "A",
   "dns.field.name": "Name",
   "dns.field.name_hint": "„{apex}“ steht für die Domain selbst, „www“ für www.Ihre-Domain. Sie können auch den vollen Namen schreiben.",
   "dns.field.name_hint.simple": "Ein {apex} steht für Ihre Hauptadresse, „www“ für die Adresse mit www davor.",

@@ -166,7 +166,6 @@
   "dns.form.what.simple": "Here you decide where your address leads, for example to your website or your e-mail service.",
   "dns.form.next": "The record is applied at the DNS provider. It can take minutes to hours until it is visible everywhere (“Check now”).",
   "dns.field.type": "Record type",
-  "dns.field.type_example": "A",
   "dns.field.name": "Name",
   "dns.field.name_hint": "“{apex}” means the domain itself, “www” means www.your-domain. You may also write the full name.",
   "dns.field.name_hint.simple": "An {apex} stands for your main address, “www” for the address with www in front.",

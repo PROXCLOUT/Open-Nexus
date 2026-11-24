@@ -117,6 +117,7 @@ Die Neutralen sind bewusst **kühl** (Schiefer mit leichtem Blaustich), der eine
 | `ToastHost` (+ `useToasts`) | Meldungen (`role=status/alert`) |
 | `Meter`, `StatTile`, `Sparkline`, `UsageBars` | Auslastung (ab 75 % Warnung, ab 90 % Gefahr), Kennzahl, Verlauf, gestapelte Balken mit Legende, Tooltip und Tabellenansicht |
 | `CopyField`, `CodeBlock` | Kopierbare Werte, reiner Text in Monospace |
+| `EntityPicker` (`kind`: customer, subscription, project, environment) | Eine Auswahl für Kunde, Abonnement, Projekt und Umgebung: lädt ihre Optionen, bietet als letzte Option „+ Neu …“ an (nur mit der Fähigkeit zum Anlegen, Kunden nur für Betreiber), öffnet den passenden Anlegen-Dialog darüber (Teleport, verschachtelbar; Aufträge zeigen `JobProgress`) und wählt danach das neue Objekt aus, ohne andere Eingaben zu verlieren. `createWith` ersetzt den Dialog (muss `created(id)` oder `saved({id})` melden). Logik in `useEntityPicker`, Zuordnung in `entityKinds.ts`; `EnvironmentPicker` besteht aus zwei `EntityPicker`. |
 | `PlanConfirm` (+ `PlanSteps`), `JobProgress` | Plan als Zeitleiste mit Symbolen (Sicherung zuerst → Aktion → Ergebnis, zerstörende Schritte rot abgesetzt) → bestätigen → Auftrag mit `aria-live`-Fortschritt; Logik in `usePlanConfirm` |
 | `CommandPalette`, `Breadcrumbs`, `AssistantPanel`, `NotificationBell`, `UserMenu`, `SidebarNav`, `AppShell` | Rahmen: einklappbare Seitenleiste (Drawer < 900 px), Palette, Benachrichtigungen, Assistent (rechts, Drawer < 1180 px) |
 | `LocationBadge`, `EvidenceList`, `MembersPanel`, `WebhookManager`, `PlanSteps` | Fachbausteine (KI „lokal/extern“, Belege, Team, Webhooks, Planschritte) |
@@ -194,6 +195,14 @@ npm test          # Vitest (i18n, Navigation, Tabelle, PlanConfirm, Komponenten)
 ```
 
 Hinweis: Auf Node 20 fehlt `Map.groupBy`; `src/tests/setup.ts` ersetzt es, damit der Reporter bei einem fehlschlagenden Test nicht abstürzt.
+
+## Domain ändern und DNS
+
+- **Domain-Detail** `/domains/:id/:section?` (Kontext `domain`: Übersicht, DNS mit `dns.read`). „Domain ändern“ (`DomainRenameDialog`): neuer Hostname (Prüfung und IDN-Umwandlung in `utils/hostname.ts`), Weiterleitung 0 bis 365 Tage (Regler), dann `PlanConfirm` mit `POST /domains/{id}/rename` und `JobProgress`; antwortet die API noch mit 501, steht der zentrale „Bald verfügbar“-Text im Dialog. Frühere Namen zeigt `PreviousHostnames` mit Weiterleitungsende.
+- **DNS an der Domain** (`DomainDnsPanel`): mit `dnsZoneId` die Einträge der Zone (`DnsRecordsPanel`: Tabelle, Filter nach Art, Hinzufügen/Ändern je Typ in `DnsRecordDialog` mit Prüfung aus `utils/dns.ts`, Löschen per Plan, Zonen-Vorlage, „Jetzt prüfen“, Import/Export für Technische); ohne `dnsZoneId` die Anleitung für den Registrar (`DnsManualGuide`, Kopierknöpfe, aus `dnsTarget` und `verification`) und „DNS hier verwalten“ (`DnsCreateZoneDialog`, `createDnsZone`, danach die Nameserver zum Eintragen).
+- **Geschützte Einträge** (Mail, Verifizierung, Zertifikat, Ingress, System) löscht man nicht aus Versehen: erst `DnsProtectedGuard` mit Folge und ausdrücklichem Haken, dann der Plan; `acknowledgeProtected` geht nur mit der bestätigenden Anfrage mit (`deleteBody`).
+- **Kunden-Modus:** einfache Texte, nur A, AAAA, CNAME, MX und TXT sichtbar, SRV/CAA/NS unter „Erweitert“; keine TTL-Felder und kein Import/Export.
+- Die Texte `plan.domain_rename_*` sind in der UI definiert, bis die Control Plane sie liefert (siehe `i18n/parts/dns.*.json`).
 
 ## Welt-Übersicht
 

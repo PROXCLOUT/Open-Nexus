@@ -178,6 +178,7 @@ const protectedText = (r: S['DnsRecord']) => {
 
 <style scoped>
 .wrap { flex-wrap: wrap; }
+.wrap :deep(.badge) { white-space: normal; }
 .ns { display: grid; gap: var(--sp-2); }
 .val { overflow-wrap: anywhere; }
 .flt { min-width: 9rem; }

@@ -48,7 +48,7 @@ function submit() {
 </script>
 
 <template>
-  <FormDialog :title="t('domains.rename.title')" :submit-label="t('domains.rename.review')" :disabled="!hostname.trim()" @close="emit('close')" @submit="submit">
+  <FormDialog novalidate :title="t('domains.rename.title')" :submit-label="t('domains.rename.review')" :disabled="!hostname.trim()" @close="emit('close')" @submit="submit">
     <StepIntro :what="simple ? t('domains.rename.what.simple') : t('domains.rename.what')" :next="simple ? t('domains.rename.next.simple') : t('domains.rename.next')" />
     <p class="change" aria-live="polite">
       <code>{{ domain.hostname }}</code> <ArrowRight :size="16" aria-hidden="true" /> <code>{{ normalized || '…' }}</code>

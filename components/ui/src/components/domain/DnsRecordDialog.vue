@@ -59,13 +59,13 @@ async function submit() {
 </script>
 
 <template>
-  <FormDialog :title="editing ? t('dns.edit_title') : t('dns.add_title')" :submit-label="editing ? t('common.save') : t('dns.add')" :busy="busy" :error="failure" @close="emit('close')" @submit="submit">
+  <FormDialog novalidate :title="editing ? t('dns.edit_title') : t('dns.add_title')" :submit-label="editing ? t('common.save') : t('dns.add')" :busy="busy" :error="failure" @close="emit('close')" @submit="submit">
     <StepIntro :what="simple ? t('dns.form.what.simple') : t('dns.form.what')" :next="t('dns.form.next')" />
     <p v-if="protectedEdit" class="prot" role="note">{{ hint(`dns.protected.${record?.protectedReason ?? 'system'}`) }}</p>
 
     <SelectField
       v-model="form.type" :label="t('dns.field.type')" :options="typeOptions" :disabled="editing" required
-      :hint="hint(`dns.type_hint.${form.type}`)" :help="t(`dns.type_help.${form.type}`, P)" :example="t('dns.field.type_example')"
+      :hint="hint(`dns.type_hint.${form.type}`)" :help="t(`dns.type_help.${form.type}`, P)"
     />
     <Switch v-if="!editing && simple" v-model="showAdvanced" :label="t('dns.advanced')" />
 

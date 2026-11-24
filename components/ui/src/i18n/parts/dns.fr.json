@@ -166,7 +166,6 @@
   "dns.form.what.simple": "Vous décidez ici où mène votre adresse, par exemple vers votre site ou votre service de messagerie.",
   "dns.form.next": "L’enregistrement est appliqué chez le fournisseur DNS. Quelques minutes à quelques heures peuvent s’écouler avant qu’il soit visible partout (« Vérifier maintenant »).",
   "dns.field.type": "Type d’enregistrement",
-  "dns.field.type_example": "A",
   "dns.field.name": "Nom",
   "dns.field.name_hint": "« {apex} » désigne le domaine lui-même, « www » désigne www.votre-domaine. Vous pouvez aussi écrire le nom complet.",
   "dns.field.name_hint.simple": "Un {apex} désigne votre adresse principale, « www » l’adresse précédée de www.",

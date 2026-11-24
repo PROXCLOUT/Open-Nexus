@@ -33,11 +33,11 @@ const rows = computed<Row[]>(() => {
       <ul class="plain recs">
         <li v-for="r in rows" :key="r.id" class="rec">
           <h3><span class="type">{{ r.type }}</span> {{ t(`dns.manual.row_${r.id}`) }}</h3>
-          <dl class="kv">
-            <dt>{{ t('dns.col.type') }}</dt><dd><CopyField :value="r.type" :label="t('dns.col.type')" /></dd>
-            <dt>{{ t('dns.col.name') }}</dt><dd><CopyField :value="r.name" :label="t('dns.col.name')" /></dd>
-            <dt>{{ t('dns.col.value') }}</dt><dd><CopyField :value="r.value" :label="t('dns.col.value')" /></dd>
-          </dl>
+          <div class="fields">
+            <CopyField :value="r.type" :label="t('dns.col.type')" />
+            <CopyField :value="r.name" :label="t('dns.col.name')" />
+            <CopyField :value="r.value" :label="t('dns.col.value')" />
+          </div>
           <p v-if="r.note" class="muted note">{{ r.note }}</p>
         </li>
       </ul>
@@ -58,4 +58,5 @@ const rows = computed<Row[]>(() => {
 h3 { margin: 0; font-size: var(--fs); }
 .type { display: inline-block; font-family: var(--mono); background: var(--surface-2); border-radius: var(--radius-s); padding: 0 0.4em; }
 .note { margin: 0; font-size: var(--fs-s); }
+.fields { display: grid; gap: var(--sp-2); min-width: 0; }
 </style>

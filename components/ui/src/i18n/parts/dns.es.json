@@ -166,7 +166,6 @@
   "dns.form.what.simple": "Aquí decide adónde lleva su dirección, por ejemplo a su sitio web o a su servicio de correo.",
   "dns.form.next": "El registro se aplica en el proveedor DNS. Pueden pasar de minutos a horas hasta que se vea en todas partes («Comprobar ahora»).",
   "dns.field.type": "Tipo de registro",
-  "dns.field.type_example": "A",
   "dns.field.name": "Nombre",
   "dns.field.name_hint": "«{apex}» es el propio dominio, «www» es www.su-dominio. También puede escribir el nombre completo.",
   "dns.field.name_hint.simple": "Una {apex} es su dirección principal, «www» la dirección con www delante.",
