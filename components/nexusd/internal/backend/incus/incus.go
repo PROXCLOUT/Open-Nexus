@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
@@ -86,6 +87,9 @@ type Backend struct {
 	// for the first healthy answer (tests shorten all three).
 	sleep      func(time.Duration)
 	wait, poll time.Duration
+
+	dbadminMu sync.Mutex
+	dbadmin   map[string]context.CancelFunc // "<cell>/<service>" -> session timer cancel
 }
 
 // New connects to the Incus unix socket and the Caddy admin API
@@ -665,22 +669,7 @@ func (b *Backend) checkSnapshot(ctx context.Context, a ops.SnapshotRef) error {
 	return ops.Errorf(ops.CodeSnapshotNotFound, "snapshot '%s' not found in cell '%s'", a.ID, a.Cell)
 }
 
-// Not implemented in this backend (see docs): databases, export/import.
-
-// DatabaseCreate is not implemented yet.
-func (b *Backend) DatabaseCreate(context.Context, ops.DatabaseCreateArgs) (ops.DatabaseCreateResult, error) {
-	return ops.DatabaseCreateResult{}, notImplemented("database.create")
-}
-
-// DatabaseDelete is not implemented yet.
-func (b *Backend) DatabaseDelete(context.Context, ops.ServiceRef) (ops.Empty, error) {
-	return ops.Empty{}, notImplemented("database.delete")
-}
-
-// DatabaseRotatePassword is not implemented yet.
-func (b *Backend) DatabaseRotatePassword(context.Context, ops.ServiceRef) (ops.RotateResult, error) {
-	return ops.RotateResult{}, notImplemented("database.rotate_password")
-}
+// Not implemented in this backend (see docs): export/import.
 
 // CellExport is not implemented yet.
 func (b *Backend) CellExport(context.Context, ops.ExportArgs) (ops.ExportResult, error) {

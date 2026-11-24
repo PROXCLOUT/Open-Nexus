@@ -361,8 +361,8 @@ func (a DatabaseCreateArgs) Validate() error {
 	if err := ValidLabel(a.Label); err != nil {
 		return err
 	}
-	if a.Engine != "mariadb" && a.Engine != "postgres" {
-		return invalid("engine must be mariadb or postgres")
+	if a.Engine != "mariadb" && a.Engine != "mysql" && a.Engine != "postgres" {
+		return invalid("engine must be mariadb, mysql or postgres")
 	}
 	if !dbVersion.MatchString(a.Version) || len(a.Version) > 20 {
 		return invalid("invalid database version")

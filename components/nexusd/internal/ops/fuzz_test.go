@@ -123,6 +123,9 @@ var seedArgs = map[string][]string{
 	"malware.quarantine.move":    {`{"cell":` + fc + `,"path":"www/shell.php","sha256":"` + strings.Repeat("a", 64) + `","scanId":"scan-0001abcd"}`},
 	"malware.quarantine.restore": {`{"cell":` + fc + `,"quarantineId":"q-aaaaaaaa-0001","keepNonExecutable":true}`},
 	"malware.quarantine.delete":  {`{"cell":` + fc + `,"quarantineId":"q-aaaaaaaa-0001"}`},
+	"ssh.user.set":               {`{"cell":` + fc + `,"service":null,"login":"deploy@myshop","username":"deploy","publicKeys":["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkDzLZ0RJ3mj06D9iP6WkrHv5l0BAwEYQg8noAa"],"passwordHash":null,"shell":false,"enabled":true}`},
+	"ssh.user.delete":            {`{"cell":` + fc + `,"login":"deploy@myshop"}`},
+	"ssh.gateway.set":            {`{"enabled":true,"port":2222,"allowedKeyTypes":["ed25519","ecdsa","rsa"],"rsaMinBits":3072,"ftps":{"enabled":false}}`},
 }
 
 // Generic hostile seeds, tried against every op.
@@ -135,8 +138,8 @@ var hostileSeeds = []string{
 // validationCodes are the further codes an argument decoder may answer.
 var validationCodes = map[string]bool{
 	CodePlatformRoleInvalid: true, CodeIngressOrigin: true, CodeFilesPathInvalid: true, CodeFilesPathDenied: true,
-	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true,
 	CodeWafDirectiveForbidden: true, CodeWafRuleIDConflict: true, CodeMalwareSignatureSourceInvalid: true,
+	CodeSshKeyInvalid: true,
 }
 
 // forbidden are characters that must never survive validation in

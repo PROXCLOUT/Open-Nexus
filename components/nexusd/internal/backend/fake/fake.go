@@ -77,7 +77,10 @@ type Backend struct {
 	dbadmin    map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
 	sec        secState                  // WAF, intrusion prevention and malware scan (memory only)
 
-	SecHooks // test and dev hooks of the security fakes
+	SecHooks    // test and dev hooks of the security fakes
+	sshUsers    map[string]sshUserRec
+	sshGateway  *ops.SSHGatewaySetArgs
+	sshHostKeys []string
 
 	// Test and dev hooks.
 	FailHealth   map[string]bool                                                   // "<cell>/<service>" fails its deploy verification

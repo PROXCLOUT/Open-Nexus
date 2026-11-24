@@ -100,6 +100,9 @@ type Backend interface {
 	MalwareQuarantineMove(context.Context, ops.MalwareQuarantineMoveArgs) (ops.MalwareQuarantineMoveResult, error)
 	MalwareQuarantineRestore(context.Context, ops.MalwareQuarantineRestoreArgs) (ops.MalwareQuarantineRestoreResult, error)
 	MalwareQuarantineDelete(context.Context, ops.MalwareQuarantineRef) (ops.Empty, error)
+	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
+	SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error)
+	SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error)
 }
 
 // Unsupported can be embedded by a backend scaffold: every fortress
@@ -259,4 +262,19 @@ func (Unsupported) DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAd
 // DbAdminStop is not implemented.
 func (Unsupported) DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error) {
 	return ops.Empty{}, unsupported("dbadmin.stop")
+}
+
+// SSHUserSet is not implemented.
+func (Unsupported) SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error) {
+	return ops.SSHUserSetResult{}, unsupported("ssh.user.set")
+}
+
+// SSHUserDelete is not implemented.
+func (Unsupported) SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("ssh.user.delete")
+}
+
+// SSHGatewaySet is not implemented.
+func (Unsupported) SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error) {
+	return ops.SSHGatewaySetResult{}, unsupported("ssh.gateway.set")
 }

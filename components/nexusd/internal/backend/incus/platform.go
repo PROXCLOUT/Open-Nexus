@@ -70,12 +70,12 @@ ExecReload=
 
 // PlatformCellEnsure creates (once) and starts a platform cell p-<role>.
 // Idempotent. Role edge is provisioned (Caddy from Debian packages), mail is
-// created as a bare cell (member of the port-25 set), dns and ssh answer
-// "not implemented". The image digest is recorded but, without a signed
+// created as a bare cell (member of the port-25 set), ssh runs OpenSSH in
+// p-ssh, dns still answers "not implemented". The image digest is recorded but, without a signed
 // store on the development host, not verified (platform.image_unverified is
 // not enforced); the base image is the pinned Debian 13 image.
 func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsureArgs) (ops.PlatformCell, error) {
-	if a.Role == "dns" || a.Role == "ssh" || a.Role == "scan" {
+	if a.Role == "dns" || a.Role == "scan" {
 		return ops.PlatformCell{}, notImplemented("platform.cell.ensure role " + a.Role)
 	}
 	name := "p-" + a.Role
@@ -118,6 +118,11 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 			return ops.PlatformCell{}, err
 		}
 		if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
+			return ops.PlatformCell{}, err
+		}
+	}
+	if a.Role == "ssh" {
+		if err := b.provisionSSH(ctx); err != nil {
 			return ops.PlatformCell{}, err
 		}
 	}

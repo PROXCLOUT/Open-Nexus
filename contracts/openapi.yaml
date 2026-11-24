@@ -12374,7 +12374,7 @@ components:
       required: [id, kind, name, category, trust, status, visibility, headVersion, versions, installations, createdAt, updatedAt]
       properties:
         id: { type: string, example: local.my-tool }
-        kind: { type: string, enum: [extension] }
+        kind: { type: string, enum: [extension, template] }
         name: { type: string }
         description: { type: [string, 'null'], description: 'Markdown, vom Betreiber (nicht übersetzt)' }
         icon: { type: [string, 'null'], description: 'Name eines Lucide-Symbols' }
