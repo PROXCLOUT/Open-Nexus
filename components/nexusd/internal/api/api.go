@@ -30,12 +30,14 @@ import (
 )
 
 const (
-	maxSkew    = 60 * time.Second
-	replayTTL  = 10 * time.Minute
-	maxCache   = 4096              // replay cache entries; oldest are dropped first
-	opTimeout  = 140 * time.Second // below the server WriteTimeout (150 s)
-	maxBody    = 8 << 20           // files.write carries up to 5 MiB of content
-	maxReqIDLn = 64
+	maxSkew   = 60 * time.Second
+	replayTTL = 10 * time.Minute
+	maxCache  = 4096 // replay cache entries; oldest are dropped first
+	// maxCachedBody: larger answers of read-only ops are not cached (memory, B-18)
+	maxCachedBody = 256 << 10
+	opTimeout     = 140 * time.Second // below the server WriteTimeout (150 s)
+	maxBody       = 8 << 20           // files.write carries up to 5 MiB of content
+	maxReqIDLn    = 64
 )
 
 // File names inside the state directory.
@@ -302,7 +304,10 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 	}
 
 	status, out := h.execute(ctx, req, act)
-	if status < 500 { // transient backend failures must stay retryable
+	// Transient backend failures must stay retryable. Big answers of read-only
+	// ops (files.read: up to 5 MiB) are not kept: 4096 of them would be 20 GiB (B-18);
+	// a replay of such a read simply runs again.
+	if status < 500 && !(len(out) > maxCachedBody && ops.ReadOnly(req.Op)) {
 		h.cache[req.RequestID] = cached{hash: hash, status: status, body: out, expires: now.Add(replayTTL)}
 		h.order = append(h.order, req.RequestID)
 	}
