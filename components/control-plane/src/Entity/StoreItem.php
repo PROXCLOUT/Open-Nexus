@@ -17,6 +17,7 @@ class StoreItem
 {
     public const STATUSES = ['draft', 'published', 'disabled'];
     public const VISIBILITY = ['all', 'plans', 'operators'];
+    public const KINDS = ['extension', 'template'];
 
     #[ORM\Id, ORM\Column(length: 100)]
     private string $id;
@@ -50,6 +51,8 @@ class StoreItem
         private string $headVersion,
         #[ORM\Column(length: 255)]
         private string $createdBy,
+        #[ORM\Column(length: 20)]
+        private string $kind = 'extension',
     ) {
         $this->id = 'local.'.$slug;
         $this->createdAt = $this->updatedAt = new \DateTimeImmutable();
@@ -78,6 +81,11 @@ class StoreItem
     public function getCategory(): string
     {
         return $this->category;
+    }
+
+    public function getKind(): string
+    {
+        return $this->kind;
     }
 
     /** @return array{mode: string, planIds: list<string>} */
@@ -117,13 +125,14 @@ class StoreItem
     }
 
     /** @param array{mode: string, planIds: list<string>}|null $visibility */
-    public function describe(?string $name, bool $hasDescription, ?string $description, bool $hasIcon, ?string $icon, ?string $category, ?array $visibility): void
+    public function describe(?string $name, bool $hasDescription, ?string $description, bool $hasIcon, ?string $icon, ?string $category, ?array $visibility, ?string $kind = null): void
     {
         $this->name = $name ?? $this->name;
         $hasDescription && $this->description = $description;
         $hasIcon && $this->icon = $icon;
         $this->category = $category ?? $this->category;
         $this->visibility = $visibility ?? $this->visibility;
+        $kind !== null && $this->kind = $kind;
         $this->touch();
     }
 

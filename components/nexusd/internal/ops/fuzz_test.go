@@ -107,6 +107,9 @@ var seedArgs = map[string][]string{
 	"dbadmin.stop":             {`{"cell":` + fc + `,"service":` + fs + `}`},
 	"mail.webmail.set":         {`{"enabled":true,"hostname":"webmail.host.example","calendar":true,"contacts":true,"productName":"Post","logoUrl":"https://host.example/logo.png"}`, `{"enabled":false,"hostname":null,"calendar":false,"contacts":false,"productName":"Webmail","logoUrl":null}`},
 	"mail.webmail.login.set":   {`{"tokenHash":"` + strings.Repeat("ab", 32) + `","address":"info@alpha.example","expiresInSeconds":120}`},
+	"ssh.user.set":             {`{"cell":` + fc + `,"service":null,"login":"deploy@myshop","username":"deploy","publicKeys":["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkDzLZ0RJ3mj06D9iP6WkrHv5l0BAwEYQg8noAa"],"passwordHash":null,"shell":false,"enabled":true}`},
+	"ssh.user.delete":          {`{"cell":` + fc + `,"login":"deploy@myshop"}`},
+	"ssh.gateway.set":          {`{"enabled":true,"port":2222,"allowedKeyTypes":["ed25519","ecdsa","rsa"],"rsaMinBits":3072,"ftps":{"enabled":false}}`},
 }
 
 // Generic hostile seeds, tried against every op.
@@ -119,7 +122,7 @@ var hostileSeeds = []string{
 // validationCodes are the further codes an argument decoder may answer.
 var validationCodes = map[string]bool{
 	CodePlatformRoleInvalid: true, CodeIngressOrigin: true, CodeFilesPathInvalid: true, CodeFilesPathDenied: true,
-	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true,
+	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true, CodeSshKeyInvalid: true,
 }
 
 // forbidden are characters that must never survive validation in
