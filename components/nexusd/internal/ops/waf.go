@@ -38,7 +38,7 @@ var (
 	wafVariable   = regexp.MustCompile(`^[A-Z][A-Z_]{0,39}$`)
 	wafTargetName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}$`)
 	wafMethod     = regexp.MustCompile(`^[A-Z]{3,10}$`)
-	wafSamplePath = regexp.MustCompile(`^/[A-Za-z0-9._~:/?@!*+,=%\[\]-]{0,1999}$`)
+	wafSamplePath = regexp.MustCompile(`^/[A-Za-z0-9._~:/?@!*+,=%\[\]-]*$`)
 	wafHeaderName = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 )
 
@@ -257,7 +257,7 @@ func (a WafConfigSetArgs) Validate() error {
 			return invalid("at most %d samples", MaxWafSamples)
 		}
 		for _, s := range d.Samples {
-			if !wafMethod.MatchString(s.Method) || !wafSamplePath.MatchString(s.Path) {
+			if !wafMethod.MatchString(s.Method) || len(s.Path) > 2000 || !wafSamplePath.MatchString(s.Path) {
 				return invalid("invalid sample method or path")
 			}
 			if len(s.Headers) > 40 {

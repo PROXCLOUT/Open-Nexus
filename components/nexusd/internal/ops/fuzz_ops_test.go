@@ -80,6 +80,30 @@ func FuzzArgs_ingress_tunnel_set(f *testing.F) { fuzzOp(f, "ingress.tunnel.set")
 
 func FuzzArgs_ingress_tunnel_status(f *testing.F) { fuzzOp(f, "ingress.tunnel.status") }
 
+func FuzzArgs_ips_ban(f *testing.F) { fuzzOp(f, "ips.ban") }
+
+func FuzzArgs_ips_config_set(f *testing.F) { fuzzOp(f, "ips.config.set") }
+
+func FuzzArgs_ips_decisions_list(f *testing.F) { fuzzOp(f, "ips.decisions.list") }
+
+func FuzzArgs_ips_unban(f *testing.F) { fuzzOp(f, "ips.unban") }
+
+func FuzzArgs_malware_quarantine_delete(f *testing.F) { fuzzOp(f, "malware.quarantine.delete") }
+
+func FuzzArgs_malware_quarantine_move(f *testing.F) { fuzzOp(f, "malware.quarantine.move") }
+
+func FuzzArgs_malware_quarantine_restore(f *testing.F) { fuzzOp(f, "malware.quarantine.restore") }
+
+func FuzzArgs_malware_scan_cancel(f *testing.F) { fuzzOp(f, "malware.scan.cancel") }
+
+func FuzzArgs_malware_scan_report(f *testing.F) { fuzzOp(f, "malware.scan.report") }
+
+func FuzzArgs_malware_scan_start(f *testing.F) { fuzzOp(f, "malware.scan.start") }
+
+func FuzzArgs_malware_scan_status(f *testing.F) { fuzzOp(f, "malware.scan.status") }
+
+func FuzzArgs_malware_signatures_update(f *testing.F) { fuzzOp(f, "malware.signatures.update") }
+
 func FuzzArgs_node_baseline(f *testing.F) { fuzzOp(f, "node.baseline") }
 
 func FuzzArgs_node_decommission(f *testing.F) { fuzzOp(f, "node.decommission") }
@@ -113,6 +137,8 @@ func FuzzArgs_snapshot_restore(f *testing.F) { fuzzOp(f, "snapshot.restore") }
 func FuzzArgs_store_script_run(f *testing.F) { fuzzOp(f, "store.script.run") }
 
 func FuzzArgs_system_update_apply(f *testing.F) { fuzzOp(f, "system.update.apply") }
+
+func FuzzArgs_waf_config_set(f *testing.F) { fuzzOp(f, "waf.config.set") }
 
 func FuzzArgs_workload_delete(f *testing.F) { fuzzOp(f, "workload.delete") }
 

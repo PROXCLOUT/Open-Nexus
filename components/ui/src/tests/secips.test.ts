@@ -117,6 +117,9 @@ describe('texts', () => {
       'secips.ban.problem_': ['invalid', 'range_too_large', 'own_ip', 'allowlisted', 'private'],
       'secips.allow.problem_': ['invalid', 'range_too_large', 'wide'],
       'secips.allow.source_': ['operator', 'control_plane', 'manual', 'trusted_from_ban'],
+      'secips.jail.': ['sshd', 'sftp', 'panel-login', 'dovecot', 'postfix', 'wordpress-login', 'waf-repeat'],
+      'secips.jail_help.': ['sshd', 'sftp', 'panel-login', 'dovecot', 'postfix', 'wordpress-login', 'waf-repeat'],
+      'secips.unit.': ['s', 'min', 'h', 'd'],
       'secips.service.': ['web', 'login', 'ssh_gateway', 'mail', 'sftp', 'web_hint', 'login_hint', 'ssh_gateway_hint', 'mail_hint', 'sftp_hint'],
     }
     for (const f of files) {

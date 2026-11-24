@@ -116,11 +116,11 @@ func (b *Backend) WafConfigSet(_ context.Context, a ops.WafConfigSetArgs) (ops.W
 		res.Warnings = append(res.Warnings, dry.Warnings...)
 		if len(dry.Errors) == 0 {
 			res.Results = []ops.WafSampleResult{}
-			var custom []evalRule
+			var custom []ruleSet
 			for i, r := range cfg.CustomRules {
-				custom = append(custom, evalRule{rules: parsed[i].Rules, mode: r.Mode, host: r.Scope.Host})
+				custom = append(custom, ruleSet{rules: parsed[i].Rules, mode: r.Mode, host: r.Scope.Host})
 			}
-			custom = append(custom, evalRule{rules: dry.Rules, mode: "block"})
+			custom = append(custom, ruleSet{rules: dry.Rules, mode: "block"})
 			for i, s := range a.DryRun.Samples {
 				res.Results = append(res.Results, evalSample(i, s, cfg, a.DryRun, custom, now))
 			}
@@ -142,7 +142,7 @@ func (b *Backend) WafConfigSet(_ context.Context, a ops.WafConfigSetArgs) (ops.W
 
 // ---- built-in CRS imitation and rule evaluation ----
 
-type evalRule struct {
+type ruleSet struct {
 	rules []ops.SecRule
 	mode  string  // detect | block
 	host  *string // scope; nil = all hosts
@@ -286,7 +286,7 @@ func wafExcluded(ex []ops.WafExclusion, id int, tags []string, path string, t ta
 	return false
 }
 
-func evalSample(idx int, s ops.WafSample, cfg ops.WafConfigSetArgs, d *ops.WafDryRun, custom []evalRule, now time.Time) ops.WafSampleResult {
+func evalSample(idx int, s ops.WafSample, cfg ops.WafConfigSetArgs, d *ops.WafDryRun, custom []ruleSet, now time.Time) ops.WafSampleResult {
 	req := buildReq(s)
 	out := ops.WafSampleResult{Index: idx, Action: "allow", Status: 200, Rules: []ops.WafRuleHit{}}
 	mode, exclusions := "block", []ops.WafExclusion(nil)
