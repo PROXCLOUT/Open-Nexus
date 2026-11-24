@@ -121,6 +121,9 @@ type Backend interface {
 	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
 	SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error)
 	SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error)
+
+	// Terminal and binary file streams (tickets; see stream.go).
+	Streams
 }
 
 // Unsupported can be embedded by a backend scaffold: every fortress

@@ -7260,6 +7260,27 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '413': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /environments/{environmentId}/files/upload-link:
+    parameters: [ { $ref: '#/components/parameters/environmentId' } ]
+    post:
+      tags: [Runtimes]
+      summary: 'Adresse für den binären Datei-Upload erzeugen'
+      description: >
+        Meldet **eine** Datei beim Stream-Relay an und liefert eine kurzlebige (60 s), einmal nutzbare Adresse. Der Browser sendet den **rohen Dateiinhalt** mit `POST` (`Content-Type: application/octet-stream`, `Content-Length` gesetzt)
+        an diese Adresse; die Bytes laufen über Relay und nexusd direkt in die Zelle (nie über den Host und nie über die Control Plane). Höchstgröße `settings.files.uploadLimitMB` (`413 files.too_large`; auch beim Relay und bei nexusd).
+        Eine vorhandene Datei wird nur mit `overwrite: true` ersetzt (`409 files.exists`); davor Schnappschuss wie beim Speichern. Ist kein Relay eingerichtet, antwortet die Operation mit `409 files.stream_unavailable`
+        und der Client nimmt `POST /environments/{environmentId}/files/upload` (nur Text). Auditiert als `files.uploaded` (`stage: authorized`; der Abschluss steht im nexusd-Ereignis `nexusd.files.upload.prepare`).
+      operationId: createEnvironmentFileUpload
+      x-capability: files.write
+      x-content: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FileUploadLinkInput' } } } }
+      responses:
+        '200': { description: 'Adresse', content: { application/json: { schema: { $ref: '#/components/schemas/FileUploadLink' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /environments/{environmentId}/files/download:
     parameters: [ { $ref: '#/components/parameters/environmentId' } ]
     post:
@@ -15823,6 +15844,23 @@ components:
         overwrite: { type: boolean, default: false }
         serviceId: { type: string }
         file: { type: string, format: binary }
+    FileUploadLinkInput:
+      type: object
+      required: [path, name]
+      properties:
+        path: { type: string, description: 'Zielverzeichnis, relativ zum Wurzelverzeichnis' }
+        name: { type: string, maxLength: 255, description: 'Dateiname (ein Segment; erlaubt sind Buchstaben, Ziffern und `._ @%+=,~-`)' }
+        serviceId: { type: [string, 'null'] }
+        overwrite: { type: boolean, default: false }
+        sizeBytes: { type: [integer, 'null'], minimum: 0, description: 'Angekündigte Größe; über dem Limit sofort `413 files.too_large`' }
+    FileUploadLink:
+      type: object
+      required: [url, method, expiresAt, maxBytes]
+      properties:
+        url: { type: string, description: 'Adresse des Relays (`/stream/upload/<token>`), einmal nutzbar' }
+        method: { type: string, enum: [POST] }
+        expiresAt: { type: string, format: date-time }
+        maxBytes: { type: integer }
     FileDownloadInput:
       type: object
       required: [path]

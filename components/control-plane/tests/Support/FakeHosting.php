@@ -310,6 +310,8 @@ final class FakeHosting
                 $this->put($args['cell'], $args['service'], $args['target'], 'archive');
 
                 return ['bytes' => 7];
+            case 'files.upload.prepare':
+                return ['ticket' => $this->next('up-'), 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 60)];
             default: // files.download.prepare
                 isset($bucket[$path]) || throw new NexusdException('files.not_found', 404);
 

@@ -153,6 +153,7 @@ final class NexusdOps
             'files.extract' => ['cell' => 'cell', 'service' => 'svc|null', 'archive' => 'any', 'target' => 'any', 'format' => 'any', 'limits' => 'any'],
             'files.compress' => ['cell' => 'cell', 'service' => 'svc|null', 'paths' => 'any', 'target' => 'any', 'format' => 'any'],
             'files.download.prepare' => ['cell' => 'cell', 'service' => 'svc|null', 'path' => 'any', 'maxBytes' => 'any'],
+            'files.upload.prepare' => ['cell' => 'cell', 'service' => 'svc|null', 'dir' => 'any', 'name' => 'any', 'maxBytes' => 'any', 'overwrite' => 'any'],
             'terminal.open' => ['cell' => 'cell', 'service' => 'svc|null', 'cols' => 'any', 'rows' => 'any', 'maxMinutes' => 'any', 'idleMinutes' => 'any', 'record' => 'any'],
             'dbadmin.start' => $service + ['tool' => 'enum:phpmyadmin|adminer', 'sessionToken' => 'str', 'ttlSeconds' => 'int', 'idleSeconds' => 'int', 'readOnly' => 'bool', 'credentialRef' => 'str'],
             'dbadmin.stop' => $service,

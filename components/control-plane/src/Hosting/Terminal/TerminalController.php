@@ -16,6 +16,7 @@ use App\Event\Events;
 use App\Hosting\AccessGate;
 use App\Hosting\Files\FileGateway;
 use App\Hosting\Files\SignedLinks;
+use App\Hosting\Stream\StreamRelay;
 use App\Security\Access;
 use App\System\Settings;
 use Doctrine\ORM\EntityManagerInterface;
@@ -26,7 +27,8 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 /**
  * Web terminal sessions: `terminal.open` gives a one-time ticket, the session carries a signed WebSocket address (60 s, one use).
- * The WebSocket relay that connects browser and nexusd (`GET /v1/terminal/{ticket}`) is NOT part of the PHP control plane (see README, "Hosting").
+ * The WebSocket relay that connects browser and nexusd (`GET /v1/terminal/{ticket}`) is NOT part of the PHP control plane: it is `nexus-relay`
+ * (components/nexusd/cmd/nexus-relay), registered through `StreamRelay`. Without `RELAY_URL` the session carries the signed link of the earlier stage.
  */
 final class TerminalController extends ApiController
 {
@@ -40,6 +42,7 @@ final class TerminalController extends ApiController
         private readonly SignedLinks $links,
         private readonly Events $events,
         private readonly Settings $settings,
+        private readonly StreamRelay $relay,
     ) {
     }
 
@@ -64,7 +67,11 @@ final class TerminalController extends ApiController
         $session = new TerminalSession($environment, $user->getId(), $target instanceof Service ? $target->getId() : null, $maxMinutes, $idle, false, new \DateTimeImmutable('+'.SignedLinks::TTL.' seconds'));
         $this->em->persist($session);
         $this->em->flush();
-        $token = $this->links->make('terminal', ['sid' => $session->getId(), 'uid' => $user->getId(), 'node' => $environment->getProject()->getNode()->getId()], (string) ($opened['ticket'] ?? ''));
+        $node = $environment->getProject()->getNode();
+        // with a stream relay the browser gets a relay token (the relay holds the nexusd ticket); without one the signed link of the earlier stage
+        $token = $this->relay->enabled()
+            ? $this->relay->register($node, StreamRelay::TERMINAL, (string) ($opened['ticket'] ?? ''))
+            : $this->links->make('terminal', ['sid' => $session->getId(), 'uid' => $user->getId(), 'node' => $node->getId()], (string) ($opened['ticket'] ?? ''));
         $this->events->publish('terminal.session_started', ['environment' => $environment->getName(), 'user' => $user->getEmail(), 'recording' => false], $this->ids($environment));
 
         return $this->json($session->toArray($this->links->url('ws', '/ws/terminal/'.$token)), 201);

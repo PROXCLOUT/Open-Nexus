@@ -141,7 +141,8 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "backup.restic.init", "backup.restic.backup", "backup.restic.check", "backup.restic.restore", "backup.restic.forget",
 		"backup.restic.status", "backup.restic.snapshots", "backup.restic.ls", "backup.restic.verify", "backup.target.test") // restic
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
-	want = append(want, "mail.webmail.set", "mail.webmail.login.set") // webmail, calendar and contacts in the mail cell (ADR-0020)
+	want = append(want, "mail.webmail.set", "mail.webmail.login.set")                      // webmail, calendar and contacts in the mail cell (ADR-0020)
+	want = append(want, "terminal.open", "files.download.prepare", "files.upload.prepare") // byte streams (tickets)
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {
 			t.Errorf("op %s has no spec", n)

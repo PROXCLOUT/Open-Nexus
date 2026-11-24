@@ -13,11 +13,11 @@ import (
 )
 
 // Default pages. The pushed pages (edge.pages.set) are kept on the node in NodeDir/edge-pages.json; website cells read
-// them when they are deployed (empty-site fallback).
+// them when they are deployed (empty-site fallback). applyEdgePages copies the finished pages (Caddy templates, all
+// languages) into p-edge below defaultpages.PagesDir and installs the error route (502/503/504 -> error-502) in the edge
+// Caddy; route.set with `page` then answers with the page of the visitor's language (caddy.PageRoute).
 //
-// NOT DONE AND UNTESTED on a real host: copying the pages into p-edge and loading them into the edge Caddy
-// (defaultpages.EdgeCaddyfile describes the intended handlers). Until then the edge shows Caddy's own error page for
-// route.set `page` and for failing upstreams.
+// UNTESTED on a real host (auf echtem Host ungetestet): the edge Caddy JSON is checked against an admin API mock only.
 
 func (b *Backend) pagesFile() string { return filepath.Join(b.NodeDir, "edge-pages.json") }
 
@@ -37,7 +37,7 @@ func (b *Backend) loadPages() *defaultpages.Custom {
 }
 
 // EdgePagesSet stores the pushed pages; an empty set removes them.
-func (b *Backend) EdgePagesSet(_ context.Context, a ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error) {
+func (b *Backend) EdgePagesSet(ctx context.Context, a ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	if b.NodeDir == "" {
 		return ops.EdgePagesSetResult{}, ops.Errorf(ops.CodeBackend, "edge.pages.set needs a node directory")
@@ -46,7 +46,7 @@ func (b *Backend) EdgePagesSet(_ context.Context, a ops.EdgePagesSetArgs) (ops.E
 		if err := os.Remove(b.pagesFile()); err != nil && !os.IsNotExist(err) {
 			return ops.EdgePagesSetResult{}, ops.Errorf(ops.CodeBackend, "remove pages: %v", err)
 		}
-		return ops.EdgePagesSetResult{AppliedAt: now}, nil
+		return ops.EdgePagesSetResult{AppliedAt: now}, b.applyEdgePagesIfEdge(ctx)
 	}
 	c := defaultpages.Custom{Pages: map[string]string{}, ProductName: a.Branding.ProductName, AppliedAt: now}
 	total := 0
@@ -67,7 +67,7 @@ func (b *Backend) EdgePagesSet(_ context.Context, a ops.EdgePagesSetArgs) (ops.E
 	if err := fsutil.WriteAtomic(b.pagesFile(), raw, 0o600); err != nil {
 		return ops.EdgePagesSetResult{}, ops.Errorf(ops.CodeBackend, "store pages: %v", err)
 	}
-	return ops.EdgePagesSetResult{Pages: len(a.Pages), Bytes: total, AppliedAt: now}, nil
+	return ops.EdgePagesSetResult{Pages: len(a.Pages), Bytes: total, AppliedAt: now}, b.applyEdgePagesIfEdge(ctx)
 }
 
 // emptySiteFiles are the files a website cell gets in defaultpages.PagesDir: empty-site in every language, prepared for
@@ -83,6 +83,39 @@ func (b *Backend) emptySiteFiles() map[string][]byte {
 		out["empty-site."+lang+".html"] = []byte(defaultpages.CaddyTemplate(page))
 	}
 	return out
+}
+
+// applyEdgePagesIfEdge applies the pages when the edge cell runs; without an edge nothing is to do (the pages are
+// applied when the edge is provisioned or the first route with a page is set).
+func (b *Backend) applyEdgePagesIfEdge(ctx context.Context) error {
+	if in, err := b.instance(ctx, edgeName); err != nil || in.Status != "Running" {
+		return nil
+	}
+	return b.applyEdgePages(ctx)
+}
+
+// applyEdgePages writes every page (except empty-site, which website cells carry) in every language into the edge
+// cell, root-owned and read-only, and installs the error route in the edge Caddy. Idempotent.
+func (b *Backend) applyEdgePages(ctx context.Context) error {
+	if _, err := b.run(ctx, edgeName, []string{"/usr/bin/mkdir", "-p", defaultpages.PagesDir}, execOpts{}); err != nil {
+		return err
+	}
+	c := b.loadPages()
+	for _, p := range defaultpages.Pages() {
+		if p.Name == "empty-site" {
+			continue
+		}
+		for _, lang := range defaultpages.Languages {
+			page, err := c.Page(p.Name, lang)
+			if err != nil {
+				return ops.Errorf(ops.CodeBackend, "page %s/%s: %v", p.Name, lang, err)
+			}
+			if err := b.putFile(ctx, edgeName, defaultpages.PagesDir+"/"+p.Name+"."+lang+".html", []byte(defaultpages.CaddyTemplate(page)), "0644", 0, 0); err != nil {
+				return err
+			}
+		}
+	}
+	return b.caddy.EnsureErrors(ctx, defaultpages.PagesDir)
 }
 
 // putEmptySite writes the empty-site pages into a website cell (root-owned, 0644).

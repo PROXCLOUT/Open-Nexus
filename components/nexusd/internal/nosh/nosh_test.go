@@ -24,6 +24,10 @@ var execException = filepath.Join("internal", "hostexec", "run.go")
 // second exception next to the terminal; TestStoreScriptIsNarrow pins it.
 var shellLiteralException = filepath.Join("internal", "backend", "incus", "storescript.go")
 
+// terminalLiteralException is the reviewed file that names the login shell of the web terminal (a shell INSIDE the
+// cell, started through the Incus exec websocket with a fixed argv; contract "Terminal"). TestTerminalIsNarrow pins it.
+var terminalLiteralException = filepath.Join("internal", "backend", "incus", "terminal.go")
+
 func isException(path string) bool { return strings.HasSuffix(path, execException) }
 
 // TestNoShellAnywhere parses every Go source of the module (tests included)
@@ -68,6 +72,9 @@ func TestNoShellAnywhere(t *testing.T) {
 					s, _ := strconv.Unquote(x.Value)
 					for _, bad := range []string{"sh -c", "bash -c", "/bin/sh", "/bin/bash", "cmd /c"} {
 						if bad == "/bin/sh" && strings.HasSuffix(path, shellLiteralException) && s == "/bin/sh" {
+							continue
+						}
+						if bad == "/bin/bash" && strings.HasSuffix(path, terminalLiteralException) && s == "/bin/bash" {
 							continue
 						}
 						if strings.Contains(s, bad) {
@@ -126,5 +133,32 @@ func TestStoreScriptIsNarrow(t *testing.T) {
 	}
 	if strings.Count(s, "b.exec(ctx, a.Cell, argv") != 1 || strings.Contains(s, "hostexec") {
 		t.Error("the script runs once, inside the cell, never through hostexec")
+	}
+}
+
+// TestTerminalIsNarrow: the web terminal names the login shell exactly once, with the fixed argv `-l`, the project
+// user (never root) and a fixed environment; nothing of the caller reaches the vector, user or environment.
+func TestTerminalIsNarrow(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", terminalLiteralException))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	if strings.Count(s, `const terminalShell = "/bin/bash"`) != 1 {
+		t.Fatal("exactly one mention of the shell")
+	}
+	for _, must := range []string{
+		`"command": []string{terminalShell, "-l"},`,
+		`"environment": map[string]string{"TERM": "xterm-256color", "HOME": "/home/project", "LANG": "C.UTF-8",`,
+		`"user": projectUID, "group": projectUID, "cwd": t.cwd,`,
+	} {
+		if !strings.Contains(s, must) {
+			t.Errorf("terminal.go lost a pinned line: %s", must)
+		}
+	}
+	for _, bad := range []string{"hostexec", "b.exec(", "b.run(", "a.Env", "a.Command", "a.User"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("terminal.go must not use %s: the shell is started only through the exec websocket", bad)
+		}
 	}
 }

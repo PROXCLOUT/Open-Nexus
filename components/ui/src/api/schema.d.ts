@@ -7374,6 +7374,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/environments/{environmentId}/files/upload-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adresse für den binären Datei-Upload erzeugen
+         * @description Meldet **eine** Datei beim Stream-Relay an und liefert eine kurzlebige (60 s), einmal nutzbare Adresse. Der Browser sendet den **rohen Dateiinhalt** mit `POST` (`Content-Type: application/octet-stream`, `Content-Length` gesetzt) an diese Adresse; die Bytes laufen über Relay und nexusd direkt in die Zelle (nie über den Host und nie über die Control Plane). Höchstgröße `settings.files.uploadLimitMB` (`413 files.too_large`; auch beim Relay und bei nexusd). Eine vorhandene Datei wird nur mit `overwrite: true` ersetzt (`409 files.exists`); davor Schnappschuss wie beim Speichern. Ist kein Relay eingerichtet, antwortet die Operation mit `409 files.stream_unavailable` und der Client nimmt `POST /environments/{environmentId}/files/upload` (nur Text). Auditiert als `files.uploaded` (`stage: authorized`; der Abschluss steht im nexusd-Ereignis `nexusd.files.upload.prepare`).
+         */
+        post: operations["createEnvironmentFileUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/environments/{environmentId}/files/download": {
         parameters: {
             query?: never;
@@ -17529,6 +17551,26 @@ export interface components {
             serviceId?: string;
             /** Format: binary */
             file: string;
+        };
+        FileUploadLinkInput: {
+            /** @description Zielverzeichnis, relativ zum Wurzelverzeichnis */
+            path: string;
+            /** @description Dateiname (ein Segment; erlaubt sind Buchstaben, Ziffern und `._ @%+=,~-`) */
+            name: string;
+            serviceId?: string | null;
+            /** @default false */
+            overwrite: boolean;
+            /** @description Angekündigte Größe; über dem Limit sofort `413 files.too_large` */
+            sizeBytes?: number | null;
+        };
+        FileUploadLink: {
+            /** @description Adresse des Relays (`/stream/upload/<token>`), einmal nutzbar */
+            url: string;
+            /** @enum {string} */
+            method: "POST";
+            /** Format: date-time */
+            expiresAt: string;
+            maxBytes: number;
         };
         FileDownloadInput: {
             path: string;
@@ -33231,6 +33273,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileSaved"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["Problem"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createEnvironmentFileUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileUploadLinkInput"];
+            };
+        };
+        responses: {
+            /** @description Adresse */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileUploadLink"];
                 };
             };
             403: components["responses"]["Forbidden"];
