@@ -98,6 +98,7 @@ export const routes: RouteRecordRaw[] = [
       { path: 'system/security', redirect: { name: 'system-security-waf' } },
       ...(['waf', 'ips', 'malware'] as const).map((tab) => ({ name: `system-security-${tab}`, path: `system/security/${tab}`, component: () => import('@/views/system/security/SecurityOpsView.vue'), meta: { title: 'secops.title', capabilities: { waf: ['waf.system.read'], ips: ['ips.read'], malware: ['malware.system.read'] }[tab] } }) as RouteRecordRaw),
       { path: 'system/ai', redirect: '/ai' },
+      named('system-ingress', page(() => import('@/views/system/IngressView.vue'), { title: 'ingress.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['ingress.read'] }, 'system/ingress')),
       named('system-ssh', page(() => import('@/views/system/SshOverviewView.vue'), { title: 'sshops.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['ssh.system.read'] }, 'system/ssh')),
       named('system-cron', page(() => import('@/views/system/CronOverviewView.vue'), { title: 'cronops.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['cron.system.read'] }, 'system/cron')),
       named('system-php', page(() => import('@/views/system/PhpView.vue'), { title: 'nav.php', capabilities: ['php.system.read'] }, 'system/php')),
