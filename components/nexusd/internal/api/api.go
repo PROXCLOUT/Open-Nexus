@@ -213,6 +213,16 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"files.compress":           bind(b.FilesCompress),
 		"dbadmin.start":            bind(b.DbAdminStart),
 		"dbadmin.stop":             bind(b.DbAdminStop),
+		"backup.restic.init":       bind(b.ResticInit),
+		"backup.restic.backup":     bind(b.ResticBackup),
+		"backup.restic.check":      bind(b.ResticCheck),
+		"backup.restic.restore":    bind(b.ResticRestore),
+		"backup.restic.forget":     bind(b.ResticForget),
+		"backup.restic.status":     bind(b.ResticStatus),
+		"backup.restic.snapshots":  bind(b.ResticSnapshots),
+		"backup.restic.ls":         bind(b.ResticLs),
+		"backup.restic.verify":     bind(b.ResticVerify),
+		"backup.target.test":       bind(b.BackupTargetTest),
 	}
 	for name := range ops.Specs {
 		if h.run[name] == nil {
@@ -384,8 +394,8 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		return h.finish(call, nil, derr)
 	}
 	call.args = args
-	if spec.Target != nil {
-		ap, aerr := h.appr.Verify(req.Approval, req.Op, spec.Target(args))
+	if tg := approvalTarget(spec, args); tg != "" {
+		ap, aerr := h.appr.Verify(req.Approval, req.Op, tg)
 		if aerr != nil {
 			call.denied = true
 			call.critical = call.critical || aerr.Code == ops.CodeBackend // unreadable approval state
@@ -704,4 +714,12 @@ func writeJSON(w http.ResponseWriter, status int, body []byte) {
 // composeCheck is compose.check: a pure function, no backend involved.
 func (h *Handler) composeCheck(_ context.Context, a ops.ComposeCheckArgs) (ops.ComposeCheckResult, error) {
 	return ops.CheckCompose(a.Spec, a.Exceptions)
+}
+
+// approvalTarget is the target of the second signature, "" if this call needs none (forget --dry-run).
+func approvalTarget(spec ops.Spec, args any) string {
+	if spec.Target == nil {
+		return ""
+	}
+	return spec.Target(args)
 }

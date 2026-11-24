@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"target\":{\"type\":\"ftp\",\"config\":{\"host\":\"ftp.example.com\",\"port\":21,\"username\":\"backup\",\"path\":\"/nexus\",\"ftpTls\":\"explicit\"}},\"credentials\":{\"write\":{\"password\":\"pw\"}},\"passphrase\":\"ppppppppppppppppppppppppppppppppppppppppppp\",\"cell\":\"platform\",\"snapshotId\":null,\"tags\":[],\"excludes\":[],\"limits\":{\"uploadKbps\":null,\"downloadKbps\":null,\"connections\":0},\"hooks\":[]}")

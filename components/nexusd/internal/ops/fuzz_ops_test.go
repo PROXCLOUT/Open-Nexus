@@ -4,6 +4,26 @@ package ops
 
 import "testing"
 
+func FuzzArgs_backup_restic_backup(f *testing.F) { fuzzOp(f, "backup.restic.backup") }
+
+func FuzzArgs_backup_restic_check(f *testing.F) { fuzzOp(f, "backup.restic.check") }
+
+func FuzzArgs_backup_restic_forget(f *testing.F) { fuzzOp(f, "backup.restic.forget") }
+
+func FuzzArgs_backup_restic_init(f *testing.F) { fuzzOp(f, "backup.restic.init") }
+
+func FuzzArgs_backup_restic_ls(f *testing.F) { fuzzOp(f, "backup.restic.ls") }
+
+func FuzzArgs_backup_restic_restore(f *testing.F) { fuzzOp(f, "backup.restic.restore") }
+
+func FuzzArgs_backup_restic_snapshots(f *testing.F) { fuzzOp(f, "backup.restic.snapshots") }
+
+func FuzzArgs_backup_restic_status(f *testing.F) { fuzzOp(f, "backup.restic.status") }
+
+func FuzzArgs_backup_restic_verify(f *testing.F) { fuzzOp(f, "backup.restic.verify") }
+
+func FuzzArgs_backup_target_test(f *testing.F) { fuzzOp(f, "backup.target.test") }
+
 func FuzzArgs_build_run(f *testing.F) { fuzzOp(f, "build.run") }
 
 func FuzzArgs_cell_clone(f *testing.F) { fuzzOp(f, "cell.clone") }
