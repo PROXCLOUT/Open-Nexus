@@ -161,5 +161,10 @@
   "job.type.wordpress.maintenance": "WordPress maintenance mode",
   "job.type.backup_policy.run": "Run backup policy",
   "job.type.backup_target.check": "Check backup target",
-  "job.type.vulnerability.sync": "Update vulnerability database"
+  "job.type.vulnerability.sync": "Update vulnerability database",
+  "services.name_slug": "Identifier: {slug} (lowercase letters, digits, hyphens – created automatically)",
+  "services.name_example": "My Shop → my-shop",
+  "services.name_invalid": "Please start with a letter; at least 2 characters.",
+  "validation.failed_field": "Please check the field \"{field}\".",
+  "field.name": "Name"
 }

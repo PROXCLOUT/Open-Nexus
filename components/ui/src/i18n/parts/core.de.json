@@ -161,5 +161,10 @@
   "job.type.wordpress.maintenance": "WordPress-Wartungsmodus",
   "job.type.backup_policy.run": "Sicherungsrichtlinie ausführen",
   "job.type.backup_target.check": "Sicherungsziel prüfen",
-  "job.type.vulnerability.sync": "Schwachstellen-Datenbank aktualisieren"
+  "job.type.vulnerability.sync": "Schwachstellen-Datenbank aktualisieren",
+  "services.name_slug": "Kennung: {slug} (Kleinbuchstaben, Ziffern, Bindestriche – wird automatisch gebildet)",
+  "services.name_example": "Mein Shop → mein-shop",
+  "services.name_invalid": "Bitte mit einem Buchstaben beginnen; mindestens 2 Zeichen.",
+  "validation.failed_field": "Bitte prüfen Sie das Feld „{field}“.",
+  "field.name": "Name"
 }

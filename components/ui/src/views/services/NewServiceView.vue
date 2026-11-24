@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toSlug, SLUG_PATTERN } from '@/utils/slug'
 import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -61,8 +62,10 @@ function choose(item: S['StoreItem']) {
 }
 const labelOf = (f: S['CatalogInputField']) => (f.labelKey && te(f.labelKey) ? t(f.labelKey) : te(`catalog.${chosen.value?.id}.input.${f.key}`) ? t(`catalog.${chosen.value?.id}.input.${f.key}`) : f.key)
 
+const slugValid = computed(() => SLUG_PATTERN.test(toSlug(name.value)))
+
 function body(): S['ServiceInput'] {
-  const base = { name: name.value.trim() }
+  const base = { name: toSlug(name.value) }
   if (kind.value === 'website') return { ...base, kind: 'website', website: { runtime: forms.web.runtime, documentRoot: forms.web.documentRoot, ...(forms.web.runtime !== 'static' ? { php: { version: forms.web.phpVersion as '8.1' | '8.2' | '8.3' | '8.4', workerMode: false, memoryLimit: '256M', uploadMaxFilesize: '64M', postMaxSize: '64M', maxExecutionTime: 30, maxInputVars: 1000 } } : {}), ...(forms.web.gitUrl ? { source: { type: 'git' as const, url: forms.web.gitUrl, branch: forms.web.gitBranch } } : {}) } }
   if (kind.value === 'git') return { ...base, kind: 'app', app: { runtime: forms.git.runtime, ...(forms.git.runtime === 'node' ? { node: { version: forms.git.nodeVersion as '18' | '20' | '22' | '24', packageManager: 'npm' as const, installCommand: forms.git.installCommand, buildCommand: forms.git.buildCommand || null, startCommand: forms.git.startCommand, requireLockfile: true, workingDirectory: '.', nodeEnv: 'production' as const } } : {}), source: { type: 'git', url: forms.git.url, branch: forms.git.branch }, build: forms.git.build, dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.git.port), healthCheck: { path: forms.git.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
   if (kind.value === 'image') return { ...base, kind: 'app', app: { runtime: 'container' as const, source: { type: 'image', image: forms.image.image, tag: forms.image.tag }, build: 'auto', dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.image.port), healthCheck: { path: forms.image.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
@@ -118,7 +121,7 @@ function done(job: Job) {
         <form class="form" @submit.prevent="create">
           <div class="form-row">
             <EnvironmentPicker v-model="environmentId" only-active :subscription-id="subscriptionId || undefined" />
-            <TextField v-model="name" :label="t('services.name')" :hint="t('services.name_hint')" required />
+            <TextField v-model="name" :label="t('services.name')" :hint="slugValid ? t('services.name_slug', { slug: toSlug(name) }) : t('services.name_hint')" :example="t('services.name_example')" :error="name && !slugValid ? t('services.name_invalid') : ''" required />
           </div>
 
           <WebsiteFields v-if="kind === 'website'" :form="forms.web" />

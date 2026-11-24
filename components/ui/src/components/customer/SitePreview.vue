@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { toSlug } from '@/utils/slug'
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 /** Live preview while typing: a small browser window with the site name, its type and the beginning of the address it will get. */
 const props = defineProps<{ name: string; icon: Component; kind: string; parent?: string }>()
 const { t } = useI18n()
-const slug = computed(() => props.name.trim().toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''))
+const slug = computed(() => toSlug(props.name))
 const address = computed(() => `https://${slug.value || t('cust.new.preview_placeholder')}${props.parent ? `.${props.parent}` : ''}…`)
 </script>
 

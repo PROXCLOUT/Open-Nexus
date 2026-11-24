@@ -161,5 +161,10 @@
   "job.type.wordpress.maintenance": "Modo de mantenimiento de WordPress",
   "job.type.backup_policy.run": "Ejecutar política de copias de seguridad",
   "job.type.backup_target.check": "Comprobar destino de copia de seguridad",
-  "job.type.vulnerability.sync": "Actualizar base de datos de vulnerabilidades"
+  "job.type.vulnerability.sync": "Actualizar base de datos de vulnerabilidades",
+  "services.name_slug": "Identificador: {slug} (minúsculas, cifras, guiones – se crea automáticamente)",
+  "services.name_example": "Mi tienda → mi-tienda",
+  "services.name_invalid": "Empiece con una letra; al menos 2 caracteres.",
+  "validation.failed_field": "Revise el campo «{field}».",
+  "field.name": "Nombre"
 }

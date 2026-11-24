@@ -40,7 +40,13 @@ export async function unwrap<T>(request: Promise<Result<T>>): Promise<T> {
 export function errorMessage(e: unknown): string {
   const { t, te } = i18n.global
   if (e instanceof ApiError) {
-    return te(e.problem.code) ? t(e.problem.code, e.problem.params ?? {}) : e.problem.title
+    const p = e.problem.params ?? {}
+    // Validation errors name the field: say which one instead of a generic "input not valid"
+    if (e.problem.code === 'validation.failed' && typeof p.field === 'string') {
+      const field = te(`field.${p.field}`) ? t(`field.${p.field}`) : p.field
+      return t('validation.failed_field', { field })
+    }
+    return te(e.problem.code) ? t(e.problem.code, p) : e.problem.title
   }
   return t('error.network')
 }
