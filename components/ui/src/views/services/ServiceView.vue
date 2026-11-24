@@ -31,6 +31,7 @@ useObjectContext(computed(() => service.value ? {
   trail: [{ type: 'subscription' as const, id: service.value.subscriptionId }, { type: 'project' as const, id: service.value.projectId }, { type: 'environment' as const, id: service.value.environmentId }],
   status: { badge: 'status' as const, kind: 'service', value: service.value.status },
   parent: { type: 'project' as const, id: service.value.projectId },
+  hidden: [...(service.value.kind === 'database' ? ['deployments', 'env', 'domains', 'php', 'files', 'terminal'] : []), ...(['php', 'php-legacy'].includes(service.value.runtime?.kind ?? '') ? [] : ['php'])],
   dots: service.value.status === 'error' ? { overview: 'danger' as const } : undefined,
 } : null))
 

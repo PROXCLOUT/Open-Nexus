@@ -154,6 +154,27 @@ final class MaintenanceTest extends ApiTestCase
         self::assertSame($saved, $this->api('GET', '/system/maintenance', $operator));
     }
 
+    /** One source of truth: the settings hub (generic section `updates`) and `/system/maintenance` show and change the same values. */
+    public function testMaintenanceWindowHasOneSourceOfTruth(): void
+    {
+        $operator = $this->user('op@example.test', operator: true);
+
+        $this->api('PUT', '/system/maintenance', $operator, ['window' => ['weekday' => 3, 'start' => '04:15', 'durationMinutes' => 120, 'timezone' => 'Europe/Berlin'], 'autoApplySecurity' => false]);
+        $section = $this->api('GET', '/system/settings/updates', $operator);
+        self::assertSame(3, $section['maintenance']['window']['weekday']);
+        self::assertSame('04:15', $section['maintenance']['window']['start']);
+        self::assertFalse($section['maintenance']['autoApplySecurity']);
+
+        $this->api('PATCH', '/system/settings/updates', $operator, ['version' => $section['version'], 'changes' => ['maintenance' => ['window' => ['start' => '01:00', 'durationMinutes' => 30]]]]);
+        self::assertSame(200, $this->statusCode());
+        $viaApi = $this->api('GET', '/system/maintenance', $operator);
+        self::assertSame('01:00', $viaApi['window']['start']);
+        self::assertSame(30, $viaApi['window']['durationMinutes']);
+        self::assertSame(3, $viaApi['window']['weekday']);
+        self::assertSame('Europe/Berlin', $viaApi['window']['timezone']);
+        self::assertFalse($viaApi['autoApplySecurity']);
+    }
+
     public function testWindowArithmetic(): void
     {
         $weekly = ['weekday' => 7, 'start' => '23:30', 'durationMinutes' => 120, 'timezone' => 'Europe/Berlin']; // Sunday 23:30 to Monday 01:30

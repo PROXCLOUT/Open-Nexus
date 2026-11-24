@@ -9,12 +9,14 @@ import ServerDomainsPanel from '@/components/domain/ServerDomainsPanel.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Tabs from '@/components/ui/Tabs.vue'
+import { useCrumbTitle } from '@/composables/useCrumbs'
 
 /** One server: its connected domains (temporary addresses live below them, ADR-0019). More sections can follow. */
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
 
 const { data: node, loading, error, reload } = useLoad(() => unwrap(api.GET('/system/nodes/{nodeId}', { params: { path: { nodeId: props.id } } })))
+useCrumbTitle(computed(() => node.value?.name))
 const allowed = ['domains']
 const tab = useTabQuery(computed(() => allowed))
 const tabs = computed(() => allowed.map((x) => ({ id: x, label: t(`serverdomains.tab.${x}`) })))

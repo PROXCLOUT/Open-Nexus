@@ -138,6 +138,7 @@ function toggleDb(id: string) { dbIds.value = dbIds.value.includes(id) ? dbIds.v
 .modes { border: 0; padding: 0; margin: 0; display: grid; gap: var(--sp-2); }
 .mode { display: flex; gap: var(--sp-3); align-items: center; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
 .mode.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+.mode > svg, .mode > input { flex: none; }
 .dbs { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
 .check { display: flex; gap: var(--sp-2); align-items: center; }
 .warn { display: flex; gap: var(--sp-2); align-items: center; color: var(--danger); margin: 0; }

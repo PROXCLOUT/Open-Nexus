@@ -322,5 +322,6 @@
   "environment.production_protected": "Die Produktion lässt sich nicht löschen.",
   "environment.not_promotable": "Diese Umgebung kann nicht auf die Produktion übernommen werden.",
   "environment.grace_period_active": "Die Karenzzeit läuft noch. Endgültig löschen geht erst danach.",
-  "limit.exceeds_ceiling": "Das Limit überschreitet die Obergrenze der höheren Ebene."
+  "limit.exceeds_ceiling": "Das Limit überschreitet die Obergrenze der höheren Ebene.",
+  "projects.environments_count_one": "{count} Umgebung"
 }

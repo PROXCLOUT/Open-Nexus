@@ -39,11 +39,12 @@ const { data, loading, error, reload } = useLoad(() => loadStructure(props.subsc
 
 <style scoped>
 .tree, .tree ul { display: grid; gap: var(--sp-2); }
-.tree ul { padding-left: var(--sp-5); margin-top: var(--sp-2); border-left: 2px solid var(--border-strong); margin-left: var(--sp-3); }
+.tree ul { padding-left: var(--sp-3); margin-top: var(--sp-2); border-left: 2px solid var(--border-strong); margin-left: var(--sp-2); }
 .node { display: flex; align-items: center; gap: var(--sp-2); min-height: 2.25rem; padding: 0 var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); text-decoration: none; font-weight: 600; }
 a.node:hover { border-color: var(--accent); background: var(--accent-soft); }
 a.node:focus-visible { outline: 2px solid var(--focus); }
 .node.here { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-.kind { margin-left: auto; font-size: var(--fs-xs); font-weight: 400; color: var(--text-2); }
+.kind { margin-left: auto; padding-left: var(--sp-2); flex: none; white-space: nowrap; font-size: var(--fs-xs); font-weight: 400; color: var(--text-2); }
+.node { min-width: 0; overflow-wrap: anywhere; }
 .pad { padding-left: var(--sp-5); margin: var(--sp-2) 0 0; }
 </style>

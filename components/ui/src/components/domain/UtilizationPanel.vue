@@ -60,6 +60,11 @@ const sub = (id: CardId) => {
 const scrub = ref<Point | null>(null)
 const active = computed(() => selected.value)
 const selView = computed(() => viewOf(active.value))
+/** Min/avg/max over the measured points; null without any measurement (no "∞ %" in the empty state). */
+const stats = computed(() => {
+  const v = (selView.value?.points ?? []).filter((p) => p[1] !== null).map((p) => p[1] as number)
+  return v.length ? { min: Math.min(...v), max: Math.max(...v), avg: v.reduce((a, b) => a + b, 0) / v.length } : null
+})
 const shownValue = computed(() => (scrub.value && selView.value ? formatMetric(scrub.value[1], selView.value.unit, locale.value) : big(active.value)))
 const when = computed(() => (scrub.value ? new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(scrub.value[0] * 1000)) : t('util.now')))
 function pick(id: CardId) { selected.value = id; scrub.value = null }
@@ -104,10 +109,10 @@ const loading = computed(() => main.loading.value && !main.ready.value)
             <div class="bignum mono" aria-live="off">{{ shownValue }}</div>
             <div class="muted small">{{ t(`util.metric.${active}`) }} · {{ when }}</div>
           </div>
-          <div v-if="selView" class="stats small muted">
-            <span>{{ t('util.min') }} <b class="mono">{{ formatMetric(Math.min(...selView.points.filter((p) => p[1] !== null).map((p) => p[1] as number)), selView.unit, locale) }}</b></span>
-            <span>{{ t('util.avg') }} <b class="mono">{{ formatMetric(selView.points.reduce((a, p) => a + (p[1] ?? 0), 0) / Math.max(1, selView.points.filter((p) => p[1] !== null).length), selView.unit, locale) }}</b></span>
-            <span>{{ t('util.max') }} <b class="mono">{{ formatMetric(Math.max(...selView.points.filter((p) => p[1] !== null).map((p) => p[1] as number)), selView.unit, locale) }}</b></span>
+          <div v-if="stats" class="stats small muted">
+            <span>{{ t('util.min') }} <b class="mono">{{ formatMetric(stats.min, selView.unit, locale) }}</b></span>
+            <span>{{ t('util.avg') }} <b class="mono">{{ formatMetric(stats.avg, selView.unit, locale) }}</b></span>
+            <span>{{ t('util.max') }} <b class="mono">{{ formatMetric(stats.max, selView.unit, locale) }}</b></span>
           </div>
         </div>
         <ResourceChart

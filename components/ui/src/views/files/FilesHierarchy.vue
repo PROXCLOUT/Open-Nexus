@@ -79,11 +79,11 @@ const virtualPath = computed(() => `/${[subName.value && !props.subscriptionId ?
         <EmptyState v-if="subs && subs.length === 0" :icon="Package" :title="t('files.hier.empty_title')" :text="t('files.hier.empty_text')" />
       </ul>
       <ul v-else-if="!project" class="plain list" :aria-label="t('files.hier.projects')">
-        <li v-for="p in tree" :key="p.id"><button type="button" class="row" @click="go({ sub: subId, project: p.id })"><FolderKanban :size="18" aria-hidden="true" /><strong>{{ p.name }}</strong><span class="muted">{{ t('files.hier.n_envs', { count: p.environments.length }) }}</span></button></li>
+        <li v-for="p in tree" :key="p.id"><button type="button" class="row" @click="go({ sub: subId, project: p.id })"><FolderKanban :size="18" aria-hidden="true" /><strong>{{ p.name }}</strong><span class="muted">{{ t(p.environments.length === 1 ? 'files.hier.n_envs_one' : 'files.hier.n_envs', { count: p.environments.length }) }}</span></button></li>
         <EmptyState v-if="tree && tree.length === 0" :icon="FolderKanban" :title="t('files.hier.no_projects')" :text="t('files.hier.empty_text')" />
       </ul>
       <ul v-else-if="!env" class="plain list" :aria-label="t('files.hier.environments')">
-        <li v-for="e in project.environments" :key="e.id"><button type="button" class="row" @click="go({ sub: subId, project: projectId, env: e.id })"><Layers :size="18" aria-hidden="true" /><strong>{{ e.name }}</strong><span class="muted">{{ t('files.hier.n_services', { count: e.services.length }) }}</span></button></li>
+        <li v-for="e in project.environments" :key="e.id"><button type="button" class="row" @click="go({ sub: subId, project: projectId, env: e.id })"><Layers :size="18" aria-hidden="true" /><strong>{{ e.name }}</strong><span class="muted">{{ t(e.services.length === 1 ? 'files.hier.n_services_one' : 'files.hier.n_services', { count: e.services.length }) }}</span></button></li>
       </ul>
       <ul v-else class="plain list" :aria-label="t('files.hier.services')">
         <li><button type="button" class="row" @click="go({ sub: subId, project: projectId, env: envId, service: '-' })"><Home :size="18" aria-hidden="true" /><strong>{{ t('files.hier.env_root') }}</strong><span class="muted">{{ t('files.hier.env_root_hint') }}</span></button></li>

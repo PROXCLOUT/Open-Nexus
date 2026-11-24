@@ -2,7 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Save, Send, Trash2, ShieldCheck } from 'lucide-vue-next'
-import { api, errorMessage, unwrap, useLoad, query } from '@/composables/useApi'
+import { api, ApiError, errorMessage, unwrap, useLoad, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useToasts } from '@/composables/useToasts'
 import { formatDate } from '@/utils/format'
@@ -64,7 +64,17 @@ async function save() {
 
 // Statistics
 const days = ref('14')
-const stats = useLoad(() => unwrap(api.GET('/mail/domains/{mailDomainId}/spam/stats', { params: { path: path.value, query: { days: Number(days.value) } } })))
+/** An external provider keeps its own statistics: the server answers 409 `mailserver.external`, which is an explanation here, not an error. */
+const external = ref(false)
+const stats = useLoad(async () => {
+  try {
+    external.value = false
+    return await unwrap(api.GET('/mail/domains/{mailDomainId}/spam/stats', { params: { path: path.value, query: { days: Number(days.value) } } }))
+  } catch (e) {
+    if (e instanceof ApiError && e.problem.code === 'mailserver.external') { external.value = true; return { from: '', to: '', days: [] } }
+    throw e
+  }
+})
 const dayOptions = computed(() => ['7', '14', '30'].map((v) => ({ value: v, label: t('mail.spam.stats.days', { count: Number(v) }) })))
 const bars = computed(() => (stats.data.value?.days ?? []).map((d) => ({ date: d.date, a: d.ham, b: d.spam, c: d.virus })))
 
@@ -126,7 +136,7 @@ const remove = (i: Item) => async () => {
       <template #actions><SelectField v-model="days" :label="t('mail.spam.stats.range')" :options="dayOptions" @update:model-value="stats.reload()" /></template>
       <LoadState :loading="stats.loading.value" :error="stats.error.value" :ready="!!stats.data.value" :lines="4" @retry="stats.reload">
         <StackedBars v-if="bars.length" :days="bars" :a-label="t('mail.spam.stats.ham')" :b-label="t('mail.spam.stats.spam')" :c-label="t('mail.spam.stats.virus')" :label="t('mail.spam.stats.chart_label', { count: bars.length })" />
-        <p v-else class="muted">{{ t('mail.spam.stats.empty') }}</p>
+        <p v-else class="muted">{{ external ? t('mail.spam.stats.external') : t('mail.spam.stats.empty') }}</p>
       </LoadState>
     </Card>
 

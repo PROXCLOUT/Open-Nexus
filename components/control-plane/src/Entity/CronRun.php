@@ -39,6 +39,11 @@ class CronRun
         return $this->id;
     }
 
+    public function getJob(): CronJob
+    {
+        return $this->job;
+    }
+
     public function getExitCode(): int
     {
         return $this->exitCode;

@@ -322,5 +322,6 @@
   "environment.production_protected": "La producción no se puede eliminar.",
   "environment.not_promotable": "Este entorno no se puede pasar a producción.",
   "environment.grace_period_active": "El plazo de gracia sigue en curso. La eliminación definitiva solo es posible después.",
-  "limit.exceeds_ceiling": "El límite supera el techo del nivel superior."
+  "limit.exceeds_ceiling": "El límite supera el techo del nivel superior.",
+  "projects.environments_count_one": "{count} entorno"
 }

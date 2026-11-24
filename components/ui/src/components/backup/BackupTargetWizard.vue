@@ -199,7 +199,7 @@ const providers = ['aws', 'cloudflare_r2', 'hetzner', 'wasabi', 'backblaze_s3', 
 
 <style scoped>
 .types { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); }
-.type { width: 100%; height: 100%; display: grid; gap: var(--sp-1); justify-items: start; text-align: left; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: inherit; cursor: pointer; }
+.type { width: 100%; height: 100%; display: grid; align-content: start; gap: var(--sp-1); justify-items: start; text-align: left; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: inherit; cursor: pointer; }
 .type:hover, .type:focus-visible { border-color: var(--accent); }
 .type.rec { border-color: var(--ok); }
 .form { display: grid; gap: var(--sp-4); }

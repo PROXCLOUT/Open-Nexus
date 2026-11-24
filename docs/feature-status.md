@@ -8,9 +8,9 @@
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **626** |
-| davon umgesetzt in der Control Plane (nicht 501) | **463** (74 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **355** (77 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **628** |
+| davon umgesetzt in der Control Plane (nicht 501) | **465** (74 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **357** (77 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **163** |
 | nexusd-Operationen im Vertrag / im Code | 142 / 108 |
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 471 Testmethoden, nexusd 439 Go-Tests/Fuzz-Ziele, UI 334 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 474 Testmethoden, nexusd 439 Go-Tests/Fuzz-Ziele, UI 334 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -80,7 +80,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Automatisierungen & Freigaben | 📝 im Vertrag geplant | API 0/17 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 3 von 9 umgesetzten Operationen getestet |
 | Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 12/12 · UI – · nexusd pkg.* (nur Vertrag) · CLI – | 9 von 12 umgesetzten Operationen getestet |
-| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 23/23 · UI ✓ (12) · nexusd files.* (Incus), terminal/ssh/runtime (nur Vertrag) · CLI ✓ (7) | 1 von 23 umgesetzten Operationen getestet |
+| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 25/25 · UI ✓ (12) · nexusd files.* (Incus), terminal/ssh/runtime (nur Vertrag) · CLI ✓ (7) | 3 von 25 umgesetzten Operationen getestet |
 
 Weitere Bereiche ohne eigene API-Operationen:
 
@@ -97,7 +97,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 69 umgesetzt, 36 Stub und 34 nur im Vertrag.
-2. 163 von 626 API-Operationen (26 %) antworten noch 501.
+2. 163 von 628 API-Operationen (26 %) antworten noch 501.
 3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) (29); Automatisierungen & Freigaben (17).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
@@ -948,6 +948,8 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
+| `getSshOverview` | GET `/api/v1/system/ssh` | ssh.system.read | ✓ | ✓ | – | – | – | SSH/SFTP-Zugänge aller Abonnements und Zustand des Gateways (Betreiber) |
+| `getCronOverview` | GET `/api/v1/system/cron` | cron.system.read | ✓ | ✓ | – | – | – | Cron-Jobs aller Abonnements mit letzten Läufen und Fehlern (Betreiber) |
 | `listRuntimes` | GET `/api/v1/runtimes` | authenticated | ✓ | ✓ | – | – | – | Verfügbare Laufzeiten und Versionen |
 | `getEnvironmentSsh` | GET `/api/v1/environments/{environmentId}/ssh` | ssh.read | ✓ | – | – | ✓ | – | SSH/SFTP-Zugang der Umgebung lesen |
 | `listSshUsers` | GET `/api/v1/environments/{environmentId}/ssh-users` | ssh.read | ✓ | – | – | ✓ | ✓ | SSH-Benutzer der Umgebung auflisten |

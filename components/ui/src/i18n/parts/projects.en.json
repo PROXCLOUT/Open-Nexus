@@ -322,5 +322,6 @@
   "environment.production_protected": "Production cannot be deleted.",
   "environment.not_promotable": "This environment cannot be promoted to production.",
   "environment.grace_period_active": "The grace period is still running. Permanent deletion is only possible afterwards.",
-  "limit.exceeds_ceiling": "The limit exceeds the ceiling of the higher level."
+  "limit.exceeds_ceiling": "The limit exceeds the ceiling of the higher level.",
+  "projects.environments_count_one": "{count} environment"
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useCrumbTitle } from '@/composables/useCrumbs'
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Activity, Inbox, Shuffle, Smartphone, ShieldAlert, Globe } from 'lucide-vue-next'
@@ -22,6 +23,7 @@ const props = defineProps<{ id: string }>()
 const { t } = useI18n()
 const { can, simple } = useAuth()
 const { data: domain, loading, error, reload } = useLoad(() => unwrap(api.GET('/mail/domains/{mailDomainId}', { params: { path: { mailDomainId: props.id } } })))
+useCrumbTitle(computed(() => domain.value?.domain))
 
 const TABS: { id: string; icon: Component; component: Component }[] = [
   { id: 'overview', icon: Activity, component: DomainOverviewPanel },

@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="color-scheme" content="light dark"><title>This website is ready - {{productName}}</title><style>
-:root{color-scheme:light;--bg:#f4f6f9;--surface:#fff;--surface-2:#eff2f6;--border:#d5dbe5;--text:#111722;--text-2:#465064;--text-3:#596377;--accent:#2459d1;--on-accent:#fff;--ring:#e8eefb;--glow:none;--tex:none}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#070b12;--surface:#0d1420;--surface-2:#121b2a;--border:#27344b;--text:#e9eef7;--text-2:#aeb9cc;--text-3:#8f9cb2;--accent:#1fb6ec;--on-accent:#03121b;--ring:rgba(76,211,255,.12);--glow:0 0 0 1px rgba(76,211,255,.5),0 0 28px rgba(76,211,255,.25);--tex:linear-gradient(rgba(76,211,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(76,211,255,.03) 1px,transparent 1px),radial-gradient(60rem 28rem at 70% -8rem,rgba(40,120,255,.14),transparent 70%)}}
-:root[data-theme=dark]{color-scheme:dark;--bg:#070b12;--surface:#0d1420;--surface-2:#121b2a;--border:#27344b;--text:#e9eef7;--text-2:#aeb9cc;--text-3:#8f9cb2;--accent:#1fb6ec;--on-accent:#03121b;--ring:rgba(76,211,255,.12);--glow:0 0 0 1px rgba(76,211,255,.5),0 0 28px rgba(76,211,255,.25);--tex:linear-gradient(rgba(76,211,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(76,211,255,.03) 1px,transparent 1px),radial-gradient(60rem 28rem at 70% -8rem,rgba(40,120,255,.14),transparent 70%)}
+:root{color-scheme:light;--bg:#f4f6f9;--surface:#fff;--surface-2:#eff2f6;--border:#d5dbe5;--text:#111722;--text-2:#465064;--text-3:#596377;--accent:#2459d1;--on-accent:#fff;--ring:#dbe5fa;--glow:none;--tex:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#070b12;--surface:#0d1420;--surface-2:#121b2a;--border:#27344b;--text:#e9eef7;--text-2:#aeb9cc;--text-3:#8f9cb2;--accent:#1fb6ec;--on-accent:#03121b;--ring:rgba(76,211,255,.2);--glow:0 0 0 1px rgba(76,211,255,.5),0 0 28px rgba(76,211,255,.25);--tex:linear-gradient(rgba(76,211,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(76,211,255,.03) 1px,transparent 1px),radial-gradient(60rem 28rem at 70% -8rem,rgba(40,120,255,.14),transparent 70%)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#070b12;--surface:#0d1420;--surface-2:#121b2a;--border:#27344b;--text:#e9eef7;--text-2:#aeb9cc;--text-3:#8f9cb2;--accent:#1fb6ec;--on-accent:#03121b;--ring:rgba(76,211,255,.2);--glow:0 0 0 1px rgba(76,211,255,.5),0 0 28px rgba(76,211,255,.25);--tex:linear-gradient(rgba(76,211,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(76,211,255,.03) 1px,transparent 1px),radial-gradient(60rem 28rem at 70% -8rem,rgba(40,120,255,.14),transparent 70%)}
 {{brandCss}}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -10,8 +10,8 @@ main{width:100%;max-width:34rem;background:var(--surface);border:1px solid var(-
 .brand{display:flex;align-items:center;gap:10px;margin:0 0 28px;color:var(--text-2);font-weight:600;font-size:.9375rem;letter-spacing:.01em}
 .brand .logo{display:inline-flex;width:28px;height:28px;color:var(--accent)}
 .brand .logo svg{width:100%;height:100%;display:block}
-.status{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:var(--ring);color:var(--accent);box-shadow:var(--glow);margin:0 0 20px}
-.status svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.status{display:flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:var(--ring);border:2px solid var(--accent);color:var(--accent);box-sizing:border-box;box-shadow:var(--glow);margin:0 0 20px}
+.status svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2.75;stroke-linecap:round;stroke-linejoin:round}
 h1{margin:0 0 12px;font-size:1.625rem;line-height:1.25;font-weight:700;letter-spacing:-.01em}
 p{margin:0 0 14px;color:var(--text-2)}
 .host{display:inline-block;max-width:100%;overflow-wrap:anywhere;font:600 .9375rem/1.4 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;color:var(--text);background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:1px 8px}

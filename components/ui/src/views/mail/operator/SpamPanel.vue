@@ -23,8 +23,10 @@ const serverOptions = computed(() => props.servers.map((s) => ({ value: s.id, la
 const dayOptions = computed(() => ['7', '14', '30'].map((d) => ({ value: d, label: t('mailadmin.spam.days_n', { days: Number(d) }) })))
 const totals = computed(() => spamTotals(stats.value?.days ?? []))
 
+const external = computed(() => props.servers.find((s) => s.id === serverId.value)?.type === 'external-provider')
+
 async function load() {
-  if (!serverId.value) return
+  if (!serverId.value || external.value) return
   try {
     stats.value = await unwrap(api.GET('/mail/servers/{mailServerId}/spam/stats', { params: { path: { mailServerId: serverId.value }, query: { days: Number(days.value) } } }))
     error.value = ''
@@ -42,6 +44,7 @@ const pct = (v: number) => `${n(sharePercent(v, totals.value.total))} %`
       <SelectField v-model="days" :label="t('mailadmin.spam.period')" :hint="t('mailadmin.spam.period_hint')" :example="t('mailadmin.spam.period_example')" :options="dayOptions" />
     </div>
     <EmptyState v-if="!servers.length" :icon="ShieldAlert" :title="t('mailadmin.empty.no_servers')" :text="t('mailadmin.empty.no_servers_hint')" />
+    <EmptyState v-else-if="external" :icon="ShieldAlert" :title="t('mailadmin.spam.external')" :text="t('mailadmin.spam.external_hint')" />
     <p v-else-if="error" class="err" role="alert">{{ error }} <Button size="s" :icon="RefreshCw" @click="load">{{ t('common.retry') }}</Button></p>
     <Skeleton v-else-if="!stats" :lines="5" />
     <template v-else>

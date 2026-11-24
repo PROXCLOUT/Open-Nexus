@@ -117,7 +117,7 @@ const weekdays = [0, 1, 2, 3, 4, 5, 6]
       <legend>{{ t('backuptargets.scope') }}</legend>
       <SelectField v-if="!edit && !subscriptionId" :model-value="form.scopeType" :label="t('backuptargets.scope_type')" :options="scopeTypes.map((s) => ({ value: s, label: t(`backuptargets.scope_${s}`) }))" :hint="t('backuptargets.scope_hint')" :help="t('backuptargets.scope_help')" :example="t('backuptargets.scope_example')" @update:model-value="(v) => { form.scopeType = v as typeof form.scopeType; form.scopeId = '' }" />
       <p v-else class="small"><Badge>{{ t(`backuptargets.scope_${form.scopeType}`) }}</Badge></p>
-      <EntityPicker v-if="!edit && form.scopeType !== 'system'" v-model="form.scopeId" :kind="form.scopeType as 'subscription' | 'project' | 'environment'" :subscription-id="subscriptionId" :label="t('backuptargets.scope_object')" :hint="t('backuptargets.scope_object_hint')" :error="errors.scope" required />
+      <EntityPicker v-if="!edit && form.scopeType !== 'system'" v-model="form.scopeId" :kind="form.scopeType as 'subscription' | 'project' | 'environment'" :subscription-id="subscriptionId" :label="t('backuptargets.scope_object')" :empty="t('common.choose')" :hint="t('backuptargets.scope_object_hint')" :error="errors.scope" required />
     </fieldset>
 
     <fieldset class="grp">

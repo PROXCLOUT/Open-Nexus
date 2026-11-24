@@ -22,7 +22,7 @@ const id = useId()
 
 <style scoped>
 .sw { display: grid; grid-template-columns: auto 1fr; column-gap: var(--sp-3); align-items: center; min-height: var(--touch); }
-.track { position: relative; width: 2.5rem; height: 1.5rem; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-3); cursor: pointer; padding: 0; transition: background 0.12s; }
+.track { position: relative; width: 2.5rem; height: 1.5rem; min-height: 0; /* simple mode raises every button to the touch size; the label is the larger tap target */ border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface-3); cursor: pointer; padding: 0; transition: background 0.12s; }
 .track[aria-checked="true"] { background: var(--accent-fill); border-color: var(--accent-fill); }
 .thumb { position: absolute; top: 2px; left: 2px; width: 1.1rem; height: 1.1rem; border-radius: 50%; background: #fff; box-shadow: var(--shadow-1); transition: transform 0.12s; }
 .track[aria-checked="true"] .thumb { transform: translateX(1rem); }

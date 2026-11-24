@@ -322,5 +322,6 @@
   "environment.production_protected": "La production ne peut pas être supprimée.",
   "environment.not_promotable": "Cet environnement ne peut pas être transféré en production.",
   "environment.grace_period_active": "Le délai de grâce court encore. La suppression définitive n'est possible qu'ensuite.",
-  "limit.exceeds_ceiling": "La limite dépasse le plafond du niveau supérieur."
+  "limit.exceeds_ceiling": "La limite dépasse le plafond du niveau supérieur.",
+  "projects.environments_count_one": "{count} environnement"
 }

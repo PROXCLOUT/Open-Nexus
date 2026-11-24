@@ -126,5 +126,7 @@
   "sftp.sub_empty_title": "No environment yet",
   "sftp.sub_empty_text": "Create a project first, then you can set up SSH and SFTP access.",
   "subscriptions.tab.files": "Files",
-  "subscriptions.tab.ssh": "SSH and SFTP"
+  "subscriptions.tab.ssh": "SSH and SFTP",
+  "files.hier.n_envs_one": "{count} environment",
+  "files.hier.n_services_one": "{count} service"
 }

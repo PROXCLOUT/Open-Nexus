@@ -14,6 +14,8 @@ export interface ObjectState {
   parent?: ParentRef
   /** Number per section id (e.g. services: 3) */
   counts?: Record<string, number>
+  /** Section ids that do not apply to this object (e.g. no Deployments for a database): the sidebar leaves them out */
+  hidden?: string[]
   /** Status dot per section id (e.g. backups: warn) */
   dots?: Record<string, DotTone>
   /** Subscription the object belongs to: its access switches (`ssh`, `files`, `terminal`, `cron`) hide sections of the sidebar */

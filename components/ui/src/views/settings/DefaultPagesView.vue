@@ -170,9 +170,9 @@ const themeOptions = computed(() => (['auto', 'light', 'dark'] as const).map((x)
 <style scoped>
 .grid { display: grid; grid-template-columns: minmax(0, 28rem) minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
 @media (max-width: 64rem) { .grid { grid-template-columns: minmax(0, 1fr); } }
-.accent { display: flex; gap: var(--sp-3); align-items: flex-end; }
+.accent { display: flex; gap: var(--sp-3); align-items: flex-start; }
 .accent > :first-child { flex: 1; }
-.swatch { width: var(--control-h); height: var(--control-h); padding: 2px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface); }
+.swatch { margin-top: 1.75rem; flex: none; width: var(--control-h); height: var(--control-h); padding: 2px; border: 1px solid var(--border-strong); border-radius: var(--radius-s); background: var(--surface); }
 .label { font-weight: 600; font-size: var(--fs); }
 .row { display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap; }
 .logo-prev { width: 2.5rem; height: 2.5rem; object-fit: contain; }

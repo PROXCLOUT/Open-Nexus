@@ -144,6 +144,8 @@ final class Capabilities
         'vulnerability.feed.read' => 'o',
         'vulnerability.feed.manage' => 'o',
         'security.ip.read' => 'o',
+        'ssh.system.read' => 'o',
+        'cron.system.read' => 'o',
         'php.system.read' => 'o',
         'php.system.manage' => 'o',
         'php.read' => 'oOADER',

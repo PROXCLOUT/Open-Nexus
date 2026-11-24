@@ -4337,6 +4337,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/ssh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * SSH/SFTP-Zugänge aller Abonnements und Zustand des Gateways (Betreiber)
+         * @description Nur lesen. `gateway`: Verbindungsdaten (`host`, `port`, `allowedKeyTypes`, `ftp` = `off|ftps`, `allowPasswordAuth`, Host-Schlüssel) und je Server, ob das Gateway eingerichtet ist (`configured`). `totals`: Zahl der Zugänge, davon aktiv, mit Shell, mit Passwort-Anmeldung und ohne bisherige Anmeldung. `items`: alle SSH-Benutzer mit Ort (Kunde, Abonnement, Projekt, Umgebung), ohne Schlüssel und ohne Passwörter. Sortierfelder: `username`, `createdAt`, `lastLoginAt`; `q` sucht in Benutzername und Ort. Ändern geschieht weiter in der Umgebung des Abonnements.
+         */
+        get: operations["getSshOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/cron": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cron-Jobs aller Abonnements mit letzten Läufen und Fehlern (Betreiber)
+         * @description Nur lesen. `totals`: Jobs, davon aktiv, mit Fehler im letzten Lauf (`failing`) und noch nie gelaufen. `recentFailures`: die zehn jüngsten fehlgeschlagenen Läufe (Ausgabe auf die letzten 400 Zeichen gekürzt). `items`: alle Jobs mit Ort und Ergebnis des letzten Laufs; `failing=true` zeigt nur aktive Jobs, deren letzter Lauf fehlschlug. Sortierfelder: `name`, `createdAt`, `lastRunAt`.
+         */
+        get: operations["getCronOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/php": {
         parameters: {
             query?: never;
@@ -17454,6 +17494,78 @@ export interface components {
         CronJobRunList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["CronJobRun"][];
         };
+        JobPlace: {
+            environmentName: string;
+            projectId: string;
+            projectName: string;
+            subscriptionId: string;
+            subscriptionName: string;
+            customerName: string;
+        };
+        SshOverviewUser: components["schemas"]["JobPlace"] & {
+            id: string;
+            username: string;
+            environmentId: string;
+            shell: boolean;
+            passwordAuth: boolean;
+            keyCount: number;
+            enabled: boolean;
+            /** @enum {string} */
+            status: "active" | "disabled" | "provisioning" | "error";
+            /** Format: date-time */
+            lastLoginAt?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SshOverview: components["schemas"]["PageMeta"] & {
+            gateway: {
+                enabled: boolean;
+                host: string;
+                port: number;
+                allowedKeyTypes: string[];
+                /** @enum {string} */
+                ftp: "off" | "ftps";
+                allowPasswordAuth: boolean;
+                hostKeyFingerprints: string[];
+                nodes: {
+                    id: string;
+                    name: string;
+                    configured: boolean;
+                }[];
+            };
+            totals: {
+                users: number;
+                enabled: number;
+                shell: number;
+                passwordAuth: number;
+                neverLoggedIn: number;
+            };
+            items: components["schemas"]["SshOverviewUser"][];
+        };
+        CronOverviewJob: components["schemas"]["CronJob"] & components["schemas"]["JobPlace"] & {
+            /** @enum {string|null} */
+            lastStatus?: "success" | "failed" | "timeout" | null;
+        };
+        CronOverview: components["schemas"]["PageMeta"] & {
+            totals: {
+                jobs: number;
+                enabled: number;
+                failing: number;
+                neverRun: number;
+            };
+            recentFailures: (components["schemas"]["JobPlace"] & {
+                jobId: string;
+                jobName: string;
+                environmentId: string;
+                /** Format: date-time */
+                startedAt: string;
+                /** @enum {string} */
+                status: "failed" | "timeout";
+                exitCode: number;
+                outputTail: string;
+            })[];
+            items: components["schemas"]["CronOverviewJob"][];
+        };
         EnvironmentSsh: {
             /** @description Gateway aktiv (`settings.ssh.enabled`) und Plan erlaubt es */
             enabled: boolean;
@@ -27993,6 +28105,68 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getSshOverview: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshOverview"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getCronOverview: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                /** @description Nur aktive Jobs, deren letzter Lauf fehlschlug */
+                failing?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CronOverview"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
         };
     };
     getPhpCatalog: {

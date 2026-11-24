@@ -51,7 +51,7 @@ const hasData = computed(() => props.labels.length > 0 && props.series.some((s) 
 </template>
 
 <style scoped>
-.chart { margin: 0; }
+.chart { margin: 0; position: relative; overflow: hidden; }
 svg { width: 100%; height: auto; display: block; }
 .grid { stroke: var(--border); stroke-width: 1; }
 .tick { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }

@@ -126,5 +126,7 @@
   "sftp.sub_empty_title": "Noch keine Umgebung",
   "sftp.sub_empty_text": "Legen Sie zuerst ein Projekt an, dann können Sie SSH- und SFTP-Zugänge einrichten.",
   "subscriptions.tab.files": "Dateien",
-  "subscriptions.tab.ssh": "SSH und SFTP"
+  "subscriptions.tab.ssh": "SSH und SFTP",
+  "files.hier.n_envs_one": "{count} Umgebung",
+  "files.hier.n_services_one": "{count} Service"
 }

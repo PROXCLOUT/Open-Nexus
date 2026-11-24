@@ -18,7 +18,7 @@ export function brandCss(accent) {
   if (!accent || !hex.test(accent)) return ''
   const on = contrast(accent, '#ffffff') >= contrast(accent, '#000000') ? '#ffffff' : '#000000'
   const [r, g, b] = rgb(accent)
-  return `:root:root{--accent:${accent.toLowerCase()};--on-accent:${on};--ring:rgba(${r},${g},${b},.16)}`
+  return `:root:root{--accent:${accent.toLowerCase()};--on-accent:${on};--ring:rgba(${r},${g},${b},.2)}`
 }
 
 export function customHtml(text) {

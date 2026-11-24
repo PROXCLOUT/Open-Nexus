@@ -1,0 +1,5 @@
+{
+  "mailadmin.spam.external": "Fournisseur externe",
+  "mailadmin.spam.external_hint": "Ce serveur de messagerie appartient à un fournisseur. Les chiffres du spam sont visibles dans son interface ; il n’y a pas de statistiques ici.",
+  "mail.spam.stats.external": "Votre messagerie est chez un fournisseur externe. Les chiffres du spam y sont visibles."
+}

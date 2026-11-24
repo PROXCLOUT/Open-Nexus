@@ -104,7 +104,7 @@ const limitRows = computed(() => {
             </dl>
           </Card>
           <Card :title="t('projects.environments')">
-            <p class="row"><Layers :size="16" aria-hidden="true" /> {{ t('projects.environments_count', { count: project.environmentCount }) }}</p>
+            <p class="row"><Layers :size="16" aria-hidden="true" /> {{ t(project.environmentCount === 1 ? 'projects.environments_count_one' : 'projects.environments_count', { count: project.environmentCount }) }}</p>
             <RouterLink :to="{ query: { tab: 'environments' } }">{{ t('projects.open_environments') }}</RouterLink>
           </Card>
         </div>

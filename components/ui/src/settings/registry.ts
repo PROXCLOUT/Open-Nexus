@@ -97,9 +97,9 @@ export const HUB: HubEntry[] = [
     ...generic('hostingDefaults', 'defaultCacheProfile'), keywords: ['webserver', 'cache', 'bot', 'nginx', 'caddy', 'standard', 'crawler'],
     status: (s, t) => (s.hostingDefaults ? t('hub.status.webserver', { cache: String(get(s.hostingDefaults, 'defaultCacheProfile') ?? ''), bot: String(get(s.hostingDefaults, 'defaultBotProfile') ?? '') }) : null),
   }),
-  E('ssh', 'hosting', 'system-ssh', TerminalSquare, ['settings.read'], { keywords: ['ssh', 'sftp', 'ftp', 'schlüssel', 'shell'] }),
+  E('ssh', 'hosting', 'system-ssh', TerminalSquare, ['ssh.system.read'], { keywords: ['ssh', 'sftp', 'ftp', 'schlüssel', 'shell'] }),
   E('files', 'hosting', 'system-files', FolderOpen, ['settings.read'], { keywords: ['dateien', 'datei-manager', 'upload', 'editor'] }),
-  E('cron', 'hosting', 'system-cron', Clock, ['settings.read'], { keywords: ['cron', 'geplante aufgaben', 'zeitplan', 'jobs'] }),
+  E('cron', 'hosting', 'system-cron', Clock, ['cron.system.read'], { keywords: ['cron', 'geplante aufgaben', 'zeitplan', 'jobs'] }),
   E('databases', 'hosting', 'system-databases', Database, ['settings.read'], { keywords: ['datenbank', 'mysql', 'mariadb', 'postgres', 'phpmyadmin', 'adminer'] }),
   E('dns', 'hosting', 'system-settings-section', Network, ['settings.read'], {
     ...generic('dns', 'defaultTtl'), keywords: ['dns', 'zone', 'ttl', 'dnssec', 'nameserver', 'powerdns'],

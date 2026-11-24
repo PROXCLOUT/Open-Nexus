@@ -4345,6 +4345,43 @@ paths:
         '200': { description: HTML, content: { text/html: { schema: { type: string } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  # ───────────── Betreiber-Übersichten: SSH/SFTP und Cron über alle Abonnements ─────────────
+  /system/ssh:
+    get:
+      tags: [Runtimes]
+      summary: 'SSH/SFTP-Zugänge aller Abonnements und Zustand des Gateways (Betreiber)'
+      description: >
+        Nur lesen. `gateway`: Verbindungsdaten (`host`, `port`, `allowedKeyTypes`, `ftp` = `off|ftps`, `allowPasswordAuth`, Host-Schlüssel) und je Server, ob das Gateway eingerichtet ist (`configured`).
+        `totals`: Zahl der Zugänge, davon aktiv, mit Shell, mit Passwort-Anmeldung und ohne bisherige Anmeldung. `items`: alle SSH-Benutzer mit Ort (Kunde, Abonnement, Projekt, Umgebung), ohne Schlüssel und ohne Passwörter.
+        Sortierfelder: `username`, `createdAt`, `lastLoginAt`; `q` sucht in Benutzername und Ort. Ändern geschieht weiter in der Umgebung des Abonnements.
+      operationId: getSshOverview
+      x-capability: ssh.system.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/SshOverview' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/cron:
+    get:
+      tags: [Runtimes]
+      summary: 'Cron-Jobs aller Abonnements mit letzten Läufen und Fehlern (Betreiber)'
+      description: >
+        Nur lesen. `totals`: Jobs, davon aktiv, mit Fehler im letzten Lauf (`failing`) und noch nie gelaufen. `recentFailures`: die zehn jüngsten fehlgeschlagenen Läufe (Ausgabe auf die letzten 400 Zeichen gekürzt).
+        `items`: alle Jobs mit Ort und Ergebnis des letzten Laufs; `failing=true` zeigt nur aktive Jobs, deren letzter Lauf fehlschlug. Sortierfelder: `name`, `createdAt`, `lastRunAt`.
+      operationId: getCronOverview
+      x-capability: cron.system.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: failing, in: query, schema: { type: boolean }, description: 'Nur aktive Jobs, deren letzter Lauf fehlschlug' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/CronOverview' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
   # ───────────── PHP: Versionen, Einstellungen, Sicherheitsupdates ─────────────
   /system/php:
     get:
@@ -15768,6 +15805,90 @@ components:
         outputTail: { type: string, description: 'Letzte höchstens 8 KiB Ausgabe (Standardausgabe und Fehler)' }
     CronJobRunList:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CronJobRun' } } } } ]
+    JobPlace:
+      type: object
+      required: [environmentName, projectId, projectName, subscriptionId, subscriptionName, customerName]
+      properties:
+        environmentName: { type: string }
+        projectId: { type: string }
+        projectName: { type: string }
+        subscriptionId: { type: string }
+        subscriptionName: { type: string }
+        customerName: { type: string }
+    SshOverviewUser:
+      allOf:
+        - { $ref: '#/components/schemas/JobPlace' }
+        - type: object
+          required: [id, username, environmentId, shell, passwordAuth, keyCount, enabled, status, createdAt]
+          properties:
+            id: { type: string }
+            username: { type: string }
+            environmentId: { type: string }
+            shell: { type: boolean }
+            passwordAuth: { type: boolean }
+            keyCount: { type: integer }
+            enabled: { type: boolean }
+            status: { type: string, enum: [active, disabled, provisioning, error] }
+            lastLoginAt: { type: [string, 'null'], format: date-time }
+            createdAt: { type: string, format: date-time }
+    SshOverview:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [gateway, totals, items]
+          properties:
+            gateway:
+              type: object
+              required: [enabled, host, port, allowedKeyTypes, ftp, allowPasswordAuth, hostKeyFingerprints, nodes]
+              properties:
+                enabled: { type: boolean }
+                host: { type: string }
+                port: { type: integer }
+                allowedKeyTypes: { type: array, items: { type: string } }
+                ftp: { type: string, enum: [off, ftps] }
+                allowPasswordAuth: { type: boolean }
+                hostKeyFingerprints: { type: array, items: { type: string } }
+                nodes:
+                  type: array
+                  items: { type: object, required: [id, name, configured], properties: { id: { type: string }, name: { type: string }, configured: { type: boolean } } }
+            totals:
+              type: object
+              required: [users, enabled, shell, passwordAuth, neverLoggedIn]
+              properties: { users: { type: integer }, enabled: { type: integer }, shell: { type: integer }, passwordAuth: { type: integer }, neverLoggedIn: { type: integer } }
+            items: { type: array, items: { $ref: '#/components/schemas/SshOverviewUser' } }
+    CronOverviewJob:
+      allOf:
+        - { $ref: '#/components/schemas/CronJob' }
+        - { $ref: '#/components/schemas/JobPlace' }
+        - type: object
+          properties:
+            lastStatus: { type: [string, 'null'], enum: [success, failed, timeout, null] }
+    CronOverview:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - type: object
+          required: [totals, recentFailures, items]
+          properties:
+            totals:
+              type: object
+              required: [jobs, enabled, failing, neverRun]
+              properties: { jobs: { type: integer }, enabled: { type: integer }, failing: { type: integer }, neverRun: { type: integer } }
+            recentFailures:
+              type: array
+              items:
+                allOf:
+                  - { $ref: '#/components/schemas/JobPlace' }
+                  - type: object
+                    required: [jobId, jobName, environmentId, startedAt, status, exitCode, outputTail]
+                    properties:
+                      jobId: { type: string }
+                      jobName: { type: string }
+                      environmentId: { type: string }
+                      startedAt: { type: string, format: date-time }
+                      status: { type: string, enum: [failed, timeout] }
+                      exitCode: { type: integer }
+                      outputTail: { type: string }
+            items: { type: array, items: { $ref: '#/components/schemas/CronOverviewJob' } }
     EnvironmentSsh:
       type: object
       required: [enabled, host, port, usernamePattern, allowedKeyTypes, ftp]

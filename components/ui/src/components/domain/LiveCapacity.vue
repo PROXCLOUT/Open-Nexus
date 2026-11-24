@@ -59,7 +59,7 @@ const METRICS: MetricId[] = ['cpu', 'memory', 'disk']
 .top { display: flex; align-items: center; gap: var(--sp-3); }
 .top .entity-link { margin-right: auto; }
 .rows { margin: 0; display: grid; gap: var(--sp-2); }
-.row2 { display: grid; grid-template-columns: 4.5rem 4.5rem 1fr auto; align-items: center; gap: var(--sp-2); }
+.row2 { display: grid; grid-template-columns: 5.5rem 4.5rem 1fr auto; align-items: center; gap: var(--sp-2); }
 dt { color: var(--text-2); font-size: var(--fs-s); }
 dd { margin: 0; }
 .val { font-size: var(--fs-l); font-weight: 650; font-variant-numeric: tabular-nums; text-align: right; }
@@ -68,5 +68,5 @@ dd { margin: 0; }
 .lv-warning { --series-1: var(--warn); color: var(--warn); }
 .lv-critical { --series-1: var(--danger); color: var(--danger); }
 .lv-warning dt, .lv-critical dt { color: var(--text-2); }
-@media (max-width: 480px) { .row2 { grid-template-columns: 4rem 3.75rem 1fr; } .lvl { grid-column: 1 / -1; min-height: 0; } .lvl:empty { display: none; } }
+@media (max-width: 480px) { .row2 { grid-template-columns: 5.75rem 3.75rem 1fr; } .lvl { min-width: 0; } .lvl { grid-column: 1 / -1; min-height: 0; } .lvl:empty { display: none; } }
 </style>

@@ -126,5 +126,7 @@
   "sftp.sub_empty_title": "Aucun environnement",
   "sftp.sub_empty_text": "Créez d'abord un projet, vous pourrez ensuite configurer les accès SSH et SFTP.",
   "subscriptions.tab.files": "Fichiers",
-  "subscriptions.tab.ssh": "SSH et SFTP"
+  "subscriptions.tab.ssh": "SSH et SFTP",
+  "files.hier.n_envs_one": "{count} environnement",
+  "files.hier.n_services_one": "{count} service"
 }

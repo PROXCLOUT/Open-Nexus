@@ -1,0 +1,5 @@
+{
+  "mailadmin.spam.external": "Externer Anbieter",
+  "mailadmin.spam.external_hint": "Dieser Mail-Server gehört einem Anbieter. Spam-Zahlen sehen Sie in dessen Oberfläche, hier gibt es dazu keine Statistik.",
+  "mail.spam.stats.external": "Ihre E-Mail läuft bei einem externen Anbieter. Spam-Zahlen sehen Sie dort."
+}

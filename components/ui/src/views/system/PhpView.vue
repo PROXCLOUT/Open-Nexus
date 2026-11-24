@@ -194,9 +194,10 @@ async function savePlan(r: Row) {
 .preview { margin-top: var(--sp-4); }
 .plain { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--sp-1); }
 .scroll { overflow-x: auto; }
-.tbl { width: 100%; border-collapse: collapse; }
+.tbl { width: 100%; min-width: 860px; border-collapse: collapse; }
+.tbl td:last-child { min-width: 12rem; }
 .tbl th, .tbl td { text-align: left; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--border); vertical-align: top; }
-.tbl th { font-size: var(--fs-xs); color: var(--text-2); border-top: 0; }
+.tbl th { font-size: var(--fs-xs); color: var(--text-2); border-top: 0; white-space: nowrap; }
 .pad { padding: var(--sp-3) var(--sp-5); }
 .ok-line { display: flex; gap: var(--sp-2); align-items: center; color: var(--ok); font-weight: 600; margin: 0; }
 .danger-text { color: var(--danger); }

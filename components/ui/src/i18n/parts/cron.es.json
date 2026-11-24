@@ -126,5 +126,7 @@
   "sftp.sub_empty_title": "Aún no hay entorno",
   "sftp.sub_empty_text": "Cree primero un proyecto; después podrá configurar accesos SSH y SFTP.",
   "subscriptions.tab.files": "Archivos",
-  "subscriptions.tab.ssh": "SSH y SFTP"
+  "subscriptions.tab.ssh": "SSH y SFTP",
+  "files.hier.n_envs_one": "{count} entorno",
+  "files.hier.n_services_one": "{count} servicio"
 }

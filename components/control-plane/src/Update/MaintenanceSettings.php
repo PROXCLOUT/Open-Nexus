@@ -7,10 +7,18 @@ namespace App\Update;
 use App\Api\ProblemException;
 use App\System\Settings;
 
-/** Operator settings: the maintenance window and whether security updates are applied automatically. */
+/**
+ * Operator settings: the maintenance window and whether security updates are applied automatically.
+ *
+ * One source of truth: the `maintenance` subtree of the generic settings section `updates` (settings hub, `/system/settings/updates`).
+ * This class is the typed facade for the update runner and `/system/maintenance`: it reads and writes that subtree (and bumps the section
+ * version like the generic engine), so both paths always show the same values. The former separate key `maintenance.settings` is
+ * only read as a fallback until the section has its own values.
+ */
 final readonly class MaintenanceSettings
 {
-    private const KEY = 'maintenance.settings';
+    private const KEY = 'settings.updates';
+    private const LEGACY_KEY = 'maintenance.settings';
 
     public function __construct(private Settings $settings)
     {
@@ -19,7 +27,7 @@ final readonly class MaintenanceSettings
     /** @return array{window: array{weekday: int|null, start: string, durationMinutes: int, timezone: string}, autoApplySecurity: bool} */
     public function get(): array
     {
-        $stored = $this->settings->getJson(self::KEY) ?? [];
+        $stored = $this->settings->getJson(self::KEY)['maintenance'] ?? $this->settings->getJson(self::LEGACY_KEY) ?? [];
 
         return [
             'window' => [
@@ -65,7 +73,10 @@ final readonly class MaintenanceSettings
             'window' => ['weekday' => $weekday, 'start' => $window['start'], 'durationMinutes' => $minutes, 'timezone' => $window['timezone']],
             'autoApplySecurity' => $input['autoApplySecurity'],
         ];
-        $this->settings->setJson(self::KEY, $clean);
+        $section = $this->settings->getJson(self::KEY) ?? [];
+        $section['maintenance'] = $clean;
+        $section['version'] = (int) ($section['version'] ?? 0) + 1;
+        $this->settings->setJson(self::KEY, $section);
 
         return $clean;
     }
