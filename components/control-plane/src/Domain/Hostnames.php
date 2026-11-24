@@ -27,6 +27,9 @@ final readonly class Hostnames
     {
         $hostname = mb_strtolower(rtrim(trim($hostname), '.'));
         $this->policy->isReserved($hostname) && throw new ProblemException(422, 'domain.reserved');
+        foreach ($this->em->getRepository(\App\Entity\ServerDomain::class)->findAll() as $serverDomain) { // below a server domain only the platform hands out names (temporary addresses)
+            ($hostname === $serverDomain->getHostname() || $serverDomain->covers($hostname)) && throw new ProblemException(422, 'domain.reserved');
+        }
         preg_match('/^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $hostname) === 1 || throw ProblemException::invalid('hostname', 'valid DNS name');
         $this->em->getRepository(Domain::class)->findOneBy(['hostname' => $hostname]) !== null && throw ProblemException::conflict('domain.exists');
 

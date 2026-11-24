@@ -47,6 +47,22 @@ class Domain implements InProject
     #[ORM\Column(type: 'json', nullable: true)]
     private ?array $pendingRename = null;
 
+    /** The server domain below which this temporary address was issued (ADR-0019); null = not a temporary address */
+    #[ORM\Column(length: 26, nullable: true)]
+    private ?string $serverDomainId = null;
+
+    /** Temporary addresses only: from then on the route is removed; null = never */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $expiresAt = null;
+
+    /** The reminder 24 h before expiry went out */
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $expiryNotifiedAt = null;
+
+    /** Handed out automatically with a new service (not counted against `maxTemporaryAddresses`) */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $autoIssued = false;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -162,7 +178,64 @@ class Domain implements InProject
         $this->hostname = $hostname;
         $this->platform = $platform;
         $this->pendingRename = null;
+        // a new name outside of the server domain makes it a normal domain: the temporary lease ends
+        $this->serverDomainId = null;
+        $this->expiresAt = null;
+        $this->expiryNotifiedAt = null;
+        $this->autoIssued = false;
         $this->markVerified();
+    }
+
+    /** Makes this a temporary address below a server domain: platform-like (verified, not counted as an own domain) */
+    public function makeTemporary(ServerDomain $serverDomain, ?\DateTimeImmutable $expiresAt, bool $auto = false): void
+    {
+        $this->serverDomainId = $serverDomain->getId();
+        $this->expiresAt = $expiresAt;
+        $this->autoIssued = $auto;
+        $this->platform = true;
+        $this->markVerified();
+    }
+
+    public function isTemporary(): bool
+    {
+        return $this->serverDomainId !== null;
+    }
+
+    public function getServerDomainId(): ?string
+    {
+        return $this->serverDomainId;
+    }
+
+    public function isAutoIssued(): bool
+    {
+        return $this->autoIssued;
+    }
+
+    public function getExpiresAt(): ?\DateTimeImmutable
+    {
+        return $this->expiresAt;
+    }
+
+    public function expireAt(?\DateTimeImmutable $expiresAt): void
+    {
+        $this->expiresAt = $expiresAt;
+        $this->expiryNotifiedAt = null;
+    }
+
+    public function getExpiryNotifiedAt(): ?\DateTimeImmutable
+    {
+        return $this->expiryNotifiedAt;
+    }
+
+    public function markExpiryNotified(\DateTimeImmutable $at): void
+    {
+        $this->expiryNotifiedAt = $at;
+    }
+
+    /** `temporary` (below a server domain), `platform` (below the base domain), `custom` (the customer's own, proven) */
+    public function kind(): string
+    {
+        return $this->serverDomainId !== null ? 'temporary' : ($this->platform ? 'platform' : 'custom');
     }
 
     public function isPlatform(): bool
@@ -245,6 +318,9 @@ class Domain implements InProject
             'customerId' => $this->environment->customerId(),
             'serviceId' => $this->service?->getId(),
             'dnsZoneId' => $this->dnsZoneId,
+            'kind' => $this->kind(),
+            'serverDomainId' => $this->serverDomainId,
+            'expiresAt' => Wire::iso($this->expiresAt),
             'previousHostnames' => $this->previousHostnames,
             'pendingRename' => $this->pendingRename === null ? null : ['hostname' => $this->pendingRename['hostname'], 'redirectDays' => $this->pendingRename['redirectDays'], 'startedAt' => $this->pendingRename['startedAt']],
             'certificate' => $this->certificate,

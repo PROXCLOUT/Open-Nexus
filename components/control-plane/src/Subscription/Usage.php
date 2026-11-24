@@ -23,7 +23,7 @@ use Doctrine\ORM\EntityManagerInterface;
 final readonly class Usage
 {
     /** limit key => usage resource name (events.md) */
-    private const RESOURCES = ['maxServices' => 'services', 'maxDomains' => 'domains', 'maxDatabases' => 'databases'];
+    private const RESOURCES = ['maxServices' => 'services', 'maxDomains' => 'domains', 'maxDatabases' => 'databases', 'maxTemporaryAddresses' => 'temporaryAddresses'];
 
     public function __construct(private EntityManagerInterface $em, private Events $events)
     {
@@ -32,7 +32,7 @@ final readonly class Usage
     /**
      * Services without databases, customer domains, databases (incl. those of catalog services) of everything below the scope.
      *
-     * @return array{services: int, domains: int, databases: int}
+     * @return array{services: int, domains: int, databases: int, temporaryAddresses: int}
      */
     public function counts(Subscription|Project|Environment $scope): array
     {
@@ -52,6 +52,7 @@ final readonly class Usage
             'services' => $plain,
             'domains' => count(array_filter($this->scoped(Domain::class, 'x.environment', $scope), static fn (Domain $d) => !$d->isPlatform())),
             'databases' => $databases,
+            'temporaryAddresses' => count(array_filter($this->scoped(Domain::class, 'x.environment', $scope), static fn (Domain $d) => $d->isTemporary() && !$d->isAutoIssued())),
         ];
     }
 
@@ -89,7 +90,7 @@ final readonly class Usage
     /**
      * Refuses to add more than the limits allow: the subscription's ceiling and, when set, the project's own limit.
      *
-     * @param string $limit maxServices|maxDomains|maxDatabases
+     * @param string $limit maxServices|maxDomains|maxDatabases|maxTemporaryAddresses
      *
      * @throws ProblemException 409 limit.exceeded
      */

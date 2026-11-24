@@ -8,7 +8,7 @@ type Limits = components['schemas']['Limits']
  */
 export const LIMIT_KEYS = [
   'cpu', 'memoryMB', 'diskGB', 'maxProjects', 'maxEnvironmentsPerProject', 'maxServices', 'maxDomains', 'maxDatabases',
-  'backupRetentionDays', 'buildCpu', 'buildMemoryMB', 'buildDiskGB', 'buildTimeoutMinutes',
+  'backupRetentionDays', 'buildCpu', 'buildMemoryMB', 'buildDiskGB', 'buildTimeoutMinutes', 'maxTemporaryAddresses',
 ] as const satisfies readonly (keyof Limits)[]
 
 export type LimitKey = (typeof LIMIT_KEYS)[number]
@@ -18,5 +18,5 @@ void _complete
 /** Sensible defaults for a new plan */
 export const LIMIT_DEFAULTS: Record<LimitKey, number> = {
   cpu: 1, memoryMB: 1024, diskGB: 10, maxProjects: 3, maxEnvironmentsPerProject: 2, maxServices: 5, maxDomains: 5, maxDatabases: 2,
-  backupRetentionDays: 14, buildCpu: 1, buildMemoryMB: 1024, buildDiskGB: 5, buildTimeoutMinutes: 15,
+  backupRetentionDays: 14, buildCpu: 1, buildMemoryMB: 1024, buildDiskGB: 5, buildTimeoutMinutes: 15, maxTemporaryAddresses: 5,
 }

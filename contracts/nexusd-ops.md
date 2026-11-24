@@ -299,6 +299,8 @@ Caddy wird über seine **Admin-API** (Unix-Socket innerhalb der Zelle) mit einer
 
 `route.set` bleibt gültig und ist gleich `edge.route.set` mit `tls:{issuer:"letsencrypt", challenge:null, wildcard:false}` (Challenge automatisch). `route.delete`/`route.list` unverändert. `issuer: "none"` (nur Tunnel-Modus: TLS endet bei Cloudflare, Cloudflare ↔ Edge intern über Loopback/HTTP). `challenge: "http-01"` ohne öffentlichen Port 80 liefert `route.challenge_unavailable` (400).
 
+**Server-Domains (ADR-0019): keine neue Operation.** Das Platzhalter-Zertifikat `*.<domain>` reserviert die Control Plane mit `edge.route.set {host:"*.<domain>", cell:"p-edge", service:"-", port:0, tls:{issuer:"letsencrypt", challenge:"dns-01", wildcard:true}}` (`service:"-"`/`port:0` = nur Zertifikat, keine Route; der Edge legt sie nicht als Route an) und liest den Stand mit `edge.cert.status {host:"*.<domain>"}`; `edge.cert.delete` entfernt es beim Trennen. Der Platzhalter-Eintrag geht über den DNS-Anbieter (API) oder `dns.record.set`. Temporäre Adressen sind gewöhnliche `route.set`/`route.delete` je Hostname; der Edge bedient jeden Host, auf den ein geladenes Platzhalter-Zertifikat passt, damit (kein Zertifikat je Name). Der DNS-01-Anbieter dafür kommt aus `edge.acme.set`.
+
 ### DNS (PowerDNS in `p-dns`)
 
 nexusd spricht die **PowerDNS-HTTP-API** der Zelle (nur Loopback in der Zelle, API-Schlüssel von nexusd erzeugt und nie ausgegeben). Zonen und Einträge sind **Soll-Zustand der Control Plane**; nexusd schreibt nur.

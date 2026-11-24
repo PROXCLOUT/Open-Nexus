@@ -74,6 +74,12 @@
 | `domain.renamed` | `oldHostname`, `hostname` | `info` | customer | Job `domain.rename` | `/domains/{id}` |
 | `domain.verification_failed` | `hostname` | `warning` | customer | TXT-Nachweis nach 7 Tagen nicht gefunden | `/domains/{id}` |
 | `domain.certificate_failed` | `hostname` | `warning` | customer, developer | Edge (ACME) | `/domains/{id}` |
+| `domain.temporary_issued` | `hostname` | `info` | – | `issueTemporaryAddress` (ADR-0019) | `/services/{id}` |
+| `domain.temporary_expiring` | `hostname`, `expiresAt` | `warning` | customer, developer | Reconcile: 24 Stunden vor `Domain.expiresAt` einer temporären Adresse (einmal je Ablaufzeit) | `/services/{id}` |
+| `domain.temporary_expired` | `hostname` | `info` | customer, developer | Reconcile: `expiresAt` erreicht, Route entfernt, Adresse gelöscht | `/services/{id}` |
+| `server_domain.connected` | `hostname`, `node` | `info` | operator | Job `serverdomain.connect`: Platzhalter-Eintrag und Zertifikat bereit (ADR-0019) | `/system/nodes/{id}` |
+| `server_domain.disconnected` | `hostname` | `info` | – | Job `serverdomain.disconnect` | `/system/nodes/{id}` |
+| `server_domain.unhealthy` | `hostname`, `reason` (`record_missing`\|`certificate`\|`verification_failed`) | `warning` | operator | Gesundheitsprüfung (Reconcile, `checkServerDomain`) oder Verbinden-Job: Platzhalter-Eintrag fehlt, Zertifikat fehlgeschlagen oder Nachweis nach 7 Tagen nicht gefunden | `/system/nodes/{id}` |
 | `backup.created` | `subscription`, `label`, `kind` | `info` | – | Job `backup.create` | `/subscriptions/{id}` |
 | `backup.failed` | `subscription`, `label`, `code` | `critical` | customer, developer, operator | Job `backup.create` | `/subscriptions/{id}` |
 | `backup.restore_test_failed` | `subscription`, `label`, `code` | `critical` | customer, developer, operator | Job `backup.restore_test` | `/subscriptions/{id}` |

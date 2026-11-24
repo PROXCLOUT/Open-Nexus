@@ -15,6 +15,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - [Sicherheit](kunden/sicherheit.md) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
 - [Sicherungen und Zeitreise](kunden/sicherungen-und-zeitreise.md) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
 - [Team einladen](kunden/team-einladen.md) [Stand: verfügbar (Entwicklungsstand)]: So laden Sie Kollegen oder Dienstleister ein, mit einer Rolle, die genau zu ihrer Aufgabe passt.
+- [Temporäre Adresse ausstellen](kunden/temporaere-adresse.md) [Stand: verfügbar (Entwicklungsstand)]: So bekommen Sie in Sekunden eine Adresse wie blue-fox-4f2a.apps.example.com für Ihre Website, zum Testen oder zum Zeigen an Kunden.
 - [Übersicht verstehen](kunden/uebersicht-verstehen.md) [Stand: verfügbar (Entwicklungsstand)]: Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht.
 - [Website anlegen](kunden/website-anlegen.md) [Stand: verfügbar (Entwicklungsstand)]: So legen Sie eine Website an, die sofort unter einer Plattform-Adresse erreichbar ist.
 
@@ -29,6 +30,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - [KI verwalten](admin/ki-verwalten.md) [Stand: in Umsetzung]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
 - [Kunden und Abonnements](admin/kunden-und-abonnements.md) [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]: So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder.
 - [Protokoll und Audit](admin/protokoll-und-audit.md) [Stand: verfügbar (Entwicklungsstand) für das Anzeigen des Protokolls]: Was im Protokoll steht, was niemals hineinkommt, wie die Prüfsummen-Kette funktioniert und wie Sie eine Kopie außerhalb des Servers einrichten.
+- [Domain mit dem Server verbinden](admin/server-domains.md) [Stand: verfügbar (Entwicklungsstand) für das Verbinden, die Gesundheitsprüfung und die temporären Adressen]: So verbinden Sie eine eigene Domain mit einem Server, damit Ihre Kunden und Sie temporäre Adressen wie blue-fox-4f2a.apps.example.com ausstellen können.
 - [Server verbinden](admin/server-verbinden.md) [Stand: verfügbar (Entwicklungsstand) für den Beitrittsablauf und die Verwaltung der Server]: So nehmen Sie einen weiteren Server in Ihren Verbund auf. Es braucht keinen SSH-Zugang.
 - [Servicepläne und Limits](admin/serviceplaene-und-limits.md) [Stand: verfügbar (Entwicklungsstand) für Servicepläne, Limits und Obergrenzen]: Wie Sie Servicepläne als Vorlagen anlegen, welche Limits sie setzen und wie die Decke funktioniert.
 - [Sicherheit](admin/sicherheit.md) [Stand: in Umsetzung]: Wie die Festung aufgebaut ist, welche Regeln gelten, wie Befunde, Quarantäne und Ausnahmen funktionieren und was Sie als Betreiber tun müssen.

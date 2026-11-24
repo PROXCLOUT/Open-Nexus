@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Server, Plus, Pencil, ArrowRightFromLine, Trash2, Link2, KeyRound } from 'lucide-vue-next'
+import { Server, Plus, Pencil, Globe, ArrowRightFromLine, Trash2, Link2, KeyRound } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useDialogs } from '@/composables/useDialogs'
@@ -111,7 +111,7 @@ const revoke = (tk: S['JoinToken']) => async () => {
   <ListView v-if="tab === 'nodes'" :table="nodes" :columns="nodeColumns" :row-key="(n) => n.id" :caption="t('servers.title')" :empty-title="t('servers.empty')" :empty-text="t('servers.empty_hint')" :empty-icon="Server" :searchable="false">
     <template #empty-action><Button variant="primary" :icon="Plus" @click="wizard = true">{{ t('servers.connect') }}</Button></template>
     <template #cell-name="{ row }">
-      <div class="stack-s"><span class="row"><strong>{{ row.name }}</strong><Badge v-if="row.local" tone="info">{{ t('servers.local') }}</Badge></span>
+      <div class="stack-s"><span class="row"><RouterLink :to="`/system/nodes/${row.id}`"><strong>{{ row.name }}</strong></RouterLink><Badge v-if="row.local" tone="info">{{ t('servers.local') }}</Badge></span>
         <span class="small muted">{{ row.version ? `${row.version} · ` : '' }}{{ t('servers.cells_count', { count: row.cells ?? 0 }) }} · {{ formatUptime(row.uptimeSeconds) }}</span></div>
     </template>
     <template #cell-status="{ row }"><div class="stack-s"><StatusBadge kind="node" :value="row.status" /><span v-if="row.healthy === false" class="small err">{{ t('servers.unhealthy') }}</span></div></template>
@@ -124,6 +124,7 @@ const revoke = (tk: S['JoinToken']) => async () => {
     </template>
     <template #cell-actions="{ row }">
       <div class="row end">
+        <Button size="s" variant="ghost" :icon="Globe" :to="`/system/nodes/${row.id}`">{{ t('serverdomains.tab.domains') }}</Button>
         <Button size="s" variant="ghost" :icon="Pencil" @click="edit(row)">{{ t('common.edit') }}</Button>
         <template v-if="!row.local">
           <Button size="s" variant="ghost" :icon="ArrowRightFromLine" :disabled="row.status === 'draining'" @click="drain(row)">{{ t('servers.drain') }}</Button>

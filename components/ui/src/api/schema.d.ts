@@ -1866,6 +1866,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services/{serviceId}/temporary-addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Temporäre Adresse ausstellen (<name>.<Server-Domain>)
+         * @description Stellt für den Service eine Adresse `<name>.<Server-Domain>` aus (ADR-0019): **ein** Label unterhalb einer verbundenen Server-Domain, ohne Eigentumsnachweis (die Platzhalter-Domain ist einmal bestätigt) und ohne eigenes Zertifikat (das Platzhalter-Zertifikat gilt). Ohne `label` entsteht ein lesbarer Zufallsname `adjektiv-tier-xxxx` (englische Wörter, Kleinbuchstaben, höchstens 40 Zeichen); ein eigenes `label` ist ein DNS-Label `^[a-z][a-z0-9-]*$` (3–40 Zeichen, nicht reserviert wie `www`, `mail`, `admin`, `panel`, `api`). Ohne `serverDomainId` wird die Standard-Domain des Nodes verwendet. Betreiber dürfen jede bereite Server-Domain des Nodes nutzen, Kunden nur freigegebene (`customerSelectable`) Domains des Nodes, auf dem ihre Umgebung läuft (`422 serverdomain.not_available`). `expiresAt` (höchstens 365 Tage voraus, Standard: kein Ablauf): danach wird die Route entfernt (Ereignis `domain.temporary_expired`). Limit `maxTemporaryAddresses` (`409 limit.exceeded`). `409 domain.exists`, `422 domain.reserved`, `409 serverdomain.not_ready`.
+         */
+        post: operations["issueTemporaryAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/domains/{domainId}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ablauf einer temporären Adresse ändern oder aufheben
+         * @description Setzt `expiresAt` neu (höchstens 365 Tage voraus) oder hebt den Ablauf mit `null` auf. Die Erinnerung 24 Stunden vorher (`domain.temporary_expiring`) wird neu geplant. Keine temporäre Adresse: `409 domain.not_temporary`.
+         */
+        post: operations["extendTemporaryAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server-domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Server-Domains, die der Aufrufer für temporäre Adressen nutzen darf
+         * @description Nur bereite (`ready`) Server-Domains. Betreiber sehen alle; Kunden nur die freigegebenen (`customerSelectable`) auf Nodes, die ihre Projekte hosten, und nur die Felder `id`, `nodeId`, `hostname`, `wildcard`, `purpose`, `status`, `isDefault`, `customerSelectable`, `exampleAddress`, `createdAt`. Mit `serviceId` nur die Domains des Nodes dieses Services.
+         */
+        get: operations["listServerDomains"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/server-domains/{serverDomainId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverDomainId: components["parameters"]["serverDomainId"];
+            };
+            cookie?: never;
+        };
+        /** Server-Domain abrufen */
+        get: operations["getServerDomain"];
+        put?: never;
+        post?: never;
+        /**
+         * Server-Domain trennen (Plan, dann bestätigen)
+         * @description Der Plan nennt, wie viele temporäre Adressen unterhalb mit entfernt werden (Routen weg), dann Zertifikat und Platzhalter-Eintrag (`plan.serverdomain_disconnect_*`). Job `serverdomain.disconnect`; Ereignis `server_domain.disconnected`.
+         */
+        delete: operations["disconnectServerDomain"];
+        options?: never;
+        head?: never;
+        /**
+         * Server-Domain einstellen (Standard, für Kunden freigeben)
+         * @description `isDefault: true` macht diese Domain zum Standard ihres Nodes (die bisherige verliert ihn; neue Services bekommen ihre Adresse dort). `isDefault: false` auf der Standard-Domain: `409 serverdomain.default_required` (stattdessen eine andere zum Standard machen).
+         */
+        patch: operations["updateServerDomain"];
+        trace?: never;
+    };
+    "/server-domains/{serverDomainId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverDomainId: components["parameters"]["serverDomainId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Gesundheitsprüfung jetzt (Platzhalter-Eintrag und Zertifikat)
+         * @description Job `serverdomain.check`: liest, ob der Platzhalter-Eintrag im DNS antwortet und was der Edge zum Zertifikat meldet. Eine bereite Domain mit fehlendem Eintrag oder Zertifikat wird `error` (Ereignis `server_domain.unhealthy`), mit Behebung wieder `ready`. Wartet die Domain noch auf den TXT-Nachweis, wird stattdessen der Verbinden-Job erneut ausgeführt.
+         */
+        post: operations["checkServerDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/domains": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Mit dem Server verbundene Domains
+         * @description Sortierfelder: `hostname`, `status`, `createdAt`. Filter: `status`.
+         */
+        get: operations["listNodeServerDomains"];
+        put?: never;
+        /**
+         * Domain mit dem Server verbinden (Plan, dann bestätigen)
+         * @description Verbindet eine Domain, die der Betreiber besitzt (z. B. `apps.example.com`), mit dem Server (ADR-0019). Ablauf als Job `serverdomain.connect`: (1) Kontrolle: Zugriff auf den DNS-Anbieter (`dnsProviderId`, z. B. Cloudflare) oder, ohne Anbieter („manuell“), ein TXT-Eintrag `_opennexus-challenge.<hostname>` (bis zu 7 Tage, der Abgleich läuft weiter); (2) Platzhalter-Eintrag `*.<hostname>` auf das Ziel des Nodes (`dnsTarget`: A/AAAA/CNAME, hinter dem Tunnel ein CNAME), beim Anbieter automatisch, sonst vom Betreiber; (3) Platzhalter-Zertifikat `*.<hostname>` per DNS-01. Danach `ready` und Ereignis `server_domain.connected`. Es gilt **eine** Ebene: `<name>.<hostname>` (Cloudflare Universal SSL und ein Platzhalter decken nur ein Label). Die erste Domain eines Nodes wird sein Standard. `409 serverdomain.exists`, `422 domain.reserved`.
+         */
+        post: operations["connectServerDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/backups": {
         parameters: {
             query?: never;
@@ -9444,6 +9583,11 @@ export interface components {
             buildMemoryMB: number;
             buildDiskGB: number;
             buildTimeoutMinutes: number;
+            /**
+             * @description Temporäre Adressen (ADR-0019), die ein Kunde selbst ausstellen darf; optional, fehlend = 5. Automatisch vergebene Adressen zählen nicht.
+             * @default 5
+             */
+            maxTemporaryAddresses: number;
         };
         /** @description Wie `Limits`, alle Felder optional; fehlend oder `null` = Wert des Serviceplans */
         LimitOverrides: {
@@ -9460,6 +9604,7 @@ export interface components {
             buildMemoryMB?: number | null;
             buildDiskGB?: number | null;
             buildTimeoutMinutes?: number | null;
+            maxTemporaryAddresses?: number | null;
         };
         /** @description Standard-KI-Zuweisung für Abonnements dieses Plans (greift, wenn weder Abonnement noch Kunde eine Zuweisung haben) */
         PlanAiDefaults: {
@@ -9501,6 +9646,8 @@ export interface components {
             services?: number;
             domains?: number;
             databases?: number;
+            /** @description Vom Kunden ausgestellte temporäre Adressen (Limit `maxTemporaryAddresses`) */
+            temporaryAddresses?: number;
             /** Format: date-time */
             lastBackupAt?: string | null;
             /**
@@ -9841,6 +9988,18 @@ export interface components {
             hostname: string;
             /** @description DNS-Zone, die diese Domain verwaltet (eigenes PowerDNS oder Cloudflare/Hetzner-Adapter); null = Einträge setzt der Kunde beim Registrar (Anleitung über `dnsTarget`/`verification`). Damit lassen sich die DNS-Einträge direkt an der Domain bearbeiten (`/dns/zones/{zoneId}/records`). */
             dnsZoneId?: string | null;
+            /**
+             * @description `temporary` = Adresse unterhalb einer Server-Domain (ADR-0019, einstufig, ohne Nachweis, Platzhalter-Zertifikat); `platform` = alte Plattformadresse unter der Basisdomain; `custom` = eigene Domain des Kunden
+             * @enum {string}
+             */
+            kind?: "custom" | "platform" | "temporary";
+            /** @description Nur `kind: temporary` */
+            serverDomainId?: string | null;
+            /**
+             * Format: date-time
+             * @description Nur temporäre Adressen: danach wird die Route entfernt; null = läuft nicht ab
+             */
+            expiresAt?: string | null;
             /** @description Frühere Namen nach `renameDomain`, ggf. mit Weiterleitung */
             previousHostnames?: {
                 hostname?: string;
@@ -12140,6 +12299,72 @@ export interface components {
         };
         DomainList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["Domain"][];
+        };
+        /**
+         * @description `verifying` wartet auf den TXT-Nachweis, `configuring` auf Platzhalter-Eintrag und Zertifikat, `error` siehe `lastErrorCode`
+         * @enum {string}
+         */
+        ServerDomainStatus: "pending" | "verifying" | "configuring" | "ready" | "error" | "disconnecting";
+        /** @description Eine mit einem Server verbundene Domain (ADR-0019). Betreiber verwalten sie; Kunden sehen über `GET /server-domains` nur eine Teilmenge der Felder. */
+        ServerDomain: {
+            id: string;
+            nodeId: string;
+            nodeName?: string;
+            /** @example apps.example.com */
+            hostname: string;
+            /** @example *.apps.example.com */
+            wildcard: string;
+            /** @enum {string} */
+            purpose: "temporary";
+            /** @description null = manuell */
+            dnsProviderId?: string | null;
+            /** @description Zone beim Anbieter, in die der Platzhalter-Eintrag geschrieben wurde */
+            zone?: string | null;
+            status: components["schemas"]["ServerDomainStatus"];
+            isDefault: boolean;
+            customerSelectable: boolean;
+            /** @description TXT-Nachweis, solange er aussteht (nur bei manueller Verwaltung) */
+            verification?: {
+                txtName?: string | null;
+                txtValue?: string | null;
+            };
+            /** @description Worauf der Platzhalter-Eintrag zeigt */
+            dnsTarget?: {
+                /** @enum {string} */
+                type: "A" | "AAAA" | "CNAME";
+                value: string;
+            };
+            /** @description Platzhalter-Eintrag `*.<hostname>` laut letzter Prüfung */
+            record?: {
+                /** @enum {string} */
+                status?: "ok" | "missing" | "unknown";
+                /** Format: date-time */
+                checkedAt?: string | null;
+                code?: string | null;
+            };
+            /** @description Platzhalter-Zertifikat `*.<hostname>` laut Edge */
+            certificate?: {
+                /** @enum {string} */
+                status?: "none" | "pending" | "issued" | "renewing" | "failed" | "expired";
+                /** Format: date-time */
+                notAfter?: string | null;
+                /** Format: date-time */
+                checkedAt?: string | null;
+                code?: string | null;
+            };
+            /** @description z. B. `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.certificate_failed`, `serverdomain.record_missing` */
+            lastErrorCode?: string | null;
+            /** @description Anzahl temporärer Adressen unterhalb */
+            temporaryAddresses?: number;
+            /** @example blue-fox-4f2a.apps.example.com */
+            exampleAddress?: string;
+            /** Format: date-time */
+            checkedAt?: string | null;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        ServerDomainList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["ServerDomain"][];
         };
         BackupList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["Backup"][];
@@ -18585,6 +18810,7 @@ export interface components {
         backupId: string;
         nodeId: string;
         joinTokenId: string;
+        serverDomainId: string;
         automationId: string;
         runId: string;
         approvalId: string;
@@ -21840,6 +22066,276 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    issueTemporaryAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    serverDomainId?: string;
+                    /** @description Eigener Name statt Zufallsname */
+                    label?: string;
+                    /**
+                     * Format: date-time
+                     * @description Ablauf; fehlend oder null = läuft nicht ab
+                     */
+                    expiresAt?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Ausgestellt (Domain mit `kind: temporary`) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    extendTemporaryAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: components["parameters"]["domainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    expiresAt: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Domain"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listServerDomains: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                serviceId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-Domains */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerDomainList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getServerDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverDomainId: components["parameters"]["serverDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-Domain */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerDomain"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    disconnectServerDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverDomainId: components["parameters"]["serverDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateServerDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverDomainId: components["parameters"]["serverDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    isDefault?: boolean;
+                    customerSelectable?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Aktualisiert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerDomain"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    checkServerDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serverDomainId: components["parameters"]["serverDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listNodeServerDomains: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                status?: components["schemas"]["ServerDomainStatus"];
+            };
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-Domains */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServerDomainList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    connectServerDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Domain oder Subdomain, die dem Betreiber gehört, z. B. apps.example.com */
+                    hostname: string;
+                    /**
+                     * @default temporary
+                     * @enum {string}
+                     */
+                    purpose?: "temporary";
+                    /** @description DNS-Anbieter (`/dns/providers`); fehlend/null/`manual` = Einträge setzt der Betreiber selbst */
+                    dnsProviderId?: string | null;
+                    /** @description Zone beim Anbieter, falls nicht erkennbar (Standard: der Hostname und seine übergeordneten Namen) */
+                    zone?: string | null;
+                    /** @default false */
+                    isDefault?: boolean;
+                    /**
+                     * @description Kunden dürfen darauf temporäre Adressen ausstellen
+                     * @default false
+                     */
+                    customerSelectable?: boolean;
+                    /** @default false */
+                    confirm?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listBackups: {

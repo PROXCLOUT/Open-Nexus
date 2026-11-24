@@ -1,0 +1,203 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain;
+
+use App\Api\ProblemException;
+use App\Entity\Domain;
+use App\Entity\Job;
+use App\Entity\Service;
+use App\Entity\ServerDomain;
+use App\Entity\User;
+use App\Event\Events;
+use App\Job\JobQueue;
+use App\Nexusd\Cells;
+use App\Nexusd\NexusdException;
+use App\Security\Access;
+use App\Subscription\Usage;
+use Doctrine\ORM\EntityManagerInterface;
+
+/**
+ * Temporary addresses (ADR-0019): `<name>.<server domain>` for a service, no ownership proof (the wildcard is verified once), no certificate of
+ * their own (the wildcard certificate of the server domain covers them). Optional expiry; an expired address loses its route.
+ */
+final readonly class TemporaryAddresses
+{
+    /** The reminder goes out this long before the end */
+    public const WARN_BEFORE = '24 hours';
+    public const MAX_DAYS = 365;
+
+    public function __construct(
+        private EntityManagerInterface $em,
+        private ServerDomains $serverDomains,
+        private Hostnames $hostnames,
+        private DomainRenamer $renamer,
+        private DomainRouter $router,
+        private Cells $cells,
+        private Usage $usage,
+        private Events $events,
+        private JobQueue $jobs,
+        private Access $access,
+    ) {
+    }
+
+    /**
+     * The server domains the caller may issue an address on for this service: ready ones on the node that hosts the environment;
+     * customers only those the operator released (`customerSelectable`).
+     *
+     * @return list<ServerDomain>
+     */
+    public function selectable(Service $service, bool $operator): array
+    {
+        $node = $service->getEnvironment()->getProject()->getNode();
+
+        return array_values(array_filter($this->serverDomains->ofNode($node), static fn (ServerDomain $d) => $d->isReady() && ($operator || $d->isCustomerSelectable())));
+    }
+
+    /**
+     * @throws ProblemException 422 serverdomain.not_available|validation.failed|domain.reserved, 409 domain.exists|limit.exceeded|serverdomain.not_ready
+     */
+    public function issue(Service $service, ?string $serverDomainId, ?string $label, ?\DateTimeImmutable $expiresAt, User $actor): Domain
+    {
+        $service->isDatabase() && throw new ProblemException(422, 'domain.service_invalid');
+        $operator = $this->access->can('node.manage');
+        $available = $this->selectable($service, $operator);
+        if ($serverDomainId === null) {
+            $serverDomain = $this->serverDomains->defaultFor($service->getEnvironment()->getProject()->getNode());
+            $ids = array_map(static fn (ServerDomain $d) => $d->getId(), $available);
+            $serverDomain = $serverDomain !== null && in_array($serverDomain->getId(), $ids, true) ? $serverDomain : ($available[0] ?? null);
+        } else {
+            $serverDomain = $this->em->find(ServerDomain::class, $serverDomainId);
+            $serverDomain !== null && $serverDomain->getNode()->getId() === $service->getEnvironment()->getProject()->getNode()->getId() && ($operator || $serverDomain->isCustomerSelectable()) || throw new ProblemException(422, 'serverdomain.not_available');
+        }
+        $serverDomain ?? throw new ProblemException(422, 'serverdomain.not_available');
+        $serverDomain->isReady() || throw ProblemException::conflict('serverdomain.not_ready');
+        $this->assertExpiry($expiresAt);
+        $this->usage->assertRoom($service->getEnvironment(), 'maxTemporaryAddresses');
+
+        $label = $label === null ? $this->freeLabel($serverDomain) : $this->customLabel($label, $serverDomain);
+        $domain = new Domain($service->getEnvironment(), $label.'.'.$serverDomain->getHostname(), $service, true);
+        $domain->makeTemporary($serverDomain, $expiresAt);
+        $this->em->persist($domain);
+        $this->em->flush();
+        $this->events->publish('domain.temporary_issued', ['hostname' => $domain->getHostname()], $this->ids($domain));
+        $this->jobs->enqueue('domain.route', $actor, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]);
+
+        return $domain;
+    }
+
+    /** The address a new service gets by itself (not counted against the limit); without a ready server domain the old platform address. */
+    public function automatic(Service $service): Domain
+    {
+        $environment = $service->getEnvironment();
+        $serverDomain = $this->serverDomains->defaultFor($environment->getProject()->getNode());
+        if ($serverDomain === null) {
+            return new Domain($environment, $this->hostnames->platformAddress($service), $service, true);
+        }
+        $domain = new Domain($environment, $this->freeLabel($serverDomain).'.'.$serverDomain->getHostname(), $service, true);
+        $domain->makeTemporary($serverDomain, null, true);
+
+        return $domain;
+    }
+
+    /** Changes or clears (`null`) the expiry. @throws ProblemException 409 domain.not_temporary, 422 validation.failed */
+    public function extend(Domain $domain, ?\DateTimeImmutable $expiresAt): void
+    {
+        $domain->isTemporary() || throw ProblemException::conflict('domain.not_temporary');
+        $this->assertExpiry($expiresAt);
+        $domain->expireAt($expiresAt);
+        $this->em->flush();
+    }
+
+    /** The route goes, the address is deleted. Idempotent. */
+    public function remove(Domain $domain, Job $job): void
+    {
+        $domain->routeTo(null);
+        $this->router->sync($domain, $job);
+        $this->em->remove($domain);
+        $this->em->flush();
+    }
+
+    /**
+     * Periodic (nexus:reconcile): the reminder 24 h before the end and the end itself.
+     *
+     * @return int addresses ended
+     */
+    public function expire(?\DateTimeImmutable $now = null): int
+    {
+        $now ??= new \DateTimeImmutable();
+        $ended = 0;
+        foreach ($this->em->getRepository(Domain::class)->findAll() as $domain) {
+            $end = $domain->getExpiresAt();
+            if ($end === null || !$domain->isTemporary()) {
+                continue;
+            }
+            if ($end > $now) {
+                if ($domain->getExpiryNotifiedAt() === null && $end <= $now->modify('+'.self::WARN_BEFORE)) {
+                    $domain->markExpiryNotified($now);
+                    $this->events->publish('domain.temporary_expiring', ['hostname' => $domain->getHostname(), 'expiresAt' => $end->format(\DATE_ATOM)], $this->ids($domain), 'domain.temporary_expiring:'.$domain->getId().':'.$end->getTimestamp());
+                }
+                continue;
+            }
+            try {
+                $this->cells->idempotent($domain, 'route.delete', ['host' => $domain->getHostname()], 'expire:'.$domain->getId());
+            } catch (NexusdException) {
+                continue; // node unreachable: the next run tries again
+            }
+            $hostname = $domain->getHostname();
+            $ids = $this->ids($domain);
+            $this->em->remove($domain);
+            $this->em->flush();
+            $this->events->publish('domain.temporary_expired', ['hostname' => $hostname], $ids, 'domain.temporary_expired:'.$ids['domainId']);
+            ++$ended;
+        }
+        $this->em->flush();
+
+        return $ended;
+    }
+
+    private function assertExpiry(?\DateTimeImmutable $expiresAt): void
+    {
+        if ($expiresAt === null) {
+            return;
+        }
+        $now = new \DateTimeImmutable();
+        ($expiresAt <= $now || $expiresAt > $now->modify('+'.self::MAX_DAYS.' days')) && throw ProblemException::invalid('expiresAt', 'in the future, at most '.self::MAX_DAYS.' days');
+    }
+
+    private function freeLabel(ServerDomain $serverDomain): string
+    {
+        return NameGenerator::unique(fn (string $label) => $this->isFree($label.'.'.$serverDomain->getHostname()));
+    }
+
+    private function customLabel(string $label, ServerDomain $serverDomain): string
+    {
+        $label = mb_strtolower(trim($label));
+        NameGenerator::isValid($label) || throw ProblemException::invalid('label', 'one label of 3 to '.NameGenerator::MAX_LENGTH.' letters, digits and hyphens, starting with a letter');
+        NameGenerator::isReserved($label) && throw new ProblemException(422, 'domain.reserved');
+        $this->isFree($label.'.'.$serverDomain->getHostname()) || throw ProblemException::conflict('domain.exists');
+
+        return $label;
+    }
+
+    private function isFree(string $hostname): bool
+    {
+        if ($this->em->getRepository(Domain::class)->findOneBy(['hostname' => $hostname]) !== null) {
+            return false;
+        }
+        try {
+            $this->renamer->assertFree($hostname);
+        } catch (ProblemException) {
+            return false; // still redirecting for a renamed domain
+        }
+
+        return true;
+    }
+
+    /** @return array<string, string> */
+    private function ids(Domain $domain): array
+    {
+        return ['customerId' => $domain->customerId(), 'subscriptionId' => $domain->getSubscription()->getId(), 'serviceId' => (string) $domain->getService()?->getId(), 'domainId' => $domain->getId()];
+    }
+}

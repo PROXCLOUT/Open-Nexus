@@ -745,6 +745,8 @@
   "limits.diskGB": "Speicherplatz (GB)",
   "limits.maxDatabases": "Datenbanken",
   "limits.maxDomains": "Domains",
+  "limits.maxTemporaryAddresses": "Temporäre Adressen",
+  "limits.maxTemporaryAddresses_help": "Wie viele temporäre Adressen (zum Beispiel blue-fox-4f2a.apps.example.com) Kunden selbst ausstellen dürfen. Automatisch vergebene Adressen zählen nicht mit.",
   "limits.maxServices": "Services",
   "limits.memoryMB": "Arbeitsspeicher (MB)",
   "limits.override_hint": "Leer lassen: Wert aus dem Serviceplan.",

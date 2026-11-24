@@ -745,6 +745,8 @@
   "limits.diskGB": "Espacio en disco (GB)",
   "limits.maxDatabases": "Bases de datos",
   "limits.maxDomains": "Dominios",
+  "limits.maxTemporaryAddresses": "Direcciones temporales",
+  "limits.maxTemporaryAddresses_help": "Cuántas direcciones temporales (por ejemplo blue-fox-4f2a.apps.example.com) pueden emitir los clientes por sí mismos. Las direcciones asignadas automáticamente no cuentan.",
   "limits.maxServices": "Servicios",
   "limits.memoryMB": "Memoria (MB)",
   "limits.override_hint": "Dejar vacío: valor del plan de servicio.",

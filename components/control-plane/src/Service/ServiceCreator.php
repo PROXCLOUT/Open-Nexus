@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Api\ProblemException;
-use App\Domain\Hostnames;
+use App\Domain\TemporaryAddresses;
 use App\Entity\Domain;
 use App\Entity\Environment;
 use App\Entity\Job;
@@ -23,7 +23,7 @@ final readonly class ServiceCreator
         private EntityManagerInterface $em,
         private Usage $usage,
         private EnvStore $env,
-        private Hostnames $hostnames,
+        private TemporaryAddresses $addresses,
         private JobQueue $jobs,
     ) {
     }
@@ -49,7 +49,7 @@ final readonly class ServiceCreator
             $this->env->setManaged($service, EnvStore::catalogKey($input), $value, true);
         }
         if ($kind !== 'database') {
-            $this->em->persist(new Domain($environment, $this->hostnames->platformAddress($service), $service, true));
+            $this->em->persist($this->addresses->automatic($service)); // a temporary address on the default server domain of the node, else the old platform address
         }
         $this->em->flush();
 

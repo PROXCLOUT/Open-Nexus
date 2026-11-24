@@ -745,6 +745,8 @@
   "limits.diskGB": "Espace disque (Go)",
   "limits.maxDatabases": "Bases de données",
   "limits.maxDomains": "Domaines",
+  "limits.maxTemporaryAddresses": "Adresses temporaires",
+  "limits.maxTemporaryAddresses_help": "Combien d adresses temporaires (par exemple blue-fox-4f2a.apps.example.com) les clients peuvent délivrer eux-mêmes. Les adresses attribuées automatiquement ne comptent pas.",
   "limits.maxServices": "Services",
   "limits.memoryMB": "Mémoire (Mo)",
   "limits.override_hint": "Laisser vide : valeur du plan de service.",

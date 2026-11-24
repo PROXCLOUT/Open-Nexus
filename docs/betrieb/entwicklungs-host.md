@@ -91,6 +91,19 @@ Was **du** im Cloudflare-Konto tust (nie Tokens im Chat oder in Befehlszeilen ne
 
 (Alternative mit `cloudflared tunnel login/create` auf der Kommandozeile: das erzeugt ein lokal verwaltetes Tunnel-Zertifikat unter deinem Benutzer. Der Vertrag sieht den ferngesteuerten Tunnel mit Token vor; bleib dabei.)
 
+## Cloudflare-Domain als Server-Domain verbinden
+
+Einzelne Hostnamen wie `www.beispiel.de` legst du wie oben im Tunnel an. Für **viele kurzlebige Adressen** (`blue-fox-4f2a.apps.beispiel.de`, eine je Service oder Vorschau) verbindest du stattdessen **eine** Domain als **Server-Domain** ([ADR-0019](../decisions/adr-0019-server-domains-temporary-addresses.md)). Sie ist einstufig, weil Cloudflare Universal SSL und ein Platzhalter nur **ein** Label abdecken: `*.apps.beispiel.de` geht, `*.*.apps.beispiel.de` nicht. Deshalb gab `shop.shop.nexus.localhost` (zwei Ebenen unter der Basisdomain) nie ein gültiges TLS.
+
+Was **du** tust (nie Tokens im Chat oder in Befehlszeilen nennen):
+
+1. **API-Token anlegen** (Cloudflare → *My Profile → API Tokens*): Berechtigung *Zone → DNS → Edit* und *Zone → Zone → Read* nur für die Zone `beispiel.de`. In der Control Plane unter *DNS → Anbieter* einen Anbieter **Cloudflare** mit diesem Token anlegen (er wird nur verschlüsselt gespeichert).
+2. **Tunnel-Hostname:** Im Tunnel (*Public Hostnames*) den Platzhalter `*.apps.beispiel.de` auf **Service `http://127.0.0.1:18080`** legen. Cloudflare legt dazu den proxied CNAME auf `<tunnelId>.cfargotunnel.com` an; setzt du `NEXUS_EDGE_HOSTNAME` auf diesen Namen, schreibt die Control Plane denselben Eintrag selbst (`dnsTarget`).
+3. **Domain verbinden:** *Server → (dein Host) → Domains → Domain verbinden*, Domain `apps.beispiel.de`, Anbieter Cloudflare, Plan prüfen, bestätigen. Das System prüft den Token, setzt `*.apps.beispiel.de` (CNAME, proxied) und fordert das Platzhalter-Zertifikat per DNS-01 an. **Im Tunnel-Betrieb** endet TLS bei Cloudflare (Universal SSL deckt `*.apps.beispiel.de`, solange `apps.beispiel.de` direkt unter der Zone liegt); das Zertifikat der Edge-Zelle ist dann nur für „Full (strict)“ nötig. **Offen:** DNS-01 auf dem Host braucht ein Caddy mit Cloudflare-DNS-Modul (siehe TLS-Matrix oben); bis dahin bleibt das Zertifikat `pending` und die Domain `configuring`, die Adressen funktionieren trotzdem über Cloudflares eigenes Zertifikat.
+4. **Prüfen:** Domain steht auf *Bereit*; ein neuer Service bekommt automatisch eine Adresse darunter; `curl -I https://blue-fox-4f2a.apps.beispiel.de`.
+
+Der Standard `NEXUS_BASE_DOMAIN=nexus.localhost` bleibt für Panel und Rückfall; ohne Server-Domain bekommen neue Services weiterhin die alte Adresse `<service>.<projekt>.nexus.localhost`.
+
 ## Fehlersuche
 
 | Symptom | Prüfen |

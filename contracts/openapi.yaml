@@ -1966,6 +1966,181 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 'Bereits verifiziert (domain.already_verified)', content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
 
+  /services/{serviceId}/temporary-addresses:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    post:
+      tags: [Domains]
+      summary: 'Temporäre Adresse ausstellen (<name>.<Server-Domain>)'
+      description: >
+        Stellt für den Service eine Adresse `<name>.<Server-Domain>` aus (ADR-0019): **ein** Label unterhalb einer verbundenen Server-Domain,
+        ohne Eigentumsnachweis (die Platzhalter-Domain ist einmal bestätigt) und ohne eigenes Zertifikat (das Platzhalter-Zertifikat gilt).
+        Ohne `label` entsteht ein lesbarer Zufallsname `adjektiv-tier-xxxx` (englische Wörter, Kleinbuchstaben, höchstens 40 Zeichen); ein eigenes
+        `label` ist ein DNS-Label `^[a-z][a-z0-9-]*$` (3–40 Zeichen, nicht reserviert wie `www`, `mail`, `admin`, `panel`, `api`).
+        Ohne `serverDomainId` wird die Standard-Domain des Nodes verwendet. Betreiber dürfen jede bereite Server-Domain des Nodes nutzen,
+        Kunden nur freigegebene (`customerSelectable`) Domains des Nodes, auf dem ihre Umgebung läuft (`422 serverdomain.not_available`).
+        `expiresAt` (höchstens 365 Tage voraus, Standard: kein Ablauf): danach wird die Route entfernt (Ereignis `domain.temporary_expired`).
+        Limit `maxTemporaryAddresses` (`409 limit.exceeded`). `409 domain.exists`, `422 domain.reserved`, `409 serverdomain.not_ready`.
+      operationId: issueTemporaryAddress
+      x-capability: domain.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                serverDomainId: { type: string }
+                label: { type: string, minLength: 3, maxLength: 40, description: 'Eigener Name statt Zufallsname' }
+                expiresAt: { type: [string, 'null'], format: date-time, description: 'Ablauf; fehlend oder null = läuft nicht ab' }
+      responses:
+        '201': { description: 'Ausgestellt (Domain mit `kind: temporary`)', content: { application/json: { schema: { $ref: '#/components/schemas/Domain' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /domains/{domainId}/extend:
+    parameters: [ { $ref: '#/components/parameters/domainId' } ]
+    post:
+      tags: [Domains]
+      summary: 'Ablauf einer temporären Adresse ändern oder aufheben'
+      description: >
+        Setzt `expiresAt` neu (höchstens 365 Tage voraus) oder hebt den Ablauf mit `null` auf. Die Erinnerung 24 Stunden vorher
+        (`domain.temporary_expiring`) wird neu geplant. Keine temporäre Adresse: `409 domain.not_temporary`.
+      operationId: extendTemporaryAddress
+      x-capability: domain.manage
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [expiresAt], properties: { expiresAt: { type: [string, 'null'], format: date-time } } } } } }
+      responses:
+        '200': { description: Aktualisiert, content: { application/json: { schema: { $ref: '#/components/schemas/Domain' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /server-domains:
+    get:
+      tags: [Servers]
+      summary: 'Server-Domains, die der Aufrufer für temporäre Adressen nutzen darf'
+      description: >
+        Nur bereite (`ready`) Server-Domains. Betreiber sehen alle; Kunden nur die freigegebenen (`customerSelectable`) auf Nodes, die ihre
+        Projekte hosten, und nur die Felder `id`, `nodeId`, `hostname`, `wildcard`, `purpose`, `status`, `isDefault`, `customerSelectable`,
+        `exampleAddress`, `createdAt`. Mit `serviceId` nur die Domains des Nodes dieses Services.
+      operationId: listServerDomains
+      x-capability: domain.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: serviceId, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Server-Domains, content: { application/json: { schema: { $ref: '#/components/schemas/ServerDomainList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /server-domains/{serverDomainId}:
+    parameters: [ { $ref: '#/components/parameters/serverDomainId' } ]
+    get:
+      tags: [Servers]
+      summary: Server-Domain abrufen
+      operationId: getServerDomain
+      x-capability: system.read
+      responses:
+        '200': { description: Server-Domain, content: { application/json: { schema: { $ref: '#/components/schemas/ServerDomain' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Servers]
+      summary: 'Server-Domain einstellen (Standard, für Kunden freigeben)'
+      description: >
+        `isDefault: true` macht diese Domain zum Standard ihres Nodes (die bisherige verliert ihn; neue Services bekommen ihre Adresse dort).
+        `isDefault: false` auf der Standard-Domain: `409 serverdomain.default_required` (stattdessen eine andere zum Standard machen).
+      operationId: updateServerDomain
+      x-capability: node.manage
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { isDefault: { type: boolean }, customerSelectable: { type: boolean } } } } } }
+      responses:
+        '200': { description: Aktualisiert, content: { application/json: { schema: { $ref: '#/components/schemas/ServerDomain' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Servers]
+      summary: 'Server-Domain trennen (Plan, dann bestätigen)'
+      description: >
+        Der Plan nennt, wie viele temporäre Adressen unterhalb mit entfernt werden (Routen weg), dann Zertifikat und Platzhalter-Eintrag
+        (`plan.serverdomain_disconnect_*`). Job `serverdomain.disconnect`; Ereignis `server_domain.disconnected`.
+      operationId: disconnectServerDomain
+      x-capability: node.manage
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /server-domains/{serverDomainId}/check:
+    parameters: [ { $ref: '#/components/parameters/serverDomainId' } ]
+    post:
+      tags: [Servers]
+      summary: 'Gesundheitsprüfung jetzt (Platzhalter-Eintrag und Zertifikat)'
+      description: >
+        Job `serverdomain.check`: liest, ob der Platzhalter-Eintrag im DNS antwortet und was der Edge zum Zertifikat meldet. Eine bereite Domain
+        mit fehlendem Eintrag oder Zertifikat wird `error` (Ereignis `server_domain.unhealthy`), mit Behebung wieder `ready`. Wartet die Domain noch auf
+        den TXT-Nachweis, wird stattdessen der Verbinden-Job erneut ausgeführt.
+      operationId: checkServerDomain
+      x-capability: node.manage
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /system/nodes/{nodeId}/domains:
+    parameters: [ { $ref: '#/components/parameters/nodeId' } ]
+    get:
+      tags: [Servers]
+      summary: 'Mit dem Server verbundene Domains'
+      description: 'Sortierfelder: `hostname`, `status`, `createdAt`. Filter: `status`.'
+      operationId: listNodeServerDomains
+      x-capability: system.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/ServerDomainStatus' } }
+      responses:
+        '200': { description: Server-Domains, content: { application/json: { schema: { $ref: '#/components/schemas/ServerDomainList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Servers]
+      summary: 'Domain mit dem Server verbinden (Plan, dann bestätigen)'
+      description: >
+        Verbindet eine Domain, die der Betreiber besitzt (z. B. `apps.example.com`), mit dem Server (ADR-0019). Ablauf als Job `serverdomain.connect`:
+        (1) Kontrolle: Zugriff auf den DNS-Anbieter (`dnsProviderId`, z. B. Cloudflare) oder, ohne Anbieter („manuell“), ein TXT-Eintrag
+        `_opennexus-challenge.<hostname>` (bis zu 7 Tage, der Abgleich läuft weiter); (2) Platzhalter-Eintrag `*.<hostname>` auf das Ziel des Nodes
+        (`dnsTarget`: A/AAAA/CNAME, hinter dem Tunnel ein CNAME), beim Anbieter automatisch, sonst vom Betreiber; (3) Platzhalter-Zertifikat `*.<hostname>`
+        per DNS-01. Danach `ready` und Ereignis `server_domain.connected`. Es gilt **eine** Ebene: `<name>.<hostname>` (Cloudflare Universal SSL und ein
+        Platzhalter decken nur ein Label). Die erste Domain eines Nodes wird sein Standard. `409 serverdomain.exists`, `422 domain.reserved`.
+      operationId: connectServerDomain
+      x-capability: node.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hostname]
+              properties:
+                hostname: { type: string, description: 'Domain oder Subdomain, die dem Betreiber gehört, z. B. apps.example.com' }
+                purpose: { type: string, enum: [temporary], default: temporary }
+                dnsProviderId: { type: [string, 'null'], description: 'DNS-Anbieter (`/dns/providers`); fehlend/null/`manual` = Einträge setzt der Betreiber selbst' }
+                zone: { type: [string, 'null'], description: 'Zone beim Anbieter, falls nicht erkennbar (Standard: der Hostname und seine übergeordneten Namen)' }
+                isDefault: { type: boolean, default: false }
+                customerSelectable: { type: boolean, default: false, description: 'Kunden dürfen darauf temporäre Adressen ausstellen' }
+                confirm: { type: boolean, default: false }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
   # ───────────── Backups ─────────────
   /backups:
     get:
@@ -9373,6 +9548,7 @@ components:
     backupId: { name: backupId, in: path, required: true, schema: { type: string } }
     nodeId: { name: nodeId, in: path, required: true, schema: { type: string } }
     joinTokenId: { name: joinTokenId, in: path, required: true, schema: { type: string } }
+    serverDomainId: { name: serverDomainId, in: path, required: true, schema: { type: string } }
     automationId: { name: automationId, in: path, required: true, schema: { type: string } }
     runId: { name: runId, in: path, required: true, schema: { type: string } }
     approvalId: { name: approvalId, in: path, required: true, schema: { type: string } }
@@ -9737,6 +9913,7 @@ components:
         buildMemoryMB: { type: integer, minimum: 256 }
         buildDiskGB: { type: integer, minimum: 1 }
         buildTimeoutMinutes: { type: integer, minimum: 1, maximum: 240 }
+        maxTemporaryAddresses: { type: integer, minimum: 0, default: 5, description: 'Temporäre Adressen (ADR-0019), die ein Kunde selbst ausstellen darf; optional, fehlend = 5. Automatisch vergebene Adressen zählen nicht.' }
     LimitOverrides:
       type: object
       description: 'Wie `Limits`, alle Felder optional; fehlend oder `null` = Wert des Serviceplans'
@@ -9754,6 +9931,7 @@ components:
         buildMemoryMB: { type: [integer, 'null'], minimum: 256 }
         buildDiskGB: { type: [integer, 'null'], minimum: 1 }
         buildTimeoutMinutes: { type: [integer, 'null'], minimum: 1, maximum: 240 }
+        maxTemporaryAddresses: { type: [integer, 'null'], minimum: 0 }
     PlanAiDefaults:
       type: object
       description: 'Standard-KI-Zuweisung für Abonnements dieses Plans (greift, wenn weder Abonnement noch Kunde eine Zuweisung haben)'
@@ -9797,6 +9975,7 @@ components:
         services: { type: integer }
         domains: { type: integer }
         databases: { type: integer }
+        temporaryAddresses: { type: integer, description: 'Vom Kunden ausgestellte temporäre Adressen (Limit `maxTemporaryAddresses`)' }
         lastBackupAt: { type: [string, 'null'], format: date-time }
         lastRestoreTestAt: { type: [string, 'null'], format: date-time, description: 'Letzter bestandener Restore-Test' }
     SubscriptionInput:
@@ -10057,6 +10236,9 @@ components:
         externalRefs: { $ref: '#/components/schemas/ExternalRefs' }
         hostname: { type: string }
         dnsZoneId: { type: [string, 'null'], description: 'DNS-Zone, die diese Domain verwaltet (eigenes PowerDNS oder Cloudflare/Hetzner-Adapter); null = Einträge setzt der Kunde beim Registrar (Anleitung über `dnsTarget`/`verification`). Damit lassen sich die DNS-Einträge direkt an der Domain bearbeiten (`/dns/zones/{zoneId}/records`).' }
+        kind: { type: string, enum: [custom, platform, temporary], description: '`temporary` = Adresse unterhalb einer Server-Domain (ADR-0019, einstufig, ohne Nachweis, Platzhalter-Zertifikat); `platform` = alte Plattformadresse unter der Basisdomain; `custom` = eigene Domain des Kunden' }
+        serverDomainId: { type: [string, 'null'], description: 'Nur `kind: temporary`' }
+        expiresAt: { type: [string, 'null'], format: date-time, description: 'Nur temporäre Adressen: danach wird die Route entfernt; null = läuft nicht ab' }
         previousHostnames: { type: array, items: { type: object, properties: { hostname: { type: string }, redirectUntil: { type: [string, 'null'], format: date-time } } }, description: 'Frühere Namen nach `renameDomain`, ggf. mit Weiterleitung' }
         pendingRename: { type: [object, 'null'], description: 'Umbenennung, die auf den Eigentumsnachweis des neuen Namens wartet (`verification` beschreibt dann den neuen Namen; der alte läuft weiter)', properties: { hostname: { type: string }, redirectDays: { type: integer }, startedAt: { type: string, format: date-time } } }
         subscriptionId: { type: string }
@@ -11781,6 +11963,49 @@ components:
         - type: object
           required: [items]
           properties: { items: { type: array, items: { $ref: '#/components/schemas/Domain' } } }
+    ServerDomainStatus: { type: string, enum: [pending, verifying, configuring, ready, error, disconnecting], description: '`verifying` wartet auf den TXT-Nachweis, `configuring` auf Platzhalter-Eintrag und Zertifikat, `error` siehe `lastErrorCode`' }
+    ServerDomain:
+      type: object
+      description: 'Eine mit einem Server verbundene Domain (ADR-0019). Betreiber verwalten sie; Kunden sehen über `GET /server-domains` nur eine Teilmenge der Felder.'
+      required: [id, nodeId, hostname, wildcard, purpose, status, isDefault, customerSelectable]
+      properties:
+        id: { type: string }
+        nodeId: { type: string }
+        nodeName: { type: string }
+        hostname: { type: string, example: apps.example.com }
+        wildcard: { type: string, example: '*.apps.example.com' }
+        purpose: { type: string, enum: [temporary] }
+        dnsProviderId: { type: [string, 'null'], description: 'null = manuell' }
+        zone: { type: [string, 'null'], description: 'Zone beim Anbieter, in die der Platzhalter-Eintrag geschrieben wurde' }
+        status: { $ref: '#/components/schemas/ServerDomainStatus' }
+        isDefault: { type: boolean }
+        customerSelectable: { type: boolean }
+        verification:
+          type: object
+          description: 'TXT-Nachweis, solange er aussteht (nur bei manueller Verwaltung)'
+          properties:
+            txtName: { type: [string, 'null'] }
+            txtValue: { type: [string, 'null'] }
+        dnsTarget: { type: object, required: [type, value], properties: { type: { type: string, enum: [A, AAAA, CNAME] }, value: { type: string } }, description: 'Worauf der Platzhalter-Eintrag zeigt' }
+        record:
+          type: object
+          description: 'Platzhalter-Eintrag `*.<hostname>` laut letzter Prüfung'
+          properties: { status: { type: string, enum: [ok, missing, unknown] }, checkedAt: { type: [string, 'null'], format: date-time }, code: { type: [string, 'null'] } }
+        certificate:
+          type: object
+          description: 'Platzhalter-Zertifikat `*.<hostname>` laut Edge'
+          properties: { status: { type: string, enum: [none, pending, issued, renewing, failed, expired] }, notAfter: { type: [string, 'null'], format: date-time }, checkedAt: { type: [string, 'null'], format: date-time }, code: { type: [string, 'null'] } }
+        lastErrorCode: { type: [string, 'null'], description: 'z. B. `serverdomain.verification_failed`, `serverdomain.dns_failed`, `serverdomain.certificate_failed`, `serverdomain.record_missing`' }
+        temporaryAddresses: { type: integer, description: 'Anzahl temporärer Adressen unterhalb' }
+        exampleAddress: { type: string, example: blue-fox-4f2a.apps.example.com }
+        checkedAt: { type: [string, 'null'], format: date-time }
+        createdAt: { type: string, format: date-time }
+    ServerDomainList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/ServerDomain' } } }
     BackupList:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
