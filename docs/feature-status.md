@@ -8,12 +8,12 @@
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **625** |
-| davon umgesetzt in der Control Plane (nicht 501) | **462** (74 %) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **626** |
+| davon umgesetzt in der Control Plane (nicht 501) | **463** (74 %) |
 | davon getestet (PHPUnit fragt den Pfad an) | **355** (77 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **163** |
-| nexusd-Operationen im Vertrag / im Code | 141 / 94 |
+| nexusd-Operationen im Vertrag / im Code | 142 / 103 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 31 / 9 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 466 Testmethoden, nexusd 344 Go-Tests/Fuzz-Ziele, UI 332 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 471 Testmethoden, nexusd 410 Go-Tests/Fuzz-Ziele, UI 334 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -52,7 +52,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Projekte & Umgebungen | 🧪 nur simuliert (Fake-Backend) | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend) |
 | Services & Deployments (Websites, Apps, Datenbanken) | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (16) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 16 von 19 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend) |
 | Domains | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (9) · nexusd route.* · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet |
-| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (Incus gegen Mock getestet) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
+| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (nur Vertrag) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd cert.* (nur Vertrag) · CLI – | 6 von 7 umgesetzten Operationen getestet |
 | Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 47/47 · UI ✓ (33) · nexusd mail.* (nur Vertrag) · CLI – | 26 von 47 umgesetzten Operationen getestet |
 | Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) (8/9) | API 8/9 · UI ✓ (5) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 8 von 8 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend); 1 noch 501 |
@@ -80,7 +80,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Automatisierungen & Freigaben | 📝 im Vertrag geplant | API 0/17 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 3 von 9 umgesetzten Operationen getestet |
 | Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 12/12 · UI – · nexusd pkg.* (nur Vertrag) · CLI – | 9 von 12 umgesetzten Operationen getestet |
-| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 22/22 · UI ✓ (12) · nexusd files.* (Incus), terminal/ssh/runtime (nur Vertrag) · CLI ✓ (7) | 1 von 22 umgesetzten Operationen getestet |
+| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 23/23 · UI ✓ (12) · nexusd files.* (Incus), terminal/ssh/runtime (nur Vertrag) · CLI ✓ (7) | 1 von 23 umgesetzten Operationen getestet |
 
 Weitere Bereiche ohne eigene API-Operationen:
 
@@ -96,8 +96,8 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 141 nexusd-Operationen im Vertrag, davon im Incus-Backend 52 umgesetzt, 39 Stub und 47 nur im Vertrag.
-2. 163 von 625 API-Operationen (26 %) antworten noch 501.
+1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 63 umgesetzt, 37 Stub und 39 nur im Vertrag.
+2. 163 von 626 API-Operationen (26 %) antworten noch 501.
 3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) (29); Automatisierungen & Freigaben (17).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
@@ -966,6 +966,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getEnvironmentFileContent` | GET `/api/v1/environments/{environmentId}/files/content` | files.read | ✓ | – | – | – | – | Textdatei lesen |
 | `putEnvironmentFileContent` | PUT `/api/v1/environments/{environmentId}/files/content` | files.write | ✓ | – | – | – | – | Textdatei speichern |
 | `uploadEnvironmentFiles` | POST `/api/v1/environments/{environmentId}/files/upload` | files.write | ✓ | – | – | – | – | Dateien hochladen (multipart) |
+| `createEnvironmentFileUpload` | POST `/api/v1/environments/{environmentId}/files/upload-link` | files.write | ✓ | – | – | – | – | Adresse für den binären Datei-Upload erzeugen |
 | `createEnvironmentFileDownload` | POST `/api/v1/environments/{environmentId}/files/download` | files.read | ✓ | – | – | – | – | Signierte Download-Adresse erzeugen |
 | `runEnvironmentFileOp` | POST `/api/v1/environments/{environmentId}/files/ops` | files.write | ✓ | – | – | – | – | Dateioperation (Ordner, verschieben, kopieren, Rechte, löschen, entpacken, packen) |
 | `createTerminalSession` | POST `/api/v1/environments/{environmentId}/terminal-sessions` | terminal.use | ✓ | – | – | – | – | Web-Terminal öffnen |
@@ -1003,7 +1004,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.
 
-Im Vertrag: 141 Operationen; im Code mit Läufer und Schema: 94; Fake-Backend umgesetzt: 87; Incus umgesetzt: 52; Handler (backend-unabhängig): 3.
+Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 103; Fake-Backend umgesetzt: 96; Incus umgesetzt: 63; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1027,7 +1028,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `cell.release` | Operationen | ✓ | umgesetzt | Stub | API/Ops, Fake, Incus (Mock) |
 | `route.set` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `route.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops |
-| `route.list` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
+| `route.list` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.create` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.list` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.diff` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
@@ -1063,13 +1064,13 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `edge.cert.custom.set` | Edge (Caddy in `p-edge`) | nur Vertrag | – | – | – |
 | `edge.cert.delete` | Edge (Caddy in `p-edge`) | nur Vertrag | – | – | – |
 | `edge.acme.set` | Edge (Caddy in `p-edge`) | nur Vertrag | – | – | – |
-| `edge.pages.set` | Edge (Caddy in `p-edge`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
-| `dns.zone.set` | DNS (PowerDNS in `p-dns`) | nur Vertrag | – | – | – |
-| `dns.zone.delete` | DNS (PowerDNS in `p-dns`) | nur Vertrag | – | – | – |
-| `dns.zone.status` | DNS (PowerDNS in `p-dns`) | nur Vertrag | – | – | – |
-| `dns.record.set` | DNS (PowerDNS in `p-dns`) | nur Vertrag | – | – | – |
-| `dns.record.delete` | DNS (PowerDNS in `p-dns`) | nur Vertrag | – | – | – |
-| `dns.secondary.set` | DNS (PowerDNS in `p-dns`) | nur Vertrag | – | – | – |
+| `edge.pages.set` | Edge (Caddy in `p-edge`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `dns.zone.set` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `dns.zone.delete` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `dns.zone.status` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `dns.record.set` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `dns.record.delete` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `dns.secondary.set` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `mail.domain.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
 | `mail.domain.delete` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
 | `mail.mailbox.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
@@ -1109,10 +1110,11 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `files.chmod` | Dateien (Dateimanager, ohne Shell) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `files.extract` | Dateien (Dateimanager, ohne Shell) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `files.compress` | Dateien (Dateimanager, ohne Shell) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
-| `files.download.prepare` | Dateien (Dateimanager, ohne Shell) | nur Vertrag | – | – | – |
-| `cron.set` | Cron (`cron.*`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `cron.run` | Cron (`cron.*`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `terminal.open` | Terminal (Web-Shell in der Zelle) | nur Vertrag | – | – | – |
+| `files.download.prepare` | Dateien (Dateimanager, ohne Shell) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `files.upload.prepare` | Dateien (Dateimanager, ohne Shell) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `cron.set` | Cron (`cron.*`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `cron.run` | Cron (`cron.*`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `terminal.open` | Terminal (Web-Shell in der Zelle) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
 | `store.script.run` | Store-Skripte (`store.script.run`, ADR-0018) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `ssh.user.set` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `ssh.user.delete` | SSH-Gateway (`p-ssh`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
