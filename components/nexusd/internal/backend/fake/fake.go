@@ -51,6 +51,7 @@ type state struct {
 	IsolatedAt    string                         `json:"isolatedAt,omitempty"`
 	Baseline      *ops.BaselineResult            `json:"baseline,omitempty"`
 	BaselineAt    string                         `json:"baselineAt,omitempty"`
+	EdgePages     *edgePages                     `json:"edgePages,omitempty"`
 }
 
 // Backend is the fake backend.
@@ -636,7 +637,7 @@ func (b *Backend) RouteSet(_ context.Context, a ops.RouteSetArgs) (ops.Route, er
 	if _, ok := b.st.Services[a.Cell][a.Service]; !ok {
 		return ops.Route{}, ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", a.Service, a.Cell)
 	}
-	r := ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: "active"}
+	r := ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: "active", Page: a.Page}
 	b.st.Routes[a.Host] = r
 	return r, b.save()
 }

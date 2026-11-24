@@ -132,6 +132,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		// ADR-0018
 		"store.script.run"}
 	want = append(want, "dbadmin.start", "dbadmin.stop") // database administration in the browser
+	want = append(want, "edge.pages.set")                // default pages of the edge
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {
 			t.Errorf("op %s has no spec", n)

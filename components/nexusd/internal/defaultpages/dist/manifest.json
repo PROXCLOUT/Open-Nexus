@@ -1,0 +1,178 @@
+{
+  "languages": [
+    "de",
+    "en",
+    "fr",
+    "es"
+  ],
+  "pages": [
+    {
+      "name": "empty-site",
+      "status": 200,
+      "retryAfter": null,
+      "noindex": true,
+      "files": {
+        "de": {
+          "file": "empty-site.de.html",
+          "bytes": 5013,
+          "sha256": "9ea3fb6204c7e3553736d23bef2c40fb3b1352b9348b2f716222d057a671fa86"
+        },
+        "en": {
+          "file": "empty-site.en.html",
+          "bytes": 4963,
+          "sha256": "10c7faa03aaf297e7cc4318d2d4d4b363773b536a873f2f0fd2326b194f7ae2c"
+        },
+        "fr": {
+          "file": "empty-site.fr.html",
+          "bytes": 4998,
+          "sha256": "534470cf0136dca8c59cfda3a7cd37b0b412fdff9ab4238b4ee798d5a7072e9d"
+        },
+        "es": {
+          "file": "empty-site.es.html",
+          "bytes": 5008,
+          "sha256": "badd630128b6828c340416cba2c881ddacecbc92ebf8b08ed44b4c99b4f40e25"
+        }
+      }
+    },
+    {
+      "name": "not-connected",
+      "status": 404,
+      "retryAfter": null,
+      "noindex": true,
+      "files": {
+        "de": {
+          "file": "not-connected.de.html",
+          "bytes": 5049,
+          "sha256": "f8c639f99401a73d0d7325b948f1f9f70fd1c4c8ce2d64349d2c3e6df8cf749f"
+        },
+        "en": {
+          "file": "not-connected.en.html",
+          "bytes": 5027,
+          "sha256": "dc8d504bb86158fc70408e7b38c8c521f81898067657f501d12d1aa3c3951783"
+        },
+        "fr": {
+          "file": "not-connected.fr.html",
+          "bytes": 5081,
+          "sha256": "87c733cb4f50ab44607eb1928b2eee14bd4ecd9d4113938d79b3625b8d70517c"
+        },
+        "es": {
+          "file": "not-connected.es.html",
+          "bytes": 5067,
+          "sha256": "11b4e8f98cd6f3d5ada0dbeecd68eb6f3b9a7fc56896b5b9f7706cb969c6e881"
+        }
+      }
+    },
+    {
+      "name": "service-stopped",
+      "status": 503,
+      "retryAfter": 300,
+      "noindex": true,
+      "files": {
+        "de": {
+          "file": "service-stopped.de.html",
+          "bytes": 5028,
+          "sha256": "55bb1544e6f9e36f99c4e3a6df060f98543a381bbffea06077ca2dccdcf1f441"
+        },
+        "en": {
+          "file": "service-stopped.en.html",
+          "bytes": 4991,
+          "sha256": "83c4d18dcb5558c67cc5ee093dd7f5b0ed92ad5632f1ef7546bc039837da7f33"
+        },
+        "fr": {
+          "file": "service-stopped.fr.html",
+          "bytes": 5031,
+          "sha256": "c5e79afada56b2ecf58f5e133fa7cfb3a5cb0fa3fcc6ecc07c9d62c07a8a92ac"
+        },
+        "es": {
+          "file": "service-stopped.es.html",
+          "bytes": 5041,
+          "sha256": "5942514478119305df1e172bf455c60d5b142def1d82e2fc8fdf211a953c2abd"
+        }
+      }
+    },
+    {
+      "name": "maintenance",
+      "status": 503,
+      "retryAfter": 600,
+      "noindex": true,
+      "files": {
+        "de": {
+          "file": "maintenance.de.html",
+          "bytes": 4983,
+          "sha256": "b63fb2c5d6c917261486979d5d1f7c9b25a2852b102512dfd0a8583ecdd13d22"
+        },
+        "en": {
+          "file": "maintenance.en.html",
+          "bytes": 4985,
+          "sha256": "75737e0620dd0945d6021b463a719c819c017a5abe0e4ddaafaf77e46a9a3977"
+        },
+        "fr": {
+          "file": "maintenance.fr.html",
+          "bytes": 5024,
+          "sha256": "7a8a4be28b07672c1f490316257c57d411aea8703e3f7da050470870332fc40f"
+        },
+        "es": {
+          "file": "maintenance.es.html",
+          "bytes": 5015,
+          "sha256": "e5acbaf176fa25428175eb7f44201781850ee7dbc160a4c2cee6fa173b526dba"
+        }
+      }
+    },
+    {
+      "name": "suspended",
+      "status": 503,
+      "retryAfter": 3600,
+      "noindex": true,
+      "files": {
+        "de": {
+          "file": "suspended.de.html",
+          "bytes": 4911,
+          "sha256": "6b89696e1b58527a31daaf6b216da2277cfa12b6ca1afe65eb1ea82d4cab41f3"
+        },
+        "en": {
+          "file": "suspended.en.html",
+          "bytes": 4893,
+          "sha256": "e175827a971c99b7a07350bea91e5f7e230ed89c384f5b716a3e66e450a53bd3"
+        },
+        "fr": {
+          "file": "suspended.fr.html",
+          "bytes": 4919,
+          "sha256": "8a2378bda8a583e4a3cc61a04e4798455c40f7e0077713aa8a14fff8efb0ad86"
+        },
+        "es": {
+          "file": "suspended.es.html",
+          "bytes": 4911,
+          "sha256": "4f20441231d02434c406ce529cae4c7c9950f40db54ca31e33217bbcd7f9927d"
+        }
+      }
+    },
+    {
+      "name": "error-502",
+      "status": 502,
+      "retryAfter": null,
+      "noindex": true,
+      "files": {
+        "de": {
+          "file": "error-502.de.html",
+          "bytes": 5091,
+          "sha256": "3e812a842c1c5a2e008a7388d796c4e9d182842a9288152f275987a9ed66fcd0"
+        },
+        "en": {
+          "file": "error-502.en.html",
+          "bytes": 5082,
+          "sha256": "73bd69d6814f5a6e7d8e9e56c6826133c1d8b51310ec0994828c803249e2370f"
+        },
+        "fr": {
+          "file": "error-502.fr.html",
+          "bytes": 5104,
+          "sha256": "d1ac55608ac5480495a5f0bef19b9fa18b7b407228ad30ce9639efa6764ef999"
+        },
+        "es": {
+          "file": "error-502.es.html",
+          "bytes": 5096,
+          "sha256": "36e6c31a84b4153ed991a637aedf6fe812acdbb9bd90a221e26ce8e5f4e27fe7"
+        }
+      }
+    }
+  ]
+}

@@ -213,6 +213,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"files.compress":           bind(b.FilesCompress),
 		"dbadmin.start":            bind(b.DbAdminStart),
 		"dbadmin.stop":             bind(b.DbAdminStop),
+		"edge.pages.set":           bind(b.EdgePagesSet),
 	}
 	for name := range ops.Specs {
 		if h.run[name] == nil {
