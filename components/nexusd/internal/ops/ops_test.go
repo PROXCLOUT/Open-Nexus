@@ -132,6 +132,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		// ADR-0018
 		"store.script.run"}
 	want = append(want, "dbadmin.start", "dbadmin.stop") // database administration in the browser
+	want = append(want, "php.config.set")                // PHP settings and graceful FPM reload
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {
 			t.Errorf("op %s has no spec", n)

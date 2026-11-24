@@ -90,6 +90,8 @@ func FuzzArgs_node_isolate(f *testing.F) { fuzzOp(f, "node.isolate") }
 
 func FuzzArgs_node_release(f *testing.F) { fuzzOp(f, "node.release") }
 
+func FuzzArgs_php_config_set(f *testing.F) { fuzzOp(f, "php.config.set") }
+
 func FuzzArgs_platform_cell_ensure(f *testing.F) { fuzzOp(f, "platform.cell.ensure") }
 
 func FuzzArgs_platform_cell_status(f *testing.F) { fuzzOp(f, "platform.cell.status") }

@@ -105,6 +105,7 @@ var seedArgs = map[string][]string{
 	"files.compress":           {`{"cell":` + fc + `,"service":null,"paths":["/www"],"target":"/www.tar.gz","format":"tar.gz"}`},
 	"dbadmin.start":            {`{"cell":` + fc + `,"service":` + fs + `,"tool":"phpmyadmin","sessionToken":"` + strings.Repeat("a", 43) + `","ttlSeconds":3600,"idleSeconds":900,"readOnly":true,"credentialRef":"cell-secret:` + testSvc + `/DB_PASSWORD"}`},
 	"dbadmin.stop":             {`{"cell":` + fc + `,"service":` + fs + `}`},
+	"php.config.set":           {`{"cell":` + fc + `,"service":` + fs + `,"version":"8.3","ini":{"memory_limit":"256M","display_errors":"0"},"fpm":{"pm":"dynamic","maxChildren":5,"maxRequests":500},"extensions":["intl"],"disableFunctions":["exec"]}`},
 }
 
 // Generic hostile seeds, tried against every op.
