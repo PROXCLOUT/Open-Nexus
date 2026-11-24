@@ -18,8 +18,8 @@ const read = (f) => readFileSync(f, 'utf8')
 const TEST_RUNS = {
   date: '2026-11-24',
   suites: [
-    { name: 'Control Plane (PHPUnit)', cmd: 'bin/phpunit', result: '348 Tests, 8816 Assertions grün (Stand 2026-11-24, Laufzeit ca. 12 min)' },
-    { name: 'UI (Vitest)', cmd: 'npx vitest run', result: '223 Tests grün (19 Testdateien)' },
+    { name: 'Control Plane (PHPUnit)', cmd: 'bin/phpunit', result: '382 Tests, 11932 Assertions grün (Stand 2026-11-24, Laufzeit ca. 16 min)' },
+    { name: 'UI (Vitest)', cmd: 'npx vitest run', result: '248 Tests grün (22 Testdateien)' },
     { name: 'nexusd (Go)', cmd: 'make test', result: 'go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation' },
     { name: 'CLI (Go)', cmd: 'make test', result: 'go vet + 28 Go-Tests grün' },
   ],
