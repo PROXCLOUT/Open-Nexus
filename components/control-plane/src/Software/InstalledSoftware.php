@@ -6,6 +6,8 @@ namespace App\Software;
 
 use App\Entity\ExtensionInstallation;
 use App\Entity\Service;
+use App\Entity\WordpressInstall;
+use App\Wordpress\WordpressInstalls;
 use App\Hosting\Php\PhpFeed;
 use App\Hosting\Php\PhpInventory;
 use App\Hosting\Runtime\RuntimeCatalog;
@@ -52,7 +54,33 @@ final readonly class InstalledSoftware
             in_array($installation->getStatus(), ['active', 'disabled'], true) && $rows[] = $this->ofExtension($installation);
         }
 
+        foreach ($this->em->getRepository(WordpressInstall::class)->findAll() as $install) {
+            $install->getScannedAt() !== null && $rows[] = $this->ofWordpress($install);
+        }
+
         return $rows;
+    }
+
+    /**
+     * A WordPress site (WordPress toolkit): the core is the component, `latest` is the core update. Core and plugins are packages of the
+     * ecosystem `wordpress` for the vulnerability match; plugin and theme updates are applied on the WordPress page.
+     *
+     * @return array<string, mixed>
+     */
+    private function ofWordpress(WordpressInstall $i): array
+    {
+        $packages = [['ecosystem' => 'wordpress', 'name' => 'wordpress', 'version' => $i->getVersion()]];
+        foreach ((array) ($i->getData()['plugins'] ?? []) as $plugin) {
+            $packages[] = ['ecosystem' => 'wordpress', 'name' => (string) $plugin['slug'], 'version' => (string) $plugin['version']];
+        }
+        $latest = $i->getUpdateVersion();
+
+        return [
+            'componentId' => 'wordpress', 'kind' => 'app_package', 'name' => 'WordPress', 'parentId' => $i->getServiceId(), 'version' => $i->getVersion(),
+            'targetType' => 'wordpress_install', 'targetId' => $i->getId(), 'targetName' => WordpressInstalls::host($i->getSiteUrl()),
+            'customerId' => $i->customerId(), 'subscriptionId' => $i->subscriptionId(), 'projectId' => $i->projectId(), 'environmentId' => $i->getEnvironment()->getId(), 'serviceId' => $i->getServiceId(),
+            'latest' => $latest, 'level' => $latest === null ? null : WordpressInstalls::level($i->getVersion(), $latest), 'eolDate' => null, 'security' => false, 'packages' => $packages,
+        ];
     }
 
     /** @return list<array<string, mixed>>|null */

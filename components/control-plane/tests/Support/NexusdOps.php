@@ -80,7 +80,7 @@ final class NexusdOps
             'malware.quarantine.restore' => ['cell' => 'any', 'quarantineId' => 'any', 'keepNonExecutable' => 'any'],
             'malware.quarantine.delete' => ['cell' => 'any', 'quarantineId' => 'any'],
             'wp.inventory' => ['cell' => 'any', 'service' => 'any', 'paths?' => 'any'],
-            'wp.update' => ['cell' => 'any', 'service' => 'any', 'path' => 'any', 'mode' => 'any', 'core' => 'any', 'plugins' => 'any', 'themes' => 'any', 'state' => 'any', 'dryRun' => 'any|null'],
+            'wp.update' => ['cell' => 'any', 'service' => 'any', 'path' => 'any', 'mode' => 'any', 'core' => 'any|null', 'plugins' => 'any', 'themes' => 'any', 'state' => 'any|null', 'dryRun' => 'any|null'],
             'wp.clone' => ['cell' => 'any', 'service' => 'any', 'path' => 'any', 'fromSnapshot' => 'any', 'targetUrl' => 'any', 'discourageIndexing' => 'any', 'disableMail' => 'any'],
             'wp.maintenance' => ['cell' => 'any', 'service' => 'any', 'path' => 'any', 'enabled' => 'any'],
             'wp.hardening' => ['cell' => 'any', 'service' => 'any', 'path' => 'any', 'checks' => 'any', 'mode' => 'any'],

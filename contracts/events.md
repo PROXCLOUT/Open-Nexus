@@ -275,8 +275,10 @@ ADR-0016. Neue `ids`: `domainId`, `scanId`, `scheduleId`, `installId` (WordPress
 | `malware.scan_failed` | `scope`, `code` | `warning` | customer, developer, operator | Scan `failed` oder unvollständig über `warnSkippedPercent` | `/malware/scans/{id}` |
 | `malware.signatures_outdated` | `node`, `ageHours` | `warning` | operator | Signaturstand älter als `signatures.maxAgeHours` | `/system/malware` |
 | `malware.report_exported` | `scan`, `format` | `info` | – | `exportMalwareScanReport` | `/malware/scans/{id}` |
-| `wordpress.update_available` | `site`, `core`, `plugins`, `themes`, `security` | `info` (bei `security: true`: `warning`) | customer, developer | `wordpress.scan` (täglich gebündelt) | `/environments/{id}` |
+| `wordpress.update_available` | `site`, `core`, `plugins`, `themes`, `security` | `info` (bei `security: true`: `warning`) | customer, developer | `wordpress.scan` (täglich gebündelt) | `/environments/{id}/wordpress` |
 | `wordpress.vulnerable_plugin` | `site`, `plugin`, `version`, `severity`, `fixedIn`, `cveId` | `warning` (ab `high`: `critical`) | customer, developer | Abgleich mit Schwachstellen-Quellen | `/vulnerabilities/{cveId}` |
+| `wordpress.updated` | `site`, `count`, `failed` | `info` | customer, developer | Job `wordpress.update` erfolgreich (Zustandsprüfung bestanden) | `/environments/{id}/wordpress` |
+| `wordpress.update_failed` | `site`, `code`, `rolledBack` (`yes`/`no`) | `warning` | customer, developer | Job `wordpress.update` scheitert; bei fehlgeschlagener Zustandsprüfung wurde aus der Sicherung zurückgesetzt | `/environments/{id}/wordpress` |
 | `backup.policy_failed` | `policy`, `target`, `code`, `consecutive` | `critical` | customer, developer, operator | Job `backup_policy.run` scheitert (bei 2. Fehlschlag in Folge, danach täglich) | `/backup-policies/{id}` |
 | `backup_target.unreachable` | `target`, `code` | `critical` | operator | Rechte-/Erreichbarkeitsprüfung oder Sicherung scheitert am Ziel | `/system/backup-targets/{id}` |
 | `backup_target.can_delete_warning` | `target`, `credentialClass` | `warning` | operator | `testBackupTarget`: Alltags-Zugangsdaten können löschen (N5) | `/system/backup-targets/{id}` |

@@ -15,9 +15,11 @@ final class FakeHosting
     /** @var array<string, array<string, mixed>> role => platform cell */
     public array $platform = [];
     public \App\Tests\SecurityOps\FakeMalware $malware;
+    public FakeWordpress $wordpress;
     public function __construct()
     {
         $this->malware = new \App\Tests\SecurityOps\FakeMalware();
+        $this->wordpress = new FakeWordpress();
     }
 
     /** @var array<string, array<string, mixed>> zone => {serial, dnssec, rrsets: key => rrset} */
@@ -83,6 +85,7 @@ final class FakeHosting
             str_starts_with($op, 'mail.') => $this->mail($op, $args),
             str_starts_with($op, 'ssh.') => $this->ssh($op, $args),
             str_starts_with($op, 'malware.') => $this->malware->handle($op, $args),
+            str_starts_with($op, 'wp.') => $this->wordpress->handle($op, $args),
             str_starts_with($op, 'waf.') || str_starts_with($op, 'ips.') => ($this->secOps ??= new FakeSecurityOps())->handle($op, $args),
             default => [], // other areas: empty result until they are implemented
         };

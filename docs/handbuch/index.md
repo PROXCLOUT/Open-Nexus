@@ -20,6 +20,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - [Temporäre Adresse ausstellen](kunden/temporaere-adresse.md) [Stand: verfügbar (Entwicklungsstand)]: So bekommen Sie in Sekunden eine Adresse wie blue-fox-4f2a.apps.example.com für Ihre Website, zum Testen oder zum Zeigen an Kunden.
 - [Übersicht verstehen](kunden/uebersicht-verstehen.md) [Stand: verfügbar (Entwicklungsstand)]: Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht.
 - [Website anlegen](kunden/website-anlegen.md) [Stand: verfügbar (Entwicklungsstand)]: So legen Sie eine Website an, die sofort unter einer Plattform-Adresse erreichbar ist.
+- [WordPress verwalten](kunden/wordpress-verwalten.md) [Stand: umgesetzt, bisher nur gegen das Fake-Backend und den Incus-Mock getestet (Entwicklungsstand 2026-11); auf echter Hardware noch nicht erprobt]: Wie Sie WordPress-Websites finden, aktualisieren, absichern und im Notfall zurücksetzen. Das Werkzeug ist für Kunden und Betreiber gleich; Betreiber sehen es in jeder Umgebung, Kunden in ihren eigenen.
 
 ## Betreiber (Admin)
 

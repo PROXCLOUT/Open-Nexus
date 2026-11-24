@@ -18,6 +18,8 @@ use App\Job\JobQueue;
 use App\Store\ExtensionController;
 use App\Update\MaintenanceSettings;
 use App\Update\MaintenanceWindow;
+use App\Entity\WordpressInstall;
+use App\Wordpress\WordpressUpdates;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -38,6 +40,7 @@ final class SoftwareBulk extends AbstractBulkHandler implements BulkObserver
         private readonly MaintenanceSettings $maintenance,
         private readonly Events $events,
         private readonly ClockInterface $clock,
+        private readonly WordpressUpdates $wordpress,
     ) {
         parent::__construct($em, $call);
     }
@@ -105,6 +108,9 @@ final class SoftwareBulk extends AbstractBulkHandler implements BulkObserver
         if ($update['targetType'] === 'service') {
             $update['componentId'] === 'php' || throw ProblemException::conflict('software.template_unsupported');
             $warnings = $this->planned($this->php($user, $base, (string) $update['scope']['serviceId'], false))['warnings'];
+        } elseif ($update['targetType'] === 'wordpress_install') {
+            $this->wordpress->resolve($this->em->find(WordpressInstall::class, $id) ?? throw ProblemException::notFound('software.target_not_found'), ['core' => true]); // 422 when the core is current
+            $warnings[] = ['key' => 'plan.downtime_short', 'params' => []];
         } elseif ($update['targetType'] === 'extension_installation') {
             $this->extension($user, $base, $update, false); // 409 extension.permission_change_requires_consent and the like
         } else {
@@ -120,6 +126,12 @@ final class SoftwareBulk extends AbstractBulkHandler implements BulkObserver
         $update = $this->center->find($user, $id) ?? throw ProblemException::notFound('software.target_not_found');
         if ($update['targetType'] === 'platform') {
             return $this->jobs->enqueue('system.update', $user, 'host', ['version' => $update['toVersion']], null, ['type' => 'system', 'id' => 'host']);
+        }
+
+        if ($update['targetType'] === 'wordpress_install') { // the same job as on the WordPress page: snapshot, update, health check, rollback
+            $install = $this->em->find(WordpressInstall::class, $id) ?? throw ProblemException::notFound('software.target_not_found');
+
+            return $this->wordpress->enqueue($install, $user, $this->wordpress->resolve($install, ['core' => true])['payload']);
         }
 
         return $this->jobOf($update['targetType'] === 'service' ? $this->php($user, $base, (string) $update['scope']['serviceId'], true) : $this->extension($user, $base, $update, true));
@@ -170,7 +182,7 @@ final class SoftwareBulk extends AbstractBulkHandler implements BulkObserver
     {
         $service = $this->em->find(Service::class, $targetId);
         $extension = $service === null ? $this->em->find(ExtensionInstallation::class, $targetId) : null;
-        $entity = $service ?? $extension;
+        $entity = $service ?? $extension ?? $this->em->find(WordpressInstall::class, $targetId);
 
         return $entity === null ? [] : array_filter(['customerId' => $entity->customerId(), 'subscriptionId' => $entity->subscriptionId(), 'serviceId' => $service?->getId()]);
     }

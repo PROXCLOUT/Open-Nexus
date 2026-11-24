@@ -162,3 +162,59 @@ func TestTerminalIsNarrow(t *testing.T) {
 		}
 	}
 }
+
+// wpLiteralException is the one reviewed file that names the WP-CLI binary (WordPress toolkit, wp.*): the program runs
+// INSIDE the cell as the project user with an argument vector that passed ops.WpCheck (a fixed allowlist of
+// subcommands); nothing of the caller is a command. TestWordpressIsNarrow pins it.
+var wpLiteralException = filepath.Join("internal", "backend", "incus", "wordpress.go")
+
+// TestWordpressIsNarrow: the WP-CLI binary is named in exactly one file and exactly once; that file builds the vector
+// from the binary, `--path=` and the allowlisted arguments, checks the allowlist BEFORE the start, runs as the project
+// user in the installation directory and neither uses a shell nor the host runner.
+func TestWordpressIsNarrow(t *testing.T) {
+	root := filepath.Join("..", "..")
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, wpLiteralException) {
+			return err
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(src), "/usr/local/bin/wp") {
+			t.Errorf("%s names the WP-CLI binary: only %s may", path, wpLiteralException)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := os.ReadFile(filepath.Join(root, wpLiteralException))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	if strings.Count(s, `"/usr/local/bin/wp"`) != 1 || strings.Count(s, `const wpBinary = "/usr/local/bin/wp"`) != 1 {
+		t.Fatal("exactly one mention of the binary")
+	}
+	for _, must := range []string{
+		`if !ops.WpCheck(args) || ops.ValidWpPath(path) != nil {`,
+		`argv := append([]string{wpBinary, "--path=" + path}, args...)`,
+		`b.exec(ctx, cell, argv, execOpts{User: projectUID, Group: projectUID, Cwd: path})`,
+	} {
+		if !strings.Contains(s, must) {
+			t.Errorf("wordpress.go lost a pinned line: %s", must)
+		}
+	}
+	if strings.Count(s, "wpBinary") != 2 { // the constant and its one use in the vector
+		t.Error("the binary constant is used exactly once")
+	}
+	if strings.Index(s, "ops.WpCheck(args)") > strings.Index(s, "b.exec(ctx, cell, argv") {
+		t.Error("the allowlist check must come before the process start")
+	}
+	for _, bad := range []string{"hostexec", "/bin/sh", "/bin/bash", "sh -c", "\"eval\"", "\"shell\"", "\"--exec", "\"--require", "\"db\""} {
+		if strings.Contains(s, bad) {
+			t.Errorf("wordpress.go must not contain %s", bad)
+		}
+	}
+}

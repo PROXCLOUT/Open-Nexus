@@ -9,12 +9,12 @@
 | Kennzahl | Wert |
 |---|---|
 | Operationen im API-Vertrag (`contracts/openapi.yaml`) | **629** |
-| davon umgesetzt in der Control Plane (nicht 501) | **605** (96 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **481** (80 % der umgesetzten) |
+| davon umgesetzt in der Control Plane (nicht 501) | **615** (98 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **482** (78 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
-| im Vertrag geplant, antwortet 501 `feature.not_available` | **24** |
-| nexusd-Operationen im Vertrag / im Code | 142 / 109 |
-| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 44 / 38 / 3 |
+| im Vertrag geplant, antwortet 501 `feature.not_available` | **14** |
+| nexusd-Operationen im Vertrag / im Code | 142 / 115 |
+| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 39 / 3 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
 Testläufe auf `main` (2026-11-24):
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 631 Testmethoden, nexusd 445 Go-Tests/Fuzz-Ziele, UI 368 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 642 Testmethoden, nexusd 466 Go-Tests/Fuzz-Ziele, UI 380 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -66,7 +66,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 14/14 · UI – · nexusd ips.* (nur Vertrag) · CLI – | 0 von 14 umgesetzten Operationen getestet |
 | Sicherheitsstack: Schadsoftware-Scan | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 26/26 · UI – · nexusd malware.* (nur Vertrag) · CLI – | 18 von 26 umgesetzten Operationen getestet |
 | Sicherheitsstack: Schwachstellen (CVE) | ✅ umgesetzt + getestet | API 11/11 · UI ✓ (11) · nexusd inventory.* (nur Vertrag) · CLI – | 11 von 11 umgesetzten Operationen getestet |
-| WordPress-Toolkit | 📝 im Vertrag geplant | API 0/11 · UI – · nexusd wp.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
+| WordPress-Toolkit | 🟡 umgesetzt, teils ungetestet (nur simuliert) (10/11) | API 10/11 · UI ✓ (3) · nexusd wp.* (nur Vertrag) · CLI – | 1 von 10 umgesetzten Operationen getestet; 1 noch 501 |
 | Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply · CLI ✓ (6) | 12 von 12 umgesetzten Operationen getestet |
 | Software-Update-Center (Bestand, Richtlinien) | 🧪 nur simuliert (Fake-Backend) | API 8/8 · UI ✓ (6) · nexusd workload.* · CLI – | 7 von 8 umgesetzten Operationen getestet |
 | Einstellungen (global, Branding) | ✅ umgesetzt + getestet (8/9) | API 8/9 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 7 von 8 umgesetzten Operationen getestet; 1 noch 501 |
@@ -96,9 +96,9 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 70 umgesetzt, 36 Stub und 33 nur im Vertrag.
-2. 24 von 629 API-Operationen (4 %) antworten noch 501.
-3. Bereiche ohne eine einzige umgesetzte Operation: WordPress-Toolkit (11).
+1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 76 umgesetzt, 36 Stub und 27 nur im Vertrag.
+2. 14 von 629 API-Operationen (2 %) antworten noch 501.
+3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
 6. Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.
@@ -660,17 +660,17 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listWordpressInstalls` | GET `/api/v1/environments/{environmentId}/wordpress` | wordpress.read | 501 | – | – | – | – | Erkannte WordPress-Installationen |
-| `installWordpress` | POST `/api/v1/environments/{environmentId}/wordpress` | wordpress.manage | 501 | – | – | – | – | WordPress aus der Store-Vorlage installieren (Plan, dann bestätigen) |
-| `scanWordpress` | POST `/api/v1/environments/{environmentId}/wordpress/scan` | wordpress.read | 501 | – | – | – | – | WordPress-Bestand neu erfassen |
-| `getWordpressInstall` | GET `/api/v1/environments/{environmentId}/wordpress/{installId}` | wordpress.read | 501 | – | – | – | – | WordPress-Installation abrufen |
-| `updateWordpress` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/updates` | wordpress.manage | 501 | – | – | – | – | WordPress aktualisieren (Plan, dann bestätigen) |
-| `updateWordpressPlugin` | PATCH `/api/v1/environments/{environmentId}/wordpress/{installId}/plugins/{pluginSlug}` | wordpress.manage | 501 | – | – | – | – | Plugin aktivieren oder deaktivieren |
+| `listWordpressInstalls` | GET `/api/v1/environments/{environmentId}/wordpress` | wordpress.read | ✓ | – | – | ✓ | – | Erkannte WordPress-Installationen |
+| `installWordpress` | POST `/api/v1/environments/{environmentId}/wordpress` | wordpress.manage | ✓ | – | – | ✓ | – | WordPress aus der Store-Vorlage installieren (Plan, dann bestätigen) |
+| `scanWordpress` | POST `/api/v1/environments/{environmentId}/wordpress/scan` | wordpress.read | ✓ | – | – | ✓ | – | WordPress-Bestand neu erfassen |
+| `getWordpressInstall` | GET `/api/v1/environments/{environmentId}/wordpress/{installId}` | wordpress.read | ✓ | ✓ | – | – | – | WordPress-Installation abrufen |
+| `updateWordpress` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/updates` | wordpress.manage | ✓ | – | – | – | – | WordPress aktualisieren (Plan, dann bestätigen) |
+| `updateWordpressPlugin` | PATCH `/api/v1/environments/{environmentId}/wordpress/{installId}/plugins/{pluginSlug}` | wordpress.manage | ✓ | – | – | – | – | Plugin aktivieren oder deaktivieren |
 | `cloneWordpressToStaging` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/clone-to-staging` | wordpress.manage | 501 | – | – | – | – | Nach Staging klonen (Plan, dann bestätigen) |
-| `setWordpressMaintenance` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/maintenance` | wordpress.manage | 501 | – | – | – | – | Wartungsmodus ein- oder ausschalten |
-| `resetWordpressAdminPassword` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/reset-admin-password` | wordpress.manage | 501 | – | – | – | – | Administrator-Passwort zurücksetzen (einmalig) |
-| `searchReplaceWordpress` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/search-replace` | wordpress.manage | 501 | – | – | – | – | Suchen und Ersetzen in der Datenbank (Plan, dann bestätigen) |
-| `applyWordpressHardening` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/hardening` | wordpress.manage | 501 | – | – | – | – | Härtung anwenden (Plan, dann bestätigen) |
+| `setWordpressMaintenance` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/maintenance` | wordpress.manage | ✓ | – | – | – | – | Wartungsmodus ein- oder ausschalten |
+| `resetWordpressAdminPassword` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/reset-admin-password` | wordpress.manage | ✓ | – | – | – | – | Administrator-Passwort zurücksetzen (einmalig) |
+| `searchReplaceWordpress` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/search-replace` | wordpress.manage | ✓ | – | – | – | – | Suchen und Ersetzen in der Datenbank (Plan, dann bestätigen) |
+| `applyWordpressHardening` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/hardening` | wordpress.manage | ✓ | – | – | – | – | Härtung anwenden (Plan, dann bestätigen) |
 
 ### Updates & Wartung (Plattform)
 
@@ -1007,7 +1007,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.
 
-Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 109; Fake-Backend umgesetzt: 97; Incus umgesetzt: 70; Handler (backend-unabhängig): 3.
+Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 115; Fake-Backend umgesetzt: 103; Incus umgesetzt: 76; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1135,13 +1135,13 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `malware.quarantine.move` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `malware.quarantine.restore` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `malware.quarantine.delete` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `wp.inventory` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
-| `wp.update` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
+| `wp.inventory` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `wp.update` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.clone` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
-| `wp.maintenance` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
-| `wp.hardening` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
-| `wp.admin.reset_password` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
-| `wp.search_replace` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
+| `wp.maintenance` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `wp.hardening` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `wp.admin.reset_password` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `wp.search_replace` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `backup.restic.init` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `backup.restic.backup` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `backup.restic.check` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
@@ -1171,6 +1171,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/projects` | nav.projects | project.read | 3 | echte Daten |
 | `/projects/:id/:section?` | (Detail) | project.read | 57 | echte Daten |
 | `/environments/:id/cron` | (Detail) | cron.read | 12 | echte Daten |
+| `/environments/:id/wordpress` | (Detail) | wordpress.read | 9 | echte Daten |
 | `/environments/:id/:section?` | (Detail) | project.read | 41 | echte Daten |
 | `/store` | nav.store | extension.read, extension.manage | 1 | echte Daten |
 | `/store/:id` | (Detail) | extension.read, extension.manage | 2 | echte Daten |
@@ -1240,7 +1241,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 333 verschiedene Operationen auf, davon 7 noch 501: `downloadEvidence`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `getThreatMap`, `listSecurityAnomalies`.
+UI ruft 336 verschiedene Operationen auf, davon 7 noch 501: `downloadEvidence`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `getThreatMap`, `listSecurityAnomalies`.
 
 ## Anhang D: CLI `nexus`
 

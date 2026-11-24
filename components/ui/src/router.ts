@@ -60,6 +60,8 @@ export const routes: RouteRecordRaw[] = [
         ...(section === 'sftp' ? [] : [page(() => import('@/views/files/FilesWorkspaceView.vue'), detailOf(services, [SECTION_CAPS[section]], 'service'), `services/:id/:section(${section})`, (r: { params: Record<string, string | string[]> }) => ({ id: r.params.id, scope: 'service', section }))]),
       ]),
       page(() => import('@/views/cron/CronView.vue'), detailOf(projects, ['cron.read'], 'environment'), 'environments/:id/cron', idOnly),
+      page(() => import('@/views/wordpress/WordpressView.vue'), detailOf(projects, ['wordpress.read'], 'environment'), 'environments/:id/wordpress', idOnly),
+      page(() => import('@/views/wordpress/WordpressSiteView.vue'), detailOf(projects, ['wordpress.read'], 'environment'), 'environments/:id/wordpress/:installId', (r) => ({ id: r.params.id, installId: r.params.installId })),
       named('system-files', page(() => import('@/views/files/FilesRootView.vue'), { title: 'nav.files', capabilities: ['files.read'] }, 'files')),
       page(() => import('@/views/projects/EnvironmentView.vue'), detailOf(projects, ['project.read'], 'environment'), 'environments/:id/:section?', idOnly),
       page(() => import('@/views/store/StoreView.vue'), { title: 'nav.store', capabilities: ['extension.read', 'extension.manage'] }, 'store'),

@@ -27,6 +27,7 @@ Für Agenten: Zuerst das Glossar und die Konzepte lesen, dann die Anleitungen zu
 - [Temporäre Adresse ausstellen](handbuch/kunden/temporaere-adresse.md): So bekommen Sie in Sekunden eine Adresse wie blue-fox-4f2a.apps.example.com für Ihre Website, zum Testen oder zum Zeigen an Kunden. [Stand: verfügbar (Entwicklungsstand)]
 - [Übersicht verstehen](handbuch/kunden/uebersicht-verstehen.md): Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht. [Stand: verfügbar (Entwicklungsstand)]
 - [Website anlegen](handbuch/kunden/website-anlegen.md): So legen Sie eine Website an, die sofort unter einer Plattform-Adresse erreichbar ist. [Stand: verfügbar (Entwicklungsstand)]
+- [WordPress verwalten](handbuch/kunden/wordpress-verwalten.md): Wie Sie WordPress-Websites finden, aktualisieren, absichern und im Notfall zurücksetzen. Das Werkzeug ist für Kunden und Betreiber gleich; Betreiber sehen es in jeder Umgebung, Kunden in ihren eigenen. [Stand: umgesetzt, bisher nur gegen das Fake-Backend und den Incus-Mock getestet (Entwicklungsstand 2026-11); auf echter Hardware noch nicht erprobt]
 
 ## Betreiber (Admin)
 

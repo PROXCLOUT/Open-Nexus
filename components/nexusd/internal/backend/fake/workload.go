@@ -53,7 +53,8 @@ type service struct {
 	PasswordHash string `json:"passwordHash,omitempty"`
 	RotatedAt    string `json:"rotatedAt,omitempty"`
 
-	Php *phpState `json:"php,omitempty"` // settings of php.config.set
+	Php     *phpState `json:"php,omitempty"`     // settings of php.config.set
+	Catalog string    `json:"catalog,omitempty"` // catalog template the service was deployed from
 
 	Unhealthy bool `json:"unhealthy,omitempty"` // first deploy failed verification
 	Deploying bool `json:"-"`                   // set while a deploy runs; guards workload.busy
@@ -224,6 +225,9 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 	}
 	if a.Port != nil {
 		s.Port = *a.Port
+	}
+	if a.Catalog != nil {
+		s.Catalog = a.Catalog.ID
 	}
 	s.logf(now, "stdout", "deploy %s: kind=%s runtime=%s", rev, a.Kind, a.Runtime)
 	if old != nil && a.ExclusiveVolume {

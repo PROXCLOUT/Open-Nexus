@@ -103,6 +103,12 @@ type Backend interface {
 	MalwareQuarantineMove(context.Context, ops.MalwareQuarantineMoveArgs) (ops.MalwareQuarantineMoveResult, error)
 	MalwareQuarantineRestore(context.Context, ops.MalwareQuarantineRestoreArgs) (ops.MalwareQuarantineRestoreResult, error)
 	MalwareQuarantineDelete(context.Context, ops.MalwareQuarantineRef) (ops.Empty, error)
+	WpInventory(context.Context, ops.WpInventoryArgs) (ops.WpInventoryResult, error)
+	WpUpdate(context.Context, ops.WpUpdateArgs) (ops.WpUpdateResult, error)
+	WpMaintenance(context.Context, ops.WpMaintenanceArgs) (ops.WpMaintenanceResult, error)
+	WpHardening(context.Context, ops.WpHardeningArgs) (ops.WpHardeningResults, error)
+	WpResetPassword(context.Context, ops.WpResetPasswordArgs) (ops.WpResetPasswordResult, error)
+	WpSearchReplace(context.Context, ops.WpSearchReplaceArgs) (ops.WpSearchReplaceResult, error)
 
 	// Backups to targets with restic (contracts/nexusd-ops.md, "restic").
 	ResticInit(context.Context, ops.ResticInitArgs) (ops.ResticInitResult, error)

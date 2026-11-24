@@ -406,6 +406,7 @@ final class FakeNexusd implements NexusdClientInterface
         $this->violationsCheck($args);
         $result = (array_shift($this->deploy) ?? []) + ['outcome' => 'switched', 'verified' => true, 'observedFor' => $args['healthCheck']['observeSeconds'] ?? 60, 'restarts' => 0];
         $revision = 'rev'.++$this->counter;
+        ($args['catalog']['id'] ?? null) === 'wordpress' && $this->hosting->wordpress->catalogService($args['cell'], $args['service']);
         if ($result['outcome'] === 'switched') {
             $this->services[$args['cell']][$args['service']] = ['kind' => $args['kind'], 'state' => 'running', 'health' => 'healthy', 'revision' => $revision, 'restarts' => 0, 'env' => $args['env'], 'args' => $args];
         } elseif (!isset($this->services[$args['cell']][$args['service']])) { // first deployment failed: nothing runs
