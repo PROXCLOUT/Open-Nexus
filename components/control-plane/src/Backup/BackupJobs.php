@@ -5,13 +5,19 @@ declare(strict_types=1);
 namespace App\Backup;
 
 use App\Entity\Backup;
+use App\Entity\BackupRun;
+use App\Entity\BackupTarget;
+use App\Entity\Environment;
 use App\Entity\Job;
 use App\Entity\Service;
 use App\Event\Events;
 use App\Job\JobAction;
 use App\Job\JobFailure;
 use App\Nexusd\Cells;
+use App\Nexusd\Label;
 use App\Nexusd\NexusdException;
+use App\Project\CellLifecycle;
+use App\Project\EnvironmentJobs;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Backup job types: create, restore, delete and the restore test (restore into a temporary cell, check, discard). */
@@ -22,6 +28,9 @@ final readonly class BackupJobs implements JobAction
         private BackupTaker $taker,
         private Cells $cells,
         private Events $events,
+        private BackupTargets $targets,
+        private EnvironmentJobs $environments,
+        private CellLifecycle $lifecycle,
     ) {
     }
 
@@ -61,12 +70,68 @@ final readonly class BackupJobs implements JobAction
         $this->events->publish('backup.created', $this->params($backup) + ['kind' => $backup->getKind()], BackupTaker::ids($backup), 'backup.created:'.$backup->getId());
     }
 
-    /** nexusd snapshots the current state first (`preRestoreSnapshotId`); it is recorded as a `pre-restore` backup. */
+    /**
+     * Local snapshot (`snapshot.restore`) or, with `sourceTargetId`, a restic restore from the target: in place, only files, only databases or
+     * into a new environment. nexusd snapshots the current state first (`preRestoreSnapshotId`); it is recorded as a `pre-restore` backup.
+     */
     private function restore(Backup $backup, Job $job): void
     {
         $backup->isReady() || throw new JobFailure('backup.not_ready');
-        $result = $this->cells->call($backup->getEnvironment(), 'snapshot.restore', ['id' => $backup->getNexusdId()], $job->step('snapshot.restore'));
-        isset($result['preRestoreSnapshotId']) && $this->taker->adopt($backup->getEnvironment(), 'pre-restore: '.$backup->getLabel(), 'pre-restore', $result['preRestoreSnapshotId']);
+        $p = $job->getPayload();
+        $mode = (string) ($p['mode'] ?? 'in_place');
+        $source = isset($p['sourceTargetId']) ? $this->em->find(BackupTarget::class, $p['sourceTargetId']) : null;
+        if ($mode === 'new_environment') {
+            $this->restoreIntoNew($backup, $job, $source);
+
+            return;
+        }
+        if ($source === null) {
+            $result = $this->cells->call($backup->getEnvironment(), 'snapshot.restore', ['id' => $backup->getNexusdId()], $job->step('snapshot.restore'));
+            isset($result['preRestoreSnapshotId']) && $this->taker->adopt($backup->getEnvironment(), 'pre-restore: '.$backup->getLabel(), 'pre-restore', $result['preRestoreSnapshotId']);
+
+            return;
+        }
+        $environment = $backup->getEnvironment();
+        $to = ['cell' => $environment->cellId(), 'mode' => $mode, 'overwrite' => (bool) ($p['overwrite'] ?? false)];
+        $mode === 'files' && $to['paths'] = array_values($p['paths'] ?? []);
+        if ($mode === 'databases') {
+            $to['services'] = array_values(array_map(fn (string $id) => ($this->em->find(Service::class, $id) ?? throw new JobFailure('service.not_found'))->getWorkload(), $p['serviceIds'] ?? []));
+        }
+        $result = $this->targets->call($source, 'backup.restic.restore', ['resticSnapshotId' => $this->resticSnapshot($backup, $source), 'to' => $to], 'read', $job->step('restic.restore'), $this->cells->client($environment));
+        isset($result['preRestoreSnapshotId']) && $this->taker->adopt($environment, 'pre-restore: '.$backup->getLabel(), 'pre-restore', $result['preRestoreSnapshotId']);
+    }
+
+    private function resticSnapshot(Backup $backup, BackupTarget $target): string
+    {
+        $run = $this->em->getRepository(BackupRun::class)->findOneBy(['backup' => $backup, 'target' => $target, 'status' => 'succeeded'], ['startedAt' => 'DESC']) ?? throw new JobFailure('backup.source_not_available');
+
+        return (string) $run->getResticSnapshotId();
+    }
+
+    /** The live environment stays untouched: the backup becomes a new staging environment (cell from the snapshot or an empty cell filled from the target). */
+    private function restoreIntoNew(Backup $backup, Job $job, ?BackupTarget $source): void
+    {
+        $new = $this->em->find(Environment::class, $job->getPayload()['newEnvironmentId'] ?? '') ?? throw new JobFailure('environment.not_found');
+        if ($new->isActive()) {
+            return; // a repeated run
+        }
+        $origin = $backup->getEnvironment();
+        $label = Label::of($new->getProject()->getName(), $new->getName());
+        if ($source === null) {
+            $this->cells->cell($new, 'cell.clone', ['label' => $label, 'from' => ['cell' => $origin->cellId(), 'snapshotId' => $backup->getNexusdId()], 'limits' => $new->cellLimits(), 'copyData' => true], $job->step('cell.clone'), true);
+        } else {
+            $this->cells->cell($new, 'cell.create', ['label' => $label, 'isolation' => $new->getProject()->getIsolation()->value, 'limits' => $new->cellLimits()], $job->step('cell.create'), true);
+            $this->targets->call($source, 'backup.restic.restore', ['resticSnapshotId' => $this->resticSnapshot($backup, $source), 'to' => ['cell' => $new->cellId(), 'mode' => 'new_cell', 'overwrite' => false]], 'read', $job->step('restic.restore'), $this->cells->client($new));
+        }
+        $this->environments->cloneServices($origin, $new, $job);
+        $new->setStatus('active');
+        $this->em->flush();
+        $this->lifecycle->applyEgress($new, $job->step('cell.egress.set'));
+        $this->events->publish(
+            'environment.created',
+            ['project' => $new->getProject()->getName(), 'environment' => $new->getName(), 'kind' => $new->getKind()],
+            ['customerId' => $new->customerId(), 'subscriptionId' => (string) $new->subscriptionId(), 'projectId' => $new->projectId(), 'environmentId' => $new->getId()],
+        );
     }
 
     /** Deleting needs the second signature (`snapshot.delete`, N5): the assertion travels in the payload, nexusd verifies it. */

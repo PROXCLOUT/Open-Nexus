@@ -135,7 +135,7 @@ var hostileSeeds = []string{
 var validationCodes = map[string]bool{
 	CodePlatformRoleInvalid: true, CodeIngressOrigin: true, CodeFilesPathInvalid: true, CodeFilesPathDenied: true,
 	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true,
-	CodeBackupTargetInvalid: true, CodeBackupPlainFTP: true,
+	CodeBackupTargetInvalid: true,
 }
 
 // forbidden are characters that must never survive validation in

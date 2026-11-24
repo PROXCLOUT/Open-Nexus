@@ -15,24 +15,21 @@ func ftp(cfg string) string {
 	return `{"target":{"type":"ftp","config":` + cfg + `},"credentials":{"write":{"password":"top-secret-pw"}},"passphrase":"` + strings.Repeat("p", 40) + `"}`
 }
 
-func TestFTPDefaultsToFTPSAndPlainNeedsOptIn(t *testing.T) {
+func TestFTPIsFTPSOnly(t *testing.T) {
 	if e := decode(t, "backup.restic.init", ftp(`{"host":"ftp.example.com","username":"u"}`)); e != nil {
 		t.Fatalf("explicit TLS is the default: %v", e)
 	}
 	if e := decode(t, "backup.restic.init", ftp(`{"host":"ftp.example.com","username":"u","ftpTls":"implicit","port":990}`)); e != nil {
 		t.Fatal(e)
 	}
-	if e := decode(t, "backup.restic.init", ftp(`{"host":"ftp.example.com","username":"u","ftpTls":"none"}`)); e == nil || e.Code != CodeBackupPlainFTP {
-		t.Fatalf("plain FTP without opt-in: %v", e)
-	}
-	if e := decode(t, "backup.restic.init", ftp(`{"host":"ftp.example.com","username":"u","ftpTls":"none","allowPlainFtp":false}`)); e == nil || e.Code != CodeBackupPlainFTP {
-		t.Fatalf("explicit false: %v", e)
-	}
-	if e := decode(t, "backup.restic.init", ftp(`{"host":"ftp.example.com","username":"u","ftpTls":"none","allowPlainFtp":true}`)); e != nil {
-		t.Fatalf("opt-in: %v", e)
-	}
-	if e := decode(t, "backup.restic.init", ftp(`{"host":"ftp.example.com","username":"u","allowPlainFtp":true}`)); e == nil || e.Code != CodeBackupTargetInvalid {
-		t.Fatalf("opt-in without ftpTls none must be refused: %v", e)
+	for _, cfg := range []string{
+		`{"host":"ftp.example.com","username":"u","ftpTls":"none"}`,
+		`{"host":"ftp.example.com","username":"u","ftpTls":"none","allowPlainFtp":true}`,
+		`{"host":"ftp.example.com","username":"u","allowPlainFtp":true}`,
+	} {
+		if e := decode(t, "backup.restic.init", ftp(cfg)); e == nil {
+			t.Fatalf("plaintext FTP must never be accepted: %s", cfg)
+		}
 	}
 }
 

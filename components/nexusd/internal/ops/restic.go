@@ -22,7 +22,6 @@ const (
 	CodeBackupRepoExists      = "backup.repository_exists"
 	CodeBackupHostKeyMismatch = "backup.host_key_mismatch"
 	CodeBackupRepoNotFound    = "backup.repository_not_found"
-	CodeBackupPlainFTP        = "backup.plain_ftp_not_allowed"
 	CodeBackupObjectLocked    = "backup.object_locked"
 	CodeBackupWrongPassphrase = "backup.wrong_passphrase"
 	CodeBackupPathNotFound    = "backup.path_not_found"
@@ -70,7 +69,6 @@ type BackupTargetConfig struct {
 	NodeID             *string `json:"nodeId,omitempty"`
 	RcloneBackend      *string `json:"rcloneBackend,omitempty"`
 	FtpTls             *string `json:"ftpTls,omitempty"`
-	AllowPlainFtp      *bool   `json:"allowPlainFtp,omitempty"`
 	FtpTlsVerify       *bool   `json:"ftpTlsVerify,omitempty"`
 }
 
@@ -88,7 +86,7 @@ var targetFields = map[string][]string{
 	"gcs":    {"bucket", "prefix"},
 	"swift":  {"endpoint", "container", "prefix", "region"},
 	"sftp":   {"host", "port", "username", "path", "hostKeyFingerprint"},
-	"ftp":    {"host", "port", "username", "path", "ftpTls", "allowPlainFtp", "ftpTlsVerify"},
+	"ftp":    {"host", "port", "username", "path", "ftpTls", "ftpTlsVerify"},
 	"rest":   {"endpoint", "prefix", "appendOnly"},
 	"local":  {"path"},
 	"node":   {"nodeId", "path"},
@@ -122,7 +120,6 @@ func (c BackupTargetConfig) present() map[string]bool {
 	set("nodeId", c.NodeID != nil)
 	set("rcloneBackend", c.RcloneBackend != nil)
 	set("ftpTls", c.FtpTls != nil)
-	set("allowPlainFtp", c.AllowPlainFtp != nil)
 	set("ftpTlsVerify", c.FtpTlsVerify != nil)
 	return m
 }
@@ -252,12 +249,9 @@ func (t BackupTarget) Validate() error {
 		}
 	}
 	if t.Type == "ftp" {
-		// FTPS is the default; plain FTP only with the operator's explicit opt-in.
-		if t.Config.FtpTlsMode() == "none" && (c.AllowPlainFtp == nil || !*c.AllowPlainFtp) {
-			return Errorf(CodeBackupPlainFTP, "plain FTP needs the explicit opt-in allowPlainFtp")
-		}
-		if t.Config.FtpTlsMode() != "none" && c.AllowPlainFtp != nil && *c.AllowPlainFtp {
-			return targetInvalid("allowPlainFtp is only valid together with ftpTls 'none'")
+		// FTPS only (explicit TLS is the default); there is no plaintext FTP, not even as an opt-in.
+		if m := t.Config.FtpTlsMode(); m != "explicit" && m != "implicit" {
+			return targetInvalid("config field 'ftpTls' must be explicit or implicit (plain FTP is not supported)")
 		}
 	}
 	if t.Type == "local" && !strings.HasPrefix(*c.Path, "/") {

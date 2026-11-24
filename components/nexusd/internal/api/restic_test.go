@@ -44,8 +44,8 @@ func TestResticOverHTTPNeverLeaksSecrets(t *testing.T) {
 	if r := e.call("backup.restic.status", resticArgs("read", "")); !r.OK || !strings.Contains(string(r.Result), `"snapshotCount":1`) {
 		t.Fatalf("%+v", r)
 	}
-	// plain FTP without opt-in, and a real forget without a second signature
-	if r := e.call("backup.restic.init", strings.Replace(resticArgs("write", ""), `"path":"/nexus"`, `"path":"/n","ftpTls":"none"`, 1)); r.Error.Code != "backup.plain_ftp_not_allowed" || r.Status != 400 {
+	// plaintext FTP is refused, and a real forget without a second signature
+	if r := e.call("backup.restic.init", strings.Replace(resticArgs("write", ""), `"path":"/nexus"`, `"path":"/n","ftpTls":"none"`, 1)); r.Error.Code != "backup.target_invalid" || r.Status != 400 {
 		t.Fatalf("%+v", r)
 	}
 	pol := `,"policy":{"hourly":0,"daily":7,"weekly":0,"monthly":0,"yearly":0},"prune":false,"dryRun":`
