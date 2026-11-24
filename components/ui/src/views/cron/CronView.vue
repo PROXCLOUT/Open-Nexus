@@ -54,7 +54,7 @@ async function runNow(j: S['CronJob']) {
   running.value = j.id
   try {
     last.value = await unwrap(api.POST('/environments/{environmentId}/cron-jobs/{cronJobId}/run', { params: params(j) }))
-    push(t(last.value.exitCode === 0 ? 'cron.run_ok' : 'cron.run_failed', { code: last.value.exitCode }), last.value.exitCode === 0 ? 'success' : 'danger')
+    push(t(last.value.exitCode === 0 ? 'cron.run_ok' : 'cron.run_failed', { code: last.value.exitCode }), last.value.exitCode === 0 ? 'ok' : 'danger')
     await reload()
     if (history.value?.job.id === j.id) await openHistory(j)
   } catch (e) { push(errorMessage(e), 'danger') } finally { running.value = null }
