@@ -2,6 +2,7 @@ package incus
 
 import (
 	"context"
+	"fmt"
 	"encoding/json"
 	"io"
 	"net"
@@ -442,3 +443,26 @@ func TestParseJournalBinaryMessage(t *testing.T) {
 }
 
 func mustAddr(s string) netip.Addr { return netip.MustParseAddr(s) }
+
+// B-06: even if an entry got past the validation (stored by an older nexusd),
+// and for names resolving to private addresses, no rule is generated.
+func TestParseAllowDropsPrivateDestinations(t *testing.T) {
+	lookup := func(_ context.Context, host string) ([]netip.Addr, error) {
+		switch host {
+		case "meta.example.com":
+			return []netip.Addr{mustAddr("169.254.169.254"), mustAddr("10.1.2.3")}, nil
+		case "mixed.example.com":
+			return []netip.Addr{mustAddr("127.0.0.1"), mustAddr("203.0.113.9")}, nil
+		}
+		return nil, fmt.Errorf("no such host")
+	}
+	for _, e := range []string{"10.0.0.0/8:22", "169.254.169.254:80", "0.0.0.0/0:26-65535", "127.0.0.1:7710", "meta.example.com:80", "192.168.0.0/16:1024-2000"} {
+		if a, ok := parseAllow(context.Background(), e, lookup); ok {
+			t.Errorf("%q must not produce a rule: %+v", e, a)
+		}
+	}
+	a, ok := parseAllow(context.Background(), "mixed.example.com:443", lookup)
+	if !ok || len(a.Dst) != 1 || a.Dst[0].String() != "203.0.113.9/32" {
+		t.Errorf("only the public address may stay: %+v", a)
+	}
+}

@@ -196,8 +196,63 @@ func ValidateEgressAllow(allow []string) error {
 		if !validEgressHost(h) {
 			return Errorf(CodeEgressInvalid, "invalid host in entry")
 		}
+		if ForbiddenEgressHost(h) {
+			return Errorf(CodeEgressInvalid, "destination %q is a private, loopback, link-local, multicast or wildcard range and can never be allowed", h)
+		}
 	}
 	return nil
+}
+
+// forbiddenDst lists the destinations no allow entry may touch (B-06): the
+// management and neighbour networks, loopback, link-local (cloud metadata),
+// CGNAT, multicast, reserved space, "this network" and their IPv6 equivalents.
+// An entry is rejected when its prefix overlaps any of them, so a wildcard
+// such as 0.0.0.0/0 or 8.0.0.0/5 is rejected as well. Exceptions can only come
+// from the node configuration, never from an operation.
+var forbiddenDst = mustPrefixes(
+	"0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12",
+	"192.0.0.0/24", "192.168.0.0/16", "198.18.0.0/15", "224.0.0.0/3",
+	"::/128", "::1/128", "::ffff:0:0/96", "64:ff9b::/96", "100::/64", "fc00::/7", "fe80::/10", "ff00::/8",
+)
+
+func mustPrefixes(s ...string) []netip.Prefix {
+	out := make([]netip.Prefix, len(s))
+	for i, p := range s {
+		out[i] = netip.MustParsePrefix(p)
+	}
+	return out
+}
+
+// ForbiddenEgressPrefix reports whether p overlaps a forbidden destination.
+func ForbiddenEgressPrefix(p netip.Prefix) bool {
+	p = p.Masked()
+	for _, f := range forbiddenDst {
+		if f.Overlaps(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// ForbiddenEgressAddr reports whether a resolved address is forbidden.
+func ForbiddenEgressAddr(a netip.Addr) bool {
+	return ForbiddenEgressPrefix(netip.PrefixFrom(a.Unmap(), a.Unmap().BitLen()))
+}
+
+// ForbiddenEgressHost reports whether a validated host part of an entry is
+// an IP address or prefix in a forbidden range. DNS names are checked by
+// nexusd after resolution (names cannot be judged here).
+func ForbiddenEgressHost(h string) bool {
+	if strings.HasPrefix(h, "[") && strings.HasSuffix(h, "]") {
+		h = h[1 : len(h)-1]
+	}
+	if p, err := netip.ParsePrefix(h); err == nil {
+		return ForbiddenEgressPrefix(p)
+	}
+	if a, err := netip.ParseAddr(h); err == nil {
+		return ForbiddenEgressAddr(a)
+	}
+	return false
 }
 
 func validEgressHost(h string) bool {

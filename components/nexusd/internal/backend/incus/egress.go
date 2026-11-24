@@ -121,11 +121,14 @@ func parseAllow(ctx context.Context, e string, lookup func(context.Context, stri
 		return nftAllow{}, false
 	}
 	if p, err := netip.ParsePrefix(host); err == nil && p.Addr().Is4() {
+		if ops.ForbiddenEgressPrefix(p) {
+			return nftAllow{}, false // second line of defence behind ValidateEgressAllow (B-06)
+		}
 		a.Dst = []netip.Prefix{p.Masked()}
 		return a, true
 	}
 	if ad, err := netip.ParseAddr(host); err == nil {
-		if !ad.Is4() {
+		if !ad.Is4() || ops.ForbiddenEgressAddr(ad) {
 			return nftAllow{}, false
 		}
 		a.Dst = []netip.Prefix{netip.PrefixFrom(ad, 32)}
@@ -137,7 +140,7 @@ func parseAllow(ctx context.Context, e string, lookup func(context.Context, stri
 		return nftAllow{}, false
 	}
 	for _, ad := range addrs {
-		if ad.Is4() {
+		if ad.Is4() && !ops.ForbiddenEgressAddr(ad) { // a name pointing at a private address gets no rule (B-06)
 			a.Dst = append(a.Dst, netip.PrefixFrom(ad, 32))
 		}
 	}

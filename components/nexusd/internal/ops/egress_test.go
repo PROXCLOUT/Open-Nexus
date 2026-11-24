@@ -61,3 +61,28 @@ func TestEgressSetArgs(t *testing.T) {
 		t.Fatal("cell name")
 	}
 }
+
+// B-06: private, loopback, link-local, CGNAT, multicast and wildcard
+// destinations can never be allowed; the reviewer's examples included.
+func TestEgressRejectsPrivateAndSpecialDestinations(t *testing.T) {
+	for _, e := range []string{
+		"10.0.0.0/8:22", "169.254.169.254:80", "192.168.0.0/16:1024-2000", "0.0.0.0/0:26-65535", "127.0.0.1:7710",
+		"10.77.0.2:80", "172.16.5.4:443", "172.31.255.255:443", "192.168.1.1:443", "100.64.0.1:443", "100.127.255.255:443",
+		"0.0.0.0/4:443", "8.0.0.0/5:443", "0.0.0.0:443", "224.0.0.1:443", "239.1.1.1:443", "255.255.255.255:443", "240.0.0.1:443",
+		"[::1]:443", "[::]:443", "[fe80::1]:443", "[fc00::/7]:443", "[fd12:3456::1]:443", "[ff02::1]:443", "[::/0]:443",
+		"[::ffff:10.0.0.1]:443", "[::ffff:169.254.169.254]:80",
+	} {
+		if c := egressCode([]string{"ok.example.com:443", e}); c != CodeEgressInvalid {
+			t.Errorf("%q: got %q, want egress.invalid", e, c)
+		}
+	}
+	// port 25 keeps its own code, even for a private target
+	if c := egressCode([]string{"10.0.0.1:25"}); c != CodePort25Forbidden {
+		t.Errorf("got %q", c)
+	}
+	for _, ok := range []string{"1.1.1.1:443", "8.8.8.0/24:443", "172.32.0.1:443", "100.128.0.1:443", "[2001:db8::1]:443", "[2606:4700::/32]:443", "192.0.2.10:8080"} {
+		if c := egressCode([]string{ok}); c != "" {
+			t.Errorf("%q: got %q, want accepted", ok, c)
+		}
+	}
+}
