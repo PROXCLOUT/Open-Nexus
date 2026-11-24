@@ -137,7 +137,14 @@ var seedArgs = map[string][]string{
 	"ssh.user.set":             {`{"cell":` + fc + `,"service":null,"login":"deploy@myshop","username":"deploy","publicKeys":["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkDzLZ0RJ3mj06D9iP6WkrHv5l0BAwEYQg8noAa"],"passwordHash":null,"shell":false,"enabled":true}`},
 	"ssh.user.delete":          {`{"cell":` + fc + `,"login":"deploy@myshop"}`},
 	"ssh.gateway.set":          {`{"enabled":true,"port":2222,"allowedKeyTypes":["ed25519","ecdsa","rsa"],"rsaMinBits":3072,"ftps":{"enabled":false}}`},
-	"waf.config.set":           {wafSeed, `{"sites":[],"crsVersion":"4.8.0","anomalyThreshold":{"inbound":5,"outbound":4},"bodyLimits":{"requestKb":128,"uploadMb":16},"customRules":[],"validateOnly":true,"dryRun":{"secLang":"","paranoia":2,"includeCrs":true,"samples":[{"method":"GET","path":"/a?x=%27%20or%201%3D1","headers":{"Host":"a.example.com"},"body":""}]}}`},
+	"dns.zone.set": {`{"zone":"example.com","kind":"primary","nameservers":["ns1.example.net","ns2.example.net"],"soaContact":"hostmaster.example.com","defaultTtl":3600,"dnssec":true,"notify":["10.9.0.2"]}`,
+		`{"zone":"example.org","kind":"secondary","nameservers":["ns1.example.net"],"soaContact":"hostmaster.example.org","defaultTtl":300,"dnssec":false,"masters":["10.9.0.1"],"tsigKey":"axfr-main"}`},
+	"dns.zone.delete":   {`{"zone":"example.com"}`},
+	"dns.zone.status":   {`{}`, `{"zone":"example.com"}`},
+	"dns.record.set":    {`{"zone":"example.com","rrsets":[{"name":"www.example.com","type":"A","ttl":300,"records":["192.0.2.1","192.0.2.2"]},{"name":"example.com","type":"MX","ttl":3600,"records":["10 mail.example.com."]},{"name":"example.com","type":"TXT","ttl":300,"records":["\"v=spf1 mx -all\""]},{"name":"_sip._tcp.example.com","type":"SRV","ttl":300,"records":["10 5 5060 sip.example.com."]},{"name":"example.com","type":"CAA","ttl":300,"records":["0 issue \"letsencrypt.org\""]},{"name":"*.example.com","type":"AAAA","ttl":300,"records":["2001:db8::1"]},{"name":"app.example.com","type":"CNAME","ttl":300,"records":["www.example.com."]}]}`},
+	"dns.record.delete": {`{"zone":"example.com","rrsets":[{"name":"www.example.com","type":"A"},{"name":"example.com","type":"TXT"}]}`},
+	"dns.secondary.set": {`{"tsigKeyName":"axfr-main","tsigSecret":"` + strings.Repeat("QUJD", 10) + `","algorithm":"hmac-sha256","allowAxfrFrom":["10.9.0.0/24"],"notifyTo":["10.9.0.2"]}`},
+	"waf.config.set":    {wafSeed, `{"sites":[],"crsVersion":"4.8.0","anomalyThreshold":{"inbound":5,"outbound":4},"bodyLimits":{"requestKb":128,"uploadMb":16},"customRules":[],"validateOnly":true,"dryRun":{"secLang":"","paranoia":2,"includeCrs":true,"samples":[{"method":"GET","path":"/a?x=%27%20or%201%3D1","headers":{"Host":"a.example.com"},"body":""}]}}`},
 	"ips.config.set": {`{"engine":"crowdsec","scenarios":[{"id":"sshd","enabled":true,"maxRetry":5,"findTimeSeconds":600,"banDurationSeconds":3600}],"banDurationSeconds":3600,"allowlist":["10.0.0.1","192.0.2.0/24"],"communityBlocklist":true,"shareSignals":false,"console":{"enrollmentKey":"abcdefghij0123456789","enabled":true},"protectedServices":["web","ssh"]}`,
 		`{"engine":"fail2ban","scenarios":[],"banDurationSeconds":600,"allowlist":["127.0.0.1"],"communityBlocklist":false,"shareSignals":false,"console":null,"protectedServices":[]}`},
 	"ips.decisions.list":         {`{"active":true,"origin":"manual","limit":100,"cursor":"dec-000001"}`, `{"active":false,"limit":1}`},
@@ -165,7 +172,7 @@ var validationCodes = map[string]bool{
 	CodePlatformRoleInvalid: true, CodeIngressOrigin: true, CodeFilesPathInvalid: true, CodeFilesPathDenied: true,
 	CodeWafDirectiveForbidden: true, CodeWafRuleIDConflict: true, CodeMalwareSignatureSourceInvalid: true,
 	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true, CodeSshKeyInvalid: true,
-	CodeBackupTargetInvalid: true,
+	CodeBackupTargetInvalid: true, CodeDNSRecordInvalid: true,
 }
 
 // forbidden are characters that must never survive validation in
@@ -174,7 +181,7 @@ const forbidden = ";&|$`<>\\\"'"
 
 // freeText are the fields that may carry arbitrary (but never executed)
 // text; everything else is identifier-like.
-var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "html": true, "logoSvg": true, "secLang": true, "headers": true, "body": true}
+var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "html": true, "logoSvg": true, "secLang": true, "headers": true, "body": true, "records": true}
 
 func walk(t *testing.T, key string, v any) {
 	switch x := v.(type) {

@@ -52,7 +52,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Projekte & Umgebungen | 🧪 nur simuliert (Fake-Backend) | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend) |
 | Services & Deployments (Websites, Apps, Datenbanken) | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (16) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 16 von 19 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend) |
 | Domains | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (9) · nexusd route.* · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet |
-| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (nur Vertrag) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
+| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (Incus gegen Mock getestet) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd cert.* (nur Vertrag) · CLI – | 6 von 7 umgesetzten Operationen getestet |
 | Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 47/47 · UI ✓ (33) · nexusd mail.* (nur Vertrag) · CLI – | 26 von 47 umgesetzten Operationen getestet |
 | Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) (8/9) | API 8/9 · UI ✓ (5) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 8 von 8 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend); 1 noch 501 |

@@ -113,6 +113,7 @@ type Backend struct {
 	ticketOnce  sync.Once
 	ticketStore *ticket.Store
 	dial        func(context.Context) (net.Conn, error)
+	dns         dnsRuntime // PowerDNS in p-dns (dns.go)
 }
 
 // New connects to the Incus unix socket and the Caddy admin API

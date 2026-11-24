@@ -72,6 +72,18 @@ func FuzzArgs_dbadmin_start(f *testing.F) { fuzzOp(f, "dbadmin.start") }
 
 func FuzzArgs_dbadmin_stop(f *testing.F) { fuzzOp(f, "dbadmin.stop") }
 
+func FuzzArgs_dns_record_delete(f *testing.F) { fuzzOp(f, "dns.record.delete") }
+
+func FuzzArgs_dns_record_set(f *testing.F) { fuzzOp(f, "dns.record.set") }
+
+func FuzzArgs_dns_secondary_set(f *testing.F) { fuzzOp(f, "dns.secondary.set") }
+
+func FuzzArgs_dns_zone_delete(f *testing.F) { fuzzOp(f, "dns.zone.delete") }
+
+func FuzzArgs_dns_zone_set(f *testing.F) { fuzzOp(f, "dns.zone.set") }
+
+func FuzzArgs_dns_zone_status(f *testing.F) { fuzzOp(f, "dns.zone.status") }
+
 func FuzzArgs_edge_pages_set(f *testing.F) { fuzzOp(f, "edge.pages.set") }
 
 func FuzzArgs_files_chmod(f *testing.F) { fuzzOp(f, "files.chmod") }

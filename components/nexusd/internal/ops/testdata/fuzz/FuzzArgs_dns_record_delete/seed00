@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"zone\":\"example.com\",\"rrsets\":[{\"name\":\"www.example.com\",\"type\":\"A\"},{\"name\":\"example.com\",\"type\":\"TXT\"}]}")

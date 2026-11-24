@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"tsigKeyName\":\"axfr-main\",\"tsigSecret\":\"QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJD\",\"algorithm\":\"hmac-sha256\",\"allowAxfrFrom\":[\"10.9.0.0/24\"],\"notifyTo\":[\"10.9.0.2\"]}")

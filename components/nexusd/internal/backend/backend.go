@@ -124,6 +124,14 @@ type Backend interface {
 
 	// Terminal and binary file streams (tickets; see stream.go).
 	Streams
+
+	// DNS (PowerDNS in p-dns, contracts/nexusd-ops.md, "DNS").
+	DNSZoneSet(context.Context, ops.DNSZoneSetArgs) (ops.DNSZoneSetResult, error)
+	DNSZoneDelete(context.Context, ops.DNSZoneRef) (ops.Empty, error)
+	DNSZoneStatus(context.Context, ops.DNSZoneStatusArgs) (ops.DNSZoneStatusResult, error)
+	DNSRecordSet(context.Context, ops.DNSRecordSetArgs) (ops.DNSRecordResult, error)
+	DNSRecordDelete(context.Context, ops.DNSRecordDeleteArgs) (ops.DNSRecordResult, error)
+	DNSSecondarySet(context.Context, ops.DNSSecondarySetArgs) (ops.DNSSecondarySetResult, error)
 }
 
 // Unsupported can be embedded by a backend scaffold: every fortress
