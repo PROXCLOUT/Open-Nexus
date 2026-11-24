@@ -130,7 +130,7 @@ const tone = (c: number | null | undefined) => (c == null ? 'neutral' : c === 0 
         <li v-for="r in history.runs" :key="r.id">
           <button type="button" class="run" :aria-current="history.selected?.id === r.id" @click="history!.selected = r">
             <Badge :tone="tone(r.exitCode)" dot>{{ r.exitCode === 0 ? t('cron.ok') : t('cron.exit', { code: r.exitCode }) }}</Badge>
-            <span>{{ formatDate(r.startedAt) }}</span><span class="muted small">{{ t(`cron.trigger_${r.trigger}`) }} · {{ r.durationMs }} ms</span>
+            <span>{{ formatDate(r.startedAt) }}</span><span class="muted small">{{ t(`cron.trigger_${r.trigger}`) }} · {{ t('cron.duration_ms', { ms: r.durationMs }) }}</span>
           </button>
         </li>
       </ul>

@@ -49,6 +49,7 @@
   "cron.history": "Verlauf",
   "cron.history_title": "Verlauf von {name}",
   "cron.history_empty": "Dieser Job ist noch nicht gelaufen.",
+  "cron.duration_ms": "{ms} ms",
   "cron.output": "Ausgabe",
   "cron.output_empty": "Keine Ausgabe.",
   "cron.trigger_schedule": "nach Zeitplan",

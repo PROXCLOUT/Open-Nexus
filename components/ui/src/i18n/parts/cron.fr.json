@@ -49,6 +49,7 @@
   "cron.history": "Historique",
   "cron.history_title": "Historique de {name}",
   "cron.history_empty": "Cette tâche n'a pas encore été exécutée.",
+  "cron.duration_ms": "{ms} ms",
   "cron.output": "Sortie",
   "cron.output_empty": "Aucune sortie.",
   "cron.trigger_schedule": "planifiée",

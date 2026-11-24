@@ -50,6 +50,7 @@ cron.run_failed|Der Lauf endete mit Exit-Code {code}.|The run ended with exit co
 cron.history|Verlauf|History|Historique|Historial
 cron.history_title|Verlauf von {name}|History of {name}|Historique de {name}|Historial de {name}
 cron.history_empty|Dieser Job ist noch nicht gelaufen.|This job has not run yet.|Cette tâche n'a pas encore été exécutée.|Esta tarea aún no se ha ejecutado.
+cron.duration_ms|{ms} ms|{ms} ms|{ms} ms|{ms} ms
 cron.output|Ausgabe|Output|Sortie|Salida
 cron.output_empty|Keine Ausgabe.|No output.|Aucune sortie.|Sin salida.
 cron.trigger_schedule|nach Zeitplan|scheduled|planifiée|programada

@@ -49,6 +49,7 @@
   "cron.history": "History",
   "cron.history_title": "History of {name}",
   "cron.history_empty": "This job has not run yet.",
+  "cron.duration_ms": "{ms} ms",
   "cron.output": "Output",
   "cron.output_empty": "No output.",
   "cron.trigger_schedule": "scheduled",

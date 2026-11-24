@@ -28,7 +28,7 @@ describe('global sidebar level', () => {
   })
 
   it('every visible entry lands in exactly one tier', () => {
-    const l = navLayout(operator)
+    const l = navLayout([...operator, 'files.read'])
     const all = [...l.main, ...l.more.flatMap((g) => g.items), ...l.footer].map((i) => i.id)
     expect(new Set(all).size).toBe(all.length)
     expect(all.sort()).toEqual(NAV.map((n) => n.id).sort())
