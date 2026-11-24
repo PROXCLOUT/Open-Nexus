@@ -16,8 +16,14 @@ async function markRead(id: string) {
   items.value = items.value.map((n) => (n.id === id ? { ...n, readAt: now } : n))
 }
 
+async function markAll(filters: { category?: string; severity?: string } = {}) {
+  await unwrap(api.POST('/notifications/read-all', { params: { query: query(filters) as never } }))
+  const now = new Date().toISOString()
+  items.value = items.value.map((n) => ((!filters.category || n.category === filters.category) && (!filters.severity || n.severity === filters.severity) && !n.readAt ? { ...n, readAt: now } : n))
+}
+
 function clear() { items.value = [] }
 
 export function useNotifications() {
-  return { items, unread, refresh, markRead, clear }
+  return { items, unread, refresh, markRead, markAll, clear }
 }

@@ -1117,3 +1117,6 @@
 "notification.php.upgraded.body": "{service} ({subscription}) was upgraded from PHP {from} to {to}."
 "notification.php.upgrade_failed.subject": "PHP upgrade failed"
 "notification.php.upgrade_failed.body": "The PHP upgrade of {service} ({subscription}) to {version} failed ({code}); rolled back: {rolledBack}."
+"notification.digest.subject": "Your summary: {count} new notifications"
+"notification.digest.intro": "{count} notifications have arrived since your last summary:"
+"settings.mail_test_failed": "The test message could not be sent (reason: {reason}). Please check the SMTP settings."

@@ -29,8 +29,8 @@ php bin/console nexus:dev:sign-feed >>"$LOGS/setup.log" 2>&1
 start api env PHP_CLI_SERVER_WORKERS=8 php -S 127.0.0.1:8080 -t public
 start worker php bin/console messenger:consume async delivery
 # Timers like the production systemd units: reconcile (node info, drift, health) and metric sampling every 30 s,
-# update check and maintenance window every 5 min.
-start timers bash -c 'n=0; while true; do php bin/console nexus:reconcile -q || true; php bin/console nexus:metrics:sample -q || true; php bin/console nexus:monitors:run -q || true; php bin/console nexus:alerts:evaluate -q || true; if [ $((n % 10)) -eq 0 ]; then php bin/console nexus:updates:check -q || true; php bin/console nexus:maintenance:run -q || true; fi; n=$((n + 1)); sleep 30; done'
+# update check and maintenance window every 5 min, notification digests every 15 min.
+start timers bash -c 'n=0; while true; do php bin/console nexus:reconcile -q || true; php bin/console nexus:metrics:sample -q || true; php bin/console nexus:monitors:run -q || true; php bin/console nexus:alerts:evaluate -q || true; if [ $((n % 10)) -eq 0 ]; then php bin/console nexus:updates:check -q || true; php bin/console nexus:maintenance:run -q || true; fi; if [ $((n % 30)) -eq 0 ]; then php bin/console nexus:notifications:digest -q || true; fi; n=$((n + 1)); sleep 30; done'
 # UI listens on 127.0.0.1 by default; NEXUS_UI_HOST=0.0.0.0 makes it reachable from other machines
 # (e.g. the Windows host of a VM). The API stays on 127.0.0.1 and is reached through the UI's /api proxy.
 start ui npm --prefix "$ROOT/components/ui" run dev -- --host "${NEXUS_UI_HOST:-127.0.0.1}"

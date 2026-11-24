@@ -8,16 +8,13 @@ use App\Api\Op;
 use App\Api\ProblemException;
 
 /**
- * Platform areas that come later: global settings, software update centre, bulk operations, billing connector (Stripe), self-service signup, public branding, update policies.
+ * Platform areas that come later: software update centre, bulk operations, billing connector (Stripe), self-service signup, public branding, update policies.
  * Every operation is routed (so `tests/Contract` can prove contract and code agree) and answers 501 `feature.not_available`.
  * The capability of each operation is enforced first by `CapabilityListener`; public operations answer without sign-in.
  */
 final class PlatformNotAvailableController
 {
     #[Op('GET', '/branding', 'getPublicBranding', 'public')]
-    #[Op('GET', '/system/settings', 'getSystemSettings', 'settings.read')]
-    #[Op('GET', '/system/settings/schema', 'getSystemSettingsSchema', 'settings.read')]
-    #[Op('POST', '/system/settings/mail/test', 'testSystemMail', 'settings.manage')]
     #[Op('GET', '/system/software', 'listSoftwareInventory', 'system.read')]
     #[Op('POST', '/system/software/check', 'checkSoftwareUpdates', 'system.update')]
     #[Op('GET', '/software/updates', 'listSoftwareUpdates', 'software.read')]

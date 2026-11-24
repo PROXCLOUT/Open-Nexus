@@ -1117,3 +1117,6 @@
 "notification.php.upgraded.body": "{service} ({subscription}) wurde von PHP {from} auf {to} aktualisiert."
 "notification.php.upgrade_failed.subject": "PHP-Update fehlgeschlagen"
 "notification.php.upgrade_failed.body": "Das PHP-Update von {service} ({subscription}) auf {version} ist fehlgeschlagen ({code}); zurückgesetzt: {rolledBack}."
+"notification.digest.subject": "Ihre Zusammenfassung: {count} neue Meldungen"
+"notification.digest.intro": "Seit der letzten Zusammenfassung sind {count} Meldungen hinzugekommen:"
+"settings.mail_test_failed": "Die Testnachricht konnte nicht gesendet werden (Grund: {reason}). Bitte prüfen Sie die SMTP-Einstellungen."

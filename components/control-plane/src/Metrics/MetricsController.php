@@ -29,6 +29,7 @@ final class MetricsController extends ApiController
         private readonly MetricScopes $scopes,
         private readonly MetricQuery $query,
         private readonly LiveConnections $connections,
+        private readonly MetricBreakdown $breakdown,
         #[Autowire('%env(int:NEXUS_LIVE_SLEEP)%')]
         private readonly int $sleep,
         #[Autowire('%env(int:NEXUS_LIVE_MAX_TICKS)%')]
@@ -60,6 +61,17 @@ final class MetricsController extends ApiController
         isset(MetricQuery::RANGES[$range]) || throw ProblemException::invalid('range', 'one of 1h, 24h, 7d, 30d');
 
         return $this->json(['scope' => $target->scope, 'id' => $target->id, 'range' => $range, 'items' => $this->query->summary($target, $metrics, MetricQuery::RANGES[$range], time())]);
+    }
+
+    #[Op('GET', '/metrics/breakdown', 'getMetricBreakdown', 'system.read (by=node) | subscription.read | service.read')]
+    public function breakdown(Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $limit = $request->query->get('limit');
+        $limit = $limit === null ? 50 : (ctype_digit((string) $limit) && $limit >= 1 && $limit <= 200 ? (int) $limit : throw ProblemException::invalid('limit', 'range 1..200'));
+        $by = $this->required($request, 'by');
+        in_array($by, ['node', 'subscription', 'service'], true) || throw ProblemException::invalid('by', 'one of node, subscription, service');
+
+        return $this->json($this->breakdown->run($user, $by, (string) $request->query->get('metric', 'cpu'), (string) $request->query->get('range', '24h'), $limit, time()));
     }
 
     /**

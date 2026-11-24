@@ -3693,6 +3693,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Alle sichtbaren Benachrichtigungen als gelesen markieren
+         * @description Mit `category`/`severity`/`subscriptionId` nur die passenden (gleiche Filter wie die Liste).
+         */
+        post: operations["markAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications/{notificationId}/read": {
         parameters: {
             query?: never;
@@ -5839,6 +5859,26 @@ export interface paths {
          * @description Aktueller Wert, Wert der vorherigen gleich langen Periode, Änderung in Prozent und Mini-Verlauf (höchstens 30 Werte) für Übersichtsseiten. Berechtigungen wie `GET /metrics/series`. `range` Standard `24h`.
          */
         get: operations["getMetricSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/metrics/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aufschlüsselung der Auslastung nach Node, Abonnement oder Service
+         * @description Tabelle und „größte Verbraucher“ für die Auslastungsseite: je Ziel der Wert (`current`), Durchschnitt und Spitze des Zeitraums, die Grenze, der Anteil `pct` und ein Mini-Verlauf (höchstens 30 Werte). Sortiert nach `current` absteigend. `by=node` nur Betreiber (`system.read`); `by=subscription` und `by=service` liefern nur Ziele, die der Benutzer sehen darf (Betreiber: alle, höchstens 200 Ziele, `truncated`). Messwerte ohne Kundeninhalt.
+         */
+        get: operations["getMetricBreakdown"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11075,7 +11115,37 @@ export interface components {
             /** @enum {string} */
             minSeverity: "info" | "warning" | "critical";
         };
+        /**
+         * @description Ereignisfamilie; Zuordnung aus dem Ereignisschlüssel (contracts/events.md)
+         * @enum {string}
+         */
+        NotificationCategory: "security" | "monitoring" | "updates" | "backups" | "services" | "account";
+        /** @description Je Kategorie die Kanäle, auf denen Benachrichtigungen ankommen. Fehlt ein Eintrag, gilt: alle Kanäle an. Kritische Meldungen erscheinen immer im Panel. */
+        NotificationChannels: {
+            [key: string]: {
+                panel?: boolean;
+                email?: boolean;
+                webhook?: boolean;
+            };
+        };
+        NotificationDigest: {
+            /**
+             * @description Sammelmail statt Einzelmails für Meldungen unterhalb von `critical`
+             * @default off
+             * @enum {string}
+             */
+            frequency: "off" | "daily" | "weekly";
+            /** @default 08:00 */
+            at: string;
+            /**
+             * @description 1 = Montag; nur bei `weekly`
+             * @default 1
+             */
+            weekday: number;
+        };
         NotificationSettings: {
+            channels?: components["schemas"]["NotificationChannels"];
+            digest?: components["schemas"]["NotificationDigest"];
             securityDigest?: components["schemas"]["SecurityDigest"];
             email: components["schemas"]["EmailSettings"];
             quietHours: components["schemas"]["QuietHours"];
@@ -11083,6 +11153,8 @@ export interface components {
             webhooks: components["schemas"]["Webhook"][];
         };
         NotificationSettingsInput: {
+            channels?: components["schemas"]["NotificationChannels"];
+            digest?: components["schemas"]["NotificationDigest"];
             securityDigest?: components["schemas"]["SecurityDigest"];
             email: components["schemas"]["EmailSettings"];
             quietHours: components["schemas"]["QuietHours"];
@@ -11096,6 +11168,7 @@ export interface components {
             };
             /** @enum {string} */
             severity: "info" | "warning" | "critical";
+            category?: components["schemas"]["NotificationCategory"];
             /** @enum {string} */
             audience: "customer" | "developer" | "operator";
             customerId?: string | null;
@@ -13206,6 +13279,18 @@ export interface components {
              * @default 08:00
              */
             digestTime: string;
+            /**
+             * @description Standard für neue Benutzer: ab welcher Stufe E-Mails kommen (gilt nur für Neues)
+             * @default warning
+             * @enum {string}
+             */
+            defaultMinSeverity: "info" | "warning" | "critical";
+            /**
+             * @description Standard für neue Benutzer: Sammelmail statt Einzelmails (gilt nur für Neues)
+             * @default off
+             * @enum {string}
+             */
+            defaultDigest: "off" | "daily" | "weekly";
         };
         /** @description Updates: Kanal, Wartungsfenster, automatische Sicherheitsupdates; Decke und Standard für Kunden-Software */
         SettingsUpdates: {
@@ -14800,6 +14885,29 @@ export interface components {
                 status: "ok" | "warning" | "critical" | "unknown";
             }[];
         };
+        MetricBreakdownRow: {
+            scope: components["schemas"]["MetricScope"];
+            id: string;
+            label: string;
+            unit: string;
+            current: number | null;
+            avg: number | null;
+            max: number | null;
+            limit?: number | null;
+            /** @description current / limit in Prozent, wenn eine Grenze bekannt ist */
+            pct?: number | null;
+            /** @enum {string} */
+            status?: "ok" | "warning" | "critical" | "unknown";
+            sparkline: (number | null)[];
+        };
+        MetricBreakdown: {
+            /** @enum {string} */
+            by: "node" | "subscription" | "service";
+            metric: components["schemas"]["MetricName"];
+            range: string;
+            truncated: boolean;
+            items: components["schemas"]["MetricBreakdownRow"][];
+        };
         MetricSummaryResponse: {
             scope: components["schemas"]["MetricScope"];
             id: string;
@@ -14914,6 +15022,18 @@ export interface components {
                 memory?: number | null;
                 disk?: number | null;
             };
+            /** @description Schwellen je Ressource für Auslastungsanzeige und Alarmfarbe (Prozent der Grenze). `null` = `warnAtPct` bzw. 95 % kritisch. */
+            thresholds?: {
+                cpu?: components["schemas"]["SettingsThreshold"];
+                memory?: components["schemas"]["SettingsThreshold"];
+                disk?: components["schemas"]["SettingsThreshold"];
+            };
+        };
+        SettingsThreshold: {
+            /** @description Warnschwelle in Prozent */
+            warnAtPct?: number | null;
+            /** @description Kritische Schwelle in Prozent, größer als die Warnschwelle */
+            criticalAtPct?: number | null;
         };
         /** @enum {string} */
         ImpersonationStatus: "pending_approval" | "active" | "ended" | "expired" | "revoked" | "denied";
@@ -18624,7 +18744,7 @@ export interface components {
             autoMonitorDomains: boolean;
             /** @default true */
             requireExternalLocation: boolean;
-            /** @default 90 */
+            /** @default 30 */
             resultRetentionDays: number;
             /** @default 2 */
             defaultFailuresBeforeDown: number;
@@ -25578,6 +25698,8 @@ export interface operations {
                 sort?: components["parameters"]["sort"];
                 unread?: boolean;
                 subscriptionId?: string;
+                severity?: "info" | "warning" | "critical";
+                category?: components["schemas"]["NotificationCategory"];
             };
             header?: never;
             path?: never;
@@ -25592,6 +25714,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: {
+                severity?: "info" | "warning" | "critical";
+                category?: components["schemas"]["NotificationCategory"];
+                subscriptionId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Anzahl neu gelesener */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        marked: number;
+                    };
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -29280,6 +29429,33 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMetricBreakdown: {
+        parameters: {
+            query: {
+                by: "node" | "subscription" | "service";
+                metric?: components["schemas"]["MetricName"];
+                range?: "1h" | "24h" | "7d" | "30d";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aufschlüsselung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricBreakdown"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
