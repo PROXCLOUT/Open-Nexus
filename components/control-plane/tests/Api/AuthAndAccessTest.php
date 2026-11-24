@@ -270,7 +270,7 @@ final class AuthAndAccessTest extends ApiTestCase
 
     public function testCapabilityMapMatchesTheDocumentedMatrix(): void
     {
-        self::assertSame(['subscription.read', 'project.read', 'extension.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read', 'help.create', 'dns.read', 'certificate.read', 'mail.read', 'waf.read', 'monitor.read'], Capabilities::forRole(Role::Readonly));
+        self::assertSame(['subscription.read', 'project.read', 'extension.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read', 'help.create', 'dns.read', 'certificate.read', 'mail.read', 'waf.read', 'monitor.read', 'php.read'], Capabilities::forRole(Role::Readonly));
         self::assertNotContains('project.delete', Capabilities::forRole(Role::Admin));
         self::assertContains('project.create', Capabilities::forRole(Role::Admin));
         self::assertNotContains('project.create', Capabilities::forRole(Role::Developer));

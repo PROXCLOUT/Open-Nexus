@@ -134,6 +134,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "cron.set", "cron.run")
 	want = append(want, "dbadmin.start", "dbadmin.stop") // database administration in the browser
 	want = append(want, "edge.pages.set")                // default pages of the edge
+	want = append(want, "php.config.set")                // PHP settings and graceful FPM reload
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {

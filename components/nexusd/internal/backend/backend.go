@@ -90,6 +90,7 @@ type Backend interface {
 	DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error)
 	DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error)
 	EdgePagesSet(context.Context, ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error)
+	PhpConfigSet(context.Context, ops.PhpConfigSetArgs) (ops.PhpConfigSetResult, error)
 	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
 	SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error)
 	SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error)
@@ -267,6 +268,11 @@ func (Unsupported) CronSet(context.Context, ops.CronSetArgs) (ops.CronSetResult,
 // CronRun is not implemented.
 func (Unsupported) CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error) {
 	return ops.CronRunResult{}, unsupported("cron.run")
+}
+
+// PhpConfigSet is not implemented.
+func (Unsupported) PhpConfigSet(context.Context, ops.PhpConfigSetArgs) (ops.PhpConfigSetResult, error) {
+	return ops.PhpConfigSetResult{}, unsupported("php.config.set")
 }
 
 // SSHUserSet is not implemented.

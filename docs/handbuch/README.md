@@ -103,6 +103,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Globale Einstellungen](admin/globale-einstellungen.md)
 - [Kunden und Abonnements](admin/kunden-und-abonnements.md)
 - [Servicepläne und Limits](admin/serviceplaene-und-limits.md)
+- [PHP-Versionen und Sicherheit](admin/php-versionen-und-sicherheit.md)
 - [Server verbinden](admin/server-verbinden.md)
 - [Domain mit dem Server verbinden](admin/server-domains.md)
 - [Welt-Übersicht](admin/welt-uebersicht.md)
