@@ -80,6 +80,29 @@ final class StoreAdminTest extends ApiTestCase
         return $this->nexusd->hosting->scriptRuns;
     }
 
+    public function testLocalTemplateAppearsAsTemplateKind(): void
+    {
+        $item = $this->create([
+            'slug' => 'contao-test',
+            'name' => 'Contao Test',
+            'kind' => 'template',
+            'permissions' => [],
+            'egress' => [],
+            'inputs' => [],
+            'scripts' => ['install' => "#!/bin/sh\necho ok\n", 'update' => null, 'uninstall' => null, 'healthcheck' => null],
+        ]);
+        self::assertSame('template', $item['kind']);
+
+        $detail = $this->api('GET', '/system/store/items/'.$item['id'], $this->operator);
+        self::assertSame('template', $detail['kind']);
+
+        $this->publish($item['id']);
+        $this->api('PATCH', '/system/store/items/'.$item['id'], $this->operator, ['visibility' => ['mode' => 'all', 'planIds' => []]]);
+        $shown = $this->api('GET', '/store/'.$item['id'], $this->owner);
+        self::assertSame('template', $shown['kind']);
+        self::assertSame('script', $shown['source']['type']);
+    }
+
     public function testOnlyOperatorsManageTheStoreAndTheImageCatalogIsReadOnly(): void
     {
         $this->api('GET', '/system/store/items', $this->owner);
