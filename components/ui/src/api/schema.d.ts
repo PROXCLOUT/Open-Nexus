@@ -1803,6 +1803,26 @@ export interface paths {
         patch: operations["updateDomain"];
         trace?: never;
     };
+    "/domains/{domainId}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Domain umbenennen (Hostname ändern; Plan, dann bestätigen)
+         * @description Ändert den Hostnamen einer Domain, nicht nur ihr Ziel. Ablauf als Job: neuer Eigentumsnachweis (bei eigenen Domains; Plattform-Subdomains sind sofort gültig), Zertifikat für den neuen Namen, Route umschalten, erst danach alte Route entfernen. Optional bleibt der alte Name für `redirectDays` Tage als 301-Weiterleitung auf den neuen bestehen. Liegt die Zone bei uns, werden verwaltete Einträge (z. B. Mail, Verifizierung) mitgezogen. Der Plan nennt alle Schritte und die Auswirkung (`plan.domain_rename_*`). `409 domain.exists`, `422 domain.reserved`.
+         */
+        post: operations["renameDomain"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/domains/{domainId}/verify": {
         parameters: {
             query?: never;
@@ -9566,6 +9586,14 @@ export interface components {
             id: string;
             externalRefs?: components["schemas"]["ExternalRefs"];
             hostname: string;
+            /** @description DNS-Zone, die diese Domain verwaltet (eigenes PowerDNS oder Cloudflare/Hetzner-Adapter); null = Einträge setzt der Kunde beim Registrar (Anleitung über `dnsTarget`/`verification`). Damit lassen sich die DNS-Einträge direkt an der Domain bearbeiten (`/dns/zones/{zoneId}/records`). */
+            dnsZoneId?: string | null;
+            /** @description Frühere Namen nach `renameDomain`, ggf. mit Weiterleitung */
+            previousHostnames?: {
+                hostname?: string;
+                /** Format: date-time */
+                redirectUntil?: string | null;
+            }[];
             subscriptionId: string;
             projectId: string;
             environmentId: string;
@@ -21140,6 +21168,39 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    renameDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                domainId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Neuer Hostname (Kleinbuchstaben, IDN als Punycode) */
+                    hostname: string;
+                    /**
+                     * @description 0 = alte Adresse sofort entfernen
+                     * @default 30
+                     */
+                    redirectDays?: number;
+                    /** @default false */
+                    confirm?: boolean;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

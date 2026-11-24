@@ -1883,6 +1883,38 @@ paths:
         '202': { $ref: '#/components/responses/JobAccepted' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /domains/{domainId}/rename:
+    post:
+      tags: [Domains]
+      summary: 'Domain umbenennen (Hostname ändern; Plan, dann bestätigen)'
+      description: >
+        Ändert den Hostnamen einer Domain, nicht nur ihr Ziel. Ablauf als Job: neuer Eigentumsnachweis (bei eigenen Domains;
+        Plattform-Subdomains sind sofort gültig), Zertifikat für den neuen Namen, Route umschalten, erst danach alte Route
+        entfernen. Optional bleibt der alte Name für `redirectDays` Tage als 301-Weiterleitung auf den neuen bestehen. Liegt die
+        Zone bei uns, werden verwaltete Einträge (z. B. Mail, Verifizierung) mitgezogen. Der Plan nennt alle Schritte und die
+        Auswirkung (`plan.domain_rename_*`). `409 domain.exists`, `422 domain.reserved`.
+      operationId: renameDomain
+      x-capability: domain.manage
+      parameters:
+        - { name: domainId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hostname]
+              properties:
+                hostname: { type: string, description: 'Neuer Hostname (Kleinbuchstaben, IDN als Punycode)' }
+                redirectDays: { type: integer, minimum: 0, maximum: 365, default: 30, description: '0 = alte Adresse sofort entfernen' }
+                confirm: { type: boolean, default: false }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /domains/{domainId}/verify:
     parameters: [ { $ref: '#/components/parameters/domainId' } ]
     post:
@@ -9774,6 +9806,8 @@ components:
         id: { type: string }
         externalRefs: { $ref: '#/components/schemas/ExternalRefs' }
         hostname: { type: string }
+        dnsZoneId: { type: [string, 'null'], description: 'DNS-Zone, die diese Domain verwaltet (eigenes PowerDNS oder Cloudflare/Hetzner-Adapter); null = Einträge setzt der Kunde beim Registrar (Anleitung über `dnsTarget`/`verification`). Damit lassen sich die DNS-Einträge direkt an der Domain bearbeiten (`/dns/zones/{zoneId}/records`).' }
+        previousHostnames: { type: array, items: { type: object, properties: { hostname: { type: string }, redirectUntil: { type: [string, 'null'], format: date-time } } }, description: 'Frühere Namen nach `renameDomain`, ggf. mit Weiterleitung' }
         subscriptionId: { type: string }
         projectId: { type: string }
         environmentId: { type: string }
