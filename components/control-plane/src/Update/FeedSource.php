@@ -22,7 +22,18 @@ final readonly class FeedSource
     /** @return array{string, string} raw feed bytes and base64 signature */
     public function fetch(Channel $channel): array
     {
-        $file = $channel->value.'.json';
+        return $this->fetchNamed($channel->value);
+    }
+
+    /**
+     * Any other signed feed next to the channels (`vulnerabilities.json`, same signature scheme).
+     *
+     * @return array{string, string} raw feed bytes and base64 signature
+     */
+    public function fetchNamed(string $name): array
+    {
+        preg_match('/^[a-z][a-z0-9-]{0,40}$/', $name) === 1 || throw new FeedInvalid('name');
+        $file = $name.'.json';
 
         return [$this->read($file), trim($this->read($file.'.sig'))];
     }

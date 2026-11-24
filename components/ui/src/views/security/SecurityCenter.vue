@@ -12,6 +12,7 @@ import RulesPanel from './panels/RulesPanel.vue'
 import ExceptionsPanel from './panels/ExceptionsPanel.vue'
 import QuarantinesPanel from './panels/QuarantinesPanel.vue'
 import EvidencePanel from './panels/EvidencePanel.vue'
+import VulnerabilitiesPanel from './panels/VulnerabilitiesPanel.vue'
 
 /** Operator security center: layers with evidence, findings, rules, exceptions, quarantine, evidence. Audit lives under "Protokoll". */
 const { t } = useI18n()
@@ -19,6 +20,7 @@ const { can } = useAuth()
 const TABS = [
   { id: 'overview', show: () => true, component: OverviewPanel },
   { id: 'findings', show: () => true, component: FindingsPanel },
+  { id: 'vulnerabilities', show: () => can('vulnerability.read'), component: VulnerabilitiesPanel },
   { id: 'rules', show: () => true, component: RulesPanel },
   { id: 'exceptions', show: () => can('security.exceptions.manage'), component: ExceptionsPanel },
   { id: 'quarantines', show: () => true, component: QuarantinesPanel },

@@ -8,29 +8,13 @@ use App\Api\Op;
 use App\Api\ProblemException;
 
 /**
- * Platform areas that come later: software update centre, bulk operations, billing connector (Stripe), self-service signup, public branding, update policies.
+ * Platform areas that come later: billing connector (Stripe), self-service signup, public branding.
  * Every operation is routed (so `tests/Contract` can prove contract and code agree) and answers 501 `feature.not_available`.
  * The capability of each operation is enforced first by `CapabilityListener`; public operations answer without sign-in.
  */
 final class PlatformNotAvailableController
 {
     #[Op('GET', '/branding', 'getPublicBranding', 'public')]
-    #[Op('GET', '/system/software', 'listSoftwareInventory', 'system.read')]
-    #[Op('POST', '/system/software/check', 'checkSoftwareUpdates', 'system.update')]
-    #[Op('GET', '/software/updates', 'listSoftwareUpdates', 'software.read')]
-    #[Op('POST', '/software/updates/apply', 'applySoftwareUpdates', 'software.update')]
-    #[Op('GET', '/subscriptions/{subscriptionId}/update-policy', 'getSubscriptionUpdatePolicy', 'software.read')]
-    #[Op('PUT', '/subscriptions/{subscriptionId}/update-policy', 'setSubscriptionUpdatePolicy', 'software.policy.manage')]
-    #[Op('GET', '/projects/{projectId}/update-policy', 'getProjectUpdatePolicy', 'software.read')]
-    #[Op('PUT', '/projects/{projectId}/update-policy', 'setProjectUpdatePolicy', 'software.policy.manage')]
-    #[Op('POST', '/bulk/subscriptions', 'bulkSubscriptions', 'authenticated')]
-    #[Op('POST', '/bulk/services', 'bulkServices', 'authenticated')]
-    #[Op('POST', '/bulk/domains', 'bulkDomains', 'authenticated')]
-    #[Op('POST', '/bulk/customers', 'bulkCustomers', 'authenticated')]
-    #[Op('GET', '/bulk/operations', 'listBulkOperations', 'authenticated')]
-    #[Op('GET', '/bulk/operations/{bulkId}', 'getBulkOperation', 'authenticated')]
-    #[Op('POST', '/bulk/operations/{bulkId}/retry-failed', 'retryBulkOperation', 'authenticated')]
-    #[Op('POST', '/bulk/operations/{bulkId}/cancel', 'cancelBulkOperation', 'authenticated')]
     #[Op('GET', '/system/billing', 'getSystemBilling', 'billing.read')]
     #[Op('PUT', '/system/billing', 'setSystemBilling', 'billing.manage')]
     #[Op('POST', '/system/billing/test-connection', 'testBillingConnection', 'billing.manage')]

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Job;
 
 use App\Audit\Audit;
+use App\Bulk\BulkGuard;
 use App\Entity\Job;
 use App\Nexusd\Actor;
 use App\Nexusd\NexusdException;
@@ -25,6 +26,7 @@ final class RunJobHandler
         private readonly Audit $audit,
         private readonly LoggerInterface $logger,
         private readonly Actor $nexusdActor,
+        private readonly BulkGuard $bulk,
         #[AutowireIterator('nexus.job_action')]
         private readonly iterable $actions,
     ) {
@@ -37,6 +39,12 @@ final class RunJobHandler
             return; // redelivery of a finished job
         }
 
+        if ($this->bulk->mustSkip($job)) { // an item of a canceled or stopped bulk operation: it was never started, nothing is undone
+            $job->fail('bulk.canceled', []);
+            $this->em->flush();
+
+            return;
+        }
         $job->start();
         $this->em->flush();
         $action = $this->action($job->getType());
@@ -53,7 +61,7 @@ final class RunJobHandler
         }
 
         $job->succeed($result ?? []);
-        $this->audit->recordIds($job->getActor(), $job->getType(), $job->getTarget(), $job->getPayload(), $job->getCustomerId(), $job->getSubscriptionId(), $job->getProjectId());
+        $this->audit->recordIds($job->getActor(), $job->getType(), $job->getTarget(), $job->getPayload() + ($job->getParentJobId() === null ? [] : ['bulk_id' => $job->getParentJobId()]), $job->getCustomerId(), $job->getSubscriptionId(), $job->getProjectId());
         $this->em->flush();
     }
 

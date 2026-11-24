@@ -95,7 +95,7 @@ Dazu laufen als Dienste:
 
 - der Worker für Aufgaben und Zustellung: `messenger:consume async delivery`
 - stündlich: `nexus:updates:check` und `nexus:reconcile`
-- alle paar Minuten: `nexus:maintenance:run`
+- alle paar Minuten: `nexus:maintenance:run` und `nexus:vulnerabilities:check` (Schwachstellen-Abgleich, Digests, automatische Updates)
 
 Alle Dienste laufen unter einem unprivilegierten Benutzer. Die Control Plane startet selbst keine Prozesse und läuft nie als root.
 

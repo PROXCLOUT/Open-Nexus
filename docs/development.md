@@ -134,6 +134,7 @@ Der **signierte** Update-Feed liegt lokal unter `components/control-plane/var/up
 cd components/control-plane
 bin/console nexus:dev:sign-feed     # fixtures/ -> var/update-feed/: frisches generatedAt, Signatur mit dem Dev-Schlüssel
 bin/console nexus:updates:check     # Feed prüfen, Signatur verifizieren, Benachrichtigung anlegen (idempotent je Version)
+bin/console nexus:vulnerabilities:check  # Schwachstellen-Feed (var/update-feed/vulnerabilities.json, von nexus:dev:sign-feed signiert) laden und abgleichen
 ```
 
 `scripts/dev.sh` ruft `nexus:dev:sign-feed` bei jedem Start auf; versionierte Dateien bleiben dabei unberührt. Ein Testszenario:

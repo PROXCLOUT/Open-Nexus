@@ -9,12 +9,12 @@
 | Kennzahl | Wert |
 |---|---|
 | Operationen im API-Vertrag (`contracts/openapi.yaml`) | **629** |
-| davon umgesetzt in der Control Plane (nicht 501) | **513** (82 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **402** (78 % der umgesetzten) |
+| davon umgesetzt in der Control Plane (nicht 501) | **540** (86 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **427** (79 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
-| im Vertrag geplant, antwortet 501 `feature.not_available` | **116** |
+| im Vertrag geplant, antwortet 501 `feature.not_available` | **89** |
 | nexusd-Operationen im Vertrag / im Code | 142 / 109 |
-| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 35 / 5 |
+| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 36 / 4 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
 Testläufe auf `main` (2026-11-24):
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 545 Testmethoden, nexusd 445 Go-Tests/Fuzz-Ziele, UI 349 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 570 Testmethoden, nexusd 445 Go-Tests/Fuzz-Ziele, UI 354 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -65,15 +65,15 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Sicherheitsstack: WAF | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd waf.* (nur Vertrag) · CLI – | 18 von 20 umgesetzten Operationen getestet |
 | Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 14/14 · UI – · nexusd ips.* (nur Vertrag) · CLI – | 0 von 14 umgesetzten Operationen getestet |
 | Sicherheitsstack: Schadsoftware-Scan | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 26/26 · UI – · nexusd malware.* (nur Vertrag) · CLI – | 18 von 26 umgesetzten Operationen getestet |
-| Sicherheitsstack: Schwachstellen (CVE) | 📝 im Vertrag geplant | API 0/11 · UI Demo/„Bald verfügbar“ · nexusd inventory.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
+| Sicherheitsstack: Schwachstellen (CVE) | ✅ umgesetzt + getestet | API 11/11 · UI ✓ (11) · nexusd inventory.* (nur Vertrag) · CLI – | 11 von 11 umgesetzten Operationen getestet |
 | WordPress-Toolkit | 📝 im Vertrag geplant | API 0/11 · UI – · nexusd wp.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply · CLI ✓ (6) | 12 von 12 umgesetzten Operationen getestet |
-| Software-Update-Center (Bestand, Richtlinien) | 📝 im Vertrag geplant | API 0/8 · UI Demo/„Bald verfügbar“ · nexusd workload.* · CLI – | noch kein Code: alle Operationen antworten 501 |
+| Software-Update-Center (Bestand, Richtlinien) | 🧪 nur simuliert (Fake-Backend) | API 8/8 · UI ✓ (6) · nexusd workload.* · CLI – | 7 von 8 umgesetzten Operationen getestet |
 | Einstellungen (global, Branding) | ✅ umgesetzt + getestet (8/9) | API 8/9 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 7 von 8 umgesetzten Operationen getestet; 1 noch 501 |
-| Massenaktionen | 📝 im Vertrag geplant | API 0/8 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
+| Massenaktionen | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (8) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
 | Abrechnung (Stripe-Connector, Selbstregistrierung) | 📝 im Vertrag geplant | API 0/19 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Integrationen & Dienstkonten | 📝 im Vertrag geplant | API 0/50 · UI – · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
-| Webhooks (ausgehend/eingehend) | ✅ umgesetzt + getestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 6 von 7 umgesetzten Operationen getestet |
+| Webhooks (ausgehend/eingehend) | 🟡 umgesetzt, teils ungetestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 5 von 7 umgesetzten Operationen getestet |
 | Metriken (Verlauf, live) | 🧪 nur simuliert (Fake-Backend) | API 4/4 · UI ✓ (1) · nexusd metrics.sample · CLI – | 4 von 4 umgesetzten Operationen getestet |
 | Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd monitor.* (nur Vertrag) · CLI – | 23 von 23 umgesetzten Operationen getestet |
 | KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (13) · nexusd – · CLI – | 26 von 29 umgesetzten Operationen getestet |
@@ -87,7 +87,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 | Bereich / Feature | Status | Ebenen | Hinweis |
 |---|---|---|---|
 | Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ✓ (/docs) · `scripts/build-docs.mjs` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |
-| Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ✓ (/world): teils echt (12), teils 501 (3) | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
+| Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ✓ (/world): teils echt (13), teils 501 (2) | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
 | CLI `nexus` | ✅ umgesetzt + getestet | CLI: 92 Befehle in der README, 89 davon passen auf den aktuellen Vertrag | Die Befehlstabelle in `internal/cli/spec.go` wird in `make test` gegen `openapi.yaml` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |
 | Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (44 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
@@ -97,8 +97,8 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 70 umgesetzt, 36 Stub und 33 nur im Vertrag.
-2. 116 von 629 API-Operationen (18 %) antworten noch 501.
-3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50).
+2. 89 von 629 API-Operationen (14 %) antworten noch 501.
+3. Bereiche ohne eine einzige umgesetzte Operation: WordPress-Toolkit (11); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
 6. Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.
@@ -644,17 +644,17 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `getVulnerabilitySummary` | GET `/api/v1/vulnerabilities/summary` | vulnerability.read | 501 | – | – | – | – | Schwachstellen: Übersicht |
-| `listVulnerabilities` | GET `/api/v1/vulnerabilities` | vulnerability.read | 501 | – | – | ✓ | – | Schwachstellen (je CVE zusammengefasst) |
-| `getVulnerability` | GET `/api/v1/vulnerabilities/{cveId}` | vulnerability.read | 501 | – | – | – | – | Schwachstelle abrufen |
-| `listVulnerabilityAffected` | GET `/api/v1/vulnerabilities/{cveId}/affected` | vulnerability.read | 501 | – | – | – | – | Betroffene Ressourcen einer Schwachstelle |
-| `setVulnerabilityMitigation` | PUT `/api/v1/vulnerabilities/{cveId}/mitigation` | vulnerability.manage | 501 | – | – | – | – | Als abgeschwächt markieren |
-| `acceptVulnerabilityRisk` | POST `/api/v1/vulnerabilities/{cveId}/accept-risk` | vulnerability.accept | 501 | – | – | – | – | Risiko übernehmen (Plan, dann bestätigen) |
-| `getVulnerabilityFeeds` | GET `/api/v1/system/vulnerability-feeds` | vulnerability.feed.read | 501 | – | – | – | – | Schwachstellen-Quellen und Zeitplan |
-| `updateVulnerabilityFeeds` | PATCH `/api/v1/system/vulnerability-feeds` | vulnerability.feed.manage | 501 | – | – | – | – | Schwachstellen-Quellen ändern |
-| `syncVulnerabilityFeeds` | POST `/api/v1/system/vulnerability-feeds/sync` | vulnerability.feed.manage | 501 | – | – | – | – | Quellen jetzt abgleichen |
-| `getMyVulnerabilityDigest` | GET `/api/v1/me/vulnerability-digest` | vulnerability.read | 501 | – | – | – | – | Eigener Schwachstellen-Digest |
-| `setMyVulnerabilityDigest` | PUT `/api/v1/me/vulnerability-digest` | vulnerability.read | 501 | – | – | – | – | Eigenen Schwachstellen-Digest setzen |
+| `getVulnerabilitySummary` | GET `/api/v1/vulnerabilities/summary` | vulnerability.read | ✓ | ✓ | – | ✓ | – | Schwachstellen: Übersicht |
+| `listVulnerabilities` | GET `/api/v1/vulnerabilities` | vulnerability.read | ✓ | ✓ | – | ✓ | – | Schwachstellen (je CVE zusammengefasst) |
+| `getVulnerability` | GET `/api/v1/vulnerabilities/{cveId}` | vulnerability.read | ✓ | ✓ | – | ✓ | – | Schwachstelle abrufen |
+| `listVulnerabilityAffected` | GET `/api/v1/vulnerabilities/{cveId}/affected` | vulnerability.read | ✓ | ✓ | – | ✓ | – | Betroffene Ressourcen einer Schwachstelle |
+| `setVulnerabilityMitigation` | PUT `/api/v1/vulnerabilities/{cveId}/mitigation` | vulnerability.manage | ✓ | ✓ | – | ✓ | – | Als abgeschwächt markieren |
+| `acceptVulnerabilityRisk` | POST `/api/v1/vulnerabilities/{cveId}/accept-risk` | vulnerability.accept | ✓ | ✓ | – | ✓ | – | Risiko übernehmen (Plan, dann bestätigen) |
+| `getVulnerabilityFeeds` | GET `/api/v1/system/vulnerability-feeds` | vulnerability.feed.read | ✓ | ✓ | – | ✓ | – | Schwachstellen-Quellen und Zeitplan |
+| `updateVulnerabilityFeeds` | PATCH `/api/v1/system/vulnerability-feeds` | vulnerability.feed.manage | ✓ | ✓ | – | ✓ | – | Schwachstellen-Quellen ändern |
+| `syncVulnerabilityFeeds` | POST `/api/v1/system/vulnerability-feeds/sync` | vulnerability.feed.manage | ✓ | ✓ | – | ✓ | – | Quellen jetzt abgleichen |
+| `getMyVulnerabilityDigest` | GET `/api/v1/me/vulnerability-digest` | vulnerability.read | ✓ | ✓ | – | ✓ | – | Eigener Schwachstellen-Digest |
+| `setMyVulnerabilityDigest` | PUT `/api/v1/me/vulnerability-digest` | vulnerability.read | ✓ | ✓ | – | ✓ | – | Eigenen Schwachstellen-Digest setzen |
 
 ### WordPress-Toolkit
 
@@ -693,14 +693,14 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listSoftwareInventory` | GET `/api/v1/system/software` | system.read | 501 | – | – | – | – | Software-Bestand der Plattform (Betreiber) |
-| `checkSoftwareUpdates` | POST `/api/v1/system/software/check` | system.update | 501 | – | – | – | – | Store- und Update-Feed jetzt prüfen |
-| `listSoftwareUpdates` | GET `/api/v1/software/updates` | software.read | 501 | – | – | ✓ | – | Verfügbare Software-Updates im eigenen Bereich |
-| `applySoftwareUpdates` | POST `/api/v1/software/updates/apply` | software.update | 501 | – | – | ✓ | – | Mehrere Software-Updates einspielen (Plan, dann bestätigen) |
-| `getSubscriptionUpdatePolicy` | GET `/api/v1/subscriptions/{subscriptionId}/update-policy` | software.read | 501 | – | – | ✓ | – | Update-Richtlinie des Abonnements |
-| `setSubscriptionUpdatePolicy` | PUT `/api/v1/subscriptions/{subscriptionId}/update-policy` | software.policy.manage | 501 | – | – | ✓ | – | Update-Richtlinie des Abonnements setzen |
-| `getProjectUpdatePolicy` | GET `/api/v1/projects/{projectId}/update-policy` | software.read | 501 | – | – | ✓ | – | Update-Richtlinie des Projekts |
-| `setProjectUpdatePolicy` | PUT `/api/v1/projects/{projectId}/update-policy` | software.policy.manage | 501 | – | – | ✓ | – | Update-Richtlinie des Projekts setzen |
+| `listSoftwareInventory` | GET `/api/v1/system/software` | system.read | ✓ | ✓ | – | – | – | Software-Bestand der Plattform (Betreiber) |
+| `checkSoftwareUpdates` | POST `/api/v1/system/software/check` | system.update | ✓ | – | – | – | – | Store- und Update-Feed jetzt prüfen |
+| `listSoftwareUpdates` | GET `/api/v1/software/updates` | software.read | ✓ | ✓ | – | ✓ | – | Verfügbare Software-Updates im eigenen Bereich |
+| `applySoftwareUpdates` | POST `/api/v1/software/updates/apply` | software.update | ✓ | ✓ | – | ✓ | – | Mehrere Software-Updates einspielen (Plan, dann bestätigen) |
+| `getSubscriptionUpdatePolicy` | GET `/api/v1/subscriptions/{subscriptionId}/update-policy` | software.read | ✓ | ✓ | – | ✓ | – | Update-Richtlinie des Abonnements |
+| `setSubscriptionUpdatePolicy` | PUT `/api/v1/subscriptions/{subscriptionId}/update-policy` | software.policy.manage | ✓ | ✓ | – | ✓ | – | Update-Richtlinie des Abonnements setzen |
+| `getProjectUpdatePolicy` | GET `/api/v1/projects/{projectId}/update-policy` | software.read | ✓ | ✓ | – | ✓ | – | Update-Richtlinie des Projekts |
+| `setProjectUpdatePolicy` | PUT `/api/v1/projects/{projectId}/update-policy` | software.policy.manage | ✓ | ✓ | – | ✓ | – | Update-Richtlinie des Projekts setzen |
 
 ### Einstellungen (global, Branding)
 
@@ -720,14 +720,14 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `bulkSubscriptions` | POST `/api/v1/bulk/subscriptions` | authenticated | 501 | – | – | ✓ | – | Sammelaktion auf Abonnements (Plan, dann bestätigen) |
-| `bulkServices` | POST `/api/v1/bulk/services` | authenticated | 501 | – | – | ✓ | – | Sammelaktion auf Services (Plan, dann bestätigen) |
-| `bulkDomains` | POST `/api/v1/bulk/domains` | authenticated | 501 | – | – | ✓ | – | Sammelaktion auf Domains (Plan, dann bestätigen) |
-| `bulkCustomers` | POST `/api/v1/bulk/customers` | authenticated | 501 | – | – | ✓ | – | Sammelaktion auf Kunden (Plan, dann bestätigen) |
-| `listBulkOperations` | GET `/api/v1/bulk/operations` | authenticated | 501 | – | – | ✓ | – | Sammelaktionen auflisten (Eltern-Jobs) |
-| `getBulkOperation` | GET `/api/v1/bulk/operations/{bulkId}` | authenticated | 501 | – | – | ✓ | – | Fortschritt und Ergebnis je Element |
-| `retryBulkOperation` | POST `/api/v1/bulk/operations/{bulkId}/retry-failed` | authenticated | 501 | – | – | ✓ | – | Fehlgeschlagene Elemente erneut versuchen |
-| `cancelBulkOperation` | POST `/api/v1/bulk/operations/{bulkId}/cancel` | authenticated | 501 | – | – | ✓ | – | Offene Elemente abbrechen |
+| `bulkSubscriptions` | POST `/api/v1/bulk/subscriptions` | authenticated | ✓ | ✓ | – | ✓ | – | Sammelaktion auf Abonnements (Plan, dann bestätigen) |
+| `bulkServices` | POST `/api/v1/bulk/services` | authenticated | ✓ | ✓ | – | ✓ | – | Sammelaktion auf Services (Plan, dann bestätigen) |
+| `bulkDomains` | POST `/api/v1/bulk/domains` | authenticated | ✓ | ✓ | – | ✓ | – | Sammelaktion auf Domains (Plan, dann bestätigen) |
+| `bulkCustomers` | POST `/api/v1/bulk/customers` | authenticated | ✓ | ✓ | – | ✓ | – | Sammelaktion auf Kunden (Plan, dann bestätigen) |
+| `listBulkOperations` | GET `/api/v1/bulk/operations` | authenticated | ✓ | ✓ | – | ✓ | – | Sammelaktionen auflisten (Eltern-Jobs) |
+| `getBulkOperation` | GET `/api/v1/bulk/operations/{bulkId}` | authenticated | ✓ | ✓ | – | ✓ | – | Fortschritt und Ergebnis je Element |
+| `retryBulkOperation` | POST `/api/v1/bulk/operations/{bulkId}/retry-failed` | authenticated | ✓ | ✓ | – | ✓ | – | Fehlgeschlagene Elemente erneut versuchen |
+| `cancelBulkOperation` | POST `/api/v1/bulk/operations/{bulkId}/cancel` | authenticated | ✓ | ✓ | – | ✓ | – | Offene Elemente abbrechen |
 
 ### Abrechnung (Stripe-Connector, Selbstregistrierung)
 
@@ -812,7 +812,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `receiveHook` | POST `/api/v1/hooks/{token}` | public | ✓ | ✓ | – | – | – | Eingehender Webhook-Auslöser |
+| `receiveHook` | POST `/api/v1/hooks/{token}` | public | ✓ | – | – | – | – | Eingehender Webhook-Auslöser |
 | `listSubscriptionWebhooks` | GET `/api/v1/subscriptions/{subscriptionId}/webhooks` | webhook.manage | ✓ | ✓ | – | ✓ | – | Webhooks eines Abonnements |
 | `createSubscriptionWebhook` | POST `/api/v1/subscriptions/{subscriptionId}/webhooks` | webhook.manage | ✓ | ✓ | – | ✓ | – | Webhook anlegen |
 | `deleteSubscriptionWebhook` | DELETE `/api/v1/subscriptions/{subscriptionId}/webhooks/{webhookId}` | webhook.manage | ✓ | ✓ | – | ✓ | – | Webhook löschen (Plan, dann bestätigen) |
@@ -1164,28 +1164,28 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 |---|---|---|---|---|
 | `/login` |  | – | 1 | echte Daten |
 | `/` | nav.overview | – | 9 | echte Daten |
-| `/customers` | nav.customers | customer.create | 15 | teils echt (8), teils 501 (7) |
-| `/customers/:id/:section?` | (Detail) | customer.create | 35 | teils echt (28), teils 501 (7) |
-| `/subscriptions` | nav.subscriptions | subscription.read | 13 | teils echt (6), teils 501 (7) |
-| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 74 | teils echt (63), teils 501 (11) |
+| `/customers` | nav.customers | customer.create | 15 | echte Daten |
+| `/customers/:id/:section?` | (Detail) | customer.create | 35 | echte Daten |
+| `/subscriptions` | nav.subscriptions | subscription.read | 13 | echte Daten |
+| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 74 | echte Daten |
 | `/projects` | nav.projects | project.read | 3 | echte Daten |
-| `/projects/:id/:section?` | (Detail) | project.read | 57 | teils echt (46), teils 501 (11) |
+| `/projects/:id/:section?` | (Detail) | project.read | 57 | echte Daten |
 | `/environments/:id/cron` | (Detail) | cron.read | 12 | echte Daten |
-| `/environments/:id/:section?` | (Detail) | project.read | 41 | teils echt (34), teils 501 (7) |
+| `/environments/:id/:section?` | (Detail) | project.read | 41 | echte Daten |
 | `/store` | nav.store | extension.read, extension.manage | 1 | echte Daten |
 | `/store/:id` | (Detail) | extension.read, extension.manage | 2 | echte Daten |
 | `/system/store-items/:id` | (Detail) | store.manage | 9 | echte Daten |
-| `/software` | nav.software | software.read | 7 | teils echt (1), teils 501 (6) |
-| `/security` | nav.security | – | 43 | teils echt (42), teils 501 (1) |
+| `/software` | nav.software | software.read | 7 | echte Daten |
+| `/security` | nav.security | – | 56 | teils echt (55), teils 501 (1) |
 | `/security/findings/:id` | (Detail) | security.read | 4 | echte Daten |
 | `/security/quarantines/:id` | (Detail) | security.read | 7 | teils echt (6), teils 501 (1) |
-| `/bulk/:id` | (Detail) | – | 7 | nur Platzhalter (501): „Bald verfügbar“/Demo |
+| `/bulk/:id` | (Detail) | – | 7 | echte Daten |
 | `/billing` | nav.billing | billing.read | 15 | teils echt (2), teils 501 (13) |
 | `/billing/return` | nav.billing | billing.read | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
-| `/services` | nav.services | service.read | 12 | teils echt (5), teils 501 (7) |
+| `/services` | nav.services | service.read | 12 | echte Daten |
 | `/services/new` | services.new | service.manage | 3 | echte Daten |
-| `/services/:id/:section?` | (Detail) | service.read | 43 | teils echt (36), teils 501 (7) |
-| `/domains` | nav.domains | domain.read | 21 | teils echt (14), teils 501 (7) |
+| `/services/:id/:section?` | (Detail) | service.read | 43 | echte Daten |
+| `/domains` | nav.domains | domain.read | 21 | echte Daten |
 | `/domains/:id/:section?` | (Detail) | domain.read | 22 | echte Daten |
 | `/backups` | nav.backups | backup.read | 5 | echte Daten |
 | `/automations` | nav.automations | automation.read | 7 | echte Daten |
@@ -1194,13 +1194,13 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/automations/:id/runs/:runId` | (Detail) | automation.read | 11 | echte Daten |
 | `/plans` | nav.plans | serviceplan.manage | 5 | echte Daten |
 | `/system/nodes/:id` | (Detail) | node.manage | 10 | echte Daten |
-| `/system/audit` | nav.audit | system.read | 14 | teils echt (6), teils 501 (8) |
+| `/system/audit` | nav.audit | system.read | 14 | echte Daten |
 | `/docs` | docs.title | – | 0 | ohne API-Aufruf |
 | `/docs/:path(.*)` | docs.title | – | 0 | ohne API-Aufruf |
 | `/help` | nav.help | help.read | 4 | echte Daten |
 | `/mail` | nav.mail | mail.read | 3 | echte Daten |
 | `/mail/domains/:id/:section?` | (Detail) | mail.read | 32 | echte Daten |
-| `/world` | nav.world | system.read | 15 | teils echt (12), teils 501 (3) |
+| `/world` | nav.world | system.read | 15 | teils echt (13), teils 501 (2) |
 | `/signup` | nav.signup | – | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/verify` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/:token` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
@@ -1239,7 +1239,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 300 verschiedene Operationen auf, davon 36 noch 501: `downloadEvidence`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
+UI ruft 310 verschiedene Operationen auf, davon 21 noch 501: `downloadEvidence`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `getThreatMap`, `listSecurityAnomalies`.
 
 ## Anhang D: CLI `nexus`
 
