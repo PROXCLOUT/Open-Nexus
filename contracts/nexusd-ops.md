@@ -98,7 +98,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.quarantine` | `{name, evidence:{memory:bool}}` | `{snapshotId, memoryDumpRef\|null, quarantinedAt}` |
 | `cell.compare` | `{name, other}` | `{added, removed, modified, truncated, paths:[{path, change}]}` (höchstens 1000 Pfade, nur Metadaten, nie Inhalte) |
 | `cell.release` | `{name, replacement?}` | `{cell:Cell, retired:string\|null}` |
-| `route.set` | `{host, cell, service, port}` | `Route` |
+| `route.set` | `{host, cell, service, port, redirect?:{to:"https://<neuer Host>", status:301, until:RFC3339}}` | `Route` (mit `redirect`: der Host antwortet nur noch mit `301` auf `to` bis `until`, danach entfernt ihn die Control Plane per `route.delete`; ältere Edges ohne Weiterleitung antworten `args.invalid`, die Control Plane entfernt dann die alte Route) |
 | `route.delete` | `{host}` | `{}` |
 | `route.list` | – | `{routes:[Route]}` |
 | `snapshot.create` | `{cell, label, quiesce:bool}` | `Snapshot` (mit `consistency:"application"\|"crash"`) |

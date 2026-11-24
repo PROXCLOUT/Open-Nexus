@@ -71,6 +71,7 @@
 | `service.deploy_failed` | `service`, `subscription`, `code` | `warning` | developer | Job `service.deploy` | `/services/{id}` |
 | `service.deploy_rolled_back` | `service`, `subscription`, `state` (Fehlerzustand, [error-states.md](error-states.md)) | `warning` | customer, developer | Job `service.deploy`: Prüfung oder Beobachtungszeit fehlgeschlagen, alte Version läuft weiter | `/services/{id}` |
 | `domain.verified` | `hostname` | `info` | customer | Job `domain.verify` | `/domains/{id}` |
+| `domain.renamed` | `oldHostname`, `hostname` | `info` | customer | Job `domain.rename` | `/domains/{id}` |
 | `domain.verification_failed` | `hostname` | `warning` | customer | TXT-Nachweis nach 7 Tagen nicht gefunden | `/domains/{id}` |
 | `domain.certificate_failed` | `hostname` | `warning` | customer, developer | Edge (ACME) | `/domains/{id}` |
 | `backup.created` | `subscription`, `label`, `kind` | `info` | – | Job `backup.create` | `/subscriptions/{id}` |

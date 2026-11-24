@@ -233,7 +233,7 @@ final class FilesController extends ApiController
         } catch (ProblemException $e) {
             if ($e->errorCode === 'files.conflict') {
                 $stat = $this->files->call($target, 'files.stat', ['path' => $path]);
-                throw new ProblemException(409, 'files.conflict', ['mtime' => (string) ($stat['mtime'] ?? ''), 'expectedMtime' => (string) $expectedMtime]);
+                throw new ProblemException(409, 'files.conflict', ['currentMtime' => (string) ($stat['mtime'] ?? ''), 'mtime' => (string) ($stat['mtime'] ?? ''), 'expectedMtime' => (string) $expectedMtime]);
             }
 
             throw $e;

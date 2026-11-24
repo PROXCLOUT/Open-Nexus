@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Hosting\Dns;
 
+use App\Domain\DomainZones;
 use App\Entity\DnsRecord;
 use App\Entity\DnsZone;
 use App\Entity\Job;
@@ -13,7 +14,7 @@ use Doctrine\ORM\EntityManagerInterface;
 /** The work behind zone jobs: provisioning, DNSSEC, template, import, abgleich with the backend, removal. */
 final readonly class DnsZones
 {
-    public function __construct(private EntityManagerInterface $em, private DnsBackend $backend, private ZoneRecords $records, private Events $events)
+    public function __construct(private EntityManagerInterface $em, private DnsBackend $backend, private ZoneRecords $records, private Events $events, private DomainZones $domainZones)
     {
     }
 
@@ -30,6 +31,8 @@ final readonly class DnsZones
         $this->em->flush();
         $this->records->push($zone, $this->keys($this->records->all($zone)), $job->step('records'), $job->getId());
         $zone->setStatus('active');
+        $this->domainZones->linkZone($zone);
+        $this->em->flush();
         $this->refreshStatus($zone);
         $this->events->publish('dns.zone_created', ['domain' => $zone->getDomain()], $this->ids($zone), 'dns.zone_created:'.$zone->getId());
 
@@ -58,6 +61,8 @@ final readonly class DnsZones
         $zone->setStatus('deleting');
         $this->em->flush();
         $this->backend->deleteZone($zone, $job->step('zone.delete'));
+        $this->domainZones->unlinkZone($zone);
+        $this->em->flush();
         $domain = $zone->getDomain();
         $ids = $this->ids($zone);
         foreach ($this->records->all($zone) as $record) {

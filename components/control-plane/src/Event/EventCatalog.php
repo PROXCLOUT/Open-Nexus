@@ -44,6 +44,7 @@ final class EventCatalog
         'service.deployed' => ['info', self::DEVELOPER, '/services/{serviceId}'],
         'service.deploy_failed' => ['warning', self::DEVELOPER, '/services/{serviceId}'],
         'domain.verified' => ['info', self::CUSTOMER, '/domains/{domainId}'],
+        'domain.renamed' => ['info', self::CUSTOMER, '/domains/{domainId}'],
         'domain.verification_failed' => ['warning', self::CUSTOMER, '/domains/{domainId}'],
         'domain.certificate_failed' => ['warning', ['customer', 'developer'], '/domains/{domainId}'],
         'backup.created' => ['info', [], '/subscriptions/{subscriptionId}'],

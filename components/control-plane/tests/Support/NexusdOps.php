@@ -33,7 +33,7 @@ final class NexusdOps
             'cell.quarantine' => $cell + ['evidence' => ['memory' => 'bool']],
             'cell.compare' => $cell + ['other' => 'cell'],
             'cell.release' => $cell + ['replacement?' => 'cell'],
-            'route.set' => ['host' => 'str', 'cell' => 'cell', 'service' => 'svc', 'port' => 'int'],
+            'route.set' => ['host' => 'str', 'cell' => 'cell', 'service' => 'svc', 'port' => 'int', 'redirect?' => ['to' => 'str', 'status' => 'int', 'until' => 'str']],
             'route.delete' => ['host' => 'str'],
             'snapshot.create' => ['cell' => 'cell', 'label' => 'str', 'quiesce' => 'bool'],
             'snapshot.list' => ['cell' => 'cell'],
@@ -142,7 +142,7 @@ final class NexusdOps
             'files.compress' => ['cell' => 'cell', 'service' => 'svc|null', 'paths' => 'any', 'target' => 'any', 'format' => 'any'],
             'files.download.prepare' => ['cell' => 'cell', 'service' => 'svc|null', 'path' => 'any', 'maxBytes' => 'any'],
             'terminal.open' => ['cell' => 'cell', 'service' => 'svc|null', 'cols' => 'any', 'rows' => 'any', 'maxMinutes' => 'any', 'idleMinutes' => 'any', 'record' => 'any'],
-            'ssh.user.set' => ['cell' => 'cell', 'service' => 'svc|null', 'login' => 'any', 'username' => 'any', 'publicKeys' => 'any', 'shell' => 'any', 'enabled' => 'any'],
+            'ssh.user.set' => ['cell' => 'cell', 'service' => 'svc|null', 'login' => 'any', 'username' => 'any', 'publicKeys' => 'any', 'passwordHash' => 'str|null', 'shell' => 'any', 'enabled' => 'any'],
             'ssh.user.delete' => ['cell' => 'cell', 'login' => 'any'],
             'ssh.gateway.set' => ['enabled' => 'any', 'port' => 'any', 'allowedKeyTypes' => 'any', 'rsaMinBits' => 'any', 'ftps' => 'any'],
         ];

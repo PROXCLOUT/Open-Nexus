@@ -20,6 +20,17 @@ class SshUser implements InProject
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastLoginAt = null;
 
+    /** Login with a password (SFTP for FTP programs) */
+    #[ORM\Column(options: ['default' => false])]
+    private bool $passwordAuth = false;
+
+    /** sha512-crypt of the password, what nexusd gets (`passwordHash`); never the cleartext, never in a response */
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $passwordHash = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $passwordSetAt = null;
+
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
@@ -105,6 +116,23 @@ class SshUser implements InProject
         $this->enabled = $enabled ?? $this->enabled;
     }
 
+    public function hasPasswordAuth(): bool
+    {
+        return $this->passwordAuth && $this->passwordHash !== null;
+    }
+
+    public function getPasswordHash(): ?string
+    {
+        return $this->hasPasswordAuth() ? $this->passwordHash : null;
+    }
+
+    public function setPassword(string $hash): void
+    {
+        $this->passwordAuth = true;
+        $this->passwordHash = $hash;
+        $this->passwordSetAt = new \DateTimeImmutable();
+    }
+
     public function setStatus(string $status): void
     {
         $this->status = $status;
@@ -118,6 +146,8 @@ class SshUser implements InProject
             'environmentId' => $this->environment->getId(),
             'username' => $this->username,
             'publicKeys' => $this->publicKeys,
+            'passwordAuth' => $this->hasPasswordAuth(),
+            'passwordSetAt' => Wire::iso($this->passwordSetAt),
             'shell' => $this->shell,
             'serviceId' => $this->serviceId,
             'enabled' => $this->enabled,

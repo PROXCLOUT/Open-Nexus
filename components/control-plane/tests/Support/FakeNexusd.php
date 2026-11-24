@@ -313,7 +313,7 @@ final class FakeNexusd implements NexusdClientInterface
         $this->live($args['cell']);
         isset($this->services[$args['cell']][$args['service']]) || throw new NexusdException('service.not_found', 404); // deploy first, then route
 
-        return $this->routes[$args['host']] = ['host' => $args['host'], 'cell' => $args['cell'], 'service' => $args['service'], 'port' => $args['port'], 'tls' => 'active'];
+        return $this->routes[$args['host']] = ['host' => $args['host'], 'cell' => $args['cell'], 'service' => $args['service'], 'port' => $args['port'], 'tls' => 'active'] + (isset($args['redirect']) ? ['redirect' => $args['redirect']] : []);
     }
 
     private function deleteRoute(string $host): array

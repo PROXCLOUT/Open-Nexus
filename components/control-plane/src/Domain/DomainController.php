@@ -37,6 +37,8 @@ final class DomainController extends ApiController
         private readonly DnsTarget $dnsTarget,
         private readonly Usage $usage,
         private readonly JobQueue $jobs,
+        private readonly DomainZones $zones,
+        private readonly DomainRenamer $renamer,
     ) {
     }
 
@@ -57,9 +59,11 @@ final class DomainController extends ApiController
         $body = Body::from($request);
         $hostname = $this->hostnames->normalizeForUser($body->string('hostname', 1, 253));
         $service = $body->optionalString('serviceId', 1, 26) === null ? null : $this->service($environment, $body->string('serviceId', 1, 26));
+        $this->renamer->assertFree($hostname); // a name still redirecting for a renamed domain is taken
         $this->usage->assertRoom($environment, 'maxDomains');
 
         $domain = new Domain($environment, $hostname, $service);
+        $this->zones->link($domain);
         $this->em->persist($domain);
         $this->em->flush();
 
@@ -97,10 +101,32 @@ final class DomainController extends ApiController
         );
     }
 
+    #[Op('POST', '/domains/{domainId}/rename', 'renameDomain', 'domain.manage')]
+    public function rename(string $domainId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $domain = $this->access->load(Domain::class, $domainId);
+        Environments::assertUsable($domain->getEnvironment());
+        $body = Body::from($request);
+        $hostname = $this->hostnames->normalizeForUser($body->string('hostname', 1, 253)); // 422 domain.reserved, 409 domain.exists
+        $this->renamer->assertFree($hostname, $domain);
+        $days = $body->optionalInt('redirectDays', 0, 365) ?? DomainRenamer::DEFAULT_REDIRECT_DAYS;
+        $domain->isVerified() || throw ProblemException::conflict('domain.not_verified');
+        $domain->isPlatform() && $this->renamer->needsProof($hostname) && $this->usage->assertRoom($domain->getEnvironment(), 'maxDomains'); // a platform address does not count, the new own domain does
+
+        return $this->planOrJob(
+            $request,
+            $this->renamer->plan($domain, $hostname, $days),
+            fn () => $this->jobs->enqueue('domain.rename', $user, $domain->getHostname(), ['domainId' => $domain->getId(), 'hostname' => $hostname, 'redirectDays' => $days], $domain, ['type' => 'domain', 'id' => $domain->getId()]),
+        );
+    }
+
     #[Op('POST', '/domains/{domainId}/verify', 'verifyDomain', 'domain.manage')]
     public function verify(string $domainId, #[CurrentUser] User $user): JsonResponse
     {
         $domain = $this->access->load(Domain::class, $domainId);
+        if ($domain->getPendingRename() !== null) { // the proof of a new name is checked now
+            return $this->accepted($this->renamer->enqueue($domain, $user));
+        }
         $domain->isVerified() && throw ProblemException::conflict('domain.already_verified');
         $domain->isVerificationPending() || $domain->restartVerification(); // failed: a new 7-day window
         $this->em->flush();
