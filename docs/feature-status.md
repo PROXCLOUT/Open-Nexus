@@ -21,8 +21,8 @@ Testläufe auf `main` (2026-11-24):
 
 | Suite | Aufruf | Ergebnis |
 |---|---|---|
-| Control Plane (PHPUnit) | `bin/phpunit` | 190 Tests, 7270 Assertions grün (Laufzeit ca. 14 min bei Parallellast) |
-| UI (Vitest) | `npx vitest run` | 159 Tests grün (16 Testdateien) |
+| Control Plane (PHPUnit) | `bin/phpunit` | 348 Tests, 8816 Assertions grün (Stand 2026-11-24, Laufzeit ca. 12 min) |
+| UI (Vitest) | `npx vitest run` | 223 Tests grün (19 Testdateien) |
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 28 Go-Tests grün |
 
