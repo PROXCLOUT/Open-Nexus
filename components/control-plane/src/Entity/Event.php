@@ -129,6 +129,7 @@ class Event
             'key' => $this->key,
             'params' => Wire::object($this->params),
             'severity' => $this->severity,
+            'category' => \App\Notification\NotificationCategories::of($this->key),
             'audience' => $audience,
             'customerId' => $this->customerId,
             'subscriptionId' => $this->subscriptionId,

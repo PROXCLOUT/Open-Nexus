@@ -11,7 +11,6 @@ use App\Capacity\CapacitySettings;
 final readonly class MetricQuery
 {
     public const RANGES = ['1h' => 3600, '24h' => 86400, '7d' => 604800, '30d' => 2592000];
-    private const CRITICAL_PCT = 95;
     /** A value older than this is "no measurement" for live displays */
     private const STALE_SECONDS = 180;
 
@@ -118,9 +117,9 @@ final readonly class MetricQuery
      */
     public function live(MetricTarget $target, array $metrics, int $now): array
     {
-        $warn = $this->capacity->warnAtPct();
         $values = [];
         foreach ($metrics as $metric) {
+            [$warn, $critical] = $this->capacity->thresholds($metric);
             $latest = $this->store->latest($target->storeScope, $target->targets, $metric, $now - self::STALE_SECONDS);
             $value = $latest === null ? null : $latest[1];
             $limit = $target->limits[$metric] ?? null;
@@ -131,7 +130,7 @@ final readonly class MetricQuery
                 'value' => $value,
                 'limit' => $limit,
                 'pct' => $pct,
-                'status' => $pct === null ? ($value === null ? 'unknown' : 'ok') : ($pct >= self::CRITICAL_PCT ? 'critical' : ($pct >= $warn ? 'warning' : 'ok')),
+                'status' => $pct === null ? ($value === null ? 'unknown' : 'ok') : ($pct >= $critical ? 'critical' : ($pct >= $warn ? 'warning' : 'ok')),
             ];
         }
 

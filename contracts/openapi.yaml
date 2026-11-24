@@ -3750,8 +3750,24 @@ paths:
         - { $ref: '#/components/parameters/sort' }
         - { name: unread, in: query, schema: { type: boolean } }
         - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: severity, in: query, schema: { type: string, enum: [info, warning, critical] } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/NotificationCategory' } }
       responses:
         '200': { description: Für den Benutzer sichtbare Benachrichtigungen, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Alle sichtbaren Benachrichtigungen als gelesen markieren
+      description: 'Mit `category`/`severity`/`subscriptionId` nur die passenden (gleiche Filter wie die Liste).'
+      operationId: markAllNotificationsRead
+      x-capability: authenticated
+      parameters:
+        - { name: severity, in: query, schema: { type: string, enum: [info, warning, critical] } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/NotificationCategory' } }
+        - { name: subscriptionId, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'Anzahl neu gelesener', content: { application/json: { schema: { type: object, required: [marked], properties: { marked: { type: integer } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /notifications/{notificationId}/read:
     parameters: [ { $ref: '#/components/parameters/notificationId' } ]
@@ -5592,6 +5608,25 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
+  /metrics/breakdown:
+    get:
+      tags: [Metrics]
+      summary: 'Aufschlüsselung der Auslastung nach Node, Abonnement oder Service'
+      description: >
+        Tabelle und „größte Verbraucher“ für die Auslastungsseite: je Ziel der Wert (`current`), Durchschnitt und Spitze des Zeitraums, die Grenze, der Anteil `pct`
+        und ein Mini-Verlauf (höchstens 30 Werte). Sortiert nach `current` absteigend. `by=node` nur Betreiber (`system.read`); `by=subscription` und `by=service`
+        liefern nur Ziele, die der Benutzer sehen darf (Betreiber: alle, höchstens 200 Ziele, `truncated`). Messwerte ohne Kundeninhalt.
+      operationId: getMetricBreakdown
+      x-capability: 'system.read (by=node) | subscription.read | service.read'
+      parameters:
+        - { name: by, in: query, required: true, schema: { type: string, enum: [node, subscription, service] } }
+        - { name: metric, in: query, schema: { $ref: '#/components/schemas/MetricName' } }
+        - { name: range, in: query, schema: { type: string, enum: ['1h', '24h', '7d', '30d'], default: '24h' } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: Aufschlüsselung, content: { application/json: { schema: { $ref: '#/components/schemas/MetricBreakdown' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /metrics/live:
     get:
       tags: [Metrics]
@@ -10921,10 +10956,29 @@ components:
       properties:
         enabled: { type: boolean }
         minSeverity: { type: string, enum: [info, warning, critical] }
+    NotificationCategory: { type: string, enum: [security, monitoring, updates, backups, services, account], description: 'Ereignisfamilie; Zuordnung aus dem Ereignisschlüssel (contracts/events.md)' }
+    NotificationChannels:
+      type: object
+      description: 'Je Kategorie die Kanäle, auf denen Benachrichtigungen ankommen. Fehlt ein Eintrag, gilt: alle Kanäle an. Kritische Meldungen erscheinen immer im Panel.'
+      additionalProperties:
+        type: object
+        properties:
+          panel: { type: boolean }
+          email: { type: boolean }
+          webhook: { type: boolean }
+    NotificationDigest:
+      type: object
+      required: [frequency]
+      properties:
+        frequency: { type: string, enum: [off, daily, weekly], default: 'off', description: 'Sammelmail statt Einzelmails für Meldungen unterhalb von `critical`' }
+        at: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', default: '08:00' }
+        weekday: { type: integer, minimum: 1, maximum: 7, default: 1, description: '1 = Montag; nur bei `weekly`' }
     NotificationSettings:
       type: object
       required: [email, quietHours, webhooks]
       properties:
+        channels: { $ref: '#/components/schemas/NotificationChannels' }
+        digest: { $ref: '#/components/schemas/NotificationDigest' }
         securityDigest: { $ref: '#/components/schemas/SecurityDigest' }
         email: { $ref: '#/components/schemas/EmailSettings' }
         quietHours: { $ref: '#/components/schemas/QuietHours' }
@@ -10933,6 +10987,8 @@ components:
       type: object
       required: [email, quietHours]
       properties:
+        channels: { $ref: '#/components/schemas/NotificationChannels' }
+        digest: { $ref: '#/components/schemas/NotificationDigest' }
         securityDigest: { $ref: '#/components/schemas/SecurityDigest' }
         email: { $ref: '#/components/schemas/EmailSettings' }
         quietHours: { $ref: '#/components/schemas/QuietHours' }
@@ -10944,6 +11000,7 @@ components:
         key: { type: string, description: 'Ereignisschlüssel, z. B. update.available (contracts/events.md)' }
         params: { type: object, additionalProperties: true }
         severity: { type: string, enum: [info, warning, critical] }
+        category: { $ref: '#/components/schemas/NotificationCategory' }
         audience: { type: string, enum: [customer, developer, operator] }
         customerId: { type: [string, 'null'] }
         subscriptionId: { type: [string, 'null'] }
@@ -12600,6 +12657,8 @@ components:
         senderName: { type: [string, 'null'], maxLength: 80 }
         replyTo: { type: [string, 'null'], format: email }
         digestTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', default: '08:00', description: 'Tagesübersicht (Zeitzone aus `general.timezone`)' }
+        defaultMinSeverity: { type: string, enum: [info, warning, critical], default: warning, description: 'Standard für neue Benutzer: ab welcher Stufe E-Mails kommen (gilt nur für Neues)' }
+        defaultDigest: { type: string, enum: [off, daily, weekly], default: 'off', description: 'Standard für neue Benutzer: Sammelmail statt Einzelmails (gilt nur für Neues)' }
     SettingsUpdates:
       type: object
       description: 'Updates: Kanal, Wartungsfenster, automatische Sicherheitsupdates; Decke und Standard für Kunden-Software'
@@ -13696,6 +13755,30 @@ components:
               limit: { type: [number, 'null'] }
               pct: { type: [number, 'null'] }
               status: { type: string, enum: [ok, warning, critical, unknown] }
+    MetricBreakdownRow:
+      type: object
+      required: [scope, id, label, unit, current, avg, max, sparkline]
+      properties:
+        scope: { $ref: '#/components/schemas/MetricScope' }
+        id: { type: string }
+        label: { type: string }
+        unit: { type: string }
+        current: { type: [number, 'null'] }
+        avg: { type: [number, 'null'] }
+        max: { type: [number, 'null'] }
+        limit: { type: [number, 'null'] }
+        pct: { type: [number, 'null'], description: 'current / limit in Prozent, wenn eine Grenze bekannt ist' }
+        status: { type: string, enum: [ok, warning, critical, unknown] }
+        sparkline: { type: array, items: { type: [number, 'null'] } }
+    MetricBreakdown:
+      type: object
+      required: [by, metric, range, items, truncated]
+      properties:
+        by: { type: string, enum: [node, subscription, service] }
+        metric: { $ref: '#/components/schemas/MetricName' }
+        range: { type: string }
+        truncated: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/MetricBreakdownRow' } }
     MetricSummaryResponse:
       type: object
       required: [scope, id, range, items]
@@ -13785,6 +13868,18 @@ components:
             cpu: { type: [number, 'null'], minimum: 0 }
             memory: { type: [integer, 'null'], minimum: 0 }
             disk: { type: [integer, 'null'], minimum: 0 }
+        thresholds:
+          type: object
+          description: 'Schwellen je Ressource für Auslastungsanzeige und Alarmfarbe (Prozent der Grenze). `null` = `warnAtPct` bzw. 95 % kritisch.'
+          properties:
+            cpu: { $ref: '#/components/schemas/SettingsThreshold' }
+            memory: { $ref: '#/components/schemas/SettingsThreshold' }
+            disk: { $ref: '#/components/schemas/SettingsThreshold' }
+    SettingsThreshold:
+      type: object
+      properties:
+        warnAtPct: { type: [integer, 'null'], minimum: 50, maximum: 99, description: 'Warnschwelle in Prozent' }
+        criticalAtPct: { type: [integer, 'null'], minimum: 60, maximum: 100, description: 'Kritische Schwelle in Prozent, größer als die Warnschwelle' }
 
     # ───────── Als Kunde ansehen (contracts/support-access.md) ─────────
     ImpersonationStatus: { type: string, enum: [pending_approval, active, ended, expired, revoked, denied] }
@@ -16009,7 +16104,7 @@ components:
         maxMonitorsPerSubscription: { type: integer, minimum: 1, maximum: 1000, default: 50 }
         autoMonitorDomains: { type: boolean, default: true, description: 'Jede geroutete Domain erhält einen Monitor' }
         requireExternalLocation: { type: boolean, default: true }
-        resultRetentionDays: { type: integer, minimum: 7, maximum: 730, default: 90 }
+        resultRetentionDays: { type: integer, minimum: 7, maximum: 730, default: 30 }
         defaultFailuresBeforeDown: { type: integer, minimum: 1, maximum: 10, default: 2 }
         tlsWarnDays: { type: integer, minimum: 1, maximum: 90, default: 14 }
 
