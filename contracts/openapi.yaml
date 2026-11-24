@@ -9808,6 +9808,7 @@ components:
         hostname: { type: string }
         dnsZoneId: { type: [string, 'null'], description: 'DNS-Zone, die diese Domain verwaltet (eigenes PowerDNS oder Cloudflare/Hetzner-Adapter); null = Einträge setzt der Kunde beim Registrar (Anleitung über `dnsTarget`/`verification`). Damit lassen sich die DNS-Einträge direkt an der Domain bearbeiten (`/dns/zones/{zoneId}/records`).' }
         previousHostnames: { type: array, items: { type: object, properties: { hostname: { type: string }, redirectUntil: { type: [string, 'null'], format: date-time } } }, description: 'Frühere Namen nach `renameDomain`, ggf. mit Weiterleitung' }
+        pendingRename: { type: [object, 'null'], description: 'Umbenennung, die auf den Eigentumsnachweis des neuen Namens wartet (`verification` beschreibt dann den neuen Namen; der alte läuft weiter)', properties: { hostname: { type: string }, redirectDays: { type: integer }, startedAt: { type: string, format: date-time } } }
         subscriptionId: { type: string }
         projectId: { type: string }
         environmentId: { type: string }
