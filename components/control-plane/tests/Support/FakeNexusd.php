@@ -15,6 +15,8 @@ use App\Nexusd\NexusdException;
 final class FakeNexusd implements NexusdClientInterface
 {
     public string $version = '0.1.0';
+    /** @var list<array{time: string, stream: string, text: string}>|null what `workload.logs` returns (default: one line) */
+    public ?array $logLines = null;
     /** Ed25519 identity reported by node.info (pinned by the control plane) */
     public string $publicKey = '';
     public bool $joined = true;
@@ -109,7 +111,7 @@ final class FakeNexusd implements NexusdClientInterface
             'build.run' => $this->build + ['buildId' => $args['buildId'], 'outcome' => 'succeeded', 'imageDigest' => 'sha256:'.str_repeat('b', 64), 'sbomRef' => 'sbom-'.$args['buildId'], 'durationSeconds' => 3],
             'compose.check' => ['ok' => $this->violations === [], 'violations' => array_map(static fn (array $v) => ['rule' => $v[0], 'service' => $v[1], 'path' => $v[2]], $this->violations)],
             'workload.deploy' => $this->deploy($args),
-            'workload.logs' => $this->workload($args) + ['lines' => [['time' => '2026-01-01T00:00:00Z', 'stream' => 'stdout', 'text' => 'hello']]],
+            'workload.logs' => $this->workload($args) + ['lines' => $this->logLines ?? [['time' => '2026-01-01T00:00:00Z', 'stream' => 'stdout', 'text' => 'hello']]],
             'workload.start', 'workload.stop', 'workload.restart' => $this->control($op, $args),
             'workload.status' => $this->status($args),
             'workload.delete' => $this->deleteWorkload($args),

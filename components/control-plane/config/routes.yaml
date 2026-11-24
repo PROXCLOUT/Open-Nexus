@@ -4,14 +4,14 @@ api:
     type: attribute
     prefix: /api/v1
     exclude:
-        - ../src/Placeholder/GatewayController.php
+        - ../src/Ai/GatewayController.php
         - ../src/Hosting/DbAdmin/DbAdminDevRelay.php
         - ../src/Hosting/Mail/WebmailDevRelay.php
         - ../src/Hosting/DefaultPages/DefaultPagesDevRelay.php
 
 # The AI gateway lives outside /api/v1 (Bearer = AI key)
 gateway:
-    resource: ../src/Placeholder/GatewayController.php
+    resource: ../src/Ai/GatewayController.php
     type: attribute
 
 # Development only: stands in for the edge that forwards /dbadmin/<token>/ into the cell (404 outside dev/test)

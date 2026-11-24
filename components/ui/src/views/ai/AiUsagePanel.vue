@@ -1,19 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { BarChart3, MessageSquare, ArrowDownToLine, ArrowUpFromLine } from 'lucide-vue-next'
+import { BarChart3, MessageSquare, ArrowDownToLine, ArrowUpFromLine, Coins } from 'lucide-vue-next'
 import { api, unwrap, useLoad, query } from '@/composables/useApi'
 import { formatCount } from '@/utils/format'
+import { formatEuro, groupUsage } from '@/utils/aiusage'
 import LoadState from '@/components/domain/LoadState.vue'
 import Card from '@/components/ui/Card.vue'
 import StatTile from '@/components/ui/StatTile.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import UsageBars, { type UsageRow } from '@/components/ui/UsageBars.vue'
-import type { S } from '@/api/types'
 
 /** Operator usage overview: totals, tokens per model and per customer (stacked bars: tokens in / out) for a month. */
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const months = Array.from({ length: 6 }, (_, i) => {
   const d = new Date()
@@ -33,19 +33,9 @@ onMounted(async () => {
   } catch { /* ids are shown instead of names */ }
 })
 
-function group(rows: S['AiUsageRow'][], key: (r: S['AiUsageRow']) => string, label: (id: string) => string): UsageRow[] {
-  const map = new Map<string, UsageRow>()
-  for (const r of rows) {
-    const k = key(r)
-    const cur = map.get(k) ?? { id: k, label: label(k), a: 0, b: 0, extra: '' }
-    cur.a += r.tokensIn
-    cur.b += r.tokensOut
-    map.set(k, cur)
-  }
-  return [...map.values()].sort((x, y) => y.a + y.b - (x.a + x.b)).slice(0, 12)
-}
-const byModel = computed(() => group(data.value?.items ?? [], (r) => r.modelId, (id) => modelNames.value.get(id) ?? id))
-const byCustomer = computed(() => group(data.value?.items ?? [], (r) => r.customerId, (id) => customerNames.value.get(id) ?? id))
+const bars = (rows: ReturnType<typeof groupUsage>): UsageRow[] => rows.map((g) => ({ id: g.id, label: g.label, a: g.a, b: g.b, extra: t('ai.usage.cost_of', { cost: formatEuro(g.cost, locale.value) }) }))
+const byModel = computed(() => bars(groupUsage(data.value?.items ?? [], (r) => r.modelId, (id) => modelNames.value.get(id))))
+const byCustomer = computed(() => bars(groupUsage(data.value?.items ?? [], (r) => r.customerId, (id) => (id === 'platform' ? t('ai.usage.platform') : customerNames.value.get(id)))))
 </script>
 
 <template>
@@ -57,6 +47,7 @@ const byCustomer = computed(() => group(data.value?.items ?? [], (r) => r.custom
           <StatTile :label="t('ai.usage.requests')" :value="formatCount(data.totals.requests)" :icon="MessageSquare" />
           <StatTile :label="t('ai.usage.tokens_in')" :value="formatCount(data.totals.tokensIn)" :icon="ArrowDownToLine" />
           <StatTile :label="t('ai.usage.tokens_out')" :value="formatCount(data.totals.tokensOut)" :icon="ArrowUpFromLine" />
+          <StatTile :label="t('ai.usage.cost')" :value="formatEuro(data.totals.costEur, locale)" :icon="Coins" :note="t('ai.usage.cost_hint')" />
         </div>
         <EmptyState v-if="!data.items.length" :icon="BarChart3" :title="t('ai.usage.empty')" :text="t('ai.usage.empty_hint')" />
         <div v-else class="cols-2">

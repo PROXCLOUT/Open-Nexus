@@ -19,6 +19,11 @@ framework:
             policy: sliding_window
             limit: 10
             interval: '1 minute'
+        # KI gateway (/ai/v1): requests per KI key
+        ai_gateway:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
 
 when@test:
     framework:

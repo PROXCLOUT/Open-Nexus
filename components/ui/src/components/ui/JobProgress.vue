@@ -5,6 +5,7 @@ import { CheckCircle2, XCircle, Loader2, Clock } from 'lucide-vue-next'
 import { api, unwrap, errorMessage } from '@/composables/useApi'
 import { usePolling } from '@/composables/usePolling'
 import DiagnosisCard from '@/components/domain/DiagnosisCard.vue'
+import JobAskAi from '@/components/domain/JobAskAi.vue'
 import type { Job } from '@/api/types'
 
 /** Honest job state: shows what the server reports (queued, running, done, failed with translated reason). Announced via aria-live. */
@@ -49,6 +50,7 @@ const icon = computed(() => ({ succeeded: CheckCircle2, failed: XCircle, running
       <span>{{ message }}</span>
     </p>
     <DiagnosisCard v-if="job?.status === 'failed' && job.diagnosis" :diagnosis="job.diagnosis" compact />
+    <JobAskAi v-if="job?.status === 'failed'" :job-id="job.id" />
   </div>
 </template>
 
