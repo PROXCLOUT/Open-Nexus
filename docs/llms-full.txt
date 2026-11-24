@@ -5221,6 +5221,7 @@ Gemeinsame Schritte:
 | `plan.downtime_announced` | – | exklusiver Datenträger: kurzer, angekündigter Aussetzer (N10) |
 | `plan.mark_deleted` | `purgeAfter` | Löschen wird nur markiert; endgültig erst nach der Frist |
 | `plan.second_signature` | – | eine zweite Signatur (Passkey) ist nötig |
+| `plan.second_signature_per_cell` | `cells` | eine zweite Signatur (Passkey) je Zelle ist nötig (`purgeProject` mit mehreren Zellen) |
 | `plan.software_update_item` | `name`, `component`, `from`, `to` | ein Software-Update (je Ziel) |
 | `plan.software_breaking` | `name`, `count` | enthält Breaking Changes; ausdrückliche Bestätigung nötig |
 | `plan.software_trial_in_staging` | `count` | wird nur auf einem Staging-Klon geprüft, Produktion bleibt unberührt |
@@ -5267,7 +5268,7 @@ Aktionen:
 | `subscription.apply_limits` | `plan.apply_limits` (`name`), `plan.cell_restart` | nein |
 | `project.move` | `plan.backup_before`, `plan.move_project` (`name`, `from`, `to`), `plan.downtime_short` | nein |
 | `project.delete` | `plan.delete_project` (`name`), `plan.stop_all_services` (`count`), `plan.mark_deleted` (`purgeAfter`) | ja |
-| `project.purge` | `plan.purge_project` (`name`), `plan.second_signature` | ja |
+| `project.purge` | `plan.purge_project` (`name`), `plan.second_signature` bzw. bei mehreren Zellen `plan.second_signature_per_cell` (`cells`) | ja |
 | `environment.create` | `plan.clone_environment` (`from`, `kind`), `plan.secrets_not_copied`, `plan.cell_create` (`limits`) | nein |
 | `environment.delete` | `plan.delete_environment` (`name`), `plan.mark_deleted` (`purgeAfter`) | ja |
 | `environment.purge` | `plan.purge_environment` (`name`), `plan.second_signature` | ja |
@@ -6059,7 +6060,8 @@ nexusd führt ein **eigenes, nur anfügendes, per Prüfsumme verkettetes Protoko
 | Datenbanken | `database.create` auf einen belegten Service-Namen → `database.exists`; `workload.delete`/`deploy` auf eine Datenbank → `args.invalid` (dafür `database.delete`) |
 | Kennungen | Zellen `c-<ulid>`, Services `s-<ulid>`; Anzeigenamen nie als Schlüssel (N14) |
 | Health beim Start | `state: starting` meldet `health: unknown` |
-| Freigabe-Ziele (Challenge) | `cell.purge` → Zellname · `snapshot.delete` → `<cell>/<id>` · `node.decommission` → `node` · `host.keys.rotate` → `node/add:<fp,…>;remove:<fp,…>` (Fingerabdrücke sortiert, je 32 Hex-Zeichen von SHA-256 über das DER des Schlüssels) |
+| Freigabe-Ziele (Challenge) | `cell.purge` → Zellname · `snapshot.delete` → `<cell>/<id>` · `node.decommission` → `node` · `host.keys.rotate` → `node/add:<fp,…>;remove:<fp,…>` (Fingerabdrücke sortiert, je 32 Hex-Zeichen von SHA-256 über das DER des Schlüssels) · `mail.purge` → `<mailCell>/<domain>` (Papierkorb einer Domain) bzw. `<mailCell>/<domain>/<localPart>` (Postfach); `<mailCell>` ist `p-mail` (Plattformzelle), `domain` in der kleingeschriebenen ASCII-Form (Punycode), `localPart` kleingeschrieben |
+| Mehrere Zellen mit zweiter Signatur | Löscht eine Aktion der Control Plane mehrere Zellen auf einmal (`purgeProject` mit mehreren Umgebungen), ist jede `cell.purge`-Anfrage einzeln gesichert: **eine Freigabe je Zelle**, Ziel = Zellname. nexusd kennt keine Sammelfreigabe; die Control Plane legt je Zelle eine Challenge an (`POST /auth/approval-challenge`, Ziel `{type: environment, id}`), die UI lässt den Menschen nacheinander signieren und sendet `approvals: [ApprovalAssertion]` (eine je Zelle), die Control Plane ordnet sie über das Ziel der Challenge zu und reicht jede unverändert an ihr `cell.purge` weiter. Plan: Schritt `plan.second_signature_per_cell` (`cells`), Fehler `403 approval.required` mit `params.cell`. |
 | `signCount` | muss größer als der gemerkte Wert sein – außer beide sind 0 (Passkeys ohne Zähler) |
 | Genehmiger | `origin` und `rpId` je Genehmiger in `approvers.json` (kein globaler Wert) |
 | `GET /v1/events` | Antwort auf oberster Ebene `{ok, events, lastSeq, headHash}`; nur für Akteur `system:ingest` |
@@ -6133,7 +6135,7 @@ Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einste
 | `mail.domain.delete` | `{domain}` | `{state:"pending_deletion", purgeAfter}` (**zerstörend**: Annahme und Versand stoppen, Postfachdaten bleiben im Papierkorb-Dataset der Zelle) |
 | `mail.mailbox.set` | `{domain, localPart, passwordHash?:string, quotaMB, enabled:bool, sendLimitPerHour\|null, displayName?, forward?:[address], autoresponder?:{enabled, subject, body, from?, until?}}` | `{address, usedMB, state}` (`passwordHash` im Dovecot-Format `{ARGON2ID}$…`; fehlt er, bleibt das Passwort unverändert; **nexusd erhält nie ein Klartextpasswort und loggt den Hash nie**: `mail.password_hash_invalid` (400) bei fremdem Schema; Konten ohne Hash können sich nicht anmelden) |
 | `mail.mailbox.delete` | `{domain, localPart}` | `{state:"pending_deletion", purgeAfter}` (zerstörend; Maildir wird in den Papierkorb verschoben) |
-| `mail.purge` | `{domain, localPart?}` | `{purged}` (**2. Signatur**, zerstörend; löscht Papierkorb einer Domain oder eines Postfachs endgültig, erst nach `purgeAfter`, sonst `mail.grace_period_active` (409); Freigabe-Ziel `domain` bzw. `domain/localPart`) |
+| `mail.purge` | `{domain, localPart?}` | `{purged}` (**2. Signatur**, zerstörend; löscht Papierkorb einer Domain oder eines Postfachs endgültig, erst nach `purgeAfter`, sonst `mail.grace_period_active` (409); Freigabe-Ziel `<mailCell>/<domain>` bzw. `<mailCell>/<domain>/<localPart>`, siehe „Klarstellungen“) |
 | `mail.alias.set` | `{domain, source:localPart\|"*", destinations:[address], keepCopy:bool}` | `{address}` |
 | `mail.alias.delete` | `{domain, source}` | `{}` |
 | `mail.dkim.rotate` | `{domain, selector}` | `{selector, publicKey, dnsName, dnsValue}` (neuer Schlüssel; **alter Selektor bleibt aktiv**, bis die Control Plane `mail.domain.set` mit dem neuen `selector` schickt; kein automatisches Umschalten) |
@@ -6200,11 +6202,11 @@ Die **Schnappschüsse vor dem Speichern** (N3) legt die Control Plane vor `files
 
 ### SSH-Gateway (`p-ssh`)
 
-Ein Gateway auf **einem** Port leitet Anmeldungen **nach Schlüssel und Anmeldename** `<benutzer>@<umgebungs-slug>` an die richtige Zelle. Der Slug ist nur eine **Anmeldebezeichnung**, keine Adresse (N14): nexusd führt die Zuordnung `login → Zelle` aus `ssh.user.set` (Schlüssel: Zellenkennung); wird ein Slug umbenannt, schickt die Control Plane `ssh.user.set` mit neuem `login` (Reconciler gleicht ab), Zellen und Pfade ändern sich nicht. Passwort-Anmeldung ist aus, FTP ist aus.
+Ein Gateway auf **einem** Port leitet Anmeldungen **nach Schlüssel und Anmeldename** `<benutzer>@<umgebungs-slug>` an die richtige Zelle. Der Slug ist nur eine **Anmeldebezeichnung**, keine Adresse (N14): nexusd führt die Zuordnung `login → Zelle` aus `ssh.user.set` (Schlüssel: Zellenkennung); wird ein Slug umbenannt, schickt die Control Plane `ssh.user.set` mit neuem `login` (Reconciler gleicht ab), Zellen und Pfade ändern sich nicht. Passwort-Anmeldung nur für Benutzer mit `passwordHash` (Einstellung `ssh.allowPasswordAuth`; Fehlversuche speist das Gateway in die Einbruchsabwehr), unverschlüsseltes FTP ist immer aus.
 
 | op | args | result |
 |---|---|---|
-| `ssh.user.set` | `{cell, service\|null, login:"user@slug", username, publicKeys:[openssh-line], shell:bool, enabled:bool}` | `{login, fingerprints:[sha256], state}` (`publicKeys`: ssh-ed25519, ecdsa-sha2-nistp256/384/521, ssh-rsa ≥ 3072 Bit, einzeilig, ohne Optionen (`command=`, `from=`, `permitopen=` werden **abgelehnt**: `ssh.key_invalid`), höchstens 10; `shell: false` = nur `internal-sftp`, eingesperrt (chroot) in `root` des Services; `shell: true` = Anmeldeshell wie bei `terminal.open` als Projektbenutzer in der Zelle, nie auf dem Host) |
+| `ssh.user.set` | `{cell, service\|null, login:"user@slug", username, publicKeys:[openssh-line], passwordHash:string|null (yescrypt/sha512-crypt, nie das Klartext-Passwort; nexusd loggt ihn nie), shell:bool, enabled:bool}` | `{login, fingerprints:[sha256], state}` (`publicKeys`: ssh-ed25519, ecdsa-sha2-nistp256/384/521, ssh-rsa ≥ 3072 Bit, einzeilig, ohne Optionen (`command=`, `from=`, `permitopen=` werden **abgelehnt**: `ssh.key_invalid`), höchstens 10; `shell: false` = nur `internal-sftp`, eingesperrt (chroot) in `root` des Services; `shell: true` = Anmeldeshell wie bei `terminal.open` als Projektbenutzer in der Zelle, nie auf dem Host) |
 | `ssh.user.delete` | `{cell, login}` | `{}` (beendet laufende Sitzungen) |
 | `ssh.gateway.set` | `{enabled:bool, port (1–65535), allowedKeyTypes:["ed25519"\|"ecdsa"\|"rsa"], rsaMinBits:3072\|4096, ftps:{enabled:bool, port?}}` | `{port, hostKeyFingerprints:[sha256], appliedAt}` (der Host-Schlüssel des Gateways wird einmal erzeugt und bleibt über Updates stabil; `ftps.enabled` nur mit `settings.ssh.ftpLegacy`, nie unverschlüsseltes FTP) |
 
@@ -7495,6 +7497,7 @@ Laufzeiten (PHP, Node.js), Dateimanager, Web-Terminal, SSH/SFTP je Umgebung
 | `getEnvironmentSsh` | GET | `/environments/{environmentId}/ssh` | SSH/SFTP-Zugang der Umgebung lesen | `ssh.read` |  |
 | `listSshUsers` | GET | `/environments/{environmentId}/ssh-users` | SSH-Benutzer der Umgebung auflisten | `ssh.read` |  |
 | `createSshUser` | POST | `/environments/{environmentId}/ssh-users` | SSH-Benutzer anlegen | `ssh.manage` | reauth |
+| `setSshUserPassword` | POST | `/environments/{environmentId}/ssh-users/{sshUserId}/password` | SFTP-/SSH-Passwort neu setzen oder erzeugen | `ssh.manage` | reauth |
 | `getSshUser` | GET | `/environments/{environmentId}/ssh-users/{sshUserId}` | SSH-Benutzer abrufen | `ssh.read` |  |
 | `updateSshUser` | PATCH | `/environments/{environmentId}/ssh-users/{sshUserId}` | SSH-Benutzer ändern (Schlüssel, Shell, sperren) | `ssh.manage` | reauth |
 | `deleteSshUser` | DELETE | `/environments/{environmentId}/ssh-users/{sshUserId}` | SSH-Benutzer löschen (Plan, dann bestätigen) | `ssh.manage` |  |
