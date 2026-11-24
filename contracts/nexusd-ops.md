@@ -538,3 +538,13 @@ Neue Fehlercodes: `waf.apply_failed` (409), `waf.directive_forbidden` (400), `wa
 | `fake` | Entwicklung und Tests; Zustand als JSON-Datei | lauffähig |
 | `incus` | Zellen über Incus-REST (Unix-Socket), Snapshots über ZFS/Incus | Gerüst, ungetestet bis Stufe 0 auf echtem Host |
 | `caddy` | Routen über Caddy-Admin-API | Gerüst, ungetestet |
+
+
+## Datenbank-Verwaltung im Browser (`dbadmin.*`)
+
+| op | args | result |
+|---|---|---|
+| `dbadmin.start` | `{cell, service, tool:"phpmyadmin"\|"adminer", sessionToken (32+ Zeichen, nur Hash wird gespeichert), ttlSeconds (≤ 28800), idleSeconds, readOnly:bool, credentialRef}` | `{listenPort, startedAt}` |
+| `dbadmin.stop` | `{cell, service}` | `{}` |
+
+Das Werkzeug läuft **in der Zelle der Umgebung** aus einem festgeschriebenen Image/Paket (Store, Prüfsumme), gebunden nur an die Zellenadresse. Die Edge leitet `/dbadmin/<token>/` nach Prüfung des Token-Hashes an die Zelle weiter (Weiterleitung analog Terminal/Datei-Relay). Die Anmeldung an der Datenbank setzt nexusd über die Konfiguration des Werkzeugs (`signon`/Login-Plugin) mit dem in der Zelle hinterlegten Dienstpasswort – das Passwort verlässt die Zelle nicht und steht nie im Op-Body. `readOnly` nutzt einen eigenen DB-Benutzer mit `SELECT`. Nach `idleSeconds` ohne Anfrage oder nach `ttlSeconds` beendet nexusd das Werkzeug selbst.

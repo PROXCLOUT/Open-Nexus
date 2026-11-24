@@ -1554,6 +1554,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services/{serviceId}/database/admin-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Datenbank im Browser verwalten (phpMyAdmin / Adminer) – kurzlebige Sitzung
+         * @description Startet das Verwaltungswerkzeug **in der Zelle der Umgebung** (nie geteilt über Zellen) und liefert eine signierte, kurzlebige Adresse. Die Anmeldung an der Datenbank erfolgt serverseitig (phpMyAdmin `signon`, Adminer Login-Plugin): das Passwort erscheint nie im Browser oder in der Antwort. Standard-Werkzeug je Engine: MariaDB/MySQL → `phpmyadmin`, PostgreSQL → `adminer`. Die Sitzung endet nach `idleMinutes` ohne Nutzung, spätestens nach `expiresAt`, oder per DELETE. Für Betreiber gilt Kundeninhalt (`x-content`: aktiver Support-Zugriff nötig). `409 database.not_ready`, `403 dbadmin.disabled` (Einstellung `database.adminTools`).
+         */
+        post: operations["createDatabaseAdminSession"];
+        /** Datenbank-Verwaltungssitzung beenden */
+        delete: operations["deleteDatabaseAdminSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services/{serviceId}/database/rotate-password": {
         parameters: {
             query?: never;
@@ -9594,6 +9615,13 @@ export interface components {
                 /** Format: date-time */
                 redirectUntil?: string | null;
             }[];
+            /** @description Umbenennung, die auf den Eigentumsnachweis des neuen Namens wartet (`verification` beschreibt dann den neuen Namen; der alte läuft weiter) */
+            pendingRename?: {
+                hostname?: string;
+                redirectDays?: number;
+                /** Format: date-time */
+                startedAt?: string;
+            } | null;
             subscriptionId: string;
             projectId: string;
             environmentId: string;
@@ -15186,6 +15214,32 @@ export interface components {
             /** @default 3 */
             maxSessionsPerUser: number;
         };
+        DatabaseAdminSession: {
+            /** @enum {string} */
+            tool: "phpmyadmin" | "adminer";
+            /** @description Signierte Adresse (Token im Pfad, einmal einlösbar; danach Sitzungscookie nur für diese Adresse) */
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            idleMinutes: number;
+            readOnly?: boolean;
+        };
+        /** @description Datenbank-Verwaltung im Browser */
+        SettingsDatabaseAdmin: {
+            /** @default true */
+            enabled: boolean;
+            /**
+             * @default [
+             *       "phpmyadmin",
+             *       "adminer"
+             *     ]
+             */
+            tools: ("phpmyadmin" | "adminer")[];
+            /** @default 60 */
+            maxSessionMinutes: number;
+            /** @default 15 */
+            idleMinutes: number;
+        };
         /** @description SSH-Gateway und FTP-Altlast */
         SettingsSsh: {
             readonly version?: number;
@@ -20747,6 +20801,67 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    createDatabaseAdminSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Optional; sonst Standard je Engine
+                     * @enum {string}
+                     */
+                    tool?: "phpmyadmin" | "adminer";
+                    /**
+                     * @description Nur-Lese-Benutzer (eigener DB-Benutzer mit SELECT)
+                     * @default false
+                     */
+                    readOnly?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Sitzung */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseAdminSession"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteDatabaseAdminSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Beendet */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
         };
     };
     rotateDatabasePassword: {

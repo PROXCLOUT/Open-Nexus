@@ -1619,6 +1619,39 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /services/{serviceId}/database/admin-session:
+    post:
+      tags: [Services]
+      summary: 'Datenbank im Browser verwalten (phpMyAdmin / Adminer) – kurzlebige Sitzung'
+      description: >
+        Startet das Verwaltungswerkzeug **in der Zelle der Umgebung** (nie geteilt über Zellen) und liefert eine signierte,
+        kurzlebige Adresse. Die Anmeldung an der Datenbank erfolgt serverseitig (phpMyAdmin `signon`, Adminer Login-Plugin):
+        das Passwort erscheint nie im Browser oder in der Antwort. Standard-Werkzeug je Engine: MariaDB/MySQL → `phpmyadmin`,
+        PostgreSQL → `adminer`. Die Sitzung endet nach `idleMinutes` ohne Nutzung, spätestens nach `expiresAt`, oder per DELETE.
+        Für Betreiber gilt Kundeninhalt (`x-content`: aktiver Support-Zugriff nötig). `409 database.not_ready`,
+        `403 dbadmin.disabled` (Einstellung `database.adminTools`).
+      operationId: createDatabaseAdminSession
+      x-capability: database.admin
+      x-reauth: true
+      x-content: true
+      parameters:
+        - { name: serviceId, in: path, required: true, schema: { type: string } }
+      requestBody: { content: { application/json: { schema: { type: object, properties: { tool: { type: string, enum: [phpmyadmin, adminer], description: 'Optional; sonst Standard je Engine' }, readOnly: { type: boolean, default: false, description: 'Nur-Lese-Benutzer (eigener DB-Benutzer mit SELECT)' } } } } } }
+      responses:
+        '201': { description: 'Sitzung', content: { application/json: { schema: { $ref: '#/components/schemas/DatabaseAdminSession' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [Services]
+      summary: 'Datenbank-Verwaltungssitzung beenden'
+      operationId: deleteDatabaseAdminSession
+      x-capability: database.admin
+      parameters:
+        - { name: serviceId, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: 'Beendet' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /services/{serviceId}/database/rotate-password:
     parameters: [ { $ref: '#/components/parameters/serviceId' } ]
     post:
@@ -13947,6 +13980,23 @@ components:
         idleMinutes: { type: integer, minimum: 1, maximum: 60, default: 10 }
         recording: { type: boolean, default: false, description: 'Aufzeichnen (angekündigt); Ändern verlangt erneute Bestätigung' }
         maxSessionsPerUser: { type: integer, minimum: 1, maximum: 10, default: 3 }
+    DatabaseAdminSession:
+      type: object
+      required: [tool, url, expiresAt, idleMinutes]
+      properties:
+        tool: { type: string, enum: [phpmyadmin, adminer] }
+        url: { type: string, description: 'Signierte Adresse (Token im Pfad, einmal einlösbar; danach Sitzungscookie nur für diese Adresse)' }
+        expiresAt: { type: string, format: date-time }
+        idleMinutes: { type: integer }
+        readOnly: { type: boolean }
+    SettingsDatabaseAdmin:
+      type: object
+      description: 'Datenbank-Verwaltung im Browser'
+      properties:
+        enabled: { type: boolean, default: true }
+        tools: { type: array, items: { type: string, enum: [phpmyadmin, adminer] }, default: [phpmyadmin, adminer] }
+        maxSessionMinutes: { type: integer, minimum: 5, maximum: 480, default: 60 }
+        idleMinutes: { type: integer, minimum: 5, maximum: 120, default: 15 }
     SettingsSsh:
       type: object
       description: 'SSH-Gateway und FTP-Altlast'

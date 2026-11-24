@@ -104,6 +104,7 @@ final class Capabilities
         'files.read' => 'oOADE',
         'files.write' => 'oOADE',
         'terminal.use' => 'oOAD',
+        'database.admin' => 'oOAD',
         'ssh.read' => 'oOAD',
         'ssh.manage' => 'oOAD',
         'package.read' => 'oOADE',

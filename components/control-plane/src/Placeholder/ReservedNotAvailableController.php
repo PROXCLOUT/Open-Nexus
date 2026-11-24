@@ -14,6 +14,8 @@ use App\Api\ProblemException;
  */
 final class ReservedNotAvailableController
 {
+    #[Op('POST', '/services/{serviceId}/database/admin-session', 'createDatabaseAdminSession', 'database.admin')] // phpMyAdmin/Adminer: folgt
+    #[Op('DELETE', '/services/{serviceId}/database/admin-session', 'deleteDatabaseAdminSession', 'database.admin')]
     #[Op('GET', '/system/integrations', 'listIntegrations', 'integration.read')]
     #[Op('POST', '/system/integrations', 'createIntegration', 'integration.manage')]
     #[Op('GET', '/system/integrations/templates', 'listIntegrationTemplates', 'integration.read')]
