@@ -6,7 +6,7 @@ import { usePrefs } from '../composables/usePrefs'
 import type { Me } from '../api/types'
 
 // Capability sets as granted by docs/architecture/control-plane.md (ADR-0007 table).
-const READ = ['subscription.read', 'project.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read', 'help.create']
+const READ = ['subscription.read', 'project.read', 'service.read', 'domain.read', 'backup.read', 'mail.read', 'automation.read', 'help.read', 'help.create']
 const operator = [...READ, 'files.read', 'customer.create', 'customer.read', 'customer.suspend', 'serviceplan.manage', 'serviceplan.read', 'node.manage', 'system.read', 'system.update', 'extension.read', 'store.read', 'store.manage', 'software.read', 'billing.read', 'settings.read', 'security.read', 'ai.use', 'ai.manage', 'ai.assign', 'service.env.read', 'service.logs', 'automation.manage', 'automation.platform', 'php.system.read']
 const owner = [...READ, 'extension.read', 'software.read', 'billing.read', 'customer.read', 'customer.update', 'serviceplan.read', 'service.logs', 'service.env.read', 'service.manage', 'automation.manage', 'ai.use', 'ai.keys.manage']
 const developer = [...READ, 'extension.read', 'software.read', 'service.logs', 'service.env.read', 'service.manage', 'automation.manage', 'ai.use', 'ai.keys.manage']
@@ -21,7 +21,7 @@ describe('navigation by capability (ADR-0007)', () => {
   })
 
   it('customer owner sees the hosting areas but no operator areas', () => {
-    expect(ids(owner)).toEqual(['overview', 'subscriptions', 'projects', 'services', 'domains', 'backups', 'store', 'software', 'automations', 'ai', 'security', 'billing', 'help', 'docs'])
+    expect(ids(owner)).toEqual(['overview', 'subscriptions', 'projects', 'services', 'domains', 'backups', 'mail', 'store', 'software', 'automations', 'ai', 'security', 'billing', 'help', 'docs'])
   })
 
   it('developer matches the customer table row', () => {
@@ -29,7 +29,7 @@ describe('navigation by capability (ADR-0007)', () => {
   })
 
   it('read-only members get no AI area', () => {
-    expect(ids(readonly)).toEqual(['overview', 'subscriptions', 'projects', 'services', 'domains', 'backups', 'automations', 'security', 'help'])
+    expect(ids(readonly)).toEqual(['overview', 'subscriptions', 'projects', 'services', 'domains', 'backups', 'mail', 'automations', 'security', 'help'])
   })
 
   it('editor sees AI (assistant only) but not customers, plans, servers, updates or audit', () => {
