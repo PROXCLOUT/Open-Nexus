@@ -8,13 +8,13 @@
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **612** |
-| davon umgesetzt in der Control Plane (nicht 501) | **449** (73 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **352** (78 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **625** |
+| davon umgesetzt in der Control Plane (nicht 501) | **462** (74 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **355** (77 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **163** |
-| nexusd-Operationen im Vertrag / im Code | 133 / 92 |
-| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 41 / 29 / 9 |
+| nexusd-Operationen im Vertrag / im Code | 141 / 94 |
+| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 31 / 9 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 29 / 8 |
 
 Testläufe auf `main` (2026-11-24):
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 28 Go-Tests grün |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 448 Testmethoden, nexusd 321 Go-Tests/Fuzz-Ziele, UI 306 `it/test`-Blöcke, CLI 35 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 466 Testmethoden, nexusd 344 Go-Tests/Fuzz-Ziele, UI 332 `it/test`-Blöcke, CLI 35 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -54,7 +54,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Domains | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (9) · nexusd route.* · CLI – | 9 von 9 umgesetzten Operationen getestet |
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (nur Vertrag) · CLI – | 19 von 21 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd cert.* (nur Vertrag) · CLI – | 6 von 7 umgesetzten Operationen getestet |
-| Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 34/34 · UI – · nexusd mail.* (nur Vertrag) · CLI – | 23 von 34 umgesetzten Operationen getestet |
+| Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 47/47 · UI ✓ (33) · nexusd mail.* (nur Vertrag) · CLI – | 26 von 47 umgesetzten Operationen getestet |
 | Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) (8/9) | API 8/9 · UI ✓ (5) · nexusd snapshot.*, cell.export/import · CLI ✓ (1) | 8 von 8 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend); 1 noch 501 |
 | Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd restic.* (nur Vertrag) · CLI – | 18 von 20 umgesetzten Operationen getestet |
 | Server (Nodes) & Zellen | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (10) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI – | 17 von 19 umgesetzten Operationen getestet |
@@ -92,18 +92,12 @@ Weitere Bereiche ohne eigene API-Operationen:
 | Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (0 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
 
-## Nachtrag Mail (von Hand, bis zur nächsten Erzeugung)
-
-- **Mail-Oberfläche** (Server, Domains, Postfächer, Einstellungen) ist im Panel vorhanden (`components/ui/src/views/mail/`). Die Zahlen in der Bereichstabelle oben stammen noch aus der letzten Erzeugung und sind hier nicht neu gezählt.
-- **Neue Operationen im Vertrag** (noch ohne Umsetzung in nexusd): `mail.queue.*`, `mail.quarantine.*`, `mail.spam.stats`, `mail.webmail.set`, `mail.webmail.login.set` ([ADR-0020](decisions/adr-0020-webmail-calendar.md)); zusätzlich die Pfade `/mail/settings`, `queue/messages`, `queue/actions`, `spam/stats`, `quarantine`, `forward`, `webmail-session`, `groupware` in der [openapi.yaml](../contracts/openapi.yaml).
-- **Webmail, Kalender und Kontakte** sind entschieden (Roundcube, Radicale), noch nicht gebaut und nicht abgenommen.
-
 ## Größte Lücken (Kurzliste)
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 133 nexusd-Operationen im Vertrag, davon im Incus-Backend 50 umgesetzt, 39 Stub und 41 nur im Vertrag.
-2. 163 von 612 API-Operationen (27 %) antworten noch 501.
+1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 141 nexusd-Operationen im Vertrag, davon im Incus-Backend 52 umgesetzt, 39 Stub und 47 nur im Vertrag.
+2. 163 von 625 API-Operationen (26 %) antworten noch 501.
 3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) (29); Automatisierungen & Freigaben (17).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
@@ -189,6 +183,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0016 | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
 | 0017 | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
 | 0019 | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
+| 0020 | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
 | 0009 | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt sind, zeigt die Bereichstabelle.
@@ -403,32 +398,45 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `checkMailServer` | POST `/api/v1/mail/servers/{mailServerId}/check` | mailserver.manage | ✓ | ✓ | – | – | – | Mail-Server prüfen (PTR, Port 25, TLS, Selbsttest) |
 | `setMailReplication` | PUT `/api/v1/mail/servers/{mailServerId}/replication` | mailserver.manage | ✓ | ✓ | – | – | – | Replikation zu einem Standby setzen |
 | `getMailQueue` | GET `/api/v1/mail/servers/{mailServerId}/queue` | mailserver.read | ✓ | ✓ | – | – | – | Mailwarteschlange und Replikationsstatus |
-| `listMailDomains` | GET `/api/v1/mail/domains` | mail.read | ✓ | ✓ | – | – | – | Mail-Domains auflisten |
-| `createMailDomain` | POST `/api/v1/mail/domains` | mail.manage | ✓ | ✓ | – | – | – | Mail für eine Domain aktivieren |
-| `getMailDomain` | GET `/api/v1/mail/domains/{mailDomainId}` | mail.read | ✓ | ✓ | – | – | – | Mail-Domain abrufen |
-| `updateMailDomain` | PATCH `/api/v1/mail/domains/{mailDomainId}` | mail.manage | ✓ | ✓ | – | – | – | Mail-Domain ändern (Sammelpostfach, Limits) |
-| `deleteMailDomain` | DELETE `/api/v1/mail/domains/{mailDomainId}` | mail.manage | ✓ | ✓ | – | – | – | Mail für die Domain abschalten (Plan, dann bestätigen) |
-| `rotateMailDkim` | POST `/api/v1/mail/domains/{mailDomainId}/dkim/rotate` | mail.manage | ✓ | ✓ | – | – | – | DKIM-Schlüssel rotieren (Plan, dann bestätigen) |
-| `getMailClientSetup` | GET `/api/v1/mail/domains/{mailDomainId}/client-setup` | mail.read | ✓ | ✓ | – | – | – | Einrichtungsdaten für Mailprogramme |
-| `getMailSpamSettings` | GET `/api/v1/mail/domains/{mailDomainId}/spam` | mail.read | ✓ | – | – | – | – | Spam-Einstellungen lesen |
-| `setMailSpamSettings` | PUT `/api/v1/mail/domains/{mailDomainId}/spam` | mail.manage | ✓ | ✓ | – | – | – | Spam-Einstellungen setzen |
-| `listMailboxes` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes` | mail.read | ✓ | ✓ | – | – | – | Postfächer auflisten |
-| `createMailbox` | POST `/api/v1/mail/domains/{mailDomainId}/mailboxes` | mail.manage | ✓ | ✓ | – | – | – | Postfach anlegen |
+| `listMailDomains` | GET `/api/v1/mail/domains` | mail.read | ✓ | ✓ | – | ✓ | – | Mail-Domains auflisten |
+| `createMailDomain` | POST `/api/v1/mail/domains` | mail.manage | ✓ | ✓ | – | ✓ | – | Mail für eine Domain aktivieren |
+| `getMailDomain` | GET `/api/v1/mail/domains/{mailDomainId}` | mail.read | ✓ | ✓ | – | ✓ | – | Mail-Domain abrufen |
+| `updateMailDomain` | PATCH `/api/v1/mail/domains/{mailDomainId}` | mail.manage | ✓ | ✓ | – | ✓ | – | Mail-Domain ändern (Sammelpostfach, Limits) |
+| `deleteMailDomain` | DELETE `/api/v1/mail/domains/{mailDomainId}` | mail.manage | ✓ | ✓ | – | ✓ | – | Mail für die Domain abschalten (Plan, dann bestätigen) |
+| `rotateMailDkim` | POST `/api/v1/mail/domains/{mailDomainId}/dkim/rotate` | mail.manage | ✓ | ✓ | – | ✓ | – | DKIM-Schlüssel rotieren (Plan, dann bestätigen) |
+| `getMailClientSetup` | GET `/api/v1/mail/domains/{mailDomainId}/client-setup` | mail.read | ✓ | ✓ | – | ✓ | – | Einrichtungsdaten für Mailprogramme |
+| `getMailSpamSettings` | GET `/api/v1/mail/domains/{mailDomainId}/spam` | mail.read | ✓ | – | – | ✓ | – | Spam-Einstellungen lesen |
+| `setMailSpamSettings` | PUT `/api/v1/mail/domains/{mailDomainId}/spam` | mail.manage | ✓ | ✓ | – | ✓ | – | Spam-Einstellungen setzen |
+| `listMailboxes` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes` | mail.read | ✓ | ✓ | – | ✓ | – | Postfächer auflisten |
+| `createMailbox` | POST `/api/v1/mail/domains/{mailDomainId}/mailboxes` | mail.manage | ✓ | ✓ | – | ✓ | – | Postfach anlegen |
 | `getMailbox` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}` | mail.read | ✓ | ✓ | – | – | – | Postfach abrufen |
-| `updateMailbox` | PATCH `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}` | mail.manage | ✓ | – | – | – | – | Postfach ändern |
-| `deleteMailbox` | DELETE `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}` | mail.manage | ✓ | – | – | – | – | Postfach löschen (Plan, dann bestätigen) |
-| `setMailboxPassword` | POST `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/password` | mail.manage | ✓ | ✓ | – | – | – | Passwort setzen oder Einmalpasswort erzeugen |
-| `listMailAppPasswords` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords` | mail.read | ✓ | – | – | – | – | App-Passwörter auflisten |
-| `createMailAppPassword` | POST `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords` | mail.manage | ✓ | – | – | – | – | App-Passwort erzeugen |
-| `revokeMailAppPassword` | DELETE `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords/{appPasswordId}` | mail.manage | ✓ | – | – | – | – | App-Passwort widerrufen |
-| `getMailAutoresponder` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/autoresponder` | mail.read | ✓ | – | – | – | – | Abwesenheitsnotiz lesen |
-| `setMailAutoresponder` | PUT `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/autoresponder` | mail.manage | ✓ | – | – | – | – | Abwesenheitsnotiz setzen |
-| `listMailAliases` | GET `/api/v1/mail/domains/{mailDomainId}/aliases` | mail.read | ✓ | – | – | – | – | Aliase und Weiterleitungen auflisten |
-| `createMailAlias` | POST `/api/v1/mail/domains/{mailDomainId}/aliases` | mail.manage | ✓ | ✓ | – | – | – | Alias oder Weiterleitung anlegen |
-| `updateMailAlias` | PATCH `/api/v1/mail/domains/{mailDomainId}/aliases/{aliasId}` | mail.manage | ✓ | – | – | – | – | Alias ändern |
-| `deleteMailAlias` | DELETE `/api/v1/mail/domains/{mailDomainId}/aliases/{aliasId}` | mail.manage | ✓ | – | – | – | – | Alias löschen |
-| `listMailDeliverability` | GET `/api/v1/mail/deliverability` | mail.read | ✓ | ✓ | – | – | – | Zustellbarkeits-Ampel je Domain |
-| `checkMailDeliverability` | POST `/api/v1/mail/domains/{mailDomainId}/deliverability/check` | mail.manage | ✓ | ✓ | – | – | – | Zustellbarkeit jetzt prüfen |
+| `updateMailbox` | PATCH `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}` | mail.manage | ✓ | – | – | ✓ | – | Postfach ändern |
+| `deleteMailbox` | DELETE `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}` | mail.manage | ✓ | – | – | ✓ | – | Postfach löschen (Plan, dann bestätigen) |
+| `setMailboxPassword` | POST `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/password` | mail.manage | ✓ | ✓ | – | ✓ | – | Passwort setzen oder Einmalpasswort erzeugen |
+| `listMailAppPasswords` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords` | mail.read | ✓ | – | – | ✓ | – | App-Passwörter auflisten |
+| `createMailAppPassword` | POST `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords` | mail.manage | ✓ | – | – | ✓ | – | App-Passwort erzeugen |
+| `revokeMailAppPassword` | DELETE `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords/{appPasswordId}` | mail.manage | ✓ | – | – | ✓ | – | App-Passwort widerrufen |
+| `getMailAutoresponder` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/autoresponder` | mail.read | ✓ | – | – | ✓ | – | Abwesenheitsnotiz lesen |
+| `setMailAutoresponder` | PUT `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/autoresponder` | mail.manage | ✓ | – | – | ✓ | – | Abwesenheitsnotiz setzen |
+| `listMailAliases` | GET `/api/v1/mail/domains/{mailDomainId}/aliases` | mail.read | ✓ | – | – | ✓ | – | Aliase und Weiterleitungen auflisten |
+| `createMailAlias` | POST `/api/v1/mail/domains/{mailDomainId}/aliases` | mail.manage | ✓ | ✓ | – | ✓ | – | Alias oder Weiterleitung anlegen |
+| `updateMailAlias` | PATCH `/api/v1/mail/domains/{mailDomainId}/aliases/{aliasId}` | mail.manage | ✓ | – | – | ✓ | – | Alias ändern |
+| `deleteMailAlias` | DELETE `/api/v1/mail/domains/{mailDomainId}/aliases/{aliasId}` | mail.manage | ✓ | – | – | ✓ | – | Alias löschen |
+| `listMailDeliverability` | GET `/api/v1/mail/deliverability` | mail.read | ✓ | ✓ | – | ✓ | – | Zustellbarkeits-Ampel je Domain |
+| `checkMailDeliverability` | POST `/api/v1/mail/domains/{mailDomainId}/deliverability/check` | mail.manage | ✓ | ✓ | – | ✓ | – | Zustellbarkeit jetzt prüfen |
+| `getMailPlatformSettings` | GET `/api/v1/mail/settings` | mailserver.read | ✓ | ✓ | – | – | – | Globale Mail-Einstellungen (Betreiber) |
+| `updateMailPlatformSettings` | PATCH `/api/v1/mail/settings` | mailserver.manage | ✓ | ✓ | – | – | – | Globale Mail-Einstellungen ändern |
+| `listMailQueueMessages` | GET `/api/v1/mail/servers/{mailServerId}/queue/messages` | mailserver.read | ✓ | – | – | – | – | Nachrichten der Mailwarteschlange |
+| `actMailQueue` | POST `/api/v1/mail/servers/{mailServerId}/queue/actions` | mailserver.manage | ✓ | – | – | – | – | Aktion auf der Mailwarteschlange |
+| `getMailServerSpamStats` | GET `/api/v1/mail/servers/{mailServerId}/spam/stats` | mailserver.read | ✓ | ✓ | – | – | – | Spam- und Virenstatistik eines Mail-Servers |
+| `getMailSpamStats` | GET `/api/v1/mail/domains/{mailDomainId}/spam/stats` | mail.read | ✓ | – | – | ✓ | – | Spam- und Virenstatistik einer Domain |
+| `listMailQuarantine` | GET `/api/v1/mail/domains/{mailDomainId}/quarantine` | mail.read | ✓ | – | – | ✓ | – | Quarantäne einer Domain |
+| `releaseMailQuarantine` | POST `/api/v1/mail/domains/{mailDomainId}/quarantine/{quarantineId}/release` | mail.manage | ✓ | – | – | ✓ | – | Nachricht aus der Quarantäne freigeben |
+| `deleteMailQuarantine` | DELETE `/api/v1/mail/domains/{mailDomainId}/quarantine/{quarantineId}` | mail.manage | ✓ | – | – | ✓ | – | Nachricht aus der Quarantäne löschen |
+| `getMailForward` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward` | mail.read | ✓ | – | – | ✓ | – | Weiterleitung des Postfachs lesen |
+| `setMailForward` | PUT `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward` | mail.manage | ✓ | – | – | ✓ | – | Weiterleitung des Postfachs setzen |
+| `createMailWebmailSession` | POST `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/webmail-session` | mail.manage | ✓ | – | – | ✓ | – | Webmail öffnen (Einmal-Anmeldung) |
+| `getMailGroupwareSetup` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/groupware` | mail.read | ✓ | – | – | ✓ | – | Kalender und Kontakte: Daten für Handy und Thunderbird |
 
 ### Sicherungen & Wiederherstellen
 
@@ -995,7 +1003,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.
 
-Im Vertrag: 133 Operationen; im Code mit Läufer und Schema: 92; Fake-Backend umgesetzt: 85; Incus umgesetzt: 50; Handler (backend-unabhängig): 3.
+Im Vertrag: 141 Operationen; im Code mit Läufer und Schema: 94; Fake-Backend umgesetzt: 87; Incus umgesetzt: 52; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1003,7 +1011,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 |---|---|---|---|---|---|
 | `host.info` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
 | `host.health` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops |
-| `node.baseline` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `node.baseline` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.create` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.clone` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `cell.update_limits` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
@@ -1014,9 +1022,9 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `cell.stop` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.list` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.egress.set` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `cell.quarantine` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `cell.quarantine` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.compare` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `cell.release` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `cell.release` | Operationen | ✓ | umgesetzt | Stub | API/Ops, Fake, Incus (Mock) |
 | `route.set` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `route.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops |
 | `route.list` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
@@ -1074,6 +1082,14 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `mail.selftest` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
 | `mail.cert.sync` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
 | `mail.replication.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
+| `mail.queue.list` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
+| `mail.queue.action` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
+| `mail.quarantine.list` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
+| `mail.quarantine.release` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
+| `mail.quarantine.delete` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
+| `mail.spam.stats` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
+| `mail.webmail.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `mail.webmail.login.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `ingress.tunnel.set` | Ingress (`cloudflared`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `ingress.tunnel.status` | Ingress (`cloudflared`) | ✓ | nicht unterstützt | umgesetzt | API/Ops |
 | `runtime.install` | Laufzeiten und Pakete (in Projektzellen) | nur Vertrag | – | – | – |
@@ -1177,6 +1193,8 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/docs` | docs.title | – | 0 | ohne API-Aufruf |
 | `/docs/:path(.*)` | docs.title | – | 0 | ohne API-Aufruf |
 | `/help` | nav.help | help.read | 4 | echte Daten |
+| `/mail` | nav.mail | mail.read | 3 | echte Daten |
+| `/mail/domains/:id/:section?` | (Detail) | mail.read | 32 | echte Daten |
 | `/world` | nav.world | system.read | 15 | teils echt (10), teils 501 (5) |
 | `/signup` | nav.signup | – | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/verify` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
@@ -1196,6 +1214,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | services | `/services` | hosting | service.read | main |
 | domains | `/domains` | hosting | domain.read | main |
 | backups | `/backups` | hosting | backup.read | main |
+| mail | `/mail` | hosting | mail.read | more |
 | files | `/files` | hosting | files.read | more |
 | store | `/store` | hosting | extension.read, extension.manage | more |
 | software | `/software` | hosting | software.read | more |
@@ -1215,7 +1234,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 266 verschiedene Operationen auf, davon 65 noch 501: `diagnoseService`, `downloadEvidence`, `listAutomations`, `createAutomation`, `listAutomationTemplates`, `getAutomation`, `updateAutomation`, `setAutomationEnabled`, `deleteAutomation`, `rotateAutomationWebhookSecret`, `runAutomation`, `testAutomation`, `listAutomationRuns`, `getAutomationRun`, `retryAutomationRun`, `listApprovals`, `approveApproval`, `rejectApproval`, `listAiProviders`, `listAiModels`, `listAiAssignments`, `createAiAssignment`, `updateAiAssignment`, `deleteAiAssignment`, `getSubscriptionAi`, `grantAiConsent`, `revokeAiConsent`, `listAiKeys`, `createAiKey`, `revokeAiKey`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
+UI ruft 299 verschiedene Operationen auf, davon 65 noch 501: `diagnoseService`, `downloadEvidence`, `listAutomations`, `createAutomation`, `listAutomationTemplates`, `getAutomation`, `updateAutomation`, `setAutomationEnabled`, `deleteAutomation`, `rotateAutomationWebhookSecret`, `runAutomation`, `testAutomation`, `listAutomationRuns`, `getAutomationRun`, `retryAutomationRun`, `listApprovals`, `approveApproval`, `rejectApproval`, `listAiProviders`, `listAiModels`, `listAiAssignments`, `createAiAssignment`, `updateAiAssignment`, `deleteAiAssignment`, `getSubscriptionAi`, `grantAiConsent`, `revokeAiConsent`, `listAiKeys`, `createAiKey`, `revokeAiKey`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
 
 ## Anhang D: CLI `nexus`
 
