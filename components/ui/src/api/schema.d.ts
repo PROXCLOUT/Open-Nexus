@@ -12805,7 +12805,7 @@ export interface components {
             /** @example local.my-tool */
             id: string;
             /** @enum {string} */
-            kind: "extension";
+            kind: "extension" | "template";
             name: string;
             /** @description Markdown, vom Betreiber (nicht übersetzt) */
             description?: string | null;

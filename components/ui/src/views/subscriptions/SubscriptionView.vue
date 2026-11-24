@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PauseCircle, PlayCircle, Users, Package, Boxes, Globe } from 'lucide-vue-next'
+import { PauseCircle, PlayCircle } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useObjectContext } from '@/composables/useObjectContext'
