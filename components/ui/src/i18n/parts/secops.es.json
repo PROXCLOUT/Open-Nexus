@@ -1,0 +1,8 @@
+{
+  "secops.title": "Seguridad: cortafuegos web, protección contra intrusiones y análisis antivirus",
+  "secops.subtitle": "Protege todos los sitios web de este servidor contra ataques: cortafuegos web, bloqueos automáticos y análisis antivirus.",
+  "secops.tab.waf": "Cortafuegos web (WAF)",
+  "secops.tab.ips": "Protección contra intrusiones",
+  "secops.tab.malware": "Análisis antivirus",
+  "nav.secops": "Protección web"
+}

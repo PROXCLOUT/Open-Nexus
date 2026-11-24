@@ -90,6 +90,7 @@ var readOnly = map[string]bool{
 	"snapshot.list": true, "snapshot.diff": true, "cell.compare": true, "compose.check": true, "workload.logs": true,
 	"workload.status": true, "platform.cell.status": true, "ingress.tunnel.status": true, "files.list": true,
 	"files.stat": true, "files.read": true,
+	"ips.decisions.list": true, "malware.scan.status": true, "malware.scan.report": true,
 }
 
 // ReadOnly reports whether the op changes nothing on the node.

@@ -7766,7 +7766,92 @@ paths:
         '200': { description: 'Kennzahlen', content: { application/json: { schema: { $ref: '#/components/schemas/IpsStats' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /system/intrusion-prevention/allowlist:
+    get:
+      tags: [IntrusionPrevention]
+      summary: 'Vertrauenswürdige Adressen (Erlaubnisliste)'
+      description: >
+        Die Erlaubnisliste der Einbruchsabwehr als eigene Liste: IP oder Bereich (CIDR), Notiz, optionales Ablaufdatum
+        und Quelle. Adressen mit `source: operator` (Betreiber-Allowlist) und `source: control_plane` (Adressen der
+        Control Plane und der Nodes) sind immer enthalten und **nicht entfernbar** (`removable: false`): sie schützen vor
+        Selbst-Aussperren. Sortierfelder: `createdAt`, `expiresAt`. Abgelaufene Einträge werden nicht mehr angewendet.
+      operationId: listIpsAllowlist
+      x-capability: ips.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+      responses:
+        '200': { description: 'Liste', content: { application/json: { schema: { $ref: '#/components/schemas/IpsAllowlistList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [IntrusionPrevention]
+      summary: 'Adresse vertrauen (Erlaubnisliste)'
+      description: >
+        Nimmt eine IP oder einen Bereich in die Erlaubnisliste auf („Vertrauen“): sie wird nie gesperrt, bestehende
+        Sperren der Adresse werden aufgehoben. Bereiche größer als `/16` (IPv4) bzw. `/32` (IPv6) werden abgelehnt
+        (`422 ips.range_too_broad`). `note` ist Pflicht, `expiresAt` optional (ohne Ablauf gilt der Eintrag dauerhaft).
+        Wirkt auf allen Nodes (nexusd `ips.config.set`). Auditiert (`ips.allowlist.changed`).
+      operationId: createIpsAllowlistEntry
+      x-capability: ips.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/IpsAllowlistInput' } } } }
+      responses:
+        '201': { description: 'Aufgenommen', content: { application/json: { schema: { $ref: '#/components/schemas/IpsAllowlistEntry' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/intrusion-prevention/allowlist/{ipsAllowlistId}:
+    parameters: [ { $ref: '#/components/parameters/ipsAllowlistId' } ]
+    delete:
+      tags: [IntrusionPrevention]
+      summary: 'Vertrauen entziehen'
+      description: >
+        Entfernt einen Eintrag der Erlaubnisliste (Verschärfung, sofort wirksam). Einträge mit `removable: false`
+        lassen sich nicht entfernen (`422 ips.allowlist_required`). Auditiert (`ips.allowlist.changed`).
+      operationId: deleteIpsAllowlistEntry
+      x-capability: ips.manage
+      responses:
+        '204': { description: 'Entfernt' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/intrusion-prevention/decisions/{decisionId}/trust:
+    parameters: [ { $ref: '#/components/parameters/decisionId' } ]
+    post:
+      tags: [IntrusionPrevention]
+      summary: 'Gesperrte Adresse vertrauen'
+      description: >
+        Kurzweg für „Entsperren und künftig vertrauen“: hebt die Sperre auf (nexusd `ips.unban`) und nimmt das Ziel der
+        Sperre in die Erlaubnisliste auf (wie `createIpsAllowlistEntry`). Auditiert (`ips.decision.deleted`,
+        `ips.allowlist.changed`).
+      operationId: trustIpsDecision
+      x-capability: ips.manage
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/IpsTrustRequest' } } } }
+      responses:
+        '201': { description: 'Aufgenommen', content: { application/json: { schema: { $ref: '#/components/schemas/IpsAllowlistEntry' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+
   # ───────────── Schadsoftware-Scan (ClamAV + YARA, ADR-0016) ─────────────
+  /malware/exports/{exportToken}:
+    parameters: [ { $ref: '#/components/parameters/exportToken' } ]
+    get:
+      tags: [Malware]
+      summary: 'Berichtsexport herunterladen'
+      description: >
+        Liefert die Datei eines Berichtsexports (`exportMalwareScanReport`). Der Link ist höchstens 15 Minuten gültig und
+        **einmal** nutzbar; wer ihn aufruft, muss angemeldet sein und die Fähigkeit `malware.read` für den Bereich des
+        Scans haben (sonst `404`). Danach `404 malware.export_expired`.
+      operationId: downloadMalwareExport
+      x-capability: malware.read
+      x-content: true
+      responses:
+        '200': { description: 'Datei', content: { application/json: { schema: { type: object } }, text/csv: { schema: { type: string } }, application/pdf: { schema: { type: string, format: binary } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   /malware/overview:
     get:
       tags: [Malware]
@@ -7791,10 +7876,12 @@ paths:
       summary: 'Scans auflisten'
       description: >
         Neueste zuerst (Standard `sort=-createdAt`). Sortierfelder: `createdAt`, `finishedAt`, `infectedCount`.
-        Kunden sehen nur eigene Bereiche.
+        Kunden sehen nur eigene Bereiche. `from`/`to` grenzen den Zeitraum (`createdAt`) ein.
       operationId: listMalwareScans
       x-capability: malware.read
       parameters:
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
         - { $ref: '#/components/parameters/page' }
         - { $ref: '#/components/parameters/perPage' }
         - { $ref: '#/components/parameters/q' }
@@ -9600,6 +9687,8 @@ components:
     scheduleId: { name: scheduleId, in: path, required: true, schema: { type: string } }
     quarantineFileId: { name: quarantineFileId, in: path, required: true, schema: { type: string } }
     allowlistId: { name: allowlistId, in: path, required: true, schema: { type: string } }
+    ipsAllowlistId: { name: ipsAllowlistId, in: path, required: true, schema: { type: string } }
+    exportToken: { name: exportToken, in: path, required: true, schema: { type: string, pattern: '^[A-Za-z0-9_-]{32,64}$' } }
     installId: { name: installId, in: path, required: true, schema: { type: string } }
     backupTargetId: { name: backupTargetId, in: path, required: true, schema: { type: string } }
     backupPolicyId: { name: backupPolicyId, in: path, required: true, schema: { type: string } }
@@ -14955,6 +15044,7 @@ components:
       required: [reason, expiresAt]
       description: 'Genau eines von `ruleId`, `ruleIdRange` oder `ruleTag`'
       properties:
+        fromEventId: { type: string, description: 'Optional: Ereignis, aus dem die Ausnahme entstand („Aus Ereignis ausnehmen“); Regel und Pfad werden daraus vorbelegt und müssen zur Website passen' }
         ruleId: { type: integer, minimum: 1 }
         ruleIdRange: { type: object, required: [from, to], properties: { from: { type: integer }, to: { type: integer } } }
         ruleTag: { type: string, pattern: '^[a-zA-Z0-9/_.-]{1,64}$', example: attack-sqli }
@@ -15055,6 +15145,8 @@ components:
       type: object
       required: [id, titleKey, category, paranoia, severity]
       properties:
+        enabled: { type: boolean, description: 'Serverweit angeschaltet (nicht in `settings.waf.disabledRuleIds`)' }
+        explainKey: { type: string, description: 'Schlüssel einer einfachen Erklärung der Regel' }
         id: { type: integer, example: 942100 }
         titleKey: { type: string, example: waf.rule.942100.title }
         category: { type: string, example: sqli }
@@ -15096,6 +15188,7 @@ components:
       type: object
       description: 'WAF (Coraza + OWASP CRS). Ab Werk an; `defaultMode` nie `off`.'
       properties:
+        disabledRuleIds: { type: array, maxItems: 500, items: { type: integer, minimum: 1 }, description: 'Regeln des Core Rule Set, die serverweit abgeschaltet sind (nicht für Regeln der Gruppe critical)' }
         version: { type: integer, readOnly: true }
         defaultMode: { type: string, enum: [detect, block], default: block }
         defaultParanoia: { type: integer, minimum: 1, maximum: 4, default: 1 }
@@ -15124,7 +15217,7 @@ components:
         nodeEngines: { type: array, readOnly: true, description: 'Abweichende Engine je Node (nur über `switchIntrusionPreventionEngine`)', items: { type: object, required: [nodeId, engine], properties: { nodeId: { type: string }, engine: { $ref: '#/components/schemas/IpsEngine' } } } }
         banDurationSeconds: { type: integer, minimum: 60, maximum: 2592000, default: 14400 }
         maxManualBanDays: { type: integer, minimum: 1, maximum: 365, default: 30 }
-        allowlist: { type: array, maxItems: 500, items: { type: object, required: [cidr], properties: { cidr: { type: string }, note: { type: [string, 'null'], maxLength: 200 } } } }
+        allowlist: { type: array, maxItems: 500, items: { type: object, required: [cidr], properties: { cidr: { type: string }, note: { type: [string, 'null'], maxLength: 200 }, expiresAt: { type: [string, 'null'], format: date-time } } } }
         protectedServices: { type: array, items: { type: string, enum: [web, login, ssh_gateway, mail, sftp] }, default: [web, login, ssh_gateway, mail, sftp], description: 'Anmeldeschutz: welche Dienste Missbrauch melden' }
         communityBlocklist: { type: boolean, default: true, description: 'CrowdSec: gemeinschaftliche Sperrliste nutzen (nur Engine `crowdsec`)' }
         shareSignals: { type: boolean, default: false, description: 'CrowdSec: eigene Signale (anonymisierte IPs und Szenarien) teilen; aus, bis bewusst eingeschaltet' }
@@ -15142,10 +15235,39 @@ components:
       type: object
       required: [engine]
       properties: { engine: { $ref: '#/components/schemas/IpsEngine' }, nodeIds: { type: array, items: { type: string }, description: 'Leer/fehlend = alle Nodes' } }
+    IpsAllowlistEntry:
+      type: object
+      required: [id, cidr, source, removable, createdAt]
+      properties:
+        id: { type: string }
+        cidr: { type: string, example: '203.0.113.0/24' }
+        note: { type: [string, 'null'], maxLength: 200 }
+        source: { type: string, enum: [operator, control_plane, manual, trusted_from_ban] }
+        removable: { type: boolean }
+        expiresAt: { type: [string, 'null'], format: date-time }
+        createdBy: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+    IpsAllowlistInput:
+      type: object
+      required: [cidr, note]
+      properties:
+        cidr: { type: string, example: '203.0.113.7' }
+        note: { type: string, minLength: 3, maxLength: 200 }
+        expiresAt: { type: [string, 'null'], format: date-time }
+    IpsAllowlistList:
+      allOf:
+        - { $ref: '#/components/schemas/PageMeta' }
+        - { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/IpsAllowlistEntry' } } } }
+    IpsTrustRequest:
+      type: object
+      properties:
+        note: { type: string, minLength: 3, maxLength: 200 }
+        expiresAt: { type: [string, 'null'], format: date-time }
     IpsStatus:
       type: object
       required: [nodes]
       properties:
+        yourIp: { type: [string, 'null'], description: 'Adresse, von der die Anfrage kommt (nie sperrbar; die Oberfläche warnt davor)' }
         nodes: { type: array, items: { type: object, required: [nodeId, engine, healthy], properties: { nodeId: { type: string }, nodeName: { type: string }, engine: { $ref: '#/components/schemas/IpsEngine' }, version: { type: [string, 'null'] }, healthy: { type: boolean }, activeDecisions: { type: integer }, lastCommunitySyncAt: { type: [string, 'null'], format: date-time }, bouncers: { type: array, items: { type: string, enum: [edge, nftables] } }, consoleEnrolled: { type: boolean }, diagnosis: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ErrorDiagnosis' } ] } } } }
     IpsScenario:
       type: object
@@ -15326,7 +15448,9 @@ components:
     MalwareReportExportRequest:
       type: object
       required: [format]
-      properties: { format: { $ref: '#/components/schemas/MalwareReportFormat' } }
+      properties:
+        format: { $ref: '#/components/schemas/MalwareReportFormat' }
+        columns: { type: array, maxItems: 15, items: { type: string, enum: [scan_id, scope_type, scope_id, finished_at, path, signature, engine, severity, sha256, size_bytes, modified_at, action, quarantine_file_id, signature_version, signature_date] }, description: 'Optional: Auswahl und Reihenfolge der CSV-Spalten (Standard: alle)' }
     MalwareScheduleBody:
       type: object
       properties:
@@ -15404,6 +15528,10 @@ components:
       type: object
       required: [state, signatures]
       properties:
+        history:
+          type: array
+          description: 'Messwerte der letzten abgeschlossenen Scans (älteste zuerst, höchstens 60), für Verlaufsdiagramme'
+          items: { type: object, required: [t, filesScanned, infectedCount, durationSeconds], properties: { t: { type: string, format: date-time }, scanId: { type: string }, filesScanned: { type: integer }, infectedCount: { type: integer }, durationSeconds: { type: number } } }
         state: { type: string, enum: [clean, findings, never_scanned, unavailable] }
         summaryKey: { $ref: '#/components/schemas/I18nText' }
         lastScan: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/MalwareScan' } ] }

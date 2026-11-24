@@ -87,6 +87,19 @@ type Backend interface {
 	FilesCompress(context.Context, ops.FilesCompressArgs) (ops.FilesCompressedResult, error)
 	DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error)
 	DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error)
+	WafConfigSet(context.Context, ops.WafConfigSetArgs) (ops.WafConfigSetResult, error)
+	IpsConfigSet(context.Context, ops.IpsConfigSetArgs) (ops.IpsConfigSetResult, error)
+	IpsDecisionsList(context.Context, ops.IpsDecisionsListArgs) (ops.IpsDecisionsListResult, error)
+	IpsBan(context.Context, ops.IpsBanArgs) (ops.IpsBanResult, error)
+	IpsUnban(context.Context, ops.IpsUnbanArgs) (ops.Empty, error)
+	MalwareScanStart(context.Context, ops.MalwareScanStartArgs) (ops.MalwareScanStartResult, error)
+	MalwareScanStatus(context.Context, ops.MalwareScanRef) (ops.MalwareScanStatusResult, error)
+	MalwareScanReport(context.Context, ops.MalwareScanReportArgs) (ops.MalwareScanReportResult, error)
+	MalwareScanCancel(context.Context, ops.MalwareScanRef) (ops.MalwareScanCancelResult, error)
+	MalwareSignaturesUpdate(context.Context, ops.MalwareSignaturesUpdateArgs) (ops.MalwareSignaturesUpdateResult, error)
+	MalwareQuarantineMove(context.Context, ops.MalwareQuarantineMoveArgs) (ops.MalwareQuarantineMoveResult, error)
+	MalwareQuarantineRestore(context.Context, ops.MalwareQuarantineRestoreArgs) (ops.MalwareQuarantineRestoreResult, error)
+	MalwareQuarantineDelete(context.Context, ops.MalwareQuarantineRef) (ops.Empty, error)
 }
 
 // Unsupported can be embedded by a backend scaffold: every fortress

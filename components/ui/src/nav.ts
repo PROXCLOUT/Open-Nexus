@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit, FolderKanban, Store, Settings2, Receipt, PackageCheck, BookOpen, PackagePlus,
+  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit, FolderKanban, Store, Settings2, Receipt, PackageCheck, BookOpen, PackagePlus, ShieldAlert,
 } from 'lucide-vue-next'
 
 export type NavGroupId = 'hosting' | 'automation' | 'system'
@@ -42,6 +42,7 @@ export const NAV: NavItem[] = [
   { id: 'ai', to: '/ai', icon: Sparkles, label: 'nav.ai', group: 'automation', capabilities: ['ai.use', 'ai.manage'], shortcut: 'k', tier: 'more' },
   // Operators: security center; everyone else: their own account security (MFA, sessions, support access).
   { id: 'security', to: '/security', icon: ShieldCheck, label: 'nav.security', group: 'system', capabilities: ['authenticated'], shortcut: 'y', tier: 'more' },
+  { id: 'secops', to: '/system/security/waf', icon: ShieldAlert, label: 'nav.secops', group: 'system', capabilities: ['waf.system.read', 'ips.read', 'malware.system.read'], shortcut: 'q', tier: 'more' },
   { id: 'world', to: '/world', icon: Orbit, label: 'nav.world', group: 'system', capabilities: ['system.read'], shortcut: 'e', tier: 'more' },
   { id: 'storeadmin', to: '/system/store-items', icon: PackagePlus, label: 'nav.storeadmin', group: 'system', capabilities: ['store.manage'], shortcut: 'x', tier: 'more' },
   { id: 'plans', to: '/plans', icon: Layers, label: 'nav.plans', group: 'system', capabilities: ['serviceplan.manage'], shortcut: 'p', tier: 'more' },

@@ -75,7 +75,7 @@ ExecReload=
 // store on the development host, not verified (platform.image_unverified is
 // not enforced); the base image is the pinned Debian 13 image.
 func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsureArgs) (ops.PlatformCell, error) {
-	if a.Role == "dns" || a.Role == "ssh" {
+	if a.Role == "dns" || a.Role == "ssh" || a.Role == "scan" {
 		return ops.PlatformCell{}, notImplemented("platform.cell.ensure role " + a.Role)
 	}
 	name := "p-" + a.Role

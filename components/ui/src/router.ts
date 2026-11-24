@@ -86,6 +86,9 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/system/ServersView.vue'), { title: 'nav.servers', capabilities: ['node.manage'] }, 'system/nodes'),
       page(() => import('@/views/system/ServerView.vue'), detailOf({ label: 'nav.servers', to: '/system/nodes' }, ['node.manage']), 'system/nodes/:id', idOnly),
       { path: 'system/cells', redirect: '/system/nodes?tab=cells' },
+      // System → Sicherheit: WAF, Einbruchsabwehr, Virenscan (benannte Routen; die Einstellungs-Übersicht verlinkt sie)
+      { path: 'system/security', redirect: { name: 'system-security-waf' } },
+      ...(['waf', 'ips', 'malware'] as const).map((tab) => ({ name: `system-security-${tab}`, path: `system/security/${tab}`, component: () => import('@/views/system/security/SecurityOpsView.vue'), meta: { title: 'secops.title', capabilities: { waf: ['waf.system.read'], ips: ['ips.read'], malware: ['malware.system.read'] }[tab] } }) as RouteRecordRaw),
       { path: 'system/ai', redirect: '/ai' },
       page(() => import('@/views/system/UpdatesView.vue'), { title: 'nav.updates', capabilities: ['system.update'] }, 'system/updates'),
       page(() => import('@/views/system/AuditView.vue'), { title: 'nav.audit', capabilities: ['system.read'] }, 'system/audit'),

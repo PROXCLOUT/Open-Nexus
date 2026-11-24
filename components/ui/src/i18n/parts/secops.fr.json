@@ -1,0 +1,8 @@
+{
+  "secops.title": "Sécurité : pare-feu web, protection contre les intrusions et analyse antivirus",
+  "secops.subtitle": "Protège tous les sites de ce serveur contre les attaques : pare-feu web, blocages automatiques et analyse antivirus.",
+  "secops.tab.waf": "Pare-feu web (WAF)",
+  "secops.tab.ips": "Protection contre les intrusions",
+  "secops.tab.malware": "Analyse antivirus",
+  "nav.secops": "Protection web"
+}

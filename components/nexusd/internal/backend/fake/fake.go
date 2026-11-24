@@ -75,6 +75,9 @@ type Backend struct {
 	// scriptRuns records store.script.run calls (memory only, no env values).
 	scriptRuns []ScriptRun
 	dbadmin    map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
+	sec        secState                  // WAF, intrusion prevention and malware scan (memory only)
+
+	SecHooks // test and dev hooks of the security fakes
 
 	// Test and dev hooks.
 	FailHealth   map[string]bool                                                   // "<cell>/<service>" fails its deploy verification

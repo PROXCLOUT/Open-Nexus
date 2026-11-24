@@ -118,6 +118,7 @@ var hostileSeeds = []string{
 var validationCodes = map[string]bool{
 	CodePlatformRoleInvalid: true, CodeIngressOrigin: true, CodeFilesPathInvalid: true, CodeFilesPathDenied: true,
 	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true,
+	CodeWafDirectiveForbidden: true, CodeWafRuleIDConflict: true, CodeMalwareSignatureSourceInvalid: true,
 }
 
 // forbidden are characters that must never survive validation in
@@ -126,7 +127,8 @@ const forbidden = ";&|$`<>\\\"'"
 
 // freeText are the fields that may carry arbitrary (but never executed)
 // text; everything else is identifier-like.
-var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true}
+var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true,
+	"secLang": true, "headers": true, "body": true}
 
 func walk(t *testing.T, key string, v any) {
 	switch x := v.(type) {
