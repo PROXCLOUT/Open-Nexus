@@ -15,7 +15,7 @@ const schemas = spec.components.schemas
 const SECTIONS = {
   general: 'SettingsGeneral', customerDefaults: 'SettingsCustomerDefaults', hostingDefaults: 'SettingsHostingDefaults', dns: 'SettingsDns', mail: 'SettingsMail',
   backups: 'SettingsBackups', security: 'SettingsSecurity', notifications: 'SettingsNotifications', updates: 'SettingsUpdates', store: 'SettingsStore', legal: 'SettingsLegal',
-  capacity: 'SettingsCapacity', monitoring: 'SettingsMonitoring',
+  capacity: 'SettingsCapacity', monitoring: 'SettingsMonitoring', waf: 'SettingsWaf', intrusionPrevention: 'SettingsIntrusionPrevention', malware: 'SettingsMalware',
 }
 const KEYS = { capacity: 'settings.capacity', monitoring: 'monitoring' }
 /** Changes of these fields need the re-authentication (contract: panel hostname, SMTP, security, signup, store, retention) */

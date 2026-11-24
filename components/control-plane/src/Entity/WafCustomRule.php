@@ -15,7 +15,7 @@ use Doctrine\ORM\Mapping as ORM;
 class WafCustomRule
 {
     #[ORM\Id, ORM\Column(length: 26)]
-    public readonly string $id;
+    public string $id;
 
     /** @param list<string> $domainIds */
     public function __construct(
@@ -32,7 +32,7 @@ class WafCustomRule
         #[ORM\Column(length: 10)]
         public string $mode,
         #[ORM\Column(length: 100)]
-        public readonly string $createdBy,
+        public string $createdBy,
         #[ORM\Column(nullable: true)]
         public ?\DateTimeImmutable $expiresAt = null,
         /** draft, validated, active, inactive */
@@ -52,7 +52,7 @@ class WafCustomRule
         #[ORM\Column]
         public int $version = 1,
         #[ORM\Column]
-        public readonly \DateTimeImmutable $createdAt = new \DateTimeImmutable(),
+        public \DateTimeImmutable $createdAt = new \DateTimeImmutable(),
         #[ORM\Column(nullable: true)]
         public ?\DateTimeImmutable $updatedAt = null,
     ) {

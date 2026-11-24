@@ -38,6 +38,8 @@ final readonly class WafEventSimulator
     {
         $now ??= new \DateTimeImmutable();
         mt_srand($seed);
+        // the summary shows whole day buckets ending with today: nothing may be older than the first bucket
+        $window = $days > 1 ? $now->getTimestamp() - ((intdiv($now->getTimestamp(), 86400) + 1) * 86400 - $days * 86400) : $days * 86400;
         $written = 0;
         /** @var Domain $domain */
         foreach ($this->em->getRepository(Domain::class)->findBy([], ['hostname' => 'ASC']) as $domain) {
@@ -49,7 +51,7 @@ final readonly class WafEventSimulator
             for ($i = 0; $i < $perDomain; ++$i) {
                 // more hits recently than long ago
                 $u = mt_rand(0, 10000) / 10000;
-                $age = (int) ($u * $u * $days * 86400);
+                $age = (int) ($u * $u * ($window - 1));
                 [$rule, $path, $method, $status] = self::PATTERNS[mt_rand(0, count(self::PATTERNS) - 1)];
                 [$ip, $country] = self::SOURCES[mt_rand(0, count(self::SOURCES) - 1)];
                 $action = $mode === 'block' ? (mt_rand(0, 14) === 0 ? 'detected' : 'blocked') : 'detected';

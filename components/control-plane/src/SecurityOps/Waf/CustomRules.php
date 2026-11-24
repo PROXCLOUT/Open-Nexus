@@ -160,7 +160,7 @@ final readonly class CustomRules
     {
         /** @var WafCustomRule $other */
         foreach ($this->em->getRepository(WafCustomRule::class)->findAll() as $other) {
-            if ($other->id === $except) {
+            if ($other->id === $except || !($other->validation['valid'] ?? false)) {
                 continue;
             }
             $taken = array_intersect($ids, array_map('intval', (array) ($other->validation['ruleIds'] ?? [])));

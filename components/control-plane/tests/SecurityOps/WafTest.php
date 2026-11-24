@@ -140,7 +140,7 @@ final class WafTest extends SecurityOpsTestCase
         $clear = $this->withReauth('/waf/events?unmask=true', $this->operator);
         self::assertSame(200, $this->statusCode(), json_encode($clear));
         self::assertContains('198.51.100.5', array_column($clear['items'], 'ip'));
-        self::assertContains('waf.event.unmasked', array_column($this->items('/audit/events?action=waf.event.unmasked', $this->operator), 'action'));
+        self::assertContains('waf.event.unmasked', array_column($this->items('/system/audit?action=waf.event.unmasked', $this->operator), 'action'));
     }
 
     public function testSummaryAndSimulator(): void

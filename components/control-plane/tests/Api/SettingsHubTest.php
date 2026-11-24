@@ -79,7 +79,7 @@ final class SettingsHubTest extends ApiTestCase
         $this->assertProblem(422, 'settings.invalid');
         $this->patch('mail', ['smtp' => ['port' => 70000]]);
         $this->assertProblem(422, 'settings.invalid');
-        $this->patch('waf', []);
+        $this->patch('vulnerabilities', []);
         self::assertSame(501, $this->statusCode(), 'sections of other areas arrive with their provider');
 
         $audit = $this->api('GET', '/system/audit?action=settings.section.changed', $this->operator);

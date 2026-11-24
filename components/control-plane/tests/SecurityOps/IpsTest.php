@@ -53,7 +53,7 @@ final class IpsTest extends SecurityOpsTestCase
         self::assertSame(201, $this->statusCode(), json_encode($ok));
         self::assertSame(['manual', true], [$ok['origin'], $ok['active']]);
         self::assertCount(1, $this->secOps()->bans);
-        self::assertContains('ips.decision.created', array_column($this->items('/audit/events?action=ips.decision.created', $this->operator), 'action'));
+        self::assertContains('ips.decision.created', array_column($this->items('/system/audit?action=ips.decision.created', $this->operator), 'action'));
         $this->api('DELETE', self::BASE."/decisions/{$ok['id']}", $this->operator);
         self::assertSame(204, $this->statusCode());
         self::assertSame([], $this->secOps()->bans);
@@ -89,7 +89,7 @@ final class IpsTest extends SecurityOpsTestCase
         self::assertSame($ban['id'], $this->items(self::BASE.'/decisions?active=false', $this->operator)[0]['id']);
         $this->api('POST', self::BASE.'/allowlist', $this->operator, ['cidr' => '192.0.2.0/24', 'note' => 'nochmal']);
         self::assertSame(409, $this->statusCode());
-        self::assertContains('ips.allowlist.changed', array_column($this->items('/audit/events?action=ips.allowlist.changed', $this->operator), 'action'));
+        self::assertContains('ips.allowlist.changed', array_column($this->items('/system/audit?action=ips.allowlist.changed', $this->operator), 'action'));
 
         // expiry is enforced by the control plane: the entry disappears and nexusd gets the shorter list
         $stored = $this->settings()->getJson('settings.intrusionPrevention');
@@ -129,7 +129,7 @@ final class IpsTest extends SecurityOpsTestCase
         self::assertStringNotContainsString('geheim-key', json_encode($after));
         self::assertStringNotContainsString('geheim-key', json_encode($this->api('GET', self::BASE, $this->operator)));
         self::assertSame('geheim-key', $this->secOps()->ips['console']['enrollmentKey']);
-        self::assertStringNotContainsString('geheim-key', json_encode($this->items('/audit/events?action=settings.section.changed', $this->operator)));
+        self::assertStringNotContainsString('geheim-key', json_encode($this->items('/system/audit?action=settings.section.changed', $this->operator)));
         // the floor stays when a form sends the whole list without it
         $cidrs = array_column($after['allowlist'], 'cidr');
         self::assertContains('127.0.0.1', $cidrs);
@@ -149,7 +149,7 @@ final class IpsTest extends SecurityOpsTestCase
         self::assertProblem(404, 'ips_scenario.not_found');
         $one = $this->api('PATCH', self::BASE.'/scenarios/ssh-bf', $this->operator, ['maxRetry' => 3, 'enabled' => false]);
         self::assertSame([3, false], [$one['maxRetry'], $one['enabled']]);
-        self::assertContains('ips.scenario.updated', array_column($this->items('/audit/events?action=ips.scenario.updated', $this->operator), 'action'));
+        self::assertContains('ips.scenario.updated', array_column($this->items('/system/audit?action=ips.scenario.updated', $this->operator), 'action'));
 
         $this->api('POST', self::BASE.'/engine', $this->operator, ['engine' => 'crowdsec']);
         self::assertProblem(409, 'ips.engine_unchanged');
