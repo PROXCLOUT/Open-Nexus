@@ -87,6 +87,7 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/system/ServerView.vue'), detailOf({ label: 'nav.servers', to: '/system/nodes' }, ['node.manage']), 'system/nodes/:id', idOnly),
       { path: 'system/cells', redirect: '/system/nodes?tab=cells' },
       { path: 'system/ai', redirect: '/ai' },
+      { ...page(() => import('@/views/system/BackupTargetsView.vue'), { title: 'nav.backuptargets', capabilities: ['backuptarget.read'] }, 'system/backup-targets'), name: 'system-backup-targets' },
       page(() => import('@/views/system/UpdatesView.vue'), { title: 'nav.updates', capabilities: ['system.update'] }, 'system/updates'),
       page(() => import('@/views/system/AuditView.vue'), { title: 'nav.audit', capabilities: ['system.read'] }, 'system/audit'),
       page(() => import('@/views/docs/DocsView.vue'), { title: 'docs.title' }, 'docs'),

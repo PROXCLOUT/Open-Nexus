@@ -10,6 +10,8 @@ import { useJobAction } from '@/composables/useJobAction'
 import { useToasts } from '@/composables/useToasts'
 import { listBackups } from '@/api/lists'
 import BackupCreateDialog from '@/components/domain/BackupCreateDialog.vue'
+import BackupPoliciesPanel from '@/components/backup/BackupPoliciesPanel.vue'
+import BackupRestoreWizard from '@/components/backup/BackupRestoreWizard.vue'
 import { formatBytes, formatDate } from '@/utils/format'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
@@ -40,13 +42,8 @@ function created(job: Job) {
   creating.value = false
   void run(async () => job, t('backups.created'), () => table.reload())
 }
-function restore(b: Backup) {
-  confirmPlan({
-    title: t('backups.restore_title', { date: formatDate(b.createdAt) }),
-    request: (confirm) => api.POST('/backups/{backupId}/restore', { params: { path: { backupId: b.id } }, body: { confirm, overwrite: false } }),
-    onDone: () => { push(t('backups.restored')); void table.reload() },
-  })
-}
+const restoring = ref<string | null>(null)
+function restore(b: Backup) { restoring.value = b.id }
 function test(b: Backup) { void run(() => unwrap(api.POST('/backups/{backupId}/restore-test', { params: { path: { backupId: b.id } } })), t('backups.test_done'), () => table.reload()) }
 function remove(b: Backup) {
   confirmPlan({
@@ -97,6 +94,8 @@ function remove(b: Backup) {
       </ol>
       <Pagination :page="table.page.value" :per-page="table.perPage.value" :total="table.total.value" @update:page="table.setPage" />
     </Card>
+    <BackupRestoreWizard v-if="restoring" :backup-id="restoring" @close="restoring = null" @done="table.reload()" />
+    <BackupPoliciesPanel v-if="can('backup.read') && (subscriptionId || environmentId)" :subscription-id="subscriptionId" :environment-id="environmentId" />
     <BackupCreateDialog v-if="creating" :subscription-id="subscriptionId" :project-id="projectId" :simple="simple" @close="creating = false" @started="created" />
     <p v-if="table.items.value.length && !verifiedCount" class="warnline"><ShieldAlert :size="16" aria-hidden="true" /> {{ t('backups.none_verified') }}</p>
   </div>

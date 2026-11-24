@@ -46,6 +46,7 @@ export const NAV: NavItem[] = [
   { id: 'storeadmin', to: '/system/store-items', icon: PackagePlus, label: 'nav.storeadmin', group: 'system', capabilities: ['store.manage'], shortcut: 'x', tier: 'more' },
   { id: 'plans', to: '/plans', icon: Layers, label: 'nav.plans', group: 'system', capabilities: ['serviceplan.manage'], shortcut: 'p', tier: 'more' },
   { id: 'servers', to: '/system/nodes', icon: Server, label: 'nav.servers', group: 'system', capabilities: ['node.manage'], shortcut: 'v', tier: 'more' },
+  { id: 'backuptargets', to: '/system/backup-targets', icon: DatabaseBackup, label: 'nav.backuptargets', group: 'system', capabilities: ['backuptarget.read'], shortcut: 'z', tier: 'more' },
   { id: 'updates', to: '/system/updates', icon: RefreshCw, label: 'nav.updates', group: 'system', capabilities: ['system.update'], shortcut: 'u', tier: 'more' },
   { id: 'billing', to: '/billing', icon: Receipt, label: 'nav.billing', group: 'system', capabilities: ['billing.read'], shortcut: 'r', tier: 'more' },
   { id: 'settings', to: '/system/settings', icon: Settings2, label: 'nav.settings', group: 'system', capabilities: ['settings.read'], shortcut: 'i', tier: 'more' },

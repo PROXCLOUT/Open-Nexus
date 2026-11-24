@@ -8341,7 +8341,7 @@ export interface paths {
         };
         /**
          * Sicherungsziele (Betreiber)
-         * @description Ziele für Offsite-Sicherungen mit restic: `s3`, `sftp`, `b2`, `local` (anderer Datenträger bzw. zweiter Node). Zugangsdaten werden nie gelesen. Sortierfelder: `name`, `createdAt`.
+         * @description Ziele für Offsite-Sicherungen mit restic: `s3`, `sftp`, `ftp` (FTPS; über rclone), `b2`, `local` (anderer Datenträger bzw. zweiter Node) und weitere. Zugangsdaten werden nie gelesen. Sortierfelder: `name`, `createdAt`.
          */
         get: operations["listBackupTargets"];
         put?: never;
@@ -8396,7 +8396,7 @@ export interface paths {
         put?: never;
         /**
          * Sicherungsziel prüfen
-         * @description Schreibt ein Probeobjekt, liest es zurück (`read`), versucht es zu löschen (`write` muss abgelehnt werden) und liest `objectLock`. Antwort `200` mit `BackupTargetTestResult` (`checks`, jede mit `ok`); Fehlschlag hinterlässt kein Geheimnis in der Antwort.
+         * @description Schreibt ein Probeobjekt, liest es zurück (`read`), versucht es zu löschen (`write` muss abgelehnt werden) und liest `objectLock`. **FTP/FTPS kann Nur-Anhängen nicht erzwingen:** `delete_denied` ist dort immer `false`, die Antwort enthält die Warnung `backup_target.ftp_cannot_enforce_append_only` mit der Empfehlung, die Aufbewahrung serverseitig zu regeln oder ein Ziel mit Nur-Anhängen (restic rest-server `--append-only`, SFTP mit eingeschränktem Benutzer, Objektsperre) zu wählen. Antwort `200` mit `BackupTargetTestResult` (`checks`, jede mit `ok`); Fehlschlag hinterlässt kein Geheimnis in der Antwort.
          */
         post: operations["testBackupTarget"];
         delete?: never;
@@ -8584,6 +8584,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/backup-policies/{backupPolicyId}/restore-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wiederherstellungstest jetzt ausführen
+         * @description Stellt die neueste (oder eine zufällige, je `restoreTest.sample`) Sicherung der Richtlinie aus dem Ziel in eine **temporäre Kopie** der Umgebung wieder her, prüft, dass Zelle und Datenbanken starten und antworten, und verwirft die Kopie. Das Ergebnis erscheint in `GET /restore-tests`; erst ein bestandener Test lässt die Sicherung als „geprüft“ zählen. Dieselbe Prüfung läuft automatisch je `restoreTest.frequency` (Standard monatlich). Job `backup_policy.restore_test`.
+         */
+        post: operations["runBackupPolicyRestoreTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backup-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sicherungsläufe (Verlauf)
+         * @description Verlauf der Läufe der Richtlinien im sichtbaren Bereich: Beginn, Dauer, Größe, neue und geänderte Dateien, Zustand und Protokoll-Auszug (`log`, ohne Zugangsdaten und Dateiinhalte). Sortierfelder: `startedAt`, `sizeBytes`, `durationSeconds`.
+         */
+        get: operations["listBackupRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backup-runs/{backupRunId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupRunId: components["parameters"]["backupRunId"];
+            };
+            cookie?: never;
+        };
+        /** Sicherungslauf abrufen */
+        get: operations["getBackupRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/backups/{backupId}/files": {
         parameters: {
             query?: never;
@@ -8595,7 +8656,7 @@ export interface paths {
         };
         /**
          * Dateien einer Sicherung durchsuchen
-         * @description Verzeichnisbaum einer Sicherung (aus dem restic-Schnappschuss bzw. lokalen Schnappschuss) für die Wiederherstellung **einzelner Dateien**: `path` (Standard `/`), Einträge mit Name, Art, Größe, Änderungszeit. Es werden nur Namen und Metadaten gezeigt, nie Inhalte (`x-content`: Betreiber brauchen eine Support-Freigabe).
+         * @description Verzeichnisbaum einer Sicherung (aus dem restic-Schnappschuss des Laufs bzw. lokalen Schnappschuss; ohne Index `409 backup.no_file_index`) für die Wiederherstellung **einzelner Dateien**: `path` (Standard `/`), Einträge mit Name, Art, Größe, Änderungszeit. Es werden nur Namen und Metadaten gezeigt, nie Inhalte (`x-content`: Betreiber brauchen eine Support-Freigabe).
          */
         get: operations["listBackupFiles"];
         put?: never;
@@ -17386,8 +17447,11 @@ export interface components {
              */
             hardening: "none" | "recommended";
         };
-        /** @enum {string} */
-        BackupTargetType: "s3" | "b2" | "azure" | "gcs" | "swift" | "sftp" | "rest" | "local" | "node" | "rclone";
+        /**
+         * @description `ftp` läuft über das rclone-Backend unter restic (`restic -r rclone:…`); **FTPS (explizites TLS) ist Standard**, unverschlüsseltes FTP nur mit ausdrücklicher Betreiber-Zustimmung (`config.allowPlainFtp`). `sftp` ist für „FTP-ähnliche“ Server die bessere Wahl.
+         * @enum {string}
+         */
+        BackupTargetType: "s3" | "b2" | "azure" | "gcs" | "swift" | "sftp" | "ftp" | "rest" | "local" | "node" | "rclone";
         /** @enum {string} */
         S3Provider: "aws" | "cloudflare_r2" | "hetzner" | "wasabi" | "backblaze_s3" | "ionos" | "minio" | "garage" | "ceph" | "other";
         /** @description Ergebnis der Rechteprüfung. N5: `delete` für die Alltags-Zugangsdaten muss `false` sein. */
@@ -17422,14 +17486,32 @@ export interface components {
             accountName?: string | null;
             /** @description azure, swift */
             container?: string | null;
-            /** @description sftp */
+            /** @description sftp, ftp */
             host?: string | null;
-            /** @default 22 */
+            /**
+             * @description sftp: 22; ftp: 21 (explizites TLS und unverschlüsselt) bzw. 990 (implizit)
+             * @default 22
+             */
             port: number | null;
-            /** @description sftp */
+            /** @description sftp, ftp */
             username?: string | null;
-            /** @description sftp, local: Verzeichnis */
+            /** @description sftp, ftp, local: Verzeichnis */
             path?: string | null;
+            /**
+             * @description ftp: Transportverschlüsselung. `explicit` (FTPS mit STARTTLS, Standard), `implicit` (FTPS auf Port 990) oder `none` (Klartext, nur mit `allowPlainFtp: true`, sonst `422 backup_target.plain_ftp_not_allowed`). Bei `none` laufen Zugangsdaten und Dateinamen unverschlüsselt über das Netz; die Sicherungsdaten selbst sind trotzdem von restic verschlüsselt.
+             * @enum {string|null}
+             */
+            ftpTls?: "explicit" | "implicit" | "none" | null;
+            /**
+             * @description ftp: Betreiber stimmt ausdrücklich unverschlüsseltem FTP zu (rote Warnung in der Oberfläche, Audit `backup_target.plain_ftp_allowed`)
+             * @default false
+             */
+            allowPlainFtp: boolean;
+            /**
+             * @description ftp: Serverzertifikat prüfen (Abschalten nur mit Hinweis in `warnings`)
+             * @default true
+             */
+            ftpTlsVerify: boolean;
             /** @description sftp: Pflicht (Fingerabdruck wird festgelegt, keine Vertrauen-beim-ersten-Mal-Verbindung) */
             hostKeyFingerprint?: string | null;
             /** @description rest: Server läuft im Nur-Anhängen-Modus */
@@ -17442,7 +17524,7 @@ export interface components {
              */
             rcloneBackend?: "webdav" | "nextcloud" | "dropbox" | "onedrive" | "gdrive" | "ftp" | null;
         };
-        /** @description Write-only, nie lesbar. Klassen: `write` (Sichern, kein Löschen), `read` (Wiederherstellen, Prüfen), `maintenance` (Löschen/Aufräumen, nur mit zweiter Signatur). Inhalt je `type`: s3 `{accessKeyId, secretAccessKey}`, b2 `{keyId, applicationKey}`, azure `{accountKey|sasToken}`, gcs `{serviceAccountJson}`, swift `{username, password, projectId}`, sftp `{privateKey, passphrase?}`, rest `{username, password}`, rclone `{remoteConfig}`, local/node ohne Zugangsdaten. */
+        /** @description Write-only, nie lesbar. Klassen: `write` (Sichern, kein Löschen), `read` (Wiederherstellen, Prüfen), `maintenance` (Löschen/Aufräumen, nur mit zweiter Signatur). Inhalt je `type`: s3 `{accessKeyId, secretAccessKey}`, b2 `{keyId, applicationKey}`, azure `{accountKey|sasToken}`, gcs `{serviceAccountJson}`, swift `{username, password, projectId}`, sftp `{privateKey, passphrase?}`, ftp `{password}`, rest `{username, password}`, rclone `{remoteConfig}`, local/node ohne Zugangsdaten. */
         BackupTargetCredentials: {
             write?: {
                 [key: string]: unknown;
@@ -17498,6 +17580,11 @@ export interface components {
                 perGbMonth?: number;
                 perGbEgress?: number;
             } | null;
+            /**
+             * @description Betreiber nimmt zur Kenntnis, dass das Ziel Löschen durch die Sicherungs-Zugangsdaten nicht verhindern kann (N5, z. B. FTP): Zustand `degraded` statt `unverified`, das Ziel zählt als externe Kopie mit Hinweis
+             * @default false
+             */
+            acknowledgeDeleteRisk: boolean;
         };
         BackupTargetInput: components["schemas"]["BackupTargetBody"] & {
             type: components["schemas"]["BackupTargetType"];
@@ -17539,6 +17626,11 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             usedByPolicies?: number;
+            /** @description true bei `ftp` mit `ftpTls: none`: Zugangsdaten und Metadaten laufen unverschlüsselt (rote Warnung) */
+            insecureTransport?: boolean;
+            acknowledgeDeleteRisk?: boolean;
+            /** @description Notfallschlüssel (restic-Passphrase des Repositories): **nur in der Antwort von `createBackupTarget`**, nie wieder lesbar; ohne ihn sind die Sicherungen verloren, wenn die Control Plane verloren geht. Die Oberfläche bietet den Download an. */
+            recoveryKey?: string | null;
             /** Format: date-time */
             createdAt: string;
         };
@@ -17648,14 +17740,32 @@ export interface components {
                 type: "system" | "subscription" | "project" | "environment";
                 id?: string | null;
             };
+            /** @description Entweder `cron` oder `frequency` (mit `at`, bei `weekly` `weekday`, bei `monthly` `dayOfMonth`); der Server rechnet `frequency` in `cron` um und liefert immer `cron` zurück. */
             schedule?: {
                 cron?: string;
+                /** @enum {string} */
+                frequency?: "hourly" | "daily" | "weekly" | "monthly";
+                /** @description Uhrzeit HH:MM (bei `hourly` zählt nur die Minute) */
+                at?: string;
+                /** @description 0 = Sonntag */
+                weekday?: number;
+                dayOfMonth?: number;
                 timezone?: string;
             };
             retention?: components["schemas"]["BackupRetention"];
             targetIds?: string[];
             consistencyHooks?: components["schemas"]["BackupConsistencyHook"][];
             restoreTest?: components["schemas"]["BackupRestoreTestSchedule"];
+            /**
+             * @description Datenbanken per Dump mitsichern (konsistent, nicht nur Dateien)
+             * @default true
+             */
+            includeDatabases: boolean;
+            /**
+             * @description E-Mail-Postfächer mitsichern (Bereich `system` und Abonnements mit Postfächern)
+             * @default false
+             */
+            includeMail: boolean;
             /** @default false */
             confirmRetentionReduction: boolean;
         };
@@ -17681,6 +17791,11 @@ export interface components {
             }[];
             consistencyHooks?: components["schemas"]["BackupConsistencyHook"][];
             restoreTest?: components["schemas"]["BackupRestoreTestSchedule"];
+            includeDatabases?: boolean;
+            includeMail?: boolean;
+            lastRun?: null | components["schemas"]["BackupRun"];
+            /** Format: date-time */
+            nextRestoreTestAt?: string | null;
             /** @enum {string} */
             status: "ok" | "failing" | "paused";
             rule321: components["schemas"]["Rule321"];
@@ -17707,6 +17822,36 @@ export interface components {
             /** @description Wegen Objektsperre noch nicht löschbar */
             lockedByObjectLock?: number;
         };
+        BackupRun: {
+            id: string;
+            policyId: string;
+            policyName?: string;
+            targetId: string;
+            targetName?: string;
+            targetType?: components["schemas"]["BackupTargetType"];
+            environmentId?: string | null;
+            /** @description Sicherung (für `listBackupFiles`, `restoreBackup`); null bei Läufen des Bereichs `system` */
+            backupId?: string | null;
+            /** @enum {string} */
+            trigger?: "schedule" | "manual";
+            /** @enum {string} */
+            status: "running" | "succeeded" | "failed";
+            resticSnapshotId?: string | null;
+            /** @description Neu gespeicherte Bytes dieses Laufs (nach Deduplizierung) */
+            sizeBytes?: number | null;
+            /** @description Gesamtgröße der gesicherten Daten */
+            totalBytes?: number | null;
+            filesNew?: number | null;
+            filesChanged?: number | null;
+            durationSeconds?: number | null;
+            errorCode?: string | null;
+            /** @description Protokoll-Auszug (Schlüssel und Zahlen, keine Zugangsdaten) */
+            log?: string[];
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+        };
         AvailableBackupTarget: {
             id: string;
             name: string;
@@ -17716,8 +17861,11 @@ export interface components {
             /** @enum {string} */
             usage?: "primary" | "additional";
         };
-        /** @enum {string} */
-        RestoreMode: "in_place" | "new_environment" | "files";
+        /**
+         * @description `databases`: nur die Datenbanken (`serviceIds`, leer = alle) aus der Sicherung wiederherstellen, Dateien bleiben unberührt
+         * @enum {string}
+         */
+        RestoreMode: "in_place" | "new_environment" | "files" | "databases";
         RestoreBackupRequest: components["schemas"]["Confirm"] & {
             mode?: components["schemas"]["RestoreMode"];
             /** @description Bei `new_environment`: Name der neuen Umgebung (Limit `maxEnvironmentsPerProject`) */
@@ -17726,6 +17874,8 @@ export interface components {
             paths?: string[];
             /** @default false */
             overwrite: boolean;
+            /** @description Bei `databases`: Datenbank-Services; leer = alle der Umgebung */
+            serviceIds?: string[];
             /** @description Wiederherstellen aus diesem Ziel (restic) statt dem lokalen Schnappschuss */
             sourceTargetId?: string | null;
         };
@@ -18595,6 +18745,9 @@ export interface components {
         BackupPolicyList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["BackupPolicy"][];
         };
+        BackupRunList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["BackupRun"][];
+        };
         BackupTargetList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["BackupTarget"][];
         };
@@ -18864,6 +19017,7 @@ export interface components {
         installId: string;
         backupTargetId: string;
         backupPolicyId: string;
+        backupRunId: string;
         monitorId: string;
         locationId: string;
         alertRuleId: string;
@@ -33441,6 +33595,82 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    runBackupPolicyRestoreTest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupPolicyId: components["parameters"]["backupPolicyId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listBackupRuns: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                policyId?: string;
+                targetId?: string;
+                environmentId?: string;
+                subscriptionId?: string;
+                status?: "running" | "succeeded" | "failed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Liste */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRunList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBackupRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupRunId: components["parameters"]["backupRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lauf */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRun"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listBackupFiles: {
