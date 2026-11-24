@@ -8,6 +8,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 
 - [Benachrichtigungen](kunden/benachrichtigungen.md) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Benachrichtigungen im Panel und Ruhezeiten]: Welche Meldungen Sie bekommen, wie Sie sie einstellen und wann Sie nachts in Ruhe gelassen werden.
 - [Domain verbinden](kunden/domain-verbinden.md) [Stand: verfügbar (Entwicklungsstand)]: So verbinden Sie eine eigene Adresse wie www.ihre-firma.de mit Ihrer Website.
+- [E-Mail](kunden/e-mail.md) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So aktivieren Sie E-Mail für Ihre Domain, richten Postfächer und App-Passwörter ein und lesen Ihre Post im Mailprogramm, im Browser oder auf dem Handy.
 - [Erste Schritte](kunden/erste-schritte.md) [Stand: verfügbar (Entwicklungsstand)]: So melden Sie sich zum ersten Mal an, finden sich im Panel zurecht und legen Ihre erste Website an.
 - [Hilfe anfordern](kunden/hilfe-anfordern.md) [Stand: verfügbar (Entwicklungsstand)]: So schicken Sie eine Anfrage an den Betreiber, die den technischen Kontext gleich mitliefert.
 - [KI nutzen](kunden/ki-nutzen.md) [Stand: in Umsetzung]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
@@ -29,6 +30,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - [Installation und Ersteinrichtung](admin/installation-und-ersteinrichtung.md) [Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack]: Wie Sie OpenNexus OS heute lokal in Betrieb nehmen und wie die Installation als fertiges Image später aussehen soll.
 - [KI verwalten](admin/ki-verwalten.md) [Stand: in Umsetzung]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
 - [Kunden und Abonnements](admin/kunden-und-abonnements.md) [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]: So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder.
+- [Mail-Betrieb](admin/mail-betrieb.md) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: Wie Sie den Mailserver anlegen, Warteschlange und Replikation betreiben, Spam- und Virenprüfung einstellen und Webmail, Kalender und Kontakte aktivieren.
 - [Protokoll und Audit](admin/protokoll-und-audit.md) [Stand: verfügbar (Entwicklungsstand) für das Anzeigen des Protokolls]: Was im Protokoll steht, was niemals hineinkommt, wie die Prüfsummen-Kette funktioniert und wie Sie eine Kopie außerhalb des Servers einrichten.
 - [Domain mit dem Server verbinden](admin/server-domains.md) [Stand: verfügbar (Entwicklungsstand) für das Verbinden, die Gesundheitsprüfung und die temporären Adressen]: So verbinden Sie eine eigene Domain mit einem Server, damit Ihre Kunden und Sie temporäre Adressen wie blue-fox-4f2a.apps.example.com ausstellen können.
 - [Server verbinden](admin/server-verbinden.md) [Stand: verfügbar (Entwicklungsstand) für den Beitrittsablauf und die Verwaltung der Server]: So nehmen Sie einen weiteren Server in Ihren Verbund auf. Es braucht keinen SSH-Zugang.

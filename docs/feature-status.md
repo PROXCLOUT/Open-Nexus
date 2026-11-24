@@ -92,6 +92,12 @@ Weitere Bereiche ohne eigene API-Operationen:
 | Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (0 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
 
+## Nachtrag Mail (von Hand, bis zur nächsten Erzeugung)
+
+- **Mail-Oberfläche** (Server, Domains, Postfächer, Einstellungen) ist im Panel vorhanden (`components/ui/src/views/mail/`). Die Zahlen in der Bereichstabelle oben stammen noch aus der letzten Erzeugung und sind hier nicht neu gezählt.
+- **Neue Operationen im Vertrag** (noch ohne Umsetzung in nexusd): `mail.queue.*`, `mail.quarantine.*`, `mail.spam.stats`, `mail.webmail.set`, `mail.webmail.login.set` ([ADR-0020](decisions/adr-0020-webmail-calendar.md)); zusätzlich die Pfade `/mail/settings`, `queue/messages`, `queue/actions`, `spam/stats`, `quarantine`, `forward`, `webmail-session`, `groupware` in der [openapi.yaml](../contracts/openapi.yaml).
+- **Webmail, Kalender und Kontakte** sind entschieden (Roundcube, Radicale), noch nicht gebaut und nicht abgenommen.
+
 ## Größte Lücken (Kurzliste)
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
