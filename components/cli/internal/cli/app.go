@@ -42,6 +42,7 @@ func usageErr(msg string) error { return &exitError{ExitUsage, msg} }
 // globals are the flags every command accepts.
 type globals struct {
 	json, yes, verbose bool
+	quiet              bool
 	noWait             bool
 	passwordStdin      bool
 	lang, server       string
@@ -118,6 +119,17 @@ var commands map[string]handler
 func init() {
 	commands = map[string]handler{
 		"login":         cmdLogin,
+		"status":        cmdStatus,
+		"dns":           cmdDNS,
+		"cron":          cmdCron,
+		"ssh":           cmdSSH,
+		"php":           cmdPHP,
+		"store":         cmdStore,
+		"settings":      cmdSettings,
+		"completion":    cmdCompletion,
+		"deploy":        servicesDeploy,
+		"logs":          servicesLogs,
+		"environments":  cmdEnvs,
 		"logout":        cmdLogout,
 		"whoami":        cmdWhoami,
 		"tokens":        cmdTokens,
@@ -195,6 +207,9 @@ func (a *App) dispatch(args []string) error {
 		fmt.Fprintln(a.Stdout, "nexus "+Version)
 		return nil
 	}
+	if getAlias[args[0]] && len(args) > 1 && args[1] == "get" {
+		args = append([]string{args[0], "show"}, args[2:]...)
+	}
 	h, ok := commands[args[0]]
 	if !ok {
 		return usageErr(a.T("err.unknown_command", "name", args[0]))
@@ -226,6 +241,7 @@ func (a *App) newFlags(name string) (*flag.FlagSet, *globals) {
 	fs.SetOutput(io.Discard)
 	g := &globals{}
 	fs.BoolVar(&g.json, "json", false, "")
+	fs.BoolVar(&g.quiet, "quiet", false, "")
 	fs.BoolVar(&g.yes, "yes", false, "")
 	fs.BoolVar(&g.yes, "y", false, "")
 	fs.BoolVar(&g.verbose, "verbose", false, "")

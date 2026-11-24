@@ -36,6 +36,10 @@ func (a *App) planned(method, path string, body map[string]any, o planOpts) erro
 	if status == http.StatusAccepted { // server executed without a plan step
 		return a.afterJob(raw)
 	}
+	if status == http.StatusNoContent || len(strings.TrimSpace(string(raw))) == 0 {
+		a.done(nil)
+		return nil
+	}
 	var plan Plan
 	if err := json.Unmarshal(raw, &plan); err != nil {
 		return fmt.Errorf("%s: %w", a.T("err.bad_response"), err)
@@ -134,6 +138,8 @@ func (a *App) afterJob(raw []byte) error {
 	if a.opts.noWait {
 		if a.opts.json {
 			a.emitJSON(raw)
+		} else if a.opts.quiet {
+			fmt.Fprintln(a.Stdout, job.ID)
 		} else {
 			fmt.Fprintln(a.Stdout, a.T("job.started", "id", job.ID))
 		}
@@ -183,23 +189,37 @@ func (a *App) finishJob(job Job, raw []byte) error {
 	if a.opts.json {
 		return nil
 	}
+	if a.opts.quiet {
+		id := job.ID
+		if job.Resource != nil && job.Resource.ID != "" {
+			id = job.Resource.ID
+		}
+		fmt.Fprintln(a.Stdout, id)
+		a.printSecrets(job, a.Stderr)
+		return nil
+	}
 	if job.Resource != nil && job.Resource.ID != "" {
 		fmt.Fprintln(a.Stdout, a.T("job.succeeded_resource", "id", job.ID, "type", job.Resource.Type, "resource", job.Resource.ID))
 	} else {
 		fmt.Fprintln(a.Stdout, a.T("job.succeeded", "id", job.ID))
 	}
+	a.printSecrets(job, a.Stdout)
+	return nil
+}
+
+// printSecrets prints one-time credentials from a finished job.
+func (a *App) printSecrets(job Job, w io.Writer) {
 	if secrets, ok := job.Result["secrets"].(map[string]any); ok && len(secrets) > 0 {
-		fmt.Fprintln(a.Stdout, a.T("job.secrets_once"))
+		fmt.Fprintln(w, a.T("job.secrets_once"))
 		keys := make([]string, 0, len(secrets))
 		for k := range secrets {
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
 		for _, k := range keys {
-			fmt.Fprintf(a.Stdout, "  %s=%s\n", clean(k), clean(formatValue(secrets[k])))
+			fmt.Fprintf(w, "  %s=%s\n", clean(k), clean(formatValue(secrets[k])))
 		}
 	}
-	return nil
 }
 
 // readLine reads one line without the trailing newline.

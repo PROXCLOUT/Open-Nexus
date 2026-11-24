@@ -15,7 +15,7 @@
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **163** |
 | nexusd-Operationen im Vertrag / im Code | 133 / 92 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 41 / 29 / 9 |
-| CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 29 / 8 |
+| CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
 Testläufe auf `main` (2026-11-24):
 
@@ -24,9 +24,9 @@ Testläufe auf `main` (2026-11-24):
 | Control Plane (PHPUnit) | `bin/phpunit` | 382 Tests, 11932 Assertions grün (Stand 2026-11-24, Laufzeit ca. 16 min) |
 | UI (Vitest) | `npx vitest run` | 248 Tests grün (22 Testdateien) |
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
-| CLI (Go) | `make test` | go vet + 28 Go-Tests grün |
+| CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 448 Testmethoden, nexusd 321 Go-Tests/Fuzz-Ziele, UI 306 `it/test`-Blöcke, CLI 35 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 448 Testmethoden, nexusd 321 Go-Tests/Fuzz-Ziele, UI 306 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -88,7 +88,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 |---|---|---|---|
 | Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ✓ (/docs) · `scripts/build-docs.mjs` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |
 | Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ✓ (/world): teils echt (10), teils 501 (5) | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
-| CLI `nexus` | 🟡 Umstellung läuft | CLI: 29 Befehle in der README, 8 davon passen auf den aktuellen Vertrag | Die CLI nutzt noch die alte API (z. B. `/sites`, `/snapshots`); eine Anpassung an die neue API ist in Arbeit (siehe Anhang D). |
+| CLI `nexus` | ✅ umgesetzt + getestet | CLI: 92 Befehle in der README, 89 davon passen auf den aktuellen Vertrag | Die Befehlstabelle in `internal/cli/spec.go` wird in `make test` gegen `openapi.yaml` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |
 | Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (0 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
 
@@ -110,7 +110,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 6. Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.
 7. KI-Schicht und Automatisierungs-Engine (ADR-0008/0009): im Vertrag, antwortet 501; die UI-Seiten zeigen „Bald verfügbar“.
 8. Dateimanager, Web-Terminal, SSH-Gateway: Dateien im Incus-Backend vorhanden (Mock-getestet), Terminal/SSH/Laufzeiten nur im Vertrag.
-9. CLI nutzt noch die alte API; MCP-Server, Terraform-Provider, `nexus.yaml` fehlen.
+9. MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).
 10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 8 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
 
 ## Geplant / nicht begonnen (aus Roadmap, ADRs, Vision)
@@ -1219,39 +1219,102 @@ UI ruft 266 verschiedene Operationen auf, davon 65 noch 501: `diagnoseService`, 
 
 ## Anhang D: CLI `nexus`
 
-Quelle: Befehlstabelle in `components/cli/README.md`. Die Anpassung an die neue API (Projekte, Umgebungen, Services statt „sites“) ist in Arbeit; „im Vertrag“ zeigt, ob der aufgerufene Pfad im aktuellen `openapi.yaml` existiert.
+Quelle: Befehlstabelle in `components/cli/README.md`. Die Spalte „im Vertrag“ zeigt, ob der aufgerufene Pfad im aktuellen `openapi.yaml` existiert.
 
 | Befehl | Wirkung | API laut README | im aktuellen Vertrag | umgesetzt in Control Plane |
 |---|---|---|---|---|
-| `login [--email E] [--password-stdin\` | --token-stdin] [--mfa-method totp\ | recovery] [--code C] | – | – |
+| `login [--email E] [--password-stdin/--token-stdin] [--mfa-method totp/recovery] [--code C]` | Anmelden (ggf. MFA), Token speichern | POST /auth/login, POST /auth/mfa/verify, GET /me | ja | ja |
 | `logout` | Token widerrufen und lokal löschen | POST /auth/logout | ja | ja |
 | `whoami` | Benutzer, Rollen, Fähigkeiten | GET /me | ja | ja |
-| `tokens list / create <name> --cap a,b [-s S [-p P]] [--expires-days N] / revoke <id\` | name>` | Persönliche Tokens (Wert nur bei create) | – | – |
-| `customers list / show <c>` | Kunden | /customers | – | – |
-| `subscriptions list [--customer C] / show <s>` | Abonnements | /subscriptions | – | – |
-| `projects list / show <p> / create <name> [-s S] [--slug] [--isolation] / delete <p>` | Projekte; `delete` markiert nur (Karenzzeit) | /projects, /subscriptions/{id}/projects | – | – |
-| `projects purge <p>` | endgültig löschen: **nur im Panel** (zweite Signatur) | POST /projects/{id}/purge | ja | ja |
-| `envs list [p] / show <e>` | Umgebungen | /projects/{id}/environments | – | – |
-| `envs clone <e> --name N [--kind staging\` | preview] [--branch B] [--with-data\ | --no-data] [--expires T] | – | – |
-| `envs promote <e> [--services a,b]` | Staging/Vorschau nach Produktion (Plan) | POST /environments/{id}/promote | ja | ja |
-| `services list [--kind K] [--status S] / show <s>` | Services (Filter: `-s`, `-p`, `-e`) | /services | – | – |
-| `services create <name> -e E --kind website\` | app\ | database\ | – | – |
-| `services deploy <s> [--ref REF]` | Deployment starten, auf den Job warten | POST /services/{id}/deployments | ja | ja |
-| `services rollback <s> [deploymentId]` | Zurücksetzen mit `impact` (Plan); ohne ID das vorherige erfolgreiche | POST /services/{id}/rollback | ja | ja |
-| `services logs <s> [-n 200] [-f] [--since 10m\` | RFC3339]` | Logzeilen; -f fragt alle 2 s und druckt nur neue | – | – |
-| `services restart\` | start\ | stop <s> / delete <s> | – | – |
-| `services env get <s> / set <s> K=V… [--secret] / unset <s> K…` | Variablen; Geheimnisse nie lesbar; `K=-` liest den Wert von stdin | /services/{id}/env | – | – |
-| `domains list / add <host> -e E [--service S] / verify <d> / remove <d>` | Domains; `add` nennt TXT- und DNS-Ziel | /domains, /environments/{id}/domains | – | – |
-| `backups list [-e E] / create -e E [--label L]` | Sicherungen | /backups, /environments/{id}/backups | – | – |
-| `backups restore <b> [--mode in_place\` | new_environment\ | files] [--new-env N] [--paths a,b] [--overwrite] | – | – |
-| `backups delete <b>` | **nur im Panel** (zweite Signatur) | DELETE /backups/{id} | ja | ja |
-| `jobs list [--status S] [--type T] / show <id> / wait <id>` | Jobs; `wait` endet mit Exit 4 bei Fehlschlag | /jobs | – | – |
-| `notifications [--unread] / read <id>` | Benachrichtigungen aus Schlüssel + Parametern | /notifications | – | – |
-| `system nodes / cells [--drift]` | Betrieb (Fähigkeit `system.read`) | /system/nodes, /system/cells | – | – |
-| `system updates [check\` | channel <c>\ | apply\ | – | – |
+| `status` | Serverzustand und Übersicht (ohne Anmeldung nur der Zustand) | GET /health, GET /overview | ja | ja |
+| `tokens list` | Persönliche Tokens | GET /me/tokens | ja | ja |
+| `tokens create <name> --cap a,b [-s S [-p P]] [--expires-days N]` | Token anlegen (Wert nur einmal) | POST /me/tokens, GET /subscriptions, GET /projects | ja | ja |
+| `tokens revoke <id/name>` | Token widerrufen | DELETE /me/tokens/{tokenId} | ja | ja |
+| `customers list` | Kunden auflisten | GET /customers | ja | ja |
+| `customers show <c>` | Kunde anzeigen (auch `get`) | GET /customers/{customerId} | ja | ja |
+| `customers create <name> --email E [--kind company/individual] [--owner E]` | Kunde anlegen | POST /customers | ja | ja |
+| `customers delete <c>` | Kunde löschen (Plan, Reauth) | DELETE /customers/{customerId} | ja | ja |
+| `subscriptions list [--customer C]` | Abonnements auflisten | GET /subscriptions | ja | ja |
+| `subscriptions show <s>` | Abonnement anzeigen | GET /subscriptions/{subscriptionId} | ja | ja |
+| `subscriptions create <name> --customer C --plan P [--isolation I]` | Abonnement buchen (Job) | POST /subscriptions, GET /plans | ja | ja |
+| `subscriptions delete <s>` | Abonnement löschen (Plan, Reauth) | DELETE /subscriptions/{subscriptionId} | ja | ja |
+| `projects list` | Projekte auflisten | GET /projects | ja | ja |
+| `projects show <p>` | Projekt anzeigen | GET /projects/{projectId} | ja | ja |
+| `projects create <name> [-s S] [--slug] [--isolation]` | Projekt anlegen (Job) | POST /subscriptions/{subscriptionId}/projects | ja | ja |
+| `projects delete <p>` | Projekt zum Löschen markieren (Karenzzeit; Plan, Reauth) | DELETE /projects/{projectId} | ja | ja |
+| `projects purge <p>` | endgültig löschen: **nur im Panel** (zweite Signatur) | POST /projects/{projectId}/purge | ja | ja |
+| `envs list [p]` | Umgebungen eines Projekts (Alias `environments`) | GET /projects/{projectId}/environments | ja | ja |
+| `envs show <e>` | Umgebung anzeigen | GET /environments/{environmentId} | ja | ja |
+| `envs clone <e> --name N [--kind staging/preview] [--branch B] [--with-data/--no-data] [--expires T]` | Umgebung klonen (Plan) | POST /projects/{projectId}/environments | ja | ja |
+| `envs promote <e> [--services a,b]` | Staging/Vorschau nach Produktion (Plan) | POST /environments/{environmentId}/promote | ja | ja |
+| `envs delete <e>` | Umgebung löschen (Plan, Reauth) | DELETE /environments/{environmentId} | ja | ja |
+| `envs purge <e>` | endgültig löschen: **nur im Panel** | POST /environments/{environmentId}/purge | ja | ja |
+| `services list [--kind K] [--status S]` | Services (Filter `-s`, `-p`, `-e`) | GET /services | ja | ja |
+| `services show <s>` | Service anzeigen | GET /services/{serviceId} | ja | ja |
+| `services create <name> -e E --kind website/app/database/catalog …` | Service anlegen (Datenbank-Zugangsdaten einmalig) | POST /environments/{environmentId}/services | ja | ja |
+| `services deploy <s> [--ref REF]` | Deployment starten, auf den Job warten | POST /services/{serviceId}/deployments | ja | ja |
+| `services rollback <s> [deploymentId]` | Zurücksetzen mit `impact` (Plan) | POST /services/{serviceId}/rollback, GET /services/{serviceId}/deployments | ja | ja |
+| `services logs <s> [-n 200] [-f] [--since 10m]` | Logzeilen; `-f` folgt (alle 2 s, nur neue) | GET /services/{serviceId}/logs | ja | ja |
+| `services start <s>` | Service starten | POST /services/{serviceId}/start | ja | ja |
+| `services stop <s>` | Service stoppen | POST /services/{serviceId}/stop | ja | ja |
+| `services restart <s>` | Service neu starten | POST /services/{serviceId}/restart | ja | ja |
+| `services delete <s>` | Service löschen (Plan, Reauth) | DELETE /services/{serviceId} | ja | ja |
+| `services env get <s>` | Variablen anzeigen (Geheimnisse nie lesbar) | GET /services/{serviceId}/env | ja | ja |
+| `services env set <s> K=V… [--secret]` | Variablen setzen; `K=-` liest den Wert von stdin | PATCH /services/{serviceId}/env | ja | ja |
+| `services env unset <s> K…` | Variablen entfernen | PATCH /services/{serviceId}/env | ja | ja |
+| `deploy <s> [--ref REF]` | Kurzform von `services deploy` | POST /services/{serviceId}/deployments | ja | ja |
+| `logs <s> [-f]` | Kurzform von `services logs` | GET /services/{serviceId}/logs | ja | ja |
+| `domains list` | Domains auflisten | GET /domains | ja | ja |
+| `domains show <d>` | Domain mit Nachweis und Ziel anzeigen | GET /domains/{domainId} | ja | ja |
+| `domains add <host> -e E [--service S]` | Domain anlegen; nennt TXT- und DNS-Ziel | POST /environments/{environmentId}/domains | ja | ja |
+| `domains verify <d>` | Eigentumsnachweis prüfen | POST /domains/{domainId}/verify | ja | ja |
+| `domains rename <d> <neuer-host> [--redirect-days N]` | Hostname ändern (Plan, Job) | POST /domains/{domainId}/rename | ja | ja |
+| `domains temp <service> [--label NAME] [--expires T]` | Temporäre Adresse unter einer Server-Domain ausstellen | POST /services/{serviceId}/temporary-addresses | ja | ja |
+| `domains remove <d>` | Domain entfernen (Plan, Reauth; auch `delete`) | DELETE /domains/{domainId} | ja | ja |
+| `dns zones` | DNS-Zonen | GET /dns/zones | ja | ja |
+| `dns records list <zone>` | Einträge einer Zone (Domain oder ID) | GET /dns/zones/{zoneId}/records | ja | ja |
+| `dns records add <zone> <name> <type> <value> [--ttl N] [--priority N]` | Eintrag anlegen | POST /dns/zones/{zoneId}/records | ja | ja |
+| `dns records delete <zone> <recordId>` | Eintrag löschen (Plan) | DELETE /dns/zones/{zoneId}/records/{recordId} | ja | ja |
+| `backups list [-e E] [--kind K]` | Sicherungen | GET /backups | ja | ja |
+| `backups create -e E [--label L]` | Sicherung anlegen (Job) | POST /environments/{environmentId}/backups | ja | ja |
+| `backups restore <b> [--mode in_place/new_environment/files] [--new-env N] [--paths a,b] [--overwrite]` | Wiederherstellen mit `impact` (Plan) | POST /backups/{backupId}/restore | ja | ja |
+| `backups delete <b>` | **nur im Panel** (zweite Signatur) | DELETE /backups/{backupId} | ja | ja |
+| `backups targets` | Sicherungsziele (Betreiber) | GET /system/backup-targets | ja | ja |
+| `backups policies list` | Sicherungsrichtlinien | GET /backup-policies | ja | ja |
+| `backups policies create <name> --scope environment:ID --frequency daily --at 03:00 --targets T1,T2 [--keep-daily N]` | Richtlinie anlegen (Ziele per Name oder ID; statt `--frequency` geht `--cron "0 3 * * *"`) | POST /backup-policies, GET /backup-policies/available-targets | ja | ja |
+| `backups policies run <policy>` | Richtlinie sofort ausführen (Job) | POST /backup-policies/{backupPolicyId}/run | ja | ja |
+| `backups policies delete <policy>` | Richtlinie löschen (Plan) | DELETE /backup-policies/{backupPolicyId} | ja | ja |
+| `cron list -e E` | Cron-Jobs einer Umgebung | GET /environments/{environmentId}/cron-jobs | ja | ja |
+| `cron add <name> -e E --schedule "0 3 * * *" --command CMD [--service S]` | Cron-Job anlegen | POST /environments/{environmentId}/cron-jobs | ja | ja |
+| `cron run <job> -e E` | Job sofort ausführen, Ausgabe zeigen | POST /environments/{environmentId}/cron-jobs/{cronJobId}/run | ja | ja |
+| `cron delete <job> -e E` | Cron-Job löschen | DELETE /environments/{environmentId}/cron-jobs/{cronJobId} | ja | ja |
+| `ssh list -e E` | SSH-/SFTP-Benutzer einer Umgebung | GET /environments/{environmentId}/ssh-users | ja | ja |
+| `ssh add <user> -e E (--key-file F.pub/--password-auth) [--shell] [--service S]` | Benutzer anlegen (erzeugtes Passwort einmalig) | POST /environments/{environmentId}/ssh-users | ja | ja |
+| `ssh delete <user> -e E` | Benutzer löschen (Plan) | DELETE /environments/{environmentId}/ssh-users/{sshUserId} | ja | ja |
+| `php show <s>` | PHP-Version und -Einstellungen eines Services | GET /services/{serviceId}/php | ja | ja |
+| `php set <s> [--version 8.3] [key=value…]` | PHP ändern (Plan; `opcache.enabled=true` für verschachtelte Felder) | PUT /services/{serviceId}/php | ja | ja |
+| `store list [--kind template/extension]` | App-Vorlagen und Erweiterungen | GET /store | ja | ja |
+| `store show <item>` | Eintrag anzeigen | GET /store/{storeItemId} | ja | ja |
+| `store install <item> -e E [--name N]` | Vorlage als Service anlegen bzw. Erweiterung ins Projekt installieren | POST /projects/{projectId}/extensions, POST /environments/{environmentId}/services | ja | ja |
+| `settings get [section]` | Systemeinstellungen als JSON (Betreiber) | GET /system/settings, GET /system/settings/{section} | ja | ja |
+| `settings set <section> key.path=value…` | Abschnitt ändern (Merge-Patch mit Versionsstand; Reauth) | PATCH /system/settings/{section} | ja | ja |
+| `jobs list [--status S] [--type T]` | Jobs | GET /jobs | ja | ja |
+| `jobs show <id>` | Job anzeigen | GET /jobs/{jobId} | ja | ja |
+| `jobs wait <id>` | Auf Job warten; Exit 4 bei Fehlschlag | GET /jobs/{jobId} | ja | ja |
+| `notifications list [--unread]` | Benachrichtigungen (`nexus notifications` genügt) | GET /notifications | ja | ja |
+| `notifications read <id>` | als gelesen markieren | POST /notifications/{notificationId}/read | ja | ja |
+| `notifications read-all` | alle als gelesen markieren | POST /notifications/read-all | ja | ja |
+| `system nodes` | Nodes (Fähigkeit `system.read`) | GET /system/nodes | ja | ja |
+| `system cells [--drift]` | Zellen | GET /system/cells | ja | ja |
+| `system updates` | Update-Stand (Betreiber) | GET /system/updates | ja | ja |
+| `system updates check` | Auf Updates prüfen | POST /system/updates/check | ja | ja |
+| `system updates channel <c>` | Kanal wählen | PUT /system/updates/channel | ja | ja |
+| `system updates apply` | Installieren (Plan mit `version`) | POST /system/updates/apply | ja | ja |
+| `system updates postpone --until 7d [--reason R] / --cancel` | Verschieben bzw. aufheben | POST /system/updates/postpone, DELETE /system/updates/postpone | ja | ja |
 | `audit [--action A*] [--severity S] [--category C] [--from T] [--to T]` | Audit-Log (Betreiber), neueste zuerst | GET /system/audit | ja | ja |
-| `docs` | gibt die Adressen von `/docs` und `/llms.txt` aus | – | – | – |
-| `version` | Version des CLI |  | – | – |
+| `docs` | Adressen von `/docs` und `/llms.txt` | – | – | – |
+| `completion bash/zsh` | Shell-Vervollständigung aus der Befehlstabelle ausgeben | – | – | – |
+| `version` | Version des CLI | – | – | – |
 
 ## So aktualisieren
 
