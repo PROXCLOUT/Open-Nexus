@@ -7,7 +7,7 @@
  *           components/ui/public/docs/search.json       MiniSearch-Index (Abschnitte)
  *           components/ui/public/docs/llms.txt / llms-full.txt / md/**   KI-freundliche Fassungen
  *           components/ui/public/docs/opennexus-skill.zip                Claude-Skill "opennexus"
- *           docs/llms.txt, docs/llms-full.txt, docs/handbuch/index.md   (im Repository eingecheckt)
+ *           docs/llms.txt, docs/llms-full.txt, docs/handbuch/index.md   (im Repository eingecheckt; nur mit --repo, z. B. `npm run docs:repo`)
  *
  * Abhängigkeiten (marked, minisearch, yaml) kommen aus components/ui/node_modules.
  * Aufruf: npm run docs (in components/ui) oder node scripts/build-docs.mjs
@@ -434,9 +434,12 @@ function main() {
   const full = buildFull(pages)
   const llmsRepo = buildLlms(pages, { mapBase: (p) => (p.id === 'contracts/api-operations' ? '../contracts/openapi.yaml' : p.path.startsWith('docs/handbuch/') ? `handbuch/${p.path.slice('docs/handbuch/'.length)}` : p.path.startsWith('docs/') ? p.path.slice('docs/'.length) : `../${p.path}`) })
   const llmsPanel = buildLlms(pages, { mapBase: (p) => `md/${p.id}.md` })
-  writeFileSync(join(ROOT, 'docs/llms.txt'), llmsRepo)
-  writeFileSync(join(ROOT, 'docs/llms-full.txt'), full)
-  writeFileSync(join(ROOT, 'docs/handbuch/index.md'), mapMarkdown + '\n')
+  // The checked-in copies are only rewritten on request (`--repo`), so tests and builds never dirty the working tree.
+  if (process.argv.includes('--repo')) {
+    writeFileSync(join(ROOT, 'docs/llms.txt'), llmsRepo)
+    writeFileSync(join(ROOT, 'docs/llms-full.txt'), full)
+    writeFileSync(join(ROOT, 'docs/handbuch/index.md'), mapMarkdown + '\n')
+  }
   writeFileSync(join(OUT, 'llms.txt'), llmsPanel)
   writeFileSync(join(OUT, 'llms-full.txt'), full)
 

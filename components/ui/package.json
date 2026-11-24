@@ -14,7 +14,8 @@
     "pretest": "npm run docs",
     "a11y": "node scripts/a11y.mjs",
     "contrast": "node scripts/contrast.mjs",
-    "perf": "node scripts/perf.mjs"
+    "perf": "node scripts/perf.mjs",
+    "docs:repo": "node ../../scripts/build-docs.mjs --repo"
   },
   "dependencies": {
     "@codemirror/commands": "^6.11.1",
