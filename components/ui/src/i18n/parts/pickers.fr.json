@@ -1,0 +1,12 @@
+{
+  "picker.new.customer": "Nouveau client …",
+  "picker.new.subscription": "Nouvel abonnement …",
+  "picker.new.project": "Nouveau projet …",
+  "picker.new.environment": "Nouvel environnement …",
+  "picker.none.customer": "Il n’y a pas encore de client.",
+  "picker.none.subscription": "Il n’y a pas encore d’abonnement.",
+  "picker.none.project": "Il n’y a pas encore de projet.",
+  "picker.none.environment": "Il n’y a pas encore d’environnement.",
+  "subscriptions.customer_help": "Le client est le partenaire contractuel : l’abonnement, ses factures et ses utilisateurs lui appartiennent. S’il manque dans la liste, créez-le ici avec « Nouveau client … ».",
+  "subscriptions.customer_example": "Exemple SARL"
+}

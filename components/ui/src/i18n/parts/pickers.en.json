@@ -1,0 +1,12 @@
+{
+  "picker.new.customer": "New customer …",
+  "picker.new.subscription": "New subscription …",
+  "picker.new.project": "New project …",
+  "picker.new.environment": "New environment …",
+  "picker.none.customer": "There is no customer yet.",
+  "picker.none.subscription": "There is no subscription yet.",
+  "picker.none.project": "There is no project yet.",
+  "picker.none.environment": "There is no environment yet.",
+  "subscriptions.customer_help": "The customer is the contract partner: the subscription, its invoices and its users belong to them. If they are missing from the list, create them right here with “New customer …”.",
+  "subscriptions.customer_example": "Example Ltd"
+}

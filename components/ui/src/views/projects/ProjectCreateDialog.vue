@@ -6,9 +6,10 @@ import { useAuth } from '@/composables/useAuth'
 import FormDialog from '@/components/ui/FormDialog.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField, { type Option } from '@/components/ui/SelectField.vue'
+import EntityPicker from '@/components/ui/EntityPicker.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
 import JobProgress from '@/components/ui/JobProgress.vue'
-import type { Job } from '@/api/types'
+import type { Job, S } from '@/api/types'
 
 /** Create a project in a subscription (asynchronous: a production environment with its own cell is set up). */
 const props = defineProps<{ subscriptionId?: string }>()
@@ -16,7 +17,6 @@ const emit = defineEmits<{ close: []; created: [projectId: string] }>()
 const { t } = useI18n()
 const { isOperator } = useAuth()
 
-const subscriptions = ref<Option[]>([])
 const nodes = ref<Option[]>([])
 const form = reactive({ subscriptionId: props.subscriptionId ?? '', name: '', slug: '', nodeId: '' })
 const busy = ref(false)
@@ -26,11 +26,6 @@ const projectId = ref('')
 
 onMounted(async () => {
   try {
-    if (!props.subscriptionId) {
-      const s = await unwrap(api.GET('/subscriptions', { params: { query: query({ perPage: 100, sort: 'name' }) } }))
-      subscriptions.value = s.items.filter((x) => x.permissions.includes('project.create') || x.status === 'active').map((x) => ({ value: x.id, label: x.customerName ? `${x.name} (${x.customerName})` : x.name }))
-      if (!form.subscriptionId && subscriptions.value.length === 1) form.subscriptionId = subscriptions.value[0].value
-    }
     if (isOperator.value) {
       const n = await unwrap(api.GET('/system/nodes', { params: { query: query({ perPage: 100, role: 'web' }) } }))
       nodes.value = n.items.map((x) => ({ value: x.id, label: x.name }))
@@ -38,6 +33,7 @@ onMounted(async () => {
   } catch (e) { error.value = errorMessage(e) }
 })
 
+const subscriptionOk = (x: S['Subscription']) => x.permissions.includes('project.create') || x.status === 'active'
 const valid = computed(() => form.subscriptionId && form.name.trim().length >= 2 && (!form.slug || /^[a-z][a-z0-9-]{0,39}[a-z0-9]$/.test(form.slug)))
 
 async function submit() {
@@ -57,9 +53,10 @@ function done(job: Job) { if (job.status === 'succeeded') emit('created', job.re
   <FormDialog :title="t('projects.create')" :submit-label="t('projects.create_submit')" :busy="busy" :error="error" :disabled="!valid || !!jobId" :hide-submit="!!jobId" @close="emit('close')" @submit="submit">
     <template v-if="!jobId">
       <StepIntro :what="t('projects.create_what')" :next="t('projects.create_next')" />
-      <SelectField
-        v-if="!subscriptionId" v-model="form.subscriptionId" required :label="t('projects.subscription')" :options="subscriptions" :empty="t('common.choose')"
+      <EntityPicker
+        v-if="!subscriptionId" v-model="form.subscriptionId" kind="subscription" required :label="t('projects.subscription')" :empty="t('common.choose')" :filter="subscriptionOk"
         :hint="t('projects.subscription_hint')" :help="t('projects.subscription_help')" :example="t('projects.subscription_example')"
+        @loaded="(l) => { if (!form.subscriptionId && l.length === 1) form.subscriptionId = (l[0] as { id: string }).id }"
       />
       <TextField v-model="form.name" required :label="t('project.name')" :hint="t('project.name_hint')" :help="t('project.name_help')" :example="t('project.name_example')" />
       <TextField v-model="form.slug" mono :label="t('project.slug')" :hint="t('project.slug_hint_optional')" :help="t('project.slug_help')" :example="t('project.slug_example')" />

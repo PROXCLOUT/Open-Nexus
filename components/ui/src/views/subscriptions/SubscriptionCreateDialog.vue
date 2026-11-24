@@ -7,6 +7,7 @@ import { invalidateSubscriptions } from '@/api/lists'
 import FormDialog from '@/components/ui/FormDialog.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField, { type Option } from '@/components/ui/SelectField.vue'
+import EntityPicker from '@/components/ui/EntityPicker.vue'
 import JobProgress from '@/components/ui/JobProgress.vue'
 import type { Job } from '@/api/types'
 
@@ -16,7 +17,6 @@ const emit = defineEmits<{ close: []; created: [subscriptionId: string] }>()
 const { t } = useI18n()
 const { me, isOperator } = useAuth()
 
-const customers = ref<Option[]>([])
 const plans = ref<Option[]>([])
 const nodes = ref<Option[]>([])
 const form = reactive({
@@ -31,12 +31,9 @@ const jobId = ref('')
 
 onMounted(async () => {
   try {
-    if (isOperator.value && !props.customerId) {
-      const c = await unwrap(api.GET('/customers', { params: { query: query({ perPage: 100, sort: 'name' }) } }))
-      customers.value = c.items.map((x) => ({ value: x.id, label: x.name }))
-    }
+    // Customers only see (and may book) self-service plans; operators see all of them.
     const p = await unwrap(api.GET('/plans', { params: { query: query({ perPage: 100, sort: 'name' }) } }))
-    plans.value = p.items.map((x) => ({ value: x.id, label: x.name }))
+    plans.value = p.items.filter((x) => isOperator.value || x.selfService).map((x) => ({ value: x.id, label: x.name }))
     if (isOperator.value) {
       const n = await unwrap(api.GET('/system/nodes', { params: { query: query({ perPage: 100, role: 'web' }) } }))
       nodes.value = n.items.map((x) => ({ value: x.id, label: x.name }))
@@ -68,7 +65,10 @@ function done(job: Job) {
 
 <template>
   <FormDialog :title="t('subscriptions.new')" :busy="busy" :error="error" :disabled="!valid || !!jobId" :submit-label="t('subscriptions.create')" @close="emit('close')" @submit="submit">
-    <SelectField v-if="isOperator && !customerId" v-model="form.customerId" :label="t('subscriptions.customer')" :hint="t('subscriptions.customer_hint')" :options="customers" :empty="t('common.choose')" required />
+    <EntityPicker
+      v-if="isOperator && !customerId" v-model="form.customerId" kind="customer" :label="t('subscriptions.customer')" :hint="t('subscriptions.customer_hint')" :help="t('subscriptions.customer_help')"
+      :example="t('subscriptions.customer_example')" :empty="t('common.choose')" required
+    />
     <TextField v-model="form.name" :label="t('subscriptions.name')" :hint="t('subscriptions.name_hint')" required />
     <SelectField v-model="form.planId" :label="t('subscriptions.plan')" :hint="t('subscriptions.plan_hint')" :help="t('subscriptions.plan_help')" :options="plans" :empty="t('common.choose')" required />
     <SelectField v-if="isOperator" v-model="form.nodeId" :label="t('subscriptions.server')" :options="nodes" :empty="t('subscriptions.server_auto')" :hint="t('subscriptions.server_hint')" />

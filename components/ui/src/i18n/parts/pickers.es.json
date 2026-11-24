@@ -1,0 +1,12 @@
+{
+  "picker.new.customer": "Nuevo cliente …",
+  "picker.new.subscription": "Nueva suscripción …",
+  "picker.new.project": "Nuevo proyecto …",
+  "picker.new.environment": "Nuevo entorno …",
+  "picker.none.customer": "Todavía no hay ningún cliente.",
+  "picker.none.subscription": "Todavía no hay ninguna suscripción.",
+  "picker.none.project": "Todavía no hay ningún proyecto.",
+  "picker.none.environment": "Todavía no hay ningún entorno.",
+  "subscriptions.customer_help": "El cliente es la parte contratante: la suscripción, sus facturas y sus usuarios le pertenecen. Si falta en la lista, créelo aquí mismo con «Nuevo cliente …».",
+  "subscriptions.customer_example": "Ejemplo S. L."
+}

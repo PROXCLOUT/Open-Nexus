@@ -1,0 +1,12 @@
+{
+  "picker.new.customer": "Neuer Kunde …",
+  "picker.new.subscription": "Neues Abonnement …",
+  "picker.new.project": "Neues Projekt …",
+  "picker.new.environment": "Neue Umgebung …",
+  "picker.none.customer": "Es gibt noch keinen Kunden.",
+  "picker.none.subscription": "Es gibt noch kein Abonnement.",
+  "picker.none.project": "Es gibt noch kein Projekt.",
+  "picker.none.environment": "Es gibt noch keine Umgebung.",
+  "subscriptions.customer_help": "Der Kunde ist der Vertragspartner: Ihm gehört das Abonnement samt Rechnungen und Benutzern. Fehlt er in der Liste, legen Sie ihn mit „Neuer Kunde …“ direkt hier an.",
+  "subscriptions.customer_example": "Muster GmbH"
+}
