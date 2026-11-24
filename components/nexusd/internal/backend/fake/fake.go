@@ -48,9 +48,11 @@ type state struct {
 	Evidence      map[string]bool                `json:"evidence"`  // "cell/snapshotId" -> protected from deletion
 	Hold          map[string]*hold               `json:"hold"`      // cell -> quarantine or deletion info
 	StashedRoutes map[string][]ops.Route         `json:"stashedRoutes"`
+	Cron          map[string][]ops.CronJob       `json:"cron,omitempty"` // cell -> crontab jobs (cron.set)
 	IsolatedAt    string                         `json:"isolatedAt,omitempty"`
 	Baseline      *ops.BaselineResult            `json:"baseline,omitempty"`
 	BaselineAt    string                         `json:"baselineAt,omitempty"`
+	EdgePages     *edgePages                     `json:"edgePages,omitempty"`
 }
 
 // Backend is the fake backend.
@@ -73,11 +75,10 @@ type Backend struct {
 	failSvc string
 	exports map[string]*export
 	// scriptRuns records store.script.run calls (memory only, no env values).
-	scriptRuns []ScriptRun
-	dbadmin    map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
-	sec        secState                  // WAF, intrusion prevention and malware scan (memory only)
-
-	SecHooks    // test and dev hooks of the security fakes
+	scriptRuns  []ScriptRun
+	dbadmin     map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
+	sec         secState                  // WAF, intrusion prevention and malware scan (memory only)
+	SecHooks                              // test and dev hooks of the security fakes
 	sshUsers    map[string]sshUserRec
 	sshGateway  *ops.SSHGatewaySetArgs
 	sshHostKeys []string
@@ -642,7 +643,7 @@ func (b *Backend) RouteSet(_ context.Context, a ops.RouteSetArgs) (ops.Route, er
 	if _, ok := b.st.Services[a.Cell][a.Service]; !ok {
 		return ops.Route{}, ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", a.Service, a.Cell)
 	}
-	r := ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: "active"}
+	r := ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: "active", Page: a.Page}
 	b.st.Routes[a.Host] = r
 	return r, b.save()
 }

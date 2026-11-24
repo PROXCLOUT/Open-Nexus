@@ -316,8 +316,21 @@ func TestDeployWebsiteStaticAndRollback(t *testing.T) {
 	if !strings.Contains(string(m.files[cellA+"\x00/etc/caddy/Caddyfile"]), "root * /srv/project/www") {
 		t.Errorf("Caddyfile: %s", m.files[cellA+"\x00/etc/caddy/Caddyfile"])
 	}
-	if h := m.fileHdr[cellA+"\x00/srv/project/www/index.html"]; h.Get("X-Incus-uid") != "1000" {
-		t.Errorf("placeholder must belong to the project user: %v", h)
+	// no placeholder index.html any more: the empty-site default page is shown by the Caddyfile fallback
+	if _, ok := m.files[cellA+"\x00/srv/project/www/index.html"]; ok {
+		t.Error("an empty website must not get a placeholder index.html")
+	}
+	cf := string(m.files[cellA+"\x00/etc/caddy/Caddyfile"])
+	for _, want := range []string{"try_files {path}index.html {path}index.htm {path}index.php", "rewrite * /empty-site.{nx_lang}.html"} {
+		if !strings.Contains(cf, want) {
+			t.Errorf("Caddyfile lacks %q: %s", want, cf)
+		}
+	}
+	for _, lang := range []string{"de", "en", "fr", "es"} {
+		k := cellA + "\x00/usr/share/opennexus/default-pages/empty-site." + lang + ".html"
+		if h := m.fileHdr[k]; h.Get("X-Incus-uid") != "0" || !strings.Contains(string(m.files[k]), "{{.Req.Host | html}}") {
+			t.Errorf("empty-site.%s: root-owned page with host template expected, got %v", lang, h)
+		}
 	}
 	// no exec ever runs through a shell
 	for _, e := range m.execs {

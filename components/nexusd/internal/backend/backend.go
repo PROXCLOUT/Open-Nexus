@@ -85,6 +85,8 @@ type Backend interface {
 	FilesChmod(context.Context, ops.FilesChmodArgs) (ops.FilesChangedResult, error)
 	FilesExtract(context.Context, ops.FilesExtractArgs) (ops.FilesExtractedResult, error)
 	FilesCompress(context.Context, ops.FilesCompressArgs) (ops.FilesCompressedResult, error)
+	CronSet(context.Context, ops.CronSetArgs) (ops.CronSetResult, error)
+	CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error)
 	DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error)
 	DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error)
 	WafConfigSet(context.Context, ops.WafConfigSetArgs) (ops.WafConfigSetResult, error)
@@ -100,6 +102,7 @@ type Backend interface {
 	MalwareQuarantineMove(context.Context, ops.MalwareQuarantineMoveArgs) (ops.MalwareQuarantineMoveResult, error)
 	MalwareQuarantineRestore(context.Context, ops.MalwareQuarantineRestoreArgs) (ops.MalwareQuarantineRestoreResult, error)
 	MalwareQuarantineDelete(context.Context, ops.MalwareQuarantineRef) (ops.Empty, error)
+	EdgePagesSet(context.Context, ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error)
 	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
 	SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error)
 	SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error)
@@ -262,6 +265,21 @@ func (Unsupported) DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAd
 // DbAdminStop is not implemented.
 func (Unsupported) DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error) {
 	return ops.Empty{}, unsupported("dbadmin.stop")
+}
+
+// EdgePagesSet is not implemented.
+func (Unsupported) EdgePagesSet(context.Context, ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error) {
+	return ops.EdgePagesSetResult{}, unsupported("edge.pages.set")
+}
+
+// CronSet is not implemented.
+func (Unsupported) CronSet(context.Context, ops.CronSetArgs) (ops.CronSetResult, error) {
+	return ops.CronSetResult{}, unsupported("cron.set")
+}
+
+// CronRun is not implemented.
+func (Unsupported) CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error) {
+	return ops.CronRunResult{}, unsupported("cron.run")
 }
 
 // SSHUserSet is not implemented.

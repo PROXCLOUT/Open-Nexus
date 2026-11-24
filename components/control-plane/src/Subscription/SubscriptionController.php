@@ -20,6 +20,7 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Job\JobQueue;
 use App\Capacity\Capacity;
+use App\Plan\Access as AccessSwitches;
 use App\Plan\Limits;
 use App\Security\Access;
 use App\Security\Visibility;
@@ -142,6 +143,16 @@ final class SubscriptionController extends ApiController
             new Plan('subscription.apply_limits', [['plan.apply_limits', ['name' => $subscription->getName()]], 'plan.cell_restart', ...$this->capacity->planSteps($changes)]),
             fn () => $this->job('subscription.apply_limits', $user, $subscription, ['overrides' => $overrides]),
         );
+    }
+
+    #[Op('PUT', '/subscriptions/{subscriptionId}/access-overrides', 'setSubscriptionAccessOverrides', 'subscription.limits')]
+    public function setAccessOverrides(string $subscriptionId, Request $request): JsonResponse
+    {
+        $subscription = $this->access->load(Subscription::class, $subscriptionId);
+        $subscription->setAccessOverrides(AccessSwitches::parseOverrides(Body::from($request)->object('overrides')));
+        $this->em->flush();
+
+        return $this->json($this->view($subscription));
     }
 
     #[Op('POST', '/subscriptions/{subscriptionId}/suspend', 'suspendSubscription', 'subscription.suspend')]

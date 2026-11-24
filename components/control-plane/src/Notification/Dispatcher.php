@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Notification;
 
 use App\Entity\Event;
+use App\Entity\User;
 use App\Entity\Webhook;
 use App\Event\EventPublished;
 use App\Event\Recipients;
@@ -51,7 +52,10 @@ final readonly class Dispatcher
 
         foreach ($this->recipients->of($event) as $user) {
             $settings = NotificationSettings::from($user->getNotificationSettings());
-            if (!$settings['email']['enabled'] || $rank < NotificationSettings::SEVERITIES[$settings['email']['minSeverity']]) {
+            $critical = $event->getSeverity() === 'critical';
+            if (!$settings['email']['enabled'] || $rank < NotificationSettings::SEVERITIES[$settings['email']['minSeverity']]
+                || !NotificationSettings::wants($settings, NotificationCategories::of($event->getKey()), 'email')
+                || (!$critical && $settings['digest']['frequency'] !== 'off')) { // the digest command collects everything below critical
                 continue;
             }
             $stamps = [];
@@ -62,6 +66,25 @@ final readonly class Dispatcher
         }
     }
 
+    /**
+     * A platform-wide webhook is muted for a category when no operator wants the webhook channel for it (matrix of the notification settings);
+     * subscription webhooks are not personal and always deliver.
+     */
+    private function webhookMuted(Event $event, Webhook $webhook): bool
+    {
+        if ($webhook->getSubscriptionId() !== null) {
+            return false;
+        }
+        $category = NotificationCategories::of($event->getKey());
+        foreach ($this->em->getRepository(User::class)->findAll() as $user) {
+            if ($user->grants()->operator && NotificationSettings::wants(NotificationSettings::from($user->getNotificationSettings()), $category, 'webhook')) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private function webhooks(Event $event): void
     {
         /** @var list<Webhook> $all */
@@ -70,7 +93,7 @@ final readonly class Dispatcher
             // Subscription webhooks see their own events, never operator-only ones
             $scoped = $webhook->getSubscriptionId() === null
                 || ($webhook->getSubscriptionId() === $event->getSubscriptionId() && $event->getAudiences() !== ['operator']);
-            if ($scoped && $webhook->accepts($event->getKey())) {
+            if ($scoped && $webhook->accepts($event->getKey()) && !$this->webhookMuted($event, $webhook)) {
                 $this->bus->dispatch(new DeliverWebhook($event->getId(), $webhook->getId()));
             }
         }

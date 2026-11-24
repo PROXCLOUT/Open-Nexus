@@ -882,6 +882,21 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /subscriptions/{subscriptionId}/access-overrides:
+    parameters: [ { $ref: '#/components/parameters/subscriptionId' } ]
+    put:
+      tags: [Subscriptions]
+      summary: 'Zugangsschalter des Abonnements überschreiben'
+      description: >
+        Ersetzt die Überschreibungen von `ssh`, `files`, `terminal` und `cron`; `null` oder fehlend folgt dem Serviceplan (`access`). Wirkt sofort, ohne Plan und ohne Neustart; laufende Terminal-Sitzungen bleiben bis zu ihrem Ende. Antwort: das Abonnement mit den wirksamen Schaltern.
+      operationId: setSubscriptionAccessOverrides
+      x-capability: subscription.limits
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [overrides], properties: { overrides: { $ref: '#/components/schemas/AccessOverrides' } } } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/Subscription' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /subscriptions/{subscriptionId}/suspend:
     parameters: [ { $ref: '#/components/parameters/subscriptionId' } ]
     post:
@@ -3750,8 +3765,24 @@ paths:
         - { $ref: '#/components/parameters/sort' }
         - { name: unread, in: query, schema: { type: boolean } }
         - { name: subscriptionId, in: query, schema: { type: string } }
+        - { name: severity, in: query, schema: { type: string, enum: [info, warning, critical] } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/NotificationCategory' } }
       responses:
         '200': { description: Für den Benutzer sichtbare Benachrichtigungen, content: { application/json: { schema: { $ref: '#/components/schemas/NotificationList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /notifications/read-all:
+    post:
+      tags: [Notifications]
+      summary: Alle sichtbaren Benachrichtigungen als gelesen markieren
+      description: 'Mit `category`/`severity`/`subscriptionId` nur die passenden (gleiche Filter wie die Liste).'
+      operationId: markAllNotificationsRead
+      x-capability: authenticated
+      parameters:
+        - { name: severity, in: query, schema: { type: string, enum: [info, warning, critical] } }
+        - { name: category, in: query, schema: { $ref: '#/components/schemas/NotificationCategory' } }
+        - { name: subscriptionId, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'Anzahl neu gelesener', content: { application/json: { schema: { type: object, required: [marked], properties: { marked: { type: integer } } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /notifications/{notificationId}/read:
     parameters: [ { $ref: '#/components/parameters/notificationId' } ]
@@ -4262,6 +4293,57 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+
+  # ───────────── Standardseiten (Betreiber) ─────────────
+  /system/default-pages:
+    get:
+      tags: [Settings]
+      summary: 'Standardseiten und ihre Anpassung lesen (Betreiber)'
+      description: >
+        Zustand der Standardseiten, die Besucher sehen, wenn eine Website noch keine Einstiegsdatei hat (`empty-site`), eine Domain noch nichts bedient
+        (`not-connected`), ein Dienst pausiert ist (`service-stopped`), Wartung oder Sperre gilt (`maintenance`, `suspended`) oder der Dienst nicht antwortet (`error-502`).
+        `mode: opennexus` = eingebaute Seiten mit der Marke OpenNexus; `mode: custom` = eigener Name, eigene Akzentfarbe, eigenes (bereinigtes) Logo, optional
+        Zusatztext je Seite und Sprache. Verhalten der Edge und der Website-Zellen: contracts/nexusd-ops.md, „Standardseiten“.
+      operationId: getDefaultPages
+      x-capability: settings.read
+      responses:
+        '200': { description: Einstellung, content: { application/json: { schema: { $ref: '#/components/schemas/DefaultPagesSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Settings]
+      summary: 'Standardseiten anpassen oder auf Standard zurücksetzen (Betreiber)'
+      description: >
+        Ersetzt die Anpassung (`version` Pflicht, sonst `409 default_pages.version_conflict`). `reset: true` stellt den Standard wieder her (alle anderen Felder ignoriert).
+        Das Logo wird **serverseitig bereinigt** (nur `<svg>`; Skripte, `foreignObject`, Bilder, Verweise, Animation und externe Adressen werden entfernt; was danach
+        nicht sicher darstellbar ist, ergibt `422 default_pages.invalid` mit `params.field`, `params.reason`). `accentColor` ist `#rrggbb`; die Schriftfarbe auf Flächen
+        wählt die Seite nach Kontrast. Zusatztexte höchstens 500 Zeichen, reiner Text. Antwort `200` mit dem gespeicherten Stand und `jobId`: der Job `default_pages.apply`
+        sendet die fertigen Seiten per `edge.pages.set` an alle Nodes (wiederholbar, idempotent). Audit: `default_pages.changed` (Feldnamen, nie das Logo).
+      operationId: updateDefaultPages
+      x-capability: settings.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DefaultPagesUpdate' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/DefaultPagesSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/default-pages/{name}/preview:
+    parameters:
+      - { name: name, in: path, required: true, schema: { $ref: '#/components/schemas/DefaultPageName' } }
+      - { name: lang, in: query, required: false, schema: { $ref: '#/components/schemas/Locale' }, description: 'Sprache (Standard `de`)' }
+      - { name: theme, in: query, required: false, schema: { type: string, enum: [auto, light, dark], default: auto }, description: 'Farbschema erzwingen (sonst `prefers-color-scheme`)' }
+      - { name: raw, in: query, required: false, schema: { type: boolean, default: false }, description: '`true`: unausgefüllte Vorlage mit Platzhaltern (`{{hostname}}`, `{{panelUrl}}`, …) für die Live-Vorschau im Browser' }
+    get:
+      tags: [Settings]
+      summary: 'Gerenderte Standardseite ansehen (Vorschau)'
+      description: >
+        Liefert das fertige HTML mit dem gespeicherten Stand (Beispiel-Host `beispiel.de`, Panel-Link auf dieses Panel). Die Antwort ist nur zur Anzeige in einem
+        `iframe sandbox` bestimmt (`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:`).
+      operationId: previewDefaultPage
+      x-capability: settings.read
+      responses:
+        '200': { description: HTML, content: { text/html: { schema: { type: string } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ───────────── Software-Update-Center ─────────────
   /system/software:
@@ -5592,6 +5674,25 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
+  /metrics/breakdown:
+    get:
+      tags: [Metrics]
+      summary: 'Aufschlüsselung der Auslastung nach Node, Abonnement oder Service'
+      description: >
+        Tabelle und „größte Verbraucher“ für die Auslastungsseite: je Ziel der Wert (`current`), Durchschnitt und Spitze des Zeitraums, die Grenze, der Anteil `pct`
+        und ein Mini-Verlauf (höchstens 30 Werte). Sortiert nach `current` absteigend. `by=node` nur Betreiber (`system.read`); `by=subscription` und `by=service`
+        liefern nur Ziele, die der Benutzer sehen darf (Betreiber: alle, höchstens 200 Ziele, `truncated`). Messwerte ohne Kundeninhalt.
+      operationId: getMetricBreakdown
+      x-capability: 'system.read (by=node) | subscription.read | service.read'
+      parameters:
+        - { name: by, in: query, required: true, schema: { type: string, enum: [node, subscription, service] } }
+        - { name: metric, in: query, schema: { $ref: '#/components/schemas/MetricName' } }
+        - { name: range, in: query, schema: { type: string, enum: ['1h', '24h', '7d', '30d'], default: '24h' } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        '200': { description: Aufschlüsselung, content: { application/json: { schema: { $ref: '#/components/schemas/MetricBreakdown' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /metrics/live:
     get:
       tags: [Metrics]
@@ -6664,6 +6765,90 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /environments/{environmentId}/cron-jobs:
+    parameters: [ { $ref: '#/components/parameters/environmentId' } ]
+    get:
+      tags: [Runtimes]
+      summary: 'Cron-Jobs der Umgebung auflisten'
+      description: >
+        Sortierfelder: `name`, `createdAt`. `403 feature.disabled_for_subscription`, wenn `access.cron` des Abonnements aus ist.
+      operationId: listCronJobs
+      x-capability: cron.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/CronJobList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Runtimes]
+      summary: 'Cron-Job anlegen'
+      description: >
+        Der Befehl läuft **in der Zelle** der Umgebung als unprivilegierter Projektbenutzer (nie auf dem Host); die Control Plane schreibt die Crontab über `cron.set`, der Cron-Dienst der Zelle führt sie aus. `schedule`: fünf Felder (Minute Stunde Tag Monat Wochentag; Zahlen, Listen, Bereiche, Schritte), **mindestens alle 5 Minuten**, in der Zeitzone `timezone` (Standard `Europe/Berlin`). Limit `maxCronJobs` je Umgebung (`409 limit.exceeded`). `422 cron.schedule_invalid`, `422 cron.interval_too_short`.
+      operationId: createCronJob
+      x-capability: cron.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CronJobInput' } } } }
+      responses:
+        '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/CronJob' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /environments/{environmentId}/cron-jobs/{cronJobId}:
+    parameters: [ { $ref: '#/components/parameters/environmentId' }, { $ref: '#/components/parameters/cronJobId' } ]
+    put:
+      tags: [Runtimes]
+      summary: 'Cron-Job ersetzen'
+      description: 'Ersetzt alle Felder (auch `enabled`); die Crontab der Zelle wird neu geschrieben.'
+      operationId: updateCronJob
+      x-capability: cron.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CronJobInput' } } } }
+      responses:
+        '200': { description: 'Gespeichert', content: { application/json: { schema: { $ref: '#/components/schemas/CronJob' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Runtimes]
+      summary: 'Cron-Job löschen'
+      description: 'Entfernt den Job aus der Crontab; der Laufverlauf wird mitgelöscht.'
+      operationId: deleteCronJob
+      x-capability: cron.manage
+      responses:
+        '204': { description: 'Gelöscht' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /environments/{environmentId}/cron-jobs/{cronJobId}/run:
+    parameters: [ { $ref: '#/components/parameters/environmentId' }, { $ref: '#/components/parameters/cronJobId' } ]
+    post:
+      tags: [Runtimes]
+      summary: 'Cron-Job jetzt ausführen'
+      description: 'Führt den Job sofort einmal aus (auch wenn `enabled: false`), wartet auf das Ende und liefert den Lauf. `409 environment.not_ready`, wenn die Zelle nicht läuft.'
+      operationId: runCronJob
+      x-capability: cron.manage
+      responses:
+        '200': { description: 'Lauf beendet', content: { application/json: { schema: { $ref: '#/components/schemas/CronJobRun' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /environments/{environmentId}/cron-jobs/{cronJobId}/runs:
+    parameters: [ { $ref: '#/components/parameters/environmentId' }, { $ref: '#/components/parameters/cronJobId' } ]
+    get:
+      tags: [Runtimes]
+      summary: 'Laufverlauf eines Cron-Jobs'
+      description: 'Neueste zuerst; aufbewahrt werden die letzten 50 Läufe.'
+      operationId: listCronJobRuns
+      x-capability: cron.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/CronJobRunList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /environments/{environmentId}/files:
     parameters: [ { $ref: '#/components/parameters/environmentId' } ]
     get:
@@ -9673,6 +9858,7 @@ components:
     aliasId: { name: aliasId, in: path, required: true, schema: { type: string } }
     appPasswordId: { name: appPasswordId, in: path, required: true, schema: { type: string } }
     sshUserId: { name: sshUserId, in: path, required: true, schema: { type: string } }
+    cronJobId: { name: cronJobId, in: path, required: true, schema: { type: string } }
     terminalSessionId: { name: terminalSessionId, in: path, required: true, schema: { type: string } }
     packageId: { name: packageId, in: path, required: true, schema: { type: string } }
     storeSourceId: { name: storeSourceId, in: path, required: true, schema: { type: string } }
@@ -10003,6 +10189,7 @@ components:
         buildDiskGB: { type: integer, minimum: 1 }
         buildTimeoutMinutes: { type: integer, minimum: 1, maximum: 240 }
         maxTemporaryAddresses: { type: integer, minimum: 0, default: 5, description: 'Temporäre Adressen (ADR-0019), die ein Kunde selbst ausstellen darf; optional, fehlend = 5. Automatisch vergebene Adressen zählen nicht.' }
+        maxCronJobs: { type: integer, minimum: 0, default: 10, description: 'Cron-Jobs je Umgebung; optional, fehlend = 10. 0 = keine Cron-Jobs.' }
     LimitOverrides:
       type: object
       description: 'Wie `Limits`, alle Felder optional; fehlend oder `null` = Wert des Serviceplans'
@@ -10021,6 +10208,25 @@ components:
         buildDiskGB: { type: [integer, 'null'], minimum: 1 }
         buildTimeoutMinutes: { type: [integer, 'null'], minimum: 1, maximum: 240 }
         maxTemporaryAddresses: { type: [integer, 'null'], minimum: 0 }
+        maxCronJobs: { type: [integer, 'null'], minimum: 0 }
+    AccessSwitches:
+      type: object
+      description: >
+        Zugangsschalter eines Abonnements (Plan-Vorgabe und Überschreibung je Abonnement): `ssh` (SSH/SFTP-Zugang), `files` (Dateibrowser und Editor), `terminal` (Web-Terminal), `cron` (Cron-Jobs).
+        Ein abgeschalteter Bereich antwortet für Kunden mit `403 feature.disabled_for_subscription`; Betreiber sind nicht eingeschränkt. Fehlend = eingeschaltet.
+      properties:
+        ssh: { type: boolean, default: true, description: 'SSH/SFTP-Benutzer, Schlüssel, Passwörter und Verbindungsdaten' }
+        files: { type: boolean, default: true, description: 'Dateibrowser und Code-Editor' }
+        terminal: { type: boolean, default: true, description: Web-Terminal }
+        cron: { type: boolean, default: true, description: Cron-Jobs }
+    AccessOverrides:
+      type: object
+      description: 'Wie `AccessSwitches`, je Schalter `null` oder fehlend = Wert des Serviceplans'
+      properties:
+        ssh: { type: [boolean, 'null'] }
+        files: { type: [boolean, 'null'] }
+        terminal: { type: [boolean, 'null'] }
+        cron: { type: [boolean, 'null'] }
     PlanAiDefaults:
       type: object
       description: 'Standard-KI-Zuweisung für Abonnements dieses Plans (greift, wenn weder Abonnement noch Kunde eine Zuweisung haben)'
@@ -10041,6 +10247,7 @@ components:
         securityTier: { $ref: '#/components/schemas/SecurityTier' }
         selfService: { type: boolean, default: false, description: 'Kundeninhaber/-admins dürfen Abonnements mit diesem Plan selbst anlegen' }
         ai: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/PlanAiDefaults' } ] }
+        access: { $ref: '#/components/schemas/AccessSwitches' }
     ServicePlan:
       allOf:
         - $ref: '#/components/schemas/ServicePlanInput'
@@ -10095,6 +10302,8 @@ components:
         securityTier: { $ref: '#/components/schemas/SecurityTier' }
         limits: { $ref: '#/components/schemas/Limits' }
         limitOverrides: { $ref: '#/components/schemas/LimitOverrides' }
+        access: { $ref: '#/components/schemas/AccessSwitches', description: 'Wirksame Zugangsschalter (Plan, überlagert von `accessOverrides`)' }
+        accessOverrides: { $ref: '#/components/schemas/AccessOverrides' }
         usage: { $ref: '#/components/schemas/Usage' }
         projectCount: { type: integer }
         permissions: { type: array, items: { type: string } }
@@ -11010,10 +11219,29 @@ components:
       properties:
         enabled: { type: boolean }
         minSeverity: { type: string, enum: [info, warning, critical] }
+    NotificationCategory: { type: string, enum: [security, monitoring, updates, backups, services, account], description: 'Ereignisfamilie; Zuordnung aus dem Ereignisschlüssel (contracts/events.md)' }
+    NotificationChannels:
+      type: object
+      description: 'Je Kategorie die Kanäle, auf denen Benachrichtigungen ankommen. Fehlt ein Eintrag, gilt: alle Kanäle an. Kritische Meldungen erscheinen immer im Panel.'
+      additionalProperties:
+        type: object
+        properties:
+          panel: { type: boolean }
+          email: { type: boolean }
+          webhook: { type: boolean }
+    NotificationDigest:
+      type: object
+      required: [frequency]
+      properties:
+        frequency: { type: string, enum: [off, daily, weekly], default: 'off', description: 'Sammelmail statt Einzelmails für Meldungen unterhalb von `critical`' }
+        at: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', default: '08:00' }
+        weekday: { type: integer, minimum: 1, maximum: 7, default: 1, description: '1 = Montag; nur bei `weekly`' }
     NotificationSettings:
       type: object
       required: [email, quietHours, webhooks]
       properties:
+        channels: { $ref: '#/components/schemas/NotificationChannels' }
+        digest: { $ref: '#/components/schemas/NotificationDigest' }
         securityDigest: { $ref: '#/components/schemas/SecurityDigest' }
         email: { $ref: '#/components/schemas/EmailSettings' }
         quietHours: { $ref: '#/components/schemas/QuietHours' }
@@ -11022,6 +11250,8 @@ components:
       type: object
       required: [email, quietHours]
       properties:
+        channels: { $ref: '#/components/schemas/NotificationChannels' }
+        digest: { $ref: '#/components/schemas/NotificationDigest' }
         securityDigest: { $ref: '#/components/schemas/SecurityDigest' }
         email: { $ref: '#/components/schemas/EmailSettings' }
         quietHours: { $ref: '#/components/schemas/QuietHours' }
@@ -11033,6 +11263,7 @@ components:
         key: { type: string, description: 'Ereignisschlüssel, z. B. update.available (contracts/events.md)' }
         params: { type: object, additionalProperties: true }
         severity: { type: string, enum: [info, warning, critical] }
+        category: { $ref: '#/components/schemas/NotificationCategory' }
         audience: { type: string, enum: [customer, developer, operator] }
         customerId: { type: [string, 'null'] }
         subscriptionId: { type: [string, 'null'] }
@@ -12689,6 +12920,8 @@ components:
         senderName: { type: [string, 'null'], maxLength: 80 }
         replyTo: { type: [string, 'null'], format: email }
         digestTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', default: '08:00', description: 'Tagesübersicht (Zeitzone aus `general.timezone`)' }
+        defaultMinSeverity: { type: string, enum: [info, warning, critical], default: warning, description: 'Standard für neue Benutzer: ab welcher Stufe E-Mails kommen (gilt nur für Neues)' }
+        defaultDigest: { type: string, enum: [off, daily, weekly], default: 'off', description: 'Standard für neue Benutzer: Sammelmail statt Einzelmails (gilt nur für Neues)' }
     SettingsUpdates:
       type: object
       description: 'Updates: Kanal, Wartungsfenster, automatische Sicherheitsupdates; Decke und Standard für Kunden-Software'
@@ -12763,6 +12996,45 @@ components:
         - $ref: '#/components/schemas/SettingsMalware'
         - $ref: '#/components/schemas/SettingsVulnerabilities'
         - $ref: '#/components/schemas/SettingsMonitoring'
+    DefaultPageName: { type: string, enum: [empty-site, not-connected, service-stopped, maintenance, suspended, error-502] }
+    DefaultPageInfo:
+      type: object
+      required: [name, status, retryAfter]
+      properties:
+        name: { $ref: '#/components/schemas/DefaultPageName' }
+        status: { type: integer, example: 200, description: 'HTTP-Status der Seite (200, 404, 502, 503)' }
+        retryAfter: { type: [integer, 'null'], description: 'Sekunden für `Retry-After` (nur 503)' }
+    DefaultPageTexts:
+      type: object
+      description: 'Zusatztext je Seite und Sprache (reiner Text, höchstens 500 Zeichen); fehlende Einträge = kein Zusatztext'
+      additionalProperties:
+        type: object
+        propertyNames: { enum: [de, en, fr, es] }
+        additionalProperties: { type: string, maxLength: 500 }
+    DefaultPagesSettings:
+      type: object
+      required: [version, mode, productName, accentColor, logoSvg, texts, pages, appliedAt, jobId]
+      properties:
+        version: { type: integer, readOnly: true }
+        mode: { type: string, enum: [opennexus, custom], description: '`opennexus`: eingebaute Seiten; `custom`: eigene Marke' }
+        productName: { type: string, minLength: 1, maxLength: 60, example: OpenNexus, description: 'Name in Kopf, Titel und Fußzeile' }
+        accentColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$', example: '#2459D1', description: 'Akzent für Ring und Schaltfläche; null = Standard' }
+        logoSvg: { type: [string, 'null'], maxLength: 16384, description: 'Bereinigtes Inline-SVG; null = OpenNexus-Logo' }
+        texts: { $ref: '#/components/schemas/DefaultPageTexts' }
+        pages: { type: array, items: { $ref: '#/components/schemas/DefaultPageInfo' }, readOnly: true }
+        appliedAt: { type: [string, 'null'], format: date-time, readOnly: true, description: 'Letzte erfolgreiche Übernahme auf alle Nodes' }
+        jobId: { type: [string, 'null'], readOnly: true, description: 'Job `default_pages.apply` der letzten Änderung' }
+    DefaultPagesUpdate:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        reset: { type: boolean, default: false, description: 'Auf Standard zurücksetzen' }
+        mode: { type: string, enum: [opennexus, custom] }
+        productName: { type: string, minLength: 1, maxLength: 60 }
+        accentColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        logoSvg: { type: [string, 'null'], maxLength: 32768, description: 'Roh-SVG; wird bereinigt' }
+        texts: { $ref: '#/components/schemas/DefaultPageTexts' }
     SettingsPatch:
       type: object
       required: [version, changes]
@@ -13785,6 +14057,30 @@ components:
               limit: { type: [number, 'null'] }
               pct: { type: [number, 'null'] }
               status: { type: string, enum: [ok, warning, critical, unknown] }
+    MetricBreakdownRow:
+      type: object
+      required: [scope, id, label, unit, current, avg, max, sparkline]
+      properties:
+        scope: { $ref: '#/components/schemas/MetricScope' }
+        id: { type: string }
+        label: { type: string }
+        unit: { type: string }
+        current: { type: [number, 'null'] }
+        avg: { type: [number, 'null'] }
+        max: { type: [number, 'null'] }
+        limit: { type: [number, 'null'] }
+        pct: { type: [number, 'null'], description: 'current / limit in Prozent, wenn eine Grenze bekannt ist' }
+        status: { type: string, enum: [ok, warning, critical, unknown] }
+        sparkline: { type: array, items: { type: [number, 'null'] } }
+    MetricBreakdown:
+      type: object
+      required: [by, metric, range, items, truncated]
+      properties:
+        by: { type: string, enum: [node, subscription, service] }
+        metric: { $ref: '#/components/schemas/MetricName' }
+        range: { type: string }
+        truncated: { type: boolean }
+        items: { type: array, items: { $ref: '#/components/schemas/MetricBreakdownRow' } }
     MetricSummaryResponse:
       type: object
       required: [scope, id, range, items]
@@ -13874,6 +14170,18 @@ components:
             cpu: { type: [number, 'null'], minimum: 0 }
             memory: { type: [integer, 'null'], minimum: 0 }
             disk: { type: [integer, 'null'], minimum: 0 }
+        thresholds:
+          type: object
+          description: 'Schwellen je Ressource für Auslastungsanzeige und Alarmfarbe (Prozent der Grenze). `null` = `warnAtPct` bzw. 95 % kritisch.'
+          properties:
+            cpu: { $ref: '#/components/schemas/SettingsThreshold' }
+            memory: { $ref: '#/components/schemas/SettingsThreshold' }
+            disk: { $ref: '#/components/schemas/SettingsThreshold' }
+    SettingsThreshold:
+      type: object
+      properties:
+        warnAtPct: { type: [integer, 'null'], minimum: 50, maximum: 99, description: 'Warnschwelle in Prozent' }
+        criticalAtPct: { type: [integer, 'null'], minimum: 60, maximum: 100, description: 'Kritische Schwelle in Prozent, größer als die Warnschwelle' }
 
     # ───────── Als Kunde ansehen (contracts/support-access.md) ─────────
     ImpersonationStatus: { type: string, enum: [pending_approval, active, ended, expired, revoked, denied] }
@@ -14593,6 +14901,45 @@ components:
             generatedPassword: { type: [string, 'null'], description: 'Nur in dieser Antwort; danach nie wieder lesbar (nur neu setzen)' }
     SshUserList:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/SshUser' } } } } ]
+    CronJobInput:
+      type: object
+      required: [name, schedule, command]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 60, example: 'Nächtliche Bereinigung', description: 'Anzeigename des Jobs' }
+        schedule: { type: string, example: '0 3 * * 1', description: 'Fünf Felder (Minute Stunde Tag Monat Wochentag), mindestens alle 5 Minuten; Beispiel: jeden Montag um 03:00' }
+        command: { type: string, minLength: 1, maxLength: 2000, example: 'php artisan schedule:run', description: 'Befehl, ausgeführt von `/bin/sh -c` in der Zelle als Projektbenutzer; eine Zeile, keine Steuerzeichen' }
+        serviceId: { type: [string, 'null'], description: 'Optional: Service, in dessen Wurzelverzeichnis der Befehl läuft; `null` = Wurzel der Umgebung' }
+        enabled: { type: boolean, default: true, description: 'Ausgeschaltete Jobs bleiben gespeichert, laufen aber nicht zeitgesteuert' }
+        notifyOnFailure: { type: boolean, default: false, description: 'Benachrichtigung der Abonnement-Verantwortlichen, wenn ein Lauf mit Fehler endet' }
+        timeoutSeconds: { type: integer, minimum: 1, maximum: 3600, default: 300, description: 'Läuft der Befehl länger, wird er beendet (Exit-Code 124)' }
+        timezone: { type: string, default: 'Europe/Berlin', example: 'Europe/Berlin', description: 'IANA-Zeitzone, in der `schedule` gilt' }
+    CronJob:
+      allOf:
+        - $ref: '#/components/schemas/CronJobInput'
+        - type: object
+          required: [id, environmentId, enabled, notifyOnFailure, timeoutSeconds, timezone, createdAt]
+          properties:
+            id: { type: string }
+            environmentId: { type: string }
+            lastRunAt: { type: [string, 'null'], format: date-time }
+            lastExitCode: { type: [integer, 'null'] }
+            createdAt: { type: string, format: date-time }
+    CronJobList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CronJob' } } } } ]
+    CronJobRun:
+      type: object
+      required: [id, jobId, trigger, status, startedAt, durationMs, exitCode, outputTail]
+      properties:
+        id: { type: string }
+        jobId: { type: string }
+        trigger: { type: string, enum: [schedule, manual] }
+        status: { type: string, enum: [success, failed, timeout] }
+        startedAt: { type: string, format: date-time }
+        durationMs: { type: integer }
+        exitCode: { type: integer, description: '124 = Zeitüberschreitung' }
+        outputTail: { type: string, description: 'Letzte höchstens 8 KiB Ausgabe (Standardausgabe und Fehler)' }
+    CronJobRunList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/CronJobRun' } } } } ]
     EnvironmentSsh:
       type: object
       required: [enabled, host, port, usernamePattern, allowedKeyTypes, ftp]
@@ -16137,7 +16484,7 @@ components:
         maxMonitorsPerSubscription: { type: integer, minimum: 1, maximum: 1000, default: 50 }
         autoMonitorDomains: { type: boolean, default: true, description: 'Jede geroutete Domain erhält einen Monitor' }
         requireExternalLocation: { type: boolean, default: true }
-        resultRetentionDays: { type: integer, minimum: 7, maximum: 730, default: 90 }
+        resultRetentionDays: { type: integer, minimum: 7, maximum: 730, default: 30 }
         defaultFailuresBeforeDown: { type: integer, minimum: 1, maximum: 10, default: 2 }
         tlsWarnDays: { type: integer, minimum: 1, maximum: 90, default: 14 }
 

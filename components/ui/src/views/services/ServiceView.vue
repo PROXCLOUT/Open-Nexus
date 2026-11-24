@@ -26,6 +26,8 @@ const { run } = useJobAction()
 const { data: service, loading, error, reload } = useLoad(() => unwrap(api.GET('/services/{serviceId}', { params: { path: { serviceId: props.id } } })))
 useObjectContext(computed(() => service.value ? {
   name: service.value.name,
+  subscriptionId: service.value.subscriptionId,
+  trail: [{ type: 'subscription' as const, id: service.value.subscriptionId }, { type: 'project' as const, id: service.value.projectId }, { type: 'environment' as const, id: service.value.environmentId }],
   status: { badge: 'status' as const, kind: 'service', value: service.value.status },
   parent: { type: 'project' as const, id: service.value.projectId },
   dots: service.value.status === 'error' ? { overview: 'danger' as const } : undefined,

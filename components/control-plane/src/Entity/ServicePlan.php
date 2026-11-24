@@ -37,6 +37,9 @@ class ServicePlan
         /** standard, professional, enterprise (Begleitdokument 2.2) */
         #[ORM\Column(length: 20)]
         private string $securityTier = 'standard',
+        /** @var array<string, bool>|null access switches (ssh, files, terminal, cron); null = all on */
+        #[ORM\Column(type: 'json', nullable: true)]
+        private ?array $access = null,
     ) {
         $this->id = Wire::id();
         $this->createdAt = new \DateTimeImmutable();
@@ -68,6 +71,18 @@ class ServicePlan
         return $this->securityTier;
     }
 
+    /** @return array<string, bool> */
+    public function getAccess(): array
+    {
+        return \App\Plan\Access::effective($this->access, null);
+    }
+
+    /** @param array<string, bool> $access */
+    public function setAccess(array $access): void
+    {
+        $this->access = $access;
+    }
+
     public function isSelfService(): bool
     {
         return $this->selfService;
@@ -90,6 +105,7 @@ class ServicePlan
             'selfService' => $this->selfService,
             'securityTier' => $this->securityTier,
             'ai' => $this->ai,
+            'access' => $this->getAccess(),
             'subscriptions' => $subscriptions,
             'createdAt' => Wire::iso($this->createdAt),
         ];

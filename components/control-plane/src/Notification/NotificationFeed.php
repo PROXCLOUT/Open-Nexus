@@ -21,13 +21,17 @@ final readonly class NotificationFeed
     }
 
     /** @return list<array<string, mixed>> newest first */
-    public function for(User $user, bool $unreadOnly = false, ?string $subscriptionId = null): array
+    public function for(User $user, bool $unreadOnly = false, ?string $subscriptionId = null, ?string $severity = null, ?string $category = null): array
     {
         $readAt = $this->readTimes($user);
+        $settings = NotificationSettings::from($user->getNotificationSettings());
         $result = [];
         foreach ($this->visible($user) as [$event, $audience]) {
             $read = $readAt[$event->getId()] ?? $event->getResolvedAt();
-            if (($subscriptionId === null || $event->getSubscriptionId() === $subscriptionId) && (!$unreadOnly || $read === null)) {
+            $family = NotificationCategories::of($event->getKey());
+            if (($subscriptionId === null || $event->getSubscriptionId() === $subscriptionId) && (!$unreadOnly || $read === null)
+                && ($severity === null || $event->getSeverity() === $severity) && ($category === null || $family === $category)
+                && NotificationSettings::wants($settings, $family, 'panel', $event->getSeverity())) {
                 $result[] = $event->toNotification($audience, $read);
             }
         }
@@ -38,6 +42,18 @@ final readonly class NotificationFeed
     public function unreadCount(User $user): int
     {
         return count($this->for($user, true));
+    }
+
+    /** Marks everything the filters match as read; returns how many were unread before. */
+    public function markAllRead(User $user, ?string $subscriptionId = null, ?string $severity = null, ?string $category = null): int
+    {
+        $unread = $this->for($user, true, $subscriptionId, $severity, $category);
+        foreach ($unread as $notification) {
+            $this->em->persist(new NotificationRead($notification['id'], $user->getId()));
+        }
+        $unread === [] || $this->em->flush();
+
+        return count($unread);
     }
 
     public function markRead(User $user, string $eventId): bool

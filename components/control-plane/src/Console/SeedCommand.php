@@ -26,6 +26,7 @@ use App\Subscription\Subscriptions;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use App\Capacity\CapacitySettings;
+use App\System\Settings\SettingsEngine;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
@@ -43,6 +44,7 @@ final readonly class SeedCommand
         private CapacitySettings $capacity,
         private \App\SecurityOps\Waf\WafEventSimulator $wafSimulator,
         private \App\SecurityOps\Ips\IpsSimulator $ipsSimulator,
+        private SettingsEngine $settingsEngine,
         #[Autowire('%kernel.environment%')]
         private string $environment,
         /** Optional second (fake) node for trying out placement and moves */
@@ -61,7 +63,7 @@ final readonly class SeedCommand
 
         $this->nodes->local();
         // a development host has less memory and disk than the demo plans promise: allow the maximum overcommit (an operator setting, see contracts/capacity.md)
-        $this->capacity->get()['version'] === 0 && $this->capacity->patch(0, ['overcommit' => ['memory' => 4, 'disk' => 4]]);
+        $this->capacity->get()['version'] === 0 && $this->settingsEngine->patch('capacity', 0, ['overcommit' => ['memory' => 4, 'disk' => 4]]);
         if ($this->secondNodeUrl !== '' && $this->em->getRepository(Node::class)->findOneBy(['name' => 'worker-2']) === null) {
             $this->em->persist(new Node('worker-2', ['web', 'db', 'backup'], $this->secondNodeUrl));
             $this->em->flush();

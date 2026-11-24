@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit, FolderKanban, Store, Settings2, Receipt, PackageCheck, BookOpen, PackagePlus, ShieldAlert,
+  Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit, FolderKanban, Store, Settings2, Receipt, PackageCheck, BookOpen, PackagePlus, FolderTree, ShieldAlert,
 } from 'lucide-vue-next'
 
 export type NavGroupId = 'hosting' | 'automation' | 'system'
@@ -36,6 +36,7 @@ export const NAV: NavItem[] = [
   { id: 'services', to: '/services', icon: Boxes, label: 'nav.services', group: 'hosting', capabilities: ['service.read'], shortcut: 's', tier: 'main' },
   { id: 'domains', to: '/domains', icon: Globe, label: 'nav.domains', group: 'hosting', capabilities: ['domain.read'], shortcut: 'd', tier: 'main' },
   { id: 'backups', to: '/backups', icon: DatabaseBackup, label: 'nav.backups', group: 'hosting', capabilities: ['backup.read'], shortcut: 'b', tier: 'main' },
+  { id: 'files', to: '/files', icon: FolderTree, label: 'nav.files', group: 'hosting', capabilities: ['files.read'], shortcut: 'g', tier: 'more' },
   { id: 'store', to: '/store', icon: Store, label: 'nav.store', group: 'hosting', capabilities: ['extension.read', 'extension.manage'], shortcut: 't', tier: 'more' },
   { id: 'software', to: '/software', icon: PackageCheck, label: 'nav.software', group: 'hosting', capabilities: ['software.read'], shortcut: 'f', tier: 'more' },
   { id: 'automations', to: '/automations', icon: Workflow, label: 'nav.automations', group: 'automation', capabilities: ['automation.read'], shortcut: 'w', tier: 'more' },

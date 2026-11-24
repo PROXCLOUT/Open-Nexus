@@ -1,0 +1,46 @@
+{
+  "common": {
+    "de": { "ownerLabel": "Für Inhaber", "panelLink": "Zum Panel", "footer": "Bereitgestellt von {{productName}}" },
+    "en": { "ownerLabel": "For site owners", "panelLink": "Open the panel", "footer": "Provided by {{productName}}" },
+    "fr": { "ownerLabel": "Pour les propriétaires", "panelLink": "Ouvrir le panneau", "footer": "Fourni par {{productName}}" },
+    "es": { "ownerLabel": "Para propietarios", "panelLink": "Abrir el panel", "footer": "Proporcionado por {{productName}}" }
+  },
+  "pages": {
+    "empty-site": {
+      "de": { "title": "Diese Website ist bereit", "heading": "Diese Website ist bereit", "lead": "{host} ist eingerichtet, es sind aber noch keine Inhalte veröffentlicht.", "hint": "Laden Sie Ihre Dateien (zum Beispiel index.html oder index.php) über den Dateimanager oder per SFTP hoch oder stellen Sie Ihre Website aus Git bereit." },
+      "en": { "title": "This website is ready", "heading": "This website is ready", "lead": "{host} is set up, but no content has been published yet.", "hint": "Upload your files (for example index.html or index.php) with the file manager or via SFTP, or deploy your website from Git." },
+      "fr": { "title": "Ce site est prêt", "heading": "Ce site est prêt", "lead": "{host} est configuré, mais aucun contenu n'a encore été publié.", "hint": "Téléversez vos fichiers (par exemple index.html ou index.php) avec le gestionnaire de fichiers ou par SFTP, ou déployez votre site depuis Git." },
+      "es": { "title": "Este sitio web está listo", "heading": "Este sitio web está listo", "lead": "{host} está configurado, pero todavía no se ha publicado ningún contenido.", "hint": "Suba sus archivos (por ejemplo index.html o index.php) con el gestor de archivos o por SFTP, o despliegue su sitio web desde Git." }
+    },
+    "not-connected": {
+      "de": { "title": "Diese Domain ist noch nicht verbunden", "heading": "Diese Domain ist noch nicht verbunden", "lead": "{host} zeigt bereits auf diesen Server, ist aber noch keiner Website oder App zugeordnet.", "hint": "Verbinden Sie die Domain im Panel mit einer Website oder App." },
+      "en": { "title": "This domain is not connected yet", "heading": "This domain is not connected yet", "lead": "{host} already points to this server, but it is not assigned to a website or app yet.", "hint": "Connect the domain to a website or app in the panel." },
+      "fr": { "title": "Ce domaine n'est pas encore connecté", "heading": "Ce domaine n'est pas encore connecté", "lead": "{host} pointe déjà vers ce serveur, mais n'est pas encore associé à un site ou à une application.", "hint": "Associez le domaine à un site ou à une application dans le panneau." },
+      "es": { "title": "Este dominio aún no está conectado", "heading": "Este dominio aún no está conectado", "lead": "{host} ya apunta a este servidor, pero todavía no está asignado a ningún sitio web ni aplicación.", "hint": "Conecte el dominio a un sitio web o aplicación en el panel." }
+    },
+    "service-stopped": {
+      "de": { "title": "Diese Website ist angehalten", "heading": "Diese Website ist vorübergehend angehalten", "lead": "Der Dienst hinter {host} ist derzeit nicht gestartet. Bitte versuchen Sie es später erneut.", "hint": "Starten Sie den Dienst im Panel, damit die Website wieder erreichbar ist." },
+      "en": { "title": "This website is paused", "heading": "This website is temporarily paused", "lead": "The service behind {host} is not running right now. Please try again later.", "hint": "Start the service in the panel to make the website available again." },
+      "fr": { "title": "Ce site est en pause", "heading": "Ce site est temporairement en pause", "lead": "Le service derrière {host} n'est pas démarré pour le moment. Veuillez réessayer plus tard.", "hint": "Démarrez le service dans le panneau pour rendre le site de nouveau accessible." },
+      "es": { "title": "Este sitio web está en pausa", "heading": "Este sitio web está en pausa temporalmente", "lead": "El servicio de {host} no está en marcha en este momento. Inténtelo de nuevo más tarde.", "hint": "Inicie el servicio en el panel para que el sitio web vuelva a estar disponible." }
+    },
+    "maintenance": {
+      "de": { "title": "Wartungsarbeiten", "heading": "Wartungsarbeiten", "lead": "{host} wird gerade gewartet und ist in Kürze wieder erreichbar.", "hint": "Den Wartungsmodus beenden Sie im Panel." },
+      "en": { "title": "Maintenance", "heading": "Scheduled maintenance", "lead": "{host} is being maintained right now and will be back shortly.", "hint": "You can end maintenance mode in the panel." },
+      "fr": { "title": "Maintenance", "heading": "Maintenance en cours", "lead": "{host} est en cours de maintenance et sera de nouveau disponible sous peu.", "hint": "Vous pouvez désactiver le mode maintenance dans le panneau." },
+      "es": { "title": "Mantenimiento", "heading": "Mantenimiento en curso", "lead": "{host} está en mantenimiento y volverá a estar disponible en breve.", "hint": "Puede desactivar el modo de mantenimiento en el panel." }
+    },
+    "suspended": {
+      "de": { "title": "Derzeit nicht verfügbar", "heading": "Diese Website ist derzeit nicht verfügbar", "lead": "Der Zugriff auf {host} ist vorübergehend nicht möglich.", "hint": "Weitere Informationen finden Sie im Panel." },
+      "en": { "title": "Currently unavailable", "heading": "This website is currently unavailable", "lead": "Access to {host} is temporarily not possible.", "hint": "You can find more information in the panel." },
+      "fr": { "title": "Actuellement indisponible", "heading": "Ce site est actuellement indisponible", "lead": "L'accès à {host} est temporairement impossible.", "hint": "Vous trouverez plus d'informations dans le panneau." },
+      "es": { "title": "No disponible por ahora", "heading": "Este sitio web no está disponible por ahora", "lead": "El acceso a {host} no es posible temporalmente.", "hint": "Encontrará más información en el panel." }
+    },
+    "error-502": {
+      "de": { "title": "Die Website antwortet nicht", "heading": "Die Website antwortet gerade nicht", "lead": "{host} ist erreichbar, der dahinterliegende Dienst antwortet aber nicht. Bitte laden Sie die Seite in einigen Minuten neu.", "hint": "Prüfen Sie Status und Protokolle des Dienstes im Panel." },
+      "en": { "title": "The website is not responding", "heading": "The website is not responding right now", "lead": "{host} can be reached, but the service behind it is not answering. Please reload the page in a few minutes.", "hint": "Check the status and logs of the service in the panel." },
+      "fr": { "title": "Le site ne répond pas", "heading": "Le site ne répond pas pour le moment", "lead": "{host} est accessible, mais le service situé derrière ne répond pas. Veuillez recharger la page dans quelques minutes.", "hint": "Vérifiez l'état et les journaux du service dans le panneau." },
+      "es": { "title": "El sitio web no responde", "heading": "El sitio web no responde en este momento", "lead": "{host} es accesible, pero el servicio que hay detrás no responde. Vuelva a cargar la página en unos minutos.", "hint": "Compruebe el estado y los registros del servicio en el panel." }
+    }
+  }
+}

@@ -206,7 +206,7 @@ final class CapacityTest extends ApiTestCase
     {
         $defaults = $this->api('GET', '/system/settings/capacity', $this->operator);
         self::assertSame(200, $this->statusCode());
-        self::assertEquals(['version' => 0, 'overcommit' => ['cpu' => 4, 'memory' => 1, 'disk' => 1], 'warnAtPct' => 80, 'systemReserved' => ['cpu' => null, 'memory' => null, 'disk' => null]], $defaults);
+        self::assertEquals(['version' => 0, 'overcommit' => ['cpu' => 4, 'memory' => 1, 'disk' => 1], 'warnAtPct' => 80, 'systemReserved' => ['cpu' => null, 'memory' => null, 'disk' => null], 'thresholds' => ['cpu' => ['warnAtPct' => null, 'criticalAtPct' => null], 'memory' => ['warnAtPct' => null, 'criticalAtPct' => null], 'disk' => ['warnAtPct' => null, 'criticalAtPct' => null]]], $defaults);
 
         $changed = $this->settings(['overcommit' => ['memory' => 2], 'warnAtPct' => 70], 0);
         self::assertSame(200, $this->statusCode());
@@ -230,7 +230,7 @@ final class CapacityTest extends ApiTestCase
         self::assertSame(403, $this->statusCode());
         $this->api('GET', '/system/settings/nonsense', $this->operator);
         self::assertSame(404, $this->statusCode());
-        $this->api('GET', '/system/settings/dns', $this->operator);
+        $this->api('GET', '/system/settings/waf', $this->operator);
         self::assertSame(501, $this->statusCode(), 'other sections come later');
     }
 

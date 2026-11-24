@@ -178,5 +178,7 @@
   "limits.buildDiskGB": "Build: Speicherplatz (GB)",
   "limits.buildDiskGB_help": "Platz für Abhängigkeiten und Zwischenstände eines Builds.",
   "limits.buildTimeoutMinutes": "Build: Zeitlimit (Minuten)",
-  "limits.buildTimeoutMinutes_help": "Danach wird ein Build abgebrochen."
+  "limits.buildTimeoutMinutes_help": "Danach wird ein Build abgebrochen.",
+  "limits.maxCronJobs": "Cron-Jobs je Umgebung",
+  "limits.maxCronJobs_help": "Wie viele Cron-Jobs eine Umgebung höchstens haben darf. 0 sperrt Cron-Jobs. Fehlt der Wert, gelten 10."
 }

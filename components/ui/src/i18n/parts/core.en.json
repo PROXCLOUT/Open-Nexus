@@ -178,5 +178,7 @@
   "limits.buildDiskGB": "Build: disk (GB)",
   "limits.buildDiskGB_help": "Space for dependencies and intermediate build files.",
   "limits.buildTimeoutMinutes": "Build: time limit (minutes)",
-  "limits.buildTimeoutMinutes_help": "A build is stopped after this."
+  "limits.buildTimeoutMinutes_help": "A build is stopped after this.",
+  "limits.maxCronJobs": "Cron jobs per environment",
+  "limits.maxCronJobs_help": "How many cron jobs an environment may have at most. 0 blocks cron jobs. If unset, 10 applies."
 }

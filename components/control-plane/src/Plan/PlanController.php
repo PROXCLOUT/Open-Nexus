@@ -13,6 +13,7 @@ use App\Entity\Isolation;
 use App\Entity\ServicePlan;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Plan\Access as AccessSwitches;
 use App\Security\Access;
 use App\Subscription\Usage;
 use Doctrine\ORM\EntityManagerInterface;
@@ -113,6 +114,7 @@ final class PlanController extends ApiController
             $body->optionalObject('ai'),
             $securityTier,
         );
+        $plan->setAccess(AccessSwitches::parse($body->optionalObject('access')));
     }
 
     /** @return array<string, mixed> */
