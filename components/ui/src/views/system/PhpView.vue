@@ -135,13 +135,13 @@ async function savePlan(r: Row) {
             </tr></thead>
             <tbody>
               <tr v-for="v in catalog.data.value.versions" :key="v.version">
-                <td><strong>PHP {{ v.version }}</strong> <Badge v-if="v.default" tone="info">{{ t('php.default') }}</Badge><div class="small muted"><code>{{ v.imageTag }}</code> · {{ v.handler }}</div></td>
+                <td><strong>{{ t('php.name', { version: v.version }) }}</strong> <Badge v-if="v.default" tone="info">{{ t('php.default') }}</Badge><div class="small muted"><code>{{ v.imageTag }}</code> · {{ v.handler }}</div></td>
                 <td class="tabular">{{ v.patchVersion }}</td>
                 <td class="tabular">{{ v.releasedAt }}</td>
                 <td class="tabular">{{ v.eolDate }} <Badge :tone="v.eolStatus === 'supported' ? 'ok' : v.eolStatus === 'eol' ? 'danger' : 'warn'">{{ t(`php.eol.${v.eolStatus}`) }}</Badge></td>
                 <td>
                   <Badge :tone="tone(v.security.status)">{{ t(`php.security.${v.security.status}`) }}</Badge>
-                  <div v-for="a in v.security.advisories" :key="a.id" class="small"><code>{{ a.id }}</code> {{ t(`php.severity.${a.severity}`) }}<span v-if="a.kev"> · KEV</span></div>
+                  <div v-for="a in v.security.advisories" :key="a.id" class="small"><code>{{ a.id }}</code> {{ t(`php.severity.${a.severity}`) }}<span v-if="a.kev"> · {{ t('php.kev') }}</span></div>
                 </td>
                 <td>
                   {{ v.services.count }}<span v-if="v.services.vulnerable" class="danger-text"> ({{ t('php.vulnerable_n', { n: v.services.vulnerable }) }})</span>

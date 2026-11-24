@@ -250,5 +250,8 @@
   "events.php.upgraded": "{service} wurde von PHP {from} auf {to} aktualisiert.",
   "events.php.upgrade_failed": "Das PHP-Update von {service} auf {version} ist fehlgeschlagen.",
   "php.upgrade_health_failed": "Nach der Änderung antwortet die Website nicht fehlerfrei; der vorige Stand wurde wiederhergestellt.",
-  "php.upgrade_partial": "{failed} Websites konnten nicht aktualisiert werden, {succeeded} waren erfolgreich."
+  "php.upgrade_partial": "{failed} Websites konnten nicht aktualisiert werden, {succeeded} waren erfolgreich.",
+  "php.update_now": "Jetzt aktualisieren",
+  "php.name": "PHP {version}",
+  "php.kev": "KEV"
 }

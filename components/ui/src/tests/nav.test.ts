@@ -7,7 +7,7 @@ import type { Me } from '../api/types'
 
 // Capability sets as granted by docs/architecture/control-plane.md (ADR-0007 table).
 const READ = ['subscription.read', 'project.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read', 'help.create']
-const operator = [...READ, 'customer.create', 'customer.read', 'customer.suspend', 'serviceplan.manage', 'serviceplan.read', 'node.manage', 'system.read', 'system.update', 'extension.read', 'store.read', 'store.manage', 'software.read', 'billing.read', 'settings.read', 'security.read', 'ai.use', 'ai.manage', 'ai.assign', 'service.env.read', 'service.logs', 'automation.manage', 'automation.platform']
+const operator = [...READ, 'customer.create', 'customer.read', 'customer.suspend', 'serviceplan.manage', 'serviceplan.read', 'node.manage', 'system.read', 'system.update', 'extension.read', 'store.read', 'store.manage', 'software.read', 'billing.read', 'settings.read', 'php.system.read', 'security.read', 'ai.use', 'ai.manage', 'ai.assign', 'service.env.read', 'service.logs', 'automation.manage', 'automation.platform']
 const owner = [...READ, 'extension.read', 'software.read', 'billing.read', 'customer.read', 'customer.update', 'serviceplan.read', 'service.logs', 'service.env.read', 'service.manage', 'automation.manage', 'ai.use', 'ai.keys.manage']
 const developer = [...READ, 'extension.read', 'software.read', 'service.logs', 'service.env.read', 'service.manage', 'automation.manage', 'ai.use', 'ai.keys.manage']
 const editor = [...READ, 'service.logs', 'ai.use']
