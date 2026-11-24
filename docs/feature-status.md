@@ -9,11 +9,11 @@
 | Kennzahl | Wert |
 |---|---|
 | Operationen im API-Vertrag (`contracts/openapi.yaml`) | **628** |
-| davon umgesetzt in der Control Plane (nicht 501) | **465** (74 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **357** (77 % der umgesetzten) |
+| davon umgesetzt in der Control Plane (nicht 501) | **494** (79 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **383** (78 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
-| im Vertrag geplant, antwortet 501 `feature.not_available` | **163** |
-| nexusd-Operationen im Vertrag / im Code | 142 / 108 |
+| im Vertrag geplant, antwortet 501 `feature.not_available` | **134** |
+| nexusd-Operationen im Vertrag / im Code | 142 / 109 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 31 / 9 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 474 Testmethoden, nexusd 439 Go-Tests/Fuzz-Ziele, UI 334 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 508 Testmethoden, nexusd 445 Go-Tests/Fuzz-Ziele, UI 338 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -76,7 +76,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Webhooks (ausgehend/eingehend) | ✅ umgesetzt + getestet (6/7) | API 6/7 · UI ✓ (6) · nexusd – · CLI – | 5 von 6 umgesetzten Operationen getestet; 1 noch 501 |
 | Metriken (Verlauf, live) | 🧪 nur simuliert (Fake-Backend) | API 4/4 · UI ✓ (1) · nexusd metrics.sample · CLI – | 4 von 4 umgesetzten Operationen getestet |
 | Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd monitor.* (nur Vertrag) · CLI – | 23 von 23 umgesetzten Operationen getestet |
-| KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | 🧪 mit Fake getestet | API 29/29 · UI echte API · nexusd – · CLI – | Anbieter nur mit gespielten Antworten getestet (kein echter Anbieter); offen: Plan-Standardzuweisung |
+| KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (13) · nexusd – · CLI – | 26 von 29 umgesetzten Operationen getestet |
 | Automatisierungen & Freigaben | 📝 im Vertrag geplant | API 0/17 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 3 von 9 umgesetzten Operationen getestet |
 | Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 12/12 · UI – · nexusd pkg.* (nur Vertrag) · CLI – | 9 von 12 umgesetzten Operationen getestet |
@@ -87,7 +87,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 | Bereich / Feature | Status | Ebenen | Hinweis |
 |---|---|---|---|
 | Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ✓ (/docs) · `scripts/build-docs.mjs` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |
-| Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ✓ (/world): teils echt (10), teils 501 (5) | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
+| Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ✓ (/world): teils echt (11), teils 501 (4) | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
 | CLI `nexus` | ✅ umgesetzt + getestet | CLI: 92 Befehle in der README, 89 davon passen auf den aktuellen Vertrag | Die Befehlstabelle in `internal/cli/spec.go` wird in `make test` gegen `openapi.yaml` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |
 | Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (44 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
@@ -96,13 +96,13 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 69 umgesetzt, 36 Stub und 34 nur im Vertrag.
-2. 163 von 628 API-Operationen (26 %) antworten noch 501.
+1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 70 umgesetzt, 36 Stub und 33 nur im Vertrag.
+2. 134 von 628 API-Operationen (21 %) antworten noch 501.
 3. Bereiche ohne eine einzige umgesetzte Operation: Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); Automatisierungen & Freigaben (17).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
 6. Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.
-7. Automatisierungs-Engine (ADR-0008): im Vertrag, antwortet 501; die UI-Seiten zeigen „Bald verfügbar“. Die KI-Schicht (ADR-0009) läuft in der Control Plane, mit gespielten Anbieterantworten getestet.
+7. KI-Schicht und Automatisierungs-Engine (ADR-0008/0009): im Vertrag, antwortet 501; die UI-Seiten zeigen „Bald verfügbar“.
 8. Dateimanager, Web-Terminal, SSH-Gateway: Dateien im Incus-Backend vorhanden (Mock-getestet), Terminal/SSH/Laufzeiten nur im Vertrag.
 9. MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).
 10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 8 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
@@ -135,7 +135,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | VMs (Dedicated-Isolation als VM) und GPU-Nodes | Stufe 5 | Treffer „gpu“ im Code: 6 | Konzept Kap. 17 |
 | MCP-Server | Stufe 4 | Treffer „mcp-server“ im Code: 0 | docs/api/README.md |
 | Terraform-Provider / nexus.yaml | Stufe 5 | Treffer „terraform“ im Code: 0 | docs/api/README.md |
-| KI Ebene C (KI als Kundenprodukt, GPU) | Stufe 5 (offen Nr. 7) | KI Ebene A+B laufen (Anbieter, Gateway, Assistent); GPU-Nodes und Kundenprodukt fehlen | ADR-0009 |
+| KI Ebene C (KI als Kundenprodukt, GPU) | Stufe 5 (offen Nr. 7) | KI-Operationen im Vertrag, alle 501; kein Adapter-Code | ADR-0009 |
 | Fachsystem-Connectoren (Clientportal, Invoice Ninja, Nextcloud, Plane) | Stufe 4 | Dateien außer README in components/connectors: 0 | docs/product/connectors.md |
 | Multi-Node-Replikation, Failover | Stufe 5 | Mehrere Nodes sind im Vertrag/Control Plane vorgesehen (Join-Token, Umzug); Replikation/Failover ohne Code | Konzept Kap. 17 |
 | White-Label, Marktplatz | Stufe 5 | Nur Branding-Einstellung (öffentlich); kein Marktplatz | Konzept Kap. 17 |
@@ -861,35 +861,35 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `diagnoseService` | POST `/api/v1/services/{serviceId}/diagnose` | ai.use | 501 | – | – | ✓ | – | Service von der KI einschätzen lassen |
-| `listAiProviders` | GET `/api/v1/system/ai/providers` | ai.manage | 501 | – | – | ✓ | – | KI-Anbieter auflisten |
-| `createAiProvider` | POST `/api/v1/system/ai/providers` | ai.manage | 501 | – | – | – | – | KI-Anbieter anlegen |
-| `getAiProvider` | GET `/api/v1/system/ai/providers/{providerId}` | ai.manage | 501 | – | – | – | – | KI-Anbieter abrufen |
-| `updateAiProvider` | PATCH `/api/v1/system/ai/providers/{providerId}` | ai.manage | 501 | – | – | – | – | KI-Anbieter ändern |
-| `deleteAiProvider` | DELETE `/api/v1/system/ai/providers/{providerId}` | ai.manage | 501 | – | – | – | – | KI-Anbieter löschen (Plan, dann bestätigen) |
-| `checkAiProvider` | POST `/api/v1/system/ai/providers/{providerId}/check` | ai.manage | 501 | – | – | – | – | Erreichbarkeit prüfen |
-| `pullAiModel` | POST `/api/v1/system/ai/providers/{providerId}/pull` | ai.manage | 501 | – | – | – | – | Lokales Ollama-Modell laden |
-| `listAiModels` | GET `/api/v1/system/ai/models` | ai.manage | 501 | – | – | ✓ | – | KI-Modelle auflisten |
-| `createAiModel` | POST `/api/v1/system/ai/models` | ai.manage | 501 | – | – | – | – | KI-Modell registrieren |
-| `getAiModel` | GET `/api/v1/system/ai/models/{aiModelId}` | ai.manage | 501 | – | – | – | – | KI-Modell abrufen |
-| `updateAiModel` | PATCH `/api/v1/system/ai/models/{aiModelId}` | ai.manage | 501 | – | – | – | – | KI-Modell ändern |
-| `deleteAiModel` | DELETE `/api/v1/system/ai/models/{aiModelId}` | ai.manage | 501 | – | – | – | – | KI-Modell entfernen (Registrierung) |
-| `purgeAiModel` | POST `/api/v1/system/ai/models/{aiModelId}/purge` | ai.manage | 501 | – | – | – | – | Lokales Modell von der Platte löschen (Plan, dann bestätigen) |
-| `listAiAssignments` | GET `/api/v1/customers/{customerId}/ai-assignments` | ai.use | 501 | – | – | ✓ | – | KI-Zuweisungen eines Kunden |
-| `createAiAssignment` | POST `/api/v1/customers/{customerId}/ai-assignments` | ai.assign | 501 | – | – | ✓ | – | KI-Zuweisung anlegen |
-| `getAiAssignment` | GET `/api/v1/customers/{customerId}/ai-assignments/{assignmentId}` | ai.use | 501 | – | – | – | – | KI-Zuweisung abrufen |
-| `updateAiAssignment` | PUT `/api/v1/customers/{customerId}/ai-assignments/{assignmentId}` | ai.assign | 501 | – | – | ✓ | – | KI-Zuweisung ersetzen |
-| `deleteAiAssignment` | DELETE `/api/v1/customers/{customerId}/ai-assignments/{assignmentId}` | ai.assign | 501 | – | – | ✓ | – | KI-Zuweisung entfernen (Plan, dann bestätigen) |
-| `getAiUsage` | GET `/api/v1/ai/usage` | ai.usage.read | 501 | – | – | – | – | KI-Verbrauch |
-| `getSubscriptionAi` | GET `/api/v1/subscriptions/{subscriptionId}/ai` | ai.use | 501 | – | – | ✓ | – | KI des Abonnements |
-| `grantAiConsent` | POST `/api/v1/subscriptions/{subscriptionId}/ai/consent` | ai.consent | 501 | – | – | ✓ | – | Einwilligung für externe Modelle erteilen |
-| `revokeAiConsent` | DELETE `/api/v1/subscriptions/{subscriptionId}/ai/consent` | ai.consent | 501 | – | – | ✓ | – | Einwilligung widerrufen |
-| `listAiKeys` | GET `/api/v1/subscriptions/{subscriptionId}/ai/keys` | ai.keys.manage | 501 | – | – | ✓ | – | KI-Schlüssel auflisten |
-| `createAiKey` | POST `/api/v1/subscriptions/{subscriptionId}/ai/keys` | ai.keys.manage | 501 | – | – | ✓ | – | KI-Schlüssel erzeugen |
-| `revokeAiKey` | DELETE `/api/v1/subscriptions/{subscriptionId}/ai/keys/{keyId}` | ai.keys.manage | 501 | – | – | ✓ | – | KI-Schlüssel widerrufen (Plan, dann bestätigen) |
-| `askAssistant` | POST `/api/v1/assistant/ask` | ai.use | 501 | – | – | – | – | Den Assistenten fragen |
-| `gatewayListModels` | GET `/ai/v1/models` | ai-key | 501 | – | – | – | – | Zugewiesene Modelle (OpenAI-Format) |
-| `gatewayChatCompletions` | POST `/ai/v1/chat/completions` | ai-key | 501 | – | – | – | – | Chat-Completion (OpenAI-kompatible Teilmenge) |
+| `diagnoseService` | POST `/api/v1/services/{serviceId}/diagnose` | ai.use | ✓ | ✓ | – | ✓ | – | Service von der KI einschätzen lassen |
+| `listAiProviders` | GET `/api/v1/system/ai/providers` | ai.manage | ✓ | ✓ | – | ✓ | – | KI-Anbieter auflisten |
+| `createAiProvider` | POST `/api/v1/system/ai/providers` | ai.manage | ✓ | ✓ | – | – | – | KI-Anbieter anlegen |
+| `getAiProvider` | GET `/api/v1/system/ai/providers/{providerId}` | ai.manage | ✓ | ✓ | – | – | – | KI-Anbieter abrufen |
+| `updateAiProvider` | PATCH `/api/v1/system/ai/providers/{providerId}` | ai.manage | ✓ | ✓ | – | – | – | KI-Anbieter ändern |
+| `deleteAiProvider` | DELETE `/api/v1/system/ai/providers/{providerId}` | ai.manage | ✓ | ✓ | – | – | – | KI-Anbieter löschen (Plan, dann bestätigen) |
+| `checkAiProvider` | POST `/api/v1/system/ai/providers/{providerId}/check` | ai.manage | ✓ | ✓ | – | – | – | Erreichbarkeit prüfen |
+| `pullAiModel` | POST `/api/v1/system/ai/providers/{providerId}/pull` | ai.manage | ✓ | ✓ | – | – | – | Lokales Ollama-Modell laden |
+| `listAiModels` | GET `/api/v1/system/ai/models` | ai.manage | ✓ | ✓ | – | ✓ | – | KI-Modelle auflisten |
+| `createAiModel` | POST `/api/v1/system/ai/models` | ai.manage | ✓ | ✓ | – | – | – | KI-Modell registrieren |
+| `getAiModel` | GET `/api/v1/system/ai/models/{aiModelId}` | ai.manage | ✓ | ✓ | – | – | – | KI-Modell abrufen |
+| `updateAiModel` | PATCH `/api/v1/system/ai/models/{aiModelId}` | ai.manage | ✓ | ✓ | – | – | – | KI-Modell ändern |
+| `deleteAiModel` | DELETE `/api/v1/system/ai/models/{aiModelId}` | ai.manage | ✓ | ✓ | – | – | – | KI-Modell entfernen (Registrierung) |
+| `purgeAiModel` | POST `/api/v1/system/ai/models/{aiModelId}/purge` | ai.manage | ✓ | ✓ | – | – | – | Lokales Modell von der Platte löschen (Plan, dann bestätigen) |
+| `listAiAssignments` | GET `/api/v1/customers/{customerId}/ai-assignments` | ai.use | ✓ | ✓ | – | ✓ | – | KI-Zuweisungen eines Kunden |
+| `createAiAssignment` | POST `/api/v1/customers/{customerId}/ai-assignments` | ai.assign | ✓ | – | – | ✓ | – | KI-Zuweisung anlegen |
+| `getAiAssignment` | GET `/api/v1/customers/{customerId}/ai-assignments/{assignmentId}` | ai.use | ✓ | – | – | – | – | KI-Zuweisung abrufen |
+| `updateAiAssignment` | PUT `/api/v1/customers/{customerId}/ai-assignments/{assignmentId}` | ai.assign | ✓ | ✓ | – | ✓ | – | KI-Zuweisung ersetzen |
+| `deleteAiAssignment` | DELETE `/api/v1/customers/{customerId}/ai-assignments/{assignmentId}` | ai.assign | ✓ | ✓ | – | ✓ | – | KI-Zuweisung entfernen (Plan, dann bestätigen) |
+| `getAiUsage` | GET `/api/v1/ai/usage` | ai.usage.read | ✓ | ✓ | – | – | – | KI-Verbrauch |
+| `getSubscriptionAi` | GET `/api/v1/subscriptions/{subscriptionId}/ai` | ai.use | ✓ | ✓ | – | ✓ | – | KI des Abonnements |
+| `grantAiConsent` | POST `/api/v1/subscriptions/{subscriptionId}/ai/consent` | ai.consent | ✓ | – | – | ✓ | – | Einwilligung für externe Modelle erteilen |
+| `revokeAiConsent` | DELETE `/api/v1/subscriptions/{subscriptionId}/ai/consent` | ai.consent | ✓ | ✓ | – | ✓ | – | Einwilligung widerrufen |
+| `listAiKeys` | GET `/api/v1/subscriptions/{subscriptionId}/ai/keys` | ai.keys.manage | ✓ | ✓ | – | ✓ | – | KI-Schlüssel auflisten |
+| `createAiKey` | POST `/api/v1/subscriptions/{subscriptionId}/ai/keys` | ai.keys.manage | ✓ | ✓ | – | ✓ | – | KI-Schlüssel erzeugen |
+| `revokeAiKey` | DELETE `/api/v1/subscriptions/{subscriptionId}/ai/keys/{keyId}` | ai.keys.manage | ✓ | ✓ | – | ✓ | – | KI-Schlüssel widerrufen (Plan, dann bestätigen) |
+| `askAssistant` | POST `/api/v1/assistant/ask` | ai.use | ✓ | ✓ | – | – | – | Den Assistenten fragen |
+| `gatewayListModels` | GET `/ai/v1/models` | ai-key | ✓ | ✓ | – | – | – | Zugewiesene Modelle (OpenAI-Format) |
+| `gatewayChatCompletions` | POST `/ai/v1/chat/completions` | ai-key | ✓ | ✓ | – | – | – | Chat-Completion (OpenAI-kompatible Teilmenge) |
 
 ### Automatisierungen & Freigaben
 
@@ -1006,7 +1006,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.
 
-Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 108; Fake-Backend umgesetzt: 96; Incus umgesetzt: 69; Handler (backend-unabhängig): 3.
+Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 109; Fake-Backend umgesetzt: 97; Incus umgesetzt: 70; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1051,7 +1051,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `database.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `database.rotate_password` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `node.info` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
-| `metrics.sample` | Operationen | nur Vertrag | – | – | – |
+| `metrics.sample` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `node.isolate` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `node.release` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `node.decommission` | Operationen | ✓ | Handler | Handler | API/Ops |
@@ -1164,9 +1164,9 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/login` |  | – | 1 | echte Daten |
 | `/` | nav.overview | – | 9 | echte Daten |
 | `/customers` | nav.customers | customer.create | 15 | teils echt (8), teils 501 (7) |
-| `/customers/:id/:section?` | (Detail) | customer.create | 35 | teils echt (23), teils 501 (12) |
+| `/customers/:id/:section?` | (Detail) | customer.create | 35 | teils echt (28), teils 501 (7) |
 | `/subscriptions` | nav.subscriptions | subscription.read | 13 | teils echt (6), teils 501 (7) |
-| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 74 | teils echt (56), teils 501 (18) |
+| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 74 | teils echt (63), teils 501 (11) |
 | `/projects` | nav.projects | project.read | 3 | echte Daten |
 | `/projects/:id/:section?` | (Detail) | project.read | 57 | teils echt (46), teils 501 (11) |
 | `/environments/:id/cron` | (Detail) | cron.read | 12 | echte Daten |
@@ -1183,7 +1183,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/billing/return` | nav.billing | billing.read | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/services` | nav.services | service.read | 12 | teils echt (5), teils 501 (7) |
 | `/services/new` | services.new | service.manage | 3 | echte Daten |
-| `/services/:id/:section?` | (Detail) | service.read | 43 | teils echt (35), teils 501 (8) |
+| `/services/:id/:section?` | (Detail) | service.read | 43 | teils echt (36), teils 501 (7) |
 | `/domains` | nav.domains | domain.read | 21 | teils echt (14), teils 501 (7) |
 | `/domains/:id/:section?` | (Detail) | domain.read | 22 | echte Daten |
 | `/backups` | nav.backups | backup.read | 5 | echte Daten |
@@ -1191,7 +1191,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/automations/new` | automations.new | automation.manage | 10 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/automations/:id` | (Detail) | automation.read | 10 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/automations/:id/runs/:runId` | (Detail) | automation.read | 10 | nur Platzhalter (501): „Bald verfügbar“/Demo |
-| `/plans` | nav.plans | serviceplan.manage | 5 | teils echt (4), teils 501 (1) |
+| `/plans` | nav.plans | serviceplan.manage | 5 | echte Daten |
 | `/system/nodes/:id` | (Detail) | node.manage | 10 | echte Daten |
 | `/system/audit` | nav.audit | system.read | 14 | teils echt (6), teils 501 (8) |
 | `/docs` | docs.title | – | 0 | ohne API-Aufruf |
@@ -1199,7 +1199,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/help` | nav.help | help.read | 4 | echte Daten |
 | `/mail` | nav.mail | mail.read | 3 | echte Daten |
 | `/mail/domains/:id/:section?` | (Detail) | mail.read | 32 | echte Daten |
-| `/world` | nav.world | system.read | 15 | teils echt (10), teils 501 (5) |
+| `/world` | nav.world | system.read | 15 | teils echt (11), teils 501 (4) |
 | `/signup` | nav.signup | – | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/verify` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/:token` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
@@ -1238,7 +1238,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 299 verschiedene Operationen auf, davon 65 noch 501: `diagnoseService`, `downloadEvidence`, `listAutomations`, `createAutomation`, `listAutomationTemplates`, `getAutomation`, `updateAutomation`, `setAutomationEnabled`, `deleteAutomation`, `rotateAutomationWebhookSecret`, `runAutomation`, `testAutomation`, `listAutomationRuns`, `getAutomationRun`, `retryAutomationRun`, `listApprovals`, `approveApproval`, `rejectApproval`, `listAiProviders`, `listAiModels`, `listAiAssignments`, `createAiAssignment`, `updateAiAssignment`, `deleteAiAssignment`, `getSubscriptionAi`, `grantAiConsent`, `revokeAiConsent`, `listAiKeys`, `createAiKey`, `revokeAiKey`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
+UI ruft 299 verschiedene Operationen auf, davon 52 noch 501: `downloadEvidence`, `listAutomations`, `createAutomation`, `listAutomationTemplates`, `getAutomation`, `updateAutomation`, `setAutomationEnabled`, `deleteAutomation`, `rotateAutomationWebhookSecret`, `runAutomation`, `testAutomation`, `listAutomationRuns`, `getAutomationRun`, `retryAutomationRun`, `listApprovals`, `approveApproval`, `rejectApproval`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
 
 ## Anhang D: CLI `nexus`
 
