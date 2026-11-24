@@ -161,6 +161,10 @@ func (b *Backend) DbAdminStart(ctx context.Context, a ops.DbAdminStartArgs) (ops
 			return ops.DbAdminStartResult{}, err
 		}
 	}
+	if err := b.edgeSessionSet(ctx, "dbadmin", cell, a.Service, a.SessionToken, ip, port); err != nil {
+		_ = b.dbAdminTeardown(ctx, cell, a.Service)
+		return ops.DbAdminStartResult{}, err
+	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	stop := func() { _ = b.dbAdminTeardown(context.Background(), cell, a.Service) }
 	b.armDbAdminSessionTimers(cell, a.Service, a.TTLSeconds, a.IdleSeconds, stop)
@@ -487,6 +491,7 @@ func (b *Backend) DbAdminStop(ctx context.Context, a ops.ServiceRef) (ops.Empty,
 
 func (b *Backend) dbAdminTeardown(ctx context.Context, cell, service string) error {
 	b.clearDbAdminTimer(cell, service)
+	b.edgeSessionDelete(ctx, "dbadmin", cell, service)
 	unit := dbAdminUnit(service)
 	_, _ = b.exec(ctx, cell, []string{"/usr/bin/systemctl", "stop", unit}, execOpts{})
 	_, _ = b.exec(ctx, cell, []string{"/usr/bin/systemctl", "disable", unit}, execOpts{})

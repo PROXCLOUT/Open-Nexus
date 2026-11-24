@@ -16,7 +16,7 @@ import (
 var exitRe = regexp.MustCompile(`\bexit\s+([0-9]{1,3})\b`)
 
 // CodeCronNotFound answers cron.run for an unknown job.
-const CodeCronNotFound = "cron.not_found"
+const CodeCronNotFound = ops.CodeCronNotFound
 
 // CronSet stores the jobs of the cell and writes the crontab into the
 // sandbox (<cell>/.nexus/crontab, not reachable through files.*). Nothing is

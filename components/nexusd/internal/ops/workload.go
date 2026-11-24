@@ -172,6 +172,9 @@ type DeployArgs struct {
 	HealthCheck      *HealthCheck `json:"healthCheck"`
 	ExclusiveVolume  bool         `json:"exclusiveVolume"`
 	PolicyExceptions []string     `json:"policyExceptions"`
+	// Additive extension of the runtimes (nexusd-ops.md, "Laufzeiten und Pakete"): only for php websites / node apps, null otherwise.
+	Php  *PhpDeploy  `json:"php,omitempty"`
+	Node *NodeDeploy `json:"node,omitempty"`
 }
 
 func opInvalid(format string, a ...any) error { return Errorf(CodeOpInvalid, format, a...) }
@@ -189,6 +192,12 @@ func (a DeployArgs) Validate() error {
 	if err := ValidLabel(a.Label); err != nil {
 		return err
 	}
+	if a.Php != nil && (a.Kind != "website" || (a.Runtime != "php" && a.Runtime != "php-legacy")) {
+		return opInvalid("php is only allowed for kind website with runtime php or php-legacy")
+	}
+	if a.Node != nil && (a.Kind != "app" || a.Runtime != "node") {
+		return opInvalid("node is only allowed for kind app with runtime node")
+	}
 	switch a.Kind {
 	case "website":
 		switch a.Runtime {
@@ -201,7 +210,7 @@ func (a DeployArgs) Validate() error {
 		}
 	case "app":
 		switch a.Runtime {
-		case "dockerfile", "compose", "auto":
+		case "dockerfile", "compose", "auto", "node":
 			if a.Source == nil {
 				return opInvalid("app runtime %s requires source", a.Runtime)
 			}
@@ -216,7 +225,7 @@ func (a DeployArgs) Validate() error {
 				return opInvalid("source must be null for runtime image")
 			}
 		default:
-			return invalid("app runtime must be dockerfile, compose, auto or image")
+			return invalid("app runtime must be dockerfile, compose, auto, node or image")
 		}
 		if a.Catalog != nil {
 			return opInvalid("catalog must be null for kind app")
@@ -265,6 +274,16 @@ func (a DeployArgs) Validate() error {
 	}
 	if c := a.Catalog; c != nil && !catalogID.MatchString(c.ID) {
 		return invalid("invalid catalog id")
+	}
+	if a.Php != nil {
+		if err := a.Php.Validate(); err != nil {
+			return err
+		}
+	}
+	if a.Node != nil {
+		if err := a.Node.Validate(); err != nil {
+			return err
+		}
 	}
 	return a.Env.Validate(a.Kind == "app" && a.Runtime == "compose")
 }

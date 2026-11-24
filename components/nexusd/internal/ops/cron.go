@@ -28,6 +28,9 @@ var (
 	cronFieldRe = regexp.MustCompile(`^[0-9*/,-]{1,60}$`)
 )
 
+// CodeCronNotFound answers cron.run for an unknown job (404).
+const CodeCronNotFound = "cron.not_found"
+
 // CronJob is one entry of the crontab.
 type CronJob struct {
 	ID             string  `json:"id"`

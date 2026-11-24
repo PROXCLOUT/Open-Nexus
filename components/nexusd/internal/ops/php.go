@@ -2,9 +2,143 @@ package ops
 
 import (
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 )
+
+// PhpExtensionAllowlist is the allowlist of the runtime store entry (mirrors the control plane's RuntimeCatalog::PHP_EXTENSIONS).
+var PhpExtensionAllowlist = []string{"bcmath", "curl", "gd", "intl", "mbstring", "mysqli", "opcache", "pdo_mysql", "pdo_pgsql", "pgsql", "redis", "sodium", "xml", "zip", "imagick", "apcu"}
+
+// CodeRuntimeExtensionForbidden: the extension is not in the allowlist of the runtime (400).
+const CodeRuntimeExtensionForbidden = "runtime.extension_forbidden"
+
+// CodeRuntimeVersionUnavailable: the version is not in the node store (404).
+const CodeRuntimeVersionUnavailable = "runtime.version_unavailable"
+
+// PhpOpcache are the OPcache switches of a deploy.
+type PhpOpcache struct {
+	Enabled            bool `json:"enabled"`
+	ValidateTimestamps bool `json:"validateTimestamps"`
+}
+
+// PhpDeploySettings are the typed ini values of a deploy (the same checks as php.config.set).
+type PhpDeploySettings struct {
+	MemoryLimit       string     `json:"memoryLimit"`
+	UploadMaxFilesize string     `json:"uploadMaxFilesize"`
+	PostMaxSize       string     `json:"postMaxSize"`
+	MaxExecutionTime  int        `json:"maxExecutionTime"`
+	MaxInputVars      int        `json:"maxInputVars"`
+	Opcache           PhpOpcache `json:"opcache"`
+}
+
+// PhpDeploy is the `php` field of workload.deploy (kind website, runtime php|php-legacy; null otherwise).
+type PhpDeploy struct {
+	Version    string            `json:"version"`
+	Engine     string            `json:"engine"` // frankenphp | php-fpm | apache-fpm
+	WorkerMode bool              `json:"workerMode"`
+	Settings   PhpDeploySettings `json:"settings"`
+	Extensions []string          `json:"extensions"`
+}
+
+// Validate checks the version, engine, every value like php.config.set and the extension allowlist.
+func (p PhpDeploy) Validate() error {
+	if !phpVersionRe.MatchString(p.Version) {
+		return invalid("php.version must be 8.1 to 8.5")
+	}
+	switch p.Engine {
+	case "frankenphp", "php-fpm", "apache-fpm":
+	default:
+		return invalid("php.engine must be frankenphp, php-fpm or apache-fpm")
+	}
+	if p.WorkerMode && p.Engine != "frankenphp" {
+		return invalid("php.workerMode is only possible with frankenphp")
+	}
+	s := p.Settings
+	for _, c := range []struct{ key, val string }{
+		{"memory_limit", s.MemoryLimit}, {"upload_max_filesize", s.UploadMaxFilesize}, {"post_max_size", s.PostMaxSize},
+		{"max_execution_time", strconv.Itoa(s.MaxExecutionTime)}, {"max_input_vars", strconv.Itoa(s.MaxInputVars)},
+	} {
+		if !phpDirectives[c.key](c.val) {
+			return invalid("invalid value for php.settings %s", c.key)
+		}
+	}
+	if len(p.Extensions) > MaxPhpExtensions {
+		return invalid("at most %d extensions", MaxPhpExtensions)
+	}
+	for _, e := range p.Extensions {
+		if !phpExtRe.MatchString(e) {
+			return invalid("invalid extension name")
+		}
+		if !slices.Contains(PhpExtensionAllowlist, e) {
+			return Errorf(CodeRuntimeExtensionForbidden, "extension %q is not in the allowlist of the runtime", e)
+		}
+	}
+	return nil
+}
+
+// NodeDeploy is the `node` field of workload.deploy (kind app, runtime node; null otherwise). Commands are argument lists, never shell lines.
+type NodeDeploy struct {
+	Version          string   `json:"version"`
+	PackageManager   string   `json:"packageManager"`
+	InstallCommand   []string `json:"installCommand"`
+	BuildCommand     []string `json:"buildCommand"`
+	StartCommand     []string `json:"startCommand"`
+	RequireLockfile  bool     `json:"requireLockfile"`
+	WorkingDirectory string   `json:"workingDirectory"`
+	NodeEnv          string   `json:"nodeEnv"`
+}
+
+var (
+	nodeVersionRe = regexp.MustCompile(`^[0-9]{2}$`)
+	nodeWorkDirRe = regexp.MustCompile(`^[A-Za-z0-9._/-]{1,255}$`)
+)
+
+func validArgv(name string, argv []string, required bool) error {
+	if len(argv) == 0 {
+		if required {
+			return invalid("node.%s is required", name)
+		}
+		return nil
+	}
+	if len(argv) > 32 {
+		return invalid("node.%s has too many arguments", name)
+	}
+	for _, a := range argv {
+		if a == "" || len(a) > 512 || strings.ContainsAny(a, "\x00\n\r") {
+			return invalid("invalid argument in node.%s", name)
+		}
+	}
+	return nil
+}
+
+// Validate checks the typed Node.js settings.
+func (n NodeDeploy) Validate() error {
+	if !nodeVersionRe.MatchString(n.Version) {
+		return invalid("node.version must be a major version like 24")
+	}
+	switch n.PackageManager {
+	case "npm", "pnpm", "yarn":
+	default:
+		return invalid("node.packageManager must be npm, pnpm or yarn")
+	}
+	switch n.NodeEnv {
+	case "production", "development":
+	default:
+		return invalid("node.nodeEnv must be production or development")
+	}
+	if !nodeWorkDirRe.MatchString(n.WorkingDirectory) || strings.Contains(n.WorkingDirectory, "..") || strings.HasPrefix(n.WorkingDirectory, "/") {
+		return invalid("node.workingDirectory must be a relative path")
+	}
+	if err := validArgv("installCommand", n.InstallCommand, true); err != nil {
+		return err
+	}
+	if err := validArgv("buildCommand", n.BuildCommand, false); err != nil {
+		return err
+	}
+	return validArgv("startCommand", n.StartCommand, true)
+}
 
 // PHP settings of a website service (contracts/nexusd-ops.md, "php.config.set").
 //

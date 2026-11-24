@@ -56,15 +56,16 @@ const (
 )
 
 type svcMeta struct {
-	Kind       string   `json:"kind"`
-	Runtime    string   `json:"runtime"`
-	Label      string   `json:"label,omitempty"`
-	Port       int      `json:"port"`
-	Revision   string   `json:"revision"`
-	Units      []string `json:"units"`
-	HealthPath string   `json:"healthPath"`
-	HealthCode int      `json:"healthCode,omitempty"`
-	StartedAt  string   `json:"startedAt,omitempty"`
+	Kind       string         `json:"kind"`
+	Runtime    string         `json:"runtime"`
+	Label      string         `json:"label,omitempty"`
+	Port       int            `json:"port"`
+	Revision   string         `json:"revision"`
+	Units      []string       `json:"units"`
+	HealthPath string         `json:"healthPath"`
+	HealthCode int            `json:"healthCode,omitempty"`
+	StartedAt  string         `json:"startedAt,omitempty"`
+	Php        *ops.PhpDeploy `json:"php,omitempty"` // typed php settings of the last deploy (re-applied when the pool is rewritten)
 }
 
 func (b *Backend) meta(in instance, service string) (svcMeta, bool) {
@@ -281,6 +282,17 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 	if err := b.apt(ctx, cell, "/var/lib/opennexus/rt-"+a.Runtime, pkgs...); err != nil {
 		return ops.DeployResult{}, err
 	}
+	if a.Php != nil {
+		if a.Php.WorkerMode {
+			return ops.DeployResult{}, notImplemented("php.workerMode (FrankenPHP is not part of the Debian base; php-fpm only)")
+		}
+		// Extensions beyond the base set: one marker per package set, so a repeat deploy does not call apt again.
+		if extra := phpExtraPackages(a.Php.Extensions); len(extra) > 0 {
+			if err := b.apt(ctx, cell, "/var/lib/opennexus/rt-php-ext-"+strings.Join(extra, "+"), extra...); err != nil {
+				return ops.DeployResult{}, err
+			}
+		}
+	}
 	rev := newRevision()
 	docroot := projectRoot + "/www"
 	prevTarget, hadLink := "", false
@@ -306,8 +318,11 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 	}
 	if a.Runtime == "php" {
 		var err error
-		if phpVer, err = b.phpPool(ctx, cell, a.Env); err != nil {
+		if phpVer, err = b.phpPool(ctx, cell, a.Env, a.Php); err != nil {
 			return ops.DeployResult{}, err
+		}
+		if a.Php != nil && a.Php.Version != phpMinor(phpVer) {
+			return ops.DeployResult{}, ops.Errorf(ops.CodeRuntimeVersionUnavailable, "php %s is not in the node store (the cell has %s)", a.Php.Version, phpVer)
 		}
 		units = append(units, "php"+phpVer+"-fpm.service")
 	}
@@ -344,7 +359,7 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 		}
 	}
 	m := svcMeta{Kind: "website", Runtime: a.Runtime, Label: a.Label, Port: port, Revision: rev, Units: units,
-		HealthPath: hc.Path, HealthCode: hc.ExpectedStatus, StartedAt: time.Now().UTC().Format(time.RFC3339)}
+		HealthPath: hc.Path, HealthCode: hc.ExpectedStatus, StartedAt: time.Now().UTC().Format(time.RFC3339), Php: a.Php}
 	if !ok {
 		if old, had := b.meta(in, a.Service); had {
 			m = old
@@ -372,7 +387,7 @@ func (b *Backend) relink(ctx context.Context, cell, link, target string) error {
 
 // phpPool writes the php-fpm pool (user project, socket for Caddy) and
 // returns the PHP version that Debian installed.
-func (b *Backend) phpPool(ctx context.Context, cell string, env ops.Env) (string, error) {
+func (b *Backend) phpPool(ctx context.Context, cell string, env ops.Env, php *ops.PhpDeploy) (string, error) {
 	r, err := b.run(ctx, cell, []string{"/usr/bin/find", "/etc/php", "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-printf", "%f\\n"}, execOpts{})
 	if err != nil {
 		return "", err
@@ -384,6 +399,10 @@ func (b *Backend) phpPool(ctx context.Context, cell string, env ops.Env) (string
 	var sb strings.Builder
 	sb.WriteString("[opennexus]\nuser = project\ngroup = project\nlisten = /run/php/opennexus.sock\nlisten.owner = caddy\nlisten.group = caddy\nlisten.mode = 0660\n")
 	sb.WriteString("pm = ondemand\npm.max_children = 8\nclear_env = yes\n")
+	if php != nil {
+		s := php.Settings
+		sb.WriteString(phpPoolSettings(s))
+	}
 	keys := make([]string, 0, len(env.Flat))
 	for k := range env.Flat {
 		keys = append(keys, k)
@@ -400,6 +419,56 @@ func (b *Backend) phpPool(ctx context.Context, cell string, env ops.Env) (string
 		return "", err
 	}
 	return ver, nil
+}
+
+// phpPoolSettings are the typed values of a deploy as admin values of the pool (fixed keys; the values were
+// validated against the php.config.set allowlist, so no line can be injected).
+func phpPoolSettings(s ops.PhpDeploySettings) string {
+	flag := func(v bool) string {
+		if v {
+			return "1"
+		}
+		return "0"
+	}
+	var sb strings.Builder
+	for _, kv := range [][2]string{
+		{"memory_limit", s.MemoryLimit}, {"upload_max_filesize", s.UploadMaxFilesize}, {"post_max_size", s.PostMaxSize},
+		{"max_execution_time", strconv.Itoa(s.MaxExecutionTime)}, {"max_input_vars", strconv.Itoa(s.MaxInputVars)},
+		{"opcache.enable", flag(s.Opcache.Enabled)}, {"opcache.validate_timestamps", flag(s.Opcache.ValidateTimestamps)},
+	} {
+		fmt.Fprintf(&sb, "php_admin_value[%s] = %s\n", kv[0], kv[1])
+	}
+	return sb.String()
+}
+
+// phpMinor turns "8.4" or "8.4.15" into "8.4".
+func phpMinor(v string) string {
+	parts := strings.SplitN(v, ".", 3)
+	if len(parts) < 2 {
+		return v
+	}
+	return parts[0] + "." + parts[1]
+}
+
+// phpExtraPackages maps allowlisted extensions to Debian packages that the base set does not have (sorted, unique).
+// Extensions compiled into php-common (opcache, sodium) and those of the base set need nothing.
+func phpExtraPackages(exts []string) []string {
+	pkg := map[string]string{
+		"bcmath": "php-bcmath", "pgsql": "php-pgsql", "pdo_pgsql": "php-pgsql", "redis": "php-redis",
+		"imagick": "php-imagick", "apcu": "php-apcu",
+	}
+	set := map[string]bool{}
+	for _, e := range exts {
+		if p, ok := pkg[e]; ok {
+			set[p] = true
+		}
+	}
+	out := make([]string, 0, len(set))
+	for p := range set {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // ---- Node.js apps ---------------------------------------------------------
@@ -669,7 +738,7 @@ func (b *Backend) WorkloadRestart(ctx context.Context, a ops.RestartArgs) (ops.W
 			}
 		case "website":
 			if m.Runtime == "php" {
-				if _, err := b.phpPool(ctx, a.Cell, *a.Env); err != nil {
+				if _, err := b.phpPool(ctx, a.Cell, *a.Env, m.Php); err != nil {
 					return ops.WorkloadStatus{}, err
 				}
 			}

@@ -20,6 +20,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/defaultpages"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
@@ -83,6 +84,7 @@ type caddyRoute struct {
 	} `json:"match"`
 	Handle []struct {
 		Handler   string `json:"handler"`
+		URI       string `json:"uri"`
 		Upstreams []struct {
 			Dial string `json:"dial"`
 		} `json:"upstreams"`
@@ -109,6 +111,14 @@ func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs, upstream, tls stri
 			"upstreams": []any{map[string]any{"dial": upstream}},
 		}},
 	}
+	if a.Page != "" {
+		// the edge answers with the default page (finished HTML in the edge cell) instead of forwarding
+		page, ok := PageRoute(id, a.Host, defaultpages.PagesDir, a.Page)
+		if !ok {
+			return ops.Route{}, ops.Errorf(ops.CodeArgsInvalid, "unknown page %q", a.Page)
+		}
+		route = page
+	}
 	// Upsert without a window in which the live route is gone: PATCH replaces
 	// an existing @id in place, POST appends a new route.
 	status, err := c.do(ctx, http.MethodPatch, "/id/"+id, route, nil)
@@ -118,7 +128,7 @@ func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs, upstream, tls stri
 	if err != nil {
 		return ops.Route{}, err
 	}
-	return ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: tls}, nil
+	return ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: tls, Page: a.Page}, nil
 }
 
 // DenyID is the @id of the route that refuses requests from the cell network.
@@ -172,8 +182,17 @@ func (c *Client) List(ctx context.Context, tls string) ([]ops.Route, error) {
 	}
 	out := []ops.Route{}
 	for _, r := range raw {
-		if !strings.HasPrefix(r.ID, idPrefix) || len(r.Match) == 0 || len(r.Match[0].Host) == 0 ||
-			len(r.Handle) == 0 || len(r.Handle[0].Upstreams) == 0 {
+		if !strings.HasPrefix(r.ID, idPrefix) || len(r.Match) == 0 || len(r.Match[0].Host) == 0 || len(r.Handle) == 0 {
+			continue
+		}
+		if len(r.Handle[0].Upstreams) == 0 {
+			// a page route (route.set `page`): the rewrite handler names the page, the port is not kept
+			parts := strings.SplitN(strings.TrimPrefix(r.ID, idPrefix), ".", 3)
+			for _, h := range r.Handle {
+				if page, ok := strings.CutSuffix(strings.TrimPrefix(h.URI, "/"), ".{nx_lang}.html"); ok && h.Handler == "rewrite" && len(parts) == 3 {
+					out = append(out, ops.Route{Host: r.Match[0].Host[0], Cell: parts[0], Service: parts[1], TLS: tls, Page: page})
+				}
+			}
 			continue
 		}
 		// cell and service come from the id; the dial address is "<cell>-<service>.incus:<port>"

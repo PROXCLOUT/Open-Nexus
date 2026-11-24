@@ -198,6 +198,9 @@ func (b *Backend) provisionEdge(ctx context.Context) error {
 	if !waitFor(ctx, 30*time.Second, time.Second, func() bool { _, err := b.caddy.List(ctx, "pending"); return err == nil }) {
 		return ops.Errorf(ops.CodeBackend, "edge Caddy admin API does not answer on %s", b.AdminSocket)
 	}
+	if err := b.applyEdgePages(ctx); err != nil {
+		return err
+	}
 	_, err := b.run(ctx, edgeName, []string{"/usr/bin/touch", edgeReadyMk}, execOpts{})
 	return err
 }
@@ -251,6 +254,11 @@ func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, 
 	// edges provisioned before that rule existed
 	if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
 		return ops.Route{}, err
+	}
+	if a.Page != "" {
+		if err := b.applyEdgePages(ctx); err != nil {
+			return ops.Route{}, err
+		}
 	}
 	return b.caddy.Set(ctx, a, fmt.Sprintf("%s:%d", in.Config[keyIP], a.Port), b.tlsState())
 }
