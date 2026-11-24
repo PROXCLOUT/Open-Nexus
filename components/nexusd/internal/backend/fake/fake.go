@@ -676,6 +676,62 @@ func (b *Backend) newSnapshot(c ops.Cell, label, consistency string) ops.Snapsho
 	return s
 }
 
+// newProtectedSnapshot records a snapshot nexusd takes itself (ADR-0017 no. 2):
+// protected from everything but snapshot.delete with a second signature, and
+// removed by SnapshotExpire once ops.ProtectedGrace has passed. Caller holds b.mu and saves.
+func (b *Backend) newProtectedSnapshot(c ops.Cell, label string) ops.Snapshot {
+	s := b.newSnapshot(c, label, "crash")
+	exp := b.now().Add(ops.ProtectedGrace).UTC().Format(time.RFC3339)
+	list := b.st.Snapshots[c.Name]
+	list[len(list)-1].Protected, list[len(list)-1].ExpiresAt = true, &exp
+	s.Protected, s.ExpiresAt = true, &exp
+	return s
+}
+
+// SnapshotProtect takes the protected snapshot that precedes a destructive op.
+func (b *Backend) SnapshotProtect(_ context.Context, a ops.ProtectArgs) (ops.Snapshot, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	c, err := b.active(a.Cell)
+	if err != nil {
+		return ops.Snapshot{}, err
+	}
+	s := b.newProtectedSnapshot(c, ops.ProtectedLabel(a.Reason))
+	return s, b.save()
+}
+
+// SnapshotExpire deletes the protected snapshots whose expiry has passed.
+func (b *Backend) SnapshotExpire(_ context.Context, now time.Time) ([]ops.Snapshot, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var gone []ops.Snapshot
+	for cell, list := range b.st.Snapshots {
+		keep := list[:0:0]
+		for _, s := range list {
+			exp, err := time.Parse(time.RFC3339, derefStr(s.ExpiresAt))
+			if s.Protected && err == nil && !now.Before(exp) && !b.st.Evidence[cell+"/"+s.ID] {
+				gone = append(gone, s)
+				delete(b.st.SnapData, cell+"/"+s.ID)
+				continue
+			}
+			keep = append(keep, s)
+		}
+		b.st.Snapshots[cell] = keep
+	}
+	if len(gone) == 0 {
+		return nil, nil
+	}
+	sort.Slice(gone, func(i, j int) bool { return gone[i].Cell+gone[i].ID < gone[j].Cell+gone[j].ID })
+	return gone, b.save()
+}
+
+func derefStr(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
 // SnapshotCreate records a snapshot with a random id and a synthetic size.
 // With quiesce the databases are quiesced (N6): application consistency, or
 // crash consistency if the hook fails.
@@ -764,7 +820,7 @@ func (b *Backend) SnapshotRestore(_ context.Context, a ops.SnapshotRef) (ops.Res
 	if err != nil {
 		return ops.RestoreResult{}, err
 	}
-	pre := b.newSnapshot(c, "pre-restore", "crash")
+	pre := b.newProtectedSnapshot(c, "pre-restore") // nexusd's own, protected: the restore itself destroys current data
 	b.st.Services[a.Cell] = cloneServices(b.st.SnapData[a.Cell+"/"+a.ID])
 	return ops.RestoreResult{PreRestoreSnapshotID: pre.ID}, b.save()
 }

@@ -29,6 +29,9 @@ ALLOW_TCP=()              # zusaetzlich offene Eingangs-Ports (Standard: 22, dam
 SSH_GATEWAY_PORT=2222     # vorbereiteter Port fuer das SSH-Gateway (0 = nicht oeffnen)
 NEXUSD_PORT=7710          # TCP-Port (nur 127.0.0.1) des echten nexusd; 7701/7702 belegt der simulierte Dev-Stack
 DEV_REDEPLOY=0
+LOGIN_ORIGIN=""           # Pflicht: Herkunft der Control-Plane-Anmeldung (Genehmiger-Passkeys muessen eine ANDERE haben, ADR-0017)
+REPLACE_TRUST_KEY=0       # vorhandene trusted-keys.pem ersetzen (sonst bleibt sie, B-21)
+CLOUDFLARED_VERSION=""    # optional: cloudflared auf diese Version festhalten (B-13)
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 # Cloudflares Paketschluessel. Fingerabdruck am 2026-11-23 aus
@@ -55,8 +58,15 @@ Optionen:
   --allow-tcp <port>      weiteren TCP-Port eingehend oeffnen (wiederholbar; 22 ist immer offen)
   --ssh-gateway-port <p>  Port des SSH-Gateways (Standard 2222; 0 = nicht oeffnen)
   --nexusd-port <p>       lokaler TCP-Port des echten nexusd (Standard 7710; nur 127.0.0.1)
-  --dev-redeploy          Dev-Komfort: Neuaufspielen von nexusd ohne Passwort (siehe Doku: gibt
-                          dem aufrufenden Benutzer faktisch root; NIE in Produktion)
+  --login-origin <url>    Herkunft der Control-Plane-Anmeldung, z. B. https://panel.example.com. Pflicht:
+                          nexusd lehnt Genehmiger-Passkeys mit gleicher Herkunft/rpId ab (ADR-0017).
+  --replace-trust-key     eine vorhandene trusted-keys.pem durch --trust-key ersetzen (Standard: bleibt)
+  --cloudflared-version <v>  cloudflared auf diese Version festhalten (apt-Pin 1001); sonst nur
+                          "nur dieses Paket aus der Cloudflare-Quelle"
+  --dev-redeploy          Dev-Komfort: Neuaufspielen von nexusd ohne Passwort (gibt dem aufrufenden
+                          Benutzer faktisch root). NUR auf einem Wegwerf-Host: wird verweigert, wenn
+                          /var/lib/opennexus/real-data oder /etc/opennexus/production existiert, und
+                          verlangt die Eingabe eines Bestaetigungssatzes. NIE mit echten Daten.
   -h, --help
 EOF
 }
@@ -71,6 +81,9 @@ while [ $# -gt 0 ]; do
     --allow-tcp) ALLOW_TCP+=("${2:?}"); shift ;;
     --ssh-gateway-port) SSH_GATEWAY_PORT="${2:?}"; shift ;;
     --nexusd-port) NEXUSD_PORT="${2:?}"; shift ;;
+    --login-origin) LOGIN_ORIGIN="${2:?--login-origin braucht eine URL}"; shift ;;
+    --replace-trust-key) REPLACE_TRUST_KEY=1 ;;
+    --cloudflared-version) CLOUDFLARED_VERSION="${2:?--cloudflared-version braucht eine Version}"; shift ;;
     --dev-redeploy) DEV_REDEPLOY=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; usage >&2; exit 2 ;;
@@ -128,6 +141,9 @@ step "Voraussetzungen pruefen"
 [ -r "$TRUST_KEY" ] || die "Schluesseldatei nicht lesbar: $TRUST_KEY"
 grep -q 'BEGIN PUBLIC KEY' "$TRUST_KEY" || die "$TRUST_KEY ist kein oeffentlicher PEM-Schluessel (BEGIN PUBLIC KEY)"
 grep -q 'PRIVATE KEY' "$TRUST_KEY" && die "$TRUST_KEY enthaelt einen PRIVATEN Schluessel - nur den oeffentlichen angeben"
+[ -n "$LOGIN_ORIGIN" ] || die "--login-origin <url> fehlt (Herkunft der Control-Plane-Anmeldung, z. B. https://panel.example.com)"
+[[ "$LOGIN_ORIGIN" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die "--login-origin: Form http(s)://host[:port] ohne Pfad erwartet"
+[ -z "$CLOUDFLARED_VERSION" ] || [[ "$CLOUDFLARED_VERSION" =~ ^[0-9A-Za-z.+~:-]+$ ]] || die "--cloudflared-version: ungueltige Versionsangabe"
 case "$POOL_SIZE_GB" in ''|*[!0-9]*) die "--pool-size muss eine Zahl sein" ;; esac
 [ "$POOL_SIZE_GB" -ge 5 ] || die "--pool-size: mindestens 5 GB"
 case "$POOL_DRIVER" in auto|zfs|btrfs) ;; *) die "--pool-driver: auto | zfs | btrfs" ;; esac
@@ -139,6 +155,11 @@ done
 [[ "$BRIDGE_ADDR" =~ ^10\.[0-9]+\.[0-9]+\.1/(1[6-9]|2[0-8])$ ]] || die "--bridge-addr: 10.x.y.1/16..28 erwartet (Standard 10.77.0.1/24)"
 BRIDGE_NET="${BRIDGE_ADDR%.1/*}.0/${BRIDGE_ADDR#*/}"
 NEXUSD_BIN="$REPO_DIR/components/nexusd/bin/nexusd"
+if [ "$DEV_REDEPLOY" = 1 ]; then # B-25: vor jeder Aenderung verweigern, nicht erst am Ende
+  for marker in "$STATE_DIR/real-data" "$CONF_DIR/production"; do
+    [ ! -e "$marker" ] || die "--dev-redeploy abgelehnt: $marker existiert (Host mit echten Daten). Option weglassen."
+  done
+fi
 SUDO_USER_NAME="${SUDO_USER:-}"
 note "Debian ${VERSION_ID}, Repo $REPO_DIR, Bruecke $BRIDGE $BRIDGE_ADDR"
 [ "$DRY_RUN" = 1 ] && note "TROCKENLAUF: es wird nichts veraendert."
@@ -259,8 +280,10 @@ table inet opennexus_host {
 		ct state invalid drop
 		iif "lo" accept
 		meta l4proto { icmp, ipv6-icmp } accept
-		udp sport 67 udp dport 68 accept              # DHCP-Client des Hosts
-		tcp dport { $PORTS } accept                   # SSH und konfigurierte Ports
+		iifname != "$BRIDGE" udp sport 67 udp dport 68 accept   # DHCP-Client des Hosts
+		# SSH und konfigurierte Ports: NIE aus der Zellenbruecke (B-10). Eine Zelle erreicht
+		# den Host nur fuer DHCP und DNS, nicht sshd, nicht die Dev-Oberflaeche.
+		iifname != "$BRIDGE" tcp dport { $PORTS } accept
 		# Die Zellen duerfen vom Host nur DHCP und DNS (Incus-dnsmasq auf der Bruecke):
 		iifname "$BRIDGE" udp dport { 53, 67 } accept
 		iifname "$BRIDGE" tcp dport 53 accept
@@ -314,14 +337,43 @@ if [ ! -f "$KEYRING" ]; then
     note "Schluessel installiert, Fingerabdruck stimmt"
   fi
 else
-  note "Schluessel vorhanden: $KEYRING"
+  note "Schluessel vorhanden: $KEYRING - Fingerabdruck wird erneut geprueft"
+  if [ "$DRY_RUN" = 1 ]; then
+    note "(Trockenlauf: wuerde den Fingerabdruck von $KEYRING gegen $CLOUDFLARE_KEY_FPR pruefen)"
+  else
+    FPRS="$(gpg --show-keys --with-colons "$KEYRING" | awk -F: '$1=="fpr"{print $10}')"
+    printf '%s\n' "$FPRS" | grep -qx "$CLOUDFLARE_KEY_FPR" || die "Der vorhandene Cloudflare-Schluessel $KEYRING hat einen anderen Fingerabdruck als $CLOUDFLARE_KEY_FPR (gefunden: $(echo $FPRS)). Nicht weitergemacht."
+    note "Fingerabdruck stimmt"
+  fi
 fi
+# Die Quelle darf NUR cloudflared liefern: ohne Pin koennte der Inhaber des Paketschluessels bei jedem
+# apt upgrade hoehere Versionen von incus, libc6 u. a. einschleusen = root auf dem Host (B-13).
+if [ -n "$CLOUDFLARED_VERSION" ]; then
+  CF_PIN="Pin: version $CLOUDFLARED_VERSION
+Pin-Priority: 1001"
+else
+  CF_PIN="Pin: origin pkg.cloudflare.com
+Pin-Priority: 500"
+fi
+write_file /etc/apt/preferences.d/cloudflare 0644 root:root <<EOF
+# Von scripts/host-setup.sh erzeugt (B-13): aus der Cloudflare-Quelle kommt nur das Paket cloudflared.
+Package: *
+Pin: origin pkg.cloudflare.com
+Pin-Priority: -1
+
+Package: cloudflared
+$CF_PIN
+EOF
 write_file /etc/apt/sources.list.d/cloudflared.list 0644 root:root <<EOF
 # Von scripts/host-setup.sh erzeugt - Drittquelle (Cloudflare), nur das Paket cloudflared.
 deb [signed-by=$KEYRING] https://pkg.cloudflare.com/cloudflared any main
 EOF
 run apt-get update -q
 run apt-get install -y -q cloudflared
+if [ "$DRY_RUN" = 0 ] && have apt-cache; then
+  # Gegenprobe (T-13): kein anderes Paket mit Herkunft pkg.cloudflare.com darf eine Prioritaet >= 0 haben
+  apt-cache policy cloudflared 2>/dev/null | sed 's/^/    | /'
+fi
 if getent passwd cloudflared >/dev/null; then note "Benutzer cloudflared existiert"; else run useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin cloudflared; fi
 # /etc/cloudflared: Gruppe cloudflared. nexusd (root) legt dort die Datei token ab (0600, Besitzer cloudflared);
 # das Token kommt aus der Control Plane, nie ueber Chat oder Kommandozeile.
@@ -364,32 +416,108 @@ if [ -x "$NEXUSD_BIN" ]; then
     run install -m 0755 -o root -g root "$NEXUSD_BIN" "$LIBEXEC_DIR/nexusd"
   fi
 fi
-if [ "$DRY_RUN" = 1 ]; then
-  note "wuerde $TRUST_KEY nach $CONF_DIR/trusted-keys.pem kopieren (0644)"
-else
-  install -m 0644 -o root -g root "$TRUST_KEY" "$CONF_DIR/trusted-keys.pem"
+# Schluesseldatei der Control Plane: im Zustandsverzeichnis von nexusd (schreibbar fuer host.keys.rotate und
+# node.decommission, B-21). Die Genehmiger (approvers.json) bleiben in $CONF_DIR: dort ist nexusd nur Leser
+# (ProtectSystem=strict) und kann seine eigenen Genehmiger nie schreiben. Eine vorhandene Schluesseldatei wird
+# nicht stillschweigend ersetzt.
+KEYS="$STATE_DIR/nexusd/trusted-keys.pem"
+if [ -f "$CONF_DIR/trusted-keys.pem" ] && [ ! -f "$KEYS" ]; then
+  note "Migration: alte Schluesseldatei $CONF_DIR/trusted-keys.pem -> $KEYS"
+  run install -m 0644 -o root -g root "$CONF_DIR/trusted-keys.pem" "$KEYS"
+  run rm -f "$CONF_DIR/trusted-keys.pem"
+elif [ -f "$KEYS" ] && ! cmp -s "$TRUST_KEY" "$KEYS"; then
+  if [ "$REPLACE_TRUST_KEY" = 1 ]; then
+    note "ersetze $KEYS (--replace-trust-key)"
+    run install -m 0644 -o root -g root "$TRUST_KEY" "$KEYS"
+  else
+    note "HINWEIS: $KEYS unterscheidet sich von --trust-key und bleibt unveraendert (Schluesseltausch: Operation host.keys.rotate oder --replace-trust-key)."
+  fi
+elif [ ! -f "$KEYS" ]; then
+  run install -m 0644 -o root -g root "$TRUST_KEY" "$KEYS"
 fi
 [ -f "$CONF_DIR/approvers.json" ] || { [ "$DRY_RUN" = 1 ] || { echo '[]' >"$CONF_DIR/approvers.json"; chmod 0644 "$CONF_DIR/approvers.json"; }; }
+
+# --------------------------------------------------------------------------
+# 7a. Firewall der Zellen UNABHAENGIG von nexusd (B-01, B-07, ADR-0017 Nr. 3)
+# --------------------------------------------------------------------------
+# nexusd schreibt die Zellenregeln atomar nach $STATE_DIR/nexusd/nft-opennexus.nft. Dieser Dienst laedt sie
+# VOR incus.service; schlaegt das fehl (Datei fehlt/defekt), startet Incus nicht und damit keine Zelle: sicher
+# geschlossen. Ein Ausfall von nexusd nimmt laufende Websites nicht vom Netz, aber keine Zelle laeuft je ohne Regeln.
+step "Firewall der Zellen: opennexus-cell-firewall.service (vor incus.service)"
+RULES="$STATE_DIR/nexusd/nft-opennexus.nft"
+if [ -x "$LIBEXEC_DIR/nexusd" ]; then
+  # legt NUR die geschlossene Grundsperre an, wenn noch keine Regeldatei existiert; ueberschreibt nie
+  run "$LIBEXEC_DIR/nexusd" firewall init --state-dir "$STATE_DIR/nexusd" --network "$BRIDGE"
+else
+  note "(Trockenlauf: nexusd ist noch nicht installiert; sonst: nexusd firewall init --state-dir $STATE_DIR/nexusd --network $BRIDGE)"
+fi
+write_file /etc/systemd/system/opennexus-cell-firewall.service 0644 root:root <<EOF
+[Unit]
+Description=OpenNexus cell firewall (nftables table inet opennexus, written by nexusd)
+Documentation=file://$REPO_DIR/docs/betrieb/entwicklungs-host.md
+DefaultDependencies=no
+After=local-fs.target
+Before=incus.service incus-startup.service network-pre.target
+Wants=network-pre.target
+# Bewusst KEIN ConditionPathExists: fehlt die Regeldatei, soll der Dienst FEHLSCHLAGEN (und mit ihm Incus), nicht still uebersprungen werden.
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Pruefen, dann laden (ein atomarer nft-Vorgang). Kein ExecStop: die Regeln bleiben auch stehen, wenn der Dienst endet.
+ExecStartPre=/usr/sbin/nft -c -f $RULES
+ExecStart=/usr/sbin/nft -f $RULES
+# "systemctl reload" statt "restart": ein Restart wuerde ueber Requires= auch Incus (und damit alle Zellen) neu starten
+ExecReload=/usr/sbin/nft -f $RULES
+
+[Install]
+WantedBy=sysinit.target
+RequiredBy=incus.service
+EOF
+# Zusaetzlich zu Requires= prueft Incus selbst vor dem Start, dass die Tabelle wirklich geladen ist (Gegenprobe
+# des tatsaechlichen Zustands, nicht nur des Unit-Zustands).
+for u in incus incus-startup; do
+  write_file "/etc/systemd/system/$u.service.d/10-opennexus-cell-firewall.conf" 0644 root:root <<EOF
+# Von scripts/host-setup.sh erzeugt (B-01): ohne die Zellenregeln startet Incus nicht, also keine Zelle.
+[Unit]
+Requires=opennexus-cell-firewall.service
+After=opennexus-cell-firewall.service
+
+[Service]
+ExecStartPre=/usr/sbin/nft list table inet opennexus
+EOF
+done
+run systemctl daemon-reload
+run systemctl enable opennexus-cell-firewall.service
+if [ "$DRY_RUN" = 1 ]; then
+  note "(Wuerde die Zellenregeln jetzt laden: start + reload; Incus wird dabei NICHT neu gestartet.)"
+else
+  [ -f "$RULES" ] || die "$RULES fehlt: nexusd firewall init ist fehlgeschlagen"
+  /usr/sbin/nft -c -f "$RULES" || die "nft-Pruefung der Zellenregeln fehlgeschlagen ($RULES)"
+  systemctl start opennexus-cell-firewall.service
+  systemctl reload opennexus-cell-firewall.service
+fi
 write_file /etc/systemd/system/nexusd.service 0644 root:root <<EOF
 [Unit]
 Description=OpenNexus nexusd (privilegierter Host-Agent)
 Documentation=file://$REPO_DIR/docs/betrieb/entwicklungs-host.md
-After=network.target incus.socket opennexus-host-firewall.service
+After=network.target incus.socket opennexus-host-firewall.service opennexus-cell-firewall.service
 Wants=incus.socket
-# Vor Incus, damit die gespeicherten Zellen-Firewallregeln stehen, bevor Zellen autostarten:
-Before=incus.service
+# Die Zellenregeln lädt opennexus-cell-firewall.service vor Incus, unabhaengig von nexusd (B-01).
 
 [Service]
 Type=simple
 ExecStart=$LIBEXEC_DIR/nexusd --backend incus \\
   --listen unix:/run/nexusd/nexusd.sock,127.0.0.1:$NEXUSD_PORT --socket-group opennexus \\
-  --state-dir $STATE_DIR/nexusd --trusted-keys $CONF_DIR/trusted-keys.pem --approvers $CONF_DIR/approvers.json \\
+  --state-dir $STATE_DIR/nexusd --trusted-keys $STATE_DIR/nexusd/trusted-keys.pem --approvers $CONF_DIR/approvers.json \\
+  --login-origin $LOGIN_ORIGIN \\
   --pool $POOL_NAME --network $BRIDGE --subnet $BRIDGE_NET --cloudflared-dir $CF_DIR
 RuntimeDirectory=nexusd
 RuntimeDirectoryMode=0755
 Restart=on-failure
 RestartSec=3
-# Haertung (nexusd bleibt root: er spricht mit Incus, nft, systemctl):
+# Haertung (nexusd bleibt root: er spricht mit Incus, nft, systemctl).
+# $CONF_DIR (approvers.json, host.nft) ist NICHT beschreibbar: nexusd kann seine Genehmiger nie selbst aendern.
 NoNewPrivileges=true
 ProtectHome=true
 ProtectSystem=strict
@@ -410,10 +538,35 @@ run systemctl restart nexusd.service
 # --------------------------------------------------------------------------
 # 8. (optional) Dev-Neuaufspielen ohne Passwort
 # --------------------------------------------------------------------------
+if [ "$DEV_REDEPLOY" = 0 ] && { [ -e /etc/sudoers.d/opennexus-dev-redeploy ] || [ -e /usr/local/sbin/opennexus-dev-redeploy ]; }; then
+  step "Dev-Komfort entfernen (ohne --dev-redeploy bleibt er nicht stehen, B-25)"
+  run rm -f /etc/sudoers.d/opennexus-dev-redeploy /usr/local/sbin/opennexus-dev-redeploy
+fi
 if [ "$DEV_REDEPLOY" = 1 ]; then
   step "Dev-Komfort: opennexus-dev-redeploy (--dev-redeploy)"
-  note "ACHTUNG: wer diesen Befehl ohne Passwort ausfuehren darf, kann beliebigen Code als root"
-  note "starten (er kopiert ein Binary aus dem Repo und startet es als root). Nur fuer diese Test-VM."
+  RED=$'\033[1;31m'; NORM=$'\033[0m'
+  printf '%s\n' "${RED}############################################################################${NORM}"
+  printf '%s\n' "${RED}# ACHTUNG: --dev-redeploy macht den Benutzer ohne Passwort zu ROOT auf diesem Host.       #${NORM}"
+  printf '%s\n' "${RED}# Wer die Control Plane uebernimmt, uebernimmt den Host: zweite Signatur,    #${NORM}"
+  printf '%s\n' "${RED}# Ratenlimit, Soft-Delete und Protokoll sind dann wirkungslos (B-25).        #${NORM}"
+  printf '%s\n' "${RED}# NUR auf einem Wegwerf-Host OHNE echte Daten.                               #${NORM}"
+  printf '%s\n' "${RED}############################################################################${NORM}"
+  # Marker fuer "hier liegen echte Daten": verweigert die Option, auch mit Bestaetigung
+  for marker in "$STATE_DIR/real-data" "$CONF_DIR/production"; do
+    [ ! -e "$marker" ] || die "--dev-redeploy abgelehnt: $marker existiert (dieser Host ist als Produktions-/Echtdaten-Host markiert). Entferne die Option und, falls vorhanden, /etc/sudoers.d/opennexus-dev-redeploy."
+  done
+  # ... und ohne bewusste Eingabe passiert nichts (keine Umgehung per Skript ohne Terminal)
+  CONFIRM_PHRASE="DIES IST EIN WEGWERF-HOST"
+  if [ "$DRY_RUN" = 1 ]; then
+    note "(Trockenlauf: wuerde jetzt verlangen, dass '$CONFIRM_PHRASE' getippt wird)"
+  else
+    [ -r /dev/tty ] || die "--dev-redeploy braucht ein Terminal fuer die Bestaetigung"
+    printf 'Zur Bestaetigung tippe genau: %s\n> ' "$CONFIRM_PHRASE" >/dev/tty
+    IFS= read -r ANSWER </dev/tty || ANSWER=""
+    [ "$ANSWER" = "$CONFIRM_PHRASE" ] || die "Bestaetigung falsch: --dev-redeploy wird nicht eingerichtet"
+  fi
+  note "Wer diesen Befehl ohne Passwort ausfuehren darf, kann beliebigen Code als root starten (er kopiert"
+  note "ein Binary aus dem Repo und startet es als root). Nur fuer diese Test-VM."
   [ -n "$SUDO_USER_NAME" ] && [ "$SUDO_USER_NAME" != root ] || die "--dev-redeploy braucht einen Benutzer (SUDO_USER)"
   write_file /usr/local/sbin/opennexus-dev-redeploy 0755 root:root <<EOF
 #!/usr/bin/env bash
@@ -453,6 +606,8 @@ cat <<EOF
     Pool:        $CHOSEN ($POOL_NAME)
     Bruecke:     $BRIDGE ($BRIDGE_ADDR)
     nexusd:      Unix-Socket /run/nexusd/nexusd.sock (Gruppe opennexus), TCP 127.0.0.1:$NEXUSD_PORT
+    Firewall:    opennexus-cell-firewall.service laedt die Zellenregeln vor Incus (ohne sie startet keine Zelle)
+    Anmeldung:   Genehmiger muessen eine andere Herkunft haben als $LOGIN_ORIGIN (nexusd approver add)
     Pruefen:     curl -s http://127.0.0.1:$NEXUSD_PORT/v1/health
     Control Plane: NEXUSD_URL=http://127.0.0.1:$NEXUSD_PORT (der simulierte Dev-Stack bleibt auf 7701)
     Weiter:      docs/betrieb/entwicklungs-host.md (Control Plane verbinden, erste Website, Tunnel)

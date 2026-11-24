@@ -24,6 +24,10 @@ type Spec struct {
 	Resource func(args any) (typ, id string)
 	// Async ops (builds) run without holding the global operation lock.
 	Async bool
+	// Protect names the cell whose data the call is about to destroy ("" =
+	// nothing to protect). nexusd then takes a protected snapshot itself
+	// BEFORE the op runs; if that fails the op does not run (ADR-0017 no. 2).
+	Protect func(args any) (cell string)
 }
 
 // Specs holds every operation, keyed by op name.
@@ -77,6 +81,19 @@ func def[A validator](name string, s Spec) {
 	}
 	Specs[name] = s
 }
+
+// readOnly lists the operations that change nothing. Every other operation
+// (also a future one: the default is "changes something") is refused while
+// the event log cannot be written (B-20, fail closed).
+var readOnly = map[string]bool{
+	"host.info": true, "host.health": true, "node.info": true, "node.baseline": true, "cell.list": true, "route.list": true,
+	"snapshot.list": true, "snapshot.diff": true, "cell.compare": true, "compose.check": true, "workload.logs": true,
+	"workload.status": true, "platform.cell.status": true, "ingress.tunnel.status": true, "files.list": true,
+	"files.stat": true, "files.read": true,
+}
+
+// ReadOnly reports whether the op changes nothing on the node.
+func ReadOnly(op string) bool { return readOnly[op] }
 
 func cellRes(name func(any) string) func(any) (string, string) {
 	return func(a any) (string, string) { return "cell", name(a) }
@@ -156,8 +173,14 @@ func init() {
 	def[WorkloadDeleteArgs]("workload.delete", Spec{
 		Resource:    func(a any) (string, string) { return "service", a.(WorkloadDeleteArgs).Service },
 		Destructive: func(a any) bool { return a.(WorkloadDeleteArgs).PurgeData },
+		Protect: func(a any) string {
+			if d := a.(WorkloadDeleteArgs); d.PurgeData {
+				return d.Cell
+			}
+			return ""
+		},
 	})
 	def[DatabaseCreateArgs]("database.create", Spec{Resource: func(a any) (string, string) { return "service", a.(DatabaseCreateArgs).Service }})
-	def[ServiceRef]("database.delete", Spec{Resource: svcRes, Destructive: func(any) bool { return true }})
+	def[ServiceRef]("database.delete", Spec{Resource: svcRes, Destructive: func(any) bool { return true }, Protect: func(a any) string { return a.(ServiceRef).Cell }})
 	def[ServiceRef]("database.rotate_password", Spec{Resource: svcRes})
 }

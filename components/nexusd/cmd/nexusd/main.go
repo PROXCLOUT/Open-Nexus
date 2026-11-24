@@ -30,6 +30,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/incus"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
 // shutdownGrace is how long SIGTERM waits for in-flight operations; it
@@ -50,6 +51,8 @@ func main() {
 		err = approverCmd(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "events":
 		err = eventsCmd(os.Args[2:])
+	case len(os.Args) > 1 && os.Args[1] == "firewall":
+		err = firewallCmd(os.Args[2:])
 	default:
 		err = serve(os.Args[1:])
 	}
@@ -81,7 +84,9 @@ func serve(args []string) error {
 	cfDir := fs.String("cloudflared-dir", env("NEXUSD_CLOUDFLARED_DIR", "/etc/cloudflared"), "cloudflared configuration directory")
 	imgFP := fs.String("image-fingerprint", env("NEXUSD_IMAGE_FINGERPRINT", ""), "expected fingerprint of images:debian/13 (empty: pin on first use)")
 	approvers := fs.String("approvers", env("NEXUSD_APPROVERS", "/etc/nexusd/approvers.json"), "registered approvers (second signature, N5)")
+	loginOrigin := fs.String("login-origin", env("NEXUSD_LOGIN_ORIGIN", ""), "origin(s) of the control plane login, comma separated; approvers on the same origin/rpId are refused (ADR-0017). Required for --backend incus")
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
+	protectedGrace := fs.Duration("protected-snapshot-grace", 7*24*time.Hour, "how long the protected snapshots nexusd takes before destroying data live (at least 24h); expired ones are removed without approval")
 	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
 	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
 	fs.Parse(args)
@@ -99,6 +104,11 @@ func serve(args []string) error {
 	}
 
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	// The node id (derived from node.pub) is part of every approval
+	// challenge: it must exist and stay stable from the first request on.
+	if _, err := node.EnsureIdentity(*stateDir); err != nil {
+		return fmt.Errorf("node identity: %w", err)
+	}
 
 	var keys []ed25519.PublicKey
 	data, err := os.ReadFile(*keysPath)
@@ -111,6 +121,15 @@ func serve(args []string) error {
 		log.Warn("worker not joined yet: no trusted keys; run `nexusd join`", "trustedKeys", *keysPath)
 	default:
 		return err
+	}
+
+	if *protectedGrace < ops.MinProtectedGrace {
+		return fmt.Errorf("--protected-snapshot-grace must be at least %s", ops.MinProtectedGrace)
+	}
+	ops.ProtectedGrace = *protectedGrace
+	loginOrigins := splitList(*loginOrigin)
+	if *be == "incus" && len(loginOrigins) == 0 {
+		return errors.New("--login-origin (or NEXUSD_LOGIN_ORIGIN) is required with --backend incus: approvers must not share the control plane login origin")
 	}
 
 	var b backend.Backend
@@ -154,7 +173,8 @@ func serve(args []string) error {
 		lns = append(lns, ln)
 	}
 	h, err := api.New(b, keys, log, api.Options{
-		StateDir: *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
+		LoginOrigins: loginOrigins,
+		StateDir:     *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },
 		Decommission: func() error { return node.Decommission(*stateDir) },
 	})
@@ -176,6 +196,22 @@ func serve(args []string) error {
 			return nil
 		}
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() { // protected snapshots whose grace period is over (ADR-0017 no. 2)
+		t := time.NewTicker(time.Hour)
+		defer t.Stop()
+		for {
+			if n := h.SweepProtectedSnapshots(ctx); n > 0 {
+				log.Info("expired protected snapshots removed", "count", n)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
 	srv := &http.Server{
 		Handler:           h,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -183,8 +219,6 @@ func serve(args []string) error {
 		WriteTimeout:      150 * time.Second,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	go func() {
 		<-ctx.Done()
 		log.Info("shutting down: draining in-flight operations", "grace", shutdownGrace)
@@ -263,8 +297,9 @@ func approverCmd(args []string) error {
 	keyFile := fs.String("public-key", "", "SPKI PEM file of the credential public key (ECDSA P-256 or Ed25519)")
 	rp := fs.String("rp-id", "", "WebAuthn relying party id")
 	origin := fs.String("origin", "", "expected origin, https://...")
+	loginOrigin := fs.String("login-origin", env("NEXUSD_LOGIN_ORIGIN", ""), "origin(s) of the control plane login: an approver may not use it (ADR-0017)")
 	fs.Parse(args[1:])
-	store := approval.Store{Path: *file}
+	store := approval.Store{Path: *file, LoginOrigins: splitList(*loginOrigin)}
 	actor := eventlog.Actor{Type: "system", ID: "console"}
 	record := func(action string, meta map[string]any) error {
 		l, err := eventlog.Open(filepath.Join(*stateDir, api.EventLogFile), func() string { return node.ID(*stateDir) })
@@ -304,6 +339,30 @@ func approverCmd(args []string) error {
 		return nil
 	}
 	return fmt.Errorf("approver: unknown subcommand %q", args[0])
+}
+
+// firewallCmd: "nexusd firewall init" writes the closed baseline ruleset of
+// the cell bridge if the node has none yet. opennexus-cell-firewall.service
+// loads this file before incus.service (B-01); host-setup.sh runs the
+// command before it enables the service. It never overwrites an existing file.
+func firewallCmd(args []string) error {
+	if len(args) == 0 || args[0] != "init" {
+		return errors.New("firewall: init")
+	}
+	fs := flag.NewFlagSet("firewall init", flag.ExitOnError)
+	stateDir := fs.String("state-dir", env("NEXUSD_STATE_DIR", "/var/lib/nexusd"), "state directory")
+	network := fs.String("network", env("NEXUSD_NETWORK", "nexusbr0"), "Incus bridge for cells")
+	fs.Parse(args[1:])
+	created, err := incus.SeedFirewall(*stateDir, *network)
+	if err != nil {
+		return err
+	}
+	if created {
+		fmt.Printf("baseline ruleset written to %s\n", filepath.Join(*stateDir, incus.FirewallFile))
+	} else {
+		fmt.Printf("%s exists: unchanged\n", filepath.Join(*stateDir, incus.FirewallFile))
+	}
+	return nil
 }
 
 // eventsCmd: "nexusd events verify" checks the hash chain of the local log.
@@ -388,4 +447,15 @@ func writeNew(path, typ string, der []byte, mode os.FileMode) error {
 		return err
 	}
 	return f.Close()
+}
+
+// splitList splits a comma separated list and drops empty items.
+func splitList(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }

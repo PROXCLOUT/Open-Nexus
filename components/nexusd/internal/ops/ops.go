@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // Defaults reported by host.info when no update has been applied.
@@ -161,7 +162,29 @@ type Snapshot struct {
 	CreatedAt   string `json:"createdAt"`
 	SizeBytes   int64  `json:"sizeBytes"`
 	Consistency string `json:"consistency"` // application | crash
+	// Protected snapshots are taken by nexusd itself before data is destroyed
+	// (ADR-0017 no. 2). They can only be deleted with a second signature
+	// (snapshot.delete) and expire on their own at ExpiresAt.
+	Protected bool    `json:"protected"`
+	ExpiresAt *string `json:"expiresAt"`
 }
+
+// ProtectedGrace is how long a protected snapshot lives before nexusd removes
+// it without anybody asking (configurable, never below 24 hours).
+var ProtectedGrace = 7 * 24 * time.Hour
+
+// MinProtectedGrace is the lower bound of ProtectedGrace.
+const MinProtectedGrace = 24 * time.Hour
+
+// ProtectArgs asks the backend for a protected snapshot; it is not an op
+// (the control plane cannot request, shorten or skip it).
+type ProtectArgs struct {
+	Cell   string // the cell whose data is about to be destroyed
+	Reason string // the op that needs it, e.g. "files.delete"
+}
+
+// ProtectedLabel is the label of the automatic snapshot taken for reason.
+func ProtectedLabel(reason string) string { return "auto:" + reason }
 
 // NoArgs is the argument type of operations without arguments.
 type NoArgs struct{}

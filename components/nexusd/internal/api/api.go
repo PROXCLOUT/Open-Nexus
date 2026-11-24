@@ -30,12 +30,14 @@ import (
 )
 
 const (
-	maxSkew    = 60 * time.Second
-	replayTTL  = 10 * time.Minute
-	maxCache   = 4096              // replay cache entries; oldest are dropped first
-	opTimeout  = 140 * time.Second // below the server WriteTimeout (150 s)
-	maxBody    = 8 << 20           // files.write carries up to 5 MiB of content
-	maxReqIDLn = 64
+	maxSkew   = 60 * time.Second
+	replayTTL = 10 * time.Minute
+	maxCache  = 4096 // replay cache entries; oldest are dropped first
+	// maxCachedBody: larger answers of read-only ops are not cached (memory, B-18)
+	maxCachedBody = 256 << 10
+	opTimeout     = 140 * time.Second // below the server WriteTimeout (150 s)
+	maxBody       = 8 << 20           // files.write carries up to 5 MiB of content
+	maxReqIDLn    = 64
 )
 
 // File names inside the state directory.
@@ -84,7 +86,10 @@ type Options struct {
 	TrustedKeysPath string
 	// DestructiveLimit lowers the 10 per hour limit (never raises it).
 	DestructiveLimit int
-	// NodeID provides the node_id of events.
+	// LoginOrigins are the origins of the control plane login; approvers on
+	// the same origin/rpId are refused (ADR-0017 #1).
+	LoginOrigins []string
+	// NodeID provides the node_id of events and of approval challenges.
 	NodeID func() string
 	// Decommission, if set, removes the node's other join state
 	// (WireGuard configuration) on node.decommission.
@@ -137,9 +142,10 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		return nil, err
 	}
 	h.appr = &approval.Verifier{
-		Approvers: approval.Store{Path: opt.ApproversPath},
+		Approvers: approval.Store{Path: opt.ApproversPath, LoginOrigins: opt.LoginOrigins},
 		StatePath: filepath.Join(opt.StateDir, ApprovalStateFile),
 		Now:       func() time.Time { return h.now() },
+		NodeID:    opt.NodeID,
 	}
 	if h.rl, err = ratelimit.New(filepath.Join(opt.StateDir, RateLimitFile), opt.DestructiveLimit, func() time.Time { return h.now() }); err != nil {
 		return nil, err
@@ -298,12 +304,48 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 	}
 
 	status, out := h.execute(ctx, req, act)
-	if status < 500 { // transient backend failures must stay retryable
+	// Transient backend failures must stay retryable. Big answers of read-only
+	// ops (files.read: up to 5 MiB) are not kept: 4096 of them would be 20 GiB (B-18);
+	// a replay of such a read simply runs again.
+	if status < 500 && !(len(out) > maxCachedBody && ops.ReadOnly(req.Op)) {
 		h.cache[req.RequestID] = cached{hash: hash, status: status, body: out, expires: now.Add(replayTTL)}
 		h.order = append(h.order, req.RequestID)
 	}
 	h.log.Info("op", "requestId", req.RequestID, "op", req.Op, "status", status, "ms", time.Since(start).Milliseconds())
 	writeJSON(w, status, out)
+}
+
+// SweepProtectedSnapshots deletes the protected snapshots whose grace period
+// has passed. It is the only deletion of snapshots without a second
+// signature: nobody asks, the snapshots are nexusd's own and their time is
+// up. Every deletion is recorded; nothing is deleted while the log cannot be
+// written (no change without a record). Called by the daemon at start and hourly.
+func (h *Handler) SweepProtectedSnapshots(ctx context.Context) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err := h.events.Writable(); err != nil {
+		h.log.Error("snapshot sweep skipped: event log not writable", "err", err)
+		return 0
+	}
+	gone, err := h.b.SnapshotExpire(ctx, h.now())
+	if err != nil {
+		h.log.Error("snapshot sweep failed", "err", err)
+	}
+	for _, s := range gone {
+		exp := ""
+		if s.ExpiresAt != nil {
+			exp = *s.ExpiresAt
+		}
+		if _, aerr := h.events.Append(eventlog.Event{
+			Severity: "info", Category: "backup", Action: "nexusd.snapshot.expired", Result: "success",
+			Actor:    eventlog.Actor{Type: "system", ID: "nexusd"},
+			Resource: &eventlog.Resource{Type: "snapshot", ID: s.ID},
+			Metadata: map[string]any{"cell": s.Cell, "snapshot_id": s.ID, "label": s.Label, "expired_at": exp},
+		}); aerr != nil {
+			h.log.Error("event log write failed", "err", aerr)
+		}
+	}
+	return len(gone)
 }
 
 // evict drops expired replay-cache entries from the front of the insertion
@@ -343,6 +385,7 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		ap, aerr := h.appr.Verify(req.Approval, req.Op, spec.Target(args))
 		if aerr != nil {
 			call.denied = true
+			call.critical = call.critical || aerr.Code == ops.CodeBackend // unreadable approval state
 			call.meta["approval_error"] = aerr.Code
 			return h.finish(call, nil, aerr)
 		}
@@ -359,6 +402,30 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 			call.denied, call.critical = true, true
 			call.meta["limit_per_hour"] = h.rl.Limit()
 			return h.finish(call, nil, ops.Errorf(ops.CodeRateLimited, "at most %d destructive operations per hour", h.rl.Limit()))
+		}
+	}
+	if !ops.ReadOnly(req.Op) { // no change without a record (B-20)
+		if werr := h.events.Writable(); werr != nil {
+			h.log.Error("event log not writable: refusing to change anything", "op", req.Op, "err", werr)
+			call.critical = true
+			return h.finish(call, nil, ops.Errorf(ops.CodeBackend, "event log not writable"))
+		}
+	}
+	if spec.Protect != nil { // ADR-0017 no. 2: nexusd's own snapshot BEFORE data is destroyed
+		if cell := spec.Protect(args); cell != "" {
+			snap, perr := h.b.SnapshotProtect(ctx, ops.ProtectArgs{Cell: cell, Reason: req.Op})
+			if perr != nil {
+				var oe *ops.Error
+				if !errors.As(perr, &oe) { // the cell's own errors (not found, quarantined) pass through
+					h.log.Error("protected snapshot failed: refusing to destroy data", "op", req.Op, "cell", cell, "err", perr)
+					perr = ops.Errorf(ops.CodeBackend, "protected snapshot failed: nothing was changed")
+				}
+				return h.finish(call, nil, perr)
+			}
+			call.meta["protected_snapshot"] = snap.ID
+			if snap.ExpiresAt != nil {
+				call.meta["protected_until"] = *snap.ExpiresAt
+			}
 		}
 	}
 	fn := h.run[req.Op]
@@ -427,7 +494,13 @@ func (h *Handler) finish(c *call, res any, err error) (int, []byte) {
 	logged, lerr := h.events.Append(ev)
 	var evp *eventlog.Event
 	if lerr != nil {
-		h.log.Error("event log write failed", "err", lerr)
+		h.log.Error("event log write failed", "err", lerr, "op", c.req.Op)
+		if oe == nil && !ops.ReadOnly(c.req.Op) {
+			// The change happened but cannot be recorded: never report plain
+			// success (B-20). The caller sees an error and the journal says why.
+			oe = ops.Errorf(ops.CodeBackend, "operation done but the event could not be recorded")
+			return oe.Status(), marshal(response{Error: oe})
+		}
 	} else {
 		evp = &logged
 	}

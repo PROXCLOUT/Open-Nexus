@@ -405,6 +405,7 @@
 "approval.no_approver": "Für eine zweite Signatur brauchen Sie einen eingerichteten Passkey."
 "approval.target_invalid": "Diese Aktion passt nicht zum gewählten Ziel."
 "approval.one_per_cell": "Das Projekt hat {cells} Zellen: je Zelle ist eine eigene zweite Signatur nötig (Ziel: die Umgebung)."
+"approval.node_unknown": "Der Server, auf dem die Zelle liegt, antwortet nicht oder nennt seine Kennung nicht: die zweite Signatur kann nicht an ihn gebunden werden."
 "security.rule_mode_not_allowed": "Der Modus {mode} ist für die Regel {rule} nicht erlaubt."
 "security.loosening_forbidden": "Einstellungen dürfen nur strenger werden. Lockern geht nur mit einer befristeten Ausnahme."
 "security.tier_required": "Dafür ist die Sicherheitsstufe {tier} nötig."

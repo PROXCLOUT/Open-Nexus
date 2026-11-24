@@ -129,14 +129,18 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 		for k, v := range body["config"].(map[string]any) {
 			cfg[k] = v.(string)
 		}
-		root := map[string]string{}
+		expanded := map[string]any{}
 		if d, ok := body["devices"].(map[string]any); ok {
-			for k, v := range d["root"].(map[string]any) {
-				root[k] = v.(string)
+			for dev, spec := range d {
+				e := map[string]string{}
+				for k, v := range spec.(map[string]any) {
+					e[k] = v.(string)
+				}
+				expanded[dev] = e
 			}
 		}
 		m.instances[name] = map[string]any{"name": name, "status": "Stopped", "type": body["type"], "config": cfg,
-			"expanded_devices": map[string]any{"root": root}, "devices": body["devices"], "created_at": time.Now().UTC().Format(time.RFC3339)}
+			"expanded_devices": expanded, "devices": body["devices"], "created_at": time.Now().UTC().Format(time.RFC3339)}
 		m.async(w, nil)
 	case p == "/1.0/instances" && r.Method == "GET":
 		list := []any{}
@@ -168,17 +172,22 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 		for k, v := range body["config"] {
 			cfg[k] = v.(string)
 		}
-		if root, ok := body["devices"]["root"].(map[string]any); ok {
+		for dev, spec := range body["devices"] { // a device is replaced as a whole, like Incus does on PATCH
 			e := map[string]string{}
-			for k, v := range root {
+			for k, v := range spec.(map[string]any) {
 				e[k] = v.(string)
 			}
-			in["expanded_devices"] = map[string]any{"root": e}
+			in["expanded_devices"].(map[string]any)[dev] = e
 		}
 		m.async(w, nil)
 	case sub == "" && r.Method == "PUT":
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
+		if _, restore := body["restore"]; restore { // snapshot restore: no config change in the mock
+			m.puts = append(m.puts, body)
+			m.async(w, nil)
+			return
+		}
 		cfg := map[string]string{}
 		for k, v := range body["config"].(map[string]any) {
 			cfg[k] = v.(string)
@@ -242,6 +251,16 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
 		m.snaps[name] = append(m.snaps[name], body["name"].(string))
+		m.async(w, nil)
+	case strings.HasPrefix(sub, "snapshots/") && r.Method == "DELETE":
+		id := strings.TrimPrefix(sub, "snapshots/")
+		kept := []string{}
+		for _, s := range m.snaps[name] {
+			if s != id {
+				kept = append(kept, s)
+			}
+		}
+		m.snaps[name] = kept
 		m.async(w, nil)
 	case strings.HasPrefix(sub, "snapshots") && r.Method == "GET":
 		list := []any{}

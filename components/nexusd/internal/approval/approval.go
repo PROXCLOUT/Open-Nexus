@@ -92,7 +92,45 @@ func (a Approver) Validate() error {
 
 // Store reads and writes the approvers file. Registration happens only
 // here (console command or file edit), never through an operation.
-type Store struct{ Path string }
+//
+// LoginOrigins are the origins of the control plane login (ADR-0017 #1):
+// approvers must live on a different origin and rpId, so that a login
+// passkey (which the control plane's own page can make the browser use) is
+// never accepted as a second signature.
+type Store struct {
+	Path         string
+	LoginOrigins []string
+}
+
+func normOrigin(o string) string {
+	return strings.TrimRight(strings.ToLower(strings.TrimSpace(o)), "/")
+}
+
+func originHost(o string) string {
+	h := strings.TrimPrefix(normOrigin(o), "https://")
+	h = strings.TrimPrefix(h, "http://")
+	if i := strings.IndexAny(h, ":/"); i >= 0 {
+		h = h[:i]
+	}
+	return h
+}
+
+// related reports whether two rpIds are equal or one is a parent domain of
+// the other: a credential of one is then usable by pages of the other.
+func related(a, b string) bool {
+	return a == b || strings.HasSuffix(a, "."+b) || strings.HasSuffix(b, "."+a)
+}
+
+// ConflictsWithLogin reports whether a registered origin or rpId is (or is
+// related to) the control plane login.
+func (s Store) ConflictsWithLogin(origin, rpID string) bool {
+	for _, l := range s.LoginOrigins {
+		if normOrigin(l) == normOrigin(origin) || related(strings.ToLower(rpID), originHost(l)) {
+			return true
+		}
+	}
+	return false
+}
 
 // List returns the registered approvers (empty if the file is missing).
 func (s Store) List() ([]Approver, error) {
@@ -126,6 +164,9 @@ func (s Store) Add(a Approver) error {
 	if err := a.Validate(); err != nil {
 		return err
 	}
+	if s.ConflictsWithLogin(a.Origin, a.RPID) {
+		return errors.New("approver origin/rpId must differ from the control plane login origin (ADR-0017): register a separate approver credential")
+	}
 	list, err := s.List()
 	if err != nil {
 		return err
@@ -153,10 +194,11 @@ func (s Store) Remove(credentialID string) (Approver, error) {
 }
 
 // Challenge computes the expected WebAuthn challenge (base64url, unpadded):
-// SHA-256(op + "\n" + target + "\n" + nonce + "\n" + notAfter). Binding notAfter
-// keeps the control plane from extending an approval it relays.
-func Challenge(op, target, nonce, notAfter string) string {
-	sum := sha256.Sum256([]byte(op + "\n" + target + "\n" + nonce + "\n" + notAfter))
+// SHA-256(op "\n" nodeID "\n" target "\n" nonce "\n" notAfter). Binding notAfter
+// keeps the control plane from extending an approval it relays; binding the
+// node id makes an approval valid on exactly one server (B-05, ADR-0017 #1).
+func Challenge(op, nodeID, target, nonce, notAfter string) string {
+	sum := sha256.Sum256([]byte(op + "\n" + nodeID + "\n" + target + "\n" + nonce + "\n" + notAfter))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
@@ -171,6 +213,8 @@ type Verifier struct {
 	Approvers Store
 	StatePath string
 	Now       func() time.Time
+	// NodeID returns the id of this node; it is part of the challenge.
+	NodeID func() string
 
 	mu sync.Mutex
 }
@@ -226,9 +270,10 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 		return nil, fail(ops.CodeApprovalInvalid, "clientDataJSON malformed")
 	}
 	var cd struct {
-		Type      string `json:"type"`
-		Challenge string `json:"challenge"`
-		Origin    string `json:"origin"`
+		Type        string `json:"type"`
+		Challenge   string `json:"challenge"`
+		Origin      string `json:"origin"`
+		CrossOrigin bool   `json:"crossOrigin"`
 	}
 	if json.Unmarshal(cdj, &cd) != nil {
 		return nil, fail(ops.CodeApprovalInvalid, "clientDataJSON malformed")
@@ -236,10 +281,20 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 	if cd.Type != "webauthn.get" {
 		return nil, fail(ops.CodeApprovalInvalid, "clientData type must be webauthn.get")
 	}
+	if cd.CrossOrigin {
+		return nil, fail(ops.CodeApprovalInvalid, "cross-origin assertions are not accepted")
+	}
 	if cd.Origin != ap.Origin {
 		return nil, fail(ops.CodeApprovalInvalid, "origin does not match the approver")
 	}
-	want := Challenge(op, target, env.Nonce, env.NotAfter)
+	if v.Approvers.ConflictsWithLogin(cd.Origin, ap.RPID) { // also catches an approvers.json edited by hand
+		return nil, fail(ops.CodeApprovalInvalid, "a control plane login credential is not an approver")
+	}
+	nodeID := "node_unknown"
+	if v.NodeID != nil {
+		nodeID = v.NodeID()
+	}
+	want := Challenge(op, nodeID, target, env.Nonce, env.NotAfter)
 	if subtle.ConstantTimeCompare([]byte(strings.TrimRight(cd.Challenge, "=")), []byte(want)) != 1 {
 		return nil, fail(ops.CodeApprovalInvalid, "challenge does not bind this operation and target")
 	}
@@ -283,7 +338,10 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 	}
 
 	// replay protection: nonce unused, signCount increasing
-	st := v.load()
+	st, lerr := v.load()
+	if lerr != nil { // fail closed: forgetting used nonces and counters would reopen replays (B-19)
+		return nil, fail(ops.CodeBackend, "approval state unreadable")
+	}
 	for n, exp := range st.Nonces {
 		if exp < now.Unix() {
 			delete(st.Nonces, n)
@@ -310,10 +368,19 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 // maxNonces bounds the persisted nonce set (each lives at most ~2 minutes).
 const maxNonces = 4096
 
-func (v *Verifier) load() persisted {
+// load reads the state. A missing file is an empty state (fresh node); an
+// unreadable or corrupt file is an error and the approval is refused (B-19).
+func (v *Verifier) load() (persisted, error) {
 	st := persisted{SignCounts: map[string]uint32{}, Nonces: map[string]int64{}}
-	if data, err := os.ReadFile(v.StatePath); err == nil {
-		json.Unmarshal(data, &st)
+	data, err := os.ReadFile(v.StatePath)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+	case err != nil:
+		return st, err
+	default:
+		if err := json.Unmarshal(data, &st); err != nil {
+			return persisted{}, fmt.Errorf("%s: %w", v.StatePath, err)
+		}
 	}
 	if st.SignCounts == nil {
 		st.SignCounts = map[string]uint32{}
@@ -321,7 +388,7 @@ func (v *Verifier) load() persisted {
 	if st.Nonces == nil {
 		st.Nonces = map[string]int64{}
 	}
-	return st
+	return st, nil
 }
 
 func (v *Verifier) save(st persisted) error {

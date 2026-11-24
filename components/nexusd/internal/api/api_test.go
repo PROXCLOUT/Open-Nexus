@@ -59,6 +59,9 @@ func startEnv(t testing.TB, dir string, opt Options, pub ed25519.PublicKey, priv
 	e := &env{t: t, priv: priv, pub: pub, b: b, dir: dir, now: time.Now()}
 	b.SetNow(func() time.Time { return e.now })
 	opt.StateDir = dir
+	if opt.NodeID == nil {
+		opt.NodeID = func() string { return "node_unknown" } // approvals are bound to it (see approval_test.go)
+	}
 	e.h, err = New(b, []ed25519.PublicKey{pub}, slog.New(slog.NewTextHandler(io.Discard, nil)), opt)
 	if err != nil {
 		t.Fatal(err)

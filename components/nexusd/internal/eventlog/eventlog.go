@@ -286,6 +286,29 @@ func (l *Log) Append(e Event) (Event, error) {
 	return e, nil
 }
 
+// minFreeBytes is the free space below which the log counts as not writable.
+const minFreeBytes = 4 << 20
+
+// Writable checks, without writing anything, that the next event can be
+// appended: the file opens for appending and the volume has room (B-20).
+func (l *Log) Writable() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	f, err := os.OpenFile(l.path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	var st syscall.Statfs_t
+	if err := syscall.Fstatfs(int(f.Fd()), &st); err != nil {
+		return err
+	}
+	if free := int64(st.Bavail) * int64(st.Bsize); free < minFreeBytes {
+		return fmt.Errorf("event log volume has only %d bytes free", free)
+	}
+	return nil
+}
+
 // Head returns the last sequence number and chain hash.
 func (l *Log) Head() (uint64, string) {
 	l.mu.Lock()

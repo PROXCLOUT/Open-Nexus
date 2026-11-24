@@ -198,6 +198,14 @@ final class RealNexusdTest extends ApiTestCase
         // another target
         $forOne = $envelope('cell.purge', $target, $environment->cellId());
         self::assertSame('approval.invalid', $code(fn () => $purge($forOne, $other->cellId())), 'a signature for one cell does not purge another');
+        // the challenge names the node: the digest uses the id this very nexusd reports (ADR-0017 no. 1) ...
+        $nodeId = $this->nexusd()->call('node.info')['nodeId'];
+        $fresh = $this->api('POST', '/auth/approval-challenge', $owner, ['op' => 'cell.purge', 'target' => $target]);
+        self::assertSame(\App\Auth\Approvals::digest('cell.purge', $nodeId, $environment->cellId(), $fresh['nonce'], $fresh['expiresAt']), $fresh['digest']);
+        // ... and an approval signed for another node is refused by this one
+        $foreign = ['optionsId' => $fresh['optionsId'], 'credential' => $key->assertion(\App\Auth\Approvals::digest('cell.purge', 'node_0000000000000000', $environment->cellId(), $fresh['nonce'], $fresh['expiresAt']))];
+        $foreignEnvelope = $approvals->envelope(\App\Api\Body::of(['approval' => $foreign]), $owner, 'cell.purge', $environment->cellId());
+        self::assertSame('approval.invalid', $code(fn () => $purge($foreignEnvelope, $environment->cellId())), 'an approval made for another node');
         // a stretched deadline: notAfter is part of the challenge
         $stretched = $envelope('cell.purge', $target, $environment->cellId());
         $stretched['notAfter'] = gmdate('Y-m-d\TH:i:s\Z', time() + 600);

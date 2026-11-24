@@ -117,6 +117,9 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 		if err := b.provisionEdge(ctx); err != nil {
 			return ops.PlatformCell{}, err
 		}
+		if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
+			return ops.PlatformCell{}, err
+		}
 	}
 	return ops.PlatformCell{Cell: name, Role: a.Role, Version: a.Version, ImageDigest: a.Image.Digest, State: "running", Changed: changed}, nil
 }
@@ -237,6 +240,11 @@ func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, 
 		return ops.Route{}, ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", a.Service, a.Cell)
 	}
 	if _, err := b.edgeReady(ctx); err != nil {
+		return ops.Route{}, err
+	}
+	// the edge never answers requests from the cell network (B-10); also for
+	// edges provisioned before that rule existed
+	if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
 		return ops.Route{}, err
 	}
 	return b.caddy.Set(ctx, a, fmt.Sprintf("%s:%d", in.Config[keyIP], a.Port), b.tlsState())

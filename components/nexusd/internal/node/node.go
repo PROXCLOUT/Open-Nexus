@@ -149,7 +149,7 @@ func Info(dir, mode string) (ops.NodeInfo, error) {
 	host, _ := os.Hostname()
 	total, _ := memory()
 	return ops.NodeInfo{
-		Hostname: host, Version: ops.DefaultVersion, Channel: ops.DefaultChannel, Backend: "",
+		NodeID: ID(dir), Hostname: host, Version: ops.DefaultVersion, Channel: ops.DefaultChannel, Backend: "",
 		PublicKey: id.PublicKeyPEM, WireguardPublicKey: id.WireguardPublicKey,
 		Mode: mode, Joined: j != nil, CPUCount: runtime.NumCPU(), MemoryTotalMB: total,
 		UptimeSeconds: Uptime(),

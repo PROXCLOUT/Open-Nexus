@@ -30,15 +30,21 @@ Dazu: Gruppe `opennexus`, Benutzer `cloudflared`, Pool, Bruecke `nexusbr0` (10.7
 (cd components/nexusd && make build)                    # Binary bauen (Go, PATH=$HOME/.local/bin:$PATH)
 (cd components/nexusd && bin/nexusd keygen --out .dev)  # nur falls du noch keinen Control-Plane-Schluessel hast
 
-sudo bash scripts/host-setup.sh --dry-run --trust-key components/nexusd/.dev/nexusd-client.pub   # erst ansehen
-sudo bash scripts/host-setup.sh           --trust-key components/nexusd/.dev/nexusd-client.pub   # dann ausfuehren
+sudo bash scripts/host-setup.sh --dry-run --trust-key <pub> --login-origin https://panel.example.com   # erst ansehen
+sudo bash scripts/host-setup.sh           --trust-key <pub> --login-origin https://panel.example.com   # dann ausfuehren
 ```
 
-Wichtige Optionen: `--pool-size <GB>`, `--pool-driver auto|zfs|btrfs`, `--bridge-addr`, `--allow-tcp <port>` (wiederholbar), `--ssh-gateway-port <p>` (Standard 2222, vorbereitet), `--dev-redeploy`.
+`<pub>` ist der öffentliche Schlüssel der Control Plane. **Für echte Daten ein neues Schlüsselpaar außerhalb des Repo-Baums** (B-17): `bin/nexusd keygen --out /etc/opennexus-cp` (Besitzer: der eigene Systembenutzer der Control Plane, Datei `0600`), nicht den Dev-Schlüssel aus `components/nexusd/.dev/`. Zum Ausprobieren auf einer Wegwerf-VM genügt `components/nexusd/.dev/nexusd-client.pub`.
 
-**`--trust-key`** ist der **öffentliche** Schlüssel, mit dem die Control Plane ihre Anfragen an nexusd signiert (PEM, Ed25519). Ein privater Schlüssel wird abgelehnt.
+Wichtige Optionen: `--login-origin <url>` (**Pflicht**), `--pool-size <GB>`, `--pool-driver auto|zfs|btrfs`, `--bridge-addr`, `--allow-tcp <port>` (wiederholbar), `--ssh-gateway-port <p>` (Standard 2222, vorbereitet), `--replace-trust-key`, `--cloudflared-version <v>`, `--dev-redeploy` (nur Wegwerf-Host, siehe unten).
 
-Die Firewall sperrt **eingehend** alles außer Antworten, Loopback, ICMP, DHCP, **SSH (22)**, den Optionen oben und DNS/DHCP von der Zellenbruecke. 22 bleibt absichtlich offen, damit du dich auf einer entfernten VM nicht aussperrst. Web (80/443) muss **nicht** offen sein: der Tunnel verbindet ausgehend.
+**`--trust-key`** ist der **öffentliche** Schlüssel, mit dem die Control Plane ihre Anfragen an nexusd signiert (PEM, Ed25519). Ein privater Schlüssel wird abgelehnt. Er liegt danach in `/var/lib/opennexus/nexusd/trusted-keys.pem` (für `host.keys.rotate` beschreibbar); ein zweiter Lauf **ersetzt eine vorhandene Datei nicht** (dafür `--replace-trust-key`). Die Genehmiger (`/etc/opennexus/approvers.json`) liegen dagegen unter `/etc`, wo nexusd nur lesen darf: nexusd kann seine eigenen Genehmiger nie ändern.
+
+**`--login-origin`** ist die Herkunft, unter der sich Menschen an der Control Plane anmelden. Genehmiger-Passkeys (zweite Signatur) müssen eine **andere** Herkunft und `rpId` haben (ADR-0017); `nexusd approver add` lehnt sonst ab. Die Control Plane in `prod` braucht außerdem ein eigenes `APP_SECRET` (siehe Handbuch, Installation).
+
+Die Firewall sperrt **eingehend** alles außer Antworten, Loopback, ICMP, **SSH (22)** und den Optionen oben (diese Ports gelten **nicht** für die Zellenbruecke: eine Zelle erreicht weder sshd noch die Dev-Oberfläche des Hosts). Von der Zellenbruecke sind nur DHCP und DNS erlaubt. 22 bleibt absichtlich offen, damit du dich auf einer entfernten VM nicht aussperrst. Web (80/443) muss **nicht** offen sein: der Tunnel verbindet ausgehend.
+
+`cloudflared` kommt aus Cloudflares apt-Quelle (Drittquelle). Das Setup legt `/etc/apt/preferences.d/cloudflare` an: aus dieser Quelle wird **nur** das Paket `cloudflared` angenommen (alle anderen Priorität −1); der Schlüssel-Fingerabdruck wird bei jedem Lauf geprüft. **Ein Mensch** gleicht `CLOUDFLARE_KEY_FPR` in `scripts/host-setup.sh` vor dem ersten Lauf mit der Cloudflare-Dokumentation ab (developers.cloudflare.com → cloudflared → Downloads → Linux/apt). Mit `--cloudflared-version` wird die Version festgehalten und nur bewusst angehoben.
 
 Der Lauf ist idempotent. Der Benutzer, der `sudo` aufgerufen hat, kommt in die Gruppe `opennexus` (**nicht** in `incus-admin`) und muss sich neu anmelden. Prüfen: `curl -s http://127.0.0.1:7710/v1/health` → `{"ok":true}`.
 
@@ -48,7 +54,7 @@ nexusd lauscht auf `/run/nexusd/nexusd.sock` (Gruppe `opennexus`, Modus 0660) un
 
 ## Neues nexusd einspielen (Entwicklung)
 
-Mit `--dev-redeploy` installiert das Setup `/usr/local/sbin/opennexus-dev-redeploy` und eine sudoers-Datei, die **nur diesen einen Befehl** ohne Passwort für den Setup-Benutzer erlaubt:
+**Nur auf einem Wegwerf-Host ohne echte Daten.** Mit `--dev-redeploy` installiert das Setup `/usr/local/sbin/opennexus-dev-redeploy` und eine sudoers-Datei, die **nur diesen einen Befehl** ohne Passwort für den Setup-Benutzer erlaubt. Die Option ist doppelt abgesichert (B-25): Sie wird **verweigert**, wenn `/var/lib/opennexus/real-data` oder `/etc/opennexus/production` existiert (diese Markerdatei legst du an, sobald der Host echte Daten trägt), sie zeigt einen roten Hinweis und verlangt, dass du den Satz `DIES IST EIN WEGWERF-HOST` an einem Terminal tippst. Ein Lauf **ohne** `--dev-redeploy` entfernt Skript und sudoers-Eintrag wieder.
 
 ```bash
 (cd components/nexusd && make build) && sudo opennexus-dev-redeploy
@@ -113,11 +119,18 @@ sudo bash scripts/host-uninstall.sh --remove-packages    # zusaetzlich incus, cl
 
 - **nexusd läuft als root.** Das ist der einzige privilegierte Prozess; er ist hart typisiert (kein Shell-Durchreichen). Zellen laufen als unprivilegierte Container mit **eigenem uid-Bereich je Zelle** (`security.idmap.isolated`).
 - **Ausnahme vom „kein `os/exec`“ (N4):** das Paket `internal/hostexec` ist die **einzige** Stelle, die einen Prozess startet. Erlaubt sind nur `/usr/sbin/nft` (`-f -`, `-c -f -`, Tabelle `opennexus` anzeigen/löschen), `systemctl {start|stop|restart|enable|disable|is-active} cloudflared.service`, `systemctl daemon-reload` und `cloudflared --version`, mit festem Argumentvektor, fester Umgebung, ohne Shell; Regelskripte entstehen nur aus getypten Werten (IP-Adressen, Portzahlen, geprüfter Brückenname). Gründe: nftables hat ohne Netlink-Bibliothek keine Standardbibliothek-Schnittstelle, und für systemd-D-Bus (was der Vertrag für `cloudflared` nennt) fehlt ein D-Bus-Client. Der Build-Test (`internal/nosh`) lässt `os/exec` nur in `internal/hostexec/run.go` zu und prüft, dass dort genau ein Aufruf steht, dem die Allowlist-Prüfung vorausgeht. Eingabe an `nft` ist **Text** über stdin, nicht JSON (ohne Root nicht prüfbar; die Sicherheitsargumente sind gleich).
-- **Host-Firewall:** eingehend zu außer 22 und den gewählten Ports. Zellen: Ausgang nur 80/443/DNS (plus `cell.egress.set`), **Port 25 für alle gesperrt außer `p-mail`**, private Netze und Verwaltungsnetz nie erreichbar, von außen wird nichts in die Bruecke weitergeleitet. Die zuletzt angewandten Zellenregeln liegen in `/var/lib/opennexus/nexusd/nft-opennexus.nft`; `nexusd.service` läuft **vor** `incus.service` und lädt sie, bevor Zellen automatisch starten. Fällt nexusd aus, bevor eine Zelle starten kann, laufen Zellen ohne diese Regeln.
+- **Host-Firewall:** eingehend zu außer 22 und den gewählten Ports (nie aus der Zellenbruecke). Zellen: Ausgang nur 80/443/DNS (plus `cell.egress.set`, das private, Loopback-, Link-Local-, CGNAT- und Wildcard-Ziele ablehnt), **Port 25 für alle gesperrt außer `p-mail`**, von außen wird nichts in die Bruecke weitergeleitet.
+- **Zellenregeln unabhängig von nexusd, sicher geschlossen (B-01, ADR-0017 Nr. 3):** nexusd prüft die Regeln (`nft -c`) und legt sie atomar in `/var/lib/opennexus/nexusd/nft-opennexus.nft` ab. `opennexus-cell-firewall.service` lädt genau diese Datei **vor** `incus.service`; Incus hängt per Drop-in (`Requires=`, `After=`, `ExecStartPre=nft list table inet opennexus`) daran. Fehlt die Datei oder scheitert das Laden, startet Incus nicht und damit **keine Zelle**: nie läuft eine Zelle ohne Regeln. Ein Ausfall von nexusd nimmt laufende Websites nicht vom Netz. Auf einem frischen Host legt `nexusd firewall init` die geschlossene Grundsperre an. **Nicht** `systemctl restart opennexus-cell-firewall` (würde über `Requires=` Incus neu starten), sondern `systemctl reload`.
+- **Gestoppte Zellen bleiben gestoppt (B-07):** `cell.stop` und `cell.delete` setzen `boot.autostart=false`, `cell.start` stellt es wieder her. Der Rückbau (`host-uninstall.sh`) stoppt alle Zellen, bevor die Firewall fällt.
+- **MAC-/IP-Filter (B-02):** Jedes Zellen-NIC trägt `security.mac_filtering`, `security.ipv4_filtering`, `security.ipv6_filtering`; ältere Zellen bekommen sie beim nächsten Start.
+- **Edge (B-10):** `p-edge` antwortet Anfragen aus dem Zellennetz nie (403); Kundenverkehr kommt über den Tunnel von Loopback.
+- **Geschützte Schnappschüsse (B-03):** vor jeder Datenvernichtung (`files.delete`, überschreibendes `files.write`/`files.move`/`files.copy`, `files.extract`, `workload.delete` mit `purgeData`, `database.delete`, `snapshot.restore`) legt nexusd selbst einen Schnappschuss `auto:<op>` an; löschen geht nur mit zweiter Signatur, nach `--protected-snapshot-grace` (Standard 7 Tage) räumt nexusd ihn selbst auf. **Betrieb:** das braucht Platz (Platzalarm einplanen).
+- **Ereignisprotokoll (B-20):** ist `events.log` nicht schreibbar oder fast voll (< 4 MiB), lehnt nexusd alle ändernden Operationen ab (Lesen geht weiter). **Platzalarm nötig.**
+- **Zweite Signatur (ADR-0017 Nr. 1):** Genehmiger werden nur lokal registriert (`nexusd approver add --login-origin …`), mit eigener Herkunft/`rpId`. Die Challenge enthält die Node-Kennung (`node.info.nodeId`): eine Freigabe gilt nur auf dem einen Server. Ein Anmelde-Passkey wird abgelehnt. Die eigene Genehmigungsseite (andere Herkunft, zeigt Aktion und Ziel selbst an) ist **noch nicht gebaut** (Stufe B); bis dahin ist die zweite Signatur gegen eine übernommene Control Plane nur dann unabhängig, wenn der Genehmiger-Passkey auf der Konsole mit eigener Herkunft registriert wurde.
 - **Zellen untereinander:** Bruecken-Port-Isolation (Projektzellen erreichen nur nicht isolierte Ports, d. h. Plattformzellen), kein gemeinsames Netz.
 - **Kein SSH-Zugang für Kunden auf dem Host**; Terminal, SSH-Gateway, DNS und Mail sind noch nicht umgesetzt.
 - **Jeder, der in der Gruppe `opennexus` ist,** darf mit nexusd sprechen — Operationen verlangen aber eine Ed25519-Signatur der Control Plane. Die Gruppe schützt nur vor lokalen Fremden.
-- **`--dev-redeploy`** = faktisch root für den Setup-Benutzer (siehe oben). Nie in Produktion.
+- **`--dev-redeploy`** = faktisch root für den Setup-Benutzer (siehe oben). Nie auf einem Host mit echten Daten; das Setup verweigert es dort (Markerdateien) und räumt es bei einem Lauf ohne die Option wieder weg.
 - **Cloudflare-Token** nur in der Control Plane eingeben; nexusd legt es in `/etc/cloudflared/token` (0600) ab.
 - **Image:** `images:debian/13` wird beim ersten Mal nach Fingerabdruck gemerkt (TOFU). Optional `--image-fingerprint` (Dienst-Option) für einen erwarteten Wert.
 - **Vertrag/Umsetzung:** `platform.image_unverified` wird nicht erzwungen (kein signierter Store auf dem Entwicklungs-Host); `systemctl` statt D-Bus (siehe oben).

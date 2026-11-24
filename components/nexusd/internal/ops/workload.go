@@ -466,6 +466,7 @@ func NormalizeAddress(addr string) (string, error) {
 
 // NodeInfo is the result of node.info.
 type NodeInfo struct {
+	NodeID             string `json:"nodeId"` // the id approvals are bound to (ADR-0017)
 	Hostname           string `json:"hostname"`
 	Version            string `json:"version"`
 	Channel            string `json:"channel"`

@@ -131,7 +131,7 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 
 | Variable | Standard | Bedeutung |
 |---|---|---|
-| `APP_ENV` / `APP_SECRET` | `dev` / Dev-Wert | In Produktion `prod` und eigenes Geheimnis (auch Schlüssel für gespeicherte Geheimnisse) |
+| `APP_ENV` / `APP_SECRET` | `dev` / Dev-Wert | In Produktion `prod` und eigenes Geheimnis (auch Schlüssel für gespeicherte Geheimnisse und Reauth-Token). **In `prod` startet die Control Plane nicht mit dem Dev-Wert aus `.env`, nicht mit Platzhaltern und nicht mit weniger als 32 Zeichen** (B-08). Erzeugen: `openssl rand -base64 48`; als echte Umgebungsvariable oder in einer Datei `0600` außerhalb des Repos (z. B. `/etc/opennexus/control-plane.env`) setzen, nie in `.env`. Ein späterer Wechsel macht gespeicherte Geheimnisse unlesbar: Rotation = neu eingeben lassen |
 | `DATABASE_URL` | SQLite `var/data.db` | Produktion: `postgresql://user:pw@host:5432/db?serverVersion=16&charset=utf8` |
 | `MESSENGER_TRANSPORT_DSN` | `doctrine://default?auto_setup=0` | Queue in derselben Datenbank |
 | `NEXUSD_URL` | `http://127.0.0.1:7701` | lokaler Node (wird als Node angelegt), oder `unix:///run/nexusd/nexusd.sock` |
