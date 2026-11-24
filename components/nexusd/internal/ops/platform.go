@@ -120,8 +120,19 @@ func (a IngressTunnelSetArgs) OriginPort() (int, error) {
 	if perr != nil || p < 1 || p > 65535 || !digits.MatchString(u.Port()) {
 		return 0, Errorf(CodeIngressOrigin, "originUrl needs a port")
 	}
+	if p < MinOriginPort || p > MaxOriginPort { // B-26: no arbitrary loopback port of the host
+		return 0, Errorf(CodeIngressOrigin, "originUrl port must be %d-%d", MinOriginPort, MaxOriginPort)
+	}
 	return p, nil
 }
+
+// The tunnel origin is a loopback port in this range (the control plane uses
+// 18080); the host firewall lets the cloudflared user reach nothing else on
+// loopback (B-12).
+const (
+	MinOriginPort = 18000
+	MaxOriginPort = 18999
+)
 
 // Validate checks origin and token.
 func (a IngressTunnelSetArgs) Validate() error {

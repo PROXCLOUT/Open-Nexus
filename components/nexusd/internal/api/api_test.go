@@ -67,6 +67,7 @@ func startEnv(t testing.TB, dir string, opt Options, pub ed25519.PublicKey, priv
 		t.Fatal(err)
 	}
 	e.h.now = func() time.Time { return e.now }
+	e.h.started = time.Time{} // tests sign with the test clock; TestNoReplayAcrossRestart uses the real rule
 	e.h.events.Now = func() time.Time { return e.now }
 	e.srv = httptest.NewServer(e.h)
 	t.Cleanup(e.srv.Close)

@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
 // This file is the whole transport to Incus: JSON calls with async
@@ -222,7 +224,7 @@ func (b *Backend) run(ctx context.Context, cell string, argv []string, o execOpt
 }
 
 func tail(b []byte, n int) string {
-	s := strings.TrimSpace(string(b))
+	s := ops.Scrub(strings.TrimSpace(string(b))) // B-24: a token in a git URL must not reach the journal
 	if len(s) > n {
 		s = "..." + s[len(s)-n:]
 	}

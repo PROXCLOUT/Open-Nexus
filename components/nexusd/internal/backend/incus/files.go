@@ -29,7 +29,10 @@ import (
 //     could swap a path in between; the contract asks for RESOLVE_BENEATH
 //     semantics, which the Incus file API cannot give): the cell is the
 //     security boundary, the confinement keeps honest users and the web UI
-//     inside the project;
+//     inside the project. The deny list is applied to the resolved path as
+//     well as to the requested one (B-23). A process of the customer can at
+//     worst make nexusd read or write, as root of ITS OWN cell, a file inside
+//     that cell; there is no path to the host;
 //   - changing operations run as the unprivileged user `project` (uid 1000);
 //     files.write stores through the Incus file API with that uid, into a
 //     temporary file next to the target followed by an atomic rename;
@@ -83,13 +86,31 @@ func (b *Backend) resolve(ctx context.Context, cell, root, rel string, followLas
 		if err != nil {
 			return "", err
 		}
-		return dir + "/" + path.Base(abs), within(root, dir+"/x")
+		res := dir + "/" + path.Base(abs)
+		return res, confined(root, res, dir+"/x")
 	}
 	res, err := b.realpath(ctx, cell, abs)
 	if err != nil {
 		return "", err
 	}
-	return res, within(root, res)
+	return res, confined(root, res, res)
+}
+
+// confined checks the RESOLVED path: it must lie below root (probe) and the
+// deny list applies to where the path really points, not to the name that
+// was asked for (a link "x -> .git/config" must not open the file, B-23).
+func confined(root, resolved, probe string) error {
+	if err := within(root, probe); err != nil {
+		return err
+	}
+	rel := strings.TrimPrefix(resolved, root)
+	if rel == "" {
+		rel = "/"
+	}
+	if ops.DeniedFilePath(rel) {
+		return ops.Errorf(ops.CodeFilesPathDenied, "path is not accessible")
+	}
+	return nil
 }
 
 func within(root, p string) error {
