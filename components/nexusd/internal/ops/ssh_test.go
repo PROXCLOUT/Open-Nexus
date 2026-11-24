@@ -99,6 +99,35 @@ func TestSSHUserDeleteValidate(t *testing.T) {
 	}
 }
 
+func TestSSHHostKeyFingerprintMatchesPub(t *testing.T) {
+	_, pub, fp, err := EnsureEd25519HostKey("")
+	if err != nil || pub == "" || fp == "" {
+		t.Fatalf("%v", err)
+	}
+	fp2, err := SSHKeyFingerprint(pub)
+	if err != nil || fp2 != fp {
+		t.Fatalf("fp %q vs %q", fp, fp2)
+	}
+	_, pub2, fp3, err := EnsureEd25519HostKey(pub)
+	if err != nil || pub2 != pub || fp3 != fp {
+		t.Fatalf("reuse pub: %q %q", pub2, fp3)
+	}
+}
+
+func TestSSHGatewayUserMatchLoginLocal(t *testing.T) {
+	a := validSSHUserSet()
+	chroot := SSHGatewayChrootPath("/var/lib/opennexus/ssh/chroots", a.Cell, "/srv/project/www")
+	m := SSHGatewayUserMatch(a, "/var/lib/opennexus/ssh", chroot)
+	if !strings.Contains(m, `deploy_at_myshop`) || !strings.Contains(m, "internal-sftp") {
+		t.Fatalf("%q", m)
+	}
+	a.Shell = true
+	m = SSHGatewayUserMatch(a, "/var/lib/opennexus/ssh", chroot)
+	if !strings.Contains(m, "cell-shell") {
+		t.Fatalf("shell match: %q", m)
+	}
+}
+
 func TestSSHFingerprint(t *testing.T) {
 	fp, err := SSHKeyFingerprint(testEd25519Key)
 	if err != nil {
