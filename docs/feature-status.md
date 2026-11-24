@@ -8,13 +8,13 @@
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **573** |
-| davon umgesetzt in der Control Plane (nicht 501) | **333** (58 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **272** (82 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **582** |
+| davon umgesetzt in der Control Plane (nicht 501) | **342** (59 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **279** (82 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **240** |
 | nexusd-Operationen im Vertrag / im Code | 126 / 62 |
-| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 33 / 9 |
+| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 46 / 34 / 9 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 29 / 8 |
 
 Testläufe auf `main` (2026-11-24):
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 28 Go-Tests grün |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 358 Testmethoden, nexusd 204 Go-Tests/Fuzz-Ziele, UI 233 `it/test`-Blöcke, CLI 35 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 374 Testmethoden, nexusd 204 Go-Tests/Fuzz-Ziele, UI 241 `it/test`-Blöcke, CLI 35 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -51,13 +51,13 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Kunden & Abonnements (inkl. Servicepläne) | 🟡 umgesetzt, teils ungetestet | API 31/31 · UI ✓ (27) · nexusd – · CLI – | 22 von 31 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Projekte & Umgebungen | 🧪 nur simuliert (Fake-Backend) | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (2) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend) |
 | Services & Deployments (Websites, Apps, Datenbanken) | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (16) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (2) | 16 von 19 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend) |
-| Domains | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (7) · nexusd route.* · CLI – | 7 von 7 umgesetzten Operationen getestet |
-| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (12) · nexusd dns.* (nur Vertrag) · CLI – | 19 von 21 umgesetzten Operationen getestet |
+| Domains | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (9) · nexusd route.* · CLI – | 9 von 9 umgesetzten Operationen getestet |
+| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (nur Vertrag) · CLI – | 19 von 21 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd cert.* (nur Vertrag) · CLI – | 6 von 7 umgesetzten Operationen getestet |
 | Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 34/34 · UI – · nexusd mail.* (nur Vertrag) · CLI – | 23 von 34 umgesetzten Operationen getestet |
 | Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) (6/9) | API 6/9 · UI ✓ (5) · nexusd snapshot.*, cell.export/import · CLI ✓ (1) | 6 von 6 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend); 3 noch 501 |
 | Sicherungsziele & Richtlinien (restic, 3-2-1) | 📝 im Vertrag geplant | API 0/17 · UI – · nexusd restic.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
-| Server (Nodes) & Zellen | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (9) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI – | 12 von 12 umgesetzten Operationen getestet |
+| Server (Nodes) & Zellen | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (17) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI – | 17 von 19 umgesetzten Operationen getestet |
 | Sicherheit: Regeln, Befunde, Ausnahmen, Beweise | ✅ umgesetzt + getestet (13/20) | API 13/20 · UI ✓ (12) · nexusd – · CLI – | 13 von 13 umgesetzten Operationen getestet; 7 noch 501 |
 | Sicherheit: Quarantäne | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (9) · nexusd cell.quarantine/release, node.isolate · CLI – | 7 von 9 umgesetzten Operationen getestet |
 | Sicherheit: Support-Zugriff & „Als Kunde ansehen“ | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (4) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
@@ -97,7 +97,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 126 nexusd-Operationen im Vertrag, davon im Incus-Backend 42 umgesetzt, 17 Stub und 64 nur im Vertrag.
-2. 240 von 573 API-Operationen (42 %) antworten noch 501.
+2. 240 von 582 API-Operationen (41 %) antworten noch 501.
 3. Bereiche ohne eine einzige umgesetzte Operation: Sicherungsziele & Richtlinien (restic, 3-2-1) (17); Sicherheitsstack: WAF (20); Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban) (10); Sicherheitsstack: Schadsoftware-Scan (25); Sicherheitsstack: Schwachstellen (CVE) (11); WordPress-Toolkit (11); Software-Update-Center (Bestand, Richtlinien) (8); Massenaktionen (8); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50); KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) (29); Automatisierungen & Freigaben (17).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
@@ -182,6 +182,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0015 | Erweiterungsbibliothek: Compose, npm, apt, sysext; nur in Zellen, geprüfte Lieferkette | angenommen |
 | 0016 | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
 | 0017 | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
+| 0019 | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
 | 0009 | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt sind, zeigt die Bereichstabelle.
@@ -341,13 +342,15 @@ Achtung: 13 Operationen sind keinem Bereich zugeordnet (listStoreItems, createSt
 | `deleteDomain` | DELETE `/api/v1/domains/{domainId}` | domain.manage | ✓ | ✓ | – | ✓ | – | Domain entfernen (Plan, dann bestätigen) |
 | `renameDomain` | POST `/api/v1/domains/{domainId}/rename` | domain.manage | ✓ | ✓ | – | ✓ | – | Domain umbenennen (Hostname ändern; Plan, dann bestätigen) |
 | `verifyDomain` | POST `/api/v1/domains/{domainId}/verify` | domain.manage | ✓ | ✓ | – | ✓ | – | Eigentumsnachweis jetzt prüfen (TXT-Eintrag) |
+| `issueTemporaryAddress` | POST `/api/v1/services/{serviceId}/temporary-addresses` | domain.manage | ✓ | ✓ | – | ✓ | – | Temporäre Adresse ausstellen (<name>.<Server-Domain>) |
+| `extendTemporaryAddress` | POST `/api/v1/domains/{domainId}/extend` | domain.manage | ✓ | ✓ | – | ✓ | – | Ablauf einer temporären Adresse ändern oder aufheben |
 
 ### DNS (Zonen, Anbieter, Einträge)
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
 | `listDnsProviders` | GET `/api/v1/dns/providers` | dns.provider.read | ✓ | ✓ | – | ✓ | – | DNS-Anbieter auflisten (Betreiber) |
-| `createDnsProvider` | POST `/api/v1/dns/providers` | dns.provider.manage | ✓ | ✓ | – | – | – | DNS-Anbieter anlegen |
+| `createDnsProvider` | POST `/api/v1/dns/providers` | dns.provider.manage | ✓ | ✓ | – | ✓ | – | DNS-Anbieter anlegen |
 | `getDnsProvider` | GET `/api/v1/dns/providers/{dnsProviderId}` | dns.provider.read | ✓ | ✓ | – | – | – | DNS-Anbieter abrufen |
 | `updateDnsProvider` | PATCH `/api/v1/dns/providers/{dnsProviderId}` | dns.provider.manage | ✓ | – | – | – | – | DNS-Anbieter ändern |
 | `deleteDnsProvider` | DELETE `/api/v1/dns/providers/{dnsProviderId}` | dns.provider.manage | ✓ | ✓ | – | – | – | DNS-Anbieter entfernen (Plan, dann bestätigen) |
@@ -459,12 +462,19 @@ Achtung: 13 Operationen sind keinem Bereich zugeordnet (listStoreItems, createSt
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
+| `listServerDomains` | GET `/api/v1/server-domains` | domain.read | ✓ | ✓ | – | ✓ | – | Server-Domains, die der Aufrufer für temporäre Adressen nutzen darf |
+| `getServerDomain` | GET `/api/v1/server-domains/{serverDomainId}` | system.read | ✓ | ✓ | – | ✓ | – | Server-Domain abrufen |
+| `updateServerDomain` | PATCH `/api/v1/server-domains/{serverDomainId}` | node.manage | ✓ | ✓ | – | ✓ | – | Server-Domain einstellen (Standard, für Kunden freigeben) |
+| `disconnectServerDomain` | DELETE `/api/v1/server-domains/{serverDomainId}` | node.manage | ✓ | ✓ | – | ✓ | – | Server-Domain trennen (Plan, dann bestätigen) |
+| `checkServerDomain` | POST `/api/v1/server-domains/{serverDomainId}/check` | node.manage | ✓ | ✓ | – | ✓ | – | Gesundheitsprüfung jetzt (Platzhalter-Eintrag und Zertifikat) |
+| `listNodeServerDomains` | GET `/api/v1/system/nodes/{nodeId}/domains` | system.read | ✓ | – | – | ✓ | – | Mit dem Server verbundene Domains |
+| `connectServerDomain` | POST `/api/v1/system/nodes/{nodeId}/domains` | node.manage | ✓ | – | – | ✓ | – | Domain mit dem Server verbinden (Plan, dann bestätigen) |
 | `registerNode` | POST `/api/v1/nodes/register` | public | ✓ | ✓ | – | – | – | Worker-Node registrieren (Einmal-Token) |
 | `listNodes` | GET `/api/v1/system/nodes` | system.read | ✓ | ✓ | – | ✓ | – | Nodes auflisten |
 | `listJoinTokens` | GET `/api/v1/system/nodes/join-tokens` | node.manage | ✓ | ✓ | – | ✓ | – | Join-Tokens auflisten |
 | `createJoinToken` | POST `/api/v1/system/nodes/join-tokens` | node.manage | ✓ | ✓ | – | ✓ | – | Join-Token erzeugen |
 | `revokeJoinToken` | DELETE `/api/v1/system/nodes/join-tokens/{joinTokenId}` | node.manage | ✓ | ✓ | – | ✓ | – | Join-Token widerrufen |
-| `getNode` | GET `/api/v1/system/nodes/{nodeId}` | system.read | ✓ | ✓ | – | – | – | Node abrufen |
+| `getNode` | GET `/api/v1/system/nodes/{nodeId}` | system.read | ✓ | ✓ | – | ✓ | – | Node abrufen |
 | `updateNode` | PATCH `/api/v1/system/nodes/{nodeId}` | node.manage | ✓ | ✓ | – | ✓ | – | Node umbenennen oder Rollen ändern |
 | `removeNode` | DELETE `/api/v1/system/nodes/{nodeId}` | node.manage | ✓ | ✓ | – | ✓ | – | Node entfernen (Plan, dann bestätigen) |
 | `getNodeCapacity` | GET `/api/v1/system/nodes/{nodeId}/capacity` | system.read | ✓ | ✓ | – | ✓ | – | Kapazität eines Nodes (Zuteilung und Nutzung) |
@@ -1093,10 +1103,10 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/customers` | nav.customers | customer.create | 15 | teils echt (8), teils 501 (7) |
 | `/customers/:id/:section?` | (Detail) | customer.create | 33 | teils echt (21), teils 501 (12) |
 | `/subscriptions` | nav.subscriptions | subscription.read | 13 | teils echt (6), teils 501 (7) |
-| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 60 | teils echt (42), teils 501 (18) |
+| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 63 | teils echt (45), teils 501 (18) |
 | `/projects` | nav.projects | project.read | 3 | echte Daten |
-| `/projects/:id/:section?` | (Detail) | project.read | 53 | teils echt (42), teils 501 (11) |
-| `/environments/:id/:section?` | (Detail) | project.read | 38 | teils echt (31), teils 501 (7) |
+| `/projects/:id/:section?` | (Detail) | project.read | 56 | teils echt (45), teils 501 (11) |
+| `/environments/:id/:section?` | (Detail) | project.read | 41 | teils echt (34), teils 501 (7) |
 | `/store` | nav.store | extension.read, extension.manage | 1 | echte Daten |
 | `/store/:id` | (Detail) | extension.read, extension.manage | 2 | echte Daten |
 | `/system/store-items` | nav.storeadmin | store.manage | 2 | echte Daten |
@@ -1111,8 +1121,8 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/billing/return` | nav.billing | billing.read | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/services` | nav.services | service.read | 12 | teils echt (5), teils 501 (7) |
 | `/services/new` | services.new | service.manage | 3 | echte Daten |
-| `/services/:id/:section?` | (Detail) | service.read | 36 | teils echt (28), teils 501 (8) |
-| `/domains` | nav.domains | domain.read | 18 | teils echt (11), teils 501 (7) |
+| `/services/:id/:section?` | (Detail) | service.read | 39 | teils echt (31), teils 501 (8) |
+| `/domains` | nav.domains | domain.read | 21 | teils echt (14), teils 501 (7) |
 | `/domains/:id/:section?` | (Detail) | domain.read | 20 | echte Daten |
 | `/backups` | nav.backups | backup.read | 5 | echte Daten |
 | `/automations` | nav.automations | automation.read | 7 | nur Platzhalter (501): „Bald verfügbar“/Demo |
@@ -1122,6 +1132,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/ai` | nav.ai | ai.use, ai.manage | 24 | teils echt (2), teils 501 (22) |
 | `/plans` | nav.plans | serviceplan.manage | 5 | teils echt (4), teils 501 (1) |
 | `/system/nodes` | nav.servers | node.manage | 8 | echte Daten |
+| `/system/nodes/:id` | (Detail) | node.manage | 10 | echte Daten |
 | `/system/updates` | nav.updates | system.update | 12 | teils echt (8), teils 501 (4) |
 | `/system/audit` | nav.audit | system.read | 14 | teils echt (6), teils 501 (8) |
 | `/docs` | docs.title | – | 0 | ohne API-Aufruf |
@@ -1163,7 +1174,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 270 verschiedene Operationen auf, davon 79 noch 501: `diagnoseService`, `downloadEvidence`, `listAutomations`, `createAutomation`, `listAutomationTemplates`, `getAutomation`, `updateAutomation`, `setAutomationEnabled`, `deleteAutomation`, `rotateAutomationWebhookSecret`, `runAutomation`, `testAutomation`, `listAutomationRuns`, `getAutomationRun`, `retryAutomationRun`, `listApprovals`, `approveApproval`, `rejectApproval`, `listAiProviders`, `createAiProvider`, `updateAiProvider`, `deleteAiProvider`, `checkAiProvider`, `pullAiModel`, `listAiModels`, `createAiModel`, `updateAiModel`, `deleteAiModel`, `purgeAiModel`, `listAiAssignments`, `createAiAssignment`, `updateAiAssignment`, `deleteAiAssignment`, `getAiUsage`, `getSubscriptionAi`, `grantAiConsent`, `revokeAiConsent`, `listAiKeys`, `createAiKey`, `revokeAiKey`, `getSystemSettingsSchema`, `testSystemMail`, `listSoftwareInventory`, `checkSoftwareUpdates`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
+UI ruft 281 verschiedene Operationen auf, davon 79 noch 501: `diagnoseService`, `downloadEvidence`, `listAutomations`, `createAutomation`, `listAutomationTemplates`, `getAutomation`, `updateAutomation`, `setAutomationEnabled`, `deleteAutomation`, `rotateAutomationWebhookSecret`, `runAutomation`, `testAutomation`, `listAutomationRuns`, `getAutomationRun`, `retryAutomationRun`, `listApprovals`, `approveApproval`, `rejectApproval`, `listAiProviders`, `createAiProvider`, `updateAiProvider`, `deleteAiProvider`, `checkAiProvider`, `pullAiModel`, `listAiModels`, `createAiModel`, `updateAiModel`, `deleteAiModel`, `purgeAiModel`, `listAiAssignments`, `createAiAssignment`, `updateAiAssignment`, `deleteAiAssignment`, `getAiUsage`, `getSubscriptionAi`, `grantAiConsent`, `revokeAiConsent`, `listAiKeys`, `createAiKey`, `revokeAiKey`, `getSystemSettingsSchema`, `testSystemMail`, `listSoftwareInventory`, `checkSoftwareUpdates`, `listSoftwareUpdates`, `applySoftwareUpdates`, `getSubscriptionUpdatePolicy`, `setSubscriptionUpdatePolicy`, `getProjectUpdatePolicy`, `setProjectUpdatePolicy`, `bulkSubscriptions`, `bulkServices`, `bulkDomains`, `bulkCustomers`, `listBulkOperations`, `getBulkOperation`, `retryBulkOperation`, `cancelBulkOperation`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `listVulnerabilities`, `getThreatMap`, `listSecurityAnomalies`.
 
 ## Anhang D: CLI `nexus`
 
