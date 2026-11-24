@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Reconcile;
 
+use App\Capacity\Capacity;
 use App\Domain\DomainVerifier;
 use App\Entity\Backup;
 use App\Entity\Service;
@@ -35,6 +36,7 @@ final readonly class Reconciler
         private Cells $cells,
         private Events $events,
         private Settings $settings,
+        private Capacity $capacity,
     ) {
     }
 
@@ -46,6 +48,7 @@ final readonly class Reconciler
         $this->nodes->poll();
         $this->probeServices();
         $this->applyRetention();
+        $this->capacity->notify();
 
         return $this->reportDrift();
     }

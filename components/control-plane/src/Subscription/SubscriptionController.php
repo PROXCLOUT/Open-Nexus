@@ -19,6 +19,7 @@ use App\Entity\ServicePlan;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Job\JobQueue;
+use App\Capacity\Capacity;
 use App\Plan\Limits;
 use App\Security\Access;
 use App\Security\Visibility;
@@ -37,6 +38,7 @@ final class SubscriptionController extends ApiController
         private readonly Access $access,
         private readonly Subscriptions $subscriptions,
         private readonly Usage $usage,
+        private readonly Capacity $capacity,
         private readonly JobQueue $jobs,
     ) {
     }
@@ -116,10 +118,12 @@ final class SubscriptionController extends ApiController
         $subscription = $this->access->load(Subscription::class, $subscriptionId);
         $plan = $this->em->find(ServicePlan::class, Body::from($request)->string('planId', 1, 26)) ?? throw ProblemException::notFound('serviceplan.not_found');
         $this->assertFits($subscription, Limits::effective($plan->getLimits(), $subscription->getLimitOverrides()));
+        $changes = $this->capacity->subscriptionChanges($subscription, $plan->getLimits(), null);
+        $this->capacity->assertRoom($changes);
 
         return $this->planOrJob(
             $request,
-            new Plan('subscription.change_plan', [['plan.change_plan', ['name' => $subscription->getName(), 'from' => $subscription->getPlan()->getName(), 'to' => $plan->getName()]], 'plan.cell_restart']),
+            new Plan('subscription.change_plan', [['plan.change_plan', ['name' => $subscription->getName(), 'from' => $subscription->getPlan()->getName(), 'to' => $plan->getName()]], 'plan.cell_restart', ...$this->capacity->planSteps($changes)]),
             fn () => $this->job('subscription.change_plan', $user, $subscription, ['planId' => $plan->getId()]),
         );
     }
@@ -130,10 +134,12 @@ final class SubscriptionController extends ApiController
         $subscription = $this->access->load(Subscription::class, $subscriptionId);
         $overrides = Limits::parseOverrides(Body::from($request)->object('overrides'));
         $this->assertFits($subscription, Limits::effective($subscription->getPlan()->getLimits(), $overrides));
+        $changes = $this->capacity->subscriptionChanges($subscription, null, $overrides);
+        $this->capacity->assertRoom($changes);
 
         return $this->planOrJob(
             $request,
-            new Plan('subscription.apply_limits', [['plan.apply_limits', ['name' => $subscription->getName()]], 'plan.cell_restart']),
+            new Plan('subscription.apply_limits', [['plan.apply_limits', ['name' => $subscription->getName()]], 'plan.cell_restart', ...$this->capacity->planSteps($changes)]),
             fn () => $this->job('subscription.apply_limits', $user, $subscription, ['overrides' => $overrides]),
         );
     }

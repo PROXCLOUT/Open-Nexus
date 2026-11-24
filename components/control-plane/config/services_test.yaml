@@ -1,0 +1,21 @@
+# Test doubles of the monitoring module (the network seam `Monitoring\Probe`) and services the tests drive directly
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+
+    App\Tests\Monitoring\FakeProbe:
+        public: true
+    App\Monitoring\Probe: '@App\Tests\Monitoring\FakeProbe'
+    App\Monitoring\MonitorRunner: { public: true }
+    App\Monitoring\Results: { public: true }
+    App\Monitoring\Monitors: { public: true }
+    App\Monitoring\Locations: { public: true }
+    App\Monitoring\AlertEvaluator: { public: true }
+    App\Monitoring\Uptime: { public: true }
+    App\Monitoring\AlertNotifier: { public: true }
+# Hosting (tests only): public DNS and DNS provider APIs are replaced by one fake
+    App\Tests\Support\FakeLookup:
+        public: true
+    App\Hosting\Dns\Lookup: '@App\Tests\Support\FakeLookup'
+    App\Hosting\Dns\ExternalDns: '@App\Tests\Support\FakeLookup'

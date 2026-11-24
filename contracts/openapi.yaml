@@ -1135,13 +1135,19 @@ paths:
         sonst `403 auth.reauth_required`. Unumkehrbar (`x-approval`): `confirm: true` braucht zusätzlich `approval`
         (Passkey-Signatur eines berechtigten Menschen über `POST /auth/approval-challenge`); nexusd prüft sie selbst
         (`403 approval.required`, `403 approval.invalid`).
+        **Mehrere Zellen:** Hat das Projekt mehr als eine zu löschende Umgebung (Zelle), braucht **jede Zelle ihre eigene** zweite
+        Signatur (nexusd bindet sie an `cell.purge` + Zellname). `confirm: true` trägt dann `approvals`: eine `ApprovalAssertion` je Zelle
+        (beliebige Reihenfolge; jede Challenge wird mit `op: cell.purge` und `target: {type: environment, id: <Umgebungs-ID>}` angelegt, die Control Plane
+        leitet daraus den Zellnamen als Freigabe-Ziel ab; die Zuordnung der Assertions folgt dem Ziel der gespeicherten Challenge). Der Plan nennt dann statt `plan.second_signature` den Schritt
+        `plan.second_signature_per_cell` (`cells`: Anzahl). Bei genau einer Zelle genügt weiter `approval`. Fehlt die Signatur einer Zelle:
+        `403 approval.required` mit `params.cell`. Dasselbe gilt für jede künftige Aktion, die mehrere Zellen mit zweiter Signatur löscht.
       operationId: purgeProject
       x-capability: project.delete
       x-reauth: true
       x-approval: true
       parameters:
         - { $ref: '#/components/parameters/reauth' }
-      requestBody: { $ref: '#/components/requestBodies/ConfirmApproval' }
+      requestBody: { $ref: '#/components/requestBodies/ConfirmApprovals' }
       responses:
         '200': { $ref: '#/components/responses/PlanResponse' }
         '202': { $ref: '#/components/responses/JobAccepted' }
@@ -9157,6 +9163,9 @@ components:
     ConfirmApproval:
       description: 'Wie `Confirm`; bei `confirm: true` zusätzlich `approval` (zweite Signatur, `x-approval`)'
       content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmApproval' } } }
+    ConfirmApprovals:
+      description: 'Wie `ConfirmApproval`; bei mehreren Zellen mit zweiter Signatur je Zelle eine Assertion in `approvals`'
+      content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmApprovals' } } }
 
   responses:
     TokenIssued: { description: Token, content: { application/json: { schema: { type: object, required: [token, expiresAt], properties: { token: { type: string }, expiresAt: { type: string, format: date-time } } } } } }
@@ -9837,7 +9846,8 @@ components:
         checks: { type: array, items: { type: object, properties: { name: { type: string }, ok: { type: boolean }, detail: { type: string } } } }
         cpuCount: { type: [integer, 'null'] }
         memoryTotalMB: { type: [integer, 'null'] }
-        memoryUsedMB: { type: [integer, 'null'] }
+        memoryUsedMB: { type: [integer, 'null'], description: 'Aus der letzten Messung (`metrics.sample`), sonst `null`' }
+        cpuPercent: { type: [number, 'null'], description: 'CPU-Nutzung des Nodes, 100 = ein voller Kern (Obergrenze Kernzahl × 100); `null` ohne frische Messung' }
         uptimeSeconds: { type: [integer, 'null'] }
         cells: { type: integer }
         lastSeenAt: { type: [string, 'null'], format: date-time }
@@ -10693,7 +10703,7 @@ components:
       required: [op, target]
       properties:
         op: { type: string, example: cell.purge, description: 'nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md)' }
-        target: { type: object, required: [type, id], properties: { type: { type: string, enum: [project, environment, backup, node, subscription] }, id: { type: string } } }
+        target: { type: object, required: [type, id], properties: { type: { type: string, enum: [project, environment, backup, node, subscription, mailDomain, mailbox] }, id: { type: string, description: '`mailDomain`: ID der Maildomain (Freigabe-Ziel `<mailCell>/<domain>`); `mailbox`: ID des Postfachs (`<mailCell>/<domain>/<localPart>`), jeweils für `op: mail.purge`' } } }
     ApprovalChallenge:
       allOf:
         - $ref: '#/components/schemas/PasskeyRequestOptions'
@@ -10713,6 +10723,14 @@ components:
         - $ref: '#/components/schemas/Confirm'
         - type: object
           properties: { approval: { $ref: '#/components/schemas/ApprovalAssertion' } }
+    ConfirmApprovals:
+      allOf:
+        - $ref: '#/components/schemas/Confirm'
+        - type: object
+          description: 'Genau eine Zelle: `approval`. Mehrere Zellen: `approvals`, eine Assertion je Zelle (Ziel der Challenge = Zellname), sonst `403 approval.required` (`params.cell`).'
+          properties:
+            approval: { $ref: '#/components/schemas/ApprovalAssertion' }
+            approvals: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ApprovalAssertion' } }
     SessionDevice:
       type: object
       properties: { browser: { type: [string, 'null'] }, os: { type: [string, 'null'] }, label: { type: [string, 'null'] } }

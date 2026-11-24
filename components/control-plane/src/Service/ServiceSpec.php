@@ -6,6 +6,7 @@ namespace App\Service;
 
 use App\Api\Body;
 use App\Api\ProblemException;
+use App\Hosting\Runtime\RuntimeSpecs;
 use App\Store\Store;
 use App\Entity\Service;
 
@@ -65,11 +66,14 @@ final class ServiceSpec
         $runtime = $b->string('runtime');
         in_array($runtime, self::RUNTIMES, true) || throw ProblemException::invalid('website.runtime', 'one of: '.implode(', ', self::RUNTIMES));
 
+        $php = in_array($runtime, ['php', 'php-legacy'], true) ? ['php' => RuntimeSpecs::php($b->optionalObject('php'), $runtime)] : [];
+        $php === [] && $b->optionalObject('php') !== null && throw ProblemException::invalid('website.php', 'only with runtime php or php-legacy');
+
         return [
             'runtime' => $runtime,
             'source' => $b->has('source') && $b->optionalObject('source') !== null ? self::git(Body::of($b->object('source')), 'website.source') : null,
             'documentRoot' => $b->optionalString('documentRoot', 1, 255) ?? '.',
-        ];
+        ] + $php;
     }
 
     /** @return array<string, mixed> */
@@ -80,7 +84,18 @@ final class ServiceSpec
         $build = $b->optionalString('build') ?? 'auto';
         in_array($build, self::BUILDS, true) || throw ProblemException::invalid('app.build', 'one of: '.implode(', ', self::BUILDS));
 
+        $runtime = $b->optionalString('runtime') ?? 'container';
+        in_array($runtime, ['container', 'node'], true) || throw ProblemException::invalid('app.runtime', 'container or node');
+        $node = [];
+        if ($runtime === 'node') {
+            $type === 'git' || throw ProblemException::invalid('app.source.type', 'git for runtime node');
+            $node = ['node' => RuntimeSpecs::node($b->object('node'))];
+        } elseif ($b->optionalObject('node') !== null) {
+            throw ProblemException::invalid('app.node', 'only with runtime node');
+        }
+
         return [
+            'runtime' => $runtime,
             'source' => match ($type) {
                 'git' => self::git($source, 'app.source'),
                 'image' => self::image($source),
@@ -92,7 +107,7 @@ final class ServiceSpec
             'port' => $b->int('port', 1, 65535),
             'healthCheck' => self::healthCheck($b->optionalObject('healthCheck') ?? []),
             'exclusiveVolume' => $b->optionalBool('exclusiveVolume') ?? false,
-        ];
+        ] + $node;
     }
 
     /**

@@ -103,7 +103,7 @@ final readonly class SecurityJobs implements JobAction
             'resource' => ['type' => 'policy_exception', 'id' => $exception->getId()], 'metadata' => ['rule' => $p['ruleId'], 'scope' => $p['scopeType'], 'expires_at' => $p['expiresAt'], 'owner' => $owner->getId(), 'reason' => $p['reason']],
         ]);
         $this->events->publish('policy.exception_created', ['rule' => $p['ruleId'], 'scope' => $project?->getName() ?? $subscription?->getName() ?? 'server', 'expiresAt' => $exception->getExpiresAt()->format('Y-m-d\TH:i:s\Z')], array_filter(['exceptionId' => $exception->getId(), 'customerId' => $subscription?->customerId(), 'subscriptionId' => $subscription?->getId()]));
-        $this->runner->runAll([$p['ruleId']]);
+        Rules::exists($p['ruleId']) && $this->runner->runAll([$p['ruleId']]); // `capacity.allocatable` is no detective rule
 
         return ['exceptionId' => $exception->getId()];
     }
@@ -115,7 +115,7 @@ final readonly class SecurityJobs implements JobAction
         $exception->revoke();
         $this->em->flush();
         $this->audit->log('policy.exception_revoked', ['category' => 'security', 'policy_id' => $exception->getRuleId(), 'resource' => ['type' => 'policy_exception', 'id' => $exception->getId()], 'metadata' => ['rule' => $exception->getRuleId()]]);
-        $this->runner->runAll([$exception->getRuleId()]); // the rule is back: violations become findings at once
+        Rules::exists($exception->getRuleId()) && $this->runner->runAll([$exception->getRuleId()]); // the rule is back: violations become findings at once
 
         return ['exceptionId' => $exception->getId()];
     }

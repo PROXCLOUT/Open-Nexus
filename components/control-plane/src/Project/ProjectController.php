@@ -13,6 +13,7 @@ use App\Api\Plan;
 use App\Api\ProblemException;
 use App\Audit\Audit;
 use App\Auth\Approvals;
+use App\Capacity\Capacity;
 use App\Entity\Environment;
 use App\Entity\Isolation;
 use App\Entity\Job;
@@ -47,6 +48,8 @@ final class ProjectController extends ApiController
         private readonly CellLifecycle $lifecycle,
         private readonly Audit $audit,
         private readonly Approvals $approvals,
+        private readonly Capacity $capacity,
+        private readonly Nodes $nodes,
     ) {
     }
 
@@ -75,13 +78,16 @@ final class ProjectController extends ApiController
             $node = $this->em->find(Node::class, $body->string('nodeId', 1, 26)) ?? throw ProblemException::notFound('node.not_found');
         }
 
+        $overrides = Limits::parseOverrides($body->optionalObject('limitOverrides') ?? []);
+        $this->capacity->assertRoom([['node' => $node ?? $this->nodes->place(), 'before' => null, 'after' => $this->limitsOfNew($subscription, $overrides), 'subscription' => $subscription]]);
+
         return $this->accepted($this->projects->create(
             $subscription,
             $body->string('name', 2, 60),
             $body->optionalString('slug', 2, 41),
             $node,
             $body->optionalEnum('isolation', Isolation::class),
-            Limits::parseOverrides($body->optionalObject('limitOverrides') ?? []),
+            $overrides,
             $user,
         ));
     }
@@ -107,6 +113,7 @@ final class ProjectController extends ApiController
         Limits::narrow($project->getSubscription()->effectiveLimits(), $overrides);
 
         $limitsChanged = $overrides != $project->getLimitOverrides();
+        $limitsChanged && $this->capacity->assertRoom([['node' => $project->getNode(), 'before' => $project->effectiveLimits(), 'after' => Capacity::limitsOf($project, null, null, $overrides), 'project' => $project, 'subscription' => $project->getSubscription()]]);
         $project->update($body->optionalString('name', 2, 60) ?? $project->getName(), $slug, $body->optionalEnum('isolation', Isolation::class) ?? $project->getIsolation(), $overrides);
         $this->audit->record($user->getEmail(), 'project.update', $project->getSlug(), ['projectId' => $project->getId()], $project->getSubscription());
         $this->em->flush();
@@ -167,10 +174,12 @@ final class ProjectController extends ApiController
         $target->getId() === $project->getNode()->getId() && throw ProblemException::conflict('project.same_node');
         $project->isActive() || $project->isSuspended() || throw ProblemException::conflict('project.not_ready');
         $nodes->assertPlaceable($target);
+        $changes = [['node' => $target, 'before' => null, 'after' => $project->effectiveLimits(), 'project' => $project, 'subscription' => $project->getSubscription()]];
+        $this->capacity->assertRoom($changes);
 
         return $this->planOrJob(
             $request,
-            new Plan('project.move', ['plan.backup_before', ['plan.move_project', ['name' => $project->getName(), 'from' => $project->getNode()->getName(), 'to' => $target->getName()]], 'plan.downtime_short']),
+            new Plan('project.move', ['plan.backup_before', ['plan.move_project', ['name' => $project->getName(), 'from' => $project->getNode()->getName(), 'to' => $target->getName()]], 'plan.downtime_short', ...$this->capacity->planSteps($changes)]),
             fn () => $this->job('project.move', $user, $project, ['nodeId' => $target->getId(), 'fromNodeId' => $project->getNode()->getId()]),
         );
     }
@@ -235,5 +244,23 @@ final class ProjectController extends ApiController
         Filters::apply($qb, $request, ['customerId' => 'IDENTITY(vis_s.customer)', 'subscriptionId' => 'vis_s.id', 'nodeId' => 'IDENTITY(p.node)', 'status' => 'p.status']);
 
         return Page::from($request)->query($qb, 'p', ['p.name', 'p.slug'], ['name' => 'p.name', 'createdAt' => 'p.createdAt', 'status' => 'p.status'], 'name', $this->view(...));
+    }
+
+    /**
+     * What a new project of the subscription holds: the ceiling, narrowed by its own overrides.
+     *
+     * @param array<string, int|float|null> $overrides
+     *
+     * @return array<string, int|float>
+     */
+    private function limitsOfNew(Subscription $subscription, array $overrides): array
+    {
+        $effective = Limits::effective($subscription->effectiveLimits(), $overrides);
+        $out = [];
+        foreach (Capacity::RESOURCES as [$key]) {
+            $out[$key] = $effective[$key];
+        }
+
+        return $out;
     }
 }
