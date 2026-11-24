@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Globe, Plus, ShieldCheck, Trash2, Link2 } from 'lucide-vue-next'
+import { Globe, Plus, ShieldCheck, Trash2, Link2, Pencil, Network } from 'lucide-vue-next'
 import { api, unwrap, query, errorMessage } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
@@ -16,6 +16,7 @@ import Button from '@/components/ui/Button.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import FormDialog from '@/components/ui/FormDialog.vue'
 import DomainWizard from './DomainWizard.vue'
+import DomainRenameDialog from '@/components/domain/DomainRenameDialog.vue'
 import BulkBar from '@/components/domain/BulkBar.vue'
 import { useSelection } from '@/composables/useSelection'
 import { availableActions } from '@/views/bulk/actions'
@@ -62,6 +63,8 @@ function remove(d: Domain) {
   })
 }
 
+const renaming = ref<Domain | null>(null)
+
 // Re-target: choose another service of the subscription
 const retarget = ref<Domain | null>(null)
 const choices = ref<{ value: string; label: string }[]>([])
@@ -93,7 +96,10 @@ async function saveRetarget() {
     </template>
     <template v-if="can('domain.manage')" #actions><Button variant="primary" :icon="Plus" @click="adding = true">{{ t('domains.add') }}</Button></template>
     <template v-if="can('domain.manage')" #empty-action><Button variant="primary" :icon="Plus" @click="adding = true">{{ t('domains.add') }}</Button></template>
-    <template #cell-hostname="{ row }"><strong>{{ row.hostname }}</strong></template>
+    <template #cell-hostname="{ row }">
+      <RouterLink :to="`/domains/${row.id}`"><strong>{{ row.hostname }}</strong></RouterLink>
+      <span v-if="row.previousHostnames?.length" class="muted prev">{{ t('domains.prev.formerly', { hostname: row.previousHostnames[row.previousHostnames.length - 1].hostname }) }}</span>
+    </template>
     <template #cell-serviceId="{ row }">
       <RouterLink v-if="row.serviceId" :to="`/services/${row.serviceId}`">{{ serviceNames.get(row.serviceId) ?? t('domains.service') }}</RouterLink>
       <span v-else class="muted">{{ t('domains.no_service') }}</span>
@@ -103,12 +109,15 @@ async function saveRetarget() {
     <template #cell-actions="{ row }">
       <div class="row end">
         <Button v-if="row.verification.status !== 'verified'" size="s" variant="ghost" :icon="ShieldCheck" @click="verify(row)">{{ t('domains.check_now') }}</Button>
+        <Button size="s" variant="ghost" :icon="Pencil" @click="renaming = row">{{ t('domains.rename.action') }}</Button>
+        <Button v-if="can('dns.read')" size="s" variant="ghost" :icon="Network" :to="`/domains/${row.id}/dns`">{{ t('domains.tab.dns') }}</Button>
         <Button size="s" variant="ghost" :icon="Link2" @click="openRetarget(row)">{{ t('domains.change_service') }}</Button>
         <Button size="s" variant="ghost" :icon="Trash2" @click="remove(row)">{{ t('common.delete') }}</Button>
       </div>
     </template>
   </ListView>
   <DomainWizard v-if="adding" :subscription-id="subscriptionId" :environment-id="environmentId" :service-id="serviceId" @close="adding = false" @changed="table.reload()" />
+  <DomainRenameDialog v-if="renaming" :domain="renaming" :simple="simple" @close="renaming = null" @renamed="table.reload()" />
   <FormDialog v-if="retarget" :title="t('domains.change_service')" :error="rtError" size="s" @close="retarget = null" @submit="saveRetarget">
     <SelectField v-model="newService" :label="t('domains.service')" :options="choices" :empty="t('domains.no_service')" />
   </FormDialog>
@@ -116,4 +125,5 @@ async function saveRetarget() {
 
 <style scoped>
 .flt { min-width: 10rem; }
+.prev { display: block; font-size: var(--fs-xs); }
 </style>

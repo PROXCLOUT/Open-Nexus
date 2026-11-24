@@ -33,6 +33,7 @@ const customers = { label: 'nav.customers', to: '/customers' }
 const subscriptions = { label: 'nav.subscriptions', to: '/subscriptions' }
 const projects = { label: 'nav.projects', to: '/projects' }
 const services = { label: 'nav.services', to: '/services' }
+const domains = { label: 'nav.domains', to: '/domains' }
 const automations = { label: 'nav.automations', to: '/automations' }
 
 export const routes: RouteRecordRaw[] = [
@@ -63,7 +64,7 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/components/customer/NewServiceRoute.vue'), { title: 'services.new', parent: services, capabilities: ['service.manage'] }, 'services/new'),
       page(() => import('@/views/services/ServiceView.vue'), detailOf(services, ['service.read'], 'service'), 'services/:id/:section?', idOnly),
       page(() => import('@/components/customer/DomainsRoute.vue'), { title: 'nav.domains', capabilities: ['domain.read'] }, 'domains'),
-      { path: 'domains/:id', redirect: '/domains' },
+      page(() => import('@/views/domains/DomainView.vue'), detailOf(domains, ['domain.read'], 'domain'), 'domains/:id/:section?', idOnly),
       page(() => import('@/components/customer/BackupsRoute.vue'), { title: 'nav.backups', capabilities: ['backup.read'] }, 'backups'),
       page(() => import('@/views/automations/AutomationsView.vue'), { title: 'nav.automations', capabilities: ['automation.read'] }, 'automations'),
       page(() => import('@/views/automations/AutomationView.vue'), { title: 'automations.new', parent: automations, capabilities: ['automation.manage'] }, 'automations/new', true),

@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import {
-  LayoutDashboard, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban,
+  LayoutDashboard, Network, Layers, Boxes, Globe, DatabaseBackup, Puzzle, ShieldHalf, Settings2, Rocket, ScrollText, KeyRound, Package, Users, Sparkles, StickyNote, RefreshCw, FolderKanban,
 } from 'lucide-vue-next'
 import { hasAnyCapability } from '@/nav'
 
@@ -11,7 +11,7 @@ import { hasAnyCapability } from '@/nav'
  * Hierarchy (ADR-0007/0010): Kunde → Abonnement → Projekt → Umgebung / Service.
  * Sections that do not exist yet (Dateien, Terminal: ADR-0014) stay out of the sidebar instead of leading nowhere.
  */
-export type ContextType = 'customer' | 'subscription' | 'project' | 'environment' | 'service'
+export type ContextType = 'customer' | 'subscription' | 'project' | 'environment' | 'service' | 'domain'
 
 export interface ContextSection {
   /** Section id = value of `params.section` (the first section is the default and has no suffix) */
@@ -93,6 +93,13 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'env', icon: KeyRound, capabilities: ['service.env.read'], advanced: true },
       { id: 'domains', icon: Globe },
       { id: 'settings', icon: Settings2 },
+    ],
+  },
+  domain: {
+    type: 'domain', base: (id) => `/domains/${id}`, kind: 'nav.ctx.kind.domain', labelPrefix: 'domains.tab', list: { to: '/domains', label: 'nav.domains' },
+    sections: [
+      { id: 'overview', icon: LayoutDashboard },
+      { id: 'dns', icon: Network, capabilities: ['dns.read'] },
     ],
   },
 }
