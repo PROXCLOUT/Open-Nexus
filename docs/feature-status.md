@@ -9,12 +9,12 @@
 | Kennzahl | Wert |
 |---|---|
 | Operationen im API-Vertrag (`contracts/openapi.yaml`) | **629** |
-| davon umgesetzt in der Control Plane (nicht 501) | **540** (86 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **427** (79 % der umgesetzten) |
+| davon umgesetzt in der Control Plane (nicht 501) | **555** (88 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **441** (79 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
-| im Vertrag geplant, antwortet 501 `feature.not_available` | **89** |
+| im Vertrag geplant, antwortet 501 `feature.not_available` | **74** |
 | nexusd-Operationen im Vertrag / im Code | 142 / 109 |
-| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 36 / 4 |
+| UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 37 / 3 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
 Testläufe auf `main` (2026-11-24):
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 570 Testmethoden, nexusd 445 Go-Tests/Fuzz-Ziele, UI 354 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 596 Testmethoden, nexusd 445 Go-Tests/Fuzz-Ziele, UI 359 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -48,7 +48,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 |---|---|---|---|
 | Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (17) · nexusd – · CLI ✓ (7) | 25 von 29 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 13/13 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 13 von 13 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
-| Kunden & Abonnements (inkl. Servicepläne) | 🟡 umgesetzt, teils ungetestet | API 32/32 · UI ✓ (28) · nexusd – · CLI ✓ (9) | 23 von 32 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
+| Kunden & Abonnements (inkl. Servicepläne) | 🟡 umgesetzt, teils ungetestet | API 32/32 · UI ✓ (28) · nexusd – · CLI ✓ (9) | 24 von 32 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Projekte & Umgebungen | 🧪 nur simuliert (Fake-Backend) | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend) |
 | Services & Deployments (Websites, Apps, Datenbanken) | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (16) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 16 von 19 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend) |
 | Domains | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (9) · nexusd route.* · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet |
@@ -71,7 +71,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Software-Update-Center (Bestand, Richtlinien) | 🧪 nur simuliert (Fake-Backend) | API 8/8 · UI ✓ (6) · nexusd workload.* · CLI – | 7 von 8 umgesetzten Operationen getestet |
 | Einstellungen (global, Branding) | ✅ umgesetzt + getestet (8/9) | API 8/9 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 7 von 8 umgesetzten Operationen getestet; 1 noch 501 |
 | Massenaktionen | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (8) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
-| Abrechnung (Stripe-Connector, Selbstregistrierung) | 📝 im Vertrag geplant | API 0/19 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
+| Abrechnung (Stripe-Connector, Selbstregistrierung) | ✅ umgesetzt + getestet (15/19) | API 15/19 · UI ✓ (14) · nexusd – · CLI – | 13 von 15 umgesetzten Operationen getestet; 4 noch 501 |
 | Integrationen & Dienstkonten | 📝 im Vertrag geplant | API 0/50 · UI – · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Webhooks (ausgehend/eingehend) | 🟡 umgesetzt, teils ungetestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 5 von 7 umgesetzten Operationen getestet |
 | Metriken (Verlauf, live) | 🧪 nur simuliert (Fake-Backend) | API 4/4 · UI ✓ (1) · nexusd metrics.sample · CLI – | 4 von 4 umgesetzten Operationen getestet |
@@ -97,8 +97,8 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 70 umgesetzt, 36 Stub und 33 nur im Vertrag.
-2. 89 von 629 API-Operationen (14 %) antworten noch 501.
-3. Bereiche ohne eine einzige umgesetzte Operation: WordPress-Toolkit (11); Abrechnung (Stripe-Connector, Selbstregistrierung) (19); Integrationen & Dienstkonten (50).
+2. 74 von 629 API-Operationen (12 %) antworten noch 501.
+3. Bereiche ohne eine einzige umgesetzte Operation: WordPress-Toolkit (11); Integrationen & Dienstkonten (50).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
 6. Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.
@@ -270,7 +270,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `createSubscription` | POST `/api/v1/subscriptions` | subscription.create | ✓ | ✓ | ✓ | ✓ | ✓ | Abonnement anlegen |
 | `getSubscription` | GET `/api/v1/subscriptions/{subscriptionId}` | subscription.read | ✓ | ✓ | – | ✓ | ✓ | Abonnement abrufen |
 | `updateSubscription` | PATCH `/api/v1/subscriptions/{subscriptionId}` | subscription.update | ✓ | – | – | ✓ | – | Abonnement umbenennen |
-| `deleteSubscription` | DELETE `/api/v1/subscriptions/{subscriptionId}` | subscription.delete | ✓ | – | – | ✓ | ✓ | Abonnement löschen (Plan, dann bestätigen) |
+| `deleteSubscription` | DELETE `/api/v1/subscriptions/{subscriptionId}` | subscription.delete | ✓ | ✓ | – | ✓ | ✓ | Abonnement löschen (Plan, dann bestätigen) |
 | `changeSubscriptionPlan` | POST `/api/v1/subscriptions/{subscriptionId}/change-plan` | subscription.limits | ✓ | ✓ | – | ✓ | – | Serviceplan wechseln (Plan, dann bestätigen) |
 | `setSubscriptionLimitOverrides` | PUT `/api/v1/subscriptions/{subscriptionId}/limit-overrides` | subscription.limits | ✓ | – | – | ✓ | – | Limits überschreiben (Plan, dann bestätigen) |
 | `setSubscriptionAccessOverrides` | PUT `/api/v1/subscriptions/{subscriptionId}/access-overrides` | subscription.limits | ✓ | ✓ | – | ✓ | – | Zugangsschalter des Abonnements überschreiben |
@@ -733,21 +733,21 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `getSystemBilling` | GET `/api/v1/system/billing` | billing.read | 501 | – | – | ✓ | – | Abrechnungs-Connector: Einstellungen und Verbindungsstatus |
-| `setSystemBilling` | PUT `/api/v1/system/billing` | billing.manage | 501 | – | – | ✓ | – | Abrechnungs-Connector einrichten |
-| `testBillingConnection` | POST `/api/v1/system/billing/test-connection` | billing.manage | 501 | – | – | ✓ | – | Verbindung zum Zahlungsanbieter prüfen |
-| `listBillingPrices` | GET `/api/v1/system/billing/prices` | billing.read | 501 | – | – | ✓ | – | Zuordnung Serviceplan zu Anbieter-Preisen |
-| `setBillingPriceMapping` | PUT `/api/v1/system/billing/prices/{planId}` | billing.manage | 501 | – | – | ✓ | – | Preise eines Serviceplans zuordnen |
-| `syncBillingPrices` | POST `/api/v1/system/billing/prices/sync` | billing.manage | 501 | – | – | ✓ | – | Preise vom Anbieter abgleichen |
-| `reconcileBilling` | POST `/api/v1/system/billing/reconcile` | billing.manage | 501 | – | – | ✓ | – | Abgleich mit dem Anbieter jetzt starten |
-| `listBillingWebhookEvents` | GET `/api/v1/system/billing/webhook-events` | billing.read | 501 | – | – | ✓ | – | Eingegangene Anbieter-Ereignisse (Diagnose) |
-| `getBillingOverview` | GET `/api/v1/billing/overview` | billing.read | 501 | – | – | ✓ | – | Abrechnungsübersicht (Betreiber) |
-| `getCustomerBilling` | GET `/api/v1/customers/{customerId}/billing` | billing.read | 501 | – | – | ✓ | – | Abrechnungsstatus des Kunden |
-| `refreshCustomerBilling` | POST `/api/v1/customers/{customerId}/billing/refresh` | billing.read | 501 | – | – | ✓ | – | Zahlungsstand jetzt beim Anbieter abgleichen |
-| `createCheckoutSession` | POST `/api/v1/customers/{customerId}/billing/checkout` | billing.checkout | 501 | – | – | ✓ | – | Gehostete Bezahlseite für Kauf oder Planwechsel |
-| `createBillingPortalSession` | POST `/api/v1/customers/{customerId}/billing/portal` | billing.checkout | 501 | – | – | ✓ | – | Gehostetes Kundenportal (Zahlungsmittel, Rechnungsdaten, Kündigung) |
-| `listCustomerInvoices` | GET `/api/v1/customers/{customerId}/invoices` | billing.read | 501 | – | – | ✓ | – | Rechnungen des Kunden (nur lesend, vom Anbieter) |
-| `receiveStripeWebhook` | POST `/api/v1/billing/webhooks/stripe` | public | 501 | – | – | – | – | Eingehender Stripe-Webhook |
+| `getSystemBilling` | GET `/api/v1/system/billing` | billing.read | ✓ | ✓ | – | ✓ | – | Abrechnungs-Connector: Einstellungen und Verbindungsstatus |
+| `setSystemBilling` | PUT `/api/v1/system/billing` | billing.manage | ✓ | ✓ | – | ✓ | – | Abrechnungs-Connector einrichten |
+| `testBillingConnection` | POST `/api/v1/system/billing/test-connection` | billing.manage | ✓ | ✓ | – | ✓ | – | Verbindung zum Zahlungsanbieter prüfen |
+| `listBillingPrices` | GET `/api/v1/system/billing/prices` | billing.read | ✓ | ✓ | – | ✓ | – | Zuordnung Serviceplan zu Anbieter-Preisen |
+| `setBillingPriceMapping` | PUT `/api/v1/system/billing/prices/{planId}` | billing.manage | ✓ | ✓ | – | ✓ | – | Preise eines Serviceplans zuordnen |
+| `syncBillingPrices` | POST `/api/v1/system/billing/prices/sync` | billing.manage | ✓ | ✓ | – | ✓ | – | Preise vom Anbieter abgleichen |
+| `reconcileBilling` | POST `/api/v1/system/billing/reconcile` | billing.manage | ✓ | ✓ | – | ✓ | – | Abgleich mit dem Anbieter jetzt starten |
+| `listBillingWebhookEvents` | GET `/api/v1/system/billing/webhook-events` | billing.read | ✓ | ✓ | – | ✓ | – | Eingegangene Anbieter-Ereignisse (Diagnose) |
+| `getBillingOverview` | GET `/api/v1/billing/overview` | billing.read | ✓ | ✓ | – | ✓ | – | Abrechnungsübersicht (Betreiber) |
+| `getCustomerBilling` | GET `/api/v1/customers/{customerId}/billing` | billing.read | ✓ | ✓ | – | ✓ | – | Abrechnungsstatus des Kunden |
+| `refreshCustomerBilling` | POST `/api/v1/customers/{customerId}/billing/refresh` | billing.read | ✓ | ✓ | – | ✓ | – | Zahlungsstand jetzt beim Anbieter abgleichen |
+| `createCheckoutSession` | POST `/api/v1/customers/{customerId}/billing/checkout` | billing.checkout | ✓ | ✓ | – | ✓ | – | Gehostete Bezahlseite für Kauf oder Planwechsel |
+| `createBillingPortalSession` | POST `/api/v1/customers/{customerId}/billing/portal` | billing.checkout | ✓ | – | – | ✓ | – | Gehostetes Kundenportal (Zahlungsmittel, Rechnungsdaten, Kündigung) |
+| `listCustomerInvoices` | GET `/api/v1/customers/{customerId}/invoices` | billing.read | ✓ | – | – | ✓ | – | Rechnungen des Kunden (nur lesend, vom Anbieter) |
+| `receiveStripeWebhook` | POST `/api/v1/billing/webhooks/stripe` | public | ✓ | ✓ | – | – | – | Eingehender Stripe-Webhook |
 | `listSignupPlans` | GET `/api/v1/signup/plans` | public | 501 | – | – | ✓ | – | Pläne zur Selbstregistrierung (öffentlich) |
 | `startSignup` | POST `/api/v1/signup` | public | 501 | – | – | ✓ | – | Selbstregistrierung beginnen |
 | `verifySignup` | POST `/api/v1/signup/verify` | public | 501 | – | – | ✓ | – | E-Mail bestätigen und zur Bezahlseite weiterleiten |
@@ -1180,8 +1180,8 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/security/findings/:id` | (Detail) | security.read | 4 | echte Daten |
 | `/security/quarantines/:id` | (Detail) | security.read | 7 | teils echt (6), teils 501 (1) |
 | `/bulk/:id` | (Detail) | – | 7 | echte Daten |
-| `/billing` | nav.billing | billing.read | 15 | teils echt (2), teils 501 (13) |
-| `/billing/return` | nav.billing | billing.read | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
+| `/billing` | nav.billing | billing.read | 15 | echte Daten |
+| `/billing/return` | nav.billing | billing.read | 2 | echte Daten |
 | `/services` | nav.services | service.read | 12 | echte Daten |
 | `/services/new` | services.new | service.manage | 3 | echte Daten |
 | `/services/:id/:section?` | (Detail) | service.read | 43 | echte Daten |
@@ -1239,7 +1239,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 310 verschiedene Operationen auf, davon 21 noch 501: `downloadEvidence`, `getSystemBilling`, `setSystemBilling`, `testBillingConnection`, `listBillingPrices`, `setBillingPriceMapping`, `syncBillingPrices`, `reconcileBilling`, `listBillingWebhookEvents`, `getBillingOverview`, `getCustomerBilling`, `refreshCustomerBilling`, `createCheckoutSession`, `createBillingPortalSession`, `listCustomerInvoices`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `getThreatMap`, `listSecurityAnomalies`.
+UI ruft 310 verschiedene Operationen auf, davon 7 noch 501: `downloadEvidence`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `getThreatMap`, `listSecurityAnomalies`.
 
 ## Anhang D: CLI `nexus`
 
