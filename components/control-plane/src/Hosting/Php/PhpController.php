@@ -196,7 +196,12 @@ final class PhpController extends ApiController
             $patchOnly && $steps[] = ['plan.php_patch_update', ['from' => $row['patchVersion'], 'to' => (string) $row['upgrade']['patch']]];
             array_push($steps, 'plan.php_graceful_reload', 'plan.php_health_check_rollback');
 
-            return $this->json((new Plan('php.apply', $steps))->toArray() + ['changed' => $changed, 'warnings' => $this->warnings($service, $row, $current, $new, $patchOnly)]);
+            $warnings = $this->warnings($service, $row, $current, $new, $patchOnly);
+            foreach ($warnings as $w) {
+                $steps[] = [$w['key'], $w['params']]; // shown in the confirmation dialog like the other steps
+            }
+
+            return $this->json((new Plan('php.apply', $steps))->toArray() + ['changed' => $changed, 'warnings' => $warnings]);
         }
 
         $payload = ['serviceId' => $service->getId(), 'php' => $new, 'reason' => $patchOnly ? 'patch' : ($new['version'] !== $current['version'] ? 'upgrade' : 'settings')];
