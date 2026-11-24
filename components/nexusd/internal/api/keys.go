@@ -9,8 +9,8 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"os"
-	"path/filepath"
 	"strings"
 	"unicode"
 
@@ -58,30 +58,6 @@ func EncodeKeys(keys []ed25519.PublicKey) ([]byte, error) {
 	return out, nil
 }
 
-func writeFile(path string, data []byte, mode os.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if err := tmp.Chmod(mode); err != nil {
-		tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
-}
-
 // rotateKeys is host.keys.rotate: add and remove trusted control-plane
 // keys. At least one key must remain. Second signature and rate limit are
 // enforced before this runs.
@@ -127,7 +103,7 @@ func (h *Handler) rotateKeys(_ context.Context, a ops.HostKeysRotateArgs) (ops.K
 		if err != nil {
 			return ops.KeysRotateResult{}, err
 		}
-		if err := writeFile(h.opt.TrustedKeysPath, data, 0o644); err != nil {
+		if err := fsutil.WriteAtomic(h.opt.TrustedKeysPath, data, 0o644); err != nil {
 			return ops.KeysRotateResult{}, err
 		}
 	}

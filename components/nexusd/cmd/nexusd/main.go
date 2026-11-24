@@ -32,7 +32,14 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 )
 
+// shutdownGrace is how long SIGTERM waits for in-flight operations; it
+// exceeds the per-operation timeout of the api package.
+const shutdownGrace = 150 * time.Second
+
 func main() {
+	// Everything nexusd creates is at most group-readable; files that need
+	// other modes set them explicitly.
+	syscall.Umask(0o027)
 	var err error
 	switch {
 	case len(os.Args) > 1 && os.Args[1] == "keygen":
@@ -180,9 +187,16 @@ func serve(args []string) error {
 	defer stop()
 	go func() {
 		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		log.Info("shutting down: draining in-flight operations", "grace", shutdownGrace)
+		// Shutdown waits for running requests (every op is bounded by the
+		// api op timeout, below WriteTimeout); after the grace period the
+		// remaining connections are cut.
+		drain, cancel := context.WithTimeout(context.Background(), shutdownGrace)
 		defer cancel()
-		srv.Shutdown(shutdown)
+		if err := srv.Shutdown(drain); err != nil {
+			log.Error("graceful shutdown incomplete", "err", err)
+			srv.Close()
+		}
 	}()
 
 	log.Info("nexusd started", "listen", *listen, "backend", *be, "trustedKeys", len(keys))

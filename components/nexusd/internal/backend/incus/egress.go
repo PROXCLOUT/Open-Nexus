@@ -3,6 +3,7 @@ package incus
 import (
 	"context"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"net"
 	"net/netip"
 	"os"
@@ -179,7 +180,7 @@ func (b *Backend) applyNft(ctx context.Context) error {
 	// anybody asks nexusd for anything. RestoreFirewall (called at nexusd
 	// start, and nexusd.service is ordered before incus.service) loads this
 	// file without needing Incus.
-	return os.WriteFile(b.firewallFile(), script, 0o600)
+	return fsutil.WriteAtomic(b.firewallFile(), script, 0o600)
 }
 
 func (b *Backend) firewallFile() string { return filepath.Join(b.NodeDir, "nft-opennexus.nft") }

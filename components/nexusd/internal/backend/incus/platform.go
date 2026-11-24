@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"io"
 	"net/http"
 	"net/url"
@@ -315,17 +316,13 @@ func (b *Backend) writeToken(token string) error {
 	if err := os.MkdirAll(b.CloudflaredDir, 0o750); err != nil {
 		return fmt.Errorf("mkdir: %w", os.ErrPermission)
 	}
-	tmp := b.tokenPath() + ".tmp"
-	if err := os.WriteFile(tmp, []byte(token+"\n"), 0o600); err != nil {
-		return fmt.Errorf("write: %w", os.ErrPermission)
-	}
+	owner, group := -1, -1
 	if u, err := user.Lookup("cloudflared"); err == nil {
-		uid, _ := strconv.Atoi(u.Uid)
-		gid, _ := strconv.Atoi(u.Gid)
-		_ = os.Chown(tmp, uid, gid)
+		owner, _ = strconv.Atoi(u.Uid)
+		group, _ = strconv.Atoi(u.Gid)
 	}
-	if err := os.Rename(tmp, b.tokenPath()); err != nil {
-		return fmt.Errorf("rename: %w", os.ErrPermission)
+	if err := fsutil.WriteAtomicOwned(b.tokenPath(), []byte(token+"\n"), 0o600, owner, group); err != nil {
+		return fmt.Errorf("write: %w", os.ErrPermission)
 	}
 	return nil
 }
@@ -340,7 +337,7 @@ func (b *Backend) tunnelStatus(ctx context.Context) ops.TunnelStatus {
 		cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
 		if req, err := http.NewRequestWithContext(cctx, http.MethodGet, b.MetricsURL+"/ready", nil); err == nil {
-			if resp, err := http.DefaultClient.Do(req); err == nil {
+			if resp, err := probeClient.Do(req); err == nil {
 				var ready struct {
 					ReadyConnections int `json:"readyConnections"`
 				}
