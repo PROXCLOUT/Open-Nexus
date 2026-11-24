@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -17,6 +18,10 @@ func showObject[T any](a *App, path string, view func(T) [][2]string) error {
 	}
 	if a.opts.json {
 		a.emitJSON(raw)
+		return nil
+	}
+	if a.opts.quiet {
+		a.printIDs([]json.RawMessage{raw})
 		return nil
 	}
 	a.kv(view(v)...)
@@ -64,8 +69,12 @@ func cmdCustomers(a *App, args []string) error {
 				{"created", when(c.CreatedAt)},
 			}
 		})
+	case "create":
+		return customersCreate(a, rest)
+	case "delete":
+		return customersDelete(a, rest)
 	}
-	return usageErr("usage: nexus customers list|show")
+	return usageErr("usage: nexus customers list|show|create|delete")
 }
 
 // ---- subscriptions ----
@@ -116,8 +125,12 @@ func cmdSubscriptions(a *App, args []string) error {
 				{"projects", strconv.Itoa(s.ProjectCount)}, {"billing", s.BillingStatus}, {"created", when(s.CreatedAt)},
 			}
 		})
+	case "create":
+		return subscriptionsCreate(a, rest)
+	case "delete":
+		return subscriptionsDelete(a, rest)
 	}
-	return usageErr("usage: nexus subscriptions list|show")
+	return usageErr("usage: nexus subscriptions list|show|create|delete")
 }
 
 // ---- projects ----
@@ -268,6 +281,8 @@ func cmdEnvs(a *App, args []string) error {
 		return envsPromote(a, rest)
 	case "purge":
 		return envsPurge(a, rest)
+	case "delete":
+		return envsDelete(a, rest)
 	}
 	return usageErr("usage: nexus envs list|show|clone|promote")
 }

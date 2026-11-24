@@ -4,7 +4,7 @@ Kommandozeile für OpenNexus OS. Eine statische Go-Binärdatei, nur Standardbibl
 
 | | |
 |---|---|
-| Status | Aktuell zum Modell Kunde → Abonnement → Projekt → Umgebung → Services/Domains/Sicherungen; getestet mit `httptest` |
+| Status | Alle Befehle lösen gegen den aktuellen Vertrag auf (per Test erzwungen); Modell Kunde → Abonnement → Projekt → Umgebung → Services/Domains/Sicherungen/DNS/Cron/SSH/PHP/Store; getestet mit `httptest` |
 | Vertrag | [contracts/openapi.yaml](../../contracts/openapi.yaml), [contracts/i18n.md](../../contracts/i18n.md) |
 | Sprachen | de, en, fr, es (Rückfall en) |
 
@@ -76,7 +76,9 @@ Die Zeile zum Verlust (`impact`) erscheint bei Rollback und Wiederherstellung; n
 
 ## Befehle
 
-Globale Optionen für alle Befehle: `--json` (rohes API-JSON), `--yes`/`-y`, `--lang`, `--verbose`/`-v` (zeigt den stabilen Fehler-`code`), `--server`, `--subscription`/`-s`, `--project`/`-p`, `--env`/`-e`, `--no-wait`, `--reauth password|totp`, `--password-stdin`.
+Globale Optionen für alle Befehle: `--json` (rohes API-JSON), `--quiet` (nur IDs, z. B. für `$(…)` in Skripten), `--yes`/`-y`, `--lang`, `--verbose`/`-v` (zeigt den stabilen Fehler-`code`), `--server`, `--subscription`/`-s`, `--project`/`-p`, `--env`/`-e`, `--no-wait`, `--reauth password|totp`, `--password-stdin`.
+
+Ausgabe: Tabelle (Standard), `--json` für Skripte, `--quiet` nur IDs (bei Jobs die ID der entstandenen Ressource). Bei `get` statt `show` (z. B. `nexus services get web`) gilt dasselbe.
 
 Listen akzeptieren `--q`, `--sort`, `--page`, `--per-page`. Ohne `--page` holt das CLI alle Seiten (je 100); `--json` gibt dann eine Hülle `{items,total,page,perPage}` mit allen Elementen unverändert aus. Mit `--page` kommt genau die Seite des Servers.
 
@@ -84,39 +86,111 @@ Listen akzeptieren `--q`, `--sort`, `--page`, `--per-page`. Ohne `--page` holt d
 
 | Befehl | Wirkung | API |
 |---|---|---|
-| `login [--email E] [--password-stdin\|--token-stdin] [--mfa-method totp\|recovery] [--code C]` | Anmelden (ggf. MFA), Token speichern | `POST /auth/login`, `/auth/mfa/verify` |
+| `login [--email E] [--password-stdin/--token-stdin] [--mfa-method totp/recovery] [--code C]` | Anmelden (ggf. MFA), Token speichern | `POST /auth/login`, `POST /auth/mfa/verify`, `GET /me` |
 | `logout` | Token widerrufen und lokal löschen | `POST /auth/logout` |
 | `whoami` | Benutzer, Rollen, Fähigkeiten | `GET /me` |
-| `tokens list` / `create <name> --cap a,b [-s S [-p P]] [--expires-days N]` / `revoke <id\|name>` | Persönliche Tokens (Wert nur bei `create`) | `/me/tokens` |
-| `customers list` / `show <c>` | Kunden | `/customers` |
-| `subscriptions list [--customer C]` / `show <s>` | Abonnements | `/subscriptions` |
-| `projects list` / `show <p>` / `create <name> [-s S] [--slug] [--isolation]` / `delete <p>` | Projekte; `delete` markiert nur (Karenzzeit) | `/projects`, `/subscriptions/{id}/projects` |
-| `projects purge <p>` | endgültig löschen: **nur im Panel** (zweite Signatur) | `POST /projects/{id}/purge` |
-| `envs list [p]` / `show <e>` | Umgebungen | `/projects/{id}/environments` |
-| `envs clone <e> --name N [--kind staging\|preview] [--branch B] [--with-data\|--no-data] [--expires T]` | Umgebung klonen (Plan) | `POST /projects/{id}/environments` |
-| `envs promote <e> [--services a,b]` | Staging/Vorschau nach Produktion (Plan) | `POST /environments/{id}/promote` |
-| `services list [--kind K] [--status S]` / `show <s>` | Services (Filter: `-s`, `-p`, `-e`) | `/services` |
-| `services create <name> -e E --kind website\|app\|database\|catalog …` | Service anlegen (Datenbank-Zugangsdaten einmalig) | `POST /environments/{id}/services` |
-| `services deploy <s> [--ref REF]` | Deployment starten, auf den Job warten | `POST /services/{id}/deployments` |
-| `services rollback <s> [deploymentId]` | Zurücksetzen mit `impact` (Plan); ohne ID das vorherige erfolgreiche | `POST /services/{id}/rollback` |
-| `services logs <s> [-n 200] [-f] [--since 10m\|RFC3339]` | Logzeilen; `-f` fragt alle 2 s und druckt nur neue | `GET /services/{id}/logs` |
-| `services restart\|start\|stop <s>` / `delete <s>` | Steuern bzw. löschen (Plan, Reauth) | `/services/{id}/…` |
-| `services env get <s>` / `set <s> K=V… [--secret]` / `unset <s> K…` | Variablen; Geheimnisse nie lesbar; `K=-` liest den Wert von stdin | `/services/{id}/env` |
-| `domains list` / `add <host> -e E [--service S]` / `verify <d>` / `remove <d>` | Domains; `add` nennt TXT- und DNS-Ziel | `/domains`, `/environments/{id}/domains` |
-| `backups list [-e E]` / `create -e E [--label L]` | Sicherungen | `/backups`, `/environments/{id}/backups` |
-| `backups restore <b> [--mode in_place\|new_environment\|files] [--new-env N] [--paths a,b] [--overwrite]` | Wiederherstellen mit `impact` (Plan) | `POST /backups/{id}/restore` |
-| `backups delete <b>` | **nur im Panel** (zweite Signatur) | `DELETE /backups/{id}` |
-| `jobs list [--status S] [--type T]` / `show <id>` / `wait <id>` | Jobs; `wait` endet mit Exit 4 bei Fehlschlag | `/jobs` |
-| `notifications [--unread]` / `read <id>` | Benachrichtigungen aus Schlüssel + Parametern | `/notifications` |
-| `system nodes` / `cells [--drift]` | Betrieb (Fähigkeit `system.read`) | `/system/nodes`, `/system/cells` |
-| `system updates [check\|channel <c>\|apply\|postpone --until 7d [--reason R] \| --cancel]` | Updates (Betreiber); `apply` mit Plan | `/system/updates…` |
+| `status` | Serverzustand und Übersicht (ohne Anmeldung nur der Zustand) | `GET /health`, `GET /overview` |
+| `tokens list` | Persönliche Tokens | `GET /me/tokens` |
+| `tokens create <name> --cap a,b [-s S [-p P]] [--expires-days N]` | Token anlegen (Wert nur einmal) | `POST /me/tokens`, `GET /subscriptions`, `GET /projects` |
+| `tokens revoke <id/name>` | Token widerrufen | `DELETE /me/tokens/{tokenId}` |
+| `customers list` | Kunden auflisten | `GET /customers` |
+| `customers show <c>` | Kunde anzeigen (auch `get`) | `GET /customers/{customerId}` |
+| `customers create <name> --email E [--kind company/individual] [--owner E]` | Kunde anlegen | `POST /customers` |
+| `customers delete <c>` | Kunde löschen (Plan, Reauth) | `DELETE /customers/{customerId}` |
+| `subscriptions list [--customer C]` | Abonnements auflisten | `GET /subscriptions` |
+| `subscriptions show <s>` | Abonnement anzeigen | `GET /subscriptions/{subscriptionId}` |
+| `subscriptions create <name> --customer C --plan P [--isolation I]` | Abonnement buchen (Job) | `POST /subscriptions`, `GET /plans` |
+| `subscriptions delete <s>` | Abonnement löschen (Plan, Reauth) | `DELETE /subscriptions/{subscriptionId}` |
+| `projects list` | Projekte auflisten | `GET /projects` |
+| `projects show <p>` | Projekt anzeigen | `GET /projects/{projectId}` |
+| `projects create <name> [-s S] [--slug] [--isolation]` | Projekt anlegen (Job) | `POST /subscriptions/{subscriptionId}/projects` |
+| `projects delete <p>` | Projekt zum Löschen markieren (Karenzzeit; Plan, Reauth) | `DELETE /projects/{projectId}` |
+| `projects purge <p>` | endgültig löschen: **nur im Panel** (zweite Signatur) | `POST /projects/{projectId}/purge` |
+| `envs list [p]` | Umgebungen eines Projekts (Alias `environments`) | `GET /projects/{projectId}/environments` |
+| `envs show <e>` | Umgebung anzeigen | `GET /environments/{environmentId}` |
+| `envs clone <e> --name N [--kind staging/preview] [--branch B] [--with-data/--no-data] [--expires T]` | Umgebung klonen (Plan) | `POST /projects/{projectId}/environments` |
+| `envs promote <e> [--services a,b]` | Staging/Vorschau nach Produktion (Plan) | `POST /environments/{environmentId}/promote` |
+| `envs delete <e>` | Umgebung löschen (Plan, Reauth) | `DELETE /environments/{environmentId}` |
+| `envs purge <e>` | endgültig löschen: **nur im Panel** | `POST /environments/{environmentId}/purge` |
+| `services list [--kind K] [--status S]` | Services (Filter `-s`, `-p`, `-e`) | `GET /services` |
+| `services show <s>` | Service anzeigen | `GET /services/{serviceId}` |
+| `services create <name> -e E --kind website/app/database/catalog …` | Service anlegen (Datenbank-Zugangsdaten einmalig) | `POST /environments/{environmentId}/services` |
+| `services deploy <s> [--ref REF]` | Deployment starten, auf den Job warten | `POST /services/{serviceId}/deployments` |
+| `services rollback <s> [deploymentId]` | Zurücksetzen mit `impact` (Plan) | `POST /services/{serviceId}/rollback`, `GET /services/{serviceId}/deployments` |
+| `services logs <s> [-n 200] [-f] [--since 10m]` | Logzeilen; `-f` folgt (alle 2 s, nur neue) | `GET /services/{serviceId}/logs` |
+| `services start <s>` | Service starten | `POST /services/{serviceId}/start` |
+| `services stop <s>` | Service stoppen | `POST /services/{serviceId}/stop` |
+| `services restart <s>` | Service neu starten | `POST /services/{serviceId}/restart` |
+| `services delete <s>` | Service löschen (Plan, Reauth) | `DELETE /services/{serviceId}` |
+| `services env get <s>` | Variablen anzeigen (Geheimnisse nie lesbar) | `GET /services/{serviceId}/env` |
+| `services env set <s> K=V… [--secret]` | Variablen setzen; `K=-` liest den Wert von stdin | `PATCH /services/{serviceId}/env` |
+| `services env unset <s> K…` | Variablen entfernen | `PATCH /services/{serviceId}/env` |
+| `deploy <s> [--ref REF]` | Kurzform von `services deploy` | `POST /services/{serviceId}/deployments` |
+| `logs <s> [-f]` | Kurzform von `services logs` | `GET /services/{serviceId}/logs` |
+| `domains list` | Domains auflisten | `GET /domains` |
+| `domains show <d>` | Domain mit Nachweis und Ziel anzeigen | `GET /domains/{domainId}` |
+| `domains add <host> -e E [--service S]` | Domain anlegen; nennt TXT- und DNS-Ziel | `POST /environments/{environmentId}/domains` |
+| `domains verify <d>` | Eigentumsnachweis prüfen | `POST /domains/{domainId}/verify` |
+| `domains rename <d> <neuer-host> [--redirect-days N]` | Hostname ändern (Plan, Job) | `POST /domains/{domainId}/rename` |
+| `domains temp <service> [--label NAME] [--expires T]` | Temporäre Adresse unter einer Server-Domain ausstellen | `POST /services/{serviceId}/temporary-addresses` |
+| `domains remove <d>` | Domain entfernen (Plan, Reauth; auch `delete`) | `DELETE /domains/{domainId}` |
+| `dns zones` | DNS-Zonen | `GET /dns/zones` |
+| `dns records list <zone>` | Einträge einer Zone (Domain oder ID) | `GET /dns/zones/{zoneId}/records` |
+| `dns records add <zone> <name> <type> <value> [--ttl N] [--priority N]` | Eintrag anlegen | `POST /dns/zones/{zoneId}/records` |
+| `dns records delete <zone> <recordId>` | Eintrag löschen (Plan) | `DELETE /dns/zones/{zoneId}/records/{recordId}` |
+| `backups list [-e E] [--kind K]` | Sicherungen | `GET /backups` |
+| `backups create -e E [--label L]` | Sicherung anlegen (Job) | `POST /environments/{environmentId}/backups` |
+| `backups restore <b> [--mode in_place/new_environment/files] [--new-env N] [--paths a,b] [--overwrite]` | Wiederherstellen mit `impact` (Plan) | `POST /backups/{backupId}/restore` |
+| `backups delete <b>` | **nur im Panel** (zweite Signatur) | `DELETE /backups/{backupId}` |
+| `backups targets` | Sicherungsziele (Betreiber) | `GET /system/backup-targets` |
+| `backups policies list` | Sicherungsrichtlinien | `GET /backup-policies` |
+| `backups policies create <name> --scope environment:ID --frequency daily --at 03:00 --targets T1,T2 [--keep-daily N]` | Richtlinie anlegen (Ziele per Name oder ID; statt `--frequency` geht `--cron "0 3 * * *"`) | `POST /backup-policies`, `GET /backup-policies/available-targets` |
+| `backups policies run <policy>` | Richtlinie sofort ausführen (Job) | `POST /backup-policies/{backupPolicyId}/run` |
+| `backups policies delete <policy>` | Richtlinie löschen (Plan) | `DELETE /backup-policies/{backupPolicyId}` |
+| `cron list -e E` | Cron-Jobs einer Umgebung | `GET /environments/{environmentId}/cron-jobs` |
+| `cron add <name> -e E --schedule "0 3 * * *" --command CMD [--service S]` | Cron-Job anlegen | `POST /environments/{environmentId}/cron-jobs` |
+| `cron run <job> -e E` | Job sofort ausführen, Ausgabe zeigen | `POST /environments/{environmentId}/cron-jobs/{cronJobId}/run` |
+| `cron delete <job> -e E` | Cron-Job löschen | `DELETE /environments/{environmentId}/cron-jobs/{cronJobId}` |
+| `ssh list -e E` | SSH-/SFTP-Benutzer einer Umgebung | `GET /environments/{environmentId}/ssh-users` |
+| `ssh add <user> -e E (--key-file F.pub/--password-auth) [--shell] [--service S]` | Benutzer anlegen (erzeugtes Passwort einmalig) | `POST /environments/{environmentId}/ssh-users` |
+| `ssh delete <user> -e E` | Benutzer löschen (Plan) | `DELETE /environments/{environmentId}/ssh-users/{sshUserId}` |
+| `php show <s>` | PHP-Version und -Einstellungen eines Services | `GET /services/{serviceId}/php` |
+| `php set <s> [--version 8.3] [key=value…]` | PHP ändern (Plan; `opcache.enabled=true` für verschachtelte Felder) | `PUT /services/{serviceId}/php` |
+| `store list [--kind template/extension]` | App-Vorlagen und Erweiterungen | `GET /store` |
+| `store show <item>` | Eintrag anzeigen | `GET /store/{storeItemId}` |
+| `store install <item> -e E [--name N]` | Vorlage als Service anlegen bzw. Erweiterung ins Projekt installieren | `POST /projects/{projectId}/extensions`, `POST /environments/{environmentId}/services` |
+| `settings get [section]` | Systemeinstellungen als JSON (Betreiber) | `GET /system/settings`, `GET /system/settings/{section}` |
+| `settings set <section> key.path=value…` | Abschnitt ändern (Merge-Patch mit Versionsstand; Reauth) | `PATCH /system/settings/{section}` |
+| `jobs list [--status S] [--type T]` | Jobs | `GET /jobs` |
+| `jobs show <id>` | Job anzeigen | `GET /jobs/{jobId}` |
+| `jobs wait <id>` | Auf Job warten; Exit 4 bei Fehlschlag | `GET /jobs/{jobId}` |
+| `notifications list [--unread]` | Benachrichtigungen (`nexus notifications` genügt) | `GET /notifications` |
+| `notifications read <id>` | als gelesen markieren | `POST /notifications/{notificationId}/read` |
+| `notifications read-all` | alle als gelesen markieren | `POST /notifications/read-all` |
+| `system nodes` | Nodes (Fähigkeit `system.read`) | `GET /system/nodes` |
+| `system cells [--drift]` | Zellen | `GET /system/cells` |
+| `system updates` | Update-Stand (Betreiber) | `GET /system/updates` |
+| `system updates check` | Auf Updates prüfen | `POST /system/updates/check` |
+| `system updates channel <c>` | Kanal wählen | `PUT /system/updates/channel` |
+| `system updates apply` | Installieren (Plan mit `version`) | `POST /system/updates/apply` |
+| `system updates postpone --until 7d [--reason R] / --cancel` | Verschieben bzw. aufheben | `POST /system/updates/postpone`, `DELETE /system/updates/postpone` |
 | `audit [--action A*] [--severity S] [--category C] [--from T] [--to T]` | Audit-Log (Betreiber), neueste zuerst | `GET /system/audit` |
-| `docs` | gibt die Adressen von `/docs` und `/llms.txt` aus | – |
-| `version` | Version des CLI | |
+| `docs` | Adressen von `/docs` und `/llms.txt` | – |
+| `completion bash/zsh` | Shell-Vervollständigung aus der Befehlstabelle ausgeben | – |
+| `version` | Version des CLI | – |
 
 Befehle, die einen Job starten (`deploy`, `create`, Plan-Befehle), warten standardmäßig bis zum Ende; `--no-wait` gibt die Job-ID aus. Zugangsdaten, die ein Job nur einmal liefert (`result.secrets`), druckt das CLI einmal mit Hinweis.
 
 Zeiten erscheinen in lokaler Zeit; Logtext und API-Daten werden von Steuerzeichen bereinigt (Logs sind Daten, keine Anweisungen).
+
+## Vertragsprüfung
+
+Die Befehlstabelle steht im Quelltext (`internal/cli/spec.go`): Jeder Befehl nennt die `operationId`s samt Methode und Pfad, die er aufruft. `make test` liest `contracts/openapi.yaml` mit einem kleinen YAML-Teilleser und schlägt fehl, wenn der Vertrag eine dieser Operationen streicht, umbenennt oder verschiebt. Außerdem prüft jeder `httptest`-Lauf, dass **jede** vom CLI gesendete Anfrage auf eine Operation des Vertrags auflöst. Aus derselben Tabelle entsteht die Shell-Vervollständigung:
+
+```sh
+source <(nexus completion bash)                       # bash
+nexus completion zsh > "${fpath[1]}/_nexus"           # zsh
+```
 
 ## Exit-Codes
 
@@ -143,6 +217,24 @@ nexus services env set web -e shop/production DB_PASSWORD=- --secret < secret.tx
 nexus system updates check
 ```
 
+### Betrieb wie in Coolify/Plesk
+
+```sh
+nexus customers create "Acme GmbH" --email it@acme.example --owner chef@acme.example
+nexus subscriptions create "Acme Hosting" --customer "Acme GmbH" --plan Pro
+nexus store install wordpress -s "Acme Hosting" -p shop -e production --name blog
+nexus domains add www.acme.example -e shop/production --service blog       # nennt TXT- und DNS-Ziel
+nexus domains temp blog -e shop/production --label acme-demo               # Adresse ohne eigene Domain
+nexus dns records add acme.example @ MX mail.acme.example --priority 10
+nexus php set blog -e shop/production --version 8.3 memoryLimit=256M       # Plan, dann Rückfrage
+nexus cron add Aufräumen -e shop/production --schedule "0 3 * * *" --command "php artisan schedule:run"
+nexus ssh add deploy -e shop/production --key-file ~/.ssh/id_ed25519.pub
+nexus backups policies create nightly --scope environment:ENV_ID --frequency daily --at 03:00 --targets Hetzner
+nexus backups policies run nightly
+nexus settings set general brandName="Acme Panel"                           # Betreiber
+nexus status
+```
+
 ### Skripting mit `--json`
 
 `--json` gibt die unveränderte API-Antwort aus (Felder bleiben erhalten); Pläne und Fragen gehen auf stderr.
@@ -161,7 +253,7 @@ nexus domains remove www.example.org --yes
 
 ## Tests
 
-`make -C components/cli test` startet `httptest`-Server und prüft je Befehlsgruppe: Anmeldung und Dateirechte `0600`, MFA (TOTP, falscher Code, nur Passkey), Token-Speicherung, Paginierung über mehrere Seiten, `--json`-Durchreichung, Plan-und-Bestätigen (Ja, Nein, `--yes`, Verweigerung ohne Terminal, Impact-Ausgabe), Reauth-Wiederholung mit Header, Ablehnung von `x-approval`-Aktionen, Warten auf Jobs (Exit 4), Log-Folgen ohne Doppelausgabe und mit bereinigten Steuerzeichen, Auflösung nach ID/Name/Kürzel, Geheimnisse einmalig, Sprachrückfall und Vollständigkeit der Kataloge.
+`make -C components/cli test` startet `httptest`-Server und prüft je Befehlsgruppe: Anmeldung und Dateirechte `0600`, MFA (TOTP, falscher Code, nur Passkey), Token-Speicherung, Paginierung über mehrere Seiten, `--json`-Durchreichung, Plan-und-Bestätigen (Ja, Nein, `--yes`, Verweigerung ohne Terminal, Impact-Ausgabe), Reauth-Wiederholung mit Header, Ablehnung von `x-approval`-Aktionen, Warten auf Jobs (Exit 4), Log-Folgen ohne Doppelausgabe und mit bereinigten Steuerzeichen, Auflösung nach ID/Name/Kürzel, Geheimnisse einmalig, Sprachrückfall und Vollständigkeit der Kataloge. Dazu kommen die Vertragsprüfung (siehe oben), Tests je neuer Befehlsgruppe (Kunden, Abonnements, Domains umbenennen/temporär, DNS, Sicherungsrichtlinien, Cron, SSH, PHP, Store, Einstellungen, `status`, `--quiet`, Vervollständigung) und die lokalisierte Fehlerausgabe (`problem+json`).
 
 ## Meldungen und Sprachen
 

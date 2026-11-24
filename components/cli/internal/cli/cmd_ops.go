@@ -85,6 +85,13 @@ func cmdJobs(a *App, args []string) error {
 // ---- notifications ----
 
 func cmdNotifications(a *App, args []string) error {
+	if s, rest := sub(args); s == "read-all" {
+		fs, g := a.newFlags("notifications read-all")
+		if _, err := a.parse(fs, g, rest); err != nil {
+			return err
+		}
+		return notificationsReadAll(a)
+	}
 	if s, rest := sub(args); s == "read" {
 		fs, g := a.newFlags("notifications read")
 		pos, err := a.parse(fs, g, rest)

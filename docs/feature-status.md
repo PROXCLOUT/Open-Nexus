@@ -15,7 +15,7 @@
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **163** |
 | nexusd-Operationen im Vertrag / im Code | 141 / 94 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 43 / 31 / 9 |
-| CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 29 / 8 |
+| CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
 Testläufe auf `main` (2026-11-24):
 
@@ -24,9 +24,9 @@ Testläufe auf `main` (2026-11-24):
 | Control Plane (PHPUnit) | `bin/phpunit` | 382 Tests, 11932 Assertions grün (Stand 2026-11-24, Laufzeit ca. 16 min) |
 | UI (Vitest) | `npx vitest run` | 248 Tests grün (22 Testdateien) |
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
-| CLI (Go) | `make test` | go vet + 28 Go-Tests grün |
+| CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 466 Testmethoden, nexusd 344 Go-Tests/Fuzz-Ziele, UI 332 `it/test`-Blöcke, CLI 35 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 466 Testmethoden, nexusd 344 Go-Tests/Fuzz-Ziele, UI 332 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -46,18 +46,18 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 
 | Bereich / Feature | Status | Ebenen (API · UI · nexusd · CLI) | Hinweis |
 |---|---|---|---|
-| Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (17) · nexusd – · CLI ✓ (2) | 25 von 29 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
-| Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 13/13 · UI ✓ (9) · nexusd – · CLI – | 13 von 13 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
-| Kunden & Abonnements (inkl. Servicepläne) | 🟡 umgesetzt, teils ungetestet | API 32/32 · UI ✓ (28) · nexusd – · CLI – | 23 von 32 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
-| Projekte & Umgebungen | 🧪 nur simuliert (Fake-Backend) | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (2) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend) |
-| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (16) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (2) | 16 von 19 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend) |
-| Domains | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (9) · nexusd route.* · CLI – | 9 von 9 umgesetzten Operationen getestet |
-| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (nur Vertrag) · CLI – | 19 von 21 umgesetzten Operationen getestet |
+| Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (17) · nexusd – · CLI ✓ (7) | 25 von 29 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
+| Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 13/13 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 13 von 13 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
+| Kunden & Abonnements (inkl. Servicepläne) | 🟡 umgesetzt, teils ungetestet | API 32/32 · UI ✓ (28) · nexusd – · CLI ✓ (9) | 23 von 32 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
+| Projekte & Umgebungen | 🧪 nur simuliert (Fake-Backend) | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend) |
+| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (16) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 16 von 19 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend) |
+| Domains | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (9) · nexusd route.* · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet |
+| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (nur Vertrag) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd cert.* (nur Vertrag) · CLI – | 6 von 7 umgesetzten Operationen getestet |
 | Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 47/47 · UI ✓ (33) · nexusd mail.* (nur Vertrag) · CLI – | 26 von 47 umgesetzten Operationen getestet |
-| Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) (8/9) | API 8/9 · UI ✓ (5) · nexusd snapshot.*, cell.export/import · CLI ✓ (1) | 8 von 8 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend); 1 noch 501 |
-| Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd restic.* (nur Vertrag) · CLI – | 18 von 20 umgesetzten Operationen getestet |
-| Server (Nodes) & Zellen | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (10) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI – | 17 von 19 umgesetzten Operationen getestet |
+| Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) (8/9) | API 8/9 · UI ✓ (5) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 8 von 8 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend); 1 noch 501 |
+| Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd restic.* (nur Vertrag) · CLI ✓ (6) | 18 von 20 umgesetzten Operationen getestet |
+| Server (Nodes) & Zellen | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (10) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 17 von 19 umgesetzten Operationen getestet |
 | Sicherheit: Regeln, Befunde, Ausnahmen, Beweise | ✅ umgesetzt + getestet (13/20) | API 13/20 · UI ✓ (12) · nexusd – · CLI – | 13 von 13 umgesetzten Operationen getestet; 7 noch 501 |
 | Sicherheit: Quarantäne | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (9) · nexusd cell.quarantine/release, node.isolate · CLI – | 7 von 9 umgesetzten Operationen getestet |
 | Sicherheit: Support-Zugriff & „Als Kunde ansehen“ | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (4) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
@@ -67,9 +67,9 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Sicherheitsstack: Schadsoftware-Scan | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 26/26 · UI – · nexusd malware.* (nur Vertrag) · CLI – | 18 von 26 umgesetzten Operationen getestet |
 | Sicherheitsstack: Schwachstellen (CVE) | 📝 im Vertrag geplant | API 0/11 · UI Demo/„Bald verfügbar“ · nexusd inventory.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
 | WordPress-Toolkit | 📝 im Vertrag geplant | API 0/11 · UI – · nexusd wp.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
-| Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply · CLI – | 12 von 12 umgesetzten Operationen getestet |
+| Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply · CLI ✓ (6) | 12 von 12 umgesetzten Operationen getestet |
 | Software-Update-Center (Bestand, Richtlinien) | 📝 im Vertrag geplant | API 0/8 · UI Demo/„Bald verfügbar“ · nexusd workload.* · CLI – | noch kein Code: alle Operationen antworten 501 |
-| Einstellungen (global, Branding) | ✅ umgesetzt + getestet (8/9) | API 8/9 · UI ✓ (2) · nexusd – · CLI – | 7 von 8 umgesetzten Operationen getestet; 1 noch 501 |
+| Einstellungen (global, Branding) | ✅ umgesetzt + getestet (8/9) | API 8/9 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 7 von 8 umgesetzten Operationen getestet; 1 noch 501 |
 | Massenaktionen | 📝 im Vertrag geplant | API 0/8 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Abrechnung (Stripe-Connector, Selbstregistrierung) | 📝 im Vertrag geplant | API 0/19 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Integrationen & Dienstkonten | 📝 im Vertrag geplant | API 0/50 · UI – · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
@@ -78,9 +78,9 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd monitor.* (nur Vertrag) · CLI – | 23 von 23 umgesetzten Operationen getestet |
 | KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | 📝 im Vertrag geplant | API 0/29 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Automatisierungen & Freigaben | 📝 im Vertrag geplant | API 0/17 · UI Demo/„Bald verfügbar“ · nexusd – · CLI – | noch kein Code: alle Operationen antworten 501 |
-| Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI – | 3 von 9 umgesetzten Operationen getestet |
+| Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 3 von 9 umgesetzten Operationen getestet |
 | Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 12/12 · UI – · nexusd pkg.* (nur Vertrag) · CLI – | 9 von 12 umgesetzten Operationen getestet |
-| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 22/22 · UI ✓ (12) · nexusd files.* (Incus), terminal/ssh/runtime (nur Vertrag) · CLI – | 1 von 22 umgesetzten Operationen getestet |
+| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 22/22 · UI ✓ (12) · nexusd files.* (Incus), terminal/ssh/runtime (nur Vertrag) · CLI ✓ (7) | 1 von 22 umgesetzten Operationen getestet |
 
 Weitere Bereiche ohne eigene API-Operationen:
 
@@ -88,7 +88,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 |---|---|---|---|
 | Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ✓ (/docs) · `scripts/build-docs.mjs` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |
 | Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ✓ (/world): teils echt (10), teils 501 (5) | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
-| CLI `nexus` | 🟡 Umstellung läuft | CLI: 29 Befehle in der README, 8 davon passen auf den aktuellen Vertrag | Die CLI nutzt noch die alte API (z. B. `/sites`, `/snapshots`); eine Anpassung an die neue API ist in Arbeit (siehe Anhang D). |
+| CLI `nexus` | ✅ umgesetzt + getestet | CLI: 92 Befehle in der README, 89 davon passen auf den aktuellen Vertrag | Die Befehlstabelle in `internal/cli/spec.go` wird in `make test` gegen `openapi.yaml` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |
 | Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (0 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
 
@@ -104,7 +104,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 6. Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.
 7. KI-Schicht und Automatisierungs-Engine (ADR-0008/0009): im Vertrag, antwortet 501; die UI-Seiten zeigen „Bald verfügbar“.
 8. Dateimanager, Web-Terminal, SSH-Gateway: Dateien im Incus-Backend vorhanden (Mock-getestet), Terminal/SSH/Laufzeiten nur im Vertrag.
-9. CLI nutzt noch die alte API; MCP-Server, Terraform-Provider, `nexus.yaml` fehlen.
+9. MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).
 10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 8 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
 
 ## Geplant / nicht begonnen (aus Roadmap, ADRs, Vision)
@@ -198,8 +198,8 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `login` | POST `/api/v1/auth/login` | public | ✓ | ✓ | – | – | – | Anmelden: Bearer-Token oder MFA-Challenge |
-| `verifyMfa` | POST `/api/v1/auth/mfa/verify` | public | ✓ | ✓ | – | – | – | MFA-Challenge beantworten |
+| `login` | POST `/api/v1/auth/login` | public | ✓ | ✓ | – | – | ✓ | Anmelden: Bearer-Token oder MFA-Challenge |
+| `verifyMfa` | POST `/api/v1/auth/mfa/verify` | public | ✓ | ✓ | – | – | ✓ | MFA-Challenge beantworten |
 | `getPasskeyLoginOptions` | POST `/api/v1/auth/passkey/options` | public | ✓ | ✓ | – | ✓ | – | WebAuthn-Optionen für die Anmeldung mit Passkey |
 | `verifyPasskeyLogin` | POST `/api/v1/auth/passkey/verify` | public | ✓ | ✓ | – | – | – | Mit Passkey anmelden |
 | `acceptInvitation` | POST `/api/v1/auth/accept-invitation` | public | ✓ | ✓ | – | – | – | Einladung annehmen (Passwort setzen) |
@@ -224,22 +224,22 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `registerPasskey` | POST `/api/v1/me/passkeys` | authenticated | ✓ | ✓ | – | ✓ | – | Passkey registrieren (Abschluss) |
 | `getPasskeyRegistrationOptions` | POST `/api/v1/me/passkeys/options` | authenticated | ✓ | ✓ | – | ✓ | – | WebAuthn-Optionen für die Registrierung |
 | `deletePasskey` | DELETE `/api/v1/me/passkeys/{passkeyId}` | authenticated | ✓ | – | – | ✓ | – | Passkey entfernen |
-| `listApiTokens` | GET `/api/v1/me/tokens` | authenticated | ✓ | ✓ | – | ✓ | – | Eigene API-Tokens |
-| `createApiToken` | POST `/api/v1/me/tokens` | authenticated | ✓ | ✓ | – | ✓ | – | API-Token erzeugen |
-| `revokeApiToken` | DELETE `/api/v1/me/tokens/{tokenId}` | authenticated | ✓ | ✓ | – | ✓ | – | API-Token widerrufen |
+| `listApiTokens` | GET `/api/v1/me/tokens` | authenticated | ✓ | ✓ | – | ✓ | ✓ | Eigene API-Tokens |
+| `createApiToken` | POST `/api/v1/me/tokens` | authenticated | ✓ | ✓ | – | ✓ | ✓ | API-Token erzeugen |
+| `revokeApiToken` | DELETE `/api/v1/me/tokens/{tokenId}` | authenticated | ✓ | ✓ | – | ✓ | ✓ | API-Token widerrufen |
 
 ### Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `getHealth` | GET `/api/v1/health` | public | ✓ | ✓ | – | – | – | Lebenszeichen |
-| `getOverview` | GET `/api/v1/overview` | authenticated | ✓ | ✓ | – | ✓ | – | Rollenabhängige Übersicht |
+| `getHealth` | GET `/api/v1/health` | public | ✓ | ✓ | – | – | ✓ | Lebenszeichen |
+| `getOverview` | GET `/api/v1/overview` | authenticated | ✓ | ✓ | – | ✓ | ✓ | Rollenabhängige Übersicht |
 | `search` | GET `/api/v1/search` | authenticated | ✓ | ✓ | – | – | – | Befehlspalette durchsuchen |
-| `listJobs` | GET `/api/v1/jobs` | authenticated | ✓ | ✓ | ✓ | – | – | Jobs auflisten |
-| `getJob` | GET `/api/v1/jobs/{jobId}` | authenticated | ✓ | ✓ | ✓ | ✓ | – | Job abrufen |
-| `listNotifications` | GET `/api/v1/notifications` | authenticated | ✓ | ✓ | – | ✓ | – | Benachrichtigungen auflisten |
-| `markAllNotificationsRead` | POST `/api/v1/notifications/read-all` | authenticated | ✓ | ✓ | – | ✓ | – | Alle sichtbaren Benachrichtigungen als gelesen markieren |
-| `markNotificationRead` | POST `/api/v1/notifications/{notificationId}/read` | authenticated | ✓ | ✓ | – | ✓ | – | Benachrichtigung als gelesen markieren |
+| `listJobs` | GET `/api/v1/jobs` | authenticated | ✓ | ✓ | ✓ | – | ✓ | Jobs auflisten |
+| `getJob` | GET `/api/v1/jobs/{jobId}` | authenticated | ✓ | ✓ | ✓ | ✓ | ✓ | Job abrufen |
+| `listNotifications` | GET `/api/v1/notifications` | authenticated | ✓ | ✓ | – | ✓ | ✓ | Benachrichtigungen auflisten |
+| `markAllNotificationsRead` | POST `/api/v1/notifications/read-all` | authenticated | ✓ | ✓ | – | ✓ | ✓ | Alle sichtbaren Benachrichtigungen als gelesen markieren |
+| `markNotificationRead` | POST `/api/v1/notifications/{notificationId}/read` | authenticated | ✓ | ✓ | – | ✓ | ✓ | Benachrichtigung als gelesen markieren |
 | `listHelpRequests` | GET `/api/v1/subscriptions/{subscriptionId}/help-requests` | help.read | ✓ | ✓ | – | – | – | Hilfeanfragen des Abonnements |
 | `createHelpRequest` | POST `/api/v1/subscriptions/{subscriptionId}/help-requests` | help.create | ✓ | ✓ | – | ✓ | – | Hilfe anfordern („Etwas stimmt nicht“) |
 | `listAllHelpRequests` | GET `/api/v1/help-requests` | help.read | ✓ | ✓ | – | ✓ | – | Eigene Hilfeanfragen über alle Abonnements |
@@ -250,27 +250,27 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listCustomers` | GET `/api/v1/customers` | customer.read | ✓ | ✓ | – | ✓ | – | Kunden auflisten |
-| `createCustomer` | POST `/api/v1/customers` | customer.create | ✓ | ✓ | – | ✓ | – | Kunden anlegen |
-| `getCustomer` | GET `/api/v1/customers/{customerId}` | customer.read | ✓ | ✓ | – | ✓ | – | Kunden abrufen |
+| `listCustomers` | GET `/api/v1/customers` | customer.read | ✓ | ✓ | – | ✓ | ✓ | Kunden auflisten |
+| `createCustomer` | POST `/api/v1/customers` | customer.create | ✓ | ✓ | – | ✓ | ✓ | Kunden anlegen |
+| `getCustomer` | GET `/api/v1/customers/{customerId}` | customer.read | ✓ | ✓ | – | ✓ | ✓ | Kunden abrufen |
 | `updateCustomer` | PATCH `/api/v1/customers/{customerId}` | customer.update | ✓ | – | – | ✓ | – | Kunden ändern |
-| `deleteCustomer` | DELETE `/api/v1/customers/{customerId}` | customer.delete | ✓ | ✓ | – | – | – | Kunden löschen (Plan, dann bestätigen) |
+| `deleteCustomer` | DELETE `/api/v1/customers/{customerId}` | customer.delete | ✓ | ✓ | – | – | ✓ | Kunden löschen (Plan, dann bestätigen) |
 | `suspendCustomer` | POST `/api/v1/customers/{customerId}/suspend` | customer.suspend | ✓ | ✓ | – | ✓ | – | Kunden sperren (Plan, dann bestätigen) |
 | `resumeCustomer` | POST `/api/v1/customers/{customerId}/resume` | customer.suspend | ✓ | ✓ | – | ✓ | – | Kunden entsperren (Plan, dann bestätigen) |
 | `listCustomerUsers` | GET `/api/v1/customers/{customerId}/users` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Benutzer des Kunden auflisten |
 | `inviteCustomerUser` | POST `/api/v1/customers/{customerId}/users` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Benutzer einladen |
 | `updateCustomerUser` | PATCH `/api/v1/customers/{customerId}/users/{userId}` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Rolle eines Kundenbenutzers ändern |
 | `removeCustomerUser` | DELETE `/api/v1/customers/{customerId}/users/{userId}` | customer.users.manage | ✓ | ✓ | – | ✓ | – | Benutzer vom Kunden entfernen (Plan, dann bestätigen) |
-| `listPlans` | GET `/api/v1/plans` | serviceplan.read | ✓ | ✓ | – | ✓ | – | Servicepläne auflisten |
+| `listPlans` | GET `/api/v1/plans` | serviceplan.read | ✓ | ✓ | – | ✓ | ✓ | Servicepläne auflisten |
 | `createPlan` | POST `/api/v1/plans` | serviceplan.manage | ✓ | ✓ | – | ✓ | – | Serviceplan anlegen |
 | `getPlan` | GET `/api/v1/plans/{planId}` | serviceplan.read | ✓ | ✓ | – | – | – | Serviceplan abrufen |
 | `updatePlan` | PUT `/api/v1/plans/{planId}` | serviceplan.manage | ✓ | ✓ | – | ✓ | – | Serviceplan ersetzen |
 | `deletePlan` | DELETE `/api/v1/plans/{planId}` | serviceplan.manage | ✓ | ✓ | – | ✓ | – | Serviceplan löschen |
-| `listSubscriptions` | GET `/api/v1/subscriptions` | subscription.read | ✓ | ✓ | – | ✓ | – | Abonnements auflisten |
-| `createSubscription` | POST `/api/v1/subscriptions` | subscription.create | ✓ | ✓ | ✓ | ✓ | – | Abonnement anlegen |
-| `getSubscription` | GET `/api/v1/subscriptions/{subscriptionId}` | subscription.read | ✓ | ✓ | – | ✓ | – | Abonnement abrufen |
+| `listSubscriptions` | GET `/api/v1/subscriptions` | subscription.read | ✓ | ✓ | – | ✓ | ✓ | Abonnements auflisten |
+| `createSubscription` | POST `/api/v1/subscriptions` | subscription.create | ✓ | ✓ | ✓ | ✓ | ✓ | Abonnement anlegen |
+| `getSubscription` | GET `/api/v1/subscriptions/{subscriptionId}` | subscription.read | ✓ | ✓ | – | ✓ | ✓ | Abonnement abrufen |
 | `updateSubscription` | PATCH `/api/v1/subscriptions/{subscriptionId}` | subscription.update | ✓ | – | – | ✓ | – | Abonnement umbenennen |
-| `deleteSubscription` | DELETE `/api/v1/subscriptions/{subscriptionId}` | subscription.delete | ✓ | – | – | ✓ | – | Abonnement löschen (Plan, dann bestätigen) |
+| `deleteSubscription` | DELETE `/api/v1/subscriptions/{subscriptionId}` | subscription.delete | ✓ | – | – | ✓ | ✓ | Abonnement löschen (Plan, dann bestätigen) |
 | `changeSubscriptionPlan` | POST `/api/v1/subscriptions/{subscriptionId}/change-plan` | subscription.limits | ✓ | ✓ | – | ✓ | – | Serviceplan wechseln (Plan, dann bestätigen) |
 | `setSubscriptionLimitOverrides` | PUT `/api/v1/subscriptions/{subscriptionId}/limit-overrides` | subscription.limits | ✓ | – | – | ✓ | – | Limits überschreiben (Plan, dann bestätigen) |
 | `setSubscriptionAccessOverrides` | PUT `/api/v1/subscriptions/{subscriptionId}/access-overrides` | subscription.limits | ✓ | ✓ | – | ✓ | – | Zugangsschalter des Abonnements überschreiben |
@@ -288,23 +288,23 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
 | `listSubscriptionProjects` | GET `/api/v1/subscriptions/{subscriptionId}/projects` | project.read | ✓ | ✓ | ✓ | – | – | Projekte eines Abonnements |
-| `createProject` | POST `/api/v1/subscriptions/{subscriptionId}/projects` | project.create | ✓ | ✓ | – | ✓ | – | Projekt anlegen |
-| `listProjects` | GET `/api/v1/projects` | project.read | ✓ | ✓ | – | ✓ | – | Projekte auflisten |
-| `getProject` | GET `/api/v1/projects/{projectId}` | project.read | ✓ | ✓ | ✓ | ✓ | – | Projekt abrufen |
+| `createProject` | POST `/api/v1/subscriptions/{subscriptionId}/projects` | project.create | ✓ | ✓ | – | ✓ | ✓ | Projekt anlegen |
+| `listProjects` | GET `/api/v1/projects` | project.read | ✓ | ✓ | – | ✓ | ✓ | Projekte auflisten |
+| `getProject` | GET `/api/v1/projects/{projectId}` | project.read | ✓ | ✓ | ✓ | ✓ | ✓ | Projekt abrufen |
 | `updateProject` | PATCH `/api/v1/projects/{projectId}` | project.manage | ✓ | ✓ | ✓ | ✓ | – | Projekt ändern |
-| `deleteProject` | DELETE `/api/v1/projects/{projectId}` | project.delete | ✓ | ✓ | ✓ | ✓ | – | Projekt löschen markieren (Plan, dann bestätigen) |
+| `deleteProject` | DELETE `/api/v1/projects/{projectId}` | project.delete | ✓ | ✓ | ✓ | ✓ | ✓ | Projekt löschen markieren (Plan, dann bestätigen) |
 | `undeleteProject` | POST `/api/v1/projects/{projectId}/undelete` | project.delete | ✓ | ✓ | ✓ | ✓ | – | Gelöschtes Projekt wiederherstellen |
 | `purgeProject` | POST `/api/v1/projects/{projectId}/purge` | project.delete | ✓ | ✓ | – | ✓ | ✓ | Projekt endgültig löschen (Plan, dann bestätigen) |
 | `moveProject` | POST `/api/v1/projects/{projectId}/move` | project.move | ✓ | ✓ | – | ✓ | – | Projekt auf anderen Node verschieben (Plan, dann bestätigen) |
 | `getProjectEgress` | GET `/api/v1/projects/{projectId}/egress` | project.read | ✓ | ✓ | – | ✓ | – | Ausgangssperre des Projekts |
 | `setProjectEgress` | PUT `/api/v1/projects/{projectId}/egress` | project.manage | ✓ | – | – | ✓ | – | Ausgangssperre des Projekts setzen |
-| `listEnvironments` | GET `/api/v1/projects/{projectId}/environments` | project.read | ✓ | ✓ | ✓ | ✓ | – | Umgebungen eines Projekts |
-| `createEnvironment` | POST `/api/v1/projects/{projectId}/environments` | project.manage | ✓ | ✓ | – | ✓ | – | Umgebung anlegen (Plan, dann bestätigen) |
-| `getEnvironment` | GET `/api/v1/environments/{environmentId}` | project.read | ✓ | ✓ | – | ✓ | – | Umgebung abrufen |
+| `listEnvironments` | GET `/api/v1/projects/{projectId}/environments` | project.read | ✓ | ✓ | ✓ | ✓ | ✓ | Umgebungen eines Projekts |
+| `createEnvironment` | POST `/api/v1/projects/{projectId}/environments` | project.manage | ✓ | ✓ | – | ✓ | ✓ | Umgebung anlegen (Plan, dann bestätigen) |
+| `getEnvironment` | GET `/api/v1/environments/{environmentId}` | project.read | ✓ | ✓ | – | ✓ | ✓ | Umgebung abrufen |
 | `updateEnvironment` | PATCH `/api/v1/environments/{environmentId}` | project.manage | ✓ | ✓ | – | – | – | Umgebung ändern |
-| `deleteEnvironment` | DELETE `/api/v1/environments/{environmentId}` | project.manage | ✓ | ✓ | – | ✓ | – | Umgebung löschen markieren (Plan, dann bestätigen) |
+| `deleteEnvironment` | DELETE `/api/v1/environments/{environmentId}` | project.manage | ✓ | ✓ | – | ✓ | ✓ | Umgebung löschen markieren (Plan, dann bestätigen) |
 | `undeleteEnvironment` | POST `/api/v1/environments/{environmentId}/undelete` | project.manage | ✓ | ✓ | – | ✓ | – | Gelöschte Umgebung wiederherstellen |
-| `purgeEnvironment` | POST `/api/v1/environments/{environmentId}/purge` | project.delete | ✓ | ✓ | – | ✓ | – | Umgebung endgültig löschen (Plan, dann bestätigen) |
+| `purgeEnvironment` | POST `/api/v1/environments/{environmentId}/purge` | project.delete | ✓ | ✓ | – | ✓ | ✓ | Umgebung endgültig löschen (Plan, dann bestätigen) |
 | `promoteEnvironment` | POST `/api/v1/environments/{environmentId}/promote` | project.manage | ✓ | ✓ | – | ✓ | ✓ | Stand auf Produktion übernehmen (Plan, dann bestätigen) |
 | `getEnvironmentEgress` | GET `/api/v1/environments/{environmentId}/egress` | project.read | ✓ | – | – | ✓ | – | Ausgangssperre der Umgebung |
 | `setEnvironmentEgress` | PUT `/api/v1/environments/{environmentId}/egress` | project.manage | ✓ | – | – | ✓ | – | Ausgangssperre der Umgebung setzen |
@@ -314,19 +314,19 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listServices` | GET `/api/v1/services` | service.read | ✓ | ✓ | – | ✓ | – | Services auflisten |
-| `createService` | POST `/api/v1/environments/{environmentId}/services` | service.manage | ✓ | ✓ | ✓ | ✓ | – | Service anlegen |
-| `getService` | GET `/api/v1/services/{serviceId}` | service.read | ✓ | ✓ | ✓ | ✓ | – | Service abrufen |
+| `listServices` | GET `/api/v1/services` | service.read | ✓ | ✓ | – | ✓ | ✓ | Services auflisten |
+| `createService` | POST `/api/v1/environments/{environmentId}/services` | service.manage | ✓ | ✓ | ✓ | ✓ | ✓ | Service anlegen |
+| `getService` | GET `/api/v1/services/{serviceId}` | service.read | ✓ | ✓ | ✓ | ✓ | ✓ | Service abrufen |
 | `updateService` | PATCH `/api/v1/services/{serviceId}` | service.manage | ✓ | ✓ | ✓ | ✓ | – | Service-Einstellungen ändern |
-| `deleteService` | DELETE `/api/v1/services/{serviceId}` | service.manage | ✓ | ✓ | – | ✓ | – | Service löschen (Plan, dann bestätigen) |
-| `startService` | POST `/api/v1/services/{serviceId}/start` | service.control | ✓ | ✓ | – | – | – | Service starten |
-| `stopService` | POST `/api/v1/services/{serviceId}/stop` | service.control | ✓ | ✓ | – | – | – | Service stoppen |
-| `restartService` | POST `/api/v1/services/{serviceId}/restart` | service.control | ✓ | ✓ | – | ✓ | – | Service neu starten |
+| `deleteService` | DELETE `/api/v1/services/{serviceId}` | service.manage | ✓ | ✓ | – | ✓ | ✓ | Service löschen (Plan, dann bestätigen) |
+| `startService` | POST `/api/v1/services/{serviceId}/start` | service.control | ✓ | ✓ | – | – | ✓ | Service starten |
+| `stopService` | POST `/api/v1/services/{serviceId}/stop` | service.control | ✓ | ✓ | – | – | ✓ | Service stoppen |
+| `restartService` | POST `/api/v1/services/{serviceId}/restart` | service.control | ✓ | ✓ | – | ✓ | ✓ | Service neu starten |
 | `getServiceHealth` | GET `/api/v1/services/{serviceId}/health` | service.read | ✓ | ✓ | – | ✓ | – | Gesundheit des Services |
-| `getServiceLogs` | GET `/api/v1/services/{serviceId}/logs` | service.logs | ✓ | ✓ | – | ✓ | – | Logzeilen abrufen |
-| `listServiceEnv` | GET `/api/v1/services/{serviceId}/env` | service.env.read | ✓ | ✓ | – | ✓ | – | Umgebungsvariablen auflisten |
-| `patchServiceEnv` | PATCH `/api/v1/services/{serviceId}/env` | service.env.write | ✓ | ✓ | – | ✓ | – | Umgebungsvariablen setzen und entfernen |
-| `listDeployments` | GET `/api/v1/services/{serviceId}/deployments` | service.read | ✓ | ✓ | ✓ | ✓ | – | Deployment-Historie |
+| `getServiceLogs` | GET `/api/v1/services/{serviceId}/logs` | service.logs | ✓ | ✓ | – | ✓ | ✓ | Logzeilen abrufen |
+| `listServiceEnv` | GET `/api/v1/services/{serviceId}/env` | service.env.read | ✓ | ✓ | – | ✓ | ✓ | Umgebungsvariablen auflisten |
+| `patchServiceEnv` | PATCH `/api/v1/services/{serviceId}/env` | service.env.write | ✓ | ✓ | – | ✓ | ✓ | Umgebungsvariablen setzen und entfernen |
+| `listDeployments` | GET `/api/v1/services/{serviceId}/deployments` | service.read | ✓ | ✓ | ✓ | ✓ | ✓ | Deployment-Historie |
 | `createDeployment` | POST `/api/v1/services/{serviceId}/deployments` | service.deploy | ✓ | ✓ | – | ✓ | ✓ | Deployment starten |
 | `getDeployment` | GET `/api/v1/services/{serviceId}/deployments/{deploymentId}` | service.read | ✓ | – | – | – | – | Deployment abrufen |
 | `rollbackService` | POST `/api/v1/services/{serviceId}/rollback` | service.deploy | ✓ | ✓ | – | ✓ | ✓ | Rollback (Plan, dann bestätigen) |
@@ -338,14 +338,14 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listDomains` | GET `/api/v1/domains` | domain.read | ✓ | ✓ | – | ✓ | – | Domains auflisten |
-| `createDomain` | POST `/api/v1/environments/{environmentId}/domains` | domain.manage | ✓ | ✓ | – | ✓ | – | Domain anlegen |
-| `getDomain` | GET `/api/v1/domains/{domainId}` | domain.read | ✓ | ✓ | – | ✓ | – | Domain abrufen |
+| `listDomains` | GET `/api/v1/domains` | domain.read | ✓ | ✓ | – | ✓ | ✓ | Domains auflisten |
+| `createDomain` | POST `/api/v1/environments/{environmentId}/domains` | domain.manage | ✓ | ✓ | – | ✓ | ✓ | Domain anlegen |
+| `getDomain` | GET `/api/v1/domains/{domainId}` | domain.read | ✓ | ✓ | – | ✓ | ✓ | Domain abrufen |
 | `updateDomain` | PATCH `/api/v1/domains/{domainId}` | domain.manage | ✓ | ✓ | – | ✓ | – | Domain auf einen Service routen |
-| `deleteDomain` | DELETE `/api/v1/domains/{domainId}` | domain.manage | ✓ | ✓ | – | ✓ | – | Domain entfernen (Plan, dann bestätigen) |
-| `renameDomain` | POST `/api/v1/domains/{domainId}/rename` | domain.manage | ✓ | ✓ | – | ✓ | – | Domain umbenennen (Hostname ändern; Plan, dann bestätigen) |
-| `verifyDomain` | POST `/api/v1/domains/{domainId}/verify` | domain.manage | ✓ | ✓ | – | ✓ | – | Eigentumsnachweis jetzt prüfen (TXT-Eintrag) |
-| `issueTemporaryAddress` | POST `/api/v1/services/{serviceId}/temporary-addresses` | domain.manage | ✓ | ✓ | – | ✓ | – | Temporäre Adresse ausstellen (<name>.<Server-Domain>) |
+| `deleteDomain` | DELETE `/api/v1/domains/{domainId}` | domain.manage | ✓ | ✓ | – | ✓ | ✓ | Domain entfernen (Plan, dann bestätigen) |
+| `renameDomain` | POST `/api/v1/domains/{domainId}/rename` | domain.manage | ✓ | ✓ | – | ✓ | ✓ | Domain umbenennen (Hostname ändern; Plan, dann bestätigen) |
+| `verifyDomain` | POST `/api/v1/domains/{domainId}/verify` | domain.manage | ✓ | ✓ | – | ✓ | ✓ | Eigentumsnachweis jetzt prüfen (TXT-Eintrag) |
+| `issueTemporaryAddress` | POST `/api/v1/services/{serviceId}/temporary-addresses` | domain.manage | ✓ | ✓ | – | ✓ | ✓ | Temporäre Adresse ausstellen (<name>.<Server-Domain>) |
 | `extendTemporaryAddress` | POST `/api/v1/domains/{domainId}/extend` | domain.manage | ✓ | ✓ | – | ✓ | – | Ablauf einer temporären Adresse ändern oder aufheben |
 
 ### DNS (Zonen, Anbieter, Einträge)
@@ -358,16 +358,16 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `updateDnsProvider` | PATCH `/api/v1/dns/providers/{dnsProviderId}` | dns.provider.manage | ✓ | – | – | – | – | DNS-Anbieter ändern |
 | `deleteDnsProvider` | DELETE `/api/v1/dns/providers/{dnsProviderId}` | dns.provider.manage | ✓ | ✓ | – | – | – | DNS-Anbieter entfernen (Plan, dann bestätigen) |
 | `testDnsProvider` | POST `/api/v1/dns/providers/{dnsProviderId}/test` | dns.provider.manage | ✓ | ✓ | – | – | – | Zugang des Anbieters prüfen |
-| `listDnsZones` | GET `/api/v1/dns/zones` | dns.read | ✓ | ✓ | – | – | – | DNS-Zonen auflisten |
+| `listDnsZones` | GET `/api/v1/dns/zones` | dns.read | ✓ | ✓ | – | – | ✓ | DNS-Zonen auflisten |
 | `createDnsZone` | POST `/api/v1/dns/zones` | dns.manage | ✓ | ✓ | – | ✓ | – | DNS-Zone anlegen |
 | `getDnsZone` | GET `/api/v1/dns/zones/{zoneId}` | dns.read | ✓ | ✓ | – | ✓ | – | DNS-Zone abrufen |
 | `updateDnsZone` | PATCH `/api/v1/dns/zones/{zoneId}` | dns.manage | ✓ | ✓ | – | – | – | DNS-Zone ändern (DNSSEC, Mail-Verwaltung) |
 | `deleteDnsZone` | DELETE `/api/v1/dns/zones/{zoneId}` | dns.manage | ✓ | ✓ | – | – | – | DNS-Zone löschen (Plan, dann bestätigen) |
-| `listDnsRecords` | GET `/api/v1/dns/zones/{zoneId}/records` | dns.read | ✓ | ✓ | – | ✓ | – | Einträge einer Zone auflisten |
-| `createDnsRecord` | POST `/api/v1/dns/zones/{zoneId}/records` | dns.manage | ✓ | ✓ | – | ✓ | – | Eintrag anlegen |
+| `listDnsRecords` | GET `/api/v1/dns/zones/{zoneId}/records` | dns.read | ✓ | ✓ | – | ✓ | ✓ | Einträge einer Zone auflisten |
+| `createDnsRecord` | POST `/api/v1/dns/zones/{zoneId}/records` | dns.manage | ✓ | ✓ | – | ✓ | ✓ | Eintrag anlegen |
 | `getDnsRecord` | GET `/api/v1/dns/zones/{zoneId}/records/{recordId}` | dns.read | ✓ | – | – | – | – | Eintrag abrufen |
 | `updateDnsRecord` | PATCH `/api/v1/dns/zones/{zoneId}/records/{recordId}` | dns.manage | ✓ | ✓ | – | ✓ | – | Eintrag ändern |
-| `deleteDnsRecord` | DELETE `/api/v1/dns/zones/{zoneId}/records/{recordId}` | dns.manage | ✓ | ✓ | – | ✓ | – | Eintrag löschen (Plan, dann bestätigen) |
+| `deleteDnsRecord` | DELETE `/api/v1/dns/zones/{zoneId}/records/{recordId}` | dns.manage | ✓ | ✓ | – | ✓ | ✓ | Eintrag löschen (Plan, dann bestätigen) |
 | `applyDnsTemplate` | POST `/api/v1/dns/zones/{zoneId}/apply-template` | dns.manage | ✓ | ✓ | – | ✓ | – | Zonen-Vorlage anwenden (Plan, dann bestätigen) |
 | `importDnsZone` | POST `/api/v1/dns/zones/{zoneId}/import` | dns.manage | ✓ | ✓ | – | ✓ | – | Zonendatei importieren (Plan, dann bestätigen) |
 | `exportDnsZone` | GET `/api/v1/dns/zones/{zoneId}/export` | dns.read | ✓ | ✓ | – | ✓ | – | Zonendatei exportieren |
@@ -442,11 +442,11 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listBackups` | GET `/api/v1/backups` | backup.read | ✓ | ✓ | – | ✓ | – | Sicherungen auflisten |
-| `createBackup` | POST `/api/v1/environments/{environmentId}/backups` | backup.manage | ✓ | ✓ | ✓ | ✓ | – | Sicherung anlegen |
+| `listBackups` | GET `/api/v1/backups` | backup.read | ✓ | ✓ | – | ✓ | ✓ | Sicherungen auflisten |
+| `createBackup` | POST `/api/v1/environments/{environmentId}/backups` | backup.manage | ✓ | ✓ | ✓ | ✓ | ✓ | Sicherung anlegen |
 | `getBackup` | GET `/api/v1/backups/{backupId}` | backup.read | ✓ | ✓ | ✓ | – | – | Sicherung abrufen |
 | `deleteBackup` | DELETE `/api/v1/backups/{backupId}` | backup.manage | ✓ | ✓ | – | ✓ | ✓ | Sicherung löschen (Plan, dann bestätigen) |
-| `restoreBackup` | POST `/api/v1/backups/{backupId}/restore` | backup.manage | ✓ | ✓ | ✓ | ✓ | – | Sicherung wiederherstellen (Plan, dann bestätigen) |
+| `restoreBackup` | POST `/api/v1/backups/{backupId}/restore` | backup.manage | ✓ | ✓ | ✓ | ✓ | ✓ | Sicherung wiederherstellen (Plan, dann bestätigen) |
 | `testBackupRestore` | POST `/api/v1/backups/{backupId}/restore-test` | backup.manage | ✓ | ✓ | – | ✓ | – | Restore-Test starten |
 | `downloadBackup` | POST `/api/v1/backups/{backupId}/download` | backup.manage | 501 | – | – | – | – | Sicherung herunterladen (Link erzeugen) |
 | `listBackupFiles` | GET `/api/v1/backups/{backupId}/files` | backup.manage | ✓ | ✓ | – | – | – | Dateien einer Sicherung durchsuchen |
@@ -456,7 +456,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listBackupTargets` | GET `/api/v1/system/backup-targets` | backuptarget.read | ✓ | ✓ | – | – | – | Sicherungsziele (Betreiber) |
+| `listBackupTargets` | GET `/api/v1/system/backup-targets` | backuptarget.read | ✓ | ✓ | – | – | ✓ | Sicherungsziele (Betreiber) |
 | `createBackupTarget` | POST `/api/v1/system/backup-targets` | backuptarget.manage | ✓ | ✓ | – | – | – | Sicherungsziel anlegen |
 | `getBackupTarget` | GET `/api/v1/system/backup-targets/{backupTargetId}` | backuptarget.read | ✓ | ✓ | – | – | – | Sicherungsziel abrufen |
 | `updateBackupTarget` | PATCH `/api/v1/system/backup-targets/{backupTargetId}` | backuptarget.manage | ✓ | ✓ | – | – | – | Sicherungsziel ändern |
@@ -465,14 +465,14 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getResticRepository` | GET `/api/v1/system/backup-targets/{backupTargetId}/repository` | backuptarget.read | ✓ | ✓ | – | – | – | restic-Repository: Zustand |
 | `checkResticRepository` | POST `/api/v1/system/backup-targets/{backupTargetId}/repository/check` | backuptarget.manage | ✓ | ✓ | – | – | – | restic-Repository prüfen |
 | `getStorageOverview` | GET `/api/v1/storage/overview` | backuptarget.read | ✓ | ✓ | – | – | – | Speicher-Übersicht der Sicherungen (Betreiber) |
-| `listBackupPolicies` | GET `/api/v1/backup-policies` | backup.read | ✓ | – | – | – | – | Sicherungsrichtlinien |
-| `createBackupPolicy` | POST `/api/v1/backup-policies` | backup.manage | ✓ | ✓ | – | – | – | Sicherungsrichtlinie anlegen |
-| `listAvailableBackupTargets` | GET `/api/v1/backup-policies/available-targets` | backup.read | ✓ | ✓ | – | – | – | Ziele, die ich wählen darf |
+| `listBackupPolicies` | GET `/api/v1/backup-policies` | backup.read | ✓ | – | – | – | ✓ | Sicherungsrichtlinien |
+| `createBackupPolicy` | POST `/api/v1/backup-policies` | backup.manage | ✓ | ✓ | – | – | ✓ | Sicherungsrichtlinie anlegen |
+| `listAvailableBackupTargets` | GET `/api/v1/backup-policies/available-targets` | backup.read | ✓ | ✓ | – | – | ✓ | Ziele, die ich wählen darf |
 | `getBackupPolicy` | GET `/api/v1/backup-policies/{backupPolicyId}` | backup.read | ✓ | ✓ | – | – | – | Sicherungsrichtlinie abrufen |
 | `updateBackupPolicy` | PATCH `/api/v1/backup-policies/{backupPolicyId}` | backup.manage | ✓ | ✓ | – | – | – | Sicherungsrichtlinie ändern |
-| `deleteBackupPolicy` | DELETE `/api/v1/backup-policies/{backupPolicyId}` | backup.manage | ✓ | – | – | – | – | Sicherungsrichtlinie löschen (Plan, dann bestätigen) |
+| `deleteBackupPolicy` | DELETE `/api/v1/backup-policies/{backupPolicyId}` | backup.manage | ✓ | – | – | – | ✓ | Sicherungsrichtlinie löschen (Plan, dann bestätigen) |
 | `previewBackupRetention` | POST `/api/v1/backup-policies/{backupPolicyId}/retention-preview` | backup.read | ✓ | ✓ | – | – | – | Aufbewahrung: Vorschau |
-| `runBackupPolicy` | POST `/api/v1/backup-policies/{backupPolicyId}/run` | backup.manage | ✓ | ✓ | – | – | – | Richtlinie jetzt ausführen |
+| `runBackupPolicy` | POST `/api/v1/backup-policies/{backupPolicyId}/run` | backup.manage | ✓ | ✓ | – | – | ✓ | Richtlinie jetzt ausführen |
 | `runBackupPolicyRestoreTest` | POST `/api/v1/backup-policies/{backupPolicyId}/restore-test` | backup.manage | ✓ | ✓ | – | – | – | Wiederherstellungstest jetzt ausführen |
 | `listBackupRuns` | GET `/api/v1/backup-runs` | backup.read | ✓ | ✓ | – | – | – | Sicherungsläufe (Verlauf) |
 | `getBackupRun` | GET `/api/v1/backup-runs/{backupRunId}` | backup.read | ✓ | ✓ | – | – | – | Sicherungslauf abrufen |
@@ -489,7 +489,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `listNodeServerDomains` | GET `/api/v1/system/nodes/{nodeId}/domains` | system.read | ✓ | – | – | ✓ | – | Mit dem Server verbundene Domains |
 | `connectServerDomain` | POST `/api/v1/system/nodes/{nodeId}/domains` | node.manage | ✓ | – | – | ✓ | – | Domain mit dem Server verbinden (Plan, dann bestätigen) |
 | `registerNode` | POST `/api/v1/nodes/register` | public | ✓ | ✓ | – | – | – | Worker-Node registrieren (Einmal-Token) |
-| `listNodes` | GET `/api/v1/system/nodes` | system.read | ✓ | ✓ | – | ✓ | – | Nodes auflisten |
+| `listNodes` | GET `/api/v1/system/nodes` | system.read | ✓ | ✓ | – | ✓ | ✓ | Nodes auflisten |
 | `listJoinTokens` | GET `/api/v1/system/nodes/join-tokens` | node.manage | ✓ | ✓ | – | – | – | Join-Tokens auflisten |
 | `createJoinToken` | POST `/api/v1/system/nodes/join-tokens` | node.manage | ✓ | ✓ | – | – | – | Join-Token erzeugen |
 | `revokeJoinToken` | DELETE `/api/v1/system/nodes/join-tokens/{joinTokenId}` | node.manage | ✓ | ✓ | – | – | – | Join-Token widerrufen |
@@ -499,7 +499,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getNodeCapacity` | GET `/api/v1/system/nodes/{nodeId}/capacity` | system.read | ✓ | ✓ | – | ✓ | – | Kapazität eines Nodes (Zuteilung und Nutzung) |
 | `previewCapacity` | POST `/api/v1/capacity/preview` | subscription.limits \| project.manage \| project.move \| subscription.create \| project.create (je nach change) | ✓ | ✓ | – | – | – | Was-wäre-wenn: Kapazitätsvorschau für eine Änderung |
 | `drainNode` | POST `/api/v1/system/nodes/{nodeId}/drain` | node.manage | ✓ | ✓ | – | – | – | Node leeren (Plan, dann bestätigen) |
-| `listCells` | GET `/api/v1/system/cells` | system.read | ✓ | ✓ | – | – | – | Zellen mit Soll/Ist |
+| `listCells` | GET `/api/v1/system/cells` | system.read | ✓ | ✓ | – | – | ✓ | Zellen mit Soll/Ist |
 
 ### Sicherheit: Regeln, Befunde, Ausnahmen, Beweise
 
@@ -676,12 +676,12 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `getUpdateStatus` | GET `/api/v1/system/updates` | system.read | ✓ | ✓ | – | – | – | Update-Status |
-| `checkUpdates` | POST `/api/v1/system/updates/check` | system.update | ✓ | ✓ | – | – | – | Update-Feed jetzt prüfen |
-| `setUpdateChannel` | PUT `/api/v1/system/updates/channel` | system.update | ✓ | ✓ | – | – | – | Update-Kanal wechseln |
-| `applyUpdate` | POST `/api/v1/system/updates/apply` | system.update | ✓ | ✓ | – | – | – | Update einspielen (Plan, dann bestätigen) |
-| `postponeUpdates` | POST `/api/v1/system/updates/postpone` | system.update | ✓ | ✓ | – | – | – | Automatische Updates verschieben |
-| `cancelUpdatePostponement` | DELETE `/api/v1/system/updates/postpone` | system.update | ✓ | ✓ | – | – | – | Verschiebung aufheben |
+| `getUpdateStatus` | GET `/api/v1/system/updates` | system.read | ✓ | ✓ | – | – | ✓ | Update-Status |
+| `checkUpdates` | POST `/api/v1/system/updates/check` | system.update | ✓ | ✓ | – | – | ✓ | Update-Feed jetzt prüfen |
+| `setUpdateChannel` | PUT `/api/v1/system/updates/channel` | system.update | ✓ | ✓ | – | – | ✓ | Update-Kanal wechseln |
+| `applyUpdate` | POST `/api/v1/system/updates/apply` | system.update | ✓ | ✓ | – | – | ✓ | Update einspielen (Plan, dann bestätigen) |
+| `postponeUpdates` | POST `/api/v1/system/updates/postpone` | system.update | ✓ | ✓ | – | – | ✓ | Automatische Updates verschieben |
+| `cancelUpdatePostponement` | DELETE `/api/v1/system/updates/postpone` | system.update | ✓ | ✓ | – | – | ✓ | Verschiebung aufheben |
 | `getTopology` | GET `/api/v1/system/topology` | system.read | ✓ | ✓ | – | ✓ | – | Topologie für die Weltübersicht (Betreiber) |
 | `getMaintenance` | GET `/api/v1/system/maintenance` | system.read | ✓ | ✓ | – | – | – | Wartungsfenster und Auto-Update-Einstellung |
 | `setMaintenance` | PUT `/api/v1/system/maintenance` | system.update | ✓ | ✓ | – | – | – | Wartungsfenster setzen |
@@ -707,11 +707,11 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
 | `getPublicBranding` | GET `/api/v1/branding` | public | 501 | – | – | – | – | Öffentliche Marken- und Rechtsangaben (Anmeldeseite, Registrierung) |
-| `getSystemSettings` | GET `/api/v1/system/settings` | settings.read | ✓ | ✓ | – | ✓ | – | Alle globalen Einstellungen (Betreiber) |
+| `getSystemSettings` | GET `/api/v1/system/settings` | settings.read | ✓ | ✓ | – | ✓ | ✓ | Alle globalen Einstellungen (Betreiber) |
 | `getSystemSettingsSchema` | GET `/api/v1/system/settings/schema` | settings.read | ✓ | ✓ | – | – | – | Beschreibung aller Abschnitte und Felder für generische Formulare |
 | `testSystemMail` | POST `/api/v1/system/settings/mail/test` | settings.manage | ✓ | ✓ | – | – | – | Testmail über das SMTP-Relay senden |
-| `getSystemSettingsSection` | GET `/api/v1/system/settings/{section}` | settings.read | ✓ | ✓ | – | ✓ | – | Einen Abschnitt der Einstellungen lesen |
-| `updateSystemSettingsSection` | PATCH `/api/v1/system/settings/{section}` | settings.manage | ✓ | ✓ | – | – | – | Einen Abschnitt der Einstellungen ändern (Teiländerung) |
+| `getSystemSettingsSection` | GET `/api/v1/system/settings/{section}` | settings.read | ✓ | ✓ | – | ✓ | ✓ | Einen Abschnitt der Einstellungen lesen |
+| `updateSystemSettingsSection` | PATCH `/api/v1/system/settings/{section}` | settings.manage | ✓ | ✓ | – | – | ✓ | Einen Abschnitt der Einstellungen ändern (Teiländerung) |
 | `getDefaultPages` | GET `/api/v1/system/default-pages` | settings.read | ✓ | ✓ | – | – | – | Standardseiten und ihre Anpassung lesen (Betreiber) |
 | `updateDefaultPages` | PUT `/api/v1/system/default-pages` | settings.manage | ✓ | ✓ | – | – | – | Standardseiten anpassen oder auf Standard zurücksetzen (Betreiber) |
 | `previewDefaultPage` | GET `/api/v1/system/default-pages/{name}/preview` | settings.read | ✓ | – | – | – | – | Gerenderte Standardseite ansehen (Vorschau) |
@@ -917,10 +917,10 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listStore` | GET `/api/v1/store` | authenticated | ✓ | ✓ | – | ✓ | – | Store: App-Vorlagen und Erweiterungen |
-| `getStoreItem` | GET `/api/v1/store/{storeItemId}` | authenticated | ✓ | ✓ | – | ✓ | – | Store-Eintrag abrufen |
+| `listStore` | GET `/api/v1/store` | authenticated | ✓ | ✓ | – | ✓ | ✓ | Store: App-Vorlagen und Erweiterungen |
+| `getStoreItem` | GET `/api/v1/store/{storeItemId}` | authenticated | ✓ | ✓ | – | ✓ | ✓ | Store-Eintrag abrufen |
 | `listProjectExtensions` | GET `/api/v1/projects/{projectId}/extensions` | extension.read | ✓ | – | – | ✓ | – | Installierte Erweiterungen des Projekts |
-| `installExtension` | POST `/api/v1/projects/{projectId}/extensions` | extension.manage | ✓ | ✓ | – | ✓ | – | Erweiterung installieren (Plan, dann bestätigen) |
+| `installExtension` | POST `/api/v1/projects/{projectId}/extensions` | extension.manage | ✓ | ✓ | – | ✓ | ✓ | Erweiterung installieren (Plan, dann bestätigen) |
 | `getExtensionInstallation` | GET `/api/v1/projects/{projectId}/extensions/{installationId}` | extension.read | ✓ | – | – | – | – | Installierte Erweiterung abrufen |
 | `setExtensionEnabled` | PATCH `/api/v1/projects/{projectId}/extensions/{installationId}` | extension.manage | ✓ | – | – | ✓ | – | Erweiterung ein- oder ausschalten |
 | `removeExtension` | DELETE `/api/v1/projects/{projectId}/extensions/{installationId}` | extension.manage | ✓ | – | – | ✓ | – | Erweiterung entfernen (Plan, dann bestätigen) |
@@ -950,17 +950,17 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 |---|---|---|---|---|---|---|---|---|
 | `listRuntimes` | GET `/api/v1/runtimes` | authenticated | ✓ | ✓ | – | – | – | Verfügbare Laufzeiten und Versionen |
 | `getEnvironmentSsh` | GET `/api/v1/environments/{environmentId}/ssh` | ssh.read | ✓ | – | – | ✓ | – | SSH/SFTP-Zugang der Umgebung lesen |
-| `listSshUsers` | GET `/api/v1/environments/{environmentId}/ssh-users` | ssh.read | ✓ | – | – | ✓ | – | SSH-Benutzer der Umgebung auflisten |
-| `createSshUser` | POST `/api/v1/environments/{environmentId}/ssh-users` | ssh.manage | ✓ | – | – | ✓ | – | SSH-Benutzer anlegen |
+| `listSshUsers` | GET `/api/v1/environments/{environmentId}/ssh-users` | ssh.read | ✓ | – | – | ✓ | ✓ | SSH-Benutzer der Umgebung auflisten |
+| `createSshUser` | POST `/api/v1/environments/{environmentId}/ssh-users` | ssh.manage | ✓ | – | – | ✓ | ✓ | SSH-Benutzer anlegen |
 | `setSshUserPassword` | POST `/api/v1/environments/{environmentId}/ssh-users/{sshUserId}/password` | ssh.manage | ✓ | – | – | ✓ | – | SFTP-/SSH-Passwort neu setzen oder erzeugen |
 | `getSshUser` | GET `/api/v1/environments/{environmentId}/ssh-users/{sshUserId}` | ssh.read | ✓ | – | – | – | – | SSH-Benutzer abrufen |
 | `updateSshUser` | PATCH `/api/v1/environments/{environmentId}/ssh-users/{sshUserId}` | ssh.manage | ✓ | – | – | ✓ | – | SSH-Benutzer ändern (Schlüssel, Shell, sperren) |
-| `deleteSshUser` | DELETE `/api/v1/environments/{environmentId}/ssh-users/{sshUserId}` | ssh.manage | ✓ | – | – | ✓ | – | SSH-Benutzer löschen (Plan, dann bestätigen) |
-| `listCronJobs` | GET `/api/v1/environments/{environmentId}/cron-jobs` | cron.read | ✓ | – | – | ✓ | – | Cron-Jobs der Umgebung auflisten |
-| `createCronJob` | POST `/api/v1/environments/{environmentId}/cron-jobs` | cron.manage | ✓ | – | – | ✓ | – | Cron-Job anlegen |
+| `deleteSshUser` | DELETE `/api/v1/environments/{environmentId}/ssh-users/{sshUserId}` | ssh.manage | ✓ | – | – | ✓ | ✓ | SSH-Benutzer löschen (Plan, dann bestätigen) |
+| `listCronJobs` | GET `/api/v1/environments/{environmentId}/cron-jobs` | cron.read | ✓ | – | – | ✓ | ✓ | Cron-Jobs der Umgebung auflisten |
+| `createCronJob` | POST `/api/v1/environments/{environmentId}/cron-jobs` | cron.manage | ✓ | – | – | ✓ | ✓ | Cron-Job anlegen |
 | `updateCronJob` | PUT `/api/v1/environments/{environmentId}/cron-jobs/{cronJobId}` | cron.manage | ✓ | – | – | ✓ | – | Cron-Job ersetzen |
-| `deleteCronJob` | DELETE `/api/v1/environments/{environmentId}/cron-jobs/{cronJobId}` | cron.manage | ✓ | – | – | ✓ | – | Cron-Job löschen |
-| `runCronJob` | POST `/api/v1/environments/{environmentId}/cron-jobs/{cronJobId}/run` | cron.manage | ✓ | – | – | ✓ | – | Cron-Job jetzt ausführen |
+| `deleteCronJob` | DELETE `/api/v1/environments/{environmentId}/cron-jobs/{cronJobId}` | cron.manage | ✓ | – | – | ✓ | ✓ | Cron-Job löschen |
+| `runCronJob` | POST `/api/v1/environments/{environmentId}/cron-jobs/{cronJobId}/run` | cron.manage | ✓ | – | – | ✓ | ✓ | Cron-Job jetzt ausführen |
 | `listCronJobRuns` | GET `/api/v1/environments/{environmentId}/cron-jobs/{cronJobId}/runs` | cron.read | ✓ | – | – | ✓ | – | Laufverlauf eines Cron-Jobs |
 | `listEnvironmentFiles` | GET `/api/v1/environments/{environmentId}/files` | files.read | ✓ | – | – | – | – | Verzeichnis auflisten (Dateimanager) |
 | `getEnvironmentFileContent` | GET `/api/v1/environments/{environmentId}/files/content` | files.read | ✓ | – | – | – | – | Textdatei lesen |
@@ -982,8 +982,8 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `setPhpPlanPolicy` | PUT `/api/v1/system/php/plans/{planId}` | php.system.manage | ✓ | ✓ | – | – | – | PHP-Richtlinie eines Tarifs setzen (Betreiber) |
 | `checkPhpSecurity` | POST `/api/v1/system/php/check` | php.system.manage | ✓ | ✓ | – | – | – | PHP-Sicherheitslage jetzt prüfen (Betreiber) |
 | `upgradePhpServices` | POST `/api/v1/system/php/upgrades` | php.system.manage | ✓ | ✓ | – | – | – | Betroffene Services auf den neuesten Patchstand bringen (Plan, dann bestätigen) |
-| `getServicePhp` | GET `/api/v1/services/{serviceId}/php` | php.read | ✓ | ✓ | – | ✓ | – | PHP-Einstellungen eines Services |
-| `updateServicePhp` | PUT `/api/v1/services/{serviceId}/php` | php.manage | ✓ | ✓ | – | ✓ | – | PHP-Einstellungen ändern (Plan, dann bestätigen) |
+| `getServicePhp` | GET `/api/v1/services/{serviceId}/php` | php.read | ✓ | ✓ | – | ✓ | ✓ | PHP-Einstellungen eines Services |
+| `updateServicePhp` | PUT `/api/v1/services/{serviceId}/php` | php.manage | ✓ | ✓ | – | ✓ | ✓ | PHP-Einstellungen ändern (Plan, dann bestätigen) |
 | `upgradeServicePhp` | POST `/api/v1/services/{serviceId}/php/upgrade` | php.manage | ✓ | ✓ | – | ✓ | – | PHP-Version aktualisieren (Plan, dann bestätigen) |
 | `listStoreItems` | GET `/api/v1/system/store/items` | store.read | ✓ | ✓ | – | – | – | Eigene Store-Einträge auflisten (Betreiber, mit Entwürfen und deaktivierten) |
 | `createStoreItem` | POST `/api/v1/system/store/items` | store.manage | ✓ | ✓ | – | – | – | Store-Eintrag anlegen (Entwurf) |
@@ -1238,39 +1238,102 @@ UI ruft 299 verschiedene Operationen auf, davon 65 noch 501: `diagnoseService`, 
 
 ## Anhang D: CLI `nexus`
 
-Quelle: Befehlstabelle in `components/cli/README.md`. Die Anpassung an die neue API (Projekte, Umgebungen, Services statt „sites“) ist in Arbeit; „im Vertrag“ zeigt, ob der aufgerufene Pfad im aktuellen `openapi.yaml` existiert.
+Quelle: Befehlstabelle in `components/cli/README.md`. Die Spalte „im Vertrag“ zeigt, ob der aufgerufene Pfad im aktuellen `openapi.yaml` existiert.
 
 | Befehl | Wirkung | API laut README | im aktuellen Vertrag | umgesetzt in Control Plane |
 |---|---|---|---|---|
-| `login [--email E] [--password-stdin\` | --token-stdin] [--mfa-method totp\ | recovery] [--code C] | – | – |
+| `login [--email E] [--password-stdin/--token-stdin] [--mfa-method totp/recovery] [--code C]` | Anmelden (ggf. MFA), Token speichern | POST /auth/login, POST /auth/mfa/verify, GET /me | ja | ja |
 | `logout` | Token widerrufen und lokal löschen | POST /auth/logout | ja | ja |
 | `whoami` | Benutzer, Rollen, Fähigkeiten | GET /me | ja | ja |
-| `tokens list / create <name> --cap a,b [-s S [-p P]] [--expires-days N] / revoke <id\` | name>` | Persönliche Tokens (Wert nur bei create) | – | – |
-| `customers list / show <c>` | Kunden | /customers | – | – |
-| `subscriptions list [--customer C] / show <s>` | Abonnements | /subscriptions | – | – |
-| `projects list / show <p> / create <name> [-s S] [--slug] [--isolation] / delete <p>` | Projekte; `delete` markiert nur (Karenzzeit) | /projects, /subscriptions/{id}/projects | – | – |
-| `projects purge <p>` | endgültig löschen: **nur im Panel** (zweite Signatur) | POST /projects/{id}/purge | ja | ja |
-| `envs list [p] / show <e>` | Umgebungen | /projects/{id}/environments | – | – |
-| `envs clone <e> --name N [--kind staging\` | preview] [--branch B] [--with-data\ | --no-data] [--expires T] | – | – |
-| `envs promote <e> [--services a,b]` | Staging/Vorschau nach Produktion (Plan) | POST /environments/{id}/promote | ja | ja |
-| `services list [--kind K] [--status S] / show <s>` | Services (Filter: `-s`, `-p`, `-e`) | /services | – | – |
-| `services create <name> -e E --kind website\` | app\ | database\ | – | – |
-| `services deploy <s> [--ref REF]` | Deployment starten, auf den Job warten | POST /services/{id}/deployments | ja | ja |
-| `services rollback <s> [deploymentId]` | Zurücksetzen mit `impact` (Plan); ohne ID das vorherige erfolgreiche | POST /services/{id}/rollback | ja | ja |
-| `services logs <s> [-n 200] [-f] [--since 10m\` | RFC3339]` | Logzeilen; -f fragt alle 2 s und druckt nur neue | – | – |
-| `services restart\` | start\ | stop <s> / delete <s> | – | – |
-| `services env get <s> / set <s> K=V… [--secret] / unset <s> K…` | Variablen; Geheimnisse nie lesbar; `K=-` liest den Wert von stdin | /services/{id}/env | – | – |
-| `domains list / add <host> -e E [--service S] / verify <d> / remove <d>` | Domains; `add` nennt TXT- und DNS-Ziel | /domains, /environments/{id}/domains | – | – |
-| `backups list [-e E] / create -e E [--label L]` | Sicherungen | /backups, /environments/{id}/backups | – | – |
-| `backups restore <b> [--mode in_place\` | new_environment\ | files] [--new-env N] [--paths a,b] [--overwrite] | – | – |
-| `backups delete <b>` | **nur im Panel** (zweite Signatur) | DELETE /backups/{id} | ja | ja |
-| `jobs list [--status S] [--type T] / show <id> / wait <id>` | Jobs; `wait` endet mit Exit 4 bei Fehlschlag | /jobs | – | – |
-| `notifications [--unread] / read <id>` | Benachrichtigungen aus Schlüssel + Parametern | /notifications | – | – |
-| `system nodes / cells [--drift]` | Betrieb (Fähigkeit `system.read`) | /system/nodes, /system/cells | – | – |
-| `system updates [check\` | channel <c>\ | apply\ | – | – |
+| `status` | Serverzustand und Übersicht (ohne Anmeldung nur der Zustand) | GET /health, GET /overview | ja | ja |
+| `tokens list` | Persönliche Tokens | GET /me/tokens | ja | ja |
+| `tokens create <name> --cap a,b [-s S [-p P]] [--expires-days N]` | Token anlegen (Wert nur einmal) | POST /me/tokens, GET /subscriptions, GET /projects | ja | ja |
+| `tokens revoke <id/name>` | Token widerrufen | DELETE /me/tokens/{tokenId} | ja | ja |
+| `customers list` | Kunden auflisten | GET /customers | ja | ja |
+| `customers show <c>` | Kunde anzeigen (auch `get`) | GET /customers/{customerId} | ja | ja |
+| `customers create <name> --email E [--kind company/individual] [--owner E]` | Kunde anlegen | POST /customers | ja | ja |
+| `customers delete <c>` | Kunde löschen (Plan, Reauth) | DELETE /customers/{customerId} | ja | ja |
+| `subscriptions list [--customer C]` | Abonnements auflisten | GET /subscriptions | ja | ja |
+| `subscriptions show <s>` | Abonnement anzeigen | GET /subscriptions/{subscriptionId} | ja | ja |
+| `subscriptions create <name> --customer C --plan P [--isolation I]` | Abonnement buchen (Job) | POST /subscriptions, GET /plans | ja | ja |
+| `subscriptions delete <s>` | Abonnement löschen (Plan, Reauth) | DELETE /subscriptions/{subscriptionId} | ja | ja |
+| `projects list` | Projekte auflisten | GET /projects | ja | ja |
+| `projects show <p>` | Projekt anzeigen | GET /projects/{projectId} | ja | ja |
+| `projects create <name> [-s S] [--slug] [--isolation]` | Projekt anlegen (Job) | POST /subscriptions/{subscriptionId}/projects | ja | ja |
+| `projects delete <p>` | Projekt zum Löschen markieren (Karenzzeit; Plan, Reauth) | DELETE /projects/{projectId} | ja | ja |
+| `projects purge <p>` | endgültig löschen: **nur im Panel** (zweite Signatur) | POST /projects/{projectId}/purge | ja | ja |
+| `envs list [p]` | Umgebungen eines Projekts (Alias `environments`) | GET /projects/{projectId}/environments | ja | ja |
+| `envs show <e>` | Umgebung anzeigen | GET /environments/{environmentId} | ja | ja |
+| `envs clone <e> --name N [--kind staging/preview] [--branch B] [--with-data/--no-data] [--expires T]` | Umgebung klonen (Plan) | POST /projects/{projectId}/environments | ja | ja |
+| `envs promote <e> [--services a,b]` | Staging/Vorschau nach Produktion (Plan) | POST /environments/{environmentId}/promote | ja | ja |
+| `envs delete <e>` | Umgebung löschen (Plan, Reauth) | DELETE /environments/{environmentId} | ja | ja |
+| `envs purge <e>` | endgültig löschen: **nur im Panel** | POST /environments/{environmentId}/purge | ja | ja |
+| `services list [--kind K] [--status S]` | Services (Filter `-s`, `-p`, `-e`) | GET /services | ja | ja |
+| `services show <s>` | Service anzeigen | GET /services/{serviceId} | ja | ja |
+| `services create <name> -e E --kind website/app/database/catalog …` | Service anlegen (Datenbank-Zugangsdaten einmalig) | POST /environments/{environmentId}/services | ja | ja |
+| `services deploy <s> [--ref REF]` | Deployment starten, auf den Job warten | POST /services/{serviceId}/deployments | ja | ja |
+| `services rollback <s> [deploymentId]` | Zurücksetzen mit `impact` (Plan) | POST /services/{serviceId}/rollback, GET /services/{serviceId}/deployments | ja | ja |
+| `services logs <s> [-n 200] [-f] [--since 10m]` | Logzeilen; `-f` folgt (alle 2 s, nur neue) | GET /services/{serviceId}/logs | ja | ja |
+| `services start <s>` | Service starten | POST /services/{serviceId}/start | ja | ja |
+| `services stop <s>` | Service stoppen | POST /services/{serviceId}/stop | ja | ja |
+| `services restart <s>` | Service neu starten | POST /services/{serviceId}/restart | ja | ja |
+| `services delete <s>` | Service löschen (Plan, Reauth) | DELETE /services/{serviceId} | ja | ja |
+| `services env get <s>` | Variablen anzeigen (Geheimnisse nie lesbar) | GET /services/{serviceId}/env | ja | ja |
+| `services env set <s> K=V… [--secret]` | Variablen setzen; `K=-` liest den Wert von stdin | PATCH /services/{serviceId}/env | ja | ja |
+| `services env unset <s> K…` | Variablen entfernen | PATCH /services/{serviceId}/env | ja | ja |
+| `deploy <s> [--ref REF]` | Kurzform von `services deploy` | POST /services/{serviceId}/deployments | ja | ja |
+| `logs <s> [-f]` | Kurzform von `services logs` | GET /services/{serviceId}/logs | ja | ja |
+| `domains list` | Domains auflisten | GET /domains | ja | ja |
+| `domains show <d>` | Domain mit Nachweis und Ziel anzeigen | GET /domains/{domainId} | ja | ja |
+| `domains add <host> -e E [--service S]` | Domain anlegen; nennt TXT- und DNS-Ziel | POST /environments/{environmentId}/domains | ja | ja |
+| `domains verify <d>` | Eigentumsnachweis prüfen | POST /domains/{domainId}/verify | ja | ja |
+| `domains rename <d> <neuer-host> [--redirect-days N]` | Hostname ändern (Plan, Job) | POST /domains/{domainId}/rename | ja | ja |
+| `domains temp <service> [--label NAME] [--expires T]` | Temporäre Adresse unter einer Server-Domain ausstellen | POST /services/{serviceId}/temporary-addresses | ja | ja |
+| `domains remove <d>` | Domain entfernen (Plan, Reauth; auch `delete`) | DELETE /domains/{domainId} | ja | ja |
+| `dns zones` | DNS-Zonen | GET /dns/zones | ja | ja |
+| `dns records list <zone>` | Einträge einer Zone (Domain oder ID) | GET /dns/zones/{zoneId}/records | ja | ja |
+| `dns records add <zone> <name> <type> <value> [--ttl N] [--priority N]` | Eintrag anlegen | POST /dns/zones/{zoneId}/records | ja | ja |
+| `dns records delete <zone> <recordId>` | Eintrag löschen (Plan) | DELETE /dns/zones/{zoneId}/records/{recordId} | ja | ja |
+| `backups list [-e E] [--kind K]` | Sicherungen | GET /backups | ja | ja |
+| `backups create -e E [--label L]` | Sicherung anlegen (Job) | POST /environments/{environmentId}/backups | ja | ja |
+| `backups restore <b> [--mode in_place/new_environment/files] [--new-env N] [--paths a,b] [--overwrite]` | Wiederherstellen mit `impact` (Plan) | POST /backups/{backupId}/restore | ja | ja |
+| `backups delete <b>` | **nur im Panel** (zweite Signatur) | DELETE /backups/{backupId} | ja | ja |
+| `backups targets` | Sicherungsziele (Betreiber) | GET /system/backup-targets | ja | ja |
+| `backups policies list` | Sicherungsrichtlinien | GET /backup-policies | ja | ja |
+| `backups policies create <name> --scope environment:ID --frequency daily --at 03:00 --targets T1,T2 [--keep-daily N]` | Richtlinie anlegen (Ziele per Name oder ID; statt `--frequency` geht `--cron "0 3 * * *"`) | POST /backup-policies, GET /backup-policies/available-targets | ja | ja |
+| `backups policies run <policy>` | Richtlinie sofort ausführen (Job) | POST /backup-policies/{backupPolicyId}/run | ja | ja |
+| `backups policies delete <policy>` | Richtlinie löschen (Plan) | DELETE /backup-policies/{backupPolicyId} | ja | ja |
+| `cron list -e E` | Cron-Jobs einer Umgebung | GET /environments/{environmentId}/cron-jobs | ja | ja |
+| `cron add <name> -e E --schedule "0 3 * * *" --command CMD [--service S]` | Cron-Job anlegen | POST /environments/{environmentId}/cron-jobs | ja | ja |
+| `cron run <job> -e E` | Job sofort ausführen, Ausgabe zeigen | POST /environments/{environmentId}/cron-jobs/{cronJobId}/run | ja | ja |
+| `cron delete <job> -e E` | Cron-Job löschen | DELETE /environments/{environmentId}/cron-jobs/{cronJobId} | ja | ja |
+| `ssh list -e E` | SSH-/SFTP-Benutzer einer Umgebung | GET /environments/{environmentId}/ssh-users | ja | ja |
+| `ssh add <user> -e E (--key-file F.pub/--password-auth) [--shell] [--service S]` | Benutzer anlegen (erzeugtes Passwort einmalig) | POST /environments/{environmentId}/ssh-users | ja | ja |
+| `ssh delete <user> -e E` | Benutzer löschen (Plan) | DELETE /environments/{environmentId}/ssh-users/{sshUserId} | ja | ja |
+| `php show <s>` | PHP-Version und -Einstellungen eines Services | GET /services/{serviceId}/php | ja | ja |
+| `php set <s> [--version 8.3] [key=value…]` | PHP ändern (Plan; `opcache.enabled=true` für verschachtelte Felder) | PUT /services/{serviceId}/php | ja | ja |
+| `store list [--kind template/extension]` | App-Vorlagen und Erweiterungen | GET /store | ja | ja |
+| `store show <item>` | Eintrag anzeigen | GET /store/{storeItemId} | ja | ja |
+| `store install <item> -e E [--name N]` | Vorlage als Service anlegen bzw. Erweiterung ins Projekt installieren | POST /projects/{projectId}/extensions, POST /environments/{environmentId}/services | ja | ja |
+| `settings get [section]` | Systemeinstellungen als JSON (Betreiber) | GET /system/settings, GET /system/settings/{section} | ja | ja |
+| `settings set <section> key.path=value…` | Abschnitt ändern (Merge-Patch mit Versionsstand; Reauth) | PATCH /system/settings/{section} | ja | ja |
+| `jobs list [--status S] [--type T]` | Jobs | GET /jobs | ja | ja |
+| `jobs show <id>` | Job anzeigen | GET /jobs/{jobId} | ja | ja |
+| `jobs wait <id>` | Auf Job warten; Exit 4 bei Fehlschlag | GET /jobs/{jobId} | ja | ja |
+| `notifications list [--unread]` | Benachrichtigungen (`nexus notifications` genügt) | GET /notifications | ja | ja |
+| `notifications read <id>` | als gelesen markieren | POST /notifications/{notificationId}/read | ja | ja |
+| `notifications read-all` | alle als gelesen markieren | POST /notifications/read-all | ja | ja |
+| `system nodes` | Nodes (Fähigkeit `system.read`) | GET /system/nodes | ja | ja |
+| `system cells [--drift]` | Zellen | GET /system/cells | ja | ja |
+| `system updates` | Update-Stand (Betreiber) | GET /system/updates | ja | ja |
+| `system updates check` | Auf Updates prüfen | POST /system/updates/check | ja | ja |
+| `system updates channel <c>` | Kanal wählen | PUT /system/updates/channel | ja | ja |
+| `system updates apply` | Installieren (Plan mit `version`) | POST /system/updates/apply | ja | ja |
+| `system updates postpone --until 7d [--reason R] / --cancel` | Verschieben bzw. aufheben | POST /system/updates/postpone, DELETE /system/updates/postpone | ja | ja |
 | `audit [--action A*] [--severity S] [--category C] [--from T] [--to T]` | Audit-Log (Betreiber), neueste zuerst | GET /system/audit | ja | ja |
-| `docs` | gibt die Adressen von `/docs` und `/llms.txt` aus | – | – | – |
-| `version` | Version des CLI |  | – | – |
+| `docs` | Adressen von `/docs` und `/llms.txt` | – | – | – |
+| `completion bash/zsh` | Shell-Vervollständigung aus der Befehlstabelle ausgeben | – | – | – |
+| `version` | Version des CLI | – | – | – |
 
 ## So aktualisieren
 

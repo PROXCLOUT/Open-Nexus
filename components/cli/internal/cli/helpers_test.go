@@ -26,6 +26,7 @@ type fakeAPI struct {
 	calls []string // "METHOD /path?query body"
 	langs []string // Accept-Language of each call
 	auths []string
+	reqs  [][2]string // method, path without /api/v1 and query
 }
 
 func newFakeAPI(t *testing.T) *fakeAPI {
@@ -37,11 +38,27 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 		f.calls = append(f.calls, strings.TrimSpace(r.Method+" "+r.URL.RequestURI()+" "+string(b)))
 		f.langs = append(f.langs, r.Header.Get("Accept-Language"))
 		f.auths = append(f.auths, r.Header.Get("Authorization"))
+		f.reqs = append(f.reqs, [2]string{r.Method, strings.TrimPrefix(r.URL.Path, "/api/v1")})
 		f.mu.Unlock()
 		r.Body = io.NopCloser(bytes.NewReader(b))
 		f.mux.ServeHTTP(w, r)
 	}))
 	t.Cleanup(f.srv.Close)
+	// Every request the CLI sends must resolve to an operation of the contract.
+	t.Cleanup(func() {
+		ops, err := loadContract()
+		if err != nil {
+			t.Errorf("contract: %v", err)
+			return
+		}
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		for _, r := range f.reqs {
+			if matchContract(ops, r[0], r[1]) == nil {
+				t.Errorf("CLI request %s %s does not resolve to a contract operation", r[0], r[1])
+			}
+		}
+	})
 	return f
 }
 

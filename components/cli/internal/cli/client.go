@@ -544,6 +544,10 @@ func runList[T any](a *App, path string, q url.Values, lf *listFlags, header []s
 			a.emitJSON(raw)
 			return nil
 		}
+		if a.opts.quiet {
+			a.printIDs(env.Items)
+			return nil
+		}
 		items, err := decodeItems[T](a, env.Items)
 		if err != nil {
 			return err
@@ -560,6 +564,10 @@ func runList[T any](a *App, path string, q url.Values, lf *listFlags, header []s
 	}
 	if a.opts.json {
 		a.emitValue(pageEnvelope{Items: nonNil(raws), Total: len(raws), Page: 1, PerPage: len(raws)})
+		return nil
+	}
+	if a.opts.quiet {
+		a.printIDs(raws)
 		return nil
 	}
 	printRows(a, header, items, row)

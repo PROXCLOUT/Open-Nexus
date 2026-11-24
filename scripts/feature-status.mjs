@@ -21,7 +21,7 @@ const TEST_RUNS = {
     { name: 'Control Plane (PHPUnit)', cmd: 'bin/phpunit', result: '382 Tests, 11932 Assertions grün (Stand 2026-11-24, Laufzeit ca. 16 min)' },
     { name: 'UI (Vitest)', cmd: 'npx vitest run', result: '248 Tests grün (22 Testdateien)' },
     { name: 'nexusd (Go)', cmd: 'make test', result: 'go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation' },
-    { name: 'CLI (Go)', cmd: 'make test', result: 'go vet + 28 Go-Tests grün' },
+    { name: 'CLI (Go)', cmd: 'make test', result: 'go vet + 58 Go-Tests grün (inkl. Vertragsprüfung)' },
   ],
 }
 
@@ -545,7 +545,7 @@ const docsRoute = uiRoutes.find((r) => r.path.startsWith('/docs'))
 const worldRoute = uiRoutes.find((r) => r.path === '/world')
 w(`| Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ${docsRoute ? '✓ (/docs)' : '–'} · \`scripts/build-docs.mjs\` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |`)
 w(`| Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ${worldRoute ? '✓ (/world)' : '–'}: ${worldRoute?.status ?? ''} | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit \`?demo=1\`, synthetische Daten. |`)
-w(`| CLI \`nexus\` | 🟡 Umstellung läuft | CLI: ${cliCmds.length} Befehle in der README, ${cliCmds.filter((c) => c.known.length && c.known.every((k) => k.op)).length} davon passen auf den aktuellen Vertrag | Die CLI nutzt noch die alte API (z. B. \`/sites\`, \`/snapshots\`); eine Anpassung an die neue API ist in Arbeit (siehe Anhang D). |`)
+w(`| CLI \`nexus\` | ✅ umgesetzt + getestet | CLI: ${cliCmds.length} Befehle in der README, ${cliCmds.filter((c) => c.known.length && c.known.every((k) => k.op)).length} davon passen auf den aktuellen Vertrag | Die Befehlstabelle in \`internal/cli/spec.go\` wird in \`make test\` gegen \`openapi.yaml\` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |`)
 w(`| Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in \`components/os-image\` (${osImageFiles.length} weitere Dateien). |`)
 w(`| Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in \`components/connectors\` (${connectorFiles.length} weitere Dateien). |`)
 w()
@@ -565,7 +565,7 @@ const gaps = [
   'Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.',
   'KI-Schicht und Automatisierungs-Engine (ADR-0008/0009): im Vertrag, antwortet 501; die UI-Seiten zeigen „Bald verfügbar“.',
   'Dateimanager, Web-Terminal, SSH-Gateway: Dateien im Incus-Backend vorhanden (Mock-getestet), Terminal/SSH/Laufzeiten nur im Vertrag.',
-  'CLI nutzt noch die alte API; MCP-Server, Terraform-Provider, `nexus.yaml` fehlen.',
+  'MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).',
   `Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; ${openDecisions.filter((d) => !d.done).length} offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).`,
 ]
 gaps.forEach((g, i) => w(`${i + 1}. ${g}`))
@@ -665,7 +665,7 @@ w()
 // Anhang D
 w('## Anhang D: CLI `nexus`')
 w()
-w('Quelle: Befehlstabelle in `components/cli/README.md`. Die Anpassung an die neue API (Projekte, Umgebungen, Services statt „sites“) ist in Arbeit; „im Vertrag“ zeigt, ob der aufgerufene Pfad im aktuellen `openapi.yaml` existiert.')
+w('Quelle: Befehlstabelle in `components/cli/README.md`. Die Spalte „im Vertrag“ zeigt, ob der aufgerufene Pfad im aktuellen `openapi.yaml` existiert.')
 w()
 w('| Befehl | Wirkung | API laut README | im aktuellen Vertrag | umgesetzt in Control Plane |')
 w('|---|---|---|---|---|')

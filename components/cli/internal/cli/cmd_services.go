@@ -530,7 +530,13 @@ func cmdDomains(a *App, args []string) error {
 			return err
 		}
 		return a.afterJob(raw)
-	case "remove":
+	case "rename":
+		return domainsRename(a, rest)
+	case "temp":
+		return domainsTemp(a, rest)
+	case "show":
+		return domainsShow(a, rest)
+	case "remove", "delete":
 		fs, g := a.newFlags("domains remove")
 		pos, err := a.parse(fs, g, rest)
 		if err != nil {
@@ -655,6 +661,10 @@ func cmdBackups(a *App, args []string) error {
 		return a.afterJob(raw)
 	case "restore":
 		return backupsRestore(a, rest)
+	case "targets":
+		return backupsTargets(a, rest)
+	case "policies":
+		return backupsPolicies(a, rest)
 	case "delete":
 		fs, g := a.newFlags("backups delete")
 		pos, err := a.parse(fs, g, rest)
