@@ -1,0 +1,278 @@
+# Dateien, Editor, FTP/SFTP-Zugänge, Terminal (views/files, views/sftp, views/terminal, components/files)
+# Format: key|de|en|fr|es
+# ── Bereiche in der Seitenleiste ──
+environment.tab.files|Dateien|Files|Fichiers|Archivos
+environment.tab.sftp|FTP/SFTP-Zugang|FTP/SFTP access|Accès FTP/SFTP|Acceso FTP/SFTP
+environment.tab.terminal|Terminal|Terminal|Terminal|Terminal
+services.tab.files|Dateien|Files|Fichiers|Archivos
+services.tab.terminal|Terminal|Terminal|Terminal|Terminal
+files.page.files|Dateien|Files|Fichiers|Archivos
+files.page.files.simple|Ihre Dateien|Your files|Vos fichiers|Sus archivos
+files.page.files_sub|Dateien ansehen, hochladen und bearbeiten.|View, upload and edit files.|Afficher, téléverser et modifier des fichiers.|Ver, subir y editar archivos.
+files.page.files_sub.simple|Hier sehen Sie die Dateien Ihrer Website und können sie ändern.|Here you can see the files of your website and change them.|Vous voyez ici les fichiers de votre site et pouvez les modifier.|Aquí ve los archivos de su sitio web y puede modificarlos.
+files.page.sftp|FTP/SFTP-Zugang|FTP/SFTP access|Accès FTP/SFTP|Acceso FTP/SFTP
+files.page.sftp.simple|FTP-Zugang|FTP access|Accès FTP|Acceso FTP
+files.page.sftp_sub|Zugänge für FileZilla und andere Programme, die Dateien übertragen.|Access for FileZilla and other programs that transfer files.|Accès pour FileZilla et d'autres programmes de transfert de fichiers.|Accesos para FileZilla y otros programas que transfieren archivos.
+files.page.sftp_sub.simple|So laden Sie Dateien mit einem Programm wie FileZilla hoch.|How to upload files with a program such as FileZilla.|Comment téléverser des fichiers avec un programme tel que FileZilla.|Cómo subir archivos con un programa como FileZilla.
+files.page.terminal|Terminal|Terminal|Terminal|Terminal
+files.page.terminal.simple|Terminal|Terminal|Terminal|Terminal
+files.page.terminal_sub|Eine Befehlszeile direkt im Browser.|A command line right in the browser.|Une ligne de commande directement dans le navigateur.|Una línea de comandos directamente en el navegador.
+files.page.terminal_sub.simple|Eine Befehlszeile direkt im Browser.|A command line right in the browser.|Une ligne de commande directement dans le navigateur.|Una línea de comandos directamente en el navegador.
+files.database_title|Datenbanken haben keine Dateien|Databases have no files|Les bases de données n'ont pas de fichiers|Las bases de datos no tienen archivos
+files.database_text|Dateien, FTP-Zugang und Terminal gibt es bei Websites und Apps.|Files, FTP access and terminal are available for websites and apps.|Les fichiers, l'accès FTP et le terminal existent pour les sites et les applications.|Los archivos, el acceso FTP y el terminal existen para sitios web y aplicaciones.
+# ── Dateimanager ──
+files.root|Hauptordner|Main folder|Dossier principal|Carpeta principal
+files.path|Pfad|Path|Chemin|Ruta
+files.up|Eine Ebene höher|Up one level|Dossier parent|Subir un nivel
+files.filter|Dateien filtern|Filter files|Filtrer les fichiers|Filtrar archivos
+files.reload|Neu laden|Reload|Actualiser|Recargar
+files.caption|Inhalt von {path}|Contents of {path}|Contenu de {path}|Contenido de {path}
+files.col_name|Name|Name|Nom|Nombre
+files.col_size|Größe|Size|Taille|Tamaño
+files.col_modified|Geändert|Modified|Modifié|Modificado
+files.col_mode|Rechte|Permissions|Droits|Permisos
+files.select_all|Alle auswählen|Select all|Tout sélectionner|Seleccionar todo
+files.select_one|{name} auswählen|Select {name}|Sélectionner {name}|Seleccionar {name}
+files.selected|{count} ausgewählt|{count} selected|{count} sélectionné(s)|{count} seleccionado(s)
+files.selection_actions|Aktionen für die Auswahl|Actions for the selection|Actions pour la sélection|Acciones para la selección
+files.empty_title|Dieser Ordner ist leer|This folder is empty|Ce dossier est vide|Esta carpeta está vacía
+files.empty_text|Hier liegen keine Dateien.|There are no files here.|Il n'y a aucun fichier ici.|Aquí no hay archivos.
+files.empty_text_write|Ziehen Sie Dateien hierher oder laden Sie sie hoch.|Drag files here or upload them.|Glissez des fichiers ici ou téléversez-les.|Arrastre archivos aquí o súbalos.
+files.no_match|Keine Datei passt zum Filter.|No file matches the filter.|Aucun fichier ne correspond au filtre.|Ningún archivo coincide con el filtro.
+files.truncated|Es werden nur die ersten 1000 Einträge gezeigt. Nutzen Sie den Filter oder öffnen Sie einen Unterordner.|Only the first 1000 entries are shown. Use the filter or open a subfolder.|Seules les 1000 premières entrées sont affichées. Utilisez le filtre ou ouvrez un sous-dossier.|Solo se muestran las primeras 1000 entradas. Use el filtro o abra una subcarpeta.
+files.ephemeral_banner|Änderungen gehen beim nächsten Deployment verloren – besser im Repository ändern.|Changes are lost at the next deployment - better to change them in the repository.|Les modifications seront perdues au prochain déploiement - mieux vaut les faire dans le dépôt.|Los cambios se pierden en el próximo despliegue; es mejor hacerlos en el repositorio.
+files.upload|Hochladen|Upload|Téléverser|Subir
+files.upload_limit|Textdateien bis {mib} MiB. Bilder, ZIP-Archive und andere Binärdateien folgen, sobald der Upload-Dienst bereitsteht.|Text files up to {mib} MiB. Images, ZIP archives and other binary files follow as soon as the upload service is available.|Fichiers texte jusqu'à {mib} Mio. Les images, archives ZIP et autres fichiers binaires suivront dès que le service de téléversement sera disponible.|Archivos de texto de hasta {mib} MiB. Las imágenes, archivos ZIP y otros archivos binarios llegarán en cuanto el servicio de subida esté disponible.
+files.upload_too_large|{name} ist zu groß (Textdateien höchstens 5 MiB).|{name} is too large (text files at most 5 MiB).|{name} est trop volumineux (fichiers texte 5 Mio au maximum).|{name} es demasiado grande (archivos de texto, como máximo 5 MiB).
+files.upload_binary_later|{name} ist keine Textdatei. Das Hochladen von Binärdateien folgt in Kürze, nutzen Sie bis dahin SFTP.|{name} is not a text file. Uploading binary files will follow shortly; use SFTP until then.|{name} n'est pas un fichier texte. Le téléversement de fichiers binaires suivra bientôt ; utilisez SFTP en attendant.|{name} no es un archivo de texto. La subida de archivos binarios llegará pronto; mientras tanto, use SFTP.
+files.done_upload|{count} Datei(en) hochgeladen.|{count} file(s) uploaded.|{count} fichier(s) téléversé(s).|{count} archivo(s) subido(s).
+files.drop_here|Zum Hochladen hier loslassen|Drop here to upload|Déposez ici pour téléverser|Suelte aquí para subir
+files.overwrite_title|Dateien ersetzen?|Replace files?|Remplacer les fichiers ?|¿Reemplazar archivos?
+files.overwrite_text|Einige Dateien gibt es schon. Der Stand davor bleibt über die Sicherungen wiederherstellbar.|Some files already exist. The previous version stays recoverable via backups.|Certains fichiers existent déjà. La version précédente reste récupérable via les sauvegardes.|Algunos archivos ya existen. La versión anterior sigue siendo recuperable mediante las copias de seguridad.
+files.overwrite_skip|Vorhandene überspringen|Skip existing|Ignorer les existants|Omitir los existentes
+files.overwrite_yes|Ersetzen|Replace|Remplacer|Reemplazar
+files.new_folder|Neuer Ordner|New folder|Nouveau dossier|Nueva carpeta
+files.new_file|Neue Datei|New file|Nouveau fichier|Nuevo archivo
+files.create|Anlegen|Create|Créer|Crear
+files.rename|Umbenennen|Rename|Renommer|Renombrar
+files.move|Verschieben|Move|Déplacer|Mover
+files.copy|Kopieren|Copy|Copier|Copiar
+files.delete|Löschen|Delete|Supprimer|Eliminar
+files.extract|Entpacken|Extract|Extraire|Extraer
+files.compress|Packen|Compress|Compresser|Comprimir
+files.download|Herunterladen|Download|Télécharger|Descargar
+files.chmod|Rechte ändern|Change permissions|Modifier les droits|Cambiar permisos
+files.apply|Übernehmen|Apply|Appliquer|Aplicar
+files.pick|Auswählen|Select|Choisir|Elegir
+files.pick_here|Hierher: {path}|Here: {path}|Ici : {path}|Aquí: {path}
+files.no_subfolders|Keine Unterordner.|No subfolders.|Aucun sous-dossier.|Sin subcarpetas.
+files.target_inside_source|Ein Ordner kann nicht in sich selbst verschoben oder kopiert werden.|A folder cannot be moved or copied into itself.|Un dossier ne peut pas être déplacé ou copié dans lui-même.|Una carpeta no puede moverse ni copiarse dentro de sí misma.
+files.name_title_folder|Neuer Ordner|New folder|Nouveau dossier|Nueva carpeta
+files.name_title_file|Neue Datei|New file|Nouveau fichier|Nuevo archivo
+files.name_title_rename|Umbenennen|Rename|Renommer|Renombrar
+files.name_title_compress|Packen|Compress|Compresser|Comprimir
+files.name_label_folder|Name des Ordners|Folder name|Nom du dossier|Nombre de la carpeta
+files.name_label_file|Name der Datei|File name|Nom du fichier|Nombre del archivo
+files.name_label_rename|Neuer Name|New name|Nouveau nom|Nuevo nombre
+files.name_label_compress|Name des Archivs|Archive name|Nom de l'archive|Nombre del archivo comprimido
+files.name_hint_folder|Der Ordner entsteht im aktuellen Ordner.|The folder is created in the current folder.|Le dossier est créé dans le dossier actuel.|La carpeta se crea en la carpeta actual.
+files.name_hint_file|Die leere Datei entsteht im aktuellen Ordner und öffnet sich im Editor.|The empty file is created in the current folder and opens in the editor.|Le fichier vide est créé dans le dossier actuel et s'ouvre dans l'éditeur.|El archivo vacío se crea en la carpeta actual y se abre en el editor.
+files.name_hint_rename|Ohne Schrägstriche.|Without slashes.|Sans barres obliques.|Sin barras.
+files.name_hint_compress|Endet auf .zip oder .tar.gz, das Format folgt der Endung.|Ends in .zip or .tar.gz; the format follows the ending.|Se termine par .zip ou .tar.gz ; le format dépend de l'extension.|Termina en .zip o .tar.gz; el formato depende de la extensión.
+files.name_example_folder|bilder|images|images|imagenes
+files.name_example_file|index.html|index.html|index.html|index.html
+files.name_example_rename|startseite.html|home.html|accueil.html|inicio.html
+files.name_example_compress|sicherung.zip|backup.zip|sauvegarde.zip|copia.zip
+files.err_name|Der Name darf nicht leer sein und keinen Schrägstrich oder Steuerzeichen enthalten.|The name must not be empty and must not contain a slash or control characters.|Le nom ne doit pas être vide ni contenir de barre oblique ou de caractère de contrôle.|El nombre no puede estar vacío ni contener barras o caracteres de control.
+files.done_mkdir|Ordner angelegt.|Folder created.|Dossier créé.|Carpeta creada.
+files.done_rename|Umbenannt.|Renamed.|Renommé.|Renombrado.
+files.done_move|Verschoben.|Moved.|Déplacé.|Movido.
+files.done_copy|Kopiert.|Copied.|Copié.|Copiado.
+files.done_chmod|Rechte geändert.|Permissions changed.|Droits modifiés.|Permisos cambiados.
+files.done_extract|Entpackt.|Extracted.|Extrait.|Extraído.
+files.done_compress|Archiv erstellt.|Archive created.|Archive créée.|Archivo comprimido creado.
+files.done_delete|Gelöscht. Wiederherstellbar über Sicherungen.|Deleted. Recoverable via backups.|Supprimé. Récupérable via les sauvegardes.|Eliminado. Recuperable mediante las copias de seguridad.
+files.move_title|{count} Element(e) verschieben nach|Move {count} item(s) to|Déplacer {count} élément(s) vers|Mover {count} elemento(s) a
+files.copy_title|{count} Element(e) kopieren nach|Copy {count} item(s) to|Copier {count} élément(s) vers|Copiar {count} elemento(s) a
+files.delete_title|{count} Element(e) löschen|Delete {count} item(s)|Supprimer {count} élément(s)|Eliminar {count} elemento(s)
+files.delete_text_one|{name} wird gelöscht. Der Stand davor ist über die Sicherungen wiederherstellbar.|{name} will be deleted. The previous state can be recovered via backups.|{name} sera supprimé. L'état précédent est récupérable via les sauvegardes.|Se eliminará {name}. El estado anterior es recuperable mediante las copias de seguridad.
+files.delete_safe|Wiederherstellbar über Sicherungen|Recoverable via backups|Récupérable via les sauvegardes|Recuperable mediante copias de seguridad
+files.chmod_title|Rechte für {count} Element(e)|Permissions for {count} item(s)|Droits pour {count} élément(s)|Permisos para {count} elemento(s)
+files.chmod_intro|Wer darf die Datei lesen, ändern oder ausführen? Für Webseiten passt meist 0644 für Dateien und 0755 für Ordner.|Who may read, change or run the file? For websites 0644 for files and 0755 for folders is usually right.|Qui peut lire, modifier ou exécuter le fichier ? Pour les sites web, 0644 pour les fichiers et 0755 pour les dossiers conviennent en général.|¿Quién puede leer, cambiar o ejecutar el archivo? Para sitios web suele bastar 0644 para archivos y 0755 para carpetas.
+files.who_owner|Besitzer|Owner|Propriétaire|Propietario
+files.who_group|Gruppe|Group|Groupe|Grupo
+files.who_other|Alle anderen|Everyone else|Tous les autres|Todos los demás
+files.perm_r|Lesen|Read|Lecture|Lectura
+files.perm_w|Schreiben|Write|Écriture|Escritura
+files.perm_x|Ausführen|Run|Exécution|Ejecución
+files.chmod_number|Zahlenwert|Numeric value|Valeur numérique|Valor numérico
+files.chmod_number_hint|Drei Ziffern von 0 bis 7: Besitzer, Gruppe, alle anderen. Die Kästchen oben ändern sich mit.|Three digits from 0 to 7: owner, group, everyone else. The boxes above change with it.|Trois chiffres de 0 à 7 : propriétaire, groupe, tous les autres. Les cases ci-dessus suivent.|Tres dígitos del 0 al 7: propietario, grupo, todos los demás. Las casillas de arriba cambian con él.
+files.chmod_invalid|Bitte drei Ziffern von 0 bis 7 eingeben.|Please enter three digits from 0 to 7.|Veuillez saisir trois chiffres de 0 à 7.|Introduzca tres dígitos del 0 al 7.
+files.chmod_recursive|Auch für alles in den gewählten Ordnern|Also for everything inside the selected folders|Aussi pour tout le contenu des dossiers sélectionnés|También para todo lo que hay dentro de las carpetas elegidas
+# ── Editor ──
+files.back_to_list|Zur Dateiliste|Back to file list|Retour à la liste|Volver a la lista
+files.save|Speichern|Save|Enregistrer|Guardar
+files.search_replace|Suchen und Ersetzen|Find and replace|Rechercher et remplacer|Buscar y reemplazar
+files.unsaved|Nicht gespeichert|Unsaved|Non enregistré|Sin guardar
+files.read_only|Nur lesen|Read only|Lecture seule|Solo lectura
+files.unsaved_confirm|Es gibt ungespeicherte Änderungen. Wirklich verlassen?|There are unsaved changes. Really leave?|Des modifications ne sont pas enregistrées. Vraiment quitter ?|Hay cambios sin guardar. ¿Salir de todos modos?
+files.saved_toast|Gespeichert.|Saved.|Enregistré.|Guardado.
+files.saved_banner|Gespeichert.|Saved.|Enregistré.|Guardado.
+files.restore_before|Stand davor wiederherstellen|Restore the previous version|Restaurer la version précédente|Restaurar la versión anterior
+files.saved_no_snapshot|Neue Datei, es gibt keinen früheren Stand.|New file, there is no earlier version.|Nouveau fichier, il n'existe pas de version antérieure.|Archivo nuevo, no hay una versión anterior.
+files.restore_title|{name} auf den Stand vor dem Speichern zurücksetzen|Reset {name} to the state before saving|Remettre {name} dans l'état précédant l'enregistrement|Restablecer {name} al estado anterior al guardado
+files.restored_toast|Stand davor wiederhergestellt.|Previous version restored.|Version précédente restaurée.|Versión anterior restaurada.
+files.ro_binary|Das ist eine Binärdatei (zum Beispiel ein Bild oder Archiv) und kann hier nicht bearbeitet werden. Sie können sie herunterladen.|This is a binary file (for example an image or archive) and cannot be edited here. You can download it.|Il s'agit d'un fichier binaire (par exemple une image ou une archive) qui ne peut pas être modifié ici. Vous pouvez le télécharger.|Es un archivo binario (por ejemplo una imagen o un archivo comprimido) y no se puede editar aquí. Puede descargarlo.
+files.ro_too_large|Die Datei ist zu groß für den Editor im Browser. Sie können sie herunterladen oder per SFTP bearbeiten.|The file is too large for the browser editor. You can download it or edit it via SFTP.|Le fichier est trop volumineux pour l'éditeur du navigateur. Vous pouvez le télécharger ou le modifier via SFTP.|El archivo es demasiado grande para el editor del navegador. Puede descargarlo o editarlo por SFTP.
+files.ro_not_text|Die Datei ist kein UTF-8-Text und kann hier nicht bearbeitet werden. Sie können sie herunterladen.|The file is not UTF-8 text and cannot be edited here. You can download it.|Le fichier n'est pas du texte UTF-8 et ne peut pas être modifié ici. Vous pouvez le télécharger.|El archivo no es texto UTF-8 y no se puede editar aquí. Puede descargarlo.
+files.conflict_title|Die Datei wurde zwischenzeitlich geändert|The file was changed in the meantime|Le fichier a été modifié entre-temps|El archivo se modificó mientras tanto
+files.conflict_text|Jemand oder etwas hat die Datei geändert, seit Sie sie geöffnet haben. Neu laden verwirft Ihre Änderungen. Überschreiben ersetzt die andere Änderung mit Ihrer (der Stand davor bleibt über die Sicherungen erhalten).|Someone or something changed the file since you opened it. Reloading discards your changes. Overwriting replaces the other change with yours (the previous state stays available via backups).|Quelqu'un ou quelque chose a modifié le fichier depuis son ouverture. Recharger abandonne vos modifications. Écraser remplace l'autre modification par la vôtre (l'état précédent reste disponible via les sauvegardes).|Alguien o algo modificó el archivo desde que lo abrió. Recargar descarta sus cambios. Sobrescribir reemplaza la otra modificación por la suya (el estado anterior sigue disponible en las copias de seguridad).
+files.conflict_reload|Neu laden|Reload|Recharger|Recargar
+files.conflict_overwrite|Überschreiben|Overwrite|Écraser|Sobrescribir
+files.editor_label|Texteditor|Text editor|Éditeur de texte|Editor de texto
+files.editor_failed|Der Editor konnte nicht geladen werden. Bitte laden Sie die Seite neu.|The editor could not be loaded. Please reload the page.|L'éditeur n'a pas pu être chargé. Veuillez recharger la page.|No se pudo cargar el editor. Vuelva a cargar la página.
+files.editor_keys|Strg oder Cmd plus S speichert, Strg oder Cmd plus F sucht, Strg oder Cmd plus H ersetzt.|Ctrl or Cmd plus S saves, Ctrl or Cmd plus F searches, Ctrl or Cmd plus H replaces.|Ctrl ou Cmd plus S enregistre, Ctrl ou Cmd plus F recherche, Ctrl ou Cmd plus H remplace.|Ctrl o Cmd más S guarda, Ctrl o Cmd más F busca, Ctrl o Cmd más H reemplaza.
+files.cm.find|Suchen|Find|Rechercher|Buscar
+files.cm.replace|Ersetzen|Replace|Remplacer|Reemplazar
+files.cm.next|Weiter|Next|Suivant|Siguiente
+files.cm.previous|Zurück|Previous|Précédent|Anterior
+files.cm.all|Alle|All|Tous|Todos
+files.cm.match_case|Groß-/Kleinschreibung|Match case|Respecter la casse|Distinguir mayúsculas
+files.cm.regexp|Regulärer Ausdruck|Regular expression|Expression régulière|Expresión regular
+files.cm.by_word|Ganzes Wort|Whole word|Mot entier|Palabra completa
+files.cm.replace_all|Alle ersetzen|Replace all|Tout remplacer|Reemplazar todo
+files.cm.close|Schließen|Close|Fermer|Cerrar
+files.cm.go_to_line|Zu Zeile springen|Go to line|Aller à la ligne|Ir a la línea
+files.cm.go|Los|Go|Aller|Ir
+files.cm.folded_lines|Eingeklappte Zeilen|Folded lines|Lignes repliées|Líneas plegadas
+files.cm.unfolded_lines|Ausgeklappte Zeilen|Unfolded lines|Lignes dépliées|Líneas desplegadas
+files.cm.to|bis|to|à|a
+files.cm.folded_code|Eingeklappter Code|folded code|code replié|código plegado
+files.cm.unfold|Ausklappen|unfold|déplier|desplegar
+files.cm.fold_line|Zeile einklappen|Fold line|Replier la ligne|Plegar línea
+files.cm.unfold_line|Zeile ausklappen|Unfold line|Déplier la ligne|Desplegar línea
+# ── FTP/SFTP-Zugänge ──
+sftp.what_title|FTP oder SFTP: Was ist der Unterschied?|FTP or SFTP: what is the difference?|FTP ou SFTP : quelle différence ?|FTP o SFTP: ¿cuál es la diferencia?
+sftp.what_text|Programme wie FileZilla übertragen Dateien. Hier verwenden Sie dafür SFTP, mit Benutzername und Passwort oder mit einem SSH-Schlüssel.|Programs such as FileZilla transfer files. Here you use SFTP for this, with a user name and password or an SSH key.|Des programmes comme FileZilla transfèrent des fichiers. Ici, vous utilisez SFTP pour cela, avec un nom d'utilisateur et un mot de passe ou une clé SSH.|Programas como FileZilla transfieren archivos. Aquí se usa SFTP para ello, con nombre de usuario y contraseña o con una clave SSH.
+sftp.what_text.simple|Mit einem Programm wie FileZilla laden Sie Dateien auf Ihre Website. Dafür legen Sie hier einen Zugang an.|With a program such as FileZilla you upload files to your website. You create an access for it here.|Avec un programme comme FileZilla, vous téléversez des fichiers sur votre site. Vous créez ici un accès pour cela.|Con un programa como FileZilla sube archivos a su sitio web. Aquí crea un acceso para ello.
+sftp.ftp|FTP (unverschlüsselt)|FTP (unencrypted)|FTP (non chiffré)|FTP (sin cifrar)
+sftp.ftp_text|Der alte Weg. Passwörter und Dateien reisen lesbar durchs Netz. Das bieten wir nicht an.|The old way. Passwords and files travel readably across the network. We do not offer this.|L'ancienne méthode. Les mots de passe et les fichiers circulent en clair sur le réseau. Nous ne le proposons pas.|El método antiguo. Las contraseñas y los archivos viajan legibles por la red. No lo ofrecemos.
+sftp.sftp|SFTP (verschlüsselt)|SFTP (encrypted)|SFTP (chiffré)|SFTP (cifrado)
+sftp.sftp_text|Dasselbe Ergebnis wie FTP, aber alles ist verschlüsselt. FileZilla und alle gängigen Programme beherrschen es.|The same result as FTP, but everything is encrypted. FileZilla and all common programs support it.|Le même résultat que FTP, mais tout est chiffré. FileZilla et tous les programmes courants le gèrent.|El mismo resultado que FTP, pero todo va cifrado. FileZilla y todos los programas habituales lo admiten.
+sftp.what_help|Bei FTP kann jeder im selben Netz (zum Beispiel öffentliches WLAN) mitlesen. SFTP baut zuerst eine verschlüsselte Verbindung auf und überträgt erst dann Passwort und Dateien. Sie wählen in FileZilla einfach das Protokoll SFTP statt FTP.|With FTP anyone on the same network (for example public Wi-Fi) can read along. SFTP first sets up an encrypted connection and only then sends the password and files. In FileZilla you simply choose the protocol SFTP instead of FTP.|Avec FTP, toute personne sur le même réseau (par exemple un Wi-Fi public) peut lire les échanges. SFTP établit d'abord une connexion chiffrée, puis envoie le mot de passe et les fichiers. Dans FileZilla, choisissez simplement le protocole SFTP au lieu de FTP.|Con FTP, cualquiera en la misma red (por ejemplo un wifi público) puede leer los datos. SFTP primero establece una conexión cifrada y solo después envía la contraseña y los archivos. En FileZilla basta con elegir el protocolo SFTP en lugar de FTP.
+sftp.ftps_enabled|Der Betreiber bietet zusätzlich FTPS an (FTP mit Verschlüsselung, nur als Altlast). Wenn möglich, nutzen Sie SFTP.|The operator additionally offers FTPS (FTP with encryption, as a legacy option only). If possible, use SFTP.|L'exploitant propose en plus FTPS (FTP chiffré, uniquement pour l'existant). Si possible, utilisez SFTP.|El operador ofrece además FTPS (FTP con cifrado, solo como opción heredada). Si es posible, use SFTP.
+sftp.ftps_note|Altlast FTPS: Server {host}, Port {port}, Verschlüsselung "Explizites FTP über TLS erforderlich".|Legacy FTPS: server {host}, port {port}, encryption "Require explicit FTP over TLS".|FTPS hérité : serveur {host}, port {port}, chiffrement « Exiger FTP explicite sur TLS ».|FTPS heredado: servidor {host}, puerto {port}, cifrado «Requerir FTP explícito sobre TLS».
+sftp.gateway_off|Der SFTP-Zugang ist für diese Umgebung zurzeit nicht verfügbar. Er ist ausgeschaltet oder im Tarif nicht enthalten.|SFTP access is currently not available for this environment. It is switched off or not part of the plan.|L'accès SFTP n'est pas disponible pour le moment pour cet environnement. Il est désactivé ou non inclus dans l'offre.|El acceso SFTP no está disponible por ahora para este entorno. Está desactivado o no está incluido en el plan.
+sftp.conn_title|Verbindungsdaten|Connection details|Données de connexion|Datos de conexión
+sftp.conn_intro|Diese Angaben tragen Sie in Ihrem Programm ein. Jeder Wert lässt sich mit einem Klick kopieren.|Enter these details in your program. Every value can be copied with one click.|Saisissez ces informations dans votre programme. Chaque valeur peut être copiée en un clic.|Introduzca estos datos en su programa. Cada valor se puede copiar con un clic.
+sftp.conn_intro.simple|Diese vier Angaben tragen Sie in FileZilla ein. Mit einem Klick auf das Symbol kopieren Sie jeden Wert.|You enter these four details in FileZilla. A click on the icon copies each value.|Vous saisissez ces quatre informations dans FileZilla. Un clic sur l'icône copie chaque valeur.|Estos cuatro datos se introducen en FileZilla. Un clic en el icono copia cada valor.
+sftp.conn_user|Zugang|Access|Accès|Acceso
+sftp.conn_user_hint|Wählen Sie, für welchen Zugang die Angaben angezeigt werden.|Choose which access the details are shown for.|Choisissez pour quel accès les informations sont affichées.|Elija para qué acceso se muestran los datos.
+sftp.host|Server|Server|Serveur|Servidor
+sftp.port|Port|Port|Port|Puerto
+sftp.protocol|Protokoll|Protocol|Protocole|Protocolo
+sftp.protocol_value|SFTP - SSH File Transfer Protocol|SFTP - SSH File Transfer Protocol|SFTP - SSH File Transfer Protocol|SFTP - SSH File Transfer Protocol
+sftp.protocol_sftp|SFTP, verschlüsselt|SFTP, encrypted|SFTP, chiffré|SFTP, cifrado
+sftp.login|Benutzername für die Anmeldung|Login user name|Nom d'utilisateur de connexion|Nombre de usuario para iniciar sesión
+sftp.login_password_hint|Das Passwort sehen Sie nur einmal beim Anlegen. Haben Sie es verloren, setzen Sie es unten neu.|You only see the password once when creating it. If you have lost it, reset it below.|Vous ne voyez le mot de passe qu'une seule fois lors de la création. Si vous l'avez perdu, réinitialisez-le ci-dessous.|Solo ve la contraseña una vez al crearla. Si la ha perdido, restablézcala más abajo.
+sftp.login_key_hint|Dieser Zugang nutzt einen SSH-Schlüssel statt eines Passworts. In FileZilla wählen Sie die Anmeldeart "Schlüsseldatei".|This access uses an SSH key instead of a password. In FileZilla choose the logon type "Key file".|Cet accès utilise une clé SSH au lieu d'un mot de passe. Dans FileZilla, choisissez le type d'authentification « Fichier de clé ».|Este acceso usa una clave SSH en lugar de una contraseña. En FileZilla elija el tipo de acceso «Archivo de clave».
+sftp.fz_title|So verbinden Sie sich mit FileZilla|How to connect with FileZilla|Se connecter avec FileZilla|Cómo conectarse con FileZilla
+sftp.fz_1|FileZilla öffnen, dann Datei, Servermanager, Neuer Server.|Open FileZilla, then File, Site Manager, New Site.|Ouvrez FileZilla, puis Fichier, Gestionnaire de sites, Nouveau site.|Abra FileZilla y elija Archivo, Gestor de sitios, Nuevo sitio.
+sftp.fz_2|Protokoll: SFTP - SSH File Transfer Protocol.|Protocol: SFTP - SSH File Transfer Protocol.|Protocole : SFTP - SSH File Transfer Protocol.|Protocolo: SFTP - SSH File Transfer Protocol.
+sftp.fz_3|Server: {host}, Port: {port}.|Host: {host}, Port: {port}.|Hôte : {host}, Port : {port}.|Servidor: {host}, Puerto: {port}.
+sftp.fz_4|Anmeldetyp: Normal, Benutzer: {login} und Ihr Passwort.|Logon type: Normal, User: {login} and your password.|Type d'authentification : Normale, Utilisateur : {login} et votre mot de passe.|Tipo de acceso: Normal, Usuario: {login} y su contraseña.
+sftp.fz_5|Verbinden klicken. Beim ersten Mal fragt FileZilla, ob der Server vertrauenswürdig ist: bestätigen Sie.|Click Connect. The first time, FileZilla asks whether the server is trusted: confirm.|Cliquez sur Connexion. La première fois, FileZilla demande si le serveur est de confiance : confirmez.|Haga clic en Conectar. La primera vez, FileZilla pregunta si el servidor es de confianza: confírmelo.
+sftp.fz_help|Der Benutzername besteht aus Ihrem Zugang, einem at-Zeichen und dem Namen der Umgebung. Ihn in FileZilla nicht zu kürzen, ist wichtig, sonst findet der Server die richtige Umgebung nicht.|The user name consists of your access, an at sign and the name of the environment. Do not shorten it in FileZilla, otherwise the server cannot find the right environment.|Le nom d'utilisateur se compose de votre accès, d'un arobase et du nom de l'environnement. Ne le raccourcissez pas dans FileZilla, sinon le serveur ne trouve pas le bon environnement.|El nombre de usuario se compone de su acceso, una arroba y el nombre del entorno. No lo acorte en FileZilla; de lo contrario, el servidor no encuentra el entorno correcto.
+sftp.command|Befehlszeile (Terminal)|Command line (terminal)|Ligne de commande (terminal)|Línea de comandos (terminal)
+sftp.fingerprints|Fingerabdrücke des Servers (zum Vergleich beim ersten Verbinden)|Server fingerprints (to compare on first connection)|Empreintes du serveur (à comparer lors de la première connexion)|Huellas del servidor (para comparar en la primera conexión)
+sftp.users_title|Zugänge|Accesses|Accès|Accesos
+sftp.new|Neuer Zugang|New access|Nouvel accès|Nuevo acceso
+sftp.empty_title|Noch kein Zugang|No access yet|Aucun accès pour l'instant|Aún no hay acceso
+sftp.empty_text|Legen Sie einen Zugang an, um Dateien per SFTP zu übertragen.|Create an access to transfer files via SFTP.|Créez un accès pour transférer des fichiers par SFTP.|Cree un acceso para transferir archivos por SFTP.
+sftp.empty_text.simple|Legen Sie einen Zugang an, dann können Sie Dateien mit FileZilla hochladen.|Create an access, then you can upload files with FileZilla.|Créez un accès, puis vous pourrez téléverser des fichiers avec FileZilla.|Cree un acceso y podrá subir archivos con FileZilla.
+sftp.username|Benutzername|User name|Nom d'utilisateur|Nombre de usuario
+sftp.access|Art des Zugangs|Type of access|Type d'accès|Tipo de acceso
+sftp.auth|Anmeldung|Sign-in|Authentification|Inicio de sesión
+sftp.root|Startordner|Start folder|Dossier de départ|Carpeta de inicio
+sftp.status|Status|Status|Statut|Estado
+sftp.last_login|Letzte Anmeldung|Last sign-in|Dernière connexion|Último inicio de sesión
+sftp.actions|Aktionen|Actions|Actions|Acciones
+sftp.access_sftp_short|Nur Dateien|Files only|Fichiers uniquement|Solo archivos
+sftp.access_ssh_short|Mit Shell|With shell|Avec shell|Con shell
+sftp.auth_password_short|Passwort|Password|Mot de passe|Contraseña
+sftp.auth_key_count|{count} Schlüssel|{count} key(s)|{count} clé(s)|{count} clave(s)
+sftp.status_active|Aktiv|Active|Actif|Activo
+sftp.status_disabled|Gesperrt|Disabled|Désactivé|Desactivado
+sftp.status_provisioning|Wird eingerichtet|Being set up|En cours de configuration|En configuración
+sftp.status_error|Fehler|Error|Erreur|Error
+sftp.reset_password|Passwort neu setzen|Reset password|Réinitialiser le mot de passe|Restablecer contraseña
+sftp.disable|Sperren|Disable|Désactiver|Desactivar
+sftp.enable|Freigeben|Enable|Activer|Activar
+sftp.disabled_done|Zugang gesperrt.|Access disabled.|Accès désactivé.|Acceso desactivado.
+sftp.enabled_done|Zugang freigegeben.|Access enabled.|Accès activé.|Acceso activado.
+sftp.delete_title|Zugang {name} löschen|Delete access {name}|Supprimer l'accès {name}|Eliminar el acceso {name}
+sftp.deleted|Zugang gelöscht. Die Dateien bleiben erhalten.|Access deleted. The files are kept.|Accès supprimé. Les fichiers sont conservés.|Acceso eliminado. Los archivos se conservan.
+sftp.created|Zugang angelegt.|Access created.|Accès créé.|Acceso creado.
+sftp.secret_title|Passwort für {name}|Password for {name}|Mot de passe pour {name}|Contraseña para {name}
+sftp.secret_text|Dieses Passwort wird nur jetzt angezeigt. Kopieren Sie es und bewahren Sie es sicher auf. Später können Sie nur ein neues Passwort setzen.|This password is shown only now. Copy it and keep it safe. Later you can only set a new password.|Ce mot de passe n'est affiché que maintenant. Copiez-le et conservez-le en lieu sûr. Plus tard, vous ne pourrez que définir un nouveau mot de passe.|Esta contraseña solo se muestra ahora. Cópiela y guárdela en un lugar seguro. Más adelante solo podrá establecer una contraseña nueva.
+sftp.create_title|Neuer FTP/SFTP-Zugang|New FTP/SFTP access|Nouvel accès FTP/SFTP|Nuevo acceso FTP/SFTP
+sftp.create|Zugang anlegen|Create access|Créer l'accès|Crear acceso
+sftp.username_hint|Kleinbuchstaben, Ziffern, Bindestrich und Unterstrich, 3 bis 32 Zeichen, beginnt mit einem Buchstaben.|Lowercase letters, digits, hyphen and underscore, 3 to 32 characters, starting with a letter.|Lettres minuscules, chiffres, tiret et tiret bas, 3 à 32 caractères, commençant par une lettre.|Minúsculas, dígitos, guion y guion bajo, de 3 a 32 caracteres, empezando por una letra.
+sftp.username_help|Der Name gilt nur für diese Umgebung. Zur Anmeldung wird der Name der Umgebung automatisch angehängt, die fertige Angabe sehen Sie in den Verbindungsdaten.|The name applies to this environment only. When signing in, the environment name is appended automatically; you see the finished entry in the connection details.|Le nom ne vaut que pour cet environnement. À la connexion, le nom de l'environnement est ajouté automatiquement ; vous voyez l'entrée complète dans les données de connexion.|El nombre solo vale para este entorno. Al iniciar sesión se añade automáticamente el nombre del entorno; el dato completo aparece en los datos de conexión.
+sftp.username_example|webmaster|webmaster|webmaster|webmaster
+sftp.auth_password|Passwort (für FileZilla und Co.)|Password (for FileZilla and similar)|Mot de passe (pour FileZilla et autres)|Contraseña (para FileZilla y similares)
+sftp.auth_password_hint|Am einfachsten: Benutzername und Passwort eingeben, fertig.|The simplest way: enter user name and password, done.|Le plus simple : saisir le nom d'utilisateur et le mot de passe, c'est tout.|Lo más sencillo: introducir nombre de usuario y contraseña, y listo.
+sftp.auth_password_help|Ein Passwort kann erraten oder abgegriffen werden, ein Schlüssel nicht. Deshalb sperrt die Einbruchsabwehr Absender nach mehreren Fehlversuchen. Ein langes, zufälliges Passwort ist sicher genug.|A password can be guessed or stolen, a key cannot. That is why intrusion prevention blocks senders after several failed attempts. A long random password is secure enough.|Un mot de passe peut être deviné ou volé, une clé non. C'est pourquoi la protection contre les intrusions bloque les expéditeurs après plusieurs échecs. Un mot de passe long et aléatoire est suffisamment sûr.|Una contraseña puede adivinarse o robarse, una clave no. Por eso la protección contra intrusiones bloquea a los remitentes tras varios intentos fallidos. Una contraseña larga y aleatoria es suficientemente segura.
+sftp.pw_generate|Starkes Passwort erzeugen|Generate a strong password|Générer un mot de passe fort|Generar una contraseña segura
+sftp.pw_generate_hint|Empfohlen. Sie sehen es einmal nach dem Anlegen.|Recommended. You see it once after creating the access.|Recommandé. Vous le voyez une fois après la création.|Recomendado. Lo verá una vez tras crear el acceso.
+sftp.pw_own|Eigenes Passwort festlegen|Set my own password|Définir mon propre mot de passe|Establecer mi propia contraseña
+sftp.password|Passwort|Password|Mot de passe|Contraseña
+sftp.password_hint|Mindestens {min} Zeichen.|At least {min} characters.|Au moins {min} caractères.|Al menos {min} caracteres.
+sftp.password_disabled|Die Anmeldung mit Passwort ist vom Betreiber ausgeschaltet. Nutzen Sie einen SSH-Schlüssel.|Password sign-in has been switched off by the operator. Use an SSH key.|La connexion par mot de passe est désactivée par l'exploitant. Utilisez une clé SSH.|El operador ha desactivado el inicio de sesión con contraseña. Use una clave SSH.
+sftp.auth_key|SSH-Schlüssel|SSH key|Clé SSH|Clave SSH
+sftp.auth_key_hint|Für Fortgeschrittene und Automatisierung: kein Passwort nötig.|For advanced users and automation: no password needed.|Pour les utilisateurs avancés et l'automatisation : aucun mot de passe nécessaire.|Para usuarios avanzados y automatización: no se necesita contraseña.
+sftp.auth_key_help|Sie erzeugen auf Ihrem Rechner ein Schlüsselpaar und geben hier nur den öffentlichen Teil an. Der private Teil verlässt Ihren Rechner nie.|You create a key pair on your computer and enter only the public part here. The private part never leaves your computer.|Vous créez une paire de clés sur votre ordinateur et n'indiquez ici que la partie publique. La partie privée ne quitte jamais votre ordinateur.|Usted crea un par de claves en su equipo e introduce aquí solo la parte pública. La parte privada nunca sale de su equipo.
+sftp.public_key|Öffentlicher Schlüssel|Public key|Clé publique|Clave pública
+sftp.public_key_placeholder|ssh-ed25519 AAAA...|ssh-ed25519 AAAA...|ssh-ed25519 AAAA...|ssh-ed25519 AAAA...
+sftp.public_key_hint|Eine Zeile, beginnt mit ssh-ed25519, ecdsa-sha2 oder ssh-rsa. Niemals den privaten Schlüssel einfügen.|One line, starting with ssh-ed25519, ecdsa-sha2 or ssh-rsa. Never paste the private key.|Une ligne, commençant par ssh-ed25519, ecdsa-sha2 ou ssh-rsa. Ne collez jamais la clé privée.|Una línea que empieza por ssh-ed25519, ecdsa-sha2 o ssh-rsa. No pegue nunca la clave privada.
+sftp.public_key_example|Datei id_ed25519.pub auf Ihrem Rechner|File id_ed25519.pub on your computer|Fichier id_ed25519.pub sur votre ordinateur|Archivo id_ed25519.pub en su equipo
+sftp.access_sftp|Nur Dateien (SFTP)|Files only (SFTP)|Fichiers uniquement (SFTP)|Solo archivos (SFTP)
+sftp.access_sftp_hint|Dateien übertragen, eingesperrt im Startordner. Das ist die sichere Standardwahl.|Transfer files, locked into the start folder. This is the safe default.|Transférer des fichiers, enfermé dans le dossier de départ. C'est le choix par défaut sûr.|Transferir archivos, confinado en la carpeta de inicio. Es la opción segura por defecto.
+sftp.access_ssh|SSH mit Shell|SSH with shell|SSH avec shell|SSH con shell
+sftp.access_ssh_hint|Zusätzlich eine Befehlszeile in der Zelle dieser Umgebung (nie auf dem Server). Erfordert eine erneute Bestätigung.|Additionally a command line in the cell of this environment (never on the server). Requires a fresh confirmation.|En plus, une ligne de commande dans la cellule de cet environnement (jamais sur le serveur). Nécessite une nouvelle confirmation.|Además, una línea de comandos en la celda de este entorno (nunca en el servidor). Requiere una nueva confirmación.
+sftp.root_hint|Standard ist die ganze Umgebung. Sie können den Zugang auf einen Service beschränken.|The default is the whole environment. You can limit the access to one service.|Par défaut, c'est tout l'environnement. Vous pouvez limiter l'accès à un service.|Por defecto es todo el entorno. Puede limitar el acceso a un servicio.
+sftp.root_help|Zum Beispiel erhält ein Agentur-Mitarbeiter nur die Dateien der Website, nicht die der anderen Services.|For example, an agency employee gets only the files of the website, not those of the other services.|Par exemple, un collaborateur d'agence ne reçoit que les fichiers du site web, pas ceux des autres services.|Por ejemplo, un empleado de una agencia solo recibe los archivos del sitio web, no los de los demás servicios.
+sftp.root_env|Ganze Umgebung|Whole environment|Tout l'environnement|Todo el entorno
+sftp.err.username|Der Benutzername passt nicht: Kleinbuchstaben, Ziffern, Bindestrich und Unterstrich, 3 bis 32 Zeichen, beginnt mit einem Buchstaben.|The user name does not fit: lowercase letters, digits, hyphen and underscore, 3 to 32 characters, starting with a letter.|Le nom d'utilisateur ne convient pas : lettres minuscules, chiffres, tiret et tiret bas, 3 à 32 caractères, commençant par une lettre.|El nombre de usuario no es válido: minúsculas, dígitos, guion y guion bajo, de 3 a 32 caracteres, empezando por una letra.
+sftp.err.auth_required|Wählen Sie ein Passwort oder einen SSH-Schlüssel, sonst kann sich niemand anmelden.|Choose a password or an SSH key, otherwise nobody can sign in.|Choisissez un mot de passe ou une clé SSH, sinon personne ne peut se connecter.|Elija una contraseña o una clave SSH; de lo contrario, nadie podrá iniciar sesión.
+sftp.err.password_short|Das Passwort ist zu kurz (mindestens {min} Zeichen).|The password is too short (at least {min} characters).|Le mot de passe est trop court (au moins {min} caractères).|La contraseña es demasiado corta (al menos {min} caracteres).
+sftp.err.key_empty|Bitte fügen Sie den öffentlichen Schlüssel ein.|Please paste the public key.|Veuillez coller la clé publique.|Pegue la clave pública.
+sftp.err.key_prefix|Das ist kein öffentlicher Schlüssel. Er beginnt mit ssh-ed25519, ecdsa-sha2 oder ssh-rsa.|This is not a public key. It starts with ssh-ed25519, ecdsa-sha2 or ssh-rsa.|Ce n'est pas une clé publique. Elle commence par ssh-ed25519, ecdsa-sha2 ou ssh-rsa.|Esto no es una clave pública. Empieza por ssh-ed25519, ecdsa-sha2 o ssh-rsa.
+sftp.err.key_format|Der Schlüssel ist unvollständig oder auf mehrere Zeilen verteilt. Es muss genau eine Zeile sein.|The key is incomplete or split over several lines. It must be exactly one line.|La clé est incomplète ou répartie sur plusieurs lignes. Il doit s'agir d'une seule ligne.|La clave está incompleta o repartida en varias líneas. Debe ser exactamente una línea.
+sftp.err.key_type_not_allowed|Diese Schlüsselart ist beim Betreiber nicht erlaubt.|This key type is not allowed by the operator.|Ce type de clé n'est pas autorisé par l'exploitant.|El operador no permite este tipo de clave.
+sftp.err.key_private_key|Das ist ein privater Schlüssel. Fügen Sie ihn niemals ein, nur den öffentlichen Teil (.pub).|This is a private key. Never paste it, only the public part (.pub).|Il s'agit d'une clé privée. Ne la collez jamais, seulement la partie publique (.pub).|Esta es una clave privada. No la pegue nunca; solo la parte pública (.pub).
+# ── Terminal ──
+terminal.title|Terminal|Terminal|Terminal|Terminal
+terminal.notice|Sie arbeiten in der Zelle dieser Umgebung, nie auf dem Server. Eingaben und Ausgaben werden nicht gespeichert, außer es wird ausdrücklich angekündigt.|You are working in the cell of this environment, never on the server. Input and output are not stored unless this is explicitly announced.|Vous travaillez dans la cellule de cet environnement, jamais sur le serveur. Les entrées et sorties ne sont pas enregistrées, sauf annonce explicite.|Usted trabaja en la celda de este entorno, nunca en el servidor. Las entradas y salidas no se guardan, salvo que se anuncie expresamente.
+terminal.open|Terminal öffnen|Open terminal|Ouvrir le terminal|Abrir terminal
+terminal.opening|Terminal wird geöffnet|Opening terminal|Ouverture du terminal|Abriendo terminal
+terminal.open_hint|Die Sitzung endet nach höchstens {minutes} Minuten oder bei längerem Leerlauf. Zum Öffnen fragen wir Ihr Passwort noch einmal ab.|The session ends after at most {minutes} minutes or when idle for a while. To open it we ask for your password once more.|La session se termine après {minutes} minutes au maximum ou après une longue inactivité. Pour l'ouvrir, nous redemandons votre mot de passe.|La sesión termina como máximo tras {minutes} minutos o tras un periodo de inactividad. Para abrirla, volvemos a pedir su contraseña.
+terminal.connecting|Verbindung wird aufgebaut|Connecting|Connexion en cours|Conectando
+terminal.connected|Verbunden|Connected|Connecté|Conectado
+terminal.remaining|Noch {time}|{time} left|Encore {time}|Quedan {time}
+terminal.recording|Sitzung wird aufgezeichnet|Session is being recorded|La session est enregistrée|La sesión se está grabando
+terminal.end|Sitzung beenden|End session|Terminer la session|Terminar sesión
+terminal.reconnect|Neu verbinden|Reconnect|Se reconnecter|Volver a conectar
+terminal.screen|Terminalfenster|Terminal window|Fenêtre de terminal|Ventana de terminal
+terminal.soon_title|Terminal-Verbindung folgt in Kürze|Terminal connection coming soon|La connexion au terminal arrive bientôt|La conexión del terminal llegará pronto
+terminal.soon_text|Die Verbindungsstelle für das Web-Terminal wird gerade eingerichtet. Ihre Daten sind nicht betroffen. Bis dahin erreichen Sie Ihre Dateien über den Dateimanager und per SFTP.|The connection point for the web terminal is being set up. Your data is not affected. Until then you can reach your files via the file manager and SFTP.|Le point de connexion du terminal web est en cours de mise en place. Vos données ne sont pas concernées. D'ici là, vous accédez à vos fichiers via le gestionnaire de fichiers et SFTP.|El punto de conexión del terminal web se está configurando. Sus datos no se ven afectados. Hasta entonces puede acceder a sus archivos mediante el gestor de archivos y SFTP.
+terminal.no_permission|Für das Terminal fehlt Ihnen die Berechtigung.|You do not have permission to use the terminal.|Vous n'avez pas l'autorisation d'utiliser le terminal.|No tiene permiso para usar el terminal.
+terminal.view_mode|Im Ansehen-Modus ist das Terminal gesperrt. Wechseln Sie in den Modus "Im Auftrag", wenn Sie mit der nötigen Freigabe handeln.|The terminal is blocked in view mode. Switch to the "On behalf" mode if you act with the required approval.|Le terminal est bloqué en mode consultation. Passez au mode « Au nom de » si vous agissez avec l'autorisation nécessaire.|El terminal está bloqueado en el modo de visualización. Cambie al modo «En nombre de» si actúa con la autorización necesaria.
+terminal.warning_generic|Die Sitzung wird bald beendet.|The session will end soon.|La session va bientôt se terminer.|La sesión terminará pronto.
+terminal.idle_warning|Keine Eingabe: Die Sitzung endet in {seconds} Sekunden.|No input: the session ends in {seconds} seconds.|Aucune saisie : la session se termine dans {seconds} secondes.|Sin actividad: la sesión terminará en {seconds} segundos.
+terminal.closed_idle|Die Sitzung wurde wegen Leerlaufs beendet.|The session was ended due to inactivity.|La session a été terminée pour cause d'inactivité.|La sesión se cerró por inactividad.
+terminal.closed_max_time|Die Sitzung hat die erlaubte Dauer erreicht und wurde beendet.|The session reached the permitted duration and was ended.|La session a atteint la durée autorisée et a été terminée.|La sesión alcanzó la duración permitida y se cerró.
+terminal.closed_closed_by_user|Die Sitzung wurde beendet.|The session was ended.|La session a été terminée.|La sesión se ha terminado.
+terminal.closed_closed_by_admin|Die Sitzung wurde vom Betreiber oder Inhaber beendet.|The session was ended by the operator or owner.|La session a été terminée par l'exploitant ou le titulaire.|El operador o el titular terminó la sesión.
+terminal.closed_node_offline|Der Server ist gerade nicht erreichbar, die Sitzung wurde beendet.|The server is currently unreachable; the session was ended.|Le serveur est actuellement injoignable ; la session a été terminée.|El servidor no está accesible en este momento; la sesión se cerró.
+terminal.closed_policy|Die Sitzung wurde aus Sicherheitsgründen beendet.|The session was ended for security reasons.|La session a été terminée pour des raisons de sécurité.|La sesión se cerró por motivos de seguridad.
