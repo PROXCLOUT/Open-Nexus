@@ -9,6 +9,7 @@ FUZZ_TARGETS = $(shell grep -ho 'func FuzzArgs_[A-Za-z0-9_]*' internal/ops/fuzz_
 
 build:
 	go build -trimpath -o $(BIN) ./cmd/nexusd
+	go build -trimpath -o bin/nexus-relay ./cmd/nexus-relay
 
 # vet and all tests, including the seed corpora of the fuzz targets, the
 # "no shell" source scan and the hash-chain tests. Fuzzing itself: make fuzz.
