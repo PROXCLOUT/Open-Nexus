@@ -78,6 +78,19 @@ func def[A validator](name string, s Spec) {
 	Specs[name] = s
 }
 
+// readOnly lists the operations that change nothing. Every other operation
+// (also a future one: the default is "changes something") is refused while
+// the event log cannot be written (B-20, fail closed).
+var readOnly = map[string]bool{
+	"host.info": true, "host.health": true, "node.info": true, "node.baseline": true, "cell.list": true, "route.list": true,
+	"snapshot.list": true, "snapshot.diff": true, "cell.compare": true, "compose.check": true, "workload.logs": true,
+	"workload.status": true, "platform.cell.status": true, "ingress.tunnel.status": true, "files.list": true,
+	"files.stat": true, "files.read": true,
+}
+
+// ReadOnly reports whether the op changes nothing on the node.
+func ReadOnly(op string) bool { return readOnly[op] }
+
 func cellRes(name func(any) string) func(any) (string, string) {
 	return func(a any) (string, string) { return "cell", name(a) }
 }

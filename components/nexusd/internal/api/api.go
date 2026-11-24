@@ -366,6 +366,13 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 			return h.finish(call, nil, ops.Errorf(ops.CodeRateLimited, "at most %d destructive operations per hour", h.rl.Limit()))
 		}
 	}
+	if !ops.ReadOnly(req.Op) { // no change without a record (B-20)
+		if werr := h.events.Writable(); werr != nil {
+			h.log.Error("event log not writable: refusing to change anything", "op", req.Op, "err", werr)
+			call.critical = true
+			return h.finish(call, nil, ops.Errorf(ops.CodeBackend, "event log not writable"))
+		}
+	}
 	fn := h.run[req.Op]
 	if spec.Async { // builds must not block every other operation
 		h.mu.Unlock()
@@ -432,7 +439,13 @@ func (h *Handler) finish(c *call, res any, err error) (int, []byte) {
 	logged, lerr := h.events.Append(ev)
 	var evp *eventlog.Event
 	if lerr != nil {
-		h.log.Error("event log write failed", "err", lerr)
+		h.log.Error("event log write failed", "err", lerr, "op", c.req.Op)
+		if oe == nil && !ops.ReadOnly(c.req.Op) {
+			// The change happened but cannot be recorded: never report plain
+			// success (B-20). The caller sees an error and the journal says why.
+			oe = ops.Errorf(ops.CodeBackend, "operation done but the event could not be recorded")
+			return oe.Status(), marshal(response{Error: oe})
+		}
 	} else {
 		evp = &logged
 	}
