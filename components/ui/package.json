@@ -11,7 +11,10 @@
     "test": "vitest run",
     "docs": "node ../../scripts/build-docs.mjs",
     "prebuild": "npm run docs",
-    "pretest": "npm run docs"
+    "pretest": "npm run docs",
+    "a11y": "node scripts/a11y.mjs",
+    "contrast": "node scripts/contrast.mjs",
+    "perf": "node scripts/perf.mjs"
   },
   "dependencies": {
     "lucide-vue-next": "^1.0.0",

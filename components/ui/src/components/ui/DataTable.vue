@@ -7,12 +7,13 @@ import { parseSort } from '@/composables/useTable'
 export interface Column { key: string; label: string; sortable?: boolean; align?: 'end'; width?: string; hideSmall?: boolean }
 /** Optional checkbox column (bulk actions); see `useSelection`. */
 export interface RowSelection<R> { isSelected: (row: R) => boolean; toggle: (row: R) => void; togglePage: () => void; pageAll: { value: boolean }; pageSome: { value: boolean } }
-const props = defineProps<{ rows: T[]; columns: Column[]; rowKey: (row: T) => string; sort?: string; loading?: boolean; skeletonRows?: number; caption: string; selection?: RowSelection<T>; /** Row click opens this target (links and buttons inside the row keep their own action) */ rowTo?: (row: T) => string | undefined }>()
+const props = defineProps<{ rows: T[]; columns: Column[]; rowKey: (row: T) => string; sort?: string; loading?: boolean; skeletonRows?: number; caption: string; selection?: RowSelection<T>; /** Row click opens this target (links and buttons inside the row keep their own action) */ rowTo?: (row: T) => string | undefined; /** Row click runs this (e.g. opens a side panel); same exclusions as `rowTo` */ rowClick?: (row: T) => void }>()
 const router = useRouter()
 function openRow(e: MouseEvent, row: T) {
+  if ((e.target as HTMLElement).closest('a, button, input, select, textarea, label')) return
   const to = props.rowTo?.(row)
-  if (!to || (e.target as HTMLElement).closest('a, button, input, select, textarea, label')) return
-  void router.push(to)
+  if (to) void router.push(to)
+  else props.rowClick?.(row)
 }
 const { t } = useI18n()
 const emit = defineEmits<{ sort: [field: string] }>()
@@ -52,7 +53,7 @@ function ariaSort(c: Column) {
           </tr>
         </template>
         <template v-else>
-          <tr v-for="row in rows" :key="rowKey(row)" :class="{ picked: selection?.isSelected(row), clickable: !!rowTo?.(row) }" @click="openRow($event, row)">
+          <tr v-for="row in rows" :key="rowKey(row)" :class="{ picked: selection?.isSelected(row), clickable: !!rowClick || !!rowTo?.(row) }" @click="openRow($event, row)">
             <td v-if="selection" class="sel"><input type="checkbox" :checked="selection.isSelected(row)" :aria-label="t('bulk.select_row')" @change="selection.toggle(row)" /></td>
             <td v-for="c in columns" :key="c.key" :data-label="c.label" :class="{ end: c.align === 'end', hide: c.hideSmall }">
               <slot :name="`cell-${c.key}`" :row="row">{{ (row as Record<string, unknown>)[c.key] ?? '' }}</slot>

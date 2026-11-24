@@ -34,13 +34,14 @@ export function safeLink(link?: string | null): string | undefined {
   return link?.startsWith('/') && !link.startsWith('//') ? link : undefined
 }
 
-/** Translated text for an event/alert key with parameters; falls back to the raw key. */
+/** Translated text for an event/alert key with parameters; falls back to a readable form of the last key segment. */
 export function eventText(key: string, params: Record<string, unknown> = {}): string {
   const { t, te, d } = i18n.global
   const p = { ...params }
   if (typeof p.start === 'string' && !Number.isNaN(Date.parse(p.start))) p.start = d(new Date(p.start), 'long')
   if (te(`events.${key}`)) return t(`events.${key}`, p)
-  return te(key) ? t(key, p) : key
+  if (te(key)) return t(key, p)
+  return key.split('.').pop()?.replace(/_/g, ' ') ?? key // never show a raw key
 }
 
 /** Translated label for a job type (`service.deploy`), raw type if unknown. */

@@ -10,6 +10,7 @@ import SecuritySeverity from './SecuritySeverity.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Drawer from '@/components/ui/Drawer.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import FilterChips from '@/components/ui/FilterChips.vue'
 import TextField from '@/components/ui/TextField.vue'
 import type { S } from '@/api/types'
 
@@ -34,12 +35,12 @@ const metaRows = computed(() => Object.entries(selected.value?.metadata ?? {}).m
 </script>
 
 <template>
-  <ListView :table="table" :columns="columns" :row-key="(e) => e.event_id" :caption="t('audit.title')" :empty-title="t('audit.empty')" :empty-text="t('audit.empty_hint')" :empty-icon="ScrollText" :filtered="active">
+  <ListView :table="table" :columns="columns" :row-key="(e) => e.event_id" :caption="t('audit.title')" :empty-title="t('audit.empty')" :empty-text="t('audit.empty_hint')" :empty-icon="ScrollText" :row-click="(e) => (selected = e)" :filtered="active">
     <template #filters>
       <TextField v-model="filters.action" :label="t('audit.action')" mono class="flt" :hint="t('audit.action_hint')" :example="t('audit.action_example')" />
       <SelectField v-model="filters.category" :label="t('audit.category')" :options="opt('audit.category', CATEGORIES)" :empty="t('common.all')" />
       <SelectField v-model="filters.severity" :label="t('security.findings.severity')" :options="opt('severity', ['info', 'warning', 'critical'])" :empty="t('common.all')" />
-      <SelectField v-model="filters.result" :label="t('audit.result')" :options="opt('audit.result', ['success', 'failure', 'denied'])" :empty="t('common.all')" />
+      <FilterChips v-model="filters.result" :label="t('audit.result')" :options="opt('audit.result', ['success', 'failure', 'denied'])" />
       <SelectField v-model="filters.actorType" :label="t('audit.actor_type')" :options="opt('audit.actor_type', ['user', 'automation', 'agent', 'extension', 'support', 'system'])" :empty="t('common.all')" />
       <SelectField v-model="filters.layer" :label="t('security.findings.layer')" :options="opt('security.layer', ['server', 'subscription', 'project'])" :empty="t('common.all')" />
       <TextField v-model="filters.requestId" :label="t('audit.request_id')" mono class="flt" :hint="t('audit.request_hint')" :example="t('audit.request_example')" />

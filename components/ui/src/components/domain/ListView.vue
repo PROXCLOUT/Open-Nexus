@@ -12,7 +12,7 @@ import Button from '@/components/ui/Button.vue'
 /** Standard list: search + filters, sortable table, empty state, pagination. Cells come from `cell-<column>` slots. */
 const props = defineProps<{
   table: Table<T>; columns: Column[]; rowKey: (row: T) => string; caption: string
-  emptyTitle: string; emptyText?: string; emptyIcon?: Component; searchable?: boolean; filtered?: boolean; selection?: RowSelection<T>; rowTo?: (row: T) => string | undefined
+  emptyTitle: string; emptyText?: string; emptyIcon?: Component; searchable?: boolean; filtered?: boolean; selection?: RowSelection<T>; rowTo?: (row: T) => string | undefined; rowClick?: (row: T) => void
 }>()
 const { t } = useI18n()
 const { density } = usePrefs()
@@ -44,7 +44,7 @@ const searching = computed(() => !!props.table.q.value.trim() || !!props.filtere
       </div>
       <template v-if="!noResults || table.error.value">
         <DataTable
-          :rows="table.items.value" :columns="columns" :row-key="rowKey" :sort="table.sort.value" :loading="table.loading.value" :caption="caption" :selection="selection" :row-to="rowTo"
+          :rows="table.items.value" :columns="columns" :row-key="rowKey" :sort="table.sort.value" :loading="table.loading.value" :caption="caption" :selection="selection" :row-to="rowTo" :row-click="rowClick"
           @sort="table.toggleSort"
         >
           <template v-for="c in columns" #[`cell-${c.key}`]="{ row }" :key="c.key">
