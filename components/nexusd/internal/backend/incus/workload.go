@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/defaultpages"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
@@ -266,8 +267,6 @@ func (b *Backend) verify(ctx context.Context, ip string, port int, hc ops.Health
 
 // ---- websites -------------------------------------------------------------
 
-const placeholderHTML = "<!doctype html><meta charset=utf-8><title>OpenNexus</title><h1>Website ready</h1>\n"
-
 func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployArgs, hc ops.HealthCheck) (ops.DeployResult, error) {
 	cell := a.Cell
 	if err := b.ensureBase(ctx, cell); err != nil {
@@ -296,12 +295,14 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 			return ops.DeployResult{}, err
 		}
 	} else if !hadLink && !hadDir {
+		// An empty website gets no placeholder file: the Caddyfile below shows the default page "empty-site"
+		// for directory requests without an index, and the owner's own index.* wins as soon as it exists.
 		if _, err := b.run(ctx, cell, []string{"/usr/bin/mkdir", "-p", docroot}, asProject); err != nil {
 			return ops.DeployResult{}, err
 		}
-		if err := b.putFile(ctx, cell, docroot+"/index.html", []byte(placeholderHTML), "0644", projectUID, projectUID); err != nil {
-			return ops.DeployResult{}, err
-		}
+	}
+	if err := b.putEmptySite(ctx, cell); err != nil {
+		return ops.DeployResult{}, err
 	}
 	if a.Runtime == "php" {
 		var err error
@@ -310,11 +311,7 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 		}
 		units = append(units, "php"+phpVer+"-fpm.service")
 	}
-	caddyfile := "{\n\tadmin off\n\tauto_https off\n}\n:80 {\n\troot * " + docroot + "\n"
-	if a.Runtime == "php" {
-		caddyfile += "\tphp_fastcgi unix//run/php/opennexus.sock\n"
-	}
-	caddyfile += "\t@hidden path /.env* /.ht*\n\trespond @hidden 404\n\tfile_server\n}\n"
+	caddyfile := defaultpages.WebsiteCaddyfile(docroot, a.Runtime == "php")
 	if err := b.putFile(ctx, cell, "/etc/caddy/Caddyfile", []byte(caddyfile), "0644", 0, 0); err != nil {
 		return ops.DeployResult{}, err
 	}

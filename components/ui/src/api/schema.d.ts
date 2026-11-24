@@ -4262,6 +4262,59 @@ export interface paths {
         patch: operations["updateSystemSettingsSection"];
         trace?: never;
     };
+    "/system/default-pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Standardseiten und ihre Anpassung lesen (Betreiber)
+         * @description Zustand der Standardseiten, die Besucher sehen, wenn eine Website noch keine Einstiegsdatei hat (`empty-site`), eine Domain noch nichts bedient (`not-connected`), ein Dienst pausiert ist (`service-stopped`), Wartung oder Sperre gilt (`maintenance`, `suspended`) oder der Dienst nicht antwortet (`error-502`). `mode: opennexus` = eingebaute Seiten mit der Marke OpenNexus; `mode: custom` = eigener Name, eigene Akzentfarbe, eigenes (bereinigtes) Logo, optional Zusatztext je Seite und Sprache. Verhalten der Edge und der Website-Zellen: contracts/nexusd-ops.md, „Standardseiten“.
+         */
+        get: operations["getDefaultPages"];
+        /**
+         * Standardseiten anpassen oder auf Standard zurücksetzen (Betreiber)
+         * @description Ersetzt die Anpassung (`version` Pflicht, sonst `409 default_pages.version_conflict`). `reset: true` stellt den Standard wieder her (alle anderen Felder ignoriert). Das Logo wird **serverseitig bereinigt** (nur `<svg>`; Skripte, `foreignObject`, Bilder, Verweise, Animation und externe Adressen werden entfernt; was danach nicht sicher darstellbar ist, ergibt `422 default_pages.invalid` mit `params.field`, `params.reason`). `accentColor` ist `#rrggbb`; die Schriftfarbe auf Flächen wählt die Seite nach Kontrast. Zusatztexte höchstens 500 Zeichen, reiner Text. Antwort `200` mit dem gespeicherten Stand und `jobId`: der Job `default_pages.apply` sendet die fertigen Seiten per `edge.pages.set` an alle Nodes (wiederholbar, idempotent). Audit: `default_pages.changed` (Feldnamen, nie das Logo).
+         */
+        put: operations["updateDefaultPages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/default-pages/{name}/preview": {
+        parameters: {
+            query?: {
+                /** @description Sprache (Standard `de`) */
+                lang?: components["schemas"]["Locale"];
+                /** @description Farbschema erzwingen (sonst `prefers-color-scheme`) */
+                theme?: "auto" | "light" | "dark";
+                /** @description `true`: unausgefüllte Vorlage mit Platzhaltern (`{{hostname}}`, `{{panelUrl}}`, …) für die Live-Vorschau im Browser */
+                raw?: boolean;
+            };
+            header?: never;
+            path: {
+                name: components["schemas"]["DefaultPageName"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Gerenderte Standardseite ansehen (Vorschau)
+         * @description Liefert das fertige HTML mit dem gespeicherten Stand (Beispiel-Host `beispiel.de`, Panel-Link auf dieses Panel). Die Antwort ist nur zur Anzeige in einem `iframe sandbox` bestimmt (`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:`).
+         */
+        get: operations["previewDefaultPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/software": {
         parameters: {
             query?: never;
@@ -12644,7 +12697,7 @@ export interface components {
             /** @example local.my-tool */
             id: string;
             /** @enum {string} */
-            kind: "extension";
+            kind: "extension" | "template";
             name: string;
             /** @description Markdown, vom Betreiber (nicht übersetzt) */
             description?: string | null;
@@ -13156,6 +13209,68 @@ export interface components {
         };
         /** @description Ein Abschnitt; Form je `{section}` (siehe `SystemSettings`) */
         SettingsSection: components["schemas"]["SettingsGeneral"] | components["schemas"]["SettingsCustomerDefaults"] | components["schemas"]["SettingsHostingDefaults"] | components["schemas"]["SettingsDns"] | components["schemas"]["SettingsMail"] | components["schemas"]["SettingsBackups"] | components["schemas"]["SettingsSecurity"] | components["schemas"]["SettingsNotifications"] | components["schemas"]["SettingsUpdates"] | components["schemas"]["SettingsStore"] | components["schemas"]["SettingsLegal"] | components["schemas"]["SettingsCapacity"] | components["schemas"]["SettingsCertificates"] | components["schemas"]["SettingsFiles"] | components["schemas"]["SettingsTerminal"] | components["schemas"]["SettingsSsh"] | components["schemas"]["SettingsWaf"] | components["schemas"]["SettingsIntrusionPrevention"] | components["schemas"]["SettingsMalware"] | components["schemas"]["SettingsVulnerabilities"] | components["schemas"]["SettingsMonitoring"];
+        /** @enum {string} */
+        DefaultPageName: "empty-site" | "not-connected" | "service-stopped" | "maintenance" | "suspended" | "error-502";
+        DefaultPageInfo: {
+            name: components["schemas"]["DefaultPageName"];
+            /**
+             * @description HTTP-Status der Seite (200, 404, 502, 503)
+             * @example 200
+             */
+            status: number;
+            /** @description Sekunden für `Retry-After` (nur 503) */
+            retryAfter: number | null;
+        };
+        /** @description Zusatztext je Seite und Sprache (reiner Text, höchstens 500 Zeichen); fehlende Einträge = kein Zusatztext */
+        DefaultPageTexts: {
+            [key: string]: {
+                [key: string]: string;
+            };
+        };
+        DefaultPagesSettings: {
+            readonly version: number;
+            /**
+             * @description `opennexus`: eingebaute Seiten; `custom`: eigene Marke
+             * @enum {string}
+             */
+            mode: "opennexus" | "custom";
+            /**
+             * @description Name in Kopf, Titel und Fußzeile
+             * @example OpenNexus
+             */
+            productName: string;
+            /**
+             * @description Akzent für Ring und Schaltfläche; null = Standard
+             * @example #2459D1
+             */
+            accentColor: string | null;
+            /** @description Bereinigtes Inline-SVG; null = OpenNexus-Logo */
+            logoSvg: string | null;
+            texts: components["schemas"]["DefaultPageTexts"];
+            readonly pages: components["schemas"]["DefaultPageInfo"][];
+            /**
+             * Format: date-time
+             * @description Letzte erfolgreiche Übernahme auf alle Nodes
+             */
+            readonly appliedAt: string | null;
+            /** @description Job `default_pages.apply` der letzten Änderung */
+            readonly jobId: string | null;
+        };
+        DefaultPagesUpdate: {
+            version: number;
+            /**
+             * @description Auf Standard zurücksetzen
+             * @default false
+             */
+            reset: boolean;
+            /** @enum {string} */
+            mode?: "opennexus" | "custom";
+            productName?: string;
+            accentColor?: string | null;
+            /** @description Roh-SVG; wird bereinigt */
+            logoSvg?: string | null;
+            texts?: components["schemas"]["DefaultPageTexts"];
+        };
         SettingsPatch: {
             /** @description Stand des Abschnitts beim Lesen */
             version: number;
@@ -26128,6 +26243,85 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDefaultPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Einstellung */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultPagesSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateDefaultPages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefaultPagesUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DefaultPagesSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewDefaultPage: {
+        parameters: {
+            query?: {
+                /** @description Sprache (Standard `de`) */
+                lang?: components["schemas"]["Locale"];
+                /** @description Farbschema erzwingen (sonst `prefers-color-scheme`) */
+                theme?: "auto" | "light" | "dark";
+                /** @description `true`: unausgefüllte Vorlage mit Platzhaltern (`{{hostname}}`, `{{panelUrl}}`, …) für die Live-Vorschau im Browser */
+                raw?: boolean;
+            };
+            header?: never;
+            path: {
+                name: components["schemas"]["DefaultPageName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description HTML */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listSoftwareInventory: {

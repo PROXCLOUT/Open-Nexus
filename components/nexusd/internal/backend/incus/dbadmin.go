@@ -208,11 +208,11 @@ func (b *Backend) dbAdminWrite(ctx context.Context, cell string, a ops.DbAdminSt
 		mode string
 		uid  int
 	}{
-		dir + "/token.sha256":  {tokenHash + "\n", "0600", projectUID},
-		dir + "/conn.json":     {conn, "0600", projectUID},
-		dir + "/router.php":    {router, "0600", projectUID},
-		dir + "/last_access":   {fmt.Sprintf("%d\n", startedUnix), "0600", projectUID},
-		dir + "/idle.json":     {string(idleMeta), "0600", projectUID},
+		dir + "/token.sha256": {tokenHash + "\n", "0600", projectUID},
+		dir + "/conn.json":    {conn, "0600", projectUID},
+		dir + "/router.php":   {router, "0600", projectUID},
+		dir + "/last_access":  {fmt.Sprintf("%d\n", startedUnix), "0600", projectUID},
+		dir + "/idle.json":    {string(idleMeta), "0600", projectUID},
 	}
 	if a.Tool == "phpmyadmin" {
 		files[dir+"/config.user.inc.php"] = struct {

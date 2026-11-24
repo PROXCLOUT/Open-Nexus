@@ -48,6 +48,8 @@ func FuzzArgs_dbadmin_start(f *testing.F) { fuzzOp(f, "dbadmin.start") }
 
 func FuzzArgs_dbadmin_stop(f *testing.F) { fuzzOp(f, "dbadmin.stop") }
 
+func FuzzArgs_edge_pages_set(f *testing.F) { fuzzOp(f, "edge.pages.set") }
+
 func FuzzArgs_files_chmod(f *testing.F) { fuzzOp(f, "files.chmod") }
 
 func FuzzArgs_files_compress(f *testing.F) { fuzzOp(f, "files.compress") }

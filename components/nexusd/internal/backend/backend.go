@@ -87,6 +87,7 @@ type Backend interface {
 	FilesCompress(context.Context, ops.FilesCompressArgs) (ops.FilesCompressedResult, error)
 	DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error)
 	DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error)
+	EdgePagesSet(context.Context, ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error)
 	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
 	SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error)
 	SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error)
@@ -249,6 +250,11 @@ func (Unsupported) DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAd
 // DbAdminStop is not implemented.
 func (Unsupported) DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error) {
 	return ops.Empty{}, unsupported("dbadmin.stop")
+}
+
+// EdgePagesSet is not implemented.
+func (Unsupported) EdgePagesSet(context.Context, ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error) {
+	return ops.EdgePagesSetResult{}, unsupported("edge.pages.set")
 }
 
 // SSHUserSet is not implemented.

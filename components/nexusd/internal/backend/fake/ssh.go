@@ -86,7 +86,7 @@ func (b *Backend) SSHUserSet(_ context.Context, a ops.SSHUserSetArgs) (ops.SSHUs
 	b.sshUsers[key] = sshUserRec{
 		args: a, fprints: fps,
 		authorized: ops.FormatAuthorizedKeys(a.PublicKeys),
-		match: match, passwordHash: ph,
+		match:      match, passwordHash: ph,
 	}
 	st := "disabled"
 	if a.Enabled {

@@ -154,7 +154,8 @@ type Route struct {
 	Cell    string `json:"cell"`
 	Service string `json:"service"`
 	Port    int    `json:"port"`
-	TLS     string `json:"tls"` // pending | active
+	TLS     string `json:"tls"`            // pending | active
+	Page    string `json:"page,omitempty"` // default page the edge answers with instead of forwarding
 }
 
 // Snapshot is a point-in-time copy of a cell.
@@ -246,6 +247,9 @@ type RouteSetArgs struct {
 	Cell    string `json:"cell"`
 	Service string `json:"service"`
 	Port    int    `json:"port"`
+	// Page, if set, makes the edge answer the host with that default page instead of forwarding
+	// (maintenance | suspended | service-stopped; empty = forward as usual).
+	Page string `json:"page,omitempty"`
 }
 
 // Validate checks host, cell, service and port.
@@ -261,6 +265,11 @@ func (a RouteSetArgs) Validate() error {
 	}
 	if a.Port < 1 || a.Port > 65535 {
 		return invalid("port must be 1-65535")
+	}
+	switch a.Page {
+	case "", "maintenance", "suspended", "service-stopped":
+	default:
+		return invalid("page must be maintenance, suspended or service-stopped")
 	}
 	return nil
 }

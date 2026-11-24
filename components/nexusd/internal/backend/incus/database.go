@@ -15,12 +15,12 @@ import (
 )
 
 const (
-	dbDataRoot       = "/var/lib/opennexus/databases"
-	dbBootstrapDir   = "/run/opennexus"
-	markerMariaDB    = "/var/lib/opennexus/rt-mariadb"
-	markerPostgres   = "/var/lib/opennexus/rt-postgres"
-	mariadbUnit      = "mariadb.service"
-	postgresqlUnit   = "postgresql.service"
+	dbDataRoot     = "/var/lib/opennexus/databases"
+	dbBootstrapDir = "/run/opennexus"
+	markerMariaDB  = "/var/lib/opennexus/rt-mariadb"
+	markerPostgres = "/var/lib/opennexus/rt-postgres"
+	mariadbUnit    = "mariadb.service"
+	postgresqlUnit = "postgresql.service"
 )
 
 type dbMeta struct {

@@ -71,6 +71,7 @@ export const routes: RouteRecordRaw[] = [
       named('system-settings-section', page(() => import('@/views/settings/GlobalSettingsView.vue'), { title: 'settings.page_title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['settings.read'] }, 'system/settings/:section')),
       named('system-utilization', page(() => import('@/views/settings/UtilizationView.vue'), { title: 'util.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['system.read'] }, 'system/utilization')),
       named('notifications', page(() => import('@/views/notifications/NotificationsView.vue'), { title: 'notifc.title' }, 'notifications')),
+      named('system-default-pages', page(() => import('@/views/settings/DefaultPagesView.vue'), { title: 'defaultpages.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['settings.read'] }, 'system/default-pages')),
       page(() => import('@/views/bulk/BulkView.vue'), detailOf({ label: 'nav.audit', to: '/system/audit?tab=bulk' }, []), 'bulk/:id', true),
       page(() => import('@/views/billing/BillingView.vue'), { title: 'nav.billing', capabilities: ['billing.read'] }, 'billing'),
       page(() => import('@/views/billing/BillingReturn.vue'), { title: 'nav.billing', parent: { label: 'nav.billing', to: '/billing' }, capabilities: ['billing.read'] }, 'billing/return'),

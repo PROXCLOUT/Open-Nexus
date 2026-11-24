@@ -24,11 +24,11 @@ var (
 	sshPasswordRe = regexp.MustCompile(`^\$(6|y)\$[^\s]{8,500}$`)
 
 	sshKeyTypes = map[string]string{
-		"ssh-ed25519":           "ed25519",
-		"ecdsa-sha2-nistp256":   "ecdsa",
-		"ecdsa-sha2-nistp384":   "ecdsa",
-		"ecdsa-sha2-nistp521":   "ecdsa",
-		"ssh-rsa":               "rsa",
+		"ssh-ed25519":         "ed25519",
+		"ecdsa-sha2-nistp256": "ecdsa",
+		"ecdsa-sha2-nistp384": "ecdsa",
+		"ecdsa-sha2-nistp521": "ecdsa",
+		"ssh-rsa":             "rsa",
 	}
 )
 
@@ -101,9 +101,9 @@ func (a SSHUserSetArgs) Validate() error {
 
 // SSHUserSetResult is the result of ssh.user.set.
 type SSHUserSetResult struct {
-	Login         string   `json:"login"`
-	Fingerprints  []string `json:"fingerprints"`
-	State         string   `json:"state"` // active | disabled
+	Login        string   `json:"login"`
+	Fingerprints []string `json:"fingerprints"`
+	State        string   `json:"state"` // active | disabled
 }
 
 // SSHUserDeleteArgs are the arguments of ssh.user.delete.
@@ -125,11 +125,11 @@ func (a SSHUserDeleteArgs) Validate() error {
 
 // SSHGatewaySetArgs are the arguments of ssh.gateway.set.
 type SSHGatewaySetArgs struct {
-	Enabled         bool      `json:"enabled"`
-	Port            int       `json:"port"`
-	AllowedKeyTypes []string  `json:"allowedKeyTypes"`
-	RsaMinBits      int       `json:"rsaMinBits"`
-	Ftps            SSHFtps   `json:"ftps"`
+	Enabled         bool     `json:"enabled"`
+	Port            int      `json:"port"`
+	AllowedKeyTypes []string `json:"allowedKeyTypes"`
+	RsaMinBits      int      `json:"rsaMinBits"`
+	Ftps            SSHFtps  `json:"ftps"`
 }
 
 // Validate checks port, key types and FTPS.
@@ -158,9 +158,9 @@ func (a SSHGatewaySetArgs) Validate() error {
 
 // SSHGatewaySetResult is the result of ssh.gateway.set.
 type SSHGatewaySetResult struct {
-	Port                 int      `json:"port"`
-	HostKeyFingerprints  []string `json:"hostKeyFingerprints"`
-	AppliedAt            string   `json:"appliedAt"`
+	Port                int      `json:"port"`
+	HostKeyFingerprints []string `json:"hostKeyFingerprints"`
+	AppliedAt           string   `json:"appliedAt"`
 }
 
 // SSHKeyFingerprint parses one OpenSSH public key line and returns its SHA256 fingerprint.
@@ -263,7 +263,7 @@ func init() {
 	loginRes := func(a any) (string, string) { return "sshuser", a.(SSHUserSetArgs).Login }
 	def[SSHUserSetArgs]("ssh.user.set", Spec{Resource: loginRes})
 	def[SSHUserDeleteArgs]("ssh.user.delete", Spec{
-		Resource: func(a any) (string, string) { return "sshuser", a.(SSHUserDeleteArgs).Login },
+		Resource:    func(a any) (string, string) { return "sshuser", a.(SSHUserDeleteArgs).Login },
 		Destructive: func(any) bool { return true },
 	})
 	def[SSHGatewaySetArgs]("ssh.gateway.set", Spec{Resource: resNode})
