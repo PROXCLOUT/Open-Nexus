@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"net/http"
 	"net/url"
 	"os"
@@ -74,7 +75,7 @@ func (b *Backend) baseImage(ctx context.Context, vm bool) (string, error) {
 	}
 	pins[typ] = imagePin{Alias: imageAlias, Server: imageServer, Fingerprint: meta.Fingerprint, PinnedAt: time.Now().UTC().Format(time.RFC3339)}
 	data, _ := json.MarshalIndent(pins, "", "  ")
-	if err := os.WriteFile(b.pinPath(), data, 0o600); err != nil {
+	if err := fsutil.WriteAtomic(b.pinPath(), data, 0o600); err != nil {
 		return "", err
 	}
 	return meta.Fingerprint, nil

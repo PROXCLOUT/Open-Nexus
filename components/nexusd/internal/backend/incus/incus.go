@@ -93,8 +93,13 @@ func New(socket, caddyURL string) *Backend {
 	return &Backend{
 		http: &http.Client{Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-				return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+				return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)
 			},
+			// operation waits poll with ?timeout=20, so any answer comes
+			// well within this; bodies are bounded by the caller's context.
+			ResponseHeaderTimeout: 60 * time.Second,
+			MaxIdleConnsPerHost:   4,
+			IdleConnTimeout:       90 * time.Second,
 		}},
 		caddy:          caddy.New(caddyURL),
 		Pool:           "default",

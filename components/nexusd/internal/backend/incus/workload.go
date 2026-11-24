@@ -230,8 +230,7 @@ func (b *Backend) probeOnce(ctx context.Context, ip string, port int, hc ops.Hea
 	if err != nil {
 		return false
 	}
-	cl := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := cl.Do(req)
+	resp, err := probeClient.Do(req)
 	if err != nil {
 		return false
 	}
@@ -240,6 +239,14 @@ func (b *Backend) probeOnce(ctx context.Context, ip string, port int, hc ops.Hea
 		return resp.StatusCode == hc.ExpectedStatus
 	}
 	return resp.StatusCode >= 200 && resp.StatusCode < 400
+}
+
+// probeClient serves health probes and the cloudflared ready check: no
+// redirects, no proxies, a hard timeout in addition to the caller's context.
+var probeClient = &http.Client{
+	Timeout:       30 * time.Second,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	Transport:     &http.Transport{Proxy: nil, MaxIdleConnsPerHost: 2, IdleConnTimeout: 30 * time.Second},
 }
 
 // verify waits up to wait for the first success, then observes for

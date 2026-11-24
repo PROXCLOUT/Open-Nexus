@@ -9,6 +9,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"io"
 	"net/http"
 	"net/url"
@@ -164,7 +165,7 @@ func Join(ctx context.Context, o JoinOptions) (*RegistrationResult, error) {
 		return nil, err
 	}
 	wg, _ := json.MarshalIndent(res.Wireguard, "", "  ")
-	if err := writeFileAtomic(filepath.Join(o.StateDir, WireguardFile), wg, 0o640); err != nil {
+	if err := fsutil.WriteAtomic(filepath.Join(o.StateDir, WireguardFile), wg, 0o640); err != nil {
 		return nil, err
 	}
 	state, _ := json.MarshalIndent(Joined{
@@ -172,7 +173,7 @@ func Join(ctx context.Context, o JoinOptions) (*RegistrationResult, error) {
 		ControlPlane: strings.TrimRight(o.ControlPlane, "/"), JoinedAt: time.Now().UTC().Format(time.RFC3339),
 	}, "", "  ")
 	// written last: its existence marks the node as joined
-	if err := writeFileAtomic(filepath.Join(o.StateDir, JoinedFile), state, 0o640); err != nil {
+	if err := fsutil.WriteAtomic(filepath.Join(o.StateDir, JoinedFile), state, 0o640); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -210,5 +211,5 @@ func addTrustedKey(path string, key []byte) error {
 	if len(existing) > 0 && !bytes.HasSuffix(existing, []byte("\n")) {
 		existing = append(existing, '\n')
 	}
-	return writeFileAtomic(path, append(existing, key...), 0o644)
+	return fsutil.WriteAtomic(path, append(existing, key...), 0o644)
 }

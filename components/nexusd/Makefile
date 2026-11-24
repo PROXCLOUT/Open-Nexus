@@ -10,12 +10,11 @@ FUZZ_TARGETS = $(shell grep -ho 'func FuzzArgs_[A-Za-z0-9_]*' internal/ops/fuzz_
 build:
 	go build -trimpath -o $(BIN) ./cmd/nexusd
 
-# vet, all tests (including the seed corpora of the fuzz targets, the
-# "no shell" source scan and the hash-chain tests) and a short fuzz run.
+# vet and all tests, including the seed corpora of the fuzz targets, the
+# "no shell" source scan and the hash-chain tests. Fuzzing itself: make fuzz.
 test:
 	go vet ./...
 	go test ./...
-	$(MAKE) fuzz FUZZTIME=1s
 
 # Fuzz every op argument decoder for FUZZTIME (default 2s) each.
 fuzz:
@@ -27,6 +26,7 @@ fuzz:
 # Regenerates internal/ops/fuzz_ops_test.go and testdata/fuzz from the seed table.
 fuzz-gen:
 	NEXUSD_WRITE_SEEDS=1 go test ./internal/ops -run TestWriteSeedCorpus
+	gofmt -w internal/ops/fuzz_ops_test.go
 
 # Runs the fake backend on 127.0.0.1:7701; the client key for signing lands in ./.dev/.
 run-dev: build

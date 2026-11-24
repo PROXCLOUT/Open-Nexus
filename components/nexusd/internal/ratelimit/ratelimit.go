@@ -5,8 +5,8 @@ package ratelimit
 
 import (
 	"encoding/json"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 )
@@ -80,21 +80,5 @@ func (l *Limiter) save() error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(l.path), ".tmp-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), l.path)
+	return fsutil.WriteAtomic(l.path, data, 0o600)
 }

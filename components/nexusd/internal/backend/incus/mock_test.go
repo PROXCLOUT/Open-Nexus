@@ -254,8 +254,6 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 	}
 }
 
-func (m *mockIncus) lastPost() map[string]any { return m.posts[len(m.posts)-1] }
-
 // execLog returns "cell argv..." lines.
 func (m *mockIncus) execLog() []string {
 	out := make([]string, len(m.execs))

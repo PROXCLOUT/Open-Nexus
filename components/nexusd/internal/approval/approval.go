@@ -4,7 +4,6 @@
 package approval
 
 import (
-	"bytes"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
@@ -17,6 +16,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/fsutil"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -118,7 +118,7 @@ func (s Store) write(list []Approver) error {
 	if err := os.MkdirAll(filepath.Dir(s.Path), 0o750); err != nil {
 		return err
 	}
-	return writeAtomic(s.Path, append(data, '\n'), 0o640)
+	return fsutil.WriteAtomic(s.Path, append(data, '\n'), 0o640)
 }
 
 // Add registers an approver; the credential id must be new.
@@ -150,30 +150,6 @@ func (s Store) Remove(credentialID string) (Approver, error) {
 		}
 	}
 	return Approver{}, errors.New("credential not found")
-}
-
-func writeAtomic(path string, data []byte, mode os.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name())
-	if err := tmp.Chmod(mode); err != nil {
-		tmp.Close()
-		return err
-	}
-	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
 }
 
 // Challenge computes the expected WebAuthn challenge (base64url, unpadded):
@@ -274,7 +250,7 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 		return nil, fail(ops.CodeApprovalInvalid, "authenticatorData malformed")
 	}
 	rp := sha256.Sum256([]byte(ap.RPID))
-	if !bytes.Equal(ad[:32], rp[:]) {
+	if subtle.ConstantTimeCompare(ad[:32], rp[:]) != 1 {
 		return nil, fail(ops.CodeApprovalInvalid, "rpIdHash does not match rp_id")
 	}
 	const up, uv = 0x01, 0x04
@@ -316,6 +292,9 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 	if _, used := st.Nonces[env.Nonce]; used {
 		return nil, fail(ops.CodeApprovalInvalid, "nonce already used")
 	}
+	if len(st.Nonces) >= maxNonces { // only validly signed approvals get here
+		return nil, fail(ops.CodeApprovalInvalid, "too many outstanding approval nonces")
+	}
 	prev := st.SignCounts[ap.CredentialID]
 	if (count != 0 || prev != 0) && count <= prev {
 		return nil, fail(ops.CodeApprovalInvalid, "signCount did not increase (cloned credential?)")
@@ -327,6 +306,9 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 	}
 	return ap, nil
 }
+
+// maxNonces bounds the persisted nonce set (each lives at most ~2 minutes).
+const maxNonces = 4096
 
 func (v *Verifier) load() persisted {
 	st := persisted{SignCounts: map[string]uint32{}, Nonces: map[string]int64{}}
@@ -347,5 +329,5 @@ func (v *Verifier) save(st persisted) error {
 	if err != nil {
 		return err
 	}
-	return writeAtomic(v.StatePath, data, 0o600)
+	return fsutil.WriteAtomic(v.StatePath, data, 0o600)
 }
