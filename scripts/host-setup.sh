@@ -290,6 +290,12 @@ if have incus && incus network show "$BRIDGE" >/dev/null 2>&1; then
 else
   run incus network create "$BRIDGE" ipv4.address="$BRIDGE_ADDR" ipv4.nat=true ipv4.dhcp=true ipv6.address=none
 fi
+# Adressfilter je Zelle (B-02: security.mac/ipv4/ipv6_filtering) braucht bridge netfilter; ohne das Modul
+# startet keine Zelle ("security.ipv6_filtering requires bridge netfilter"). Dauerhaft und sofort laden.
+write_file /etc/modules-load.d/opennexus.conf 0644 root:root <<'EOF'
+br_netfilter
+EOF
+run modprobe br_netfilter
 # Das Standardprofil bekommt KEIN Netz und KEINEN Datentraeger: nexusd gibt jeder Zelle
 # ihre Geraete ausdruecklich mit (feste Adresse, Port-Isolation, Groessenlimit).
 

@@ -81,6 +81,7 @@ run rm -f /etc/sudoers.d/opennexus-dev-redeploy /usr/local/sbin/opennexus-dev-re
 
 step "nexusd und Konfiguration entfernen"
 run rm -rf /usr/local/libexec/opennexus /etc/opennexus
+run rm -f /etc/modules-load.d/opennexus.conf
 note "Zustand von nexusd (Ereignisprotokoll, Image-Pin) liegt in /var/lib/opennexus/nexusd - bleibt ohne --purge-data."
 run rm -f /etc/cloudflared/token
 

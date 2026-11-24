@@ -154,6 +154,7 @@ Ohne gebautes Caddy läuft alles wie bisher (Debians Caddy); `edge.acme.set` mit
 | Zelle hat kein Netz / `apt` hängt | `nft list table inet opennexus` (Regeln der Zellen), `incus network show nexusbr0`, `sudo nft list table inet opennexus_host`; in der Zelle: `getent hosts deb.debian.org`; nexusd bricht nach 90 s mit „has no network“ ab |
 | `platform.cell.ensure` meldet Caddy-Admin antwortet nicht | `incus exec p-edge -- systemctl status caddy`, `ls -l /run/nexusd/caddy-admin.sock` |
 | Route gesetzt, Seite nicht erreichbar | `incus list`, `incus exec p-edge -- curl -s -H 'Host: <host>' http://127.0.0.1`; Zellen sind nur über die Edge erreichbar (Port-Isolation) |
+| Zellen starten nicht: `security.ipv6_filtering requires bridge netfilter` | Modul fehlt: `sudo modprobe br_netfilter` (das Setup trägt es seit 2026-11-24 in `/etc/modules-load.d/opennexus.conf` ein) |
 | Tunnel `connecting` | `journalctl -u cloudflared`, Token vorhanden? `ls -l /etc/cloudflared/token` (0600, Besitzer cloudflared) |
 | Deploy `rolled_back` | `workload.logs` der Zelle; Health-Check-Pfad und Port stimmen? |
 | Image-Import schlägt fehl | Host erreicht `images.linuxcontainers.org`? Incus-Remote-Cache: `incus image list` |
