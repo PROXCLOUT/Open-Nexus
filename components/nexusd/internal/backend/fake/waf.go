@@ -2,9 +2,6 @@ package fake
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"net/url"
 	"regexp"
 	"sort"
@@ -12,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/waf"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
@@ -48,32 +46,6 @@ func (b *Backend) WafActiveConfig() (ops.WafConfigSetArgs, string, bool) {
 	return b.sec.waf.Config, b.sec.waf.Hash, true
 }
 
-// canonicalWaf builds the configuration that would be loaded: whole state,
-// sorted, exclusions with a past expiresAt never written.
-func canonicalWaf(a ops.WafConfigSetArgs, now time.Time) ops.WafConfigSetArgs {
-	c := ops.WafConfigSetArgs{CrsVersion: a.CrsVersion, AnomalyThreshold: a.AnomalyThreshold, BodyLimits: a.BodyLimits}
-	c.Sites = []ops.WafSite{}
-	for _, s := range a.Sites {
-		n := ops.WafSite{Host: s.Host, Mode: s.Mode, Paranoia: s.Paranoia, Exclusions: []ops.WafExclusion{}}
-		for _, e := range s.Exclusions {
-			if t, err := time.Parse(time.RFC3339, e.ExpiresAt); err == nil && t.After(now) {
-				n.Exclusions = append(n.Exclusions, e)
-			}
-		}
-		c.Sites = append(c.Sites, n)
-	}
-	sort.Slice(c.Sites, func(i, j int) bool { return c.Sites[i].Host < c.Sites[j].Host })
-	c.CustomRules = append([]ops.WafCustomRule{}, a.CustomRules...)
-	sort.Slice(c.CustomRules, func(i, j int) bool { return c.CustomRules[i].ID < c.CustomRules[j].ID })
-	return c
-}
-
-func wafHash(c ops.WafConfigSetArgs) string {
-	raw, _ := json.Marshal(c)
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:])
-}
-
 // WafConfigSet checks the configuration, optionally evaluates samples, and
 // replaces the active configuration as a whole. On any failure the previous
 // one stays active.
@@ -81,49 +53,25 @@ func (b *Backend) WafConfigSet(_ context.Context, a ops.WafConfigSetArgs) (ops.W
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	now := b.now().UTC()
-	cfg := canonicalWaf(a, now)
-	res := ops.WafConfigSetResult{Hash: wafHash(cfg), Errors: []ops.WafIssue{}, Warnings: []ops.WafIssue{}, CoreVersion: wafCoreVersion}
+	prep, perr := waf.Prepare(a, now)
+	cfg := prep.Config
+	res := ops.WafConfigSetResult{Hash: prep.Hash, Errors: prep.Errors, Warnings: prep.Warnings, CoreVersion: wafCoreVersion}
 	if b.sec.waf != nil {
 		t := b.sec.waf.ReloadedAt
 		res.ReloadedAt = &t
 	}
-	var parsed []ops.SecLangResult // same order as cfg.CustomRules
-	for _, r := range cfg.CustomRules {
-		sl, perr := ops.ParseSecLang(r.SecLang)
-		if perr != nil {
-			return res, perr
-		}
-		id := r.ID
-		for _, e := range sl.Errors {
-			e.RuleID = &id
-			res.Errors = append(res.Errors, e)
-		}
-		for _, w := range sl.Warnings {
-			if w.RuleID == nil {
-				w.RuleID = &id
-			}
-			res.Warnings = append(res.Warnings, w)
-		}
-		parsed = append(parsed, sl)
+	if perr != nil {
+		return res, perr
 	}
-	var dry ops.SecLangResult
-	if a.DryRun != nil {
-		var perr *ops.Error
-		if dry, perr = ops.ParseSecLang(a.DryRun.SecLang); perr != nil {
-			return res, perr
+	if prep.Dry != nil && len(prep.Dry.Errors) == 0 {
+		res.Results = []ops.WafSampleResult{}
+		var custom []ruleSet
+		for i, r := range cfg.CustomRules {
+			custom = append(custom, ruleSet{rules: prep.Parsed[i].Rules, mode: r.Mode, host: r.Scope.Host})
 		}
-		res.Errors = append(res.Errors, dry.Errors...)
-		res.Warnings = append(res.Warnings, dry.Warnings...)
-		if len(dry.Errors) == 0 {
-			res.Results = []ops.WafSampleResult{}
-			var custom []ruleSet
-			for i, r := range cfg.CustomRules {
-				custom = append(custom, ruleSet{rules: parsed[i].Rules, mode: r.Mode, host: r.Scope.Host})
-			}
-			custom = append(custom, ruleSet{rules: dry.Rules, mode: "block"})
-			for i, s := range a.DryRun.Samples {
-				res.Results = append(res.Results, evalSample(i, s, cfg, a.DryRun, custom, now))
-			}
+		custom = append(custom, ruleSet{rules: prep.Dry.Rules, mode: "block"})
+		for i, s := range a.DryRun.Samples {
+			res.Results = append(res.Results, evalSample(i, s, cfg, a.DryRun, custom, now))
 		}
 	}
 	if a.ValidateOnly {

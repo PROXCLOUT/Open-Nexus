@@ -29,6 +29,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/fake"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/incus"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/edgebuild"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
@@ -91,6 +92,9 @@ func serve(args []string) error {
 	approvalCert := fs.String("approval-tls-cert", env("NEXUSD_APPROVAL_TLS_CERT", ""), "TLS certificate of the approval page (PEM); empty: plain HTTP behind a terminator YOU control")
 	approvalKey := fs.String("approval-tls-key", env("NEXUSD_APPROVAL_TLS_KEY", ""), "TLS key of the approval page (PEM)")
 	expectedPorts := fs.String("expected-ports", env("NEXUSD_EXPECTED_PORTS", ""), "TCP ports besides 22 and 53 that may listen on a non-loopback address (node.baseline ports.expected), comma separated")
+	edgeCaddy := fs.String("edge-caddy-binary", env("NEXUSD_EDGE_CADDY_BINARY", ""), "built edge Caddy (components/edge-caddy: Coraza WAF, Cloudflare DNS-01); empty: Debian's Caddy in p-edge without WAF and DNS-01")
+	edgeEntry := fs.String("edge-caddy-entry", env("NEXUSD_EDGE_CADDY_ENTRY", ""), "signed entry of the edge Caddy (caddy.entry.json, with caddy.entry.json.sig next to it); default: <binary>.entry.json")
+	edgePubkey := fs.String("edge-caddy-pubkey", env("NEXUSD_EDGE_CADDY_PUBKEY", ""), "Ed25519 public key (PEM) the entry is signed with; required with --edge-caddy-binary")
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
 	protectedGrace := fs.Duration("protected-snapshot-grace", 7*24*time.Hour, "how long the protected snapshots nexusd takes before destroying data live (at least 24h); expired ones are removed without approval")
 	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
@@ -165,6 +169,23 @@ func serve(args []string) error {
 				return fmt.Errorf("--expected-ports: %q is no port", p)
 			}
 			ib.ExpectedPorts = append(ib.ExpectedPorts, n)
+		}
+		if *edgeCaddy != "" {
+			entryPath := *edgeEntry
+			if entryPath == "" {
+				entryPath = *edgeCaddy + ".entry.json"
+			}
+			if *edgePubkey == "" {
+				return errors.New("--edge-caddy-binary needs --edge-caddy-pubkey: the binary is only trusted through its signed entry")
+			}
+			entry, eerr := edgebuild.LoadEntry(entryPath, *edgePubkey)
+			if eerr != nil {
+				return eerr
+			}
+			if eerr := entry.VerifyBinary(*edgeCaddy); eerr != nil {
+				return eerr
+			}
+			ib.CaddyBinary, ib.CaddyEntry = *edgeCaddy, &entry
 		}
 		if err := ib.Validate(); err != nil {
 			return err
@@ -251,6 +272,33 @@ func serve(args []string) error {
 			}
 		}
 	}()
+	if src, ok := b.(backend.WafEventSource); ok {
+		go func() { // flagged requests of the edge WAF become events (bounded, no request data)
+			t := time.NewTicker(30 * time.Second)
+			defer t.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-t.C:
+				}
+				for _, ev := range src.WafEvents(ctx) {
+					sev := "info"
+					if ev.Action == "blocked" {
+						sev = "warning"
+					}
+					if _, aerr := h.Events().Append(eventlog.Event{
+						Severity: sev, Category: "security", Action: "nexusd.waf.event", Result: "denied",
+						Actor:    eventlog.Actor{Type: "system", ID: "nexusd"},
+						Resource: &eventlog.Resource{Type: "route", ID: ev.Host},
+						Metadata: map[string]any{"host": ev.Host, "method": ev.Method, "path": ev.Path, "client_ip": ev.ClientIP, "status": ev.Status, "waf_action": ev.Action, "rules": ev.Rules, "time": ev.Time},
+					}); aerr != nil {
+						log.Error("event log write failed", "err", aerr)
+					}
+				}
+			}
+		}()
+	}
 	srv := &http.Server{
 		Handler:           h,
 		ReadHeaderTimeout: 5 * time.Second,

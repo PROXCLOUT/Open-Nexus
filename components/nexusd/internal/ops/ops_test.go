@@ -136,8 +136,9 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "waf.config.set", "ips.config.set", "ips.decisions.list", "ips.ban", "ips.unban", "malware.scan.start", "malware.scan.status",
 		"malware.scan.report", "malware.scan.cancel", "malware.signatures.update", "malware.quarantine.move", "malware.quarantine.restore",
 		"malware.quarantine.delete") // security operations (ADR-0016)
-	want = append(want, "edge.pages.set") // default pages of the edge
-	want = append(want, "php.config.set") // PHP settings and graceful FPM reload
+	want = append(want, "edge.pages.set")                                                                             // default pages of the edge
+	want = append(want, "edge.route.set", "edge.cert.status", "edge.cert.renew", "edge.cert.delete", "edge.acme.set") // certificates and ACME of the edge
+	want = append(want, "php.config.set")                                                                             // PHP settings and graceful FPM reload
 	want = append(want, "backup.restic.init", "backup.restic.backup", "backup.restic.check", "backup.restic.restore", "backup.restic.forget",
 		"backup.restic.status", "backup.restic.snapshots", "backup.restic.ls", "backup.restic.verify", "backup.target.test") // restic
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")

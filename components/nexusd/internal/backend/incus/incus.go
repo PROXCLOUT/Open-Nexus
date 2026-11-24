@@ -30,6 +30,7 @@ import (
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/caddy"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/edgebuild"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
@@ -114,6 +115,16 @@ type Backend struct {
 	ticketStore *ticket.Store
 	dial        func(context.Context) (net.Conn, error)
 	dns         dnsRuntime // PowerDNS in p-dns (dns.go)
+
+	// CaddyBinary is the host path of the built edge Caddy (components/edge-caddy); CaddyEntry its verified, signed entry.
+	// Without them p-edge runs Debian's Caddy: no Coraza WAF and no DNS-01 (edge.acme.set and waf.config.set refuse).
+	CaddyBinary string
+	CaddyEntry  *edgebuild.Entry
+
+	modMu   sync.Mutex
+	modules map[string]bool // modules of the edge Caddy (list-modules), nil = unknown
+	wafMu   sync.Mutex
+	wafSeen map[string]bool // audit-log transaction ids that already became events
 }
 
 // New connects to the Incus unix socket and the Caddy admin API

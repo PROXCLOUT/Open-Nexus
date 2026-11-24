@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"host\":\"*.apps.example.com\",\"cell\":\"p-edge\",\"service\":\"-\",\"port\":0,\"tls\":{\"issuer\":\"letsencrypt\",\"challenge\":\"dns-01\",\"wildcard\":true}}")

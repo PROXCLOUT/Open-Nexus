@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "artifact": {
+    "name": "opennexus-edge-caddy",
+    "role": "edge",
+    "installPath": "/usr/local/bin/caddy",
+    "goos": "linux",
+    "goarch": "amd64"
+  },
+  "toolchain": {
+    "go": "1.27.4",
+    "cgo": false,
+    "buildFlags": ["-trimpath", "-buildvcs=false", "-ldflags=-s -w -buildid="],
+    "goproxy": "https://proxy.golang.org",
+    "gosumdb": "sum.golang.org"
+  },
+  "modules": {
+    "caddy": {"path": "github.com/caddyserver/caddy/v2", "version": "v2.11.9"},
+    "waf": {"path": "github.com/corazawaf/coraza-caddy/v2", "version": "v2.6.2"},
+    "dnsCloudflare": {"path": "github.com/caddy-dns/cloudflare", "version": "v0.2.4"}
+  },
+  "embedded": {
+    "coraza": {"path": "github.com/corazawaf/coraza/v3", "version": "v3.8.1"},
+    "coreRuleSet": {"path": "github.com/corazawaf/coraza-coreruleset/v4", "version": "v4.25.0", "crsVersion": "4.25.0"}
+  },
+  "sources": {
+    "go.mod": "ab10c97c51d1947387f230b57842c11ae78189c92a805389bff62a8f1208cb69",
+    "go.sum": "18ec331456e6cbdb0e2420a0dc27dac4823b8680f88109187b517accd0119486",
+    "main.go": "340548ced4c2e6e8defa86c1e7d0fa57d29747c7c8192f1e223b17cb24ff799a"
+  },
+  "requiredModules": ["http.handlers.waf", "dns.providers.cloudflare", "tls.issuance.acme"]
+}

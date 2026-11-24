@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"email\":\"ops@example.com\",\"staging\":false,\"dns01\":{\"provider\":\"cloudflare\",\"apiToken\":\"cfut_0123456789abcdefghijklmnopqrstuvwxyz\"},\"renewBeforeDays\":30}")

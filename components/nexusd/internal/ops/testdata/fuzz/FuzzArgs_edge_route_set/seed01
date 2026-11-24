@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"host\":\"shop.example.com\",\"cell\":\"c-01h00000000000000000000001\",\"service\":\"s-01h00000000000000000000001\",\"port\":80,\"tls\":{\"issuer\":\"letsencrypt-staging\",\"challenge\":null,\"wildcard\":false}}")

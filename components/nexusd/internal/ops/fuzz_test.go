@@ -144,7 +144,15 @@ var seedArgs = map[string][]string{
 	"dns.record.set":    {`{"zone":"example.com","rrsets":[{"name":"www.example.com","type":"A","ttl":300,"records":["192.0.2.1","192.0.2.2"]},{"name":"example.com","type":"MX","ttl":3600,"records":["10 mail.example.com."]},{"name":"example.com","type":"TXT","ttl":300,"records":["\"v=spf1 mx -all\""]},{"name":"_sip._tcp.example.com","type":"SRV","ttl":300,"records":["10 5 5060 sip.example.com."]},{"name":"example.com","type":"CAA","ttl":300,"records":["0 issue \"letsencrypt.org\""]},{"name":"*.example.com","type":"AAAA","ttl":300,"records":["2001:db8::1"]},{"name":"app.example.com","type":"CNAME","ttl":300,"records":["www.example.com."]}]}`},
 	"dns.record.delete": {`{"zone":"example.com","rrsets":[{"name":"www.example.com","type":"A"},{"name":"example.com","type":"TXT"}]}`},
 	"dns.secondary.set": {`{"tsigKeyName":"axfr-main","tsigSecret":"` + strings.Repeat("QUJD", 10) + `","algorithm":"hmac-sha256","allowAxfrFrom":["10.9.0.0/24"],"notifyTo":["10.9.0.2"]}`},
-	"waf.config.set":    {wafSeed, `{"sites":[],"crsVersion":"4.8.0","anomalyThreshold":{"inbound":5,"outbound":4},"bodyLimits":{"requestKb":128,"uploadMb":16},"customRules":[],"validateOnly":true,"dryRun":{"secLang":"","paranoia":2,"includeCrs":true,"samples":[{"method":"GET","path":"/a?x=%27%20or%201%3D1","headers":{"Host":"a.example.com"},"body":""}]}}`},
+	"edge.route.set": {`{"host":"*.apps.example.com","cell":"p-edge","service":"-","port":0,"tls":{"issuer":"letsencrypt","challenge":"dns-01","wildcard":true}}`,
+		`{"host":"shop.example.com","cell":` + fc + `,"service":` + fs + `,"port":80,"tls":{"issuer":"letsencrypt-staging","challenge":null,"wildcard":false}}`,
+		`{"host":"shop.example.com","cell":` + fc + `,"service":` + fs + `,"port":80,"tls":{"issuer":"none","challenge":null,"wildcard":false}}`},
+	"edge.cert.status": {`{}`, `{"host":"*.apps.example.com"}`},
+	"edge.cert.renew":  {`{"host":"shop.example.com"}`},
+	"edge.cert.delete": {`{"host":"*.apps.example.com"}`},
+	"edge.acme.set": {`{"email":"ops@example.com","staging":false,"dns01":{"provider":"cloudflare","apiToken":"cfut_0123456789abcdefghijklmnopqrstuvwxyz"},"renewBeforeDays":30}`,
+		`{"email":"ops@example.com","staging":true,"accountKeyPem":"-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg\n-----END PRIVATE KEY-----\n","dns01":{"provider":null},"renewBeforeDays":20}`},
+	"waf.config.set": {wafSeed, `{"sites":[],"crsVersion":"4.8.0","anomalyThreshold":{"inbound":5,"outbound":4},"bodyLimits":{"requestKb":128,"uploadMb":16},"customRules":[],"validateOnly":true,"dryRun":{"secLang":"","paranoia":2,"includeCrs":true,"samples":[{"method":"GET","path":"/a?x=%27%20or%201%3D1","headers":{"Host":"a.example.com"},"body":""}]}}`},
 	"ips.config.set": {`{"engine":"crowdsec","scenarios":[{"id":"sshd","enabled":true,"maxRetry":5,"findTimeSeconds":600,"banDurationSeconds":3600}],"banDurationSeconds":3600,"allowlist":["10.0.0.1","192.0.2.0/24"],"communityBlocklist":true,"shareSignals":false,"console":{"enrollmentKey":"abcdefghij0123456789","enabled":true},"protectedServices":["web","ssh"]}`,
 		`{"engine":"fail2ban","scenarios":[],"banDurationSeconds":600,"allowlist":["127.0.0.1"],"communityBlocklist":false,"shareSignals":false,"console":null,"protectedServices":[]}`},
 	"ips.decisions.list":         {`{"active":true,"origin":"manual","limit":100,"cursor":"dec-000001"}`, `{"active":false,"limit":1}`},
@@ -181,7 +189,7 @@ const forbidden = ";&|$`<>\\\"'"
 
 // freeText are the fields that may carry arbitrary (but never executed)
 // text; everything else is identifier-like.
-var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "html": true, "logoSvg": true, "secLang": true, "headers": true, "body": true, "records": true}
+var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "html": true, "logoSvg": true, "secLang": true, "headers": true, "body": true, "records": true, "accountKeyPem": true}
 
 func walk(t *testing.T, key string, v any) {
 	switch x := v.(type) {

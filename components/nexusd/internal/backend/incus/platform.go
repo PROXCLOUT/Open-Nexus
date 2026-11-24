@@ -35,13 +35,19 @@ import (
 //	                            which is forwarded into the edge cell's port 80;
 //	                            the edge Caddy routes by Host header.
 //	                            Route.tls = active once a token is installed.
-//	direct (public IP)          Let's Encrypt with HTTP-01 / TLS-ALPN-01 in the
-//	                            edge Caddy. NOT implemented yet (edge.* ops);
-//	                            HTTP-01 is impossible behind a tunnel, DNS-01
-//	                            needs a Caddy build with a DNS provider module,
-//	                            which Debian's package does not have.
+//	direct (public IP)          Let's Encrypt with HTTP-01 in the edge Caddy
+//	                            (edgetls.go: edge.acme.set, edge.route.set,
+//	                            edge.cert.*). HTTP-01 is impossible behind a
+//	                            tunnel; DNS-01 (wildcards, hosts behind the
+//	                            tunnel) needs the Caddy build of
+//	                            components/edge-caddy with the Cloudflare DNS
+//	                            module, which Debian's package does not have.
+//	                            Opening ports 80/443 of the host towards p-edge
+//	                            is NOT done here (node.ports.set).
 
 const (
+	edgeCaddyBin = "/usr/local/bin/caddy" // the signed build of components/edge-caddy
+	edgeUnit     = "/etc/systemd/system/caddy.service"
 	edgeName     = "p-edge"
 	projectUID   = 1000
 	edgeReadyMk  = "/var/lib/opennexus/edge-ready"
@@ -173,8 +179,10 @@ func (b *Backend) PlatformCellStatus(ctx context.Context, a ops.PlatformCellStat
 	return res, nil
 }
 
-// provisionEdge installs Caddy from Debian packages inside the edge cell
-// (apt inside a cell is allowed) and writes the fixed configuration.
+// provisionEdge installs Caddy inside the edge cell and writes the fixed configuration. With b.CaddyBinary (the signed
+// build of components/edge-caddy: Coraza WAF, Cloudflare DNS-01) that binary is pushed into the cell after its hash was
+// checked against the signed entry; without it Debian's Caddy is installed from the packages (apt inside a cell is
+// allowed), which has neither module.
 func (b *Backend) provisionEdge(ctx context.Context) error {
 	if r, err := b.exec(ctx, edgeName, []string{"/usr/bin/test", "-f", edgeReadyMk}, execOpts{}); err == nil && r.Code == 0 {
 		return nil
@@ -183,9 +191,13 @@ func (b *Backend) provisionEdge(ctx context.Context) error {
 		return err
 	}
 	env := execOpts{Env: map[string]string{"DEBIAN_FRONTEND": "noninteractive"}}
+	pkgs := []string{"caddy", "ca-certificates"}
+	if b.CaddyBinary != "" {
+		pkgs = []string{"ca-certificates"}
+	}
 	steps := [][]string{
 		{"/usr/bin/apt-get", "update", "-q"},
-		{"/usr/bin/apt-get", "install", "-y", "-q", "--no-install-recommends", "caddy", "ca-certificates"},
+		append([]string{"/usr/bin/apt-get", "install", "-y", "-q", "--no-install-recommends"}, pkgs...),
 	}
 	for _, argv := range steps {
 		if _, err := b.run(ctx, edgeName, argv, env); err != nil {
@@ -198,9 +210,14 @@ func (b *Backend) provisionEdge(ctx context.Context) error {
 	if _, err := b.run(ctx, edgeName, []string{"/usr/bin/mkdir", "-p", filepath.Dir(edgeDropIn), filepath.Dir(edgeReadyMk)}, execOpts{}); err != nil {
 		return err
 	}
-	if err := b.putFile(ctx, edgeName, edgeDropIn, []byte(edgeDropInBody), "0644", 0, 0); err != nil {
+	if b.CaddyBinary != "" {
+		if err := b.installEdgeCaddy(ctx); err != nil {
+			return err
+		}
+	} else if err := b.putFile(ctx, edgeName, edgeDropIn, []byte(edgeDropInBody), "0644", 0, 0); err != nil {
 		return err
 	}
+	b.forgetModules()
 	for _, argv := range [][]string{
 		{"/usr/bin/systemctl", "daemon-reload"},
 		{"/usr/bin/systemctl", "enable", "caddy"},
@@ -214,6 +231,19 @@ func (b *Backend) provisionEdge(ctx context.Context) error {
 		return ops.Errorf(ops.CodeBackend, "edge Caddy admin API does not answer on %s", b.AdminSocket)
 	}
 	if err := b.applyEdgePages(ctx); err != nil {
+		return err
+	}
+	// a re-created edge gets the stored wishes back: environment (secrets), certificates and WAF
+	if a, ok := b.loadAcme(); ok {
+		a.EnvHash = ""
+		if _, err := b.applyEnv(ctx, a); err != nil {
+			return err
+		}
+	}
+	if err := b.applyTLS(ctx); err != nil {
+		return err
+	}
+	if err := b.applyWafStored(ctx); err != nil {
 		return err
 	}
 	_, err := b.run(ctx, edgeName, []string{"/usr/bin/touch", edgeReadyMk}, execOpts{})
@@ -275,7 +305,13 @@ func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, 
 			return ops.Route{}, err
 		}
 	}
-	return b.caddy.Set(ctx, a, fmt.Sprintf("%s:%d", in.Config[keyIP], a.Port), b.tlsState())
+	route, err := b.caddy.Set(ctx, a, fmt.Sprintf("%s:%d", in.Config[keyIP], a.Port), b.tlsState())
+	if err != nil {
+		return route, err
+	}
+	b.autoCert(ctx, a.Host)
+	route.TLS = b.routeTLS(ctx)(a.Host)
+	return route, nil
 }
 
 // RouteDelete removes a route from the edge Caddy.
@@ -292,6 +328,10 @@ func (b *Backend) RouteList(ctx context.Context, _ ops.NoArgs) (ops.RouteList, e
 		return ops.RouteList{Routes: []ops.Route{}}, nil
 	}
 	r, err := b.caddy.List(ctx, b.tlsState())
+	tls := b.routeTLS(ctx)
+	for i := range r {
+		r[i].TLS = tls(r[i].Host)
+	}
 	return ops.RouteList{Routes: r}, err
 }
 

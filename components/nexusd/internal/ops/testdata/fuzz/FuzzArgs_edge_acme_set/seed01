@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"email\":\"ops@example.com\",\"staging\":true,\"accountKeyPem\":\"-----BEGIN PRIVATE KEY-----\\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg\\n-----END PRIVATE KEY-----\\n\",\"dns01\":{\"provider\":null},\"renewBeforeDays\":20}")

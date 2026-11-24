@@ -84,7 +84,17 @@ func FuzzArgs_dns_zone_set(f *testing.F) { fuzzOp(f, "dns.zone.set") }
 
 func FuzzArgs_dns_zone_status(f *testing.F) { fuzzOp(f, "dns.zone.status") }
 
+func FuzzArgs_edge_acme_set(f *testing.F) { fuzzOp(f, "edge.acme.set") }
+
+func FuzzArgs_edge_cert_delete(f *testing.F) { fuzzOp(f, "edge.cert.delete") }
+
+func FuzzArgs_edge_cert_renew(f *testing.F) { fuzzOp(f, "edge.cert.renew") }
+
+func FuzzArgs_edge_cert_status(f *testing.F) { fuzzOp(f, "edge.cert.status") }
+
 func FuzzArgs_edge_pages_set(f *testing.F) { fuzzOp(f, "edge.pages.set") }
+
+func FuzzArgs_edge_route_set(f *testing.F) { fuzzOp(f, "edge.route.set") }
 
 func FuzzArgs_files_chmod(f *testing.F) { fuzzOp(f, "files.chmod") }
 

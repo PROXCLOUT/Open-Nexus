@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
@@ -214,32 +215,80 @@ func TestPlatformEdgeEnsure(t *testing.T) {
 }
 
 // startCaddy serves a minimal Caddy admin API on the edge socket.
-func startCaddy(t *testing.T, b *Backend, got *[]string) {
+func startCaddy(t *testing.T, b *Backend, got *[]string) { startCaddyMock(t, b, got) }
+
+// caddyMock is the state of the Caddy admin API mock: the route list and the other config values by path.
+type caddyMock struct {
+	mu     sync.Mutex
+	routes []json.RawMessage
+	cfg    map[string]json.RawMessage
+	// failPath makes writes to the path fail with 400 (Caddy refuses a configuration it cannot load)
+	failPath string
+}
+
+func (c *caddyMock) Routes() []json.RawMessage {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]json.RawMessage{}, c.routes...)
+}
+
+func (c *caddyMock) Config(path string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return string(c.cfg[path])
+}
+
+func startCaddyMock(t *testing.T, b *Backend, got *[]string) *caddyMock {
 	t.Helper()
 	os.Remove(b.AdminSocket)
 	ln, err := net.Listen("unix", b.AdminSocket)
 	if err != nil {
 		t.Fatal(err)
 	}
-	routes := []json.RawMessage{}
+	const routesPath = "/config/apps/http/servers/nexus/routes"
+	m := &caddyMock{routes: []json.RawMessage{}, cfg: map[string]json.RawMessage{}}
 	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
+		m.mu.Lock()
+		defer m.mu.Unlock()
 		if got != nil {
 			*got = append(*got, r.Method+" "+r.URL.Path+" host="+r.Host+" "+string(body))
 		}
+		if r.Method != "GET" && m.failPath != "" && r.URL.Path == m.failPath {
+			http.Error(w, "loading new config: invalid directive", 400)
+			return
+		}
 		switch {
+		case r.Method == "GET" && strings.HasPrefix(r.URL.Path, "/config/apps/tls"):
+			if v, ok := m.cfg[r.URL.Path]; ok {
+				w.Write(v)
+				return
+			}
+			http.Error(w, "unknown path", 404)
 		case r.Method == "GET":
-			json.NewEncoder(w).Encode(routes)
+			json.NewEncoder(w).Encode(m.routes)
+		case r.Method == "PATCH" && r.URL.Path == routesPath:
+			var rs []json.RawMessage
+			if json.Unmarshal(body, &rs) != nil {
+				http.Error(w, "not a list", 400)
+				return
+			}
+			m.routes = rs
 		case r.Method == "PATCH":
 			http.Error(w, "unknown id", 404)
+		case r.Method == "POST" && r.URL.Path == routesPath:
+			m.routes = append(m.routes, body)
 		case r.Method == "POST":
-			routes = append(routes, body)
+			m.cfg[r.URL.Path] = body
+		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/config/"):
+			delete(m.cfg, r.URL.Path)
 		case r.Method == "PUT" && strings.HasSuffix(r.URL.Path, "/routes/0"): // inserts at index 0, as Caddy does
-			routes = append([]json.RawMessage{body}, routes...)
+			m.routes = append([]json.RawMessage{body}, m.routes...)
 		}
 	})}
 	go srv.Serve(ln)
 	t.Cleanup(func() { srv.Close() })
+	return m
 }
 
 func TestRouteSetThroughEdge(t *testing.T) {
