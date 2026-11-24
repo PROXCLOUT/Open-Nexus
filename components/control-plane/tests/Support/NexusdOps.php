@@ -147,6 +147,8 @@ final class NexusdOps
             'ssh.user.set' => ['cell' => 'cell', 'service' => 'svc|null', 'login' => 'any', 'username' => 'any', 'publicKeys' => 'any', 'passwordHash' => 'str|null', 'shell' => 'any', 'enabled' => 'any'],
             'store.script.run' => ['cell' => 'cell', 'service' => 'svc|null', 'itemId' => 'any', 'version' => 'any', 'phase' => 'any', 'script' => 'any', 'scriptSha256' => 'any', 'env' => 'map', 'secretKeys' => 'list', 'timeoutSeconds' => 'any'],
             'ssh.user.delete' => ['cell' => 'cell', 'login' => 'any'],
+            'cron.set' => ['cell' => 'cell', 'jobs' => 'list'],
+            'cron.run' => ['cell' => 'cell', 'jobId' => 'str'],
             'ssh.gateway.set' => ['enabled' => 'any', 'port' => 'any', 'allowedKeyTypes' => 'any', 'rsaMinBits' => 'any', 'ftps' => 'any'],
         ];
     }

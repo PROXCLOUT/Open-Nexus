@@ -211,6 +211,8 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"files.chmod":              bind(b.FilesChmod),
 		"files.extract":            bind(b.FilesExtract),
 		"files.compress":           bind(b.FilesCompress),
+		"cron.set":                 bind(b.CronSet),
+		"cron.run":                 bind(b.CronRun),
 		"dbadmin.start":            bind(b.DbAdminStart),
 		"dbadmin.stop":             bind(b.DbAdminStop),
 	}

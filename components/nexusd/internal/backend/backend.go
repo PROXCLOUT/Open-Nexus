@@ -85,6 +85,8 @@ type Backend interface {
 	FilesChmod(context.Context, ops.FilesChmodArgs) (ops.FilesChangedResult, error)
 	FilesExtract(context.Context, ops.FilesExtractArgs) (ops.FilesExtractedResult, error)
 	FilesCompress(context.Context, ops.FilesCompressArgs) (ops.FilesCompressedResult, error)
+	CronSet(context.Context, ops.CronSetArgs) (ops.CronSetResult, error)
+	CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error)
 	DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAdminStartResult, error)
 	DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error)
 }
@@ -246,4 +248,14 @@ func (Unsupported) DbAdminStart(context.Context, ops.DbAdminStartArgs) (ops.DbAd
 // DbAdminStop is not implemented.
 func (Unsupported) DbAdminStop(context.Context, ops.ServiceRef) (ops.Empty, error) {
 	return ops.Empty{}, unsupported("dbadmin.stop")
+}
+
+// CronSet is not implemented.
+func (Unsupported) CronSet(context.Context, ops.CronSetArgs) (ops.CronSetResult, error) {
+	return ops.CronSetResult{}, unsupported("cron.set")
+}
+
+// CronRun is not implemented.
+func (Unsupported) CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error) {
+	return ops.CronRunResult{}, unsupported("cron.run")
 }

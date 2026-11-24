@@ -92,6 +92,8 @@ var seedArgs = map[string][]string{
 	"platform.cell.status":     {`{}`, `{"role":"mail"}`},
 	"ingress.tunnel.set":       {`{"enabled":true,"tunnelToken":"abcdefghijklmnopqrstuvwxyz0123456789==","originUrl":"http://127.0.0.1:18080"}`, `{"enabled":false,"originUrl":"http://127.0.0.1:18080"}`},
 	"ingress.tunnel.status":    {`{}`},
+	"cron.set":                 {`{"cell":` + fc + `,"jobs":[{"id":"job12345678","schedule":"*/5 * * * *","timezone":"Europe/Berlin","command":"php artisan schedule:run","service":null,"enabled":true,"timeoutSeconds":300}]}`},
+	"cron.run":                 {`{"cell":` + fc + `,"jobId":"job12345678"}`},
 	"files.list":               {`{"cell":` + fc + `,"service":null,"path":"/","limit":100}`},
 	"files.stat":               {`{"cell":` + fc + `,"service":` + fs + `,"path":"/www/index.php"}`},
 	"files.read":               {`{"cell":` + fc + `,"service":null,"path":"/www/index.php","maxBytes":65536}`},

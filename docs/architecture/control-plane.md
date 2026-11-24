@@ -98,6 +98,7 @@ Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E R
 | `terminal.use` (Web-Terminal, `x-reauth`, `x-content`) | ✓* | ✓ | ✓ | ✓ | – | – |
 | `terminal.manage` (fremde Sitzungen beenden) | ✓ | ✓ | ✓ | – | – | – |
 | `ssh.read`, `ssh.manage` (SSH/SFTP-Benutzer, Schlüssel) | ✓ | ✓ | ✓ | ✓ | – | – |
+| `cron.read`, `cron.manage` (Cron-Jobs der Umgebung; Zugang je Abonnement über den Schalter `access.cron`) | ✓ | ✓ | ✓ | ✓ | ✓ (nur `cron.read`) | – |
 | `package.read` (Pakete ansehen, nachschlagen) | ✓ | ✓ | ✓ | ✓ | ✓ | – |
 | `package.manage` (npm/apt-Pakete in Zellen installieren, deaktivieren, entfernen) | ✓ | ✓ | ✓ | ✓ | – | – |
 | `storesource.read`, `storesource.manage` (Bibliotheksquellen, Spiegel) | ✓ | – | – | – | – | – |
