@@ -3,6 +3,7 @@ package backend
 
 import (
 	"context"
+	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
@@ -40,6 +41,11 @@ type Backend interface {
 	SnapshotDiff(context.Context, ops.SnapshotRef) (ops.SnapshotDiffResult, error)
 	SnapshotRestore(context.Context, ops.SnapshotRef) (ops.RestoreResult, error)
 	SnapshotDelete(context.Context, ops.SnapshotRef) (ops.Empty, error)
+	// SnapshotProtect takes the protected snapshot nexusd itself needs before
+	// data is destroyed; SnapshotExpire removes protected snapshots past their
+	// expiry (the only deletion that needs no second signature) and returns them.
+	SnapshotProtect(context.Context, ops.ProtectArgs) (ops.Snapshot, error)
+	SnapshotExpire(context.Context, time.Time) ([]ops.Snapshot, error)
 	CellExport(context.Context, ops.ExportArgs) (ops.ExportResult, error)
 	CellImport(context.Context, ops.ImportArgs) (ops.Cell, error)
 	// OpenExport serves GET /v1/exports/{id}; the transfer token replaces the signature.

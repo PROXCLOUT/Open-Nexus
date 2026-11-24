@@ -37,6 +37,7 @@ import (
 const (
 	keyIsol        = "user.opennexus.isolation"
 	keyLabelPre    = "user.opennexus.snapshot."
+	keyProtPre     = "user.opennexus.snapprot." // + snapshot id = RFC 3339 expiry of a protected snapshot
 	keyCellName    = "user.opennexus.label"
 	keyPurge       = "user.opennexus.purge_after"
 	keyEgress      = "user.opennexus.egress"
@@ -564,12 +565,69 @@ func (b *Backend) SnapshotList(ctx context.Context, a ops.SnapshotListArgs) (ops
 	out := ops.SnapshotList{Snapshots: []ops.Snapshot{}}
 	for _, s := range raw {
 		id := path.Base(s.Name)
-		out.Snapshots = append(out.Snapshots, ops.Snapshot{
+		snap := ops.Snapshot{
 			ID: id, Cell: a.Cell, Label: in.Config[keyLabelPre+id],
 			CreatedAt: s.CreatedAt.UTC().Format(time.RFC3339), SizeBytes: s.Size, Consistency: "crash",
-		})
+		}
+		if exp := in.Config[keyProtPre+id]; exp != "" {
+			snap.Protected, snap.ExpiresAt = true, &exp
+		}
+		out.Snapshots = append(out.Snapshots, snap)
 	}
 	return out, nil
+}
+
+// SnapshotProtect takes a snapshot nexusd needs itself (ADR-0017 no. 2) and
+// records its expiry in the instance config. Only snapshot.delete with a
+// second signature removes it earlier.
+func (b *Backend) SnapshotProtect(ctx context.Context, a ops.ProtectArgs) (ops.Snapshot, error) {
+	s, err := b.SnapshotCreate(ctx, ops.SnapshotCreateArgs{Cell: a.Cell, Label: ops.ProtectedLabel(a.Reason)})
+	if err != nil {
+		return ops.Snapshot{}, err
+	}
+	exp := time.Now().Add(ops.ProtectedGrace).UTC().Format(time.RFC3339)
+	if err := b.patchConfig(ctx, a.Cell, map[string]string{keyProtPre + s.ID: exp}); err != nil {
+		// an unmarked snapshot would be an ordinary one: do not leave it half-protected
+		b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(a.Cell)+"/snapshots/"+url.PathEscape(s.ID), nil, nil)
+		return ops.Snapshot{}, err
+	}
+	s.Protected, s.ExpiresAt = true, &exp
+	return s, nil
+}
+
+// SnapshotExpire deletes protected snapshots whose expiry has passed, in
+// every cell (also those pending deletion).
+func (b *Backend) SnapshotExpire(ctx context.Context, now time.Time) ([]ops.Snapshot, error) {
+	all, err := b.instances(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var gone []ops.Snapshot
+	for _, in := range all {
+		if in.Config[keyIsol] == "" && in.Config[keyRole] == "" {
+			continue
+		}
+		for k, v := range in.Config {
+			id, ok := strings.CutPrefix(k, keyProtPre)
+			if !ok || v == "" {
+				continue
+			}
+			exp, perr := time.Parse(time.RFC3339, v)
+			if perr != nil || now.Before(exp) {
+				continue // an unreadable expiry never deletes anything
+			}
+			p := "/1.0/instances/" + url.PathEscape(in.Name)
+			if err := b.do(ctx, http.MethodDelete, p+"/snapshots/"+url.PathEscape(id), nil, nil); err != nil {
+				return gone, err
+			}
+			if err := b.patchConfig(ctx, in.Name, map[string]string{keyProtPre + id: "", keyLabelPre + id: ""}); err != nil {
+				return gone, err
+			}
+			gone = append(gone, ops.Snapshot{ID: id, Cell: in.Name, Label: in.Config[keyLabelPre+id], Protected: true, ExpiresAt: &v})
+		}
+	}
+	sort.Slice(gone, func(i, j int) bool { return gone[i].Cell+gone[i].ID < gone[j].Cell+gone[j].ID })
+	return gone, nil
 }
 
 // SnapshotRestore takes a pre-restore snapshot first, then restores.
@@ -577,7 +635,8 @@ func (b *Backend) SnapshotRestore(ctx context.Context, a ops.SnapshotRef) (ops.R
 	if err := b.checkSnapshot(ctx, a); err != nil {
 		return ops.RestoreResult{}, err
 	}
-	pre, err := b.SnapshotCreate(ctx, ops.SnapshotCreateArgs{Cell: a.Cell, Label: "pre-restore"})
+	// nexusd's own protected snapshot of the current state: the restore destroys it
+	pre, err := b.SnapshotProtect(ctx, ops.ProtectArgs{Cell: a.Cell, Reason: "snapshot.restore"})
 	if err != nil {
 		return ops.RestoreResult{}, err
 	}

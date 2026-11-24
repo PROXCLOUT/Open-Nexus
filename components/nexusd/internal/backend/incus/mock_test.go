@@ -183,6 +183,11 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 	case sub == "" && r.Method == "PUT":
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
+		if _, restore := body["restore"]; restore { // snapshot restore: no config change in the mock
+			m.puts = append(m.puts, body)
+			m.async(w, nil)
+			return
+		}
 		cfg := map[string]string{}
 		for k, v := range body["config"].(map[string]any) {
 			cfg[k] = v.(string)
@@ -246,6 +251,16 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
 		m.snaps[name] = append(m.snaps[name], body["name"].(string))
+		m.async(w, nil)
+	case strings.HasPrefix(sub, "snapshots/") && r.Method == "DELETE":
+		id := strings.TrimPrefix(sub, "snapshots/")
+		kept := []string{}
+		for _, s := range m.snaps[name] {
+			if s != id {
+				kept = append(kept, s)
+			}
+		}
+		m.snaps[name] = kept
 		m.async(w, nil)
 	case strings.HasPrefix(sub, "snapshots") && r.Method == "GET":
 		list := []any{}

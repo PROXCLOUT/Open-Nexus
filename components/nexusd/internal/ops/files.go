@@ -396,15 +396,43 @@ func init() {
 	def[FilesListArgs]("files.list", Spec{Resource: cellRes(func(a any) string { return a.(FilesListArgs).Cell })})
 	def[FilesPathArgs]("files.stat", Spec{Resource: cellRes(func(a any) string { return a.(FilesPathArgs).Cell })})
 	def[FilesReadArgs]("files.read", Spec{Resource: cellRes(func(a any) string { return a.(FilesReadArgs).Cell })})
-	def[FilesWriteArgs]("files.write", Spec{Resource: cellRes(func(a any) string { return a.(FilesWriteArgs).Cell })})
-	def[FilesMoveArgs]("files.move", Spec{Resource: cellRes(func(a any) string { return a.(FilesMoveArgs).Cell })})
-	def[FilesCopyArgs]("files.copy", Spec{Resource: cellRes(func(a any) string { return a.(FilesCopyArgs).Cell })})
+	def[FilesWriteArgs]("files.write", Spec{
+		Resource: cellRes(func(a any) string { return a.(FilesWriteArgs).Cell }),
+		Protect: func(a any) string {
+			if w := a.(FilesWriteArgs); w.Overwrite {
+				return w.Cell
+			}
+			return ""
+		},
+	})
+	def[FilesMoveArgs]("files.move", Spec{
+		Resource: cellRes(func(a any) string { return a.(FilesMoveArgs).Cell }),
+		Protect: func(a any) string {
+			if m := a.(FilesMoveArgs); m.Overwrite {
+				return m.Cell
+			}
+			return ""
+		},
+	})
+	def[FilesCopyArgs]("files.copy", Spec{
+		Resource: cellRes(func(a any) string { return a.(FilesCopyArgs).Cell }),
+		Protect: func(a any) string {
+			if c := a.(FilesCopyArgs); c.Overwrite {
+				return c.Cell
+			}
+			return ""
+		},
+	})
 	def[FilesDeleteArgs]("files.delete", Spec{
 		Resource:    cellRes(func(a any) string { return a.(FilesDeleteArgs).Cell }),
 		Destructive: func(any) bool { return true },
+		Protect:     func(a any) string { return a.(FilesDeleteArgs).Cell },
 	})
 	def[FilesMkdirArgs]("files.mkdir", Spec{Resource: cellRes(func(a any) string { return a.(FilesMkdirArgs).Cell })})
 	def[FilesChmodArgs]("files.chmod", Spec{Resource: cellRes(func(a any) string { return a.(FilesChmodArgs).Cell })})
-	def[FilesExtractArgs]("files.extract", Spec{Resource: cellRes(func(a any) string { return a.(FilesExtractArgs).Cell })})
+	def[FilesExtractArgs]("files.extract", Spec{ // may overwrite files of the target tree
+		Resource: cellRes(func(a any) string { return a.(FilesExtractArgs).Cell }),
+		Protect:  func(a any) string { return a.(FilesExtractArgs).Cell },
+	})
 	def[FilesCompressArgs]("files.compress", Spec{Resource: cellRes(func(a any) string { return a.(FilesCompressArgs).Cell })})
 }

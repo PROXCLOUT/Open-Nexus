@@ -310,6 +310,39 @@ func (h *Handler) handleOps(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, status, out)
 }
 
+// SweepProtectedSnapshots deletes the protected snapshots whose grace period
+// has passed. It is the only deletion of snapshots without a second
+// signature: nobody asks, the snapshots are nexusd's own and their time is
+// up. Every deletion is recorded; nothing is deleted while the log cannot be
+// written (no change without a record). Called by the daemon at start and hourly.
+func (h *Handler) SweepProtectedSnapshots(ctx context.Context) int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if err := h.events.Writable(); err != nil {
+		h.log.Error("snapshot sweep skipped: event log not writable", "err", err)
+		return 0
+	}
+	gone, err := h.b.SnapshotExpire(ctx, h.now())
+	if err != nil {
+		h.log.Error("snapshot sweep failed", "err", err)
+	}
+	for _, s := range gone {
+		exp := ""
+		if s.ExpiresAt != nil {
+			exp = *s.ExpiresAt
+		}
+		if _, aerr := h.events.Append(eventlog.Event{
+			Severity: "info", Category: "backup", Action: "nexusd.snapshot.expired", Result: "success",
+			Actor:    eventlog.Actor{Type: "system", ID: "nexusd"},
+			Resource: &eventlog.Resource{Type: "snapshot", ID: s.ID},
+			Metadata: map[string]any{"cell": s.Cell, "snapshot_id": s.ID, "label": s.Label, "expired_at": exp},
+		}); aerr != nil {
+			h.log.Error("event log write failed", "err", aerr)
+		}
+	}
+	return len(gone)
+}
+
 // evict drops expired replay-cache entries from the front of the insertion
 // queue (all entries share one TTL) and enforces the size cap. Caller holds mu.
 func (h *Handler) evict(now time.Time) {
@@ -371,6 +404,23 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 			h.log.Error("event log not writable: refusing to change anything", "op", req.Op, "err", werr)
 			call.critical = true
 			return h.finish(call, nil, ops.Errorf(ops.CodeBackend, "event log not writable"))
+		}
+	}
+	if spec.Protect != nil { // ADR-0017 no. 2: nexusd's own snapshot BEFORE data is destroyed
+		if cell := spec.Protect(args); cell != "" {
+			snap, perr := h.b.SnapshotProtect(ctx, ops.ProtectArgs{Cell: cell, Reason: req.Op})
+			if perr != nil {
+				var oe *ops.Error
+				if !errors.As(perr, &oe) { // the cell's own errors (not found, quarantined) pass through
+					h.log.Error("protected snapshot failed: refusing to destroy data", "op", req.Op, "cell", cell, "err", perr)
+					perr = ops.Errorf(ops.CodeBackend, "protected snapshot failed: nothing was changed")
+				}
+				return h.finish(call, nil, perr)
+			}
+			call.meta["protected_snapshot"] = snap.ID
+			if snap.ExpiresAt != nil {
+				call.meta["protected_until"] = *snap.ExpiresAt
+			}
 		}
 	}
 	fn := h.run[req.Op]

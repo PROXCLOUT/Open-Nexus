@@ -30,6 +30,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/incus"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
 // shutdownGrace is how long SIGTERM waits for in-flight operations; it
@@ -85,6 +86,7 @@ func serve(args []string) error {
 	approvers := fs.String("approvers", env("NEXUSD_APPROVERS", "/etc/nexusd/approvers.json"), "registered approvers (second signature, N5)")
 	loginOrigin := fs.String("login-origin", env("NEXUSD_LOGIN_ORIGIN", ""), "origin(s) of the control plane login, comma separated; approvers on the same origin/rpId are refused (ADR-0017). Required for --backend incus")
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
+	protectedGrace := fs.Duration("protected-snapshot-grace", 7*24*time.Hour, "how long the protected snapshots nexusd takes before destroying data live (at least 24h); expired ones are removed without approval")
 	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
 	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
 	fs.Parse(args)
@@ -121,6 +123,10 @@ func serve(args []string) error {
 		return err
 	}
 
+	if *protectedGrace < ops.MinProtectedGrace {
+		return fmt.Errorf("--protected-snapshot-grace must be at least %s", ops.MinProtectedGrace)
+	}
+	ops.ProtectedGrace = *protectedGrace
 	loginOrigins := splitList(*loginOrigin)
 	if *be == "incus" && len(loginOrigins) == 0 {
 		return errors.New("--login-origin (or NEXUSD_LOGIN_ORIGIN) is required with --backend incus: approvers must not share the control plane login origin")
@@ -190,6 +196,22 @@ func serve(args []string) error {
 			return nil
 		}
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() { // protected snapshots whose grace period is over (ADR-0017 no. 2)
+		t := time.NewTicker(time.Hour)
+		defer t.Stop()
+		for {
+			if n := h.SweepProtectedSnapshots(ctx); n > 0 {
+				log.Info("expired protected snapshots removed", "count", n)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+			}
+		}
+	}()
 	srv := &http.Server{
 		Handler:           h,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -197,8 +219,6 @@ func serve(args []string) error {
 		WriteTimeout:      150 * time.Second,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	go func() {
 		<-ctx.Done()
 		log.Info("shutting down: draining in-flight operations", "grace", shutdownGrace)
