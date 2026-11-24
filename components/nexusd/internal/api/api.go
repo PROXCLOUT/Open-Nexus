@@ -195,6 +195,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"database.create":          bind(b.DatabaseCreate),
 		"database.delete":          bind(b.DatabaseDelete),
 		"database.rotate_password": bind(b.DatabaseRotatePassword),
+		"store.script.run":         bind(b.StoreScriptRun),
 		"platform.cell.ensure":     bind(b.PlatformCellEnsure),
 		"platform.cell.status":     bind(b.PlatformCellStatus),
 		"ingress.tunnel.set":       bind(b.IngressTunnelSet),

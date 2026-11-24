@@ -61,6 +61,7 @@ type Backend interface {
 	DatabaseCreate(context.Context, ops.DatabaseCreateArgs) (ops.DatabaseCreateResult, error)
 	DatabaseDelete(context.Context, ops.ServiceRef) (ops.Empty, error)
 	DatabaseRotatePassword(context.Context, ops.ServiceRef) (ops.RotateResult, error)
+	StoreScriptRun(context.Context, ops.StoreScriptRunArgs) (ops.StoreScriptResult, error)
 	NodeInfo(context.Context, ops.NoArgs) (ops.NodeInfo, error)
 	NodeBaseline(context.Context, ops.NoArgs) (ops.BaselineResult, error)
 	NodeIsolate(context.Context, ops.NodeIsolateArgs) (ops.IsolateResult, error)

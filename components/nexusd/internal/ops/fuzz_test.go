@@ -1,6 +1,8 @@
 package ops
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -20,6 +22,14 @@ const (
 	fc = `"` + testCell + `"`
 	fs = `"` + testSvc + `"`
 )
+
+// storeSeed builds a valid store.script.run argument (the hash must match the script).
+func storeSeed(phase, script, service string) string {
+	sum := sha256.Sum256([]byte(script))
+	sj, _ := json.Marshal(script)
+	return `{"cell":` + fc + `,"service":` + service + `,"itemId":"local.demo","version":"1.0.0","phase":"` + phase + `","script":` + string(sj) +
+		`,"scriptSha256":"` + hex.EncodeToString(sum[:]) + `","env":{"APP_TOKEN":"secret-value"},"secretKeys":["APP_TOKEN"],"timeoutSeconds":120}`
+}
 
 var (
 	limits  = `{"cpu":1,"memoryMB":512,"diskGB":5}`
@@ -77,6 +87,7 @@ var seedArgs = map[string][]string{
 	"database.create":          {`{"cell":` + fc + `,"service":` + fs + `,"label":"DB","engine":"postgres","version":"16","database":"shop"}`},
 	"database.delete":          {`{"cell":` + fc + `,"service":` + fs + `}`},
 	"database.rotate_password": {`{"cell":` + fc + `,"service":` + fs + `}`},
+	"store.script.run":         {storeSeed("install", "echo hi\n", "null"), storeSeed("uninstall", "exit 0\n", `"s-01h00000000000000000000001"`)},
 	"platform.cell.ensure":     {`{"role":"edge","version":"1.0.0","image":{"digest":"sha256:` + strings.Repeat("a", 64) + `"},"limits":null}`},
 	"platform.cell.status":     {`{}`, `{"role":"mail"}`},
 	"ingress.tunnel.set":       {`{"enabled":true,"tunnelToken":"abcdefghijklmnopqrstuvwxyz0123456789==","originUrl":"http://127.0.0.1:18080"}`, `{"enabled":false,"originUrl":"http://127.0.0.1:18080"}`},
@@ -104,7 +115,7 @@ var hostileSeeds = []string{
 // validationCodes are the further codes an argument decoder may answer.
 var validationCodes = map[string]bool{
 	CodePlatformRoleInvalid: true, CodeIngressOrigin: true, CodeFilesPathInvalid: true, CodeFilesPathDenied: true,
-	CodeFilesModeInvalid: true, CodeFilesTooLarge: true,
+	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true,
 }
 
 // forbidden are characters that must never survive validation in
@@ -113,7 +124,7 @@ const forbidden = ";&|$`<>\\\"'"
 
 // freeText are the fields that may carry arbitrary (but never executed)
 // text; everything else is identifier-like.
-var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true}
+var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true}
 
 func walk(t *testing.T, key string, v any) {
 	switch x := v.(type) {

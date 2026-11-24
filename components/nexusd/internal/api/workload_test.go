@@ -1,8 +1,11 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -153,5 +156,28 @@ func TestNodeInfoAndGate(t *testing.T) {
 	}
 	if r := e.call("node.info", `null`); !r.OK {
 		t.Fatalf("node.info must stay available: %+v", r)
+	}
+}
+
+func TestStoreScriptRunOverHTTP(t *testing.T) {
+	e := newEnv(t)
+	e.call("cell.create", mkCell)
+	script := "echo hi\n"
+	sum := sha256.Sum256([]byte(script))
+	args := `{"cell":"@cellA","service":null,"itemId":"local.demo","version":"1.0.0","phase":"uninstall","script":"echo hi\n","scriptSha256":"` + hex.EncodeToString(sum[:]) +
+		`","env":{"APP_TOKEN":"supersecret"},"secretKeys":["APP_TOKEN"],"timeoutSeconds":60}`
+	r := e.call("store.script.run", args)
+	if !r.OK || strings.Contains(string(r.Result), "supersecret") || !strings.Contains(string(r.Result), "APP_TOKEN=***") {
+		t.Fatalf("%+v %s", r, r.Result)
+	}
+	// uninstall takes the protected snapshot first (ADR-0017), and the event never holds env values
+	if r.Event == nil || r.Event.Metadata["protected_snapshot"] == nil || strings.Contains(fmt.Sprint(r.Event.Metadata), "supersecret") || r.Event.Metadata["phase"] != "uninstall" {
+		t.Fatalf("event: %+v", r.Event)
+	}
+	if r = e.call("store.script.run", strings.Replace(args, `echo hi`, `echo no`, 1)); r.Error.Code != "store.script_hash_mismatch" || r.Status != 400 {
+		t.Fatalf("hash mismatch: %+v", r)
+	}
+	if r = e.call("store.script.run", strings.Replace(args, `"@cellA"`, `"@cellB"`, 1)); r.Error.Code != "cell.not_found" {
+		t.Fatalf("unknown cell: %+v", r)
 	}
 }

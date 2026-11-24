@@ -128,7 +128,9 @@ func TestEveryOpHasASpec(t *testing.T) {
 		"database.rotate_password", "node.info", "node.isolate", "node.release", "node.decommission", "host.keys.rotate", "system.update.apply",
 		// hosting stack (contract: platform cells, ingress, files)
 		"platform.cell.ensure", "platform.cell.status", "ingress.tunnel.set", "ingress.tunnel.status", "files.list", "files.stat",
-		"files.read", "files.write", "files.mkdir", "files.delete", "files.move", "files.copy", "files.chmod", "files.extract", "files.compress"}
+		"files.read", "files.write", "files.mkdir", "files.delete", "files.move", "files.copy", "files.chmod", "files.extract", "files.compress",
+		// ADR-0018
+		"store.script.run"}
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {
 			t.Errorf("op %s has no spec", n)

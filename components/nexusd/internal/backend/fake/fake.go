@@ -72,6 +72,8 @@ type Backend struct {
 	// failSvc ("<cell>/<service>") is unhealthy; set from NEXUSD_FAKE_FAIL_SERVICE (dev only).
 	failSvc string
 	exports map[string]*export
+	// scriptRuns records store.script.run calls (memory only, no env values).
+	scriptRuns []ScriptRun
 
 	// Test and dev hooks.
 	FailHealth   map[string]bool                                                   // "<cell>/<service>" fails its deploy verification

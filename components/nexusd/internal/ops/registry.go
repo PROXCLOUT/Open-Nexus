@@ -183,4 +183,16 @@ func init() {
 	def[DatabaseCreateArgs]("database.create", Spec{Resource: func(a any) (string, string) { return "service", a.(DatabaseCreateArgs).Service }})
 	def[ServiceRef]("database.delete", Spec{Resource: svcRes, Destructive: func(any) bool { return true }, Protect: func(a any) string { return a.(ServiceRef).Cell }})
 	def[ServiceRef]("database.rotate_password", Spec{Resource: svcRes})
+
+	// ADR-0018: runs an operator-authored store script inside the cell (fixed argv, project user). Async: up to 30 minutes.
+	def[StoreScriptRunArgs]("store.script.run", Spec{
+		Async:    true,
+		Resource: func(a any) (string, string) { return "cell", a.(StoreScriptRunArgs).Cell },
+		Protect: func(a any) string { // ADR-0017: a protected snapshot before uninstall
+			if r := a.(StoreScriptRunArgs); r.Phase == "uninstall" {
+				return r.Cell
+			}
+			return ""
+		},
+	})
 }

@@ -54,6 +54,7 @@ const (
 	CodeNodeBaselineFailed  = "node.baseline_failed"
 	CodeNodeIsolated        = "node.isolated"
 	CodeEvidenceProtected   = "snapshot.evidence_protected"
+	CodeStoreScriptHash     = "store.script_hash_mismatch"
 )
 
 // Error is an operation error with a stable code. Message is for logs only.
@@ -73,7 +74,7 @@ func (e *Error) Error() string { return e.Code + ": " + e.Message }
 // Status maps the error code to its HTTP status.
 func (e *Error) Status() int {
 	switch e.Code {
-	case CodeOpInvalid, CodeArgsInvalid, CodePort25Forbidden, CodeEgressInvalid, CodePolicyViolation, CodeEventsAfterInvalid,
+	case CodeOpInvalid, CodeArgsInvalid, CodeStoreScriptHash, CodePort25Forbidden, CodeEgressInvalid, CodePolicyViolation, CodeEventsAfterInvalid,
 		CodePlatformRoleInvalid, CodeIngressOrigin, CodeFilesPathInvalid, CodeFilesArchiveUnsafe, CodeFilesModeInvalid:
 		return 400
 	case CodeFilesPathDenied:
