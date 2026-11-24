@@ -33,6 +33,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ticket"
 )
 
 const (
@@ -90,6 +91,11 @@ type Backend struct {
 
 	dbadminMu sync.Mutex
 	dbadmin   map[string]context.CancelFunc // "<cell>/<service>" -> session timer cancel
+
+	// stream tickets (terminal, file download/upload) and the dialer for the exec websockets
+	ticketOnce  sync.Once
+	ticketStore *ticket.Store
+	dial        func(context.Context) (net.Conn, error)
 }
 
 // New connects to the Incus unix socket and the Caddy admin API
@@ -106,7 +112,10 @@ func New(socket, caddyURL string) *Backend {
 			MaxIdleConnsPerHost:   4,
 			IdleConnTimeout:       90 * time.Second,
 		}},
-		caddy:          caddy.New(caddyURL),
+		caddy: caddy.New(caddyURL),
+		dial: func(ctx context.Context) (net.Conn, error) {
+			return (&net.Dialer{Timeout: 5 * time.Second}).DialContext(ctx, "unix", socket)
+		},
 		Pool:           "default",
 		Network:        "nexusbr0",
 		Subnet:         netip.MustParsePrefix("10.77.0.0/24"),

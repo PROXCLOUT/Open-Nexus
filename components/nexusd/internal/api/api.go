@@ -230,6 +230,9 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"ssh.user.set":             bind(b.SSHUserSet),
 		"ssh.user.delete":          bind(b.SSHUserDelete),
 		"ssh.gateway.set":          bind(b.SSHGatewaySet),
+		"terminal.open":            bind(b.TerminalOpen),
+		"files.download.prepare":   bind(b.FilesDownloadPrepare),
+		"files.upload.prepare":     bind(b.FilesUploadPrepare),
 	}
 	for name := range ops.Specs {
 		if h.run[name] == nil {
@@ -248,6 +251,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 	h.mux.HandleFunc("POST /v1/ops", h.handleOps)
 	h.mux.HandleFunc("GET /v1/events", h.handleEvents)
 	h.mux.HandleFunc("GET /v1/exports/{id}", h.handleExport)
+	h.registerStreams()
 	return h, nil
 }
 

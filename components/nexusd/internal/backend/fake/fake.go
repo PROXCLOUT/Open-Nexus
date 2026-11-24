@@ -20,6 +20,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ticket"
 )
 
 // Grace period of cell.delete: default 7 days, never below 24 hours.
@@ -74,6 +75,9 @@ type Backend struct {
 	// failSvc ("<cell>/<service>") is unhealthy; set from NEXUSD_FAKE_FAIL_SERVICE (dev only).
 	failSvc string
 	exports map[string]*export
+	// stream tickets (terminal, file download/upload); memory only
+	tickets     *ticket.Store
+	streamsOnce sync.Once
 	// scriptRuns records store.script.run calls (memory only, no env values).
 	scriptRuns  []ScriptRun
 	dbadmin     map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)

@@ -41,6 +41,8 @@ type mockIncus struct {
 	opm       map[string]any
 	// exec decides code and stdout for an argv (default: 0, "")
 	exec func(argv []string) (int, string)
+	// ws serves the exec websockets (/1.0/operations/<id>/websocket); it runs without the mock lock
+	ws func(w http.ResponseWriter, r *http.Request)
 }
 
 func newMock(t *testing.T) (*mockIncus, *Backend) {
@@ -94,12 +96,16 @@ func (m *mockIncus) async(w http.ResponseWriter, opMeta any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(202)
 	json.NewEncoder(w).Encode(map[string]any{"type": "async", "status": "Operation created", "status_code": 100,
-		"operation": "/1.0/operations/" + id, "metadata": map[string]any{"id": id}})
+		"operation": "/1.0/operations/" + id, "metadata": map[string]any{"id": id, "metadata": opMeta}})
 }
 
 func (m *mockIncus) opMeta(id string, meta any) { m.opm[id] = meta }
 
 func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
+	if m.ws != nil && strings.HasSuffix(r.URL.Path, "/websocket") {
+		m.ws(w, r)
+		return
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	p := r.URL.Path
@@ -217,6 +223,10 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 		}
 		m.execs = append(m.execs, append([]string{name}, argv...))
 		m.execOpts = append(m.execOpts, body)
+		if body["wait-for-websocket"] == true {
+			m.async(w, map[string]any{"fds": map[string]string{"0": "secret-data", "control": "secret-control"}})
+			return
+		}
 		code, out := 0, ""
 		if m.exec != nil {
 			code, out = m.exec(argv)

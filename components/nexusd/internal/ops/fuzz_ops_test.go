@@ -82,6 +82,8 @@ func FuzzArgs_files_copy(f *testing.F) { fuzzOp(f, "files.copy") }
 
 func FuzzArgs_files_delete(f *testing.F) { fuzzOp(f, "files.delete") }
 
+func FuzzArgs_files_download_prepare(f *testing.F) { fuzzOp(f, "files.download.prepare") }
+
 func FuzzArgs_files_extract(f *testing.F) { fuzzOp(f, "files.extract") }
 
 func FuzzArgs_files_list(f *testing.F) { fuzzOp(f, "files.list") }
@@ -93,6 +95,8 @@ func FuzzArgs_files_move(f *testing.F) { fuzzOp(f, "files.move") }
 func FuzzArgs_files_read(f *testing.F) { fuzzOp(f, "files.read") }
 
 func FuzzArgs_files_stat(f *testing.F) { fuzzOp(f, "files.stat") }
+
+func FuzzArgs_files_upload_prepare(f *testing.F) { fuzzOp(f, "files.upload.prepare") }
 
 func FuzzArgs_files_write(f *testing.F) { fuzzOp(f, "files.write") }
 
@@ -147,6 +151,8 @@ func FuzzArgs_ssh_user_set(f *testing.F) { fuzzOp(f, "ssh.user.set") }
 func FuzzArgs_store_script_run(f *testing.F) { fuzzOp(f, "store.script.run") }
 
 func FuzzArgs_system_update_apply(f *testing.F) { fuzzOp(f, "system.update.apply") }
+
+func FuzzArgs_terminal_open(f *testing.F) { fuzzOp(f, "terminal.open") }
 
 func FuzzArgs_workload_delete(f *testing.F) { fuzzOp(f, "workload.delete") }
 
