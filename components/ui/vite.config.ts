@@ -11,6 +11,8 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: Number(process.env.NEXUS_UI_PORT ?? 5173),
+    // Panel über den Cloudflare-Tunnel (z. B. panel.beispiel.de): erlaubte Host-Namen kommagetrennt in NEXUS_UI_ALLOWED_HOSTS
+    allowedHosts: process.env.NEXUS_UI_ALLOWED_HOSTS ? process.env.NEXUS_UI_ALLOWED_HOSTS.split(',') : undefined,
     // /dbadmin: in development the control plane shows a notice instead of the tool (in production the edge forwards into the cell)
     // /ws and /stream: the stream relay (nexus-relay: terminal WebSocket, binary file up-/download). The Host header stays that of the dev server,
     // so the relay's same-origin check passes; without a running relay the UI falls back (text upload, "unavailable" hint)
