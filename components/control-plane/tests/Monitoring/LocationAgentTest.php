@@ -164,7 +164,7 @@ final class LocationAgentTest extends MonitoringTestCase
         $this->apiWithToken('POST', '/monitoring/agent/results', $a['agentToken'], ['results' => array_fill(0, 500, $item)]);
         self::assertSame(202, $this->statusCode());
 
-        foreach ([$now - 301, $now + 301] as $time) {
+        foreach ([time() - 360, time() + 360] as $time) { // clearly beyond the 300 s limit, even on a slow test host
             $this->apiWithToken('POST', '/monitoring/agent/results', $a['agentToken'], ['results' => [['monitorId' => $mine['id'], 'time' => $this->iso($time), 'ok' => true]]]);
             $this->assertProblem(422, 'monitor.timestamp_skew');
         }
