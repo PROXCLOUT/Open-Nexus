@@ -22,6 +22,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | [0015](adr-0015-extension-library.md) | Erweiterungsbibliothek: Compose, npm, apt, sysext; nur in Zellen, geprüfte Lieferkette | angenommen |
 | [0016](adr-0016-security-ops-stack.md) | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
 | [0017](adr-0017-pruefpunkt-1-entscheidungen.md) | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
+| [0019](adr-0019-server-domains-temporary-addresses.md) | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
 | [0009](adr-0009-ai-adapter.md) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Offene Produktfragen (noch keine ADR): [open-decisions.md](open-decisions.md).
