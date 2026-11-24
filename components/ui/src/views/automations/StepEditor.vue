@@ -5,13 +5,14 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowUp, ArrowDown, Trash2, ChevronDown, ChevronRight } from 'lucide-vue-next'
 import IconButton from '@/components/ui/IconButton.vue'
+import { API_OPERATIONS, operationOf, placeholdersFor, stepProblems } from './catalog'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import JsonField from '@/components/ui/JsonField.vue'
-import type { AutomationStep } from '@/api/types'
+import type { AutomationDefinition, AutomationStep } from '@/api/types'
 
 /** One step of the vertical list: header with reorder/remove, type specific configuration form below. */
-const props = defineProps<{ step: AutomationStep; index: number; total: number; others: string[]; readonly?: boolean; /** side panel mode: always open, no reorder buttons */ panel?: boolean }>()
+const props = defineProps<{ step: AutomationStep; index: number; total: number; others: string[]; readonly?: boolean; /** side panel mode: always open, no reorder buttons */ panel?: boolean; /** platform-wide automation: may notify the operators */ platform?: boolean; trigger?: AutomationDefinition['trigger']; steps?: AutomationStep[] }>()
 const emit = defineEmits<{ up: []; down: []; remove: [] }>()
 const { t } = useI18n()
 
@@ -22,6 +23,26 @@ const sel = (values: string[], prefix: string) => values.map((v) => ({ value: v,
 const stepOptions = computed(() => props.others.map((id) => ({ value: id, label: id })))
 const setNum = (key: string, v: string) => { c.value[key] = v === '' ? undefined : Number(v) }
 const setOpt = (key: string, v: string) => { c.value[key] = v || undefined }
+
+// API action: one operation of the catalog, its target fields and optional body fields
+const ph = (path: string) => `{{${path}}}`
+const op = computed(() => operationOf(c.value.operationId))
+const opOptions = computed(() => API_OPERATIONS.map((o) => ({ value: o.id, label: t(`automations.catalog.op.${o.id}.title`) })))
+const setOperation = (id: string) => {
+  const next = operationOf(id)
+  c.value.operationId = id
+  c.value.params = Object.fromEntries((next?.params ?? []).map((p) => [p.name, c.value.params?.[p.name] ?? (p.placeholder ? `{{${p.placeholder}}}` : '')]))
+  c.value.body = undefined
+}
+const setParam = (name: string, v: string) => { c.value.params = { ...c.value.params, [name]: v } }
+const setBody = (name: string, v: string) => {
+  const body = { ...(c.value.body ?? {}), [name]: v }
+  if (!v) delete body[name]
+  c.value.body = Object.keys(body).length ? body : undefined
+}
+const toOptions = computed(() => sel(props.platform ? ['owners', 'members', 'operators'] : ['owners', 'members'], 'automations.to'))
+const problems = computed(() => stepProblems(props.step, props.others))
+const values = computed(() => (props.trigger && props.steps ? placeholdersFor(props.trigger, props.steps, props.index) : []))
 </script>
 
 <template>
@@ -47,15 +68,18 @@ const setOpt = (key: string, v: string) => { c.value[key] = v || undefined }
       </div>
 
       <template v-if="step.type === 'api'">
-        <TextField v-model="c.operationId" :label="t('automations.cfg.operation')" :hint="t('automations.cfg.operation_hint')" :example="t('automations.cfg.operation_example')" :help="t('automations.cfg.operation_help')" mono required :disabled="readonly" />
-        <JsonField v-model="c.params" :label="t('automations.cfg.params')" :hint="t('automations.cfg.json_hint')" />
-        <JsonField v-model="c.body" :label="t('automations.cfg.body')" />
+        <SelectField :model-value="c.operationId" :label="t('automations.cfg.operation')" :hint="t('automations.cfg.operation_hint')" :help="op ? t(`automations.catalog.op.${op.id}.what`) : t('automations.cfg.operation_help')" :options="opOptions" required :disabled="readonly" @update:model-value="setOperation" />
+        <template v-if="op">
+          <TextField v-for="p in op.params" :key="p.name" :model-value="c.params?.[p.name]" :label="t(`automations.cfg.param.${p.name}`)" :hint="t(`automations.cfg.param.${p.name}_hint`)" :example="p.placeholder ? t('automations.cfg.placeholder_example', { value: ph(p.placeholder) }) : t(`automations.cfg.param.${p.name}_example`)" mono required :disabled="readonly" @update:model-value="setParam(p.name, $event)" />
+          <TextField v-for="b in op.body" :key="b.name" :model-value="c.body?.[b.name]" :label="t(`automations.cfg.body_field.${b.name}`)" :hint="t(`automations.cfg.body_field.${b.name}_hint`)" :required="b.required" mono :disabled="readonly" @update:model-value="setBody(b.name, $event)" />
+          <p v-if="op.needsApproval" class="small warn">{{ t('automations.catalog.needs_approval') }}</p>
+        </template>
       </template>
 
       <template v-else-if="step.type === 'http'">
         <div class="form-row">
           <SelectField v-model="c.method" :label="t('automations.cfg.method')" :options="['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((m) => ({ value: m, label: m }))" />
-          <TextField :model-value="c.timeoutSeconds" type="number" :min="1" :max="60" :label="t('automations.cfg.timeout')" @update:model-value="setNum('timeoutSeconds', $event)" />
+          <TextField :model-value="c.timeoutSeconds" type="number" :min="1" :max="30" :label="t('automations.cfg.timeout')" :hint="t('automations.cfg.timeout_hint')" @update:model-value="setNum('timeoutSeconds', $event)" />
         </div>
         <TextField v-model="c.url" :label="t('automations.cfg.url')" :hint="t('automations.cfg.url_hint')" :example="t('automations.cfg.url_example')" mono required :disabled="readonly" />
         <JsonField v-model="c.headers" :label="t('automations.cfg.headers')" :hint="t('automations.cfg.headers_hint')" :rows="3" />
@@ -65,7 +89,7 @@ const setOpt = (key: string, v: string) => { c.value[key] = v || undefined }
       <template v-else-if="step.type === 'notify'">
         <div class="form-row">
           <SelectField v-model="c.channel" :label="t('automations.cfg.channel')" :hint="t('automations.cfg.channel_hint')" :options="sel(['notification', 'email'], 'automations.channel')" />
-          <SelectField v-model="c.to" :label="t('automations.cfg.to')" :options="sel(['owners', 'members', 'operators'], 'automations.to')" />
+          <SelectField v-model="c.to" :label="t('automations.cfg.to')" :hint="t('automations.cfg.to_hint')" :options="toOptions" />
           <SelectField v-model="c.severity" :label="t('automations.cfg.severity')" :options="sel(['info', 'warning', 'critical'], 'notifications.severity')" />
         </div>
         <TextField :model-value="c.subject" :label="t('automations.cfg.subject')" @update:model-value="setOpt('subject', $event)" />
@@ -84,7 +108,11 @@ const setOpt = (key: string, v: string) => { c.value[key] = v || undefined }
 
       <template v-else-if="step.type === 'approval'">
         <TextField v-model="c.message" :label="t('automations.cfg.approval_message')" :hint="t('automations.cfg.approval_hint')" :help="t('automations.cfg.approval_help')" multiline required />
-        <TextField :model-value="c.timeoutMinutes" type="number" :min="1" :label="t('automations.cfg.timeout_minutes')" @update:model-value="setNum('timeoutMinutes', $event)" />
+        <TextField :model-value="c.timeoutMinutes" type="number" :min="5" :max="10080" :label="t('automations.cfg.timeout_minutes')" :hint="t('automations.cfg.timeout_minutes_hint')" @update:model-value="setNum('timeoutMinutes', $event)" />
+      </template>
+
+      <template v-else-if="step.type === 'wait'">
+        <TextField :model-value="c.seconds" type="number" :min="10" :max="86400" :label="t('automations.cfg.seconds')" :hint="t('automations.cfg.seconds_hint')" :help="t('automations.cfg.seconds_help')" :example="t('automations.cfg.seconds_example')" required :disabled="readonly" @update:model-value="setNum('seconds', $event)" />
       </template>
 
       <template v-else>
@@ -94,6 +122,14 @@ const setOpt = (key: string, v: string) => { c.value[key] = v || undefined }
           <SelectField :model-value="c.else" :label="t('automations.cfg.else')" :options="stepOptions" :empty="t('automations.cfg.next_step')" @update:model-value="setOpt('else', $event)" />
         </div>
       </template>
+      <details v-if="values.length && !readonly" class="vals">
+        <summary>{{ t('automations.values.title') }}</summary>
+        <p class="small muted">{{ t('automations.values.help') }}</p>
+        <ul class="plain"><li v-for="v in values" :key="v"><code class="small">{{ ph(v) }}</code></li></ul>
+      </details>
+      <ul v-if="problems.length" class="plain probs" role="status">
+        <li v-for="p in problems" :key="p" class="small warn">{{ t(`automations.problem.${p.split('.')[0]}`) }}</li>
+      </ul>
     </div>
   </li>
 </template>
@@ -105,5 +141,9 @@ const setOpt = (key: string, v: string) => { c.value[key] = v || undefined }
 .toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-l); }
 .num { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: var(--fs-s); font-weight: 700; flex: none; }
 .tools { display: flex; flex: none; }
+.warn { color: var(--warn); }
+.vals { font-size: var(--fs-s); }
+.vals summary { cursor: pointer; }
+.probs { display: grid; gap: var(--sp-1); }
 .body { padding: var(--sp-3) var(--sp-4) var(--sp-4); border-top: 1px solid var(--border); }
 </style>

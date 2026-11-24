@@ -2,81 +2,114 @@
 
 Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren.
 
-> Stand: in Umsetzung. Die Schnittstellen für Automatisierungen, Läufe, Freigaben und eingehende Webhooks sind festgelegt. Im Code antworten sie derzeit mit `501 feature.not_available`. Diese Seite beschreibt das Ziel nach [ADR-0008](../../decisions/adr-0008-automation-engine.md).
+> Stand: verfügbar (Entwicklungsstand). Engine, Läufe, Freigaben, eingehende Webhooks und der visuelle Editor sind umgesetzt und mit gespielten Antworten getestet (Fake-Backend, keine echten Anbieter). Nicht enthalten: Geheimnisse in Schritten, Schritte aus Integrationen, das Warten auf das Ende eines gestarteten Auftrags. Siehe „Grenzen“ unten und [ADR-0008](../../decisions/adr-0008-automation-engine.md).
 
 ## Worum geht es?
 
-Eine Automatisierung führt Schritte aus, wenn etwas passiert. Beispiel: „Wenn eine Website ausfällt, Logs prüfen, eine Einschätzung erstellen und den Verantwortlichen benachrichtigen.“ Die Engine ist bewusst klein gehalten. Sie ist in die Plattform eingebaut, nicht als eigener Dienst.
+Eine Automatisierung führt Schritte aus, wenn etwas passiert. Beispiel: „Wenn eine Website ausfällt, die Logs von der KI einschätzen lassen, bei einem kritischen Befund eine Freigabe einholen und dann den Service neu starten.“ Die Engine ist in die Plattform eingebaut, kein eigener Dienst. Sie finden sie unter **Automatisierungen**.
+
+## Der Editor
+
+Der Editor zeigt den Ablauf als Diagramm: oben der Auslöser, darunter die Schritte. Bedingungen verzweigen in „ja“ und „nein“. Sie können das Diagramm verschieben und zoomen, einen Schritt anklicken, um ihn rechts zu bearbeiten, und über das Plus auf einer Linie einen Schritt einfügen. Wer lieber eine Liste möchte, schaltet auf „Liste“ um (mit Pfeilen zum Umsortieren).
+
+Beim Einfügen öffnet sich der **Katalog**: Er nennt jede mögliche Aktion in einfachen Worten, mit einem Beispiel. Mehr gibt es nicht. Es gibt bewusst keinen Schritt für eigenen Programmcode.
+
+Unter dem Diagramm erscheint, was noch fehlt (leeres Pflichtfeld, Aktion ohne Freigabe davor). Mit **Testen** geben Sie Beispieldaten ein und sehen den Plan, ohne dass etwas ausgeführt wird, oder starten einen echten Lauf mit diesen Daten.
 
 ## Auslöser
 
 | Auslöser | Wann er startet |
 |---|---|
-| **Ereignis** | Ein Plattform-Ereignis passiert, zum Beispiel `service.health_failed`. Die Schlüssel stehen im [Ereigniskatalog](../../../contracts/events.md). |
-| **Webhook** | Ein Fremdsystem sendet eine signierte Anfrage an die Automatisierung. |
-| **Zeitplan** | Ein Cron-Ausdruck mit Zeitzone, etwa jeden Montag um 06:00 Uhr. |
-| **Manuell** | Sie starten die Automatisierung selbst. |
+| **Ereignis** | Ein Plattform-Ereignis passiert, zum Beispiel `service.health_failed`. Muster wie `service.*` und Gleichheitsfilter auf die Werte des Ereignisses sind möglich. Die Schlüssel stehen im [Ereigniskatalog](../../../contracts/events.md). |
+| **Webhook** | Ein Fremdsystem sendet eine signierte Anfrage (siehe unten). |
+| **Zeitplan** | Ein Cron-Ausdruck mit Zeitzone, etwa jeden Montag um 06:00 Uhr. Häufiger als alle 5 Minuten ist nicht erlaubt. |
+| **Manuell** | Sie starten die Automatisierung selbst (auch wenn sie ausgeschaltet ist). |
 
-## Schritte
+Eine Automatisierung eines Abonnements sieht nur Ereignisse dieses Abonnements. Eine plattformweite Automatisierung (nur Betreiber) sieht alle. Jedes Ereignis startet je Automatisierung höchstens einen Lauf.
 
-Schritte laufen der Reihe nach, höchstens 30 je Automatisierung. Es gibt diese Arten:
+## Der Katalog der Schritte
 
-| Schritt | Wofür |
+| Schritt | Was er tut |
 |---|---|
-| **api** | Eine Aktion der öffentlichen API, mit den Rechten des Besitzers. |
-| **http** | Eine Anfrage nach außen. Nur `https`, mit Schutz vor internen Zielen. |
-| **notify** | Eine Benachrichtigung oder E-Mail. |
-| **ai** | Ein KI-Schritt: Logs lesen, einschätzen, zusammenfassen. Nutzt die Zuweisung des Besitzers. |
-| **approval** | Wartet auf die Bestätigung eines Menschen. |
+| **Service neu starten, starten, stoppen** | Wirkt auf einen Service. Meist der Service aus dem Auslöser. |
+| **Deployment starten** | Baut und veröffentlicht die aktuelle Version; vorher entsteht automatisch eine Sicherung. |
+| **Auf früheren Stand zurücksetzen** | Setzt Code und Daten zurück. Braucht einen Freigabe-Schritt davor. |
+| **Sicherung anlegen** | Sichert eine Umgebung. |
+| **Cron-Job jetzt ausführen** | Startet einen geplanten Befehl einmal sofort. |
+| **Anfrage nach außen senden** (`http`) | Nur `https`, ohne interne Ziele, ohne Weiterleitungen, mit Zeit- und Größenlimit. |
+| **KI fragen** (`ai`) | Logs eines Services einschätzen oder einen Text zusammenfassen. Nutzt das Modell, das Ihnen mit dem Zweck „Automatisierungen“ zugewiesen ist. Die Antwort ist nur Information. |
+| **Benachrichtigen** (`notify`) | Eine Nachricht an Besitzer, Mitglieder oder (nur plattformweit) Betreiber. |
+| **Freigabe einholen** (`approval`) | Hält den Lauf an, bis ein Mensch entscheidet. |
+| **Bedingung prüfen** (`condition`) | Vergleicht Werte und springt vorwärts oder beendet den Ablauf. |
+| **Warten** (`wait`) | Pausiert 10 Sekunden bis 24 Stunden. Andere Läufe werden dadurch nicht blockiert. |
 
-Bedingungen (wenn und sonst) verzweigen den Ablauf. Schleifen und eigener Code sind bewusst nicht vorgesehen. Wer mehr braucht, nutzt einen Dienst aus dem Katalog.
+Schritte laufen der Reihe nach, höchstens 30 je Automatisierung. Schleifen gibt es nicht; Sprünge gehen nur vorwärts. Pro Schritt legen Sie fest, ob ein Fehler den Lauf beendet (**stoppen**) oder der nächste Schritt trotzdem läuft (**weitermachen**).
 
-## Platzhalter
+## Platzhalter und Bedingungen
 
 Werte in Schritten dürfen auf Daten des Auslösers und früherer Schritte verweisen:
 
 - `{{trigger.params.serviceId}}` oder `{{trigger.eventKey}}` für den Auslöser,
-- `{{steps.<id>.output.<pfad>}}` für das Ergebnis eines früheren Schritts,
-- `{{secret:NAME}}` für ein Geheimnis des Besitzers.
+- `{{steps.<id>.output.<pfad>}}` für das Ergebnis eines früheren Schritts.
 
-Geheimnisse erscheinen nie im Klartext. Ein Wert, der nur aus einem Platzhalter besteht, behält seinen Typ.
+Es wird nur nachgeschlagen, nie gerechnet oder ausgeführt. Ein Wert, der nur aus einem Platzhalter besteht, behält seinen Typ. Bedingungen vergleichen mit `==`, `!=`, `<`, `>`, `<=`, `>=`, `in`, verknüpfen mit `and`, `or`, `not` und Klammern, zum Beispiel `steps.diagnose.output.severity == 'critical'`. Funktionen gibt es nicht.
 
 ## Freigaben
 
-Ein `approval`-Schritt hält den Lauf an und erzeugt eine Freigabe. Berechtigte Personen sehen sie unter **Freigaben** und können sie erteilen oder ablehnen.
+Ein `approval`-Schritt hält den Lauf an und legt eine Freigabe an. Wer sie sehen und entscheiden darf, ist `approval.decide` im Abonnement (Betreiber, Inhaber, Administratoren, Entwickler; für plattformweite Automatisierungen nur Betreiber). Die Benachrichtigung „Freigabe erforderlich“ erreicht Kunden und Entwickler des Abonnements bzw. die Betreiber. Unter **Automatisierungen → Freigaben** sehen Sie, was der folgende Schritt tun würde, und können mit einem Kommentar freigeben oder ablehnen.
 
-Zerstörende API-Aktionen laufen nur mit einer genehmigten Freigabe davor. Das ist eine feste Regel. Eine Automatisierung handelt nie mit mehr Rechten als ihr Besitzer.
+- **Freigeben:** Der Lauf macht weiter.
+- **Ablehnen:** Der Lauf endet mit `approval.rejected` (oder macht weiter, wenn der Schritt „weitermachen“ hat).
+- **Ablaufen:** Nach der eingestellten Zeit (5 Minuten bis 7 Tage, Standard 24 Stunden) endet die Freigabe mit `approval.expired`.
+
+Eine Aktion, deren Aufruf erst einen Plan liefert (Zurücksetzen), läuft nur nach einem genehmigten Freigabe-Schritt davor. Das ist eine feste Regel. Ein Mensch, der freigibt, ersetzt nicht die Rechteprüfung: Der Schritt handelt weiter mit den Rechten des Besitzers.
+
+## Läufe
+
+Jeder Lauf zeigt je Schritt Status, Dauer, Eingabe, Ausgabe und Fehler. Geheimnisse und lange Texte sind geschwärzt bzw. gekürzt. Laufende Läufe aktualisieren sich selbst. Sie können einen Lauf **abbrechen** (offene Freigaben werden abgelehnt, bereits gestartete Aktionen laufen weiter) und einen fehlgeschlagenen Lauf **wiederholen**: Der neue Lauf nutzt dieselben Auslöserdaten und die Version des Originals. Ein Lauf behält die Version, mit der er gestartet ist, auch wenn Sie die Automatisierung inzwischen ändern.
+
+Fehlgeschlagene Läufe erzeugen das Ereignis `automation.run_failed`. Erfolgreiche erzeugen keines.
+
+## Wer handelt?
+
+Eine Automatisierung handelt mit den Rechten ihres **Besitzers**, und zwar mit denen, die er zum Zeitpunkt jedes Schritts hat. Besitzer ist, wer die Definition zuletzt gespeichert hat: Ein Entwickler, der die Schritte eines Administrators ändert, wird damit selbst zum Besitzer, die Schritte laufen dann nur noch mit seinen Rechten. Verliert der Besitzer den Zugang, schlagen die Schritte fehl. Die Aktionen laufen durch die echte API, alle Prüfungen gelten unverändert. Eine Automatisierung eines Abonnements darf nur Ressourcen dieses Abonnements berühren.
+
+## Schutz vor Endlosschleifen und Überlast
+
+- Ein Ereignis, das eine Automatisierung selbst ausgelöst hat, startet sie nicht noch einmal.
+- Ketten über mehrere Automatisierungen werden nach Tiefe 3 abgebrochen (`automation.loop_detected`).
+- Eine Automatisierung darf höchstens 30 Läufe pro Stunde starten (manuelle ausgenommen); darüber hinaus werden Läufe als `automation.loop_detected` aufgezeichnet, ab 60 nicht mehr angelegt. Dieser Abbruch erzeugt keine Benachrichtigung, damit er sich nicht selbst anfeuert.
+- Je Abonnement sind 25 Automatisierungen möglich, plattformweit 100.
+- Ein Schritt, der aus vorübergehenden Gründen scheitert (Zeitüberschreitung, 5xx, KI-Anbieter nicht erreichbar), wird bis zu dreimal mit wachsendem Abstand wiederholt.
 
 ## Vorlagen
 
-Der Katalog enthält mitgelieferte Vorlagen. Sie legen eine Automatisierung aus einer Vorlage an und passen Auslöser und Schritte an.
-
-## Testen und Läufe
-
-- **Trockenlauf:** Zeigt, was ein Lauf tun würde, ohne etwas auszuführen.
-- **Manueller Lauf:** Startet die Automatisierung sofort.
-- **Läufe:** Jeder Lauf protokolliert Eingabe, Ausgabe, Dauer und Fehler je Schritt.
-- **Wiederholen:** Ein fehlgeschlagener Lauf lässt sich erneut starten.
-
-Erfolgreiche Läufe erzeugen keine Ereignisse. Fehlgeschlagene Läufe erzeugen `automation.run_failed`.
+Der Katalog enthält Vorlagen (Neustart bei Gesundheitsfehler, KI-Diagnose, Benachrichtigung bei fehlgeschlagenem Deployment, wöchentliche Sicherung, Zurücksetzen nur nach Freigabe, Limit-Warnung; für Betreiber: Server offline, fehlgeschlagenes Update weiterleiten). Sie legen daraus eine ausgeschaltete Automatisierung an und füllen Platzhalter wie `ENVIRONMENT_ID` aus.
 
 ## Eingehende Webhooks
 
-Die Adresse einer Automatisierung mit Webhook-Auslöser sieht so aus: `/api/v1/hooks/{token}`. Der Absender signiert seine Anfrage mit einem Zeitstempel und einer HMAC-Signatur. Der Server lehnt Anfragen ab, deren Zeitstempel mehr als 5 Minuten abweicht. Dieselbe Signatur innerhalb von 10 Minuten wird als Duplikat verworfen. Details und Beispiele: [Benachrichtigungen und Webhooks](benachrichtigungen-und-webhooks.md).
+Die Adresse einer Automatisierung mit Webhook-Auslöser sieht so aus: `/api/v1/hooks/{token}`. Das Secret (`whsec_…`) wird einmalig beim Anlegen oder bei **Secret erneuern** angezeigt. Der Absender signiert `Zeitstempel + "\n" + Body` mit HMAC-SHA256 und sendet `X-Nexus-Timestamp` und `X-Nexus-Signature: sha256=…`. Der Server lehnt Zeitstempel mit mehr als 5 Minuten Abweichung ab; dieselbe Signatur innerhalb von 10 Minuten wird als Duplikat verworfen. Der JSON-Body steht im Lauf unter `trigger.params.body`. Ein unbekannter Token und eine ausgeschaltete Automatisierung antworten gleich (404). Details und Beispiele: [Benachrichtigungen und Webhooks](benachrichtigungen-und-webhooks.md).
 
-## Sicherheit
+## Grenzen (Stand Entwicklungsstand)
 
-- Eine Automatisierung handelt mit den Rechten ihres Besitzers.
-- Logs und KI-Ausgaben sind Daten. Sie werden nie als Anweisung gelesen.
-- Secrets werden nur referenziert.
-- Eingehende Webhooks sind je Token auf 60 Anfragen pro Minute begrenzt.
+- **Keine Geheimnisse in Schritten:** `{{secret:NAME}}` wird abgelehnt, solange es keinen Geheimnisspeicher für Besitzer gibt. Tragen Sie Zugangsdaten für `http`-Schritte nicht in die Definition ein, wenn andere sie lesen dürfen; sie werden in Läufen zwar geschwärzt, stehen aber in der Definition.
+- **Aktionen warten nicht auf das Ende des Auftrags:** Ein Schritt „Service neu starten“ ist beendet, sobald der Auftrag angenommen ist. Ob er gelingt, steht beim Auftrag.
+- **„Skalieren“ gibt es nicht** (Services haben keine einstellbare Anzahl).
+- **E-Mail als Kanal** folgt den Benachrichtigungseinstellungen der Empfänger, es gibt keinen erzwungenen Versand.
+- Schritte aus Integrationen (`integration_action`, `lookup_ref`) und der Auslöser `integration_route` sind erst mit den Integrationen verfügbar.
+- Lauf gegen echte KI-Anbieter und echte externe Ziele ist nicht erprobt.
 
 ## Wenn etwas nicht klappt
 
 | Meldung | Bedeutung | Nächster Schritt |
 |---|---|---|
-| `automation.invalid` (422) | Ein Schritt ist unvollständig oder falsch. | Prüfen Sie die Schrittnummer in der Fehlermeldung. |
-| `automation.trigger_invalid` (409) | Der Auslöser passt nicht zur Definition. | Korrigieren Sie den Auslöser. |
-| `automation.approval_required` | Eine zerstörende Aktion braucht eine Freigabe. | Ergänzen Sie einen `approval`-Schritt davor. |
-| `hook.signature_invalid` (401) | Die Signatur stimmt nicht. | Prüfen Sie das Secret und die Berechnung des Absenders. |
-| `hook.timestamp_stale` (401) | Der Zeitstempel ist zu alt. | Synchronisieren Sie die Uhr des Absenders. |
+| `automation.invalid` (422) | Ein Schritt ist unvollständig oder falsch. | Die Meldung nennt Schritt und Grund; korrigieren Sie ihn im Editor. |
+| `automation.version_conflict` (409) | Jemand hat die Automatisierung inzwischen geändert. | Neu laden und erneut ändern. |
+| `automation.trigger_invalid` (409) | Das Secret gibt es nur bei Webhook-Auslösern. | Auslöser prüfen. |
+| `automation.approval_required` | Eine Aktion mit Plan hat keinen genehmigten Freigabe-Schritt davor. | Freigabe-Schritt davor einfügen. |
+| `automation.out_of_scope` | Die Ressource gehört nicht zum Abonnement der Automatisierung. | Ziel korrigieren. |
+| `automation.loop_detected` | Die Automatisierung hat sich selbst oder zu oft ausgelöst. | Auslöser und Filter prüfen. |
+| `automation.http_url_forbidden` | Ziel nicht erlaubt (nur https, keine internen Adressen). | Anderes Ziel wählen. |
+| `approval.expired` / `approval.rejected` | Niemand hat rechtzeitig freigegeben bzw. jemand hat abgelehnt. | Lauf wiederholen. |
+| `hook.signature_invalid` (401) | Die Signatur stimmt nicht. | Secret und Berechnung des Absenders prüfen. |
+| `hook.timestamp_stale` (401) | Der Zeitstempel ist zu alt. | Uhr des Absenders synchronisieren. |

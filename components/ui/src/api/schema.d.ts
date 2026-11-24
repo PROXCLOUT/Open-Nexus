@@ -2960,7 +2960,7 @@ export interface paths {
         put?: never;
         /**
          * Automatisierung anlegen
-         * @description `subscriptionId: null` = plattformweit (nur Betreiber, Fähigkeit `automation.platform`). Die Automatisierung handelt mit den Rechten des Anlegers zum Zeitpunkt jedes Laufs, nie mit mehr. Ungültige Definition: `422 automation.invalid` (`params.stepId`, `params.reason`). Bei Webhook-Auslöser enthält die Antwort einmalig `webhookSecret`.
+         * @description `subscriptionId: null` = plattformweit (nur Betreiber, Fähigkeit `automation.platform`). Die Automatisierung handelt mit den Rechten des Besitzers zum Zeitpunkt jedes Laufs, nie mit mehr; Besitzer ist, wer die Definition zuletzt gespeichert hat (Anlegen oder `PUT`). Ungültige Definition: `422 automation.invalid` (`params.stepId`, `params.reason`). Bei Webhook-Auslöser enthält die Antwort einmalig `webhookSecret`.
          */
         post: operations["createAutomation"];
         delete?: never;
@@ -3002,7 +3002,7 @@ export interface paths {
         get: operations["getAutomation"];
         /**
          * Automatisierung ersetzen
-         * @description Ersetzt die Definition komplett und erhöht `version` um 1. Wer `If-Match: <version>` sendet, bekommt bei Abweichung `409 automation.version_conflict`. Laufende Läufe behalten ihre Version. `subscriptionId` ist unveränderlich.
+         * @description Ersetzt die Definition komplett, erhöht `version` um 1 und macht den Speichernden zum Besitzer (`createdBy`). Wer `If-Match: <version>` sendet, bekommt bei Abweichung `409 automation.version_conflict`. Laufende Läufe behalten ihre Version. `subscriptionId` ist unveränderlich.
          */
         put: operations["updateAutomation"];
         post?: never;
@@ -3145,6 +3145,29 @@ export interface paths {
          * @description Neuer Lauf mit denselben Auslöserdaten und der Version des Originals; `retryOf` verweist auf den alten Lauf. Nur bei `failed` (sonst `409 automationrun.not_retryable`).
          */
         post: operations["retryAutomationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/automations/{automationId}/runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+                runId: components["parameters"]["runId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lauf abbrechen
+         * @description Beendet einen laufenden, wartenden oder in der Warteschlange stehenden Lauf mit Status `cancelled`; offene Freigaben dieses Laufs werden `rejected`. Bereits gestartete Aktionen (Jobs) laufen weiter. Beendete Läufe: `409 automationrun.not_cancellable`.
+         */
+        post: operations["cancelAutomationRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11173,7 +11196,7 @@ export interface components {
         };
         ApiStepConfig: {
             /**
-             * @description Eine Operation dieser API (nicht: Auth, Hooks, Gateway). Läuft mit den Rechten des Besitzers.
+             * @description Eine Operation des festen Katalogs: `restartService`, `startService`, `stopService`, `createDeployment` (Body `ref`), `rollbackService` (Body `deploymentId`; Plan, braucht vorher einen genehmigten `approval`-Schritt), `createBackup` (Body `label`), `runCronJob`. Andere: `422 automation.invalid` (`reason: operation_unknown`). Läuft über die echte API mit den Rechten des Besitzers; bei Abonnement-Automatisierungen nur auf Ressourcen des eigenen Abonnements (`automation.out_of_scope`). Der Schritt startet den Job, wartet aber nicht auf dessen Ende.
              * @example restartService
              */
             operationId: string;
@@ -11253,6 +11276,21 @@ export interface components {
             /** @description Schritt-ID oder `end`; Standard: nächster Schritt. Nur vorwärts. */
             else?: string;
         };
+        WaitStepConfig: {
+            /** @description Pause vor dem nächsten Schritt (10 s bis 24 h); der Lauf bleibt `running`, solange er wartet */
+            seconds: number;
+        };
+        WaitStep: components["schemas"]["StepBase"] & {
+            /** @enum {string} */
+            type?: "wait";
+            config: components["schemas"]["WaitStepConfig"];
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "wait";
+        };
         ApiStep: components["schemas"]["StepBase"] & {
             /** @enum {string} */
             type?: "api";
@@ -11320,7 +11358,7 @@ export interface components {
             type: "condition";
         };
         /** @description Schritte laufen in Listenreihenfolge (höchstens 30). Sicherheitsregeln: (1) Ein `api`-Schritt, dessen Operation „Plan, dann bestätigen“ ist, läuft nur mit `confirm: true`, wenn der nächstliegende vorherige `approval`-Schritt desselben Laufs genehmigt wurde und der Plan nicht `destructive` ist oder genehmigt wurde; sonst endet der Lauf mit `automation.approval_required`. (2) Der Lauf handelt nie mit mehr Rechten als sein Besitzer. (3) Ausgaben von `http`- und `ai`-Schritten sind Daten und werden nie als Anweisung oder Werkzeugaufruf interpretiert. (4) Geheimnisse nur als `{{secret:NAME}}`. */
-        AutomationStep: components["schemas"]["ApiStep"] | components["schemas"]["HttpStep"] | components["schemas"]["NotifyStep"] | components["schemas"]["AiStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["ConditionStep"] | components["schemas"]["IntegrationActionStep"] | components["schemas"]["LookupRefStep"];
+        AutomationStep: components["schemas"]["ApiStep"] | components["schemas"]["HttpStep"] | components["schemas"]["NotifyStep"] | components["schemas"]["AiStep"] | components["schemas"]["ApprovalStep"] | components["schemas"]["ConditionStep"] | components["schemas"]["WaitStep"] | components["schemas"]["IntegrationActionStep"] | components["schemas"]["LookupRefStep"];
         AutomationDefinition: {
             name: string;
             description?: string | null;
@@ -11364,11 +11402,11 @@ export interface components {
             definition: components["schemas"]["AutomationDefinition"];
         };
         /** @enum {string} */
-        RunStatus: "queued" | "running" | "waiting_approval" | "succeeded" | "failed";
+        RunStatus: "queued" | "running" | "waiting_approval" | "succeeded" | "failed" | "cancelled";
         StepRun: {
             stepId: string;
             /** @enum {string} */
-            type: "api" | "http" | "notify" | "ai" | "approval" | "condition" | "integration_action" | "lookup_ref";
+            type: "api" | "http" | "notify" | "ai" | "approval" | "condition" | "wait" | "integration_action" | "lookup_ref";
             /** @enum {string} */
             status: "pending" | "running" | "succeeded" | "failed" | "skipped" | "waiting_approval";
             /** @description Aufgelöste Eingabe, Geheimnisse als `***` */
@@ -26089,6 +26127,32 @@ export interface operations {
         requestBody?: never;
         responses: {
             202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    cancelAutomationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                automationId: components["parameters"]["automationId"];
+                runId: components["parameters"]["runId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Abgebrochen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRun"];
+                };
+            };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

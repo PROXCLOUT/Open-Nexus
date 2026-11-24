@@ -11,7 +11,7 @@ const { t, te } = useI18n()
 const TONES: Record<string, Tone> = {
   active: 'ok', online: 'ok', healthy: 'ok', ready: 'ok', succeeded: 'ok', verified: 'ok', passed: 'ok', running: 'ok', ok: 'ok', resolved: 'ok', approved: 'ok', present: 'ok', stable: 'ok',
   provisioning: 'info', configuring: 'info', disconnecting: 'warn', deploying: 'info', verifying: 'info', joining: 'info', queued: 'info', creating: 'info', in_progress: 'info', draining: 'info', pending: 'info', deleting: 'warn',
-  waiting_approval: 'warn', degraded: 'warn', open: 'warn', suspended: 'warn', stopped: 'neutral', sleeping: 'neutral', unknown: 'neutral', skipped: 'neutral', expired: 'neutral', revoked: 'neutral', rolled_back: 'warn', used: 'neutral',
+  waiting_approval: 'warn', degraded: 'warn', open: 'warn', suspended: 'warn', stopped: 'neutral', sleeping: 'neutral', unknown: 'neutral', skipped: 'neutral', cancelled: 'neutral', expired: 'neutral', revoked: 'neutral', rolled_back: 'warn', used: 'neutral',
   error: 'danger', failed: 'danger', down: 'danger', offline: 'danger', unhealthy: 'danger', rejected: 'danger', unreachable: 'danger', auth_failed: 'danger',
 }
 const ICONS = { ok: CheckCircle2, warn: AlertTriangle, danger: XCircle, info: Loader2, neutral: CircleDashed } as const

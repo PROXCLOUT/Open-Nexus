@@ -21,6 +21,7 @@ framework:
                     multiplier: 5
         routing:
             App\Job\RunJob: async
+            App\Automation\AdvanceRun: async
             App\Notification\Delivery\SendNotificationMail: delivery
             App\Notification\Delivery\DeliverWebhook: delivery
 

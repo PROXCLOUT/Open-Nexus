@@ -104,6 +104,27 @@ when@test:
             autowire: true
             arguments:
                 $http: '@App\Tests\Support\FakeAiHttp'
+        # automations: the `http` step talks to the same recording fake
+        App\Automation\Action\HttpAction:
+            public: true
+            autowire: true
+            arguments:
+                $http: '@App\Tests\Support\FakeAiHttp'
+        # automations: a clock that tests can move forward (delays, back-off, expiry)
+        App\Tests\Support\OffsetClock: { public: true }
+        App\Automation\Engine:
+            public: true
+            autowire: true
+            arguments: { $clock: '@App\Tests\Support\OffsetClock' }
+        App\Automation\Scheduler:
+            public: true
+            autowire: true
+            arguments: { $clock: '@App\Tests\Support\OffsetClock' }
+        App\Automation\ApprovalController:
+            autowire: true
+            autoconfigure: true
+            tags: ['controller.service_arguments']
+            arguments: { $clock: '@App\Tests\Support\OffsetClock' }
         App\Tests\Support\FakeFleet:
             public: true
         App\Metrics\MetricSampler: { public: true, autowire: true }

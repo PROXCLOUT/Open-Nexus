@@ -1,14 +1,15 @@
 import type { AutomationDefinition, AutomationStep } from '@/api/types'
-import { Plug, Globe, Bell, Sparkles, UserCheck, GitBranch, Zap, Webhook, Clock, Cable, ArrowLeftRight, Search } from 'lucide-vue-next'
+import { operationOf } from './catalog'
+import { Plug, Globe, Bell, Sparkles, UserCheck, GitBranch, Zap, Webhook, Clock, Cable, ArrowLeftRight, Search, Hourglass } from 'lucide-vue-next'
 
 export type StepType = AutomationStep['type']
-export const STEP_TYPES: StepType[] = ['api', 'http', 'notify', 'ai', 'approval', 'condition']
+export const STEP_TYPES: StepType[] = ['api', 'http', 'notify', 'ai', 'approval', 'condition', 'wait']
 export type TriggerType = AutomationDefinition['trigger']['type']
 
 /** One icon per trigger and step type (single source for list, canvas and editor). */
 export const TRIGGER_ICONS = { event: Zap, webhook: Webhook, schedule: Clock, integration_route: Cable } as const satisfies Record<TriggerType, unknown>
 export const STEP_ICONS = {
-  api: Plug, http: Globe, notify: Bell, ai: Sparkles, approval: UserCheck, condition: GitBranch,
+  api: Plug, http: Globe, notify: Bell, ai: Sparkles, approval: UserCheck, condition: GitBranch, wait: Hourglass,
   integration_action: ArrowLeftRight, lookup_ref: Search,
 } as const satisfies Record<StepType, unknown>
 
@@ -22,11 +23,12 @@ export function nextStepId(steps: AutomationStep[]): string {
 export function newStep(type: StepType, id: string): AutomationStep {
   const base = { id, onError: 'stop' as const }
   switch (type) {
-    case 'api': return { ...base, type, config: { operationId: '', params: {} } }
+    case 'api': return { ...base, type, config: { operationId: 'restartService', params: { serviceId: '{{trigger.params.serviceId}}' } } }
     case 'http': return { ...base, type, config: { method: 'POST', url: 'https://', timeoutSeconds: 10 } }
     case 'notify': return { ...base, type, config: { channel: 'notification', to: 'owners', severity: 'info', message: '' } }
-    case 'ai': return { ...base, type, config: { task: 'diagnose', lines: 200 } }
+    case 'ai': return { ...base, type, config: { task: 'diagnose', serviceId: '{{trigger.params.serviceId}}', lines: 200 } }
     case 'approval': return { ...base, type, config: { message: '', timeoutMinutes: 60 } }
+    case 'wait': return { ...base, type, config: { seconds: 60 } }
     case 'condition': return { ...base, type, config: { expression: '' } }
     default: throw new Error(`step type ${type} is created from its integration`)
   }
@@ -36,6 +38,16 @@ export function newTrigger(type: TriggerType): AutomationDefinition['trigger'] {
   if (type === 'event') return { type, pattern: 'service.health_failed' }
   if (type === 'schedule') return { type, cron: '0 6 * * 1', timezone: 'Europe/Berlin' }
   return { type: 'webhook' }
+}
+
+/** A new step from a catalog entry: an `api` step comes with its operation and the usual placeholders filled in. */
+export function stepFromCatalog(type: StepType, id: string, operationId?: string): AutomationStep {
+  const step = newStep(type, id)
+  if (type === 'api' && operationId) {
+    const op = operationOf(operationId)
+    step.config = { operationId, params: Object.fromEntries((op?.params ?? []).map((p) => [p.name, p.placeholder ? `{{${p.placeholder}}}` : ''])) } as typeof step.config
+  }
+  return step
 }
 
 /** Moves item `from` to index `to` (clamped); returns a new array. */

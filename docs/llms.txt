@@ -30,7 +30,7 @@ Für Agenten: Zuerst das Glossar und die Konzepte lesen, dann die Anleitungen zu
 ## Betreiber (Admin)
 
 - [Abrechnung mit Stripe](handbuch/admin/abrechnung-stripe.md): Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern. [Stand: in Umsetzung]
-- [Automatisierungen](handbuch/admin/automatisierungen.md): Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren. [Stand: in Umsetzung]
+- [Automatisierungen](handbuch/admin/automatisierungen.md): Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren. [Stand: verfügbar (Entwicklungsstand)]
 - [Benachrichtigungen und Webhooks](handbuch/admin/benachrichtigungen-und-webhooks.md): Wie Meldungen an Personen und Fremdsysteme verteilt werden, welche Empfänger es gibt und wie Sie einen Webhook sicher prüfen. [Stand: verfügbar (Entwicklungsstand) für E-Mail, Webhooks, Ruhezeiten und die Wiederholung von Zustellungen]
 - [Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung](handbuch/admin/externe-sicherungen.md): So sichern Sie Ihre Server und Kundenprojekte auf einen anderen Ort (zum Beispiel einen FTPS-, SFTP- oder S3-Server) und stellen sie bei Bedarf wieder her. [Stand: verfügbar (Entwicklungsstand) mit simuliertem nexusd]
 - [Fehlerbehebung](handbuch/admin/fehlerbehebung.md): Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes. [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]

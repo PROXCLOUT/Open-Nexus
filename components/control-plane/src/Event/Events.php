@@ -20,19 +20,20 @@ final readonly class Events
      *
      * @param array<string, scalar|null> $params display values (names, versions), never sentences
      * @param array<string, string>      $ids    customerId, subscriptionId, serviceId, domainId, backupId, nodeId, …
+     * @param list<string>|null          $audiences overrides the catalog (only `automation.message`)
      */
-    public function publish(string $key, array $params = [], array $ids = [], ?string $dedupeKey = null): ?Event
+    public function publish(string $key, array $params = [], array $ids = [], ?string $dedupeKey = null, ?string $severity = null, ?array $audiences = null): ?Event
     {
         EventCatalog::has($key) || throw new \LogicException("Unknown event '{$key}': add it to EventCatalog and contracts/events.md");
         if ($dedupeKey !== null && $this->em->getRepository(Event::class)->findOneBy(['dedupeKey' => $dedupeKey])) {
             return null;
         }
 
-        $audiences = EventCatalog::audiences($key);
+        $audiences ??= EventCatalog::audiences($key); // the automation step `notify` narrows the audience and sets the severity itself
         $event = new Event(
             $key,
             $params,
-            EventCatalog::severity($key),
+            $severity ?? EventCatalog::severity($key),
             $ids,
             $audiences === [] ? '' : ','.implode(',', $audiences).',',
             EventCatalog::link($key, $ids),

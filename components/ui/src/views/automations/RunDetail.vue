@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RotateCcw } from 'lucide-vue-next'
+import { RotateCcw, Ban } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useToasts } from '@/composables/useToasts'
@@ -32,6 +32,21 @@ function select(id: string) {
   document.getElementById(`run-step-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
 }
 
+// A run that is still going (or waiting for a person, a delay, a retry) refreshes itself
+const active = computed(() => !!run.value && ['queued', 'running', 'waiting_approval'].includes(run.value.status))
+let timer: ReturnType<typeof setInterval> | undefined
+watch(active, (on) => {
+  clearInterval(timer)
+  timer = on ? setInterval(() => void reload(), 4000) : undefined
+}, { immediate: true })
+onBeforeUnmount(() => clearInterval(timer))
+async function cancel() {
+  try {
+    await unwrap(api.POST('/automations/{automationId}/runs/{runId}/cancel', { params: { path: { automationId: props.automationId, runId: props.runId } } }))
+    push(t('automations.cancelled'))
+    await reload()
+  } catch (e) { push(errorMessage(e), 'danger') }
+}
 const json = (v: unknown) => JSON.stringify(v, null, 2)
 function err(e?: { code?: string; params?: Record<string, unknown> } | null) {
   if (!e?.code) return ''
@@ -53,7 +68,9 @@ const stepOf = (s: S['StepRun']) => s
       <div class="row between">
         <div class="row"><StatusBadge kind="run" :value="run.status" /><span class="small muted">{{ t('automations.run_started', { date: formatDate(run.startedAt) }) }} · {{ t(`automations.trigger_${run.trigger.type}`) }}<template v-if="run.durationMs != null"> · {{ `${run.durationMs} ms` }}</template></span></div>
         <Button v-if="run.status === 'failed' && can('automation.manage')" :icon="RotateCcw" @click="retry">{{ t('automations.retry') }}</Button>
+        <Button v-else-if="active && can('automation.manage')" :icon="Ban" @click="cancel">{{ t('automations.cancel_run') }}</Button>
       </div>
+      <p v-if="run.status === 'waiting_approval'" class="muted">{{ t('automations.waiting_approval_hint') }} <RouterLink to="/automations?tab=approvals">{{ t('automations.tab.approvals') }}</RouterLink></p>
       <p v-if="run.error" class="err" role="alert">{{ err(run.error) }} <span v-if="run.error.stepId" class="small">({{ run.error.stepId }})</span></p>
       <AutomationCanvas v-if="automation.data.value" :definition="automation.data.value" :results="results" :selected="selected" readonly height="22rem" @select="select" />
       <ol class="plain stack">
