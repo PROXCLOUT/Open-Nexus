@@ -1107,3 +1107,6 @@
 "plan.serverdomain_disconnect_addresses": "{count} temporary addresses below {hostname} are removed; their links stop working."
 "plan.serverdomain_disconnect_certificate": "The wildcard certificate for {wildcard} is deleted."
 "plan.serverdomain_disconnect_record": "The wildcard record {wildcard} is removed at the DNS provider (with manual management you remove it yourself)."
+"notification.digest.subject": "Votre récapitulatif : {count} nouvelles notifications"
+"notification.digest.intro": "{count} notifications sont arrivées depuis votre dernier récapitulatif :"
+"settings.mail_test_failed": "Le message de test n'a pas pu être envoyé (raison : {reason}). Veuillez vérifier les paramètres SMTP."

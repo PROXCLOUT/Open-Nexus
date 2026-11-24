@@ -11,6 +11,7 @@ import { diagnosisCause } from '@/utils/diagnosis'
 import LoadState from '@/components/domain/LoadState.vue'
 import Card from '@/components/ui/Card.vue'
 import Meter from '@/components/ui/Meter.vue'
+import DashboardUtilization from '@/components/domain/DashboardUtilization.vue'
 import Button from '@/components/ui/Button.vue'
 import StateCard from './StateCard.vue'
 import HostingMap, { type MapNode } from './HostingMap.vue'
@@ -143,6 +144,7 @@ const meters = computed(() => {
           </ul>
         </section>
 
+        <DashboardUtilization />
         <Card v-if="meters.length" :title="t('cust.section.space')">
           <ul class="plain meters">
             <li v-for="m in meters" :key="m.id"><Meter :label="m.label" :value="m.value" :max="m.max" :text="m.text" /></li>

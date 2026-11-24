@@ -1107,3 +1107,6 @@
 "plan.serverdomain_disconnect_addresses": "{count} temporäre Adressen unter {hostname} werden entfernt; ihre Links funktionieren danach nicht mehr."
 "plan.serverdomain_disconnect_certificate": "Das Platzhalter-Zertifikat für {wildcard} wird gelöscht."
 "plan.serverdomain_disconnect_record": "Der Platzhalter-Eintrag {wildcard} wird beim DNS-Anbieter entfernt (bei manueller Verwaltung entfernen Sie ihn selbst)."
+"notification.digest.subject": "Ihre Zusammenfassung: {count} neue Meldungen"
+"notification.digest.intro": "Seit der letzten Zusammenfassung sind {count} Meldungen hinzugekommen:"
+"settings.mail_test_failed": "Die Testnachricht konnte nicht gesendet werden (Grund: {reason}). Bitte prüfen Sie die SMTP-Einstellungen."

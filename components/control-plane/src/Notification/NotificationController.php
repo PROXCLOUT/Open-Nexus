@@ -29,7 +29,7 @@ final class NotificationController extends ApiController
     {
         $page = Page::from($request);
         $sort = $page->sortField(['createdAt', 'severity'], '-createdAt');
-        $items = $this->feed->for($user, $request->query->getBoolean('unread'), $request->query->get('subscriptionId'));
+        $items = $this->feed->for($user, $request->query->getBoolean('unread'), $request->query->get('subscriptionId'), $this->enum($request, 'severity', array_keys(NotificationSettings::SEVERITIES)), $this->enum($request, 'category', NotificationCategories::ALL));
         if ($sort !== '-createdAt') {
             $rank = NotificationSettings::SEVERITIES;
             $dir = str_starts_with($sort, '-') ? -1 : 1;
@@ -40,6 +40,12 @@ final class NotificationController extends ApiController
         }
 
         return $this->json($page->slice($items, static fn (array $n) => $n['key'].' '.json_encode($n['params'])));
+    }
+
+    #[Op('POST', '/notifications/read-all', 'markAllNotificationsRead')]
+    public function readAll(Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        return $this->json(['marked' => $this->feed->markAllRead($user, $request->query->get('subscriptionId'), $this->enum($request, 'severity', array_keys(NotificationSettings::SEVERITIES)), $this->enum($request, 'category', NotificationCategories::ALL))]);
     }
 
     #[Op('POST', '/notifications/{notificationId}/read', 'markNotificationRead')]
@@ -63,6 +69,15 @@ final class NotificationController extends ApiController
         $this->em->flush();
 
         return $this->json($this->settingsOf($user));
+    }
+
+    /** @param list<string> $allowed */
+    private function enum(Request $request, string $name, array $allowed): ?string
+    {
+        $value = $request->query->get($name);
+        $value === null && $value = null;
+
+        return $value === null || $value === '' ? null : (in_array($value, $allowed, true) ? $value : throw ProblemException::invalid($name, 'one of: '.implode(', ', $allowed)));
     }
 
     /** @return array<string, mixed> */

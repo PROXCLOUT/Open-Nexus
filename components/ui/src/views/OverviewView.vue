@@ -17,6 +17,7 @@ import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
 import LiveCapacity from '@/components/domain/LiveCapacity.vue'
 import ActiveAlerts from '@/components/domain/ActiveAlerts.vue'
+import DashboardUtilization from '@/components/domain/DashboardUtilization.vue'
 import type { S } from '@/api/types'
 
 const { t } = useI18n()
@@ -69,6 +70,7 @@ const attention = computed<Todo[]>(() => {
           <LiveCapacity v-if="can('system.read')" />
           <ActiveAlerts />
         </div>
+        <DashboardUtilization v-if="can('system.read')" />
         <Card :title="t('overview.attention')" :tone="attention.some((a) => a.tone === 'danger') ? 'danger' : undefined">
           <template #actions><Badge v-if="attention.length" :tone="attention.some((a) => a.tone === 'danger') ? 'danger' : 'warn'">{{ attention.length }}</Badge></template>
           <p v-if="!attention.length" class="ok"><ShieldCheck :size="18" aria-hidden="true" /> {{ t('overview.all_good') }}</p>
@@ -108,6 +110,7 @@ const attention = computed<Todo[]>(() => {
 
       <!-- Customer / developer -->
       <template v-else>
+        <DashboardUtilization />
         <Card :title="t('overview.your_hosting')">
           <EmptyState v-if="!data.subscriptions?.length" :icon="Package" :title="t('overview.no_subscriptions')" :text="t('overview.no_subscriptions_hint')">
             <Button variant="primary" to="/help">{{ t('overview.ask_help') }}</Button>
