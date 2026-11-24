@@ -67,6 +67,7 @@ type Backend struct {
 	st      state
 	started time.Time
 	now     func() time.Time
+	samples int // metrics.sample calls so far (memory only): the counters grow with it
 
 	// Mode is reported by node.info: "standalone" (default) or "worker".
 	Mode string

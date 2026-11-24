@@ -89,7 +89,7 @@ var readOnly = map[string]bool{
 	"host.info": true, "host.health": true, "node.info": true, "node.baseline": true, "cell.list": true, "route.list": true,
 	"snapshot.list": true, "snapshot.diff": true, "cell.compare": true, "compose.check": true, "workload.logs": true,
 	"workload.status": true, "platform.cell.status": true, "ingress.tunnel.status": true, "files.list": true,
-	"files.stat": true, "files.read": true,
+	"files.stat": true, "files.read": true, "metrics.sample": true,
 	"ips.decisions.list": true, "malware.scan.status": true, "malware.scan.report": true,
 	"backup.restic.check": true, "backup.restic.status": true, "backup.restic.snapshots": true, "backup.restic.ls": true,
 }
@@ -111,6 +111,7 @@ func init() {
 	def[NoArgs]("host.health", Spec{Resource: resNode})
 	def[NoArgs]("node.baseline", Spec{Resource: resNode})
 	def[NoArgs]("node.info", Spec{Resource: resNode})
+	def[MetricsSampleArgs]("metrics.sample", Spec{Resource: resNode})
 	def[NodeIsolateArgs]("node.isolate", Spec{Resource: resNode})
 	def[NoArgs]("node.release", Spec{Resource: resNode})
 	def[NoArgs]("node.decommission", Spec{

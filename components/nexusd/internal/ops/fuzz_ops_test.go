@@ -160,6 +160,8 @@ func FuzzArgs_malware_scan_status(f *testing.F) { fuzzOp(f, "malware.scan.status
 
 func FuzzArgs_malware_signatures_update(f *testing.F) { fuzzOp(f, "malware.signatures.update") }
 
+func FuzzArgs_metrics_sample(f *testing.F) { fuzzOp(f, "metrics.sample") }
+
 func FuzzArgs_node_baseline(f *testing.F) { fuzzOp(f, "node.baseline") }
 
 func FuzzArgs_node_decommission(f *testing.F) { fuzzOp(f, "node.decommission") }

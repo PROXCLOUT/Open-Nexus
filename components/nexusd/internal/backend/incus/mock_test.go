@@ -40,6 +40,8 @@ type mockIncus struct {
 	nextOp    int
 	puts      []map[string]any
 	opm       map[string]any
+	states    map[string]map[string]any // GET .../state per instance (metrics)
+	poolRes   map[string]any            // GET /1.0/storage-pools/<pool>/resources
 	// exec decides code and stdout for an argv (default: 0, "")
 	exec func(argv []string) (int, string)
 	// ws serves the exec websockets (/1.0/operations/<id>/websocket); it runs without the mock lock
@@ -117,6 +119,12 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 		id := strings.TrimSuffix(strings.TrimPrefix(p, "/1.0/operations/"), "/wait")
 		meta := m.opm[id]
 		sync_(w, map[string]any{"status_code": 200, "metadata": meta})
+	case strings.HasPrefix(p, "/1.0/storage-pools/") && strings.HasSuffix(p, "/resources"):
+		if m.poolRes == nil {
+			fail(w, 404, "Storage pool not found")
+			return
+		}
+		sync_(w, m.poolRes)
 	case p == "/1.0/images" && r.Method == "POST":
 		m.imagePost++
 		fp := "fp-debian13-0123456789abcdef"
@@ -210,6 +218,12 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 	case sub == "" && r.Method == "DELETE":
 		delete(m.instances, name)
 		m.async(w, nil)
+	case sub == "state" && r.Method == "GET":
+		st := m.states[name]
+		if st == nil {
+			st = map[string]any{}
+		}
+		sync_(w, st)
 	case sub == "state" && r.Method == "PUT":
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)

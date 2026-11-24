@@ -94,6 +94,8 @@ type Backend struct {
 	// DevSudoersPath and ProcNetDir are overridden by tests.
 	DevSudoersPath string
 	ProcNetDir     string
+	// ProcDir is the proc root metrics.sample reads (default /proc; tests inject fixtures).
+	ProcDir string
 	// ImageFingerprint, if set, is the expected fingerprint of images:debian/13
 	// (refuse anything else); empty: the first pull is pinned (TOFU).
 	ImageFingerprint string
@@ -120,6 +122,9 @@ type Backend struct {
 	// Without them p-edge runs Debian's Caddy: no Coraza WAF and no DNS-01 (edge.acme.set and waf.config.set refuse).
 	CaddyBinary string
 	CaddyEntry  *edgebuild.Entry
+
+	cpuMu   sync.Mutex
+	cpuLast cpuTimes // previous /proc/stat sample (memory only); cpuPercent is the delta to it
 
 	modMu   sync.Mutex
 	modules map[string]bool // modules of the edge Caddy (list-modules), nil = unknown

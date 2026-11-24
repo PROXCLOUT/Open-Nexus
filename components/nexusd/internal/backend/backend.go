@@ -63,6 +63,7 @@ type Backend interface {
 	DatabaseRotatePassword(context.Context, ops.ServiceRef) (ops.RotateResult, error)
 	StoreScriptRun(context.Context, ops.StoreScriptRunArgs) (ops.StoreScriptResult, error)
 	NodeInfo(context.Context, ops.NoArgs) (ops.NodeInfo, error)
+	MetricsSample(context.Context, ops.MetricsSampleArgs) (ops.MetricsSampleResult, error)
 	NodeBaseline(context.Context, ops.NoArgs) (ops.BaselineResult, error)
 	NodeIsolate(context.Context, ops.NodeIsolateArgs) (ops.IsolateResult, error)
 	NodeRelease(context.Context, ops.NoArgs) (ops.NodeReleaseResult, error)
@@ -221,6 +222,11 @@ func (Unsupported) PlatformCellEnsure(context.Context, ops.PlatformCellEnsureArg
 // PlatformCellStatus is not implemented.
 func (Unsupported) PlatformCellStatus(context.Context, ops.PlatformCellStatusArgs) (ops.PlatformCellStatusResult, error) {
 	return ops.PlatformCellStatusResult{}, unsupported("platform.cell.status")
+}
+
+// MetricsSample is not implemented.
+func (Unsupported) MetricsSample(context.Context, ops.MetricsSampleArgs) (ops.MetricsSampleResult, error) {
+	return ops.MetricsSampleResult{}, unsupported("metrics.sample")
 }
 
 // IngressTunnelSet is not implemented.

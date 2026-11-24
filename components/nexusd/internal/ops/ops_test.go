@@ -125,7 +125,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		"cell.release", "route.set", "route.delete", "route.list", "snapshot.create", "snapshot.list", "snapshot.diff", "snapshot.restore",
 		"snapshot.delete", "cell.export", "cell.import", "build.run", "compose.check", "workload.deploy", "workload.logs", "workload.start",
 		"workload.stop", "workload.restart", "workload.status", "workload.delete", "database.create", "database.delete",
-		"database.rotate_password", "node.info", "node.isolate", "node.release", "node.decommission", "host.keys.rotate", "system.update.apply",
+		"database.rotate_password", "node.info", "metrics.sample", "node.isolate", "node.release", "node.decommission", "host.keys.rotate", "system.update.apply",
 		// hosting stack (contract: platform cells, ingress, files)
 		"platform.cell.ensure", "platform.cell.status", "ingress.tunnel.set", "ingress.tunnel.status", "files.list", "files.stat",
 		"files.read", "files.write", "files.mkdir", "files.delete", "files.move", "files.copy", "files.chmod", "files.extract", "files.compress",
