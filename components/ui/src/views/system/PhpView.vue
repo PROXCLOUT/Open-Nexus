@@ -75,7 +75,7 @@ const preview = ref<S['PhpBulkPlan'] | null>(null)
 const previewBusy = ref(false)
 async function loadPreview() {
   previewBusy.value = true
-  try { preview.value = await unwrap(api.POST('/system/php/upgrades', { body: { scope: 'vulnerable' } })) } catch (e) { push(errorMessage(e), 'danger') } finally { previewBusy.value = false }
+  try { preview.value = (await unwrap(api.POST('/system/php/upgrades', { body: { scope: 'vulnerable' } }))) as S['PhpBulkPlan'] } catch (e) { push(errorMessage(e), 'danger') } finally { previewBusy.value = false }
 }
 function startUpgrade() {
   const p = preview.value

@@ -64,8 +64,10 @@ function body(): S['PhpSettingsInput'] {
     if (d.group === 'advanced') {
       adv[d.ini] = typed as string | number | boolean
       advChanged = true
-    } else if (d.id === 'opcache.enabled' || d.id === 'opcache.validateTimestamps') {
-      b.opcache = { ...(b.opcache as object), [d.id === 'opcache.enabled' ? 'enabled' : 'validateTimestamps']: typed }
+    } else if (d.id === 'opcache.enabled') {
+      b.opcache = { ...(b.opcache as object), enabled: typed }
+    } else if (d.id === 'opcache.validateTimestamps') {
+      b.opcache = { ...(b.opcache as object), validateTimestamps: typed }
     } else {
       b[d.id] = typed
     }
@@ -124,7 +126,7 @@ const isEnum = (d: { type: string }) => d.type === 'enum'
       <Card :title="t('php.svc_settings')">
         <form class="form" @submit.prevent="save">
           <SelectField
-            v-model="version" :disabled="!writable || !!view.data.value.locked.find((l) => l.key === 'version')" :label="t('php.version')" :hint="t('php.version_hint')" :help="t('php.version_help')" :example="t('php.version_example')"
+            v-model="version" :disabled="!writable || !!view.data.value.locked?.find((l) => l.key === 'version')" :label="t('php.version')" :hint="t('php.version_hint')" :help="t('php.version_help')" :example="t('php.version_example')"
             :options="view.data.value.versions.filter((v) => v.selectable).map((v) => ({ value: v.version, label: `PHP ${v.version}${v.warning ? ' (' + t(`php.eol.${v.warning === 'eol' ? 'eol' : 'eol_soon'}`) + ')' : ''}` }))"
           />
           <p v-if="version !== view.data.value.version" class="small warn-text">{{ t(`php.compat.${version > view.data.value.version ? 'upgrade' : 'downgrade'}`) }}</p>

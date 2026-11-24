@@ -15809,21 +15809,21 @@ export interface components {
             };
             /** @description Nur aus der Allowlist von `GET /runtimes` (`422 runtime.extension_forbidden`) */
             extensions?: string[];
-            /** @default false */
-            displayErrors: boolean;
+            /** @description Standard: aus */
+            displayErrors?: boolean;
             /**
-             * @default recommended
+             * @description Standard: recommended
              * @enum {string}
              */
-            errorReporting: "recommended" | "all" | "errors_only";
-            /** @default UTC */
-            dateTimezone: string;
-            /** @default 128 */
-            opcacheMemoryConsumption: number;
-            /** @default 1440 */
-            sessionGcMaxlifetime: number;
-            /** @default true */
-            allowUrlFopen: boolean;
+            errorReporting?: "recommended" | "all" | "errors_only";
+            /** @description IANA-Zeitzone, Standard UTC */
+            dateTimezone?: string;
+            /** @description MB, Standard 128 */
+            opcacheMemoryConsumption?: number;
+            /** @description Sekunden, Standard 1440 */
+            sessionGcMaxlifetime?: number;
+            /** @description Standard: an */
+            allowUrlFopen?: boolean;
             /** @description Eigene Ergänzungen zur Basisliste des Betreibers */
             disableFunctions?: string[];
             fpm?: components["schemas"]["PhpFpm"];

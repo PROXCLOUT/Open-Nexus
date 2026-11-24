@@ -14572,12 +14572,12 @@ components:
         maxInputVars: { type: integer, minimum: 100, maximum: 100000, default: 1000 }
         opcache: { type: object, properties: { enabled: { type: boolean, default: true }, validateTimestamps: { type: boolean, default: true } } }
         extensions: { type: array, items: { type: string }, description: 'Nur aus der Allowlist von `GET /runtimes` (`422 runtime.extension_forbidden`)' }
-        displayErrors: { type: boolean, default: false }
-        errorReporting: { type: string, enum: [recommended, all, errors_only], default: recommended }
-        dateTimezone: { type: string, default: UTC }
-        opcacheMemoryConsumption: { type: integer, minimum: 32, maximum: 1024, default: 128 }
-        sessionGcMaxlifetime: { type: integer, minimum: 60, maximum: 604800, default: 1440 }
-        allowUrlFopen: { type: boolean, default: true }
+        displayErrors: { type: boolean, description: 'Standard: aus' }
+        errorReporting: { type: string, enum: [recommended, all, errors_only], description: 'Standard: recommended' }
+        dateTimezone: { type: string, description: 'IANA-Zeitzone, Standard UTC' }
+        opcacheMemoryConsumption: { type: integer, minimum: 32, maximum: 1024, description: 'MB, Standard 128' }
+        sessionGcMaxlifetime: { type: integer, minimum: 60, maximum: 604800, description: 'Sekunden, Standard 1440' }
+        allowUrlFopen: { type: boolean, description: 'Standard: an' }
         disableFunctions: { type: array, items: { type: string }, description: 'Eigene Ergänzungen zur Basisliste des Betreibers' }
         fpm: { $ref: '#/components/schemas/PhpFpm' }
         advanced: { type: object, additionalProperties: { type: string }, description: 'Nur Schlüssel der Allowlist' }
