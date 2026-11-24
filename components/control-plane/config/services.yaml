@@ -104,6 +104,14 @@ when@test:
             autowire: true
             arguments:
                 $http: '@App\Tests\Support\FakeAiHttp'
+        # billing: Stripe never gets called in tests, the same recording fake answers
+        App\Billing\StripeClient:
+            public: true
+            autowire: true
+            arguments:
+                $http: '@App\Tests\Support\FakeAiHttp'
+        App\Billing\BillingConfig: { public: true, autowire: true }
+        App\Billing\BillingDunning: { public: true, autowire: true }
         # automations: the `http` step talks to the same recording fake
         App\Automation\Action\HttpAction:
             public: true

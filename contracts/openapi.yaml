@@ -10516,6 +10516,7 @@ components:
         memberships: { type: array, items: { $ref: '#/components/schemas/Membership' } }
         security: { type: object, properties: { mfaEnabled: { type: boolean }, mfaRequired: { type: boolean }, passkeys: { type: integer } } }
         impersonation: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/MeImpersonation' } ], description: 'Nur gesetzt, wenn die Anfrage mit einem Impersonationstoken kommt; Fähigkeiten und Mitgliedschaften sind dann genau die des Zielbenutzers.' }
+        billingEnabled: { type: boolean, description: 'Der Abrechnungs-Connector ist aktiv (die Oberfläche fragt `/customers/{id}/billing` sonst nicht ab; ohne Connector antwortet es `409 billing.not_enabled`)' }
         capabilities: { type: array, items: { type: string }, description: 'Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`.' }
 
     # ───────── Übersicht / Suche ─────────
@@ -12157,7 +12158,7 @@ components:
         nodeId: { type: string }
         nodeName: { type: string }
         status: { $ref: '#/components/schemas/ProjectStatus' }
-        suspendedBy: { type: [string, 'null'], enum: [operator, customer, null] }
+        suspendedBy: { type: [string, 'null'], enum: [operator, customer, billing, null] }
         quarantineId: { type: [string, 'null'], description: 'Aktive Quarantäne' }
         purgeAfter: { type: [string, 'null'], format: date-time, description: 'Nur bei `pending_deletion`' }
         isolation: { $ref: '#/components/schemas/Isolation' }
@@ -13829,6 +13830,7 @@ components:
         currency: { type: string, pattern: '^[a-z]{3}$', example: eur }
         taxMode: { type: string, enum: [provider_automatic, none], default: provider_automatic, description: 'Steuern berechnet der Anbieter (Stripe Tax); das Panel zeigt nur an' }
         pricesIncludeTax: { type: boolean, default: true }
+        invoicePrefix: { type: [string, 'null'], pattern: '^[A-Z0-9]{2,6}$', example: HOST, description: 'Präfix der Rechnungsnummern bei neuen Anbieter-Kunden (ergänzt um vier Zeichen der Kunden-ID, damit es je Kunde eindeutig ist); leer = Anbieter-Standard' }
         graceDays: { type: integer, minimum: 1, maximum: 60, default: 14, description: 'Karenzzeit ab `past_due` bis zur Prüfung auf Sperre' }
         reminderDays: { type: array, items: { type: integer, minimum: 0 }, default: [0, 3, 7, 10], description: 'Erinnerungen an Kunde (Tage ab `past_due`, kleiner als `graceDays`)' }
         graceEndingNoticeDays: { type: integer, minimum: 1, maximum: 14, default: 3 }
@@ -13848,6 +13850,7 @@ components:
         currency: { type: string }
         taxMode: { type: string, enum: [provider_automatic, none] }
         pricesIncludeTax: { type: boolean }
+        invoicePrefix: { type: [string, 'null'] }
         graceDays: { type: integer }
         reminderDays: { type: array, items: { type: integer } }
         graceEndingNoticeDays: { type: integer }
@@ -13859,7 +13862,7 @@ components:
       type: object
       required: [prices]
       properties:
-        prices: { type: array, maxItems: 2, items: { type: object, required: [interval, providerPriceId], properties: { interval: { $ref: '#/components/schemas/BillingInterval' }, providerPriceId: { type: string, example: price_1Abc }, trialDays: { type: integer, minimum: 0, maximum: 90, default: 0 } } } }
+        prices: { type: array, maxItems: 2, items: { type: object, required: [interval], description: 'Entweder `providerPriceId` (bestehenden Preis verknüpfen) oder `amount` (Produkt und Preis beim Anbieter anlegen, Währung aus den Einstellungen).', properties: { interval: { $ref: '#/components/schemas/BillingInterval' }, providerPriceId: { type: string, example: price_1Abc }, amount: { type: integer, minimum: 1, example: 1900, description: 'Kleinste Währungseinheit; legt Produkt und Preis beim Anbieter an, wenn `providerPriceId` fehlt' }, trialDays: { type: integer, minimum: 0, maximum: 90, default: 0 } } } }
     BillingPriceMapping:
       type: object
       required: [planId, planName, prices]
@@ -13888,6 +13891,26 @@ components:
         counts: { type: object, properties: { trial: { type: integer }, active: { type: integer }, pastDue: { type: integer }, unpaid: { type: integer }, canceled: { type: integer }, suspendedForNonpayment: { type: integer }, graceEnding: { type: integer, description: 'Karenzzeit endet in höchstens `graceEndingNoticeDays`' } } }
         openMismatches: { type: integer }
         connection: { $ref: '#/components/schemas/BillingConnection' }
+        subscriptions:
+          type: array
+          description: 'Abrechnungsstand je verknüpftem Abonnement (Betreiber: je Kunde, Zahlungsausfälle). Sortiert nach Kunde und Abonnement.'
+          items:
+            type: object
+            required: [customerId, customerName, subscriptionId, subscriptionName, status, suspendedForNonpayment]
+            properties:
+              customerId: { type: string }
+              customerName: { type: string }
+              subscriptionId: { type: string }
+              subscriptionName: { type: string }
+              planName: { type: [string, 'null'] }
+              status: { $ref: '#/components/schemas/BillingStatus' }
+              interval: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/BillingInterval' } ] }
+              amount: { type: [integer, 'null'] }
+              currency: { type: [string, 'null'] }
+              pastDueSince: { type: [string, 'null'], format: date-time }
+              graceEndsAt: { type: [string, 'null'], format: date-time }
+              suspendedForNonpayment: { type: boolean }
+              lastVerifiedAt: { type: [string, 'null'], format: date-time }
     BillingWebhookStatus: { type: string, enum: [processed, duplicate, ignored, failed, out_of_order] }
     BillingWebhookEvent:
       type: object

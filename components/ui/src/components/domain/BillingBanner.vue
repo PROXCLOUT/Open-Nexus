@@ -17,14 +17,14 @@ import type { S } from '@/api/types'
  * Usage: `<BillingBanner />` at the top of the shell or the overview.
  */
 const { t } = useI18n()
-const { can } = useAuth()
+const { can, me } = useAuth()
 const { customerId, canCheckout } = useBillingCustomer()
 const { busy, openPortal } = useHostedSession(customerId)
 const billing = ref<S['CustomerBilling']>()
 
-watch(customerId, async (id) => {
+watch([customerId, () => me.value?.billingEnabled], async ([id]) => {
   billing.value = undefined
-  if (!id || !can('billing.read')) return
+  if (!id || !can('billing.read') || !me.value?.billingEnabled) return // without the connector there is nothing to ask (the API answers 409)
   try { billing.value = await unwrap(api.GET('/customers/{customerId}/billing', { params: { path: { customerId: id } } })) } catch { /* no connector or no access: no banner */ }
 }, { immediate: true })
 

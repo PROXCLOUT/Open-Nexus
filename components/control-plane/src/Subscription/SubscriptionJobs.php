@@ -27,6 +27,7 @@ final readonly class SubscriptionJobs implements JobAction
         private Projects $projects,
         private Removal $removal,
         private Events $events,
+        private \App\Billing\BillingService $billing,
     ) {
     }
 
@@ -42,7 +43,7 @@ final readonly class SubscriptionJobs implements JobAction
         match ($job->getType()) {
             'subscription.provision' => $this->provision($subscription, $job),
             'subscription.delete' => $this->delete($subscription, $job),
-            'subscription.suspend' => $this->lifecycle->suspend($subscription, 'operator', $job),
+            'subscription.suspend' => $this->lifecycle->suspend($subscription, ($job->getPayload()['by'] ?? 'operator') === 'billing' ? 'billing' : 'operator', $job),
             'subscription.resume' => $this->lifecycle->resume($subscription, $job),
             default => $this->applyLimits($subscription, $job),
         };
@@ -85,6 +86,7 @@ final readonly class SubscriptionJobs implements JobAction
     /** Deleting is marking (N5): every project goes into its grace period; the subscription disappears with its last purged project. */
     private function delete(Subscription $subscription, Job $job): void
     {
+        $this->billing->cancelAtPeriodEnd($subscription); // a billed subscription stops at the end of the paid period (best effort, never blocks)
         foreach ($this->em->getRepository(Project::class)->findBy(['subscription' => $subscription]) as $project) {
             $project->isPendingDeletion() || $this->lifecycle->markProject($project, $job);
         }

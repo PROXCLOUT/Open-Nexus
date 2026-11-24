@@ -10325,6 +10325,8 @@ export interface components {
             };
             /** @description Nur gesetzt, wenn die Anfrage mit einem Impersonationstoken kommt; Fähigkeiten und Mitgliedschaften sind dann genau die des Zielbenutzers. */
             impersonation?: null | components["schemas"]["MeImpersonation"];
+            /** @description Der Abrechnungs-Connector ist aktiv (die Oberfläche fragt `/customers/{id}/billing` sonst nicht ab; ohne Connector antwortet es `409 billing.not_enabled`) */
+            billingEnabled?: boolean;
             /** @description Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`. */
             capabilities: string[];
         };
@@ -12419,7 +12421,7 @@ export interface components {
             nodeName?: string;
             status: components["schemas"]["ProjectStatus"];
             /** @enum {string|null} */
-            suspendedBy?: "operator" | "customer" | null;
+            suspendedBy?: "operator" | "customer" | "billing" | null;
             /** @description Aktive Quarantäne */
             quarantineId?: string | null;
             /**
@@ -14591,6 +14593,11 @@ export interface components {
             /** @default true */
             pricesIncludeTax: boolean;
             /**
+             * @description Präfix der Rechnungsnummern bei neuen Anbieter-Kunden (ergänzt um vier Zeichen der Kunden-ID, damit es je Kunde eindeutig ist); leer = Anbieter-Standard
+             * @example HOST
+             */
+            invoicePrefix?: string | null;
+            /**
              * @description Karenzzeit ab `past_due` bis zur Prüfung auf Sperre
              * @default 14
              */
@@ -14628,6 +14635,7 @@ export interface components {
             /** @enum {string} */
             taxMode?: "provider_automatic" | "none";
             pricesIncludeTax?: boolean;
+            invoicePrefix?: string | null;
             graceDays?: number;
             reminderDays?: number[];
             graceEndingNoticeDays?: number;
@@ -14641,7 +14649,12 @@ export interface components {
             prices: {
                 interval: components["schemas"]["BillingInterval"];
                 /** @example price_1Abc */
-                providerPriceId: string;
+                providerPriceId?: string;
+                /**
+                 * @description Kleinste Währungseinheit; legt Produkt und Preis beim Anbieter an, wenn `providerPriceId` fehlt
+                 * @example 1900
+                 */
+                amount?: number;
                 /** @default 0 */
                 trialDays: number;
             }[];
@@ -14681,6 +14694,25 @@ export interface components {
             };
             openMismatches: number;
             connection: components["schemas"]["BillingConnection"];
+            /** @description Abrechnungsstand je verknüpftem Abonnement (Betreiber: je Kunde, Zahlungsausfälle). Sortiert nach Kunde und Abonnement. */
+            subscriptions?: {
+                customerId: string;
+                customerName: string;
+                subscriptionId: string;
+                subscriptionName: string;
+                planName?: string | null;
+                status: components["schemas"]["BillingStatus"];
+                interval?: null | components["schemas"]["BillingInterval"];
+                amount?: number | null;
+                currency?: string | null;
+                /** Format: date-time */
+                pastDueSince?: string | null;
+                /** Format: date-time */
+                graceEndsAt?: string | null;
+                suspendedForNonpayment: boolean;
+                /** Format: date-time */
+                lastVerifiedAt?: string | null;
+            }[];
         };
         /** @enum {string} */
         BillingWebhookStatus: "processed" | "duplicate" | "ignored" | "failed" | "out_of_order";

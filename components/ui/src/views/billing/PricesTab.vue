@@ -21,7 +21,7 @@ const { push } = useToasts()
 const { run } = useJobAction()
 const { data, loading, error, reload } = useLoad(() => unwrap(api.GET('/system/billing/prices')))
 
-type Edit = { month: { id: string; trial: string }; year: { id: string; trial: string } }
+type Edit = { month: { id: string; trial: string; amount: string }; year: { id: string; trial: string; amount: string } }
 const edits = reactive<Record<string, Edit>>({})
 const errors = reactive<Record<string, string>>({})
 const busy = ref('')
@@ -30,18 +30,24 @@ const TONES: Record<string, Tone> = { ok: 'ok', missing: 'neutral', archived: 'w
 
 watch(data, (d) => {
   for (const m of d?.items ?? []) {
-    const pick = (i: 'month' | 'year') => { const p = m.prices.find((x) => x.interval === i); return { id: p?.providerPriceId ?? '', trial: String(p?.trialDays ?? 0) } }
+    const pick = (i: 'month' | 'year') => { const p = m.prices.find((x) => x.interval === i); return { id: p?.providerPriceId ?? '', trial: String(p?.trialDays ?? 0), amount: '' } }
     edits[m.planId] = { month: pick('month'), year: pick('year') }
   }
 }, { immediate: true })
 
+/** "19,90" or "19.90" to 1990 (smallest unit) */
+const toMinor = (v: string) => Math.round(Number(v.replace(',', '.')) * 100)
 const priceOf = (m: S['BillingPriceMapping'], i: string) => m.prices.find((p) => p.interval === i)
 
 async function save(m: S['BillingPriceMapping']) {
   busy.value = m.planId
   errors[m.planId] = ''
   const e = edits[m.planId]
-  const prices = (['month', 'year'] as const).filter((i) => e[i].id.trim()).map((i) => ({ interval: i, providerPriceId: e[i].id.trim(), trialDays: Number(e[i].trial) || 0 }))
+  // an entered price id is linked; without one, an amount creates product and price at the provider (amount in major units, e.g. 19.00)
+  const prices = (['month', 'year'] as const).filter((i) => e[i].id.trim() || e[i].amount.trim()).map((i) => ({
+    interval: i, trialDays: Number(e[i].trial) || 0,
+    ...(e[i].id.trim() ? { providerPriceId: e[i].id.trim() } : { amount: toMinor(e[i].amount) }),
+  }))
   try {
     await unwrap(api.PUT('/system/billing/prices/{planId}', { params: { path: { planId: m.planId } }, body: { prices } }))
     push(t('billing.prices.saved'))
@@ -67,6 +73,9 @@ async function sync() {
             <h3>{{ t(`billing.interval.${i}`) }}</h3>
             <TextField
               v-model="edits[m.planId][i].id" mono :label="t('billing.prices.price_id')" :hint="t('billing.prices.price_id_hint')" :help="t('billing.prices.price_id_help')" :example="t('billing.prices.price_id_example')"
+            />
+            <TextField
+              v-if="!edits[m.planId][i].id" v-model="edits[m.planId][i].amount" :label="t('billing.prices.amount')" :hint="t('billing.prices.amount_hint')" :help="t('billing.prices.amount_help')" :example="t('billing.prices.amount_example')"
             />
             <TextField
               v-model="edits[m.planId][i].trial" type="number" :min="0" :max="90" :label="t('billing.prices.trial_days')" :hint="t('billing.prices.trial_days_hint')" :help="t('billing.prices.trial_days_help')" :example="t('billing.prices.trial_days_example')"

@@ -24,7 +24,7 @@ final readonly class CellLifecycle
     {
     }
 
-    /** @param string $by operator|customer */
+    /** @param string $by operator|customer|billing */
     public function suspend(Subscription $subscription, string $by, Job $job): void
     {
         if (!$subscription->isActive()) {

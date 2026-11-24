@@ -22,7 +22,7 @@ const { data, loading, error, reload } = useLoad(() => unwrap(api.GET('/billing/
         <StatTile :label="t('billing.overview.mrr')" :value="formatMoney(data.mrr.amount, data.currency)" :note="t('billing.overview.mrr_note', { date: formatDate(data.mrr.asOf) })" :icon="TrendingUp" />
         <StatTile :label="t('billing.status.active')" :value="data.counts.active ?? 0" :icon="CheckCircle2" tone="ok" />
         <StatTile :label="t('billing.status.trial')" :value="data.counts.trial ?? 0" :icon="Hourglass" />
-        <StatTile :label="t('billing.status.past_due')" :value="data.counts.pastDue ?? 0" :icon="AlertTriangle" :tone="data.counts.pastDue ? 'warn' : undefined" />
+        <StatTile :label="t('billing.status.past_due')" :value="data.counts.pastDue ?? 0" :icon="AlertTriangle" :tone="data.counts.pastDue ? 'warn' : undefined" to="/billing?tab=customers&late=1" />
         <StatTile :label="t('billing.status.unpaid')" :value="data.counts.unpaid ?? 0" :icon="AlertTriangle" :tone="data.counts.unpaid ? 'danger' : undefined" />
         <StatTile :label="t('billing.overview.grace_ending')" :value="data.counts.graceEnding ?? 0" :icon="Hourglass" :tone="data.counts.graceEnding ? 'warn' : undefined" />
         <StatTile :label="t('billing.overview.suspended')" :value="data.counts.suspendedForNonpayment ?? 0" :icon="PauseCircle" :note="t('billing.overview.suspended_note')" />

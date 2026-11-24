@@ -101,3 +101,13 @@ Betreiber öffnen keine Bezahlseiten im Namen von Kunden. Zahlungsaktionen sind 
 ## Ausfallverhalten
 
 Anbieter nicht erreichbar → Lesen aus Zwischenspeicher mit `stale: true`, Aktionen `502 billing.provider_error`; Websites, Mail und laufende Abonnements bleiben unberührt, nichts wird gesperrt. Der Abgleich holt nach.
+
+## Umsetzung (Arbeitsplan Q16)
+
+Stand der Control Plane (`components/control-plane/src/Billing`), nur gegen simulierte Stripe-Antworten getestet:
+
+- **Umgesetzt:** alle Operationen des Tags `Billing` außer Selbstregistrierung (`/signup*` bleibt 501, Beta, Backlog B1). Der Webhook verarbeitet **synchron** in der Anfrage (statt über den Messenger): ein Fehler beim Nachlesen beim Anbieter liefert `503`, das Ereignis bleibt `failed` und wird bei der Wiederholung des Anbieters erneut verarbeitet (Deduplizierung greift nur bei nicht fehlgeschlagenen Ereignissen). Unbekannte Abonnements werden mit `ignored` quittiert; der Abgleich oder das Ereignis `checkout.session.completed` verknüpft sie.
+- **Additive Vertragsfelder:** `BillingOverview.subscriptions` (Zahlungsstand je verknüpftem Abonnement für die Betreiber-Sicht), `BillingPriceMappingInput.prices[].amount` (Produkt und Preis beim Anbieter anlegen, wenn `providerPriceId` fehlt), `BillingSettings(Input).invoicePrefix` (Stripe `invoice_prefix` je neuem Kunden, ergänzt um vier Zeichen der Kunden-ID), `Me.billingEnabled` (damit die Oberfläche ohne Connector `…/billing` nicht abfragt), `suspendedBy: billing` auch am Projekt.
+- **Betreiber-Endpunkte** (`/system/billing*`, `/billing/overview`) verlangen `billing.manage`, auch wenn der Vertrag `billing.read` nennt: Inhaber und Admins halten `billing.read` nur für ihren Kunden.
+- **Nicht umgesetzt:** nutzungsabhängige Positionen (der Vertrag definiert keine), Invoice Ninja (`422 billing.provider_unsupported`), Befund „fehlende Ereignisse über 1 h“, Rechnungsversand/Mahnschreiben (bleiben beim Anbieter). `nextInvoice` ist eine Näherung aus Periodenende und Preis (ohne Steuer).
+- **Zeitgeber:** `nexus:billing:run` (alle paar Minuten) führt den planmäßigen Abgleich (`reconcileIntervalMinutes`) und den Mahnlauf aus.

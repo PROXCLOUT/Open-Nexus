@@ -24,14 +24,15 @@ import type { S } from '@/api/types'
 
 /** "Rechnungen und Zahlung" for customers: status in plain words, next invoice, hosted pages for paying, invoices. */
 const { t } = useI18n()
-const { simple } = useAuth()
+const { simple, me } = useAuth()
+const enabled = computed(() => !!me.value?.billingEnabled)
 const { customerId, canCheckout } = useBillingCustomer()
 const { busy, error: hostedError, openPortal, openCheckout } = useHostedSession(customerId)
 
-const { data, loading, error, reload } = useLoad(() => (customerId.value
+const { data, loading, error, reload } = useLoad(() => (customerId.value && enabled.value
   ? unwrap(api.GET('/customers/{customerId}/billing', { params: { path: { customerId: customerId.value } } }))
   : Promise.resolve(undefined)))
-const table = useTable<S['Invoice']>((p) => (customerId.value ? unwrap(api.GET('/customers/{customerId}/invoices', { params: { path: { customerId: customerId.value }, query: query(p) } })) : Promise.resolve({ items: [], total: 0, page: 1, perPage: p.perPage })), { sort: '-issuedAt', perPage: 12 })
+const table = useTable<S['Invoice']>((p) => (customerId.value && enabled.value ? unwrap(api.GET('/customers/{customerId}/invoices', { params: { path: { customerId: customerId.value }, query: query(p) } })) : Promise.resolve({ items: [], total: 0, page: 1, perPage: p.perPage })), { sort: '-issuedAt', perPage: 12 })
 
 const TONES: Record<string, Tone> = { none: 'neutral', trial: 'info', active: 'ok', past_due: 'warn', unpaid: 'danger', canceled: 'neutral' }
 const INV_TONES: Record<string, Tone> = { draft: 'neutral', open: 'warn', paid: 'ok', void: 'neutral', uncollectible: 'danger' }
@@ -71,7 +72,8 @@ const existing = computed(() => (data.value?.subscriptions ?? []).map((s) => ({ 
     <Button v-if="canCheckout" variant="primary" :icon="ShoppingCart" @click="startBuy">{{ t('billing.buy') }}</Button>
   </PageHeader>
   <div class="stack">
-    <LoadState :loading="loading" :error="error" :ready="!!data || !customerId" @retry="reload">
+    <FriendlyEmpty v-if="!enabled" :icon="Receipt" :title="t('billing.off.title')" :text="t('billing.off.text')" />
+    <LoadState v-else :loading="loading" :error="error" :ready="!!data || !customerId" @retry="reload">
       <FriendlyEmpty v-if="!customerId" :icon="Receipt" :title="t('billing.customer.none')" :text="t('billing.customer.none_hint')" />
       <template v-else-if="data">
         <p v-if="data.stale" class="muted" role="status">{{ t('billing.stale') }}</p>

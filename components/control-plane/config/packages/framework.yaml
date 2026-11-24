@@ -29,6 +29,20 @@ framework:
             policy: sliding_window
             limit: 120
             interval: '1 minute'
+        # Billing webhook (public, signed): requests per client IP; invalid signatures are limited more strictly
+        billing_webhook:
+            policy: sliding_window
+            limit: 120
+            interval: '1 minute'
+        billing_webhook_bad:
+            policy: sliding_window
+            limit: 20
+            interval: '1 minute'
+        # POST /customers/{id}/billing/refresh: 6 per minute and customer
+        billing_refresh:
+            policy: sliding_window
+            limit: 6
+            interval: '1 minute'
 
 when@test:
     framework:

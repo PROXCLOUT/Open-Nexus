@@ -25,13 +25,13 @@ const { data, loading, error, reload } = useLoad(() => unwrap(api.GET('/system/b
 
 const form = reactive({
   enabled: false, provider: 'stripe', mode: 'test', publishableKey: '', secretKey: '', webhookSecret: '', currency: 'eur', taxMode: 'provider_automatic',
-  pricesIncludeTax: true, graceDays: '14', reminderDays: '0, 3, 7, 10', graceEndingNoticeDays: '3', reconcileIntervalMinutes: '60',
+  pricesIncludeTax: true, invoicePrefix: '', graceDays: '14', reminderDays: '0, 3, 7, 10', graceEndingNoticeDays: '3', reconcileIntervalMinutes: '60',
 })
 watch(data, (d) => {
   if (!d) return
   Object.assign(form, {
     enabled: d.enabled, provider: d.provider, mode: d.mode, publishableKey: d.publishableKey ?? '', secretKey: '', webhookSecret: '', currency: d.currency,
-    taxMode: d.taxMode ?? 'provider_automatic', pricesIncludeTax: d.pricesIncludeTax ?? true, graceDays: String(d.graceDays ?? 14), reminderDays: (d.reminderDays ?? [0, 3, 7, 10]).join(', '),
+    taxMode: d.taxMode ?? 'provider_automatic', pricesIncludeTax: d.pricesIncludeTax ?? true, invoicePrefix: d.invoicePrefix ?? '', graceDays: String(d.graceDays ?? 14), reminderDays: (d.reminderDays ?? [0, 3, 7, 10]).join(', '),
     graceEndingNoticeDays: String(d.graceEndingNoticeDays ?? 3), reconcileIntervalMinutes: String(d.reconcileIntervalMinutes ?? 60),
   })
 }, { immediate: true })
@@ -51,7 +51,7 @@ async function save() {
   try {
     const body: S['BillingSettingsInput'] = {
       enabled: form.enabled, provider: form.provider as S['BillingProviderId'], mode: form.mode as S['BillingMode'], currency: form.currency.toLowerCase(),
-      publishableKey: form.publishableKey || null, taxMode: form.taxMode as 'provider_automatic' | 'none', pricesIncludeTax: form.pricesIncludeTax,
+      publishableKey: form.publishableKey || null, taxMode: form.taxMode as 'provider_automatic' | 'none', pricesIncludeTax: form.pricesIncludeTax, invoicePrefix: form.invoicePrefix.trim().toUpperCase() || null,
       graceDays: Number(form.graceDays), reminderDays: days.value, graceEndingNoticeDays: Number(form.graceEndingNoticeDays), reconcileIntervalMinutes: Number(form.reconcileIntervalMinutes),
       ...(form.secretKey ? { secretKey: form.secretKey } : {}), ...(form.webhookSecret ? { webhookSecret: form.webhookSecret } : {}),
     }
@@ -113,6 +113,9 @@ async function test() {
             />
           </div>
           <Switch v-model="form.pricesIncludeTax" :label="t('billing.settings.prices_include_tax')" :hint="t('billing.settings.prices_include_tax_hint')" :help="t('billing.settings.prices_include_tax_help')" :example="t('billing.settings.prices_include_tax_example')" />
+          <TextField
+            v-model="form.invoicePrefix" mono :label="t('billing.settings.invoice_prefix')" :hint="t('billing.settings.invoice_prefix_hint')" :help="t('billing.settings.invoice_prefix_help')" :example="t('billing.settings.invoice_prefix_example')"
+          />
           <div class="two">
             <TextField v-model="form.graceDays" type="number" :min="1" :max="60" :label="t('billing.settings.grace_days')" :hint="t('billing.settings.grace_days_hint')" :help="t('billing.settings.grace_days_help')" :example="t('billing.settings.grace_days_example')" />
             <TextField

@@ -28,6 +28,7 @@ final class MeController
         private readonly SecuritySettings $settings,
         private readonly Authentication $auth,
         private readonly RequestStack $requests,
+        private readonly \App\Billing\BillingConfig $billing,
     ) {
     }
 
@@ -77,6 +78,7 @@ final class MeController
             'name' => $user->getName(),
             'locale' => $user->getLocale(),
             'memberships' => $memberships,
+            'billingEnabled' => $this->billing->isEnabled(),
             'security' => ['mfaEnabled' => $this->auth->hasSecondFactor($user), 'mfaRequired' => $required['required'], 'passkeys' => count($this->auth->passkeys($user))],
             'impersonation' => $impersonation instanceof SupportAccess ? [
                 'id' => $impersonation->getId(),

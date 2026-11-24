@@ -8,6 +8,7 @@ import PageHeader from '@/components/domain/PageHeader.vue'
 import Tabs from '@/components/ui/Tabs.vue'
 import Badge from '@/components/ui/Badge.vue'
 import OverviewTab from './OverviewTab.vue'
+import CustomersTab from './CustomersTab.vue'
 import SettingsTab from './SettingsTab.vue'
 import PricesTab from './PricesTab.vue'
 import ReconcileTab from './ReconcileTab.vue'
@@ -15,7 +16,7 @@ import EventsTab from './EventsTab.vue'
 
 /** Operator billing: overview, connector settings, price mapping, reconciliation, webhook log. Test mode is flagged permanently. */
 const { t } = useI18n()
-const ids = ['overview', 'settings', 'prices', 'reconcile', 'events']
+const ids = ['overview', 'customers', 'settings', 'prices', 'reconcile', 'events']
 const tab = useTabQuery(computed(() => ids))
 const items = computed(() => ids.map((id) => ({ id, label: t(`billing.tab.${id}`) })))
 const { data } = useLoad(() => unwrap(api.GET('/system/billing')))
@@ -27,6 +28,7 @@ const { data } = useLoad(() => unwrap(api.GET('/system/billing')))
   </PageHeader>
   <Tabs v-model="tab" :items="items" :label="t('billing.title')" />
   <OverviewTab v-if="tab === 'overview'" />
+  <CustomersTab v-else-if="tab === 'customers'" />
   <SettingsTab v-else-if="tab === 'settings'" />
   <PricesTab v-else-if="tab === 'prices'" />
   <ReconcileTab v-else-if="tab === 'reconcile'" />
