@@ -127,3 +127,93 @@ func TestDbAdminStartReplacesSession(t *testing.T) {
 		t.Error("expected stop before second start")
 	}
 }
+
+func TestDbAdminIdleWiring(t *testing.T) {
+	m, b, ctx := testBackend(t)
+	cell := createRunningCell(t, b, ctx)
+	m.exec = dbAdminExecMock()
+	if _, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{
+		Cell: cell, Service: svcDB, Engine: "mariadb", Version: "11", Database: "app",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.DbAdminStart(ctx, dbAdminStartArgs(cell, svcDB, strings.Repeat("d", 43))); err != nil {
+		t.Fatal(err)
+	}
+	prefix := cell + "\x00/var/lib/opennexus/dbadmin/" + svcDB + "/"
+	router := string(m.files[prefix+"router.php"])
+	if !strings.Contains(router, "last_access") {
+		t.Error("router must touch last_access on each authorized request")
+	}
+	if _, ok := m.files[prefix+"last_access"]; !ok {
+		t.Error("missing last_access on session start")
+	}
+	if !strings.Contains(string(m.files[prefix+"idle.json"]), `"idleSeconds":120`) {
+		t.Errorf("idle.json: %q", m.files[prefix+"idle.json"])
+	}
+}
+
+func TestDbAdminReadOnlyCreatesSelectUser(t *testing.T) {
+	m, b, ctx := testBackend(t)
+	cell := createRunningCell(t, b, ctx)
+	m.exec = dbAdminExecMock()
+	if _, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{
+		Cell: cell, Service: svcDB, Engine: "mariadb", Version: "11", Database: "app",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	args := dbAdminStartArgs(cell, svcDB, strings.Repeat("e", 43))
+	args.ReadOnly = true
+	if _, err := b.DbAdminStart(ctx, args); err != nil {
+		t.Fatal(err)
+	}
+	if !m.saw("mysql") || !m.saw("mariadb-ro-") {
+		t.Errorf("expected read-only user bootstrap, exec log: %v", m.execLog())
+	}
+	roSQL := ""
+	for k, v := range m.files {
+		if strings.Contains(k, "mariadb-ro-") && strings.HasSuffix(k, ".sql") {
+			roSQL = string(v)
+			break
+		}
+	}
+	if !strings.Contains(roSQL, "GRANT SELECT") {
+		t.Errorf("bootstrap SQL: %q", roSQL)
+	}
+	prefix := cell + "\x00/var/lib/opennexus/dbadmin/" + svcDB + "/"
+	conn := string(m.files[prefix+"conn.json"])
+	if !strings.Contains(conn, "_ro") || !strings.Contains(conn, "dropUser") {
+		t.Errorf("conn.json: %q", conn)
+	}
+	if _, ok := m.files[prefix+"session-db.secret"]; !ok {
+		t.Error("missing session-db.secret for read-only session")
+	}
+}
+
+func TestDbAdminAdminerLoginPlugin(t *testing.T) {
+	m, b, ctx := testBackend(t)
+	cell := createRunningCell(t, b, ctx)
+	m.exec = dbAdminExecMock()
+	if _, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{
+		Cell: cell, Service: svcDB, Engine: "postgres", Version: "16", Database: "app",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	args := dbAdminStartArgs(cell, svcDB, strings.Repeat("f", 43))
+	args.Tool = "adminer"
+	if _, err := b.DbAdminStart(ctx, args); err != nil {
+		t.Fatal(err)
+	}
+	if !m.saw("adminer") {
+		t.Errorf("exec: %v", m.execLog())
+	}
+	prefix := cell + "\x00/var/lib/opennexus/dbadmin/" + svcDB + "/"
+	login := string(m.files[prefix+"adminer-login.php"])
+	if !strings.Contains(login, "AdminerNexusLogin") || !strings.Contains(login, "nexus_adminer_login") {
+		t.Errorf("adminer-login.php: %q", login)
+	}
+	idx := string(m.files[prefix+"adminer-index.php"])
+	if !strings.Contains(idx, "adminer_object") || !strings.Contains(idx, "/usr/share/adminer/adminer.php") {
+		t.Errorf("adminer-index.php: %q", idx)
+	}
+}

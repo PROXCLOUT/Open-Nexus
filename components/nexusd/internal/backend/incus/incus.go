@@ -89,7 +89,7 @@ type Backend struct {
 	wait, poll time.Duration
 
 	dbadminMu sync.Mutex
-	dbadmin   map[string]context.CancelFunc // "<cell>/<service>" -> ttl timer cancel
+	dbadmin   map[string]context.CancelFunc // "<cell>/<service>" -> session timer cancel
 }
 
 // New connects to the Incus unix socket and the Caddy admin API
