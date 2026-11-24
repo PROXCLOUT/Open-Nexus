@@ -122,6 +122,9 @@ var seedArgs = map[string][]string{
 	"backup.restic.ls":         {rsBase(`"read"`, `,"resticSnapshotId":"0123abcd","path":"/","limit":500`)},
 	"backup.restic.verify":     {rsBase(`"read"`, `,"resticSnapshotId":"0123abcd","cell":`+fc)},
 	"backup.target.test":       {`{"target":` + rsFTP + `,"credentials":{"write":{"password":"pw"}},"probe":true}`},
+	"ssh.user.set":             {`{"cell":` + fc + `,"service":null,"login":"deploy@myshop","username":"deploy","publicKeys":["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkDzLZ0RJ3mj06D9iP6WkrHv5l0BAwEYQg8noAa"],"passwordHash":null,"shell":false,"enabled":true}`},
+	"ssh.user.delete":          {`{"cell":` + fc + `,"login":"deploy@myshop"}`},
+	"ssh.gateway.set":          {`{"enabled":true,"port":2222,"allowedKeyTypes":["ed25519","ecdsa","rsa"],"rsaMinBits":3072,"ftps":{"enabled":false}}`},
 }
 
 // Generic hostile seeds, tried against every op.
@@ -134,7 +137,7 @@ var hostileSeeds = []string{
 // validationCodes are the further codes an argument decoder may answer.
 var validationCodes = map[string]bool{
 	CodePlatformRoleInvalid: true, CodeIngressOrigin: true, CodeFilesPathInvalid: true, CodeFilesPathDenied: true,
-	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true,
+	CodeFilesModeInvalid: true, CodeFilesTooLarge: true, CodeStoreScriptHash: true, CodeSshKeyInvalid: true,
 	CodeBackupTargetInvalid: true,
 }
 

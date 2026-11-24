@@ -134,6 +134,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "dbadmin.start", "dbadmin.stop") // database administration in the browser
 	want = append(want, "backup.restic.init", "backup.restic.backup", "backup.restic.check", "backup.restic.restore", "backup.restic.forget",
 		"backup.restic.status", "backup.restic.snapshots", "backup.restic.ls", "backup.restic.verify", "backup.target.test") // restic
+	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
 	for _, n := range want {
 		if _, ok := Specs[n]; !ok {
 			t.Errorf("op %s has no spec", n)

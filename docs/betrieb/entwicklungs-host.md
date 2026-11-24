@@ -73,6 +73,18 @@ Alle Schritte laufen als signierte Operationen (die Control Plane macht das; zum
 4. **Route:** `route.set {host, cell, service, port}` (Website: Port 80, App: der Deploy-Port). Caddy in `p-edge` leitet nach Host-Header an `<Zellenadresse>:<port>`.
 5. **Dateien:** `files.list|read|write|…` arbeiten in `/srv/project` der Zelle (Website: `/srv/project/www`).
 
+### Datenbank-Admin im Browser (Edge)
+
+`dbadmin.start` startet phpMyAdmin oder Adminer **nur auf der Zellenadresse** und liefert `{listenPort, startedAt}`. Die Control Plane gibt dem Nutzer eine kurzlebige URL unter **`/dbadmin/<sessionToken>/`**.
+
+| Umgebung | Weiterleitung |
+|---|---|
+| **Produktion** | Caddy in **`p-edge`** muss Anfragen mit Pfad `/dbadmin/<token>/` an **`<zellen-ip>:<listenPort>`** der Datenbank-Zelle weiterleiten (Token-Gate wie im PHP-Router der Sitzung). Das ist **nicht** derselbe Mechanismus wie der Vite-Dev-Relay der Control Plane. |
+| **Entwicklung (UI)** | **`DbAdminDevRelay`** in der Control Plane — nur lokale Oberfläche/Hinweisseite, kein echter Incus-Pfad. |
+| **Incus-Host (dieser Schritt)** | nexusd setzt Route/Edge für dbadmin **nicht** automatisch; Anbindung in `p-edge` / `DatabaseAdminSessions` folgt separat (E2E-Track). |
+
+Ohne produktive Edge-Route erreicht der Browser die Zelle nicht, auch wenn `dbadmin.start` in der Zelle erfolgreich war.
+
 ## Domain über den Cloudflare Tunnel
 
 Hinter einem Tunnel gibt es **kein** Let's-Encrypt-HTTP-01 (kein öffentlicher Port 80). TLS-Matrix:

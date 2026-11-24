@@ -99,6 +99,9 @@ type Backend interface {
 	ResticLs(context.Context, ops.ResticLsArgs) (ops.ResticLsResult, error)
 	ResticVerify(context.Context, ops.ResticVerifyArgs) (ops.ResticVerifyResult, error)
 	BackupTargetTest(context.Context, ops.BackupTargetTestArgs) (ops.BackupTargetTestResult, error)
+	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
+	SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error)
+	SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error)
 }
 
 // Unsupported can be embedded by a backend scaffold: every fortress
@@ -308,4 +311,19 @@ func (Unsupported) ResticVerify(context.Context, ops.ResticVerifyArgs) (ops.Rest
 // BackupTargetTest is not implemented.
 func (Unsupported) BackupTargetTest(context.Context, ops.BackupTargetTestArgs) (ops.BackupTargetTestResult, error) {
 	return ops.BackupTargetTestResult{}, unsupported("backup.target.test")
+}
+
+// SSHUserSet is not implemented.
+func (Unsupported) SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error) {
+	return ops.SSHUserSetResult{}, unsupported("ssh.user.set")
+}
+
+// SSHUserDelete is not implemented.
+func (Unsupported) SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("ssh.user.delete")
+}
+
+// SSHGatewaySet is not implemented.
+func (Unsupported) SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error) {
+	return ops.SSHGatewaySetResult{}, unsupported("ssh.gateway.set")
 }

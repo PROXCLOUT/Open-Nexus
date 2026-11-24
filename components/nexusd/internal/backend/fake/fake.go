@@ -73,9 +73,12 @@ type Backend struct {
 	failSvc string
 	exports map[string]*export
 	// scriptRuns records store.script.run calls (memory only, no env values).
-	scriptRuns []ScriptRun
-	dbadmin    map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
-	restic     resticState               // simulated restic repositories (memory only, no credentials)
+	scriptRuns  []ScriptRun
+	dbadmin     map[string]dbAdminSession // "<cell>/<service>" -> running database administration (memory only)
+	restic      resticState               // simulated restic repositories (memory only, no credentials)
+	sshUsers    map[string]sshUserRec
+	sshGateway  *ops.SSHGatewaySetArgs
+	sshHostKeys []string
 
 	// Test and dev hooks.
 	// restic simulation hooks (key: target identity, e.g. "ftp:host/path"): FailTargets maps to an error code every
