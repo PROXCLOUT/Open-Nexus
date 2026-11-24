@@ -1,0 +1,6 @@
+# Hosting (tests only): public DNS and DNS provider APIs are replaced by one fake
+services:
+    App\Tests\Support\FakeLookup:
+        public: true
+    App\Hosting\Dns\Lookup: '@App\Tests\Support\FakeLookup'
+    App\Hosting\Dns\ExternalDns: '@App\Tests\Support\FakeLookup'

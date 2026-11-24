@@ -11,6 +11,8 @@ use App\Entity\Deployment;
 use App\Entity\Job;
 use App\Entity\Service;
 use App\Event\Events;
+use App\Hosting\Runtime\RuntimeInstaller;
+use App\Hosting\Runtime\RuntimeSpecs;
 use App\Job\JobFailure;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
@@ -31,6 +33,7 @@ final readonly class DeployRunner
         private EnvStore $env,
         private DomainRouter $router,
         private Events $events,
+        private RuntimeInstaller $runtimes,
     ) {
     }
 
@@ -59,6 +62,7 @@ final readonly class DeployRunner
 
         $deployment->verifying();
         $this->em->flush();
+        $this->runtimes->install($service, $job);
         $result = $this->cells->call($service, 'workload.deploy', $this->payload($service, $deployment->getRef()), $job->step('workload.deploy'));
 
         $check = $this->check($service);
@@ -132,9 +136,9 @@ final readonly class DeployRunner
         $git = static fn (array $s): array => ['git' => $s['url'], 'ref' => $ref ?? $s['branch']];
 
         $payload = match ($service->getKind()) {
-            'website' => ['runtime' => $spec['runtime'], 'source' => $spec['source'] === null ? null : $git($spec['source'])] + $payload,
+            'website' => ['runtime' => $spec['runtime'], 'source' => $spec['source'] === null ? null : $git($spec['source'])] + (isset($spec['php']) && !RuntimeSpecs::isDefaultPhp($spec['php'], $spec['runtime']) ? ['php' => RuntimeSpecs::phpPayload($spec['php'])] : []) + $payload,
             'app' => ($spec['source']['type'] === 'git'
-                ? ['runtime' => $spec['build'], 'source' => $git($spec['source'])]
+                ? ['runtime' => ($spec['runtime'] ?? 'container') === 'node' ? 'node' : $spec['build'], 'source' => $git($spec['source'])] + (isset($spec['node']) ? ['node' => RuntimeSpecs::nodePayload($spec['node'])] : [])
                 : ['runtime' => 'image', 'image' => ['name' => $spec['source']['image'], 'tag' => $spec['source']['tag']]]) + ['port' => $spec['port']] + $payload,
             default => [
                 'runtime' => 'compose',

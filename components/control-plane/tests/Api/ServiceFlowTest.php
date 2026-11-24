@@ -50,7 +50,8 @@ final class ServiceFlowTest extends ApiTestCase
         self::assertSame('https://web.demo.nexus.localhost', $service['url']);
         self::assertSame([$this->environment->getId(), $this->environment->getProject()->getId()], [$service['environmentId'], $service['projectId']]);
         self::assertNotNull($service['currentDeploymentId']);
-        self::assertSame(['runtime' => 'php', 'source' => null, 'documentRoot' => '.'], $service['website']);
+        self::assertSame(['runtime' => 'php', 'source' => null, 'documentRoot' => '.'], array_diff_key($service['website'], ['php' => 1]));
+        self::assertSame(['kind' => 'php', 'version' => '8.4', 'eolStatus' => 'supported'], array_intersect_key($service['runtime'], array_flip(['kind', 'version', 'eolStatus'])));
         self::assertSame(['snapshot.create', 'workload.deploy', 'route.set'], array_values(array_intersect($this->nexusd->log, ['snapshot.create', 'workload.deploy', 'route.set'])));
 
         $deploy = $this->nexusd->callsOf('workload.deploy')[0];

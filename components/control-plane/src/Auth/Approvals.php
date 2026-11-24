@@ -29,7 +29,7 @@ final class Approvals
 {
     public const LIFETIME_MINUTES = 9;
     /** op => capability the person needs on the target */
-    private const OPS = ['cell.purge' => 'project.delete', 'snapshot.delete' => 'backup.manage', 'node.decommission' => 'node.manage'];
+    private const OPS = ['cell.purge' => 'project.delete', 'snapshot.delete' => 'backup.manage', 'node.decommission' => 'node.manage', 'mail.purge' => 'mail.manage'];
     private const MIN_REMAINING_SECONDS = 30;
 
     public function __construct(
@@ -163,6 +163,7 @@ final class Approvals
             'cell.purge' => ['environment', 'project'],
             'snapshot.delete' => ['backup'],
             'node.decommission' => ['node'],
+            'mail.purge' => ['mailDomain', 'mailbox'], // `p-mail/<domain>` or `p-mail/<domain>/<localPart>`
         ][$op];
         in_array($type, $match, true) || throw new ProblemException(422, 'approval.target_invalid', ['op' => $op, 'type' => $type]);
 
@@ -171,7 +172,14 @@ final class Approvals
             'project' => $this->singleCell($this->access->load(Project::class, $id, $capability)),
             'backup' => $this->backupTarget($this->access->load(Backup::class, $id, $capability)),
             'node' => $this->nodeTarget($id, $capability),
+            'mailDomain' => 'p-mail/'.$this->access->load(\App\Entity\MailDomain::class, $id, $capability)->getDomain(),
+            'mailbox' => $this->mailboxTarget($this->access->load(\App\Entity\Mailbox::class, $id, $capability)),
         };
+    }
+
+    private function mailboxTarget(\App\Entity\Mailbox $mailbox): string
+    {
+        return 'p-mail/'.$mailbox->getDomain()->getDomain().'/'.$mailbox->getLocalPart();
     }
 
     private function nodeTarget(string $id, string $capability): string
