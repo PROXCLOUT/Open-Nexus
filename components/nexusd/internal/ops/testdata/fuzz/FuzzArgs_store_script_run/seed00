@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"cell\":\"c-01h00000000000000000000001\",\"service\":null,\"itemId\":\"local.demo\",\"version\":\"1.0.0\",\"phase\":\"install\",\"script\":\"echo hi\\n\",\"scriptSha256\":\"ab08508fdf5ca4da5c4995987bc41c56c048aaa5eeb046417ae4049b7d40286e\",\"env\":{\"APP_TOKEN\":\"secret-value\"},\"secretKeys\":[\"APP_TOKEN\"],\"timeoutSeconds\":120}")

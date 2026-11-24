@@ -2,13 +2,14 @@
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Store, ShieldCheck, BadgeCheck, Users } from 'lucide-vue-next'
+import { Store, ShieldCheck, BadgeCheck, Users, Wrench, PackagePlus } from 'lucide-vue-next'
 import { api, unwrap, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Badge from '@/components/ui/Badge.vue'
+import Button from '@/components/ui/Button.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
 import type { S } from '@/api/types'
@@ -16,19 +17,21 @@ import type { S } from '@/api/types'
 /** Store: app templates (one-click services) and extensions, with trust level and class so that the origin is always visible. */
 const { t, te } = useI18n()
 const route = useRoute()
-const { simple } = useAuth()
+const { simple, can } = useAuth()
 const initialKind = typeof route.query.kind === 'string' ? route.query.kind : ''
 const filters = ref<Record<string, string>>({ kind: initialKind, category: '' })
 const categories = ['cms', 'files', 'automation', 'monitoring', 'analytics', 'security', 'development', 'integration', 'other']
 
 const table = useTable<S['StoreItem']>((p) => unwrap(api.GET('/store', { params: { query: query(p) } })), { sort: 'name', filters })
-const trustIcon = { official: BadgeCheck, verified: ShieldCheck, community: Users } as const
-const trustTone = { official: 'ok', verified: 'info', community: 'warn' } as const
-const description = (i: S['StoreItem']) => (te(i.descriptionKey) ? t(i.descriptionKey) : '')
+const trustIcon = { official: BadgeCheck, verified: ShieldCheck, community: Users, local: Wrench } as const
+const trustTone = { official: 'ok', verified: 'info', community: 'warn', local: 'neutral' } as const
+const description = (i: S['StoreItem']) => (i.description ? i.description.slice(0, 160) : te(i.descriptionKey) ? t(i.descriptionKey) : '')
 </script>
 
 <template>
-  <PageHeader :title="t('store.title')" :subtitle="simple ? t('store.subtitle.simple') : t('store.subtitle')" />
+  <PageHeader :title="t('store.title')" :subtitle="simple ? t('store.subtitle.simple') : t('store.subtitle')">
+    <Button v-if="can('store.manage')" :icon="PackagePlus" to="/system/store-items">{{ t('storeadmin.manage') }}</Button>
+  </PageHeader>
   <StepIntro :what="simple ? t('store.intro.simple') : t('store.intro')" :next="t('store.intro_next')" class="intro" />
   <div class="filters">
     <SelectField v-model="filters.kind" class="flt" :label="t('store.kind_label')" :empty="t('common.all')" :options="['template', 'extension'].map((k) => ({ value: k, label: t(`store.kind.${k}`) }))" />

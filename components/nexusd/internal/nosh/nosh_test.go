@@ -19,6 +19,11 @@ import (
 // else stays forbidden; TestHostexecIsNarrow pins the exception itself.
 var execException = filepath.Join("internal", "hostexec", "run.go")
 
+// shellLiteralException is the single reviewed file that may name the
+// interpreter of a CELL (not the host): store.script.run, ADR-0018. It is the
+// second exception next to the terminal; TestStoreScriptIsNarrow pins it.
+var shellLiteralException = filepath.Join("internal", "backend", "incus", "storescript.go")
+
 func isException(path string) bool { return strings.HasSuffix(path, execException) }
 
 // TestNoShellAnywhere parses every Go source of the module (tests included)
@@ -62,6 +67,9 @@ func TestNoShellAnywhere(t *testing.T) {
 				if x.Kind == token.STRING {
 					s, _ := strconv.Unquote(x.Value)
 					for _, bad := range []string{"sh -c", "bash -c", "/bin/sh", "/bin/bash", "cmd /c"} {
+						if bad == "/bin/sh" && strings.HasSuffix(path, shellLiteralException) && s == "/bin/sh" {
+							continue
+						}
 						if strings.Contains(s, bad) {
 							t.Errorf("%s: string literal contains %q", fset.Position(x.Pos()), bad)
 						}
@@ -93,5 +101,30 @@ func TestHostexecIsNarrow(t *testing.T) {
 	}
 	if strings.Index(s, "Check(bin, args)") > strings.Index(s, "exec.CommandContext(") {
 		t.Fatal("the allowlist check must come before the process start")
+	}
+}
+
+// TestStoreScriptIsNarrow: the one place that names a shell has the fixed
+// argv, a root-owned 0755 script, the project user and never root.
+func TestStoreScriptIsNarrow(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", shellLiteralException))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	if strings.Count(s, `scriptShell = "/bin/sh"`) != 1 {
+		t.Fatal("exactly one mention of the shell")
+	}
+	for _, must := range []string{
+		`argv := []string{"/usr/bin/timeout", "-k", "10", strconv.Itoa(a.TimeoutSeconds), scriptShell, "-eu", path}`,
+		`execOpts{User: projectUID, Group: projectUID, Cwd: cwd, Env: a.Env}`,
+		`"0755", 0, 0)`,
+	} {
+		if !strings.Contains(s, must) {
+			t.Errorf("storescript.go lost a pinned line: %s", must)
+		}
+	}
+	if strings.Count(s, "b.exec(ctx, a.Cell, argv") != 1 || strings.Contains(s, "hostexec") {
+		t.Error("the script runs once, inside the cell, never through hostexec")
 	}
 }

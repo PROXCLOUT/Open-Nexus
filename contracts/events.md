@@ -227,6 +227,10 @@ ADR-0014/0015. Zielgruppe `–` = nur Ereignis. Parameter: Anzeigewerte (`hostna
 | `mail.mailbox_sending_blocked` | `address`, `reason` (`rate_limit`, `abuse`) | `critical` | customer, operator | Versandlimit/Missbrauchssperre greift |
 | `package.install_failed` | `name`, `service`, `code` | `warning` | developer | Job `package.install` |
 | `package.vulnerability_found` | `name`, `version`, `severity`, `count` | `warning` (ab `high`: `critical`) | developer, customer | Neuer OSV-Fund an einem installierten Paket |
+| `store.item.published` | `item`, `version` | `info` | operator | Job `store.item_publish` |
+| `store.item.disabled` | `item`, `installations` | `info` | operator | Job `store.item_disable` |
+| `store.item.deleted` | `item` | `info` | operator | Job `store.item_delete` |
+| `store.script.run_failed` | `item`, `version`, `phase`, `project`, `exitCode` | `warning` | operator, developer | Skript bei Installation, Update, Entfernen oder Testlauf endet mit Fehler (Ausgabe im Job, nie im Ereignis) |
 | `store.source_unreachable` | `source`, `code` | `warning` | operator | Quellenprüfung/-abgleich |
 | `ingress.tunnel_down` | `node` | `critical` | operator | Tunnel ohne Verbindung > 2 min |
 | `ingress.tunnel_recovered` | `node` | `info` | operator | Tunnel wieder verbunden |

@@ -106,6 +106,8 @@ func FuzzArgs_snapshot_list(f *testing.F) { fuzzOp(f, "snapshot.list") }
 
 func FuzzArgs_snapshot_restore(f *testing.F) { fuzzOp(f, "snapshot.restore") }
 
+func FuzzArgs_store_script_run(f *testing.F) { fuzzOp(f, "store.script.run") }
+
 func FuzzArgs_system_update_apply(f *testing.F) { fuzzOp(f, "system.update.apply") }
 
 func FuzzArgs_workload_delete(f *testing.F) { fuzzOp(f, "workload.delete") }

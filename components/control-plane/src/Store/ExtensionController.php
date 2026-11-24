@@ -14,6 +14,7 @@ use App\Entity\Environment;
 use App\Entity\ExtensionInstallation;
 use App\Entity\Job;
 use App\Entity\Project;
+use App\Entity\Service;
 use App\Entity\User;
 use App\Job\JobQueue;
 use App\Security\Access;
@@ -32,6 +33,9 @@ final class ExtensionController extends ApiController
         private readonly EntityManagerInterface $em,
         private readonly Access $access,
         private readonly JobQueue $jobs,
+        private readonly StoreCatalog $catalog,
+        private readonly LocalStore $local,
+        private readonly StoreScripts $scripts,
     ) {
     }
 
@@ -53,8 +57,14 @@ final class ExtensionController extends ApiController
         $project = $this->access->load(Project::class, $projectId);
         $project->isActive() || throw ProblemException::conflict('project.not_ready');
         $body = Body::from($request);
-        $item = Store::find($body->string('storeItemId', 1, 100));
+        $item = $this->catalog->find($body->string('storeItemId', 1, 100));
         ($item['kind'] ?? '') === 'extension' || throw ProblemException::notFound('storeitem.not_found');
+        $isLocal = $item['trust'] === 'local';
+        if ($isLocal) { // ADR-0018: visible to this person and project, and not disabled
+            $entity = $this->local->entity($item['id']);
+            $entity !== null && $this->local->installableFor($entity, $project->getSubscription(), $user) || throw ProblemException::notFound('storeitem.not_found');
+            $entity->getStatus() === 'published' || throw ProblemException::conflict('storeitem.disabled');
+        }
         $release = Store::release($item, $body->optionalString('version', 1, 40)) ?? throw ProblemException::invalid('version', 'a released version');
         $class = $item['manifest']['class'];
         if ($class === 'system' || $item['trust'] === 'community' && $class !== 'declarative' && $project->getIsolation()->value === 'standard') {
@@ -66,14 +76,28 @@ final class ExtensionController extends ApiController
         if ($environmentId !== null) {
             $this->em->find(Environment::class, $environmentId)?->projectId() === $project->getId() || throw ProblemException::invalid('environmentId', 'an environment of this project');
         }
+        $serviceId = $body->optionalString('serviceId', 1, 26);
+        $inputs = null;
+        if ($isLocal) {
+            $content = $this->local->version($item['id'], $release['version'])->getContent();
+            if (array_filter($content['scripts']) !== []) {
+                $environmentId !== null || throw new ProblemException(422, 'extension.environment_required');
+            }
+            if ($serviceId !== null) {
+                $service = $this->em->find(Service::class, $serviceId);
+                $service !== null && $service->getEnvironment()->getId() === $environmentId || throw ProblemException::invalid('serviceId', 'a service of the environment');
+            }
+            $inputs = $this->scripts->seal($this->scripts->resolveInputs($content['inputs'], $body->optionalObject('inputs') ?? []));
+        }
         $this->em->getRepository(ExtensionInstallation::class)->findOneBy(['project' => $project, 'storeItemId' => $item['id'], 'environmentId' => $environmentId, 'status' => ['installing', 'active', 'disabled']]) !== null
             && throw ProblemException::conflict('extension.exists');
 
         return $this->planOrJob(
             $request,
             new Plan('extension.install', [['plan.install_extension', ['name' => $item['name'], 'version' => $release['version']]], ['plan.extension_permissions', ['count' => count($release['permissions'])]], ['plan.extension_egress', ['count' => count($release['egress'])]]]),
-            function () use ($project, $item, $release, $environmentId, $user) {
+            function () use ($project, $item, $release, $environmentId, $user, $inputs, $serviceId) {
                 $installation = new ExtensionInstallation($project, $environmentId, $item['id'], $item['name'], $release['version'], $release['digest'], $item['manifest']['class'], $item['trust'], $release['permissions'], $release['egress'], $user->getEmail());
+                $inputs === null || $installation->setInputs($inputs, $serviceId);
                 $this->em->persist($installation);
                 $this->em->flush();
 
@@ -131,7 +155,7 @@ final class ExtensionController extends ApiController
         $installation->getStatus() === 'revoked' && throw ProblemException::conflict('extension.revoked');
         in_array($installation->getStatus(), ['active', 'disabled'], true) || throw ProblemException::conflict('extension.not_removed');
         $body = Body::from($request);
-        $item = Store::find($installation->getStoreItemId()) ?? throw ProblemException::notFound('storeitem.not_found');
+        $item = $this->catalog->find($installation->getStoreItemId()) ?? throw ProblemException::notFound('storeitem.not_found');
         $release = Store::release($item, $body->optionalString('toVersion', 1, 40)) ?? throw ProblemException::invalid('toVersion', 'a released version');
         $release['digest'] === $installation->getDigest() && throw ProblemException::conflict('extension.up_to_date');
 
@@ -140,6 +164,15 @@ final class ExtensionController extends ApiController
         if ($added !== [] || $addedEgress !== []) { // more rights are never granted silently (N1)
             self::sameSet($this->strings($body, 'acceptPermissions'), $release['permissions']) && self::sameSet($this->strings($body, 'acceptEgress'), $release['egress'])
                 || throw ProblemException::conflict('extension.permission_change_requires_consent', ['addedPermissions' => implode(',', $added), 'addedEgress' => implode(',', $addedEgress)]);
+        }
+
+        if ($item['trust'] === 'local') { // inputs the new version adds; the stored ones stay (validated in the plan, stored on confirm)
+            $content = $this->local->version($item['id'], $release['version'])->getContent();
+            $resolved = $this->scripts->resolveInputs($content['inputs'], $body->optionalObject('inputs') ?? [], $installation->getInputs());
+            if ($body->confirmed()) {
+                $installation->setInputs($this->scripts->seal($resolved), $installation->getServiceId());
+                $this->em->flush();
+            }
         }
 
         return $this->planOrJob(
@@ -194,7 +227,7 @@ final class ExtensionController extends ApiController
     /** @return array<string, mixed> */
     private function view(ExtensionInstallation $installation): array
     {
-        $item = Store::find($installation->getStoreItemId());
+        $item = $this->catalog->find($installation->getStoreItemId());
         $latest = $item === null ? null : Store::release($item);
         $update = null;
         if ($latest !== null && $latest['digest'] !== $installation->getDigest() && in_array($installation->getStatus(), ['active', 'disabled'], true)) {

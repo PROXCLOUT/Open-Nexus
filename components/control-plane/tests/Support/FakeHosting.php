@@ -62,12 +62,40 @@ final class FakeHosting
             str_starts_with($op, 'edge.') => $this->edge($op, $args),
             str_starts_with($op, 'files.') => $this->filesOp($op, $args),
             $op === 'terminal.open' => $this->terminal($args),
+            $op === 'store.script.run' => $this->storeScript($args),
             str_starts_with($op, 'ingress.') || $op === 'node.ports.set' => $this->ingress($op, $args),
             str_starts_with($op, 'package.') => $this->packages($op, $args),
             str_starts_with($op, 'mail.') => $this->mail($op, $args),
             str_starts_with($op, 'ssh.') => $this->ssh($op, $args),
             default => [], // other areas: empty result until they are implemented
         };
+    }
+
+    /** @var list<array<string, mixed>> store.script.run calls (env values are NOT kept) */
+    public array $scriptRuns = [];
+
+    /**
+     * Pretends to run a store script: synthetic output that names the env entries (so redaction is visible), a line `exit <n>` fails.
+     *
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
+    private function storeScript(array $args): array
+    {
+        $env = (array) $args['env'];
+        $stdout = "[fake] {$args['phase']} {$args['itemId']}@{$args['version']} as project\n";
+        foreach ($env as $key => $value) {
+            $stdout .= "{$key}={$value}\n";
+        }
+        $failed = preg_match('/^\s*exit\s+[1-9][0-9]*\s*$/m', (string) $args['script']) === 1;
+        $stderr = $failed ? "[fake] script exited with a non-zero status\n" : '';
+        foreach ($args['secretKeys'] as $key) {
+            $stdout = str_replace((string) ($env[$key] ?? "\0"), '***', $stdout);
+        }
+        $this->scriptRuns[] = ['cell' => $args['cell'], 'service' => $args['service'] ?? null, 'itemId' => $args['itemId'], 'version' => $args['version'], 'phase' => $args['phase'], 'scriptSha256' => $args['scriptSha256'], 'envNames' => array_keys($env), 'timeoutSeconds' => $args['timeoutSeconds']];
+
+        return ['exitCode' => $failed ? 1 : 0, 'stdout' => $stdout, 'stderr' => $stderr, 'truncated' => false, 'timedOut' => false, 'durationMs' => 5, 'scriptPath' => "/opt/opennexus/store/{$args['itemId']}/{$args['version']}/{$args['phase']}.sh"];
     }
 
     /** @return array<string, mixed> */

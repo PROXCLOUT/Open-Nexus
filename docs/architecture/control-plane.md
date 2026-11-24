@@ -101,6 +101,7 @@ Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E R
 | `package.read` (Pakete ansehen, nachschlagen) | ✓ | ✓ | ✓ | ✓ | ✓ | – |
 | `package.manage` (npm/apt-Pakete in Zellen installieren, deaktivieren, entfernen) | ✓ | ✓ | ✓ | ✓ | – | – |
 | `storesource.read`, `storesource.manage` (Bibliotheksquellen, Spiegel) | ✓ | – | – | – | – | – |
+| `store.read`, `store.manage` (eigene Store-Einträge, Versionen, Installationsskripte, Testlauf; ADR-0018) | ✓ | – | – | – | – | – |
 | `ingress.read`, `ingress.manage` (Cloudflare Tunnel / direkt) | ✓ | – | – | – | – | – |
 | `ai.use`, `ai.usage.read` | ✓ | ✓ | ✓ | ✓ | ✓ (nur `assistant`) | – |
 | `ai.keys.manage` | ✓ | ✓ | ✓ | ✓ | – | – |

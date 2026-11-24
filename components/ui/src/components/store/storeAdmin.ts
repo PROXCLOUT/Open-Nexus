@@ -1,0 +1,167 @@
+import type { Component } from 'vue'
+import {
+  Package, Box, Boxes, Wrench, Terminal, ShieldCheck, Globe, Database, Mail, Cloud, Cog, Rocket, Bug, Bell, Gauge, FileText, Image, Lock,
+  KeyRound, Network, HardDrive, Server, Workflow, Sparkles, Zap, Puzzle, BarChart3, Search as SearchIcon, Code2, GitBranch,
+} from 'lucide-vue-next'
+import type { S } from '@/api/types'
+
+export type Detail = S['StoreItemAdminDetail']
+export type VersionView = S['StoreItemVersion']
+export type InputField = S['StoreItemInputField']
+export const PHASES = ['install', 'update', 'uninstall', 'healthcheck'] as const
+export type Phase = (typeof PHASES)[number]
+export const CATEGORIES = ['cms', 'files', 'automation', 'monitoring', 'analytics', 'security', 'development', 'integration', 'other'] as const
+export const INPUT_TYPES = ['text', 'password', 'number', 'bool', 'select'] as const
+export const SOURCE_TYPES = ['script', 'compose', 'npm', 'apt'] as const
+export type SourceType = (typeof SOURCE_TYPES)[number]
+export const VISIBILITY = ['all', 'plans', 'operators'] as const
+export const MAX_SCRIPT_KB = 64
+
+/** Curated Lucide icons an operator can pick (names are the kebab-case names stored in `StoreItem.icon`). */
+export const ICONS: Record<string, Component> = {
+  package: Package, box: Box, boxes: Boxes, wrench: Wrench, terminal: Terminal, 'shield-check': ShieldCheck, globe: Globe, database: Database, mail: Mail, cloud: Cloud,
+  cog: Cog, rocket: Rocket, bug: Bug, bell: Bell, gauge: Gauge, 'file-text': FileText, image: Image, lock: Lock, 'key-round': KeyRound, network: Network,
+  'hard-drive': HardDrive, server: Server, workflow: Workflow, sparkles: Sparkles, zap: Zap, puzzle: Puzzle, 'bar-chart-3': BarChart3, search: SearchIcon, 'code-2': Code2, 'git-branch': GitBranch,
+}
+
+/** Free-form source fields of the editor; sent as `StoreItemSource` (the server validates the shape per type). */
+export interface SourceDraft {
+  type: SourceType
+  gitUrl: string; gitRef: string; imageName: string; imageDigest: string
+  composeDigest: string; composeImages: string
+  package: string; version: string; integrity: string; registry: string
+  snapshot: string; suite: string; sha256: string
+}
+
+export interface Draft {
+  name: string
+  description: string
+  icon: string
+  category: S['StoreCategory']
+  visibility: { mode: S['StoreVisibilityMode']; planIds: string[] }
+  source: SourceDraft
+  inputs: InputField[]
+  permissions: string[]
+  egress: string[]
+  resources: { memoryMB: number; diskGB: number; cpu: number }
+  scripts: Record<Phase, string>
+  timeoutSeconds: number
+  changelog: string
+}
+
+const emptySource = (): SourceDraft => ({
+  type: 'script', gitUrl: '', gitRef: '', imageName: '', imageDigest: '', composeDigest: '', composeImages: '',
+  package: '', version: '', integrity: '', registry: '', snapshot: '', suite: '', sha256: '',
+})
+
+export function sourceDraft(src: Record<string, unknown> | null | undefined): SourceDraft {
+  const d = emptySource()
+  if (!src) return d
+  const s = src as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  if (s.type === 'npm') Object.assign(d, { type: 'npm', package: s.package ?? '', version: s.version ?? '', integrity: s.integrity ?? '', registry: s.registry ?? '' })
+  else if (s.type === 'apt') Object.assign(d, { type: 'apt', package: s.package ?? '', version: s.version ?? '', snapshot: s.snapshot ?? '', sha256: s.sha256 ?? '', suite: s.suite ?? '' })
+  else if (s.type === 'compose') Object.assign(d, { type: 'compose', composeDigest: s.digest ?? '', composeImages: (s.images ?? []).map((i: { name: string; digest: string }) => `${i.name} ${i.digest}`).join('\n') })
+  else Object.assign(d, { type: 'script', gitUrl: s.git?.url ?? '', gitRef: s.git?.ref ?? '', imageName: s.image?.name ?? '', imageDigest: s.image?.digest ?? '' })
+  return d
+}
+
+/** The API shape of a source draft. */
+export function sourceBody(d: SourceDraft): S['StoreItemSource'] {
+  switch (d.type) {
+    case 'npm': return { type: 'npm', package: d.package, version: d.version, integrity: d.integrity, ...(d.registry ? { registry: d.registry } : {}) }
+    case 'apt': return { type: 'apt', package: d.package, version: d.version, snapshot: d.snapshot, sha256: d.sha256, ...(d.suite ? { suite: d.suite } : {}) }
+    case 'compose': return {
+      type: 'compose', digest: d.composeDigest,
+      images: d.composeImages.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const [name, digest] = l.split(/\s+/); return { name, digest: digest ?? '' } }),
+    }
+    default: return { type: 'script', ...(d.gitUrl ? { git: { url: d.gitUrl, ref: d.gitRef } } : {}), ...(d.imageName ? { image: { name: d.imageName, digest: d.imageDigest } } : {}) } as S['StoreItemSource']
+  }
+}
+
+export function draftFrom(d: Detail): Draft {
+  const h = d.head
+  const scripts = {} as Record<Phase, string>
+  for (const p of PHASES) scripts[p] = h.scripts[p] ?? ''
+  return {
+    name: d.name, description: d.description ?? '', icon: d.icon ?? '', category: d.category, visibility: { mode: d.visibility.mode, planIds: [...d.visibility.planIds] },
+    source: sourceDraft(h.source as unknown as Record<string, unknown>), inputs: h.inputs.map((i) => ({ ...i, options: i.options ? [...i.options] : undefined })),
+    permissions: [...(h.permissions ?? [])], egress: [...(h.egress ?? [])],
+    resources: { memoryMB: h.resources.memoryMB ?? 0, diskGB: h.resources.diskGB ?? 0, cpu: h.resources.cpu ?? 0 },
+    scripts, timeoutSeconds: h.timeoutSeconds, changelog: h.changelog ?? '',
+  }
+}
+
+export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+
+/** Only what changed against the loaded state (a `PATCH` body). Scripts go per phase; an emptied script is sent as `null`. */
+export function patchBody(draft: Draft, base: Draft): S['StoreItemUpdate'] {
+  const body: Record<string, unknown> = {}
+  const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b)
+  if (draft.name !== base.name) body.name = draft.name
+  if (draft.description !== base.description) body.description = draft.description || null
+  if (draft.icon !== base.icon) body.icon = draft.icon || null
+  if (draft.category !== base.category) body.category = draft.category
+  if (differs(draft.visibility, base.visibility)) body.visibility = draft.visibility
+  if (differs(draft.source, base.source)) body.source = sourceBody(draft.source)
+  if (differs(draft.inputs, base.inputs)) body.inputs = draft.inputs.map((i) => ({ ...i, options: i.type === 'select' ? i.options ?? [] : undefined, default: i.default === '' ? null : i.default }))
+  if (differs(draft.permissions, base.permissions)) body.permissions = draft.permissions
+  if (differs(draft.egress, base.egress)) body.egress = draft.egress
+  if (differs(draft.resources, base.resources)) body.resources = draft.resources
+  if (differs(draft.timeoutSeconds, base.timeoutSeconds)) body.timeoutSeconds = draft.timeoutSeconds
+  const scripts: Record<string, string | null> = {}
+  for (const p of PHASES) if (draft.scripts[p] !== base.scripts[p]) scripts[p] = draft.scripts[p].trim() === '' ? null : draft.scripts[p]
+  if (Object.keys(scripts).length) body.scripts = scripts
+  if (draft.changelog !== base.changelog) body.changelog = draft.changelog || null
+  return body as S['StoreItemUpdate']
+}
+
+export const isDirty = (draft: Draft, base: Draft) => JSON.stringify(draft) !== JSON.stringify(base)
+
+export interface DiffLine { kind: 'same' | 'add' | 'del'; text: string }
+
+/** Line diff (longest common subsequence); scripts are small (at most 64 KiB), so the quadratic table is fine. */
+export function lineDiff(before: string, after: string): DiffLine[] {
+  const a = before === '' ? [] : before.split('\n')
+  const b = after === '' ? [] : after.split('\n')
+  const table: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0))
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) table[i][j] = a[i] === b[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1])
+  const out: DiffLine[] = []
+  let i = 0
+  let j = 0
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { out.push({ kind: 'same', text: a[i] }); i++; j++ }
+    else if (table[i + 1][j] >= table[i][j + 1]) out.push({ kind: 'del', text: a[i++] })
+    else out.push({ kind: 'add', text: b[j++] })
+  }
+  while (i < a.length) out.push({ kind: 'del', text: a[i++] })
+  while (j < b.length) out.push({ kind: 'add', text: b[j++] })
+  return out
+}
+
+export const changed = (d: DiffLine[]) => d.some((l) => l.kind !== 'same')
+
+/** Differences of the list-like fields between two versions: what was added and removed. */
+export function listDiff(before: string[], after: string[]): { added: string[]; removed: string[] } {
+  return { added: after.filter((x) => !before.includes(x)), removed: before.filter((x) => !after.includes(x)) }
+}
+
+/** `host:port`, no port 25, no private targets: the client-side mirror of the server rule (the server decides). */
+export function egressProblem(entry: string): string | null {
+  const m = /^((\*\.)?[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?):([0-9]{1,5})(-([0-9]{1,5}))?$/.exec(entry)
+  if (!m) return 'invalid'
+  const from = Number(m[4])
+  const to = m[6] ? Number(m[6]) : from
+  if (from < 1 || to > 65535 || from > to) return 'invalid'
+  if (from <= 25 && to >= 25) return 'port25'
+  const host = m[1].toLowerCase()
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) return /^(10\.|127\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/.test(host) ? 'private' : null
+  if (host === 'localhost' || /\.(local|localhost|internal|lan|home|corp)$/.test(host) || !host.includes('.')) return 'private'
+  return null
+}
+
+/** Form values as API `inputs`: empty texts are left out (the server applies defaults or reports the missing required one). */
+export function inputValues(model: Record<string, string | boolean>): Record<string, string | boolean> {
+  return Object.fromEntries(Object.entries(model).filter(([, v]) => v !== ''))
+}
+
+export const newInput = (): InputField => ({ key: '', type: 'text', label: '', hint: '', help: '', example: '', required: false, default: null })

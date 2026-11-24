@@ -109,6 +109,8 @@ final class Capabilities
         'ssh.manage' => 'oOAD',
         'package.read' => 'oOADE',
         'package.manage' => 'oOAD',
+        'store.read' => 'o',
+        'store.manage' => 'o',
         'storesource.read' => 'o',
         'storesource.manage' => 'o',
         'ingress.read' => 'o',

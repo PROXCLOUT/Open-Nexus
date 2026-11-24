@@ -17,7 +17,7 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class ExtensionJobs implements JobAction
 {
-    public function __construct(private EntityManagerInterface $em, private Events $events)
+    public function __construct(private EntityManagerInterface $em, private Events $events, private StoreScripts $scripts, private StoreCatalog $catalog)
     {
     }
 
@@ -29,15 +29,15 @@ final readonly class ExtensionJobs implements JobAction
     public function run(Job $job): ?array
     {
         $installation = $this->em->find(ExtensionInstallation::class, $job->getPayload()['installationId']) ?? throw new JobFailure('extension.not_found');
-        match ($job->getType()) {
-            'extension.install' => $installation->getStatus() === 'installing' && $installation->setStatus('active'),
-            'extension.update' => $this->update($installation, $job->getPayload()['toVersion']),
-            'extension.remove' => $this->remove($installation),
+        $runs = match ($job->getType()) {
+            'extension.install' => $this->install($installation, $job),
+            'extension.update' => $this->update($installation, $job->getPayload()['toVersion'], $job),
+            'extension.remove' => $this->remove($installation, $job),
             default => $this->purge($installation),
         };
         $this->em->flush();
 
-        return null;
+        return $runs === [] ? null : ['scriptRuns' => $runs];
     }
 
     public function failed(Job $job): void
@@ -49,14 +49,74 @@ final readonly class ExtensionJobs implements JobAction
         }
     }
 
-    private function update(ExtensionInstallation $installation, string $version): void
+    /**
+     * Local entries (ADR-0018) run `install` and `healthcheck` in the cell of the installation's environment. A failing script fails
+     * the job and the installation (`failed`); the output stays on the job.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function install(ExtensionInstallation $installation, Job $job): array
     {
-        $release = Store::release(Store::find($installation->getStoreItemId()) ?? [], $version) ?? throw new JobFailure('extension.not_found');
-        $installation->update($release['version'], $release['digest'], $release['permissions'], $release['egress']);
+        if ($installation->getStatus() !== 'installing') {
+            return [];
+        }
+        $runs = $this->phases($installation, ['install', 'healthcheck'], $installation->getVersion(), $job);
+        $installation->setStatus('active');
+
+        return $runs;
     }
 
-    private function remove(ExtensionInstallation $installation): void
+    /** @return list<array<string, mixed>> */
+    private function update(ExtensionInstallation $installation, string $version, Job $job): array
     {
+        $release = Store::release($this->catalog->find($installation->getStoreItemId()) ?? [], $version) ?? throw new JobFailure('extension.not_found');
+        $runs = $this->phases($installation, ['update', 'healthcheck'], $release['version'], $job); // only afterwards is the new version pinned
+        $installation->update($release['version'], $release['digest'], $release['permissions'], $release['egress']);
+
+        return $runs;
+    }
+
+    /**
+     * @param list<string> $phases
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function phases(ExtensionInstallation $installation, array $phases, string $version, Job $job): array
+    {
+        if (!str_starts_with($installation->getStoreItemId(), 'local.')) {
+            return [];
+        }
+        $runs = [];
+        foreach ($phases as $phase) {
+            $run = $this->scripts->run($installation, $phase, $version, $job);
+            if ($run === null) {
+                continue;
+            }
+            $runs[] = $run;
+            if ($run['exitCode'] !== 0) {
+                $job->setResult(['scriptRuns' => $runs]);
+                $this->em->flush();
+
+                throw new JobFailure('store.script_failed', ['phase' => $phase, 'exitCode' => $run['exitCode']]);
+            }
+        }
+
+        return $runs;
+    }
+
+    /**
+     * `uninstall` runs first; a failing uninstall script never blocks the removal (the extension is only deactivated, its data stays,
+     * N1): the job still succeeds and carries the run, and the failure is announced.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function remove(ExtensionInstallation $installation, Job $job): array
+    {
+        $runs = [];
+        if ($installation->getStatus() !== 'removed' && str_starts_with($installation->getStoreItemId(), 'local.')) {
+            $run = $this->scripts->run($installation, 'uninstall', $installation->getVersion(), $job);
+            $run === null || $runs[] = $run;
+        }
         $installation->remove();
         $this->events->publish(
             'extension.removed',
@@ -64,11 +124,16 @@ final readonly class ExtensionJobs implements JobAction
             ['customerId' => $installation->customerId(), 'subscriptionId' => (string) $installation->subscriptionId(), 'projectId' => $installation->projectId(), 'extensionId' => $installation->getId()],
             'extension.removed:'.$installation->getId().':'.$installation->getDataRetainedUntil()?->getTimestamp(),
         );
+
+        return $runs;
     }
 
-    private function purge(ExtensionInstallation $installation): void
+    /** @return list<array<string, mixed>> */
+    private function purge(ExtensionInstallation $installation): array
     {
         $installation->getStatus() === 'removed' || throw new JobFailure('extension.not_removed');
         $this->em->remove($installation);
+
+        return [];
     }
 }

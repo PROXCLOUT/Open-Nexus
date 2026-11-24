@@ -84,6 +84,8 @@ In Konzept und ADRs:
 |---|---|
 | [roadmap/stages.md](roadmap/stages.md) | Stufen 0–5 |
 | [roadmap/first-30-days.md](roadmap/first-30-days.md) | Erste 30 Tage |
+| [versions/1.2.md](versions/1.2.md) | Version 1.2: nächste 10 Prioritäten (R1–R4) |
+| [versions/README.md](versions/README.md) | Index der Versionsdokumente |
 | [decisions/README.md](decisions/README.md) | ADR-Index |
 | [decisions/open-decisions.md](decisions/open-decisions.md) | Offene Fragen |
 | [decisions/adr-0001-distribution-not-panel.md](decisions/adr-0001-distribution-not-panel.md) | Distribution statt Panel |

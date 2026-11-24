@@ -68,6 +68,7 @@ Die Seitenleiste wird aus der **Vereinigung** der Fähigkeiten von `GET /me` und
 | Protokoll | `system.read` | ✓ | – | – | – | – | `g l` |
 | Projekte (Hosting) | `project.read` | ✓ | ✓ | ✓ | ✓ | ✓ | `g j` |
 | Store (Hosting) | `extension.read` / `extension.manage` | ✓ | ✓ | ✓ | – | – | `g t` |
+| Store verwalten (System, ADR-0018) | `store.manage` | ✓ | – | – | – | – | `g x` |
 | Software-Updates (Hosting) | `software.read` | ✓ | ✓ | ✓ | ✓ | ✓ | `g f` |
 | Sicherheit (System) | immer (Betreiber: Sicherheitszentrale, sonst eigene Konto-Sicherheit) | ✓ | ✓ | ✓ | ✓ | ✓ | `g y` |
 | Abrechnung (System) | `billing.read` | ✓ | ✓ (Inhaber) | – | – | – | `g r` |
