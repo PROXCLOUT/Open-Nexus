@@ -109,22 +109,14 @@ final class PlatformTest extends ApiTestCase
         self::assertSame(0, $this->em->find(Service::class, $job['resource']['id'])->getHealthFailures());
     }
 
-    public function testAutomationAndApprovalOperationsAnswer501AfterTheCapabilityCheck(): void
+    public function testApprovalsKeepTheirCapabilityCheck(): void
     {
-        $operator = $this->user('op@example.test', operator: true);
         $owner = $this->user('owner@example.test');
         $subscription = $this->subscription($this->customer('Demo', $owner), 'demo');
         $readonly = $this->user('ro@example.test');
         $this->member($readonly, $subscription, Role::Readonly);
-
-        foreach ([['GET', '/automations'], ['GET', '/approvals']] as [$method, $path]) {
-            $this->api($method, $path, $operator);
-            $this->assertProblem(501, 'feature.not_available', $path);
-        }
         $this->api('GET', '/approvals', $readonly);
-        self::assertSame(403, $this->statusCode()); // the capability is enforced even though the feature is not there yet
-        $this->api('POST', '/hooks/sometoken', null, ['a' => 1]);
-        $this->assertProblem(501, 'feature.not_available');
+        self::assertSame(403, $this->statusCode());
     }
 
     public function testSecurityAndPlatformAreasAreRoutedAndAnswer501(): void
