@@ -41,7 +41,7 @@
   "mail.create.domain": "Dominio",
   "mail.create.domain_hint": "Un dominio que pertenece a su suscripción.",
   "mail.create.domain_help": "El dominio va después de la arroba de sus direcciones de correo. Sin www y sin http.",
-  "mail.create.domain_example": "ejemplo.es",
+  "mail.create.domain_example": "example.com",
   "mail.create.subscription": "Suscripción",
   "mail.create.subscription_hint": "La suscripción cuya cuota se descuenta con los buzones.",
   "mail.create.subscription_help": "La suscripción determina quién puede gestionar el dominio y qué límites se aplican.",

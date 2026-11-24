@@ -41,7 +41,7 @@
   "mail.create.domain": "Domaine",
   "mail.create.domain_hint": "Un domaine qui appartient à votre abonnement.",
   "mail.create.domain_help": "Le domaine suit l'arobase de vos adresses e-mail. Sans www et sans http.",
-  "mail.create.domain_example": "exemple.fr",
+  "mail.create.domain_example": "example.com",
   "mail.create.subscription": "Abonnement",
   "mail.create.subscription_hint": "L'abonnement dont le quota est décompté par les boîtes mail.",
   "mail.create.subscription_help": "L'abonnement détermine qui peut gérer le domaine et quelles limites s'appliquent.",
