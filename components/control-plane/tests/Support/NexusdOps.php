@@ -144,6 +144,7 @@ final class NexusdOps
             'terminal.open' => ['cell' => 'cell', 'service' => 'svc|null', 'cols' => 'any', 'rows' => 'any', 'maxMinutes' => 'any', 'idleMinutes' => 'any', 'record' => 'any'],
             'dbadmin.start' => $service + ['tool' => 'enum:phpmyadmin|adminer', 'sessionToken' => 'str', 'ttlSeconds' => 'int', 'idleSeconds' => 'int', 'readOnly' => 'bool', 'credentialRef' => 'str'],
             'dbadmin.stop' => $service,
+            'edge.pages.set' => ['pages' => 'map', 'branding' => ['productName' => 'str', 'accent' => 'str|null', 'logoSvg' => 'str|null'], 'panelUrl' => 'str|null'],
             'ssh.user.set' => ['cell' => 'cell', 'service' => 'svc|null', 'login' => 'any', 'username' => 'any', 'publicKeys' => 'any', 'passwordHash' => 'str|null', 'shell' => 'any', 'enabled' => 'any'],
             'store.script.run' => ['cell' => 'cell', 'service' => 'svc|null', 'itemId' => 'any', 'version' => 'any', 'phase' => 'any', 'script' => 'any', 'scriptSha256' => 'any', 'env' => 'map', 'secretKeys' => 'list', 'timeoutSeconds' => 'any'],
             'ssh.user.delete' => ['cell' => 'cell', 'login' => 'any'],

@@ -4263,6 +4263,57 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
+  # ───────────── Standardseiten (Betreiber) ─────────────
+  /system/default-pages:
+    get:
+      tags: [Settings]
+      summary: 'Standardseiten und ihre Anpassung lesen (Betreiber)'
+      description: >
+        Zustand der Standardseiten, die Besucher sehen, wenn eine Website noch keine Einstiegsdatei hat (`empty-site`), eine Domain noch nichts bedient
+        (`not-connected`), ein Dienst pausiert ist (`service-stopped`), Wartung oder Sperre gilt (`maintenance`, `suspended`) oder der Dienst nicht antwortet (`error-502`).
+        `mode: opennexus` = eingebaute Seiten mit der Marke OpenNexus; `mode: custom` = eigener Name, eigene Akzentfarbe, eigenes (bereinigtes) Logo, optional
+        Zusatztext je Seite und Sprache. Verhalten der Edge und der Website-Zellen: contracts/nexusd-ops.md, „Standardseiten“.
+      operationId: getDefaultPages
+      x-capability: settings.read
+      responses:
+        '200': { description: Einstellung, content: { application/json: { schema: { $ref: '#/components/schemas/DefaultPagesSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Settings]
+      summary: 'Standardseiten anpassen oder auf Standard zurücksetzen (Betreiber)'
+      description: >
+        Ersetzt die Anpassung (`version` Pflicht, sonst `409 default_pages.version_conflict`). `reset: true` stellt den Standard wieder her (alle anderen Felder ignoriert).
+        Das Logo wird **serverseitig bereinigt** (nur `<svg>`; Skripte, `foreignObject`, Bilder, Verweise, Animation und externe Adressen werden entfernt; was danach
+        nicht sicher darstellbar ist, ergibt `422 default_pages.invalid` mit `params.field`, `params.reason`). `accentColor` ist `#rrggbb`; die Schriftfarbe auf Flächen
+        wählt die Seite nach Kontrast. Zusatztexte höchstens 500 Zeichen, reiner Text. Antwort `200` mit dem gespeicherten Stand und `jobId`: der Job `default_pages.apply`
+        sendet die fertigen Seiten per `edge.pages.set` an alle Nodes (wiederholbar, idempotent). Audit: `default_pages.changed` (Feldnamen, nie das Logo).
+      operationId: updateDefaultPages
+      x-capability: settings.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DefaultPagesUpdate' } } } }
+      responses:
+        '200': { description: Gespeichert, content: { application/json: { schema: { $ref: '#/components/schemas/DefaultPagesSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/default-pages/{name}/preview:
+    parameters:
+      - { name: name, in: path, required: true, schema: { $ref: '#/components/schemas/DefaultPageName' } }
+      - { name: lang, in: query, required: false, schema: { $ref: '#/components/schemas/Locale' }, description: 'Sprache (Standard `de`)' }
+      - { name: theme, in: query, required: false, schema: { type: string, enum: [auto, light, dark], default: auto }, description: 'Farbschema erzwingen (sonst `prefers-color-scheme`)' }
+      - { name: raw, in: query, required: false, schema: { type: boolean, default: false }, description: '`true`: unausgefüllte Vorlage mit Platzhaltern (`{{hostname}}`, `{{panelUrl}}`, …) für die Live-Vorschau im Browser' }
+    get:
+      tags: [Settings]
+      summary: 'Gerenderte Standardseite ansehen (Vorschau)'
+      description: >
+        Liefert das fertige HTML mit dem gespeicherten Stand (Beispiel-Host `beispiel.de`, Panel-Link auf dieses Panel). Die Antwort ist nur zur Anzeige in einem
+        `iframe sandbox` bestimmt (`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:`).
+      operationId: previewDefaultPage
+      x-capability: settings.read
+      responses:
+        '200': { description: HTML, content: { text/html: { schema: { type: string } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
   # ───────────── Software-Update-Center ─────────────
   /system/software:
     get:
@@ -12674,6 +12725,45 @@ components:
         - $ref: '#/components/schemas/SettingsMalware'
         - $ref: '#/components/schemas/SettingsVulnerabilities'
         - $ref: '#/components/schemas/SettingsMonitoring'
+    DefaultPageName: { type: string, enum: [empty-site, not-connected, service-stopped, maintenance, suspended, error-502] }
+    DefaultPageInfo:
+      type: object
+      required: [name, status, retryAfter]
+      properties:
+        name: { $ref: '#/components/schemas/DefaultPageName' }
+        status: { type: integer, example: 200, description: 'HTTP-Status der Seite (200, 404, 502, 503)' }
+        retryAfter: { type: [integer, 'null'], description: 'Sekunden für `Retry-After` (nur 503)' }
+    DefaultPageTexts:
+      type: object
+      description: 'Zusatztext je Seite und Sprache (reiner Text, höchstens 500 Zeichen); fehlende Einträge = kein Zusatztext'
+      additionalProperties:
+        type: object
+        propertyNames: { enum: [de, en, fr, es] }
+        additionalProperties: { type: string, maxLength: 500 }
+    DefaultPagesSettings:
+      type: object
+      required: [version, mode, productName, accentColor, logoSvg, texts, pages, appliedAt, jobId]
+      properties:
+        version: { type: integer, readOnly: true }
+        mode: { type: string, enum: [opennexus, custom], description: '`opennexus`: eingebaute Seiten; `custom`: eigene Marke' }
+        productName: { type: string, minLength: 1, maxLength: 60, example: OpenNexus, description: 'Name in Kopf, Titel und Fußzeile' }
+        accentColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$', example: '#2459D1', description: 'Akzent für Ring und Schaltfläche; null = Standard' }
+        logoSvg: { type: [string, 'null'], maxLength: 16384, description: 'Bereinigtes Inline-SVG; null = OpenNexus-Logo' }
+        texts: { $ref: '#/components/schemas/DefaultPageTexts' }
+        pages: { type: array, items: { $ref: '#/components/schemas/DefaultPageInfo' }, readOnly: true }
+        appliedAt: { type: [string, 'null'], format: date-time, readOnly: true, description: 'Letzte erfolgreiche Übernahme auf alle Nodes' }
+        jobId: { type: [string, 'null'], readOnly: true, description: 'Job `default_pages.apply` der letzten Änderung' }
+    DefaultPagesUpdate:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer }
+        reset: { type: boolean, default: false, description: 'Auf Standard zurücksetzen' }
+        mode: { type: string, enum: [opennexus, custom] }
+        productName: { type: string, minLength: 1, maxLength: 60 }
+        accentColor: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
+        logoSvg: { type: [string, 'null'], maxLength: 32768, description: 'Roh-SVG; wird bereinigt' }
+        texts: { $ref: '#/components/schemas/DefaultPageTexts' }
     SettingsPatch:
       type: object
       required: [version, changes]
