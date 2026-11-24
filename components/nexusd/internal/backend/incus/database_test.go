@@ -97,3 +97,81 @@ func TestDatabaseRotateAndDeleteMariaDB(t *testing.T) {
 		t.Errorf("delete exec: %v", m.execLog())
 	}
 }
+
+func TestDatabaseCreateRejectsUnknownEngine(t *testing.T) {
+	m, b, ctx := testBackend(t)
+	cell := createRunningCell(t, b, ctx)
+	m.exec = dbExecMock()
+	_, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{
+		Cell: cell, Service: svcDB, Engine: "sqlite", Version: "11", Database: "app",
+	})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	if oe, ok := err.(*ops.Error); !ok || oe.Code != ops.CodeOpInvalid {
+		t.Fatalf("got %v", err)
+	}
+	if m.saw("mariadb-server") || m.saw("postgresql") {
+		t.Error("must not install packages for unknown engine")
+	}
+}
+
+func TestDatabaseCreatePostgres(t *testing.T) {
+	m, b, ctx := testBackend(t)
+	cell := createRunningCell(t, b, ctx)
+	m.exec = dbExecMock()
+	res, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{
+		Cell: cell, Service: svcDB, Engine: "postgres", Version: "16", Database: "app",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Host != svcDB || res.Port != 5432 || res.Password == "" || res.Database != "app" || res.Username != "app" {
+		t.Fatalf("got %+v", res)
+	}
+	if _, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{
+		Cell: cell, Service: svcDB, Engine: "postgres", Version: "16", Database: "app",
+	}); err == nil {
+		t.Fatal("expected database.exists")
+	} else if oe, ok := err.(*ops.Error); !ok || oe.Code != ops.CodeDatabaseExists {
+		t.Fatalf("got %v", err)
+	}
+	raw := m.instances[cell]["config"].(map[string]string)[svcKey(svcDB)]
+	if strings.Contains(raw, res.Password) {
+		t.Error("password stored in meta")
+	}
+	if strings.Contains(strings.Join(m.execLog(), " "), res.Password) {
+		t.Error("password on command line")
+	}
+	if !m.saw("postgresql") || !m.saw("systemctl restart postgresql.service") || !m.saw("runuser") || !m.saw("/usr/bin/psql") {
+		t.Errorf("exec: %v", m.execLog())
+	}
+}
+
+func TestDatabaseRotateAndDeletePostgres(t *testing.T) {
+	m, b, ctx := testBackend(t)
+	cell := createRunningCell(t, b, ctx)
+	m.exec = dbExecMock()
+	res, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{
+		Cell: cell, Service: svcDB, Engine: "postgres", Version: "16", Database: "app",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rot, err := b.DatabaseRotatePassword(ctx, ops.ServiceRef{Cell: cell, Service: svcDB})
+	if err != nil || rot.Password == "" || rot.Password == res.Password || rot.RotatedAt == "" {
+		t.Fatalf("%+v %v", rot, err)
+	}
+	if strings.Contains(strings.Join(m.execLog(), " "), rot.Password) {
+		t.Error("rotated password on command line")
+	}
+	if _, err := b.DatabaseDelete(ctx, ops.ServiceRef{Cell: cell, Service: svcDB}); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := m.instances[cell]["config"].(map[string]string)[svcKey(svcDB)]; cfg != "" {
+		t.Fatalf("meta not cleared: %q", cfg)
+	}
+	if !m.saw("systemctl disable --now postgresql.service") || !m.saw("rm -rf") {
+		t.Errorf("delete exec: %v", m.execLog())
+	}
+}

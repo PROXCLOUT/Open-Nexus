@@ -120,6 +120,15 @@ func dbUnit(engine string) string {
 	return mariadbUnit
 }
 
+func dbEngineReject(engine string) error {
+	switch engine {
+	case "mariadb", "mysql", "postgres":
+		return nil
+	default:
+		return ops.Errorf(ops.CodeOpInvalid, "unsupported database engine %q", engine)
+	}
+}
+
 // DatabaseCreate provisions MariaDB or PostgreSQL in the cell and returns the
 // generated password once.
 func (b *Backend) DatabaseCreate(ctx context.Context, a ops.DatabaseCreateArgs) (ops.DatabaseCreateResult, error) {
@@ -131,6 +140,9 @@ func (b *Backend) DatabaseCreate(ctx context.Context, a ops.DatabaseCreateArgs) 
 		return ops.DatabaseCreateResult{}, ops.Errorf(ops.CodeDatabaseExists, "service '%s' already exists in cell '%s'", a.Service, a.Cell)
 	}
 	if err := b.ensureBase(ctx, a.Cell); err != nil {
+		return ops.DatabaseCreateResult{}, err
+	}
+	if err := dbEngineReject(a.Engine); err != nil {
 		return ops.DatabaseCreateResult{}, err
 	}
 	cell := a.Cell
@@ -160,9 +172,11 @@ func (b *Backend) DatabaseCreate(ctx context.Context, a ops.DatabaseCreateArgs) 
 	case "postgres":
 		sql = fmt.Sprintf("CREATE DATABASE %q;\nCREATE USER %q WITH ENCRYPTED PASSWORD '%s';\nGRANT ALL PRIVILEGES ON DATABASE %q TO %q;\n",
 			a.Database, user, sqlLit(pw), a.Database, user)
-	default:
+	case "mariadb", "mysql":
 		sql = fmt.Sprintf("CREATE DATABASE IF NOT EXISTS `%s`;\nCREATE USER IF NOT EXISTS '%s'@'%%' IDENTIFIED BY '%s';\nGRANT ALL PRIVILEGES ON `%s`.* TO '%s'@'%%';\nFLUSH PRIVILEGES;\n",
 			a.Database, user, sqlLit(pw), a.Database, user)
+	default:
+		return ops.DatabaseCreateResult{}, dbEngineReject(engine)
 	}
 	if err := b.putFile(ctx, cell, bootstrap, []byte(sql), "0600", 0, 0); err != nil {
 		return ops.DatabaseCreateResult{}, err
@@ -194,14 +208,19 @@ func (b *Backend) DatabaseDelete(ctx context.Context, a ops.ServiceRef) (ops.Emp
 	if err != nil {
 		return ops.Empty{}, err
 	}
+	if err := dbEngineReject(m.Engine); err != nil {
+		return ops.Empty{}, err
+	}
 	cell := a.Cell
 	bootstrap := dbBootstrapDir + "/" + a.Service + "-drop.sql"
 	var sql string
 	switch m.Engine {
 	case "postgres":
 		sql = fmt.Sprintf("DROP DATABASE IF EXISTS %q;\nDROP USER IF EXISTS %q;\n", m.Database, m.Username)
-	default:
+	case "mariadb", "mysql":
 		sql = fmt.Sprintf("DROP DATABASE IF EXISTS `%s`;\nDROP USER IF EXISTS '%s'@'%%';\nFLUSH PRIVILEGES;\n", m.Database, m.Username)
+	default:
+		return ops.Empty{}, dbEngineReject(m.Engine)
 	}
 	if err := b.putFile(ctx, cell, bootstrap, []byte(sql), "0600", 0, 0); err != nil {
 		return ops.Empty{}, err
@@ -240,6 +259,9 @@ func (b *Backend) DatabaseRotatePassword(ctx context.Context, a ops.ServiceRef) 
 	if err != nil {
 		return ops.RotateResult{}, err
 	}
+	if err := dbEngineReject(m.Engine); err != nil {
+		return ops.RotateResult{}, err
+	}
 	cell := a.Cell
 	pw := dbRandToken(24)
 	bootstrap := dbBootstrapDir + "/" + a.Service + "-rotate.sql"
@@ -247,8 +269,10 @@ func (b *Backend) DatabaseRotatePassword(ctx context.Context, a ops.ServiceRef) 
 	switch m.Engine {
 	case "postgres":
 		sql = fmt.Sprintf("ALTER USER %q WITH ENCRYPTED PASSWORD '%s';\n", m.Username, sqlLit(pw))
-	default:
+	case "mariadb", "mysql":
 		sql = fmt.Sprintf("ALTER USER '%s'@'%%' IDENTIFIED BY '%s';\nFLUSH PRIVILEGES;\n", m.Username, sqlLit(pw))
+	default:
+		return ops.RotateResult{}, dbEngineReject(m.Engine)
 	}
 	if err := b.putFile(ctx, cell, bootstrap, []byte(sql), "0600", 0, 0); err != nil {
 		return ops.RotateResult{}, err
