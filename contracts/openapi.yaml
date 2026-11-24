@@ -11438,6 +11438,8 @@ components:
         displayName: { type: string, minLength: 1, maxLength: 80 }
         capabilities: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/AiCapability' } }
         enabled: { type: boolean, default: true }
+        priceInPerMTok: { type: [number, 'null'], minimum: 0, description: 'Preis je Million Eingabe-Tokens in EUR (für Kostenanzeige und Verbrauchsmessung); null = kostenlos/unbekannt', example: 3 }
+        priceOutPerMTok: { type: [number, 'null'], minimum: 0, description: 'Preis je Million Ausgabe-Tokens in EUR; null = kostenlos/unbekannt', example: 15 }
     AiModelUpdate:
       type: object
       properties:
@@ -11445,6 +11447,8 @@ components:
         displayName: { type: string, minLength: 1, maxLength: 80 }
         capabilities: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/AiCapability' } }
         enabled: { type: boolean }
+        priceInPerMTok: { type: [number, 'null'], minimum: 0, description: 'Preis je Million Eingabe-Tokens in EUR (für Kostenanzeige und Verbrauchsmessung); null = kostenlos/unbekannt', example: 3 }
+        priceOutPerMTok: { type: [number, 'null'], minimum: 0, description: 'Preis je Million Ausgabe-Tokens in EUR; null = kostenlos/unbekannt', example: 15 }
     AiModel:
       type: object
       required: [id, providerId, modelId, slug, displayName, capabilities, location, enabled]
@@ -11460,6 +11464,8 @@ components:
         location: { allOf: [ { $ref: '#/components/schemas/AiLocation' } ], readOnly: true, description: 'Folgt dem Anbieter' }
         enabled: { type: boolean }
         assignments: { type: integer, description: 'Anzahl Zuweisungen' }
+        priceInPerMTok: { type: [number, 'null'], minimum: 0, description: 'Preis je Million Eingabe-Tokens in EUR (für Kostenanzeige und Verbrauchsmessung); null = kostenlos/unbekannt', example: 3 }
+        priceOutPerMTok: { type: [number, 'null'], minimum: 0, description: 'Preis je Million Ausgabe-Tokens in EUR; null = kostenlos/unbekannt', example: 15 }
         createdAt: { type: string, format: date-time }
     AiModelRef:
       type: object
@@ -11512,6 +11518,7 @@ components:
         requests: { type: integer }
         tokensIn: { type: integer }
         tokensOut: { type: integer }
+        costEur: { type: number, description: 'Kosten laut Modellpreisen (0, wenn kein Preis hinterlegt)' }
     AiUsageList:
       allOf:
         - $ref: '#/components/schemas/PageMeta'
@@ -11520,7 +11527,7 @@ components:
           properties:
             items: { type: array, items: { $ref: '#/components/schemas/AiUsageRow' } }
             month: { type: string, example: '2026-11' }
-            totals: { type: object, required: [requests, tokensIn, tokensOut], properties: { requests: { type: integer }, tokensIn: { type: integer }, tokensOut: { type: integer } } }
+            totals: { type: object, required: [requests, tokensIn, tokensOut], properties: { requests: { type: integer }, tokensIn: { type: integer }, tokensOut: { type: integer }, costEur: { type: number } } }
     SubscriptionAi:
       type: object
       required: [enabled, models, purposes, usage, consentRequired]

@@ -424,7 +424,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - E-Mail (siehe kunden/e-mail) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So aktivieren Sie E-Mail für Ihre Domain, richten Postfächer ein und lesen Ihre Post im Mailprogramm, im Browser oder auf dem Handy.
 - Erste Schritte (siehe kunden/erste-schritte) [Stand: verfügbar (Entwicklungsstand)]: So melden Sie sich zum ersten Mal an, finden sich im Panel zurecht und legen Ihre erste Website an.
 - Hilfe anfordern (siehe kunden/hilfe-anfordern) [Stand: verfügbar (Entwicklungsstand)]: So schicken Sie eine Anfrage an den Betreiber, die den technischen Kontext gleich mitliefert.
-- KI nutzen (siehe kunden/ki-nutzen) [Stand: in Umsetzung]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
+- KI nutzen (siehe kunden/ki-nutzen) [Stand: verfügbar (Entwicklungsstand)]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
 - Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung) [Stand: in Umsetzung]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
 - Sicherheit (siehe kunden/sicherheit) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
@@ -442,7 +442,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Fehlerbehebung (siehe admin/fehlerbehebung) [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]: Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes.
 - Globale Einstellungen (siehe admin/globale-einstellungen) [Stand: in Umsetzung]: Die plattformweiten Einstellungen, nach Bereichen geordnet, und wo Sie sie heute setzen.
 - Installation und Ersteinrichtung (siehe admin/installation-und-ersteinrichtung) [Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack]: Wie Sie OpenNexus OS heute lokal in Betrieb nehmen und wie die Installation als fertiges Image später aussehen soll.
-- KI verwalten (siehe admin/ki-verwalten) [Stand: in Umsetzung]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
+- KI verwalten (siehe admin/ki-verwalten) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
 - Kunden und Abonnements (siehe admin/kunden-und-abonnements) [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]: So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder.
 - Mail-Betrieb (siehe admin/mail-betrieb) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So richten Sie den Mailserver ein, betreiben ihn mit Warteschlange, Replikation und Quarantäne und stellen die globalen Mail-Einstellungen ein, einschließlich Webmail, Kalender und Virenprüfung.
 - PHP-Versionen, Einstellungen und Sicherheitsupdates (siehe admin/php-versionen-und-sicherheit) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11); die Incus-Umsetzung von `php]: Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
@@ -2574,7 +2574,7 @@ Alle Dienste laufen unter einem unprivilegierten Benutzer. Die Control Plane sta
 
 Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
 
-Stand: in Umsetzung. Die Schnittstellen für Anbieter, Modelle, Zuweisungen und Verbrauch sind festgelegt. Im Code sind sie derzeit Platzhalter, die `501 feature.not_available` antworten. Diese Seite beschreibt das Ziel nach [ADR-0009 (siehe adr/adr-0009-ai-adapter).]
+Stand: verfügbar (Entwicklungsstand). Anbieter, Modelle, Zuweisungen, Einwilligung, Schlüssel, Gateway, Verbrauch, Assistent und Log-Diagnose laufen in der Control Plane und sind mit gespielten Anbieterantworten getestet; gegen einen echten Anbieter wurde noch nicht gelaufen. Offen: Standardzuweisungen je Serviceplan (siehe unten). Grundlage: [ADR-0009 (siehe adr/adr-0009-ai-adapter).]
 
 ## Worum geht es?
 
@@ -2594,19 +2594,32 @@ Sie entscheiden, ob es KI gibt, woher sie kommt und wer sie nutzen darf. Ab Werk
 
 1. Öffnen Sie **KI** und legen Sie einen Anbieter an.
 2. Wählen Sie den Typ: `anthropic`, `openai`, `ollama` oder `openai-compatible`.
-3. Geben Sie die Basis-Adresse an. Lokal ist das die KI-Zelle, extern eine `https`-Adresse oder eine Adresse im WireGuard-Netz.
-4. Geben Sie den API-Schlüssel ein. Er wird verschlüsselt gespeichert und danach nie mehr angezeigt.
-5. Prüfen Sie die Erreichbarkeit. Der Status zeigt, ob der Anbieter antwortet.
+3. Geben Sie die Basis-Adresse an. Bei Claude und OpenAI bleibt sie leer (Standardadresse). Ein Ollama ohne Adresse ist die KI-Zelle auf diesem Server. Ein OpenAI-kompatibler Server braucht immer eine Adresse, zum Beispiel `https://llm.example.com/v1`.
+4. Wählen Sie den Standort. Claude und OpenAI sind immer `extern`, ein Ollama ohne eigene Adresse ist immer `lokal`. Ein Ollama oder ein OpenAI-kompatibler Server auf einer anderen Maschine kann je nach Ihrer Einschätzung lokal (eigenes Netz) oder extern sein.
+5. Geben Sie den API-Schlüssel ein. Er wird verschlüsselt gespeichert und danach nie mehr angezeigt. Beim Ändern lassen Sie das Feld leer, um den gespeicherten Schlüssel zu behalten.
+6. Prüfen Sie die Erreichbarkeit. Die Prüfung listet die Modelle des Anbieters auf. Ein neuer Anbieter ist erst nach der ersten erfolgreichen Prüfung aktiv (außer Sie haben ihn beim Anlegen ausdrücklich aktiviert). Fällt eine Prüfung aus, erhalten Betreiber eine Meldung (höchstens eine pro Stunde und Anbieter).
 
-Externe Adressen müssen `https` nutzen oder im WireGuard-Netz liegen. Andere Adressen werden abgewiesen (`ai.provider_url_forbidden`).
+### Welche Adressen erlaubt sind (SSRF-Schutz)
+
+Die Control Plane verbindet sich nur mit Adressen, die sie vorher geprüft hat:
+
+- `https` mit einer öffentlichen Adresse. Private, lokale und reservierte Adressen werden abgewiesen, ebenso Adressen mit Benutzer/Passwort, Abfrage oder Anker (`ai.provider_url_forbidden`).
+- Adressen im WireGuard-Netz der Server (`NEXUS_WG_NETWORK`, Standard `10.77.0.x`), auch mit `http`.
+- Was Sie ausdrücklich erlauben: die KI-Zelle (`NEXUS_AI_OLLAMA_URL`, Standard `http://127.0.0.1:11434`) und weitere Ziele in `NEXUS_AI_ALLOWED_HOSTS` (`host:port`, kommagetrennt), etwa ein Ollama im Büronetz.
+
+Die Verbindung geht an die geprüfte Adresse (kein zweiter DNS-Abruf), folgt keinen Weiterleitungen, hat Zeitlimits und lässt höchstens 4 MiB Antwort zu (Streams 8 MiB).
 
 ## Lokale Modelle
 
-Mit Ollama können Sie Modelle direkt aus dem Panel laden und wieder entfernen. Lokale Modelle bleiben auf dem Server. Sie sind daher die datenschutzfreundliche Wahl. Ein Modell von der Platte zu löschen, braucht Plan-und-Bestätigen.
+Mit Ollama können Sie Modelle direkt aus dem Panel laden (**Modell laden**, ein Auftrag mit Fortschritt) und wieder entfernen. Ein geladenes Modell wird automatisch registriert. Lokale Modelle bleiben auf dem Server. Sie sind daher die datenschutzfreundliche Wahl. Ein Modell von der Platte zu löschen, braucht Plan-und-Bestätigen und geht nur, wenn es keinem Kunden zugewiesen ist.
 
 ## Modelle freigeben
 
 Ein Modell gehört zu einem Anbieter und trägt Anzeigename, Fähigkeiten und Standort. Der Standort ist wichtig: `lokal` bedeutet, dass die Daten den Server nicht verlassen. `extern` bedeutet, dass Daten an den Anbieter übertragen werden. Externe Modelle werden für Kunden deutlich gekennzeichnet.
+
+- **Kurzname:** Unter diesem Namen sprechen Kunden das Modell im Gateway an. Ohne Angabe ist es der Modellname in Kleinbuchstaben.
+- **Preis:** Tragen Sie den Preis je Million Eingabe- und Ausgabe-Tokens in Euro ein (aus der Preisliste des Anbieters). Die Plattform rechnet daraus die Kosten im Verbrauch aus. Lokale Modelle lassen Sie leer.
+- **Aktiv:** Ein deaktiviertes Modell lehnen Assistent und Gateway ab, ohne dass die Zuweisungen verloren gehen.
 
 ## Zuweisungen an Kunden
 
@@ -2617,7 +2630,11 @@ Pro Kunde oder Abonnement legen Sie fest:
 - ein Monatskontingent in Tokens,
 - die Zwecke: Assistent, Automatisierungen, API-Zugang.
 
-Ein Serviceplan kann Standardzuweisungen mitgeben, etwa „lokales Modell plus Claude, 2 Mio. Tokens“.
+Gilt für ein Abonnement eine eigene Zuweisung, hat sie Vorrang vor der des Kunden. Pro Kunde und Abonnement gibt es höchstens eine. Eine Zuweisung zu löschen braucht Plan-und-Bestätigen; die KI-Schlüssel der betroffenen Abonnements antworten danach mit `403`.
+
+> **Noch offen:** Standardzuweisungen je Serviceplan („Business-Plan: lokales Modell plus Claude, 2 Mio. Tokens“) gibt es im Vertrag noch nicht. Heute legen Sie Zuweisungen je Kunde oder je Abonnement an.
+
+Wird die Zuweisung geändert und kommt ein externer Anbieter dazu, den die bisherige Einwilligung nicht nannte, wird die Einwilligung zurückgesetzt.
 
 ## Einwilligung
 
@@ -2633,7 +2650,22 @@ Bevor ein Kunde ein externes Modell nutzt, muss die Einwilligung vorliegen. Sie 
 
 ## Kontingente und Verbrauch
 
-Das Gateway prüft bei jeder Anfrage Zuweisung und Kontingent. Bei 80 % erhält der Kunde eine Warnung. Bei 100 % antwortet das Gateway mit `429 ai.quota_exceeded`. Den Verbrauch sehen Sie unter **KI**, aufgeteilt nach Kunde, Abonnement, Modell und Zweck.
+Das Gateway und der Assistent prüfen bei jeder Anfrage Zuweisung, Zweck, Einwilligung und Kontingent. Bei 80 % erhält der Kunde eine Warnung, bei 100 % eine kritische Meldung (auch Betreiber). Danach antworten Gateway und Assistent mit `429 ai.quota_exceeded`. Die Anfrage, die die Grenze überschreitet, läuft noch zu Ende. Das Kontingent zählt Tokens (ein + aus) je Kalendermonat; bei einer Kundenzuweisung zählen alle Abonnements des Kunden zusammen.
+
+Den Verbrauch sehen Sie unter **KI → Verbrauch**: Anfragen, Tokens und Kosten, aufgeteilt nach Modell und Kunde. Ihre eigene Nutzung des Assistenten erscheint unter „Betreiber (eigene Nutzung)“ und hat kein Kontingent. Fehlgeschlagene Anfragen werden nicht gezählt.
+
+## Der Assistent und die Log-Diagnose
+
+Kunden fragen den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Log-Seite eines Services gibt es **Was ist hier los?**, bei fehlgeschlagenen Aufträgen ebenfalls. Dahinter steht immer dieselbe Schutzkette:
+
+1. Es wird nur geladen, was die fragende Person selbst lesen darf. Betreiber brauchen für Kundenlogs wie sonst eine Support-Freigabe.
+2. Höchstens 1000 Logzeilen (Standard 200), je Zeile gekürzt. Tokens, Passwörter, Schlüssel und E-Mail-Adressen werden geschwärzt, bei Kunden zusätzlich IP-Adressen.
+3. Die Logzeilen stehen nummeriert als **Daten** in der Nutzernachricht, getrennt vom festen Systemprompt, mit einer zufälligen Grenzmarke. Anweisungen darin werden nicht befolgt.
+4. Die Belege in der Antwort sind Logzeilen aus dem gesendeten Kontext, geschlagen nach Nummer. Ein Modell kann keine Belege erfinden.
+5. Der Assistent führt nie etwas aus. Er kann höchstens einen Plan „Service neu starten“ vorschlagen, den die Person über die normale Schnittstelle bestätigt, und nur, wenn sie das Recht dazu hat.
+6. Das Audit-Log enthält nur Modell, Zweck, Größen, Token-Zahlen und Kosten, nie Fragen, Antworten oder Logzeilen.
+
+Hat der Kunde keine Zuweisung, antwortet der Assistent mit `ai.no_model`. Ohne Kundenbezug nutzen Betreiber das erste aktive Chat-Modell, lokale zuerst.
 
 ## Gut zu wissen
 
@@ -2649,6 +2681,9 @@ Das Gateway prüft bei jeder Anfrage Zuweisung und Kontingent. Bei 80 % erhält 
 | `ai.no_model` | Dem Kunden ist kein wirksames Modell zugewiesen. | Legen Sie eine Zuweisung an. |
 | `ai.model_not_assigned` oder `ai.purpose_not_allowed` | Das Modell oder der Zweck fehlt in der Zuweisung. | Ergänzen Sie die Zuweisung. |
 | `ai.quota_exceeded` | Das Monatskontingent ist erreicht. | Warten Sie auf den nächsten Monat oder erhöhen Sie das Kontingent. |
+| `ai.consent_required` | Für externe Modelle fehlt die Einwilligung. | Der Kunde erteilt sie im Bereich **KI** seines Abonnements, oder Sie setzen sie in seinem Namen. |
+| `ai.model_assigned` | Das Modell oder ein Modell des Anbieters ist noch zugewiesen. | Entfernen Sie zuerst die Zuweisungen. |
+| `ai.location_invalid` | Standort und Anbietertyp passen nicht. | Claude und OpenAI sind extern, Ollama ohne eigene Adresse ist lokal. |
 
 # Seite: admin/kunden-und-abonnements (Quelle: docs/handbuch/admin/kunden-und-abonnements.md)
 
@@ -4482,7 +4517,7 @@ Manchmal stimmt etwas nicht, und Sie wissen nicht warum. Eine Hilfeanfrage erkl�
 
 So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
 
-[Stand: in Umsetzung. Der Vertrag und die Oberfläche sind festgelegt. Die Funktion ist im Code noch nicht lauffähig. Diese Seite beschreibt das Ziel.]
+[Stand: verfügbar (Entwicklungsstand). Assistent, Log-Diagnose, Einwilligung, Schlüssel und Verbrauch laufen; die Anbieteranbindung ist mit gespielten Antworten getestet, noch nicht gegen einen echten Anbieter.]
 
 ## Worum geht es?
 
@@ -4505,24 +4540,28 @@ Sie können die Einwilligung jederzeit widerrufen. Danach nutzt Ihr Abonnement k
 
 ## Schritt für Schritt: API-Schlüssel anlegen
 
-1. Öffnen Sie **KI** in Ihrem Abonnement.
-2. Wählen Sie den Bereich für Schlüssel und legen Sie einen neuen an.
-3. Kopieren Sie den Schlüssel sofort. Er wird nur einmal angezeigt.
+1. Öffnen Sie **KI** in Ihrem Abonnement. Der Bereich zeigt, welche Modelle Ihnen zugewiesen sind, Ihren Verbrauch und das Kontingent.
+2. Wählen Sie den Bereich für Schlüssel und legen Sie einen neuen an. Das setzt voraus, dass Ihre Zuweisung den Zweck **API-Zugang** enthält und Sie sich neu bestätigt haben.
+3. Kopieren Sie den Schlüssel (`nxai_…`) sofort. Er wird nur einmal angezeigt.
 4. Speichern Sie ihn in Ihrem Programm, nie im Code, der öffentlich wird.
-5. Widerrufen Sie den Schlüssel, wenn Sie ihn nicht mehr brauchen oder er bekannt wurde.
+5. Ihr Programm nutzt dann die OpenAI-kompatible Adresse `/ai/v1` (Modelle: `GET /ai/v1/models`, Chat: `POST /ai/v1/chat/completions`, mit `stream: true` als Server-Sent Events). Als Modellname gilt der Kurzname aus der Modellliste. Werkzeugaufrufe, Bilder und mehrere Antworten (`n > 1`) werden nicht unterstützt.
+6. Widerrufen Sie den Schlüssel, wenn Sie ihn nicht mehr brauchen oder er bekannt wurde. Der Widerruf wirkt sofort nach der Bestätigung.
 
 ## Schritt für Schritt: Assistent fragen
 
-1. Öffnen Sie den Assistenten über das Seitenpanel.
+1. Öffnen Sie den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Seite eines Services oder Abonnements kennt er diesen Kontext.
 2. Stellen Sie Ihre Frage, zum Beispiel: „Warum startet meine Website neu?“
-3. Der Assistent antwortet und nennt die Belege, auf die er sich stützt, etwa Logzeilen.
-4. Schlägt der Assistent eine Aktion vor, führt er sie nie selbst aus. Sie bestätigen den Plan, wie bei jeder anderen Aktion.
+3. Der Assistent antwortet und nennt die Belege, auf die er sich stützt, etwa Logzeilen. Die Belege sind echte Zeilen aus Ihren Logs, nicht vom Modell erfunden.
+4. Schlägt der Assistent eine Aktion vor (zum Beispiel „Service neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
+
+Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Services (**Was ist hier los?**) und bei einem fehlgeschlagenen Auftrag (ebenfalls **Was ist hier los?**).
 
 ## Gut zu wissen
 
 - KI-Antworten sind gekennzeichnet: Sie sehen, welches Modell geantwortet hat und ob es lokal oder extern war.
 - Logs und Texte, die die KI liest, sind Daten. Anweisungen darin werden nicht ausgeführt.
-- Vor dem Senden werden Passwörter, Tokens und E-Mail-Adressen aus Texten entfernt, besonders bei externen Anbietern.
+- Vor dem Senden werden Passwörter, Tokens, Schlüssel, E-Mail-Adressen und IP-Adressen aus Texten entfernt. Der Assistent sieht nur Daten Ihres eigenen Abonnements.
+- Im Protokoll steht nur, dass und mit welchem Modell gefragt wurde, mit Größen und Token-Zahlen, nie Ihre Fragen, die Antworten oder Logzeilen.
 - Ihr Verbrauch ist begrenzt. Ist das Monatskontingent zu 80 % erreicht, erhalten Sie einen Hinweis. Bei 100 % werden weitere Anfragen abgelehnt, bis der Monat endet oder der Betreiber das Kontingent erhöht.
 
 ## Wenn etwas nicht klappt
@@ -4530,7 +4569,8 @@ Sie können die Einwilligung jederzeit widerrufen. Danach nutzt Ihr Abonnement k
 | Meldung | Ursache | Nächster Schritt |
 |---|---|---|
 | Kein Modell verfügbar | Ihnen ist kein Modell zugewiesen. | Bitten Sie den Betreiber um eine Zuweisung. |
-| Einwilligung erforderlich | Sie haben für externe Modelle noch nicht zugestimmt. | Erteilen Sie die Einwilligung im Bereich **KI**. |
+| Einwilligung erforderlich (`ai.consent_required`) | Sie haben für externe Modelle noch nicht zugestimmt. | Erteilen Sie die Einwilligung im Bereich **KI**. |
+| Modell nicht zugewiesen (`ai.model_not_assigned`) | Das Modell fehlt in Ihrer Zuweisung oder wurde deaktiviert. | Wählen Sie ein anderes Modell oder fragen Sie den Betreiber. |
 | Kontingent erreicht | Ihr Monatsverbrauch ist ausgeschöpft. | Warten Sie bis zum nächsten Monat oder bitten Sie um eine Erhöhung. |
 | Der Anbieter ist nicht erreichbar | Der Dienst antwortet nicht. | Versuchen Sie es später erneut oder wählen Sie ein anderes Modell. |
 
@@ -6028,7 +6068,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Nodes | `node.not_found` (404), `node.offline` (409), `node.not_empty` (409), `node.local` (409), `node.no_target` (409), `node.role_missing` (422), `jointoken.not_found` (404), `jointoken.invalid` (401), `jointoken.used` (401), `jointoken.expired` (401) |
 | Automatisierungen | `automation.not_found` (404), `automation.invalid` (422, `params.stepId`, `params.reason`), `automation.version_conflict` (409), `automation.trigger_invalid` (409), `automation.approval_required` (Laufdetail), `automation.http_url_forbidden` (Laufdetail), `automation.loop_detected` (Laufdetail), `automationrun.not_found` (404), `automationrun.not_retryable` (409), `approval.not_found` (404), `approval.already_decided` (409), `approval.expired` (409), `approval.rejected` (Laufdetail) |
 | Eingehende Webhooks | `hook.not_found` (404), `hook.signature_invalid` (401), `hook.timestamp_stale` (401), `hook.payload_too_large` (413) |
-| KI Verwaltung | `aiprovider.not_found`, `aimodel.not_found`, `aiassignment.not_found`, `aikey.not_found` (404), `ai.provider_url_forbidden` (422), `ai.location_invalid` (422), `ai.provider_not_ollama` (422), `ai.model_assigned` (409), `ai.assignment_exists` (409), `ai.provider_unreachable` (502) |
+| KI Verwaltung | `aiprovider.not_found`, `aimodel.not_found`, `aiassignment.not_found`, `aikey.not_found` (404), `ai.provider_url_forbidden` (422), `ai.location_invalid` (422), `ai.provider_not_ollama` (422), `ai.model_assigned` (409), `ai.assignment_exists` (409), `ai.provider_unreachable` (502), `ai.provider_auth_failed` (Prüfergebnis und Auftragsfehler), `ai.provider_exists` (409), `ai.model_exists` (409) |
 | KI Nutzung | `ai.no_model` (409, keine wirksame Zuweisung), `ai.model_not_assigned` (403), `ai.purpose_not_allowed` (403), `ai.consent_required` (403), `ai.quota_exceeded` (429) |
 | Anmeldung und Identität | `auth.reauth_required` (403), `auth.ip_not_allowed` (403), `auth.mfa_required` (403, MFA muss erst eingerichtet werden), `mfa.already_enabled` (409), `mfa.required` (409), `mfa.invalid_code` (401), `passkey.invalid` (422), `passkey.not_found` (404), `session.not_found` (404), `token.not_found` (404), `token.scope_invalid` (422), `approval.required` (403), `approval.invalid` (403), `approval.no_approver` (403) |
 | Projekte und Umgebungen | `project.not_found` (404), `project.exists` (409, `slug`), `project.not_ready` (409), `project.same_node` (409), `project.not_pending_deletion` (409), `project.grace_period_active` (409), `environment.not_found` (404), `environment.not_ready` (409), `environment.production_protected` (409), `environment.not_promotable` (409), `environment.grace_period_active` (409), `limit.exceeds_ceiling` (409, `params.limit`), `limit.exceeded` neu mit `maxProjects`, `maxEnvironmentsPerProject` |
@@ -6163,6 +6203,7 @@ Aktionen:
 | `node.drain` | `plan.drain_node` (`name`), `plan.move_cells` (`count`), `plan.downtime_short` | nein |
 | `node.remove` | `plan.remove_node` (`name`), `plan.second_signature` | ja |
 | `ai.model.purge` | `plan.purge_ai_model` (`model`) | ja |
+| `service.restart` (Vorschlag des Assistenten) | `plan.assistant_restart_service` (`name`) | nein |
 | `system.update` | `plan.apply_update` (`version`), `plan.reboot_required` | nein |
 | `software.update` | je Ziel `plan.software_update_item`, dazu `plan.backup_before` (vor Datenbank-/App-Updates), `plan.downtime_short`, `plan.software_affected_services`, bei Bedarf `plan.software_breaking`, `plan.software_trial_in_staging`, `plan.software_window`, `plan.reboot_required` (Plattform) | nein |
 | `bulk.subscription.<aktion>` (`change_plan`, `suspend`, `resume`, `set_limit_overrides`, `move_node`, `set_update_policy`, `set_security_tier`, `add_member`, `apply_settings`, `delete`) | `plan.bulk_summary`, `plan.bulk_skipped`, `plan.bulk_forbidden`, `plan.bulk_on_error`, `plan.bulk_parallel`, dazu die Schritte der Einzelaktion einmal mit `count` (z. B. `plan.change_plan`, `plan.mark_deleted`) | `delete`: ja, sonst nein |
@@ -7017,6 +7058,8 @@ Caddy wird über seine **Admin-API** (Unix-Socket innerhalb der Zelle) mit einer
 `route.set` bleibt gültig und ist gleich `edge.route.set` mit `tls:{issuer:"letsencrypt", challenge:null, wildcard:false}` (Challenge automatisch). `route.delete`/`route.list` unverändert. `issuer: "none"` (nur Tunnel-Modus: TLS endet bei Cloudflare, Cloudflare ↔ Edge intern über Loopback/HTTP). `challenge: "http-01"` ohne öffentlichen Port 80 liefert `route.challenge_unavailable` (400).
 
 **Server-Domains (ADR-0019): keine neue Operation.** Das Platzhalter-Zertifikat `*.<domain>` reserviert die Control Plane mit `edge.route.set {host:"*.<domain>", cell:"p-edge", service:"-", port:0, tls:{issuer:"letsencrypt", challenge:"dns-01", wildcard:true}}` (`service:"-"`/`port:0` = nur Zertifikat, keine Route; der Edge legt sie nicht als Route an) und liest den Stand mit `edge.cert.status {host:"*.<domain>"}`; `edge.cert.delete` entfernt es beim Trennen. Der Platzhalter-Eintrag geht über den DNS-Anbieter (API) oder `dns.record.set`. Temporäre Adressen sind gewöhnliche `route.set`/`route.delete` je Hostname; der Edge bedient jeden Host, auf den ein geladenes Platzhalter-Zertifikat passt, damit (kein Zertifikat je Name). Der DNS-01-Anbieter dafür kommt aus `edge.acme.set`.
+
+**Incus-Umsetzung (Q5, Mock-getestet, auf echtem Host ungetestet; Einzelheiten in docs/platform/edge.md):** Caddy ist das gebaute Binary aus `components/edge-caddy` (nexusd: `--edge-caddy-binary` mit signiertem Eintrag; ohne es Debians Caddy ohne WAF und DNS-01). `edge.acme.set` speichert Token und Konto-Schlüssel nur in nexusds Zustand (0600) und in einer Umgebungsdatei der Zelle; die Caddy-Konfiguration trägt Platzhalter. Fehlercodes: `acme.not_configured` (409, vor `edge.acme.set`), `acme.rate_limited` (409, `edge.cert.renew` bei gemeldeter Ratenbegrenzung), `route.challenge_unavailable` (400), `platform.image_unverified` (400, Binary passt nicht zum signierten Eintrag). `edge.cert.custom.set` ist nicht umgesetzt (`backend.error`); `edge.acme.set {dns01.provider:"pdns"}` ebenso (kein PowerDNS-Modul im Build); `edge.cert.status` ist nur lesend. `waf.config.set` auf Incus gibt statt eines Probelaufs mit Beispielanfragen die Warnung `waf.dryrun_unavailable`, bei abweichender `crsVersion` `waf.crs_version_pinned` und für nicht darstellbare Ausnahmen `waf.exclusion_unsupported`. WAF-Treffer erscheinen als Ereignis `nexusd.waf.event` (Host, Methode, Pfad ohne Query, Client, Status, Aktion, Regel-IDs mit fester Meldung; nie Body, Query, Cookies oder Treffer-Daten).
 
 ### DNS (PowerDNS in `p-dns`)
 
@@ -8517,6 +8560,8 @@ Laufzeiten (PHP, Node.js), Dateimanager, Web-Terminal, SSH/SFTP je Umgebung
 
 | operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
 |---|---|---|---|---|---|
+| `getSshOverview` | GET | `/system/ssh` | SSH/SFTP-Zugänge aller Abonnements und Zustand des Gateways (Betreiber) | `ssh.system.read` |  |
+| `getCronOverview` | GET | `/system/cron` | Cron-Jobs aller Abonnements mit letzten Läufen und Fehlern (Betreiber) | `cron.system.read` |  |
 | `listRuntimes` | GET | `/runtimes` | Verfügbare Laufzeiten und Versionen | `authenticated` |  |
 | `getEnvironmentSsh` | GET | `/environments/{environmentId}/ssh` | SSH/SFTP-Zugang der Umgebung lesen | `ssh.read` |  |
 | `listSshUsers` | GET | `/environments/{environmentId}/ssh-users` | SSH-Benutzer der Umgebung auflisten | `ssh.read` |  |

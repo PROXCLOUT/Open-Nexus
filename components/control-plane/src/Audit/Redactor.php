@@ -26,7 +26,7 @@ final class Redactor
     /** Keys that are exactly these are values of secrets or environment variables */
     private const DENY_EXACT = ['value', 'values', 'env', 'environment_variables', 'content', 'text', 'line', 'lines', 'output', 'input', 'challenge', 'nonce'];
     /** Exceptions: names that contain a deny substring but are metadata (identifiers, counts, flags) */
-    private const ALLOW_KEYS = ['session_id', 'sessionid', 'token_id', 'tokenid', 'token_prefix', 'tokenprefix', 'secret_name', 'secretname', 'secret', 'tokens_revoked', 'sessions_revoked', 'session_count', 'credential_id', 'credentialid', 'error_code', 'errorcode'];
+    private const ALLOW_KEYS = ['session_id', 'sessionid', 'token_id', 'tokenid', 'token_prefix', 'tokenprefix', 'secret_name', 'secretname', 'secret', 'tokens_revoked', 'tokens_in', 'tokens_out', 'sessions_revoked', 'session_count', 'credential_id', 'credentialid', 'error_code', 'errorcode'];
     private const PATTERNS = [
         '/-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|$)/s',
         '/\bBearer\s+[A-Za-z0-9._~+\/=-]{8,}/i',
@@ -71,11 +71,19 @@ final class Redactor
         return $out;
     }
 
-    public static function redactString(string $text): string
+    /** Masks everything that looks like a secret without shortening the text (log lines that go to a KI model) */
+    public static function scrub(string $text): string
     {
         foreach (self::PATTERNS as $pattern) {
             $text = (string) preg_replace_callback($pattern, static fn (array $m) => isset($m[1]) && $m[1] !== '' && str_starts_with($m[0], $m[1]) ? $m[1].self::MASK : self::MASK, $text);
         }
+
+        return $text;
+    }
+
+    public static function redactString(string $text): string
+    {
+        $text = self::scrub($text);
 
         return mb_strlen($text) > self::MAX_STRING ? mb_substr($text, 0, self::MAX_STRING).'…' : $text;
     }

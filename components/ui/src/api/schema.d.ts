@@ -11508,12 +11508,32 @@ export interface components {
             capabilities: components["schemas"]["AiCapability"][];
             /** @default true */
             enabled: boolean;
+            /**
+             * @description Preis je Million Eingabe-Tokens in EUR (für Kostenanzeige und Verbrauchsmessung); null = kostenlos/unbekannt
+             * @example 3
+             */
+            priceInPerMTok?: number | null;
+            /**
+             * @description Preis je Million Ausgabe-Tokens in EUR; null = kostenlos/unbekannt
+             * @example 15
+             */
+            priceOutPerMTok?: number | null;
         };
         AiModelUpdate: {
             slug?: string;
             displayName?: string;
             capabilities?: components["schemas"]["AiCapability"][];
             enabled?: boolean;
+            /**
+             * @description Preis je Million Eingabe-Tokens in EUR (für Kostenanzeige und Verbrauchsmessung); null = kostenlos/unbekannt
+             * @example 3
+             */
+            priceInPerMTok?: number | null;
+            /**
+             * @description Preis je Million Ausgabe-Tokens in EUR; null = kostenlos/unbekannt
+             * @example 15
+             */
+            priceOutPerMTok?: number | null;
         };
         AiModel: {
             id: string;
@@ -11529,6 +11549,16 @@ export interface components {
             enabled: boolean;
             /** @description Anzahl Zuweisungen */
             assignments?: number;
+            /**
+             * @description Preis je Million Eingabe-Tokens in EUR (für Kostenanzeige und Verbrauchsmessung); null = kostenlos/unbekannt
+             * @example 3
+             */
+            priceInPerMTok?: number | null;
+            /**
+             * @description Preis je Million Ausgabe-Tokens in EUR; null = kostenlos/unbekannt
+             * @example 15
+             */
+            priceOutPerMTok?: number | null;
             /** Format: date-time */
             createdAt?: string;
         };
@@ -11582,6 +11612,8 @@ export interface components {
             requests: number;
             tokensIn: number;
             tokensOut: number;
+            /** @description Kosten laut Modellpreisen (0, wenn kein Preis hinterlegt) */
+            costEur?: number;
         };
         AiUsageList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["AiUsageRow"][];
@@ -11591,6 +11623,7 @@ export interface components {
                 requests: number;
                 tokensIn: number;
                 tokensOut: number;
+                costEur?: number;
             };
         };
         SubscriptionAi: {

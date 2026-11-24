@@ -109,7 +109,7 @@ final class PlatformTest extends ApiTestCase
         self::assertSame(0, $this->em->find(Service::class, $job['resource']['id'])->getHealthFailures());
     }
 
-    public function testPhaseThreeOperationsAnswer501AfterTheCapabilityCheck(): void
+    public function testAutomationAndApprovalOperationsAnswer501AfterTheCapabilityCheck(): void
     {
         $operator = $this->user('op@example.test', operator: true);
         $owner = $this->user('owner@example.test');
@@ -117,19 +117,14 @@ final class PlatformTest extends ApiTestCase
         $readonly = $this->user('ro@example.test');
         $this->member($readonly, $subscription, Role::Readonly);
 
-        foreach ([['GET', '/system/ai/providers'], ['GET', '/automations'], ['GET', '/approvals'], ['POST', "/subscriptions/{$subscription->getId()}/ai/keys"], ['POST', '/assistant/ask']] as [$method, $path]) {
+        foreach ([['GET', '/automations'], ['GET', '/approvals']] as [$method, $path]) {
             $this->api($method, $path, $operator);
             $this->assertProblem(501, 'feature.not_available', $path);
         }
-        $this->api('GET', '/system/ai/providers', $owner);
+        $this->api('GET', '/approvals', $readonly);
         self::assertSame(403, $this->statusCode()); // the capability is enforced even though the feature is not there yet
-        $this->api('POST', "/subscriptions/{$subscription->getId()}/ai/keys", $readonly);
-        self::assertSame(403, $this->statusCode());
         $this->api('POST', '/hooks/sometoken', null, ['a' => 1]);
         $this->assertProblem(501, 'feature.not_available');
-        $this->api('POST', '/ai/v1/chat/completions');
-        self::assertSame(501, $this->statusCode());
-        self::assertSame('feature_not_available', json_decode($this->client->getResponse()->getContent(), true)['error']['code']);
     }
 
     public function testSecurityAndPlatformAreasAreRoutedAndAnswer501(): void

@@ -227,7 +227,7 @@ abstract class ApiTestCase extends WebTestCase
 
     public function rawApi(string $method, string $path, array $body = [], array $server = []): array
     {
-        $this->client->request($method, (str_starts_with($path, '/ai/') ? '' : '/api/v1').$path, server: $server + ['CONTENT_TYPE' => 'application/json'], content: $body === [] ? '' : json_encode($body));
+        $this->client->request($method, (str_starts_with($path, '/ai/v1/') ? '' : '/api/v1').$path, server: $server + ['CONTENT_TYPE' => 'application/json'], content: $body === [] ? '' : json_encode($body));
 
         return json_decode($this->client->getResponse()->getContent() ?: '[]', true);
     }

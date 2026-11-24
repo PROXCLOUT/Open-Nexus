@@ -1,0 +1,297 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Ai\Provider;
+
+use App\Ai\Net\AiTargetGuard;
+use App\Ai\Net\UnsafeTarget;
+use App\Entity\AiProvider;
+use App\Security\Secrets;
+use Symfony\Contracts\HttpClient\Exception\ExceptionInterface as HttpException;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
+use Symfony\Contracts\HttpClient\ResponseInterface;
+
+/**
+ * The adapters of ADR-0009 in one class: `anthropic` (Messages API), `openai`, `openai-compatible` and `ollama` (OpenAI-compatible chat, native model list/pull/delete).
+ * Every request goes through `request()`: the SSRF guard vets the target and the call connects to the vetted address, no redirects are followed,
+ * time and size are limited and the API key only ever leaves in the request header. Errors are reduced to `ProviderException` codes (no provider text is passed on).
+ */
+final class ProviderClient
+{
+    private const ANTHROPIC_URL = 'https://api.anthropic.com';
+    private const OPENAI_URL = 'https://api.openai.com/v1';
+    private const MAX_BYTES = 4 * 1024 * 1024;
+    private const MAX_STREAM_BYTES = 8 * 1024 * 1024;
+
+    public function __construct(
+        private readonly HttpClientInterface $http,
+        private readonly AiTargetGuard $guard,
+        private readonly Secrets $secrets,
+    ) {
+    }
+
+    /** The URL a provider is reached at (type defaults applied); validated by the guard when used. */
+    public function baseUrl(string $type, ?string $baseUrl): ?string
+    {
+        return match ($type) {
+            'anthropic' => $baseUrl ?? self::ANTHROPIC_URL,
+            'openai' => $baseUrl ?? self::OPENAI_URL,
+            'ollama' => $baseUrl ?? $this->guard->cellUrl(),
+            default => $baseUrl,
+        };
+    }
+
+    /**
+     * @return list<string> model ids the provider offers
+     *
+     * @throws ProviderException
+     */
+    public function listModels(AiProvider $provider): array
+    {
+        if ($provider->getType() === 'ollama') {
+            $data = $this->json($this->request($provider, 'GET', '/api/tags', [], 10));
+
+            return array_values(array_filter(array_map(static fn ($m) => is_array($m) && is_string($m['name'] ?? null) ? $m['name'] : null, (array) ($data['models'] ?? []))));
+        }
+        $data = $this->json($this->request($provider, 'GET', $provider->getType() === 'anthropic' ? '/v1/models?limit=100' : '/models', [], 10));
+
+        return array_values(array_filter(array_map(static fn ($m) => is_array($m) && is_string($m['id'] ?? null) ? $m['id'] : null, (array) ($data['data'] ?? []))));
+    }
+
+    /**
+     * @param list<array{role: string, content: string}> $messages
+     * @param array{temperature?: float|int, top_p?: float|int, max_tokens?: int, stop?: list<string>|string} $options
+     *
+     * @return array{content: string, tokensIn: int, tokensOut: int, finish: string}
+     *
+     * @throws ProviderException
+     */
+    public function chat(AiProvider $provider, string $model, array $messages, array $options = []): array
+    {
+        if ($provider->getType() === 'anthropic') {
+            $data = $this->json($this->request($provider, 'POST', '/v1/messages', ['json' => $this->anthropicBody($model, $messages, $options, false)], 120));
+            $text = '';
+            foreach ((array) ($data['content'] ?? []) as $block) {
+                is_array($block) && ($block['type'] ?? '') === 'text' && $text .= (string) ($block['text'] ?? '');
+            }
+            $usage = (array) ($data['usage'] ?? []);
+
+            return ['content' => $text, 'tokensIn' => (int) ($usage['input_tokens'] ?? self::estimate($messages)), 'tokensOut' => (int) ($usage['output_tokens'] ?? self::estimateText($text)), 'finish' => ($data['stop_reason'] ?? '') === 'max_tokens' ? 'length' : 'stop'];
+        }
+        $data = $this->json($this->request($provider, 'POST', $this->chatPath($provider), ['json' => $this->openAiBody($model, $messages, $options, false)], 120));
+        $choice = (array) (((array) ($data['choices'] ?? []))[0] ?? []);
+        $content = (string) ($choice['message']['content'] ?? '');
+        $usage = (array) ($data['usage'] ?? []);
+
+        return ['content' => $content, 'tokensIn' => (int) ($usage['prompt_tokens'] ?? self::estimate($messages)), 'tokensOut' => (int) ($usage['completion_tokens'] ?? self::estimateText($content)), 'finish' => ($choice['finish_reason'] ?? '') === 'length' ? 'length' : 'stop'];
+    }
+
+    /**
+     * Streams the answer: `['delta' => text]` per piece, finally `['finish' => 'stop'|'length', 'tokensIn' => n, 'tokensOut' => n]`.
+     *
+     * @param list<array{role: string, content: string}> $messages
+     * @param array<string, mixed> $options
+     *
+     * @return \Generator<int, array<string, mixed>>
+     *
+     * @throws ProviderException
+     */
+    public function stream(AiProvider $provider, string $model, array $messages, array $options = []): \Generator
+    {
+        $anthropic = $provider->getType() === 'anthropic';
+        $response = $this->request(
+            $provider,
+            'POST',
+            $anthropic ? '/v1/messages' : $this->chatPath($provider),
+            ['json' => $anthropic ? $this->anthropicBody($model, $messages, $options, true) : $this->openAiBody($model, $messages, $options, true)],
+            300,
+            self::MAX_STREAM_BYTES,
+        );
+        $out = ['tokensIn' => 0, 'tokensOut' => 0, 'finish' => 'stop'];
+        $text = '';
+        $buffer = '';
+        try {
+            foreach ($this->http->stream($response) as $chunk) {
+                $buffer .= $chunk->getContent();
+                while (($pos = strpos($buffer, "\n")) !== false) {
+                    $line = trim(substr($buffer, 0, $pos));
+                    $buffer = substr($buffer, $pos + 1);
+                    if (!str_starts_with($line, 'data:')) {
+                        continue;
+                    }
+                    $payload = trim(substr($line, 5));
+                    $event = $payload === '' || $payload === '[DONE]' ? null : json_decode($payload, true);
+                    if (!is_array($event)) {
+                        continue;
+                    }
+                    $delta = $anthropic ? $this->anthropicEvent($event, $out) : $this->openAiEvent($event, $out);
+                    if ($delta !== '') {
+                        $text .= $delta;
+                        yield ['delta' => $delta];
+                    }
+                }
+            }
+        } catch (HttpException) {
+            throw new ProviderException('ai.provider_unreachable');
+        }
+        $out['tokensIn'] > 0 || $out['tokensIn'] = self::estimate($messages);
+        $out['tokensOut'] > 0 || $out['tokensOut'] = self::estimateText($text);
+
+        yield $out;
+    }
+
+    /** Ollama: loads a model (blocks until done; runs in a job) */
+    public function pull(AiProvider $provider, string $model): void
+    {
+        $this->request($provider, 'POST', '/api/pull', ['json' => ['model' => $model, 'stream' => false]], 3600)->getContent(false);
+    }
+
+    /** Ollama: removes the weights of a model */
+    public function delete(AiProvider $provider, string $model): void
+    {
+        $this->request($provider, 'DELETE', '/api/delete', ['json' => ['model' => $model]], 60)->getContent(false);
+    }
+
+    /** @param list<array{role: string, content: string}> $messages */
+    public static function estimate(array $messages): int
+    {
+        return (int) ceil(array_sum(array_map(static fn (array $m) => mb_strlen($m['content']), $messages)) / 4);
+    }
+
+    public static function estimateText(string $text): int
+    {
+        return (int) ceil(mb_strlen($text) / 4);
+    }
+
+    private function chatPath(AiProvider $provider): string
+    {
+        return $provider->getType() === 'ollama' ? '/v1/chat/completions' : '/chat/completions';
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     *
+     * @throws ProviderException
+     */
+    private function request(AiProvider $provider, string $method, string $path, array $options, int $timeout, int $maxBytes = self::MAX_BYTES): ResponseInterface
+    {
+        $base = $this->baseUrl($provider->getType(), $provider->getBaseUrl()) ?? throw new ProviderException('ai.provider_url_forbidden');
+        try {
+            $target = $this->guard->check($base);
+        } catch (UnsafeTarget) {
+            throw new ProviderException('ai.provider_url_forbidden');
+        }
+        $headers = ['Accept' => 'application/json'];
+        $key = $provider->getApiKey() === null ? null : $this->secrets->decrypt($provider->getApiKey());
+        if ($key !== null) {
+            $provider->getType() === 'anthropic' ? $headers += ['x-api-key' => $key] : $headers += ['Authorization' => 'Bearer '.$key];
+        }
+        $provider->getType() === 'anthropic' && $headers += ['anthropic-version' => '2023-06-01'];
+
+        try {
+            $response = $this->http->request($method, $target['url'].$path, $options + [
+                'headers' => $headers,
+                'timeout' => min($timeout, 30),
+                'max_duration' => $timeout,
+                'max_redirects' => 0,
+                'resolve' => [$target['host'] => $target['ips'][0]],
+                'on_progress' => static function (int $downloaded) use ($maxBytes): void {
+                    $downloaded > $maxBytes && throw new \RuntimeException('response too large');
+                },
+            ]);
+            $status = $response->getStatusCode();
+        } catch (\Throwable) {
+            throw new ProviderException('ai.provider_unreachable');
+        }
+        if ($status === 401 || $status === 403) {
+            throw new ProviderException('ai.provider_auth_failed');
+        }
+        if ($status < 200 || $status >= 300) {
+            throw new ProviderException('ai.provider_unreachable');
+        }
+
+        return $response;
+    }
+
+    /** @return array<string, mixed> */
+    private function json(ResponseInterface $response): array
+    {
+        try {
+            $data = json_decode($response->getContent(), true, 32, JSON_THROW_ON_ERROR);
+        } catch (\Throwable) {
+            throw new ProviderException('ai.provider_unreachable');
+        }
+
+        return is_array($data) ? $data : throw new ProviderException('ai.provider_unreachable');
+    }
+
+    /**
+     * @param list<array{role: string, content: string}> $messages
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
+     */
+    private function openAiBody(string $model, array $messages, array $options, bool $stream): array
+    {
+        $body = ['model' => $model, 'messages' => $messages, 'stream' => $stream] + array_intersect_key($options, array_flip(['temperature', 'top_p', 'max_tokens', 'stop']));
+        $stream && $body['stream_options'] = ['include_usage' => true];
+
+        return $body;
+    }
+
+    /**
+     * @param list<array{role: string, content: string}> $messages
+     * @param array<string, mixed> $options
+     *
+     * @return array<string, mixed>
+     */
+    private function anthropicBody(string $model, array $messages, array $options, bool $stream): array
+    {
+        $system = implode("\n\n", array_column(array_filter($messages, static fn (array $m) => $m['role'] === 'system'), 'content'));
+        $body = ['model' => $model, 'max_tokens' => (int) ($options['max_tokens'] ?? 1024), 'stream' => $stream, 'messages' => array_values(array_filter($messages, static fn (array $m) => $m['role'] !== 'system'))];
+        $system !== '' && $body['system'] = $system;
+        isset($options['temperature']) && $body['temperature'] = min(1.0, (float) $options['temperature']);
+        isset($options['top_p']) && $body['top_p'] = (float) $options['top_p'];
+        isset($options['stop']) && $body['stop_sequences'] = array_values((array) $options['stop']);
+
+        return $body;
+    }
+
+    /**
+     * @param array<string, mixed> $event
+     * @param array<string, mixed> $out
+     */
+    private function openAiEvent(array $event, array &$out): string
+    {
+        $choice = (array) (((array) ($event['choices'] ?? []))[0] ?? []);
+        isset($choice['finish_reason']) && $out['finish'] = $choice['finish_reason'] === 'length' ? 'length' : 'stop';
+        if (is_array($event['usage'] ?? null)) {
+            $out['tokensIn'] = (int) ($event['usage']['prompt_tokens'] ?? 0);
+            $out['tokensOut'] = (int) ($event['usage']['completion_tokens'] ?? 0);
+        }
+
+        return (string) ($choice['delta']['content'] ?? '');
+    }
+
+    /**
+     * @param array<string, mixed> $event
+     * @param array<string, mixed> $out
+     */
+    private function anthropicEvent(array $event, array &$out): string
+    {
+        switch ($event['type'] ?? '') {
+            case 'message_start':
+                $out['tokensIn'] = (int) ($event['message']['usage']['input_tokens'] ?? 0);
+                break;
+            case 'message_delta':
+                $out['tokensOut'] = (int) ($event['usage']['output_tokens'] ?? 0);
+                isset($event['delta']['stop_reason']) && $out['finish'] = $event['delta']['stop_reason'] === 'max_tokens' ? 'length' : 'stop';
+                break;
+            case 'content_block_delta':
+                return (string) ($event['delta']['text'] ?? '');
+        }
+
+        return '';
+    }
+}

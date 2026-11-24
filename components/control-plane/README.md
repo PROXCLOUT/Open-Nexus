@@ -147,6 +147,8 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `DEFAULT_URI` | `http://localhost` | Panel-Adresse (Links in E-Mails, Installationsbefehl, reservierter Host) |
 | `MAILER_DSN` / `MAILER_FROM` | `null://null` / `nexus@localhost` | Symfony-Mailer für Benachrichtigungen und Einladungen |
 | `NEXUS_WEBHOOK_ALLOW_PRIVATE` | `0` | **Nur Entwicklung:** erlaubt Webhooks an `http`/private Adressen (in `prod` wirkungslos) |
+| `NEXUS_AI_OLLAMA_URL` | `http://127.0.0.1:11434` | Die KI-Zelle: ein Ollama-Anbieter ohne eigene Adresse spricht diese an; die Adresse ist ausdrücklich erlaubt (auch `http`, privat) |
+| `NEXUS_AI_ALLOWED_HOSTS` | leer | Weitere `host:port`-Ziele (kommagetrennt), die KI-Anbieter trotz `http`/privater Adresse nutzen dürfen, z. B. ein Ollama im Büronetz. Alles andere: nur `https` mit öffentlicher Adresse oder das WireGuard-Netz |
 | `NEXUS_RP_ID` / `NEXUS_ORIGIN` | aus `DEFAULT_URI` | WebAuthn-Relying-Party (Passkeys, zweite Signatur); nexusd-Genehmiger tragen dieselbe Origin |
 | `NEXUS_OPENAPI` | `../../contracts/openapi.yaml` | Vertrag, aus dem die Schutzmarken `x-reauth`/`x-content`/`x-approval` gelesen werden |
 | `NEXUS_AUDIT_KEY` | dev/test: `var/audit.key` (wird erzeugt) | Ed25519-Schlüssel (PKCS#8-PEM) für die Prüfpunkte der Audit-Kette; in Produktion Pflicht |

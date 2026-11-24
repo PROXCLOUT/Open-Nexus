@@ -35,6 +35,9 @@ parameters:
     env(MAILER_FROM): 'nexus@localhost'
     # Development only: lets webhooks target http and private addresses (ignored in prod)
     env(NEXUS_WEBHOOK_ALLOW_PRIVATE): '0'
+    # KI: the AI cell (an Ollama provider without its own URL), and more non-public targets the operator allows explicitly (`host:port`, comma separated)
+    env(NEXUS_AI_OLLAMA_URL): 'http://127.0.0.1:11434'
+    env(NEXUS_AI_ALLOWED_HOSTS): ''
 
 services:
     _defaults:
@@ -77,6 +80,8 @@ services:
 
     App\Domain\DnsResolver: '@App\Domain\PhpDnsResolver'
 
+    App\Ai\Net\HostResolver: '@App\Ai\Net\PhpHostResolver'
+
     App\Domain\HostnamePolicy:
         arguments:
             $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
@@ -90,6 +95,15 @@ when@prod:
 
 when@test:
     services:
+        # KI: no DNS and no real provider in tests
+        App\Tests\Support\FakeHostResolver: { public: true }
+        App\Ai\Net\HostResolver: '@App\Tests\Support\FakeHostResolver'
+        App\Tests\Support\FakeAiHttp: { public: true }
+        App\Ai\Provider\ProviderClient:
+            public: true
+            autowire: true
+            arguments:
+                $http: '@App\Tests\Support\FakeAiHttp'
         App\Tests\Support\FakeFleet:
             public: true
         App\Metrics\MetricSampler: { public: true, autowire: true }
