@@ -404,22 +404,33 @@ func (b *Backend) IngressTunnelSet(ctx context.Context, a ops.IngressTunnelSetAr
 		st.Enabled = false
 		return st, nil
 	}
+	changed := false
 	if a.TunnelToken == "" {
 		if _, err := os.Stat(b.tokenPath()); err != nil {
 			return ops.TunnelStatus{}, ops.Errorf(ops.CodeArgsInvalid, "tunnelToken is required to enable the tunnel the first time")
 		}
-	} else if err := b.writeToken(a.TunnelToken); err != nil {
-		// the error text never contains the token (only the failing step)
-		return ops.TunnelStatus{}, ops.Errorf(ops.CodeBackend, "cannot store the tunnel token: %v", errors.Unwrap(err))
+	} else if old, _ := os.ReadFile(b.tokenPath()); strings.TrimSpace(string(old)) != a.TunnelToken {
+		changed = true
+		if err := b.writeToken(a.TunnelToken); err != nil {
+			// the error text never contains the token (only the failing step)
+			return ops.TunnelStatus{}, ops.Errorf(ops.CodeBackend, "cannot store the tunnel token: %v", errors.Unwrap(err))
+		}
 	}
 	if err := b.setDevice(ctx, edgeName, "ingress", map[string]string{
 		"type": "proxy", "bind": "host", "listen": fmt.Sprintf("tcp:127.0.0.1:%d", port), "connect": "tcp:127.0.0.1:80",
 	}); err != nil {
 		return ops.TunnelStatus{}, err
 	}
-	for _, verb := range []string{"enable", "restart"} {
-		if _, err := b.Exec.Run(ctx, hostexec.Systemctl, []string{verb, hostexec.Unit}, nil); err != nil {
-			return ops.TunnelStatus{}, ops.Errorf(ops.CodeBackend, "systemctl %s cloudflared failed", verb)
+	// enable + start is a no-op for a running tunnel. A new token needs a restart, which must not be waited for: the
+	// request that sets it may itself come through this tunnel, and cloudflared drains open requests before it stops
+	// (found on the first real host: "systemctl restart cloudflared failed" after 30 s).
+	steps := [][]string{{"enable", hostexec.Unit}, {"start", hostexec.Unit}}
+	if changed {
+		steps = append(steps, []string{"--no-block", "restart", hostexec.Unit})
+	}
+	for _, args := range steps {
+		if _, err := b.Exec.Run(ctx, hostexec.Systemctl, args, nil); err != nil {
+			return ops.TunnelStatus{}, ops.Errorf(ops.CodeBackend, "systemctl %s cloudflared failed", args[len(args)-2])
 		}
 	}
 	st := b.tunnelStatus(ctx)

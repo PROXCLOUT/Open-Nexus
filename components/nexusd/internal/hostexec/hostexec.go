@@ -60,6 +60,7 @@ var allow = map[string][][]pos{
 	},
 	Systemctl: {
 		{pos{re: regexp.MustCompile(`^(restart|start|stop|enable|disable|is-active)$`)}, lit(Unit)},
+		{lit("--no-block"), lit("restart"), lit(Unit)}, // restart without waiting (the request may itself run through the tunnel)
 		{lit("daemon-reload")},
 	},
 	Cloudflared: {

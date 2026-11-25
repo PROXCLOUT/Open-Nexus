@@ -53,8 +53,16 @@ func TestIngressTunnelSet(t *testing.T) {
 	if dev["type"] != "proxy" || dev["listen"] != "tcp:127.0.0.1:18080" || dev["connect"] != "tcp:127.0.0.1:80" || dev["bind"] != "host" {
 		t.Errorf("proxy device: %v", dev)
 	}
-	if got := strings.Join(f.Calls, "|"); !strings.HasPrefix(got, "/usr/bin/systemctl enable cloudflared.service|/usr/bin/systemctl restart cloudflared.service") {
-		t.Errorf("systemctl calls: %s", got)
+	if got := strings.Join(f.Calls, "|"); !strings.HasPrefix(got, "/usr/bin/systemctl enable cloudflared.service|/usr/bin/systemctl start cloudflared.service|/usr/bin/systemctl --no-block restart cloudflared.service") {
+		t.Errorf("a new token restarts without waiting: %s", got)
+	}
+	// the same token again (e.g. saving the form through the tunnel): no restart at all
+	f.Calls = nil
+	if _, err := b.IngressTunnelSet(ctx, ops.IngressTunnelSetArgs{Enabled: true, TunnelToken: token, OriginURL: "http://127.0.0.1:18080"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(f.Calls, "|"); strings.Contains(got, "restart") {
+		t.Errorf("an unchanged token must not restart the tunnel: %s", got)
 	}
 	if b.tlsState() != "active" {
 		t.Error("with a tunnel, routes are tls=active (certificate at the Cloudflare edge)")

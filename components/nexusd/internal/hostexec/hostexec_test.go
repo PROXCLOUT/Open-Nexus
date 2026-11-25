@@ -13,6 +13,7 @@ func TestAllowlist(t *testing.T) {
 		{Nft, []string{"-f", "-"}},
 		{Nft, []string{"list", "table", "inet", "opennexus"}},
 		{Systemctl, []string{"restart", Unit}},
+		{Systemctl, []string{"--no-block", "restart", Unit}},
 		{Systemctl, []string{"daemon-reload"}},
 		{Cloudflared, []string{"--version"}},
 	}
