@@ -213,6 +213,12 @@ submission inet n       -       y       -       -       smtpd
   -o smtpd_relay_restrictions=permit_sasl_authenticated,reject
   -o smtpd_recipient_restrictions=
   -o milter_macro_daemon_name=ORIGINATING
+127.0.0.1:10587 inet n  -       y       -       -       smtpd
+  -o syslog_name=postfix/webmail
+  -o smtpd_tls_security_level=none
+  -o smtpd_relay_restrictions=permit_mynetworks,reject
+  -o smtpd_recipient_restrictions=
+  -o milter_macro_daemon_name=ORIGINATING
 smtps     inet  n       -       y       -       -       smtpd
   -o syslog_name=postfix/smtps
   -o smtpd_tls_wrappermode=yes
@@ -380,6 +386,7 @@ namespace inbox {
 }
 
 !include_try /etc/dovecot/nexus-sieve.conf
+!include_try /etc/dovecot/nexus-web.conf
 `
 }
 

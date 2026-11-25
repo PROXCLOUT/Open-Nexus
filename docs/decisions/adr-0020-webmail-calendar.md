@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | angenommen |
+| Status | angenommen; Webmail, SSO und Radicale auf Incus umgesetzt (Q10 Teil 2, nur Mock-getestet), Roundcube-Kalender-Plugin und Replikation offen |
 | Datum | 2026-11-24 |
 | Konfidenz | `[Wahrscheinlich]` (Entscheidung und Architektur stehen; der Anmeldeweg von Radicale gegen Dovecot und die Reife des CalDAV-Treibers im Roundcube-Kalender sind im Spike zu belegen, siehe 6) |
 | Ergänzt | [ADR-0014](adr-0014-hosting-stack-dev-host.md) (Mail = Postfix, Dovecot, Rspamd in `p-mail`; Webmail war dort `[Geraten]`), [ADR-0016](adr-0016-security-ops-stack.md) (ClamAV nur auf Mail- und Scanner-Nodes), [ADR-0019](adr-0019-server-domains-temporary-addresses.md) (einstufige Adressen `<name>.<Server-Domain>`) |

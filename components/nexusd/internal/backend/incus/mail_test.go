@@ -493,7 +493,7 @@ func TestMailSelftestAndCertSync(t *testing.T) {
 	}
 }
 
-func TestMailReplicationAndWebmailAreNextSteps(t *testing.T) {
+func TestMailReplicationIsANextStep(t *testing.T) {
 	mm := newMailMock(t)
 	if r, err := mm.b.MailReplicationSet(mm.ctx, ops.MailReplicationSetArgs{Role: "none"}); err != nil || r.Status != "off" {
 		t.Errorf("none: %+v %v", r, err)
@@ -501,9 +501,6 @@ func TestMailReplicationAndWebmailAreNextSteps(t *testing.T) {
 	peer := &ops.MailReplicationPeer{Address: "10.0.0.2", NodeKey: "c29tZW5vZGVrZXk="}
 	if _, err := mm.b.MailReplicationSet(mm.ctx, ops.MailReplicationSetArgs{Role: "primary", Peer: peer}); err == nil {
 		t.Error("replication is not built yet and must say so")
-	}
-	if _, err := mm.b.MailWebmailSet(mm.ctx, ops.MailWebmailSetArgs{ProductName: "Post"}); err == nil {
-		t.Error("webmail is not built yet and must say so")
 	}
 }
 
