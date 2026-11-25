@@ -178,5 +178,10 @@
   "events.domain.temporary_expired": "The temporary address {hostname} has expired and was removed.",
   "events.server_domain.connected": "The domain {hostname} is connected to the server {node}.",
   "events.server_domain.disconnected": "The domain {hostname} was disconnected from the server.",
-  "events.server_domain.unhealthy": "Something is wrong with the server domain {hostname} ({reason})."
+  "events.server_domain.unhealthy": "Something is wrong with the server domain {hostname} ({reason}).",
+  "temporary.button": "Temporary domain",
+  "services.address_internal": "Internal",
+  "temporary.none_operator": "No domain is connected to this server yet. A temporary domain is an address like xy.your-domain.com that you can use without further setup. To get one, connect a domain of your own to the server once.",
+  "temporary.none_customer": "This service has no temporary domain yet because no domain is available on the server. Please ask the operator to connect a domain to the server and release it for customers.",
+  "temporary.connect_server": "Connect a domain to the server"
 }

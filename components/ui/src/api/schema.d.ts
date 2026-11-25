@@ -10831,8 +10831,15 @@ export interface components {
             status: components["schemas"]["ServiceStatus"];
             /** @description Bei `status: error` */
             diagnosis?: null | components["schemas"]["ErrorDiagnosis"];
-            /** @description Primäre Adresse (verifizierte Domain oder Plattform-Adresse) */
+            /** @description Primäre Adresse: eigene verifizierte Domain vor temporärer Adresse vor Plattform-Adresse (ADR-0019) */
             url?: string | null;
+            /**
+             * @description Art der primären Adresse `url`
+             * @enum {string}
+             */
+            urlKind?: "custom" | "temporary" | "platform";
+            /** @description Interne Plattform-Adresse (nexus.localhost), nur für Betreiber und nur wenn `url` eine eigene oder temporäre Adresse ist */
+            internalUrl?: string | null;
             health?: components["schemas"]["ServiceHealth"];
             /** @description Aufgelöste Laufzeit mit Version und EOL (null bei Datenbanken) */
             runtime?: null | components["schemas"]["ServiceRuntimeInfo"];

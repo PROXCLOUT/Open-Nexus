@@ -33,8 +33,8 @@ final readonly class ServerDomainJobs implements JobAction
         }
 
         return match ($job->getType()) {
-            'serverdomain.connect' => $this->serverDomains->connect($domain, $job),
-            'serverdomain.check' => $this->check($domain),
+            'serverdomain.connect' => $this->backfilled($domain, $this->serverDomains->connect($domain, $job)),
+            'serverdomain.check' => $this->backfilled($domain, $this->check($domain)),
             default => $this->disconnect($domain, $job),
         };
     }
@@ -47,6 +47,18 @@ final readonly class ServerDomainJobs implements JobAction
             $domain->setLastErrorCode($job->getErrorCode());
             $this->em->flush();
         }
+    }
+
+    /**
+     * @param array<string, mixed> $result
+     *
+     * @return array<string, mixed>
+     */
+    private function backfilled(ServerDomain $domain, array $result): array
+    {
+        $domain->isReady() && $this->addresses->backfill($domain->getNode()); // the temporary domain is the default address of services without another one
+
+        return $result;
     }
 
     /** @return array<string, mixed> */

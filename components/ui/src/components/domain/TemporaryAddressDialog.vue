@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Dices, CheckCircle2 } from 'lucide-vue-next'
+import { Dices, CheckCircle2, Server } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, query } from '@/composables/useApi'
 import { useToasts } from '@/composables/useToasts'
 import { EXPIRY_PRESETS, expiryFor, fullAddress, labelProblem, normalizeLabel, randomLabel, type ExpiryPreset } from '@/utils/temporary'
@@ -12,6 +12,7 @@ import StepIntro from '@/components/ui/StepIntro.vue'
 import CopyField from '@/components/ui/CopyField.vue'
 import Button from '@/components/ui/Button.vue'
 import IconButton from '@/components/ui/IconButton.vue'
+import { useAuth } from '@/composables/useAuth'
 import Field from '@/components/ui/Field.vue'
 import type { Domain, S } from '@/api/types'
 
@@ -19,10 +20,12 @@ import type { Domain, S } from '@/api/types'
  * "Temporäre Adresse ausstellen" (ADR-0019): choose the server domain, a random name (dice) or your own, how long it lasts; the live
  * preview shows the complete address. One label only: the wildcard certificate of the domain covers exactly one level.
  */
-const props = defineProps<{ serviceId: string; simple?: boolean }>()
+const props = defineProps<{ serviceId: string; projectId?: string; simple?: boolean }>()
 const emit = defineEmits<{ close: []; issued: [domain: Domain] }>()
 const { t } = useI18n()
 const { push } = useToasts()
+const { can } = useAuth()
+const nodeId = ref('')
 
 const domains = ref<S['ServerDomain'][]>([])
 const loaded = ref(false)
@@ -40,6 +43,10 @@ onMounted(async () => {
     domains.value = (await unwrap(api.GET('/server-domains', { params: { query: query({ serviceId: props.serviceId, perPage: 50, sort: 'hostname' }) } }))).items
     domainId.value = (domains.value.find((d) => d.isDefault) ?? domains.value[0])?.id ?? ''
   } catch (e) { error.value = errorMessage(e) } finally { loaded.value = true }
+  // nothing to choose from: operators get a way to the server's domains
+  if (!domains.value.length && props.projectId && can('node.manage')) {
+    try { nodeId.value = (await unwrap(api.GET('/projects/{projectId}', { params: { path: { projectId: props.projectId } } }))).nodeId } catch { /* the plain explanation is enough */ }
+  }
 })
 
 const selected = computed(() => domains.value.find((d) => d.id === domainId.value))
@@ -80,7 +87,10 @@ async function submit() {
       <p class="small muted">{{ t('temporary.issued_hint') }}</p>
       <div><Button variant="primary" @click="emit('close')">{{ t('common.close') }}</Button></div>
     </template>
-    <p v-else-if="loaded && !domains.length" class="muted">{{ t('temporary.none_available') }}</p>
+    <template v-else-if="loaded && !domains.length">
+      <p>{{ can('node.manage') ? t('temporary.none_operator') : t('temporary.none_customer') }}</p>
+      <div v-if="can('node.manage')"><Button variant="primary" :icon="Server" :to="nodeId ? `/system/nodes/${nodeId}?tab=domains` : '/system/nodes'" @click="emit('close')">{{ t('temporary.connect_server') }}</Button></div>
+    </template>
     <template v-else>
       <StepIntro :what="simple ? t('temporary.what.simple') : t('temporary.what')" :next="simple ? t('temporary.next.simple') : t('temporary.next')" />
       <SelectField v-if="domains.length > 1" v-model="domainId" :label="t('temporary.domain')" :options="options" :hint="t('temporary.domain_hint')" :help="t('temporary.domain_help')" :example="t('temporary.domain_example')" />

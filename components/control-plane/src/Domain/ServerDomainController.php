@@ -31,6 +31,7 @@ final class ServerDomainController extends ApiController
         private readonly ServerDomains $serverDomains,
         private readonly JobQueue $jobs,
         private readonly Audit $audit,
+        private readonly TemporaryAddresses $addresses,
     ) {
     }
 
@@ -105,6 +106,7 @@ final class ServerDomainController extends ApiController
         $domain->change($domain->isDefault(), $body->optionalBool('customerSelectable') ?? $domain->isCustomerSelectable());
         $default === true && $this->makeDefault($domain);
         $this->em->flush();
+        $domain->isReady() && $this->addresses->backfill($domain->getNode());
         $this->audit->record($user->getEmail(), 'server_domain.updated', $domain->getHostname(), ['serverDomainId' => $domain->getId(), 'isDefault' => $domain->isDefault(), 'customerSelectable' => $domain->isCustomerSelectable()]);
 
         return $this->json($this->serverDomains->view($domain));

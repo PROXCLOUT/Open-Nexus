@@ -259,7 +259,7 @@ class Service implements InProject
     }
 
     /** @param list<string> $permissions */
-    public function toArray(array $permissions, ?string $url): array
+    public function toArray(array $permissions, ?string $url, string $urlKind = 'platform', ?string $internalUrl = null): array
     {
         $spec = $this->spec;
         if ($this->kind === 'catalog') {
@@ -279,6 +279,8 @@ class Service implements InProject
             'status' => $this->status,
             'diagnosis' => $this->status === 'error' ? $this->diagnosis : null,
             'url' => $url,
+            'urlKind' => $urlKind,
+            'internalUrl' => $internalUrl,
             'health' => $this->healthArray(),
             'runtime' => $runtime,
             'currentDeploymentId' => $this->currentDeploymentId,

@@ -10931,7 +10931,9 @@ components:
         kind: { $ref: '#/components/schemas/ServiceKind' }
         status: { $ref: '#/components/schemas/ServiceStatus' }
         diagnosis: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ErrorDiagnosis' } ], description: 'Bei `status: error`' }
-        url: { type: [string, 'null'], description: 'Primäre Adresse (verifizierte Domain oder Plattform-Adresse)' }
+        url: { type: [string, 'null'], description: 'Primäre Adresse: eigene verifizierte Domain vor temporärer Adresse vor Plattform-Adresse (ADR-0019)' }
+        urlKind: { type: string, enum: [custom, temporary, platform], description: 'Art der primären Adresse `url`' }
+        internalUrl: { type: [string, 'null'], description: 'Interne Plattform-Adresse (nexus.localhost), nur für Betreiber und nur wenn `url` eine eigene oder temporäre Adresse ist' }
         health: { $ref: '#/components/schemas/ServiceHealth' }
         runtime: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ServiceRuntimeInfo' } ], description: 'Aufgelöste Laufzeit mit Version und EOL (null bei Datenbanken)' }
         currentDeploymentId: { type: [string, 'null'] }

@@ -178,5 +178,10 @@
   "events.domain.temporary_expired": "L’adresse temporaire {hostname} a expiré et a été supprimée.",
   "events.server_domain.connected": "Le domaine {hostname} est connecté au serveur {node}.",
   "events.server_domain.disconnected": "Le domaine {hostname} a été déconnecté du serveur.",
-  "events.server_domain.unhealthy": "Un problème est survenu avec le domaine de serveur {hostname} ({reason})."
+  "events.server_domain.unhealthy": "Un problème est survenu avec le domaine de serveur {hostname} ({reason}).",
+  "temporary.button": "Domaine temporaire",
+  "services.address_internal": "Interne",
+  "temporary.none_operator": "Aucun domaine n’est encore connecté à ce serveur. Un domaine temporaire est une adresse comme xy.votre-domaine.fr que vous pouvez utiliser sans configuration supplémentaire. Pour cela, connectez une fois un domaine à vous au serveur.",
+  "temporary.none_customer": "Ce service n’a pas encore de domaine temporaire, car aucun domaine n’est disponible sur le serveur. Veuillez demander à l’opérateur de connecter un domaine au serveur et de le libérer pour les clients.",
+  "temporary.connect_server": "Connecter un domaine au serveur"
 }

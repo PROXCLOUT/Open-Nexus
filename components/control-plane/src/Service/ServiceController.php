@@ -250,15 +250,29 @@ final class ServiceController extends ApiController
     /** @return array<string, mixed> */
     private function view(Service $service): array
     {
-        return $service->toArray($this->access->permissions($service, ['service.']), $this->primaryUrl($service));
+        [$url, $kind, $internal] = $this->address($service);
+
+        return $service->toArray($this->access->permissions($service, ['service.']), $url, $kind, $internal);
     }
 
-    /** A verified customer domain wins over the platform address */
-    private function primaryUrl(Service $service): ?string
+    /**
+     * The address of a service: an own (verified) domain wins over a temporary address, that over the platform address. The platform
+     * address stays visible to operators as `internalUrl` once a better one exists.
+     *
+     * @return array{0: ?string, 1: string, 2: ?string} url, urlKind (custom|temporary|platform), internalUrl
+     */
+    private function address(Service $service): array
     {
-        $domains = array_filter($this->em->getRepository(Domain::class)->findBy(['service' => $service], ['createdAt' => 'ASC']), static fn (Domain $d) => $d->isVerified());
-        usort($domains, static fn (Domain $a, Domain $b) => $a->isPlatform() <=> $b->isPlatform());
+        $domains = array_values(array_filter($this->em->getRepository(Domain::class)->findBy(['service' => $service], ['createdAt' => 'ASC']), static fn (Domain $d) => $d->isVerified()));
+        $rank = static fn (Domain $d): int => match ($d->kind()) { 'custom' => 0, 'temporary' => 1, default => 2 };
+        usort($domains, static fn (Domain $a, Domain $b) => $rank($a) <=> $rank($b));
+        if ($domains === []) {
+            return [null, 'platform', null];
+        }
+        $kind = $domains[0]->kind();
+        $platform = array_values(array_filter($domains, static fn (Domain $d) => $d->kind() === 'platform'))[0] ?? null;
+        $internal = $kind !== 'platform' && $platform !== null && $this->access->can('node.manage') ? 'https://'.$platform->getHostname() : null;
 
-        return $domains === [] ? null : 'https://'.$domains[0]->getHostname();
+        return ['https://'.$domains[0]->getHostname(), $kind, $internal];
     }
 }

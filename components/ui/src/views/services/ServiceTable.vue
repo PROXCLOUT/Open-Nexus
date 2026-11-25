@@ -70,6 +70,7 @@ defineExpose({ reload: () => table.reload() })
       <div class="stack-s">
         <RouterLink :to="`/services/${row.id}`" class="entity-link">{{ row.name }}</RouterLink>
         <a v-if="url(row.url)" :href="url(row.url)" target="_blank" rel="noopener noreferrer" class="small ext">{{ row.url }} <ExternalLink :size="12" aria-hidden="true" /></a>
+        <span v-if="row.internalUrl && can('node.manage')" class="small faint">{{ t('services.address_internal') }}: {{ row.internalUrl.replace(/^https?:\/\//, '') }}</span>
       </div>
     </template>
     <template #cell-subscriptionId="{ row }"><RouterLink :to="`/subscriptions/${row.subscriptionId}`">{{ subNames.get(row.subscriptionId) ?? t('services.subscription') }}</RouterLink></template>
