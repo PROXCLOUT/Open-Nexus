@@ -187,6 +187,19 @@ Bildschirmfotos: `scripts/screens-customer.mjs` und `scripts/screens-customer-fl
 2. In `src/i18n/index.ts` importieren und in `messages`, `LOCALES` und die Formatlisten eintragen; Typ `Locale` ergibt sich aus der API (`Locale`-Schema, nur freigegebene Codes).
 3. `npm test` prüft gleiche Schlüssel und Parameter, fehlende Schlüssel im Code und rohe Texte in Templates.
 
+## Editor (Monaco)
+
+Alle Codefelder (Dateimanager-Reiter, Skript-Reiter im Store-Admin) nutzen **eine** Komponente: `src/components/editor/CodeEditor.vue`, ein Wrapper um den [Monaco Editor](https://github.com/microsoft/monaco-editor) (die VS-Code-Engine, MIT).
+
+- **Props/Events:** `v-model`, `file-name` (Sprache wird aus Name/Endung erkannt, `languages.ts`) oder `language` (fest, z. B. `shell` im Store), `readonly`, `doc-key` (wechselt beim Laden einer anderen Datei), Ereignis `save` bei Strg/Cmd+S (nur wenn nicht schreibgeschützt). Dirty-Zustand und Konfliktlogik liegen wie bisher im Aufrufer (`FileEditorPane`).
+- **Sprachen:** PHP, MySQL, HTML (auch Twig, Vue), CSS, SCSS (auch Sass), Less, JavaScript/JSX, TypeScript/TSX, JSON, Markdown, YAML, XML/SVG, Shell, INI (auch `.env`, `.htaccess`, nginx-`conf`, TOML), Dockerfile, Python, Go, Rust, Java, C, C++, C#, Ruby, Perl, Lua, GraphQL; Caddyfile und Unbekanntes als Text. Auswahl in der Statusleiste umstellbar.
+- **IntelliSense/Formatieren:** JS/TS, CSS/SCSS/Less, HTML und JSON mit Monacos eingebauten Sprachdiensten (eigene Web Worker); „Dokument formatieren“ für diese Sprachen (Schaltfläche und Befehlspalette F1). PHP, MySQL und Shell haben Hervorhebung, aber keine Sprachdienste.
+- **Bedienung:** Suchen/Ersetzen (Strg+F, Strg+H), Mehrfachcursor (Alt+Klick, Strg+Alt+Pfeil), Falten, Befehlspalette (F1), Minimap und Zeilenumbruch schaltbar. Statusleiste: Zeile/Spalte, Auswahl, Sprache, Zeilenende (LF/CRLF umstellbar), Kodierung (immer UTF-8).
+- **Theme:** `monacoSetup.ts` definiert das Theme `nexus` aus den CSS-Tokens (`--surface`, `--text`, `--accent`, `--ok`, `--warn`, ...) und folgt Hell/Dunkel (`data-theme` und Systemeinstellung). Monacos eigene Texte erscheinen in der Panelsprache (de/fr/es; `monaco-editor/nls/lang`), sonst Englisch.
+- **Selbst gehostet:** kein CDN, kein Netzwerkzugriff zur Laufzeit, kein `eval`. Die Worker werden von Vite gebündelt (`?worker`, Modul-Worker, `worker.format: 'es'`) und kommen von derselben Herkunft: `worker-src 'self'`; Monaco setzt Inline-Styles (`style-src 'unsafe-inline'`).
+- **Größe:** Editor, Sprachen und Worker sind lazy (`loader.ts` lädt `monacoSetup.ts` erst beim Öffnen eines Editors); die Hauptdatei bleibt unverändert. Importiert werden nur die gebrauchten Editor-Funktionen und Sprachen (nicht `editor.main` mit rund 80 Sprachen); jede Sprache ist ein eigener kleiner Chunk, der TypeScript-Worker (groß) lädt nur bei JS/TS. Neue Sprache: Eintrag in `languages.ts` (`LANGUAGES`, `BY_EXT`) und `import 'monaco-editor/languages/definitions/<id>/register.js'` in `monacoSetup.ts`.
+- **Tests:** `src/tests/editor.test.ts` (Spracherkennung, Speichern-Kürzel, schreibgeschützt; `session.ts` bekommt Monaco injiziert und ist mit einer Attrappe testbar).
+
 ## Befehle
 
 ```sh

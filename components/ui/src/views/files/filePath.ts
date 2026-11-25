@@ -151,22 +151,6 @@ export function isExtractable(name: string): boolean {
   return /\.(zip|tar|tgz|tar\.gz)$/i.test(name)
 }
 
-export type LangId = 'php' | 'javascript' | 'typescript' | 'css' | 'html' | 'json' | 'yaml' | 'markdown' | 'apache' | 'ini' | 'sql' | 'shell' | 'plain'
-
-/** Editor language by file name (`.htaccess` has no extension, so the whole name counts). */
-export function languageFor(name: string): LangId {
-  const n = name.toLowerCase()
-  if (n === '.htaccess' || n === '.htpasswd' || n.endsWith('.htaccess')) return 'apache'
-  if (n === '.env' || n.startsWith('.env.')) return 'ini'
-  const ext = n.includes('.') ? n.slice(n.lastIndexOf('.') + 1) : ''
-  const map: Record<string, LangId> = {
-    php: 'php', phtml: 'php', js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript',
-    css: 'css', scss: 'css', html: 'html', htm: 'html', vue: 'html', twig: 'html', json: 'json', yml: 'yaml', yaml: 'yaml', md: 'markdown', markdown: 'markdown',
-    ini: 'ini', conf: 'ini', env: 'ini', sql: 'sql', sh: 'shell', bash: 'shell',
-  }
-  return map[ext] ?? 'plain'
-}
-
 /** Editable in the browser: a regular file below the size limit that is not obviously binary. */
 export function editability(e: Pick<FileEntry, 'name' | 'type' | 'size'>, maxKB: number): 'ok' | 'too_large' | 'binary' | 'not_file' {
   if (e.type !== 'file') return 'not_file'

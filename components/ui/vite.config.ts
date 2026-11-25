@@ -6,6 +6,7 @@ import './src/tests/setup' // polyfill for the reporter, which runs in this (mai
 const API = `http://127.0.0.1:${process.env.NEXUS_API_PORT ?? 8080}`
 
 export default defineConfig({
+  worker: { format: 'es' }, // Monaco workers (module workers; no CDN)
   plugins: [vue()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
