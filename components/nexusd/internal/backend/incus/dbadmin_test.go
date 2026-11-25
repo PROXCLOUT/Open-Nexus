@@ -233,4 +233,12 @@ func TestDbAdminAdminerLoginPlugin(t *testing.T) {
 	if !strings.Contains(idx, "adminer_object") || !strings.Contains(idx, "/usr/share/adminer/adminer.php") {
 		t.Errorf("adminer-index.php: %q", idx)
 	}
+	// Host-E2E 2026-11-25: Adminer 5 lives in the namespace Adminer (a plain `extends Adminer` was a fatal error: HTTP 500), and
+	// the first request signs in with the stored password (POST auth)
+	if !strings.Contains(login, "Adminer\\\\Adminer") || strings.Contains(login, "extends Adminer ") {
+		t.Errorf("adminer-login.php must extend the namespaced class: %q", login)
+	}
+	if !strings.Contains(idx, "$_POST['auth']") || !strings.Contains(idx, "session-db.secret") {
+		t.Errorf("adminer-index.php does not sign in: %q", idx)
+	}
 }

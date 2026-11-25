@@ -330,24 +330,23 @@ if ($pw === null) { http_response_code(503); exit; }
 session_start();
 $_SESSION['PMA_single_signon_user'] = $conn['user'];
 $_SESSION['PMA_single_signon_password'] = $pw;
-$_SESSION['PMA_single_signon_host'] = $conn['host'];
+$_SESSION['PMA_single_signon_host'] = '127.0.0.1';
+$_SESSION['PMA_single_signon_port'] = (string) ($conn['port'] ?? 3306);
 header('Location: index.php');
 `, envDir+"/"+credSvc+".env", credKey, dbAdminPasswordSnippet())
 }
 
 func dbAdminAdminerLoginPHP(credSvc, credKey string) string {
-	return fmt.Sprintf(`<?php
+	return `<?php
 function nexus_adminer_login() {
-    class AdminerNexusLogin extends Adminer {
+    // Adminer 5 lives in the namespace Adminer, older versions in the global one; adminer_object() runs after the classes exist
+    class_alias(class_exists('Adminer\\Adminer') ? 'Adminer\\Adminer' : 'Adminer', 'NexusAdminerBase');
+    class AdminerNexusLogin extends NexusAdminerBase {
         function credentials() {
             $conn = json_decode(file_get_contents(__DIR__.'/conn.json'), true);
-            $envFile = %q;
-            $key = %q;
-            %s
-            if ($pw === null) { return array(); }
-            $host = $conn['host'];
-            if (!empty($conn['port'])) { $host .= ':'.$conn['port']; }
-            return array($host, $conn['user'], $pw);
+            $pw = trim(@file_get_contents(__DIR__.'/session-db.secret'));
+            if ($pw === '') { return array(); }
+            return array('127.0.0.1:'.($conn['port'] ?? 5432), $conn['user'], $pw);
         }
         function login($login, $password) { return true; }
         function database() {
@@ -357,7 +356,7 @@ function nexus_adminer_login() {
     }
     return new AdminerNexusLogin();
 }
-`, envDir+"/"+credSvc+".env", credKey, dbAdminPasswordSnippet())
+`
 }
 
 func dbAdminAdminerIndexPHP() string {
@@ -365,6 +364,13 @@ func dbAdminAdminerIndexPHP() string {
 require_once __DIR__.'/adminer-login.php';
 function adminer_object() {
     return nexus_adminer_login();
+}
+// sign in on the first request: Adminer takes the credentials of POST auth[...] (the password never reaches the browser)
+if (!isset($_COOKIE['adminer_sid']) || empty($_COOKIE['adminer_sid'])) {
+    $conn = json_decode(file_get_contents(__DIR__.'/conn.json'), true);
+    $pw = trim(@file_get_contents(__DIR__.'/session-db.secret'));
+    $_POST['auth'] = ['driver' => 'pgsql', 'server' => '127.0.0.1:'.($conn['port'] ?? 5432), 'username' => $conn['user'], 'password' => $pw, 'db' => $conn['database'] ?? ''];
+    $_SERVER['REQUEST_METHOD'] = 'POST';
 }
 chdir('/usr/share/adminer');
 require '/usr/share/adminer/adminer.php';
