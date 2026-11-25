@@ -6,14 +6,14 @@ import { ApiError, api, errorMessage } from '@/composables/useApi'
 import { useDialogs } from '@/composables/useDialogs'
 import { useToasts } from '@/composables/useToasts'
 import { filesApi, type FileScope } from '@/views/files/filesApi'
-import { baseName, classifySaveError, languageFor } from '@/views/files/filePath'
+import { baseName, classifySaveError } from '@/views/files/filePath'
 import { formatBytes, formatDate } from '@/utils/format'
 import { viewOnly } from '@/api/impersonation'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Dialog from '@/components/ui/Dialog.vue'
 import Skeleton from '@/components/ui/Skeleton.vue'
-import CodeEditor from './CodeEditor.vue'
+import CodeEditor from '@/components/editor/CodeEditor.vue'
 
 /** One open file: load, edit, save with `expectedMtime`, conflict dialog, restore of the state before saving, unsaved-changes guard. */
 const props = defineProps<{ scope: FileScope; path: string; canWrite: boolean }>()
@@ -38,7 +38,6 @@ const saved = ref<{ backupId: string | null; snapshotId: string | null; at: stri
 const editor = useTemplateRef<InstanceType<typeof CodeEditor>>('editor')
 
 const name = computed(() => baseName(props.path))
-const lang = computed(() => languageFor(name.value))
 const dirty = computed(() => !readonlyReason.value && text.value !== original.value)
 const readOnly = computed(() => !!readonlyReason.value || !props.canWrite || viewOnly.value)
 
@@ -158,7 +157,7 @@ defineExpose({ dirty })
     <p v-if="error" class="err" role="alert">{{ error }}</p>
 
     <Skeleton v-if="loading" :lines="10" />
-    <CodeEditor v-else-if="!readonlyReason && !error" ref="editor" v-model="text" :lang="lang" :readonly="readOnly" :doc-key="path" class="code" @save="save()" />
+    <CodeEditor v-else-if="!readonlyReason && !error" ref="editor" v-model="text" :file-name="name" :readonly="readOnly" :doc-key="path" class="code" @save="save()" />
     <p class="hintline muted">{{ t('files.editor_keys') }}</p>
 
     <Dialog v-if="conflict" :title="t('files.conflict_title')" @close="conflict = null">

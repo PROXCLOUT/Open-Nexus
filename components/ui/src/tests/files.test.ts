@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   baseName, bitsToMode, breadcrumbs, classifySaveError, classifyUpload, deleteNeedsPlan, editability, fileKind, filterEntries, isExtractable, isValidMode, isValidName,
-  joinPath, languageFor, modeToBits, normalizePath, parentPath, pruneSelection, rangeSelection, sortEntries, TEXT_UPLOAD_LIMIT, toggleAll, toggleSelection, type FileEntry,
+  joinPath, modeToBits, normalizePath, parentPath, pruneSelection, rangeSelection, sortEntries, TEXT_UPLOAD_LIMIT, toggleAll, toggleSelection, type FileEntry,
 } from '../views/files/filePath'
 import { filesApi } from '../views/files/filesApi'
 import { ApiError } from '../composables/useApi'
@@ -103,11 +103,6 @@ describe('permissions, kinds, languages', () => {
     expect(fileKind(entry('index.php'))).toBe('code')
     expect(isExtractable('a.zip')).toBe(true)
     expect(isExtractable('a.txt')).toBe(false)
-    const cases: Record<string, string> = {
-      'index.php': 'php', 'app.js': 'javascript', 'main.ts': 'typescript', 'a.css': 'css', 'a.html': 'html', 'a.json': 'json', 'a.yml': 'yaml', 'README.md': 'markdown',
-      '.htaccess': 'apache', 'php.ini': 'ini', '.env': 'ini', 'dump.sql': 'sql', 'deploy.sh': 'shell', 'notes.txt': 'plain',
-    }
-    for (const [name, lang] of Object.entries(cases)) expect(languageFor(name), name).toBe(lang)
   })
 
   it('read-only for binary and too large files', () => {
