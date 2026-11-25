@@ -67,7 +67,7 @@ const valid = computed(() => {
 
 function body(): S['ServiceInput'] {
   const base = { name: name.value.trim() }
-  if (kind.value === 'simple') return { ...base, kind: 'website', website: { runtime: 'static', documentRoot: '/' } }
+  if (kind.value === 'simple') return { ...base, kind: 'website', website: { runtime: 'static', documentRoot: '.' } }
   return { ...base, kind: 'catalog', catalog: { catalogId: chosen.value?.id ?? '', inputs: { ...inputs } } }
 }
 

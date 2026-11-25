@@ -18,7 +18,7 @@ use App\Nexusd\Cells;
 use App\Security\Secrets;
 use Doctrine\ORM\EntityManagerInterface;
 
-/** Job types of a single service: create (first deployment or database setup), start, stop, restart, delete, password rotation. */
+/** Job types of a single service: create (first deployment or database setup), start, stop, restart, delete, document root of a website, password rotation. */
 final readonly class ServiceJobs implements JobAction
 {
     public function __construct(
@@ -34,7 +34,7 @@ final readonly class ServiceJobs implements JobAction
 
     public static function types(): array
     {
-        return ['service.create', 'service.start', 'service.stop', 'service.restart', 'service.delete', 'database.rotate_password'];
+        return ['service.create', 'service.start', 'service.stop', 'service.restart', 'service.delete', 'service.document_root', 'database.rotate_password'];
     }
 
     public function run(Job $job): ?array
@@ -48,6 +48,7 @@ final readonly class ServiceJobs implements JobAction
             'service.stop' => $this->setState($service, 'workload.stop', 'stopped', $job),
             'service.restart' => $this->restart($service, $job),
             'service.delete' => $this->delete($service, $job),
+            'service.document_root' => $this->documentRoot($service, $job),
             default => $this->rotatePassword($service, $job),
         };
     }
@@ -82,6 +83,33 @@ final readonly class ServiceJobs implements JobAction
         $this->deploy->deploy($deployment, $job);
 
         return null;
+    }
+
+    /**
+     * New start directory of a website: `workload.restart` with `documentRoot` writes the Caddyfile of the cell again (no new revision, no redeploy).
+     * A website that does not answer afterwards gets the old directory back (`service.document_root_failed`).
+     *
+     * @return array<string, mixed>
+     */
+    private function documentRoot(Service $service, Job $job): array
+    {
+        $service->getKind() === 'website' || throw new JobFailure('service.kind_invalid');
+        $new = DocumentRoot::normalize((string) ($job->getPayload()['documentRoot'] ?? ''));
+        $spec = $service->getSpec();
+        $old = DocumentRoot::stored($spec['documentRoot'] ?? null);
+        $service->getStatus() === 'online' || throw new JobFailure('service.not_running');
+        $this->cells->call($service, 'workload.restart', ['documentRoot' => $new], $job->step('document-root'));
+        $status = $this->cells->call($service, 'workload.status', [], $job->step('document-root:status'));
+        if (($status['health'] ?? 'unknown') === 'unhealthy' || ($status['state'] ?? '') === 'failed') {
+            $this->cells->call($service, 'workload.restart', ['documentRoot' => $old], $job->step('document-root:rollback'));
+
+            throw new JobFailure('service.document_root_failed', ['documentRoot' => $new]);
+        }
+        $spec['documentRoot'] = $new;
+        $service->setSpec($spec);
+        $this->em->flush();
+
+        return ['documentRoot' => $new, 'previous' => $old];
     }
 
     /** The password is shown once, through `Job.result.secrets`, to the initiating user. @return array<string, mixed>|null */

@@ -172,6 +172,8 @@ type DeployArgs struct {
 	HealthCheck      *HealthCheck `json:"healthCheck"`
 	ExclusiveVolume  bool         `json:"exclusiveVolume"`
 	PolicyExceptions []string     `json:"policyExceptions"`
+	// DocumentRoot is the start directory of a website, relative to the web root of the environment (www); "" = ".".
+	DocumentRoot string `json:"documentRoot,omitempty"`
 	// Additive extension of the runtimes (nexusd-ops.md, "Laufzeiten und Pakete"): only for php websites / node apps, null otherwise.
 	Php  *PhpDeploy  `json:"php,omitempty"`
 	Node *NodeDeploy `json:"node,omitempty"`
@@ -275,6 +277,14 @@ func (a DeployArgs) Validate() error {
 	if c := a.Catalog; c != nil && !catalogID.MatchString(c.ID) {
 		return invalid("invalid catalog id")
 	}
+	if a.DocumentRoot != "" {
+		if a.Kind != "website" {
+			return opInvalid("documentRoot is only allowed for kind website")
+		}
+		if err := ValidDocumentRoot(a.DocumentRoot); err != nil {
+			return err
+		}
+	}
 	if a.Php != nil {
 		if err := a.Php.Validate(); err != nil {
 			return err
@@ -294,12 +304,19 @@ type RestartArgs struct {
 	Cell    string `json:"cell"`
 	Service string `json:"service"`
 	Env     *Env   `json:"env"`
+	// DocumentRoot (websites only): when set, the start directory is changed (Caddyfile re-rendered, no new revision).
+	DocumentRoot *string `json:"documentRoot,omitempty"`
 }
 
 // Validate checks names and env shape.
 func (a RestartArgs) Validate() error {
 	if err := (ServiceRef{a.Cell, a.Service}).Validate(); err != nil {
 		return err
+	}
+	if a.DocumentRoot != nil {
+		if err := ValidDocumentRoot(*a.DocumentRoot); err != nil {
+			return err
+		}
 	}
 	if a.Env != nil {
 		return a.Env.Validate(true)

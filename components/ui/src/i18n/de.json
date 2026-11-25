@@ -1099,7 +1099,7 @@
   "services.wizard.creating": "Service wird eingerichtet …",
   "services.wizard.db_name": "Datenbankname (optional)",
   "services.wizard.db_name_hint": "Standard ist der Name des Services.",
-  "services.wizard.document_root": "Dokumentenverzeichnis",
+  "services.wizard.document_root": "Startverzeichnis (Document Root)",
   "services.wizard.engine": "Datenbankart",
   "services.wizard.engine_mariadb": "MariaDB",
   "services.wizard.engine_postgres": "PostgreSQL",

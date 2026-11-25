@@ -44,6 +44,7 @@ type service struct {
 	StartedAt string     `json:"startedAt,omitempty"`
 	Restarts  int        `json:"restarts"`
 	Env       *ops.Env   `json:"env,omitempty"`
+	DocRoot   string     `json:"documentRoot,omitempty"` // websites: start directory below www
 	Logs      []logEntry `json:"logs"`
 
 	Engine       string `json:"engine,omitempty"`
@@ -216,7 +217,7 @@ func (b *Backend) WorkloadDeploy(_ context.Context, a ops.DeployArgs) (ops.Deplo
 	}
 
 	env := a.Env
-	s := &service{Kind: a.Kind, Label: a.Label, Runtime: a.Runtime, Revision: rev, Desired: "running", StartedAt: now.Format(time.RFC3339Nano), Env: &env}
+	s := &service{Kind: a.Kind, Label: a.Label, Runtime: a.Runtime, Revision: rev, Desired: "running", StartedAt: now.Format(time.RFC3339Nano), Env: &env, DocRoot: a.DocumentRoot}
 	if old != nil {
 		s.Logs, s.Restarts = old.Logs, old.Restarts+1
 		if s.Label == "" {
@@ -324,6 +325,20 @@ func (b *Backend) WorkloadStop(_ context.Context, a ops.ServiceRef) (ops.Workloa
 
 // WorkloadRestart restarts a service.
 func (b *Backend) WorkloadRestart(_ context.Context, a ops.RestartArgs) (ops.WorkloadStatus, error) {
+	if a.DocumentRoot != nil {
+		b.mu.Lock()
+		s, err := b.svc(a.Cell, a.Service)
+		if err == nil && s.Kind != "website" {
+			err = ops.Errorf(ops.CodeOpInvalid, "documentRoot is only allowed for websites")
+		}
+		if err == nil {
+			s.DocRoot = *a.DocumentRoot
+		}
+		b.mu.Unlock()
+		if err != nil {
+			return ops.WorkloadStatus{}, err
+		}
+	}
 	return b.lifecycle(ops.ServiceRef{Cell: a.Cell, Service: a.Service}, "restart", a.Env)
 }
 

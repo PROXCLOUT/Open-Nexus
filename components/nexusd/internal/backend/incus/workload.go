@@ -65,7 +65,8 @@ type svcMeta struct {
 	HealthPath string         `json:"healthPath"`
 	HealthCode int            `json:"healthCode,omitempty"`
 	StartedAt  string         `json:"startedAt,omitempty"`
-	Php        *ops.PhpDeploy `json:"php,omitempty"` // typed php settings of the last deploy (re-applied when the pool is rewritten)
+	Php        *ops.PhpDeploy `json:"php,omitempty"`          // typed php settings of the last deploy (re-applied when the pool is rewritten)
+	DocRoot    string         `json:"documentRoot,omitempty"` // start directory of a website below www ("" = www itself)
 }
 
 func (b *Backend) meta(in instance, service string) (svcMeta, bool) {
@@ -329,7 +330,7 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 		}
 		units = append(units, "php"+phpVer+"-fpm.service")
 	}
-	caddyfile := defaultpages.WebsiteCaddyfile(docroot, a.Runtime == "php")
+	caddyfile := defaultpages.WebsiteCaddyfile(ops.WebsiteRoot(docroot, normalizeDocRoot(a.DocumentRoot)), a.Runtime == "php")
 	if err := b.putFile(ctx, cell, "/etc/caddy/Caddyfile", []byte(caddyfile), "0644", 0, 0); err != nil {
 		return ops.DeployResult{}, err
 	}
@@ -362,7 +363,7 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 		}
 	}
 	m := svcMeta{Kind: "website", Runtime: a.Runtime, Label: a.Label, Port: port, Revision: rev, Units: units,
-		HealthPath: hc.Path, HealthCode: hc.ExpectedStatus, StartedAt: time.Now().UTC().Format(time.RFC3339), Php: a.Php}
+		HealthPath: hc.Path, HealthCode: hc.ExpectedStatus, StartedAt: time.Now().UTC().Format(time.RFC3339), Php: a.Php, DocRoot: normalizeDocRoot(a.DocumentRoot)}
 	if !ok {
 		if old, had := b.meta(in, a.Service); had {
 			m = old
@@ -376,6 +377,14 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 		return ops.DeployResult{}, err
 	}
 	return ops.DeployResult{Revision: rev, Outcome: "switched", Verified: true, ObservedFor: observed}, nil
+}
+
+// normalizeDocRoot stores "." and "" alike (the web root itself) as "".
+func normalizeDocRoot(s string) string {
+	if s == "." {
+		return ""
+	}
+	return s
 }
 
 // relink atomically points link at target (ln -sfn to a temp name, mv -T).
@@ -746,6 +755,28 @@ func (b *Backend) WorkloadRestart(ctx context.Context, a ops.RestartArgs) (ops.W
 				}
 			}
 		}
+	}
+	if m.Kind == "website" {
+		if a.DocumentRoot != nil {
+			m.DocRoot = normalizeDocRoot(*a.DocumentRoot)
+		}
+		// The Caddyfile and the empty-site pages are rendered again on every restart: a changed documentRoot takes
+		// effect, and a cell deployed before the default page existed is healed. (Caddy runs with `admin off`, so
+		// the change is applied by the restart of the unit, a second at most.)
+		if err := b.putEmptySite(ctx, a.Cell); err != nil {
+			return ops.WorkloadStatus{}, err
+		}
+		cf := defaultpages.WebsiteCaddyfile(ops.WebsiteRoot(projectRoot+"/www", m.DocRoot), m.Runtime == "php")
+		if err := b.putFile(ctx, a.Cell, "/etc/caddy/Caddyfile", []byte(cf), "0644", 0, 0); err != nil {
+			return ops.WorkloadStatus{}, err
+		}
+		if a.DocumentRoot != nil {
+			if err := b.saveMeta(ctx, a.Cell, a.Service, m); err != nil {
+				return ops.WorkloadStatus{}, err
+			}
+		}
+	} else if a.DocumentRoot != nil {
+		return ops.WorkloadStatus{}, ops.Errorf(ops.CodeOpInvalid, "documentRoot is only allowed for websites")
 	}
 	if err := b.systemctl(ctx, a.Cell, m, "restart"); err != nil {
 		return ops.WorkloadStatus{}, err

@@ -146,7 +146,7 @@ var (
 		"name": true, "cell": true, "service": true, "snapshotId": true, "id": true, "mode": true, "quiesce": true,
 		"isolation": true, "kind": true, "runtime": true, "host": true, "port": true, "purgeData": true,
 		"copyData": true, "other": true, "replacement": true, "buildId": true, "engine": true, "version": true,
-		"exclusiveVolume": true, "policyExceptions": true, "exceptions": true, "itemId": true, "phase": true, "scriptSha256": true,
+		"exclusiveVolume": true, "documentRoot": true, "policyExceptions": true, "exceptions": true, "itemId": true, "phase": true, "scriptSha256": true,
 	}
 	resultKeys = map[string]bool{
 		"outcome": true, "verified": true, "restarts": true, "restarted": true, "consistency": true, "state": true,

@@ -12,9 +12,9 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **630** |
-| davon umgesetzt in der Control Plane (nicht 501) | **626** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **490** (78 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **638** |
+| davon umgesetzt in der Control Plane (nicht 501) | **634** (99 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **498** (79 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
 | nexusd-Operationen im Vertrag / im Code | 142 / 115 |
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 671 Testmethoden, nexusd 480 Go-Tests/Fuzz-Ziele, UI 395 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 686 Testmethoden, nexusd 486 Go-Tests/Fuzz-Ziele, UI 406 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -54,7 +54,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 13/13 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 13 von 13 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
 | Kunden & Abonnements (inkl. Servicepläne) | 🟡 umgesetzt, teils ungetestet | API 32/32 · UI ✓ (28) · nexusd – · CLI ✓ (9) | 25 von 32 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzelle angelegt |
-| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 19/19 · UI ✓ (16) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 16 von 19 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: erster Website-Deploy (workload.deploy) |
+| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 20/20 · UI ✓ (17) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 17 von 20 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: erster Website-Deploy (workload.deploy) |
 | Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge) |
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd edge.cert.*, edge.acme.* (Incus-Mock) · CLI – | 6 von 7 umgesetzten Operationen getestet |
@@ -84,7 +84,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Automatisierungen & Freigaben | ✅ umgesetzt + getestet | API 18/18 · UI ✓ (17) · nexusd – · CLI – | 18 von 18 umgesetzten Operationen getestet |
 | Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 3 von 9 umgesetzten Operationen getestet |
 | Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 12/12 · UI – · nexusd package.* (nur Vertrag) · CLI – | 9 von 12 umgesetzten Operationen getestet |
-| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 25/25 · UI ✓ (12) · nexusd files.*, terminal.open, ssh.* (Fake und Incus-Mock); runtime.install (nur Vertrag) · CLI ✓ (7) | 3 von 25 umgesetzten Operationen getestet |
+| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 25/25 · UI ✓ (13) · nexusd files.*, terminal.open, ssh.* (Fake und Incus-Mock); runtime.install (nur Vertrag) · CLI ✓ (7) | 3 von 25 umgesetzten Operationen getestet |
 
 Weitere Bereiche ohne eigene API-Operationen:
 
@@ -101,7 +101,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 88 nexusd-Operationen umgesetzt, 24 Stub und 27 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 4 von 630 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+2. 4 von 638 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
 5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (26 von 47 umgesetzte Operationen getestet). DNS (19 von 21) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
@@ -187,6 +187,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0016 | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
 | 0017 | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
 | 0019 | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
+| 0021 | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | 0020 | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
 | 0009 | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
@@ -196,7 +197,7 @@ Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt
 
 Spalten: **Impl.** ✓ = umgesetzt (nicht 501), 501 = Platzhalter, ? = nicht geroutet; **Test** ✓ = PHPUnit fragt den Pfad an; **Echt** ✓ = in `RealNexusdTest`; **UI** ✓ = eine UI-Seite ruft sie auf; **CLI** ✓ = ein CLI-Befehl ruft sie auf.
 
-Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreItems, createStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts).
+Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreItems, createStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts, listOperatorCapabilities, listOperatorRoles, createOperatorRole, updateOperatorRole, deleteOperatorRole, listOperators, assignOperatorRole).
 
 ### Anmeldung, MFA, Passkeys, Sitzungen, Tokens
 
@@ -337,6 +338,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `createDatabaseAdminSession` | POST `/api/v1/services/{serviceId}/database/admin-session` | database.admin | ✓ | – | – | ✓ | – | Datenbank im Browser verwalten (phpMyAdmin / Adminer) – kurzlebige Sitzung |
 | `deleteDatabaseAdminSession` | DELETE `/api/v1/services/{serviceId}/database/admin-session` | database.admin | ✓ | – | – | ✓ | – | Datenbank-Verwaltungssitzung beenden |
 | `rotateDatabasePassword` | POST `/api/v1/services/{serviceId}/database/rotate-password` | service.manage | ✓ | ✓ | – | ✓ | – | Datenbankpasswort erneuern (Plan, dann bestätigen) |
+| `updateServiceDocumentRoot` | PUT `/api/v1/services/{serviceId}/document-root` | service.manage | ✓ | ✓ | – | ✓ | – | Startverzeichnis einer Website ändern (Plan, dann bestätigen) |
 
 ### Domains
 
@@ -970,7 +972,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `deleteCronJob` | DELETE `/api/v1/environments/{environmentId}/cron-jobs/{cronJobId}` | cron.manage | ✓ | – | – | ✓ | ✓ | Cron-Job löschen |
 | `runCronJob` | POST `/api/v1/environments/{environmentId}/cron-jobs/{cronJobId}/run` | cron.manage | ✓ | – | – | ✓ | ✓ | Cron-Job jetzt ausführen |
 | `listCronJobRuns` | GET `/api/v1/environments/{environmentId}/cron-jobs/{cronJobId}/runs` | cron.read | ✓ | – | – | ✓ | – | Laufverlauf eines Cron-Jobs |
-| `listEnvironmentFiles` | GET `/api/v1/environments/{environmentId}/files` | files.read | ✓ | – | – | – | – | Verzeichnis auflisten (Dateimanager) |
+| `listEnvironmentFiles` | GET `/api/v1/environments/{environmentId}/files` | files.read | ✓ | – | – | ✓ | – | Verzeichnis auflisten (Dateimanager) |
 | `getEnvironmentFileContent` | GET `/api/v1/environments/{environmentId}/files/content` | files.read | ✓ | – | – | – | – | Textdatei lesen |
 | `putEnvironmentFileContent` | PUT `/api/v1/environments/{environmentId}/files/content` | files.write | ✓ | – | – | – | – | Textdatei speichern |
 | `uploadEnvironmentFiles` | POST `/api/v1/environments/{environmentId}/files/upload` | files.write | ✓ | – | – | – | – | Dateien hochladen (multipart) |
@@ -1007,6 +1009,13 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `testRunStoreItem` | POST `/api/v1/system/store/items/{storeItemId}/versions/{version}/test-run` | store.manage | ✓ | ✓ | – | ✓ | – | Testlauf der Skripte in einer Wegwerf-Kopie einer Umgebung |
 | `listStoreItemInstallations` | GET `/api/v1/system/store/items/{storeItemId}/installations` | store.read | ✓ | ✓ | – | ✓ | – | Installationen eines Eintrags (welche Version wo läuft) |
 | `checkStoreScripts` | POST `/api/v1/system/store/scripts/check` | store.manage | ✓ | ✓ | – | ✓ | – | Skripte prüfen, ohne zu speichern |
+| `listOperatorCapabilities` | GET `/api/v1/system/operator-capabilities` | operator.team.read | ✓ | ✓ | – | – | – | Katalog der Betreiber-Fähigkeiten (gruppiert nach Bereich) |
+| `listOperatorRoles` | GET `/api/v1/system/operator-roles` | operator.team.read | ✓ | ✓ | – | – | – | Betreiberrollen (eingebaute und eigene) |
+| `createOperatorRole` | POST `/api/v1/system/operator-roles` | operator.team.manage | ✓ | ✓ | – | – | – | Eigene Betreiberrolle anlegen (nur Administratoren) |
+| `updateOperatorRole` | PATCH `/api/v1/system/operator-roles/{roleId}` | operator.team.manage | ✓ | ✓ | – | – | – | Eigene Betreiberrolle ändern (nur Administratoren) |
+| `deleteOperatorRole` | DELETE `/api/v1/system/operator-roles/{roleId}` | operator.team.manage | ✓ | ✓ | – | – | – | Eigene Betreiberrolle löschen (nur Administratoren) |
+| `listOperators` | GET `/api/v1/system/operators` | operator.team.read | ✓ | ✓ | – | – | – | Betreiber mit ihrer Rolle |
+| `assignOperatorRole` | PUT `/api/v1/system/operators/{userId}/role` | operator.team.manage | ✓ | ✓ | – | – | – | Rolle eines Betreibers setzen (nur Administratoren) |
 
 ## Anhang B: nexusd-Operationen je Backend
 
@@ -1189,8 +1198,8 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/billing` | nav.billing | billing.read | 15 | echte Daten |
 | `/billing/return` | nav.billing | billing.read | 2 | echte Daten |
 | `/services` | nav.services | service.read | 12 | echte Daten |
-| `/services/new` | services.new | service.manage | 3 | echte Daten |
-| `/services/:id/:section?` | (Detail) | service.read | 43 | echte Daten |
+| `/services/new` | services.new | service.manage | 4 | echte Daten |
+| `/services/:id/:section?` | (Detail) | service.read | 45 | echte Daten |
 | `/domains` | nav.domains | domain.read | 22 | echte Daten |
 | `/domains/:id/:section?` | (Detail) | domain.read | 22 | echte Daten |
 | `/backups` | nav.backups | backup.read | 6 | echte Daten |
@@ -1246,7 +1255,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 337 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
+UI ruft 339 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
 
 ## Anhang D: CLI `nexus`
 

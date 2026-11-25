@@ -1211,6 +1211,8 @@
 "php.default_cannot_be_disabled": "La versión predeterminada no se puede desactivar ({version})."
 "php.nothing_to_upgrade": "No hay servicios que actualizar."
 "php.upgrade_health_failed": "El servicio no responde correctamente después del cambio; se ha restaurado el estado anterior."
+"document_root.no_change": "El directorio de inicio ya está configurado así."
+"service.document_root_failed": "El sitio no responde correctamente tras el cambio; se restableció el directorio de inicio anterior."
 "php.upgrade_partial": "{failed} servicios no se pudieron actualizar, {succeeded} sí."
 "notification.php.vulnerable_version.subject": "Vulnerabilidad de PHP en {service}"
 "notification.php.vulnerable_version.body": "{service} ({subscription}) usa PHP {version}; conocida: {cve} ({severity}). Corregida desde {fixedIn}. Actualice, por favor."

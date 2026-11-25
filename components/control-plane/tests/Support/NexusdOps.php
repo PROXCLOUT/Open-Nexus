@@ -54,10 +54,11 @@ final class NexusdOps
                 'exclusiveVolume' => 'bool', 'policyExceptions' => 'list',
                 // additive extension of the runtimes (nexusd-ops.md, "Laufzeiten und Pakete"): only for php websites and node apps
                 'node?' => 'any|null', 'php?' => 'any|null',
+                'documentRoot?' => 'str',
             ],
             'workload.logs' => $service + ['lines' => 'int', 'since?' => 'str'],
             'workload.start' => $service, 'workload.stop' => $service, 'workload.status' => $service,
-            'workload.restart' => $service + ['env?' => 'map'],
+            'workload.restart' => $service + ['env?' => 'map', 'documentRoot?' => 'str'],
             'workload.delete' => $service + ['purgeData' => 'bool'],
             'database.create' => $service + ['label?' => 'label', 'engine' => 'enum:mariadb|postgres', 'version' => 'str', 'database' => 'str'],
             'database.delete' => $service, 'database.rotate_password' => $service,

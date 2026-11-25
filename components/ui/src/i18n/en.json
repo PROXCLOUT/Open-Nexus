@@ -1099,7 +1099,7 @@
   "services.wizard.creating": "Setting up the service …",
   "services.wizard.db_name": "Database name (optional)",
   "services.wizard.db_name_hint": "Defaults to the service name.",
-  "services.wizard.document_root": "Document root",
+  "services.wizard.document_root": "Start directory (document root)",
   "services.wizard.engine": "Database engine",
   "services.wizard.engine_mariadb": "MariaDB",
   "services.wizard.engine_postgres": "PostgreSQL",
