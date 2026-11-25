@@ -111,6 +111,8 @@ func (e *Error) Status() int {
 		return dnsStatus[e.Code]
 	case securityStatus[e.Code] != 0:
 		return securityStatus[e.Code]
+	case mailStatus[e.Code] != 0:
+		return mailStatus[e.Code]
 	case strings.HasPrefix(e.Code, "auth."):
 		return 401
 	case strings.HasSuffix(e.Code, ".not_found"):

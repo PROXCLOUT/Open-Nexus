@@ -87,6 +87,7 @@ type Backend struct {
 	sshGateway    *ops.SSHGatewaySetArgs
 	sshHostKeys   []string
 	dns           dnsState                // simulated PowerDNS (memory only)
+	mail          mailFake                // simulated mail cell (memory only)
 	webmail       ops.MailWebmailSetArgs  // last mail.webmail.set (memory only)
 	webmailLogins map[string]webmailLogin // token hash -> one-time webmail sign-in (memory only)
 	sec           secState                // WAF, intrusion prevention and malware scan (memory only)

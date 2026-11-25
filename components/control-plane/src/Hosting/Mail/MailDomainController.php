@@ -224,6 +224,8 @@ final class MailDomainController extends ApiController
         if ($id !== null) {
             return $this->em->find(MailServer::class, $id) ?? throw new ProblemException(422, 'mail.server_unavailable');
         }
+        // no server at all: say so (the operator sets one up), instead of a vague "not available"
+        $this->em->getRepository(MailServer::class)->count([]) > 0 || throw ProblemException::conflict('mail.no_server');
         $server = $this->em->getRepository(MailServer::class)->findOneBy(['isDefault' => true]) ?? $this->em->getRepository(MailServer::class)->findOneBy(['status' => 'online']);
 
         return $server !== null && $server->getStatus() === 'online' ? $server : throw new ProblemException(422, 'mail.server_unavailable');

@@ -879,6 +879,7 @@
 "mail.domain_not_active": "Die Mail-Domain ist nicht aktiv."
 "mail.domain_pending_deletion": "Die Mail-Domain wird gerade gelöscht."
 "mail.server_unavailable": "Es steht kein Mail-Server zur Verfügung."
+"mail.no_server": "Es ist noch kein Mail-Server eingerichtet."
 "mailserver.exists": "Einen Mail-Server mit diesem Namen gibt es schon."
 "mailserver.in_use": "Mail-Domains verwenden den Server noch."
 "mailserver.external": "Bei einem externen Anbieter gibt es das nicht."

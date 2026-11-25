@@ -516,6 +516,38 @@ final class MailTest extends HostingTestCase
         self::assertSame(201, $this->statusCode());
     }
 
+    public function testWithoutAnyMailServerTheApiSaysSoAndOperatorsSetItUp(): void
+    {
+        $this->api('POST', '/mail/domains', $this->owner, ['domain' => 'alpha.example', 'subscriptionId' => $this->subscription->getId()]);
+        self::assertSame(409, $this->statusCode());
+        self::assertSame('mail.no_server', json_decode($this->client->getResponse()->getContent(), true)['code']);
+
+        // customers cannot set it up, operators can: one local server with the defaults, the host name from the base domain
+        $this->api('POST', '/mail/servers/local', $this->owner, []);
+        self::assertSame(403, $this->statusCode());
+        $job = $this->api('POST', '/mail/servers/local', $this->operator, []);
+        self::assertSame([202, 'succeeded'], [$this->statusCode(), $job['status']], json_encode($job));
+        $server = $this->api('GET', '/mail/servers/'.$job['resource']['id'], $this->operator);
+        self::assertSame(['p-mail', 'local-cell', true, 'online'], [$server['name'], $server['type'], $server['isDefault'], $server['status']]);
+        self::assertStringStartsWith('mail.', $server['hostname']);
+        self::assertArrayHasKey('mail', $this->nexusd->hosting->platform);
+        self::assertSame([25, 465, 587, 993], array_column($this->nexusd->hosting->ports, 'hostPort'));
+
+        $this->api('POST', '/mail/servers/local', $this->operator, []);
+        self::assertSame(409, $this->statusCode());
+        $domain = $this->api('POST', '/mail/domains', $this->owner, ['domain' => 'alpha.example', 'subscriptionId' => $this->subscription->getId()]);
+        self::assertSame([202, 'succeeded'], [$this->statusCode(), $domain['status']], json_encode($domain));
+    }
+
+    public function testAnOfflineServerStaysAnUnavailableServerNotAMissingOne(): void
+    {
+        $server = $this->server();
+        $this->em->getRepository(\App\Entity\MailServer::class)->find($server['id'])->setStatus('error');
+        $this->em->flush();
+        $this->api('POST', '/mail/domains', $this->owner, ['domain' => 'alpha.example', 'subscriptionId' => $this->subscription->getId()]);
+        self::assertSame(422, $this->statusCode());
+    }
+
     public function testCustomersNeverSeeForeignMail(): void
     {
         $domain = $this->domain();

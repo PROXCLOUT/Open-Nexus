@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"domain\":\"alpha.example\",\"reason\":\"all\",\"limit\":50,\"offset\":0}")

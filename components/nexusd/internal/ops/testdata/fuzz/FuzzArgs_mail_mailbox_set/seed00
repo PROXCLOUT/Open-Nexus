@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"domain\":\"alpha.example\",\"localPart\":\"info\",\"passwordHash\":\"{ARGON2ID}$argon2id$v=19$m=65536,t=4,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaGhhc2g\",\"quotaMB\":1024,\"enabled\":true,\"sendLimitPerHour\":null,\"displayName\":\"Info Team\",\"forward\":[\"a@example.org\"],\"forwardKeepCopy\":true,\"autoresponder\":{\"enabled\":true,\"subject\":\"Abwesend\",\"body\":\"Zurueck am Montag.\\nViele Gruesse\",\"from\":\"info@alpha.example\",\"until\":\"2026-12-24\"}}")

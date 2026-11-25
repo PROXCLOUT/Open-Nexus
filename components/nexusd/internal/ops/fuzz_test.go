@@ -141,6 +141,30 @@ var seedArgs = map[string][]string{
 	"inventory.collect":        {`{"scope":"node","include":["apt"]}`, `{"scope":"cell","cell":` + fc + `,"include":["apt","npm","composer","wordpress"]}`, `{"scope":"platform_cell","role":"edge","include":["apt","sbom"]}`},
 	"wp.clone":                 {`{"cell":` + fc + `,"service":` + fs + `,"path":"/srv/project/www","fromSnapshot":"snap1","targetUrl":"https://staging.example.com","discourageIndexing":true,"disableMail":true}`},
 	"ssh.gateway.set":          {`{"enabled":true,"port":2222,"allowedKeyTypes":["ed25519","ecdsa","rsa"],"rsaMinBits":3072,"ftps":{"enabled":false}}`},
+	"mail.domain.set": {
+		`{"domain":"alpha.example","dkim":{"selector":"nx1","generate":true},"catchAll":null,"maxMessageMB":25,"relay":{"mode":"direct"},"spam":{"level":"balanced","action":"mark","allowList":[],"blockList":[],"virusScan":true},"sendLimitPerHour":500,"dmarcReports":true,"greylisting":false,"antivirus":{"enabled":true,"action":"quarantine"},"quarantineRetentionDays":14}`,
+		`{"domain":"alpha.example","dkim":{"selector":"nx2","generate":false},"catchAll":"info@alpha.example","maxMessageMB":50,"relay":{"mode":"smarthost","host":"smtp.relay.example","port":587,"username":"user@relay.example","password":"s3cret!x"},"spam":{"level":"custom","score":12.5,"action":"junk_folder","allowList":["friend@example.org","@partner.example"],"blockList":["bad.example"],"virusScan":false},"sendLimitPerHour":null,"dmarcReports":false,"greylisting":true,"antivirus":{"enabled":false,"action":"tag"},"quarantineRetentionDays":30}`,
+	},
+	"mail.domain.delete": {`{"domain":"alpha.example"}`},
+	"mail.mailbox.set": {
+		`{"domain":"alpha.example","localPart":"info","passwordHash":"{ARGON2ID}$argon2id$v=19$m=65536,t=4,p=1$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaGhhc2g","quotaMB":1024,"enabled":true,"sendLimitPerHour":null,"displayName":"Info Team","forward":["a@example.org"],"forwardKeepCopy":true,"autoresponder":{"enabled":true,"subject":"Abwesend","body":"Zurueck am Montag.\nViele Gruesse","from":"info@alpha.example","until":"2026-12-24"}}`,
+		`{"domain":"alpha.example","localPart":"a.b+c","quotaMB":50,"enabled":false,"sendLimitPerHour":10}`,
+	},
+	"mail.mailbox.delete":     {`{"domain":"alpha.example","localPart":"info"}`},
+	"mail.purge":              {`{"domain":"alpha.example"}`, `{"domain":"alpha.example","localPart":"info"}`},
+	"mail.alias.set":          {`{"domain":"alpha.example","source":"sales","destinations":["a@alpha.example","b@example.org"],"keepCopy":false}`, `{"domain":"alpha.example","source":"*","destinations":["info@alpha.example"],"keepCopy":true}`},
+	"mail.alias.delete":       {`{"domain":"alpha.example","source":"sales"}`},
+	"mail.dkim.rotate":        {`{"domain":"alpha.example","selector":"nx2"}`},
+	"mail.queue.status":       {`{}`},
+	"mail.queue.list":         {`{"status":"all","limit":50,"offset":0}`, `{"status":"held","limit":200,"offset":10}`},
+	"mail.queue.action":       {`{"action":"retry","ids":["4F2A1B3C5D"]}`, `{"action":"flush","ids":[]}`, `{"action":"delete","ids":["4F2A1B3C5D","ABCDEF1234"]}`},
+	"mail.quarantine.list":    {`{"domain":"alpha.example","reason":"all","limit":50,"offset":0}`},
+	"mail.quarantine.release": {`{"domain":"alpha.example","id":"4F2A1B3C5D"}`},
+	"mail.quarantine.delete":  {`{"domain":"alpha.example","id":"4F2A1B3C5D"}`},
+	"mail.spam.stats":         {`{"domain":null,"days":30}`, `{"domain":"alpha.example","days":7}`},
+	"mail.selftest":           {`{"hostname":"mail.host.example"}`},
+	"mail.cert.sync":          {`{"hostname":"mail.host.example"}`},
+	"mail.replication.set":    {`{"role":"none","peer":null,"domains":[]}`, `{"role":"primary","peer":{"address":"10.0.0.2","nodeKey":"c29tZW5vZGVrZXlieXRlcw=="},"domains":["alpha.example"]}`},
 	"dns.zone.set": {`{"zone":"example.com","kind":"primary","nameservers":["ns1.example.net","ns2.example.net"],"soaContact":"hostmaster.example.com","defaultTtl":3600,"dnssec":true,"notify":["10.9.0.2"]}`,
 		`{"zone":"example.org","kind":"secondary","nameservers":["ns1.example.net"],"soaContact":"hostmaster.example.org","defaultTtl":300,"dnssec":false,"masters":["10.9.0.1"],"tsigKey":"axfr-main"}`},
 	"dns.zone.delete":   {`{"zone":"example.com"}`},
@@ -204,7 +228,7 @@ const forbidden = ";&|$`<>\\\"'"
 
 // freeText are the fields that may carry arbitrary (but never executed)
 // text; everything else is identifier-like.
-var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "html": true, "logoSvg": true, "secLang": true, "headers": true, "body": true, "records": true, "accountKeyPem": true}
+var freeText = map[string]bool{"content": true, "label": true, "spec": true, "env": true, "inputs": true, "add": true, "remove": true, "script": true, "html": true, "logoSvg": true, "secLang": true, "headers": true, "body": true, "records": true, "accountKeyPem": true, "passwordHash": true, "password": true, "displayName": true, "subject": true}
 
 func walk(t *testing.T, key string, v any) {
 	switch x := v.(type) {

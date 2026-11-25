@@ -142,6 +142,42 @@ func FuzzArgs_ips_decisions_list(f *testing.F) { fuzzOp(f, "ips.decisions.list")
 
 func FuzzArgs_ips_unban(f *testing.F) { fuzzOp(f, "ips.unban") }
 
+func FuzzArgs_mail_alias_delete(f *testing.F) { fuzzOp(f, "mail.alias.delete") }
+
+func FuzzArgs_mail_alias_set(f *testing.F) { fuzzOp(f, "mail.alias.set") }
+
+func FuzzArgs_mail_cert_sync(f *testing.F) { fuzzOp(f, "mail.cert.sync") }
+
+func FuzzArgs_mail_dkim_rotate(f *testing.F) { fuzzOp(f, "mail.dkim.rotate") }
+
+func FuzzArgs_mail_domain_delete(f *testing.F) { fuzzOp(f, "mail.domain.delete") }
+
+func FuzzArgs_mail_domain_set(f *testing.F) { fuzzOp(f, "mail.domain.set") }
+
+func FuzzArgs_mail_mailbox_delete(f *testing.F) { fuzzOp(f, "mail.mailbox.delete") }
+
+func FuzzArgs_mail_mailbox_set(f *testing.F) { fuzzOp(f, "mail.mailbox.set") }
+
+func FuzzArgs_mail_purge(f *testing.F) { fuzzOp(f, "mail.purge") }
+
+func FuzzArgs_mail_quarantine_delete(f *testing.F) { fuzzOp(f, "mail.quarantine.delete") }
+
+func FuzzArgs_mail_quarantine_list(f *testing.F) { fuzzOp(f, "mail.quarantine.list") }
+
+func FuzzArgs_mail_quarantine_release(f *testing.F) { fuzzOp(f, "mail.quarantine.release") }
+
+func FuzzArgs_mail_queue_action(f *testing.F) { fuzzOp(f, "mail.queue.action") }
+
+func FuzzArgs_mail_queue_list(f *testing.F) { fuzzOp(f, "mail.queue.list") }
+
+func FuzzArgs_mail_queue_status(f *testing.F) { fuzzOp(f, "mail.queue.status") }
+
+func FuzzArgs_mail_replication_set(f *testing.F) { fuzzOp(f, "mail.replication.set") }
+
+func FuzzArgs_mail_selftest(f *testing.F) { fuzzOp(f, "mail.selftest") }
+
+func FuzzArgs_mail_spam_stats(f *testing.F) { fuzzOp(f, "mail.spam.stats") }
+
 func FuzzArgs_mail_webmail_login_set(f *testing.F) { fuzzOp(f, "mail.webmail.login.set") }
 
 func FuzzArgs_mail_webmail_set(f *testing.F) { fuzzOp(f, "mail.webmail.set") }

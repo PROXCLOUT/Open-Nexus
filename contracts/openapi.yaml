@@ -6438,6 +6438,31 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /mail/servers/local:
+    post:
+      tags: [Mail]
+      summary: 'Lokalen Mail-Server einrichten'
+      description: >
+        „Mail-Server einrichten“ für Betreiber: legt den lokalen Server `p-mail` auf diesem Node mit Standardwerten an (Typ `local-cell`, Standard-Server, Hostname `mail.<Basisdomain>`, wenn keiner angegeben ist) und startet den Job `mail.server_create` (`platform.cell.ensure {role: mail}`, `mail.cert.sync`, `node.ports.set`). Ohne öffentliche IP, Portweiterleitung (25, 465, 587, 993) und PTR-Eintrag läuft nur der Versand über ein Relay (`smarthost`) und Webmail. `409 mailserver.exists`, wenn es schon einen lokalen Server gibt. `x-reauth`.
+      operationId: setupLocalMailServer
+      x-capability: mailserver.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                hostname: { type: string, minLength: 3, maxLength: 253, description: 'Mail-Hostname (Standard `mail.<Basisdomain>`).' }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /mail/servers/{mailServerId}:
     parameters: [ { $ref: '#/components/parameters/mailServerId' } ]
     get:
@@ -6554,7 +6579,7 @@ paths:
       tags: [Mail]
       summary: 'Mail für eine Domain aktivieren'
       description: >
-        Aktiviert Mail für eine Domain des Abonnements (Job `mail.domain_enable`): erzeugt den **DKIM-Schlüssel** (Selektor `nx1`, privater Schlüssel bleibt in der Mail-Zelle), setzt MX, SPF, DKIM und DMARC automatisch, **wenn die Zone bei uns liegt** (`dnsManaged: true`, geschützte Einträge); sonst nennt `Job.result.dnsRecords` die Einträge zum Eintragen beim fremden Anbieter. `serverId` nur für Betreiber (sonst Standard aus `settings.mail.defaultServerId`). `409 mail.domain_exists`, `422 mail.server_unavailable`.
+        Aktiviert Mail für eine Domain des Abonnements (Job `mail.domain_enable`): erzeugt den **DKIM-Schlüssel** (Selektor `nx1`, privater Schlüssel bleibt in der Mail-Zelle), setzt MX, SPF, DKIM und DMARC automatisch, **wenn die Zone bei uns liegt** (`dnsManaged: true`, geschützte Einträge); sonst nennt `Job.result.dnsRecords` die Einträge zum Eintragen beim fremden Anbieter. `serverId` nur für Betreiber (sonst Standard aus `settings.mail.defaultServerId`). `409 mail.domain_exists`, `409 mail.no_server` (es ist noch gar kein Mail-Server eingerichtet; Betreiber richten ihn mit `POST /mail/servers/local` ein), `422 mail.server_unavailable` (vorhandener Server nicht online).
       operationId: createMailDomain
       x-capability: mail.manage
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MailDomainInput' } } } }

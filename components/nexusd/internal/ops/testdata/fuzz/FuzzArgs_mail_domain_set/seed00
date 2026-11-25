@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"domain\":\"alpha.example\",\"dkim\":{\"selector\":\"nx1\",\"generate\":true},\"catchAll\":null,\"maxMessageMB\":25,\"relay\":{\"mode\":\"direct\"},\"spam\":{\"level\":\"balanced\",\"action\":\"mark\",\"allowList\":[],\"blockList\":[],\"virusScan\":true},\"sendLimitPerHour\":500,\"dmarcReports\":true,\"greylisting\":false,\"antivirus\":{\"enabled\":true,\"action\":\"quarantine\"},\"quarantineRetentionDays\":14}")

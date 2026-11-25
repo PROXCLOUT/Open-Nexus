@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"status\":\"all\",\"limit\":50,\"offset\":0}")

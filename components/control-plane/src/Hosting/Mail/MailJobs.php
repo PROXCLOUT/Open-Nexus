@@ -81,6 +81,8 @@ final readonly class MailJobs implements JobAction
             $node = $this->domains->node($server);
             $this->platform->ensure($node, 'mail', $job->step('cell'));
             $this->em->flush();
+            // names the mail host in the cell and gives it a certificate (self-signed until the edge certificate is copied)
+            $this->platform->call($node, 'mail.cert.sync', ['hostname' => $server->getHostname()], $job->step('cert'));
             $this->ports->apply($node, null, $job->step('ports'));
         }
         $server->setStatus('online');

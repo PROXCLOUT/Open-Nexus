@@ -14,6 +14,7 @@ import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
 import EntityPicker from '@/components/ui/EntityPicker.vue'
 import DomainCreateDialog from './panels/DomainCreateDialog.vue'
+import NoServerNotice from './panels/NoServerNotice.vue'
 import type { S } from '@/api/types'
 
 /** Mail domains of the signed-in customer (operators see all); traffic light for deliverability. */
@@ -26,6 +27,13 @@ const { run } = useJobAction()
 const filters = ref<Record<string, string>>({ subscriptionId: '' })
 const table = useTable<MailDomain>((p) => unwrap(api.GET('/mail/domains', { params: { query: query(p) } })), { sort: 'domain', filters })
 const creating = ref(false)
+// operators see at once whether there is no mail server at all (customers learn it from the 409 when they enable a domain)
+const noServer = ref(false)
+async function checkServer() {
+  if (!can('mailserver.read')) return
+  try { noServer.value = (await unwrap(api.GET('/mail/servers', { params: { query: query({ perPage: 1 }) } }))).total === 0 } catch { noServer.value = false }
+}
+void checkServer()
 const manage = computed(() => can('mail.manage'))
 const operatorTo = computed(() => router.resolve({ name: 'system-mail' }).path)
 const columns = computed(() => [
@@ -49,6 +57,8 @@ function onCreated(job: S['Job']) {
     <Button v-if="manage" variant="primary" :icon="Plus" @click="creating = true">{{ t('mail.domain.enable') }}</Button>
   </PageHeader>
 
+  <NoServerNotice v-if="noServer" class="notice-gap" @done="checkServer" />
+
   <ListView :table="table" :columns="columns" :row-key="(d) => d.id" :caption="t('mail.title')" :empty-title="t('mail.empty.title')" :empty-text="t('mail.empty.text')" :empty-icon="Mail" :filtered="!!filters.subscriptionId">
     <template #filters>
       <EntityPicker v-model="filters.subscriptionId" kind="subscription" class="flt" :label="t('mail.filter.subscription')" :hint="t('mail.filter.subscription_hint')" :empty="t('common.all')" no-create />
@@ -61,5 +71,9 @@ function onCreated(job: S['Job']) {
     </template>
   </ListView>
 
-  <DomainCreateDialog v-if="creating" @close="creating = false" @created="onCreated" />
+  <DomainCreateDialog v-if="creating" @close="creating = false" @created="onCreated" @server-ready="creating = false; checkServer()" />
 </template>
+
+<style scoped>
+.notice-gap { margin-bottom: var(--sp-4); }
+</style>

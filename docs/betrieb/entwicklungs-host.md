@@ -145,6 +145,26 @@ Debians Caddy hat weder Coraza noch ein DNS-Modul. Der Entwicklungs-Host bekommt
 
 Ohne gebautes Caddy läuft alles wie bisher (Debians Caddy); `edge.acme.set` mit Cloudflare und `waf.config.set` antworten dann mit einer klaren Fehlermeldung. **Auf echtem Host ungetestet** ist alles in diesem Abschnitt; siehe die Liste in [platform/edge.md](../platform/edge.md#was-nur-ein-echter-host-beweist).
 
+## Mail-Server (Q10)
+
+**Auf echtem Host ungetestet** (nur Incus-Mock). Mail braucht öffentliche Ports, die der Cloudflare Tunnel **nicht** durchreicht (er kennt nur HTTP/HTTPS).
+
+**Was der Betreiber bereitstellen muss:**
+
+| Was | Wofür |
+|---|---|
+| Öffentliche IPv4-Adresse des Hosts (oder eine, die per NAT auf ihn zeigt) | Annahme von Mail (25) und Abruf (993) |
+| Weiterleitung am Router/Hoster auf den Host: TCP **25, 465, 587, 993** | Der Host leitet sie über `node.ports.set` (Rolle `mail`) nur an `p-mail` weiter; 110, 143 und 995 gibt es nicht |
+| DNS: `A`-Eintrag `mail.<Domain>` auf diese IP (ohne Cloudflare-Proxy, „nur DNS“), `MX` der Kundendomains auf diesen Namen | Zustellung; SPF, DKIM, DMARC setzt die Control Plane in die eigene Zone |
+| **PTR** (Reverse-DNS) der IP auf den Mail-Hostnamen | Viele Empfänger lehnen sonst ab. Den PTR setzt nur der Anbieter der IP |
+| Port 25 **ausgehend** frei | Direktzustellung; Heim- und viele Cloud-Anschlüsse sperren ihn |
+
+**Einrichten:** Seite *E-Mail* → **Mail-Server einrichten** (nur Betreiber), oder `POST /api/v1/mail/servers/local`. Der Job legt `p-mail` an (Pakete aus Debian, mehrere Minuten, danach läuft `freshclam` im Hintergrund), setzt Hostname und ein **selbstsigniertes** Zertifikat und veröffentlicht die vier Ports. Danach unter *Mail-Server → Prüfen* die Ergebnisse ansehen (`smtp_listening`, `submission`, `imaps`, `tls_valid`, `rspamd`, `outbound25`).
+
+**Ohne öffentliche IP / Portweiterleitung / PTR** läuft nur der **ausgehende** Versand über ein Relay: beim Mail-Server unter *Ausgehend* `smarthost` mit Host, Port 587 oder 465 und Zugangsdaten des Relay-Anbieters (`SettingsMail`/Server-Einstellung `relay`), dazu Webmail (sobald gebaut, siehe unten). Eingehende Mail kommt dann nicht an (kein MX erreicht den Host), Postfächer lassen sich nur über ein anderes Konto/Weiterleitung nutzen. Für Tests der Zustellung braucht es die öffentliche IP.
+
+**Was das Zertifikat angeht:** selbstsigniert; Mail-Programme fragen nach. Ein echtes Zertifikat (ACME DNS-01 für `mail.<Domain>`) ist der nächste Schritt. **Ressourcen:** die Zelle bekommt 2 CPU, 2 GB RAM, 20 GB (ClamAV lädt rund 1 GB Signaturen); auf der 8-GB-Test-VM zählt das mit. **Noch nicht gebaut:** Webmail (Roundcube) und Kalender/Kontakte (Radicale), Replikation. Siehe [E-Mail](../platform/mail.md).
+
 ## Fehlersuche
 
 | Symptom | Prüfen |
@@ -188,7 +208,7 @@ sudo bash scripts/host-uninstall.sh --remove-packages    # zusaetzlich incus, cl
 - **Image (B-15):** wird das Image aus dem Cache entfernt und der Alias liefert danach einen anderen Fingerabdruck, **lehnt nexusd ab** (Pin-Datei bewusst löschen, um neu zu pinnen). `node.baseline` meldet `image.verified` rot, solange kein `--image-fingerprint` gesetzt ist.
 - **Vorfallreaktion (B-22):** `cell.quarantine` (Netz der Zelle per nft in beide Richtungen gesperrt, Zelle eingefroren, Beweis-Schnappschuss, der nur mit zweiter Signatur gelöscht werden kann), `cell.release` (ohne Ersatzzelle) und `node.baseline` (`egress.default_deny`, `management.isolated`, `ports.expected`, `image.verified`, `dev.no_redeploy`) laufen im incus-Backend. **Nicht umgesetzt:** Speicherabbild (`evidence.memory`, wird vor jeder Änderung abgelehnt), Übergabe der Routen an eine Ersatzzelle, Wartungsseite für die Routen der Zelle (der Edge antwortet 502), `cell.compare`/`cell.clone`/`node.isolate`/`node.release`.
 - **Zellen untereinander:** Bruecken-Port-Isolation (Projektzellen erreichen nur nicht isolierte Ports, d. h. Plattformzellen), kein gemeinsames Netz.
-- **Kein SSH-Zugang für Kunden auf dem Host**; das Terminal ist eine Shell **in der Zelle** (Ausnahme im Vertrag, `internal/nosh` pinnt sie), SSH-Gateway auf dem Host, DNS und Mail sind noch nicht umgesetzt.
+- **Kein SSH-Zugang für Kunden auf dem Host**; das Terminal ist eine Shell **in der Zelle** (Ausnahme im Vertrag, `internal/nosh` pinnt sie), SSH-Gateway auf dem Host; Mail ist seit Q10 (Mock-getestet) umgesetzt, siehe oben.
 - **Jeder, der in der Gruppe `opennexus` ist,** darf mit nexusd sprechen — Operationen verlangen aber eine Ed25519-Signatur der Control Plane. Die Gruppe schützt nur vor lokalen Fremden.
 - **`--dev-redeploy`** = faktisch root für den Setup-Benutzer (siehe oben). Nie auf einem Host mit echten Daten; das Setup verweigert es dort (Markerdateien) und räumt es bei einem Lauf ohne die Option wieder weg.
 - **Cloudflare-Token** nur in der Control Plane eingeben; nexusd legt es in `/etc/cloudflared/token` (0600) ab.
@@ -197,9 +217,9 @@ sudo bash scripts/host-uninstall.sh --remove-packages    # zusaetzlich incus, cl
 
 ## Noch nicht umgesetzt (Stand dieses Schritts)
 
-`terminal.open` (Incus-Exec-WebSocket, feste Argumentliste), SSH-Gateway (`p-ssh`, `ssh.user.*`, `ssh.gateway.set`), `files.download.prepare`, `platform.cell.ensure` für `dns` und `ssh` (`mail` legt nur die Zelle an), `node.ports.set`, `edge.cert.custom.set`, DNS, Mail, `runtime.*`, `package.*`, Datenbanken, `cell.clone`/Export/Import, `cell.compare`, `node.isolate`/`node.release`, Speicherabbild der Quarantäne. Diese Operationen antworten `backend.error` bzw. `op.invalid` (Operation unbekannt). `terminal.open` braucht einen eng gefassten, geprüften Test-Ausnahmefall für den Argumentvektor `["/bin/bash","-l"]`, weil der N4-Test Shell-Zeichenketten verbietet; das ist bewusst noch nicht gebaut.
+`terminal.open` (Incus-Exec-WebSocket, feste Argumentliste), SSH-Gateway (`p-ssh`, `ssh.user.*`, `ssh.gateway.set`), `files.download.prepare`, `platform.cell.ensure` für `dns` und `ssh`, `node.ports.set`, `edge.cert.custom.set`, DNS, `runtime.*`, `package.*`, Datenbanken, `cell.clone`/Export/Import, `cell.compare`, `node.isolate`/`node.release`, Speicherabbild der Quarantäne. Diese Operationen antworten `backend.error` bzw. `op.invalid` (Operation unbekannt). `terminal.open` braucht einen eng gefassten, geprüften Test-Ausnahmefall für den Argumentvektor `["/bin/bash","-l"]`, weil der N4-Test Shell-Zeichenketten verbietet; das ist bewusst noch nicht gebaut.
 
-SSH-Gateway (`p-ssh`, `ssh.user.*`, `ssh.gateway.set`) nur als Mock-getestetes Gerüst, `platform.cell.ensure` für `dns` und `ssh` (`mail` legt nur die Zelle an), `node.ports.set`, `edge.cert.custom.set`, DNS, Mail (auch die Webmail-Sitzungsroute: keine Operation), `runtime.*`, `package.*`, `workload.deploy` mit `runtime: "node"` und freien Startbefehlen, `cell.clone`/Export/Import, Quarantäne, `node.baseline`. Diese Operationen antworten `backend.error` bzw. `op.invalid` (Operation unbekannt).
+SSH-Gateway (`p-ssh`, `ssh.user.*`, `ssh.gateway.set`) nur als Mock-getestetes Gerüst, `platform.cell.ensure` für `dns` und `ssh`, `node.ports.set`, `edge.cert.custom.set`, DNS, Webmail (keine Operation, auch nicht die Sitzungsroute) und Mail-Replikation (Rest von Mail: Q10), `runtime.*`, `package.*`, `workload.deploy` mit `runtime: "node"` und freien Startbefehlen, `cell.clone`/Export/Import, Quarantäne, `node.baseline`. Diese Operationen antworten `backend.error` bzw. `op.invalid` (Operation unbekannt).
 
 Seit Q4 (Mock-getestet, **auf echtem Host ungetestet**): `php` in `workload.deploy`, `cron.set`/`cron.run`, `edge.pages.set` mit Fehlerroute und Seitenroute, Sitzungsroute `/dbadmin/<token>/`, `terminal.open`, `files.download.prepare`, `files.upload.prepare` und der Stream-Relay.
 

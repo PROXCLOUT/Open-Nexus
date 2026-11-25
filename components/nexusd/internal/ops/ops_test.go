@@ -143,8 +143,11 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "backup.restic.init", "backup.restic.backup", "backup.restic.check", "backup.restic.restore", "backup.restic.forget",
 		"backup.restic.status", "backup.restic.snapshots", "backup.restic.ls", "backup.restic.verify", "backup.target.test") // restic
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
-	want = append(want, "node.ports.set", "inventory.collect", "wp.clone")                                                                // Q21
-	want = append(want, "mail.webmail.set", "mail.webmail.login.set")                                                                     // webmail, calendar and contacts in the mail cell (ADR-0020)
+	want = append(want, "node.ports.set", "inventory.collect", "wp.clone") // Q21
+	want = append(want, "mail.webmail.set", "mail.webmail.login.set")      // webmail, calendar and contacts in the mail cell (ADR-0020)
+	want = append(want, "mail.domain.set", "mail.domain.delete", "mail.mailbox.set", "mail.mailbox.delete", "mail.purge", "mail.alias.set", "mail.alias.delete", "mail.dkim.rotate",
+		"mail.queue.status", "mail.queue.list", "mail.queue.action", "mail.quarantine.list", "mail.quarantine.release", "mail.quarantine.delete", "mail.spam.stats",
+		"mail.selftest", "mail.cert.sync", "mail.replication.set") // Postfix, Dovecot, Rspamd in p-mail
 	want = append(want, "terminal.open", "files.download.prepare", "files.upload.prepare")                                                // byte streams (tickets)
 	want = append(want, "dns.zone.set", "dns.zone.delete", "dns.zone.status", "dns.record.set", "dns.record.delete", "dns.secondary.set") // PowerDNS in p-dns
 	for _, n := range want {
@@ -156,7 +159,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		t.Errorf("%d specs, %d ops in the contract", len(Specs), len(want))
 	}
 	// second signature and rate limit follow the contract list
-	approval := map[string]bool{"cell.purge": true, "snapshot.delete": true, "node.decommission": true, "host.keys.rotate": true, "backup.restic.forget": true}
+	approval := map[string]bool{"cell.purge": true, "snapshot.delete": true, "node.decommission": true, "host.keys.rotate": true, "backup.restic.forget": true, "mail.purge": true}
 	for n, s := range Specs {
 		if (s.Target != nil) != approval[n] {
 			t.Errorf("%s: approval mismatch", n)
