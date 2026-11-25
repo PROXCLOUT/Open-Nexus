@@ -15,7 +15,7 @@ class Service implements InProject
 {
     public const KINDS = ['website', 'app', 'database', 'catalog'];
     /** Port Caddy reaches a website runtime at (the runtime image decides, see nexusd-ops.md) */
-    public const WEBSITE_PORT = 8080;
+    public const WEBSITE_PORT = 80; // the website runtime in the cell serves /srv/project/www on :80 (nexusd workload.go); 8080 never answered on a real host
 
     /** provisioning, online, deploying, stopped, error, deleting */
     #[ORM\Column(length: 20)]
