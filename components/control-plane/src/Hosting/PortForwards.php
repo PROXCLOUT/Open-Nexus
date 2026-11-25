@@ -9,7 +9,9 @@ use App\Entity\MailServer;
 use App\Entity\Node;
 use App\Hosting\Ingress\IngressSettings;
 use App\System\Settings;
+use App\Nexusd\NexusdException;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * `node.ports.set` replaces the WHOLE list of published ports of a node, so every module that publishes a port goes through here:
@@ -17,7 +19,7 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class PortForwards
 {
-    public function __construct(private Platform $platform, private EntityManagerInterface $em, private IngressSettings $ingress, private Settings $settings)
+    public function __construct(private Platform $platform, private EntityManagerInterface $em, private IngressSettings $ingress, private Settings $settings, private LoggerInterface $logger)
     {
     }
 
@@ -60,6 +62,16 @@ final readonly class PortForwards
 
     public function apply(Node $node, ?string $ingressMode = null, ?string $requestId = null): void
     {
-        $this->platform->call($node, 'node.ports.set', ['forwards' => $this->forwards($node, $ingressMode)], $requestId);
+        $forwards = $this->forwards($node, $ingressMode);
+        try {
+            $this->platform->call($node, 'node.ports.set', ['forwards' => $forwards], $requestId);
+        } catch (NexusdException $e) {
+            // a nexusd that does not know the op yet (first real host, 2026-11): with no forwards nothing is lost (tunnel mode),
+            // otherwise the error stays visible
+            if ($forwards !== [] || $e->errorCode !== 'op.invalid' || !str_contains($e->getMessage(), 'unknown op')) {
+                throw $e;
+            }
+            $this->logger->warning('node.ports.set is not supported by this nexusd; nothing to publish', ['node' => $node->getName()]);
+        }
     }
 }
