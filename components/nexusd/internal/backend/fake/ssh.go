@@ -7,8 +7,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
-const fakeSSHLlib = "/var/lib/opennexus/ssh"
-const fakeSSHChroots = fakeSSHLlib + "/chroots"
+const fakeSSHCellIP = "10.77.0.10"
 
 type sshUserRec struct {
 	args         ops.SSHUserSetArgs
@@ -77,8 +76,7 @@ func (b *Backend) SSHUserSet(_ context.Context, a ops.SSHUserSetArgs) (ops.SSHUs
 	}
 	kind := b.sshServiceKind(a.Cell, a.Service)
 	filesRoot := ops.ProjectFilesRoot(a.Service, kind)
-	chroot := ops.SSHGatewayChrootPath(fakeSSHChroots, a.Cell, filesRoot)
-	match := ops.SSHGatewayUserMatch(a, fakeSSHLlib, chroot)
+	match := ops.SSHGatewayUserMatch(a, fakeSSHCellIP, filesRoot)
 	ph := ""
 	if a.PasswordHash != nil {
 		ph = *a.PasswordHash

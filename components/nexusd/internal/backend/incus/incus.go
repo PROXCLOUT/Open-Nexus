@@ -146,6 +146,8 @@ type Backend struct {
 	upMu      sync.Mutex
 	upJob     *updateJob
 
+	sshMu sync.Mutex // the account state of p-ssh is read, changed and written back as a whole (ssh.go)
+
 	modMu   sync.Mutex
 	modules map[string]bool // modules of the edge Caddy (list-modules), nil = unknown
 	wafMu   sync.Mutex

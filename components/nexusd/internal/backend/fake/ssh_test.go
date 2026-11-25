@@ -56,15 +56,11 @@ func TestSSHUserAuthorizedKeysAndMatch(t *testing.T) {
 	if !strings.Contains(rec.authorized, fakeTestSSHKey) {
 		t.Fatalf("authorized_keys: %q", rec.authorized)
 	}
-	if !strings.Contains(rec.match, `Match User "deploy_at_myshop"`) {
+	if !strings.Contains(rec.match, "Match User deploy_at_myshop") {
 		t.Fatalf("match user: %q", rec.match)
 	}
-	wantChroot := ops.SSHGatewayChrootPath(fakeSSHChroots, cell, "/srv/project/www")
-	if !strings.Contains(rec.match, `ChrootDirectory "`+wantChroot+`"`) {
-		t.Fatalf("chroot: %q", rec.match)
-	}
-	if !strings.Contains(rec.match, "ForceCommand internal-sftp") {
-		t.Fatalf("sftp: %q", rec.match)
+	if !strings.Contains(rec.match, "ForceCommand "+ops.SSHForwardScript+" sftp 10.77.0.10 /srv/project/www") {
+		t.Fatalf("sftp forward: %q", rec.match)
 	}
 }
 
@@ -82,10 +78,7 @@ func TestSSHUserShellMatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := b.SSHUsers()[cell+"/user@slug"]
-	if !strings.Contains(rec.match, "/usr/lib/opennexus/cell-shell") {
+	if !strings.Contains(rec.match, ops.SSHForwardScript+" shell ") {
 		t.Fatalf("shell forcecommand: %q", rec.match)
-	}
-	if strings.Contains(rec.match, "internal-sftp") {
-		t.Fatal("shell user must not force internal-sftp")
 	}
 }

@@ -5,6 +5,16 @@ import (
 	"strings"
 )
 
+// SSH-Gateway als Reverse-Proxy (ADR-0023): p-ssh authentifiziert den Kunden und baut eine neue SSH-Verbindung
+// zum sshd in der Projektzelle auf. Dieses Paket enthaelt nur die reinen Render-Funktionen (getestet, ohne I/O).
+
+// SSHForwardScript is the fixed forwarding script on p-ssh (internal/backend/incus/sshforward.sh).
+const SSHForwardScript = "/usr/lib/opennexus/ssh-forward"
+
+// SSHGatewayUIDBase is the first uid of the per-login accounts on p-ssh. It is also the group of every account, so
+// the gateway key can be group-readable for exactly these accounts (they can run nothing but the forwarding script).
+const SSHGatewayUIDBase = 20000
+
 // SSHLoginLocalUser maps customer login user@slug to the gateway unix account
 // clients authenticate as (OpenSSH has no @ in usernames).
 func SSHLoginLocalUser(login string) string {
@@ -14,12 +24,6 @@ func SSHLoginLocalUser(login string) string {
 // SSHUserAuthDir is the per-login state directory under the gateway lib path.
 func SSHUserAuthDir(lib, login string) string {
 	return lib + "/users/" + SSHLoginLocalUser(login)
-}
-
-// SSHGatewayChrootPath is the bind-mounted project/service root for SFTP chroot
-// on p-ssh (cell filesystem projected under chroots/).
-func SSHGatewayChrootPath(chroots, cell, filesRoot string) string {
-	return chroots + "/" + cell + strings.TrimPrefix(filesRoot, "/")
 }
 
 // ProjectFilesRoot returns the service-relative root inside a cell (files.*).
@@ -34,36 +38,115 @@ func ProjectFilesRoot(service *string, serviceKind string) string {
 	return projectRoot + "/.releases/" + *service + "/current"
 }
 
-// SSHGatewayUserMatch builds an sshd_config.d fragment for one login.
+// SSHGatewayUserMatch builds the Match block of one login in the sshd_config of p-ssh.
 //
-// Architecture: the gateway authenticates against local user deploy_at_myshop
-// (login deploy@myshop). Match User ties that account to cell routing — SFTP
-// uses internal-sftp + ChrootDirectory on the cell bind mount; shell logins
-// run /usr/lib/opennexus/cell-shell (fixed argv into target cell as uid project,
-// same confinement model as store.script / terminal.open).
-func SSHGatewayUserMatch(a SSHUserSetArgs, lib, chroot string) string {
-	local := SSHLoginLocalUser(a.Login)
-	authDir := SSHUserAuthDir(lib, a.Login)
+// sshd authenticates the customer (key or password) against the account <local> and runs the fixed forwarding
+// script, which opens a new SSH connection to the sshd in the target cell as the unprivileged user `project`.
+// Shell, SFTP and SCP therefore run in the customer's own cell; p-ssh sees no customer files. mode "shell" allows
+// shell, commands and SFTP, mode "sftp" allows SFTP only (start directory = root).
+func SSHGatewayUserMatch(a SSHUserSetArgs, cellIP, root string) string {
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "# login %q → cell %q\n", a.Login, a.Cell)
-	fmt.Fprintf(&sb, "Match User %q\n", local)
-	fmt.Fprintf(&sb, "  AuthorizedKeysFile %q\n", authDir+"/authorized_keys")
-	if !a.Enabled {
-		sb.WriteString("  ForceCommand /bin/false\n")
-		return sb.String()
+	fmt.Fprintf(&sb, "# login %q -> cell %q\n", a.Login, a.Cell)
+	fmt.Fprintf(&sb, "Match User %s\n", SSHLoginLocalUser(a.Login))
+	if a.PasswordHash == nil {
+		sb.WriteString("  PasswordAuthentication no\n")
 	}
+	if len(a.PublicKeys) == 0 {
+		sb.WriteString("  PubkeyAuthentication no\n")
+	}
+	mode := "sftp"
 	if a.Shell {
-		sb.WriteString("  # shell: cell entry as project uid (terminal.open semantics)\n")
-		fmt.Fprintf(&sb, "  ForceCommand /usr/lib/opennexus/cell-shell %q", a.Cell)
-		if a.Service != nil {
-			fmt.Fprintf(&sb, " %q", *a.Service)
-		}
-		sb.WriteByte('\n')
-	} else {
-		sb.WriteString("  ForceCommand internal-sftp\n")
-		fmt.Fprintf(&sb, "  ChrootDirectory %q\n", chroot)
+		mode = "shell"
+	}
+	fmt.Fprintf(&sb, "  ForceCommand %s %s %s %s\n", SSHForwardScript, mode, cellIP, root)
+	return sb.String()
+}
+
+// SSHGatewayAccount is one enabled login as p-ssh knows it.
+type SSHGatewayAccount struct {
+	SSHUserSetArgs
+	Local        string   `json:"local"`
+	UID          int      `json:"uid"`
+	CellIP       string   `json:"cellIp"`
+	Root         string   `json:"root"`
+	Fingerprints []string `json:"fingerprints"`
+}
+
+// SSHAccountPasswd renders the passwd file of the extrausers database (shell dash: it only ever runs the ForceCommand).
+func SSHAccountPasswd(accts []SSHGatewayAccount) string {
+	var sb strings.Builder
+	for _, a := range accts {
+		fmt.Fprintf(&sb, "%s:x:%d:%d:opennexus login:/:/usr/bin/dash\n", a.Local, a.UID, SSHGatewayUIDBase)
 	}
 	return sb.String()
+}
+
+// SSHAccountShadow renders the shadow file: the customer's hash, or "*" (no password login) without one.
+func SSHAccountShadow(accts []SSHGatewayAccount) string {
+	var sb strings.Builder
+	for _, a := range accts {
+		h := "*"
+		if a.PasswordHash != nil {
+			h = *a.PasswordHash
+		}
+		fmt.Fprintf(&sb, "%s:%s:19000:0:99999:7:::\n", a.Local, h)
+	}
+	return sb.String()
+}
+
+// SSHGatewayDConfig renders the whole sshd_config of p-ssh from typed values. Disabled logins are not in accts, so
+// they do not exist for sshd at all.
+func SSHGatewayDConfig(gw SSHGatewaySetArgs, lib, hostKey string, accts []SSHGatewayAccount) string {
+	var sb strings.Builder
+	sb.WriteString("# opennexus ssh gateway (ADR-0023) - generated by nexusd, do not edit\n")
+	fmt.Fprintf(&sb, "Port %d\nHostKey %s\n", gw.Port, hostKey)
+	sb.WriteString("PermitRootLogin no\nPubkeyAuthentication yes\nPasswordAuthentication yes\nKbdInteractiveAuthentication no\nUsePAM yes\n")
+	fmt.Fprintf(&sb, "AuthorizedKeysFile %s/users/%%u/authorized_keys\nStrictModes yes\n", lib)
+	var algs []string
+	for _, k := range gw.AllowedKeyTypes {
+		switch k {
+		case "ed25519":
+			algs = append(algs, "ssh-ed25519", "sk-ssh-ed25519@openssh.com")
+		case "ecdsa":
+			algs = append(algs, "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521")
+		case "rsa":
+			algs = append(algs, "rsa-sha2-512", "rsa-sha2-256")
+		}
+	}
+	fmt.Fprintf(&sb, "PubkeyAcceptedAlgorithms %s\nRequiredRSASize %d\n", strings.Join(algs, ","), gw.RsaMinBits)
+	sb.WriteString("AllowTcpForwarding no\nAllowAgentForwarding no\nAllowStreamLocalForwarding no\nX11Forwarding no\nPermitTunnel no\nGatewayPorts no\nPermitUserEnvironment no\nPermitTTY yes\n")
+	sb.WriteString("MaxAuthTries 3\nLoginGraceTime 30\nMaxStartups 10:30:60\nClientAliveInterval 60\nClientAliveCountMax 3\nLogLevel VERBOSE\n")
+	sb.WriteString("Subsystem sftp internal-sftp\n")
+	if len(accts) == 0 {
+		sb.WriteString("DenyUsers *\n")
+	} else {
+		names := make([]string, len(accts))
+		for i, a := range accts {
+			names[i] = a.Local
+		}
+		fmt.Fprintf(&sb, "AllowUsers %s\n", strings.Join(names, " "))
+	}
+	// Match blocks must come last: everything after a Match line belongs to it
+	for _, a := range accts {
+		sb.WriteString(SSHGatewayUserMatch(a.SSHUserSetArgs, a.CellIP, a.Root))
+	}
+	return sb.String()
+}
+
+// SSHCellDConfig is the sshd_config of the internal sshd in a project cell: only the cell address, only the user
+// `project`, only the key of the gateway.
+func SSHCellDConfig(cellIP, authorizedKeys string) string {
+	return "# opennexus cell sshd (ADR-0023) - generated by nexusd, do not edit\n" +
+		"Port 22\nListenAddress " + cellIP + "\n" +
+		"PermitRootLogin no\nAllowUsers project\nPubkeyAuthentication yes\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nUsePAM yes\n" +
+		"AuthenticationMethods publickey\nAuthorizedKeysFile " + authorizedKeys + "\nStrictModes yes\n" +
+		"AllowTcpForwarding no\nAllowAgentForwarding no\nAllowStreamLocalForwarding no\nX11Forwarding no\nPermitTunnel no\nGatewayPorts no\nPermitUserEnvironment no\n" +
+		"MaxAuthTries 2\nLoginGraceTime 20\nLogLevel INFO\nSubsystem sftp /usr/lib/openssh/sftp-server\n"
+}
+
+// SSHCellAuthorizedKey is the one line in the cell: the gateway key, only from the p-ssh address, no forwarding.
+func SSHCellAuthorizedKey(gatewayPub, fromIP string) string {
+	return `restrict,pty,from="` + fromIP + `" ` + strings.TrimSpace(gatewayPub) + "\n"
 }
 
 // FormatAuthorizedKeys joins validated public key lines for authorized_keys.

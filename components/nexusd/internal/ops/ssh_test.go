@@ -116,15 +116,46 @@ func TestSSHHostKeyFingerprintMatchesPub(t *testing.T) {
 
 func TestSSHGatewayUserMatchLoginLocal(t *testing.T) {
 	a := validSSHUserSet()
-	chroot := SSHGatewayChrootPath("/var/lib/opennexus/ssh/chroots", a.Cell, "/srv/project/www")
-	m := SSHGatewayUserMatch(a, "/var/lib/opennexus/ssh", chroot)
-	if !strings.Contains(m, `deploy_at_myshop`) || !strings.Contains(m, "internal-sftp") {
+	m := SSHGatewayUserMatch(a, "10.77.0.10", "/srv/project/www")
+	if !strings.Contains(m, "Match User deploy_at_myshop") || !strings.Contains(m, "ForceCommand "+SSHForwardScript+" sftp 10.77.0.10 /srv/project/www") {
 		t.Fatalf("%q", m)
 	}
+	if strings.Contains(m, "Chroot") {
+		t.Fatalf("the gateway has no chroot: %q", m)
+	}
 	a.Shell = true
-	m = SSHGatewayUserMatch(a, "/var/lib/opennexus/ssh", chroot)
-	if !strings.Contains(m, "cell-shell") {
+	m = SSHGatewayUserMatch(a, "10.77.0.10", "/srv/project")
+	if !strings.Contains(m, SSHForwardScript+" shell 10.77.0.10 /srv/project") {
 		t.Fatalf("shell match: %q", m)
+	}
+	a.PublicKeys, a.PasswordHash = nil, nil
+	m = SSHGatewayUserMatch(a, "10.77.0.10", "/srv/project")
+	if !strings.Contains(m, "PasswordAuthentication no") || !strings.Contains(m, "PubkeyAuthentication no") {
+		t.Fatalf("no credentials, no way in: %q", m)
+	}
+}
+
+func TestSSHAccountFiles(t *testing.T) {
+	h := "$6$salt$abcdefghijklmnop"
+	accts := []SSHGatewayAccount{
+		{SSHUserSetArgs: SSHUserSetArgs{Login: "a@x", PasswordHash: &h}, Local: "a_at_x", UID: 20001},
+		{SSHUserSetArgs: SSHUserSetArgs{Login: "b@x"}, Local: "b_at_x", UID: 20002},
+	}
+	if got := SSHAccountPasswd(accts); got != "a_at_x:x:20001:20000:opennexus login:/:/usr/bin/dash\nb_at_x:x:20002:20000:opennexus login:/:/usr/bin/dash\n" {
+		t.Fatalf("passwd %q", got)
+	}
+	if got := SSHAccountShadow(accts); !strings.HasPrefix(got, "a_at_x:"+h+":") || !strings.Contains(got, "\nb_at_x:*:") {
+		t.Fatalf("shadow %q", got)
+	}
+}
+
+func TestSSHPasswordHashCannotBreakOutOfTheShadowLine(t *testing.T) {
+	for _, bad := range []string{"$6$salt$abcdefghijklmnop:0:0", "$6$salt$abcdef\nroot:x", "$6$salt$abc def ghijklmn"} {
+		a := validSSHUserSet()
+		a.PasswordHash = &bad
+		if a.Validate() == nil {
+			t.Errorf("hash %q must be refused", bad)
+		}
 	}
 }
 
