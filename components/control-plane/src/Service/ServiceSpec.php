@@ -60,7 +60,7 @@ final class ServiceSpec
         $spec = $service->getSpec();
 
         return match ($service->getKind()) {
-            'website' => $body->has('website') ? self::website(Body::of($body->object('website')), $spec['php']['version'] ?? null) + array_intersect_key($spec, ['phpState' => 1]) : $spec,
+            'website' => $body->has('website') ? self::website(Body::of($body->object('website')), $spec['php']['version'] ?? null, DocumentRoot::stored($spec['documentRoot'] ?? null)) + array_intersect_key($spec, ['phpState' => 1]) : $spec,
             'app' => $body->has('app') ? self::app(Body::of($body->object('app'))) : $spec,
             'catalog' => $body->has('catalog') ? ['inputs' => self::catalogInputs($template($spec['catalogId']) ?? [], Body::of($body->object('catalog')))['plain']] + $spec : $spec,
             default => $body->has('database') ? throw ProblemException::invalid('database', 'immutable') : $spec,
@@ -68,8 +68,11 @@ final class ServiceSpec
     }
 
     /** @return array<string, mixed> */
-    private static function website(Body $b, ?string $keepVersion = null): array
+    private static function website(Body $b, ?string $keepVersion = null, ?string $keepRoot = null): array
     {
+        // the start directory changes through `PUT /services/{id}/document-root` (plan, confirm, job), never as a side effect of this update
+        $keepRoot !== null && $b->optionalString('documentRoot', 0, 255) !== null && DocumentRoot::normalize($b->optionalString('documentRoot', 0, 255), 'website.documentRoot') !== $keepRoot
+            && throw ProblemException::invalid('website.documentRoot', 'change it with PUT /services/{serviceId}/document-root');
         $runtime = $b->string('runtime');
         in_array($runtime, self::RUNTIMES, true) || throw ProblemException::invalid('website.runtime', 'one of: '.implode(', ', self::RUNTIMES));
 
@@ -79,7 +82,7 @@ final class ServiceSpec
         return [
             'runtime' => $runtime,
             'source' => $b->has('source') && $b->optionalObject('source') !== null ? self::git(Body::of($b->object('source')), 'website.source') : null,
-            'documentRoot' => $b->optionalString('documentRoot', 1, 255) ?? '.',
+            'documentRoot' => $keepRoot ?? DocumentRoot::normalize($b->optionalString('documentRoot', 0, 255) ?? '.', 'website.documentRoot'),
         ] + $php;
     }
 

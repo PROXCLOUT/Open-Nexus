@@ -1211,6 +1211,8 @@
 "php.default_cannot_be_disabled": "La version par défaut ne peut pas être désactivée ({version})."
 "php.nothing_to_upgrade": "Il n'y a aucun service à mettre à niveau."
 "php.upgrade_health_failed": "Le service ne répond pas correctement après la modification ; l'état précédent a été rétabli."
+"document_root.no_change": "Le répertoire de départ est déjà défini ainsi."
+"service.document_root_failed": "Le site ne répond pas correctement après la modification ; l’ancien répertoire de départ a été rétabli."
 "php.upgrade_partial": "{failed} services n'ont pas pu être mis à niveau, {succeeded} l'ont été."
 "notification.php.vulnerable_version.subject": "Vulnérabilité PHP dans {service}"
 "notification.php.vulnerable_version.body": "{service} ({subscription}) utilise PHP {version} ; connue : {cve} ({severity}). Corrigée à partir de {fixedIn}. Veuillez mettre à niveau."

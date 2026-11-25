@@ -1217,6 +1217,8 @@
 "php.default_cannot_be_disabled": "Die Standardversion lässt sich nicht sperren ({version})."
 "php.nothing_to_upgrade": "Es gibt keine Services zu aktualisieren."
 "php.upgrade_health_failed": "Nach der Änderung antwortet der Service nicht fehlerfrei; der vorige Stand wurde wiederhergestellt."
+"document_root.no_change": "Das Startverzeichnis ist bereits so eingestellt."
+"service.document_root_failed": "Nach der Änderung antwortet die Website nicht fehlerfrei; das vorige Startverzeichnis wurde wiederhergestellt."
 "php.upgrade_partial": "{failed} Services konnten nicht aktualisiert werden, {succeeded} waren erfolgreich."
 "notification.php.vulnerable_version.subject": "PHP-Sicherheitslücke in {service}"
 "notification.php.vulnerable_version.body": "{service} ({subscription}) läuft mit PHP {version}; bekannt sind {cve} ({severity}). Behoben ab {fixedIn}. Bitte aktualisieren."

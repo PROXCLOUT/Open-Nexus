@@ -4528,6 +4528,28 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /services/{serviceId}/document-root:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    put:
+      tags: [Services]
+      summary: 'Startverzeichnis einer Website ändern (Plan, dann bestätigen)'
+      description: >
+        Nur für `website`-Services (statisch und PHP; sonst `409 service.kind_invalid`). `documentRoot` ist ein **normalisierter relativer Pfad unter `www`** (`.` = `www` selbst,
+        z. B. `public` für Laravel/Symfony, `web` für Contao/Drupal): höchstens 10 Ebenen, je Ebene Buchstaben, Ziffern und `. - _`, kein `..`, kein absoluter Pfad (`422 validation.failed`).
+        `/` und leer gelten als `.`; `public/` wird zu `public`. Ohne `confirm: true` liefert der Server den Plan (`200`; Warnung `document_root.warning.missing`, wenn das Verzeichnis noch nicht existiert
+        - die Website zeigt dann die Standardseite). Mit `confirm: true` entsteht der Job `service.document_root` (`202`): nexusd schreibt die Webserver-Konfiguration der Zelle neu (`workload.restart` mit `documentRoot`,
+        **keine neue Bereitstellung**, Unterbrechung höchstens eine Sekunde), danach Zustandsprüfung; schlägt sie fehl, kommt das vorige Verzeichnis zurück (`service.document_root_failed`).
+        `409 document_root.no_change`, `409 service.not_running`. Die Änderung über `PATCH /services/{serviceId}` wird abgelehnt (`422`), das Feld dort ist nur lesbar.
+      operationId: updateServiceDocumentRoot
+      x-capability: service.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentRootInput' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/DocumentRootPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /services/{serviceId}/php:
     parameters: [ { $ref: '#/components/parameters/serviceId' } ]
     get:
@@ -11005,7 +11027,7 @@ components:
       properties:
         runtime: { $ref: '#/components/schemas/WebsiteRuntime' }
         source: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/GitSource' } ], description: 'null = leere Website (Dateien über Deployment/Git)' }
-        documentRoot: { type: string, default: '.', description: 'Relativ zum Quellverzeichnis' }
+        documentRoot: { type: string, default: '.', description: 'Startverzeichnis, relativ zu `www` (`.` = `www` selbst; `public`, `web`, `a/b`): normalisiert, kein `..`, nicht absolut, höchstens 10 Ebenen. Beim Anlegen frei wählbar, danach nur über `PUT /services/{serviceId}/document-root` (Plan, Bestätigung, Job `service.document_root`); `PATCH` lehnt eine Änderung ab' }
         php: { $ref: '#/components/schemas/PhpSettings', description: 'Nur bei `runtime: php` und `php-legacy` (dort `engine: apache-fpm`, `.htaccess` wird ausgewertet); sonst `422 validation.failed`' }
     AppSpec:
       type: object
@@ -15891,6 +15913,22 @@ components:
         pm: { type: string, enum: [dynamic, ondemand, static], example: dynamic }
         maxChildren: { type: integer, minimum: 1, maximum: 200, example: 5, description: 'Höchstens Zellen-Speicher / 64 MB (`422 php.fpm_exceeds_limits`)' }
         maxRequests: { type: integer, minimum: 0, maximum: 10000, example: 500 }
+    DocumentRootInput:
+      type: object
+      required: [documentRoot]
+      properties:
+        documentRoot: { type: string, maxLength: 255, example: public, description: 'Relativ zu `www`; `.` = `www` selbst' }
+        confirm: { type: boolean }
+    DocumentRootPlan:
+      allOf:
+        - { $ref: '#/components/schemas/Plan' }
+        - type: object
+          properties:
+            current: { type: string }
+            documentRoot: { type: string, description: 'Normalisierter neuer Wert' }
+            warnings:
+              type: array
+              items: { type: object, required: [key], properties: { key: { type: string, description: '`document_root.warning.*`' }, params: { type: object, additionalProperties: true } } }
     PhpApplyPlan:
       allOf:
         - { $ref: '#/components/schemas/Plan' }

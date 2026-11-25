@@ -4571,6 +4571,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services/{serviceId}/document-root": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Startverzeichnis einer Website ändern (Plan, dann bestätigen)
+         * @description Nur für `website`-Services (statisch und PHP; sonst `409 service.kind_invalid`). `documentRoot` ist ein **normalisierter relativer Pfad unter `www`** (`.` = `www` selbst, z. B. `public` für Laravel/Symfony, `web` für Contao/Drupal): höchstens 10 Ebenen, je Ebene Buchstaben, Ziffern und `. - _`, kein `..`, kein absoluter Pfad (`422 validation.failed`). `/` und leer gelten als `.`; `public/` wird zu `public`. Ohne `confirm: true` liefert der Server den Plan (`200`; Warnung `document_root.warning.missing`, wenn das Verzeichnis noch nicht existiert - die Website zeigt dann die Standardseite). Mit `confirm: true` entsteht der Job `service.document_root` (`202`): nexusd schreibt die Webserver-Konfiguration der Zelle neu (`workload.restart` mit `documentRoot`, **keine neue Bereitstellung**, Unterbrechung höchstens eine Sekunde), danach Zustandsprüfung; schlägt sie fehl, kommt das vorige Verzeichnis zurück (`service.document_root_failed`). `409 document_root.no_change`, `409 service.not_running`. Die Änderung über `PATCH /services/{serviceId}` wird abgelehnt (`422`), das Feld dort ist nur lesbar.
+         */
+        put: operations["updateServiceDocumentRoot"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services/{serviceId}/php": {
         parameters: {
             query?: never;
@@ -10876,7 +10898,7 @@ export interface components {
             /** @description null = leere Website (Dateien über Deployment/Git) */
             source?: null | components["schemas"]["GitSource"];
             /**
-             * @description Relativ zum Quellverzeichnis
+             * @description Startverzeichnis, relativ zu `www` (`.` = `www` selbst; `public`, `web`, `a/b`): normalisiert, kein `..`, nicht absolut, höchstens 10 Ebenen. Beim Anlegen frei wählbar, danach nur über `PUT /services/{serviceId}/document-root` (Plan, Bestätigung, Job `service.document_root`); `PATCH` lehnt eine Änderung ab
              * @default .
              */
             documentRoot: string;
@@ -17590,6 +17612,26 @@ export interface components {
             maxChildren?: number;
             /** @example 500 */
             maxRequests?: number;
+        };
+        DocumentRootInput: {
+            /**
+             * @description Relativ zu `www`; `.` = `www` selbst
+             * @example public
+             */
+            documentRoot: string;
+            confirm?: boolean;
+        };
+        DocumentRootPlan: components["schemas"]["Plan"] & {
+            current?: string;
+            /** @description Normalisierter neuer Wert */
+            documentRoot?: string;
+            warnings?: {
+                /** @description `document_root.warning.*` */
+                key: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+            }[];
         };
         PhpApplyPlan: components["schemas"]["Plan"] & {
             /** @description Geänderte Direktiven */
@@ -28745,6 +28787,37 @@ export interface operations {
             };
             202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateServiceDocumentRoot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentRootInput"];
+            };
+        };
+        responses: {
+            /** @description Plan (ohne confirm): nichts wurde geändert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRootPlan"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };

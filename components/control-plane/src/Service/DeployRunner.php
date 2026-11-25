@@ -148,7 +148,7 @@ final readonly class DeployRunner
         $git = static fn (array $s): array => ['git' => $s['url'], 'ref' => $ref ?? $s['branch']];
 
         $payload = match ($service->getKind()) {
-            'website' => ['runtime' => $spec['runtime'], 'source' => $spec['source'] === null ? null : $git($spec['source'])] + (isset($spec['php']) && !RuntimeSpecs::isDefaultPhp($spec['php'], $spec['runtime']) ? ['php' => RuntimeSpecs::phpPayload($spec['php'])] : []) + $payload,
+            'website' => ['runtime' => $spec['runtime'], 'source' => $spec['source'] === null ? null : $git($spec['source']), 'documentRoot' => DocumentRoot::stored($spec['documentRoot'] ?? null)] + (isset($spec['php']) && !RuntimeSpecs::isDefaultPhp($spec['php'], $spec['runtime']) ? ['php' => RuntimeSpecs::phpPayload($spec['php'])] : []) + $payload,
             'app' => ($spec['source']['type'] === 'git'
                 ? ['runtime' => ($spec['runtime'] ?? 'container') === 'node' ? 'node' : $spec['build'], 'source' => $git($spec['source'])] + (isset($spec['node']) ? ['node' => RuntimeSpecs::nodePayload($spec['node'])] : [])
                 : ['runtime' => 'image', 'image' => ['name' => $spec['source']['image'], 'tag' => $spec['source']['tag']]]) + ['port' => $spec['port']] + $payload,

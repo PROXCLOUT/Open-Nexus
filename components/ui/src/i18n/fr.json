@@ -1099,7 +1099,7 @@
   "services.wizard.creating": "Configuration du service …",
   "services.wizard.db_name": "Nom de la base (facultatif)",
   "services.wizard.db_name_hint": "Par défaut, le nom du service.",
-  "services.wizard.document_root": "Répertoire racine",
+  "services.wizard.document_root": "Répertoire de départ (document root)",
   "services.wizard.engine": "Moteur de base de données",
   "services.wizard.engine_mariadb": "MariaDB",
   "services.wizard.engine_postgres": "PostgreSQL",

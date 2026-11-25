@@ -28,6 +28,24 @@ Wenn Sie nicht sicher sind, wählen Sie **Statisch** oder **PHP**. Fragen Sie im
 6. Öffnen Sie die Adresse des Services. Sie finden sie auf der Detailseite. Sie hat das Format `<service>.<abonnement>.<domain>`.
 7. Laden Sie Ihre Dateien hoch oder verbinden Sie Ihr Projekt, je nach Art. Die Details dazu stehen in den Entwickler-Seiten.
 
+## Startverzeichnis festlegen
+
+Die Website wird aus dem Ordner **www** Ihres Projekts ausgeliefert. Liegt Ihre `index.html` oder `index.php` direkt dort, brauchen Sie nichts einzustellen. Viele Anwendungen halten ihre öffentlichen Dateien aber in einem Unterordner. Dann legen Sie dieses **Startverzeichnis** (englisch *Document Root*) fest:
+
+| Anwendung | Startverzeichnis |
+|---|---|
+| Einfache HTML-Seite, WordPress | `.` (der Ordner `www` selbst) |
+| Laravel, Symfony | `public` |
+| Contao, Drupal | `web` |
+
+1. Öffnen Sie den Service und dann den Reiter **Einstellungen**.
+2. Unter **Startverzeichnis** tippen Sie den Pfad ein oder wählen mit **Ordner wählen** einen Ordner unter `www` aus.
+3. Wählen Sie **Startverzeichnis anwenden** und bestätigen Sie den Plan.
+
+Der Pfad gilt relativ zu `www`: ohne führenden Schrägstrich, ohne `..`, höchstens 10 Ordnerebenen, erlaubt sind Buchstaben, Ziffern, `.`, `-` und `_`. Die Änderung gilt sofort und braucht keine neue Bereitstellung; die Website ist dabei höchstens eine Sekunde nicht erreichbar. Antwortet die Website danach nicht mehr, stellt das System das vorige Verzeichnis selbst wieder her. Beim Anlegen einer Website können Sie das Startverzeichnis schon im Formular wählen.
+
+**Was Besucher sehen, solange nichts da ist:** Ist das Startverzeichnis leer, fehlt es oder liegt dort keine `index.html`, `index.htm` oder `index.php`, zeigt die Website die **Standardseite von OpenNexus** (nicht auffindbar für Suchmaschinen). Sobald Sie eine eigene Startdatei anlegen, erscheint sie ohne weiteres Zutun. Einzelne Dateien (`/bild.png`) und PHP-Skripte werden nie von der Standardseite überdeckt.
+
 ## Gut zu wissen
 
 - Die Einrichtung dauert einen Moment. Solange der Status „Einrichtung“ zeigt, ist die Website noch nicht erreichbar.
