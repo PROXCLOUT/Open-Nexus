@@ -18,7 +18,8 @@ export function canOpenDbAdmin(opts: { kind: string; status: string; engine?: st
 
 /** Only an address of the edge is ever opened: a path below /dbadmin/ (no scheme, no host, no way out) */
 export function safeDbAdminUrl(url: string | undefined | null): string | null {
-  return typeof url === 'string' && /^\/dbadmin\/[A-Za-z0-9_-]{16,}\/$/.test(url) ? url : null
+  // relative (dev relay) or https on a hostname of the environment, which the edge routes to the cell; nothing else
+  return typeof url === 'string' && /^(https:\/\/[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?)?\/dbadmin\/[A-Za-z0-9_-]{16,}\/$/.test(url) ? url : null
 }
 
 export function isSessionActive(s: Pick<StoredDbAdminSession, 'expiresAt'> | null | undefined, now = Date.now()): boolean {

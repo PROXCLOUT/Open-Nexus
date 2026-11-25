@@ -23,7 +23,8 @@ describe('database administration in the browser', () => {
 
   it('opens only addresses of the edge below /dbadmin/', () => {
     expect(safeDbAdminUrl(`/dbadmin/${token}/`)).toBe(`/dbadmin/${token}/`)
-    for (const bad of ['https://evil.example/dbadmin/' + token + '/', '//evil.example/', 'javascript:alert(1)', '/dbadmin/x/', `/dbadmin/${token}/../../x`, '', null, undefined]) {
+    expect(safeDbAdminUrl(`https://misty-puffin-733d.pipercode.dev/dbadmin/${token}/`)).toBe(`https://misty-puffin-733d.pipercode.dev/dbadmin/${token}/`)
+    for (const bad of ['http://site.example/dbadmin/' + token + '/', 'https://u:p@site.example/dbadmin/' + token + '/', 'https://site.example:8443/dbadmin/' + token + '/', 'https://site.example/x/dbadmin/' + token + '/', '//evil.example/', 'javascript:alert(1)', '/dbadmin/x/', `/dbadmin/${token}/../../x`, '', null, undefined]) {
       expect(safeDbAdminUrl(bad as string)).toBeNull()
     }
   })

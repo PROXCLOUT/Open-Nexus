@@ -30,9 +30,9 @@ final class DatabaseAdminTest extends HostingTestCase
 
     private function token(array $session): string
     {
-        self::assertMatchesRegularExpression('#^/dbadmin/[A-Za-z0-9_-]{43}/$#', $session['url']);
+        self::assertMatchesRegularExpression('#^(https://[a-z0-9.-]+)?/dbadmin/[A-Za-z0-9_-]{43}/$#', $session['url']);
 
-        return explode('/', $session['url'])[2];
+        return rtrim(explode('/dbadmin/', $session['url'])[1], '/');
     }
 
     public function testTheEngineDecidesTheToolAndTheSessionNeverCarriesAPassword(): void

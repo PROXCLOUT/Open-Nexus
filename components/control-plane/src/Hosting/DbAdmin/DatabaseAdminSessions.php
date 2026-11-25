@@ -7,6 +7,7 @@ namespace App\Hosting\DbAdmin;
 use App\Api\ProblemException;
 use App\Audit\Audit;
 use App\Entity\DatabaseAdminSession;
+use App\Entity\Domain;
 use App\Entity\Service;
 use App\Entity\User;
 use App\Hosting\HostingErrors;
@@ -54,7 +55,25 @@ final readonly class DatabaseAdminSessions
         $this->em->flush();
         $this->audit('database.admin_session.started', $service, $user->getEmail(), ['tool' => $tool, 'readOnly' => $readOnly, 'ttlSeconds' => $ttl]);
 
-        return ['tool' => $tool, 'url' => '/dbadmin/'.$token.'/', 'session' => $session];
+        return ['tool' => $tool, 'url' => $this->edgeBase($service).'/dbadmin/'.$token.'/', 'session' => $session];
+    }
+
+    /**
+     * The edge serves /dbadmin/<token>/ on the hostnames it routes (nexusd-ops `dbadmin.start`); the panel hostname goes
+     * straight to the panel, not through the edge (found on the first real host: the link opened the dev relay page). So the
+     * link uses a hostname of the environment – a temporary address first, as it always exists. Without one it stays relative.
+     */
+    private function edgeBase(Service $service): string
+    {
+        $hosts = [];
+        foreach ($this->em->getRepository(Domain::class)->findBy(['environment' => $service->getEnvironment()]) as $domain) {
+            if ($domain->getService() !== null && preg_match('/^[a-z0-9.-]+$/', $domain->getHostname()) === 1) {
+                $hosts[($domain->isTemporary() ? '0' : '1').$domain->getHostname()] = $domain->getHostname();
+            }
+        }
+        ksort($hosts);
+
+        return $hosts === [] ? '' : 'https://'.reset($hosts);
     }
 
     /** Ends the active sessions of the service (the tool runs once per service); true when there was one */
