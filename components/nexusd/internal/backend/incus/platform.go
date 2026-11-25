@@ -206,8 +206,8 @@ func (b *Backend) provisionEdge(ctx context.Context) error {
 		pkgs = []string{"ca-certificates"}
 	}
 	steps := [][]string{
-		{"/usr/bin/apt-get", "update", "-q"},
-		append([]string{"/usr/bin/apt-get", "install", "-y", "-q", "--no-install-recommends"}, pkgs...),
+		{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "update", "-q"},
+		append([]string{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "install", "-y", "-q", "--no-install-recommends"}, pkgs...),
 	}
 	for _, argv := range steps {
 		if _, err := b.run(ctx, edgeName, argv, env); err != nil {

@@ -157,8 +157,8 @@ func (b *Backend) provisionDNS(ctx context.Context) (restarted bool, err error) 
 		}
 		env := execOpts{Env: map[string]string{"DEBIAN_FRONTEND": "noninteractive"}}
 		for _, argv := range [][]string{
-			{"/usr/bin/apt-get", "update", "-q"},
-			{"/usr/bin/apt-get", "install", "-y", "-q", "--no-install-recommends", "pdns-server", "pdns-backend-lmdb", "ca-certificates"},
+			{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "update", "-q"},
+			{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "install", "-y", "-q", "--no-install-recommends", "pdns-server", "pdns-backend-lmdb", "ca-certificates"},
 		} {
 			if _, err := b.run(ctx, dnsCellName, argv, env); err != nil {
 				return false, err

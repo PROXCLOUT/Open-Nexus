@@ -116,10 +116,10 @@ func (b *Backend) ensureBase(ctx context.Context, cell string) error {
 		return err
 	}
 	apt := execOpts{Env: map[string]string{"DEBIAN_FRONTEND": "noninteractive"}}
-	if _, err := b.run(ctx, cell, []string{"/usr/bin/apt-get", "update", "-q"}, apt); err != nil {
+	if _, err := b.run(ctx, cell, []string{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "update", "-q"}, apt); err != nil {
 		return err
 	}
-	if _, err := b.run(ctx, cell, []string{"/usr/bin/apt-get", "install", "-y", "-q", "--no-install-recommends", "git", "ca-certificates", "zip", "unzip"}, apt); err != nil {
+	if _, err := b.run(ctx, cell, []string{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "install", "-y", "-q", "--no-install-recommends", "git", "ca-certificates", "zip", "unzip"}, apt); err != nil {
 		return err
 	}
 	if r, _ := b.exec(ctx, cell, []string{"/usr/bin/getent", "passwd", "project"}, execOpts{}); r.Code != 0 {
@@ -145,7 +145,7 @@ func (b *Backend) apt(ctx context.Context, cell string, marker string, pkgs ...s
 		return nil
 	}
 	env := execOpts{Env: map[string]string{"DEBIAN_FRONTEND": "noninteractive"}}
-	argv := append([]string{"/usr/bin/apt-get", "install", "-y", "-q", "--no-install-recommends"}, pkgs...)
+	argv := append([]string{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "install", "-y", "-q", "--no-install-recommends"}, pkgs...)
 	if _, err := b.run(ctx, cell, argv, env); err != nil {
 		return err
 	}

@@ -179,7 +179,7 @@ func TestPlatformEdgeEnsure(t *testing.T) {
 	if body["config"].(map[string]any)[keyRole] != "edge" || body["config"].(map[string]any)[keyIsol] != nil {
 		t.Errorf("edge is a platform cell (role, no isolation marker): %v", body["config"])
 	}
-	if !m.saw("/usr/bin/apt-get install -y -q --no-install-recommends caddy ca-certificates") {
+	if !m.saw("/usr/bin/apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends caddy ca-certificates") {
 		t.Errorf("caddy must be installed from Debian packages: %v", m.execLog())
 	}
 	if got := string(m.files["p-edge\x00"+edgeCaddyCfg]); !strings.Contains(got, `"listen": "127.0.0.1:2019"`) || !strings.Contains(got, `"nexus"`) {
@@ -361,7 +361,7 @@ func TestDeployWebsiteStaticAndRollback(t *testing.T) {
 	if res.Outcome != "switched" || !res.Verified || res.ObservedFor != 2 || res.Revision == "" {
 		t.Fatalf("%+v", res)
 	}
-	for _, want := range []string{"apt-get install -y -q --no-install-recommends caddy", "useradd -m -u 1000", "systemctl restart caddy.service"} {
+	for _, want := range []string{"apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends caddy", "useradd -m -u 1000", "systemctl restart caddy.service"} {
 		if !m.saw(want) {
 			t.Errorf("missing exec %q in %v", want, m.execLog())
 		}

@@ -271,8 +271,8 @@ func (b *Backend) provisionSSH(ctx context.Context) error {
 	}
 	env := execOpts{Env: map[string]string{"DEBIAN_FRONTEND": "noninteractive"}}
 	for _, argv := range [][]string{
-		{"/usr/bin/apt-get", "update", "-q"},
-		{"/usr/bin/apt-get", "install", "-y", "-q", "--no-install-recommends", "openssh-server", "openssh-sftp-server"},
+		{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "update", "-q"},
+		{"/usr/bin/apt-get", "-o", "DPkg::Lock::Timeout=300", "install", "-y", "-q", "--no-install-recommends", "openssh-server", "openssh-sftp-server"},
 		{"/usr/bin/mkdir", "-p", sshHostKeys, sshUsers, sshChroots},
 	} {
 		if _, err := b.run(ctx, sshCellName, argv, env); err != nil {

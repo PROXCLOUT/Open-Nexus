@@ -59,7 +59,7 @@ func TestCronSetWritesTheCellsCrontab(t *testing.T) {
 	if err := json.Unmarshal(m.files[cellA+"\x00/etc/nexus-cron/jobs.json"], &stored); err != nil || len(stored) != 2 {
 		t.Errorf("stored jobs: %v %v", stored, err)
 	}
-	if !m.saw("apt-get install -y -q --no-install-recommends cron") || !m.saw("systemctl enable cron.service") || !m.saw("systemctl start cron.service") {
+	if !m.saw("apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends cron") || !m.saw("systemctl enable cron.service") || !m.saw("systemctl start cron.service") {
 		t.Errorf("the cron daemon of the cell must run: %v", m.execLog())
 	}
 	// an unknown service is refused before anything is written

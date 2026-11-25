@@ -100,6 +100,11 @@ func (b *Backend) waitOperation(ctx context.Context, opPath string) (json.RawMes
 		var st opState
 		env, err := b.request(ctx, http.MethodGet, opPath+"/wait?timeout=20", nil, nil)
 		if err != nil {
+			// Incus answers a wait that ran out of its timeout with an error ("context deadline exceeded") while the
+			// operation is still running (found on the first real host: apt-get in a fresh cell takes longer than 20 s)
+			if ctx.Err() == nil && strings.Contains(err.Error(), "context deadline exceeded") {
+				continue
+			}
 			return nil, err
 		}
 		if err := json.Unmarshal(env.Metadata, &st); err != nil {

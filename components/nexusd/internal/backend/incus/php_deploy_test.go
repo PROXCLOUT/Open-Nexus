@@ -54,7 +54,7 @@ func TestDeployPhpAppliesPoolSettings(t *testing.T) {
 		}
 	}
 	// extensions outside the base set are installed as Debian packages, once, without a shell
-	if !m.saw("apt-get install -y -q --no-install-recommends php-pgsql php-redis") {
+	if !m.saw("apt-get -o DPkg::Lock::Timeout=300 install -y -q --no-install-recommends php-pgsql php-redis") {
 		t.Errorf("extension packages: %v", m.execLog())
 	}
 	for _, e := range m.execs {
