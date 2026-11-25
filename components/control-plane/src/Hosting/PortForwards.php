@@ -7,6 +7,7 @@ namespace App\Hosting;
 use App\Entity\DnsProvider;
 use App\Entity\MailServer;
 use App\Entity\Node;
+use App\Hosting\DbAccess\ExternalDatabaseAccess;
 use App\Hosting\Ingress\IngressSettings;
 use App\System\Settings;
 use App\Nexusd\NexusdException;
@@ -15,11 +16,12 @@ use Psr\Log\LoggerInterface;
 
 /**
  * `node.ports.set` replaces the WHOLE list of published ports of a node, so every module that publishes a port goes through here:
- * the list is built from the desired state (edge in direct mode, mail servers, the SSH gateway, the own DNS).
+ * the list is built from the desired state (edge in direct mode, mail servers, the SSH gateway, the own DNS, and - only where an operator allowed it for the subscription and
+ * a customer switched it on - single databases, ADR-0024).
  */
 final readonly class PortForwards
 {
-    public function __construct(private Platform $platform, private EntityManagerInterface $em, private IngressSettings $ingress, private Settings $settings, private LoggerInterface $logger)
+    public function __construct(private Platform $platform, private EntityManagerInterface $em, private IngressSettings $ingress, private Settings $settings, private LoggerInterface $logger, private ExternalDatabaseAccess $databases)
     {
     }
 
@@ -56,6 +58,9 @@ final readonly class PortForwards
                 break;
             }
         }
+
+        // ADR-0024: databases are NEVER published by default; only external access that is allowed AND switched on appears here
+        array_push($forwards, ...$this->databases->forwards($node));
 
         return $forwards;
     }

@@ -99,6 +99,7 @@ var seedArgs = map[string][]string{
 	"database.create":          {`{"cell":` + fc + `,"service":` + fs + `,"label":"DB","engine":"postgres","version":"16","database":"shop"}`},
 	"database.delete":          {`{"cell":` + fc + `,"service":` + fs + `}`},
 	"database.rotate_password": {`{"cell":` + fc + `,"service":` + fs + `}`},
+	"database.access.set":      {`{"cell":` + fc + `,"service":` + fs + `,"external":true}`, `{"cell":` + fc + `,"service":` + fs + `,"external":false}`},
 	"store.script.run":         {storeSeed("install", "echo hi\n", "null"), storeSeed("uninstall", "exit 0\n", `"s-01h00000000000000000000001"`)},
 	"platform.cell.ensure":     {`{"role":"edge","version":"1.0.0","image":{"digest":"sha256:` + strings.Repeat("a", 64) + `"},"limits":null}`},
 	"platform.cell.status":     {`{}`, `{"role":"mail"}`},

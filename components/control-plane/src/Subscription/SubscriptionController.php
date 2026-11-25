@@ -19,6 +19,7 @@ use App\Entity\ServicePlan;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Job\JobQueue;
+use App\Audit\Audit;
 use App\Capacity\Capacity;
 use App\Plan\Access as AccessSwitches;
 use App\Plan\Limits;
@@ -41,6 +42,7 @@ final class SubscriptionController extends ApiController
         private readonly Usage $usage,
         private readonly Capacity $capacity,
         private readonly JobQueue $jobs,
+        private readonly Audit $audit,
     ) {
     }
 
@@ -146,11 +148,19 @@ final class SubscriptionController extends ApiController
     }
 
     #[Op('PUT', '/subscriptions/{subscriptionId}/access-overrides', 'setSubscriptionAccessOverrides', 'subscription.limits')]
-    public function setAccessOverrides(string $subscriptionId, Request $request): JsonResponse
+    public function setAccessOverrides(string $subscriptionId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $subscription = $this->access->load(Subscription::class, $subscriptionId);
+        $before = $subscription->effectiveAccess();
         $subscription->setAccessOverrides(AccessSwitches::parseOverrides(Body::from($request)->object('overrides')));
         $this->em->flush();
+        $after = $subscription->effectiveAccess();
+        $changed = array_keys(array_filter($after, static fn (bool $on, string $key) => ($before[$key] ?? null) !== $on, ARRAY_FILTER_USE_BOTH));
+        $changed === [] || $this->audit->record($user->getEmail(), 'subscription.access_overrides.set', $subscription->getName(), ['changed' => $changed, 'externalDatabase' => $after['externalDatabase'], 'externalDatabaseAny' => $after['externalDatabaseAny']], $subscription);
+        // ADR-0024: taking the external database access away closes every open port of the subscription (job, audited)
+        if (($before['externalDatabase'] && !$after['externalDatabase']) || ($before['externalDatabaseAny'] && !$after['externalDatabaseAny'])) {
+            $this->job('subscription.close_external_databases', $user, $subscription);
+        }
 
         return $this->json($this->view($subscription));
     }

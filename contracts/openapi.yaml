@@ -1692,6 +1692,52 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /services/{serviceId}/database/external-access:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    get:
+      tags: [Services]
+      summary: Zugriff von außen auf eine Datenbank lesen
+      description: >
+        ADR-0024. Datenbanken sind **standardmäßig nur lokal** erreichbar (aus der eigenen Zelle, über phpMyAdmin/Adminer und den SSH-Tunnel).
+        Zugriff von außen gibt es nur, wenn ein Betreiber ihn für das Abonnement freigeschaltet hat (`allowed`, Zugangsschalter `externalDatabase`)
+        und der Kunde ihn für diesen Dienst eingeschaltet hat. Antwort ohne Passwort. Nur für `kind: database` (sonst `409 service.kind_invalid`).
+      operationId: getDatabaseExternalAccess
+      x-capability: service.read
+      responses:
+        '200': { description: Zustand, content: { application/json: { schema: { $ref: '#/components/schemas/DatabaseExternalAccess' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    put:
+      tags: [Services]
+      summary: Zugriff von außen ein- oder ausschalten (Plan, dann bestätigen)
+      description: >
+        Einschalten (`enabled: true`) braucht die Freigabe des Betreibers (sonst `403 feature.disabled_for_subscription`, `feature: externalDatabase`),
+        einen laufenden Dienst (`409 service.not_running`) und eine **Pflicht-Liste** `sources` von 1 bis 20 IPv4-Adressen oder CIDRs
+        (`422` bei IPv6, privaten/reservierten Bereichen und bei `0.0.0.0/0`, solange der Betreiber „jede Adresse“ nicht erlaubt hat).
+        Die Engine verlangt dann TLS. Es wird ein öffentlicher Port aus dem Bereich des Betreibers vergeben (`409 database.external_ports_exhausted`,
+        wenn keiner frei ist). Ausschalten ist immer möglich. Ein Betreiber braucht für fremde Abonnements eine Support-Freigabe (`x-content`, Typ `database`).
+        Der Auftrag `database.external_access` startet die Datenbank kurz neu.
+      operationId: setDatabaseExternalAccess
+      x-capability: service.manage
+      x-content: true
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                confirm: { type: boolean, default: false }
+                enabled: { type: boolean }
+                sources: { type: array, maxItems: 20, items: { type: string, description: 'IPv4-Adresse oder CIDR' }, description: 'Pflicht beim Einschalten (Quell-IP-Freigabeliste)' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /services/{serviceId}/diagnose:
     parameters: [ { $ref: '#/components/parameters/serviceId' } ]
     post:
@@ -10679,7 +10725,7 @@ components:
       description: >
         Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`,
         `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`,
-        `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`,
+        `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`,
         `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`,
         `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`,
         `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
@@ -10966,6 +11012,8 @@ components:
         files: { type: boolean, default: true, description: 'Dateibrowser und Code-Editor' }
         terminal: { type: boolean, default: true, description: Web-Terminal }
         cron: { type: boolean, default: true, description: Cron-Jobs }
+        externalDatabase: { type: boolean, default: false, description: 'ADR-0024: Zugriff von außen auf Datenbanken erlaubt (Standard AUS: Datenbanken sind nur lokal erreichbar). Nur ein Betreiber ändert ihn; ausschalten schließt alle offenen Datenbank-Ports des Abonnements (Auftrag `subscription.close_external_databases`)' }
+        externalDatabaseAny: { type: boolean, default: false, description: 'ADR-0024: erlaubt zusätzlich „jede Adresse“ (0.0.0.0/0) als Quelle; nur wirksam mit `externalDatabase`' }
     AccessOverrides:
       type: object
       description: 'Wie `AccessSwitches`, je Schalter `null` oder fehlend = Wert des Serviceplans'
@@ -10974,6 +11022,23 @@ components:
         files: { type: [boolean, 'null'] }
         terminal: { type: [boolean, 'null'] }
         cron: { type: [boolean, 'null'] }
+        externalDatabase: { type: [boolean, 'null'] }
+        externalDatabaseAny: { type: [boolean, 'null'] }
+    DatabaseExternalAccess:
+      type: object
+      description: 'ADR-0024: Zugriff von außen auf einen Datenbankdienst. Nie das Passwort.'
+      required: [allowed, allowAnySource, enabled, maxSources, tls]
+      properties:
+        allowed: { type: boolean, description: 'Ein Betreiber hat den Fernzugriff für das Abonnement erlaubt' }
+        allowAnySource: { type: boolean, description: '„Jede Adresse“ (0.0.0.0/0) ist als Quelle erlaubt' }
+        enabled: { type: boolean, description: 'Eingeschaltet UND erlaubt (nur dann ist ein Port offen)' }
+        host: { type: [string, 'null'], description: 'Name, mit dem man sich verbindet' }
+        port: { type: [integer, 'null'] }
+        sources: { type: array, items: { type: string }, description: 'Quell-IP-Freigabeliste (CIDR)' }
+        maxSources: { type: integer }
+        tls: { type: string, enum: [required], description: 'TLS ist Pflicht' }
+        connectionString: { type: [string, 'null'], description: 'Ohne Passwort' }
+        since: { type: [string, 'null'], format: date-time }
     PlanAiDefaults:
       type: object
       description: 'Standard-KI-Zuweisung für Abonnements dieses Plans (greift, wenn weder Abonnement noch Kunde eine Zuweisung haben)'

@@ -15,7 +15,7 @@ import FormDialog from '@/components/ui/FormDialog.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
-import { ACCESS_KEYS } from '@/utils/access'
+import { ACCESS_KEYS, accessDefault } from '@/utils/access'
 import type { S } from '@/api/types'
 
 type Plan = S['ServicePlan']
@@ -41,7 +41,7 @@ const form = reactive({
   name: '', description: '', isolation: 'standard' as S['Isolation'], selfService: false,
   limits: Object.fromEntries(limitKeys.map((k) => [k, ''])) as Record<LimitKey, string>,
   aiModels: [] as string[], aiQuota: '',
-  access: { ssh: true, files: true, terminal: true, cron: true } as Record<(typeof ACCESS_KEYS)[number], boolean>,
+  access: { ssh: true, files: true, terminal: true, cron: true, externalDatabase: false, externalDatabaseAny: false } as Record<(typeof ACCESS_KEYS)[number], boolean>,
 })
 const busy = ref(false)
 const error = ref('')
@@ -54,7 +54,7 @@ function open(p: Plan | 'new') {
   form.description = base?.description ?? ''
   form.isolation = base?.isolation ?? 'standard'
   form.selfService = base?.selfService ?? false
-  for (const k of ACCESS_KEYS) form.access[k] = base?.access?.[k] ?? true
+  for (const k of ACCESS_KEYS) form.access[k] = base?.access?.[k] ?? accessDefault(k)
   for (const k of limitKeys) form.limits[k] = String(base?.limits[k] ?? LIMIT_DEFAULTS[k])
   form.aiModels = [...(base?.ai?.modelIds ?? [])]
   form.aiQuota = base?.ai?.monthlyTokenQuota == null ? '' : String(base.ai.monthlyTokenQuota)

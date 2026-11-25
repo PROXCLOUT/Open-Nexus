@@ -157,12 +157,23 @@ func (b *Backend) DatabaseCreate(ctx context.Context, a ops.DatabaseCreateArgs) 
 	}
 	pw := dbRandToken(24)
 	dataDir := dbDataRoot + "/" + a.Service
+	if engine != "postgres" {
+		// ADR-0024: explicit, not only the distribution default - the engine listens on the loopback address only
+		if err := b.putMariadbAccess(ctx, cell, false); err != nil {
+			return ops.DatabaseCreateResult{}, err
+		}
+	}
 	for _, argv := range [][]string{
 		{"/usr/bin/install", "-d", "-m", "0755", dataDir},
 		{"/usr/bin/systemctl", "enable", unit},
 		{"/usr/bin/systemctl", "restart", unit},
 	} {
 		if _, err := b.run(ctx, cell, argv, execOpts{}); err != nil {
+			return ops.DatabaseCreateResult{}, err
+		}
+	}
+	if engine == "postgres" {
+		if _, err := b.run(ctx, cell, []string{"/usr/sbin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-c", "ALTER SYSTEM SET listen_addresses = 'localhost'"}, execOpts{}); err != nil {
 			return ops.DatabaseCreateResult{}, err
 		}
 	}

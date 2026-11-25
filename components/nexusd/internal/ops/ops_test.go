@@ -144,6 +144,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		"backup.restic.status", "backup.restic.snapshots", "backup.restic.ls", "backup.restic.verify", "backup.target.test") // restic
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
 	want = append(want, "node.ports.set", "inventory.collect", "wp.clone") // Q21
+	want = append(want, "database.access.set")                             // ADR-0024
 	want = append(want, "mail.webmail.set", "mail.webmail.login.set")      // webmail, calendar and contacts in the mail cell (ADR-0020)
 	want = append(want, "mail.domain.set", "mail.domain.delete", "mail.mailbox.set", "mail.mailbox.delete", "mail.purge", "mail.alias.set", "mail.alias.delete", "mail.dkim.rotate",
 		"mail.queue.status", "mail.queue.list", "mail.queue.action", "mail.quarantine.list", "mail.quarantine.release", "mail.quarantine.delete", "mail.spam.stats",

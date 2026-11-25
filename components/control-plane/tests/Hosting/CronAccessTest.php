@@ -122,7 +122,7 @@ final class CronAccessTest extends HostingTestCase
         $this->api('PUT', '/subscriptions/'.$sub.'/access-overrides', $this->operator, ['overrides' => ['ssh' => false, 'files' => false, 'terminal' => false, 'cron' => false]]);
         self::assertSame(200, $this->statusCode());
         $view = $this->api('GET', '/subscriptions/'.$sub, $this->owner);
-        self::assertSame(['ssh' => false, 'files' => false, 'terminal' => false, 'cron' => false], $view['access']);
+        self::assertSame(['ssh' => false, 'files' => false, 'terminal' => false, 'cron' => false, 'externalDatabase' => false, 'externalDatabaseAny' => false], $view['access']);
 
         foreach ([['GET', $env.'/files?path=/'], ['GET', $env.'/ssh'], ['GET', $env.'/ssh-users'], ['POST', $env.'/terminal-sessions'], ['GET', $env.'/cron-jobs']] as [$method, $path]) {
             $r = $this->api($method, $path, $this->owner);
@@ -135,7 +135,7 @@ final class CronAccessTest extends HostingTestCase
 
         // overrides fall back to the plan with null
         $this->api('PUT', '/subscriptions/'.$sub.'/access-overrides', $this->operator, ['overrides' => ['ssh' => null, 'files' => true, 'terminal' => null, 'cron' => true]]);
-        self::assertSame(['ssh' => true, 'files' => true, 'terminal' => true, 'cron' => true], $this->api('GET', '/subscriptions/'.$sub, $this->owner)['access']);
+        self::assertSame(['ssh' => true, 'files' => true, 'terminal' => true, 'cron' => true, 'externalDatabase' => false, 'externalDatabaseAny' => false], $this->api('GET', '/subscriptions/'.$sub, $this->owner)['access']);
         $this->api('GET', $env.'/cron-jobs', $this->owner);
         self::assertSame(200, $this->statusCode());
     }
@@ -145,7 +145,7 @@ final class CronAccessTest extends HostingTestCase
         $plan = $this->subscription->getPlan();
         $r = $this->api('PUT', '/plans/'.$plan->getId(), $this->operator, ['name' => $plan->getName(), 'limits' => $plan->getLimits(), 'access' => ['cron' => false, 'ssh' => true]]);
         self::assertSame(200, $this->statusCode(), json_encode($r));
-        self::assertSame(['ssh' => true, 'files' => true, 'terminal' => true, 'cron' => false], $r['access']);
+        self::assertSame(['ssh' => true, 'files' => true, 'terminal' => true, 'cron' => false, 'externalDatabase' => false, 'externalDatabaseAny' => false], $r['access']);
         $this->api('GET', $this->base(), $this->owner);
         self::assertSame(403, $this->statusCode());
         $this->api('PUT', '/subscriptions/'.$this->subscription->getId().'/access-overrides', $this->operator, ['overrides' => ['cron' => true]]);

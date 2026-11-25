@@ -9,8 +9,14 @@ use App\Api\ProblemException;
 /** Access switches of a plan and the per-subscription overrides (contracts/openapi.yaml `AccessSwitches`, `AccessOverrides`). */
 final class Access
 {
-    /** The switches; every one defaults to on so that existing plans keep working. */
-    public const KEYS = ['ssh', 'files', 'terminal', 'cron'];
+    /** The switches; every one defaults to on so that existing plans keep working, except the ones in OFF_BY_DEFAULT. */
+    public const KEYS = ['ssh', 'files', 'terminal', 'cron', 'externalDatabase', 'externalDatabaseAny'];
+
+    /**
+     * Default OFF (ADR-0024): databases are reachable from their own cell only; an operator opens `externalDatabase` for a plan or a
+     * subscription, and `externalDatabaseAny` additionally permits "every address" (0.0.0.0/0) as source.
+     */
+    public const OFF_BY_DEFAULT = ['externalDatabase', 'externalDatabaseAny'];
 
     /**
      * @param array<string, mixed>|null $raw
@@ -21,7 +27,7 @@ final class Access
     {
         $access = [];
         foreach (self::KEYS as $key) {
-            $value = $raw[$key] ?? true;
+            $value = $raw[$key] ?? !in_array($key, self::OFF_BY_DEFAULT, true);
             is_bool($value) || throw ProblemException::invalid("{$field}.{$key}", 'boolean');
             $access[$key] = $value;
         }
@@ -59,6 +65,11 @@ final class Access
      */
     public static function effective(?array $plan, ?array $overrides): array
     {
-        return array_merge(array_fill_keys(self::KEYS, true), $plan ?? [], $overrides ?? []);
+        $defaults = [];
+        foreach (self::KEYS as $key) {
+            $defaults[$key] = !in_array($key, self::OFF_BY_DEFAULT, true);
+        }
+
+        return array_merge($defaults, $plan ?? [], $overrides ?? []);
     }
 }

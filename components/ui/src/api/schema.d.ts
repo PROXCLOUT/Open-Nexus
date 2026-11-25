@@ -1619,6 +1619,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/services/{serviceId}/database/external-access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Zugriff von außen auf eine Datenbank lesen
+         * @description ADR-0024. Datenbanken sind **standardmäßig nur lokal** erreichbar (aus der eigenen Zelle, über phpMyAdmin/Adminer und den SSH-Tunnel). Zugriff von außen gibt es nur, wenn ein Betreiber ihn für das Abonnement freigeschaltet hat (`allowed`, Zugangsschalter `externalDatabase`) und der Kunde ihn für diesen Dienst eingeschaltet hat. Antwort ohne Passwort. Nur für `kind: database` (sonst `409 service.kind_invalid`).
+         */
+        get: operations["getDatabaseExternalAccess"];
+        /**
+         * Zugriff von außen ein- oder ausschalten (Plan, dann bestätigen)
+         * @description Einschalten (`enabled: true`) braucht die Freigabe des Betreibers (sonst `403 feature.disabled_for_subscription`, `feature: externalDatabase`), einen laufenden Dienst (`409 service.not_running`) und eine **Pflicht-Liste** `sources` von 1 bis 20 IPv4-Adressen oder CIDRs (`422` bei IPv6, privaten/reservierten Bereichen und bei `0.0.0.0/0`, solange der Betreiber „jede Adresse“ nicht erlaubt hat). Die Engine verlangt dann TLS. Es wird ein öffentlicher Port aus dem Bereich des Betreibers vergeben (`409 database.external_ports_exhausted`, wenn keiner frei ist). Ausschalten ist immer möglich. Ein Betreiber braucht für fremde Abonnements eine Support-Freigabe (`x-content`, Typ `database`). Der Auftrag `database.external_access` startet die Datenbank kurz neu.
+         */
+        put: operations["setDatabaseExternalAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services/{serviceId}/diagnose": {
         parameters: {
             query?: never;
@@ -10473,7 +10499,7 @@ export interface components {
         JobStatus: "queued" | "running" | "succeeded" | "failed";
         /** @description Siehe `Job`; Liste der Typen im Beschreibungstext */
         JobType: string;
-        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
+        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
         Job: {
             id: string;
             type: components["schemas"]["JobType"];
@@ -10821,6 +10847,16 @@ export interface components {
              * @default true
              */
             cron: boolean;
+            /**
+             * @description ADR-0024: Zugriff von außen auf Datenbanken erlaubt (Standard AUS: Datenbanken sind nur lokal erreichbar). Nur ein Betreiber ändert ihn; ausschalten schließt alle offenen Datenbank-Ports des Abonnements (Auftrag `subscription.close_external_databases`)
+             * @default false
+             */
+            externalDatabase: boolean;
+            /**
+             * @description ADR-0024: erlaubt zusätzlich „jede Adresse“ (0.0.0.0/0) als Quelle; nur wirksam mit `externalDatabase`
+             * @default false
+             */
+            externalDatabaseAny: boolean;
         };
         /** @description Wie `AccessSwitches`, je Schalter `null` oder fehlend = Wert des Serviceplans */
         AccessOverrides: {
@@ -10828,6 +10864,32 @@ export interface components {
             files?: boolean | null;
             terminal?: boolean | null;
             cron?: boolean | null;
+            externalDatabase?: boolean | null;
+            externalDatabaseAny?: boolean | null;
+        };
+        /** @description ADR-0024: Zugriff von außen auf einen Datenbankdienst. Nie das Passwort. */
+        DatabaseExternalAccess: {
+            /** @description Ein Betreiber hat den Fernzugriff für das Abonnement erlaubt */
+            allowed: boolean;
+            /** @description „Jede Adresse“ (0.0.0.0/0) ist als Quelle erlaubt */
+            allowAnySource: boolean;
+            /** @description Eingeschaltet UND erlaubt (nur dann ist ein Port offen) */
+            enabled: boolean;
+            /** @description Name, mit dem man sich verbindet */
+            host?: string | null;
+            port?: number | null;
+            /** @description Quell-IP-Freigabeliste (CIDR) */
+            sources?: string[];
+            maxSources: number;
+            /**
+             * @description TLS ist Pflicht
+             * @enum {string}
+             */
+            tls: "required";
+            /** @description Ohne Passwort */
+            connectionString?: string | null;
+            /** Format: date-time */
+            since?: string | null;
         };
         /** @description Standard-KI-Zuweisung für Abonnements dieses Plans (greift, wenn weder Abonnement noch Kunde eine Zuweisung haben) */
         PlanAiDefaults: {
@@ -18234,9 +18296,9 @@ export interface components {
             /** @enum {string} */
             op: "mkdir" | "move" | "copy" | "chmod" | "delete" | "extract" | "compress";
             serviceId?: string | null;
-            /** @description Quellen (move, copy, chmod, delete, compress, extract: genau eine Archivdatei) */
+            /** @description Quellen (move, copy, chmod, delete, compress, extract: genau eine Archivdatei; mkdir: die neuen Ordner, samt Zwischenordnern) */
             paths?: string[];
-            /** @description Ziel (mkdir: neuer Ordner; move/copy: Zielordner oder -name; extract: Zielordner; compress: Archivname `.zip`/`.tar.gz`) */
+            /** @description Ziel (mkdir: nicht verwendet, die neuen Ordner stehen in `paths`; move/copy: Zielordner oder -name; extract: Zielordner; compress: Archivname `.zip`/`.tar.gz`) */
             target?: string | null;
             /** @description chmod; ohne setuid/setgid/sticky */
             mode?: string | null;
@@ -24174,6 +24236,60 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getDatabaseExternalAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zustand */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseExternalAccess"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    setDatabaseExternalAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    confirm?: boolean;
+                    enabled: boolean;
+                    /** @description Pflicht beim Einschalten (Quell-IP-Freigabeliste) */
+                    sources?: string[];
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     diagnoseService: {

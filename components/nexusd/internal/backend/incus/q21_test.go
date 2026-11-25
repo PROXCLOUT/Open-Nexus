@@ -28,7 +28,13 @@ func TestPortsRulesetText(t *testing.T) {
 	rs := buildPortsRuleset("nexusbr0", ops.NodePortsSetArgs{Forwards: []ops.PortForward{
 		portForward("edge", "tcp", 80, 80), portForward("edge", "udp", 443, 443),
 		portForward("mail", "tcp", 25, 25, "203.0.113.0/24", "198.51.100.0/24"), portForward("ssh", "tcp", 2222, 22),
-	}}.Normalize(), b.platformIP)
+		{Role: "db", Proto: "tcp", HostPort: 33001, CellPort: 3306, Cell: "c-db", From: []string{"203.0.113.7/32"}},
+	}}.Normalize(), func(f ops.PortForward) string {
+		if f.Role == "db" {
+			return "10.77.0.50"
+		}
+		return b.platformIP(f.Role)
+	})
 	for _, want := range []string{
 		"add table inet opennexus_ports\ndelete table inet opennexus_ports\n",
 		"type nat hook prerouting priority dstnat; policy accept;",
@@ -36,12 +42,13 @@ func TestPortsRulesetText(t *testing.T) {
 		`udp dport 443 ct mark set 0x6f6e dnat ip to 10.77.0.2:443`,
 		`ip saddr { 198.51.100.0/24, 203.0.113.0/24 } tcp dport 25 ct mark set 0x6f6e dnat ip to 10.77.0.4:25`,
 		`tcp dport 2222 ct mark set 0x6f6e dnat ip to 10.77.0.5:22`,
+		`ip saddr { 203.0.113.7/32 } tcp dport 33001 ct mark set 0x6f6e dnat ip to 10.77.0.50:3306`,
 	} {
 		if !strings.Contains(rs, want) {
 			t.Errorf("missing %q in\n%s", want, rs)
 		}
 	}
-	empty := buildPortsRuleset("nexusbr0", nil, b.platformIP)
+	empty := buildPortsRuleset("nexusbr0", nil, func(f ops.PortForward) string { return b.platformIP(f.Role) })
 	if strings.Contains(empty, "dnat") || !strings.Contains(empty, "delete table inet opennexus_ports") {
 		t.Errorf("an empty list must load an empty table:\n%s", empty)
 	}

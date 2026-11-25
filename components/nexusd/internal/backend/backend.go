@@ -111,6 +111,7 @@ type Backend interface {
 	WpSearchReplace(context.Context, ops.WpSearchReplaceArgs) (ops.WpSearchReplaceResult, error)
 	WpClone(context.Context, ops.WpCloneArgs) (ops.WpCloneResult, error)
 	NodePortsSet(context.Context, ops.NodePortsSetArgs) (ops.NodePortsSetResult, error)
+	DatabaseAccessSet(context.Context, ops.DatabaseAccessSetArgs) (ops.DatabaseAccessSetResult, error)
 	InventoryCollect(context.Context, ops.InventoryCollectArgs) (ops.InventoryCollectResult, error)
 
 	// Backups to targets with restic (contracts/nexusd-ops.md, "restic").
