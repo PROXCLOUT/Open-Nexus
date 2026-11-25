@@ -76,8 +76,16 @@ final class ServiceController extends ApiController
                 return $this->json((new Plan('service.create', [StoreEntitlements::chargeStep($entity->getName(), $due)]))->toArray());
             }
             $charge = $this->storeBilling->charge($entity, $environment->getSubscription(), $due, 'service', $user->getEmail());
-            $job = $this->creator->create($environment, $name, $parsed, $user);
+            try {
+                $job = $this->creator->create($environment, $name, $parsed, $user);
+            } catch (\Throwable $e) { // limit reached, name taken: nothing was installed, so nothing is paid
+                $this->storeBilling->release($charge, $user->getEmail());
+
+                throw $e;
+            }
             $this->storeBilling->attach($charge, (string) $job->getPayload()['serviceId']);
+            $this->em->refresh($job);
+            $job->getStatus() === 'failed' && $this->storeBilling->releaseFor('service', (string) $job->getPayload()['serviceId'], $user->getEmail()); // failed before the charge was attached
 
             return $this->accepted($job);
         }
