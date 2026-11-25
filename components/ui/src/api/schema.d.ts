@@ -10872,6 +10872,15 @@ export interface components {
             databases?: number;
             /** @description Vom Kunden ausgestellte temporäre Adressen (Limit `maxTemporaryAddresses`) */
             temporaryAddresses?: number;
+            /** @description Ressourcen gelöschter Umgebungen und Projekte in der Karenzzeit (`pending_deletion`/`deleting`, bis zum Purge). Sie zählen **nicht** gegen `maxServices`, `maxDomains`, `maxDatabases`, `maxTemporaryAddresses`, `maxProjects` und `maxEnvironmentsPerProject` und stehen deshalb nicht in den Feldern oben. Ihr Speicher bleibt bis zum Purge belegt (Datenträger-Obergrenze); gestoppte Zellen brauchen keine CPU und keinen Arbeitsspeicher. */
+            pendingDeletion?: {
+                services?: number;
+                domains?: number;
+                databases?: number;
+                temporaryAddresses?: number;
+                projects?: number;
+                environments?: number;
+            };
             /** Format: date-time */
             lastBackupAt?: string | null;
             /**
