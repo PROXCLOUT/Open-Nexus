@@ -191,6 +191,9 @@ func (b *Backend) PlatformCellStatus(ctx context.Context, a ops.PlatformCellStat
 // checked against the signed entry; without it Debian's Caddy is installed from the packages (apt inside a cell is
 // allowed), which has neither module.
 func (b *Backend) provisionEdge(ctx context.Context) error {
+	if err := b.ensureAdminSocket(ctx); err != nil {
+		return err
+	}
 	if r, err := b.exec(ctx, edgeName, []string{"/usr/bin/test", "-f", edgeReadyMk}, execOpts{}); err == nil && r.Code == 0 {
 		return nil
 	}
@@ -294,7 +297,29 @@ func (b *Backend) edgeReady(ctx context.Context) (instance, error) {
 	if err != nil || in.Status != "Running" {
 		return in, ops.Errorf(ops.CodeBackend, "the edge cell is not running: run platform.cell.ensure {role: edge} first")
 	}
+	if err := b.ensureAdminSocket(ctx); err != nil {
+		return in, err
+	}
 	return in, nil
+}
+
+// ensureAdminSocket re-creates the proxy device of the Caddy admin API when its socket file is gone. systemd empties
+// nexusd's RuntimeDirectory on every restart; Incus keeps listening on the deleted inode, so the path would stay dead.
+func (b *Backend) ensureAdminSocket(ctx context.Context) error {
+	if b.AdminSocket == "" {
+		return nil
+	}
+	if _, err := os.Stat(b.AdminSocket); err == nil {
+		return nil
+	}
+	dev := map[string]string{
+		"type": "proxy", "bind": "host", "listen": "unix:" + b.AdminSocket, "connect": "tcp:127.0.0.1:2019",
+		"mode": "0600", "uid": "0", "gid": "0",
+	}
+	if err := b.setDevice(ctx, edgeName, "admin", nil); err != nil {
+		return err
+	}
+	return b.setDevice(ctx, edgeName, "admin", dev)
 }
 
 func svcKey(service string) string { return keySvcPre + service }

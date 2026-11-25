@@ -586,6 +586,7 @@ ExecStart=$LIBEXEC_DIR/nexusd --backend incus \\
   --pool $POOL_NAME --network $BRIDGE --subnet $BRIDGE_NET --cloudflared-dir $CF_DIR$NEXUSD_EXTRA
 RuntimeDirectory=nexusd
 RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
 Restart=on-failure
 RestartSec=3
 # Haertung (nexusd bleibt root: er spricht mit Incus, nft, systemctl).
