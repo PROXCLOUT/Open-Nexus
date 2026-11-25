@@ -58,6 +58,9 @@ final readonly class ServiceJobs implements JobAction
     public function failed(Job $job): void
     {
         $service = $this->em->find(Service::class, $job->getPayload()['serviceId'] ?? '');
+        if ($job->getType() === 'service.create' && isset($job->getPayload()['serviceId'])) { // nobody pays for an install that failed
+            $this->storeBilling->releaseFor('service', (string) $job->getPayload()['serviceId'], $job->getActor());
+        }
         if ($service === null || $job->getType() !== 'service.create') {
             return;
         }

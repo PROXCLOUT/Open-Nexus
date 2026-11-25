@@ -197,4 +197,37 @@ final class StorePricingTest extends ApiTestCase
         ]);
         self::assertSame([], $this->http->requests);
     }
+
+    public function testAFailedPaidTemplateInstallReleasesTheCharge(): void
+    {
+        $this->api('POST', '/system/store/items', $this->operator, [
+            'slug' => 'paid-cms', 'name' => 'Paid CMS', 'kind' => 'template', 'category' => 'cms', 'visibility' => ['mode' => 'all', 'planIds' => []],
+            'permissions' => [], 'egress' => [], 'inputs' => [], 'scripts' => ['install' => "echo boom\nexit 1\n", 'update' => null, 'uninstall' => null, 'healthcheck' => null],
+            'pricing' => $this->paid(),
+        ]);
+        self::assertSame(201, $this->statusCode());
+        $this->api('POST', '/system/store/items/local.paid-cms/publish', $this->operator, ['confirm' => true]);
+        $this->enableBilling();
+        $path = "/environments/{$this->environment->getId()}/services";
+        $body = ['name' => 'cms', 'kind' => 'catalog', 'catalog' => ['catalogId' => 'local.paid-cms', 'inputs' => new \stdClass()]];
+
+        $plan = $this->api('POST', $path, $this->owner, $body);
+        self::assertSame(200, $this->statusCode(), json_encode($plan));
+        self::assertSame('plan.store_charge_monthly', $plan['steps'][0]['key']);
+        self::assertSame([], $this->http->requests);
+
+        $this->http->json(['id' => 'prod_cms1']);
+        $this->http->json(['id' => 'price_cms123456']);
+        $this->http->json(['id' => 'si_cms1']);
+        $this->http->json(['id' => 'si_cms1', 'deleted' => true]);
+        $job = $this->api('POST', $path, $this->owner, $body + ['confirm' => true]);
+        self::assertSame(202, $this->statusCode());
+        self::assertSame('failed', $job['status']);
+
+        $last = $this->http->requests[count($this->http->requests) - 1];
+        self::assertSame(['DELETE', '/v1/subscription_items/si_cms1'], [$last['method'], parse_url($last['url'], PHP_URL_PATH)]);
+        self::assertSame('released', $this->em->getRepository(StoreCharge::class)->findOneBy([])->status);
+        self::assertNotNull($this->em->getRepository(AuditEvent::class)->findOneBy(['action' => 'store.item.charge_released']));
+        self::assertSame([], $this->api('GET', "/customers/{$this->subscription->customerId()}/billing", $this->owner)['storeItems']);
+    }
 }
