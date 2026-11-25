@@ -54,7 +54,7 @@ Für Agenten: Zuerst das Glossar und die Konzepte lesen, dann die Anleitungen zu
 - [Standardseiten](handbuch/admin/standardseiten.md): Welche Seite Besucher sehen, wenn eine Website noch keine Inhalte hat oder ein Dienst nicht erreichbar ist, und wie Sie sie mit Ihrer eigenen Marke versehen. [Stand: verfügbar (Entwicklungsstand) für Einstellungen, Vorschau und Verteilung an die Server]
 - [Store und Erweiterungen](handbuch/admin/store-und-erweiterungen.md): Wie der Store aufgebaut ist, was Vorlagen und Erweiterungen unterscheidet und wie Sie Vertrauen, Updates und Entfernen steuern. [Stand: in Umsetzung]
 - [Updates und Wartung](handbuch/admin/updates-und-wartung.md): Wie Sie Updates für die Plattform prüfen, einspielen, verschieben und automatisch im Wartungsfenster erlauben. [Stand: in Umsetzung]
-- [Welt-Übersicht](handbuch/admin/welt-uebersicht.md): Die Welt-Übersicht zeigt Ihnen, wie Server, Zellen und Abonnements zusammenhängen. [Stand: in Umsetzung]
+- [Welt-Übersicht und Lagezentrum](handbuch/admin/welt-uebersicht.md): Die Welt ist Ihre Lagezentrale im Vollbild: Sie zeigt, woher Angriffe kommen, was sie treffen, wie es Ihren Servern geht und was als Nächstes Ihre Aufmerksamkeit braucht. [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]
 
 ## Entwickler
 

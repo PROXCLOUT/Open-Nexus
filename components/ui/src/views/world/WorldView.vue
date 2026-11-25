@@ -141,8 +141,8 @@ void viewIcon
 
     <div class="filters" role="group" :aria-label="t('cc.filter.label')">
       <span v-if="w.demoOn.value" class="demo" role="note"><FlaskConical :size="13" aria-hidden="true" />{{ t('cc.demo.banner') }}<button type="button" class="off" @click="w.setDemo(false)">{{ t('cc.demo.off') }}</button></span>
-      <button v-else type="button" class="chip" @click="w.setDemo(true)"><FlaskConical :size="13" aria-hidden="true" />{{ t('cc.demo.on') }}</button>
-      <span class="sep" aria-hidden="true" />
+      <button v-else-if="w.demoAllowed" type="button" class="chip" @click="w.setDemo(true)"><FlaskConical :size="13" aria-hidden="true" />{{ t('cc.demo.on') }}</button>
+      <span v-if="w.demoAllowed || w.demoOn.value" class="sep" aria-hidden="true" />
       <button v-for="k in KINDS" :key="k" type="button" class="chip" :aria-pressed="w.filters.kinds.includes(k)" @click="toggleKind(k)">{{ t(`cc.kind.${k}`) }}</button>
       <span class="sep" aria-hidden="true" />
       <label class="srv"><span class="sr">{{ t('cc.filter.server') }}</span>

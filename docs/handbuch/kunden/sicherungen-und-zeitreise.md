@@ -45,7 +45,7 @@ Die Zeitreise erlaubt es, auf den Stand von gestern 14:00 Uhr zurückzugehen. Vo
 
 - **Aufbewahrung:** Wie lange eine Sicherung bleibt, hängt von Ihrem Serviceplan ab. Die Dauer sehen Sie in Ihrem Abonnement.
 - **Datenbanken:** Eine Sicherung mit Konsistenz „Anwendung“ ruhigstellt Datenbanken vor dem Kopieren. Bei „Absturz“ wird der Stand gesichert, wie er gerade ist. Die erste Variante ist die sicherere.
-- **Herunterladen:** Sie können eine Sicherung herunterladen. Dafür wird ein Link erzeugt. Der Download wird protokolliert.
+- **Herunterladen:** Bei einer bereiten Sicherung finden Sie **Herunterladen**. Das Panel fragt zuerst nach Ihrem Passwort, erzeugt dann einen Link, der nur für Sie gilt, einmal benutzbar ist und nach 15 Minuten abläuft, und speichert die Datei (`.tar.gz`) im Browser. Die Prüfsumme (SHA-256) sehen Sie danach in der Meldung; damit prüfen Sie Ihre Kopie. Sehr große Sicherungen bietet das Panel nicht als Download an (Grenze: Einstellung `downloadLimitMB`, Standard 10 GB); dann stellen Sie über ein Sicherungsziel wieder her. Jeder Download steht im Protokoll (`backup.downloaded`).
 - **Verlust:** Ein Zurückspielen überschreibt Neueres. Der Plan nennt das vorher.
 
 ## Wenn etwas nicht klappt

@@ -23,6 +23,7 @@ const demoSeries = ref(new Map<string, Record<MetricId, number[]>>())
 let timer: ReturnType<typeof setInterval> | undefined
 const r = rng(5)
 function stepDemo() {
+  if (w.capacity.source.value !== 'demo') return // synthetic series only exist in the development demo; real values come from the live metrics
   const m = new Map(demoSeries.value)
   for (const c of w.capacity.data.value ?? []) {
     const cur = m.get(c.nodeId) ?? { cpu: [], memory: [], disk: [] }

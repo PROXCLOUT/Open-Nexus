@@ -125,7 +125,7 @@ final class PlatformTest extends ApiTestCase
         $owner = $this->user('owner@example.test');
         $customer = $this->customer('Demo', $owner);
 
-        foreach ([['GET', '/branding'], ['POST', '/signup'], ['GET', '/signup/plans'], ['POST', '/signup/verify']] as [$method, $path]) {
+        foreach ([['POST', '/signup'], ['GET', '/signup/plans'], ['POST', '/signup/verify']] as [$method, $path]) {
             $this->api($method, $path);
             $this->assertProblem(501, 'feature.not_available', "public {$method} {$path}");
         }
@@ -133,10 +133,11 @@ final class PlatformTest extends ApiTestCase
             $this->api($method, $path, $owner);
             self::assertSame(403, $this->statusCode(), "owner {$method} {$path}: capability first");
         }
-        foreach ([['GET', '/security/threat-map']] as [$method, $path]) {
-            $this->api($method, $path, $owner);
-            $this->assertProblem(501, 'feature.not_available', "{$method} {$path}");
-        }
+        // the situation centre, downloads and public branding are implemented (tests/Situation)
+        $this->api('GET', '/branding');
+        self::assertSame(200, $this->statusCode());
+        $this->api('GET', '/security/threat-map', $owner);
+        self::assertSame(200, $this->statusCode());
         // billing is implemented (BillingTest): operator settings stay operator-only although customers hold billing.read for themselves
         $this->api('GET', '/system/billing', $owner);
         self::assertSame(403, $this->statusCode());

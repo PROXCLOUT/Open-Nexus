@@ -102,13 +102,13 @@ export const HUB: HubEntry[] = [
   E('ssh', 'hosting', 'system-ssh', TerminalSquare, ['ssh.system.read'], { keywords: ['ssh', 'sftp', 'ftp', 'schlüssel', 'shell'] }),
   E('files', 'hosting', 'system-files', FolderOpen, ['settings.read'], { keywords: ['dateien', 'datei-manager', 'upload', 'editor'] }),
   E('cron', 'hosting', 'system-cron', Clock, ['cron.system.read'], { keywords: ['cron', 'geplante aufgaben', 'zeitplan', 'jobs'] }),
-  E('databases', 'hosting', 'system-databases', Database, ['settings.read'], { keywords: ['datenbank', 'mysql', 'mariadb', 'postgres', 'phpmyadmin', 'adminer'] }),
+  E('databases', 'hosting', 'system-databases', Database, ['service.read', 'settings.read'], { keywords: ['datenbank', 'mysql', 'mariadb', 'postgres', 'phpmyadmin', 'adminer'] }),
   E('dns', 'hosting', 'system-settings-section', Network, ['settings.read'], {
     ...generic('dns', 'defaultTtl'), keywords: ['dns', 'zone', 'ttl', 'dnssec', 'nameserver', 'powerdns'],
     status: (s, t) => (s.dns ? t('hub.status.dns', { ttl: Number(get(s.dns, 'defaultTtl') ?? 3600) }) : null),
   }),
   E('serverdomains', 'hosting', 'system-nodes', Globe, ['node.manage'], { keywords: ['server-domain', 'platzhalter', 'wildcard', 'temporäre adresse', 'node'] }),
-  E('certificates', 'hosting', 'system-certificates', BadgeCheck, ['settings.read'], { keywords: ['zertifikat', 'tls', 'ssl', 'let\'s encrypt', 'acme'] }),
+  E('certificates', 'hosting', 'system-certificates', BadgeCheck, ['certificate.read', 'settings.read'], { keywords: ['zertifikat', 'tls', 'ssl', 'let\'s encrypt', 'acme'] }),
 
   // Mail
   E('mail-server', 'mail', 'system-mail', Mail, ['settings.read', 'mail.read'], {

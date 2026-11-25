@@ -189,10 +189,12 @@ final class BackupTest extends ApiTestCase
         self::assertEqualsCanonicalizing(['proven', 'newest'], array_column($this->items('/backups', $this->owner), 'label'));
     }
 
-    public function testBackupDownloadIsNotAvailableYet(): void
+    public function testBackupDownloadGivesAOneTimeLinkWithTheChecksum(): void
     {
         $backup = $this->backup();
-        $this->api('POST', "/backups/{$backup['id']}/download", $this->owner);
-        $this->assertProblem(501, 'feature.not_available');
+        $link = $this->api('POST', "/backups/{$backup['id']}/download", $this->owner);
+        self::assertSame(200, $this->statusCode(), json_encode($link));
+        self::assertSame(64, strlen($link['sha256']));
+        self::assertStringStartsWith('/api/v1/downloads/', $link['url']);
     }
 }
