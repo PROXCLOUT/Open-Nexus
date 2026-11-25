@@ -95,6 +95,7 @@ func serve(args []string) error {
 	edgeCaddy := fs.String("edge-caddy-binary", env("NEXUSD_EDGE_CADDY_BINARY", ""), "built edge Caddy (components/edge-caddy: Coraza WAF, Cloudflare DNS-01); empty: Debian's Caddy in p-edge without WAF and DNS-01")
 	edgeEntry := fs.String("edge-caddy-entry", env("NEXUSD_EDGE_CADDY_ENTRY", ""), "signed entry of the edge Caddy (caddy.entry.json, with caddy.entry.json.sig next to it); default: <binary>.entry.json")
 	edgePubkey := fs.String("edge-caddy-pubkey", env("NEXUSD_EDGE_CADDY_PUBKEY", ""), "Ed25519 public key (PEM) the entry is signed with; required with --edge-caddy-binary")
+	panelEgress := fs.String("panel-egress", env("NEXUSD_PANEL_EGRESS", ""), "extra egress destinations of p-panel (host:port, comma separated), e.g. the SMTP relay smtp.example.com:587; web and DNS are always allowed, port 25 never")
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
 	protectedGrace := fs.Duration("protected-snapshot-grace", 7*24*time.Hour, "how long the protected snapshots nexusd takes before destroying data live (at least 24h); expired ones are removed without approval")
 	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
@@ -163,6 +164,12 @@ func serve(args []string) error {
 		}
 		ib.Pool, ib.Network, ib.Subnet, ib.CloudflaredDir, ib.ImageFingerprint = *pool, *network, sp, *cfDir, *imgFP
 		ib.Listen = splitList(*listen)
+		if pe := splitList(*panelEgress); len(pe) > 0 {
+			if err := ops.ValidateEgressAllow(pe); err != nil {
+				return fmt.Errorf("--panel-egress: %w", err)
+			}
+			ib.PanelEgress = pe
+		}
 		for _, p := range splitList(*expectedPorts) {
 			n, perr := strconv.Atoi(p)
 			if perr != nil || n < 1 || n > 65535 {

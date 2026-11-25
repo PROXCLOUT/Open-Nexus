@@ -8,7 +8,7 @@ const MaxInventoryComponents = 50000
 
 var inventoryInclude = map[string]bool{"apt": true, "npm": true, "composer": true, "sbom": true, "wordpress": true}
 
-var platformRoles = map[string]bool{"edge": true, "dns": true, "mail": true, "ssh": true, "scan": true}
+var platformRoles = map[string]bool{"edge": true, "dns": true, "mail": true, "ssh": true, "scan": true, "panel": true}
 
 // InventoryCollectArgs are the arguments of inventory.collect.
 type InventoryCollectArgs struct {

@@ -123,6 +123,12 @@ type Backend struct {
 	CaddyBinary string
 	CaddyEntry  *edgebuild.Entry
 
+	// PanelKeysDir is the host directory mounted read only into p-panel (default /etc/opennexus-cp; tests set it).
+	PanelKeysDir string
+	// PanelEgress are extra egress entries (host:port, see ops.ValidateEgressAllow) of p-panel only: the SMTP relay and other
+	// destinations the control plane needs beyond web and DNS (nexusd --panel-egress). Port 25 is refused like everywhere.
+	PanelEgress []string
+
 	cpuMu   sync.Mutex
 	cpuLast cpuTimes // previous /proc/stat sample (memory only); cpuPercent is the delta to it
 
@@ -317,7 +323,8 @@ type instanceSpec struct {
 	IP                           string
 	Limits                       ops.Limits
 	VM                           bool
-	AdminProxy                   bool // edge: Caddy admin API on a host unix socket
+	AdminProxy                   bool                         // edge: Caddy admin API on a host unix socket
+	Devices                      map[string]map[string]string // further devices (panel: nexusd socket, relay, keys directory)
 	Extra                        map[string]string
 }
 
@@ -437,6 +444,9 @@ func (b *Backend) createInstance(ctx context.Context, sp instanceSpec) error {
 			"mode": "0600", "uid": "0", "gid": "0",
 		}
 	}
+	for k, d := range sp.Devices {
+		devices[k] = d
+	}
 	body := map[string]any{
 		"name": sp.Name, "type": typ, "start": false,
 		"source":  map[string]any{"type": "image", "fingerprint": fp},
@@ -496,7 +506,7 @@ func (b *Backend) allocIP(ctx context.Context) (string, error) {
 
 // platformIP is the fixed address of a platform cell.
 func (b *Backend) platformIP(role string) string {
-	off := map[string]int{"edge": 2, "dns": 3, "mail": 4, "ssh": 5, "scan": 6}[role]
+	off := map[string]int{"edge": 2, "dns": 3, "mail": 4, "ssh": 5, "scan": 6, "panel": 7}[role]
 	ip := b.Subnet.Masked().Addr()
 	for i := 0; i < off; i++ {
 		ip = ip.Next()

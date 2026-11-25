@@ -22,8 +22,8 @@ import (
 )
 
 // Platform cells are cells the platform itself runs in: p-edge (Caddy),
-// later p-dns (PowerDNS, dns.go), p-mail, p-ssh. They have a fixed address (.2 edge, .3 dns,
-// .4 mail, .5 ssh), are NOT listed by cell.list and are NOT port isolated:
+// later p-dns (PowerDNS, dns.go), p-mail, p-ssh, p-scan, p-panel (the control plane, panel.go). Fixed address (.2 edge, .3 dns,
+// .4 mail, .5 ssh, .6 scan, .7 panel), are NOT listed by cell.list and are NOT port isolated:
 // project cells can reach them, they reach project cells.
 //
 // TLS matrix (ingress):
@@ -95,13 +95,22 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 		if a.Role == "mail" {
 			lim = ops.Limits{CPU: 2, MemoryMB: 2048, DiskGB: 20} // clamd loads the signatures (about 1 GB); the mailboxes live in the cell
 		}
+		if a.Role == "panel" {
+			lim = panelLimits // PHP-FPM, the worker and PostgreSQL share the cell
+		}
 		if a.Limits != nil {
 			lim = *a.Limits
 		}
+		var devs map[string]map[string]string
+		if a.Role == "panel" {
+			if devs, err = b.panelDevices(); err != nil {
+				return ops.PlatformCell{}, err
+			}
+		}
 		if err := b.createInstance(ctx, instanceSpec{
 			Name: name, Label: "platform " + a.Role, Role: a.Role, IP: b.platformIP(a.Role), Limits: lim,
-			AdminProxy: a.Role == "edge",
-			Extra:      map[string]string{keyPlatVersion: a.Version, keyPlatDigest: a.Image.Digest},
+			AdminProxy: a.Role == "edge", Devices: devs,
+			Extra: map[string]string{keyPlatVersion: a.Version, keyPlatDigest: a.Image.Digest},
 		}); err != nil {
 			return ops.PlatformCell{}, err
 		}
@@ -129,6 +138,13 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 		if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
 			return ops.PlatformCell{}, err
 		}
+	}
+	if a.Role == "panel" {
+		ch, err := b.provisionPanel(ctx, in)
+		if err != nil {
+			return ops.PlatformCell{}, err
+		}
+		changed = changed || ch
 	}
 	if a.Role == "ssh" {
 		if err := b.provisionSSH(ctx); err != nil {
@@ -340,7 +356,12 @@ func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, 
 	if err != nil {
 		return ops.Route{}, err
 	}
-	if in.Config[svcKey(a.Service)] == "" {
+	switch {
+	case a.IsPanel(): // the hostname of the control plane: the platform cell p-panel answers (Caddy, port 80)
+		if in.Status != "Running" {
+			return ops.Route{}, ops.Errorf(ops.CodeBackend, "the panel cell is not running: run platform.cell.ensure {role: panel} first")
+		}
+	case in.Config[svcKey(a.Service)] == "":
 		return ops.Route{}, ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", a.Service, a.Cell)
 	}
 	if _, err := b.edgeReady(ctx); err != nil {

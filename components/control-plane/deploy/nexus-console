@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Runs bin/console of the CURRENT release as the user nexus-cp with the real environment of the panel (installed to
+# /usr/local/bin/nexus-console by deploy/activate.sh). Usage inside the cell:
+#   nexus-console nexus:user:create --operator ...
+#   nexus-console doctrine:migrations:status
+# Without a release argument it uses /opt/opennexus-panel/current; NEXUS_RELEASE=<dir> picks another one (update script).
+set -euo pipefail
+
+ENV_FILE=/etc/opennexus-panel/panel.env
+REL="${NEXUS_RELEASE:-/opt/opennexus-panel/current}"
+[ -r "$ENV_FILE" ] || { echo "nexus-console: $ENV_FILE is not readable (run as root or as nexus-cp)" >&2; exit 1; }
+
+set -a
+# shellcheck disable=SC1090
+. "$ENV_FILE"
+set +a
+
+cd "$REL/components/control-plane"
+if [ "$(id -u)" = 0 ]; then
+  exec runuser -u nexus-cp -- /usr/bin/php -d memory_limit=512M bin/console "$@"
+fi
+exec /usr/bin/php -d memory_limit=512M bin/console "$@"

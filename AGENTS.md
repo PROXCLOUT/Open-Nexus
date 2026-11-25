@@ -28,6 +28,7 @@ Dieses Repository ist die **Dokumentations- und Konzeptbasis** von OpenNexus OS 
 - **Sprachen:** Server und Code senden Schlüssel + Parameter (`{name}`), nie fertige Sätze. Quelle ist `de`; `en` ist vollständig und Rückfall für alle anderen Sprachen. Regeln: [contracts/i18n.md](contracts/i18n.md).
 - **Tests:** nexusd in `components/nexusd/internal/**/*_test.go` (`make -C components/nexusd test`); Control Plane in `components/control-plane/tests/` (`bin/phpunit`); UI in `components/ui/src/tests/` (`npm test`).
 - **Lokaler Start:** `scripts/dev.sh` (Details: [docs/development.md](docs/development.md)).
+- **Produktion:** `scripts/host-setup.sh`, dann `scripts/install-panel.sh` (Control Plane in der Zelle `p-panel`, [ADR-0022](docs/decisions/adr-0022-control-plane-production.md)); Updates mit `scripts/update-panel.sh`; Release mit `scripts/build-panel-release.sh`. Nie `dev.sh` produktiv betreiben.
 - Keine Shell-Ausführung in PHP oder nexusd; PHP nie als root.
 
 ## Sprache

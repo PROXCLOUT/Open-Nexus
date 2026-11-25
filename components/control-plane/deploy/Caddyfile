@@ -1,0 +1,88 @@
+# OpenNexus control plane in p-panel (ADR-0022): static UI, PHP-FPM for /api, the stream relay of the host.
+# Copied to /etc/caddy/Caddyfile by deploy/activate.sh. TLS ends at the edge (p-edge, or the Cloudflare tunnel in front of it):
+# this Caddy speaks plain HTTP inside the cell network, and only to the edge cell and to the cell itself.
+#
+# Environment (/etc/opennexus-panel/caddy.env, written by scripts/install-panel.sh):
+#   PANEL_EDGE_IP   address of p-edge on the cell bridge (the only peer allowed, and the only one whose X-Forwarded-For is believed)
+
+{
+	# the admin API stays on loopback of the cell (project cells cannot reach it)
+	admin localhost:2019
+	auto_https off
+	servers {
+		trusted_proxies static {$PANEL_EDGE_IP}
+	}
+}
+
+(panel) {
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	}
+
+	# The API (and the KI gateway outside /api/v1): PHP-FPM through public/index.php
+	@api path /api/* /ai/*
+	handle @api {
+		root * /opt/opennexus-panel/current/components/control-plane/public
+		php_fastcgi unix//run/php/opennexus.sock {
+			resolve_root_symlink
+			# GET /metrics/live is a server-sent event stream: never buffer
+			flush_interval -1
+			# a stream may last up to NEXUS_LIVE_MAX_SECONDS
+			read_timeout 960s
+			write_timeout 960s
+		}
+	}
+
+	# Terminal and binary file transfer go to nexus-relay on the host (proxy device "relay" into this cell)
+	@relay path /ws/* /stream/*
+	handle @relay {
+		reverse_proxy 127.0.0.1:7720 {
+			flush_interval -1
+		}
+	}
+
+	# The built UI; every other path is the single-page application
+	handle {
+		root * /opt/opennexus-panel/current/components/ui/dist
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		@shell not path /assets/*
+		header @shell Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Production: only the edge and the cell itself may talk to this site (a project cell can reach platform cells)
+:80 {
+	@foreign not remote_ip 127.0.0.1 ::1 {$PANEL_EDGE_IP}
+	handle @foreign {
+		respond "Forbidden" 403
+	}
+
+	# Update in progress (scripts/update-panel.sh): the file exists only during the switch
+	@maintenance file {
+		root /var/lib/opennexus-panel
+		try_files /maintenance
+	}
+	handle @maintenance {
+		header Retry-After 30
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-store"
+		respond `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wartung</title><body style="font:16px system-ui;max-width:32rem;margin:20vh auto;padding:0 1rem"><h1>Wartungsarbeiten</h1><p>Das Panel wird gerade aktualisiert und ist in Kürze wieder da.</p><p lang="en">The panel is being updated and will be back shortly.</p></body></html>` 503
+	}
+
+	import panel
+}
+
+# Health checks of the update script and of the operator inside the cell: loopback only, never in maintenance mode
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	import panel
+}

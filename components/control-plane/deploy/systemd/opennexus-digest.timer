@@ -1,0 +1,10 @@
+[Unit]
+Description=OpenNexus control plane: notification digests every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=15min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

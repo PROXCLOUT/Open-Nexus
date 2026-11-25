@@ -267,16 +267,31 @@ type RouteSetArgs struct {
 	Page string `json:"page,omitempty"`
 }
 
+// PanelCell and PanelService name the one platform route: the hostname of the control plane itself (ADR-0022).
+const (
+	PanelCell    = "p-panel"
+	PanelService = "panel"
+)
+
+// IsPanel reports whether the route points at the control plane in p-panel (not at a project cell).
+func (a RouteSetArgs) IsPanel() bool { return a.Cell == PanelCell && a.Service == PanelService }
+
 // Validate checks host, cell, service and port.
 func (a RouteSetArgs) Validate() error {
 	if err := ValidHost(a.Host); err != nil {
 		return err
 	}
-	if err := ValidName(a.Cell); err != nil {
-		return err
-	}
-	if err := ValidService(a.Service); err != nil {
-		return err
+	if a.IsPanel() {
+		if a.Page != "" {
+			return invalid("the panel route has no page")
+		}
+	} else {
+		if err := ValidName(a.Cell); err != nil {
+			return err
+		}
+		if err := ValidService(a.Service); err != nil {
+			return err
+		}
 	}
 	if a.Port < 1 || a.Port > 65535 {
 		return invalid("port must be 1-65535")

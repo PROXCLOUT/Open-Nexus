@@ -1,0 +1,41 @@
+[Unit]
+Description=OpenNexus control plane: Messenger worker (async jobs and delivery)
+Documentation=file:///opt/opennexus-panel/current/components/control-plane/README.md
+After=postgresql.service network.target
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=nexus-cp
+Group=nexus-cp
+EnvironmentFile=/etc/opennexus-panel/panel.env
+WorkingDirectory=/opt/opennexus-panel/current/components/control-plane
+# Recycled every hour (README: --time-limit=3600) and when it grows; systemd starts it again. Without the worker jobs stay "queued".
+ExecStart=/usr/bin/php -d memory_limit=512M bin/console messenger:consume async delivery --memory-limit=300M --time-limit=3600 --no-interaction
+Restart=always
+RestartSec=2
+TimeoutStopSec=60
+SyslogIdentifier=opennexus-worker
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/opennexus-panel /var/lib/opennexus-panel
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
