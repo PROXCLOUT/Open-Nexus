@@ -199,6 +199,9 @@ func (b *Backend) DatabaseCreate(ctx context.Context, a ops.DatabaseCreateArgs) 
 	if err := b.saveDbMeta(ctx, cell, a.Service, m); err != nil {
 		return ops.DatabaseCreateResult{}, err
 	}
+	if err := b.storeDbSecret(ctx, cell, a.Service, pw); err != nil {
+		return ops.DatabaseCreateResult{}, err
+	}
 	return ops.DatabaseCreateResult{Host: a.Service, Port: port, Database: a.Database, Username: user, Password: pw}, nil
 }
 
@@ -247,7 +250,7 @@ func (b *Backend) DatabaseDelete(ctx context.Context, a ops.ServiceRef) (ops.Emp
 			return ops.Empty{}, err
 		}
 	}
-	for _, p := range []string{bootstrap, dbBootstrapDir + "/" + a.Service + ".sql"} {
+	for _, p := range []string{bootstrap, dbBootstrapDir + "/" + a.Service + ".sql", dbSecretPath(a.Service)} {
 		_, _ = b.exec(ctx, cell, []string{"/usr/bin/rm", "-f", "--", p}, execOpts{})
 	}
 	return ops.Empty{}, b.patchConfig(ctx, cell, map[string]string{svcKey(a.Service): ""})
@@ -291,6 +294,9 @@ func (b *Backend) DatabaseRotatePassword(ctx context.Context, a ops.ServiceRef) 
 	if err := b.saveDbMeta(ctx, cell, a.Service, m); err != nil {
 		return ops.RotateResult{}, err
 	}
+	if err := b.storeDbSecret(ctx, cell, a.Service, pw); err != nil {
+		return ops.RotateResult{}, err
+	}
 	_, _ = b.exec(ctx, cell, []string{"/usr/bin/rm", "-f", "--", bootstrap}, execOpts{})
 	return ops.RotateResult{Password: pw, RotatedAt: now}, nil
 }
@@ -312,4 +318,18 @@ func (b *Backend) putDbBootstrap(ctx context.Context, cell, path string, sql []b
 		return err
 	}
 	return nil
+}
+
+// The admin tools (phpMyAdmin signon, Adminer) need the password, and nexusd keeps only its hash in the instance config. So the
+// clear password stays root-only inside the cell, next to the database, and is copied into the session directory when a session
+// starts (Host-E2E 2026-11-25: the credentialRef file `/etc/opennexus/env/<svc>.env` never existed for a database service).
+const dbSecretDir = "/var/lib/opennexus/dbsecrets"
+
+func dbSecretPath(service string) string { return dbSecretDir + "/" + service }
+
+func (b *Backend) storeDbSecret(ctx context.Context, cell, service, pw string) error {
+	if _, err := b.run(ctx, cell, []string{"/usr/bin/install", "-d", "-m", "0700", dbSecretDir}, execOpts{}); err != nil {
+		return err
+	}
+	return b.putFile(ctx, cell, dbSecretPath(service), []byte(pw+"\n"), "0600", 0, 0)
 }

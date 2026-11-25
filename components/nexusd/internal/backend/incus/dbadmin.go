@@ -142,6 +142,13 @@ func (b *Backend) DbAdminStart(ctx context.Context, a ops.DbAdminStartArgs) (ops
 	if dropUser != "" {
 		connFields["dropUser"] = dropUser
 	}
+	if sessionPW == "" {
+		raw, err := b.readFile(ctx, cell, dbSecretPath(a.Service))
+		if err != nil || strings.TrimSpace(string(raw)) == "" {
+			return ops.DbAdminStartResult{}, ops.Errorf(ops.CodeBackend, "no stored password for '%s': rotate the database password once", a.Service)
+		}
+		sessionPW = strings.TrimSpace(string(raw))
+	}
 	conn, _ := json.Marshal(connFields)
 	nowUnix := time.Now().Unix()
 	if err := b.dbAdminWrite(ctx, cell, a, dir, tokenHash, string(conn), svc, key, sessionPW, nowUnix); err != nil {

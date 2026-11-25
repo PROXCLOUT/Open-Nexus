@@ -47,9 +47,10 @@ func TestDbAdminStartPhpMyAdmin(t *testing.T) {
 	cell := createRunningCell(t, b, ctx)
 	m.exec = dbAdminExecMock()
 	token := strings.Repeat("a", 43)
-	if _, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{
+	created, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{
 		Cell: cell, Service: svcDB, Engine: "mariadb", Version: "11", Database: "app",
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	res, err := b.DbAdminStart(ctx, dbAdminStartArgs(cell, svcDB, token))
@@ -62,6 +63,10 @@ func TestDbAdminStartPhpMyAdmin(t *testing.T) {
 	sum := sha256.Sum256([]byte(token))
 	wantHash := hex.EncodeToString(sum[:])
 	prefix := cell + "\x00/var/lib/opennexus/dbadmin/" + svcDB + "/"
+	// the signon reads the stored database password from the session directory (Host-E2E 2026-11-25)
+	if got := strings.TrimSpace(string(m.files[prefix+"session-db.secret"])); got != created.Password {
+		t.Errorf("session-db.secret: %q", got)
+	}
 	for k, v := range m.files {
 		if !strings.HasPrefix(k, prefix) {
 			continue
