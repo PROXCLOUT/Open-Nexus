@@ -16,6 +16,7 @@ func TestAllowlist(t *testing.T) {
 		{Systemctl, []string{"--no-block", "restart", Unit}},
 		{Systemctl, []string{"daemon-reload"}},
 		{Cloudflared, []string{"--version"}},
+		{Sysupdate, []string{"update", "1.3.0"}},
 	}
 	for _, g := range good {
 		if err := Check(g.bin, g.args); err != nil {
@@ -37,6 +38,18 @@ func TestAllowlist(t *testing.T) {
 		{Systemctl, nil},
 		{Cloudflared, []string{"tunnel", "run"}},
 		{Systemctl, []string{"restart", "opennexus-cloudflared.service"}},
+		{Sysupdate, []string{"update"}},
+		{Sysupdate, []string{"update", "1.3.0", "--reboot"}}, // the reboot is a separate, announced step
+		{Sysupdate, []string{"--reboot", "update", "1.3.0"}},
+		{Sysupdate, []string{"update", "latest"}},
+		{Sysupdate, []string{"update", "1.3"}},
+		{Sysupdate, []string{"update", "1.3.0; id"}},
+		{Sysupdate, []string{"update", "../1.3.0"}},
+		{Sysupdate, []string{"vacuum"}},
+		{Sysupdate, []string{"reboot"}},
+		{Sysupdate, []string{"--root=/mnt", "update", "1.3.0"}},
+		{Sysupdate, []string{"--definitions=/tmp/x", "update", "1.3.0"}},
+		{"/usr/bin/systemd-sysupdate", []string{"update", "1.3.0"}}, // only the one path
 	}
 	for _, b := range bad {
 		if err := Check(b.bin, b.args); !errors.Is(err, ErrNotAllowed) {

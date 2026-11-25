@@ -34,6 +34,8 @@ type wpSite struct {
 	ChecksumsOK bool
 	Prefix      string
 	Passwords   int
+	NoIndex     bool // blog_public=0 (wp.clone)
+	MailOff     bool // mail blocked (wp.clone)
 }
 
 type wpComp struct {

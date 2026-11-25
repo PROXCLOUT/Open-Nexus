@@ -24,6 +24,7 @@ func TestWpCheckAllowsOnlyTheListedCalls(t *testing.T) {
 		WpWrite("search-replace", "http://a.example.com", "https://b.example.com", "--skip-columns=guid", "--precise", "--report-changed-only", "--dry-run", "--all-tables-with-prefix"),
 		WpRead("core", "verify-checksums"),
 		WpRead("plugin", "verify-checksums", "--all"),
+		WpWrite("option", "update", "blog_public", "0"), // wp.clone
 	}
 	for _, a := range ok {
 		if !WpCheck(a) {
@@ -32,6 +33,11 @@ func TestWpCheckAllowsOnlyTheListedCalls(t *testing.T) {
 	}
 	bad := [][]string{
 		{},
+		WpWrite("option", "update", "blog_public", "1"), // only the closing direction
+		WpWrite("option", "update", "siteurl", "http://evil.example"),
+		WpWrite("option", "update", "blog_public"),
+		WpWrite("option", "update", "blog_public", "0", "extra"),
+		WpWrite("option", "delete", "blog_public"),
 		{"eval", "system('id');"},
 		{"eval-file", "x.php"},
 		{"shell"},

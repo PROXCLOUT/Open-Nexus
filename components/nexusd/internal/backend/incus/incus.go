@@ -134,6 +134,12 @@ type Backend struct {
 
 	scan scanRuntime // p-scan: ClamAV/YARA scans (malware.go)
 
+	// OSRelease is the os-release file of the host image (default /usr/lib/os-release); sysupdate.go reads IMAGE_ID
+	// and IMAGE_VERSION from it. upMu guards upJob, the one running systemd-sysupdate download.
+	OSRelease string
+	upMu      sync.Mutex
+	upJob     *updateJob
+
 	modMu   sync.Mutex
 	modules map[string]bool // modules of the edge Caddy (list-modules), nil = unknown
 	wafMu   sync.Mutex
@@ -266,6 +272,9 @@ func (b *Backend) patchConfig(ctx context.Context, name string, cfg map[string]s
 func (b *Backend) HostInfo(context.Context, ops.NoArgs) (ops.HostInfo, error) {
 	host, _ := os.Hostname()
 	info := ops.HostInfo{Hostname: host, Version: ops.DefaultVersion, Channel: ops.DefaultChannel, Backend: "incus"}
+	if v, ok := b.imageVersion(); ok { // on the OpenNexus OS image the version is the image's (it changes with system.update.apply)
+		info.Version = v
+	}
 	info.CPUCount = runtime.NumCPU()
 	if data, err := os.ReadFile("/proc/uptime"); err == nil {
 		f, _ := strconv.ParseFloat(strings.Fields(string(data))[0], 64)
@@ -813,11 +822,6 @@ func (b *Backend) NodeInfo(context.Context, ops.NoArgs) (ops.NodeInfo, error) {
 	}
 	info.Backend = "incus"
 	return info, nil
-}
-
-// SystemUpdateApply is not implemented yet.
-func (b *Backend) SystemUpdateApply(context.Context, ops.UpdateArgs) (ops.UpdateResult, error) {
-	return ops.UpdateResult{}, notImplemented("system.update.apply")
 }
 
 // CellPurge deletes the instance for good (the api layer checked the second

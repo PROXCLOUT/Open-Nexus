@@ -109,6 +109,9 @@ type Backend interface {
 	WpHardening(context.Context, ops.WpHardeningArgs) (ops.WpHardeningResults, error)
 	WpResetPassword(context.Context, ops.WpResetPasswordArgs) (ops.WpResetPasswordResult, error)
 	WpSearchReplace(context.Context, ops.WpSearchReplaceArgs) (ops.WpSearchReplaceResult, error)
+	WpClone(context.Context, ops.WpCloneArgs) (ops.WpCloneResult, error)
+	NodePortsSet(context.Context, ops.NodePortsSetArgs) (ops.NodePortsSetResult, error)
+	InventoryCollect(context.Context, ops.InventoryCollectArgs) (ops.InventoryCollectResult, error)
 
 	// Backups to targets with restic (contracts/nexusd-ops.md, "restic").
 	ResticInit(context.Context, ops.ResticInitArgs) (ops.ResticInitResult, error)

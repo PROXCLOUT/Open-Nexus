@@ -124,7 +124,8 @@ func init() {
 		Target:      func(a any) string { return a.(HostKeysRotateArgs).RotateTarget() },
 		Destructive: func(any) bool { return true },
 	})
-	def[UpdateArgs]("system.update.apply", Spec{Resource: resNode})
+	// a download can take minutes: no global lock (the backend serialises updates itself)
+	def[UpdateArgs]("system.update.apply", Spec{Resource: resNode, Async: true})
 
 	def[CellCreateArgs]("cell.create", Spec{Resource: cellRes(func(a any) string { return a.(CellCreateArgs).Name })})
 	def[CellCloneArgs]("cell.clone", Spec{Resource: cellRes(func(a any) string { return a.(CellCloneArgs).Name })})

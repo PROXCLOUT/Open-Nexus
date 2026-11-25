@@ -93,6 +93,7 @@ type Backend struct {
 	SecHooks                              // test and dev hooks of the security fakes
 	wp            map[string]*wpSite      // simulated WordPress installations "<cell>|<service>|<path>" (memory only)
 	wpFail        map[string]bool         // components whose simulated update fails
+	ports         []ops.PortForward       // last node.ports.set (memory only)
 
 	// Test and dev hooks.
 	// restic simulation hooks (key: target identity, e.g. "ftp:host/path"): FailTargets maps to an error code every

@@ -196,6 +196,9 @@ func serve(args []string) error {
 		if err := ib.RebuildFirewall(context.Background()); err != nil {
 			slog.Warn("rebuilding the cell firewall from the current cells failed; the restored ruleset stays", "err", err)
 		}
+		if err := ib.RestorePorts(context.Background()); err != nil {
+			slog.Warn("restoring the forwarded ports failed; nothing is forwarded until node.ports.set is called again", "err", err)
+		}
 		incus.PurgeGrace = *purgeGrace
 		b = ib
 	default:
