@@ -276,7 +276,7 @@ final readonly class DeployRunner
             }
         }
         $run = function (string $phase, string $body) use ($service, $job, $content, $script, $env, $secretKeys): array {
-            return $this->cells->call($service, 'store.script.run', [
+            return $this->cells->call($service->getEnvironment(), 'store.script.run', [
                 'service' => null, 'itemId' => $script['item'], 'version' => $script['version'], 'phase' => $phase, 'script' => $body, 'scriptSha256' => hash('sha256', $body),
                 'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],
             ], $job->step('script:'.$phase));
