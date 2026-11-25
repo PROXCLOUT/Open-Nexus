@@ -12,12 +12,12 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **638** |
-| davon umgesetzt in der Control Plane (nicht 501) | **634** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **498** (79 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **641** |
+| davon umgesetzt in der Control Plane (nicht 501) | **637** (99 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **501** (79 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
-| nexusd-Operationen im Vertrag / im Code | 142 / 118 |
+| nexusd-Operationen im Vertrag / im Code | 142 / 136 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 39 / 3 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 688 Testmethoden, nexusd 513 Go-Tests/Fuzz-Ziele, UI 413 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 697 Testmethoden, nexusd 551 Go-Tests/Fuzz-Ziele, UI 418 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -58,10 +58,10 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge) |
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd edge.cert.*, edge.acme.* (Incus-Mock) · CLI – | 6 von 7 umgesetzten Operationen getestet |
-| Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 47/47 · UI ✓ (33) · nexusd mail.webmail.* (Fake); übrige mail.* nur Vertrag · CLI – | 26 von 47 umgesetzten Operationen getestet |
+| Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 49/49 · UI ✓ (35) · nexusd mail.webmail.* (Fake); übrige mail.* nur Vertrag · CLI – | 28 von 49 umgesetzten Operationen getestet |
 | Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) | API 10/10 · UI ✓ (6) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 9 von 10 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend) |
 | Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd backup.restic.*, backup.target.test (Fake) · CLI ✓ (6) | 18 von 20 umgesetzten Operationen getestet |
-| Server (Nodes) & Zellen | 🧪 simuliert, teils auf echtem Host geprüft | API 19/19 · UI ✓ (10) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 17 von 19 umgesetzten Operationen getestet; auf echtem Host geprüft: Host-Setup, Edge-Zelle p-edge |
+| Server (Nodes) & Zellen | 🧪 simuliert, teils auf echtem Host geprüft | API 20/20 · UI ✓ (12) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 18 von 20 umgesetzten Operationen getestet; auf echtem Host geprüft: Host-Setup, Edge-Zelle p-edge |
 | Sicherheit: Regeln, Befunde, Ausnahmen, Beweise | ✅ umgesetzt + getestet | API 20/20 · UI ✓ (15) · nexusd – · CLI – | 19 von 20 umgesetzten Operationen getestet |
 | Sicherheit: Quarantäne | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (9) · nexusd cell.quarantine/release, node.isolate · CLI – | 7 von 9 umgesetzten Operationen getestet |
 | Sicherheit: Support-Zugriff & „Als Kunde ansehen“ | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (4) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
@@ -100,11 +100,11 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 93 nexusd-Operationen umgesetzt, 22 Stub und 24 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 4 von 638 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 113 nexusd-Operationen umgesetzt, 20 Stub und 6 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
+2. 4 von 641 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
-5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (26 von 47 umgesetzte Operationen getestet). DNS (19 von 21) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
+5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (28 von 49 umgesetzte Operationen getestet). DNS (19 von 21) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
 6. Sicherheitsstack: Einbruchsabwehr 0 von 14 Operationen getestet, WordPress 1 von 11. Auf dem Host nur das Signatur-Update in p-scan geprüft.
 7. KI (26 von 29 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
 8. Dateimanager, Web-Terminal und SSH sind umgesetzt und gegen Fake oder Incus-Mock getestet; Laufzeiten (`runtime.install`) und Paketverwaltung (`package.*`) nur im Vertrag.
@@ -396,12 +396,14 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `listMailServers` | GET `/api/v1/mail/servers` | mailserver.read | ✓ | ✓ | – | – | – | Mail-Server auflisten (Betreiber) |
+| `listMailServers` | GET `/api/v1/mail/servers` | mailserver.read | ✓ | ✓ | – | ✓ | – | Mail-Server auflisten (Betreiber) |
 | `createMailServer` | POST `/api/v1/mail/servers` | mailserver.manage | ✓ | ✓ | – | – | – | Mail-Server anlegen |
+| `setupLocalMailServer` | POST `/api/v1/mail/servers/local` | mailserver.manage | ✓ | ✓ | – | ✓ | – | Lokalen Mail-Server einrichten |
 | `getMailServer` | GET `/api/v1/mail/servers/{mailServerId}` | mailserver.read | ✓ | ✓ | – | – | – | Mail-Server abrufen |
 | `updateMailServer` | PATCH `/api/v1/mail/servers/{mailServerId}` | mailserver.manage | ✓ | ✓ | – | – | – | Mail-Server ändern |
 | `deleteMailServer` | DELETE `/api/v1/mail/servers/{mailServerId}` | mailserver.manage | ✓ | ✓ | – | – | – | Mail-Server entfernen (Plan, dann bestätigen) |
 | `checkMailServer` | POST `/api/v1/mail/servers/{mailServerId}/check` | mailserver.manage | ✓ | ✓ | – | – | – | Mail-Server prüfen (PTR, Port 25, TLS, Selbsttest) |
+| `testMailRelay` | POST `/api/v1/mail/servers/{mailServerId}/relay/test` | mailserver.manage | ✓ | ✓ | – | – | – | Ausgehendes Relay testen (Testmail) |
 | `setMailReplication` | PUT `/api/v1/mail/servers/{mailServerId}/replication` | mailserver.manage | ✓ | ✓ | – | – | – | Replikation zu einem Standby setzen |
 | `getMailQueue` | GET `/api/v1/mail/servers/{mailServerId}/queue` | mailserver.read | ✓ | ✓ | – | – | – | Mailwarteschlange und Replikationsstatus |
 | `listMailDomains` | GET `/api/v1/mail/domains` | mail.read | ✓ | ✓ | – | ✓ | – | Mail-Domains auflisten |
@@ -501,8 +503,9 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `createJoinToken` | POST `/api/v1/system/nodes/join-tokens` | node.manage | ✓ | ✓ | – | – | – | Join-Token erzeugen |
 | `revokeJoinToken` | DELETE `/api/v1/system/nodes/join-tokens/{joinTokenId}` | node.manage | ✓ | ✓ | – | – | – | Join-Token widerrufen |
 | `getNode` | GET `/api/v1/system/nodes/{nodeId}` | system.read | ✓ | ✓ | – | ✓ | – | Node abrufen |
-| `updateNode` | PATCH `/api/v1/system/nodes/{nodeId}` | node.manage | ✓ | ✓ | – | – | – | Node umbenennen oder Rollen ändern |
+| `updateNode` | PATCH `/api/v1/system/nodes/{nodeId}` | node.manage | ✓ | ✓ | – | ✓ | – | Node umbenennen, Rollen oder öffentliche Adresse ändern |
 | `removeNode` | DELETE `/api/v1/system/nodes/{nodeId}` | node.manage | ✓ | ✓ | – | – | – | Node entfernen (Plan, dann bestätigen) |
+| `checkNodePublicAddress` | POST `/api/v1/system/nodes/{nodeId}/public-address/check` | node.manage | ✓ | ✓ | – | ✓ | – | Öffentliche Adresse prüfen (DNS und PTR) |
 | `getNodeCapacity` | GET `/api/v1/system/nodes/{nodeId}/capacity` | system.read | ✓ | ✓ | – | ✓ | – | Kapazität eines Nodes (Zuteilung und Nutzung) |
 | `previewCapacity` | POST `/api/v1/capacity/preview` | subscription.limits \| project.manage \| project.move \| subscription.create \| project.create (je nach change) | ✓ | ✓ | – | – | – | Was-wäre-wenn: Kapazitätsvorschau für eine Änderung |
 | `drainNode` | POST `/api/v1/system/nodes/{nodeId}/drain` | node.manage | ✓ | ✓ | – | – | – | Node leeren (Plan, dann bestätigen) |
@@ -1021,7 +1024,7 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** „Incus umgesetzt“ heißt: Code vorhanden und in Tests gegen den nachgebauten Incus-REST-Mock geprüft. Welche Pfade auf dem echten Host gelaufen sind, steht im Kurzfazit.
 
-Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 118; Fake-Backend umgesetzt: 106; Incus umgesetzt: 93; Handler (backend-unabhängig): 3.
+Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 136; Fake-Backend umgesetzt: 124; Incus umgesetzt: 113; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1088,26 +1091,26 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `dns.record.set` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `dns.record.delete` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `dns.secondary.set` | DNS (PowerDNS in `p-dns`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `mail.domain.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.domain.delete` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.mailbox.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.mailbox.delete` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.purge` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.alias.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.alias.delete` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.dkim.rotate` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.queue.status` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.selftest` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.cert.sync` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.replication.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.queue.list` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.queue.action` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.quarantine.list` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.quarantine.release` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.quarantine.delete` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.spam.stats` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | nur Vertrag | – | – | – |
-| `mail.webmail.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `mail.webmail.login.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `mail.domain.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.domain.delete` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.mailbox.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.mailbox.delete` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.purge` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.alias.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.alias.delete` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.dkim.rotate` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.queue.status` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.selftest` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.cert.sync` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.replication.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.queue.list` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.queue.action` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.quarantine.list` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.quarantine.release` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.quarantine.delete` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.spam.stats` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `mail.webmail.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `mail.webmail.login.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `ingress.tunnel.set` | Ingress (`cloudflared`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `ingress.tunnel.status` | Ingress (`cloudflared`) | ✓ | nicht unterstützt | umgesetzt | API/Ops |
 | `runtime.install` | Laufzeiten und Pakete (in Projektzellen) | nur Vertrag | – | – | – |
@@ -1208,13 +1211,13 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/automations/:id` | (Detail) | automation.read | 11 | echte Daten |
 | `/automations/:id/runs/:runId` | (Detail) | automation.read | 11 | echte Daten |
 | `/plans` | nav.plans | serviceplan.manage | 5 | echte Daten |
-| `/system/nodes/:id` | (Detail) | node.manage | 10 | echte Daten |
+| `/system/nodes/:id` | (Detail) | node.manage | 12 | echte Daten |
 | `/system/integrations/:id` | (Detail) | integration.read | 23 | echte Daten |
 | `/system/audit` | nav.audit | system.read | 14 | echte Daten |
 | `/docs` | docs.title | – | 0 | ohne API-Aufruf |
 | `/docs/:path(.*)` | docs.title | – | 0 | ohne API-Aufruf |
 | `/help` | nav.help | help.read | 4 | echte Daten |
-| `/mail` | nav.mail | mail.read | 3 | echte Daten |
+| `/mail` | nav.mail | mail.read | 5 | echte Daten |
 | `/mail/domains/:id/:section?` | (Detail) | mail.read | 32 | echte Daten |
 | `/world` | nav.world | system.read | 15 | echte Daten |
 | `/signup` | nav.signup | – | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
@@ -1255,7 +1258,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 339 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
+UI ruft 343 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
 
 ## Anhang D: CLI `nexus`
 
