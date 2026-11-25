@@ -81,6 +81,10 @@ Die automatische Quarantäne ist nur für eindeutige Fälle vorgesehen. Alles an
 
 Beweise sind nur als Metadaten sichtbar. Der Download erzeugt einen Link und wird protokolliert.
 
+### Beweise herunterladen
+
+Unter **Sicherheit → Beweise** laden Sie den Dateisystem-Schnappschuss einer Quarantäne herunter, um ihn außerhalb der Plattform zu untersuchen. Der Weg ist derselbe wie bei Sicherungen: Passwort bestätigen, Einmal-Link (15 Minuten, nur für Sie), Datei im Browser. Bei Kundendaten brauchen Sie als Betreiber eine aktive Support-Freigabe. Die Antwort enthält die **Prüfsumme (SHA-256) der Datei** und der Strom trägt sie als `X-Nexus-Sha256`; der Download steht im Audit (`evidence.downloaded`). **Speicherabbilder** lassen sich nicht herunterladen: Sie verlassen den Server nicht (`evidence.not_downloadable`).
+
 ## Support-Zugriff
 
 Sie als Betreiber verwalten Server und Abonnements. Kundeninhalte sehen Sie nur mit einer befristeten, begründeten Freigabe des Kunden.

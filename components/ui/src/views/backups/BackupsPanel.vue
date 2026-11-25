@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { DatabaseBackup, History, ShieldCheck, ShieldAlert, Plus, Trash2, FlaskConical, RefreshCw } from 'lucide-vue-next'
+import { DatabaseBackup, Download, History, ShieldCheck, ShieldAlert, Plus, Trash2, FlaskConical, RefreshCw } from 'lucide-vue-next'
 import { api, unwrap } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
@@ -13,6 +13,7 @@ import BackupCreateDialog from '@/components/domain/BackupCreateDialog.vue'
 import BackupPoliciesPanel from '@/components/backup/BackupPoliciesPanel.vue'
 import BackupRestoreWizard from '@/components/backup/BackupRestoreWizard.vue'
 import { formatBytes, formatDate } from '@/utils/format'
+import { downloadError, saveDownload } from '@/utils/download'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Card from '@/components/ui/Card.vue'
@@ -45,6 +46,16 @@ function created(job: Job) {
 const restoring = ref<string | null>(null)
 function restore(b: Backup) { restoring.value = b.id }
 function test(b: Backup) { void run(() => unwrap(api.POST('/backups/{backupId}/restore-test', { params: { path: { backupId: b.id } } })), t('backups.test_done'), () => table.reload()) }
+const downloading = ref<string | null>(null)
+/** One-time link (re-authentication is asked automatically), then the archive streams to the browser. */
+async function download(b: Backup) {
+  downloading.value = b.id
+  try {
+    const link = await unwrap(api.POST('/backups/{backupId}/download', { params: { path: { backupId: b.id } } }))
+    const name = await saveDownload(link.url, `backup-${b.id.slice(-8)}.tar.gz`)
+    push(t('backups.downloaded', { name, sha: link.sha256 }))
+  } catch (err) { push(downloadError(err), 'danger') } finally { downloading.value = null }
+}
 function remove(b: Backup) {
   confirmPlan({
     title: t('backups.delete_title', { label: b.label }),
@@ -87,6 +98,7 @@ function remove(b: Backup) {
             <div v-if="manage && b.status === 'ready'" class="row acts">
               <Button size="s" :icon="History" @click="restore(b)">{{ t('backups.restore') }}</Button>
               <Button size="s" variant="ghost" :icon="FlaskConical" @click="test(b)">{{ t('backups.test') }}</Button>
+              <Button size="s" variant="ghost" :icon="Download" :busy="downloading === b.id" @click="download(b)">{{ t('backups.download') }}</Button>
               <Button size="s" variant="ghost" :icon="Trash2" @click="remove(b)">{{ t('common.delete') }}</Button>
             </div>
           </div>

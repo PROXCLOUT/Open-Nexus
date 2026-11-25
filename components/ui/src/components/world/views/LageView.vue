@@ -24,6 +24,7 @@ const topMax = computed(() => top.value[0]?.volume || 1)
 const series = computed(() => (w.map.value?.timeline ?? []).map((p) => p.blocked))
 const anomalies = computed(() => w.anomalies.data.value ?? [])
 const attribution = computed(() => w.map.value?.attribution ?? t('cc.legend.attribution'))
+const quiet = computed(() => w.threat.source.value === 'live' && kpis.value.every((x) => !x.v) && !w.origins.value.length)
 const geoNote = computed(() => w.map.value?.geoip && w.map.value.geoip !== 'ok')
 const openByDefault = typeof window === 'undefined' || window.innerWidth >= 760
 function explainKey(a: (typeof anomalies.value)[number]) {
@@ -46,6 +47,10 @@ void props
             <div v-for="x in kpis" :key="x.k"><dt>{{ t(`cc.kpi.${x.k}`) }}</dt><dd class="mono">{{ nf(x.v) }}</dd></div>
           </dl>
         </DataState>
+      </section>
+      <section v-if="quiet" class="panel quiet" role="status">
+        <strong>{{ t('cc.lage.quiet_title') }}</strong>
+        <p class="small muted">{{ t('cc.lage.quiet_text') }}</p>
       </section>
       <details class="panel" :open="openByDefault">
         <summary>{{ t('cc.top_origins') }}</summary>
@@ -126,6 +131,7 @@ summary:focus-visible { outline: 2px solid var(--focus); border-radius: 4px; }
 .legend p { margin: 2px 0 0; display: flex; gap: 4px; align-items: center; }
 .attr { max-width: 26rem; }
 .tl { display: grid; gap: 2px; }
+.quiet { display: grid; gap: var(--sp-1); } .quiet p { margin: 0; }
 @media (max-width: 759px) {
   .col { width: calc(100% - 1.5rem); max-height: 44%; }
   .kpi dd { font-size: var(--fs); }

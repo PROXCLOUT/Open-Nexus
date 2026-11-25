@@ -76,6 +76,37 @@ class Evidence
         return $this->environmentId;
     }
 
+    public function getType(): string
+    {
+        return $this->type;
+    }
+
+    public function getNodeId(): string
+    {
+        return $this->nodeId;
+    }
+
+    public function getCellId(): ?string
+    {
+        return $this->cellId;
+    }
+
+    public function getSha256(): string
+    {
+        return $this->sha256;
+    }
+
+    /** nexusd reference: the id of the evidence snapshot (or of the memory dump) */
+    public function getRef(): ?string
+    {
+        return $this->ref;
+    }
+
+    public function getSizeBytes(): ?int
+    {
+        return $this->sizeBytes;
+    }
+
     public function toArray(): array
     {
         return [

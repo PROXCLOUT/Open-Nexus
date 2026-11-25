@@ -46,7 +46,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - [Standardseiten](admin/standardseiten.md) [Stand: verfügbar (Entwicklungsstand) für Einstellungen, Vorschau und Verteilung an die Server]: Welche Seite Besucher sehen, wenn eine Website noch keine Inhalte hat oder ein Dienst nicht erreichbar ist, und wie Sie sie mit Ihrer eigenen Marke versehen.
 - [Store und Erweiterungen](admin/store-und-erweiterungen.md) [Stand: in Umsetzung]: Wie der Store aufgebaut ist, was Vorlagen und Erweiterungen unterscheidet und wie Sie Vertrauen, Updates und Entfernen steuern.
 - [Updates und Wartung](admin/updates-und-wartung.md) [Stand: in Umsetzung]: Wie Sie Updates für die Plattform prüfen, einspielen, verschieben und automatisch im Wartungsfenster erlauben.
-- [Welt-Übersicht](admin/welt-uebersicht.md) [Stand: in Umsetzung]: Die Welt-Übersicht zeigt Ihnen, wie Server, Zellen und Abonnements zusammenhängen.
+- [Welt-Übersicht und Lagezentrum](admin/welt-uebersicht.md) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Die Welt ist Ihre Lagezentrale im Vollbild: Sie zeigt, woher Angriffe kommen, was sie treffen, wie es Ihren Servern geht und was als Nächstes Ihre Aufmerksamkeit braucht.
 
 ## Entwickler
 

@@ -2149,9 +2149,32 @@ export interface paths {
         put?: never;
         /**
          * Sicherung herunterladen (Link erzeugen)
-         * @description Erzeugt einen kurzlebigen Download-Link (höchstens 15 Minuten, Einmalnutzung, nur für diese Person). Ereignis `backup.downloaded`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Kundeninhalt (`x-content`): Betreiber (Plattformrolle, keine Mitgliedschaft) brauchen eine aktive Support-Freigabe (`403 support.access_required`); jeder Zugriff wird protokolliert (`support_access.used`).
+         * @description Erzeugt einen kurzlebigen Download-Link (höchstens 15 Minuten, Einmalnutzung, nur für diese Person; die Datei wird über `GET /downloads/{downloadToken}` gestreamt). Die Sicherung muss bereit sein (`409 backup.not_ready`), größer als `settings.backups.downloadLimitMB` gibt `413 download.too_large`. Ereignis `backup.downloaded`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Kundeninhalt (`x-content`): Betreiber (Plattformrolle, keine Mitgliedschaft) brauchen eine aktive Support-Freigabe (`403 support.access_required`); jeder Zugriff wird protokolliert (`support_access.used`).
          */
         post: operations["downloadBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/downloads/{downloadToken}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Token aus `DownloadLink.url` (`downloadBackup`, `downloadEvidence`) */
+                downloadToken: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Sicherung oder Beweis herunterladen (Einmal-Link einlösen)
+         * @description Löst den Link von `downloadBackup` bzw. `downloadEvidence` ein: gestreamter Dateiinhalt (`application/gzip`, nie im Speicher gesammelt), Kopfzeilen `Content-Disposition`, `Content-Length` und `X-Nexus-Sha256` (die Prüfsumme der Antwort von `POST …/download`). Nur für die Person, die den Link erzeugt hat (gleicher Bearer-Token-Benutzer), höchstens 15 Minuten, **einmal**. Die Größe ist durch `settings.backups.downloadLimitMB` begrenzt (sonst schon beim Erzeugen `413 download.too_large`). Fehler: `404 download.expired` (unbekannt, abgelaufen, benutzt oder fremd), `502 download.unavailable` (nexusd liefert den Export nicht).
+         */
+        get: operations["downloadTransfer"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2604,7 +2627,7 @@ export interface paths {
         put?: never;
         /**
          * Beweis herunterladen (Link erzeugen)
-         * @description Kurzlebiger Einmal-Link (höchstens 15 Minuten) mit Prüfsumme. Speicherabbilder können Secrets enthalten: jede Nutzung ist protokolliert. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Kundeninhalt (`x-content`): Betreiber (Plattformrolle, keine Mitgliedschaft) brauchen eine aktive Support-Freigabe (`403 support.access_required`); jeder Zugriff wird protokolliert (`support_access.used`).
+         * @description Kurzlebiger Einmal-Link (höchstens 15 Minuten) mit Prüfsumme (`sha256` des Beweises, bei der Sicherung festgehalten; der Strom trägt sie in `X-Nexus-Sha256`). Nur Dateisystem-Schnappschüsse sind herunterladbar (`409 evidence.not_downloadable` für Speicherabbilder, deren Inhalt den Node nicht verlässt). Speicherabbilder können Secrets enthalten: jede Nutzung ist protokolliert. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Kundeninhalt (`x-content`): Betreiber (Plattformrolle, keine Mitgliedschaft) brauchen eine aktive Support-Freigabe (`403 support.access_required`); jeder Zugriff wird protokolliert (`support_access.used`).
          */
         post: operations["downloadEvidence"];
         delete?: never;
@@ -13935,6 +13958,11 @@ export interface components {
              * @enum {string}
              */
             restoreTestFrequency: "weekly" | "monthly";
+            /**
+             * @description Größte Sicherung bzw. größter Beweis, die als Download angeboten werden (`413 download.too_large` darüber)
+             * @default 10240
+             */
+            downloadLimitMB: number;
         };
         /** @description Sicherheitsstandards (Boden; Abonnements dürfen nur strenger) */
         SettingsSecurity: {
@@ -24629,6 +24657,33 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            413: components["responses"]["Problem"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    downloadTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Token aus `DownloadLink.url` (`downloadBackup`, `downloadEvidence`) */
+                downloadToken: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dateistrom */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/gzip": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
         };
     };
     getSecurityOverview: {
@@ -25262,6 +25317,9 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["Problem"];
+            502: components["responses"]["BadGateway"];
         };
     };
     listSupportAccessGrants: {

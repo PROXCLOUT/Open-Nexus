@@ -164,6 +164,7 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `nexus:automations:tick` | Zeitpläne der Automatisierungen starten, fällige (wartende) Läufe fortsetzen, abgelaufene Freigaben schließen (alle 30 s) |
 | `nexus:maintenance:run` | Sicherheitsupdate im Wartungsfenster automatisch einspielen (nie während einer Verschiebung), Kunden vorab informieren |
 | `nexus:vulnerabilities:check` | Schwachstellen-Feed zum Zeitplan laden (signiert), Bestand abgleichen, Digests senden, automatische PHP-Patchstände nach Ankündigung im Wartungsfenster einspielen, Sammelaktionen schließen (alle paar Minuten) |
+| `nexus:geoip:update` | Monatliche Länder- und AS-Daten von DB-IP Lite (CC BY 4.0) in die lokalen GeoIP-Tabellen laden (der einzige Abruf bei db-ip.com; höchstens zweimal am Tag, tut nichts, wenn der Monat geladen ist); `--country-file`/`--asn-file` für Dateien ohne Netz, `--month`, `--force` |
 | `nexus:reconcile` | Nodes abfragen, Drift melden (`cell.drift`), Domain-Nachweise prüfen (7 Tage), Service-Gesundheit, Sicherungs-Aufbewahrung, abgelaufene Tokens löschen |
 | `nexus:security:run [--checkpoint]` | Node-Ereignisse in die Audit-Kette übernehmen, Prüfpunkt und Kopie, Ablauf von Freigaben/Ausnahmen, Sicherheitsregeln prüfen |
 | `messenger:consume async delivery` | Worker für Jobs (`async`) und E-Mail/Webhook-Zustellung (`delivery`) |

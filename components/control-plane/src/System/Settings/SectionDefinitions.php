@@ -423,6 +423,13 @@ final class SectionDefinitions
                     'default' => 'weekly',
                     'appliesTo' => 'new_only',
                 ],
+                [
+                    'path' => 'downloadLimitMB',
+                    'type' => 'integer',
+                    'min' => 1,
+                    'max' => 102400,
+                    'default' => 10240,
+                ],
             ],
         ],
         'security' => [

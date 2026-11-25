@@ -26,8 +26,9 @@ export function createWorld() {
   const route = useRoute()
   const router = useRouter()
 
-  // ---- demo mode (`?demo=1`; `?demo=2` = about 300 topology nodes) ----
-  const demoScale = computed(() => (route.query.demo === '2' ? 2 : route.query.demo === '1' ? 1 : 0))
+  // ---- demo mode: development builds only (`?demo=1`; `?demo=2` = about 300 topology nodes). Production always shows the real API. ----
+  const demoAllowed = import.meta.env.DEV
+  const demoScale = computed(() => (!demoAllowed ? 0 : route.query.demo === '2' ? 2 : route.query.demo === '1' ? 1 : 0))
   const demoOn = computed(() => demoScale.value > 0)
   function setDemo(on: boolean) { void router.replace({ query: { ...route.query, demo: on ? '1' : undefined } }) }
 
@@ -172,7 +173,7 @@ export function createWorld() {
   onBeforeUnmount(() => feed.stop())
 
   return {
-    route, router, demoOn, demoScale, setDemo, view, filters, selection, live, report, topo, topoById, serverOf, servers, demoTopo,
+    route, router, demoAllowed, demoOn, demoScale, setDemo, view, filters, selection, live, report, topo, topoById, serverOf, servers, demoTopo,
     threat, anomalies, capacity, vulns, health, map, origins, lines, badges, feed, totals,
     select, clearSelection, focusTopoId, selectedOrigin, selectedServer, focusRef, focusTarget, KINDS: KINDS as Kind[],
   }

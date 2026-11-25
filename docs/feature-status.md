@@ -1,6 +1,6 @@
 # Feature-Status OpenNexus OS
 
-> Erzeugt am 2026-11-24 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
+> Erzeugt am 2026-11-25 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
 
 ## Kurzfazit
 
@@ -8,11 +8,11 @@
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **629** |
-| davon umgesetzt in der Control Plane (nicht 501) | **605** (96 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **481** (80 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **630** |
+| davon umgesetzt in der Control Plane (nicht 501) | **615** (98 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **489** (80 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
-| im Vertrag geplant, antwortet 501 `feature.not_available` | **24** |
+| im Vertrag geplant, antwortet 501 `feature.not_available` | **15** |
 | nexusd-Operationen im Vertrag / im Code | 142 / 109 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 44 / 38 / 3 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 631 Testmethoden, nexusd 445 Go-Tests/Fuzz-Ziele, UI 368 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 652 Testmethoden, nexusd 445 Go-Tests/Fuzz-Ziele, UI 379 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -55,10 +55,10 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (nur Vertrag) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd cert.* (nur Vertrag) · CLI – | 6 von 7 umgesetzten Operationen getestet |
 | Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 47/47 · UI ✓ (33) · nexusd mail.* (nur Vertrag) · CLI – | 26 von 47 umgesetzten Operationen getestet |
-| Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) (8/9) | API 8/9 · UI ✓ (5) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 8 von 8 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend); 1 noch 501 |
+| Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) | API 10/10 · UI ✓ (6) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 9 von 10 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend) |
 | Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd restic.* (nur Vertrag) · CLI ✓ (6) | 18 von 20 umgesetzten Operationen getestet |
 | Server (Nodes) & Zellen | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (10) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 17 von 19 umgesetzten Operationen getestet |
-| Sicherheit: Regeln, Befunde, Ausnahmen, Beweise | ✅ umgesetzt + getestet (13/20) | API 13/20 · UI ✓ (12) · nexusd – · CLI – | 13 von 13 umgesetzten Operationen getestet; 7 noch 501 |
+| Sicherheit: Regeln, Befunde, Ausnahmen, Beweise | ✅ umgesetzt + getestet | API 20/20 · UI ✓ (15) · nexusd – · CLI – | 19 von 20 umgesetzten Operationen getestet |
 | Sicherheit: Quarantäne | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (9) · nexusd cell.quarantine/release, node.isolate · CLI – | 7 von 9 umgesetzten Operationen getestet |
 | Sicherheit: Support-Zugriff & „Als Kunde ansehen“ | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (4) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
 | Audit (manipulationssicheres Protokoll) | ✅ umgesetzt + getestet | API 7/7 · UI ✓ (6) · nexusd Ereignisstrom · CLI ✓ (1) | 7 von 7 umgesetzten Operationen getestet |
@@ -69,7 +69,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | WordPress-Toolkit | 📝 im Vertrag geplant | API 0/11 · UI – · nexusd wp.* (nur Vertrag) · CLI – | noch kein Code: alle Operationen antworten 501 |
 | Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply · CLI ✓ (6) | 12 von 12 umgesetzten Operationen getestet |
 | Software-Update-Center (Bestand, Richtlinien) | 🧪 nur simuliert (Fake-Backend) | API 8/8 · UI ✓ (6) · nexusd workload.* · CLI – | 7 von 8 umgesetzten Operationen getestet |
-| Einstellungen (global, Branding) | ✅ umgesetzt + getestet (8/9) | API 8/9 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 7 von 8 umgesetzten Operationen getestet; 1 noch 501 |
+| Einstellungen (global, Branding) | ✅ umgesetzt + getestet | API 9/9 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 8 von 9 umgesetzten Operationen getestet |
 | Massenaktionen | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (8) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
 | Abrechnung (Stripe-Connector, Selbstregistrierung) | ✅ umgesetzt + getestet (15/19) | API 15/19 · UI ✓ (14) · nexusd – · CLI – | 13 von 15 umgesetzten Operationen getestet; 4 noch 501 |
 | Integrationen & Dienstkonten | 🟡 umgesetzt, teils ungetestet | API 50/50 · UI ✓ (23) · nexusd – · CLI – | 39 von 50 umgesetzten Operationen getestet |
@@ -87,7 +87,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 | Bereich / Feature | Status | Ebenen | Hinweis |
 |---|---|---|---|
 | Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ✓ (/docs) · `scripts/build-docs.mjs` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |
-| Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ✓ (/world): teils echt (13), teils 501 (2) | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
+| Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ✓ (/world): echte Daten | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
 | CLI `nexus` | ✅ umgesetzt + getestet | CLI: 92 Befehle in der README, 89 davon passen auf den aktuellen Vertrag | Die Befehlstabelle in `internal/cli/spec.go` wird in `make test` gegen `openapi.yaml` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |
 | Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (44 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
@@ -97,7 +97,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 70 umgesetzt, 36 Stub und 33 nur im Vertrag.
-2. 24 von 629 API-Operationen (4 %) antworten noch 501.
+2. 15 von 630 API-Operationen (2 %) antworten noch 501.
 3. Bereiche ohne eine einzige umgesetzte Operation: WordPress-Toolkit (11).
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
@@ -448,7 +448,8 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `deleteBackup` | DELETE `/api/v1/backups/{backupId}` | backup.manage | ✓ | ✓ | – | ✓ | ✓ | Sicherung löschen (Plan, dann bestätigen) |
 | `restoreBackup` | POST `/api/v1/backups/{backupId}/restore` | backup.manage | ✓ | ✓ | ✓ | ✓ | ✓ | Sicherung wiederherstellen (Plan, dann bestätigen) |
 | `testBackupRestore` | POST `/api/v1/backups/{backupId}/restore-test` | backup.manage | ✓ | ✓ | – | ✓ | – | Restore-Test starten |
-| `downloadBackup` | POST `/api/v1/backups/{backupId}/download` | backup.manage | 501 | – | – | – | – | Sicherung herunterladen (Link erzeugen) |
+| `downloadBackup` | POST `/api/v1/backups/{backupId}/download` | backup.manage | ✓ | ✓ | – | ✓ | – | Sicherung herunterladen (Link erzeugen) |
+| `downloadTransfer` | GET `/api/v1/downloads/{downloadToken}` | authenticated | ✓ | – | – | – | – | Sicherung oder Beweis herunterladen (Einmal-Link einlösen) |
 | `listBackupFiles` | GET `/api/v1/backups/{backupId}/files` | backup.manage | ✓ | ✓ | – | – | – | Dateien einer Sicherung durchsuchen |
 | `listRestoreTests` | GET `/api/v1/restore-tests` | backup.read | ✓ | ✓ | – | – | – | Restore-Tests und Ergebnisse |
 
@@ -518,13 +519,13 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `resolveFinding` | POST `/api/v1/security/findings/{findingId}/resolve` | security.manage | ✓ | ✓ | – | ✓ | – | Befund als erledigt markieren |
 | `remediateFinding` | POST `/api/v1/security/findings/{findingId}/remediate` | security.manage | ✓ | ✓ | – | ✓ | – | Geführte Behebung (Plan, dann bestätigen) |
 | `listEvidence` | GET `/api/v1/security/evidence` | security.evidence.read | ✓ | ✓ | – | ✓ | – | Beweise auflisten (nur Metadaten) |
-| `downloadEvidence` | POST `/api/v1/security/evidence/{evidenceId}/download` | security.evidence.read | 501 | – | – | ✓ | – | Beweis herunterladen (Link erzeugen) |
-| `getThreatMap` | GET `/api/v1/security/threat-map` | security.read | 501 | – | – | ✓ | – | Bedrohungskarte (aggregiert) |
-| `getThreatOrigin` | GET `/api/v1/security/threat-map/origins/{originId}` | security.read | 501 | – | – | – | – | Herkunft: Einzelheiten |
-| `getSecurityIp` | GET `/api/v1/security/ip/{ip}` | security.ip.read | 501 | – | – | – | – | IP-Detailansicht (Betreiber) |
-| `streamSecurityLive` | GET `/api/v1/security/live` | security.read | 501 | – | – | – | – | Live-Strom der Sicherheitsereignisse (SSE) |
-| `createSituationReport` | POST `/api/v1/security/situation-report` | security.read | 501 | – | – | – | – | KI-Lagebericht |
-| `listSecurityAnomalies` | GET `/api/v1/security/anomalies` | security.read | 501 | – | – | ✓ | – | Auffälligkeiten |
+| `downloadEvidence` | POST `/api/v1/security/evidence/{evidenceId}/download` | security.evidence.read | ✓ | ✓ | – | ✓ | – | Beweis herunterladen (Link erzeugen) |
+| `getThreatMap` | GET `/api/v1/security/threat-map` | security.read | ✓ | ✓ | – | ✓ | – | Bedrohungskarte (aggregiert) |
+| `getThreatOrigin` | GET `/api/v1/security/threat-map/origins/{originId}` | security.read | ✓ | ✓ | – | – | – | Herkunft: Einzelheiten |
+| `getSecurityIp` | GET `/api/v1/security/ip/{ip}` | security.ip.read | ✓ | – | – | – | – | IP-Detailansicht (Betreiber) |
+| `streamSecurityLive` | GET `/api/v1/security/live` | security.read | ✓ | ✓ | – | – | – | Live-Strom der Sicherheitsereignisse (SSE) |
+| `createSituationReport` | POST `/api/v1/security/situation-report` | security.read | ✓ | ✓ | – | – | – | KI-Lagebericht |
+| `listSecurityAnomalies` | GET `/api/v1/security/anomalies` | security.read | ✓ | ✓ | – | ✓ | – | Auffälligkeiten |
 
 ### Sicherheit: Quarantäne
 
@@ -706,7 +707,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 | operationId | Methode Pfad | Fähigkeit | Impl. | Test | Echt | UI | CLI | Zusammenfassung |
 |---|---|---|---|---|---|---|---|---|
-| `getPublicBranding` | GET `/api/v1/branding` | public | 501 | – | – | – | – | Öffentliche Marken- und Rechtsangaben (Anmeldeseite, Registrierung) |
+| `getPublicBranding` | GET `/api/v1/branding` | public | ✓ | ✓ | – | – | – | Öffentliche Marken- und Rechtsangaben (Anmeldeseite, Registrierung) |
 | `getSystemSettings` | GET `/api/v1/system/settings` | settings.read | ✓ | ✓ | – | ✓ | ✓ | Alle globalen Einstellungen (Betreiber) |
 | `getSystemSettingsSchema` | GET `/api/v1/system/settings/schema` | settings.read | ✓ | ✓ | – | – | – | Beschreibung aller Abschnitte und Felder für generische Formulare |
 | `testSystemMail` | POST `/api/v1/system/settings/mail/test` | settings.manage | ✓ | ✓ | – | – | – | Testmail über das SMTP-Relay senden |
@@ -1167,18 +1168,18 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/customers` | nav.customers | customer.create | 15 | echte Daten |
 | `/customers/:id/:section?` | (Detail) | customer.create | 35 | echte Daten |
 | `/subscriptions` | nav.subscriptions | subscription.read | 13 | echte Daten |
-| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 74 | echte Daten |
+| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 75 | echte Daten |
 | `/projects` | nav.projects | project.read | 3 | echte Daten |
-| `/projects/:id/:section?` | (Detail) | project.read | 57 | echte Daten |
+| `/projects/:id/:section?` | (Detail) | project.read | 58 | echte Daten |
 | `/environments/:id/cron` | (Detail) | cron.read | 12 | echte Daten |
-| `/environments/:id/:section?` | (Detail) | project.read | 41 | echte Daten |
+| `/environments/:id/:section?` | (Detail) | project.read | 42 | echte Daten |
 | `/store` | nav.store | extension.read, extension.manage | 1 | echte Daten |
 | `/store/:id` | (Detail) | extension.read, extension.manage | 2 | echte Daten |
 | `/system/store-items/:id` | (Detail) | store.manage | 9 | echte Daten |
 | `/software` | nav.software | software.read | 7 | echte Daten |
-| `/security` | nav.security | – | 56 | teils echt (55), teils 501 (1) |
+| `/security` | nav.security | – | 56 | echte Daten |
 | `/security/findings/:id` | (Detail) | security.read | 4 | echte Daten |
-| `/security/quarantines/:id` | (Detail) | security.read | 7 | teils echt (6), teils 501 (1) |
+| `/security/quarantines/:id` | (Detail) | security.read | 7 | echte Daten |
 | `/bulk/:id` | (Detail) | – | 7 | echte Daten |
 | `/billing` | nav.billing | billing.read | 15 | echte Daten |
 | `/billing/return` | nav.billing | billing.read | 2 | echte Daten |
@@ -1187,7 +1188,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/services/:id/:section?` | (Detail) | service.read | 43 | echte Daten |
 | `/domains` | nav.domains | domain.read | 21 | echte Daten |
 | `/domains/:id/:section?` | (Detail) | domain.read | 22 | echte Daten |
-| `/backups` | nav.backups | backup.read | 5 | echte Daten |
+| `/backups` | nav.backups | backup.read | 6 | echte Daten |
 | `/automations` | nav.automations | automation.read | 7 | echte Daten |
 | `/automations/new` | automations.new | automation.manage | 11 | echte Daten |
 | `/automations/:id` | (Detail) | automation.read | 11 | echte Daten |
@@ -1201,7 +1202,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/help` | nav.help | help.read | 4 | echte Daten |
 | `/mail` | nav.mail | mail.read | 3 | echte Daten |
 | `/mail/domains/:id/:section?` | (Detail) | mail.read | 32 | echte Daten |
-| `/world` | nav.world | system.read | 15 | teils echt (13), teils 501 (2) |
+| `/world` | nav.world | system.read | 15 | echte Daten |
 | `/signup` | nav.signup | – | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/verify` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/:token` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
@@ -1240,7 +1241,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 333 verschiedene Operationen auf, davon 7 noch 501: `downloadEvidence`, `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`, `getThreatMap`, `listSecurityAnomalies`.
+UI ruft 334 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
 
 ## Anhang D: CLI `nexus`
 

@@ -2264,8 +2264,9 @@ paths:
       tags: [Backups]
       summary: 'Sicherung herunterladen (Link erzeugen)'
       description: >
-        Erzeugt einen kurzlebigen Download-Link (höchstens 15 Minuten, Einmalnutzung, nur für diese Person).
-        Ereignis `backup.downloaded`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`);
+        Erzeugt einen kurzlebigen Download-Link (höchstens 15 Minuten, Einmalnutzung, nur für diese Person; die Datei wird
+        über `GET /downloads/{downloadToken}` gestreamt). Die Sicherung muss bereit sein (`409 backup.not_ready`), größer
+        als `settings.backups.downloadLimitMB` gibt `413 download.too_large`. Ereignis `backup.downloaded`. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`);
         sonst `403 auth.reauth_required`. Kundeninhalt (`x-content`): Betreiber (Plattformrolle, keine
         Mitgliedschaft) brauchen eine aktive Support-Freigabe (`403 support.access_required`); jeder Zugriff wird
         protokolliert (`support_access.used`).
@@ -2280,6 +2281,28 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+
+  /downloads/{downloadToken}:
+    parameters:
+      - { name: downloadToken, in: path, required: true, schema: { type: string, minLength: 32, maxLength: 64 }, description: 'Token aus `DownloadLink.url` (`downloadBackup`, `downloadEvidence`)' }
+    get:
+      tags: [Backups]
+      summary: 'Sicherung oder Beweis herunterladen (Einmal-Link einlösen)'
+      description: >
+        Löst den Link von `downloadBackup` bzw. `downloadEvidence` ein: gestreamter Dateiinhalt (`application/gzip`, nie im
+        Speicher gesammelt), Kopfzeilen `Content-Disposition`, `Content-Length` und `X-Nexus-Sha256` (die Prüfsumme der
+        Antwort von `POST …/download`). Nur für die Person, die den Link erzeugt hat (gleicher Bearer-Token-Benutzer),
+        höchstens 15 Minuten, **einmal**. Die Größe ist durch `settings.backups.downloadLimitMB` begrenzt (sonst schon beim
+        Erzeugen `413 download.too_large`). Fehler: `404 download.expired` (unbekannt, abgelaufen, benutzt oder fremd),
+        `502 download.unavailable` (nexusd liefert den Export nicht).
+      operationId: downloadTransfer
+      x-capability: authenticated
+      responses:
+        '200': { description: 'Dateistrom', content: { application/gzip: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/BadGateway' }
 
   # ───────────── Security ─────────────
   /security/overview:
@@ -2699,7 +2722,9 @@ paths:
       tags: [Security]
       summary: 'Beweis herunterladen (Link erzeugen)'
       description: >
-        Kurzlebiger Einmal-Link (höchstens 15 Minuten) mit Prüfsumme. Speicherabbilder können Secrets enthalten:
+        Kurzlebiger Einmal-Link (höchstens 15 Minuten) mit Prüfsumme (`sha256` des Beweises, bei der Sicherung
+        festgehalten; der Strom trägt sie in `X-Nexus-Sha256`). Nur Dateisystem-Schnappschüsse sind herunterladbar
+        (`409 evidence.not_downloadable` für Speicherabbilder, deren Inhalt den Node nicht verlässt). Speicherabbilder können Secrets enthalten:
         jede Nutzung ist protokolliert. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST
         /auth/reauth`); sonst `403 auth.reauth_required`. Kundeninhalt (`x-content`): Betreiber (Plattformrolle,
         keine Mitgliedschaft) brauchen eine aktive Support-Freigabe (`403 support.access_required`); jeder Zugriff
@@ -2714,6 +2739,9 @@ paths:
         '200': { description: 'Link', content: { application/json: { schema: { $ref: '#/components/schemas/DownloadLink' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { $ref: '#/components/responses/Problem' }
+        '502': { $ref: '#/components/responses/BadGateway' }
   /subscriptions/{subscriptionId}/support-access:
     parameters: [ { $ref: '#/components/parameters/subscriptionId' } ]
     get:
@@ -13373,6 +13401,7 @@ components:
         retention: { type: object, properties: { keepDaily: { type: integer, minimum: 1, default: 7 }, keepWeekly: { type: integer, minimum: 0, default: 4 }, keepMonthly: { type: integer, minimum: 0, default: 6 } } }
         targetIds: { type: array, items: { type: string }, description: 'Verweise auf Sicherungsziele (nie auf demselben Node als einziges Ziel)' }
         restoreTestFrequency: { type: string, enum: [weekly, monthly], default: weekly }
+        downloadLimitMB: { type: integer, minimum: 1, maximum: 102400, default: 10240, description: 'Größte Sicherung bzw. größter Beweis, die als Download angeboten werden (`413 download.too_large` darüber)' }
     SettingsSecurity:
       type: object
       description: 'Sicherheitsstandards (Boden; Abonnements dürfen nur strenger)'
