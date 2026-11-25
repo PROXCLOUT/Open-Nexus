@@ -1,0 +1,11 @@
+[Unit]
+Description=OpenNexus control plane: every 30 seconds
+
+[Timer]
+OnBootSec=1min
+# relative to the END of the last run: runs never overlap
+OnUnitInactiveSec=30s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

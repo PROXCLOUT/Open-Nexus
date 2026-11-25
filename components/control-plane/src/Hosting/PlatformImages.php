@@ -10,7 +10,7 @@ namespace App\Hosting;
  */
 final class PlatformImages
 {
-    public const ROLES = ['edge', 'dns', 'mail', 'ssh', 'scan'];
+    public const ROLES = ['edge', 'dns', 'mail', 'ssh', 'scan', 'panel'];
 
     /** @return array{version: string, image: array{digest: string}} */
     public static function for(string $role): array

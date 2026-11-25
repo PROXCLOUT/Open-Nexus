@@ -1,0 +1,10 @@
+[Unit]
+Description=OpenNexus control plane: daily dump of the panel database
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

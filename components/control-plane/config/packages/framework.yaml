@@ -3,6 +3,12 @@ framework:
     # Pure API, no sessions
     session: false
 
+    # Production (ADR-0022): the control plane sits behind the Caddy of its cell and the edge. The client address (rate limits, audit,
+    # IPS) comes from X-Forwarded-For only when the direct peer is one of these addresses (comma separated, e.g. `127.0.0.1,10.77.0.2`);
+    # without the variable no proxy is trusted and the header is ignored.
+    trusted_proxies: '%env(default::NEXUS_TRUSTED_PROXIES)%'
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port']
+
     rate_limiter:
         # per client IP + email; state in cache.app (filesystem), no Redis needed
         login:

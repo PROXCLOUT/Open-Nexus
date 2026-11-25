@@ -187,7 +187,11 @@ func (b *Backend) applyNft(ctx context.Context) error {
 		c := nftCell{IP: ip, Mode: "default", Mail: in.Config[keyRole] == "mail", Quarantined: in.Config[keyQuar] != ""}
 		eg := in.egress()
 		c.Mode = eg.Mode
-		for _, e := range eg.Allow {
+		allow := eg.Allow
+		if in.Config[keyRole] == "panel" { // the control plane's own destinations (SMTP relay, other nodes): nexusd --panel-egress
+			allow = append(append([]string{}, allow...), b.PanelEgress...)
+		}
+		for _, e := range allow {
 			if a, ok := parseAllow(ctx, e, b.lookup); ok {
 				c.Allow = append(c.Allow, a)
 			}

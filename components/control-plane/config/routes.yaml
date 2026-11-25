@@ -14,17 +14,21 @@ gateway:
     resource: ../src/Ai/GatewayController.php
     type: attribute
 
-# Development only: stands in for the edge that forwards /dbadmin/<token>/ into the cell (404 outside dev/test)
-dbadmin_dev_relay:
-    resource: ../src/Hosting/DbAdmin/DbAdminDevRelay.php
-    type: attribute
+# Development and test only (ADR-0022: in production these paths belong to the edge, the control plane has no such routes):
+# - /dbadmin/<token>/: stands in for the edge that forwards into the cell
+# - /webmail/<token>/: stands in for the edge that forwards to Roundcube in the mail cell
+# - /__default-pages/<name>: shows the default pages without an edge
+when@dev: &dev_relays
+    dbadmin_dev_relay:
+        resource: ../src/Hosting/DbAdmin/DbAdminDevRelay.php
+        type: attribute
 
-# Development only: stands in for the edge that forwards /webmail/<token>/ to Roundcube in the mail cell (404 outside dev/test)
-webmail_dev_relay:
-    resource: ../src/Hosting/Mail/WebmailDevRelay.php
-    type: attribute
+    webmail_dev_relay:
+        resource: ../src/Hosting/Mail/WebmailDevRelay.php
+        type: attribute
 
-# Development only: shows the default pages without an edge (404 outside dev/test)
-default_pages_dev_relay:
-    resource: ../src/Hosting/DefaultPages/DefaultPagesDevRelay.php
-    type: attribute
+    default_pages_dev_relay:
+        resource: ../src/Hosting/DefaultPages/DefaultPagesDevRelay.php
+        type: attribute
+
+when@test: *dev_relays

@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "artifact": {
+    "name": "opennexus-panel",
+    "role": "panel",
+    "installPath": "/opt/opennexus-panel/releases"
+  },
+  "toolchain": {
+    "php": "8.4",
+    "composer": [
+      "install",
+      "--no-dev",
+      "--classmap-authoritative",
+      "--no-interaction",
+      "--no-scripts",
+      "--prefer-dist"
+    ],
+    "node": "20",
+    "ui": [
+      "ci",
+      "--no-audit",
+      "--no-fund"
+    ]
+  },
+  "sources": {
+    "components/control-plane/composer.lock": "2839efdac9fd6dc28e11da4309853b98a5aa4d1c51998ebceff3ff509649e2a0",
+    "components/ui/package-lock.json": "944d9253cfef00442825ea15ae30a2bb21ce70d009edcc64b5bb0536cf9e663e"
+  },
+  "required": [
+    "components/control-plane/bin/console",
+    "components/control-plane/public/index.php",
+    "components/control-plane/config/bundles.php",
+    "components/control-plane/migrations",
+    "components/default-pages/dist/manifest.json",
+    "components/ui/dist/index.html",
+    "contracts/openapi.yaml",
+    "deploy/activate.sh",
+    "deploy/Caddyfile",
+    "deploy/systemd/opennexus-worker.service"
+  ]
+}

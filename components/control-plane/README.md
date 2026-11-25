@@ -126,7 +126,7 @@ Oder alles zusammen: `scripts/dev.sh`. Ohne Worker bleiben Projekte und Umgebung
 
 Demo-Zugänge (nur Entwicklung): `admin@example.test`/`admin` (Betreiber), `kunde@example.test`/`kunde` (Inhaber „Bäckerei Müller“, Plan Starter: Projekt „Website“, Produktion mit Website und Domain), `agentur@example.test`/`agentur` (Inhaber „Agentur Nord“, Plan Developer: Projekt „Shop“ mit Produktion und Staging, App aus Git + PostgreSQL), `dev@example.test`/`dev` (Entwickler im Abonnement „Agentur Shop“). Mit `NEXUSD_URL_2=http://127.0.0.1:7702` legt der Seed einen zweiten Node an.
 
-Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Benutzer: `messenger:consume async delivery --time-limit=3600`, stündlich (oder öfter) `nexus:updates:check` und `nexus:reconcile`, alle paar Minuten `nexus:maintenance:run` und `nexus:vulnerabilities:check`.
+Produktion ([ADR-0022](../../docs/decisions/adr-0022-control-plane-production.md)): die Control Plane läuft in der Plattformzelle `p-panel` (Caddy, PHP-FPM, PostgreSQL, Worker und Timer als systemd-Units unter dem Benutzer `nexus-cp`). Alles dafür liegt in [`deploy/`](deploy/) und reist im signierten Release mit: `scripts/build-panel-release.sh` baut es, `scripts/install-panel.sh` installiert, `scripts/update-panel.sh` aktualisiert. Die Timer entsprechen der Schleife von `scripts/dev.sh` (30 s, 5 min, 1 min, 15 min; ein Test hält beides gleich). `scripts/dev.sh` ist kein Produktionsbetrieb.
 
 ## Umgebungsvariablen
 
@@ -148,6 +148,7 @@ Produktion: Worker und Timer als systemd-Dienste unter einem unprivilegierten Be
 | `MAILER_DSN` / `MAILER_FROM` | `null://null` / `nexus@localhost` | Symfony-Mailer für Benachrichtigungen und Einladungen |
 | `NEXUS_WEBHOOK_ALLOW_PRIVATE` | `0` | **Nur Entwicklung:** erlaubt Webhooks an `http`/private Adressen (in `prod` wirkungslos) |
 | `NEXUS_AI_OLLAMA_URL` | `http://127.0.0.1:11434` | Die KI-Zelle: ein Ollama-Anbieter ohne eigene Adresse spricht diese an; die Adresse ist ausdrücklich erlaubt (auch `http`, privat) |
+| `NEXUS_TRUSTED_PROXIES` | leer | Kommagetrennte Adressen der Proxys (in Produktion `127.0.0.1` und die Adresse von `p-edge`), deren `X-Forwarded-For`/`-Proto`/`-Host` geglaubt wird; ohne Wert wird kein Proxy geglaubt. Wirkt auf die Client-Adresse von Ratenbegrenzung, Audit und Einbruchsabwehr |
 | `NEXUS_AI_ALLOWED_HOSTS` | leer | Weitere `host:port`-Ziele (kommagetrennt), die KI-Anbieter trotz `http`/privater Adresse nutzen dürfen, z. B. ein Ollama im Büronetz. Alles andere: nur `https` mit öffentlicher Adresse oder das WireGuard-Netz |
 | `NEXUS_RP_ID` / `NEXUS_ORIGIN` | aus `DEFAULT_URI` | WebAuthn-Relying-Party (Passkeys, zweite Signatur); nexusd-Genehmiger tragen dieselbe Origin |
 | `NEXUS_OPENAPI` | `../../contracts/openapi.yaml` | Vertrag, aus dem die Schutzmarken `x-reauth`/`x-content`/`x-approval` gelesen werden |

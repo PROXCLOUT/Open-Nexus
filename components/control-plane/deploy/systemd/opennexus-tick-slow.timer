@@ -1,0 +1,10 @@
+[Unit]
+Description=OpenNexus control plane: every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=5min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

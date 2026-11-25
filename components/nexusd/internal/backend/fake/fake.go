@@ -54,6 +54,7 @@ type state struct {
 	Baseline      *ops.BaselineResult            `json:"baseline,omitempty"`
 	BaselineAt    string                         `json:"baselineAt,omitempty"`
 	EdgePages     *edgePages                     `json:"edgePages,omitempty"`
+	PlatformCells map[string]ops.PlatformCell    `json:"platformCells,omitempty"` // by role (only "panel")
 }
 
 // Backend is the fake backend.
@@ -658,11 +659,17 @@ func jsonBytes(v any) []byte {
 func (b *Backend) RouteSet(_ context.Context, a ops.RouteSetArgs) (ops.Route, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if _, err := b.active(a.Cell); err != nil {
-		return ops.Route{}, err
-	}
-	if _, ok := b.st.Services[a.Cell][a.Service]; !ok {
-		return ops.Route{}, ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", a.Service, a.Cell)
+	if a.IsPanel() {
+		if _, ok := b.st.PlatformCells["panel"]; !ok {
+			return ops.Route{}, ops.Errorf(ops.CodeBackend, "the panel cell does not exist: run platform.cell.ensure {role: panel} first")
+		}
+	} else {
+		if _, err := b.active(a.Cell); err != nil {
+			return ops.Route{}, err
+		}
+		if _, ok := b.st.Services[a.Cell][a.Service]; !ok {
+			return ops.Route{}, ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", a.Service, a.Cell)
+		}
 	}
 	r := ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: "active", Page: a.Page}
 	b.st.Routes[a.Host] = r

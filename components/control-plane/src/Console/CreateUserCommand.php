@@ -24,7 +24,12 @@ final readonly class CreateUserCommand
         #[Option('Platform operator (system.read, system.update)')] bool $operator = false,
         #[Option] string $locale = 'de',
         #[Option('Password; prompted when omitted (dev only: visible in shell history)')] ?string $password = null,
+        #[Option('Read the password from the first line of standard input (installation scripts: never on a command line)')] bool $passwordStdin = false,
     ): int {
+        if ($passwordStdin) {
+            $line = fgets(\STDIN);
+            $password = $line === false ? null : rtrim($line, "\r\n");
+        }
         $password ??= $io->askHidden('Password');
         if ($password === null || $password === '') {
             $io->error('Password must not be empty.');

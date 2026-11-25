@@ -33,7 +33,7 @@ var (
 )
 
 // PlatformRoles are the roles of p-<role> cells.
-var PlatformRoles = map[string]bool{"edge": true, "dns": true, "mail": true, "ssh": true, "scan": true}
+var PlatformRoles = map[string]bool{"edge": true, "dns": true, "mail": true, "ssh": true, "scan": true, "panel": true}
 
 // PlatformCellEnsureArgs are the arguments of platform.cell.ensure.
 type PlatformCellEnsureArgs struct {
@@ -48,7 +48,7 @@ type PlatformCellEnsureArgs struct {
 // Validate checks role, version, digest and optional limits.
 func (a PlatformCellEnsureArgs) Validate() error {
 	if !PlatformRoles[a.Role] {
-		return Errorf(CodePlatformRoleInvalid, "role must be edge, dns, mail, ssh or scan")
+		return Errorf(CodePlatformRoleInvalid, "role must be edge, dns, mail, ssh, scan or panel")
 	}
 	if !platformVersion.MatchString(a.Version) {
 		return invalid("invalid version")
@@ -81,7 +81,7 @@ type PlatformCellStatusArgs struct {
 // Validate checks the optional role.
 func (a PlatformCellStatusArgs) Validate() error {
 	if a.Role != "" && !PlatformRoles[a.Role] {
-		return Errorf(CodePlatformRoleInvalid, "role must be edge, dns, mail, ssh or scan")
+		return Errorf(CodePlatformRoleInvalid, "role must be edge, dns, mail, ssh, scan or panel")
 	}
 	return nil
 }
