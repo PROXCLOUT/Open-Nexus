@@ -60,6 +60,37 @@ export const filesApi = {
     }
   },
 
+  /**
+   * Binary upload with progress and cancel (XHR, because `fetch` has no upload progress). Same route as `uploadBinary`:
+   * relay link first, multipart (no progress) when no relay is set up.
+   */
+  uploadTracked: async (s: FileScope, dir: string, file: File, overwrite: boolean, onProgress: (fraction: number) => void, signal: AbortSignal) => {
+    let link: Awaited<ReturnType<typeof filesApi.uploadLink>>
+    try {
+      link = await filesApi.uploadLink(s, dir, file.name, overwrite, file.size)
+    } catch (e) {
+      if (e instanceof ApiError && e.problem.code === 'files.stream_unavailable') { await filesApi.upload(s, dir, file, overwrite); onProgress(1); return }
+      throw e
+    }
+    await new Promise<void>((resolve, reject) => {
+      const xhr = new XMLHttpRequest()
+      xhr.open(link.method, link.url)
+      xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+      xhr.upload.onprogress = (ev) => { if (ev.lengthComputable) onProgress(ev.loaded / ev.total) }
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) { onProgress(1); resolve(); return }
+        let code = 'error.unknown'
+        try { code = (JSON.parse(xhr.responseText) as { error?: { code?: string } }).error?.code ?? code } catch { /* not JSON */ }
+        reject(new ApiError({ type: 'about:blank', status: xhr.status, title: xhr.statusText, code }))
+      }
+      xhr.onerror = () => reject(new ApiError({ type: 'about:blank', status: 0, title: 'network', code: 'error.network' }))
+      xhr.onabort = () => reject(new DOMException('aborted', 'AbortError'))
+      signal.addEventListener('abort', () => xhr.abort(), { once: true })
+      if (signal.aborted) { reject(new DOMException('aborted', 'AbortError')); return }
+      xhr.send(file)
+    })
+  },
+
   /** Multipart upload (text only; the fallback of `uploadBinary`). */
   upload: (s: FileScope, dir: string, file: File, overwrite: boolean) => {
     const fd = new FormData()

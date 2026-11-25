@@ -118,17 +118,14 @@ async function download() {
   } catch (e) { push(errorMessage(e), 'danger') }
 }
 
-function back() {
-  if (dirty.value && !window.confirm(t('files.unsaved_confirm'))) return
-  emit('close')
-}
+/** Back to the file list: the tab keeps its unsaved changes. */
+function back() { emit('close') }
 
 function beforeUnload(e: BeforeUnloadEvent) {
   if (dirty.value) { e.preventDefault(); e.returnValue = '' }
 }
 onMounted(() => { window.addEventListener('beforeunload', beforeUnload); void load() })
 onBeforeUnmount(() => { window.removeEventListener('beforeunload', beforeUnload); emit('dirty', false) })
-watch(() => props.path, () => void load())
 defineExpose({ dirty })
 </script>
 
