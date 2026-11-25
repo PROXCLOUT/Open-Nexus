@@ -114,7 +114,7 @@ final class BackupController extends ApiController
             'new_environment' => [['plan.restore_new_environment', ['name' => (string) $name, 'at' => $at['at']]], 'plan.secrets_not_copied'],
             'files' => ['plan.backup_before', ['plan.restore_files', ['count' => count($paths), 'at' => $at['at']]]],
             'databases' => ['plan.backup_before', ['plan.restore_databases', ['count' => count($serviceIds), 'at' => $at['at']]]],
-            default => ['plan.backup_before', ...RestoreImpact::steps($impact ?? []), ['plan.restore_backup', $at]],
+            default => ['plan.backup_before', ...RestoreImpact::steps($impact), ['plan.restore_backup', $at]],
         };
 
         return $this->planOrJob(

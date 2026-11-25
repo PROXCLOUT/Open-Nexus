@@ -738,6 +738,48 @@ func (b *Backend) SnapshotRestore(ctx context.Context, a ops.SnapshotRef) (ops.R
 	return ops.RestoreResult{PreRestoreSnapshotID: pre.ID}, err
 }
 
+// SnapshotDiff estimates what a restore would lose (N2). Incus offers no file
+// diff against a snapshot over the REST API, so the files below /srv/project
+// that were modified after the snapshot was taken are counted as changed;
+// new and removed files and database rows are unknown (0 / nil).
+func (b *Backend) SnapshotDiff(ctx context.Context, a ops.SnapshotRef) (ops.SnapshotDiffResult, error) {
+	in, err := b.instance(ctx, a.Cell)
+	if err != nil {
+		return ops.SnapshotDiffResult{}, err
+	}
+	l, err := b.SnapshotList(ctx, ops.SnapshotListArgs{Cell: a.Cell})
+	if err != nil {
+		return ops.SnapshotDiffResult{}, err
+	}
+	var snap *ops.Snapshot
+	for i := range l.Snapshots {
+		if l.Snapshots[i].ID == a.ID {
+			snap = &l.Snapshots[i]
+		}
+	}
+	if snap == nil {
+		return ops.SnapshotDiffResult{}, ops.Errorf(ops.CodeSnapshotNotFound, "snapshot '%s' not found in cell '%s'", a.ID, a.Cell)
+	}
+	res := ops.SnapshotDiffResult{Since: snap.CreatedAt, Databases: []ops.DatabaseDiff{}}
+	if in.Status == "Running" {
+		if r, err := b.exec(ctx, a.Cell, []string{"/usr/bin/find", "/srv/project", "-xdev", "-type", "f", "-newermt", snap.CreatedAt, "-printf", ".\\n"}, execOpts{}); err == nil && r.Code == 0 {
+			res.ChangedFiles = strings.Count(string(r.Stdout), "\n")
+		}
+	}
+	var names []string
+	for k, raw := range in.Config {
+		var m dbMeta
+		if strings.HasPrefix(k, keySvcPre) && json.Unmarshal([]byte(raw), &m) == nil && m.Kind == "database" {
+			names = append(names, strings.TrimPrefix(k, keySvcPre))
+		}
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		res.Databases = append(res.Databases, ops.DatabaseDiff{Service: n})
+	}
+	return res, nil
+}
+
 // SnapshotDelete deletes a snapshot.
 func (b *Backend) SnapshotDelete(ctx context.Context, a ops.SnapshotRef) (ops.Empty, error) {
 	if err := b.checkSnapshot(ctx, a); err != nil {

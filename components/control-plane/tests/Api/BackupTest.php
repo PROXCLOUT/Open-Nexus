@@ -89,6 +89,17 @@ final class BackupTest extends ApiTestCase
         self::assertNotNull($this->em->getRepository(\App\Entity\Event::class)->findOneBy(['key' => 'backup.crash_consistent']));
     }
 
+    /** Host E2E 2026-11-25: when nexusd cannot say what a restore loses, the plan has no impact step (was HTTP 500) */
+    public function testRestorePlanWithoutImpactWhenNexusdCannotDiff(): void
+    {
+        $backup = $this->backup('Ohne Diff');
+        $this->nexusd->failures['snapshot.diff'] = new NexusdException('op.invalid', 400);
+        $plan = $this->api('POST', "/backups/{$backup['id']}/restore", $this->owner);
+        self::assertSame(200, $this->statusCode());
+        self::assertSame(['plan.backup_before', 'plan.restore_backup'], array_column($plan['steps'], 'key'));
+        self::assertNull($plan['impact']);
+    }
+
     public function testBackupOnlyCountsAfterARestoreTest(): void
     {
         $this->database();

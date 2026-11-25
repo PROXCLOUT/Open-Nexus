@@ -68,3 +68,27 @@ func TestProtectedSnapshotsOnIncus(t *testing.T) {
 		t.Fatalf("pre-restore snapshot is not protected")
 	}
 }
+
+// snapshot.diff on Incus: real host answered 500 "not implemented", which broke every restore plan (Host-E2E 2026-11-25).
+func TestSnapshotDiffOnIncus(t *testing.T) {
+	m, b := newMock(t)
+	ctx := context.Background()
+	createCell(t, b, cellA)
+	snap, err := b.SnapshotCreate(ctx, ops.SnapshotCreateArgs{Cell: cellA, Label: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.exec = func(argv []string) (int, string) {
+		if argv[0] == "/usr/bin/find" {
+			return 0, ".\n.\n.\n"
+		}
+		return 0, ""
+	}
+	d, err := b.SnapshotDiff(ctx, ops.SnapshotRef{Cell: cellA, ID: snap.ID})
+	if err != nil || d.ChangedFiles != 3 || d.Since != snap.CreatedAt || d.Databases == nil {
+		t.Fatalf("%+v %v", d, err)
+	}
+	if _, err := b.SnapshotDiff(ctx, ops.SnapshotRef{Cell: cellA, ID: "snap-nope"}); err == nil {
+		t.Fatal("unknown snapshot must fail")
+	}
+}
