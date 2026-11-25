@@ -62,10 +62,9 @@ final class ServiceController extends ApiController
         $body = Body::from($request);
         $name = $body->string('name', 2, 41);
 
-        $parsed = $this->phpPolicy->onCreate($environment, ServiceSpec::parse($body, $name), $body->optionalObject('website') ?? []);
+        $parsed = $this->phpPolicy->onCreate($environment, ServiceSpec::parse($body, $name, $this->store->template(...)), $body->optionalObject('website') ?? []);
 
         return $this->accepted($this->creator->create($environment, $name, $parsed, $user));
-        return $this->accepted($this->creator->create($environment, $name, ServiceSpec::parse($body, $name, $this->store->template(...)), $user));
     }
 
     #[Op('GET', '/services/{serviceId}', 'getService', 'service.read')]

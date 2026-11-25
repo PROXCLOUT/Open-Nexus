@@ -101,6 +101,11 @@ final class StoreAdminTest extends ApiTestCase
         $shown = $this->api('GET', '/store/'.$item['id'], $this->owner);
         self::assertSame('template', $shown['kind']);
         self::assertSame('script', $shown['source']['type']);
+
+        // Host E2E 2026-11-25: a local template can be installed as a catalog service (was 404 catalog.not_found)
+        $job = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'cms', 'kind' => 'catalog', 'catalog' => ['catalogId' => $item['id'], 'inputs' => []]]);
+        self::assertSame(202, $this->statusCode());
+        self::assertSame('service.create', $job['type']);
     }
 
     public function testOnlyOperatorsManageTheStoreAndTheImageCatalogIsReadOnly(): void
