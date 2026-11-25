@@ -40,7 +40,7 @@ describe('access switches', () => {
   it('maps override states to the request body', () => {
     expect(overrideState({ cron: false }, 'cron')).toBe('off')
     expect(overrideState({ cron: null }, 'cron')).toBe('inherit')
-    expect(overridesBody({ ssh: 'inherit', files: 'on', terminal: 'off', cron: 'inherit' })).toEqual({ ssh: null, files: true, terminal: false, cron: null })
+    expect(overridesBody({ ssh: 'inherit', files: 'on', terminal: 'off', cron: 'inherit', externalDatabase: 'on', externalDatabaseAny: 'inherit' })).toEqual({ ssh: null, files: true, terminal: false, cron: null, externalDatabase: true, externalDatabaseAny: null })
   })
   it('hides sidebar sections whose switch is off', () => {
     const ids = (access: { files?: boolean; cron?: boolean }, operator = false) => visibleSections('environment', { can, simple: false, access, operator }).map((s) => s.id)

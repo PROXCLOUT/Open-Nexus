@@ -16,6 +16,7 @@ import TemporaryAddressDialog from '@/components/domain/TemporaryAddressDialog.v
 import { serviceAddress, temporaryButton } from '@/utils/address'
 import DiagnosisCard from '@/components/domain/DiagnosisCard.vue'
 import DatabaseAdminPanel from '@/components/domain/DatabaseAdminPanel.vue'
+import DatabaseExternalAccess from '@/components/domain/DatabaseExternalAccess.vue'
 import type { Service } from '@/api/types'
 
 const props = defineProps<{ service: Service }>()
@@ -120,6 +121,7 @@ function rotate() {
       <p class="small muted"><KeyRound :size="14" aria-hidden="true" /> {{ t('services.db.password_hidden') }}
         <template v-if="service.database.passwordRotatedAt"> {{ t('services.db.rotated_at', { date: formatDate(service.database.passwordRotatedAt, 'short') }) }}</template></p>
       <Button v-if="can('service.manage')" :icon="KeyRound" @click="rotate">{{ t('services.db.rotate') }}</Button>
+      <DatabaseExternalAccess :service-id="service.id" :disabled="service.status !== 'online'" @changed="emit('changed')" />
       <DatabaseAdminPanel v-if="can('database.admin')" :service-id="service.id" :engine="service.database.engine" :disabled="service.status !== 'online'" />
     </Card>
     <TemporaryAddressDialog v-if="issuing" :service-id="service.id" :project-id="service.projectId" :simple="simple" @close="issuing = false" @issued="emit('changed')" />

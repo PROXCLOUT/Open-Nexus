@@ -53,6 +53,7 @@ type service struct {
 	Username     string `json:"username,omitempty"`
 	PasswordHash string `json:"passwordHash,omitempty"`
 	RotatedAt    string `json:"rotatedAt,omitempty"`
+	External     bool   `json:"external,omitempty"` // database.access.set: listens beyond the loopback address (ADR-0024)
 
 	Php     *phpState `json:"php,omitempty"`     // settings of php.config.set
 	Catalog string    `json:"catalog,omitempty"` // catalog template the service was deployed from

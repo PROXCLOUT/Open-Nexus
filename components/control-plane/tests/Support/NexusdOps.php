@@ -62,6 +62,7 @@ final class NexusdOps
             'workload.delete' => $service + ['purgeData' => 'bool'],
             'database.create' => $service + ['label?' => 'label', 'engine' => 'enum:mariadb|postgres', 'version' => 'str', 'database' => 'str'],
             'database.delete' => $service, 'database.rotate_password' => $service,
+            'database.access.set' => $service + ['external' => 'bool'],
             'metrics.sample' => ['cells?' => 'list'],
             'node.isolate' => ['evidence' => ['memory' => 'bool']],
             'host.keys.rotate' => ['add' => 'list', 'remove' => 'list'],

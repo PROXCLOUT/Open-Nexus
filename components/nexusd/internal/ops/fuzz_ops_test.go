@@ -62,6 +62,8 @@ func FuzzArgs_cron_run(f *testing.F) { fuzzOp(f, "cron.run") }
 
 func FuzzArgs_cron_set(f *testing.F) { fuzzOp(f, "cron.set") }
 
+func FuzzArgs_database_access_set(f *testing.F) { fuzzOp(f, "database.access.set") }
+
 func FuzzArgs_database_create(f *testing.F) { fuzzOp(f, "database.create") }
 
 func FuzzArgs_database_delete(f *testing.F) { fuzzOp(f, "database.delete") }

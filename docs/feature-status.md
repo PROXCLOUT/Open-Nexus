@@ -12,7 +12,7 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **641** |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **643** |
 | davon umgesetzt in der Control Plane (nicht 501) | **637** (99 %) |
 | davon getestet (PHPUnit fragt den Pfad an) | **501** (79 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
@@ -340,6 +340,8 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `createDatabaseAdminSession` | POST `/api/v1/services/{serviceId}/database/admin-session` | database.admin | ✓ | – | – | ✓ | – | Datenbank im Browser verwalten (phpMyAdmin / Adminer) – kurzlebige Sitzung |
 | `deleteDatabaseAdminSession` | DELETE `/api/v1/services/{serviceId}/database/admin-session` | database.admin | ✓ | – | – | ✓ | – | Datenbank-Verwaltungssitzung beenden |
 | `rotateDatabasePassword` | POST `/api/v1/services/{serviceId}/database/rotate-password` | service.manage | ✓ | ✓ | – | ✓ | – | Datenbankpasswort erneuern (Plan, dann bestätigen) |
+| `getDatabaseExternalAccess` | GET `/api/v1/services/{serviceId}/database/external-access` | service.read | ✓ | ✓ | – | ✓ | – | Zugriff von außen auf eine Datenbank lesen (ADR-0024; Standard: nur lokal) |
+| `setDatabaseExternalAccess` | PUT `/api/v1/services/{serviceId}/database/external-access` | service.manage | ✓ | ✓ | – | ✓ | – | Zugriff von außen ein-/ausschalten (Plan, dann bestätigen; nur mit Betreiber-Freigabe, Pflicht-Quellliste, TLS) |
 | `updateServiceDocumentRoot` | PUT `/api/v1/services/{serviceId}/document-root` | service.manage | ✓ | ✓ | – | ✓ | – | Startverzeichnis einer Website ändern (Plan, dann bestätigen) |
 
 ### Domains
@@ -1070,6 +1072,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `database.create` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `database.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `database.rotate_password` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `database.access.set` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock); ADR-0024 |
 | `node.info` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
 | `metrics.sample` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `node.isolate` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |

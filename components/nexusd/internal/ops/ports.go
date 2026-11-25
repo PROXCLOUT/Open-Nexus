@@ -25,7 +25,10 @@ type PortForward struct {
 	Proto    string   `json:"proto"`
 	HostPort int      `json:"hostPort"`
 	CellPort int      `json:"cellPort"`
-	From     []string `json:"from,omitempty"` // IPv4 sources that may use the forward (empty: everybody)
+	From     []string `json:"from,omitempty"` // IPv4 sources that may use the forward (empty: everybody; role db: mandatory)
+	// Cell names the project cell a `db` forward leads to (database.access.set opened its engine for the cell address).
+	// Platform roles lead to their own cell and must not carry one.
+	Cell string `json:"cell,omitempty"`
 }
 
 // portPair is one allowed pair; HostFree means the host port may differ (ssh).
@@ -41,6 +44,19 @@ var allowedPorts = []portPair{
 	{"dns", "tcp", 53, false}, {"dns", "udp", 53, false},
 	{"mail", "tcp", 25, false}, {"mail", "tcp", 465, false}, {"mail", "tcp", 587, false}, {"mail", "tcp", 993, false},
 	{"ssh", "tcp", 22, true},
+	// ADR-0024: a database of a project cell, opened for ONE subscription by an operator switch. The host port is free
+	// (one per service), the cell port is the engine port, `cell` and a non-empty `from` are mandatory.
+	{"db", "tcp", 3306, true}, {"db", "tcp", 5432, true},
+}
+
+// edgeMailHostPort lists the host ports of the fixed platform forwards (a db forward must never shadow them).
+func edgeMailHostPort(p int) bool {
+	for _, a := range allowedPorts {
+		if a.Role != "db" && !a.HostFree && a.Port == p {
+			return true
+		}
+	}
+	return false
 }
 
 // reservedHostPort lists host ports of an ssh forward that would shadow the host itself: nexusd and the dev stack
@@ -97,6 +113,19 @@ func (a NodePortsSetArgs) Validate() error {
 }
 
 func (f PortForward) allowed() error {
+	if f.Role == "db" {
+		if err := ValidName(f.Cell); err != nil {
+			return Errorf(CodePortsForbidden, "a db forward names the cell it leads to")
+		}
+		if len(f.From) == 0 {
+			return Errorf(CodePortsForbidden, "a db forward needs a source allowlist (from)")
+		}
+		if reservedHostPort(f.HostPort) || edgeMailHostPort(f.HostPort) {
+			return Errorf(CodePortsForbidden, "host port %d is reserved", f.HostPort)
+		}
+	} else if f.Cell != "" {
+		return Errorf(CodePortsForbidden, "only a db forward leads to a project cell")
+	}
 	for _, p := range allowedPorts {
 		if p.Role != f.Role || p.Proto != f.Proto || p.Port != f.CellPort {
 			continue

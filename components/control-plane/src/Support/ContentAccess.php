@@ -33,7 +33,7 @@ final class ContentAccess
     private const TYPE = [
         'getServiceLogs' => 'logs', 'diagnoseService' => 'logs', 'listSystemHelpRequests' => 'logs',
         'listServiceEnv' => 'env', 'patchServiceEnv' => 'env',
-        'rotateDatabasePassword' => 'database', 'createDatabaseAdminSession' => 'database',
+        'rotateDatabasePassword' => 'database', 'setDatabaseExternalAccess' => 'database', 'createDatabaseAdminSession' => 'database',
         'downloadBackup' => 'backups',
         'downloadEvidence' => 'evidence',
         'createMailWebmailSession' => 'mail',

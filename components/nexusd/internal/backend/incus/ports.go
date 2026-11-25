@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,8 +47,9 @@ type portsState struct {
 	AppliedAt string            `json:"appliedAt"`
 }
 
-// buildPortsRuleset renders the whole table. Pure function (tested); ip maps a role to its cell address.
-func buildPortsRuleset(bridge string, fw []ops.PortForward, ip func(role string) string) string {
+// buildPortsRuleset renders the whole table. Pure function (tested); ip maps a forward to the address it leads to
+// (the cell of its role, or the project cell of a `db` forward).
+func buildPortsRuleset(bridge string, fw []ops.PortForward, ip func(f ops.PortForward) string) string {
 	var s strings.Builder
 	s.WriteString("add table inet opennexus_ports\ndelete table inet opennexus_ports\n")
 	s.WriteString("table inet opennexus_ports {\n\tchain prerouting {\n\t\ttype nat hook prerouting priority dstnat; policy accept;\n")
@@ -57,7 +59,7 @@ func buildPortsRuleset(bridge string, fw []ops.PortForward, ip func(role string)
 			src = fmt.Sprintf("ip saddr { %s } ", strings.Join(f.From, ", "))
 		}
 		fmt.Fprintf(&s, "\t\tiifname != %q iifname != \"lo\" %s%s dport %d ct mark set %s dnat ip to %s:%d\n",
-			bridge, src, f.Proto, f.HostPort, portsMark, ip(f.Role), f.CellPort)
+			bridge, src, f.Proto, f.HostPort, portsMark, ip(f), f.CellPort)
 	}
 	s.WriteString("\t}\n}\n")
 	return s.String()
@@ -71,6 +73,9 @@ func (b *Backend) NodePortsSet(ctx context.Context, a ops.NodePortsSetArgs) (ops
 		return ops.NodePortsSetResult{}, err
 	}
 	st := portsState{Forwards: a.Normalize(), AppliedAt: time.Now().UTC().Format(time.RFC3339)}
+	if _, err := b.dbForwardTargets(ctx, st.Forwards, true); err != nil {
+		return ops.NodePortsSetResult{}, err
+	}
 	if err := b.loadPorts(ctx, st); err != nil {
 		return ops.NodePortsSetResult{}, err
 	}
@@ -83,7 +88,17 @@ func (b *Backend) NodePortsSet(ctx context.Context, a ops.NodePortsSetArgs) (ops
 
 // loadPorts checks, writes the script file and loads it.
 func (b *Backend) loadPorts(ctx context.Context, st portsState) error {
-	script := []byte(buildPortsRuleset(b.bridge(), st.Forwards, b.platformIP))
+	targets, err := b.dbForwardTargets(ctx, st.Forwards, false)
+	if err != nil {
+		return err
+	}
+	st.Forwards = withoutUnresolved(st.Forwards, targets)
+	script := []byte(buildPortsRuleset(b.bridge(), st.Forwards, func(f ops.PortForward) string {
+		if f.Role == "db" {
+			return targets[f.Cell]
+		}
+		return b.platformIP(f.Role)
+	}))
 	if _, err := b.Exec.Run(ctx, hostexec.Nft, []string{"-c", "-f", "-"}, script); err != nil {
 		return ops.Errorf(ops.CodeBackend, "nftables refused the port rules")
 	}
@@ -113,4 +128,53 @@ func (b *Backend) RestorePorts(ctx context.Context) error {
 		return fmt.Errorf("%s: %w", portsFile, err)
 	}
 	return b.loadPorts(ctx, st)
+}
+
+// dbForwardTargets maps the cell names of the `db` forwards to their addresses. strict (a new list): a missing cell, a
+// platform cell or a cell without an address is an error. Not strict (start-up): such a forward is left out, so a cell
+// deleted in the meantime never keeps the whole restore from opening the other ports (fail closed for that one port).
+func (b *Backend) dbForwardTargets(ctx context.Context, fw []ops.PortForward, strict bool) (map[string]string, error) {
+	targets := map[string]string{}
+	need := false
+	for _, f := range fw {
+		need = need || f.Role == "db"
+	}
+	if !need {
+		return targets, nil
+	}
+	all, err := b.instances(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range fw {
+		if f.Role != "db" {
+			continue
+		}
+		ok := false
+		for _, in := range all {
+			if in.Name != f.Cell {
+				continue
+			}
+			// only project cells (a platform cell has a role); a quarantined cell stays cut off by the forward chain
+			if ip, perr := netip.ParseAddr(in.Config[keyIP]); perr == nil && in.Config[keyRole] == "" {
+				targets[f.Cell], ok = ip.String(), true
+			}
+		}
+		if !ok && strict {
+			return nil, ops.Errorf(ops.CodePortsForbidden, "cell '%s' is not a usable project cell for a db forward", f.Cell)
+		}
+	}
+	return targets, nil
+}
+
+// withoutUnresolved drops the db forwards whose cell could not be resolved (see dbForwardTargets).
+func withoutUnresolved(fw []ops.PortForward, targets map[string]string) []ops.PortForward {
+	out := make([]ops.PortForward, 0, len(fw))
+	for _, f := range fw {
+		if f.Role == "db" && targets[f.Cell] == "" {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
 }

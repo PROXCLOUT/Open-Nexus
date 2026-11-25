@@ -14,7 +14,7 @@ import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField, { type Option } from '@/components/ui/SelectField.vue'
-import { ACCESS_KEYS, overrideState, overridesBody, type AccessKey, type OverrideState } from '@/utils/access'
+import { ACCESS_KEYS, accessDefault, overrideState, overridesBody, type AccessKey, type OverrideState } from '@/utils/access'
 import { forgetAccess } from '@/composables/useObjectContext'
 import type { Subscription } from '@/api/types'
 
@@ -158,7 +158,7 @@ function remove() {
       <p class="muted">{{ t('access.override_hint') }}</p>
       <form class="form" @submit.prevent="saveAccess">
         <div class="form-row">
-          <SelectField v-for="k in ACCESS_KEYS" :key="k" v-model="accessForm[k]" :label="t(`access.${k}`)" :options="accessOptions" :hint="t('access.current_effective', { state: subscription.access?.[k] === false ? t('access.off') : t('access.on') })" :help="t(`access.${k}_help`)" />
+          <SelectField v-for="k in ACCESS_KEYS" :key="k" v-model="accessForm[k]" :label="t(`access.${k}`)" :options="accessOptions" :hint="t('access.current_effective', { state: (subscription.access?.[k] ?? accessDefault(k)) ? t('access.on') : t('access.off') })" :help="t(`access.${k}_help`)" />
         </div>
         <div><Button type="submit" variant="primary" :busy="savingAccess">{{ t('common.save') }}</Button></div>
       </form>

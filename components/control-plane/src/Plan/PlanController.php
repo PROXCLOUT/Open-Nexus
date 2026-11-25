@@ -14,6 +14,7 @@ use App\Entity\ServicePlan;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Plan\Access as AccessSwitches;
+use App\Job\JobQueue;
 use App\Security\Access;
 use App\Subscription\Usage;
 use Doctrine\ORM\EntityManagerInterface;
@@ -25,7 +26,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /** Service plans: templates for limits and isolation. Operators manage them; customers see self-service plans and their own. */
 final class PlanController extends ApiController
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly Access $access, private readonly Usage $usage)
+    public function __construct(private readonly EntityManagerInterface $em, private readonly Access $access, private readonly Usage $usage, private readonly JobQueue $jobs)
     {
     }
 
@@ -60,11 +61,20 @@ final class PlanController extends ApiController
     }
 
     #[Op('PUT', '/plans/{planId}', 'updatePlan', 'serviceplan.manage')]
-    public function update(string $planId, Request $request): JsonResponse
+    public function update(string $planId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $plan = $this->access->load(ServicePlan::class, $planId);
+        $subscriptions = $this->em->getRepository(Subscription::class)->findBy(['plan' => $plan]);
+        $before = array_map(static fn (Subscription $s) => $s->effectiveAccess(), $subscriptions);
         $this->fill($plan, Body::from($request));
         $this->em->flush();
+        // ADR-0024: a plan that no longer allows external database access closes the open ports of the subscriptions that followed it
+        foreach ($subscriptions as $i => $subscription) {
+            $now = $subscription->effectiveAccess();
+            if (($before[$i]['externalDatabase'] && !$now['externalDatabase']) || ($before[$i]['externalDatabaseAny'] && !$now['externalDatabaseAny'])) {
+                $this->jobs->enqueue('subscription.close_external_databases', $user, $subscription->getName(), ['subscriptionId' => $subscription->getId()], $subscription, ['type' => 'subscription', 'id' => $subscription->getId()]);
+            }
+        }
         // A lowered limit does not remove anything, it is reported
         foreach ($this->em->getRepository(Subscription::class)->findBy(['plan' => $plan]) as $subscription) {
             foreach ($this->usage->exceeded($subscription) as $over) {
