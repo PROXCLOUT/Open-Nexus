@@ -399,7 +399,12 @@ final class ServiceFlowTest extends ApiTestCase
         $health = $this->api('GET', "/services/{$id}/health", $this->owner);
         self::assertSame(['healthy', 'running'], [$health['status'], $health['state']]);
 
+        // a delete that failed (nexusd's rate limit) leaves `deleting` behind without a job on its way: issuing it again works (Host E2E 2026-11-25)
+        $stuck = $this->em->find(\App\Entity\Service::class, $id);
+        $stuck->setStatus('deleting');
+        $this->em->flush();
         $plan = $this->api('DELETE', "/services/{$id}", $this->owner);
+        self::assertSame(200, $this->statusCode());
         self::assertSame(['plan.backup_before', 'plan.delete_service'], array_column($plan['steps'], 'key'));
         $this->api('DELETE', "/services/{$id}", $this->owner, ['confirm' => true]);
         self::assertSame(202, $this->statusCode());

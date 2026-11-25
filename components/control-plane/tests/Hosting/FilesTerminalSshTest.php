@@ -159,6 +159,18 @@ final class FilesTerminalSshTest extends HostingTestCase
         self::assertSame(201, $this->statusCode());
     }
 
+    /** Host E2E 2026-11-25: when the port forward fails, the gateway must not stay marked as applied (it was never published afterwards) */
+    public function testFailedPortForwardLeavesTheGatewayUnapplied(): void
+    {
+        $this->nexusd->failures['node.ports.set'] = new \App\Nexusd\NexusdException('backend.error', 500);
+        $this->api('POST', $this->base().'/ssh-users', $this->owner, ['username' => 'deploy', 'publicKeys' => [$this->ed25519()]]);
+        self::assertSame(502, $this->statusCode());
+        unset($this->nexusd->failures['node.ports.set']);
+        $this->api('POST', $this->base().'/ssh-users', $this->owner, ['username' => 'deploy', 'publicKeys' => [$this->ed25519()]]);
+        self::assertSame(201, $this->statusCode());
+        self::assertSame(2, $this->nexusd->count('ssh.gateway.set'), 'the second call applied the gateway again');
+    }
+
     public function testSshUsersAreValidatedAndShellNeedsReauth(): void
     {
         $key = $this->ed25519();

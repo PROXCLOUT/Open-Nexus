@@ -49,7 +49,15 @@ final readonly class SshGateway
         $result = $this->platform->call($node, 'ssh.gateway.set', ['enabled' => $s['enabled'], 'port' => $s['port'], 'allowedKeyTypes' => $s['allowedKeyTypes'], 'rsaMinBits' => $s['rsaMinBits'], 'ftps' => $s['ftps']], $requestId === null ? null : $requestId.':gateway');
         $this->settings->setJson('ssh.hostKeys', array_values($result['hostKeyFingerprints'] ?? []));
         $this->settings->setJson('ssh.applied', [...$applied, $node->getId()]);
-        $this->ports->apply($node, null, $requestId === null ? null : $requestId.':ports');
+        try {
+            // the port forward is computed from `ssh.applied`; when it cannot be set (nexusd without node.ports.set, or down) the
+            // marker goes again, otherwise the next call returns early and the gateway stays unreachable (Host E2E 2026-11-25)
+            $this->ports->apply($node, null, $requestId === null ? null : $requestId.':ports');
+        } catch (\Throwable $e) {
+            $this->settings->setJson('ssh.applied', $applied);
+
+            throw $e;
+        }
     }
 
     /** `<user>@<slug>`: the slug names the environment at the gateway (only a login name, never an address) */

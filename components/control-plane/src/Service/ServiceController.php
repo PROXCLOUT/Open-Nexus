@@ -97,7 +97,8 @@ final class ServiceController extends ApiController
     public function delete(string $serviceId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $service = $this->access->load(Service::class, $serviceId);
-        $service->getStatus() === 'deleting' && throw ProblemException::conflict('service.not_running');
+        // `deleting` blocks only while a delete job is still on its way: a failed one (e.g. nexusd's destructive rate limit) can be issued again
+        $service->getStatus() === 'deleting' && $this->deleteInFlight($service) && throw ProblemException::conflict('service.not_running');
         Environments::assertUsable($service->getEnvironment());
 
         return $this->planOrJob(
@@ -220,6 +221,17 @@ final class ServiceController extends ApiController
         $type === 'service.start' && $this->env->missing($service) !== [] && throw ProblemException::conflict('service.secret_missing');
 
         return $this->accepted($this->job($type, $user, $service));
+    }
+
+    private function deleteInFlight(Service $service): bool
+    {
+        foreach ($this->em->getRepository(Job::class)->findBy(['type' => 'service.delete'], ['createdAt' => 'DESC'], 50) as $job) {
+            if (!$job->isFinished() && ($job->getPayload()['serviceId'] ?? null) === $service->getId()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function job(string $type, User $user, Service $service): Job
