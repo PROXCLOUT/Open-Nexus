@@ -183,5 +183,13 @@
   "services.address_internal": "Internal",
   "temporary.none_operator": "No domain is connected to this server yet. A temporary domain is an address like xy.your-domain.com that you can use without further setup. To get one, connect a domain of your own to the server once.",
   "temporary.none_customer": "This service has no temporary domain yet because no domain is available on the server. Please ask the operator to connect a domain to the server and release it for customers.",
-  "temporary.connect_server": "Connect a domain to the server"
+  "temporary.connect_server": "Connect a domain to the server",
+  "serverdomains.records.button": "DNS records",
+  "serverdomains.records.title": "DNS records for {hostname}",
+  "serverdomains.records.intro": "These records must exist at your DNS provider. With Cloudflare as provider the panel creates them itself; with manual management copy them from here.",
+  "serverdomains.records.name": "Name",
+  "serverdomains.records.value": "Target / value",
+  "serverdomains.records.proxied": "At Cloudflare with the orange cloud (proxied). If the record already exists (e.g. from the tunnel public hostname), nothing else is needed.",
+  "serverdomains.records.txt_note": "Proves you own the domain. Can be removed after the check.",
+  "serverdomains.records.none": "No records are needed for this domain."
 }

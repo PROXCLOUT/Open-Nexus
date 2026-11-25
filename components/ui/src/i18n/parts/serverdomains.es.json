@@ -183,5 +183,13 @@
   "services.address_internal": "Interna",
   "temporary.none_operator": "Todavía no hay ningún dominio conectado a este servidor. Un dominio temporal es una dirección como xy.su-dominio.es que puede usar sin más configuración. Para ello, conecte una vez un dominio propio al servidor.",
   "temporary.none_customer": "Este servicio todavía no tiene un dominio temporal porque no hay ningún dominio disponible en el servidor. Pida al operador que conecte un dominio al servidor y lo habilite para clientes.",
-  "temporary.connect_server": "Conectar un dominio al servidor"
+  "temporary.connect_server": "Conectar un dominio al servidor",
+  "serverdomains.records.button": "Registros DNS",
+  "serverdomains.records.title": "Registros DNS para {hostname}",
+  "serverdomains.records.intro": "Estos registros deben existir en su proveedor DNS. Con Cloudflare como proveedor, el panel los crea; con gestión manual, cópielos desde aquí.",
+  "serverdomains.records.name": "Nombre",
+  "serverdomains.records.value": "Destino / valor",
+  "serverdomains.records.proxied": "En Cloudflare con la nube naranja (proxy activado). Si el registro ya existe (p. ej. por el nombre de host público del túnel), no hace falta nada más.",
+  "serverdomains.records.txt_note": "Demuestra que el dominio es suyo. Puede eliminarse tras la comprobación.",
+  "serverdomains.records.none": "Este dominio no necesita registros."
 }

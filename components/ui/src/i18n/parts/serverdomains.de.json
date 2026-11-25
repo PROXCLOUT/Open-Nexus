@@ -183,5 +183,13 @@
   "services.address_internal": "Intern",
   "temporary.none_operator": "Es ist noch keine Domain mit diesem Server verbunden. Eine temporäre Domain ist eine Adresse wie xy.ihre-domain.de, die Sie ohne weitere Einrichtung nutzen können. Dafür verbinden Sie einmalig eine eigene Domain mit dem Server.",
   "temporary.none_customer": "Für diesen Service gibt es noch keine temporäre Domain, weil auf dem Server noch keine Domain dafür bereitsteht. Bitten Sie den Betreiber, eine Domain mit dem Server zu verbinden und für Kunden freizugeben.",
-  "temporary.connect_server": "Domain mit dem Server verbinden"
+  "temporary.connect_server": "Domain mit dem Server verbinden",
+  "serverdomains.records.button": "DNS-Einträge",
+  "serverdomains.records.title": "DNS-Einträge für {hostname}",
+  "serverdomains.records.intro": "Diese Einträge müssen bei Ihrem DNS-Anbieter stehen. Mit Cloudflare als Anbieter legt das Panel sie selbst an; bei manueller Verwaltung tragen Sie sie hier ab.",
+  "serverdomains.records.name": "Name",
+  "serverdomains.records.value": "Ziel / Wert",
+  "serverdomains.records.proxied": "Bei Cloudflare mit orangener Wolke (Proxy an). Existiert der Eintrag schon (z. B. durch den Public Hostname im Tunnel), ist nichts weiter zu tun.",
+  "serverdomains.records.txt_note": "Nachweis, dass Ihnen die Domain gehört. Kann nach der Prüfung wieder entfernt werden.",
+  "serverdomains.records.none": "Für diese Domain sind keine Einträge nötig."
 }

@@ -183,5 +183,13 @@
   "services.address_internal": "Interne",
   "temporary.none_operator": "Aucun domaine n’est encore connecté à ce serveur. Un domaine temporaire est une adresse comme xy.votre-domaine.fr que vous pouvez utiliser sans configuration supplémentaire. Pour cela, connectez une fois un domaine à vous au serveur.",
   "temporary.none_customer": "Ce service n’a pas encore de domaine temporaire, car aucun domaine n’est disponible sur le serveur. Veuillez demander à l’opérateur de connecter un domaine au serveur et de le libérer pour les clients.",
-  "temporary.connect_server": "Connecter un domaine au serveur"
+  "temporary.connect_server": "Connecter un domaine au serveur",
+  "serverdomains.records.button": "Enregistrements DNS",
+  "serverdomains.records.title": "Enregistrements DNS pour {hostname}",
+  "serverdomains.records.intro": "Ces enregistrements doivent exister chez votre fournisseur DNS. Avec Cloudflare, le panneau les crée lui-même ; en gestion manuelle, copiez-les d’ici.",
+  "serverdomains.records.name": "Nom",
+  "serverdomains.records.value": "Cible / valeur",
+  "serverdomains.records.proxied": "Chez Cloudflare avec le nuage orange (proxy activé). Si l’enregistrement existe déjà (p. ex. via le nom d’hôte public du tunnel), rien d’autre n’est nécessaire.",
+  "serverdomains.records.txt_note": "Prouve que le domaine vous appartient. Peut être supprimé après la vérification.",
+  "serverdomains.records.none": "Aucun enregistrement n’est nécessaire pour ce domaine."
 }
