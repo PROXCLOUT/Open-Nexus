@@ -4,7 +4,11 @@
 
 ## Kurzfazit
 
-**Läuft heute im Entwicklungsstand (simuliertes Backend); auf echtem Server noch nicht getestet.** Die Verwaltungsoberfläche, die API und die Auftragsabwicklung funktionieren im Entwicklungsstack gegen ein *Fake*-Backend von nexusd. Das Incus-Backend (echte Container) ist ein Gerüst, das nur gegen einen nachgebauten Incus-Mock getestet ist. Das Host-Setup auf einem echten Server steht noch aus; es wurde nichts auf echter Hardware gemessen.
+**Stand 2026-11-25: Ein echter Host läuft, der Kernpfad ist dort einmal durchlaufen.** Seit 24./25. November gibt es einen echten Server: Debian 13 mit Incus, nexusd als systemd-Dienst, Cloudflare Tunnel, Panel unter panel.pipercode.dev. Auf diesem Host verifiziert sind: Host-Setup, die Edge-Zelle `p-edge` mit Caddy, der Cloudflare Tunnel, das Anlegen einer Projektzelle, ein erster Website-Deploy (`workload.deploy` erfolgreich), `metrics.sample` und das Signatur-Update in `p-scan`.
+
+Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen den nachgebauten Incus-Mock. Der Dichte-Test mit 100 Zellen steht aus; es gibt keine Messung unter Last. Beim Host-Lauf gefundene und behobene Fehler (Auswahl): `br_netfilter` für die Adressfilter der Zellen; Caddy-Konfiguration nach `--resume`; Caddy-Admin-Socket nach nexusd-Neustart (`RuntimeDirectoryPreserve`); Schutzroute bei leerer Routenliste (Caddy 2.6); Tunnel-Ziel 127.0.0.1:18080; DNS-Abfragen von cloudflared an die Resolver des Hosts; CNAME-Ziel `<Tunnel-ID>.cfargotunnel.com`; cloudflared-Neustart ohne Warten; Server-Domains hinter dem Tunnel ohne Edge-Zertifikat.
+
+**Noch offen:** 4 Operationen antworten 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`. Das ist die Selbstregistrierung für die Beta (Backlog B1, Servicepläne veröffentlichen). Alle übrigen Operationen sind umgesetzt.
 
 | Kennzahl | Wert |
 |---|---|
@@ -17,16 +21,16 @@
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 39 / 3 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
-Testläufe auf `main` (2026-11-24):
+Testläufe auf `main` (2026-11-25):
 
 | Suite | Aufruf | Ergebnis |
 |---|---|---|
-| Control Plane (PHPUnit) | `bin/phpunit` | 699 Tests, 15873 Assertions grün (Stand 2026-11-25, Laufzeit ca. 41 min) |
-| UI (Vitest) | `npx vitest run` | 398 Tests grün (40 Testdateien) |
-| nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
-| CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
+| Control Plane (PHPUnit) | `bin/phpunit` | 699 Tests, 15873 Assertions grün (Laufzeit ca. 41 min) |
+| UI (Vitest) | `npx vitest run` | 402 Tests grün (41 Testdateien) |
+| nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
+| CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 668 Testmethoden, nexusd 479 Go-Tests/Fuzz-Ziele, UI 391 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 671 Testmethoden, nexusd 480 Go-Tests/Fuzz-Ziele, UI 395 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -36,7 +40,7 @@ Statisch gezählte Testfälle im Quelltext: Control Plane 668 Testmethoden, nexu
 |---|---|
 | ✅ umgesetzt + getestet | Route in der Control Plane vorhanden (nicht 501), durch PHPUnit-Tests abgedeckt. Reine Logik in der Control Plane ohne Host-Zugriff. |
 | 🟡 umgesetzt, ungetestet | Route vorhanden, aber kein oder nur teilweiser automatischer Test. |
-| 🧪 nur simuliert (Fake-Backend) | Umgesetzt und getestet, **aber** die Wirkung auf den Server (Zellen, Dienste, Routen, Snapshots) läuft nur gegen das Fake-Backend von nexusd. Auf einem echten Incus-Host ist nichts davon gelaufen. |
+| 🧪 nur simuliert (Fake-Backend) | Umgesetzt und getestet, **aber** die Wirkung auf den Server (Zellen, Dienste, Routen, Snapshots) läuft nur gegen das Fake-Backend von nexusd. Ausnahmen nennt die Notiz „auf echtem Host geprüft“. |
 | 📝 im Vertrag geplant | Operation steht im API-Vertrag und ist geroutet, antwortet aber 501 `feature.not_available`. Eine UI-Seite dazu zeigt „Bald verfügbar“ oder Demodaten und zählt **nicht** als umgesetzt. |
 | 🗺️ Konzept/Roadmap | Nur in Konzept, ADR oder Roadmap beschrieben, kein Code. |
 
@@ -49,45 +53,45 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (17) · nexusd – · CLI ✓ (7) | 25 von 29 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 13/13 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 13 von 13 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
 | Kunden & Abonnements (inkl. Servicepläne) | 🟡 umgesetzt, teils ungetestet | API 32/32 · UI ✓ (28) · nexusd – · CLI ✓ (9) | 25 von 32 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
-| Projekte & Umgebungen | 🧪 nur simuliert (Fake-Backend) | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend) |
-| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (16) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 16 von 19 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend) |
-| Domains | 🧪 nur simuliert (Fake-Backend) | API 9/9 · UI ✓ (9) · nexusd route.* · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet |
-| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (nur Vertrag) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
-| Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd cert.* (nur Vertrag) · CLI – | 6 von 7 umgesetzten Operationen getestet |
-| Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 47/47 · UI ✓ (33) · nexusd mail.* (nur Vertrag) · CLI – | 26 von 47 umgesetzten Operationen getestet |
+| Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzelle angelegt |
+| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 19/19 · UI ✓ (16) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 16 von 19 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: erster Website-Deploy (workload.deploy) |
+| Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge) |
+| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
+| Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd edge.cert.*, edge.acme.* (Incus-Mock) · CLI – | 6 von 7 umgesetzten Operationen getestet |
+| Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 47/47 · UI ✓ (33) · nexusd mail.webmail.* (Fake); übrige mail.* nur Vertrag · CLI – | 26 von 47 umgesetzten Operationen getestet |
 | Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) | API 10/10 · UI ✓ (6) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 9 von 10 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend) |
-| Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd restic.* (nur Vertrag) · CLI ✓ (6) | 18 von 20 umgesetzten Operationen getestet |
-| Server (Nodes) & Zellen | 🧪 nur simuliert (Fake-Backend) | API 19/19 · UI ✓ (10) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 17 von 19 umgesetzten Operationen getestet |
+| Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd backup.restic.*, backup.target.test (Fake) · CLI ✓ (6) | 18 von 20 umgesetzten Operationen getestet |
+| Server (Nodes) & Zellen | 🧪 simuliert, teils auf echtem Host geprüft | API 19/19 · UI ✓ (10) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 17 von 19 umgesetzten Operationen getestet; auf echtem Host geprüft: Host-Setup, Edge-Zelle p-edge |
 | Sicherheit: Regeln, Befunde, Ausnahmen, Beweise | ✅ umgesetzt + getestet | API 20/20 · UI ✓ (15) · nexusd – · CLI – | 19 von 20 umgesetzten Operationen getestet |
 | Sicherheit: Quarantäne | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (9) · nexusd cell.quarantine/release, node.isolate · CLI – | 7 von 9 umgesetzten Operationen getestet |
 | Sicherheit: Support-Zugriff & „Als Kunde ansehen“ | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (4) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
 | Audit (manipulationssicheres Protokoll) | ✅ umgesetzt + getestet | API 7/7 · UI ✓ (6) · nexusd Ereignisstrom · CLI ✓ (1) | 7 von 7 umgesetzten Operationen getestet |
-| Sicherheitsstack: WAF | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd waf.* (nur Vertrag) · CLI – | 18 von 20 umgesetzten Operationen getestet |
-| Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 14/14 · UI – · nexusd ips.* (nur Vertrag) · CLI – | 0 von 14 umgesetzten Operationen getestet |
-| Sicherheitsstack: Schadsoftware-Scan | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 26/26 · UI – · nexusd malware.* (nur Vertrag) · CLI – | 18 von 26 umgesetzten Operationen getestet |
-| Sicherheitsstack: Schwachstellen (CVE) | ✅ umgesetzt + getestet | API 11/11 · UI ✓ (11) · nexusd inventory.* (nur Vertrag) · CLI – | 11 von 11 umgesetzten Operationen getestet |
-| WordPress-Toolkit | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 11/11 · UI ✓ (3) · nexusd wp.* (nur Vertrag) · CLI – | 1 von 11 umgesetzten Operationen getestet |
-| Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply · CLI ✓ (6) | 12 von 12 umgesetzten Operationen getestet |
+| Sicherheitsstack: WAF | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd waf.config.set (Fake und Incus-Mock) · CLI – | 18 von 20 umgesetzten Operationen getestet |
+| Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 14/14 · UI – · nexusd ips.* (Incus-Mock, Fail2Ban in p-edge) · CLI – | 0 von 14 umgesetzten Operationen getestet |
+| Sicherheitsstack: Schadsoftware-Scan | 🟡 umgesetzt, teils ungetestet; teils auf echtem Host geprüft | API 26/26 · UI – · nexusd malware.* (Fake und Incus-Mock) · CLI – | 18 von 26 umgesetzten Operationen getestet; auf echtem Host geprüft: Signatur-Update in p-scan |
+| Sicherheitsstack: Schwachstellen (CVE) | ✅ umgesetzt + getestet | API 11/11 · UI ✓ (11) · nexusd inventory.collect (nur Vertrag) · CLI – | 11 von 11 umgesetzten Operationen getestet |
+| WordPress-Toolkit | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 11/11 · UI ✓ (3) · nexusd wp.* (Fake und Incus-Mock) · CLI – | 1 von 11 umgesetzten Operationen getestet |
+| Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply (Fake; Incus: Stub) · CLI ✓ (6) | 12 von 12 umgesetzten Operationen getestet |
 | Software-Update-Center (Bestand, Richtlinien) | 🧪 nur simuliert (Fake-Backend) | API 8/8 · UI ✓ (6) · nexusd workload.* · CLI – | 7 von 8 umgesetzten Operationen getestet |
 | Einstellungen (global, Branding) | ✅ umgesetzt + getestet | API 9/9 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 8 von 9 umgesetzten Operationen getestet |
 | Massenaktionen | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (8) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
 | Abrechnung (Stripe-Connector, Selbstregistrierung) | ✅ umgesetzt + getestet (15/19) | API 15/19 · UI ✓ (14) · nexusd – · CLI – | 13 von 15 umgesetzten Operationen getestet; 4 noch 501 |
 | Integrationen & Dienstkonten | 🟡 umgesetzt, teils ungetestet | API 50/50 · UI ✓ (23) · nexusd – · CLI – | 39 von 50 umgesetzten Operationen getestet |
 | Webhooks (ausgehend/eingehend) | 🟡 umgesetzt, teils ungetestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 5 von 7 umgesetzten Operationen getestet |
-| Metriken (Verlauf, live) | 🧪 nur simuliert (Fake-Backend) | API 4/4 · UI ✓ (1) · nexusd metrics.sample · CLI – | 4 von 4 umgesetzten Operationen getestet |
-| Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd monitor.* (nur Vertrag) · CLI – | 23 von 23 umgesetzten Operationen getestet |
+| Metriken (Verlauf, live) | 🧪 simuliert, teils auf echtem Host geprüft | API 4/4 · UI ✓ (1) · nexusd metrics.sample · CLI – | 4 von 4 umgesetzten Operationen getestet; auf echtem Host geprüft: metrics.sample |
+| Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd – · CLI – | 23 von 23 umgesetzten Operationen getestet |
 | KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (13) · nexusd – · CLI – | 26 von 29 umgesetzten Operationen getestet |
 | Automatisierungen & Freigaben | ✅ umgesetzt + getestet | API 18/18 · UI ✓ (17) · nexusd – · CLI – | 18 von 18 umgesetzten Operationen getestet |
 | Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 3 von 9 umgesetzten Operationen getestet |
-| Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 12/12 · UI – · nexusd pkg.* (nur Vertrag) · CLI – | 9 von 12 umgesetzten Operationen getestet |
-| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 25/25 · UI ✓ (12) · nexusd files.* (Incus), terminal/ssh/runtime (nur Vertrag) · CLI ✓ (7) | 3 von 25 umgesetzten Operationen getestet |
+| Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 12/12 · UI – · nexusd package.* (nur Vertrag) · CLI – | 9 von 12 umgesetzten Operationen getestet |
+| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 25/25 · UI ✓ (12) · nexusd files.*, terminal.open, ssh.* (Fake und Incus-Mock); runtime.install (nur Vertrag) · CLI ✓ (7) | 3 von 25 umgesetzten Operationen getestet |
 
 Weitere Bereiche ohne eigene API-Operationen:
 
 | Bereich / Feature | Status | Ebenen | Hinweis |
 |---|---|---|---|
 | Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ✓ (/docs) · `scripts/build-docs.mjs` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |
-| Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ✓ (/world): echte Daten | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
+| Welt / Lagezentrale (Topologie, Live-Karte) | ✅ umgesetzt | UI ✓ (/world): echte Daten | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
 | CLI `nexus` | ✅ umgesetzt + getestet | CLI: 92 Befehle in der README, 89 davon passen auf den aktuellen Vertrag | Die Befehlstabelle in `internal/cli/spec.go` wird in `make test` gegen `openapi.yaml` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |
 | Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (44 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
@@ -96,14 +100,14 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 88 umgesetzt, 24 Stub und 27 nur im Vertrag.
-2. 4 von 630 API-Operationen (1 %) antworten noch 501.
+1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 88 nexusd-Operationen umgesetzt, 24 Stub und 27 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
+2. 4 von 630 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
-4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
-5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
-6. Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.
-7. KI-Schicht und Automatisierungs-Engine (ADR-0008/0009): im Vertrag, antwortet 501; die UI-Seiten zeigen „Bald verfügbar“.
-8. Dateimanager, Web-Terminal, SSH-Gateway: Dateien im Incus-Backend vorhanden (Mock-getestet), Terminal/SSH/Laufzeiten nur im Vertrag.
+4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
+5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (26 von 47 umgesetzte Operationen getestet). DNS (19 von 21) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
+6. Sicherheitsstack: Einbruchsabwehr 0 von 14 Operationen getestet, WordPress 1 von 11. Auf dem Host nur das Signatur-Update in p-scan geprüft.
+7. KI (26 von 29 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
+8. Dateimanager, Web-Terminal und SSH sind umgesetzt und gegen Fake oder Incus-Mock getestet; Laufzeiten (`runtime.install`) und Paketverwaltung (`package.*`) nur im Vertrag.
 9. MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).
 10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 8 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
 
@@ -130,7 +134,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | TUF-artige signierte Update-Kanäle (stable/candidate/edge) | Stufe 0–1 | Treffer „tuf“ als Wort im Code: 0; vorhanden ist ein Ed25519-signierter Feed (SignFeedCommand, UpdateChecker) | contracts/update-feed.md |
 | sysext-Rollen / Erweiterungen als Systemabbilder | Stufe 1–4 | Treffer „sysext“ im Code: 2 | ADR-0015 |
 | Dichte-Test mit 100 Zellen (Messbericht) | Stufe 0 | Kein Messbericht im Repository; nichts lief auf echter Hardware | docs/roadmap/first-30-days.md |
-| Betrieb auf echtem Incus-Host (Host-Setup) | Stufe 0 | scripts/host-setup.sh vorhanden, Lauf steht aus; Incus-Backend ist Gerüst (Tests gegen Mock-REST) | ADR-0014 |
+| Betrieb auf echtem Incus-Host (Host-Setup) | Stufe 0 | Debian-13-Host mit Incus, nexusd-Dienst und Cloudflare Tunnel läuft; verifiziert sind Host-Setup, p-edge, Tunnel, Projektzelle, erster Deploy, metrics.sample und p-scan-Signaturen (siehe Kurzfazit). Übrige Pfade ohne Host-Lauf | ADR-0014 |
 | Plesk-Importer / Migration | Stufe 4 | Treffer „plesk“ im Code: 1 | docs/migration |
 | VMs (Dedicated-Isolation als VM) und GPU-Nodes | Stufe 5 | Treffer „gpu“ im Code: 6 | Konzept Kap. 17 |
 | MCP-Server | Stufe 4 | Treffer „mcp-server“ im Code: 0 | docs/api/README.md |
@@ -139,7 +143,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | Fachsystem-Connectoren (Clientportal, Invoice Ninja, Nextcloud, Plane) | Stufe 4 | Dateien außer README in components/connectors: 0 | docs/product/connectors.md |
 | Multi-Node-Replikation, Failover | Stufe 5 | Mehrere Nodes sind im Vertrag/Control Plane vorgesehen (Join-Token, Umzug); Replikation/Failover ohne Code | Konzept Kap. 17 |
 | White-Label, Marktplatz | Stufe 5 | Nur Branding-Einstellung (öffentlich); kein Marktplatz | Konzept Kap. 17 |
-| Servicepläne veröffentlichen (Preis-Karten, Beta) | Backlog B1 | Nicht in Entwicklung | docs/roadmap/backlog.md |
+| Servicepläne veröffentlichen (Preis-Karten, Beta) | Backlog B1 | Nicht in Entwicklung; die 4 Selbstregistrierungs-Operationen antworten 501 | docs/roadmap/backlog.md |
 
 ### Backlog
 
@@ -1006,7 +1010,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 ## Anhang B: nexusd-Operationen je Backend
 
-Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.
+Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** „Incus umgesetzt“ heißt: Code vorhanden und in Tests gegen den nachgebauten Incus-REST-Mock geprüft. Welche Pfade auf dem echten Host gelaufen sind, steht im Kurzfazit.
 
 Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 115; Fake-Backend umgesetzt: 103; Incus umgesetzt: 88; Handler (backend-unabhängig): 3.
 
@@ -1187,7 +1191,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/services` | nav.services | service.read | 12 | echte Daten |
 | `/services/new` | services.new | service.manage | 3 | echte Daten |
 | `/services/:id/:section?` | (Detail) | service.read | 43 | echte Daten |
-| `/domains` | nav.domains | domain.read | 21 | echte Daten |
+| `/domains` | nav.domains | domain.read | 22 | echte Daten |
 | `/domains/:id/:section?` | (Detail) | domain.read | 22 | echte Daten |
 | `/backups` | nav.backups | backup.read | 6 | echte Daten |
 | `/automations` | nav.automations | automation.read | 7 | echte Daten |

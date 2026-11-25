@@ -14,14 +14,14 @@ const read = (f) => readFileSync(f, 'utf8')
 
 // ---------------------------------------------------------------------------
 // Testläufe: werden von Hand nach einem Lauf eingetragen (das Skript startet keine Suiten).
-// Stand: Main-Zustand, Lauf am 2026-11-24.
+// Stand: Main-Zustand, Läufe am 2026-11-25 (Control Plane, UI, nexusd); CLI zuletzt am 2026-11-24.
 const TEST_RUNS = {
-  date: '2026-11-24',
+  date: '2026-11-25',
   suites: [
-    { name: 'Control Plane (PHPUnit)', cmd: 'bin/phpunit', result: '699 Tests, 15873 Assertions grün (Stand 2026-11-25, Laufzeit ca. 41 min)' },
-    { name: 'UI (Vitest)', cmd: 'npx vitest run', result: '398 Tests grün (40 Testdateien)' },
-    { name: 'nexusd (Go)', cmd: 'make test', result: 'go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation' },
-    { name: 'CLI (Go)', cmd: 'make test', result: 'go vet + 58 Go-Tests grün (inkl. Vertragsprüfung)' },
+    { name: 'Control Plane (PHPUnit)', cmd: 'bin/phpunit', result: '699 Tests, 15873 Assertions grün (Laufzeit ca. 41 min)' },
+    { name: 'UI (Vitest)', cmd: 'npx vitest run', result: '402 Tests grün (41 Testdateien)' },
+    { name: 'nexusd (Go)', cmd: 'make test', result: 'go vet ohne Befund, 16 Pakete mit Tests grün' },
+    { name: 'CLI (Go)', cmd: 'make test', result: 'go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24)' },
   ],
 }
 
@@ -370,38 +370,38 @@ const AREAS = [
   { key: 'Anmeldung, MFA, Passkeys, Sitzungen, Tokens', host: false, nexusd: '–', test: (o) => o.tag === 'Auth' || o.tag === 'Me' },
   { key: 'Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen', host: false, nexusd: '–', test: (o) => ['Health', 'Overview', 'Search', 'Jobs', 'Notifications', 'Help'].includes(o.tag) },
   { key: 'Kunden & Abonnements (inkl. Servicepläne)', host: false, nexusd: '–', test: (o) => ['Customers', 'Plans', 'Subscriptions'].includes(o.tag) },
-  { key: 'Projekte & Umgebungen', host: true, nexusd: 'cell.*, route.*', test: (o) => ['Projects', 'Environments'].includes(o.tag) },
-  { key: 'Services & Deployments (Websites, Apps, Datenbanken)', host: true, nexusd: 'workload.*, database.*, build.run, compose.check', test: (o) => o.tag === 'Services' },
-  { key: 'Domains', host: true, nexusd: 'route.*', test: (o) => o.tag === 'Domains' },
-  { key: 'DNS (Zonen, Anbieter, Einträge)', host: true, nexusd: 'dns.* (nur Vertrag)', test: (o) => o.tag === 'DNS' },
-  { key: 'Zertifikate (Let\'s Encrypt, eigene)', host: true, nexusd: 'cert.* (nur Vertrag)', test: (o) => o.tag === 'Certificates' },
-  { key: 'Mail (Server, Domains, Postfächer, Spam)', host: true, nexusd: 'mail.* (nur Vertrag)', test: (o) => o.tag === 'Mail' },
+  { key: 'Projekte & Umgebungen', host: true, real: 'Projektzelle angelegt', nexusd: 'cell.*, route.*', test: (o) => ['Projects', 'Environments'].includes(o.tag) },
+  { key: 'Services & Deployments (Websites, Apps, Datenbanken)', host: true, real: 'erster Website-Deploy (workload.deploy)', nexusd: 'workload.*, database.*, build.run, compose.check', test: (o) => o.tag === 'Services' },
+  { key: 'Domains', host: true, real: 'Cloudflare Tunnel, Edge-Route (p-edge)', nexusd: 'route.*, ingress.tunnel.*, edge.route.set', test: (o) => o.tag === 'Domains' },
+  { key: 'DNS (Zonen, Anbieter, Einträge)', host: true, nexusd: 'dns.* (Fake und Incus-Mock)', test: (o) => o.tag === 'DNS' },
+  { key: 'Zertifikate (Let\'s Encrypt, eigene)', host: true, nexusd: 'edge.cert.*, edge.acme.* (Incus-Mock)', test: (o) => o.tag === 'Certificates' },
+  { key: 'Mail (Server, Domains, Postfächer, Spam)', host: true, nexusd: 'mail.webmail.* (Fake); übrige mail.* nur Vertrag', test: (o) => o.tag === 'Mail' },
   { key: 'Sicherungen & Wiederherstellen', host: true, nexusd: 'snapshot.*, cell.export/import', test: (o) => o.tag === 'Backups' },
-  { key: 'Sicherungsziele & Richtlinien (restic, 3-2-1)', host: true, nexusd: 'restic.* (nur Vertrag)', test: (o) => o.tag === 'BackupTargets' },
-  { key: 'Server (Nodes) & Zellen', host: true, nexusd: 'host.*, node.*, cell.*, platform.cell.*', test: (o) => o.tag === 'Servers' },
+  { key: 'Sicherungsziele & Richtlinien (restic, 3-2-1)', host: true, nexusd: 'backup.restic.*, backup.target.test (Fake)', test: (o) => o.tag === 'BackupTargets' },
+  { key: 'Server (Nodes) & Zellen', host: true, real: 'Host-Setup, Edge-Zelle p-edge', nexusd: 'host.*, node.*, cell.*, platform.cell.*', test: (o) => o.tag === 'Servers' },
   { key: 'Sicherheit: Regeln, Befunde, Ausnahmen, Beweise', host: false, nexusd: '–', test: (o) => o.tag === 'Security' && !/quarantine|support-access|impersonat/i.test(o.path + o.id) },
   { key: 'Sicherheit: Quarantäne', host: true, nexusd: 'cell.quarantine/release, node.isolate', test: (o) => o.tag === 'Security' && /quarantine/i.test(o.path + o.id) },
   { key: 'Sicherheit: Support-Zugriff & „Als Kunde ansehen“', host: false, nexusd: '–', test: (o) => o.tag === 'Security' && /support-access|impersonat/i.test(o.path + o.id) },
   { key: 'Audit (manipulationssicheres Protokoll)', host: false, nexusd: 'Ereignisstrom', test: (o) => o.tag === 'Audit' },
-  { key: 'Sicherheitsstack: WAF', host: true, nexusd: 'waf.* (nur Vertrag)', test: (o) => o.tag === 'WAF' },
-  { key: 'Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban)', host: true, nexusd: 'ips.* (nur Vertrag)', test: (o) => o.tag === 'IntrusionPrevention' },
-  { key: 'Sicherheitsstack: Schadsoftware-Scan', host: true, nexusd: 'malware.* (nur Vertrag)', test: (o) => o.tag === 'Malware' },
-  { key: 'Sicherheitsstack: Schwachstellen (CVE)', host: false, nexusd: 'inventory.* (nur Vertrag)', test: (o) => o.tag === 'Vulnerabilities' },
-  { key: 'WordPress-Toolkit', host: true, nexusd: 'wp.* (nur Vertrag)', test: (o) => o.tag === 'WordPress' },
-  { key: 'Updates & Wartung (Plattform)', host: true, nexusd: 'system.update.apply', test: (o) => o.tag === 'System' },
+  { key: 'Sicherheitsstack: WAF', host: true, nexusd: 'waf.config.set (Fake und Incus-Mock)', test: (o) => o.tag === 'WAF' },
+  { key: 'Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban)', host: true, nexusd: 'ips.* (Incus-Mock, Fail2Ban in p-edge)', test: (o) => o.tag === 'IntrusionPrevention' },
+  { key: 'Sicherheitsstack: Schadsoftware-Scan', host: true, real: 'Signatur-Update in p-scan', nexusd: 'malware.* (Fake und Incus-Mock)', test: (o) => o.tag === 'Malware' },
+  { key: 'Sicherheitsstack: Schwachstellen (CVE)', host: false, nexusd: 'inventory.collect (nur Vertrag)', test: (o) => o.tag === 'Vulnerabilities' },
+  { key: 'WordPress-Toolkit', host: true, nexusd: 'wp.* (Fake und Incus-Mock)', test: (o) => o.tag === 'WordPress' },
+  { key: 'Updates & Wartung (Plattform)', host: true, nexusd: 'system.update.apply (Fake; Incus: Stub)', test: (o) => o.tag === 'System' },
   { key: 'Software-Update-Center (Bestand, Richtlinien)', host: true, nexusd: 'workload.*', test: (o) => o.tag === 'Software' },
   { key: 'Einstellungen (global, Branding)', host: false, nexusd: '–', test: (o) => o.tag === 'Settings' },
   { key: 'Massenaktionen', host: false, nexusd: '–', test: (o) => o.tag === 'Bulk' },
   { key: 'Abrechnung (Stripe-Connector, Selbstregistrierung)', host: false, nexusd: '–', test: (o) => o.tag === 'Billing' },
   { key: 'Integrationen & Dienstkonten', host: false, nexusd: '–', test: (o) => o.tag === 'Integrations' },
   { key: 'Webhooks (ausgehend/eingehend)', host: false, nexusd: '–', test: (o) => o.tag === 'Webhooks' },
-  { key: 'Metriken (Verlauf, live)', host: true, nexusd: 'metrics.sample', test: (o) => o.tag === 'Metrics' },
-  { key: 'Monitoring & Alarmierung', host: true, nexusd: 'monitor.* (nur Vertrag)', test: (o) => o.tag === 'Monitoring' },
+  { key: 'Metriken (Verlauf, live)', host: true, real: 'metrics.sample', nexusd: 'metrics.sample', test: (o) => o.tag === 'Metrics' },
+  { key: 'Monitoring & Alarmierung', host: true, nexusd: '–', test: (o) => o.tag === 'Monitoring' },
   { key: 'KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose)', host: false, nexusd: '–', test: (o) => ['Ai', 'AiAdmin', 'AiGateway'].includes(o.tag) },
   { key: 'Automatisierungen & Freigaben', host: false, nexusd: '–', test: (o) => o.tag === 'Automations' },
   { key: 'Store & Erweiterungen (App-Vorlagen)', host: true, nexusd: 'workload.deploy (catalog)', test: (o) => ['Store', 'Extensions'].includes(o.tag) },
-  { key: 'Erweiterungsbibliothek (Pakete npm/apt, Quellen)', host: true, nexusd: 'pkg.* (nur Vertrag)', test: (o) => o.tag === 'StoreSources' },
-  { key: 'Dateien, Terminal, SSH/SFTP, Laufzeiten', host: true, nexusd: 'files.* (Incus), terminal/ssh/runtime (nur Vertrag)', test: (o) => o.tag === 'Runtimes' },
+  { key: 'Erweiterungsbibliothek (Pakete npm/apt, Quellen)', host: true, nexusd: 'package.* (nur Vertrag)', test: (o) => o.tag === 'StoreSources' },
+  { key: 'Dateien, Terminal, SSH/SFTP, Laufzeiten', host: true, nexusd: 'files.*, terminal.open, ssh.* (Fake und Incus-Mock); runtime.install (nur Vertrag)', test: (o) => o.tag === 'Runtimes' },
 ]
 for (const o of ops) { const a = AREAS.find((x) => x.test(o)); o.area = a ? a.key : '(nicht zugeordnet)' }
 const unassigned = ops.filter((o) => o.area === '(nicht zugeordnet)')
@@ -419,8 +419,8 @@ function areaRow(a) {
   if (impl.length === 0) status = '📝 im Vertrag geplant'
   else {
     const ratio = tested.length / impl.length
-    if (ratio >= 0.8) status = a.host ? '🧪 nur simuliert (Fake-Backend)' : '✅ umgesetzt + getestet'
-    else status = a.host ? '🟡 umgesetzt, teils ungetestet (nur simuliert)' : '🟡 umgesetzt, teils ungetestet'
+    if (ratio >= 0.8) status = a.host ? (a.real ? '🧪 simuliert, teils auf echtem Host geprüft' : '🧪 nur simuliert (Fake-Backend)') : '✅ umgesetzt + getestet'
+    else status = a.host ? (a.real ? '🟡 umgesetzt, teils ungetestet; teils auf echtem Host geprüft' : '🟡 umgesetzt, teils ungetestet (nur simuliert)') : '🟡 umgesetzt, teils ungetestet'
     if (impl.length < total) status += ` (${impl.length}/${total})`
   }
   const layer = []
@@ -432,6 +432,7 @@ function areaRow(a) {
   if (impl.length) notes.push(`${tested.length} von ${impl.length} umgesetzten Operationen getestet`)
   else notes.push('noch kein Code: alle Operationen antworten 501')
   if (real.length) notes.push(`${real.length} mit echter nexusd (Fake-Backend)`)
+  if (a.real) notes.push(`auf echtem Host geprüft: ${a.real}`)
   const miss = total - impl.length
   if (miss && impl.length) notes.push(`${miss} noch 501`)
   return { a, total, impl: impl.length, tested: tested.length, real: real.length, status, layer, notes: notes.join('; ') }
@@ -453,7 +454,7 @@ const CONCEPT = [
   ['TUF-artige signierte Update-Kanäle (stable/candidate/edge)', 'Stufe 0–1', () => `Treffer „tuf“ als Wort im Code: ${hits(' tuf')}; vorhanden ist ein Ed25519-signierter Feed (SignFeedCommand, UpdateChecker)`, 'contracts/update-feed.md'],
   ['sysext-Rollen / Erweiterungen als Systemabbilder', 'Stufe 1–4', () => `Treffer „sysext“ im Code: ${hits('sysext')}`, 'ADR-0015'],
   ['Dichte-Test mit 100 Zellen (Messbericht)', 'Stufe 0', () => 'Kein Messbericht im Repository; nichts lief auf echter Hardware', 'docs/roadmap/first-30-days.md'],
-  ['Betrieb auf echtem Incus-Host (Host-Setup)', 'Stufe 0', () => 'scripts/host-setup.sh vorhanden, Lauf steht aus; Incus-Backend ist Gerüst (Tests gegen Mock-REST)', 'ADR-0014'],
+  ['Betrieb auf echtem Incus-Host (Host-Setup)', 'Stufe 0', () => 'Debian-13-Host mit Incus, nexusd-Dienst und Cloudflare Tunnel läuft; verifiziert sind Host-Setup, p-edge, Tunnel, Projektzelle, erster Deploy, metrics.sample und p-scan-Signaturen (siehe Kurzfazit). Übrige Pfade ohne Host-Lauf', 'ADR-0014'],
   ['Plesk-Importer / Migration', 'Stufe 4', () => `Treffer „plesk“ im Code: ${hits('plesk')}`, 'docs/migration'],
   ['VMs (Dedicated-Isolation als VM) und GPU-Nodes', 'Stufe 5', () => `Treffer „gpu“ im Code: ${hits('gpu')}`, 'Konzept Kap. 17'],
   ['MCP-Server', 'Stufe 4', () => `Treffer „mcp-server“ im Code: ${hits('mcp-server')}`, 'docs/api/README.md'],
@@ -462,7 +463,7 @@ const CONCEPT = [
   ['Fachsystem-Connectoren (Clientportal, Invoice Ninja, Nextcloud, Plane)', 'Stufe 4', () => `Dateien außer README in components/connectors: ${connectorFiles.length}`, 'docs/product/connectors.md'],
   ['Multi-Node-Replikation, Failover', 'Stufe 5', () => 'Mehrere Nodes sind im Vertrag/Control Plane vorgesehen (Join-Token, Umzug); Replikation/Failover ohne Code', 'Konzept Kap. 17'],
   ['White-Label, Marktplatz', 'Stufe 5', () => 'Nur Branding-Einstellung (öffentlich); kein Marktplatz', 'Konzept Kap. 17'],
-  ['Servicepläne veröffentlichen (Preis-Karten, Beta)', 'Backlog B1', () => 'Nicht in Entwicklung', 'docs/roadmap/backlog.md'],
+  ['Servicepläne veröffentlichen (Preis-Karten, Beta)', 'Backlog B1', () => 'Nicht in Entwicklung; die 4 Selbstregistrierungs-Operationen antworten 501', 'docs/roadmap/backlog.md'],
 ]
 const stagesRows = read(P('docs/roadmap/stages.md')).split('\n').filter((l) => /^\|\s*\*\*\d/.test(l)).map((l) => l.split('|').slice(1, 4).map((s) => s.trim().replace(/\*\*/g, '')))
 const openDecisions = read(P('docs/decisions/open-decisions.md')).split('\n').filter((l) => /^\|\s*\d+\s*\|/.test(l)).map((l) => { const c = l.split('|').slice(1, 4).map((s) => s.trim()); return { n: c[0], q: c[1].replace(/~~/g, ''), done: /~~/.test(c[1]), note: c[2] } })
@@ -496,7 +497,11 @@ w(`> Erzeugt am ${date} aus dem Stand von \`main\` mit \`node scripts/feature-st
 w()
 w('## Kurzfazit')
 w()
-w('**Läuft heute im Entwicklungsstand (simuliertes Backend); auf echtem Server noch nicht getestet.** Die Verwaltungsoberfläche, die API und die Auftragsabwicklung funktionieren im Entwicklungsstack gegen ein *Fake*-Backend von nexusd. Das Incus-Backend (echte Container) ist ein Gerüst, das nur gegen einen nachgebauten Incus-Mock getestet ist. Das Host-Setup auf einem echten Server steht noch aus; es wurde nichts auf echter Hardware gemessen.')
+w('**Stand 2026-11-25: Ein echter Host läuft, der Kernpfad ist dort einmal durchlaufen.** Seit 24./25. November gibt es einen echten Server: Debian 13 mit Incus, nexusd als systemd-Dienst, Cloudflare Tunnel, Panel unter panel.pipercode.dev. Auf diesem Host verifiziert sind: Host-Setup, die Edge-Zelle `p-edge` mit Caddy, der Cloudflare Tunnel, das Anlegen einer Projektzelle, ein erster Website-Deploy (`workload.deploy` erfolgreich), `metrics.sample` und das Signatur-Update in `p-scan`.')
+w()
+w('Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen den nachgebauten Incus-Mock. Der Dichte-Test mit 100 Zellen steht aus; es gibt keine Messung unter Last. Beim Host-Lauf gefundene und behobene Fehler (Auswahl): `br_netfilter` für die Adressfilter der Zellen; Caddy-Konfiguration nach `--resume`; Caddy-Admin-Socket nach nexusd-Neustart (`RuntimeDirectoryPreserve`); Schutzroute bei leerer Routenliste (Caddy 2.6); Tunnel-Ziel 127.0.0.1:18080; DNS-Abfragen von cloudflared an die Resolver des Hosts; CNAME-Ziel `<Tunnel-ID>.cfargotunnel.com`; cloudflared-Neustart ohne Warten; Server-Domains hinter dem Tunnel ohne Edge-Zertifikat.')
+w()
+w(`**Noch offen:** ${planned.length} Operationen antworten 501: ${planned.map((o) => '\`' + o.id + '\`').join(', ')}. Das ist die Selbstregistrierung für die Beta (Backlog B1, Servicepläne veröffentlichen). Alle übrigen Operationen sind umgesetzt.`)
 w()
 w('| Kennzahl | Wert |')
 w('|---|---|')
@@ -525,7 +530,7 @@ w('| Symbol | Bedeutung |')
 w('|---|---|')
 w('| ✅ umgesetzt + getestet | Route in der Control Plane vorhanden (nicht 501), durch PHPUnit-Tests abgedeckt. Reine Logik in der Control Plane ohne Host-Zugriff. |')
 w('| 🟡 umgesetzt, ungetestet | Route vorhanden, aber kein oder nur teilweiser automatischer Test. |')
-w('| 🧪 nur simuliert (Fake-Backend) | Umgesetzt und getestet, **aber** die Wirkung auf den Server (Zellen, Dienste, Routen, Snapshots) läuft nur gegen das Fake-Backend von nexusd. Auf einem echten Incus-Host ist nichts davon gelaufen. |')
+w('| 🧪 nur simuliert (Fake-Backend) | Umgesetzt und getestet, **aber** die Wirkung auf den Server (Zellen, Dienste, Routen, Snapshots) läuft nur gegen das Fake-Backend von nexusd. Ausnahmen nennt die Notiz „auf echtem Host geprüft“. |')
 w('| 📝 im Vertrag geplant | Operation steht im API-Vertrag und ist geroutet, antwortet aber 501 `feature.not_available`. Eine UI-Seite dazu zeigt „Bald verfügbar“ oder Demodaten und zählt **nicht** als umgesetzt. |')
 w('| 🗺️ Konzept/Roadmap | Nur in Konzept, ADR oder Roadmap beschrieben, kein Code. |')
 w()
@@ -544,7 +549,7 @@ w('|---|---|---|---|')
 const docsRoute = uiRoutes.find((r) => r.path.startsWith('/docs'))
 const worldRoute = uiRoutes.find((r) => r.path === '/world')
 w(`| Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ${docsRoute ? '✓ (/docs)' : '–'} · \`scripts/build-docs.mjs\` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |`)
-w(`| Welt / Lagezentrale (Topologie, Live-Karte) | 🟡 teils Demo | UI ${worldRoute ? '✓ (/world)' : '–'}: ${worldRoute?.status ?? ''} | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit \`?demo=1\`, synthetische Daten. |`)
+w(`| Welt / Lagezentrale (Topologie, Live-Karte) | ✅ umgesetzt | UI ${worldRoute ? '✓ (/world)' : '–'}: ${worldRoute?.status ?? ''} | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit \`?demo=1\`, synthetische Daten. |`)
 w(`| CLI \`nexus\` | ✅ umgesetzt + getestet | CLI: ${cliCmds.length} Befehle in der README, ${cliCmds.filter((c) => c.known.length && c.known.every((k) => k.op)).length} davon passen auf den aktuellen Vertrag | Die Befehlstabelle in \`internal/cli/spec.go\` wird in \`make test\` gegen \`openapi.yaml\` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |`)
 w(`| Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in \`components/os-image\` (${osImageFiles.length} weitere Dateien). |`)
 w(`| Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in \`components/connectors\` (${connectorFiles.length} weitere Dateien). |`)
@@ -556,15 +561,17 @@ w('## Größte Lücken (Kurzliste)')
 w()
 w('Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.')
 w()
+const areaRowOf = (prefix) => areaRows.find((r) => r.a.key.startsWith(prefix))
+const testedOf = (prefix) => { const r = areaRowOf(prefix); return r ? `${r.tested} von ${r.impl}` : '–' }
 const gaps = [
-  `Nichts lief auf einem echten Incus-Host: Backend \`incus\` ist ein Gerüst (nur Mock-Tests); ${[...contractNexusd.keys()].length} nexusd-Operationen im Vertrag, davon im Incus-Backend ${nexusdRows.filter((r) => r.incus === 'umgesetzt').length} umgesetzt, ${nexusdRows.filter((r) => r.incus === 'Stub' || r.incus === 'nicht umgesetzt').length} Stub und ${nexusdRows.filter((r) => !r.inCode).length} nur im Vertrag.`,
-  `${planned.length} von ${total} API-Operationen (${pct(planned.length, total)} %) antworten noch 501.`,
+  `Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind ${nexusdRows.filter((r) => r.incus === 'umgesetzt').length} nexusd-Operationen umgesetzt, ${nexusdRows.filter((r) => r.incus === 'Stub' || r.incus === 'nicht umgesetzt').length} Stub und ${nexusdRows.filter((r) => !r.inCode).length} nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.`,
+  `${planned.length} von ${total} API-Operationen (${pct(planned.length, total)} %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).`,
   `Bereiche ohne eine einzige umgesetzte Operation: ${gapAreas.join('; ') || 'keine'}.`,
-  'Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).',
-  'Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.',
-  'Sicherheitsstack (WAF, CrowdSec/Fail2Ban, Malware, CVE-Abgleich, WordPress-Toolkit, Monitoring): im Vertrag, antwortet 501.',
-  'KI-Schicht und Automatisierungs-Engine (ADR-0008/0009): im Vertrag, antwortet 501; die UI-Seiten zeigen „Bald verfügbar“.',
-  'Dateimanager, Web-Terminal, SSH-Gateway: Dateien im Incus-Backend vorhanden (Mock-getestet), Terminal/SSH/Laufzeiten nur im Vertrag.',
+  'OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).',
+  `Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (${testedOf('Mail (Server')} umgesetzte Operationen getestet). DNS (${testedOf('DNS (Zonen')}) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.`,
+  `Sicherheitsstack: Einbruchsabwehr ${testedOf('Sicherheitsstack: Einbruchsabwehr')} Operationen getestet, WordPress ${testedOf('WordPress-Toolkit')}. Auf dem Host nur das Signatur-Update in p-scan geprüft.`,
+  `KI (${testedOf('KI & Assistent')} getestet) und Automatisierungen (${testedOf('Automatisierungen')} getestet) sind umgesetzt; auf dem Host nicht geprüft.`,
+  'Dateimanager, Web-Terminal und SSH sind umgesetzt und gegen Fake oder Incus-Mock getestet; Laufzeiten (`runtime.install`) und Paketverwaltung (`package.*`) nur im Vertrag.',
   'MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).',
   `Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; ${openDecisions.filter((d) => !d.done).length} offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).`,
 ]
@@ -628,7 +635,7 @@ for (const key of areaOrder) {
 // Anhang B
 w('## Anhang B: nexusd-Operationen je Backend')
 w()
-w(`Quelle: Operationstabellen in \`contracts/nexusd-ops.md\` gegen die Läufer in \`components/nexusd/internal/api/api.go\` und die Backends in \`internal/backend/{fake,incus}\`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.`)
+w(`Quelle: Operationstabellen in \`contracts/nexusd-ops.md\` gegen die Läufer in \`components/nexusd/internal/api/api.go\` und die Backends in \`internal/backend/{fake,incus}\`. **Hinweis:** „Incus umgesetzt“ heißt: Code vorhanden und in Tests gegen den nachgebauten Incus-REST-Mock geprüft. Welche Pfade auf dem echten Host gelaufen sind, steht im Kurzfazit.`)
 w()
 w(`Im Vertrag: ${contractNexusd.size} Operationen; im Code mit Läufer und Schema: ${nexusdImplemented}; Fake-Backend umgesetzt: ${nexusdRows.filter((r) => r.fake === 'umgesetzt').length}; Incus umgesetzt: ${nexusdRows.filter((r) => r.incus === 'umgesetzt').length}; Handler (backend-unabhängig): ${nexusdRows.filter((r) => r.fake === 'Handler').length}.`)
 w()
