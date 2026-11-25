@@ -95,6 +95,46 @@ func TestNoShellAnywhere(t *testing.T) {
 	}
 }
 
+// TestSSHGatewayIsNarrow pins ADR-0023: the forwarding script of p-ssh is a fixed file (embedded, not a Go string);
+// the only dynamic part is the client's command, which is handed over as ONE quoted argument and never interpreted
+// locally; the Match blocks with ForceCommand are rendered in exactly one place.
+func TestSSHGatewayIsNarrow(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", "internal", "backend", "incus", "sshforward.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	for _, bad := range []string{"eval", "sh -c", "bash -c", "$(", "ProxyCommand", "PermitLocalCommand", " -L ", " -R ", " -D "} {
+		if strings.Contains(s, bad) {
+			t.Errorf("sshforward.sh must not contain %q", bad)
+		}
+	}
+	if strings.Count(s, "exec /usr/bin/ssh") != 1 {
+		t.Error("exactly one ssh start (in ssh_cell), always through the fixed option list")
+	}
+	for _, must := range []string{
+		`"project@$ip" "$orig"`, "-o StrictHostKeyChecking=yes", "-o BatchMode=yes", "-o ClearAllForwardings=yes",
+		`-i "$lib/gateway_key"`, "-F /dev/null", `case $mode in shell | sftp) ;; *) exit 2 ;; esac`,
+	} {
+		if !strings.Contains(s, must) {
+			t.Errorf("sshforward.sh lost a pinned line: %s", must)
+		}
+	}
+	err = filepath.WalkDir(filepath.Join("..", ".."), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		b, _ := os.ReadFile(path)
+		if strings.Contains(string(b), "ForceCommand") && !strings.HasSuffix(path, filepath.Join("internal", "ops", "sshgateway.go")) {
+			t.Errorf("%s renders ForceCommand: only ops/sshgateway.go may", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // TestHostexecIsNarrow: the exception file starts exactly one kind of process
 // (exec.CommandContext), only after hostexec.Check, and never names a shell.
 func TestHostexecIsNarrow(t *testing.T) {

@@ -13,6 +13,7 @@ Jeder Dienst läuft in einer **eigenen Plattformzelle** und wird ausschließlich
 | Secrets | [secrets.md](secrets.md) | 1 / Cluster |
 | Identität | [identity.md](identity.md) | 1 |
 | Beobachtbarkeit | [observability.md](observability.md) | 1+ |
+| SSH/SFTP | [ssh.md](ssh.md) | 1 |
 | Build | [build.md](build.md) | 2 |
 | KI | [ai.md](ai.md) | 4 (A/B), 5 (C) |
 
