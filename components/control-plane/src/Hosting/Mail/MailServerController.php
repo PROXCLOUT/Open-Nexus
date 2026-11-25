@@ -22,6 +22,7 @@ use App\Hosting\Platform;
 use App\Job\JobQueue;
 use App\Security\Secrets;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
@@ -40,6 +41,8 @@ final class MailServerController extends ApiController
         private readonly ConditionalReauth $reauth,
         private readonly JobQueue $jobs,
         private readonly Lookup $lookup,
+        #[Autowire('%env(NEXUS_BASE_DOMAIN)%')]
+        private readonly string $baseDomain,
     ) {
     }
 
@@ -68,6 +71,25 @@ final class MailServerController extends ApiController
         $this->em->flush();
 
         return $this->accepted($this->jobs->enqueue('mail.server_create', $user, $name, ['serverId' => $server->getId()], null, ['type' => 'mailserver', 'id' => $server->getId()]));
+    }
+
+    /**
+     * "Mail-Server einrichten": the local server `p-mail` on this node with the usual defaults (job `mail.server_create`:
+     * `platform.cell.ensure {role: mail}`, certificate, `node.ports.set`). The host name defaults to `mail.<base domain>`.
+     */
+    #[Op('POST', '/mail/servers/local', 'setupLocalMailServer', 'mailserver.manage')]
+    public function setupLocal(Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $b = Body::from($request);
+        $this->em->getRepository(MailServer::class)->findOneBy(['type' => 'local-cell']) === null || throw ProblemException::conflict('mailserver.exists');
+        $hostname = $this->hostname($b->optionalString('hostname', 3, 253) ?? 'mail.'.$this->baseDomain);
+        $node = $this->platform->node(null);
+        $server = new MailServer('p-mail', 'local-cell', $node->getId(), $hostname, $this->relay(null, null), 500, true, true);
+        $this->clearDefault($server);
+        $this->em->persist($server);
+        $this->em->flush();
+
+        return $this->accepted($this->jobs->enqueue('mail.server_create', $user, $server->getName(), ['serverId' => $server->getId()], null, ['type' => 'mailserver', 'id' => $server->getId()]));
     }
 
     #[Op('GET', '/mail/servers/{mailServerId}', 'getMailServer', 'mailserver.read')]

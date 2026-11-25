@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"role\":\"primary\",\"peer\":{\"address\":\"10.0.0.2\",\"nodeKey\":\"c29tZW5vZGVrZXlieXRlcw==\"},\"domains\":[\"alpha.example\"]}")

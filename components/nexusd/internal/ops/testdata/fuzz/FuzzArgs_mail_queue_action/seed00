@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"action\":\"retry\",\"ids\":[\"4F2A1B3C5D\"]}")

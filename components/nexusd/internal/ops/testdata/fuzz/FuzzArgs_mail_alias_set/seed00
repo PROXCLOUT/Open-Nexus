@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"domain\":\"alpha.example\",\"source\":\"sales\",\"destinations\":[\"a@alpha.example\",\"b@example.org\"],\"keepCopy\":false}")

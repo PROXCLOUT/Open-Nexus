@@ -92,6 +92,9 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 		if a.Role == "scan" {
 			lim = ops.Limits{CPU: 2, MemoryMB: 2048, DiskGB: 10} // clamscan loads the signature database (about 1.2 GB)
 		}
+		if a.Role == "mail" {
+			lim = ops.Limits{CPU: 2, MemoryMB: 2048, DiskGB: 20} // clamd loads the signatures (about 1 GB); the mailboxes live in the cell
+		}
 		if a.Limits != nil {
 			lim = *a.Limits
 		}
@@ -134,6 +137,13 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 	}
 	if a.Role == "scan" {
 		ch, err := b.provisionScan(ctx)
+		if err != nil {
+			return ops.PlatformCell{}, err
+		}
+		changed = changed || ch
+	}
+	if a.Role == "mail" {
+		ch, err := b.provisionMail(ctx)
 		if err != nil {
 			return ops.PlatformCell{}, err
 		}

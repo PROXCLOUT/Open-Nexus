@@ -123,6 +123,25 @@ type Backend interface {
 	BackupTargetTest(context.Context, ops.BackupTargetTestArgs) (ops.BackupTargetTestResult, error)
 	MailWebmailSet(context.Context, ops.MailWebmailSetArgs) (ops.MailWebmailSetResult, error)
 	MailWebmailLoginSet(context.Context, ops.MailWebmailLoginSetArgs) (ops.Empty, error)
+	// Mail (Postfix, Dovecot, Rspamd in p-mail, contracts/nexusd-ops.md, "Mail").
+	MailDomainSet(context.Context, ops.MailDomainSetArgs) (ops.MailDomainSetResult, error)
+	MailDomainDelete(context.Context, ops.MailDomainRef) (ops.MailDeletionResult, error)
+	MailMailboxSet(context.Context, ops.MailMailboxSetArgs) (ops.MailMailboxResult, error)
+	MailMailboxDelete(context.Context, ops.MailMailboxRef) (ops.MailDeletionResult, error)
+	MailPurge(context.Context, ops.MailPurgeArgs) (ops.MailPurgeResult, error)
+	MailAliasSet(context.Context, ops.MailAliasSetArgs) (ops.MailAliasResult, error)
+	MailAliasDelete(context.Context, ops.MailAliasDeleteArgs) (ops.Empty, error)
+	MailDKIMRotate(context.Context, ops.MailDKIMRotateArgs) (ops.MailDKIM, error)
+	MailQueueStatus(context.Context, ops.NoArgs) (ops.MailQueueStatusResult, error)
+	MailQueueList(context.Context, ops.MailQueueListArgs) (ops.MailQueueListResult, error)
+	MailQueueAction(context.Context, ops.MailQueueActionArgs) (ops.MailQueueActionResult, error)
+	MailQuarantineList(context.Context, ops.MailQuarantineListArgs) (ops.MailQuarantineListResult, error)
+	MailQuarantineRelease(context.Context, ops.MailQuarantineRef) (ops.MailQuarantineReleaseResult, error)
+	MailQuarantineDelete(context.Context, ops.MailQuarantineRef) (ops.Empty, error)
+	MailSpamStats(context.Context, ops.MailSpamStatsArgs) (ops.MailSpamStatsResult, error)
+	MailSelftest(context.Context, ops.MailHostnameArgs) (ops.MailSelftestResult, error)
+	MailCertSync(context.Context, ops.MailHostnameArgs) (ops.MailCertSyncResult, error)
+	MailReplicationSet(context.Context, ops.MailReplicationSetArgs) (ops.MailReplicationSetResult, error)
 	EdgePagesSet(context.Context, ops.EdgePagesSetArgs) (ops.EdgePagesSetResult, error)
 	EdgeRouteSet(context.Context, ops.EdgeRouteSetArgs) (ops.Route, error)
 	EdgeCertStatus(context.Context, ops.EdgeCertStatusArgs) (ops.EdgeCertStatusResult, error)
@@ -403,4 +422,94 @@ func (Unsupported) SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Em
 // SSHGatewaySet is not implemented.
 func (Unsupported) SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error) {
 	return ops.SSHGatewaySetResult{}, unsupported("ssh.gateway.set")
+}
+
+// MailDomainSet is not implemented.
+func (Unsupported) MailDomainSet(context.Context, ops.MailDomainSetArgs) (ops.MailDomainSetResult, error) {
+	return ops.MailDomainSetResult{}, unsupported("mail.domain.set")
+}
+
+// MailDomainDelete is not implemented.
+func (Unsupported) MailDomainDelete(context.Context, ops.MailDomainRef) (ops.MailDeletionResult, error) {
+	return ops.MailDeletionResult{}, unsupported("mail.domain.delete")
+}
+
+// MailMailboxSet is not implemented.
+func (Unsupported) MailMailboxSet(context.Context, ops.MailMailboxSetArgs) (ops.MailMailboxResult, error) {
+	return ops.MailMailboxResult{}, unsupported("mail.mailbox.set")
+}
+
+// MailMailboxDelete is not implemented.
+func (Unsupported) MailMailboxDelete(context.Context, ops.MailMailboxRef) (ops.MailDeletionResult, error) {
+	return ops.MailDeletionResult{}, unsupported("mail.mailbox.delete")
+}
+
+// MailPurge is not implemented.
+func (Unsupported) MailPurge(context.Context, ops.MailPurgeArgs) (ops.MailPurgeResult, error) {
+	return ops.MailPurgeResult{}, unsupported("mail.purge")
+}
+
+// MailAliasSet is not implemented.
+func (Unsupported) MailAliasSet(context.Context, ops.MailAliasSetArgs) (ops.MailAliasResult, error) {
+	return ops.MailAliasResult{}, unsupported("mail.alias.set")
+}
+
+// MailAliasDelete is not implemented.
+func (Unsupported) MailAliasDelete(context.Context, ops.MailAliasDeleteArgs) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("mail.alias.delete")
+}
+
+// MailDKIMRotate is not implemented.
+func (Unsupported) MailDKIMRotate(context.Context, ops.MailDKIMRotateArgs) (ops.MailDKIM, error) {
+	return ops.MailDKIM{}, unsupported("mail.dkim.rotate")
+}
+
+// MailQueueStatus is not implemented.
+func (Unsupported) MailQueueStatus(context.Context, ops.NoArgs) (ops.MailQueueStatusResult, error) {
+	return ops.MailQueueStatusResult{}, unsupported("mail.queue.status")
+}
+
+// MailQueueList is not implemented.
+func (Unsupported) MailQueueList(context.Context, ops.MailQueueListArgs) (ops.MailQueueListResult, error) {
+	return ops.MailQueueListResult{}, unsupported("mail.queue.list")
+}
+
+// MailQueueAction is not implemented.
+func (Unsupported) MailQueueAction(context.Context, ops.MailQueueActionArgs) (ops.MailQueueActionResult, error) {
+	return ops.MailQueueActionResult{}, unsupported("mail.queue.action")
+}
+
+// MailQuarantineList is not implemented.
+func (Unsupported) MailQuarantineList(context.Context, ops.MailQuarantineListArgs) (ops.MailQuarantineListResult, error) {
+	return ops.MailQuarantineListResult{}, unsupported("mail.quarantine.list")
+}
+
+// MailQuarantineRelease is not implemented.
+func (Unsupported) MailQuarantineRelease(context.Context, ops.MailQuarantineRef) (ops.MailQuarantineReleaseResult, error) {
+	return ops.MailQuarantineReleaseResult{}, unsupported("mail.quarantine.release")
+}
+
+// MailQuarantineDelete is not implemented.
+func (Unsupported) MailQuarantineDelete(context.Context, ops.MailQuarantineRef) (ops.Empty, error) {
+	return ops.Empty{}, unsupported("mail.quarantine.delete")
+}
+
+// MailSpamStats is not implemented.
+func (Unsupported) MailSpamStats(context.Context, ops.MailSpamStatsArgs) (ops.MailSpamStatsResult, error) {
+	return ops.MailSpamStatsResult{}, unsupported("mail.spam.stats")
+}
+
+// MailSelftest is not implemented.
+func (Unsupported) MailSelftest(context.Context, ops.MailHostnameArgs) (ops.MailSelftestResult, error) {
+	return ops.MailSelftestResult{}, unsupported("mail.selftest")
+}
+
+// MailCertSync is not implemented.
+func (Unsupported) MailCertSync(context.Context, ops.MailHostnameArgs) (ops.MailCertSyncResult, error) {
+	return ops.MailCertSyncResult{}, unsupported("mail.cert.sync")
+}
+
+// MailReplicationSet is not implemented.
+func (Unsupported) MailReplicationSet(context.Context, ops.MailReplicationSetArgs) (ops.MailReplicationSetResult, error) {
+	return ops.MailReplicationSetResult{}, unsupported("mail.replication.set")
 }
