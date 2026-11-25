@@ -20,7 +20,12 @@ if [ ! -f "$APP/composer.json" ]; then
   rm -rf "$TMP"
 fi
 cd "$APP"
-printf 'DATABASE_URL=%s\nAPP_ENV=prod\n' "$DATABASE_URL" > .env.local
+# .env.local enthaelt schon APP_SECRET (contao-setup): nur DATABASE_URL ersetzen
+touch .env.local
+grep -v '^DATABASE_URL=' .env.local > .env.local.new || true
+printf 'DATABASE_URL=%s\n' "$DATABASE_URL" >> .env.local.new
+mv .env.local.new .env.local
+grep -q '^APP_SECRET=' .env.local || printf 'APP_SECRET=%s\n' "$(php -r 'echo bin2hex(random_bytes(16));')" >> .env.local
 php vendor/bin/contao-console contao:migrate --no-interaction
 php vendor/bin/contao-console contao:user:create --username=admin --name=Administrator --email="$ADMIN_EMAIL" --password="$ADMIN_PASSWORD" --admin --no-interaction || true
 printf 'ok\n' > "$APP/public/.opennexus-health"
