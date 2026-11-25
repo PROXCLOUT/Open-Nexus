@@ -178,11 +178,11 @@ func (b *Backend) DatabaseCreate(ctx context.Context, a ops.DatabaseCreateArgs) 
 	default:
 		return ops.DatabaseCreateResult{}, dbEngineReject(engine)
 	}
-	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql)); err != nil {
+	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql), engine); err != nil {
 		return ops.DatabaseCreateResult{}, err
 	}
 	if engine == "postgres" {
-		if _, err := b.run(ctx, cell, []string{"/usr/bin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-v", "ON_ERROR_STOP=1", "-f", bootstrap}, execOpts{}); err != nil {
+		if _, err := b.run(ctx, cell, []string{"/usr/sbin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-v", "ON_ERROR_STOP=1", "-f", bootstrap}, execOpts{}); err != nil {
 			return ops.DatabaseCreateResult{}, err
 		}
 	} else {
@@ -222,11 +222,11 @@ func (b *Backend) DatabaseDelete(ctx context.Context, a ops.ServiceRef) (ops.Emp
 	default:
 		return ops.Empty{}, dbEngineReject(m.Engine)
 	}
-	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql)); err != nil {
+	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql), m.Engine); err != nil {
 		return ops.Empty{}, err
 	}
 	if m.Engine == "postgres" {
-		if _, err := b.run(ctx, cell, []string{"/usr/bin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-v", "ON_ERROR_STOP=1", "-f", bootstrap}, execOpts{}); err != nil {
+		if _, err := b.run(ctx, cell, []string{"/usr/sbin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-v", "ON_ERROR_STOP=1", "-f", bootstrap}, execOpts{}); err != nil {
 			return ops.Empty{}, err
 		}
 	} else {
@@ -274,11 +274,11 @@ func (b *Backend) DatabaseRotatePassword(ctx context.Context, a ops.ServiceRef) 
 	default:
 		return ops.RotateResult{}, dbEngineReject(m.Engine)
 	}
-	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql)); err != nil {
+	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql), m.Engine); err != nil {
 		return ops.RotateResult{}, err
 	}
 	if m.Engine == "postgres" {
-		if _, err := b.run(ctx, cell, []string{"/usr/bin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-v", "ON_ERROR_STOP=1", "-f", bootstrap}, execOpts{}); err != nil {
+		if _, err := b.run(ctx, cell, []string{"/usr/sbin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-v", "ON_ERROR_STOP=1", "-f", bootstrap}, execOpts{}); err != nil {
 			return ops.RotateResult{}, err
 		}
 	} else {
@@ -297,10 +297,19 @@ func (b *Backend) DatabaseRotatePassword(ctx context.Context, a ops.ServiceRef) 
 
 // putDbBootstrap writes a one-shot SQL script below /run/opennexus. /run is a
 // tmpfs and the directory does not exist in a fresh cell (real Incus answers
-// the file push with 404 then), so it is created first.
-func (b *Backend) putDbBootstrap(ctx context.Context, cell, path string, sql []byte) error {
-	if _, err := b.run(ctx, cell, []string{"/usr/bin/install", "-d", "-m", "0700", dbBootstrapDir}, execOpts{}); err != nil {
+// the file push with 404 then), so it is created first (0711: the postgres
+// user must traverse it, nobody can list it). For PostgreSQL the script is
+// handed to the postgres user, because psql runs as that user.
+func (b *Backend) putDbBootstrap(ctx context.Context, cell, path string, sql []byte, engine string) error {
+	if _, err := b.run(ctx, cell, []string{"/usr/bin/install", "-d", "-m", "0711", dbBootstrapDir}, execOpts{}); err != nil {
 		return err
 	}
-	return b.putFile(ctx, cell, path, sql, "0600", 0, 0)
+	if err := b.putFile(ctx, cell, path, sql, "0600", 0, 0); err != nil {
+		return err
+	}
+	if engine == "postgres" {
+		_, err := b.run(ctx, cell, []string{"/usr/bin/chown", "postgres:postgres", path}, execOpts{})
+		return err
+	}
+	return nil
 }

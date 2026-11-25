@@ -188,11 +188,11 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO %q;
 	default:
 		return dbEngineReject(m.Engine)
 	}
-	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql)); err != nil {
+	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql), m.Engine); err != nil {
 		return err
 	}
 	if m.Engine == "postgres" {
-		_, err := b.run(ctx, cell, []string{"/usr/bin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-v", "ON_ERROR_STOP=1", "-f", bootstrap}, execOpts{})
+		_, err := b.run(ctx, cell, []string{"/usr/sbin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-v", "ON_ERROR_STOP=1", "-f", bootstrap}, execOpts{})
 		return err
 	}
 	_, err := b.run(ctx, cell, []string{"/usr/bin/mysql", "-e", "source " + bootstrap}, execOpts{})
@@ -526,11 +526,11 @@ func (b *Backend) dbAdminDropSessionUser(ctx context.Context, cell, service stri
 	default:
 		return
 	}
-	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql)); err != nil {
+	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql), conn.Engine); err != nil {
 		return
 	}
 	if conn.Engine == "postgres" {
-		_, _ = b.run(ctx, cell, []string{"/usr/bin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-v", "ON_ERROR_STOP=1", "-f", bootstrap}, execOpts{})
+		_, _ = b.run(ctx, cell, []string{"/usr/sbin/runuser", "-u", "postgres", "--", "/usr/bin/psql", "-v", "ON_ERROR_STOP=1", "-f", bootstrap}, execOpts{})
 	} else {
 		_, _ = b.run(ctx, cell, []string{"/usr/bin/mysql", "-e", "source " + bootstrap}, execOpts{})
 	}

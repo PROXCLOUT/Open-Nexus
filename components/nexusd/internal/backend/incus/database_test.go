@@ -192,3 +192,24 @@ func TestDatabaseBootstrapCreatesRunDir(t *testing.T) {
 		}
 	}
 }
+
+// Debian ships runuser in /usr/sbin and psql runs as the postgres user, which must be able to read the script (Host-E2E 2026-11-25).
+func TestDatabasePostgresBootstrapUsesRunuserAndOwnsScript(t *testing.T) {
+	m, b, ctx := testBackend(t)
+	cell := createRunningCell(t, b, ctx)
+	m.exec = dbExecMock()
+	if _, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{Cell: cell, Service: svcDB, Engine: "postgres", Version: "16", Database: "app"}); err != nil {
+		t.Fatal(err)
+	}
+	var runuser, chown bool
+	for _, e := range m.execs {
+		runuser = runuser || e[1] == "/usr/sbin/runuser"
+		chown = chown || (e[1] == "/usr/bin/chown" && e[2] == "postgres:postgres")
+		if e[1] == "/usr/bin/runuser" {
+			t.Fatal("runuser lives in /usr/sbin on Debian")
+		}
+	}
+	if !runuser || !chown {
+		t.Fatalf("runuser=%v chown=%v", runuser, chown)
+	}
+}
