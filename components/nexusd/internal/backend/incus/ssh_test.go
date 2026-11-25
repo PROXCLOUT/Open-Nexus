@@ -2,6 +2,7 @@ package incus
 
 import (
 	"context"
+	"path"
 	"strings"
 	"testing"
 
@@ -166,4 +167,25 @@ func sshMockBackend(t *testing.T) (*mockIncus, *Backend, context.Context) {
 		return 0, ""
 	}
 	return m, b, ctx
+}
+
+// Real Incus: the per-login auth directory does not exist, the file push answers 404 (Host-E2E 2026-11-25).
+func TestSSHUserSetCreatesAuthDir(t *testing.T) {
+	m, b, ctx := sshMockBackend(t)
+	createCell(t, b, cellA)
+	startCell(t, b, ctx, cellA)
+	if _, err := b.PlatformCellEnsure(ctx, ops.PlatformCellEnsureArgs{Role: "ssh", Version: "1", Image: dg}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.SSHGatewaySet(ctx, sshGatewayArgs()); err != nil {
+		t.Fatal(err)
+	}
+	login := "deploy@myshop"
+	m.strictDirs = map[string]bool{
+		sshCellName + "\x00" + path.Dir(sshUserStateFile(login)): true,
+		sshCellName + "\x00" + path.Dir(sshUserMatchFile(login)): true,
+	}
+	if _, err := b.SSHUserSet(ctx, ops.SSHUserSetArgs{Cell: cellA, Login: login, Username: "deploy", PublicKeys: []string{testSSHKey}, Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
 }

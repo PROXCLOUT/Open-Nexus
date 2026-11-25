@@ -170,6 +170,10 @@ func (b *Backend) SSHUserSet(ctx context.Context, a ops.SSHUserSetArgs) (ops.SSH
 		return ops.SSHUserSetResult{}, err
 	}
 	authDir := ops.SSHUserAuthDir(sshLib, a.Login)
+	// the per-login directory does not exist yet; real Incus answers a file push into a missing directory with 404
+	if _, err := b.run(ctx, sshCellName, []string{"/usr/bin/mkdir", "-p", "-m", "0755", authDir}, execOpts{}); err != nil {
+		return ops.SSHUserSetResult{}, err
+	}
 	if len(a.PublicKeys) > 0 {
 		ak := ops.FormatAuthorizedKeys(a.PublicKeys)
 		if err := b.putFile(ctx, sshCellName, authDir+"/authorized_keys", []byte(ak), "0600", 0, 0); err != nil {

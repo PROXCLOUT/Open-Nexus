@@ -281,8 +281,12 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 		}
 		m.execs = append(m.execs, append([]string{name}, argv...))
 		m.execOpts = append(m.execOpts, body)
-		if m.strictDirs != nil && len(argv) > 2 && argv[0] == "/usr/bin/install" && argv[1] == "-d" {
-			m.strictDirs[name+"\x00"+argv[len(argv)-1]] = true
+		if m.strictDirs != nil && len(argv) > 2 && (argv[0] == "/usr/bin/install" && argv[1] == "-d" || argv[0] == "/usr/bin/mkdir" && argv[1] == "-p") {
+			for _, a := range argv[2:] {
+				if strings.HasPrefix(a, "/") {
+					m.strictDirs[name+"\x00"+a] = true
+				}
+			}
 		}
 		if body["wait-for-websocket"] == true {
 			m.async(w, map[string]any{"fds": map[string]string{"0": "secret-data", "control": "secret-control"}})
