@@ -317,6 +317,13 @@ case " $PORTS, " in *" 5173,"*) ;; *) note "Hinweis: Port 5173 (Dev-UI) ist NICH
 # Port 53 nur auf ausdruecklichen Wunsch (--public-dns); die Weiterleitung in p-dns setzt node.ports.set, nicht dieses Skript.
 DNS_RULES=""
 [ "$DNS_PUBLIC" = 0 ] || DNS_RULES="iifname != \"$BRIDGE\" meta l4proto { tcp, udp } th dport 53 accept   # Nameserver (p-dns)"
+# Resolver des Hosts (aus /etc/resolv.conf): oft der Router im privaten Netz (192.168.x.1). cloudflared darf
+# DNS genau an diese Adressen fragen, sonst findet er Cloudflare nicht; alles andere ins private Netz bleibt zu (B-12).
+CF_RESOLVERS="$(awk '$1=="nameserver" && $2 ~ /^[0-9.]+$/ && $2 !~ /^127\./ {print $2}' /etc/resolv.conf 2>/dev/null | paste -sd, -)"
+CF_DNS_RULE=""
+if [ -n "$CF_RESOLVERS" ]; then
+  CF_DNS_RULE="meta skuid \"cloudflared\" ip daddr { $CF_RESOLVERS } meta l4proto { udp, tcp } th dport 53 accept"
+fi
 write_file "$CONF_DIR/host.nft" 0644 root:root <<EOF
 # Von scripts/host-setup.sh erzeugt. Nur die eigene Tabelle; Incus und nexusd haben eigene.
 # Die Zellen-Regeln (Ausgang, Port 25, Isolation) pflegt nexusd in der Tabelle "opennexus".
@@ -348,6 +355,7 @@ table inet opennexus_host {
 		meta skuid "cloudflared" oifname "lo" udp dport 53 accept
 		meta skuid "cloudflared" oifname "lo" tcp dport 53 accept
 		meta skuid "cloudflared" oifname "lo" drop
+		$CF_DNS_RULE
 		meta skuid "cloudflared" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 127.0.0.0/8 } drop
 	}
 }
