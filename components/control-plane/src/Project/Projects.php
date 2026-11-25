@@ -23,7 +23,7 @@ final readonly class Projects
     public const SLUG_PATTERN = '/^[a-z][a-z0-9-]{0,39}[a-z0-9]$/';
     private const TRANSLITERATE = ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss', 'é' => 'e', 'è' => 'e', 'à' => 'a', 'ç' => 'c', 'ñ' => 'n'];
 
-    public function __construct(private EntityManagerInterface $em, private Nodes $nodes, private JobQueue $jobs)
+    public function __construct(private EntityManagerInterface $em, private Nodes $nodes, private JobQueue $jobs, private \App\Subscription\Usage $usage)
     {
     }
 
@@ -41,7 +41,7 @@ final readonly class Projects
         in_array($subscription->getStatus(), ['provisioning', 'active'], true) || throw ProblemException::conflict('subscription.not_ready');
 
         $max = $subscription->effectiveLimits()['maxProjects'];
-        $this->em->getRepository(Project::class)->count(['subscription' => $subscription]) >= $max && throw ProblemException::conflict('limit.exceeded', ['limit' => 'maxProjects', 'max' => $max]);
+        $this->usage->projectCount($subscription) >= $max && throw ProblemException::conflict('limit.exceeded', ['limit' => 'maxProjects', 'max' => $max]);
         Limits::narrow($subscription->effectiveLimits(), $limitOverrides);
 
         if ($slug !== null) {

@@ -66,7 +66,7 @@ final class EnvironmentController extends ApiController
         $project->isActive() || throw ProblemException::conflict($project->isSuspended() ? 'subscription.suspended' : 'project.not_ready');
 
         $max = $project->effectiveLimits()['maxEnvironmentsPerProject'];
-        $others = $this->em->createQuery('SELECT COUNT(e.id) FROM '.Environment::class." e WHERE e.project = :p AND e.kind <> 'production' AND e.status <> 'deleting'")->setParameter('p', $project)->getSingleScalarResult();
+        $others = $this->em->createQuery('SELECT COUNT(e.id) FROM '.Environment::class." e WHERE e.project = :p AND e.kind <> 'production' AND e.status NOT IN ('pending_deletion', 'deleting')")->setParameter('p', $project)->getSingleScalarResult();
         $others >= $max && throw ProblemException::conflict('limit.exceeded', ['limit' => 'maxEnvironmentsPerProject', 'max' => $max]);
 
         $source = $this->source($project, $body->optionalString('cloneFromId', 1, 26));

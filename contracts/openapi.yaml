@@ -11013,6 +11013,16 @@ components:
         domains: { type: integer }
         databases: { type: integer }
         temporaryAddresses: { type: integer, description: 'Vom Kunden ausgestellte temporäre Adressen (Limit `maxTemporaryAddresses`)' }
+        pendingDeletion:
+          type: object
+          description: 'Ressourcen gelöschter Umgebungen und Projekte in der Karenzzeit (`pending_deletion`/`deleting`, bis zum Purge). Sie zählen **nicht** gegen `maxServices`, `maxDomains`, `maxDatabases`, `maxTemporaryAddresses`, `maxProjects` und `maxEnvironmentsPerProject` und stehen deshalb nicht in den Feldern oben. Ihr Speicher bleibt bis zum Purge belegt (Datenträger-Obergrenze); gestoppte Zellen brauchen keine CPU und keinen Arbeitsspeicher.'
+          properties:
+            services: { type: integer }
+            domains: { type: integer }
+            databases: { type: integer }
+            temporaryAddresses: { type: integer }
+            projects: { type: integer }
+            environments: { type: integer }
         lastBackupAt: { type: [string, 'null'], format: date-time }
         lastRestoreTestAt: { type: [string, 'null'], format: date-time, description: 'Letzter bestandener Restore-Test' }
     SubscriptionInput:

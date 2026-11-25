@@ -22,6 +22,8 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class Usage
 {
+    /** states of an environment or project that waits for purge: it no longer counts against limits */
+    public const GONE = ['pending_deletion', 'deleting'];
     /** limit key => usage resource name (events.md) */
     private const RESOURCES = ['maxServices' => 'services', 'maxDomains' => 'domains', 'maxDatabases' => 'databases', 'maxTemporaryAddresses' => 'temporaryAddresses'];
 
@@ -31,12 +33,14 @@ final readonly class Usage
 
     /**
      * Services without databases, customer domains, databases (incl. those of catalog services) of everything below the scope.
+     * Resources waiting for purge (service `deleting`, environment or project `pending_deletion`/`deleting`) do not count against limits;
+     * with `$pending` the same counts are returned for exactly those resources. Their disk stays counted until the purge.
      *
      * @return array{services: int, domains: int, databases: int, temporaryAddresses: int}
      */
-    public function counts(Subscription|Project|Environment $scope): array
+    public function counts(Subscription|Project|Environment $scope, bool $pending = false): array
     {
-        $services = $this->scoped(Service::class, 'x.environment', $scope);
+        $services = $this->scoped(Service::class, 'x.environment', $scope, '1 = 1', $pending);
         $databases = 0;
         $plain = 0;
         foreach ($services as $service) {
@@ -50,9 +54,9 @@ final readonly class Usage
 
         return [
             'services' => $plain,
-            'domains' => count(array_filter($this->scoped(Domain::class, 'x.environment', $scope), static fn (Domain $d) => !$d->isPlatform())),
+            'domains' => count(array_filter($this->scoped(Domain::class, 'x.environment', $scope, '1 = 1', $pending), static fn (Domain $d) => !$d->isPlatform())),
             'databases' => $databases,
-            'temporaryAddresses' => count(array_filter($this->scoped(Domain::class, 'x.environment', $scope), static fn (Domain $d) => $d->isTemporary() && !$d->isAutoIssued())),
+            'temporaryAddresses' => count(array_filter($this->scoped(Domain::class, 'x.environment', $scope, '1 = 1', $pending), static fn (Domain $d) => $d->isTemporary() && !$d->isAutoIssued())),
         ];
     }
 
@@ -62,7 +66,7 @@ final readonly class Usage
         $backups = $this->scoped(Backup::class, 'x.environment', $scope, "x.status = 'ready'");
         usort($backups, static fn (Backup $a, Backup $b) => $b->getCreatedAt() <=> $a->getCreatedAt());
         $tested = array_values(array_filter(array_map(static fn (Backup $b) => $b->isRestoreProven() ? $b->getRestoreTestedAt() : null, $backups)));
-        $projects = $scope instanceof Subscription ? $this->em->getRepository(Project::class)->count(['subscription' => $scope]) : 1;
+        $projects = $scope instanceof Subscription ? $this->projectCount($scope) : 1;
 
         return $this->counts($scope) + [
             'cpuPercent' => null,
@@ -70,18 +74,36 @@ final readonly class Usage
             'diskGB' => 0,
             'projects' => $projects,
             'environments' => $this->environmentCount($scope),
+            'pendingDeletion' => $this->counts($scope, true) + ['projects' => $this->pendingProjects($scope), 'environments' => $this->environmentCount($scope, true)],
             'lastBackupAt' => Wire::iso(($backups[0] ?? null)?->getCreatedAt()),
             'lastRestoreTestAt' => Wire::iso($tested === [] ? null : max($tested)),
         ];
     }
 
-    /** Environments below the scope that are not being deleted */
-    public function environmentCount(Subscription|Project|Environment $scope): int
+    /** Projects of the subscription that are not waiting for purge (`maxProjects`) */
+    public function projectCount(Subscription $subscription): int
+    {
+        return (int) $this->em->createQueryBuilder()->select('COUNT(p.id)')->from(Project::class, 'p')->where('p.subscription = :s')->andWhere('p.status NOT IN (:gone)')
+            ->setParameter('s', $subscription)->setParameter('gone', self::GONE)->getQuery()->getSingleScalarResult();
+    }
+
+    private function pendingProjects(Subscription|Project|Environment $scope): int
+    {
+        return $scope instanceof Subscription
+            ? (int) $this->em->createQueryBuilder()->select('COUNT(p.id)')->from(Project::class, 'p')->where('p.subscription = :s')->andWhere('p.status IN (:gone)')
+                ->setParameter('s', $scope)->setParameter('gone', self::GONE)->getQuery()->getSingleScalarResult()
+            : 0;
+    }
+
+    /** Environments below the scope that are not waiting for purge (`$pending`: only those) */
+    public function environmentCount(Subscription|Project|Environment $scope, bool $pending = false): int
     {
         if ($scope instanceof Environment) {
-            return 1;
+            return $pending === in_array($scope->getStatus(), self::GONE, true) ? 1 : 0;
         }
-        $qb = $this->em->createQueryBuilder()->select('COUNT(e.id)')->from(Environment::class, 'e')->join('e.project', 'p')->where("e.status <> 'deleting'");
+        $in = $pending ? 'IN' : 'NOT IN';
+        $qb = $this->em->createQueryBuilder()->select('COUNT(e.id)')->from(Environment::class, 'e')->join('e.project', 'p')
+            ->where("(e.status {$in} (:gone) ".($pending ? 'OR' : 'AND')." p.status {$in} (:gone))")->setParameter('gone', self::GONE);
         $scope instanceof Project ? $qb->andWhere('p = :s') : $qb->andWhere('p.subscription = :s');
 
         return (int) $qb->setParameter('s', $scope)->getQuery()->getSingleScalarResult();
@@ -142,9 +164,14 @@ final readonly class Usage
      *
      * @return list<T>
      */
-    private function scoped(string $class, string $path, Subscription|Project|Environment $scope, string $where = '1 = 1'): array
+    private function scoped(string $class, string $path, Subscription|Project|Environment $scope, string $where = '1 = 1', bool $pending = false): array
     {
-        $qb = $this->em->createQueryBuilder()->select('x')->from($class, 'x')->join($path, 'env')->where($where);
+        $in = $pending ? 'IN' : 'NOT IN';
+        $gone = "(env.status {$in} (:gone) ".($pending ? 'OR' : 'AND')." pj.status {$in} (:gone))";
+        if ($class === Service::class) {
+            $gone = $pending ? "(x.status = 'deleting' OR {$gone})" : "(x.status <> 'deleting' AND {$gone})";
+        }
+        $qb = $this->em->createQueryBuilder()->select('x')->from($class, 'x')->join($path, 'env')->join('env.project', 'pj')->where($where)->andWhere($gone)->setParameter('gone', self::GONE);
         match (true) {
             $scope instanceof Environment => $qb->andWhere('env = :s'),
             $scope instanceof Project => $qb->andWhere('env.project = :s'),
