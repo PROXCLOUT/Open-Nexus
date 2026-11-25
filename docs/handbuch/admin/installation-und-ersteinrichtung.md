@@ -50,6 +50,10 @@ Die Installation der Werkzeuge ohne Root-Rechte beschreibt [Entwicklungsumgebung
 - Keine Produktionsdatenbank. Getestet wird auf SQLite, PostgreSQL ist als Ziel vorgesehen.
 - Kein automatischer Start als Dienst.
 
+## Auf einem gemieteten Server (Hetzner Cloud)
+
+Wer OpenNexus OS auf einem Hetzner-VPS betreiben will, findet Servergröße, Firewall, cloud-init, Host-Setup, Mail (Port 25, PTR) und Sicherung auf eine Storage Box im Runbook [Hetzner Cloud](../../betrieb/hetzner.md). Stand: Debian 13 mit `scripts/host-setup.sh`, noch nicht das Image.
+
 ## Zielbild: Installation vom Image
 
 Die Installation soll so aussehen. Die Schritte sind geplant und noch nicht umgesetzt.
