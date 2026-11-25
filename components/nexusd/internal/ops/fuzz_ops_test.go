@@ -132,6 +132,8 @@ func FuzzArgs_ingress_tunnel_set(f *testing.F) { fuzzOp(f, "ingress.tunnel.set")
 
 func FuzzArgs_ingress_tunnel_status(f *testing.F) { fuzzOp(f, "ingress.tunnel.status") }
 
+func FuzzArgs_inventory_collect(f *testing.F) { fuzzOp(f, "inventory.collect") }
+
 func FuzzArgs_ips_ban(f *testing.F) { fuzzOp(f, "ips.ban") }
 
 func FuzzArgs_ips_config_set(f *testing.F) { fuzzOp(f, "ips.config.set") }
@@ -169,6 +171,8 @@ func FuzzArgs_node_decommission(f *testing.F) { fuzzOp(f, "node.decommission") }
 func FuzzArgs_node_info(f *testing.F) { fuzzOp(f, "node.info") }
 
 func FuzzArgs_node_isolate(f *testing.F) { fuzzOp(f, "node.isolate") }
+
+func FuzzArgs_node_ports_set(f *testing.F) { fuzzOp(f, "node.ports.set") }
 
 func FuzzArgs_node_release(f *testing.F) { fuzzOp(f, "node.release") }
 
@@ -223,6 +227,8 @@ func FuzzArgs_workload_status(f *testing.F) { fuzzOp(f, "workload.status") }
 func FuzzArgs_workload_stop(f *testing.F) { fuzzOp(f, "workload.stop") }
 
 func FuzzArgs_wp_admin_reset_password(f *testing.F) { fuzzOp(f, "wp.admin.reset_password") }
+
+func FuzzArgs_wp_clone(f *testing.F) { fuzzOp(f, "wp.clone") }
 
 func FuzzArgs_wp_hardening(f *testing.F) { fuzzOp(f, "wp.hardening") }
 

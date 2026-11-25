@@ -85,6 +85,8 @@ func buildRuleset(bridge string, cells []nftCell, platform []netip.Addr, subnet 
 			fmt.Fprintf(&s, "\t\tip saddr %s ip daddr %s accept\n", p, subnet.Masked())
 		}
 	}
+	// flows DNATed by node.ports.set (table inet opennexus_ports sets the mark; a cell cannot) may open towards the platform cell
+	fmt.Fprintf(&s, "\t\toifname %q ct mark %s ct state new accept\n", bridge, portsMark)
 	fmt.Fprintf(&s, "\t\toifname %q ct state new drop\n", bridge)
 	fmt.Fprintf(&s, "\t\tiifname %q tcp dport 25 ip saddr != @mail_cells drop\n", bridge)
 	for _, c := range cells {

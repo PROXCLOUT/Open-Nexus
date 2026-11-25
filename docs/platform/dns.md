@@ -37,14 +37,14 @@ Vertrag: [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md), Abschnitt „
 
 ## Port 53 und Host
 
-`platform.cell.ensure` leitet **keinen** Port weiter. Die Weiterleitung `53/tcp+udp` Host → `p-dns` ist `node.ports.set {forwards:[{role:"dns", proto, hostPort:53, cellPort:53}]}` und nur auf einem Node sinnvoll, der die Nameserver-Adresse trägt (Vertrag). `node.ports.set` ist in nexusd **noch nicht umgesetzt**. Bis dahin von Hand (Incus-Proxy-Gerät, **mit** der öffentlichen Adresse, nicht `0.0.0.0`: der dnsmasq der Zellenbrücke belegt `10.77.0.1:53`, ein Proxy auf `0.0.0.0:53` scheitert an „address in use“):
+`platform.cell.ensure` leitet **keinen** Port weiter. Die Weiterleitung `53/tcp+udp` Host → `p-dns` ist `node.ports.set {forwards:[{role:"dns", proto, hostPort:53, cellPort:53}]}` und nur auf einem Node sinnvoll, der die Nameserver-Adresse trägt (Vertrag). `node.ports.set` ist auf Incus umgesetzt (Q21, Mock-getestet, **auf echtem Host ungetestet**): nexusd legt eine DNAT-Regel in der eigenen Tabelle `inet opennexus_ports` an, nicht ein Proxy-Gerät, und braucht keine Annahmeregel in der Host-Tabelle (Einzelheiten im Vertrag, „Umsetzung auf Incus“); „address in use“ durch den dnsmasq der Brücke kommt so nicht vor. Von Hand (Rückfall, Incus-Proxy-Gerät, **mit** der öffentlichen Adresse, nicht `0.0.0.0`: der dnsmasq der Zellenbrücke belegt `10.77.0.1:53`, ein Proxy auf `0.0.0.0:53` scheitert an „address in use“):
 
 ```
 incus config device add p-dns dns-udp proxy listen=udp:<NS-Adresse>:53 connect=udp:10.77.0.3:53 bind=host
 incus config device add p-dns dns-tcp proxy listen=tcp:<NS-Adresse>:53 connect=tcp:10.77.0.3:53 bind=host
 ```
 
-Was `scripts/host-setup.sh` dafür öffnet: nur mit **`--public-dns`** (Standard aus) kommt in die Tabelle `inet opennexus_host` die Regel „von nicht-Brücken-Schnittstellen `tcp`/`udp` Port 53 annehmen“. Ohne die Option bleibt der Host für 53 von außen zu. Weitere Voraussetzungen: kein anderer Dienst auf `<NS-Adresse>:53` (der Stub von `systemd-resolved` hört nur auf `127.0.0.53`, das stört nicht); die Zellen-Ausgangsregeln erlauben `p-dns` DNS und die Replikation zu den Sekundären (WireGuard) – NOTIFY/AXFR zu Sekundären ist Ausgang der Zelle und muss in den Ausgangsregeln der Plattformzelle freigegeben sein (siehe „Offen“).
+Was `scripts/host-setup.sh` dafür öffnet (nur für den manuellen Proxy-Rückfall; `node.ports.set` braucht es nicht): nur mit **`--public-dns`** (Standard aus) kommt in die Tabelle `inet opennexus_host` die Regel „von nicht-Brücken-Schnittstellen `tcp`/`udp` Port 53 annehmen“. Ohne die Option bleibt der Host für 53 von außen zu. Weitere Voraussetzungen: kein anderer Dienst auf `<NS-Adresse>:53` (der Stub von `systemd-resolved` hört nur auf `127.0.0.53`, das stört nicht); die Zellen-Ausgangsregeln erlauben `p-dns` DNS und die Replikation zu den Sekundären (WireGuard) – NOTIFY/AXFR zu Sekundären ist Ausgang der Zelle und muss in den Ausgangsregeln der Plattformzelle freigegeben sein (siehe „Offen“).
 
 ## Delegation und Glue-Einträge
 
@@ -71,7 +71,7 @@ Getestet (Go, `make test` in `components/nexusd`): Prüfregeln mit Zufallssaaten
 
 ## Offen
 
-- `node.ports.set` (Weiterleitung 53) und die zugehörigen Ausgangsregeln für `p-dns` (NOTIFY/AXFR, DNS-01 für `edge.acme.set` mit Anbieter `pdns`).
+- Die zugehörigen Ausgangsregeln für `p-dns` (NOTIFY/AXFR, DNS-01 für `edge.acme.set` mit Anbieter `pdns`).
 - Eigenes Daten-Volume und Update-Umschaltung der Zelle.
 - `lagSeconds` (PowerDNS liefert keine Zeitpunkte; nexusd merkt sich Benachrichtigung und Seriennummernwechsel nur im Speicher, nach einem Neustart sind sie `null`).
 - Entfernen eines nicht mehr benutzten TSIG-Schlüssels nach Namenswechsel.

@@ -71,6 +71,7 @@ var wpRules = []wpRule{
 	{words: []string{"theme", "list"}, valueFlags: wpListFlags},
 	{words: []string{"theme", "update"}, flags: flagSet("--all"), positional: wpSlugRe, max: 50},
 	{words: []string{"option", "get"}, check: func(r []string) bool { return len(r) == 1 && WpOptions[r[0]] }},
+	{words: []string{"option", "update"}, check: func(r []string) bool { return len(r) == 2 && r[0] == "blog_public" && r[1] == "0" }}, // wp.clone: discourage indexing, nothing else is writable
 	{words: []string{"config", "get"}, check: func(r []string) bool { return len(r) == 1 && WpConfigGet[r[0]] }},
 	{words: []string{"config", "set"}, flags: flagSet("--raw"), check: func(r []string) bool {
 		return len(r) == 2 && WpConfigSet[r[0]] && (r[1] == "true" || r[1] == "false")

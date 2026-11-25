@@ -59,7 +59,7 @@ else
 fi
 
 step "Dienste anhalten und entfernen"
-for u in nexusd cloudflared opennexus-cell-firewall opennexus-host-firewall; do
+for u in nexus-relay nexusd cloudflared opennexus-cell-firewall opennexus-host-firewall; do
   if systemctl list-unit-files "$u.service" 2>/dev/null | grep -q "$u.service"; then
     try systemctl disable --now "$u.service"
   fi
@@ -72,6 +72,7 @@ run systemctl daemon-reload
 
 step "Firewall-Tabellen entfernen"
 if have nft; then
+  try nft delete table inet opennexus_ports
   try nft delete table inet opennexus_host
   try nft delete table inet opennexus
 fi
@@ -80,7 +81,7 @@ step "Dev-Komfort entfernen (falls installiert)"
 run rm -f /etc/sudoers.d/opennexus-dev-redeploy /usr/local/sbin/opennexus-dev-redeploy
 
 step "nexusd und Konfiguration entfernen"
-run rm -rf /usr/local/libexec/opennexus /etc/opennexus
+run rm -rf /usr/local/libexec/opennexus /etc/opennexus /etc/nexus-relay /etc/nexusd
 run rm -f /etc/modules-load.d/opennexus.conf
 note "Zustand von nexusd (Ereignisprotokoll, Image-Pin) liegt in /var/lib/opennexus/nexusd - bleibt ohne --purge-data."
 run rm -f /etc/cloudflared/token
@@ -105,6 +106,7 @@ else
 fi
 
 step "Gruppe opennexus entfernen"
+if getent passwd nexus-relay >/dev/null; then try userdel nexus-relay; fi
 if getent group opennexus >/dev/null; then try groupdel opennexus; else note "Gruppe existiert nicht"; fi
 if getent passwd cloudflared >/dev/null && [ "$RMPKG" = 1 ]; then try userdel cloudflared; fi
 

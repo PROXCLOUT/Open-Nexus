@@ -5,7 +5,9 @@
 #   sudo bash scripts/host-setup.sh --trust-key <pfad> [Optionen]    # dann ausfuehren
 #
 # Installiert NUR: incus, nftables (+ btrfs-progs fuer den Loop-Pool, ggf. ZFS),
-# cloudflared (Cloudflares apt-Repo, Drittquelle), und den Dienst nexusd.
+# cloudflared (Cloudflares apt-Repo, Drittquelle), den Dienst nexusd und den Stream-Relay
+# nexus-relay (gehaerteter Dienst, eigener Benutzer, nur Loopback; --no-relay laesst ihn weg).
+# Optional (--edge-caddy): den signierten Edge-Caddy fuer p-edge (nur Installation, gebaut wird er nicht).
 # PHP, Node.js, Caddy, PowerDNS, Postfix kommen NICHT auf den Host: sie laufen
 # in Zellen (nexusd installiert sie dort bei Bedarf).
 #
@@ -39,6 +41,10 @@ IMAGE_FINGERPRINT=""      # erwarteter Fingerabdruck von images:debian/13 (B-15)
 DEV_REDEPLOY=0
 LOGIN_ORIGIN=""           # Pflicht: Herkunft der Control-Plane-Anmeldung (Genehmiger-Passkeys muessen eine ANDERE haben, ADR-0017)
 REPLACE_TRUST_KEY=0       # vorhandene trusted-keys.pem ersetzen (sonst bleibt sie, B-21)
+RELAY=1                   # nexus-relay (Terminal, Datei-Up-/Download) als Dienst einrichten, wenn das Binary gebaut ist
+RELAY_PORT=7720           # Loopback-Port des Relays (7710 gehoert nexusd; Reverse-Proxy leitet /ws/* und /stream/* hierher)
+EDGE_CADDY=""             # Pfad zum gebauten, SIGNIERTEN Edge-Caddy (components/edge-caddy: out/caddy); daneben caddy.entry.json(.sig)
+EDGE_CADDY_PUBKEY=""      # oeffentlicher Store-Schluessel (PEM), mit dem der Eintrag signiert wurde (Pflicht zu --edge-caddy)
 CLOUDFLARED_VERSION=""    # optional: cloudflared auf diese Version festhalten (B-13)
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
@@ -78,6 +84,13 @@ Optionen:
   --login-origin <url>    Herkunft der Control-Plane-Anmeldung, z. B. https://panel.example.com. Pflicht:
                           nexusd lehnt Genehmiger-Passkeys mit gleicher Herkunft/rpId ab (ADR-0017).
   --replace-trust-key     eine vorhandene trusted-keys.pem durch --trust-key ersetzen (Standard: bleibt)
+  --no-relay              nexus-relay nicht einrichten (Standard: einrichten, wenn components/nexusd/bin/nexus-relay gebaut ist)
+  --relay-port <p>        Loopback-Port des Relays (Standard 7720)
+  --edge-caddy <pfad>     gebauten, signierten Edge-Caddy installieren (Binary; daneben <pfad>.entry.json und .sig, wie
+                          components/edge-caddy/build.sh sie ablegt) und nexusd damit starten (Coraza-WAF, DNS-01).
+                          Gebaut wird hier NICHT (der Build braucht mehrere GB RAM). Mit --edge-caddy-pubkey.
+  --edge-caddy-pubkey <f> oeffentlicher Store-Schluessel (PEM) zum Pruefen des Eintrags; nexusd bricht beim Start ab,
+                          wenn Signatur oder Hash nicht stimmen
   --cloudflared-version <v>  cloudflared auf diese Version festhalten (apt-Pin 1001); sonst nur
                           "nur dieses Paket aus der Cloudflare-Quelle"
   --dev-redeploy          Dev-Komfort: Neuaufspielen von nexusd ohne Passwort (gibt dem aufrufenden
@@ -108,6 +121,10 @@ while [ $# -gt 0 ]; do
     --image-fingerprint) IMAGE_FINGERPRINT="${2:?}"; shift ;;
     --login-origin) LOGIN_ORIGIN="${2:?--login-origin braucht eine URL}"; shift ;;
     --replace-trust-key) REPLACE_TRUST_KEY=1 ;;
+    --no-relay) RELAY=0 ;;
+    --relay-port) RELAY_PORT="${2:?--relay-port braucht eine Zahl}"; shift ;;
+    --edge-caddy) EDGE_CADDY="${2:?--edge-caddy braucht den Pfad zum Binary}"; shift ;;
+    --edge-caddy-pubkey) EDGE_CADDY_PUBKEY="${2:?--edge-caddy-pubkey braucht eine PEM-Datei}"; shift ;;
     --cloudflared-version) CLOUDFLARED_VERSION="${2:?--cloudflared-version braucht eine Version}"; shift ;;
     --dev-redeploy) DEV_REDEPLOY=1 ;;
     -h|--help) usage; exit 0 ;;
@@ -174,6 +191,18 @@ case "$POOL_SIZE_GB" in ''|*[!0-9]*) die "--pool-size muss eine Zahl sein" ;; es
 case "$POOL_DRIVER" in auto|zfs|btrfs) ;; *) die "--pool-driver: auto | zfs | btrfs" ;; esac
 case "$SSH_GATEWAY_PORT" in ''|*[!0-9]*) die "--ssh-gateway-port muss eine Zahl sein" ;; esac
 case "$NEXUSD_PORT" in ''|*[!0-9]*) die "--nexusd-port muss eine Zahl sein" ;; esac
+case "$RELAY_PORT" in ''|*[!0-9]*) die "--relay-port muss eine Zahl sein" ;; esac
+[ "$RELAY_PORT" -ge 1024 ] && [ "$RELAY_PORT" -le 65535 ] || die "--relay-port: 1024-65535"
+[ "$RELAY_PORT" != "$NEXUSD_PORT" ] || die "--relay-port darf nicht der Port von nexusd sein"
+# Signierter Edge-Caddy: Binary, Eintrag, Signatur und Schluessel muessen da sein; der Schluessel ist ein oeffentlicher.
+if [ -n "$EDGE_CADDY" ] || [ -n "$EDGE_CADDY_PUBKEY" ]; then
+  [ -n "$EDGE_CADDY" ] && [ -n "$EDGE_CADDY_PUBKEY" ] || die "--edge-caddy und --edge-caddy-pubkey gehoeren zusammen"
+  for f in "$EDGE_CADDY" "$EDGE_CADDY.entry.json" "$EDGE_CADDY.entry.json.sig" "$EDGE_CADDY_PUBKEY"; do
+    [ -f "$f" ] && [ ! -L "$f" ] || die "Edge-Caddy: Datei fehlt oder ist ein Link: $f (erwartet: das Ergebnis von components/edge-caddy 'make build' und 'make sign')"
+  done
+  grep -q 'BEGIN PUBLIC KEY' "$EDGE_CADDY_PUBKEY" || die "$EDGE_CADDY_PUBKEY ist kein oeffentlicher PEM-Schluessel"
+  grep -q 'PRIVATE KEY' "$EDGE_CADDY_PUBKEY" && die "$EDGE_CADDY_PUBKEY enthaelt einen PRIVATEN Schluessel - nur den oeffentlichen angeben"
+fi
 # Freigabeseite (B-04): Adresse und Herkunft gehoeren zusammen, die Herkunft ist https und NICHT die der Anmeldung
 if [ -n "$APPROVAL_LISTEN" ] || [ -n "$APPROVAL_ORIGIN" ]; then
   [ -n "$APPROVAL_LISTEN" ] && [ -n "$APPROVAL_ORIGIN" ] || die "--approval-listen und --approval-origin gehoeren zusammen"
@@ -567,6 +596,38 @@ else
   systemctl start opennexus-cell-firewall.service
   systemctl reload opennexus-cell-firewall.service
 fi
+# --------------------------------------------------------------------------
+# 7b. (optional) Signierter Edge-Caddy fuer p-edge: nur ABLEGEN, nexusd prueft ihn beim Start
+# --------------------------------------------------------------------------
+EDGE_DIR="$STATE_DIR/edge-caddy"
+STORE_PUBKEY=/etc/nexusd/store-pubkey.pem
+if [ -n "$EDGE_CADDY" ]; then
+  step "Edge-Caddy (signiert) nach $EDGE_DIR"
+  # Vorabpruefung wie components/edge-caddy/build.sh verify (in einem Wegwerfverzeichnis, das Skript schreibt eine Hilfsdatei)
+  if have openssl && have jq && have sha256sum; then
+    CHK="$(mktemp -d)"
+    install -m 0644 "$EDGE_CADDY" "$CHK/caddy"
+    install -m 0644 "$EDGE_CADDY.entry.json" "$CHK/caddy.entry.json"
+    install -m 0644 "$EDGE_CADDY.entry.json.sig" "$CHK/caddy.entry.json.sig"
+    if NEXUS_STORE_PUBKEY="$EDGE_CADDY_PUBKEY" bash "$REPO_DIR/components/edge-caddy/build.sh" verify "$CHK" >/dev/null 2>&1; then
+      note "Signatur und Hash des Edge-Caddy stimmen"
+    else
+      rm -rf "$CHK"
+      die "Edge-Caddy: Signatur oder Hash passen nicht zum Eintrag (build.sh verify). Nicht installiert."
+    fi
+    rm -rf "$CHK"
+  else
+    note "Hinweis: openssl, jq oder sha256sum fehlt - keine Vorabpruefung; nexusd prueft beim Start und bricht bei Abweichung ab."
+  fi
+  run install -d -m 0755 -o root -g root "$EDGE_DIR" /etc/nexusd
+  run install -m 0755 -o root -g root "$EDGE_CADDY" "$EDGE_DIR/caddy"
+  run install -m 0644 -o root -g root "$EDGE_CADDY.entry.json" "$EDGE_DIR/caddy.entry.json"
+  run install -m 0644 -o root -g root "$EDGE_CADDY.entry.json.sig" "$EDGE_DIR/caddy.entry.json.sig"
+  run install -m 0644 -o root -g root "$EDGE_CADDY_PUBKEY" "$STORE_PUBKEY"
+  note "p-edge nimmt den neuen Caddy erst bei der naechsten Bereitstellung (platform.cell.ensure {role: edge}); eine laufende Edge-Zelle wird hier nicht angefasst."
+else
+  note "Kein --edge-caddy: p-edge laeuft mit Debians Caddy (kein Coraza-WAF, kein DNS-01)."
+fi
 NEXUSD_LISTEN="unix:/run/nexusd/nexusd.sock"
 [ "$NEXUSD_TCP" = 0 ] || NEXUSD_LISTEN="$NEXUSD_LISTEN,127.0.0.1:$NEXUSD_PORT"
 # Zusaetzliche Optionen (Freigabeseite, erwartete Ports, Image-Fingerabdruck): nur, was angegeben wurde
@@ -575,6 +636,7 @@ NEXUSD_EXTRA=""
 [ -z "$APPROVAL_CERT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --approval-tls-cert $APPROVAL_CERT --approval-tls-key $APPROVAL_KEY"
 [ -z "$EXPECTED_PORTS" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --expected-ports $EXPECTED_PORTS"
 [ -z "$IMAGE_FINGERPRINT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --image-fingerprint $IMAGE_FINGERPRINT"
+[ -z "$EDGE_CADDY" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --edge-caddy-binary $EDGE_DIR/caddy --edge-caddy-pubkey $STORE_PUBKEY"
 [ -n "$APPROVAL_LISTEN" ] || note "Keine Freigabeseite (--approval-listen/--approval-origin): Freigaben koennen dem Menschen nicht zeigen, was er signiert (B-04)."
 [ -n "$IMAGE_FINGERPRINT" ] || note "Kein --image-fingerprint: das Basis-Image wird beim ersten Abruf gepinnt (node.baseline image.verified bleibt rot) (B-15)."
 write_file /etc/systemd/system/nexusd.service 0644 root:root <<EOF
@@ -620,6 +682,77 @@ EOF
 run systemctl daemon-reload
 run systemctl enable nexusd.service
 run systemctl restart nexusd.service
+
+# --------------------------------------------------------------------------
+# 7c. Stream-Relay nexus-relay (Terminal und Datei-Up-/Download): eigener Benutzer, nur Loopback
+# --------------------------------------------------------------------------
+RELAY_BIN="$REPO_DIR/components/nexusd/bin/nexus-relay"
+RELAY_DONE="nein"
+if [ "$RELAY" = 1 ] && [ -x "$RELAY_BIN" ]; then
+  step "nexus-relay (Loopback 127.0.0.1:$RELAY_PORT, Benutzer nexus-relay)"
+  if getent passwd nexus-relay >/dev/null; then note "Benutzer nexus-relay existiert"; else
+    run useradd --system --home-dir /nonexistent --shell /usr/sbin/nologin --gid opennexus nexus-relay
+  fi
+  run install -d -m 0755 -o root -g root /etc/nexus-relay
+  # derselbe oeffentliche Schluessel wie fuer nexusd: der Relay nimmt nur Tickets an, die die Control Plane signiert hat
+  run install -m 0644 -o root -g root "$TRUST_KEY" /etc/nexus-relay/trusted-keys.pem
+  if cmp -s "$RELAY_BIN" "$LIBEXEC_DIR/nexus-relay" 2>/dev/null; then note "Binary unveraendert"; else
+    run install -m 0755 -o root -g root "$RELAY_BIN" "$LIBEXEC_DIR/nexus-relay"
+  fi
+  # Der Relay fuehrt nichts aus und beruehrt kein Dateisystem: er spricht nur mit nexusd (Unix-Socket, Gruppe
+  # opennexus) bzw. privaten Adressen und nimmt Browser-Verbindungen vom Reverse-Proxy auf Loopback an.
+  write_file /etc/systemd/system/nexus-relay.service 0644 root:root <<EOF
+[Unit]
+Description=OpenNexus stream relay (Terminal, Datei-Up-/Download; nur Loopback)
+Documentation=file://$REPO_DIR/docs/betrieb/entwicklungs-host.md
+After=network.target nexusd.service
+
+[Service]
+Type=simple
+User=nexus-relay
+Group=opennexus
+ExecStart=$LIBEXEC_DIR/nexus-relay --listen 127.0.0.1:$RELAY_PORT --trusted-keys /etc/nexus-relay/trusted-keys.pem --allowed-origin $LOGIN_ORIGIN
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+# nur Loopback und private Netze (nexusd-Knoten); nichts im Internet
+IPAddressDeny=any
+IPAddressAllow=localhost 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  run systemctl daemon-reload
+  run systemctl enable nexus-relay.service
+  run systemctl restart nexus-relay.service
+  RELAY_DONE="127.0.0.1:$RELAY_PORT (RELAY_URL=http://127.0.0.1:$RELAY_PORT in der Control Plane)"
+elif [ "$RELAY" = 1 ]; then
+  note "nexus-relay nicht eingerichtet: $RELAY_BIN fehlt (vorher: (cd components/nexusd && make build)). Terminal und binaerer Datei-Up-/Download bleiben aus."
+fi
 
 # --------------------------------------------------------------------------
 # 8. (optional) Dev-Neuaufspielen ohne Passwort
@@ -693,6 +826,8 @@ cat <<EOF
     Bruecke:     $BRIDGE ($BRIDGE_ADDR)
     nexusd:      Unix-Socket /run/nexusd/nexusd.sock (Gruppe opennexus)$([ "$NEXUSD_TCP" = 0 ] || printf ', TCP 127.0.0.1:%s' "$NEXUSD_PORT")
     Freigabe:    $([ -n "$APPROVAL_LISTEN" ] && echo "$APPROVAL_ORIGIN (Seite auf $APPROVAL_LISTEN; Genehmiger: $APPROVAL_ORIGIN/approve#register)" || echo "KEINE Freigabeseite (--approval-listen/--approval-origin)")
+    Relay:       $RELAY_DONE
+    Edge-Caddy:  $([ -n "$EDGE_CADDY" ] && echo "signierter Build in $EDGE_DIR (nexusd prueft Signatur und Hash beim Start)" || echo "Debians Caddy (kein Coraza-WAF/DNS-01; --edge-caddy)")
     Firewall:    opennexus-cell-firewall.service laedt die Zellenregeln vor Incus (ohne sie startet keine Zelle)
     Anmeldung:   Genehmiger muessen eine andere Herkunft haben als $LOGIN_ORIGIN (nexusd approver add)
     Pruefen:     curl -s http://127.0.0.1:$NEXUSD_PORT/v1/health

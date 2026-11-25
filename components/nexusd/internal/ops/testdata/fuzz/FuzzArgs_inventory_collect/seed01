@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"scope\":\"cell\",\"cell\":\"c-01h00000000000000000000001\",\"include\":[\"apt\",\"npm\",\"composer\",\"wordpress\"]}")

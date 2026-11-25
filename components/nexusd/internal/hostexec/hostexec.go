@@ -29,6 +29,8 @@ const (
 	Nft         = "/usr/sbin/nft"
 	Systemctl   = "/usr/bin/systemctl"
 	Cloudflared = "/usr/bin/cloudflared"
+	// Sysupdate is systemd's A/B updater of the OpenNexus OS image (system.update.apply).
+	Sysupdate = "/usr/lib/systemd/systemd-sysupdate"
 )
 
 // Unit is the cloudflared service installed by scripts/host-setup.sh.
@@ -65,6 +67,12 @@ var allow = map[string][][]pos{
 	},
 	Cloudflared: {
 		{lit("--version")},
+	},
+	// Only "update <x.y.z>": the next version into the free slot, verified against the signed channel (Verify=yes in
+	// the transfer files). No --reboot: the reboot is a separate, announced step (the result says rebootRequired),
+	// and no other verb (vacuum, pending, reboot) is reachable.
+	Sysupdate: {
+		{lit("update"), pos{re: regexp.MustCompile(`^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}$`)}},
 	},
 }
 

@@ -17,7 +17,11 @@ func (Exec) Run(ctx context.Context, bin string, args []string, stdin []byte) ([
 	if err := Check(bin, args); err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	limit := 30 * time.Second
+	if bin == Sysupdate {
+		limit = 30 * time.Minute // downloads the next /usr image
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Env = []string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL=C"}

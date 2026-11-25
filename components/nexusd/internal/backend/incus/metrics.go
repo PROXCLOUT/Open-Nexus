@@ -17,11 +17,10 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
-// metrics.sample: read-only, no process is started. Node values come from
+// metrics.sample: read-only; the only process is the fixed `systemctl show` call per cell. Node values come from
 // /proc (ProcDir) and the Incus storage pool, per-cell values from the Incus
-// instance state. Per-service values are not available from Incus (a service
-// is a systemd unit inside the cell and reading it would need an exec), so
-// every cell reports an empty services list; the cell totals stay correct.
+// instance state. Per-service values come from the systemd units inside the cell
+// (metrics_services.go: one fixed `systemctl show` call per running cell).
 
 type cpuTimes struct {
 	total, idle uint64
@@ -104,6 +103,7 @@ func (b *Backend) cellMetrics(ctx context.Context, in instance) (ops.CellMetrics
 	cm.DiskUsedBytes = st.Disk["root"].Usage
 	eth := st.Network["eth0"].Counters
 	cm.NetInBytes, cm.NetOutBytes = eth.BytesReceived, eth.BytesSent
+	cm.Services = b.serviceMetrics(ctx, in)
 	return cm, nil
 }
 
