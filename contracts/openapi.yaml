@@ -16369,8 +16369,8 @@ components:
       properties:
         op: { type: string, enum: [mkdir, move, copy, chmod, delete, extract, compress] }
         serviceId: { type: [string, 'null'] }
-        paths: { type: array, minItems: 1, maxItems: 500, items: { type: string }, description: 'Quellen (move, copy, chmod, delete, compress, extract: genau eine Archivdatei)' }
-        target: { type: [string, 'null'], description: 'Ziel (mkdir: neuer Ordner; move/copy: Zielordner oder -name; extract: Zielordner; compress: Archivname `.zip`/`.tar.gz`)' }
+        paths: { type: array, minItems: 1, maxItems: 500, items: { type: string }, description: 'Quellen (move, copy, chmod, delete, compress, extract: genau eine Archivdatei; mkdir: die neuen Ordner, samt Zwischenordnern)' }
+        target: { type: [string, 'null'], description: 'Ziel (mkdir: nicht verwendet, die neuen Ordner stehen in `paths`; move/copy: Zielordner oder -name; extract: Zielordner; compress: Archivname `.zip`/`.tar.gz`)' }
         mode: { type: [string, 'null'], pattern: '^0?[0-7]{3}$', description: 'chmod; ohne setuid/setgid/sticky' }
         recursive: { type: boolean, default: false }
         overwrite: { type: boolean, default: false }
