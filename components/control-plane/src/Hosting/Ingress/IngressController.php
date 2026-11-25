@@ -32,7 +32,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
  */
 final class IngressController extends ApiController
 {
-    private const ORIGIN_PORT = 8080;
+    private const ORIGIN_PORT = 18080; // nexusd allows only 18000-18999 as tunnel origin (B-26), 8080 would be the panel itself
 
     public function __construct(
         private readonly EntityManagerInterface $em,

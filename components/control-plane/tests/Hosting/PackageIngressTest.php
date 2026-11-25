@@ -150,7 +150,7 @@ final class PackageIngressTest extends HostingTestCase
         self::assertStringNotContainsString('tok-abcdef', json_encode($this->em->getConnection()->fetchAllAssociative('SELECT * FROM system_settings')), 'stored encrypted');
         self::assertStringNotContainsString('tok-abcdef', json_encode($this->em->getConnection()->fetchAllAssociative('SELECT * FROM audit_events')));
         $set = $this->nexusd->callsOf('ingress.tunnel.set')[0];
-        self::assertSame(['tok-abcdefghijklmnopqrstuvwxyz', 'http://127.0.0.1:8080', true], [$set['tunnelToken'], $set['originUrl'], $set['enabled']]);
+        self::assertSame(['tok-abcdefghijklmnopqrstuvwxyz', 'http://127.0.0.1:18080', true], [$set['tunnelToken'], $set['originUrl'], $set['enabled']]);
         self::assertSame([], $this->nexusd->hosting->ports, 'no public ports in tunnel mode');
 
         $plan = $this->api('PUT', '/system/ingress', $this->operator, ['mode' => 'direct', 'publicIPv4' => '198.51.100.7']);
