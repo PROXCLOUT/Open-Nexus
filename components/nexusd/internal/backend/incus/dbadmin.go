@@ -425,13 +425,13 @@ Type=simple
 User=project
 Group=project
 WorkingDirectory=%s
-ExecStart=/usr/bin/php -d disable_functions=exec,passthru,shell_exec,system,proc_open,popen -d open_basedir=%s -S %s:%d -t %s %s/router.php
+ExecStart=/usr/bin/php -d disable_functions=exec,passthru,shell_exec,system,proc_open,popen -d open_basedir=%s -d session.save_path=%s -S %s:%d -t %s %s/router.php
 Environment=NEXUS_DBADMIN_DIR=%s
 Restart=no
 
 [Install]
 WantedBy=multi-user.target
-`, service, dir, openBase, ip, port, root, dir, dir)
+`, service, dir, openBase, dir, ip, port, root, dir, dir)
 }
 
 func (b *Backend) armDbAdminSessionTimers(cell, service string, ttl, idle int, stop func()) {

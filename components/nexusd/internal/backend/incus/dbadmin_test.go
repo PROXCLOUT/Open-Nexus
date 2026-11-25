@@ -89,6 +89,10 @@ func TestDbAdminStartPhpMyAdmin(t *testing.T) {
 	if strings.Contains(strings.Join(m.execLog(), " "), token) {
 		t.Error("token on command line")
 	}
+	// the signon session must be writable inside open_basedir, else phpMyAdmin never sees it and loops back to signon.php
+	if !strings.Contains(unit, "-d session.save_path=/var/lib/opennexus/dbadmin/"+svcDB+" ") {
+		t.Errorf("unit without session.save_path: %q", unit)
+	}
 	// Host-E2E 2026-11-25: phpMyAdmin ignored the signon config (it only came in through the router) and showed its login form
 	if !strings.Contains(unit, "Environment=NEXUS_DBADMIN_DIR=/var/lib/opennexus/dbadmin/"+svcDB) {
 		t.Errorf("unit without NEXUS_DBADMIN_DIR: %q", unit)
