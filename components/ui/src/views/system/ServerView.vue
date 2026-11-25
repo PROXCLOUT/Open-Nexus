@@ -6,12 +6,13 @@ import { useTabQuery } from '@/composables/useTabQuery'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import ServerDomainsPanel from '@/components/domain/ServerDomainsPanel.vue'
+import PublicAddressCard from './PublicAddressCard.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Badge from '@/components/ui/Badge.vue'
 import Tabs from '@/components/ui/Tabs.vue'
 import { useCrumbTitle } from '@/composables/useCrumbs'
 
-/** One server: its connected domains (temporary addresses live below them, ADR-0019). More sections can follow. */
+/** One server: its public address (mail and DNS need it, web goes through the tunnel) and its connected domains (temporary addresses live below them, ADR-0019). */
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
 
@@ -28,8 +29,13 @@ const tabs = computed(() => allowed.map((x) => ({ id: x, label: t(`serverdomains
       <PageHeader :title="node.name" :subtitle="t('serverdomains.page_subtitle')">
         <template #status><StatusBadge kind="node" :value="node.status" /><Badge v-if="node.local" tone="info">{{ t('servers.local') }}</Badge></template>
       </PageHeader>
+      <div class="addr"><PublicAddressCard :node="node" @saved="(n) => (node = n)" /></div>
       <Tabs v-model="tab" :items="tabs" :label="node.name" />
       <ServerDomainsPanel v-if="tab === 'domains'" :node-id="node.id" />
     </template>
   </LoadState>
 </template>
+
+<style scoped>
+.addr { margin-bottom: var(--sp-5); }
+</style>

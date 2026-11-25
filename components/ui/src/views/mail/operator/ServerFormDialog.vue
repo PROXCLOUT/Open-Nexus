@@ -7,6 +7,7 @@ import FormDialog from '@/components/ui/FormDialog.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import Switch from '@/components/ui/Switch.vue'
+import HelpDisclosure from '@/components/ui/HelpDisclosure.vue'
 import type { NexusNode, S } from '@/api/types'
 
 /** Anlegen (ohne `server`) oder Relay und Limits bearbeiten (mit `server`). */
@@ -22,7 +23,7 @@ const form = reactive({
   hostname: props.server?.hostname ?? '',
   relayMode: (props.server?.relay.mode ?? 'direct') as 'direct' | 'smarthost',
   relayHost: props.server?.relay.host ?? '',
-  relayPort: String(props.server?.relay.port ?? 587),
+  relayTls: (props.server?.relay.port === 465 ? 'tls' : 'starttls') as 'starttls' | 'tls',
   relayUser: props.server?.relay.username ?? '',
   relayPassword: '',
   sendLimit: String(props.server?.sendLimitPerHour ?? 500),
@@ -36,6 +37,7 @@ const errors = reactive<Record<string, string>>({})
 const needsNode = computed(() => form.type !== 'external-provider')
 const typeOptions = computed(() => (['local-cell', 'remote-node', 'external-provider'] as const).map((v) => ({ value: v, label: t(`mailadmin.type.${v}`) })))
 const nodeOptions = computed(() => nodes.value.map((n) => ({ value: n.id, label: n.name })))
+const tlsOptions = computed(() => (['starttls', 'tls'] as const).map((v) => ({ value: v, label: t(`mailadmin.relay_section.tls_${v}`) })))
 const modeOptions = computed(() => (['direct', 'smarthost'] as const).map((v) => ({ value: v, label: t(`mailadmin.relay.${v}`) })))
 
 onMounted(async () => {
@@ -47,7 +49,7 @@ onMounted(async () => {
 
 function relayBody(): S['MailRelay'] {
   if (form.relayMode === 'direct') return { mode: 'direct', host: null, port: null, username: null }
-  const r: S['MailRelay'] = { mode: 'smarthost', host: form.relayHost.trim(), port: Number(form.relayPort) || 587, username: form.relayUser.trim() || null }
+  const r: S['MailRelay'] = { mode: 'smarthost', host: form.relayHost.trim(), port: form.relayTls === 'tls' ? 465 : 587, username: form.relayUser.trim() || null }
   if (form.relayPassword) r.password = form.relayPassword
   return r
 }
@@ -58,8 +60,6 @@ function validate(): boolean {
   if (!isHostname(form.hostname)) errors.hostname = t('mailadmin.err.hostname')
   if (!editing && needsNode.value && !form.nodeId) errors.nodeId = t('mailadmin.err.required')
   if (form.relayMode === 'smarthost' && !form.relayHost.trim()) errors.relayHost = t('mailadmin.err.required')
-  const port = Number(form.relayPort)
-  if (form.relayMode === 'smarthost' && ![587, 465].includes(port)) errors.relayPort = t('mailadmin.err.port')
   const limit = Number(form.sendLimit)
   if (!Number.isInteger(limit) || limit < 1) errors.sendLimit = t('mailadmin.err.number')
   return Object.keys(errors).length === 0
@@ -98,9 +98,10 @@ async function submit() {
     </template>
     <TextField v-model="form.hostname" :label="t('mailadmin.field.hostname')" :hint="t('mailadmin.field.hostname_hint')" :example="t('mailadmin.field.hostname_example')" :error="errors.hostname" required mono />
     <SelectField v-model="form.relayMode" :label="t('mailadmin.field.relay_mode')" :hint="t('mailadmin.field.relay_mode_hint')" :example="t('mailadmin.field.relay_mode_example')" :options="modeOptions" />
+    <HelpDisclosure :text="t('mailadmin.relay_section.when')" />
     <template v-if="form.relayMode === 'smarthost'">
       <TextField v-model="form.relayHost" :label="t('mailadmin.field.relay_host')" :hint="t('mailadmin.field.relay_host_hint')" :example="t('mailadmin.field.relay_host_example')" :error="errors.relayHost" mono required />
-      <TextField v-model="form.relayPort" type="number" :label="t('mailadmin.field.relay_port')" :hint="t('mailadmin.field.relay_port_hint')" :example="t('mailadmin.field.relay_port_example')" :error="errors.relayPort" />
+      <SelectField v-model="form.relayTls" :label="t('mailadmin.field.relay_tls')" :hint="t('mailadmin.field.relay_tls_hint')" :example="t('mailadmin.field.relay_tls_example')" :options="tlsOptions" />
       <TextField v-model="form.relayUser" :label="t('mailadmin.field.relay_user')" :hint="t('mailadmin.field.relay_user_hint')" :example="t('mailadmin.field.relay_user_example')" autocomplete="off" />
       <TextField v-model="form.relayPassword" type="password" :label="t('mailadmin.field.relay_password')" :hint="server?.relay.passwordSet ? t('mailadmin.field.relay_password_set') : t('mailadmin.field.relay_password_hint')" :example="t('mailadmin.field.relay_password_example')" autocomplete="new-password" />
     </template>

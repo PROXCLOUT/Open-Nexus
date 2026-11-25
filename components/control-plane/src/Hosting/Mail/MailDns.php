@@ -7,13 +7,15 @@ namespace App\Hosting\Mail;
 use App\Entity\DnsRecord;
 use App\Entity\DnsZone;
 use App\Entity\MailDomain;
+use App\Entity\Node;
 use App\Hosting\Dns\ZoneRecords;
+use App\Node\PublicAddresses;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** MX, SPF, DKIM and DMARC of a mail domain: the list the customer needs, and, when the zone is ours, written into it as protected records (`managedBy: mail`). */
 final readonly class MailDns
 {
-    public function __construct(private EntityManagerInterface $em, private ZoneRecords $records)
+    public function __construct(private EntityManagerInterface $em, private ZoneRecords $records, private PublicAddresses $addresses)
     {
     }
 
@@ -38,14 +40,28 @@ final readonly class MailDns
     {
         $name = $domain->getDomain();
         $dkim = $domain->getDkim();
+        $spf = $this->spf($domain);
         $list = [
             ['type' => 'MX', 'name' => $name, 'value' => $domain->getServer()->getHostname(), 'ttl' => 3600, 'priority' => 10],
-            ['type' => 'TXT', 'name' => $name, 'value' => 'v=spf1 mx ~all', 'ttl' => 3600, 'priority' => null],
+            ['type' => 'TXT', 'name' => $name, 'value' => $spf, 'ttl' => 3600, 'priority' => null],
             ['type' => 'TXT', 'name' => '_dmarc.'.$name, 'value' => 'v=DMARC1; p='.$domain->getDmarcPolicy().'; rua=mailto:postmaster@'.$name, 'ttl' => 3600, 'priority' => null],
         ];
         $dkim['publicKey'] === '' || $list[] = ['type' => 'TXT', 'name' => self::dkimName($domain), 'value' => $dkim['dnsValue'], 'ttl' => 3600, 'priority' => null];
 
         return $list;
+    }
+
+    /** `v=spf1 mx` plus the public addresses of the mail server's node (`ip4:`, `ip6:`), so that the mail passes SPF even when the MX host name is unreachable for the check */
+    private function spf(MailDomain $domain): string
+    {
+        $server = $domain->getServer();
+        $nodeId = $server->getNodeId();
+        $address = $this->addresses->of($server->isExternal() || $nodeId === null ? null : $this->em->find(Node::class, $nodeId));
+        $parts = ['v=spf1', 'mx'];
+        $address['ipv4'] === null || $parts[] = 'ip4:'.$address['ipv4'];
+        $address['ipv6'] === null || $parts[] = 'ip6:'.$address['ipv6'];
+
+        return implode(' ', [...$parts, '~all']);
     }
 
     /** Full DNS name of the DKIM record (nexusd may answer relative to the domain) */

@@ -879,6 +879,8 @@
 "mailserver.exists": "Un serveur de messagerie portant ce nom existe déjà."
 "mailserver.in_use": "Des domaines e-mail utilisent encore le serveur."
 "mailserver.external": "Cela n'existe pas pour un prestataire externe."
+"mailserver.relay_not_set": "Aucun relais (smarthost) n'est configuré pour ce serveur de messagerie."
+"mailserver.relay_test_failed": "Le message de test n'a pas traversé le relais (raison : {reason}). Veuillez vérifier l'hôte, le port, les identifiants et le chiffrement."
 "mail.replication_same_node": "Le serveur principal et le serveur de secours doivent se trouver sur des nœuds différents."
 "mail.replication_unsupported": "Ce type de serveur ne peut pas être répliqué."
 "mail.mailbox_exists": "Cette boîte mail existe déjà."

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Domain;
 
 use App\Hosting\Ingress\IngressSettings;
+use App\Node\PublicAddresses;
 
 /**
  * Where customer domains must point. Behind a Cloudflare Tunnel that is the tunnel (`<tunnelId>.cfargotunnel.com`, proxied):
  * the host's public addresses are not reachable then. Otherwise IPv4, else IPv6, else an edge hostname.
+ * The addresses are those of the local server (`nodes.public_ipv4/6`, set on the server page); the environment (`NEXUS_PUBLIC_IPV4/IPV6`) is the fallback.
  */
 final readonly class DnsTarget
 {
@@ -18,6 +20,7 @@ final readonly class DnsTarget
         private string $edgeHostname,
         private string $baseDomain,
         private ?IngressSettings $ingress = null,
+        private ?PublicAddresses $addresses = null,
     ) {
     }
 
@@ -30,9 +33,13 @@ final readonly class DnsTarget
             return ['type' => 'CNAME', 'value' => $tunnelId.'.cfargotunnel.com'];
         }
 
+        $own = $this->addresses?->forLocal();
+        $ipv4 = $own['ipv4'] ?? $this->ipv4;
+        $ipv6 = $own['ipv6'] ?? $this->ipv6;
+
         return match (true) {
-            $this->ipv4 !== '' => ['type' => 'A', 'value' => $this->ipv4],
-            $this->ipv6 !== '' => ['type' => 'AAAA', 'value' => $this->ipv6],
+            $ipv4 !== '' => ['type' => 'A', 'value' => $ipv4],
+            $ipv6 !== '' => ['type' => 'AAAA', 'value' => $ipv6],
             $this->edgeHostname !== '' => ['type' => 'CNAME', 'value' => $this->edgeHostname],
             default => ['type' => 'CNAME', 'value' => 'edge.'.$this->baseDomain],
         };

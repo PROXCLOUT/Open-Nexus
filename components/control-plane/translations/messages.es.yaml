@@ -879,6 +879,8 @@
 "mailserver.exists": "Ya existe un servidor de correo con este nombre."
 "mailserver.in_use": "Todavía hay dominios de correo que usan el servidor."
 "mailserver.external": "Esto no existe para un proveedor externo."
+"mailserver.relay_not_set": "No hay ningún relé (smarthost) configurado para este servidor de correo."
+"mailserver.relay_test_failed": "El mensaje de prueba no pasó por el relé (motivo: {reason}). Compruebe el host, el puerto, las credenciales y el cifrado."
 "mail.replication_same_node": "El servidor principal y el de respaldo deben estar en nodos distintos."
 "mail.replication_unsupported": "Este tipo de servidor no se puede replicar."
 "mail.mailbox_exists": "Este buzón ya existe."

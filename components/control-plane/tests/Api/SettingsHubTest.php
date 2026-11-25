@@ -109,6 +109,13 @@ final class SettingsHubTest extends ApiTestCase
         self::assertSame(200, $this->statusCode());
     }
 
+    public function testThePanelCanUseTheRelayOfTheMailServer(): void
+    {
+        self::assertTrue($this->patch('mail', ['smtp' => ['useMailServerRelay' => true]])['smtp']['useMailServerRelay']);
+        $this->api('POST', '/system/settings/mail/test', $this->operator, ['to' => 'op@example.test']);
+        $this->assertProblem(409, 'mailserver.relay_not_set'); // no mail server (or no smarthost) yet: nothing falls back silently
+    }
+
     public function testTheSmtpTestSendsToAnOperatorOnly(): void
     {
         $this->api('POST', '/system/settings/mail/test', $this->operator, ['to' => 'op@example.test']);

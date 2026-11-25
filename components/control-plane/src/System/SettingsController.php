@@ -9,7 +9,9 @@ use App\Api\Body;
 use App\Api\Op;
 use App\Api\ProblemException;
 use App\Audit\Audit;
+use App\Entity\MailServer;
 use App\Entity\User;
+use App\Hosting\Mail\MailRelayTester;
 use App\Event\Events;
 use App\System\Settings\SettingsEngine;
 use Doctrine\ORM\EntityManagerInterface;
@@ -40,6 +42,7 @@ final class SettingsController extends ApiController
         private readonly Events $events,
         private readonly EntityManagerInterface $em,
         private readonly MailerInterface $mailer,
+        private readonly MailRelayTester $relayTester,
     ) {
     }
 
@@ -62,6 +65,18 @@ final class SettingsController extends ApiController
         $recipient = $this->em->getRepository(User::class)->findOneBy(['email' => mb_strtolower($to)]);
         $recipient instanceof User && $recipient->grants()->operator || throw ProblemException::invalid('to', 'operator');
         $smtp = $this->engine->read('mail')['smtp'] ?? [];
+        if (!empty($smtp['useMailServerRelay'])) { // same relay as the mail server: host, port and credentials come from there
+            $server = $this->em->getRepository(MailServer::class)->findOneBy(['isDefault' => true]) ?? $this->em->getRepository(MailServer::class)->findOneBy([]);
+            $server === null && throw new ProblemException(409, 'mailserver.relay_not_set');
+            try {
+                $this->relayTester->send($server, $to);
+            } catch (ProblemException $e) {
+                throw $e->status === 502 ? new ProblemException(502, 'settings.mail_test_failed', ['reason' => $e->params['reason'] ?? 'connect']) : $e;
+            }
+            $this->audit->log('settings.mail.tested', ['category' => 'configuration', 'actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'settings', 'id' => 'mail'], 'metadata' => ['relay' => 'mailserver']]);
+
+            return $this->json(['sent' => true]);
+        }
         $from = ($smtp['fromAddress'] ?? null) ?: 'nexus@localhost';
         $mail = (new Email())->from(($smtp['fromName'] ?? null) ? "{$smtp['fromName']} <{$from}>" : $from)->to($to)
             ->subject('OpenNexus: Testnachricht / test message')->text("Die SMTP-Einstellungen funktionieren.\nThe SMTP settings work.");

@@ -2878,10 +2878,32 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Node umbenennen oder Rollen ändern
-         * @description Ein Rollenentzug (`web`) ändert keine laufenden Zellen; er wirkt nur auf neue Platzierungen. Der lokale Node behält immer `web`.
+         * Node umbenennen, Rollen oder öffentliche Adresse ändern
+         * @description Ein Rollenentzug (`web`) ändert keine laufenden Zellen; er wirkt nur auf neue Platzierungen. Der lokale Node behält immer `web`. Öffentliche Adresse (`publicIPv4`, `publicIPv6`, `publicHostname`): `null` oder leer löscht den Wert; private, Loopback-, Link-Local-, CGNAT-, Dokumentations- und reservierte Bereiche werden mit `422 validation.failed` abgelehnt. Die Änderung wird im Audit-Protokoll als `node.public_address.changed` festgehalten und schreibt A/AAAA des Mail-Hostnamens neu (nur eigenes DNS, nie über den Cloudflare-Proxy).
          */
         patch: operations["updateNode"];
+        trace?: never;
+    };
+    "/system/nodes/{nodeId}/public-address/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Öffentliche Adresse prüfen (DNS und PTR)
+         * @description Vergleicht `publicHostname` (A/AAAA) mit `publicIPv4`/`publicIPv6` und prüft den Rückwärtseintrag (PTR) der Adressen. Nur DNS-Abfragen, kein anderer externer Dienst. Status je Prüfung: `ok`, `missing` (kein Eintrag), `mismatch` (zeigt woandershin), `skipped` (ohne Hostnamen).
+         */
+        post: operations["checkNodePublicAddress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/system/nodes/{nodeId}/capacity": {
@@ -6558,6 +6580,28 @@ export interface paths {
          * @description Prüft Hostname-A/AAAA, **PTR/rDNS** der öffentlichen IP, Erreichbarkeit von Port 25 von außen, TLS-Zertifikat, ausgehenden Port 25, Rspamd/Dovecot-Selbsttest (`mail.selftest`). Ergebnis mit Beleg je Prüfung; Fehlschläge erzeugen Befunde (`mail.rdns_mismatch`, `mail.port25_blocked`).
          */
         post: operations["checkMailServer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/servers/{mailServerId}/relay/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ausgehendes Relay testen (Testmail)
+         * @description Sendet eine Testnachricht an `to` (ein Betreiber-Benutzer) über das Relay (Smarthost) des Servers. Ohne Smarthost `409 mailserver.relay_not_set`; Fehler `502 mailserver.relay_test_failed` mit `params.reason` (`connect`, `auth`, `tls`). Zugangsdaten stehen nie in der Antwort oder im Audit-Protokoll (`mail.relay.tested`).
+         */
+        post: operations["testMailRelay"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11227,7 +11271,7 @@ export interface components {
                 via?: "tunnel" | "direct";
                 published?: boolean;
             };
-            /** @description Wohin die Domain zeigen muss (Config `NEXUS_PUBLIC_IPV4`/`NEXUS_PUBLIC_IPV6`, sonst `NEXUS_EDGE_HOSTNAME`) */
+            /** @description Wohin die Domain zeigen muss (öffentliche Adresse des lokalen Servers, sonst Config `NEXUS_PUBLIC_IPV4`/`NEXUS_PUBLIC_IPV6`, sonst `NEXUS_EDGE_HOSTNAME`) */
             dnsTarget: {
                 /** @enum {string} */
                 type: "A" | "AAAA" | "CNAME";
@@ -11289,6 +11333,18 @@ export interface components {
             local: boolean;
             /** @description WireGuard-Adresse und Port von nexusd, z. B. 10.77.0.5:7701; null beim lokalen Node (Unix-Socket) */
             address?: string | null;
+            /**
+             * Format: ipv4
+             * @description Öffentliche IPv4-Adresse des Servers (für Mail und DNS; Web läuft über den Tunnel). Nie ein privater oder reservierter Bereich.
+             */
+            publicIPv4?: string | null;
+            /**
+             * Format: ipv6
+             * @description Öffentliche IPv6-Adresse des Servers (global, 2000::/3)
+             */
+            publicIPv6?: string | null;
+            /** @description Öffentlicher Hostname des Servers, z. B. `mail.example.org`; Vorgabe für den Mail-Hostnamen und Ziel der MX-Einträge */
+            publicHostname?: string | null;
             version?: string | null;
             channel?: null | components["schemas"]["Channel"];
             backend?: string | null;
@@ -11310,6 +11366,21 @@ export interface components {
             lastSeenAt?: string | null;
             /** Format: date-time */
             joinedAt?: string | null;
+        };
+        NodePublicAddressCheck: {
+            /** Format: date-time */
+            checkedAt: string;
+            /** @description `true`, wenn mindestens eine Adresse gesetzt ist und keine Prüfung `missing` oder `mismatch` meldet */
+            ok: boolean;
+            checks: {
+                /** @enum {string} */
+                id: "hostname_ipv4" | "hostname_ipv6" | "ptr_ipv4" | "ptr_ipv6";
+                /** @enum {string} */
+                status: "ok" | "missing" | "mismatch" | "skipped";
+                /** @description Bei `hostname_*` die Adresse, bei `ptr_*` der Hostname */
+                expected: string;
+                found: string[];
+            }[];
         };
         NodeRegistration: {
             /** @description Einmal-Token (`nxjt_…`) */
@@ -14148,6 +14219,11 @@ export interface components {
                 /** @description write-only; leere Zeichenkette löscht */
                 password?: string;
                 readonly passwordSet?: boolean;
+                /**
+                 * @description Benachrichtigungen über das ausgehende Relay des Standard-Mail-Servers senden (Host, Port, Zugang von dort); die Felder oben werden dann nicht verwendet
+                 * @default false
+                 */
+                useMailServerRelay: boolean;
                 /** Format: email */
                 fromAddress?: string | null;
                 fromName?: string | null;
@@ -16626,7 +16702,7 @@ export interface components {
              */
             mode: "direct" | "smarthost";
             host?: string | null;
-            /** @description 587 oder 465 (nie 25 bei Smarthost-Zugangsdaten) */
+            /** @description 587 (STARTTLS) oder 465 (implizites TLS); nie 25 bei Smarthost-Zugangsdaten. Die Verschlüsselung folgt dem Port. */
             port?: number | null;
             username?: string | null;
             password?: string;
@@ -26024,6 +26100,11 @@ export interface operations {
                 "application/json": {
                     name?: string;
                     roles?: components["schemas"]["NodeRole"][];
+                    /** Format: ipv4 */
+                    publicIPv4?: string | null;
+                    /** Format: ipv6 */
+                    publicIPv6?: string | null;
+                    publicHostname?: null | components["schemas"]["Hostname"];
                 };
             };
         };
@@ -26040,6 +26121,30 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    checkNodePublicAddress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                nodeId: components["parameters"]["nodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ergebnis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NodePublicAddressCheck"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getNodeCapacity: {
@@ -32349,6 +32454,42 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    testMailRelay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailServerId: components["parameters"]["mailServerId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    to: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Gesendet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sent: boolean;
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            502: components["responses"]["BadGateway"];
         };
     };
     setMailReplication: {

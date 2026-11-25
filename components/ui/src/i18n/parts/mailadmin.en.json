@@ -258,5 +258,21 @@
   "mailadmin.settings.wm_version": "Roundcube version",
   "mailadmin.settings.wm_version_hint": "Fixed and for information only. It changes with platform updates.",
   "mailadmin.settings.wm_version_example": "1.6.9",
-  "mailadmin.tab.webmail": "Webmail and calendar"
+  "mailadmin.tab.webmail": "Webmail and calendar",
+  "mailadmin.relay_section.title": "Outbound relay (smarthost)",
+  "mailadmin.relay_section.direct": "Outgoing mail is delivered directly from the mail cell. No relay is set up.",
+  "mailadmin.relay_section.tls_starttls": "STARTTLS (port 587)",
+  "mailadmin.relay_section.tls_tls": "Implicit TLS (port 465)",
+  "mailadmin.relay_section.password_set": "stored",
+  "mailadmin.relay_section.password_unset": "not stored",
+  "mailadmin.relay_section.when": "When do you need a relay? When your internet provider blocks outbound port 25, or when you cannot set a matching reverse record (PTR) for the public IP. A provider relay accepts your mail (port 587 or 465, with login) and delivers it from its own well-reputed address. Incoming mail is independent of this and still needs the public address with port forwarding. The password is stored encrypted and never shown.",
+  "mailadmin.relay_section.to": "Send test mail to",
+  "mailadmin.relay_section.to_hint": "The address the test message goes to.",
+  "mailadmin.relay_section.to_help": "Must be an operator user. The message goes through the relay set up here and shows whether host, port, encryption and credentials are correct.",
+  "mailadmin.relay_section.to_example": "Your own operator address",
+  "mailadmin.relay_section.test": "Send test mail through the relay",
+  "mailadmin.relay_section.sent": "The test mail to {to} was sent through the relay.",
+  "mailadmin.field.relay_tls": "Encryption",
+  "mailadmin.field.relay_tls_hint": "STARTTLS uses port 587, implicit TLS uses port 465. Port 25 is not allowed for the relay.",
+  "mailadmin.field.relay_tls_example": "STARTTLS (port 587)"
 }

@@ -29,6 +29,15 @@ class Node
     #[ORM\Column(type: 'json')]
     private array $info = [];
 
+    #[ORM\Column(name: 'public_ipv4', length: 15, nullable: true)]
+    private ?string $publicIPv4 = null;
+
+    #[ORM\Column(name: 'public_ipv6', length: 45, nullable: true)]
+    private ?string $publicIPv6 = null;
+
+    #[ORM\Column(name: 'public_hostname', length: 253, nullable: true)]
+    private ?string $publicHostname = null;
+
     #[ORM\Column]
     private int $missedPolls = 0;
 
@@ -138,6 +147,29 @@ class Node
         $this->roles = $this->local && !in_array('web', $roles, true) ? [...$roles, 'web'] : $roles; // the local node keeps `web`
     }
 
+    public function getPublicIPv4(): ?string
+    {
+        return $this->publicIPv4;
+    }
+
+    public function getPublicIPv6(): ?string
+    {
+        return $this->publicIPv6;
+    }
+
+    public function getPublicHostname(): ?string
+    {
+        return $this->publicHostname;
+    }
+
+    /** Public addresses for mail and DNS (already validated, see `PublicAddress`); null clears */
+    public function setPublicAddress(?string $ipv4, ?string $ipv6, ?string $hostname): void
+    {
+        $this->publicIPv4 = $ipv4;
+        $this->publicIPv6 = $ipv6;
+        $this->publicHostname = $hostname;
+    }
+
     public function getMissedPolls(): int
     {
         return $this->missedPolls;
@@ -180,6 +212,9 @@ class Node
             'roles' => $this->roles,
             'local' => $this->local,
             'address' => $this->address(),
+            'publicIPv4' => $this->publicIPv4,
+            'publicIPv6' => $this->publicIPv6,
+            'publicHostname' => $this->publicHostname,
             'version' => $this->info['version'] ?? null,
             'channel' => $this->info['channel'] ?? null,
             'backend' => $this->info['backend'] ?? null,

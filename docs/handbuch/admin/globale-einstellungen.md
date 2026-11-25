@@ -14,7 +14,7 @@ Als Betreiber legen Sie fest, wie der gesamte Server arbeitet: Adresse, E-Mail, 
 |---|---|---|
 | **Allgemein** | Panel-Adresse, Standardsprache, Name des Servers | `DEFAULT_URI`, Sprache der Oberfläche |
 | **E-Mail** | Versandweg und Absender für Benachrichtigungen und Einladungen | `MAILER_DSN`, `MAILER_FROM` |
-| **Domains und Adressen** | Basis-Domain für Plattform-Adressen, Ziel für eigene Domains | `NEXUS_BASE_DOMAIN`, `NEXUS_PUBLIC_IPV4`, `NEXUS_PUBLIC_IPV6`, `NEXUS_EDGE_HOSTNAME` |
+| **Domains und Adressen** | Basis-Domain für Plattform-Adressen, Ziel für eigene Domains | `NEXUS_BASE_DOMAIN`, `NEXUS_EDGE_HOSTNAME`; die öffentliche Adresse des Servers tragen Sie auf der Server-Seite ein (`NEXUS_PUBLIC_IPV4`/`NEXUS_PUBLIC_IPV6` gelten nur noch als Ersatz) |
 | **Updates** | Update-Feed, Kanal, Wartungsfenster, automatische Sicherheitsupdates | `NEXUS_UPDATE_FEED`, `NEXUS_UPDATE_PUBKEY`, `NEXUS_UPDATE_MAX_AGE_DAYS`; Wartung über die API |
 | **Sicherheit** | Standardmodus der Regeln, Ausnahmen, Mindestanforderungen je Sicherheitsstufe | Regelkatalog im Code, Ausnahmen über die API |
 | **Protokoll** | Aufbewahrung, Kopie außerhalb des Servers | Audit-Export über die API |

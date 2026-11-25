@@ -258,5 +258,21 @@
   "mailadmin.settings.wm_version": "Version de Roundcube",
   "mailadmin.settings.wm_version_hint": "Fixe et à titre d'information uniquement. Elle change avec les mises à jour de la plateforme.",
   "mailadmin.settings.wm_version_example": "1.6.9",
-  "mailadmin.tab.webmail": "Webmail et calendrier"
+  "mailadmin.tab.webmail": "Webmail et calendrier",
+  "mailadmin.relay_section.title": "Relais sortant (smarthost)",
+  "mailadmin.relay_section.direct": "Le courrier sortant est remis directement depuis la cellule de messagerie. Aucun relais n'est configuré.",
+  "mailadmin.relay_section.tls_starttls": "STARTTLS (port 587)",
+  "mailadmin.relay_section.tls_tls": "TLS implicite (port 465)",
+  "mailadmin.relay_section.password_set": "enregistré",
+  "mailadmin.relay_section.password_unset": "non enregistré",
+  "mailadmin.relay_section.when": "Quand avez-vous besoin d'un relais ? Lorsque votre fournisseur d'accès bloque le port 25 sortant ou lorsque vous ne pouvez pas définir d'enregistrement inverse (PTR) adapté pour l'IP publique. Le relais d'un fournisseur accepte votre courrier (port 587 ou 465, avec authentification) et le remet depuis sa propre adresse bien réputée. Le courrier entrant est indépendant de cela et a toujours besoin de l'adresse publique avec redirection de ports. Le mot de passe est enregistré chiffré et jamais affiché.",
+  "mailadmin.relay_section.to": "Envoyer un message de test à",
+  "mailadmin.relay_section.to_hint": "L'adresse à laquelle le message de test est envoyé.",
+  "mailadmin.relay_section.to_help": "Doit être un utilisateur opérateur. Le message passe par le relais configuré ici et montre si l'hôte, le port, le chiffrement et les identifiants sont corrects.",
+  "mailadmin.relay_section.to_example": "Votre propre adresse d'opérateur",
+  "mailadmin.relay_section.test": "Envoyer un message de test via le relais",
+  "mailadmin.relay_section.sent": "Le message de test à {to} a été envoyé via le relais.",
+  "mailadmin.field.relay_tls": "Chiffrement",
+  "mailadmin.field.relay_tls_hint": "STARTTLS utilise le port 587, TLS implicite le port 465. Le port 25 n'est pas autorisé pour le relais.",
+  "mailadmin.field.relay_tls_example": "STARTTLS (port 587)"
 }

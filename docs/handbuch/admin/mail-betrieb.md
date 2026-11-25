@@ -19,11 +19,23 @@ Pro Mail-Domain gibt es genau einen **aktiven** Mailserver. Ein Standby-Server k
 
 Der Server braucht eine **öffentliche IP-Adresse**, auf der Port 25 offen ist. Der Tunnel-Modus reicht dafür nicht, weil Mail nicht über den HTTP-Tunnel läuft (siehe [ADR-0014](../../decisions/adr-0014-hosting-stack-dev-host.md)).
 
+### Öffentliche Adresse des Servers
+
+Mail (Ports 25, 465, 587, 993) und DNS (Port 53) brauchen die **öffentliche Adresse** des Servers; Webseiten laufen über den Cloudflare Tunnel und brauchen sie nicht. Tragen Sie die Adresse auf der Server-Seite ein (**System → Server → Ihr Server → Öffentliche Adresse**): IPv4, optional IPv6 und den öffentlichen Hostnamen, zum Beispiel `mail.pipercode.dev`. Private Adressen wie 192.168.x.x werden abgelehnt. Mit **Prüfen** vergleicht das System per DNS, ob der Hostname auf die Adresse zeigt und ob der Rückwärtseintrag (PTR) auf den Hostnamen zurückzeigt; es fragt dafür nur DNS, keinen anderen Dienst.
+
+Das System nutzt die Adresse an mehreren Stellen: als Vorgabe für den Mail-Hostnamen beim Einrichten, für die A- und AAAA-Einträge des Mail-Hostnamens in Ihrer eigenen Zone, im SPF-Eintrag der Mail-Domains (`ip4:`/`ip6:`) und als Ziel eigener Domains im direkten Modus. Bei Cloudflare als DNS-Anbieter steht der Mail-Eintrag auf **Nur DNS** (ohne Proxy), weil Mail nicht durch den Cloudflare-Proxy läuft.
+
+**Router-Portweiterleitung:** Leiten Sie TCP 25, 465, 587 und 993 an die interne Adresse des Servers weiter (bei eigenem Nameserver zusätzlich TCP und UDP 53). **PTR:** Der PTR-Eintrag der IP muss auf den Hostnamen lauten. Ihn setzt Ihr Internet- oder Hosting-Anbieter.
+
 ### PTR, Port 25 und Smarthost
 
 - **PTR (Reverse-DNS):** Die IP-Adresse muss auf den Mail-Hostnamen zurückzeigen. Ohne PTR nehmen viele Empfänger Post nicht an. Den PTR setzt Ihr Hoster; die Prüfung zeigt, ob er stimmt.
 - **Port 25:** Eingehend geht Port 25 nur zur Mail-Zelle. Ausgehend ist Port 25 für alle anderen Zellen gesperrt, auch im Standardmodus. Ein Hoster kann Port 25 zusätzlich sperren; dann hilft nur eine Anfrage beim Hoster.
 - **Smarthost:** Wenn Ihr Hoster Port 25 ausgehend sperrt, versenden Sie über einen Relay-Server (Smarthost) mit Port 587 oder 465 und Zugangsdaten. Die Zugangsdaten sind Geheimnisse; sie werden nie angezeigt. Bei einem Smarthost erreicht die Mail-Zelle nur dieses Ziel.
+
+### Ausgehendes Relay (Smarthost) einstellen
+
+Beim Mail-Server (Bearbeiten, oder Details) gibt es den Abschnitt **Ausgehendes Relay (Smarthost)**: Modus *Direkt* oder *Über Smarthost*, Host, Verschlüsselung (**STARTTLS**, Port 587, oder **implizites TLS**, Port 465), Benutzername und Passwort. Das Passwort ist nur zum Setzen da und erscheint danach als „hinterlegt“. Mit **Testmail über das Relay senden** (an einen Betreiber-Benutzer) prüfen Sie Host, Port, Verschlüsselung und Zugangsdaten. Ein Relay brauchen Sie, wenn Ihr Internetanbieter ausgehenden Port 25 sperrt oder Sie keinen PTR setzen können; eingehende Mail braucht trotzdem die öffentliche Adresse mit Portweiterleitung. Unter **Einstellungen → E-Mail** können die Benachrichtigungen des Panels über dasselbe Relay laufen („Gleiches Relay wie der Mail-Server verwenden“).
 
 ## Replikation
 

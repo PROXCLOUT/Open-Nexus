@@ -16,4 +16,7 @@ interface Lookup
      * @return list<string> the data of the records: TXT strings joined per record, MX as "<priority> <host>", hosts without trailing dot
      */
     public function records(string $name, string $type): array;
+
+    /** @return list<string> host names (lower case, no trailing dot) of the PTR records of the IP address, empty when none or the lookup fails */
+    public function ptr(string $ip): array;
 }
