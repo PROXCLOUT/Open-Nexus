@@ -283,6 +283,10 @@ func startCaddyMock(t *testing.T, b *Backend, got *[]string) *caddyMock {
 		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/config/"):
 			delete(m.cfg, r.URL.Path)
 		case r.Method == "PUT" && strings.HasSuffix(r.URL.Path, "/routes/0"): // inserts at index 0, as Caddy does
+			if len(m.routes) == 0 { // real Caddy 2.6 refuses an index into an empty array
+				http.Error(w, "[/config/apps/http/servers/nexus/routes/0] array index out of bounds: 0", 500)
+				return
+			}
 			m.routes = append([]json.RawMessage{body}, m.routes...)
 		}
 	})}

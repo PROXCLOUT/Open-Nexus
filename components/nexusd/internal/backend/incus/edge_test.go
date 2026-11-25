@@ -22,7 +22,7 @@ func TestEdgeRefusesTheCellNetwork(t *testing.T) {
 		t.Fatal(err)
 	}
 	joined := strings.Join(calls, "\n")
-	for _, want := range []string{`PUT /config/apps/http/servers/nexus/routes/0`, `"@id":"nexus-deny-cells"`, `"remote_ip":{"ranges":["10.77.0.0/24"]}`, `"status_code":403`, `"terminal":true`} {
+	for _, want := range []string{`POST /config/apps/http/servers/nexus/routes`, `"@id":"nexus-deny-cells"`, `"remote_ip":{"ranges":["10.77.0.0/24"]}`, `"status_code":403`, `"terminal":true`} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("edge setup lacks %q:\n%s", want, joined)
 		}

@@ -156,9 +156,20 @@ func (c *Client) EnsureDenyFrom(ctx context.Context, ranges []string) error {
 		"terminal": true,
 	}
 	status, err := c.do(ctx, http.MethodPatch, "/id/"+DenyID, route, nil)
-	if status == http.StatusNotFound {
-		_, err = c.do(ctx, http.MethodPut, routesPath+"/0", route, nil)
+	if status != http.StatusNotFound {
+		return err
 	}
+	// insert at index 0; Caddy refuses an index into an empty array ("array index out of bounds: 0", found on the first
+	// real host with Caddy 2.6), so an empty route list gets the route appended instead
+	var routes []json.RawMessage
+	if _, err := c.do(ctx, http.MethodGet, routesPath, nil, &routes); err != nil {
+		return err
+	}
+	if len(routes) == 0 {
+		_, err = c.do(ctx, http.MethodPost, routesPath, route, nil)
+		return err
+	}
+	_, err = c.do(ctx, http.MethodPut, routesPath+"/0", route, nil)
 	return err
 }
 
