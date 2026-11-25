@@ -17,7 +17,7 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 | davon getestet (PHPUnit fragt den Pfad an) | **498** (79 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
-| nexusd-Operationen im Vertrag / im Code | 142 / 115 |
+| nexusd-Operationen im Vertrag / im Code | 142 / 118 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 39 / 3 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 686 Testmethoden, nexusd 486 Go-Tests/Fuzz-Ziele, UI 406 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 688 Testmethoden, nexusd 513 Go-Tests/Fuzz-Ziele, UI 413 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -100,7 +100,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 88 nexusd-Operationen umgesetzt, 24 Stub und 27 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
+1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 93 nexusd-Operationen umgesetzt, 22 Stub und 24 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
 2. 4 von 638 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
@@ -129,14 +129,14 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | Punkt | Stufe | Befund im Code | Quelle |
 |---|---|---|---|
 | OS-Image (Debian 13, mkosi, UKI) | Stufe 0 | Dateien außer README in components/os-image: 44; Treffer „mkosi“ im Code: 21 | docs/architecture/os-image.md |
-| A/B-Updates mit Rollback (systemd-sysupdate) | Stufe 0 | Treffer „sysupdate“ im Code: 6; nexusd-Op system.update.apply ist im Incus-Backend ein Stub | ADR-0001 |
+| A/B-Updates mit Rollback (systemd-sysupdate) | Stufe 0 | Treffer „sysupdate“ im Code: 35; nexusd-Op system.update.apply ist im Incus-Backend ein Stub | ADR-0001 |
 | dm-verity / unveränderliches Root-Dateisystem | Stufe 0 | Treffer „dm-verity“ im Code: 1 | Konzept Kap. 5 |
 | TUF-artige signierte Update-Kanäle (stable/candidate/edge) | Stufe 0–1 | Treffer „tuf“ als Wort im Code: 0; vorhanden ist ein Ed25519-signierter Feed (SignFeedCommand, UpdateChecker) | contracts/update-feed.md |
 | sysext-Rollen / Erweiterungen als Systemabbilder | Stufe 1–4 | Treffer „sysext“ im Code: 2 | ADR-0015 |
 | Dichte-Test mit 100 Zellen (Messbericht) | Stufe 0 | Kein Messbericht im Repository; nichts lief auf echter Hardware | docs/roadmap/first-30-days.md |
 | Betrieb auf echtem Incus-Host (Host-Setup) | Stufe 0 | Debian-13-Host mit Incus, nexusd-Dienst und Cloudflare Tunnel läuft; verifiziert sind Host-Setup, p-edge, Tunnel, Projektzelle, erster Deploy, metrics.sample und p-scan-Signaturen (siehe Kurzfazit). Übrige Pfade ohne Host-Lauf | ADR-0014 |
 | Plesk-Importer / Migration | Stufe 4 | Treffer „plesk“ im Code: 1 | docs/migration |
-| VMs (Dedicated-Isolation als VM) und GPU-Nodes | Stufe 5 | Treffer „gpu“ im Code: 6 | Konzept Kap. 17 |
+| VMs (Dedicated-Isolation als VM) und GPU-Nodes | Stufe 5 | Treffer „gpu“ im Code: 14 | Konzept Kap. 17 |
 | MCP-Server | Stufe 4 | Treffer „mcp-server“ im Code: 0 | docs/api/README.md |
 | Terraform-Provider / nexus.yaml | Stufe 5 | Treffer „terraform“ im Code: 0 | docs/api/README.md |
 | KI Ebene C (KI als Kundenprodukt, GPU) | Stufe 5 (offen Nr. 7) | KI-Operationen im Vertrag, alle 501; kein Adapter-Code | ADR-0009 |
@@ -1021,13 +1021,13 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** „Incus umgesetzt“ heißt: Code vorhanden und in Tests gegen den nachgebauten Incus-REST-Mock geprüft. Welche Pfade auf dem echten Host gelaufen sind, steht im Kurzfazit.
 
-Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 115; Fake-Backend umgesetzt: 103; Incus umgesetzt: 88; Handler (backend-unabhängig): 3.
+Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 118; Fake-Backend umgesetzt: 106; Incus umgesetzt: 93; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
 | Operation | Abschnitt im Vertrag | Im Code | Fake | Incus | Tests |
 |---|---|---|---|---|---|
-| `host.info` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
+| `host.info` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `host.health` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops |
 | `node.baseline` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.create` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
@@ -1048,7 +1048,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `route.list` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.create` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.list` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `snapshot.diff` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `snapshot.diff` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.restore` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
 | `cell.export` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
@@ -1071,10 +1071,10 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `node.release` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `node.decommission` | Operationen | ✓ | Handler | Handler | API/Ops |
 | `host.keys.rotate` | Operationen | ✓ | Handler | Handler | API/Ops |
-| `system.update.apply` | Operationen | ✓ | umgesetzt | Stub | API/Ops, Fake |
+| `system.update.apply` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `platform.cell.ensure` | Plattform-Zellen | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `platform.cell.status` | Plattform-Zellen | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
-| `node.ports.set` | Plattform-Zellen | nur Vertrag | – | – | – |
+| `node.ports.set` | Plattform-Zellen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `edge.route.set` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `edge.cert.status` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `edge.cert.renew` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
@@ -1151,7 +1151,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `malware.quarantine.delete` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.inventory` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.update` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `wp.clone` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |
+| `wp.clone` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.maintenance` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.hardening` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.admin.reset_password` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
@@ -1166,7 +1166,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `backup.restic.ls` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `backup.restic.verify` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `backup.target.test` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `inventory.collect` | Inventar für den Schwachstellen-Abgleich | nur Vertrag | – | – | – |
+| `inventory.collect` | Inventar für den Schwachstellen-Abgleich | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `dbadmin.start` | Datenbank-Verwaltung im Browser (`dbadmin.*`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `dbadmin.stop` | Datenbank-Verwaltung im Browser (`dbadmin.*`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 
