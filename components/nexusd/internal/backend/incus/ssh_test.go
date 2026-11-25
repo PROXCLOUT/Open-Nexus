@@ -282,7 +282,7 @@ func TestSSHApplyCreatesEveryDirectory(t *testing.T) {
 	if _, err := b.PlatformCellEnsure(ctx, ops.PlatformCellEnsureArgs{Role: "ssh", Version: "1", Image: dg}); err != nil {
 		t.Fatal(err)
 	}
-	m.strictDirs = map[string]bool{}
+	m.strictDirs = map[string]bool{sshCellName + "\x00/etc": true} // /etc is part of the image
 	if _, err := b.SSHGatewaySet(ctx, sshGatewayArgs()); err != nil {
 		t.Fatal(err)
 	}

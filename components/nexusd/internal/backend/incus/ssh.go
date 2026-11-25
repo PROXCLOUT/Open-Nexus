@@ -41,7 +41,7 @@ const (
 var sshForwardScript []byte
 
 // nsswitch of p-ssh: the logins live in the extrausers database (libnss-extrausers), nothing else is needed.
-const sshNsswitchBody = "passwd: files extrausers\ngroup: files\nshadow: files extrausers\ngshadow: files\n" +
+const sshNsswitchBody = "passwd: files extrausers\ngroup: files extrausers\nshadow: files extrausers\ngshadow: files extrausers\n" +
 	"hosts: files dns\nnetworks: files\nprotocols: db files\nservices: db files\nethers: db files\nrpc: db files\n"
 
 type sshGatewayState struct {
@@ -364,6 +364,9 @@ func (b *Backend) sshApply(ctx context.Context, st sshState) error {
 	}{
 		{sshExtraDir + "/passwd", "0644", []byte(ops.SSHAccountPasswd(active))},
 		{sshExtraDir + "/group", "0644", []byte(ops.SSHAccountGroup())},
+		// also here, not only at provisioning: a p-ssh provisioned before the group lookup was added keeps its old nsswitch.conf,
+		// and sshd's `AllowGroups nexuslogin` then never finds the group (Host-E2E 2026-11-25: every login refused)
+		{sshNsswitch, "0644", []byte(sshNsswitchBody)},
 		{sshExtraDir + "/shadow", "0600", []byte(ops.SSHAccountShadow(active))},
 		{sshKnownHosts, "0644", []byte(hosts.String())},
 		{sshScriptDir + "/ssh-forward", "0755", sshForwardScript},
