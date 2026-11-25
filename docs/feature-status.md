@@ -4,7 +4,7 @@
 
 ## Kurzfazit
 
-**Stand 2026-11-25: Ein echter Host läuft, der Kernpfad ist dort einmal durchlaufen.** Seit 24./25. November gibt es einen echten Server: Debian 13 mit Incus, nexusd als systemd-Dienst, Cloudflare Tunnel, Panel unter panel.pipercode.dev. Auf diesem Host verifiziert sind: Host-Setup, die Edge-Zelle `p-edge` mit Caddy, der Cloudflare Tunnel, das Anlegen einer Projektzelle, ein erster Website-Deploy (`workload.deploy` erfolgreich), `metrics.sample` und das Signatur-Update in `p-scan`.
+**Stand 2026-11-25: Ein echter Host läuft, der Kernpfad ist dort einmal durchlaufen.** Seit 24./25. November gibt es einen echten Server: Debian 13 mit Incus, nexusd als systemd-Dienst, Cloudflare Tunnel, Panel unter panel.pipercode.dev. Auf diesem Host verifiziert sind (Abnahmeprotokoll `docs/qualitaet/host-e2e-2026-11-25.md`): Host-Setup, die Edge-Zelle `p-edge` mit Caddy, der Cloudflare Tunnel, die Server-Domain `pipercode.dev` mit automatisch ausgestellten temporären Adressen, Projektzellen, Website-Deploys (statisch, PHP) mit Startverzeichnis und Standardseite, MariaDB inkl. Passwortwechsel, die Contao-Vorlage, Dateimanager (auch binär), Web-Terminal über den Relay-Dienst, Cron, Snapshots anlegen/wiederherstellen, `metrics.sample` und das Signatur-Update in `p-scan`. **Noch rot auf dem Host:** SSH/SFTP (Gateway neu gebaut, ADR-0023, wartet auf Installation), PostgreSQL/Adminer und die phpMyAdmin-Anmeldung (Fix wartet auf Installation). **Noch nicht auf dem Host:** Mail-Zelle und Webmail, PowerDNS, externe Backups (restic), WAF/Coraza, WordPress, Panel-Produktionsinstallation `p-panel`, OS-Image.
 
 Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen den nachgebauten Incus-Mock. Der Dichte-Test mit 100 Zellen steht aus; es gibt keine Messung unter Last. Beim Host-Lauf gefundene und behobene Fehler (Auswahl): `br_netfilter` für die Adressfilter der Zellen; Caddy-Konfiguration nach `--resume`; Caddy-Admin-Socket nach nexusd-Neustart (`RuntimeDirectoryPreserve`); Schutzroute bei leerer Routenliste (Caddy 2.6); Tunnel-Ziel 127.0.0.1:18080; DNS-Abfragen von cloudflared an die Resolver des Hosts; CNAME-Ziel `<Tunnel-ID>.cfargotunnel.com`; cloudflared-Neustart ohne Warten; Server-Domains hinter dem Tunnel ohne Edge-Zertifikat.
 
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 713 Testmethoden, nexusd 557 Go-Tests/Fuzz-Ziele, UI 418 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 716 Testmethoden, nexusd 563 Go-Tests/Fuzz-Ziele, UI 418 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -53,15 +53,15 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (17) · nexusd – · CLI ✓ (7) | 25 von 29 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 13/13 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 13 von 13 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
 | Kunden & Abonnements (inkl. Servicepläne) | 🟡 umgesetzt, teils ungetestet | API 32/32 · UI ✓ (28) · nexusd – · CLI ✓ (9) | 25 von 32 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
-| Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzelle angelegt |
-| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 20/20 · UI ✓ (17) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 17 von 20 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: erster Website-Deploy (workload.deploy) |
-| Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge) |
+| Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzellen angelegt, Startverzeichnis, Standardseite bei leerer Website, Snapshots anlegen/wiederherstellen |
+| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 20/20 · UI ✓ (17) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 17 von 20 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
+| Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge), Server-Domain pipercode.dev, temporäre Adressen automatisch |
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd edge.cert.*, edge.acme.* (Incus-Mock) · CLI – | 6 von 7 umgesetzten Operationen getestet |
 | Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 49/49 · UI ✓ (35) · nexusd mail.webmail.* (Fake); übrige mail.* nur Vertrag · CLI – | 28 von 49 umgesetzten Operationen getestet |
 | Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) | API 10/10 · UI ✓ (6) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 9 von 10 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend) |
 | Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd backup.restic.*, backup.target.test (Fake) · CLI ✓ (6) | 18 von 20 umgesetzten Operationen getestet |
-| Server (Nodes) & Zellen | 🧪 simuliert, teils auf echtem Host geprüft | API 20/20 · UI ✓ (12) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 18 von 20 umgesetzten Operationen getestet; auf echtem Host geprüft: Host-Setup, Edge-Zelle p-edge |
+| Server (Nodes) & Zellen | 🧪 simuliert, teils auf echtem Host geprüft | API 20/20 · UI ✓ (12) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 18 von 20 umgesetzten Operationen getestet; auf echtem Host geprüft: Host-Setup, Edge-Zelle p-edge, Relay-Dienst, node.ports.set |
 | Sicherheit: Regeln, Befunde, Ausnahmen, Beweise | ✅ umgesetzt + getestet | API 20/20 · UI ✓ (15) · nexusd – · CLI – | 19 von 20 umgesetzten Operationen getestet |
 | Sicherheit: Quarantäne | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (9) · nexusd cell.quarantine/release, node.isolate · CLI – | 7 von 9 umgesetzten Operationen getestet |
 | Sicherheit: Support-Zugriff & „Als Kunde ansehen“ | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (4) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
@@ -84,7 +84,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Automatisierungen & Freigaben | ✅ umgesetzt + getestet | API 18/18 · UI ✓ (17) · nexusd – · CLI – | 18 von 18 umgesetzten Operationen getestet |
 | Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 3 von 9 umgesetzten Operationen getestet |
 | Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 12/12 · UI – · nexusd package.* (nur Vertrag) · CLI – | 9 von 12 umgesetzten Operationen getestet |
-| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 25/25 · UI ✓ (13) · nexusd files.*, terminal.open, ssh.* (Fake und Incus-Mock); runtime.install (nur Vertrag) · CLI ✓ (7) | 3 von 25 umgesetzten Operationen getestet |
+| Dateien, Terminal, SSH/SFTP, Laufzeiten | 🟡 umgesetzt, teils ungetestet; teils auf echtem Host geprüft | API 25/25 · UI ✓ (13) · nexusd files.*, terminal.open, ssh.* (Fake und Incus-Mock); runtime.install (nur Vertrag) · CLI ✓ (7) | 3 von 25 umgesetzten Operationen getestet; auf echtem Host geprüft: Dateimanager binär (hoch/runter, umbenennen, löschen mit Schutz-Snapshot), Web-Terminal über Relay, Cron |
 
 Weitere Bereiche ohne eigene API-Operationen:
 
@@ -134,7 +134,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | TUF-artige signierte Update-Kanäle (stable/candidate/edge) | Stufe 0–1 | Treffer „tuf“ als Wort im Code: 0; vorhanden ist ein Ed25519-signierter Feed (SignFeedCommand, UpdateChecker) | contracts/update-feed.md |
 | sysext-Rollen / Erweiterungen als Systemabbilder | Stufe 1–4 | Treffer „sysext“ im Code: 2 | ADR-0015 |
 | Dichte-Test mit 100 Zellen (Messbericht) | Stufe 0 | Kein Messbericht im Repository; nichts lief auf echter Hardware | docs/roadmap/first-30-days.md |
-| Betrieb auf echtem Incus-Host (Host-Setup) | Stufe 0 | Debian-13-Host mit Incus, nexusd-Dienst und Cloudflare Tunnel läuft; verifiziert sind Host-Setup, p-edge, Tunnel, Projektzelle, erster Deploy, metrics.sample und p-scan-Signaturen (siehe Kurzfazit). Übrige Pfade ohne Host-Lauf | ADR-0014 |
+| Betrieb auf echtem Incus-Host (Host-Setup) | Stufe 0 | Debian-13-Host mit Incus, nexusd-Dienst und Cloudflare Tunnel läuft; verifiziert sind Host-Setup, p-edge, Tunnel, Server-Domain, temporäre Adressen, Projektzellen, Website-Deploys, MariaDB, Contao, Dateimanager, Web-Terminal, Cron, Snapshots, metrics.sample und p-scan-Signaturen (siehe Kurzfazit). Übrige Pfade ohne Host-Lauf | ADR-0014 |
 | Plesk-Importer / Migration | Stufe 4 | Treffer „plesk“ im Code: 1 | docs/migration |
 | VMs (Dedicated-Isolation als VM) und GPU-Nodes | Stufe 5 | Treffer „gpu“ im Code: 14 | Konzept Kap. 17 |
 | MCP-Server | Stufe 4 | Treffer „mcp-server“ im Code: 0 | docs/api/README.md |
@@ -190,6 +190,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0021 | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | 0020 | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
 | 0022 | Control Plane in Produktion: eigene Plattformzelle `p-panel` (Caddy, PHP-FPM, Worker, Timer), PostgreSQL in derselben Zelle (Unix-Socket, Peer), signiertes Release, Installation und Update mit Rückfall | angenommen, auf echtem Host ungetestet |
+| 0023 | SSH/SFTP-Gateway als Reverse-Proxy: Anmeldung (Schlüssel/Passwort) in `p-ssh`, Sitzung in einem sshd der Projektzelle (nur `project`, nur Gateway-Schlüssel); kein Dateizugriff zwischen Zellen, kein chroot | angenommen, auf echtem Host ungetestet |
 | 0009 | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt sind, zeigt die Bereichstabelle.

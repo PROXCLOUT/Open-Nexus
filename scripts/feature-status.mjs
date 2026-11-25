@@ -370,15 +370,15 @@ const AREAS = [
   { key: 'Anmeldung, MFA, Passkeys, Sitzungen, Tokens', host: false, nexusd: '–', test: (o) => o.tag === 'Auth' || o.tag === 'Me' },
   { key: 'Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen', host: false, nexusd: '–', test: (o) => ['Health', 'Overview', 'Search', 'Jobs', 'Notifications', 'Help'].includes(o.tag) },
   { key: 'Kunden & Abonnements (inkl. Servicepläne)', host: false, nexusd: '–', test: (o) => ['Customers', 'Plans', 'Subscriptions'].includes(o.tag) },
-  { key: 'Projekte & Umgebungen', host: true, real: 'Projektzelle angelegt', nexusd: 'cell.*, route.*', test: (o) => ['Projects', 'Environments'].includes(o.tag) },
-  { key: 'Services & Deployments (Websites, Apps, Datenbanken)', host: true, real: 'erster Website-Deploy (workload.deploy)', nexusd: 'workload.*, database.*, build.run, compose.check', test: (o) => o.tag === 'Services' },
-  { key: 'Domains', host: true, real: 'Cloudflare Tunnel, Edge-Route (p-edge)', nexusd: 'route.*, ingress.tunnel.*, edge.route.set', test: (o) => o.tag === 'Domains' },
+  { key: 'Projekte & Umgebungen', host: true, real: 'Projektzellen angelegt, Startverzeichnis, Standardseite bei leerer Website, Snapshots anlegen/wiederherstellen', nexusd: 'cell.*, route.*', test: (o) => ['Projects', 'Environments'].includes(o.tag) },
+  { key: 'Services & Deployments (Websites, Apps, Datenbanken)', host: true, real: 'Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar', nexusd: 'workload.*, database.*, build.run, compose.check', test: (o) => o.tag === 'Services' },
+  { key: 'Domains', host: true, real: 'Cloudflare Tunnel, Edge-Route (p-edge), Server-Domain pipercode.dev, temporäre Adressen automatisch', nexusd: 'route.*, ingress.tunnel.*, edge.route.set', test: (o) => o.tag === 'Domains' },
   { key: 'DNS (Zonen, Anbieter, Einträge)', host: true, nexusd: 'dns.* (Fake und Incus-Mock)', test: (o) => o.tag === 'DNS' },
   { key: 'Zertifikate (Let\'s Encrypt, eigene)', host: true, nexusd: 'edge.cert.*, edge.acme.* (Incus-Mock)', test: (o) => o.tag === 'Certificates' },
   { key: 'Mail (Server, Domains, Postfächer, Spam)', host: true, nexusd: 'mail.webmail.* (Fake); übrige mail.* nur Vertrag', test: (o) => o.tag === 'Mail' },
   { key: 'Sicherungen & Wiederherstellen', host: true, nexusd: 'snapshot.*, cell.export/import', test: (o) => o.tag === 'Backups' },
   { key: 'Sicherungsziele & Richtlinien (restic, 3-2-1)', host: true, nexusd: 'backup.restic.*, backup.target.test (Fake)', test: (o) => o.tag === 'BackupTargets' },
-  { key: 'Server (Nodes) & Zellen', host: true, real: 'Host-Setup, Edge-Zelle p-edge', nexusd: 'host.*, node.*, cell.*, platform.cell.*', test: (o) => o.tag === 'Servers' },
+  { key: 'Server (Nodes) & Zellen', host: true, real: 'Host-Setup, Edge-Zelle p-edge, Relay-Dienst, node.ports.set', nexusd: 'host.*, node.*, cell.*, platform.cell.*', test: (o) => o.tag === 'Servers' },
   { key: 'Sicherheit: Regeln, Befunde, Ausnahmen, Beweise', host: false, nexusd: '–', test: (o) => o.tag === 'Security' && !/quarantine|support-access|impersonat/i.test(o.path + o.id) },
   { key: 'Sicherheit: Quarantäne', host: true, nexusd: 'cell.quarantine/release, node.isolate', test: (o) => o.tag === 'Security' && /quarantine/i.test(o.path + o.id) },
   { key: 'Sicherheit: Support-Zugriff & „Als Kunde ansehen“', host: false, nexusd: '–', test: (o) => o.tag === 'Security' && /support-access|impersonat/i.test(o.path + o.id) },
@@ -401,7 +401,7 @@ const AREAS = [
   { key: 'Automatisierungen & Freigaben', host: false, nexusd: '–', test: (o) => o.tag === 'Automations' },
   { key: 'Store & Erweiterungen (App-Vorlagen)', host: true, nexusd: 'workload.deploy (catalog)', test: (o) => ['Store', 'Extensions'].includes(o.tag) },
   { key: 'Erweiterungsbibliothek (Pakete npm/apt, Quellen)', host: true, nexusd: 'package.* (nur Vertrag)', test: (o) => o.tag === 'StoreSources' },
-  { key: 'Dateien, Terminal, SSH/SFTP, Laufzeiten', host: true, nexusd: 'files.*, terminal.open, ssh.* (Fake und Incus-Mock); runtime.install (nur Vertrag)', test: (o) => o.tag === 'Runtimes' },
+  { key: 'Dateien, Terminal, SSH/SFTP, Laufzeiten', host: true, real: 'Dateimanager binär (hoch/runter, umbenennen, löschen mit Schutz-Snapshot), Web-Terminal über Relay, Cron', nexusd: 'files.*, terminal.open, ssh.* (Fake und Incus-Mock); runtime.install (nur Vertrag)', test: (o) => o.tag === 'Runtimes' },
 ]
 for (const o of ops) { const a = AREAS.find((x) => x.test(o)); o.area = a ? a.key : '(nicht zugeordnet)' }
 const unassigned = ops.filter((o) => o.area === '(nicht zugeordnet)')
@@ -454,7 +454,7 @@ const CONCEPT = [
   ['TUF-artige signierte Update-Kanäle (stable/candidate/edge)', 'Stufe 0–1', () => `Treffer „tuf“ als Wort im Code: ${hits(' tuf')}; vorhanden ist ein Ed25519-signierter Feed (SignFeedCommand, UpdateChecker)`, 'contracts/update-feed.md'],
   ['sysext-Rollen / Erweiterungen als Systemabbilder', 'Stufe 1–4', () => `Treffer „sysext“ im Code: ${hits('sysext')}`, 'ADR-0015'],
   ['Dichte-Test mit 100 Zellen (Messbericht)', 'Stufe 0', () => 'Kein Messbericht im Repository; nichts lief auf echter Hardware', 'docs/roadmap/first-30-days.md'],
-  ['Betrieb auf echtem Incus-Host (Host-Setup)', 'Stufe 0', () => 'Debian-13-Host mit Incus, nexusd-Dienst und Cloudflare Tunnel läuft; verifiziert sind Host-Setup, p-edge, Tunnel, Projektzelle, erster Deploy, metrics.sample und p-scan-Signaturen (siehe Kurzfazit). Übrige Pfade ohne Host-Lauf', 'ADR-0014'],
+  ['Betrieb auf echtem Incus-Host (Host-Setup)', 'Stufe 0', () => 'Debian-13-Host mit Incus, nexusd-Dienst und Cloudflare Tunnel läuft; verifiziert sind Host-Setup, p-edge, Tunnel, Server-Domain, temporäre Adressen, Projektzellen, Website-Deploys, MariaDB, Contao, Dateimanager, Web-Terminal, Cron, Snapshots, metrics.sample und p-scan-Signaturen (siehe Kurzfazit). Übrige Pfade ohne Host-Lauf', 'ADR-0014'],
   ['Plesk-Importer / Migration', 'Stufe 4', () => `Treffer „plesk“ im Code: ${hits('plesk')}`, 'docs/migration'],
   ['VMs (Dedicated-Isolation als VM) und GPU-Nodes', 'Stufe 5', () => `Treffer „gpu“ im Code: ${hits('gpu')}`, 'Konzept Kap. 17'],
   ['MCP-Server', 'Stufe 4', () => `Treffer „mcp-server“ im Code: ${hits('mcp-server')}`, 'docs/api/README.md'],
@@ -497,7 +497,7 @@ w(`> Erzeugt am ${date} aus dem Stand von \`main\` mit \`node scripts/feature-st
 w()
 w('## Kurzfazit')
 w()
-w('**Stand 2026-11-25: Ein echter Host läuft, der Kernpfad ist dort einmal durchlaufen.** Seit 24./25. November gibt es einen echten Server: Debian 13 mit Incus, nexusd als systemd-Dienst, Cloudflare Tunnel, Panel unter panel.pipercode.dev. Auf diesem Host verifiziert sind: Host-Setup, die Edge-Zelle `p-edge` mit Caddy, der Cloudflare Tunnel, das Anlegen einer Projektzelle, ein erster Website-Deploy (`workload.deploy` erfolgreich), `metrics.sample` und das Signatur-Update in `p-scan`.')
+w('**Stand 2026-11-25: Ein echter Host läuft, der Kernpfad ist dort einmal durchlaufen.** Seit 24./25. November gibt es einen echten Server: Debian 13 mit Incus, nexusd als systemd-Dienst, Cloudflare Tunnel, Panel unter panel.pipercode.dev. Auf diesem Host verifiziert sind (Abnahmeprotokoll `docs/qualitaet/host-e2e-2026-11-25.md`): Host-Setup, die Edge-Zelle `p-edge` mit Caddy, der Cloudflare Tunnel, die Server-Domain `pipercode.dev` mit automatisch ausgestellten temporären Adressen, Projektzellen, Website-Deploys (statisch, PHP) mit Startverzeichnis und Standardseite, MariaDB inkl. Passwortwechsel, die Contao-Vorlage, Dateimanager (auch binär), Web-Terminal über den Relay-Dienst, Cron, Snapshots anlegen/wiederherstellen, `metrics.sample` und das Signatur-Update in `p-scan`. **Noch rot auf dem Host:** SSH/SFTP (Gateway neu gebaut, ADR-0023, wartet auf Installation), PostgreSQL/Adminer und die phpMyAdmin-Anmeldung (Fix wartet auf Installation). **Noch nicht auf dem Host:** Mail-Zelle und Webmail, PowerDNS, externe Backups (restic), WAF/Coraza, WordPress, Panel-Produktionsinstallation `p-panel`, OS-Image.')
 w()
 w('Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen den nachgebauten Incus-Mock. Der Dichte-Test mit 100 Zellen steht aus; es gibt keine Messung unter Last. Beim Host-Lauf gefundene und behobene Fehler (Auswahl): `br_netfilter` für die Adressfilter der Zellen; Caddy-Konfiguration nach `--resume`; Caddy-Admin-Socket nach nexusd-Neustart (`RuntimeDirectoryPreserve`); Schutzroute bei leerer Routenliste (Caddy 2.6); Tunnel-Ziel 127.0.0.1:18080; DNS-Abfragen von cloudflared an die Resolver des Hosts; CNAME-Ziel `<Tunnel-ID>.cfargotunnel.com`; cloudflared-Neustart ohne Warten; Server-Domains hinter dem Tunnel ohne Edge-Zertifikat.')
 w()
