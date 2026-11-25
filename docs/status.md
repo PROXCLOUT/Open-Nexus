@@ -1,0 +1,75 @@
+# Status und Übergabe – OpenNexus OS
+
+Stand: 2026-11-25 abends · Branch `main` · Zielgruppe: das übernehmende Team.
+Zahlen aus `docs/feature-status.md` (erzeugt mit `node scripts/feature-status.mjs`), Prioritäten aus `docs/versions/1.2.md`.
+
+## 1. Was OpenNexus OS ist
+
+Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, Domains, Mail), Git/Docker-Services wie Coolify, Automatisierungen wie n8n, KI-Anbieter für Kunden. Jedes Projekt läuft in einer eigenen Incus-Zelle. Deutsch zuerst, de/en/fr/es.
+
+| Baustein | Pfad | Technik | Rolle |
+|---|---|---|---|
+| nexusd | `components/nexusd` | Go | einziger privilegierter Prozess auf dem Host; signierte Operationen, feste Argumentvektoren, keine Shell (`internal/nosh`-Tests) |
+| Control Plane | `components/control-plane` | Symfony 7 / PHP 8.4, SQLite (dev) / PostgreSQL (prod), Messenger-Worker | API, Jobs, Audit, Rechte |
+| UI | `components/ui` | Vue 3, TypeScript, Vite | Kunden- und Betreiberoberfläche |
+| CLI | `components/cli` | Go | 92 Befehle gegen den Vertrag |
+| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 643 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
+| Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0024 | verbindlich |
+
+## 2. Zahlen
+
+| Kennzahl | Wert |
+|---|---|
+| API-Operationen im Vertrag | 643 |
+| davon umgesetzt | 639 (4 offen: Selbstregistrierung, Backlog B1 – bewusst nicht bauen) |
+| davon durch PHPUnit abgedeckt | 501 |
+| nexusd-Operationen Vertrag / Code | 143 / 137 |
+| UI-Routen / mit echten Daten | 45 / 39 |
+
+Letzte Vollläufe: PHPUnit 699 Tests grün (ca. 41 min, nur einzeln laufen lassen), Vitest grün, `make test` (nexusd) grün. Seitdem nur gezielte Läufe nach jedem Merge.
+
+## 3. Echter Host (Test-Server)
+
+- Debian-13-VM `OpenNexusReal`, 8 GB RAM, **kein Swap** – höchstens 2 schwere Prozesse (Tests/Builds/Agents) gleichzeitig, sonst stürzt die VM ab.
+- Incus; nexusd als systemd-Dienst (`127.0.0.1:7710`, Socket `/run/nexusd/nexusd.sock`).
+- Eingang über **Cloudflare Tunnel**. Panel: `https://panel.pipercode.dev` → Vite-UI auf `127.0.0.1:18173`. Edge-Caddy in `p-edge` (10.77.0.2), Eingang `127.0.0.1:18080`. Server-Domain `pipercode.dev`, temporäre Adressen `<zufall>.pipercode.dev`.
+- Plattformzellen: `p-edge` .2, `p-ssh` .5, `p-scan` .6, `p-panel` .7; Projektzellen ab 10.77.0.10.
+- Dev-Stack im Echtmodus starten:
+  `NEXUS_REAL_NEXUSD=1 NEXUS_UI_PORT=18173 NEXUS_UI_ALLOWED_HOSTS=panel.pipercode.dev setsid scripts/dev.sh`
+  Neustart: Prozessgruppe von `scripts/dev.sh` beenden (`kill -- -<pgid>`), **nicht** mit `pkill`-Mustern. Nach jeder Control-Plane-Änderung neu starten (sonst alter Worker).
+- Neues nexusd einspielen (nur der Betreiber hat sudo):
+  `sudo install -m 0755 components/nexusd/bin/nexusd /usr/local/libexec/opennexus/nexusd && sudo systemctl restart nexusd`
+- Logs ohne sudo: `sg systemd-journal -c "journalctl -u nexusd …"`. In Zellen (`incus exec`) nur mit sudo – Diagnose-Befehle dem Betreiber geben.
+- Zugangsdaten (Betreiber-Login, Cloudflare-Tokens) stehen **nicht** im Repo; beim Betreiber erfragen. Tokens nur im Panel oder in `.env.local` eingeben, nie in Chat/Tickets.
+
+## 4. Auf dem echten Host grün (2026-11-25)
+
+Terminal + Stream-Relay, Cron in Zellen, Snapshots/Wiederherstellen, Dateimanager (neu als Explorer), MariaDB, PostgreSQL, Passwort neu erzeugen, **phpMyAdmin mit automatischer Anmeldung**, **Adminer**, **SSH/SFTP über das Gateway `p-ssh` (Schlüssel und Passwort)**, Contao als Store-Vorlage, Standardseite für leere Websites, temporäre Domains, Server-Domain hinter dem Tunnel. Protokoll: `docs/qualitaet/host-e2e-2026-11-25.md`.
+
+## 5. Offen – Reihenfolge laut `docs/versions/1.2.md`
+
+| Nr. | Thema | Stand |
+|---|---|---|
+| Q20 Rest | SSH-Login von außen über den öffentlichen Port; Binär-Upload/Bildvorschau im Dateimanager über den Relay | braucht direkte Erreichbarkeit (Hetzner) bzw. einen Test |
+| ADR-0024 | Datenbank-Fernzugriff (Port je Datenbank, IP-Liste, TLS) | gebaut, **nur Mock-getestet**; neues nexusd bauen/einspielen und auf dem Host prüfen. Achtung: MariaDB `require_secure_transport` gilt auch für 127.0.0.1 – phpMyAdmin/Apps ohne TLS brechen, solange Fernzugriff an ist |
+| Q22 | Backups mit echtem restic (SFTP/S3) + Wiederherstellungstest, Monitoring/Alarme mit echten Daten, ClamAV-Scan, WAF (Coraza im gebauten Caddy), WordPress, Update-Center | wartet |
+| Q23 | PowerDNS `p-dns` (Port 53), Mail-Zelle Ende-zu-Ende (öffentliche IP, PTR, Port 25 oder Relay), Ollama, Stripe Testmodus, Integrationen | wartet; Mail braucht Hetzner-IP oder Relay (z. B. Brevo 587) |
+| Q24/Q25 | Produktionsinstallation auf Hetzner-VPS (`install-panel.sh`, Control Plane in `p-panel` mit PostgreSQL), Runbook `docs/betrieb/hetzner.md`, `scripts/hetzner/` | Skripte fertig, **nie auf echtem Host gelaufen** |
+| Q9 | OS-Image (mkosi/UKI) + A/B-Updates | nie gebaut, nie gebootet |
+| UI | Anzeige `usage.pendingDeletion` („in Löschung, zählt nicht“) | offen |
+| Store | Preis & Freischaltung (Stripe) gebaut und getestet gegen simuliertes Stripe; KIWI-Vorlage wartet auf das KIWI-Team (`docs/store/kiwi-entwickler-anleitung.md`) | – |
+| Bewusst gestoppt | Geheimnisse/GitHub-Token je Store-Eintrag | **nicht bauen** (Entscheidung Betreiber) |
+
+**Abnahme 1.2** (erst dann nach `docs/versions/done/` verschieben): bootfähiges Image mit A/B-Rollback, echte Incus-Zellen, externes Backup mit verifiziertem Restore, Monitoring in `/world`, DNS + Zertifikate + Mail Ende-zu-Ende, aktiver Security-Stack, Entwickler-Workflow mit CLI.
+
+## 6. Sicherheit
+
+Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerkt: ADR-0021 (Administratoren sehen Kundeninhalte ohne Freigabe), ADR-0023 (SSH-Gateway-Schlüssel gruppenlesbar), ADR-0024 (Datenbank-Fernzugriff), Webmail-Loopback-Postfix ohne Anmeldung, grobe `isOperator()`-Prüfungen. Testplan: [security/securitytesting.md](security/securitytesting.md). Feste Regeln: nie Klartext-FTP (auch nicht für Backups), Geheimnisse nur write-only, Host-Setup nur mit Wegwerfdaten, kein `--dev-redeploy` auf Hosts mit echten Daten, cloudflared-Schlüssel-Fingerabdruck prüfen (`CC94B39C77AE7342A68B89628A682D308D4E5E73`).
+
+## 7. Arbeitsweise
+
+- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 643) – bei neuen Operationen anpassen.
+- Jede Änderung mit Tests: PHPUnit gezielt (`--filter`), Go `make test` in `components/nexusd`, Vitest + `vue-tsc`. Nie zwei PHPUnit-Läufe gleichzeitig (gemeinsame SQLite).
+- Echte Host-Fehler bekommen einen Regressionstest, der die Wirklichkeit nachbildet (Incus-Mock).
+- UI: jedes Feld mit Hinweis, „Was ist das?“ und Beispiel; i18n de/en/fr/es; Lucide-Icons; Tabellen für große Datenmengen.
+- Commits mit Attribution, Doku (`docs/versions/1.2.md`, CHANGELOG, Feature-Status) nach jedem Merge nachziehen.
