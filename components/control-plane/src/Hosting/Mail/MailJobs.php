@@ -25,6 +25,7 @@ final readonly class MailJobs implements JobAction
         private PortForwards $ports,
         private Secrets $secrets,
         private Settings $settings,
+        private MailHostDns $hostDns,
     ) {
     }
 
@@ -84,6 +85,7 @@ final readonly class MailJobs implements JobAction
             // names the mail host in the cell and gives it a certificate (self-signed until the edge certificate is copied)
             $this->platform->call($node, 'mail.cert.sync', ['hostname' => $server->getHostname()], $job->step('cert'));
             $this->ports->apply($node, null, $job->step('ports'));
+            $this->hostDns->publish($server, $job->step('dns')); // A/AAAA of the mail host, DNS only
         }
         $server->setStatus('online');
         $this->em->flush();

@@ -132,12 +132,15 @@ final readonly class ZoneRecords
     /** @param list<DnsRecord> $records */
     private function proxied(array $records): ?bool
     {
+        $explicit = false;
         foreach ($records as $r) {
-            if ($r->toArray()['proxied'] === true) {
+            $proxied = $r->toArray()['proxied'];
+            if ($proxied === true) {
                 return true;
             }
+            $explicit = $explicit || $proxied === false; // e.g. the mail host: DNS only on purpose
         }
 
-        return null;
+        return $explicit ? false : null;
     }
 }

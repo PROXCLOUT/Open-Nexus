@@ -883,6 +883,8 @@
 "mailserver.exists": "A mail server with this name exists already."
 "mailserver.in_use": "Mail domains still use the server."
 "mailserver.external": "This does not exist for an external provider."
+"mailserver.relay_not_set": "No relay (smarthost) is set up for this mail server."
+"mailserver.relay_test_failed": "The test message did not get through the relay (reason: {reason}). Please check host, port, credentials and encryption."
 "mail.replication_same_node": "Primary and standby server must be on different nodes."
 "mail.replication_unsupported": "This kind of server cannot be replicated."
 "mail.mailbox_exists": "This mailbox exists already."

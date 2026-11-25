@@ -258,5 +258,21 @@
   "mailadmin.settings.wm_version": "Roundcube-Version",
   "mailadmin.settings.wm_version_hint": "Fest vorgegeben und nur zur Information. Sie ändert sich mit Plattform-Updates.",
   "mailadmin.settings.wm_version_example": "1.6.9",
-  "mailadmin.tab.webmail": "Webmail und Kalender"
+  "mailadmin.tab.webmail": "Webmail und Kalender",
+  "mailadmin.relay_section.title": "Ausgehendes Relay (Smarthost)",
+  "mailadmin.relay_section.direct": "Ausgehende Mail wird direkt aus der Mail-Zelle zugestellt. Ein Relay ist nicht eingerichtet.",
+  "mailadmin.relay_section.tls_starttls": "STARTTLS (Port 587)",
+  "mailadmin.relay_section.tls_tls": "Implizites TLS (Port 465)",
+  "mailadmin.relay_section.password_set": "hinterlegt",
+  "mailadmin.relay_section.password_unset": "nicht hinterlegt",
+  "mailadmin.relay_section.when": "Wann brauchen Sie ein Relay? Wenn Ihr Internetanbieter ausgehenden Port 25 sperrt oder wenn Sie für die öffentliche IP keinen passenden Rückwärtseintrag (PTR) setzen können. Das Relay eines Anbieters nimmt Ihre Mail an (Port 587 oder 465, mit Anmeldung) und stellt sie mit eigener, gut beleumundeter Adresse zu. Eingehende Mail ist davon unabhängig und braucht weiterhin die öffentliche Adresse mit Port-Weiterleitung. Das Passwort wird verschlüsselt gespeichert und nie angezeigt.",
+  "mailadmin.relay_section.to": "Testmail an",
+  "mailadmin.relay_section.to_hint": "Die Adresse, an die die Testnachricht geht.",
+  "mailadmin.relay_section.to_help": "Muss ein Betreiber-Benutzer sein. Die Nachricht läuft über das hier eingerichtete Relay und zeigt, ob Host, Port, Verschlüsselung und Zugangsdaten stimmen.",
+  "mailadmin.relay_section.to_example": "Ihre eigene Betreiber-Adresse",
+  "mailadmin.relay_section.test": "Testmail über das Relay senden",
+  "mailadmin.relay_section.sent": "Die Testmail an {to} wurde über das Relay gesendet.",
+  "mailadmin.field.relay_tls": "Verschlüsselung",
+  "mailadmin.field.relay_tls_hint": "STARTTLS nutzt Port 587, implizites TLS nutzt Port 465. Port 25 ist beim Relay nicht erlaubt.",
+  "mailadmin.field.relay_tls_example": "STARTTLS (Port 587)"
 }

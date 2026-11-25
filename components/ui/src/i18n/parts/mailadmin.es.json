@@ -258,5 +258,21 @@
   "mailadmin.settings.wm_version": "Versión de Roundcube",
   "mailadmin.settings.wm_version_hint": "Fija y solo informativa. Cambia con las actualizaciones de la plataforma.",
   "mailadmin.settings.wm_version_example": "1.6.9",
-  "mailadmin.tab.webmail": "Webmail y calendario"
+  "mailadmin.tab.webmail": "Webmail y calendario",
+  "mailadmin.relay_section.title": "Relé saliente (smarthost)",
+  "mailadmin.relay_section.direct": "El correo saliente se entrega directamente desde la celda de correo. No hay ningún relé configurado.",
+  "mailadmin.relay_section.tls_starttls": "STARTTLS (puerto 587)",
+  "mailadmin.relay_section.tls_tls": "TLS implícito (puerto 465)",
+  "mailadmin.relay_section.password_set": "guardada",
+  "mailadmin.relay_section.password_unset": "no guardada",
+  "mailadmin.relay_section.when": "Cuándo necesita un relé: cuando su proveedor de internet bloquea el puerto 25 saliente o cuando no puede establecer un registro inverso (PTR) adecuado para la IP pública. El relé de un proveedor acepta su correo (puerto 587 o 465, con inicio de sesión) y lo entrega desde su propia dirección de buena reputación. El correo entrante es independiente de esto y sigue necesitando la dirección pública con reenvío de puertos. La contraseña se guarda cifrada y nunca se muestra.",
+  "mailadmin.relay_section.to": "Enviar correo de prueba a",
+  "mailadmin.relay_section.to_hint": "La dirección a la que va el mensaje de prueba.",
+  "mailadmin.relay_section.to_help": "Debe ser un usuario operador. El mensaje pasa por el relé configurado aquí y muestra si el host, el puerto, el cifrado y las credenciales son correctos.",
+  "mailadmin.relay_section.to_example": "Su propia dirección de operador",
+  "mailadmin.relay_section.test": "Enviar correo de prueba por el relé",
+  "mailadmin.relay_section.sent": "El correo de prueba a {to} se envió por el relé.",
+  "mailadmin.field.relay_tls": "Cifrado",
+  "mailadmin.field.relay_tls_hint": "STARTTLS usa el puerto 587, TLS implícito el puerto 465. El puerto 25 no está permitido para el relé.",
+  "mailadmin.field.relay_tls_example": "STARTTLS (puerto 587)"
 }

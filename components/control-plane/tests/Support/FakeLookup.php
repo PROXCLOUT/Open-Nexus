@@ -31,6 +31,14 @@ final class FakeLookup implements Lookup, ExternalDns
         return $this->records[$name.'|'.$type] ?? [];
     }
 
+    /** @var array<string, list<string>> ip => PTR host names */
+    public array $ptr = [];
+
+    public function ptr(string $ip): array
+    {
+        return $this->ptr[$ip] ?? [];
+    }
+
     public function verify(string $type, string $token, ?string $accountId): array
     {
         $code = $this->rejectedTokens[$token] ?? null;

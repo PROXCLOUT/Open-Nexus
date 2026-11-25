@@ -76,3 +76,12 @@ Ein neues Abonnement landet auf einem Server mit der Rolle **Web**, der online i
 | Das Leeren schlägt fehl. | Kein Zielserver mit passender Rolle. | Fügen Sie einen Server mit derselben Rolle hinzu. |
 
 Weitere Zustände: [Fehlerbehebung](fehlerbehebung.md).
+
+## Öffentliche Adresse eintragen
+
+Auf der Seite eines Servers (**System → Server**, dann der Server) steht die Karte **Öffentliche Adresse**. Dort hinterlegen Sie die öffentliche IPv4- und IPv6-Adresse und den öffentlichen Hostnamen des Servers. Sie brauchen sie für **Mail und DNS**; Webseiten laufen über den Cloudflare Tunnel und brauchen sie nicht. Private und reservierte Adressen (zum Beispiel 192.168.x.x, 10.x.x.x, 100.64.x.x) lehnt das System ab, die Änderung steht im Protokoll (`node.public_address.changed`).
+
+- **Prüfen** vergleicht per DNS, ob der Hostname auf die Adresse zeigt (A/AAAA) und ob der Rückwärtseintrag (PTR) auf den Hostnamen lautet. Zeigt der Hostname bei Cloudflare auf Cloudflare-Adressen, steht der Eintrag auf „Proxy“; stellen Sie ihn auf „Nur DNS“.
+- **Portweiterleitung:** Im Router TCP 25, 465, 587 und 993 an den Server weiterleiten (Mail), bei eigenem Nameserver zusätzlich TCP und UDP 53.
+- **PTR:** Ihn setzt der Anbieter der IP-Adresse. Geht das nicht, nutzen Sie für ausgehende Mail ein Relay (siehe [Mail-Betrieb](mail-betrieb.md)).
+- Ohne Eintrag gelten weiter die Umgebungsvariablen `NEXUS_PUBLIC_IPV4` und `NEXUS_PUBLIC_IPV6` (nur für den lokalen Server).

@@ -278,6 +278,12 @@ final class SectionDefinitions
                     'secret' => true,
                 ],
                 [
+                    'path' => 'smtp.useMailServerRelay',
+                    'type' => 'boolean',
+                    'default' => false,
+                    'reauth' => true,
+                ],
+                [
                     'path' => 'smtp.fromAddress',
                     'type' => 'email',
                     'default' => null,
@@ -429,6 +435,7 @@ final class SectionDefinitions
                     'min' => 1,
                     'max' => 102400,
                     'default' => 10240,
+                    'appliesTo' => 'new_only',
                 ],
             ],
         ],
@@ -498,12 +505,6 @@ final class SectionDefinitions
                     'min' => 1,
                     'max' => 24,
                     'default' => 24,
-                    'reauth' => true,
-                ],
-                [
-                    'path' => 'notifyCustomerOnOperatorAccess',
-                    'type' => 'boolean',
-                    'default' => true,
                     'reauth' => true,
                 ],
                 [

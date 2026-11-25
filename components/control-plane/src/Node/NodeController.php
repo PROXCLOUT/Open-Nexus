@@ -6,7 +6,11 @@ namespace App\Node;
 
 use App\Api\ApiController;
 use App\Api\Body;
+use App\Audit\Audit;
 use App\Auth\Approvals;
+use App\Hosting\Dns\Lookup;
+use App\Hosting\Mail\MailHostDns;
+use App\Entity\MailServer;
 use App\Api\Op;
 use App\Api\Page;
 use App\Api\Plan;
@@ -38,6 +42,9 @@ final class NodeController extends ApiController
         private readonly NodeUsage $usage,
         private readonly JobQueue $jobs,
         private readonly Approvals $approvals,
+        private readonly Audit $audit,
+        private readonly Lookup $lookup,
+        private readonly MailHostDns $mailHost,
         #[Target('register')]
         private readonly RateLimiterFactoryInterface $registerLimiter,
         #[Autowire('%env(DEFAULT_URI)%')]
@@ -129,7 +136,7 @@ final class NodeController extends ApiController
     }
 
     #[Op('PATCH', '/system/nodes/{nodeId}', 'updateNode', 'node.manage')]
-    public function update(string $nodeId, Request $request): JsonResponse
+    public function update(string $nodeId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $node = $this->access->load(Node::class, $nodeId);
         $body = Body::from($request);
@@ -138,9 +145,52 @@ final class NodeController extends ApiController
             in_array($role, Node::ROLES, true) || throw ProblemException::invalid('roles', 'one of: '.implode(', ', Node::ROLES));
         }
         $node->rename($body->optionalString('name', 2, 60) ?? $node->getName(), array_values(array_unique($roles)));
+        $addressChanged = $body->has('publicIPv4') || $body->has('publicIPv6') || $body->has('publicHostname');
+        $before = [$node->getPublicIPv4(), $node->getPublicIPv6(), $node->getPublicHostname()];
+        if ($addressChanged) {
+            $node->setPublicAddress(
+                $body->has('publicIPv4') ? PublicAddress::ipv4($body->optionalString('publicIPv4', 0, 45)) : $before[0],
+                $body->has('publicIPv6') ? PublicAddress::ipv6($body->optionalString('publicIPv6', 0, 45)) : $before[1],
+                $body->has('publicHostname') ? PublicAddress::hostname($body->optionalString('publicHostname', 0, 253)) : $before[2],
+            );
+        }
         $this->em->flush();
+        if ($addressChanged && $before !== [$node->getPublicIPv4(), $node->getPublicIPv6(), $node->getPublicHostname()]) {
+            $this->audit->log('node.public_address.changed', [
+                'category' => 'configuration', 'actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'node', 'id' => $node->getId()],
+                'metadata' => ['before' => implode(' ', array_filter($before)), 'after' => implode(' ', array_filter([$node->getPublicIPv4(), $node->getPublicIPv6(), $node->getPublicHostname()]))],
+            ]);
+            // the mail host name follows the address of its server (our DNS only)
+            foreach ($this->em->getRepository(MailServer::class)->findBy(['nodeId' => $node->getId()]) as $server) {
+                $this->mailHost->publish($server);
+            }
+        }
 
         return $this->json($this->view($node));
+    }
+
+    /**
+     * Compares the public address with the DNS: the host name must resolve (A/AAAA) to the stored addresses and the addresses must point back (PTR).
+     * Only DNS lookups, no other external service.
+     */
+    #[Op('POST', '/system/nodes/{nodeId}/public-address/check', 'checkNodePublicAddress', 'node.manage')]
+    public function checkPublicAddress(string $nodeId): JsonResponse
+    {
+        $node = $this->access->load(Node::class, $nodeId);
+        $host = $node->getPublicHostname();
+        $checks = [];
+        foreach ([['ipv4', 'A', $node->getPublicIPv4()], ['ipv6', 'AAAA', $node->getPublicIPv6()]] as [$family, $type, $ip]) {
+            if ($ip === null) {
+                continue;
+            }
+            $found = $host === null ? [] : $this->lookup->records($host, $type);
+            $checks[] = ['id' => 'hostname_'.$family, 'status' => $host === null ? 'skipped' : ($found === [] ? 'missing' : (in_array($ip, $found, true) ? 'ok' : 'mismatch')), 'expected' => $ip, 'found' => $found];
+            $ptr = $this->lookup->ptr($ip);
+            $checks[] = ['id' => 'ptr_'.$family, 'status' => $ptr === [] ? 'missing' : ($host === null ? 'skipped' : (in_array($host, $ptr, true) ? 'ok' : 'mismatch')), 'expected' => $host ?? '', 'found' => $ptr];
+        }
+        $bad = array_filter($checks, static fn (array $c) => in_array($c['status'], ['missing', 'mismatch'], true));
+
+        return $this->json(['checkedAt' => gmdate('Y-m-d\TH:i:s\Z'), 'ok' => $checks !== [] && $bad === [], 'checks' => $checks]);
     }
 
     #[Op('DELETE', '/system/nodes/{nodeId}', 'removeNode', 'node.manage')]

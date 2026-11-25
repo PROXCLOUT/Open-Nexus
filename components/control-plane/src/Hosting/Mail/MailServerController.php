@@ -11,8 +11,10 @@ use App\Api\Op;
 use App\Api\Page;
 use App\Api\Plan;
 use App\Api\ProblemException;
+use App\Audit\Audit;
 use App\Entity\MailDomain;
 use App\Entity\MailServer;
+use App\Entity\Node;
 use App\Entity\User;
 use App\Hosting\ConditionalReauth;
 use App\Hosting\Dns\Lookup;
@@ -20,6 +22,7 @@ use App\Hosting\HostingDiagnosis;
 use App\Hosting\HostingErrors;
 use App\Hosting\Platform;
 use App\Job\JobQueue;
+use App\Node\PublicAddresses;
 use App\Security\Secrets;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -41,6 +44,10 @@ final class MailServerController extends ApiController
         private readonly ConditionalReauth $reauth,
         private readonly JobQueue $jobs,
         private readonly Lookup $lookup,
+        private readonly Audit $audit,
+        private readonly MailRelayTester $relayTester,
+        private readonly MailHostDns $hostDns,
+        private readonly PublicAddresses $addresses,
         #[Autowire('%env(NEXUS_BASE_DOMAIN)%')]
         private readonly string $baseDomain,
     ) {
@@ -75,15 +82,15 @@ final class MailServerController extends ApiController
 
     /**
      * "Mail-Server einrichten": the local server `p-mail` on this node with the usual defaults (job `mail.server_create`:
-     * `platform.cell.ensure {role: mail}`, certificate, `node.ports.set`). The host name defaults to `mail.<base domain>`.
+     * `platform.cell.ensure {role: mail}`, certificate, `node.ports.set`). The host name defaults to the public host name of the node, else `mail.<base domain>`.
      */
     #[Op('POST', '/mail/servers/local', 'setupLocalMailServer', 'mailserver.manage')]
     public function setupLocal(Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $b = Body::from($request);
         $this->em->getRepository(MailServer::class)->findOneBy(['type' => 'local-cell']) === null || throw ProblemException::conflict('mailserver.exists');
-        $hostname = $this->hostname($b->optionalString('hostname', 3, 253) ?? 'mail.'.$this->baseDomain);
         $node = $this->platform->node(null);
+        $hostname = $this->hostname($b->optionalString('hostname', 3, 253) ?? $node->getPublicHostname() ?? 'mail.'.$this->baseDomain);
         $server = new MailServer('p-mail', 'local-cell', $node->getId(), $hostname, $this->relay(null, null), 500, true, true);
         $this->clearDefault($server);
         $this->em->persist($server);
@@ -113,8 +120,33 @@ final class MailServerController extends ApiController
         $server->change($name, $b->has('hostname') ? $this->hostname($b->string('hostname', 3, 253)) : null, $relayInput === null ? null : $this->relay($relayInput, $server->getRelay()), $b->optionalInt('sendLimitPerHour', 1, 100000), $b->optionalBool('isDefault'));
         $server->isDefault() && $this->clearDefault($server);
         $this->em->flush();
+        if ($relayInput !== null) {
+            // never the password: only that it changed
+            $this->audit->log('mail.relay.updated', [
+                'category' => 'configuration', 'actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'mailserver', 'id' => $server->getId()],
+                'metadata' => ['mode' => $server->getRelay()['mode'], 'host' => (string) $server->getRelay()['host'], 'port' => (int) $server->getRelay()['port'], 'passwordChanged' => array_key_exists('password', $relayInput)],
+            ]);
+        }
+        $b->has('hostname') && $this->hostDns->publish($server);
 
         return $this->json($this->view($server));
+    }
+
+    /** Sends a test message through the relay (smarthost) of the server; the answer never contains credentials */
+    #[Op('POST', '/mail/servers/{mailServerId}/relay/test', 'testMailRelay', 'mailserver.manage')]
+    public function testRelay(string $mailServerId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $server = $this->find($mailServerId);
+        $to = Body::from($request)->email('to');
+        $recipient = $this->em->getRepository(User::class)->findOneBy(['email' => $to]);
+        $recipient instanceof User && $recipient->grants()->operator || throw ProblemException::invalid('to', 'operator');
+        $this->relayTester->send($server, $to);
+        $this->audit->log('mail.relay.tested', [
+            'category' => 'configuration', 'actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'mailserver', 'id' => $server->getId()],
+            'metadata' => ['host' => (string) $server->getRelay()['host'], 'port' => (int) $server->getRelay()['port']],
+        ]);
+
+        return $this->json(['sent' => true]);
     }
 
     #[Op('DELETE', '/mail/servers/{mailServerId}', 'deleteMailServer', 'mailserver.manage')]
@@ -206,7 +238,12 @@ final class MailServerController extends ApiController
     /** @return array<string, mixed> */
     private function view(MailServer $server): array
     {
-        return $server->toArray($this->domainCount($server));
+        $view = $server->toArray($this->domainCount($server));
+        $node = $server->getNodeId() === null ? null : $this->em->find(Node::class, $server->getNodeId());
+        $address = $server->isExternal() ? null : $this->addresses->of($node);
+        $view['publicIp'] = $address['ipv4'] ?? $address['ipv6'] ?? null;
+
+        return $view;
     }
 
     private function hostname(string $h): string

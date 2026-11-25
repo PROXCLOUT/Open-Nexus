@@ -2974,11 +2974,14 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Servers]
-      summary: Node umbenennen oder Rollen ändern
-      description: 'Ein Rollenentzug (`web`) ändert keine laufenden Zellen; er wirkt nur auf neue Platzierungen. Der lokale Node behält immer `web`.'
+      summary: Node umbenennen, Rollen oder öffentliche Adresse ändern
+      description: >
+        Ein Rollenentzug (`web`) ändert keine laufenden Zellen; er wirkt nur auf neue Platzierungen. Der lokale Node behält immer `web`.
+        Öffentliche Adresse (`publicIPv4`, `publicIPv6`, `publicHostname`): `null` oder leer löscht den Wert; private, Loopback-, Link-Local-, CGNAT-, Dokumentations- und reservierte Bereiche
+        werden mit `422 validation.failed` abgelehnt. Die Änderung wird im Audit-Protokoll als `node.public_address.changed` festgehalten und schreibt A/AAAA des Mail-Hostnamens neu (nur eigenes DNS, nie über den Cloudflare-Proxy).
       operationId: updateNode
       x-capability: node.manage
-      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { name: { type: string, minLength: 2, maxLength: 60 }, roles: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/NodeRole' } } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { name: { type: string, minLength: 2, maxLength: 60 }, roles: { type: array, minItems: 1, uniqueItems: true, items: { $ref: '#/components/schemas/NodeRole' } }, publicIPv4: { type: [string, 'null'], format: ipv4 }, publicIPv6: { type: [string, 'null'], format: ipv6 }, publicHostname: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/Hostname' } ] } } } } } }
       responses:
         '200': { description: Aktualisiert, content: { application/json: { schema: { $ref: '#/components/schemas/Node' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -3001,6 +3004,20 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /system/nodes/{nodeId}/public-address/check:
+    parameters: [ { $ref: '#/components/parameters/nodeId' } ]
+    post:
+      tags: [Servers]
+      summary: 'Öffentliche Adresse prüfen (DNS und PTR)'
+      description: >
+        Vergleicht `publicHostname` (A/AAAA) mit `publicIPv4`/`publicIPv6` und prüft den Rückwärtseintrag (PTR) der Adressen. Nur DNS-Abfragen, kein anderer externer Dienst.
+        Status je Prüfung: `ok`, `missing` (kein Eintrag), `mismatch` (zeigt woandershin), `skipped` (ohne Hostnamen).
+      operationId: checkNodePublicAddress
+      x-capability: node.manage
+      responses:
+        '200': { description: Ergebnis, content: { application/json: { schema: { $ref: '#/components/schemas/NodePublicAddressCheck' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /system/nodes/{nodeId}/capacity:
     parameters: [ { $ref: '#/components/parameters/nodeId' } ]
     get:
@@ -6521,6 +6538,24 @@ paths:
         '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/MailServerCheck' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /mail/servers/{mailServerId}/relay/test:
+    parameters: [ { $ref: '#/components/parameters/mailServerId' } ]
+    post:
+      tags: [Mail]
+      summary: 'Ausgehendes Relay testen (Testmail)'
+      description: >
+        Sendet eine Testnachricht an `to` (ein Betreiber-Benutzer) über das Relay (Smarthost) des Servers. Ohne Smarthost `409 mailserver.relay_not_set`;
+        Fehler `502 mailserver.relay_test_failed` mit `params.reason` (`connect`, `auth`, `tls`). Zugangsdaten stehen nie in der Antwort oder im Audit-Protokoll (`mail.relay.tested`).
+      operationId: testMailRelay
+      x-capability: mailserver.manage
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [to], properties: { to: { type: string, format: email } } } } } }
+      responses:
+        '200': { description: Gesendet, content: { application/json: { schema: { type: object, required: [sent], properties: { sent: { type: boolean } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '502': { $ref: '#/components/responses/BadGateway' }
   /mail/servers/{mailServerId}/replication:
     parameters: [ { $ref: '#/components/parameters/mailServerId' } ]
     put:
@@ -11270,7 +11305,7 @@ components:
           properties: { via: { type: string, enum: [tunnel, direct] }, published: { type: boolean } }
         dnsTarget:
           type: object
-          description: 'Wohin die Domain zeigen muss (Config `NEXUS_PUBLIC_IPV4`/`NEXUS_PUBLIC_IPV6`, sonst `NEXUS_EDGE_HOSTNAME`)'
+          description: 'Wohin die Domain zeigen muss (öffentliche Adresse des lokalen Servers, sonst Config `NEXUS_PUBLIC_IPV4`/`NEXUS_PUBLIC_IPV6`, sonst `NEXUS_EDGE_HOSTNAME`)'
           required: [type, value]
           properties:
             type: { type: string, enum: [A, AAAA, CNAME] }
@@ -11312,6 +11347,9 @@ components:
         roles: { type: array, uniqueItems: true, items: { $ref: '#/components/schemas/NodeRole' } }
         local: { type: boolean, description: 'Der Node, auf dem die Control Plane läuft' }
         address: { type: [string, 'null'], description: 'WireGuard-Adresse und Port von nexusd, z. B. 10.77.0.5:7701; null beim lokalen Node (Unix-Socket)' }
+        publicIPv4: { type: [string, 'null'], format: ipv4, description: 'Öffentliche IPv4-Adresse des Servers (für Mail und DNS; Web läuft über den Tunnel). Nie ein privater oder reservierter Bereich.' }
+        publicIPv6: { type: [string, 'null'], format: ipv6, description: 'Öffentliche IPv6-Adresse des Servers (global, 2000::/3)' }
+        publicHostname: { type: [string, 'null'], description: 'Öffentlicher Hostname des Servers, z. B. `mail.example.org`; Vorgabe für den Mail-Hostnamen und Ziel der MX-Einträge' }
         version: { type: [string, 'null'] }
         channel: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/Channel' } ] }
         backend: { type: [string, 'null'] }
@@ -11325,6 +11363,22 @@ components:
         cells: { type: integer }
         lastSeenAt: { type: [string, 'null'], format: date-time }
         joinedAt: { type: [string, 'null'], format: date-time }
+    NodePublicAddressCheck:
+      type: object
+      required: [checkedAt, ok, checks]
+      properties:
+        checkedAt: { type: string, format: date-time }
+        ok: { type: boolean, description: '`true`, wenn mindestens eine Adresse gesetzt ist und keine Prüfung `missing` oder `mismatch` meldet' }
+        checks:
+          type: array
+          items:
+            type: object
+            required: [id, status, expected, found]
+            properties:
+              id: { type: string, enum: [hostname_ipv4, hostname_ipv6, ptr_ipv4, ptr_ipv6] }
+              status: { type: string, enum: [ok, missing, mismatch, skipped] }
+              expected: { type: string, description: 'Bei `hostname_*` die Adresse, bei `ptr_*` der Hostname' }
+              found: { type: array, items: { type: string } }
     NodeRegistration:
       type: object
       required: [token, nexusdPublicKey, wireguardPublicKey]
@@ -13595,6 +13649,7 @@ components:
             username: { type: [string, 'null'] }
             password: { type: string, writeOnly: true, description: 'write-only; leere Zeichenkette löscht' }
             passwordSet: { type: boolean, readOnly: true }
+            useMailServerRelay: { type: boolean, default: false, description: 'Benachrichtigungen über das ausgehende Relay des Standard-Mail-Servers senden (Host, Port, Zugang von dort); die Felder oben werden dann nicht verwendet' }
             fromAddress: { type: [string, 'null'], format: email }
             fromName: { type: [string, 'null'], maxLength: 80 }
         mailRole: { type: object, description: 'Mail-Subsystem (ADR-0014): `builtin` = Postfix + Dovecot + Rspamd in der Mail-Zelle', properties: { mode: { type: string, enum: [none, builtin, external], default: none }, hosting: { $ref: '#/components/schemas/SettingsMailHosting' } } }
@@ -15282,7 +15337,7 @@ components:
       properties:
         mode: { type: string, enum: [direct, smarthost], default: direct }
         host: { type: [string, 'null'] }
-        port: { type: [integer, 'null'], minimum: 1, maximum: 65535, description: '587 oder 465 (nie 25 bei Smarthost-Zugangsdaten)' }
+        port: { type: [integer, 'null'], minimum: 1, maximum: 65535, description: '587 (STARTTLS) oder 465 (implizites TLS); nie 25 bei Smarthost-Zugangsdaten. Die Verschlüsselung folgt dem Port.' }
         username: { type: [string, 'null'] }
         password: { type: string, writeOnly: true }
         passwordSet: { type: boolean, readOnly: true }

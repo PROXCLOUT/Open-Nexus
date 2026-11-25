@@ -13,6 +13,20 @@ final class PhpLookup implements Lookup
         return $this->records($domain, 'NS');
     }
 
+    public function ptr(string $ip): array
+    {
+        $packed = @inet_pton($ip);
+        if ($packed === false) {
+            return [];
+        }
+        $name = strlen($packed) === 4
+            ? implode('.', array_reverse(explode('.', $ip))).'.in-addr.arpa'
+            : implode('.', array_reverse(str_split(bin2hex($packed)))).'.ip6.arpa';
+        $found = @dns_get_record($name, DNS_PTR);
+
+        return array_values(array_filter(array_map(static fn (array $r): string => strtolower(rtrim((string) ($r['target'] ?? ''), '.')), is_array($found) ? $found : []), static fn (string $v) => $v !== ''));
+    }
+
     public function records(string $name, string $type): array
     {
         $found = @dns_get_record($name, self::TYPES[$type] ?? DNS_A);
