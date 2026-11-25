@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 697 Testmethoden, nexusd 551 Go-Tests/Fuzz-Ziele, UI 418 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 713 Testmethoden, nexusd 557 Go-Tests/Fuzz-Ziele, UI 418 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -189,6 +189,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0019 | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
 | 0021 | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | 0020 | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
+| 0022 | Control Plane in Produktion: eigene Plattformzelle `p-panel` (Caddy, PHP-FPM, Worker, Timer), PostgreSQL in derselben Zelle (Unix-Socket, Peer), signiertes Release, Installation und Update mit Rückfall | angenommen, auf echtem Host ungetestet |
 | 0009 | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt sind, zeigt die Bereichstabelle.
@@ -1024,7 +1025,7 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** „Incus umgesetzt“ heißt: Code vorhanden und in Tests gegen den nachgebauten Incus-REST-Mock geprüft. Welche Pfade auf dem echten Host gelaufen sind, steht im Kurzfazit.
 
-Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 136; Fake-Backend umgesetzt: 124; Incus umgesetzt: 113; Handler (backend-unabhängig): 3.
+Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 136; Fake-Backend umgesetzt: 126; Incus umgesetzt: 113; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1075,8 +1076,8 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `node.decommission` | Operationen | ✓ | Handler | Handler | API/Ops |
 | `host.keys.rotate` | Operationen | ✓ | Handler | Handler | API/Ops |
 | `system.update.apply` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `platform.cell.ensure` | Plattform-Zellen | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
-| `platform.cell.status` | Plattform-Zellen | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
+| `platform.cell.ensure` | Plattform-Zellen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `platform.cell.status` | Plattform-Zellen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `node.ports.set` | Plattform-Zellen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `edge.route.set` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `edge.cert.status` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
