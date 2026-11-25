@@ -178,5 +178,10 @@
   "events.domain.temporary_expired": "Die temporäre Adresse {hostname} ist abgelaufen und wurde entfernt.",
   "events.server_domain.connected": "Die Domain {hostname} ist mit dem Server {node} verbunden.",
   "events.server_domain.disconnected": "Die Domain {hostname} wurde vom Server getrennt.",
-  "events.server_domain.unhealthy": "Bei der Server-Domain {hostname} stimmt etwas nicht ({reason})."
+  "events.server_domain.unhealthy": "Bei der Server-Domain {hostname} stimmt etwas nicht ({reason}).",
+  "temporary.button": "Temporäre Domain",
+  "services.address_internal": "Intern",
+  "temporary.none_operator": "Es ist noch keine Domain mit diesem Server verbunden. Eine temporäre Domain ist eine Adresse wie xy.ihre-domain.de, die Sie ohne weitere Einrichtung nutzen können. Dafür verbinden Sie einmalig eine eigene Domain mit dem Server.",
+  "temporary.none_customer": "Für diesen Service gibt es noch keine temporäre Domain, weil auf dem Server noch keine Domain dafür bereitsteht. Bitten Sie den Betreiber, eine Domain mit dem Server zu verbinden und für Kunden freizugeben.",
+  "temporary.connect_server": "Domain mit dem Server verbinden"
 }

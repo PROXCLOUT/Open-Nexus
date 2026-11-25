@@ -7,6 +7,7 @@ namespace App\Domain;
 use App\Api\ProblemException;
 use App\Entity\Domain;
 use App\Entity\Job;
+use App\Entity\Node;
 use App\Entity\Service;
 use App\Entity\ServerDomain;
 use App\Entity\User;
@@ -99,6 +100,43 @@ final readonly class TemporaryAddresses
         $domain->makeTemporary($serverDomain, null, true);
 
         return $domain;
+    }
+
+    /**
+     * Makes the temporary domain the default address (ADR-0019): every web service (not a database) on the node that has no domain besides
+     * platform addresses (no own domain, not even an unverified one, and no temporary address yet) gets one automatic address on the
+     * default ready server domain. Automatic addresses are operator-issued, they do not count against `maxTemporaryAddresses` and ignore
+     * `customerSelectable` (that only restricts what customers pick themselves). Idempotent; called when a server domain becomes ready or
+     * default and by the reconcile run.
+     *
+     * @return int addresses issued
+     */
+    public function backfill(Node $node): int
+    {
+        $serverDomain = $this->serverDomains->defaultFor($node);
+        if ($serverDomain === null) {
+            return 0;
+        }
+        /** @var list<Service> $services */
+        $services = $this->em->createQuery('SELECT s FROM '.Service::class.' s JOIN s.environment e JOIN e.project p WHERE p.node = :node AND s.kind <> :database')
+            ->setParameter('node', $node)->setParameter('database', 'database')->getResult();
+        $issued = 0;
+        foreach ($services as $service) {
+            foreach ($this->em->getRepository(Domain::class)->findBy(['service' => $service]) as $existing) {
+                if ($existing->isTemporary() || !$existing->isPlatform()) {
+                    continue 2;
+                }
+            }
+            $domain = new Domain($service->getEnvironment(), $this->freeLabel($serverDomain).'.'.$serverDomain->getHostname(), $service, true);
+            $domain->makeTemporary($serverDomain, null, true);
+            $this->em->persist($domain);
+            $this->em->flush();
+            $this->events->publish('domain.temporary_issued', ['hostname' => $domain->getHostname()], $this->ids($domain));
+            $this->jobs->enqueue('domain.route', JobQueue::SYSTEM, $domain->getHostname(), ['domainId' => $domain->getId()], $domain, ['type' => 'domain', 'id' => $domain->getId()]);
+            ++$issued;
+        }
+
+        return $issued;
     }
 
     /** Changes or clears (`null`) the expiry. @throws ProblemException 409 domain.not_temporary, 422 validation.failed */

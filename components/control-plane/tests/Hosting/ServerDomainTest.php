@@ -289,6 +289,57 @@ final class ServerDomainTest extends HostingTestCase
         self::assertSame(404, $this->statusCode());
     }
 
+    public function testReadyServerDomainBecomesTheDefaultAddressOfServicesWithoutAnotherDomain(): void
+    {
+        $env = '/environments/'.$this->environment->getId().'/services';
+        $this->api('POST', $env, $this->owner, ['name' => 'plain', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
+        $this->api('POST', $env, $this->owner, ['name' => 'own', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
+        $this->api('POST', $env, $this->owner, ['name' => 'db', 'kind' => 'database', 'database' => ['engine' => 'postgres']]);
+        $own = $this->em->getRepository(\App\Entity\Service::class)->findOneBy(['name' => 'own']);
+        $this->em->persist(new Domain($own->getEnvironment(), 'shop.customer.test', $own));
+        $this->em->flush();
+
+        $worker = new Node('worker', ['web'], 'http://10.77.0.2:7701', false, null, null, '10.77.0.2', 'online');
+        $this->em->persist($worker);
+        $this->em->flush();
+        $this->fleet->for($worker);
+
+        $this->connected('apps.example.com', ['customerSelectable' => false]);
+        $temporary = fn (string $name) => array_values(array_filter(
+            $this->em->getRepository(Domain::class)->findBy(['service' => $this->em->getRepository(\App\Entity\Service::class)->findOneBy(['name' => $name])]),
+            static fn (Domain $d) => $d->isTemporary(),
+        ));
+        $this->em->clear();
+        $addresses = $temporary('plain');
+        self::assertCount(1, $addresses, 'the connect job backfills');
+        self::assertTrue($addresses[0]->isAutoIssued());
+        self::assertNull($addresses[0]->getExpiresAt());
+        self::assertCount(0, $temporary('own'), 'a custom domain is the address');
+        self::assertCount(0, $temporary('db'), 'databases have no address');
+
+        // idempotent: connect/check/default again and the reconcile run issue nothing more
+        $node = $this->em->getRepository(Node::class)->find($this->local->getId());
+        $backfill = static::getContainer()->get(TemporaryAddresses::class);
+        self::assertSame(0, $backfill->backfill($node));
+        self::assertCount(1, $temporary('plain'));
+
+        // scoping: a ready domain on another node touches nothing here
+        $this->connected('other.example.net', [], $this->em->getRepository(Node::class)->findOneBy(['name' => 'worker']));
+        self::assertCount(1, $temporary('plain'));
+    }
+
+    public function testSettingAnotherDefaultBackfillsServicesThatLostNothingButHaveNoAddress(): void
+    {
+        $first = $this->connected();
+        $second = $this->connected('second.example.net');
+        $service = $this->deployedService('late'); // created without an automatic address (e.g. imported)
+        $this->api('PATCH', '/server-domains/'.$second['id'], $this->operator, ['isDefault' => true]);
+        $addresses = array_filter($this->em->getRepository(Domain::class)->findBy(['service' => $service]), static fn (Domain $d) => $d->isTemporary());
+        self::assertCount(1, $addresses);
+        self::assertStringEndsWith('.second.example.net', array_values($addresses)[0]->getHostname());
+        self::assertNotSame($first['id'], $second['id']);
+    }
+
     public function testNewServicesGetATemporaryAddressOnTheDefaultServerDomainElseThePlatformAddress(): void
     {
         $env = '/environments/'.$this->environment->getId().'/services';
@@ -303,7 +354,8 @@ final class ServerDomainTest extends HostingTestCase
         $this->api('POST', $env, $this->owner, ['name' => 'shop', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
         $domains = $this->em->getRepository(Domain::class)->findAll();
         $auto = array_values(array_filter($domains, static fn (Domain $d) => $d->isTemporary()));
-        self::assertCount(1, $auto);
+        self::assertCount(2, $auto, 'the earlier service was backfilled, the new one got its address at creation');
+        $auto = array_values(array_filter($auto, static fn (Domain $d) => $d->getService()?->getName() === 'shop'));
         self::assertMatchesRegularExpression('/^[a-z]+-[a-z]+-[0-9a-f]{4}\.apps\.example\.com$/', $auto[0]->getHostname(), 'the default (first) server domain');
         self::assertTrue($auto[0]->isAutoIssued());
         self::assertTrue($auto[0]->isVerified());

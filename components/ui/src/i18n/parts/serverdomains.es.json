@@ -178,5 +178,10 @@
   "events.domain.temporary_expired": "La dirección temporal {hostname} ha caducado y se ha eliminado.",
   "events.server_domain.connected": "El dominio {hostname} está conectado al servidor {node}.",
   "events.server_domain.disconnected": "El dominio {hostname} se ha desconectado del servidor.",
-  "events.server_domain.unhealthy": "Algo falla en el dominio de servidor {hostname} ({reason})."
+  "events.server_domain.unhealthy": "Algo falla en el dominio de servidor {hostname} ({reason}).",
+  "temporary.button": "Dominio temporal",
+  "services.address_internal": "Interna",
+  "temporary.none_operator": "Todavía no hay ningún dominio conectado a este servidor. Un dominio temporal es una dirección como xy.su-dominio.es que puede usar sin más configuración. Para ello, conecte una vez un dominio propio al servidor.",
+  "temporary.none_customer": "Este servicio todavía no tiene un dominio temporal porque no hay ningún dominio disponible en el servidor. Pida al operador que conecte un dominio al servidor y lo habilite para clientes.",
+  "temporary.connect_server": "Conectar un dominio al servidor"
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CheckCircle2, XCircle, HelpCircle, KeyRound, ExternalLink } from 'lucide-vue-next'
+import { CheckCircle2, XCircle, HelpCircle, KeyRound, ExternalLink, Hourglass } from 'lucide-vue-next'
 import { api, useLoad, unwrap } from '@/composables/useApi'
 import { useDialogs, jobSecrets } from '@/composables/useDialogs'
 import { useAuth } from '@/composables/useAuth'
@@ -12,6 +12,8 @@ import Button from '@/components/ui/Button.vue'
 import CopyField from '@/components/ui/CopyField.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import Badge from '@/components/ui/Badge.vue'
+import TemporaryAddressDialog from '@/components/domain/TemporaryAddressDialog.vue'
+import { serviceAddress, temporaryButton } from '@/utils/address'
 import DiagnosisCard from '@/components/domain/DiagnosisCard.vue'
 import DatabaseAdminPanel from '@/components/domain/DatabaseAdminPanel.vue'
 import type { Service } from '@/api/types'
@@ -35,7 +37,9 @@ const sentence = computed(() => {
 })
 // The preview page is served by the control plane in development only; in production the edge shows it to visitors.
 const previewUrl = computed(() => (import.meta.env.DEV ? `/__default-pages/empty-site?lang=${locale.value.slice(0, 2)}` : ''))
-const safeUrl = computed(() => (props.service.url && /^https?:\/\//.test(props.service.url) ? props.service.url : undefined))
+const address = computed(() => serviceAddress(props.service, can('node.manage')))
+const tempButton = computed(() => temporaryButton(props.service, can('domain.manage')))
+const issuing = ref(false)
 
 function rotate() {
   confirmPlan({
@@ -76,7 +80,14 @@ function rotate() {
       <Card :title="t('services.details')">
         <dl class="kv">
           <dt>{{ t('services.kind') }}</dt><dd>{{ t(`services.kind_${service.kind}`) }}</dd>
-          <template v-if="safeUrl"><dt>{{ t('services.address') }}</dt><dd><a :href="safeUrl" target="_blank" rel="noopener noreferrer">{{ service.url }} <ExternalLink :size="12" aria-hidden="true" /></a></dd></template>
+          <template v-if="address.url || tempButton.visible">
+            <dt>{{ t('services.address') }}</dt>
+            <dd class="addr">
+              <a v-if="address.url" :href="address.url" target="_blank" rel="noopener noreferrer">{{ service.url }} <ExternalLink :size="12" aria-hidden="true" /></a>
+              <Button v-if="tempButton.visible" size="s" :variant="tempButton.prominent ? 'primary' : 'secondary'" :icon="Hourglass" @click="issuing = true">{{ t('temporary.button') }}</Button>
+              <span v-if="address.internal" class="small faint">{{ t('services.address_internal') }}: <code>{{ address.internal.replace(/^https?:\/\//, '') }}</code></span>
+            </dd>
+          </template>
           <template v-if="service.website && !simple">
             <dt>{{ t('services.wizard.runtime') }}</dt><dd>{{ t(`runtime.${service.website.runtime}`) }}</dd>
             <dt>{{ t('services.wizard.document_root') }}</dt><dd><code>{{ service.website.documentRoot }}</code></dd>
@@ -111,10 +122,12 @@ function rotate() {
       <Button v-if="can('service.manage')" :icon="KeyRound" @click="rotate">{{ t('services.db.rotate') }}</Button>
       <DatabaseAdminPanel v-if="can('database.admin')" :service-id="service.id" :engine="service.database.engine" :disabled="service.status !== 'online'" />
     </Card>
+    <TemporaryAddressDialog v-if="issuing" :service-id="service.id" :project-id="service.projectId" :simple="simple" @close="issuing = false" @issued="emit('changed')" />
   </div>
 </template>
 
 <style scoped>
+.addr { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
 .sentence { font-size: var(--fs-l); margin: 0; }
 .banner { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--warn); border-radius: var(--radius); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); margin: 0; }
 .chk { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }

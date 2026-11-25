@@ -56,6 +56,9 @@ final readonly class Reconciler
         $this->renames->resume();
         $this->renames->expireRedirects();
         $this->serverDomains->reconcile();
+        foreach ($this->serverDomains->all() as $serverDomain) {
+            $serverDomain->isReady() && $this->temporary->backfill($serverDomain->getNode());
+        }
         $this->temporary->expire();
         $this->nodes->poll();
         $this->probeServices();
