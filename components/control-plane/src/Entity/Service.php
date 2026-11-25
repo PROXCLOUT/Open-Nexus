@@ -156,6 +156,12 @@ class Service implements InProject
         return $this->kind === 'database';
     }
 
+    /** A catalog service of a local store template: its install script ran in the cell, there is no workload at nexusd (`workload.*` answers 404) */
+    public function isScriptTemplate(): bool
+    {
+        return $this->kind === 'catalog' && str_starts_with((string) ($this->spec['catalogId'] ?? ''), 'local.');
+    }
+
     /** @return array<string, mixed> */
     public function getSpec(): array
     {

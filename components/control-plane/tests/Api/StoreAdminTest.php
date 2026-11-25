@@ -108,6 +108,13 @@ final class StoreAdminTest extends ApiTestCase
         self::assertSame('service.create', $job['type']);
         self::assertSame('succeeded', $job['status'], 'the install script ran instead of a workload deploy');
         self::assertSame('install', $this->nexusd->hosting->scriptRuns[0]['phase'] ?? null);
+
+        // Host E2E 2026-11-25: a password rotation restarted the script service too, and nexusd has no workload for it (service.not_found)
+        $db = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'cmsdb', 'kind' => 'database', 'database' => ['engine' => 'mariadb', 'version' => '11']]);
+        self::assertSame('succeeded', $db['status']);
+        $this->nexusd->failures['workload.restart'] = new \App\Nexusd\NexusdException('service.not_found', 404);
+        $rotation = $this->api('POST', "/services/{$db['resource']['id']}/database/rotate-password", $this->owner, ['confirm' => true]);
+        self::assertSame('succeeded', $rotation['status']);
     }
 
     public function testOnlyOperatorsManageTheStoreAndTheImageCatalogIsReadOnly(): void

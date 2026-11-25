@@ -242,6 +242,9 @@ final class ServiceController extends ApiController
     /** @return array<string, mixed>|null null = nexusd did not answer */
     private function probe(Service $service): ?array
     {
+        if ($service->isScriptTemplate()) {
+            return null;
+        }
         try {
             $status = $this->cells->call($service, 'workload.status');
         } catch (NexusdException) {

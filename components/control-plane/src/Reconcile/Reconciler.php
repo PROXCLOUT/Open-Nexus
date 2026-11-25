@@ -87,7 +87,7 @@ final readonly class Reconciler
     private function probeServices(): void
     {
         foreach ($this->em->getRepository(Service::class)->findBy(['status' => 'online']) as $service) {
-            if (!$service->getEnvironment()->isActive()) {
+            if (!$service->getEnvironment()->isActive() || $service->isScriptTemplate()) {
                 continue;
             }
             $before = $service->getHealthFailures();

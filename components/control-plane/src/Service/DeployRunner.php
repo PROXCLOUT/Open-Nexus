@@ -129,6 +129,12 @@ final readonly class DeployRunner
     /** Applies a changed environment without a new revision (`workload.restart` with the complete `env`, nexusd-ops.md). */
     public function restartWithEnv(Service $service, Job $job): void
     {
+        if ($service->isScriptTemplate()) { // nothing runs at nexusd for it (Host E2E 2026-11-25: a password rotation failed on the Contao service with service.not_found)
+            $service->setEnvDirty(false);
+            $this->em->flush();
+
+            return;
+        }
         $this->assertRunnable($service);
         $missing = $this->env->missing($service);
         $missing === [] || throw new JobFailure('service.secret_missing', ['keys' => implode(',', $missing)]);
