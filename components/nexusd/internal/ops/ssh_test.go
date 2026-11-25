@@ -117,7 +117,7 @@ func TestSSHHostKeyFingerprintMatchesPub(t *testing.T) {
 func TestSSHGatewayUserMatchLoginLocal(t *testing.T) {
 	a := validSSHUserSet()
 	m := SSHGatewayUserMatch(a, "10.77.0.10", "/srv/project/www")
-	if !strings.Contains(m, "Match User deploy_at_myshop") || !strings.Contains(m, "ForceCommand "+SSHForwardScript+" sftp 10.77.0.10 /srv/project/www") {
+	if !strings.Contains(m, "Match User deploy@myshop") || !strings.Contains(m, "ForceCommand "+SSHForwardScript+" sftp 10.77.0.10 /srv/project/www") {
 		t.Fatalf("%q", m)
 	}
 	if strings.Contains(m, "Chroot") {
@@ -138,13 +138,13 @@ func TestSSHGatewayUserMatchLoginLocal(t *testing.T) {
 func TestSSHAccountFiles(t *testing.T) {
 	h := "$6$salt$abcdefghijklmnop"
 	accts := []SSHGatewayAccount{
-		{SSHUserSetArgs: SSHUserSetArgs{Login: "a@x", PasswordHash: &h}, Local: "a_at_x", UID: 20001},
-		{SSHUserSetArgs: SSHUserSetArgs{Login: "b@x"}, Local: "b_at_x", UID: 20002},
+		{SSHUserSetArgs: SSHUserSetArgs{Login: "a@x", PasswordHash: &h}, Local: "a@x", UID: 20001},
+		{SSHUserSetArgs: SSHUserSetArgs{Login: "b@x"}, Local: "b@x", UID: 20002},
 	}
-	if got := SSHAccountPasswd(accts); got != "a_at_x:x:20001:20000:opennexus login:/:/usr/bin/dash\nb_at_x:x:20002:20000:opennexus login:/:/usr/bin/dash\n" {
+	if got := SSHAccountPasswd(accts); got != "a@x:x:20001:20000:opennexus login:/:/usr/bin/dash\nb@x:x:20002:20000:opennexus login:/:/usr/bin/dash\n" {
 		t.Fatalf("passwd %q", got)
 	}
-	if got := SSHAccountShadow(accts); !strings.HasPrefix(got, "a_at_x:"+h+":") || !strings.Contains(got, "\nb_at_x:*:") {
+	if got := SSHAccountShadow(accts); !strings.HasPrefix(got, "a@x:"+h+":") || !strings.Contains(got, "\nb@x:*:") {
 		t.Fatalf("shadow %q", got)
 	}
 }

@@ -56,7 +56,7 @@ func TestSSHUserAuthorizedKeysAndMatch(t *testing.T) {
 	if !strings.Contains(rec.authorized, fakeTestSSHKey) {
 		t.Fatalf("authorized_keys: %q", rec.authorized)
 	}
-	if !strings.Contains(rec.match, "Match User deploy_at_myshop") {
+	if !strings.Contains(rec.match, "Match User deploy@myshop") {
 		t.Fatalf("match user: %q", rec.match)
 	}
 	if !strings.Contains(rec.match, "ForceCommand "+ops.SSHForwardScript+" sftp 10.77.0.10 /srv/project/www") {

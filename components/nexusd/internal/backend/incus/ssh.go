@@ -363,6 +363,7 @@ func (b *Backend) sshApply(ctx context.Context, st sshState) error {
 		data       []byte
 	}{
 		{sshExtraDir + "/passwd", "0644", []byte(ops.SSHAccountPasswd(active))},
+		{sshExtraDir + "/group", "0644", []byte(ops.SSHAccountGroup())},
 		{sshExtraDir + "/shadow", "0600", []byte(ops.SSHAccountShadow(active))},
 		{sshKnownHosts, "0644", []byte(hosts.String())},
 		{sshScriptDir + "/ssh-forward", "0755", sshForwardScript},

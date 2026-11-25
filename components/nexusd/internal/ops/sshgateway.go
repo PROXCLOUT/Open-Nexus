@@ -15,10 +15,20 @@ const SSHForwardScript = "/usr/lib/opennexus/ssh-forward"
 // the gateway key can be group-readable for exactly these accounts (they can run nothing but the forwarding script).
 const SSHGatewayUIDBase = 20000
 
-// SSHLoginLocalUser maps customer login user@slug to the gateway unix account
-// clients authenticate as (OpenSSH has no @ in usernames).
+// SSHLoginLocalUser is the gateway unix account of a customer login: the login itself (user@slug). Clients type
+// `ssh user@slug@host`, the client splits at the last @, so sshd sees "user@slug" – the account must carry exactly that
+// name (found on the first real host: "_at_" accounts made every login an "Invalid user"). '@' is fine in passwd/shadow
+// (nss_extrausers, pam_unix); it must not reach AllowUsers (USER@HOST syntax), which is why access is AllowGroups.
 func SSHLoginLocalUser(login string) string {
-	return strings.NewReplacer("@", "_at_", "/", "_").Replace(login)
+	return strings.ReplaceAll(login, "/", "_")
+}
+
+// SSHGatewayGroup is the group (gid SSHGatewayUIDBase) of every login account; sshd admits only this group.
+const SSHGatewayGroup = "nexuslogin"
+
+// SSHAccountGroup renders the group file of the extrausers database.
+func SSHAccountGroup() string {
+	return fmt.Sprintf("%s:x:%d:\n", SSHGatewayGroup, SSHGatewayUIDBase)
 }
 
 // SSHUserAuthDir is the per-login state directory under the gateway lib path.
@@ -120,11 +130,7 @@ func SSHGatewayDConfig(gw SSHGatewaySetArgs, lib, hostKey string, accts []SSHGat
 	if len(accts) == 0 {
 		sb.WriteString("DenyUsers *\n")
 	} else {
-		names := make([]string, len(accts))
-		for i, a := range accts {
-			names[i] = a.Local
-		}
-		fmt.Fprintf(&sb, "AllowUsers %s\n", strings.Join(names, " "))
+		fmt.Fprintf(&sb, "AllowGroups %s\n", SSHGatewayGroup)
 	}
 	// Match blocks must come last: everything after a Match line belongs to it
 	for _, a := range accts {

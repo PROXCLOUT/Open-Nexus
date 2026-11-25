@@ -118,20 +118,20 @@ func TestSSHGatewayAndUser(t *testing.T) {
 		t.Fatalf("user set: %+v %v", set, err)
 	}
 	// the account exists for sshd (passwd + shadow with the customer's hash) and carries the key
-	if got := string(m.files[sshMockFileKey(sshCellName, sshExtraDir+"/passwd")]); !strings.HasPrefix(got, "deploy_at_myshop:x:20001:20000:") {
+	if got := string(m.files[sshMockFileKey(sshCellName, sshExtraDir+"/passwd")]); !strings.HasPrefix(got, "deploy@myshop:x:20001:20000:") {
 		t.Fatalf("passwd: %q", got)
 	}
-	if got := string(m.files[sshMockFileKey(sshCellName, sshExtraDir+"/shadow")]); !strings.HasPrefix(got, "deploy_at_myshop:"+hash+":") {
+	if got := string(m.files[sshMockFileKey(sshCellName, sshExtraDir+"/shadow")]); !strings.HasPrefix(got, "deploy@myshop:"+hash+":") {
 		t.Fatalf("shadow: %q", got)
 	}
-	ak := string(m.files[sshMockFileKey(sshCellName, sshUsersDir+"/deploy_at_myshop/authorized_keys")])
+	ak := string(m.files[sshMockFileKey(sshCellName, sshUsersDir+"/deploy@myshop/authorized_keys")])
 	if !strings.Contains(ak, testSSHKey) {
 		t.Fatalf("authorized_keys: %q", ak)
 	}
 	cfg := string(m.files[sshMockFileKey(sshCellName, sshdConfig+".new")])
 	cellIP := mustCellIP(t, b, ctx, cellA)
 	for _, want := range []string{
-		"Port 2222", "AllowUsers deploy_at_myshop", "Match User deploy_at_myshop",
+		"Port 2222", "AllowGroups nexuslogin", "Match User deploy@myshop",
 		"ForceCommand " + ops.SSHForwardScript + " sftp " + cellIP + " /srv/project",
 		"AuthorizedKeysFile " + sshLib + "/users/%u/authorized_keys", "AllowTcpForwarding no",
 	} {
@@ -244,7 +244,7 @@ func TestSSHUserServiceRootAndSftpOnly(t *testing.T) {
 	if !strings.Contains(cfg, " sftp "+mustCellIP(t, b, ctx, cellA)+" /srv/project/www\n") {
 		t.Fatalf("service root: %s", cfg)
 	}
-	if !strings.Contains(cfg, "Match User deploy_at_myshop\n  PasswordAuthentication no\n  ForceCommand") {
+	if !strings.Contains(cfg, "Match User deploy@myshop\n  PasswordAuthentication no\n  ForceCommand") {
 		t.Fatalf("a login without hash must not accept passwords: %s", cfg)
 	}
 }
