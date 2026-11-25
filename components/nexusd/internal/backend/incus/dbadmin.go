@@ -244,6 +244,16 @@ func (b *Backend) dbAdminWrite(ctx context.Context, cell string, a ops.DbAdminSt
 			uid  int
 		}{dbAdminAdminerIndexPHP(), "0600", projectUID}
 	}
+	if a.Tool == "phpmyadmin" {
+		// phpMyAdmin loads its configuration inside Config::load() with its own $cfg, so a file required by the router never
+		// reaches it. Debian includes /etc/phpmyadmin/conf.d/*.php there: that hook pulls in the config of the session's
+		// directory (NEXUS_DBADMIN_DIR of the unit) and is inert in every other process.
+		files[pmaConfHook] = struct {
+			body string
+			mode string
+			uid  int
+		}{pmaConfHookPHP, "0644", 0}
+	}
 	if sessionPW != "" {
 		files[dir+"/session-db.secret"] = struct {
 			body string
@@ -265,6 +275,15 @@ func (b *Backend) dbAdminWrite(ctx context.Context, cell string, a ops.DbAdminSt
 	}
 	return nil
 }
+
+const pmaConfHook = "/etc/phpmyadmin/conf.d/zz-opennexus-session.php"
+
+const pmaConfHookPHP = `<?php
+$nexusDir = getenv('NEXUS_DBADMIN_DIR');
+if (is_string($nexusDir) && $nexusDir !== '' && is_file($nexusDir.'/config.user.inc.php')) {
+    include $nexusDir.'/config.user.inc.php';
+}
+`
 
 func dbAdminPmaConfig(dir string) string {
 	return fmt.Sprintf(`<?php
@@ -400,11 +419,12 @@ User=project
 Group=project
 WorkingDirectory=%s
 ExecStart=/usr/bin/php -d disable_functions=exec,passthru,shell_exec,system,proc_open,popen -d open_basedir=%s -S %s:%d -t %s %s/router.php
+Environment=NEXUS_DBADMIN_DIR=%s
 Restart=no
 
 [Install]
 WantedBy=multi-user.target
-`, service, dir, openBase, ip, port, root, dir)
+`, service, dir, openBase, ip, port, root, dir, dir)
 }
 
 func (b *Backend) armDbAdminSessionTimers(cell, service string, ttl, idle int, stop func()) {

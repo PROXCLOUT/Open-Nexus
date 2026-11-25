@@ -84,6 +84,14 @@ func TestDbAdminStartPhpMyAdmin(t *testing.T) {
 	if strings.Contains(strings.Join(m.execLog(), " "), token) {
 		t.Error("token on command line")
 	}
+	// Host-E2E 2026-11-25: phpMyAdmin ignored the signon config (it only came in through the router) and showed its login form
+	if !strings.Contains(unit, "Environment=NEXUS_DBADMIN_DIR=/var/lib/opennexus/dbadmin/"+svcDB) {
+		t.Errorf("unit without NEXUS_DBADMIN_DIR: %q", unit)
+	}
+	hook := string(m.files[cell+"\x00"+pmaConfHook])
+	if !strings.Contains(hook, "NEXUS_DBADMIN_DIR") || !strings.Contains(hook, "config.user.inc.php") {
+		t.Errorf("conf.d hook: %q", hook)
+	}
 }
 
 func TestDbAdminStopIdempotent(t *testing.T) {
