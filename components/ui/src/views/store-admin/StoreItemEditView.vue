@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Ban, CheckCircle2, FileText, FlaskConical, History, Network, Rocket, Save, Terminal, Trash2, Undo2, Package, ListChecks } from 'lucide-vue-next'
+import { Ban, CheckCircle2, FileText, FlaskConical, History, Network, Rocket, Save, Terminal, Trash2, Undo2, Package, ListChecks, Tag } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad } from '@/composables/useApi'
 import { useCrumbTitle } from '@/composables/useCrumbs'
 import { useDialogs } from '@/composables/useDialogs'
@@ -19,6 +19,7 @@ import GeneralTab from './GeneralTab.vue'
 import SourceTab from './SourceTab.vue'
 import ScriptsTab from './ScriptsTab.vue'
 import RightsTab from './RightsTab.vue'
+import PricingTab from './PricingTab.vue'
 import VersionsTab from './VersionsTab.vue'
 import TestRunTab from './TestRunTab.vue'
 import type { S } from '@/api/types'
@@ -59,6 +60,7 @@ const tabs = computed<TabItem[]>(() => [
   { id: 'inputs', label: t('storeadmin.tab.inputs'), icon: ListChecks, badge: draft.value?.inputs.length || undefined },
   { id: 'scripts', label: t('storeadmin.tab.scripts'), icon: Terminal },
   { id: 'rights', label: t('storeadmin.tab.rights'), icon: Network },
+  { id: 'pricing', label: t('storeadmin.tab.pricing'), icon: Tag },
   { id: 'versions', label: t('storeadmin.tab.versions'), icon: History, badge: detail.value?.versions },
   { id: 'test', label: t('storeadmin.tab.test'), icon: FlaskConical },
 ])
@@ -139,6 +141,7 @@ const testVersion = computed(() => detail.value?.headVersion ?? '1.0.0')
       </section>
       <ScriptsTab v-else-if="tab === 'scripts'" v-model="draft" :findings="findings" :doc-key="docKey" @findings="findings = $event" />
       <RightsTab v-else-if="tab === 'rights'" v-model="draft" />
+      <PricingTab v-else-if="tab === 'pricing'" v-model="draft" />
       <VersionsTab v-else-if="tab === 'versions'" :item-id="detail.id" :reload-key="reloadKey" />
       <TestRunTab v-else :item-id="detail.id" :version="testVersion" :inputs="detail.head.inputs" :dirty="dirty" :has-scripts="hasScripts" />
 

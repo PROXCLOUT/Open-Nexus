@@ -30,7 +30,7 @@ final readonly class LocalStore
     private const CODE_FIELDS = ['source', 'inputs', 'permissions', 'egress', 'resources', 'scripts', 'timeoutSeconds'];
     private const INPUT_TO_CATALOG = ['text' => 'string', 'password' => 'secret', 'number' => 'int', 'bool' => 'bool', 'select' => 'select'];
 
-    public function __construct(private EntityManagerInterface $em, private ScriptChecker $checker)
+    public function __construct(private EntityManagerInterface $em, private ScriptChecker $checker, private StoreEntitlements $entitlements)
     {
     }
 
@@ -333,7 +333,7 @@ final readonly class LocalStore
     {
         return [
             'id' => $item->getId(), 'kind' => $item->getKind(), 'name' => $item->getName(), 'description' => $item->getDescription(), 'icon' => $item->getIcon(),
-            'category' => $item->getCategory(), 'trust' => 'local', 'status' => $item->getStatus(), 'visibility' => $item->getVisibility(),
+            'category' => $item->getCategory(), 'trust' => 'local', 'status' => $item->getStatus(), 'visibility' => $item->getVisibility(), 'pricing' => $this->entitlements->adminView($item),
             'headVersion' => $item->getHeadVersion(), 'publishedVersion' => $item->getPublishedVersion(), 'versions' => count($this->versions($item)),
             'installations' => $this->installationCount($item->getId()), 'createdAt' => $item->getCreatedAt()->format('Y-m-d\TH:i:s\Z'),
             'updatedAt' => $item->getUpdatedAt()->format('Y-m-d\TH:i:s\Z'), 'createdBy' => $item->getCreatedBy(), 'permissions' => $permissions,
@@ -365,7 +365,7 @@ final readonly class LocalStore
     }
 
     /** The entry as the customer Store shows it (the shape of `Store::all()` items, with `releases` of the published versions) @return array<string, mixed>|null */
-    public function catalogItem(StoreItem $item): ?array
+    public function catalogItem(StoreItem $item, ?User $user = null): ?array
     {
         if ($item->getPublishedVersion() === null) {
             return null;
@@ -384,6 +384,7 @@ final readonly class LocalStore
             'description' => $item->getDescription(), 'version' => $latest->getVersion(), 'icon' => $item->getIcon(), 'trust' => 'local', 'publisher' => null, 'channel' => 'stable',
             'digest' => $latest->getDigest(), 'minResources' => ['memoryMB' => $c['resources']['memoryMB'], 'diskGB' => $c['resources']['diskGB']],
             'source' => $c['source'], 'local' => ['status' => $item->getStatus(), 'visibility' => $item->getVisibility()], 'releases' => $releases,
+            'pricing' => $this->entitlements->listing($item, $user),
         ];
         if ($item->getKind() === 'template') {
             return $base + [
@@ -421,7 +422,7 @@ final readonly class LocalStore
     {
         $items = [];
         foreach ($this->em->getRepository(StoreItem::class)->findBy(['status' => 'published'], ['name' => 'ASC']) as $item) {
-            $this->visibleTo($item, $user) && ($shape = $this->catalogItem($item)) !== null && $items[] = $shape;
+            $this->visibleTo($item, $user) && ($shape = $this->catalogItem($item, $user)) !== null && $items[] = $shape;
         }
 
         return $items;

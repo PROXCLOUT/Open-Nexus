@@ -315,5 +315,7 @@
   "finding.billing.reconciliation_mismatch.what": "Der gespeicherte Zahlungsstatus und der Stand beim Zahlungsanbieter widersprechen sich. Es wurde nichts gesperrt.",
   "finding.billing.reconciliation_mismatch.what.simple": "Wir prüfen gerade, ob Ihre Zahlung richtig erfasst ist. Ihr Hosting läuft unverändert weiter.",
   "finding.billing.reconciliation_mismatch.action.reconcile": "Jetzt mit dem Anbieter abgleichen",
-  "finding.billing.reconciliation_mismatch.action.sync_prices": "Preise abgleichen"
+  "finding.billing.reconciliation_mismatch.action.sync_prices": "Preise abgleichen",
+  "billing.store_items.title": "Kostenpflichtige Store-Einträge",
+  "billing.store_items.intro": "Diese installierten Einträge werden zusätzlich zu Ihrem Abonnement berechnet."
 }

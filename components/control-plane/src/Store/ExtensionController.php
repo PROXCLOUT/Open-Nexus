@@ -16,6 +16,7 @@ use App\Entity\Job;
 use App\Entity\Project;
 use App\Entity\Service;
 use App\Entity\User;
+use App\Billing\StoreBilling;
 use App\Job\JobQueue;
 use App\Security\Access;
 use Doctrine\ORM\EntityManagerInterface;
@@ -36,6 +37,8 @@ final class ExtensionController extends ApiController
         private readonly StoreCatalog $catalog,
         private readonly LocalStore $local,
         private readonly StoreScripts $scripts,
+        private readonly StoreEntitlements $entitlements,
+        private readonly StoreBilling $billing,
     ) {
     }
 
@@ -60,10 +63,15 @@ final class ExtensionController extends ApiController
         $item = $this->catalog->find($body->string('storeItemId', 1, 100));
         ($item['kind'] ?? '') === 'extension' || throw ProblemException::notFound('storeitem.not_found');
         $isLocal = $item['trust'] === 'local';
+        $due = null;
+        $entity = null;
         if ($isLocal) { // ADR-0018: visible to this person and project, and not disabled
             $entity = $this->local->entity($item['id']);
             $entity !== null && $this->local->installableFor($entity, $project->getSubscription(), $user) || throw ProblemException::notFound('storeitem.not_found');
             $entity->getStatus() === 'published' || throw ProblemException::conflict('storeitem.disabled');
+            if (($due = $this->entitlements->due($entity, $project->getSubscription(), $user)) !== null) { // not free for this subscription: it must be collectable
+                $this->billing->assertCollectable($due, $project->getSubscription());
+            }
         }
         $release = Store::release($item, $body->optionalString('version', 1, 40)) ?? throw ProblemException::invalid('version', 'a released version');
         $class = $item['manifest']['class'];
@@ -94,12 +102,14 @@ final class ExtensionController extends ApiController
 
         return $this->planOrJob(
             $request,
-            new Plan('extension.install', [['plan.install_extension', ['name' => $item['name'], 'version' => $release['version']]], ['plan.extension_permissions', ['count' => count($release['permissions'])]], ['plan.extension_egress', ['count' => count($release['egress'])]]]),
-            function () use ($project, $item, $release, $environmentId, $user, $inputs, $serviceId) {
+            new Plan('extension.install', [['plan.install_extension', ['name' => $item['name'], 'version' => $release['version']]], ['plan.extension_permissions', ['count' => count($release['permissions'])]], ['plan.extension_egress', ['count' => count($release['egress'])]], ...($due === null ? [] : [StoreEntitlements::chargeStep($item['name'], $due)])]),
+            function () use ($project, $item, $release, $environmentId, $user, $inputs, $serviceId, $due, $entity) {
+                $charge = $due === null ? null : $this->billing->charge($entity, $project->getSubscription(), $due, 'extension', $user->getEmail());
                 $installation = new ExtensionInstallation($project, $environmentId, $item['id'], $item['name'], $release['version'], $release['digest'], $item['manifest']['class'], $item['trust'], $release['permissions'], $release['egress'], $user->getEmail());
                 $inputs === null || $installation->setInputs($inputs, $serviceId);
                 $this->em->persist($installation);
                 $this->em->flush();
+                $charge === null || $this->billing->attach($charge, $installation->getId());
 
                 return $this->job('extension.install', $user, $installation);
             },

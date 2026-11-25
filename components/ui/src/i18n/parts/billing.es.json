@@ -315,5 +315,7 @@
   "finding.billing.reconciliation_mismatch.what": "El estado de pago guardado y el del proveedor se contradicen. No se ha suspendido nada.",
   "finding.billing.reconciliation_mismatch.what.simple": "Estamos comprobando si su pago está bien registrado. Su alojamiento sigue funcionando igual.",
   "finding.billing.reconciliation_mismatch.action.reconcile": "Conciliar con el proveedor ahora",
-  "finding.billing.reconciliation_mismatch.action.sync_prices": "Sincronizar precios"
+  "finding.billing.reconciliation_mismatch.action.sync_prices": "Sincronizar precios",
+  "billing.store_items.title": "Entradas de pago de la tienda",
+  "billing.store_items.intro": "Estas entradas instaladas se facturan además de su suscripción."
 }

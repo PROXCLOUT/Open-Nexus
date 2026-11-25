@@ -33,12 +33,51 @@ export interface SourceDraft {
   snapshot: string; suite: string; sha256: string
 }
 
+export const PRICE_INTERVALS = ['once', 'monthly', 'yearly'] as const
+
+/** Price and entitlements as the form edits them (`StoreItemPricing`): the amount is text in the currency's main unit. */
+export interface PricingDraft {
+  type: 'free' | 'paid'
+  amount: string; currency: string; interval: (typeof PRICE_INTERVALS)[number]; providerPriceId: string
+  everyone: boolean; planIds: string[]; customerIds: string[]; subscriptionIds: string[]
+}
+
+/** "19,00" or "19.00" to minor units (1900); null when it is not a positive amount with at most two decimals. */
+export function parseAmount(text: string): number | null {
+  const m = /^\s*(\d{1,6})(?:[.,](\d{1,2}))?\s*$/.exec(text)
+  if (!m) return null
+  const minor = Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0') || 0)
+  return minor > 0 ? minor : null
+}
+
+export const amountText = (minor: number | null | undefined): string => (minor == null ? '' : (minor / 100).toFixed(2))
+
+export function pricingDraft(p: S['StoreItemPricing'] | undefined): PricingDraft {
+  const f = p?.freeFor
+  return {
+    type: p?.type ?? 'free', amount: amountText(p?.price?.amount), currency: p?.price?.currency ?? 'eur', interval: p?.price?.interval ?? 'monthly', providerPriceId: p?.providerPriceId ?? '',
+    everyone: f?.everyone ?? false, planIds: [...(f?.planIds ?? [])], customerIds: [...(f?.customerIds ?? [])], subscriptionIds: [...(f?.subscriptionIds ?? [])],
+  }
+}
+
+/** The API shape; null when a paid entry has no valid amount yet. */
+export function pricingBody(d: PricingDraft): S['StoreItemPricing'] | null {
+  if (d.type === 'free') return { type: 'free' }
+  const amount = parseAmount(d.amount)
+  if (amount === null || !/^[a-z]{3}$/.test(d.currency)) return null
+  return {
+    type: 'paid', price: { amount, currency: d.currency, interval: d.interval }, providerPriceId: d.providerPriceId.trim() || null,
+    freeFor: { everyone: d.everyone, planIds: d.planIds, customerIds: d.customerIds, subscriptionIds: d.subscriptionIds },
+  }
+}
+
 export interface Draft {
   name: string
   description: string
   icon: string
   category: S['StoreCategory']
   visibility: { mode: S['StoreVisibilityMode']; planIds: string[] }
+  pricing: PricingDraft
   source: SourceDraft
   inputs: InputField[]
   permissions: string[]
@@ -84,6 +123,7 @@ export function draftFrom(d: Detail): Draft {
   for (const p of PHASES) scripts[p] = h.scripts[p] ?? ''
   return {
     name: d.name, description: d.description ?? '', icon: d.icon ?? '', category: d.category, visibility: { mode: d.visibility.mode, planIds: [...d.visibility.planIds] },
+    pricing: pricingDraft(d.pricing),
     source: sourceDraft(h.source as unknown as Record<string, unknown>), inputs: h.inputs.map((i) => ({ ...i, options: i.options ? [...i.options] : undefined })),
     permissions: [...(h.permissions ?? [])], egress: [...(h.egress ?? [])],
     resources: { memoryMB: h.resources.memoryMB ?? 0, diskGB: h.resources.diskGB ?? 0, cpu: h.resources.cpu ?? 0 },
@@ -102,6 +142,7 @@ export function patchBody(draft: Draft, base: Draft): S['StoreItemUpdate'] {
   if (draft.icon !== base.icon) body.icon = draft.icon || null
   if (draft.category !== base.category) body.category = draft.category
   if (differs(draft.visibility, base.visibility)) body.visibility = draft.visibility
+  if (differs(draft.pricing, base.pricing)) { const p = pricingBody(draft.pricing); if (p) body.pricing = p }
   if (differs(draft.source, base.source)) body.source = sourceBody(draft.source)
   if (differs(draft.inputs, base.inputs)) body.inputs = draft.inputs.map((i) => ({ ...i, options: i.type === 'select' ? i.options ?? [] : undefined, default: i.default === '' ? null : i.default }))
   if (differs(draft.permissions, base.permissions)) body.permissions = draft.permissions

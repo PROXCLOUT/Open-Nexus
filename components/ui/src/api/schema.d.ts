@@ -1338,7 +1338,7 @@ export interface paths {
         put?: never;
         /**
          * Service anlegen
-         * @description Legt den Service in dieser Umgebung an und startet das erste Deployment bzw. die Einrichtung. Genau das Objekt, das zu `kind` passt (`website`, `app`, `database`, `catalog`), ist Pflicht. `202` mit Job; `Job.resource` = `{type: service, id}`. Limits: `409 limit.exceeded` (`maxServices`, bei Datenbanken `maxDatabases`). Abonnement oder Umgebung nicht `active`: `409 environment.not_ready`. Git-Quellen: nur `https://` oder `ssh://`, sonst `422 validation.failed`. Verletzt Compose oder Einstellung eine Regel: `422 policy.violation` (`params.rules`).
+         * @description Legt den Service in dieser Umgebung an und startet das erste Deployment bzw. die Einrichtung. Genau das Objekt, das zu `kind` passt (`website`, `app`, `database`, `catalog`), ist Pflicht. `202` mit Job; `Job.resource` = `{type: service, id}`. Limits: `409 limit.exceeded` (`maxServices`, bei Datenbanken `maxDatabases`). Abonnement oder Umgebung nicht `active`: `409 environment.not_ready`. Git-Quellen: nur `https://` oder `ssh://`, sonst `422 validation.failed`. Verletzt Compose oder Einstellung eine Regel: `422 policy.violation` (`params.rules`). Kostenpflichtige lokale Store-Vorlagen, für die das Abonnement nicht freigeschaltet ist: ohne `confirm: true` kommt ein Plan (`200`) mit dem Preis, mit `confirm` wird der Posten bei Stripe angelegt; ohne Abrechnung oder Zahlungsart `409 store.payment_required` (`params.reason`).
          */
         post: operations["createService"];
         delete?: never;
@@ -1697,7 +1697,7 @@ export interface paths {
         put?: never;
         /**
          * Erweiterung installieren (Plan, dann bestätigen)
-         * @description Der Plan nennt Rechte, Netzziele, Ressourcen und Vertrauensstufe. `acceptPermissions` muss genau `manifest.permissions` entsprechen (`422 extension.permissions_mismatch`). Klasse `system` ist nie pro Projekt installierbar (`422 extension.class_not_allowed`); Vertrauensstufe `community` nur deklarativ oder streng isoliert und mit Warnung. Die Version wird auf die Prüfsumme festgelegt.
+         * @description Der Plan nennt Rechte, Netzziele, Ressourcen und Vertrauensstufe. `acceptPermissions` muss genau `manifest.permissions` entsprechen (`422 extension.permissions_mismatch`). Klasse `system` ist nie pro Projekt installierbar (`422 extension.class_not_allowed`); Vertrauensstufe `community` nur deklarativ oder streng isoliert und mit Warnung. Die Version wird auf die Prüfsumme festgelegt. Kostenpflichtige Einträge, für die das Abonnement nicht freigeschaltet ist (Betreiber zahlen nie): der Plan enthält den Preis (`plan.store_charge_*`), bei Bestätigung entsteht ein Stripe-Posten; ohne Abrechnung, Zahlungsart oder abgerechnetes Abonnement `409 store.payment_required` (`params.reason`: `billing_disabled`, `no_payment_method`, `subscription_not_billed`).
          */
         post: operations["installExtension"];
         delete?: never;
@@ -11224,6 +11224,7 @@ export interface components {
             manifest?: null | components["schemas"]["ExtensionManifest"];
             /** @description Gepinnte Quelle (ADR-0015): `compose`, `npm`, `apt`, `sysext`, `template`; null bei älteren Einträgen */
             source?: null | components["schemas"]["StoreItemSource"];
+            pricing?: components["schemas"]["StoreItemListingPricing"];
         };
         Domain: {
             id: string;
@@ -13855,6 +13856,54 @@ export interface components {
             uninstall?: string | null;
             healthcheck?: string | null;
         };
+        StoreItemPrice: {
+            /**
+             * @description Kleinste Währungseinheit (Cent)
+             * @example 1900
+             */
+            amount: number;
+            /** @example eur */
+            currency: string;
+            /**
+             * @description `once` = einmalige Rechnungsposition, sonst Position am Stripe-Abonnement des Kunden
+             * @enum {string}
+             */
+            interval: "once" | "monthly" | "yearly";
+        };
+        /** @description Für wen ein kostenpflichtiger Eintrag gratis ist (Betreiber bezahlen nie); die Gruppen wirken zusammen (oder) */
+        StoreItemFreeFor: {
+            /** @description Für alle gratis */
+            everyone?: boolean;
+            /** @description Service-Pläne */
+            planIds?: string[];
+            customerIds?: string[];
+            subscriptionIds?: string[];
+        };
+        /** @description Preis und Freischaltung eines Eintrags (nicht versioniert, ändert keine Version) */
+        StoreItemPricing: {
+            /** @enum {string} */
+            type: "free" | "paid";
+            /** @description Nur `paid` */
+            price?: null | components["schemas"]["StoreItemPrice"];
+            /** @description Vorhandener Stripe-Preis; ohne Angabe legt die Abrechnung beim ersten Kauf Produkt und Preis an (nur wiederkehrend) */
+            providerPriceId?: string | null;
+            freeFor?: components["schemas"]["StoreItemFreeFor"];
+        };
+        /** @description Preisangabe im Kunden-Store; `free` gilt für den anfragenden Benutzer (eines seiner Abonnements ist freigeschaltet), die Freigabelisten bleiben beim Betreiber */
+        StoreItemListingPricing: {
+            /** @enum {string} */
+            type: "free" | "paid";
+            amount?: number | null;
+            currency?: string | null;
+            /** @enum {string|null} */
+            interval?: "once" | "monthly" | "yearly" | null;
+            free: boolean;
+            /**
+             * @description Warum gratis, wenn `type: paid` und `free`
+             * @enum {string|null}
+             */
+            freeReason?: "everyone" | "plan" | "customer" | "subscription" | "operator" | null;
+        };
         /** @description Eingabe, die der Kunde bei der Installation ausfüllt; wird dem Skript als Umgebungsvariable `key` übergeben. `password` ist ein Geheimnis (nie im Log). */
         StoreItemInputField: {
             /**
@@ -13961,6 +14010,7 @@ export interface components {
             createdBy?: string;
             /** @description Fähigkeiten des Benutzers */
             permissions?: string[];
+            pricing?: components["schemas"]["StoreItemPricing"];
         };
         StoreItemAdminDetail: components["schemas"]["StoreItemAdmin"] & {
             head: components["schemas"]["StoreItemVersion"];
@@ -14013,6 +14063,7 @@ export interface components {
             icon?: string | null;
             category?: components["schemas"]["StoreCategory"];
             visibility?: components["schemas"]["StoreItemVisibility"];
+            pricing?: components["schemas"]["StoreItemPricing"];
         };
         StoreItemUpdate: components["schemas"]["StoreItemContent"] & {
             name?: string;
@@ -14020,6 +14071,7 @@ export interface components {
             icon?: string | null;
             category?: components["schemas"]["StoreCategory"];
             visibility?: components["schemas"]["StoreItemVisibility"];
+            pricing?: components["schemas"]["StoreItemPricing"];
             /** @description Nummer der neuen Version, falls eine entsteht (sonst Patch-Stelle +1) */
             version?: string;
         };
@@ -15142,7 +15194,24 @@ export interface components {
             } | null;
             /** @description Anbieter nicht erreichbar; Stand aus dem Zwischenspeicher */
             stale?: boolean;
+            /** @description Installierte kostenpflichtige Store-Einträge (aktive Posten) */
+            storeItems?: components["schemas"]["StoreCharge"][];
             permissions?: string[];
+        };
+        StoreCharge: {
+            chargeId: string;
+            /** @example local.my-tool */
+            itemId: string;
+            name: string;
+            subscriptionId: string;
+            /** @enum {string} */
+            kind: "extension" | "service";
+            amount: number;
+            currency: string;
+            /** @enum {string} */
+            interval: "once" | "monthly" | "yearly";
+            /** Format: date-time */
+            installedAt: string;
         };
         CheckoutRequest: {
             planId: string;
@@ -23662,10 +23731,14 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ServiceInput"];
+                "application/json": components["schemas"]["ServiceInput"] & {
+                    /** @description Nur für kostenpflichtige Vorlagen: bestätigt den Preis */
+                    confirm?: boolean;
+                };
             };
         };
         responses: {
+            200: components["responses"]["PlanResponse"];
             202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

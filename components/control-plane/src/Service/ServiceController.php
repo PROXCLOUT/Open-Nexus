@@ -9,6 +9,8 @@ use App\Api\Body;
 use App\Api\Op;
 use App\Api\Page;
 use App\Api\Plan;
+use App\Billing\StoreBilling;
+use App\Store\StoreEntitlements;
 use App\Api\ProblemException;
 use App\Entity\Domain;
 use App\Entity\EnvVar;
@@ -42,6 +44,8 @@ final class ServiceController extends ApiController
         private readonly JobQueue $jobs,
         private readonly PhpPolicy $phpPolicy,
         private readonly StoreCatalog $store,
+        private readonly StoreEntitlements $entitlements,
+        private readonly StoreBilling $storeBilling,
     ) {
     }
 
@@ -63,6 +67,20 @@ final class ServiceController extends ApiController
         $name = $body->string('name', 2, 41);
 
         $parsed = $this->phpPolicy->onCreate($environment, ServiceSpec::parse($body, $name, $this->store->template(...)), $body->optionalObject('website') ?? []);
+
+        $entity = $parsed['kind'] === 'catalog' ? $this->store->entity((string) ($parsed['spec']['catalogId'] ?? '')) : null;
+        $due = $entity === null ? null : $this->entitlements->due($entity, $environment->getSubscription(), $user);
+        if ($due !== null) { // a paid local template that is not free for this subscription: price in the plan, charged on confirm
+            $this->storeBilling->assertCollectable($due, $environment->getSubscription());
+            if (!$body->confirmed()) {
+                return $this->json((new Plan('service.create', [StoreEntitlements::chargeStep($entity->getName(), $due)]))->toArray());
+            }
+            $charge = $this->storeBilling->charge($entity, $environment->getSubscription(), $due, 'service', $user->getEmail());
+            $job = $this->creator->create($environment, $name, $parsed, $user);
+            $this->storeBilling->attach($charge, (string) $job->getPayload()['serviceId']);
+
+            return $this->accepted($job);
+        }
 
         return $this->accepted($this->creator->create($environment, $name, $parsed, $user));
     }

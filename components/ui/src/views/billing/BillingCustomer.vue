@@ -105,6 +105,13 @@ const existing = computed(() => (data.value?.subscriptions ?? []).map((s) => ({ 
             <Button :to="`/billing/return?customerId=${customerId}`">{{ t('billing.pending.check') }}</Button>
           </Card>
         </div>
+        <section v-if="data.storeItems?.length" class="store-items" :aria-label="t('billing.store_items.title')">
+          <h2 class="h">{{ t('billing.store_items.title') }}</h2>
+          <p class="muted small">{{ t('billing.store_items.intro') }}</p>
+          <ul class="plain">
+            <li v-for="c in data.storeItems" :key="c.chargeId"><strong>{{ c.name }}</strong> <span class="muted">{{ t(`store.price.${c.interval}`, { amount: formatMoney(c.amount, c.currency) }) }}</span></li>
+          </ul>
+        </section>
         <h2 class="h">{{ t('billing.invoices') }}</h2>
         <ListView
           :table="table" :columns="columns" :row-key="(i) => i.id" :caption="t('billing.invoices')" :empty-title="t('billing.invoices_empty')" :empty-text="t('billing.invoices_empty_hint')" :empty-icon="FileText" :searchable="false"
@@ -148,5 +155,6 @@ const existing = computed(() => (data.value?.subscriptions ?? []).map((s) => ({ 
 .facts div { display: flex; justify-content: space-between; gap: var(--sp-3); border-bottom: 1px solid var(--border); padding-bottom: var(--sp-1); }
 .facts dt { color: var(--text-2); } .facts dd { margin: 0; font-weight: 600; text-align: right; }
 .h { font-size: var(--fs-l); margin-top: var(--sp-3); }
+.store-items ul { display: grid; gap: var(--sp-2); }
 .gap { margin-left: var(--sp-3); }
 </style>

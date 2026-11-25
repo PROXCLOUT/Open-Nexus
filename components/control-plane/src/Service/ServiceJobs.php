@@ -11,6 +11,7 @@ use App\Entity\Deployment;
 use App\Entity\Domain;
 use App\Entity\EnvVar;
 use App\Entity\Job;
+use App\Billing\StoreBilling;
 use App\Entity\Service;
 use App\Job\JobAction;
 use App\Job\JobFailure;
@@ -29,6 +30,7 @@ final readonly class ServiceJobs implements JobAction
         private DomainRouter $router,
         private EnvStore $env,
         private Secrets $secrets,
+        private StoreBilling $storeBilling,
     ) {
     }
 
@@ -196,8 +198,10 @@ final readonly class ServiceJobs implements JobAction
 
         $this->em->createQuery('DELETE '.Deployment::class.' d WHERE d.service = :s')->setParameter('s', $service)->execute();
         $this->em->createQuery('DELETE '.EnvVar::class.' e WHERE e.service = :s')->setParameter('s', $service)->execute();
+        $serviceId = $service->getId();
         $this->em->remove($service);
         $this->em->flush();
+        $this->storeBilling->releaseFor('service', $serviceId, $job->getActor());
 
         return null;
     }

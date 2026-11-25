@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Store;
 
+use App\Billing\StoreBilling;
 use App\Entity\ExtensionInstallation;
 use App\Entity\Job;
 use App\Event\Events;
@@ -17,7 +18,7 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class ExtensionJobs implements JobAction
 {
-    public function __construct(private EntityManagerInterface $em, private Events $events, private StoreScripts $scripts, private StoreCatalog $catalog)
+    public function __construct(private EntityManagerInterface $em, private Events $events, private StoreScripts $scripts, private StoreCatalog $catalog, private StoreBilling $billing)
     {
     }
 
@@ -46,6 +47,7 @@ final readonly class ExtensionJobs implements JobAction
         if ($installation !== null && $installation->getStatus() === 'installing') {
             $installation->setStatus('failed');
             $this->em->flush();
+            $this->billing->releaseFor('extension', $installation->getId(), $job->getActor());
         }
     }
 
@@ -118,6 +120,7 @@ final readonly class ExtensionJobs implements JobAction
             $run === null || $runs[] = $run;
         }
         $installation->remove();
+        $this->billing->releaseFor('extension', $installation->getId(), $job->getActor());
         $this->events->publish(
             'extension.removed',
             ['extension' => $installation->getName(), 'dataRetainedUntil' => $installation->getDataRetainedUntil()?->format('Y-m-d\TH:i:s\Z')],

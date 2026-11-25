@@ -46,6 +46,18 @@ class StripeClient
     }
 
     /**
+     * @param array<string, mixed> $query
+     *
+     * @return array<string, mixed>
+     *
+     * @throws BillingException
+     */
+    public function delete(string $path, array $query = []): array
+    {
+        return $this->call('DELETE', $path, ['query' => $query]);
+    }
+
+    /**
      * @param array<string, mixed> $options
      *
      * @return array<string, mixed>

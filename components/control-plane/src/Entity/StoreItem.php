@@ -28,6 +28,10 @@ class StoreItem
     #[ORM\Column(length: 40, nullable: true)]
     private ?string $publishedVersion = null;
 
+    /** @var array<string, mixed>|null price and entitlements (`StoreEntitlements`); null = free. Not versioned. */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $pricing = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -133,6 +137,19 @@ class StoreItem
         $this->category = $category ?? $this->category;
         $this->visibility = $visibility ?? $this->visibility;
         $kind !== null && $this->kind = $kind;
+        $this->touch();
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getPricing(): ?array
+    {
+        return $this->pricing;
+    }
+
+    /** @param array<string, mixed>|null $pricing */
+    public function setPricing(?array $pricing): void
+    {
+        $this->pricing = $pricing;
         $this->touch();
     }
 

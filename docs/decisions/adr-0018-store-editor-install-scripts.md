@@ -38,3 +38,12 @@ Der Store-Katalog war bisher Teil des Images. Betreiber wollen eigene Einträge 
 - Ereignisse: siehe Abschnitt 8.
 - Tests: Versionspinning, Rechtezuwachs braucht Zustimmung, Löschen bei Nutzung gesperrt, Skript geht nie an eine fremde Zelle, Geheimnisse nie im Log, Hash-Abweichung abgelehnt.
 - Offen: Schlüsselbasiertes Signieren der Skripte durch einen zweiten Betreiber (Vier-Augen) für Einträge mit Sichtbarkeit `all`; Vorlagen (`kind: template`) als Betreiber-Einträge (heute nur `kind: extension`); `shellcheck`-Bündelung im Image.
+
+## Nachtrag: Preis und Freischaltung (2026-12-19)
+
+- `StoreItem.pricing` (JSON, nicht versioniert, ändert nie eine Version): `type: free | paid`, bei `paid` `price {amount (kleinste Einheit), currency, interval: once | monthly | yearly}`, optional `providerPriceId` (Stripe) und `freeFor {everyone, planIds, customerIds, subscriptionIds}`. Ohne Angabe ist ein Eintrag kostenlos. Änderung über `PATCH /system/store/items/{id}` (Feld `pricing`).
+- Freischaltung je Abonnement: Betreiber zahlen nie; sonst gratis bei `everyone`, Plan, Kunde oder Abonnement in `freeFor`. Der Kunden-Store zeigt `pricing` ohne die Freigabelisten (`free`, `freeReason` gelten für den Benutzer).
+- Bezahlung über das Abrechnungsmodul (`StoreBilling`, Q16): einmalig = Stripe-Rechnungsposition (`/v1/invoiceitems`), wiederkehrend = Position am Stripe-Abonnement des Kunden (`/v1/subscription_items`, Preis verknüpft oder beim ersten Kauf angelegt). Die Installation von Erweiterungen und Vorlagen prüft vor dem Plan (`409 store.payment_required`, `params.reason`: `billing_disabled`, `no_payment_method`, `subscription_not_billed`), der Plan nennt den Preis (`plan.store_charge_*`), die Bestätigung bucht ab. Der Posten wird als `StoreCharge` festgehalten (Kundenansicht `CustomerBilling.storeItems`), beim Entfernen, bei fehlgeschlagener Installation oder beim Löschen des Dienstes beendet (`store.item.charge_released`).
+- Audit: `store.item.charged|charge_released|charge_release_failed`.
+- Offen: Wiederherstellen einer entfernten Erweiterung (Karenzzeit) bucht nicht neu; Einmalposten werden nicht erstattet; keine Steuerlogik außerhalb von Stripe.
+

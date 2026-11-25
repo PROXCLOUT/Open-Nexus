@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Download, Plus, BadgeCheck, ShieldCheck, Users, Wrench } from 'lucide-vue-next'
+import { Gift, Tag, Download, Plus, BadgeCheck, ShieldCheck, Users, Wrench } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useCrumbTitle } from '@/composables/useCrumbs'
@@ -13,6 +13,7 @@ import LoadState from '@/components/domain/LoadState.vue'
 import ExtensionPermissionList from '@/components/domain/ExtensionPermissionList.vue'
 import Card from '@/components/ui/Card.vue'
 import Badge from '@/components/ui/Badge.vue'
+import { priceBadge } from '@/utils/storePrice'
 import Button from '@/components/ui/Button.vue'
 import EntityPicker from '@/components/ui/EntityPicker.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
@@ -72,6 +73,8 @@ function install() {
         <template #status>
           <Badge :tone="item.trust === 'community' ? 'warn' : item.trust === 'local' ? 'neutral' : 'ok'" :icon="trustIcon[item.trust]">{{ t(`store.trust.${item.trust}`) }}</Badge>
           <Badge>{{ t(`store.kind.${item.kind}`) }}</Badge>
+          <Badge :tone="priceBadge(item.pricing).tone" :icon="priceBadge(item.pricing).tone === 'ok' ? Gift : Tag">{{ t(priceBadge(item.pricing).key, priceBadge(item.pricing).params) }}</Badge>
+          <s v-if="priceBadge(item.pricing).struck" class="small muted">{{ priceBadge(item.pricing).struck }}</s>
         </template>
         <template #meta>
           <dl class="facts">
