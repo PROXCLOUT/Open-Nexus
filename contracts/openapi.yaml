@@ -13681,6 +13681,7 @@ components:
             admin: { type: string, enum: [off, recommended, required], default: recommended }
             member: { type: string, enum: [off, recommended, required], default: off }
         sessionMaxAgeHours: { type: integer, minimum: 1, maximum: 720, default: 168 }
+        notifyCustomerOnOperatorAccess: { type: boolean, default: true, description: 'Kunden benachrichtigen, wenn ein Betreiber ohne Support-Freigabe auf Kundeninhalte zugreift (content.access)' }
         passwordPolicy: { type: object, properties: { minLength: { type: integer, minimum: 12, maximum: 128, default: 12 }, blockCommonPasswords: { type: boolean, default: true } } }
         operatorIpAllowlist: { type: array, maxItems: 100, items: { type: string, description: 'IPv4/IPv6 oder CIDR' }, description: 'Leer = aus. Muss die eigene IP enthalten (`422 security.ip_lockout`)' }
         supportAccessMaxHours: { type: integer, minimum: 1, maximum: 24, default: 24 }

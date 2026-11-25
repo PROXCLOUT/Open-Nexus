@@ -91,7 +91,9 @@ final class NexusdClient implements NexusdClientInterface
         $nodeId === null || $headers['X-Nexus-Node'] = $nodeId;
 
         try {
-            $response = $this->http->request('POST', '/v1/ops', ['body' => $body, 'headers' => $headers]);
+            // nexusd answers when the work is done: ops with a run time of their own (store scripts) wait that long, the client default is 120 s (Host E2E 2026-11-25: Contao/Composer)
+            $wait = max(120, (int) ($args['timeoutSeconds'] ?? 0) + 30);
+            $response = $this->http->request('POST', '/v1/ops', ['body' => $body, 'headers' => $headers, 'timeout' => $wait]);
             $status = $response->getStatusCode(false);
             $data = json_decode($response->getContent(false), true, flags: JSON_THROW_ON_ERROR);
         } catch (\Throwable) {

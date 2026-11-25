@@ -14299,6 +14299,11 @@ export interface components {
             };
             /** @default 168 */
             sessionMaxAgeHours: number;
+            /**
+             * @description Kunden benachrichtigen, wenn ein Betreiber ohne Support-Freigabe auf Kundeninhalte zugreift (content.access)
+             * @default true
+             */
+            notifyCustomerOnOperatorAccess: boolean;
             passwordPolicy?: {
                 /** @default 12 */
                 minLength: number;

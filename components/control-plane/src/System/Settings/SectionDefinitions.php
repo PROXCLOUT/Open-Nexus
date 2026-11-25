@@ -479,6 +479,12 @@ final class SectionDefinitions
                     'reauth' => true,
                 ],
                 [
+                    'path' => 'notifyCustomerOnOperatorAccess',
+                    'type' => 'boolean',
+                    'default' => true,
+                    'reauth' => true,
+                ],
+                [
                     'path' => 'passwordPolicy.minLength',
                     'type' => 'integer',
                     'min' => 12,
