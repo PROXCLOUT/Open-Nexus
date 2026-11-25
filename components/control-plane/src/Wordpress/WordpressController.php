@@ -45,6 +45,7 @@ final class WordpressController extends ApiController
         private readonly Access $access,
         private readonly WordpressInstalls $installs,
         private readonly WordpressUpdates $updates,
+        private readonly WordpressStaging $staging,
         private readonly Cells $cells,
         private readonly ServiceCreator $creator,
         private readonly StoreCatalog $store,
@@ -135,17 +136,46 @@ final class WordpressController extends ApiController
         Environments::assertUsable($install->getEnvironment());
         $body = Body::from($request);
         $resolved = $this->updates->resolve($install, $body->all());
-        $body->optionalBool('trialInStaging') === true && throw ProblemException::conflict('wordpress.staging_unavailable');
+        $trial = $body->optionalBool('trialInStaging') === true;
+        $replace = $trial ? $this->staging->check($install, $body->optionalBool('overwrite') === true) : null;
         $resolved['breaking'] && $body->optionalBool('acknowledgeBreaking') !== true && throw new ProblemException(422, 'wordpress.breaking_not_acknowledged');
 
-        $steps = ['plan.backup_before'];
+        $steps = $trial ? $this->cloneSteps($install, $replace) : [];
+        $steps[] = 'plan.backup_before';
         foreach ($resolved['items'] as $item) {
             $steps[] = ['plan.wordpress_update_item', ['component' => $item['type'] === 'core' ? 'WordPress' : $item['slug'], 'from' => $item['from'], 'to' => $item['to']]];
         }
         $resolved['breaking'] && $steps[] = 'plan.software_breaking';
-        $steps[] = 'plan.downtime_short';
+        $steps[] = $trial ? 'plan.wordpress_trial_only_staging' : 'plan.downtime_short';
 
-        return $this->planOrJob($request, new Plan('wordpress.update', $steps), fn () => $this->updates->enqueue($install, $user, $resolved['payload']));
+        return $this->planOrJob($request, new Plan('wordpress.update', $steps), fn () => $trial
+            ? $this->staging->start($install, $user, $replace, ['thenUpdate' => $resolved['payload']])
+            : $this->updates->enqueue($install, $user, $resolved['payload']));
+    }
+
+    #[Op('POST', '/environments/{environmentId}/wordpress/{installId}/clone-to-staging', 'cloneWordpressToStaging', 'wordpress.manage')]
+    public function cloneToStaging(string $environmentId, string $installId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $install = $this->find($environmentId, $installId);
+        Environments::assertUsable($install->getEnvironment());
+        $body = Body::from($request);
+        $replace = $this->staging->check($install, $body->optionalBool('overwrite') === true);
+        $options = ['discourageIndexing' => $body->optionalBool('discourageIndexing') ?? true, 'disableMail' => $body->optionalBool('disableMail') ?? true];
+
+        return $this->planOrJob($request, new Plan('wordpress.clone', $this->cloneSteps($install, $replace), $replace !== null), function () use ($install, $user, $replace, $options) {
+            $this->audit->record($user->getEmail(), 'wordpress.clone_staging', $install->getEnvironment()->cellId(), ['installId' => $install->getId(), 'replace' => $replace?->getId()], $install->getEnvironment()->getSubscription());
+
+            return $this->staging->start($install, $user, $replace, $options);
+        });
+    }
+
+    /** @return list<array{0: string, 1?: array<string, scalar>}|string> */
+    private function cloneSteps(WordpressInstall $install, ?Environment $replace): array
+    {
+        $steps = [['plan.wordpress_clone', ['from' => $install->getEnvironment()->getName(), 'to' => $replace?->getName() ?? 'staging']], 'plan.secrets_not_copied'];
+        $replace !== null && $steps[] = ['plan.wordpress_overwrite_staging', ['name' => $replace->getName()]];
+
+        return $steps;
     }
 
     #[Op('PATCH', '/environments/{environmentId}/wordpress/{installId}/plugins/{pluginSlug}', 'updateWordpressPlugin', 'wordpress.manage')]

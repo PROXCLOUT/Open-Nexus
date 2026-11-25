@@ -236,6 +236,69 @@ final class WordpressTest extends HostingTestCase
         self::assertSame(25, $stored['searchLength']);
     }
 
+    public function testCloneToStagingPlansClonesAndReplacesTheAddress(): void
+    {
+        $site = $this->site();
+        $path = $this->base.'/'.$site['id'].'/clone-to-staging';
+        $plan = $this->api('POST', $path, $this->owner, []);
+        self::assertSame(200, $this->statusCode(), json_encode($plan));
+        self::assertSame(['plan.wordpress_clone', 'plan.secrets_not_copied'], array_column($plan['steps'], 'key'));
+
+        $job = $this->api('POST', $path, $this->owner, ['confirm' => true]);
+        self::assertSame(202, $this->statusCode(), json_encode($job));
+        self::assertSame('succeeded', $job['status'], json_encode($job));
+        $staging = $this->em->find(\App\Entity\Environment::class, $job['result']['stagingEnvironmentId']);
+        self::assertSame('staging', $staging->getKind());
+        self::assertTrue($staging->isActive());
+        self::assertStringStartsWith('https://', $job['result']['url']);
+        self::assertNotSame('https://shop.example.test', $job['result']['url']);
+        self::assertSame(['discourageIndexing', 'disableMail'], $job['result']['pending'], 'needs the nexusd op wp.clone');
+        self::assertSame($staging->getId(), $this->em->find(WordpressInstall::class, $site['id'])->getStagingEnvironmentId());
+        $clone = $this->em->find(WordpressInstall::class, $job['result']['stagingInstallId']);
+        self::assertSame($job['result']['url'], rtrim($clone->getSiteUrl(), '/'), 'the address is replaced in the copy');
+        self::assertSame('https://shop.example.test', $this->em->find(WordpressInstall::class, $site['id'])->getSiteUrl(), 'production keeps its address');
+
+        // a second clone replaces the first one and needs `overwrite`
+        $again = $this->api('POST', $path, $this->owner, ['confirm' => true]);
+        self::assertContains($this->statusCode(), [422, 409], json_encode($again));
+        $plan = $this->api('POST', $path, $this->owner, ['overwrite' => true]);
+        self::assertContains('plan.wordpress_overwrite_staging', array_column($plan['steps'], 'key'));
+        self::assertTrue($plan['destructive']);
+        $second = $this->api('POST', $path, $this->owner, ['overwrite' => true, 'confirm' => true]);
+        self::assertSame('succeeded', $second['status'], json_encode($second));
+        self::assertNotSame($staging->getId(), $second['result']['stagingEnvironmentId']);
+        self::assertSame('pending_deletion', $this->em->find(\App\Entity\Environment::class, $staging->getId())->getStatus());
+    }
+
+    public function testCloneToStagingWithoutRoomInTheLimitIsRefused(): void
+    {
+        $site = $this->site();
+        foreach (['p1', 'p2'] as $name) { // the plan allows two environments besides production
+            $preview = new \App\Entity\Environment($this->em->find(\App\Entity\Project::class, $this->environment->getProject()->getId()), 'preview', $name);
+            $preview->setStatus('active');
+            $this->em->persist($preview);
+        }
+        $this->em->flush();
+        $this->api('POST', $this->base.'/'.$site['id'].'/clone-to-staging', $this->owner, ['confirm' => true]);
+        self::assertSame(409, $this->statusCode());
+    }
+
+    public function testATrialUpdateRunsOnTheStagingCloneOnly(): void
+    {
+        $site = $this->site();
+        $plan = $this->api('POST', $this->base.'/'.$site['id'].'/updates', $this->owner, ['core' => true, 'trialInStaging' => true, 'acknowledgeBreaking' => true]);
+        self::assertSame(200, $this->statusCode(), json_encode($plan));
+        self::assertSame('plan.wordpress_clone', $plan['steps'][0]['key']);
+        self::assertContains('plan.wordpress_trial_only_staging', array_column($plan['steps'], 'key'));
+        $job = $this->api('POST', $this->base.'/'.$site['id'].'/updates', $this->owner, ['core' => true, 'trialInStaging' => true, 'acknowledgeBreaking' => true, 'confirm' => true]);
+        self::assertSame('succeeded', $job['status'], json_encode($job));
+        self::assertSame(['core'], array_keys(array_filter(['core' => $job['result']['trial']['updated'] !== []])), json_encode($job['result']));
+        $production = $this->em->find(WordpressInstall::class, $site['id']);
+        $this->em->refresh($production);
+        self::assertSame('6.4.2', $production->getVersion(), 'production is untouched');
+        self::assertSame('6.7.1', $this->em->find(WordpressInstall::class, $job['result']['stagingInstallId'])->getVersion());
+    }
+
     public function testAutomaticUpdatesFollowThePolicyInsideTheMaintenanceWindow(): void
     {
         $site = $this->site();

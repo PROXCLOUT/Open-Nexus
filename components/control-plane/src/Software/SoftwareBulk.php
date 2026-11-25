@@ -19,6 +19,7 @@ use App\Store\ExtensionController;
 use App\Update\MaintenanceSettings;
 use App\Update\MaintenanceWindow;
 use App\Entity\WordpressInstall;
+use App\Wordpress\WordpressStaging;
 use App\Wordpress\WordpressUpdates;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
@@ -41,6 +42,7 @@ final class SoftwareBulk extends AbstractBulkHandler implements BulkObserver
         private readonly Events $events,
         private readonly ClockInterface $clock,
         private readonly WordpressUpdates $wordpress,
+        private readonly WordpressStaging $staging,
     ) {
         parent::__construct($em, $call);
     }
@@ -101,7 +103,8 @@ final class SoftwareBulk extends AbstractBulkHandler implements BulkObserver
         $to === $update['toVersion'] || throw ProblemException::conflict('update.version_changed', ['available' => $update['toVersion']]);
         $update['breaking'] && !in_array($id, $params['acknowledge'], true) && throw ProblemException::conflict('software.breaking_not_acknowledged');
         $update['pinned'] && $params['overridePins'] !== true && throw ProblemException::conflict('software.pinned');
-        $params['trialInStaging'] === true && throw ProblemException::conflict('software.trial_unavailable');
+        // trial run: only WordPress sites have a staging clone mechanism (`wordpress.clone_staging`); other targets stay `software.trial_unavailable`
+        $params['trialInStaging'] === true && $update['targetType'] !== 'wordpress_install' && throw ProblemException::conflict('software.trial_unavailable');
         $update['applicable'] || throw ProblemException::conflict('service.not_running');
 
         $warnings = [];
@@ -109,8 +112,15 @@ final class SoftwareBulk extends AbstractBulkHandler implements BulkObserver
             $update['componentId'] === 'php' || throw ProblemException::conflict('software.template_unsupported');
             $warnings = $this->planned($this->php($user, $base, (string) $update['scope']['serviceId'], false))['warnings'];
         } elseif ($update['targetType'] === 'wordpress_install') {
-            $this->wordpress->resolve($this->em->find(WordpressInstall::class, $id) ?? throw ProblemException::notFound('software.target_not_found'), ['core' => true]); // 422 when the core is current
-            $warnings[] = ['key' => 'plan.downtime_short', 'params' => []];
+            $install = $this->em->find(WordpressInstall::class, $id) ?? throw ProblemException::notFound('software.target_not_found');
+            $this->wordpress->resolve($install, ['core' => true]); // 422 when the core is current
+            if ($params['trialInStaging'] === true) { // 409 wordpress.staging_unavailable without room in the limit; an existing staging clone is replaced
+                $replace = $this->staging->check($install, true);
+                $warnings[] = ['key' => 'plan.wordpress_trial_only_staging', 'params' => []];
+                $replace !== null && $warnings[] = ['key' => 'plan.wordpress_overwrite_staging', 'params' => ['name' => $replace->getName()]];
+            } else {
+                $warnings[] = ['key' => 'plan.downtime_short', 'params' => []];
+            }
         } elseif ($update['targetType'] === 'extension_installation') {
             $this->extension($user, $base, $update, false); // 409 extension.permission_change_requires_consent and the like
         } else {
@@ -131,7 +141,12 @@ final class SoftwareBulk extends AbstractBulkHandler implements BulkObserver
         if ($update['targetType'] === 'wordpress_install') { // the same job as on the WordPress page: snapshot, update, health check, rollback
             $install = $this->em->find(WordpressInstall::class, $id) ?? throw ProblemException::notFound('software.target_not_found');
 
-            return $this->wordpress->enqueue($install, $user, $this->wordpress->resolve($install, ['core' => true])['payload']);
+            $payload = $this->wordpress->resolve($install, ['core' => true])['payload'];
+            if (($params['trialInStaging'] ?? false) === true) { // the update runs on a fresh staging clone only; production stays as it is
+                return $this->staging->start($install, $user, $this->staging->check($install, true), ['thenUpdate' => $payload]);
+            }
+
+            return $this->wordpress->enqueue($install, $user, $payload);
         }
 
         return $this->jobOf($update['targetType'] === 'service' ? $this->php($user, $base, (string) $update['scope']['serviceId'], true) : $this->extension($user, $base, $update, true));

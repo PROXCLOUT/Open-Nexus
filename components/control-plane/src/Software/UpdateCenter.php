@@ -107,7 +107,7 @@ final class UpdateCenter
             'fromVersion' => $row['version'], 'toVersion' => $row['latest'], 'level' => $level, 'security' => $row['security'], 'breaking' => $breaking,
             'summaryKey' => $row['security'] ? 'software.summary.security_fix' : ($breaking ? 'software.summary.breaking' : 'software.summary.new_version'),
             'eolDate' => $row['eolDate'], 'publishedAt' => $minor === null ? null : PhpFeed::release($minor)['latestAt'].'T00:00:00Z',
-            'downtime' => $isPhp ? 'short' : 'none', 'backupRequired' => $breaking, 'trialInStagingAvailable' => false,
+            'downtime' => $isPhp ? 'short' : 'none', 'backupRequired' => $breaking, 'trialInStagingAvailable' => $row['targetType'] === 'wordpress_install',
             'pinned' => $pinned, 'autoEligible' => $auto, 'applicable' => $mayUpdate && $runnable, 'requiresOperator' => false,
         ];
     }

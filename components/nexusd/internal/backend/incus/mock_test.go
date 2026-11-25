@@ -1,6 +1,9 @@
 package incus
 
 import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -42,6 +45,10 @@ type mockIncus struct {
 	opm       map[string]any
 	states    map[string]map[string]any // GET .../state per instance (metrics)
 	poolRes   map[string]any            // GET /1.0/storage-pools/<pool>/resources
+	backups   map[string][]byte         // instance + "/" + backup name -> tarball served by .../backups/<n>/export
+	backupPOS []string                  // "<instance>/<name>" in creation order
+	imported  []byte                    // body of the last raw import (POST /1.0/instances, octet-stream)
+	importCfg map[string]string
 	// exec decides code and stdout for an argv (default: 0, "")
 	exec func(argv []string) (int, string)
 	// ws serves the exec websockets (/1.0/operations/<id>/websocket); it runs without the mock lock
@@ -139,16 +146,41 @@ func (m *mockIncus) serve(w http.ResponseWriter, r *http.Request) {
 		} else {
 			fail(w, 404, "not found")
 		}
+	case p == "/1.0/instances" && r.Method == "POST" && r.Header.Get("Content-Type") == "application/octet-stream":
+		data, _ := io.ReadAll(r.Body)
+		m.imported = data
+		name := r.Header.Get("X-Incus-name")
+		cfg := map[string]string{"user.opennexus.isolation": "standard", "user.opennexus.ip": "10.77.0.99", "user.opennexus.purge_after": "x"}
+		for k, v := range m.importCfg {
+			cfg[k] = v
+		}
+		m.instances[name] = map[string]any{"name": name, "status": "Stopped", "type": "container", "config": cfg,
+			"expanded_devices": map[string]any{}, "devices": map[string]any{}, "created_at": time.Now().UTC().Format(time.RFC3339)}
+		m.async(w, nil)
 	case p == "/1.0/instances" && r.Method == "POST":
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
 		m.posts = append(m.posts, body)
 		name := body["name"].(string)
 		cfg := map[string]string{}
+		expanded := map[string]any{}
+		if src, ok := body["source"].(map[string]any); ok && src["type"] == "copy" {
+			from, _, _ := strings.Cut(src["source"].(string), "/")
+			orig, found := m.instances[from]
+			if !found {
+				fail(w, 404, "Instance not found")
+				return
+			}
+			for k, v := range orig["config"].(map[string]string) {
+				cfg[k] = v
+			}
+			for k, v := range orig["expanded_devices"].(map[string]any) {
+				expanded[k] = v
+			}
+		}
 		for k, v := range body["config"].(map[string]any) {
 			cfg[k] = v.(string)
 		}
-		expanded := map[string]any{}
 		if d, ok := body["devices"].(map[string]any); ok {
 			for dev, spec := range d {
 				e := map[string]string{}
@@ -279,6 +311,25 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 			return
 		}
 		fail(w, 404, "not found")
+	case sub == "backups" && r.Method == "POST":
+		var body map[string]any
+		json.NewDecoder(r.Body).Decode(&body)
+		key := name + "/" + body["name"].(string)
+		m.backupPOS = append(m.backupPOS, key)
+		if m.backups == nil {
+			m.backups = map[string][]byte{}
+		}
+		m.backups[key] = m.backupTar(name)
+		m.async(w, nil)
+	case strings.HasPrefix(sub, "backups/") && strings.HasSuffix(sub, "/export") && r.Method == "GET":
+		bn := strings.TrimSuffix(strings.TrimPrefix(sub, "backups/"), "/export")
+		data, ok := m.backups[name+"/"+bn]
+		if !ok {
+			fail(w, 404, "Backup not found")
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Write(data)
 	case sub == "snapshots" && r.Method == "POST":
 		var body map[string]any
 		json.NewDecoder(r.Body).Decode(&body)
@@ -329,4 +380,19 @@ func healthServer(t *testing.T, status *int) func(string, int, string) string {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(*status) }))
 	t.Cleanup(srv.Close)
 	return func(_ string, _ int, p string) string { return srv.URL + p }
+}
+
+// backupTar builds a minimal Incus backup tarball (gzip) of an instance.
+func (m *mockIncus) backupTar(name string) []byte {
+	var buf bytes.Buffer
+	gz := gzip.NewWriter(&buf)
+	tw := tar.NewWriter(gz)
+	idx := []byte("name: " + name + "\ncontainer:\n  name: " + name + "\n  type: container\n")
+	tw.WriteHeader(&tar.Header{Name: "backup/index.yaml", Mode: 0o644, Size: int64(len(idx))})
+	tw.Write(idx)
+	tw.WriteHeader(&tar.Header{Name: "backup/container/rootfs/hello", Mode: 0o644, Size: 5})
+	tw.Write([]byte("hello"))
+	tw.Close()
+	gz.Close()
+	return buf.Bytes()
 }

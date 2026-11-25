@@ -15,9 +15,23 @@ final class NexusdException extends \RuntimeException
         parent::__construct($message ?: $errorCode);
     }
 
-    /** Transport problems and backend errors may heal; validation and conflicts will not. */
+    public const NOT_IMPLEMENTED = 'op.not_implemented';
+
+    /** The backend of the node does not implement the operation (`op.not_implemented`, or `backend.error` with that marker in the message). */
+    public function isNotImplemented(): bool
+    {
+        return $this->errorCode === self::NOT_IMPLEMENTED || ($this->errorCode === 'backend.error' && str_contains($this->getMessage(), 'not implemented'));
+    }
+
+    /** The error code to show: a missing backend feature is a clear status of its own, not a generic backend error. */
+    public function publicCode(): string
+    {
+        return $this->isNotImplemented() ? self::NOT_IMPLEMENTED : $this->errorCode;
+    }
+
+    /** Transport problems and backend errors may heal; validation, conflicts and operations the backend does not have will not. */
     public function isRetryable(): bool
     {
-        return $this->httpStatus === 0 || $this->httpStatus >= 500;
+        return !$this->isNotImplemented() && ($this->httpStatus === 0 || $this->httpStatus >= 500);
     }
 }

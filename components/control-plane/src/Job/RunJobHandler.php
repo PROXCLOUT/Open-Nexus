@@ -83,7 +83,7 @@ final class RunJobHandler
     private function handleFailure(Job $job, JobAction $action, \Throwable $e): void
     {
         [$retryable, $code, $params] = match (true) {
-            $e instanceof NexusdException => [$e->isRetryable(), $e->httpStatus === 0 && $e->errorCode === 'nexusd.unavailable' ? 'node.offline' : $e->errorCode, []],
+            $e instanceof NexusdException => [$e->isRetryable(), $e->httpStatus === 0 && $e->errorCode === 'nexusd.unavailable' ? 'node.offline' : $e->publicCode(), []],
             $e instanceof JobFailure => [$e->retryable, $e->errorCode, $e->params],
             default => [true, 'internal.error', []],
         };

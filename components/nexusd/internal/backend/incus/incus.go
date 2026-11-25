@@ -126,6 +126,14 @@ type Backend struct {
 	cpuMu   sync.Mutex
 	cpuLast cpuTimes // previous /proc/stat sample (memory only); cpuPercent is the delta to it
 
+	// ExportDir holds cell exports (default <NodeDir>/exports); ExportMaxBytes
+	// limits one export (default 8 GiB), ExportMaxTotal all exports (24 GiB).
+	ExportDir      string
+	ExportMaxBytes int64
+	ExportMaxTotal int64
+
+	scan scanRuntime // p-scan: ClamAV/YARA scans (malware.go)
+
 	modMu   sync.Mutex
 	modules map[string]bool // modules of the edge Caddy (list-modules), nil = unknown
 	wafMu   sync.Mutex
@@ -479,7 +487,7 @@ func (b *Backend) allocIP(ctx context.Context) (string, error) {
 
 // platformIP is the fixed address of a platform cell.
 func (b *Backend) platformIP(role string) string {
-	off := map[string]int{"edge": 2, "dns": 3, "mail": 4, "ssh": 5}[role]
+	off := map[string]int{"edge": 2, "dns": 3, "mail": 4, "ssh": 5, "scan": 6}[role]
 	ip := b.Subnet.Masked().Addr()
 	for i := 0; i < off; i++ {
 		ip = ip.Next()
@@ -596,7 +604,7 @@ func (b *Backend) CellList(ctx context.Context, _ ops.NoArgs) (ops.CellList, err
 	}
 	out := ops.CellList{Cells: []ops.Cell{}}
 	for _, in := range all {
-		if in.Config[keyIsol] != "" {
+		if in.Config[keyIsol] != "" && in.Config[keyTemp] == "" {
 			out.Cells = append(out.Cells, in.cell())
 		}
 	}
@@ -749,23 +757,6 @@ func (b *Backend) checkSnapshot(ctx context.Context, a ops.SnapshotRef) error {
 		}
 	}
 	return ops.Errorf(ops.CodeSnapshotNotFound, "snapshot '%s' not found in cell '%s'", a.ID, a.Cell)
-}
-
-// Not implemented in this backend (see docs): export/import.
-
-// CellExport is not implemented yet.
-func (b *Backend) CellExport(context.Context, ops.ExportArgs) (ops.ExportResult, error) {
-	return ops.ExportResult{}, notImplemented("cell.export")
-}
-
-// CellImport is not implemented yet.
-func (b *Backend) CellImport(context.Context, ops.ImportArgs) (ops.Cell, error) {
-	return ops.Cell{}, notImplemented("cell.import")
-}
-
-// OpenExport is not implemented yet.
-func (b *Backend) OpenExport(string, string) ([]byte, error) {
-	return nil, notImplemented("exports")
 }
 
 // NodeInfo reports the node identity from NodeDir (set by main) and host data.

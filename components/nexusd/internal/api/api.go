@@ -755,20 +755,43 @@ func (h *Handler) handleEvents(w http.ResponseWriter, r *http.Request) {
 // POST /v1/ops and the only one without a signature: the one-time transfer
 // token authorises it.
 func (h *Handler) handleExport(w http.ResponseWriter, r *http.Request) {
+	if sb, ok := h.b.(exportStreamer); ok {
+		rc, size, err := sb.OpenExportStream(r.PathValue("id"), r.Header.Get("X-Nexus-Transfer-Token"))
+		if err != nil {
+			h.exportError(w, err)
+			return
+		}
+		defer rc.Close()
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+		n, _ := io.Copy(w, rc)
+		h.log.Info("export streamed", "bytes", n)
+		return
+	}
 	data, err := h.b.OpenExport(r.PathValue("id"), r.Header.Get("X-Nexus-Transfer-Token"))
 	if err != nil {
-		var oe *ops.Error
-		if !errors.As(err, &oe) {
-			h.log.Error("export failure", "err", err)
-			oe = ops.Errorf(ops.CodeBackend, "backend failure")
-		}
-		h.reply(w, oe.Status(), oe)
+		h.exportError(w, err)
 		return
 	}
 	h.log.Info("export streamed", "bytes", len(data))
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	w.Write(data)
+}
+
+// exportStreamer is implemented by backends whose exports are too large to
+// hold in memory (incus): the body is streamed from a file.
+type exportStreamer interface {
+	OpenExportStream(id, token string) (io.ReadCloser, int64, error)
+}
+
+func (h *Handler) exportError(w http.ResponseWriter, err error) {
+	var oe *ops.Error
+	if !errors.As(err, &oe) {
+		h.log.Error("export failure", "err", err)
+		oe = ops.Errorf(ops.CodeBackend, "backend failure")
+	}
+	h.reply(w, oe.Status(), oe)
 }
 
 func (h *Handler) reply(w http.ResponseWriter, status int, e *ops.Error) {

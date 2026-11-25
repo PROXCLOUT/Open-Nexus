@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Wordpress;
 
 use App\Backup\BackupTaker;
+use App\Entity\Domain;
 use App\Entity\Environment;
 use App\Entity\Job;
 use App\Entity\Service;
@@ -14,6 +15,8 @@ use App\Job\JobAction;
 use App\Job\JobFailure;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
+use App\Project\CellLifecycle;
+use App\Project\EnvironmentJobs;
 use App\Security\Secrets;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Clock\ClockInterface;
@@ -32,12 +35,14 @@ final readonly class WordpressJobs implements JobAction
         private Events $events,
         private Secrets $secrets,
         private ClockInterface $clock,
+        private EnvironmentJobs $environments,
+        private CellLifecycle $lifecycle,
     ) {
     }
 
     public static function types(): array
     {
-        return ['wordpress.scan', 'wordpress.update', 'wordpress.maintenance', 'wordpress.hardening', 'wordpress.reset_password', 'wordpress.search_replace'];
+        return ['wordpress.scan', 'wordpress.update', 'wordpress.maintenance', 'wordpress.hardening', 'wordpress.reset_password', 'wordpress.search_replace', 'wordpress.clone_staging'];
     }
 
     public function run(Job $job): ?array
@@ -57,6 +62,7 @@ final readonly class WordpressJobs implements JobAction
             'wordpress.maintenance' => $this->maintenance($job, $install, $service),
             'wordpress.hardening' => $this->hardening($job, $install, $service),
             'wordpress.reset_password' => $this->resetPassword($job, $install, $service),
+            'wordpress.clone_staging' => $this->cloneStaging($job, $install, $service),
             default => $this->searchReplace($job, $install, $service),
         };
     }
@@ -71,10 +77,14 @@ final readonly class WordpressJobs implements JobAction
         return $this->cells->call($service, $op, ['path' => $install->getPath()] + $args, $job->step($step));
     }
 
-    /** @return array<string, mixed> */
-    private function update(Job $job, WordpressInstall $install, Service $service): array
+    /**
+     * @param array<string, mixed>|null $payload the update to apply when it is not the payload of the job (trial run on the staging clone)
+     *
+     * @return array<string, mixed>
+     */
+    private function update(Job $job, WordpressInstall $install, Service $service, ?array $payload = null): array
     {
-        $p = $job->getPayload();
+        $p = $payload ?? $job->getPayload();
         $environment = $install->getEnvironment();
         $site = WordpressInstalls::host($install->getSiteUrl());
         $backup = $this->backups->take($environment, 'WordPress '.$site, 'pre-deploy', $job, 'snapshot');
@@ -210,5 +220,49 @@ final readonly class WordpressJobs implements JobAction
         $this->installs->refresh($install);
 
         return ['replacements' => (int) ($r['replacements'] ?? 0), 'tables' => count((array) ($r['perTable'] ?? []))];
+    }
+
+    /**
+     * Clone to staging: replace the old staging environment (marked for deletion), clone the environment with data (backup of the source, then
+     * `cell.clone`; secrets are not copied), find the site in the clone and replace its address by the staging address (`wp.search_replace`,
+     * serialisation safe). With `thenUpdate` the update is then applied to the CLONE only (trial run); production is not touched.
+     * `discourageIndexing` and `disableMail` need the nexusd op `wp.clone` (not implemented yet); they are reported as `pending`.
+     *
+     * @return array<string, mixed>
+     */
+    private function cloneStaging(Job $job, WordpressInstall $install, Service $service): array
+    {
+        $p = $job->getPayload();
+        $staging = $this->em->find(Environment::class, (string) ($p['environmentId'] ?? '')) ?? throw new JobFailure('environment.not_found');
+        $old = isset($p['replaceId']) ? $this->em->find(Environment::class, (string) $p['replaceId']) : null;
+        if ($old !== null && !$old->isPendingDeletion() && $old->getStatus() !== 'deleting') {
+            $this->lifecycle->markEnvironment($old, $job);
+        }
+        $this->environments->create($staging, true, $job);
+
+        $this->installs->scan($staging);
+        $copy = $this->em->getRepository(Service::class)->findOneBy(['environment' => $staging, 'name' => $service->getName()]) ?? throw new JobFailure('wordpress.not_found');
+        $clone = $this->em->getRepository(WordpressInstall::class)->findOneBy(['serviceId' => $copy->getId(), 'path' => $install->getPath()]) ?? throw new JobFailure('wordpress.not_found');
+        $domain = $this->em->getRepository(Domain::class)->findOneBy(['service' => $copy]) ?? throw new JobFailure('wordpress.staging_unavailable');
+
+        $from = rtrim($install->getSiteUrl(), '/');
+        $to = 'https://'.$domain->getHostname();
+        $replaced = 0;
+        if ($from !== '' && $from !== $to) {
+            $r = $this->call($copy, $clone, 'wp.search_replace', ['search' => $from, 'replace' => $to, 'tables' => 'prefix', 'dryRun' => false], $job, 'staging-url');
+            $replaced = (int) ($r['replacements'] ?? 0);
+        }
+        $this->installs->refresh($clone);
+        $install->setStagingEnvironmentId($staging->getId());
+        $this->em->flush();
+
+        $result = ['stagingEnvironmentId' => $staging->getId(), 'stagingInstallId' => $clone->getId(), 'url' => $to, 'replacements' => $replaced, 'pending' => array_values(array_filter([
+            ($p['discourageIndexing'] ?? true) ? 'discourageIndexing' : null, ($p['disableMail'] ?? true) ? 'disableMail' : null,
+        ]))];
+        if (is_array($p['thenUpdate'] ?? null)) {
+            $result['trial'] = $this->update($job, $clone, $copy, $p['thenUpdate']);
+        }
+
+        return $result;
     }
 }

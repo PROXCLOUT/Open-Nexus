@@ -30,6 +30,17 @@ final class FakeWordpress
         $this->catalog[] = $cell.'|'.$service;
     }
 
+    /** `cell.clone`: the sites (files and database) come along under the new cell name */
+    public function cloneCell(string $from, string $to): void
+    {
+        foreach ($this->catalog as $entry) {
+            str_starts_with($entry, $from.'|') && $this->catalog[] = $to.substr($entry, strlen($from));
+        }
+        foreach ($this->sites as $key => $site) {
+            str_starts_with($key, $from.'|') && $this->sites[$to.substr($key, strlen($from))] = $site;
+        }
+    }
+
     /** @return array<string, mixed> */
     public function seed(string $cell, string $service, string $path = self::DEFAULT_PATH, string $version = '6.4.2'): array
     {

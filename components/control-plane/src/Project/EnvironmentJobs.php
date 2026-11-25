@@ -70,7 +70,8 @@ final readonly class EnvironmentJobs implements JobAction
         }
     }
 
-    private function create(Environment $environment, bool $copyData, Job $job): void
+    /** Also used by the WordPress clone to staging (`wordpress.clone_staging`): idempotent, so a retry of that job does not clone twice. */
+    public function create(Environment $environment, bool $copyData, Job $job): void
     {
         if ($environment->isActive()) {
             return;

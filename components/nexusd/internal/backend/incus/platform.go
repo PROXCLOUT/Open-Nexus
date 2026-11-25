@@ -81,9 +81,6 @@ ExecReload=
 // store on the development host, not verified (platform.image_unverified is
 // not enforced); the base image is the pinned Debian 13 image.
 func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsureArgs) (ops.PlatformCell, error) {
-	if a.Role == "scan" {
-		return ops.PlatformCell{}, notImplemented("platform.cell.ensure role " + a.Role)
-	}
 	name := "p-" + a.Role
 	created := false
 	in, err := b.instance(ctx, name)
@@ -92,6 +89,9 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 			return ops.PlatformCell{}, err
 		}
 		lim := ops.Limits{CPU: 1, MemoryMB: 512, DiskGB: 4}
+		if a.Role == "scan" {
+			lim = ops.Limits{CPU: 2, MemoryMB: 2048, DiskGB: 10} // clamscan loads the signature database (about 1.2 GB)
+		}
 		if a.Limits != nil {
 			lim = *a.Limits
 		}
@@ -131,6 +131,13 @@ func (b *Backend) PlatformCellEnsure(ctx context.Context, a ops.PlatformCellEnsu
 		if err := b.provisionSSH(ctx); err != nil {
 			return ops.PlatformCell{}, err
 		}
+	}
+	if a.Role == "scan" {
+		ch, err := b.provisionScan(ctx)
+		if err != nil {
+			return ops.PlatformCell{}, err
+		}
+		changed = changed || ch
 	}
 	restarted := false
 	if a.Role == "dns" {

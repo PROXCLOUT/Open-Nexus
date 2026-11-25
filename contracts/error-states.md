@@ -101,6 +101,7 @@ Regeln:
 | `ips.engine_unhealthy` | Die Einbruchsabwehr antwortet nicht; Angriffe werden zurzeit nicht automatisch gesperrt. | Node, Engine, letzter Kontakt | Betreiber: Zustand prüfen → `getIntrusionPreventionStatus`; Engine wechseln → `switchIntrusionPreventionEngine` |
 | `ips.self_ban_blocked` | Die Sperre betrifft eine geschützte Adresse (eigene, erlaubnislistete oder Betreiber-IP). | Ziel, Regel | anderes Ziel wählen |
 | `malware.scanner_unavailable` | Auf diesem Node läuft kein Scanner (Rolle `scanner` fehlt oder Scanner nicht gesund). | Node, Rolle, Zustand | Betreiber: Rolle zuweisen → `updateNode`; Kunde: Hilfe anfordern |
+| `op.not_implemented` | Das Backend dieses Servers kennt die Operation noch nicht (Incus-Meldung „not implemented“). Wird nicht wiederholt, der Auftrag endet mit diesem Code. | Operation, Backend | Betreiber: Funktion steht auf diesem Backend noch nicht zur Verfügung; Version prüfen |
 | `malware.scan_failed` | Der Scan ist fehlgeschlagen oder blieb unvollständig. | Fehlercode, Zahl übersprungener Dateien, Zeitüberschreitung | erneut starten → `createMalwareScan`; Pfade einschränken; Grenzen prüfen (Betreiber) |
 | `malware.signatures_outdated` | Die Virensignaturen sind veraltet; neue Schadsoftware wird möglicherweise nicht erkannt. | Stand, Alter, Quelle | Betreiber: `updateMalwareSignatures`; Spiegel prüfen → `getSystemMalware` |
 | `malware.quarantine_restore_conflict` | Die Datei kann nicht zurückgeholt werden, weil am Ort schon eine Datei liegt. | Pfad | vorhandene Datei prüfen (Dateimanager); später erneut |

@@ -173,6 +173,11 @@ class WordpressInstall implements InProject
         return $this->stagingEnvironmentId;
     }
 
+    public function setStagingEnvironmentId(?string $id): void
+    {
+        $this->stagingEnvironmentId = $id;
+    }
+
     /** @return array<string, mixed> */
     public function getData(): array
     {

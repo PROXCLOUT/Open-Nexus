@@ -2,6 +2,7 @@
 package transfer
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -22,9 +23,20 @@ const MaxBytes = 256 << 20
 // verifies the sha256. Errors from the source map to export.not_found or
 // auth.invalid_transfer_token; transport failures are plain errors (backend.error).
 func Fetch(ctx context.Context, from ops.ImportFrom, client *http.Client) ([]byte, error) {
+	var buf bytes.Buffer
+	if err := FetchTo(ctx, from, client, &buf, MaxBytes); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// FetchTo streams the export into dst (a file for real, large exports) while
+// hashing it, and verifies the sha256 and the size limit at the end. On an
+// error dst holds partial data the caller must discard.
+func FetchTo(ctx context.Context, from ops.ImportFrom, client *http.Client, dst io.Writer, max int64) error {
 	base, err := ops.NormalizeAddress(from.Address)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if client == nil {
 		client = &http.Client{Timeout: 10 * time.Minute}
@@ -33,7 +45,7 @@ func Fetch(ctx context.Context, from ops.ImportFrom, client *http.Client) ([]byt
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/exports/"+url.PathEscape(from.ExportID), nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	req.Header.Set("X-Nexus-Transfer-Token", from.TransferToken)
 	resp, err := c.Do(req)
@@ -41,29 +53,29 @@ func Fetch(ctx context.Context, from ops.ImportFrom, client *http.Client) ([]byt
 		if ue, ok := err.(*url.Error); ok {
 			err = ue.Err // url.Error would repeat the URL
 		}
-		return nil, fmt.Errorf("export fetch: %w", err)
+		return fmt.Errorf("export fetch: %w", err)
 	}
 	defer resp.Body.Close()
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusNotFound:
-		return nil, ops.Errorf(ops.CodeExportNotFound, "export '%s' not found on source", from.ExportID)
+		return ops.Errorf(ops.CodeExportNotFound, "export '%s' not found on source", from.ExportID)
 	case http.StatusUnauthorized:
-		return nil, ops.Errorf(ops.CodeInvalidTransfer, "source rejected the transfer token")
+		return ops.Errorf(ops.CodeInvalidTransfer, "source rejected the transfer token")
 	default:
-		return nil, fmt.Errorf("export fetch: source answered HTTP %d", resp.StatusCode)
+		return fmt.Errorf("export fetch: source answered HTTP %d", resp.StatusCode)
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, MaxBytes+1))
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(dst, h), io.LimitReader(resp.Body, max+1))
 	if err != nil {
-		return nil, fmt.Errorf("export fetch: %w", err)
+		return fmt.Errorf("export fetch: %w", err)
 	}
-	if len(data) > MaxBytes {
-		return nil, fmt.Errorf("export fetch: stream exceeds %d bytes", MaxBytes)
+	if n > max {
+		return fmt.Errorf("export fetch: stream exceeds %d bytes", max)
 	}
-	sum := sha256.Sum256(data)
-	got := hex.EncodeToString(sum[:])
+	got := hex.EncodeToString(h.Sum(nil))
 	if subtle.ConstantTimeCompare([]byte(got), []byte(from.SHA256)) != 1 {
-		return nil, ops.Errorf(ops.CodeArgsInvalid, "export sha256 mismatch")
+		return ops.Errorf(ops.CodeArgsInvalid, "export sha256 mismatch")
 	}
-	return data, nil
+	return nil
 }

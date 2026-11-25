@@ -9,10 +9,10 @@
 | Kennzahl | Wert |
 |---|---|
 | Operationen im API-Vertrag (`contracts/openapi.yaml`) | **630** |
-| davon umgesetzt in der Control Plane (nicht 501) | **625** (99 %) |
+| davon umgesetzt in der Control Plane (nicht 501) | **626** (99 %) |
 | davon getestet (PHPUnit fragt den Pfad an) | **490** (78 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
-| im Vertrag geplant, antwortet 501 `feature.not_available` | **5** |
+| im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
 | nexusd-Operationen im Vertrag / im Code | 142 / 115 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 39 / 3 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
@@ -26,7 +26,7 @@ Testläufe auf `main` (2026-11-24):
 | nexusd (Go) | `make test` | go vet + 168 Go-Tests in allen Paketen grün, kurzer Fuzz-Lauf je Operation |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 663 Testmethoden, nexusd 466 Go-Tests/Fuzz-Ziele, UI 391 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 668 Testmethoden, nexusd 479 Go-Tests/Fuzz-Ziele, UI 391 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -66,7 +66,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Sicherheitsstack: Einbruchsabwehr (CrowdSec/Fail2Ban) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 14/14 · UI – · nexusd ips.* (nur Vertrag) · CLI – | 0 von 14 umgesetzten Operationen getestet |
 | Sicherheitsstack: Schadsoftware-Scan | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 26/26 · UI – · nexusd malware.* (nur Vertrag) · CLI – | 18 von 26 umgesetzten Operationen getestet |
 | Sicherheitsstack: Schwachstellen (CVE) | ✅ umgesetzt + getestet | API 11/11 · UI ✓ (11) · nexusd inventory.* (nur Vertrag) · CLI – | 11 von 11 umgesetzten Operationen getestet |
-| WordPress-Toolkit | 🟡 umgesetzt, teils ungetestet (nur simuliert) (10/11) | API 10/11 · UI ✓ (3) · nexusd wp.* (nur Vertrag) · CLI – | 1 von 10 umgesetzten Operationen getestet; 1 noch 501 |
+| WordPress-Toolkit | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 11/11 · UI ✓ (3) · nexusd wp.* (nur Vertrag) · CLI – | 1 von 11 umgesetzten Operationen getestet |
 | Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply · CLI ✓ (6) | 12 von 12 umgesetzten Operationen getestet |
 | Software-Update-Center (Bestand, Richtlinien) | 🧪 nur simuliert (Fake-Backend) | API 8/8 · UI ✓ (6) · nexusd workload.* · CLI – | 7 von 8 umgesetzten Operationen getestet |
 | Einstellungen (global, Branding) | ✅ umgesetzt + getestet | API 9/9 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 8 von 9 umgesetzten Operationen getestet |
@@ -96,8 +96,8 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 76 umgesetzt, 36 Stub und 27 nur im Vertrag.
-2. 5 von 630 API-Operationen (1 %) antworten noch 501.
+1. Nichts lief auf einem echten Incus-Host: Backend `incus` ist ein Gerüst (nur Mock-Tests); 142 nexusd-Operationen im Vertrag, davon im Incus-Backend 88 umgesetzt, 24 Stub und 27 nur im Vertrag.
+2. 4 von 630 API-Operationen (1 %) antworten noch 501.
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. Kein OS-Image, keine A/B-Updates, kein dm-verity, kein mkosi-Build (Stufe 0 der Roadmap).
 5. Mail, DNS und Zertifikate (Stufe 3): im Vertrag, ohne Control-Plane-Logik und ohne nexusd-Operationen.
@@ -667,7 +667,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getWordpressInstall` | GET `/api/v1/environments/{environmentId}/wordpress/{installId}` | wordpress.read | ✓ | ✓ | – | – | – | WordPress-Installation abrufen |
 | `updateWordpress` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/updates` | wordpress.manage | ✓ | – | – | – | – | WordPress aktualisieren (Plan, dann bestätigen) |
 | `updateWordpressPlugin` | PATCH `/api/v1/environments/{environmentId}/wordpress/{installId}/plugins/{pluginSlug}` | wordpress.manage | ✓ | – | – | – | – | Plugin aktivieren oder deaktivieren |
-| `cloneWordpressToStaging` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/clone-to-staging` | wordpress.manage | 501 | – | – | – | – | Nach Staging klonen (Plan, dann bestätigen) |
+| `cloneWordpressToStaging` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/clone-to-staging` | wordpress.manage | ✓ | – | – | – | – | Nach Staging klonen (Plan, dann bestätigen) |
 | `setWordpressMaintenance` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/maintenance` | wordpress.manage | ✓ | – | – | – | – | Wartungsmodus ein- oder ausschalten |
 | `resetWordpressAdminPassword` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/reset-admin-password` | wordpress.manage | ✓ | – | – | – | – | Administrator-Passwort zurücksetzen (einmalig) |
 | `searchReplaceWordpress` | POST `/api/v1/environments/{environmentId}/wordpress/{installId}/search-replace` | wordpress.manage | ✓ | – | – | – | – | Suchen und Ersetzen in der Datenbank (Plan, dann bestätigen) |
@@ -1008,7 +1008,7 @@ Achtung: 23 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** Auf einem echten Incus-Host ist noch nichts gelaufen (Host-Setup steht aus). „Incus umgesetzt“ heißt: Code vorhanden und gegen einen nachgebauten Incus-REST-Mock getestet, nicht gegen echtes Incus.
 
-Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 115; Fake-Backend umgesetzt: 103; Incus umgesetzt: 76; Handler (backend-unabhängig): 3.
+Im Vertrag: 142 Operationen; im Code mit Läufer und Schema: 115; Fake-Backend umgesetzt: 103; Incus umgesetzt: 88; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1018,7 +1018,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `host.health` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops |
 | `node.baseline` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.create` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `cell.clone` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `cell.clone` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.update_limits` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
 | `cell.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `cell.undelete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
@@ -1038,8 +1038,8 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `snapshot.diff` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `snapshot.restore` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `snapshot.delete` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
-| `cell.export` | Operationen | ✓ | umgesetzt | Stub | API/Ops, Fake |
-| `cell.import` | Operationen | ✓ | umgesetzt | Stub | API/Ops, Fake |
+| `cell.export` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `cell.import` | Operationen | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `build.run` | Operationen | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `compose.check` | Operationen | ✓ | Handler | Handler | API/Ops |
 | `workload.deploy` | Operationen | ✓ | umgesetzt | Stub | API/Ops, Fake, Incus (Mock) |
@@ -1059,7 +1059,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `node.decommission` | Operationen | ✓ | Handler | Handler | API/Ops |
 | `host.keys.rotate` | Operationen | ✓ | Handler | Handler | API/Ops |
 | `system.update.apply` | Operationen | ✓ | umgesetzt | Stub | API/Ops, Fake |
-| `platform.cell.ensure` | Plattform-Zellen | ✓ | nicht unterstützt | Stub | API/Ops, Incus (Mock) |
+| `platform.cell.ensure` | Plattform-Zellen | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `platform.cell.status` | Plattform-Zellen | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `node.ports.set` | Plattform-Zellen | nur Vertrag | – | – | – |
 | `edge.route.set` | Edge (Caddy in `p-edge`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
@@ -1128,14 +1128,14 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `ips.decisions.list` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `ips.ban` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
 | `ips.unban` | Einbruchsabwehr (CrowdSec \| Fail2Ban in `p-edge`) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `malware.scan.start` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `malware.scan.status` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `malware.scan.report` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `malware.scan.cancel` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `malware.signatures.update` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `malware.quarantine.move` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `malware.quarantine.restore` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `malware.quarantine.delete` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `malware.scan.start` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `malware.scan.status` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `malware.scan.report` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `malware.scan.cancel` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `malware.signatures.update` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `malware.quarantine.move` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `malware.quarantine.restore` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `malware.quarantine.delete` | Schadsoftware (`p-scan`, Quarantäne) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.inventory` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.update` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.clone` | WordPress (WP-CLI in Projektzellen) | nur Vertrag | – | – | – |

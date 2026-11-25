@@ -254,6 +254,8 @@ final class FakeNexusd implements NexusdClientInterface
             $this->services[$args['name']][$service] = ['env' => []] + $state;
         }
 
+        $this->hosting->wordpress->cloneCell($source, $args['name']);
+
         return $this->cells[$args['name']] = $this->newCell($args['name'], $args['label'] ?? '', $this->cells[$source]['isolation'], $args['limits'] ?? $this->cells[$source]['limits']);
     }
 
