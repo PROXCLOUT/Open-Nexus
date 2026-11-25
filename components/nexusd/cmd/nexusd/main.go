@@ -193,6 +193,9 @@ func serve(args []string) error {
 		if err := ib.RestoreFirewall(context.Background()); err != nil {
 			return fmt.Errorf("restoring the cell firewall: %w", err)
 		}
+		if err := ib.RebuildFirewall(context.Background()); err != nil {
+			slog.Warn("rebuilding the cell firewall from the current cells failed; the restored ruleset stays", "err", err)
+		}
 		incus.PurgeGrace = *purgeGrace
 		b = ib
 	default:

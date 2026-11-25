@@ -134,11 +134,17 @@ func TestEgressSetRuleset(t *testing.T) {
 }
 
 func TestRulesetMailCell(t *testing.T) {
-	rs := buildRuleset("nexusbr0", []nftCell{{IP: mustAddr("10.77.0.4"), Mode: "default", Mail: true}, {IP: mustAddr("10.77.0.10"), Mode: "default"}})
-	for _, want := range []string{"elements = { 10.77.0.4 }", "ip saddr 10.77.0.4 tcp dport 25 accept", "ip saddr 10.77.0.10 drop"} {
+	rs := buildRuleset("nexusbr0", []nftCell{{IP: mustAddr("10.77.0.4"), Mode: "default", Mail: true}, {IP: mustAddr("10.77.0.10"), Mode: "default"}}, []netip.Addr{mustAddr("10.77.0.2")}, netip.MustParsePrefix("10.77.0.0/24"))
+	for _, want := range []string{"elements = { 10.77.0.4 }", "ip saddr 10.77.0.4 tcp dport 25 accept", "ip saddr 10.77.0.10 drop", "ip saddr 10.77.0.2 ip daddr 10.77.0.0/24 accept"} {
 		if !strings.Contains(rs, want) {
 			t.Errorf("missing %q in\n%s", want, rs)
 		}
+	}
+	if strings.Contains(rs, "ip saddr 10.77.0.10 ip daddr 10.77.0.0/24 accept") {
+		t.Error("project cells must not reach each other")
+	}
+	if strings.Index(rs, "ip saddr 10.77.0.2 ip daddr 10.77.0.0/24 accept") > strings.Index(rs, "ct state new drop") {
+		t.Error("the platform accept must come before the drops")
 	}
 	if strings.Contains(rs, "ip saddr 10.77.0.10 tcp dport 25 accept") {
 		t.Error("only mail cells may send on port 25")

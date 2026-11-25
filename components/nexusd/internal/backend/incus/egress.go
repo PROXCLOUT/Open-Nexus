@@ -55,7 +55,9 @@ type nftAllow struct {
 }
 
 // buildRuleset renders the complete table. Pure function (tested).
-func buildRuleset(bridge string, cells []nftCell) string {
+// platform are the addresses of platform cells that open connections INTO project cells (the edge proxies to the
+// services, the SSH gateway forwards logins), subnet the cell network.
+func buildRuleset(bridge string, cells []nftCell, platform []netip.Addr, subnet netip.Prefix) string {
 	sort.Slice(cells, func(i, j int) bool { return cells[i].IP.Less(cells[j].IP) })
 	var mail []string
 	for _, c := range cells {
@@ -76,6 +78,13 @@ func buildRuleset(bridge string, cells []nftCell) string {
 		}
 	}
 	s.WriteString("\t\tct state established,related accept\n")
+	// With br_netfilter loaded (needed for the per-cell address filters, B-02) traffic between ports of the cell bridge
+	// passes this hook too: platform cells may open connections into the cell network, project cells never to each other.
+	for _, p := range platform {
+		if p.IsValid() && subnet.IsValid() {
+			fmt.Fprintf(&s, "\t\tip saddr %s ip daddr %s accept\n", p, subnet.Masked())
+		}
+	}
 	fmt.Fprintf(&s, "\t\toifname %q ct state new drop\n", bridge)
 	fmt.Fprintf(&s, "\t\tiifname %q tcp dport 25 ip saddr != @mail_cells drop\n", bridge)
 	for _, c := range cells {
@@ -183,7 +192,7 @@ func (b *Backend) applyNft(ctx context.Context) error {
 		}
 		cells = append(cells, c)
 	}
-	script := []byte(buildRuleset(b.Network, cells))
+	script := []byte(buildRuleset(b.Network, cells, []netip.Addr{netip.MustParseAddr(b.platformIP("edge")), netip.MustParseAddr(b.platformIP("ssh"))}, b.Subnet))
 	// 1. dry check: a script nft would refuse never reaches the disk
 	if _, err = b.Exec.Run(ctx, hostexec.Nft, []string{"-c", "-f", "-"}, script); err != nil {
 		return err
@@ -221,7 +230,7 @@ func SeedFirewall(stateDir, bridge string) (bool, error) {
 	if err := os.MkdirAll(stateDir, 0o700); err != nil {
 		return false, err
 	}
-	return true, fsutil.WriteAtomic(path, []byte(buildRuleset(bridge, nil)), 0o600)
+	return true, fsutil.WriteAtomic(path, []byte(buildRuleset(bridge, nil, nil, netip.Prefix{})), 0o600)
 }
 
 // RestoreFirewall re-applies the last applied ruleset. A missing file is
@@ -238,6 +247,10 @@ func (b *Backend) RestoreFirewall(ctx context.Context) error {
 	_, err = b.Exec.Run(ctx, hostexec.Nft, []string{"-f", "-"}, script)
 	return err
 }
+
+// RebuildFirewall renders the ruleset from the current cells and loads it (after RestoreFirewall at start-up, so a new
+// nexusd version applies its own rules, not only the last file).
+func (b *Backend) RebuildFirewall(ctx context.Context) error { return b.applyNft(ctx) }
 
 // CellEgressSet stores the policy in the instance and re-applies the table.
 func (b *Backend) CellEgressSet(ctx context.Context, a ops.CellEgressSetArgs) (ops.EgressResult, error) {
