@@ -117,6 +117,15 @@ final class StoreAdminTest extends ApiTestCase
         $this->assertProblem(404, 'storeitem.not_found');
     }
 
+    /** Host E2E 2026-11-25: `resources` without every key was HTTP 500 */
+    public function testPartialResourcesAreAccepted(): void
+    {
+        $item = $this->create(['slug' => 'partial-res', 'resources' => ['memoryMB' => 512, 'diskGB' => 1]]);
+        $detail = $this->api('GET', '/system/store/items/'.$item['id'], $this->operator);
+        self::assertSame(200, $this->statusCode());
+        self::assertSame($item['id'], $detail['id']);
+    }
+
     public function testCreateValidatesScriptsAndEgress(): void
     {
         $this->api('POST', '/system/store/items', $this->operator, $this->body(['egress' => ['mail.example.org:25']]));

@@ -188,7 +188,9 @@ final readonly class LocalStore
     {
         $int = static fn (string $k, int $max): int => is_int($r[$k] ?? 0) && $r[$k] >= 0 && ($r[$k] ?? 0) <= $max ? ($r[$k] ?? 0) : throw ProblemException::invalid("resources.{$k}", "0..{$max}");
 
-        return ['memoryMB' => $int('memoryMB', 65536), 'diskGB' => $int('diskGB', 4096), 'cpu' => is_numeric($r['cpu'] ?? 0) && $r['cpu'] >= 0 && $r['cpu'] <= 64 ? $r['cpu'] + 0 : throw ProblemException::invalid('resources.cpu', '0..64')];
+        $cpu = $r['cpu'] ?? 0;
+
+        return ['memoryMB' => $int('memoryMB', 65536), 'diskGB' => $int('diskGB', 4096), 'cpu' => is_numeric($cpu) && $cpu >= 0 && $cpu <= 64 ? $cpu + 0 : throw ProblemException::invalid('resources.cpu', '0..64')];
     }
 
     /** @param array<string, mixed> $s @return array<string, string|null> */
