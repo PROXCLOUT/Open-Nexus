@@ -178,7 +178,7 @@ func (b *Backend) DatabaseCreate(ctx context.Context, a ops.DatabaseCreateArgs) 
 	default:
 		return ops.DatabaseCreateResult{}, dbEngineReject(engine)
 	}
-	if err := b.putFile(ctx, cell, bootstrap, []byte(sql), "0600", 0, 0); err != nil {
+	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql)); err != nil {
 		return ops.DatabaseCreateResult{}, err
 	}
 	if engine == "postgres" {
@@ -222,7 +222,7 @@ func (b *Backend) DatabaseDelete(ctx context.Context, a ops.ServiceRef) (ops.Emp
 	default:
 		return ops.Empty{}, dbEngineReject(m.Engine)
 	}
-	if err := b.putFile(ctx, cell, bootstrap, []byte(sql), "0600", 0, 0); err != nil {
+	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql)); err != nil {
 		return ops.Empty{}, err
 	}
 	if m.Engine == "postgres" {
@@ -274,7 +274,7 @@ func (b *Backend) DatabaseRotatePassword(ctx context.Context, a ops.ServiceRef) 
 	default:
 		return ops.RotateResult{}, dbEngineReject(m.Engine)
 	}
-	if err := b.putFile(ctx, cell, bootstrap, []byte(sql), "0600", 0, 0); err != nil {
+	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql)); err != nil {
 		return ops.RotateResult{}, err
 	}
 	if m.Engine == "postgres" {
@@ -293,4 +293,14 @@ func (b *Backend) DatabaseRotatePassword(ctx context.Context, a ops.ServiceRef) 
 	}
 	_, _ = b.exec(ctx, cell, []string{"/usr/bin/rm", "-f", "--", bootstrap}, execOpts{})
 	return ops.RotateResult{Password: pw, RotatedAt: now}, nil
+}
+
+// putDbBootstrap writes a one-shot SQL script below /run/opennexus. /run is a
+// tmpfs and the directory does not exist in a fresh cell (real Incus answers
+// the file push with 404 then), so it is created first.
+func (b *Backend) putDbBootstrap(ctx context.Context, cell, path string, sql []byte) error {
+	if _, err := b.run(ctx, cell, []string{"/usr/bin/install", "-d", "-m", "0700", dbBootstrapDir}, execOpts{}); err != nil {
+		return err
+	}
+	return b.putFile(ctx, cell, path, sql, "0600", 0, 0)
 }

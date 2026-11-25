@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -35,20 +36,23 @@ type mockIncus struct {
 	imageFP   string // fingerprint a pull resolves to (default fp-debian13-…)
 	images    map[string]bool
 	files     map[string][]byte // cell + "\x00" + path
-	fileHdr   map[string]http.Header
-	execs     [][]string
-	execOpts  []map[string]any
-	snaps     map[string][]string
-	outputs   map[string]string
-	nextOp    int
-	puts      []map[string]any
-	opm       map[string]any
-	states    map[string]map[string]any // GET .../state per instance (metrics)
-	poolRes   map[string]any            // GET /1.0/storage-pools/<pool>/resources
-	backups   map[string][]byte         // instance + "/" + backup name -> tarball served by .../backups/<n>/export
-	backupPOS []string                  // "<instance>/<name>" in creation order
-	imported  []byte                    // body of the last raw import (POST /1.0/instances, octet-stream)
-	importCfg map[string]string
+	// strictDirs (nil = off): real Incus answers a file push into a missing directory with 404; the directory
+	// exists only if listed here or created with `install -d` (key cell + "\x00" + dir)
+	strictDirs map[string]bool
+	fileHdr    map[string]http.Header
+	execs      [][]string
+	execOpts   []map[string]any
+	snaps      map[string][]string
+	outputs    map[string]string
+	nextOp     int
+	puts       []map[string]any
+	opm        map[string]any
+	states     map[string]map[string]any // GET .../state per instance (metrics)
+	poolRes    map[string]any            // GET /1.0/storage-pools/<pool>/resources
+	backups    map[string][]byte         // instance + "/" + backup name -> tarball served by .../backups/<n>/export
+	backupPOS  []string                  // "<instance>/<name>" in creation order
+	imported   []byte                    // body of the last raw import (POST /1.0/instances, octet-stream)
+	importCfg  map[string]string
 	// exec decides code and stdout for an argv (default: 0, "")
 	exec func(argv []string) (int, string)
 	// ws serves the exec websockets (/1.0/operations/<id>/websocket); it runs without the mock lock
@@ -277,6 +281,9 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 		}
 		m.execs = append(m.execs, append([]string{name}, argv...))
 		m.execOpts = append(m.execOpts, body)
+		if m.strictDirs != nil && len(argv) > 2 && argv[0] == "/usr/bin/install" && argv[1] == "-d" {
+			m.strictDirs[name+"\x00"+argv[len(argv)-1]] = true
+		}
 		if body["wait-for-websocket"] == true {
 			m.async(w, map[string]any{"fds": map[string]string{"0": "secret-data", "control": "secret-control"}})
 			return
@@ -300,6 +307,10 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 	case sub == "files":
 		key := name + "\x00" + r.URL.Query().Get("path")
 		if r.Method == "POST" {
+			if m.strictDirs != nil && !m.strictDirs[name+"\x00"+path.Dir(r.URL.Query().Get("path"))] {
+				fail(w, 404, "Not Found")
+				return
+			}
 			data, _ := io.ReadAll(r.Body)
 			m.files[key] = data
 			m.fileHdr[key] = r.Header.Clone()

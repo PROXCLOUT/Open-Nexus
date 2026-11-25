@@ -31,7 +31,9 @@ fi
 php bin/console nexus:dev:sign-feed >>"$LOGS/setup.log" 2>&1
 # PHP_CLI_SERVER_WORKERS: GET /metrics/live holds a connection open (SSE); a single-process php -S would block every other request
 start api env PHP_CLI_SERVER_WORKERS=8 php -S 127.0.0.1:8080 -t public
-start worker php bin/console messenger:consume async delivery
+# The dev kernel (debug) collects Doctrine backtraces and exhausts 128 MB in a long-running worker (seen on the real host):
+# more memory, recycle regularly and restart on crash, otherwise jobs stay "queued" forever.
+start worker bash -c 'while true; do php -d memory_limit=512M bin/console messenger:consume async delivery --memory-limit=300M --time-limit=900 || true; sleep 1; done'
 # Timers like the production systemd units: reconcile (node info, drift, health) and metric sampling every 30 s,
 # update check and maintenance window every 5 min, backup policies every minute, notification digests every 15 min.
 start timers bash -c 'n=0; while true; do php bin/console nexus:reconcile -q || true; php bin/console nexus:metrics:sample -q || true; php bin/console nexus:monitors:run -q || true; php bin/console nexus:alerts:evaluate -q || true; php bin/console nexus:cron:tick -q || true; php bin/console nexus:automations:tick -q || true; php bin/console nexus:integrations:tick -q || true; if [ $((n % 10)) -eq 0 ]; then php bin/console nexus:updates:check -q || true; php bin/console nexus:maintenance:run -q || true; php bin/console nexus:vulnerabilities:check -q || true; php bin/console nexus:geoip:update -q || true; php bin/console nexus:billing:run -q || true; fi; if [ $((n % 2)) -eq 0 ]; then php bin/console nexus:backup:run -q || true; fi; if [ $((n % 30)) -eq 0 ]; then php bin/console nexus:notifications:digest -q || true; fi; n=$((n + 1)); sleep 30; done'

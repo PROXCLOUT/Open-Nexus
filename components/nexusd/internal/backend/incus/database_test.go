@@ -175,3 +175,20 @@ func TestDatabaseRotateAndDeletePostgres(t *testing.T) {
 		t.Errorf("delete exec: %v", m.execLog())
 	}
 }
+
+// Real Incus: a file push into /run/opennexus fails with 404 while the directory is missing (Host-E2E 2026-11-25).
+func TestDatabaseBootstrapCreatesRunDir(t *testing.T) {
+	m, b, ctx := testBackend(t)
+	cell := createRunningCell(t, b, ctx)
+	m.exec = dbExecMock()
+	m.strictDirs = map[string]bool{}
+	for _, eng := range []string{"mariadb", "postgres"} {
+		svc := svcDB
+		if eng == "postgres" {
+			svc = "s-db02h000000000000000000002"
+		}
+		if _, err := b.DatabaseCreate(ctx, ops.DatabaseCreateArgs{Cell: cell, Service: svc, Engine: eng, Version: "16", Database: "app"}); err != nil {
+			t.Fatalf("%s: %v", eng, err)
+		}
+	}
+}

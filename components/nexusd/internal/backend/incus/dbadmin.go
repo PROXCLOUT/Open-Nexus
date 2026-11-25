@@ -188,7 +188,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO %q;
 	default:
 		return dbEngineReject(m.Engine)
 	}
-	if err := b.putFile(ctx, cell, bootstrap, []byte(sql), "0600", 0, 0); err != nil {
+	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql)); err != nil {
 		return err
 	}
 	if m.Engine == "postgres" {
@@ -526,7 +526,7 @@ func (b *Backend) dbAdminDropSessionUser(ctx context.Context, cell, service stri
 	default:
 		return
 	}
-	if err := b.putFile(ctx, cell, bootstrap, []byte(sql), "0600", 0, 0); err != nil {
+	if err := b.putDbBootstrap(ctx, cell, bootstrap, []byte(sql)); err != nil {
 		return
 	}
 	if conn.Engine == "postgres" {
