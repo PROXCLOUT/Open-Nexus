@@ -23,6 +23,7 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | [0016](adr-0016-security-ops-stack.md) | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
 | [0017](adr-0017-pruefpunkt-1-entscheidungen.md) | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
 | [0019](adr-0019-server-domains-temporary-addresses.md) | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
+| [0021](adr-0021-operator-roles-content-access.md) | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | [0020](adr-0020-webmail-calendar.md) | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
 | [0009](adr-0009-ai-adapter.md) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 

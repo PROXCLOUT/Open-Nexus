@@ -19,6 +19,8 @@ final readonly class Grants
         public ?array $allowed = null,
         /** personal API token bound to one project: nothing of other projects */
         public ?string $projectId = null,
+        /** @var list<string>|null operator role (ADR-0021): only these capabilities; null = administrator (all) */
+        public ?array $operatorCaps = null,
     ) {
     }
 
@@ -32,7 +34,7 @@ final readonly class Grants
             return false;
         }
         if ($this->operator) {
-            return true;
+            return $this->operatorCaps === null || in_array($capability, $this->operatorCaps, true);
         }
         $roles = $subject === null ? [...$this->customers, ...$this->subscriptions] : $this->rolesAt($subject);
         foreach ($roles as $role) {
@@ -42,6 +44,12 @@ final readonly class Grants
         }
 
         return false;
+    }
+
+    /** An operator with the full role (all capabilities, including `content.access`) */
+    public function isAdministrator(): bool
+    {
+        return $this->operator && $this->operatorCaps === null;
     }
 
     /** Hidden resources answer 404, visible but forbidden ones 403. */

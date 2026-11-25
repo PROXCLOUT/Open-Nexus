@@ -86,6 +86,8 @@ Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E R
 | `automation.manage`, `approval.decide`, `webhook.manage` | ✓ | ✓ | ✓ | ✓ | – | – |
 | `automation.platform`, `help.manage` | ✓ | – | – | – | – | – |
 | `support.impersonate` (Als Kunde ansehen, nur lesen), `support.impersonate.act` (handelnd) | ✓ | – | – | – | – | – |
+| `content.access` (Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar; nur Betreiberrollen mit dieser Fähigkeit, [ADR-0021](../decisions/adr-0021-operator-roles-content-access.md)) | ✓** | – | – | – | – | – |
+| `operator.team.read`, `operator.team.manage` (Betreiber-Team, Rollen; Verwalten nur Administratoren) | ✓** | – | – | – | – | – |
 | `integration.read`, `integration.manage` (Integrationen, Routen, Aktionen, Zustellprotokoll, externe Kennungen; ADR-0013) | ✓ | – | – | – | – | – |
 | `serviceaccount.read`, `serviceaccount.manage` (Dienstkonten und deren Tokens) | ✓ | – | – | – | – | – |
 | `dns.read`, `certificate.read` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -140,6 +142,8 @@ Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E R
 | `billing.manage` (Abrechnungs-Connector, Preise, Abgleich) | ✓ | – | – | – | – | – |
 
 `✓*` = nur mit aktiver **Support-Freigabe**, wenn die Operation `x-content: true` trägt (Logs, Umgebungswerte, Datenbankpasswort-Rotation, KI-Diagnose, Backup- und Beweis-Download, technischer Kontext der Hilfeanfragen). Verwaltungsaktionen (sperren, Limits, löschen markieren, Quarantäne) bleiben ohne Freigabe möglich, sind aber auditiert.
+
+`✓**` = nur Betreiber mit passender **Betreiberrolle** (ADR-0021): `Administrator` hält alles, `Support` entspricht dem bisherigen Verhalten (Kundeninhalte nur mit Support-Freigabe), `Techniker` und `Nur lesen` sind Voreinstellungen, eigene Rollen sind eine Auswahl des Katalogs. Wo `✓*` steht, ersetzt `content.access` die Support-Freigabe; jeder solche Zugriff wird als `operator.content_access` protokolliert und ist für den Kunden sichtbar.
 
 **Sammelaktionen** (`/bulk/*`) haben als Operation `authenticated`; geprüft wird **je Element** die Fähigkeit der Einzelaktion (`x-item-capability`), fehlende Fähigkeit macht nur das Element `forbidden`. `software.update` mit `✓*`: Betreiber nur mit Support-Freigabe, soweit Kundeninhalt berührt wird (App-Pakete, Datenbanken); Plattform-Updates brauchen `system.update`. Die Selbstregistrierung (`/signup*`, `/billing/webhooks/stripe`) ist `public` und durch Einmal-Token bzw. Signatur und Ratenbegrenzung geschützt.
 

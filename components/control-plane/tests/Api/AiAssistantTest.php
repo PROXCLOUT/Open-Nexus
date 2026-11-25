@@ -190,6 +190,7 @@ final class AiAssistantTest extends AiTestCase
 
     public function testOperatorsNeedASupportGrantForCustomerLogsButCanAskOnTheirOwn(): void
     {
+        $this->asSupport($this->operator);
         $this->world(assign: false);
         $this->api('POST', "/services/{$this->serviceId}/diagnose", $this->operator);
         $this->assertProblem(403, 'support.access_required');

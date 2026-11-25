@@ -33,7 +33,7 @@ info:
     - **Fähigkeiten:** `x-capability` an jeder Operation nennt die nötige Fähigkeit; die Zuordnung Rolle → Fähigkeit steht in
       docs/architecture/control-plane.md. Ressourcen liefern `permissions` (Fähigkeiten des aktuellen Benutzers an dieser Ressource).
     - **Fortress-Erweiterungen:** `x-reauth: true` = sensible Aktion; verlangt den Header `X-Nexus-Reauth` aus `POST /auth/reauth` (`403 auth.reauth_required`).
-      `x-content: true` = Kundeninhalt; Betreiber ohne Mitgliedschaft brauchen eine aktive Support-Freigabe (`403 support.access_required`), jede Nutzung wird auditiert.
+      `x-content: true` = Kundeninhalt; Betreiber ohne Mitgliedschaft brauchen eine aktive Support-Freigabe (`403 support.access_required`) oder eine Rolle mit `content.access` (ADR-0021); jede Nutzung wird auditiert und ist für den Kunden sichtbar.
       `x-approval: true` = unumkehrbar; `confirm: true` braucht zusätzlich eine zweite Signatur (`approval`), die nexusd selbst prüft (`403 approval.required`).
     - **Löschen:** Wo etwas Unumkehrbares oder Weitreichendes passiert (Projekt, Umgebung, Sicherung, Node, Mitglied, Schlüssel, Webhook, Zuweisung, Automatisierung), gilt „Planen, dann bestätigen“. Schutzaktionen, die nur Zugriff beenden und nichts zerstören (Sitzung beenden, API-Token widerrufen, Support-Freigabe widerrufen, Join-Token widerrufen), wirken sofort ohne Plan. Projekte und Umgebungen werden zuerst nur markiert (`pending_deletion`, Karenzzeit).
     - **Kennungen statt Namen:** Zellen und Services werden in nexusd nur über stabile, aus der ULID abgeleitete Kennungen adressiert (`c-<ulid>`, `s-<ulid>`); Namen und `slug` sind reine Anzeige und umbenennbar.
@@ -79,6 +79,7 @@ tags:
   - { name: Help, description: Hilfeanfragen }
   - { name: Webhooks, description: 'Ausgehende Webhooks (contracts/webhooks.md) und eingehende Auslöser' }
   - { name: System, description: 'Updates, Wartung (Betreiber)' }
+  - { name: Team, description: 'Betreiber-Team und Rollen (ADR-0021): Rollen, Fähigkeitenkatalog, Rollenzuweisung' }
   - { name: Settings, description: 'Globale Einstellungen (Betreiber), generisch renderbar über /system/settings/schema; öffentliches Branding' }
   - { name: Software, description: 'Update-Center: Bestand, verfügbare Updates, Einspielen im Stapel, Update-Richtlinien (N12)' }
   - { name: Bulk, description: 'Sammelaktionen mit Plan, Eltern-/Kind-Jobs, Teilfehlern und Wiederholung' }
@@ -10280,6 +10281,114 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
 
+  # ───────────── Betreiber-Team und Rollen (ADR-0021) ─────────────
+  /system/operator-capabilities:
+    get:
+      tags: [Team]
+      summary: 'Katalog der Betreiber-Fähigkeiten (gruppiert nach Bereich)'
+      description: >
+        Alle Fähigkeiten, die eine Betreiberrolle enthalten kann, je Bereich (`area`) und Aktion (`action`); die UI beschriftet sie in einfacher Sprache
+        (`team.area.<area>`, `team.action.<action>`). `content.access` ist als `sensitive: true` markiert (Kundeninhalte ohne Support-Freigabe, jeder Zugriff
+        wird protokolliert und ist für den Kunden sichtbar). `held` = der anfragende Betreiber besitzt die Fähigkeit selbst (nur diese darf er in einer Rolle vergeben).
+      operationId: listOperatorCapabilities
+      x-capability: operator.team.read
+      responses:
+        '200': { description: 'Katalog', content: { application/json: { schema: { $ref: '#/components/schemas/OperatorCapabilityCatalog' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/operator-roles:
+    get:
+      tags: [Team]
+      summary: 'Betreiberrollen (eingebaute und eigene)'
+      description: 'Eingebaut: `administrator` (alle Fähigkeiten einschließlich `content.access`), `support` (Kundeninhalte nur mit Support-Freigabe), `technician`, `readonly`. Eingebaute Rollen sind unveränderlich.'
+      operationId: listOperatorRoles
+      x-capability: operator.team.read
+      responses:
+        '200': { description: 'Rollen', content: { application/json: { schema: { $ref: '#/components/schemas/OperatorRoleList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Team]
+      summary: 'Eigene Betreiberrolle anlegen (nur Administratoren)'
+      description: >
+        Nur Administratoren. Die Rolle darf nie mehr Fähigkeiten enthalten, als der Anlegende selbst hat (`403 operator.role_escalation`,
+        `params.capabilities`); unbekannte Fähigkeiten: `422 validation.failed`. `x-reauth`. Audit: `operator.role.created`.
+      operationId: createOperatorRole
+      x-capability: operator.team.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OperatorRoleInput' } } } }
+      responses:
+        '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/OperatorRole' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/operator-roles/{roleId}:
+    parameters: [ { $ref: '#/components/parameters/operatorRoleId' } ]
+    patch:
+      tags: [Team]
+      summary: 'Eigene Betreiberrolle ändern (nur Administratoren)'
+      description: >
+        Nur eigene Rollen (eingebaute: `409 operator.role_builtin`). Wie beim Anlegen: nie mehr Fähigkeiten, als der Ändernde hat
+        (`403 operator.role_escalation`). Wirkt sofort für alle Betreiber mit dieser Rolle. `x-reauth`. Audit: `operator.role.updated` (hinzugefügte und entfernte Fähigkeiten).
+      operationId: updateOperatorRole
+      x-capability: operator.team.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OperatorRoleInput' } } } }
+      responses:
+        '200': { description: 'Geändert', content: { application/json: { schema: { $ref: '#/components/schemas/OperatorRole' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Team]
+      summary: 'Eigene Betreiberrolle löschen (nur Administratoren)'
+      description: 'Nur eigene Rollen ohne zugewiesene Betreiber (`409 operator.role_in_use`, `params.count`); eingebaute: `409 operator.role_builtin`. `x-reauth`. Audit: `operator.role.deleted`.'
+      operationId: deleteOperatorRole
+      x-capability: operator.team.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      responses:
+        '204': { description: 'Gelöscht' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /system/operators:
+    get:
+      tags: [Team]
+      summary: 'Betreiber mit ihrer Rolle'
+      operationId: listOperators
+      x-capability: operator.team.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+      responses:
+        '200': { description: 'Betreiber', content: { application/json: { schema: { $ref: '#/components/schemas/OperatorList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/operators/{userId}/role:
+    parameters: [ { $ref: '#/components/parameters/userId' } ]
+    put:
+      tags: [Team]
+      summary: 'Rolle eines Betreibers setzen (nur Administratoren)'
+      description: >
+        Weist dem Betreiber eine eingebaute oder eigene Rolle zu. Nie eine Rolle mit mehr Fähigkeiten, als der Ändernde selbst hat (`403 operator.role_escalation`).
+        Der letzte Administrator kann nicht herabgestuft werden (`409 operator.last_administrator`). Unbekannter Betreiber oder Rolle: `404`.
+        `x-reauth`. Audit: `operator.role.assigned` (von → nach).
+      operationId: assignOperatorRole
+      x-capability: operator.team.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [roleId], properties: { roleId: { type: string, description: 'Kennung der Rolle (`administrator`, `support`, `technician`, `readonly` oder ID einer eigenen Rolle)' } } } } } }
+      responses:
+        '200': { description: 'Gesetzt', content: { application/json: { schema: { $ref: '#/components/schemas/Operator' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, description: 'Token aus POST /auth/login' }
@@ -10293,6 +10402,7 @@ components:
     sort: { name: sort, in: query, description: 'Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`.', schema: { type: string, pattern: '^-?[A-Za-z]+$' } }
     customerId: { name: customerId, in: path, required: true, schema: { type: string } }
     userId: { name: userId, in: path, required: true, schema: { type: string } }
+    operatorRoleId: { name: roleId, in: path, required: true, schema: { type: string }, description: 'Kennung der Betreiberrolle: eingebaut (`administrator`, `support`, `technician`, `readonly`) oder die ID einer eigenen Rolle' }
     planId: { name: planId, in: path, required: true, schema: { type: string } }
     subscriptionId: { name: subscriptionId, in: path, required: true, schema: { type: string } }
     serviceId: { name: serviceId, in: path, required: true, schema: { type: string } }
@@ -10545,7 +10655,59 @@ components:
         security: { type: object, properties: { mfaEnabled: { type: boolean }, mfaRequired: { type: boolean }, passkeys: { type: integer } } }
         impersonation: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/MeImpersonation' } ], description: 'Nur gesetzt, wenn die Anfrage mit einem Impersonationstoken kommt; Fähigkeiten und Mitgliedschaften sind dann genau die des Zielbenutzers.' }
         billingEnabled: { type: boolean, description: 'Der Abrechnungs-Connector ist aktiv (die Oberfläche fragt `/customers/{id}/billing` sonst nicht ab; ohne Connector antwortet es `409 billing.not_enabled`)' }
-        capabilities: { type: array, items: { type: string }, description: 'Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`.' }
+        operatorRole: { type: [object, 'null'], description: 'Rolle des Betreibers (ADR-0021), sonst null', properties: { id: { type: string }, name: { type: string }, builtin: { type: boolean } } }
+        capabilities: { type: array, items: { type: string }, description: 'Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create); bei Betreibern nach ihrer Rolle (ADR-0021). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`.' }
+
+    # ───────── Betreiber-Team und Rollen (ADR-0021) ─────────
+    OperatorCapability:
+      type: object
+      required: [id, area, action, sensitive, held]
+      properties:
+        id: { type: string, example: files.read }
+        area: { type: string, description: 'Bereich (erstes Segment der Fähigkeit); UI-Schlüssel `team.area.<area>`', example: files }
+        action: { type: string, description: 'Aktion (Rest); UI-Schlüssel `team.action.<action>`', example: read }
+        sensitive: { type: boolean, description: 'Nur `content.access`: Kundeninhalte ohne Support-Freigabe' }
+        held: { type: boolean, description: 'Der anfragende Betreiber besitzt sie selbst und darf sie vergeben' }
+    OperatorCapabilityCatalog:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/OperatorCapability' } }
+    OperatorRole:
+      type: object
+      required: [id, name, builtin, capabilities, operatorCount]
+      properties:
+        id: { type: string }
+        name: { type: string, description: 'Eingebaut: gleich der Kennung (`administrator|support|technician|readonly`), die UI übersetzt über `team.role.<id>.name`; eigen: der gewählte Name' }
+        description: { type: [string, 'null'], maxLength: 300 }
+        builtin: { type: boolean }
+        capabilities: { type: array, items: { type: string }, description: 'Alle enthaltenen Fähigkeiten (Administrator: der gesamte Katalog)' }
+        grantsContentAccess: { type: boolean, description: '`content.access` enthalten: Kundeninhalte ohne Support-Freigabe (jeder Zugriff protokolliert)' }
+        operatorCount: { type: integer }
+        createdAt: { type: [string, 'null'], format: date-time }
+    OperatorRoleList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/OperatorRole' } }
+    OperatorRoleInput:
+      type: object
+      required: [name, capabilities]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 60, example: 'Rechnungswesen' }
+        description: { type: [string, 'null'], maxLength: 300, example: 'Sieht Kunden und Abrechnung, ändert nichts am Hosting.' }
+        capabilities: { type: array, items: { type: string }, maxItems: 300, example: [customer.read, billing.read] }
+    Operator:
+      type: object
+      required: [id, email, name, role, status]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [active, invited] }
+        role: { type: object, required: [id, name, builtin], properties: { id: { type: string }, name: { type: string }, builtin: { type: boolean }, grantsContentAccess: { type: boolean } } }
+    OperatorList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/Operator' } } } } ]
 
     # ───────── Übersicht / Suche ─────────
     SubscriptionHealthSummary:

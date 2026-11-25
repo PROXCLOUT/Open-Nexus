@@ -45,7 +45,7 @@ final readonly class ServiceAccounts
         is_array($caps) && $caps !== [] && count($caps) <= 200 || throw ProblemException::invalid('capabilities', 'non-empty list');
         $held = $creator->grants();
         foreach ($caps as $c) {
-            if (!is_string($c) || !in_array($c, Capabilities::all(), true) || in_array($c, self::FORBIDDEN, true) || str_starts_with($c, 'support.') || str_starts_with($c, 'serviceaccount.') || !$held->has($c)) {
+            if (!is_string($c) || !in_array($c, Capabilities::all(), true) || in_array($c, self::FORBIDDEN, true) || str_starts_with($c, 'support.') || str_starts_with($c, 'operator.') || $c === 'content.access' || str_starts_with($c, 'serviceaccount.') || !$held->has($c)) {
                 throw new ProblemException(422, 'serviceaccount.capability_not_allowed', ['capability' => is_string($c) ? $c : '']);
             }
         }
@@ -91,13 +91,14 @@ final readonly class ServiceAccounts
     public function grants(ServiceAccount $sa, User $creator): Grants
     {
         $base = $creator->grants();
-        $allowed = array_values(array_diff($sa->capabilities, self::FORBIDDEN));
+        $allowed = array_values(array_diff($sa->capabilities, self::FORBIDDEN, ['content.access'], array_filter(Capabilities::all(), static fn (string $c) => str_starts_with($c, 'operator.'))));
+        $base->operatorCaps === null || $allowed = array_values(array_intersect($allowed, $base->operatorCaps)); // never more than the operator role holds right now
         $ids = (array) ($sa->scope['ids'] ?? []);
 
         return match ($sa->scope['level'] ?? 'platform') {
             'customers' => new Grants(false, $base->operator ? array_fill_keys($ids, Role::Operator) : array_intersect_key($base->customers, array_flip($ids)), [], $allowed),
             'subscriptions' => new Grants(false, [], $base->operator ? array_fill_keys($ids, Role::Operator) : array_intersect_key($base->subscriptions, array_flip($ids)), $allowed),
-            default => new Grants($base->operator, $base->customers, $base->subscriptions, $allowed),
+            default => new Grants($base->operator, $base->customers, $base->subscriptions, $allowed, operatorCaps: $base->operatorCaps),
         };
     }
 

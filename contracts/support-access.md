@@ -12,6 +12,17 @@ Schemas und Operationen: [openapi.yaml](openapi.yaml), Tag `Security` (`/subscri
 
 Befristete (≤ 24 h), begründete, widerrufbare `SupportAccessGrant` je Bereich und Inhaltstyp; ohne sie `403 support.access_required` an Operationen mit `x-content`. Jede Nutzung: `support_access.used`. Details in der OpenAPI-Beschreibung der Operationen und in [events.md](events.md). Neu: Feld `kind: grant | impersonation` an `SupportAccessGrant`, damit Kunden **eine** Liste sehen.
 
+## Betreiberrollen und `content.access` (ADR-0021)
+
+Betreiber haben eine Rolle (`Administrator`, `Support`, `Techniker`, `Nur lesen` oder eine eigene). Hält die Rolle die Fähigkeit **`content.access`** (Administrator immer), entfällt die Support-Freigabe für Operationen mit `x-content`; **jeder** solche Zugriff wird trotzdem festgehalten:
+
+- Audit `operator.content_access` (Kategorie `support`; `metadata`: `operation`, `content_type`, `scope {type, id}`, `operator_role`), mit `customer_id` und `subscription_id`; im Zugriffsprotokoll des Kunden (`GET /subscriptions/{id}/audit`) mit den Kunden-Metadaten `operation`, `content_type`, `scope`.
+- Ereignis `operator.content_access` an Inhaber und Admins des Kunden, solange `security.notifyCustomerOnOperatorAccess` (Standard `true`, erneute Bestätigung bei Änderung) gesetzt ist. Abschalten verhindert nur die Benachrichtigung, nie den Audit-Eintrag.
+- Rollen mit **Support-Rolle** (ohne `content.access`) verhalten sich wie bisher: `403 support.access_required` ohne aktive Freigabe, `support_access.denied` im Audit.
+- Dienstkonten und persönliche Tokens erhalten `content.access` nie.
+
+Rollen und Zuweisungen: nur Administratoren, `x-reauth`, nie mehr Fähigkeiten als der Bearbeitende hält (`403 operator.role_escalation`), der letzte Administrator bleibt (`409 operator.last_administrator`). Fehlercodes: `operator.role_escalation` (403), `operator.last_administrator`, `operator.role_builtin`, `operator.role_in_use` (409), `operator.not_found`, `operator.role_not_found` (404).
+
 ## Als Kunde ansehen
 
 ### Ablauf

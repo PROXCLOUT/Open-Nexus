@@ -3,7 +3,7 @@ import type { RouteLocationRaw, Router } from 'vue-router'
 import {
   Palette, Languages, ShieldAlert, ShieldBan, ScanSearch, KeyRound, UserCog, Code2, Globe2, TerminalSquare, Clock, Database, Network, Globe, BadgeCheck, Mail, Inbox, Filter, AppWindow,
   DatabaseBackup, Target, ListChecks, Gauge, BellRing, Bell, RefreshCw, Store, Plug, Sparkles, Server, Wrench, FolderOpen, Siren, PanelTop,
- Cable,
+ Cable, UsersRound,
 } from 'lucide-vue-next'
 
 /**
@@ -71,6 +71,7 @@ export const HUB: HubEntry[] = [
   }),
 
   // Sicherheit
+  E('team', 'security', 'system-team', UsersRound, ['operator.team.read'], { keywords: ['team', 'rollen', 'roles', 'administrator', 'berechtigung', 'permission', 'betreiber', 'operator', 'support', 'techniker', 'kundeninhalte', 'content access', 'freigabe'] }),
   E('waf', 'security', 'system-security-waf', ShieldAlert, ['waf.read', 'settings.read'], {
     keywords: ['modsecurity', 'coraza', 'crs', 'firewall', 'paranoia'],
     status: (s, t) => (s.waf ? t('hub.status.waf', { mode: t(`hub.mode.${String(get(s.waf, 'defaultMode') ?? 'block')}`), level: Number(get(s.waf, 'defaultParanoia') ?? 1) }) : null),

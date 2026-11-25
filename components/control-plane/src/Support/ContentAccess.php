@@ -15,6 +15,8 @@ use App\Entity\Subscription;
 use App\Entity\SupportAccess;
 use App\Entity\User;
 use App\Event\Events;
+use App\Security\OperatorRoles;
+use App\System\Settings\SettingsEngine;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Request;
 
@@ -22,6 +24,8 @@ use Symfony\Component\HttpFoundation\Request;
  * `x-content`: customer content (logs, environment values, database access, backups, evidence). An operator without a membership in the subscription
  * needs an active support grant for the scope and the content type (`403 support.access_required`); every use is recorded (`support_access.used`:
  * audit event for the chain and an event for the customer). An impersonation session counts as use as well. Members see their own content.
+ * An operator whose role holds `content.access` (ADR-0021) needs no grant, but every access is recorded as `operator.content_access` (audit with the
+ * customer, visible in the customer's access log) and, by default, announced to the customer (`security.notifyCustomerOnOperatorAccess`).
  */
 final class ContentAccess
 {
@@ -39,6 +43,7 @@ final class ContentAccess
         private readonly EntityManagerInterface $em,
         private readonly Audit $audit,
         private readonly Events $events,
+        private readonly SettingsEngine $settings,
     ) {
     }
 
@@ -59,6 +64,11 @@ final class ContentAccess
         if (!$user->isOperator() || $this->isMember($user, $subscription)) {
             return;
         }
+        if ($user->grants()->has(OperatorRoles::CONTENT)) {
+            $this->operatorAccess($subscription, $projectId, $environmentId, $operation, $type, $user);
+
+            return;
+        }
         foreach ($this->em->getRepository(SupportAccess::class)->findBy(['kind' => SupportAccess::GRANT, 'subscription' => $subscription, 'status' => 'active']) as $grant) {
             if ($grant->isActive() && ($grant->getGrantee() === null || $grant->getGrantee()->getId() === $user->getId())
                 && ($grant->getScopeType() === 'subscription' || $grant->getScopeType() === 'project' && $grant->getScopeId() === $projectId || $grant->getScopeType() === 'environment' && $grant->getScopeId() === $environmentId)
@@ -73,6 +83,19 @@ final class ContentAccess
             'metadata' => ['operation' => $operation, 'content' => $type],
         ]);
         throw new ProblemException(403, 'support.access_required', ['content' => $type ?? 'any']);
+    }
+
+    private function operatorAccess(Subscription $subscription, ?string $projectId, ?string $environmentId, string $operation, ?string $type, User $user): void
+    {
+        $scope = $environmentId !== null ? ['type' => 'environment', 'id' => $environmentId] : ($projectId !== null ? ['type' => 'project', 'id' => $projectId] : ['type' => 'subscription', 'id' => $subscription->getId()]);
+        $this->audit->log('operator.content_access', [
+            'actor' => ['type' => 'support', 'id' => $user->getId()], 'category' => 'support', 'severity' => 'info',
+            'customer_id' => $subscription->customerId(), 'subscription_id' => $subscription->getId(), 'project_id' => $projectId, 'environment_id' => $environmentId,
+            'metadata' => ['operation' => $operation, 'content_type' => $type, 'scope' => $scope, 'operator_role' => $user->getMemberships()->filter(static fn ($m) => $m->getRole() === \App\Security\Role::Operator)->first()?->getOperatorRole()],
+        ]);
+        if ($this->settings->value('security', 'notifyCustomerOnOperatorAccess') !== false) {
+            $this->events->publish('operator.content_access', ['scope' => $subscription->getName(), 'content' => $type ?? 'any', 'operator' => $user->getName(), 'operation' => $operation], ['customerId' => $subscription->customerId(), 'subscriptionId' => $subscription->getId()]);
+        }
     }
 
     private function used(SupportAccess $access, Subscription $subscription, string $operation, ?string $type, User $user): void

@@ -10205,6 +10205,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/operator-capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Katalog der Betreiber-Fähigkeiten (gruppiert nach Bereich)
+         * @description Alle Fähigkeiten, die eine Betreiberrolle enthalten kann, je Bereich (`area`) und Aktion (`action`); die UI beschriftet sie in einfacher Sprache (`team.area.<area>`, `team.action.<action>`). `content.access` ist als `sensitive: true` markiert (Kundeninhalte ohne Support-Freigabe, jeder Zugriff wird protokolliert und ist für den Kunden sichtbar). `held` = der anfragende Betreiber besitzt die Fähigkeit selbst (nur diese darf er in einer Rolle vergeben).
+         */
+        get: operations["listOperatorCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/operator-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Betreiberrollen (eingebaute und eigene)
+         * @description Eingebaut: `administrator` (alle Fähigkeiten einschließlich `content.access`), `support` (Kundeninhalte nur mit Support-Freigabe), `technician`, `readonly`. Eingebaute Rollen sind unveränderlich.
+         */
+        get: operations["listOperatorRoles"];
+        put?: never;
+        /**
+         * Eigene Betreiberrolle anlegen (nur Administratoren)
+         * @description Nur Administratoren. Die Rolle darf nie mehr Fähigkeiten enthalten, als der Anlegende selbst hat (`403 operator.role_escalation`, `params.capabilities`); unbekannte Fähigkeiten: `422 validation.failed`. `x-reauth`. Audit: `operator.role.created`.
+         */
+        post: operations["createOperatorRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/operator-roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Kennung der Betreiberrolle: eingebaut (`administrator`, `support`, `technician`, `readonly`) oder die ID einer eigenen Rolle */
+                roleId: components["parameters"]["operatorRoleId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Eigene Betreiberrolle löschen (nur Administratoren)
+         * @description Nur eigene Rollen ohne zugewiesene Betreiber (`409 operator.role_in_use`, `params.count`); eingebaute: `409 operator.role_builtin`. `x-reauth`. Audit: `operator.role.deleted`.
+         */
+        delete: operations["deleteOperatorRole"];
+        options?: never;
+        head?: never;
+        /**
+         * Eigene Betreiberrolle ändern (nur Administratoren)
+         * @description Nur eigene Rollen (eingebaute: `409 operator.role_builtin`). Wie beim Anlegen: nie mehr Fähigkeiten, als der Ändernde hat (`403 operator.role_escalation`). Wirkt sofort für alle Betreiber mit dieser Rolle. `x-reauth`. Audit: `operator.role.updated` (hinzugefügte und entfernte Fähigkeiten).
+         */
+        patch: operations["updateOperatorRole"];
+        trace?: never;
+    };
+    "/system/operators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Betreiber mit ihrer Rolle */
+        get: operations["listOperators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/operators/{userId}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rolle eines Betreibers setzen (nur Administratoren)
+         * @description Weist dem Betreiber eine eingebaute oder eigene Rolle zu. Nie eine Rolle mit mehr Fähigkeiten, als der Ändernde selbst hat (`403 operator.role_escalation`). Der letzte Administrator kann nicht herabgestuft werden (`409 operator.last_administrator`). Unbekannter Betreiber oder Rolle: `404`. `x-reauth`. Audit: `operator.role.assigned` (von → nach).
+         */
+        put: operations["assignOperatorRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10350,8 +10460,81 @@ export interface components {
             impersonation?: null | components["schemas"]["MeImpersonation"];
             /** @description Der Abrechnungs-Connector ist aktiv (die Oberfläche fragt `/customers/{id}/billing` sonst nicht ab; ohne Connector antwortet es `409 billing.not_enabled`) */
             billingEnabled?: boolean;
-            /** @description Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`. */
+            /** @description Rolle des Betreibers (ADR-0021), sonst null */
+            operatorRole?: {
+                id?: string;
+                name?: string;
+                builtin?: boolean;
+            } | null;
+            /** @description Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create); bei Betreibern nach ihrer Rolle (ADR-0021). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`. */
             capabilities: string[];
+        };
+        OperatorCapability: {
+            /** @example files.read */
+            id: string;
+            /**
+             * @description Bereich (erstes Segment der Fähigkeit); UI-Schlüssel `team.area.<area>`
+             * @example files
+             */
+            area: string;
+            /**
+             * @description Aktion (Rest); UI-Schlüssel `team.action.<action>`
+             * @example read
+             */
+            action: string;
+            /** @description Nur `content.access`: Kundeninhalte ohne Support-Freigabe */
+            sensitive: boolean;
+            /** @description Der anfragende Betreiber besitzt sie selbst und darf sie vergeben */
+            held: boolean;
+        };
+        OperatorCapabilityCatalog: {
+            items: components["schemas"]["OperatorCapability"][];
+        };
+        OperatorRole: {
+            id: string;
+            /** @description Eingebaut: gleich der Kennung (`administrator|support|technician|readonly`), die UI übersetzt über `team.role.<id>.name`; eigen: der gewählte Name */
+            name: string;
+            description?: string | null;
+            builtin: boolean;
+            /** @description Alle enthaltenen Fähigkeiten (Administrator: der gesamte Katalog) */
+            capabilities: string[];
+            /** @description `content.access` enthalten: Kundeninhalte ohne Support-Freigabe (jeder Zugriff protokolliert) */
+            grantsContentAccess?: boolean;
+            operatorCount: number;
+            /** Format: date-time */
+            createdAt?: string | null;
+        };
+        OperatorRoleList: {
+            items: components["schemas"]["OperatorRole"][];
+        };
+        OperatorRoleInput: {
+            /** @example Rechnungswesen */
+            name: string;
+            /** @example Sieht Kunden und Abrechnung, ändert nichts am Hosting. */
+            description?: string | null;
+            /**
+             * @example [
+             *       "customer.read",
+             *       "billing.read"
+             *     ]
+             */
+            capabilities: string[];
+        };
+        Operator: {
+            id: string;
+            email: string;
+            name: string;
+            /** @enum {string} */
+            status: "active" | "invited";
+            role: {
+                id: string;
+                name: string;
+                builtin: boolean;
+                grantsContentAccess?: boolean;
+            };
+        };
+        OperatorList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["Operator"][];
         };
         SubscriptionHealthSummary: {
             id: string;
@@ -20921,6 +21104,8 @@ export interface components {
         sort: string;
         customerId: string;
         userId: string;
+        /** @description Kennung der Betreiberrolle: eingebaut (`administrator`, `support`, `technician`, `readonly`) oder die ID einer eigenen Rolle */
+        operatorRoleId: string;
         planId: string;
         subscriptionId: string;
         serviceId: string;
@@ -38120,6 +38305,201 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    listOperatorCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Katalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorCapabilityCatalog"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listOperatorRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rollen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRoleList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createOperatorRole: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorRoleInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRole"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteOperatorRole: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description Kennung der Betreiberrolle: eingebaut (`administrator`, `support`, `technician`, `readonly`) oder die ID einer eigenen Rolle */
+                roleId: components["parameters"]["operatorRoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateOperatorRole: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                /** @description Kennung der Betreiberrolle: eingebaut (`administrator`, `support`, `technician`, `readonly`) oder die ID einer eigenen Rolle */
+                roleId: components["parameters"]["operatorRoleId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperatorRoleInput"];
+            };
+        };
+        responses: {
+            /** @description Geändert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorRole"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listOperators: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Betreiber */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperatorList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    assignOperatorRole: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Kennung der Rolle (`administrator`, `support`, `technician`, `readonly` oder ID einer eigenen Rolle) */
+                    roleId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Gesetzt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operator"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
 }

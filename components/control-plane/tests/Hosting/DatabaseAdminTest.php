@@ -102,6 +102,7 @@ final class DatabaseAdminTest extends HostingTestCase
 
     public function testRulesOfAccess(): void
     {
+        $this->asSupport($this->operator);
         $id = $this->database();
         // another customer sees nothing; reauth is required; an operator needs a support grant
         $this->api('POST', $this->path($id), $this->other);

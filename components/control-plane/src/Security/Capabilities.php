@@ -150,6 +150,10 @@ final class Capabilities
         'php.system.manage' => 'o',
         'php.read' => 'oOADER',
         'php.manage' => 'oOAD',
+        // ADR-0021: operator roles. `content.access` = customer content without a support grant (every use is recorded and visible to the customer)
+        'content.access' => 'o',
+        'operator.team.read' => 'o',
+        'operator.team.manage' => 'o',
     ];
 
     /** A descriptive `x-capability` with several alternatives (`a | b (scope=…)`): checked per scope in code, not by the listener */

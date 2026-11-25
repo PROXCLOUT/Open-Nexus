@@ -67,7 +67,7 @@ nexusd-Ereignisse folgen dem Schema `nexusd.<op>` (z. B. `nexusd.dns.record.set`
 
 ## Aktionen von „Als Kunde ansehen“
 
-`support.impersonation.requested|approved|denied|started|ended|expired|revoked` (Kategorie `support`; `metadata`: `impersonation_id`, `mode`, `target_user_id`, `duration_minutes`, `reason` als Text des Betreibers). In `act` trägt **jede Anfrage** der Sitzung `actor: {type: support, id: <operator>, on_behalf_of: <zielbenutzer>}` und `metadata.impersonation_id`; in `view` jede Anfrage auf `x-content`-Daten. Details: [support-access.md](support-access.md).
+`operator.content_access` (Kategorie `support`; Operator greift per Rolle mit `content.access` ohne Freigabe auf Kundeninhalt zu; `metadata`: `operation`, `content_type`, `scope`, `operator_role`; **nie der Inhalt**; für den Kunden im Zugriffsprotokoll sichtbar), `operator.role.created|updated|deleted|assigned` (Kategorie `access_control`; `metadata`: Name, hinzugefügte/entfernte Fähigkeiten bzw. von → nach, `content_access`), `support.impersonation.requested|approved|denied|started|ended|expired|revoked` (Kategorie `support`; `metadata`: `impersonation_id`, `mode`, `target_user_id`, `duration_minutes`, `reason` als Text des Betreibers). In `act` trägt **jede Anfrage** der Sitzung `actor: {type: support, id: <operator>, on_behalf_of: <zielbenutzer>}` und `metadata.impersonation_id`; in `view` jede Anfrage auf `x-content`-Daten. Details: [support-access.md](support-access.md).
 
 ## Schwärzen an der Quelle („nie protokolliert“)
 

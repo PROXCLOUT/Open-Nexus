@@ -1,0 +1,179 @@
+# Betreiber-Team und Rollen (ADR-0021): Seite, Rollen, Katalog, Fehler, Einstellung, Audit
+hub.entry.team.title|Team & Rollen|Team & roles|Équipe et rôles|Equipo y roles
+hub.entry.team.desc|Wer im Betreiber-Team was darf, mit eigenen Rollen und Kundeninhalten ohne Support-Freigabe.|Who may do what in the operator team, with custom roles and customer content without a support grant.|Qui peut faire quoi dans l'équipe d'exploitation, avec des rôles personnalisés et le contenu client sans autorisation support.|Quién puede hacer qué en el equipo de operadores, con roles propios y contenido de clientes sin permiso de soporte.
+team.title|Team & Rollen|Team & roles|Équipe et rôles|Equipo y roles
+team.subtitle|Legen Sie fest, wer im Betreiber-Team was darf. Administratoren haben überall Zugriff.|Decide who may do what in the operator team. Administrators have access everywhere.|Déterminez qui peut faire quoi dans l'équipe d'exploitation. Les administrateurs ont accès partout.|Determine quién puede hacer qué en el equipo de operadores. Los administradores tienen acceso en todas partes.
+team.admin_only|Rollen ändern und zuweisen dürfen nur Administratoren. Sie sehen die Seite zum Lesen.|Only administrators may change and assign roles. You can view this page.|Seuls les administrateurs peuvent modifier et attribuer des rôles. Vous pouvez consulter cette page.|Solo los administradores pueden cambiar y asignar roles. Puede consultar esta página.
+team.operators.title|Betreiber|Operators|Opérateurs|Operadores
+team.operators.caption|Betreiber mit ihrer Rolle|Operators with their role|Opérateurs avec leur rôle|Operadores con su rol
+team.operators.empty|Keine Betreiber gefunden.|No operators found.|Aucun opérateur trouvé.|No se encontraron operadores.
+team.col.name|Name|Name|Nom|Nombre
+team.col.email|E-Mail|Email|E-mail|Correo electrónico
+team.col.role|Rolle|Role|Rôle|Rol
+team.col.status|Status|Status|Statut|Estado
+team.status.active|Aktiv|Active|Actif|Activo
+team.status.invited|Eingeladen|Invited|Invité|Invitado
+team.you|Sie|You|Vous|Usted
+team.assign.label|Rolle von {name}|Role of {name}|Rôle de {name}|Rol de {name}
+team.assign.hint|Gilt sofort. Der letzte Administrator kann nicht herabgestuft werden.|Applies immediately. The last administrator cannot be demoted.|S'applique immédiatement. Le dernier administrateur ne peut pas être rétrogradé.|Se aplica de inmediato. El último administrador no puede ser degradado.
+team.assign.help|Eine Rolle bestimmt, welche Bereiche der Betreiber sehen und ändern darf. Sie können nur Rollen vergeben, deren Fähigkeiten Sie selbst besitzen.|A role decides which areas the operator may see and change. You can only assign roles whose capabilities you hold yourself.|Un rôle détermine les domaines que l'opérateur peut voir et modifier. Vous ne pouvez attribuer que des rôles dont vous détenez vous-même les capacités.|Un rol determina qué áreas puede ver y cambiar el operador. Solo puede asignar roles cuyas capacidades usted mismo posee.
+team.assign.example|Support|Support|Support|Soporte
+team.assign.done|{name} hat jetzt die Rolle „{role}“.|{name} now has the role "{role}".|{name} a désormais le rôle « {role} ».|{name} ahora tiene el rol «{role}».
+team.roles.title|Rollen|Roles|Rôles|Roles
+team.roles.new|Neue Rolle|New role|Nouveau rôle|Nuevo rol
+team.roles.caption|Betreiberrollen|Operator roles|Rôles d'opérateur|Roles de operador
+team.role.administrator.name|Administrator|Administrator|Administrateur|Administrador
+team.role.administrator.desc|Alle Fähigkeiten, auch Kundeninhalte ohne Support-Freigabe (jeder Zugriff wird protokolliert).|All capabilities, including customer content without a support grant (every access is logged).|Toutes les capacités, y compris le contenu client sans autorisation support (chaque accès est consigné).|Todas las capacidades, también el contenido de clientes sin permiso de soporte (cada acceso se registra).
+team.role.support.name|Support|Support|Support|Soporte
+team.role.support.desc|Alles zum Ansehen und Bearbeiten. Kundeninhalte nur mit aktiver Support-Freigabe des Kunden.|Everything to view and operate. Customer content only with an active support grant from the customer.|Tout pour consulter et exploiter. Contenu client uniquement avec une autorisation support active du client.|Todo para ver y operar. Contenido de clientes solo con un permiso de soporte activo del cliente.
+team.role.technician.name|Techniker|Technician|Technicien|Técnico
+team.role.technician.desc|Betrieb von Servern und Diensten, ohne Kunden-, Abrechnungs- und Plattformverwaltung.|Operating servers and services, without customer, billing and platform administration.|Exploitation des serveurs et services, sans gestion des clients, de la facturation et de la plateforme.|Operación de servidores y servicios, sin administración de clientes, facturación y plataforma.
+team.role.readonly.name|Nur lesen|Read only|Lecture seule|Solo lectura
+team.role.readonly.desc|Darf alles ansehen, aber nichts ändern.|May view everything but change nothing.|Peut tout consulter mais ne rien modifier.|Puede ver todo pero no cambiar nada.
+team.role.builtin|Eingebaut|Built in|Intégré|Integrado
+team.role.custom|Eigene Rolle|Custom role|Rôle personnalisé|Rol propio
+team.role.operators|{count} Betreiber|{count} operators|{count} opérateurs|{count} operadores
+team.role.capcount|{count} Fähigkeiten|{count} capabilities|{count} capacités|{count} capacidades
+team.role.content_access|Kundeninhalte ohne Freigabe|Customer content without grant|Contenu client sans autorisation|Contenido de clientes sin permiso
+team.role.edit|Rolle bearbeiten|Edit role|Modifier le rôle|Editar rol
+team.role.delete|Rolle löschen|Delete role|Supprimer le rôle|Eliminar rol
+team.role.view|Fähigkeiten ansehen|View capabilities|Voir les capacités|Ver capacidades
+team.editor.title_new|Neue Betreiberrolle|New operator role|Nouveau rôle d'opérateur|Nuevo rol de operador
+team.editor.title_edit|Rolle „{name}“|Role "{name}"|Rôle « {name} »|Rol «{name}»
+team.editor.title_view|Rolle „{name}“ (nur ansehen)|Role "{name}" (view only)|Rôle « {name} » (lecture seule)|Rol «{name}» (solo lectura)
+team.editor.name.label|Name der Rolle|Role name|Nom du rôle|Nombre del rol
+team.editor.name.hint|Kurz und eindeutig, 2 bis 60 Zeichen.|Short and unique, 2 to 60 characters.|Court et unique, 2 à 60 caractères.|Corto y único, de 2 a 60 caracteres.
+team.editor.name.help|Der Name erscheint in der Betreiberliste und im Audit-Protokoll.|The name appears in the operator list and in the audit log.|Le nom apparaît dans la liste des opérateurs et dans le journal d'audit.|El nombre aparece en la lista de operadores y en el registro de auditoría.
+team.editor.name.example|Rechnungswesen|Accounting|Comptabilité|Contabilidad
+team.editor.description.label|Beschreibung|Description|Description|Descripción
+team.editor.description.hint|Wofür ist die Rolle gedacht? Optional, bis 300 Zeichen.|What is the role for? Optional, up to 300 characters.|À quoi sert le rôle ? Facultatif, jusqu'à 300 caractères.|¿Para qué sirve el rol? Opcional, hasta 300 caracteres.
+team.editor.description.help|Hilft Kollegen, die richtige Rolle zu wählen.|Helps colleagues choose the right role.|Aide les collègues à choisir le bon rôle.|Ayuda a los compañeros a elegir el rol correcto.
+team.editor.description.example|Sieht Kunden und Abrechnung, ändert nichts am Hosting.|Sees customers and billing, changes nothing in hosting.|Voit les clients et la facturation, ne modifie rien dans l'hébergement.|Ve clientes y facturación, no cambia nada del alojamiento.
+team.editor.caps.title|Fähigkeiten|Capabilities|Capacités|Capacidades
+team.editor.search.label|Fähigkeiten suchen|Search capabilities|Rechercher des capacités|Buscar capacidades
+team.editor.search.hint|Nach Bereich oder Tätigkeit filtern, zum Beispiel „Dateien“ oder „löschen“.|Filter by area or action, for example "files" or "delete".|Filtrer par domaine ou action, par exemple « fichiers » ou « supprimer ».|Filtre por área o acción, por ejemplo «archivos» o «eliminar».
+team.editor.search.help|Die Liste ist nach Bereichen gruppiert. Mit dem Kästchen am Bereich wählen Sie alle Fähigkeiten des Bereichs, die Sie selbst besitzen.|The list is grouped by area. The checkbox on an area selects all of its capabilities that you hold yourself.|La liste est groupée par domaine. La case d'un domaine sélectionne toutes ses capacités que vous détenez vous-même.|La lista está agrupada por área. La casilla de un área selecciona todas sus capacidades que usted mismo posee.
+team.editor.search.example|Dateien|Files|Fichiers|Archivos
+team.editor.selected|{count} von {total} ausgewählt|{count} of {total} selected|{count} sur {total} sélectionnées|{count} de {total} seleccionadas
+team.editor.none_found|Keine Fähigkeit passt zur Suche.|No capability matches the search.|Aucune capacité ne correspond à la recherche.|Ninguna capacidad coincide con la búsqueda.
+team.editor.area_all|Alle Fähigkeiten im Bereich „{area}“|All capabilities in the area "{area}"|Toutes les capacités du domaine « {area} »|Todas las capacidades del área «{area}»
+team.editor.not_held|Diese Fähigkeit besitzen Sie nicht und können sie nicht vergeben.|You do not hold this capability and cannot grant it.|Vous ne détenez pas cette capacité et ne pouvez pas l'accorder.|Usted no posee esta capacidad y no puede concederla.
+team.editor.escalation|Eine Rolle kann nie mehr Fähigkeiten enthalten, als Sie selbst besitzen.|A role can never contain more capabilities than you hold yourself.|Un rôle ne peut jamais contenir plus de capacités que vous n'en détenez vous-même.|Un rol nunca puede contener más capacidades de las que usted mismo posee.
+team.editor.sensitive|Sensibel|Sensitive|Sensible|Sensible
+team.cap.content.access|Kundeninhalte ohne Support-Freigabe ansehen|View customer content without a support grant|Consulter le contenu client sans autorisation support|Ver contenido de clientes sin permiso de soporte
+team.cap.content.access.explain|Kundeninhalte ohne Support-Freigabe ansehen – jeder Zugriff wird protokolliert und ist für den Kunden sichtbar.|View customer content without a support grant – every access is logged and visible to the customer.|Consulter le contenu client sans autorisation support – chaque accès est consigné et visible pour le client.|Ver contenido de clientes sin permiso de soporte: cada acceso se registra y es visible para el cliente.
+team.delete.title|Rolle „{name}“ löschen?|Delete the role "{name}"?|Supprimer le rôle « {name} » ?|¿Eliminar el rol «{name}»?
+team.delete.text|Die Rolle wird endgültig entfernt. Sie ist keinem Betreiber mehr zugewiesen.|The role is removed permanently. It is no longer assigned to any operator.|Le rôle est supprimé définitivement. Il n'est plus attribué à aucun opérateur.|El rol se elimina de forma definitiva. Ya no está asignado a ningún operador.
+team.delete.confirm|Rolle löschen|Delete role|Supprimer le rôle|Eliminar rol
+team.saved|Rolle „{name}“ gespeichert.|Role "{name}" saved.|Rôle « {name} » enregistré.|Rol «{name}» guardado.
+team.deleted|Rolle „{name}“ gelöscht.|Role "{name}" deleted.|Rôle « {name} » supprimé.|Rol «{name}» eliminado.
+team.area.customer|Kunden|Customers|Clients|Clientes
+team.area.serviceplan|Servicepläne|Service plans|Offres de service|Planes de servicio
+team.area.subscription|Abonnements|Subscriptions|Abonnements|Suscripciones
+team.area.project|Projekte|Projects|Projets|Proyectos
+team.area.extension|Erweiterungen|Extensions|Extensions|Extensiones
+team.area.service|Dienste|Services|Services|Servicios
+team.area.domain|Domains|Domains|Domaines|Dominios
+team.area.backup|Sicherungen|Backups|Sauvegardes|Copias de seguridad
+team.area.automation|Automatisierungen|Automations|Automatisations|Automatizaciones
+team.area.help|Hilfeanfragen|Help requests|Demandes d'aide|Solicitudes de ayuda
+team.area.approval|Freigaben|Approvals|Validations|Aprobaciones
+team.area.webhook|Webhooks|Webhooks|Webhooks|Webhooks
+team.area.ai|KI|AI|IA|IA
+team.area.security|Sicherheit|Security|Sécurité|Seguridad
+team.area.support|Support|Support|Support|Soporte
+team.area.audit|Audit-Protokoll|Audit log|Journal d'audit|Registro de auditoría
+team.area.settings|Einstellungen|Settings|Paramètres|Ajustes
+team.area.software|Software-Updates|Software updates|Mises à jour logicielles|Actualizaciones de software
+team.area.billing|Abrechnung|Billing|Facturation|Facturación
+team.area.integration|Integrationen|Integrations|Intégrations|Integraciones
+team.area.serviceaccount|Dienstkonten|Service accounts|Comptes de service|Cuentas de servicio
+team.area.system|System|System|Système|Sistema
+team.area.node|Server (Nodes)|Servers (nodes)|Serveurs (nœuds)|Servidores (nodos)
+team.area.dns|DNS|DNS|DNS|DNS
+team.area.certificate|Zertifikate|Certificates|Certificats|Certificados
+team.area.mail|E-Mail|Email|E-mail|Correo electrónico
+team.area.mailserver|Mailserver|Mail servers|Serveurs de messagerie|Servidores de correo
+team.area.files|Dateien|Files|Fichiers|Archivos
+team.area.terminal|Terminal|Terminal|Terminal|Terminal
+team.area.database|Datenbanken|Databases|Bases de données|Bases de datos
+team.area.ssh|SSH und SFTP|SSH and SFTP|SSH et SFTP|SSH y SFTP
+team.area.cron|Cron-Jobs|Cron jobs|Tâches cron|Tareas cron
+team.area.package|Pakete|Packages|Paquets|Paquetes
+team.area.store|Store|Store|Boutique|Tienda
+team.area.storesource|Store-Quellen|Store sources|Sources de la boutique|Fuentes de la tienda
+team.area.ingress|Eingangsrouting (Edge)|Ingress (edge)|Routage entrant (edge)|Enrutamiento de entrada (edge)
+team.area.waf|Web-Firewall|Web firewall|Pare-feu web|Cortafuegos web
+team.area.ips|Angriffsabwehr|Intrusion prevention|Prévention d'intrusion|Prevención de intrusiones
+team.area.malware|Malware-Schutz|Malware protection|Protection contre les logiciels malveillants|Protección contra malware
+team.area.wordpress|WordPress|WordPress|WordPress|WordPress
+team.area.backuptarget|Sicherungsziele|Backup targets|Cibles de sauvegarde|Destinos de copia
+team.area.monitor|Überwachung|Monitoring|Surveillance|Supervisión
+team.area.alert|Alarme|Alerts|Alertes|Alertas
+team.area.vulnerability|Schwachstellen|Vulnerabilities|Vulnérabilités|Vulnerabilidades
+team.area.php|PHP|PHP|PHP|PHP
+team.area.content|Kundeninhalte|Customer content|Contenu client|Contenido de clientes
+team.area.operator|Betreiber-Team|Operator team|Équipe d'exploitation|Equipo de operadores
+team.action.accept|Risiko akzeptieren|accept risk|accepter le risque|aceptar riesgo
+team.action.access|ohne Freigabe zugreifen|access without grant|accéder sans autorisation|acceder sin permiso
+team.action.access.manage|Freigaben verwalten|manage grants|gérer les autorisations|gestionar permisos
+team.action.admin|Verwaltung öffnen|open administration|ouvrir l'administration|abrir administración
+team.action.assign|zuweisen|assign|attribuer|asignar
+team.action.audit.read|Audit lesen|read audit|lire l'audit|leer auditoría
+team.action.consent|Einwilligung erteilen|give consent|donner le consentement|dar consentimiento
+team.action.control|starten und stoppen|start and stop|démarrer et arrêter|iniciar y detener
+team.action.create|anlegen|create|créer|crear
+team.action.decide|entscheiden|decide|décider|decidir
+team.action.delete|löschen|delete|supprimer|eliminar
+team.action.deploy|ausrollen|deploy|déployer|desplegar
+team.action.env.read|Umgebungswerte ansehen|view environment values|voir les valeurs d'environnement|ver valores de entorno
+team.action.env.write|Umgebungswerte ändern|change environment values|modifier les valeurs d'environnement|cambiar valores de entorno
+team.action.evidence.read|Beweise ansehen|view evidence|voir les preuves|ver pruebas
+team.action.exceptions.manage|Ausnahmen verwalten|manage exceptions|gérer les exceptions|gestionar excepciones
+team.action.feed.manage|Feed verwalten|manage feed|gérer le flux|gestionar feed
+team.action.feed.read|Feed ansehen|view feed|voir le flux|ver feed
+team.action.impersonate|Als Kunde ansehen|view as customer|voir en tant que client|ver como cliente
+team.action.impersonate.act|im Auftrag handeln|act on behalf|agir au nom du client|actuar en nombre del cliente
+team.action.ip.read|IP-Adressen ansehen|view IP addresses|voir les adresses IP|ver direcciones IP
+team.action.keys.manage|Schlüssel verwalten|manage keys|gérer les clés|gestionar claves
+team.action.limits|Limits ändern|change limits|modifier les limites|cambiar límites
+team.action.logs|Logs ansehen|view logs|voir les journaux|ver registros
+team.action.manage|verwalten|manage|gérer|gestionar
+team.action.members.manage|Mitglieder verwalten|manage members|gérer les membres|gestionar miembros
+team.action.move|verschieben|move|déplacer|mover
+team.action.platform|Plattform-Automatisierungen|platform automations|automatisations de la plateforme|automatizaciones de la plataforma
+team.action.policy.manage|Richtlinien verwalten|manage policies|gérer les politiques|gestionar políticas
+team.action.provider.manage|Anbieter verwalten|manage providers|gérer les fournisseurs|gestionar proveedores
+team.action.provider.read|Anbieter ansehen|view providers|voir les fournisseurs|ver proveedores
+team.action.quarantine|isolieren|quarantine|mettre en quarantaine|poner en cuarentena
+team.action.quarantine.manage|Quarantäne verwalten|manage quarantine|gérer la quarantaine|gestionar cuarentena
+team.action.quarantine.release|Quarantäne freigeben|release from quarantine|libérer de la quarantaine|liberar de la cuarentena
+team.action.read|ansehen|view|consulter|ver
+team.action.rules.manage|Regeln verwalten|manage rules|gérer les règles|gestionar reglas
+team.action.scan|scannen|scan|analyser|escanear
+team.action.security.manage|Sicherheit verwalten|manage security|gérer la sécurité|gestionar seguridad
+team.action.suspend|sperren|suspend|suspendre|suspender
+team.action.system.manage|systemweit verwalten|manage system-wide|gérer à l'échelle du système|gestionar a nivel de sistema
+team.action.system.read|systemweit ansehen|view system-wide|voir à l'échelle du système|ver a nivel de sistema
+team.action.team.manage|Team und Rollen verwalten|manage team and roles|gérer l'équipe et les rôles|gestionar equipo y roles
+team.action.team.read|Team und Rollen ansehen|view team and roles|voir l'équipe et les rôles|ver equipo y roles
+team.action.update|ändern|update|modifier|actualizar
+team.action.usage.read|Verbrauch ansehen|view usage|voir la consommation|ver consumo
+team.action.use|nutzen|use|utiliser|usar
+team.action.users.manage|Benutzer verwalten|manage users|gérer les utilisateurs|gestionar usuarios
+team.action.write|schreiben|write|écrire|escribir
+operator.role_escalation|Eine Rolle kann nie mehr Fähigkeiten enthalten, als Sie selbst besitzen: {capabilities}.|A role can never contain more capabilities than you hold yourself: {capabilities}.|Un rôle ne peut jamais contenir plus de capacités que vous n'en détenez vous-même : {capabilities}.|Un rol nunca puede contener más capacidades de las que usted mismo posee: {capabilities}.
+operator.last_administrator|Der letzte Administrator kann nicht herabgestuft werden. Ernennen Sie zuerst einen weiteren Administrator.|The last administrator cannot be demoted. Appoint another administrator first.|Le dernier administrateur ne peut pas être rétrogradé. Nommez d'abord un autre administrateur.|El último administrador no puede ser degradado. Nombre primero a otro administrador.
+operator.role_builtin|Eingebaute Rollen lassen sich nicht ändern oder löschen. Legen Sie eine eigene Rolle an.|Built-in roles cannot be changed or deleted. Create a custom role.|Les rôles intégrés ne peuvent être ni modifiés ni supprimés. Créez un rôle personnalisé.|Los roles integrados no se pueden cambiar ni eliminar. Cree un rol propio.
+operator.role_in_use|Die Rolle ist noch {count} Betreibern zugewiesen. Weisen Sie diesen zuerst eine andere Rolle zu.|The role is still assigned to {count} operators. Assign them another role first.|Le rôle est encore attribué à {count} opérateurs. Attribuez-leur d'abord un autre rôle.|El rol sigue asignado a {count} operadores. Asígneles primero otro rol.
+operator.not_found|Dieser Betreiber wurde nicht gefunden.|This operator was not found.|Cet opérateur est introuvable.|No se encontró este operador.
+operator.role_not_found|Diese Rolle wurde nicht gefunden.|This role was not found.|Ce rôle est introuvable.|No se encontró este rol.
+settings.security.notifyCustomerOnOperatorAccess.label|Kunden über Betreiber-Zugriffe benachrichtigen|Notify customers of operator access|Informer les clients des accès de l'opérateur|Avisar a los clientes de los accesos del operador
+settings.security.notifyCustomerOnOperatorAccess.hint|Der Kunde erhält eine Nachricht, wenn ein Administrator ohne Support-Freigabe seine Inhalte ansieht.|The customer receives a message when an administrator views their content without a support grant.|Le client reçoit un message lorsqu'un administrateur consulte son contenu sans autorisation support.|El cliente recibe un aviso cuando un administrador ve su contenido sin permiso de soporte.
+settings.security.notifyCustomerOnOperatorAccess.help|Jeder Zugriff steht immer im Zugriffsprotokoll des Kunden, auch wenn Sie die Nachricht abschalten. Standardmäßig an, weil Transparenz das Vertrauen der Kunden schützt.|Every access is always in the customer's access log, even if you switch the message off. On by default because transparency protects customer trust.|Chaque accès figure toujours dans le journal d'accès du client, même si vous désactivez le message. Activé par défaut, car la transparence protège la confiance des clients.|Cada acceso figura siempre en el registro de accesos del cliente, aunque desactive el aviso. Activado por defecto, porque la transparencia protege la confianza de los clientes.
+settings.security.notifyCustomerOnOperatorAccess.example|Ein|On|Activé|Activado
+audit.actions.operator.content_access|Betreiber-Zugriff auf Kundeninhalt|Operator access to customer content|Accès de l'opérateur au contenu client|Acceso del operador a contenido de clientes
+audit.actions.operator.role.created|Betreiberrolle angelegt|Operator role created|Rôle d'opérateur créé|Rol de operador creado
+audit.actions.operator.role.updated|Betreiberrolle geändert|Operator role updated|Rôle d'opérateur modifié|Rol de operador cambiado
+audit.actions.operator.role.deleted|Betreiberrolle gelöscht|Operator role deleted|Rôle d'opérateur supprimé|Rol de operador eliminado
+audit.actions.operator.role.assigned|Betreiberrolle zugewiesen|Operator role assigned|Rôle d'opérateur attribué|Rol de operador asignado

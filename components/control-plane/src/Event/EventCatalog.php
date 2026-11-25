@@ -101,6 +101,7 @@ final class EventCatalog
         'passkey.registered' => ['info', [], '/me/security'],
         'support_access.granted' => ['warning', self::CUSTOMER, '/subscriptions/{subscriptionId}/security'],
         'support_access.used' => ['info', self::CUSTOMER, '/subscriptions/{subscriptionId}/security'],
+        'operator.content_access' => ['info', self::CUSTOMER, '/subscriptions/{subscriptionId}/security'],
         'support_access.expired' => ['info', self::CUSTOMER, '/subscriptions/{subscriptionId}/security'],
         'support_access.revoked' => ['info', self::CUSTOMER, '/subscriptions/{subscriptionId}/security'],
         'audit.chain_broken' => ['critical', self::OP, '/system/audit'],

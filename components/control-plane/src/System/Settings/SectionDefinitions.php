@@ -501,6 +501,12 @@ final class SectionDefinitions
                     'reauth' => true,
                 ],
                 [
+                    'path' => 'notifyCustomerOnOperatorAccess',
+                    'type' => 'boolean',
+                    'default' => true,
+                    'reauth' => true,
+                ],
+                [
                     'path' => 'impersonation.enabled',
                     'type' => 'boolean',
                     'default' => true,

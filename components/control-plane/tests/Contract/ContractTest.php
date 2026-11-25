@@ -35,7 +35,7 @@ final class ContractTest extends KernelTestCase
 
     public function testContractHasAllOperations(): void
     {
-        self::assertCount(630, self::operations());
+        self::assertCount(637, self::operations());
     }
 
     public function testEveryOperationIsRoutedWithItsCapability(): void
@@ -67,7 +67,7 @@ final class ContractTest extends KernelTestCase
     public function testEveryCapabilityInTheMapIsUsedByTheContract(): void
     {
         $used = array_column(self::operations(), 2);
-        foreach (array_diff(Capabilities::all(), ['automation.platform', 'support.impersonate.act']) as $capability) { // both are checked in the body of the operation (platform automations, acting impersonation)
+        foreach (array_diff(Capabilities::all(), ['automation.platform', 'support.impersonate.act', 'content.access']) as $capability) { // checked in the body of the operation (platform automations, acting impersonation, customer content without a grant: ContentAccess)
             self::assertContains($capability, $used, "capability {$capability} is not used by any operation");
         }
     }

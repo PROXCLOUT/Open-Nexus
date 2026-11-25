@@ -468,6 +468,7 @@ final class MailTest extends HostingTestCase
 
     public function testWebmailSessionIsOneTimeHashedAndNeverContainsThePassword(): void
     {
+        $this->asSupport($this->operator);
         $domain = $this->domain();
         $box = $this->mailbox($domain);
         $path = "/mail/domains/{$domain['id']}/mailboxes/{$box['id']}/webmail-session";

@@ -66,7 +66,7 @@ final class MeController
                 $m->getRole() === Role::Operator => ['scope' => 'platform', 'id' => null, 'name' => null, 'role' => 'operator'],
                 $m->getSubscription() !== null => ['scope' => 'subscription', 'id' => $m->getSubscription()->getId(), 'name' => $m->getSubscription()->getName(), 'role' => $m->getRole()->value],
                 default => ['scope' => 'customer', 'id' => $m->getCustomer()?->getId(), 'name' => $m->getCustomer()?->getName(), 'role' => $m->getRole()->value],
-            } + ['capabilities' => Capabilities::forRole($m->getRole())];
+            } + ['capabilities' => $m->getRole() === Role::Operator ? $this->operatorCapabilities($user) : Capabilities::forRole($m->getRole())];
         }
 
         $required = $this->settings->mfaRequirementFor($user);
@@ -87,7 +87,30 @@ final class MeController
                 'reason' => $impersonation->getReason(),
                 'operator' => ['id' => $impersonation->getOperator()?->getId(), 'name' => $impersonation->getOperator()?->getName()],
             ] : null,
-            'capabilities' => $user->isOperator() ? Capabilities::forRole(Role::Operator) : [],
+            'operatorRole' => $this->operatorRole($user),
+            'capabilities' => $user->isOperator() ? $this->operatorCapabilities($user) : [],
         ];
+    }
+
+    /** @return list<string> what the role of the operator holds (ADR-0021) */
+    private function operatorCapabilities(User $user): array
+    {
+        $grants = $user->grants();
+
+        return array_values(array_filter(Capabilities::forRole(Role::Operator), static fn (string $c) => $grants->has($c)));
+    }
+
+    /** @return array{id: string, name: string, builtin: bool}|null */
+    private function operatorRole(User $user): ?array
+    {
+        foreach ($user->getMemberships() as $m) {
+            if ($m->isActive() && $m->getRole() === Role::Operator) {
+                $role = \App\Team\OperatorTeamController::roleOf($m);
+
+                return ['id' => $role['id'], 'name' => $role['name'], 'builtin' => $role['builtin']];
+            }
+        }
+
+        return null;
     }
 }

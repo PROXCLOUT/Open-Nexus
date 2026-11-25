@@ -93,9 +93,27 @@ abstract class ApiTestCase extends WebTestCase
         file_put_contents($this->feedDir.'/vulnerabilities.json.sig', base64_encode($signature));
     }
 
-    protected function user(string $email, bool $operator = false, string $locale = 'de'): User
+    /** `$operatorRole`: a built-in operator role (ADR-0021); `support` keeps customer content behind a support grant */
+    protected function user(string $email, bool $operator = false, string $locale = 'de', string $operatorRole = 'administrator'): User
     {
-        return static::getContainer()->get(UserFactory::class)->create($email, $email, 'pw', $locale, $operator);
+        $user = static::getContainer()->get(UserFactory::class)->create($email, $email, 'pw', $locale, $operator);
+        if ($operator && $operatorRole !== 'administrator') {
+            foreach ($user->getMemberships() as $m) {
+                $m->setOperatorRole($operatorRole);
+            }
+            $this->em->flush();
+        }
+
+        return $user;
+    }
+
+    /** The operator keeps customer content behind a support grant (role `support`, ADR-0021) */
+    protected function asSupport(User $operator): void
+    {
+        foreach ($operator->getMemberships() as $m) {
+            $m->setOperatorRole('support');
+        }
+        $this->em->flush();
     }
 
     protected function plan(string $name = 'Starter', bool $selfService = false, array $limits = []): ServicePlan

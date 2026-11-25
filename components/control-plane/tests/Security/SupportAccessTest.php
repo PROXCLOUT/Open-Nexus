@@ -25,7 +25,7 @@ final class SupportAccessTest extends ApiTestCase
     {
         parent::setUp();
         $this->owner = $this->user('owner@example.test');
-        $this->operator = $this->user('op@example.test', operator: true);
+        $this->operator = $this->user('op@example.test', operator: true, operatorRole: 'support');
         $this->customer = $this->customer('Support GmbH', $this->owner);
         $this->environment = $this->environment($this->customer, 'shop');
         $job = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'web', 'kind' => 'website', 'website' => ['runtime' => 'php']]);
@@ -132,7 +132,7 @@ final class SupportAccessTest extends ApiTestCase
         $this->grant(['granteeUserId' => $this->owner->getId()]);
         $this->assertProblem(422, 'validation.failed'); // only an operator can be a grantee
 
-        $other = $this->user('op2@example.test', operator: true);
+        $other = $this->user('op2@example.test', operator: true, operatorRole: 'support');
         $this->grant(['granteeUserId' => $other->getId()]);
         self::assertSame(201, $this->statusCode());
         $this->api('GET', "/services/{$this->serviceId}/logs", $this->operator);

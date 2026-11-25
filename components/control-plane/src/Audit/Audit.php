@@ -24,7 +24,7 @@ final class Audit
     /** First segment of an action => category (anything else: `resource`) */
     private const CATEGORY_OF = [
         'login' => 'authentication', 'session' => 'authentication', 'mfa' => 'authentication', 'passkey' => 'authentication', 'reauth' => 'authentication', 'token' => 'secret',
-        'support' => 'support', 'support_access' => 'support', 'impersonation' => 'support',
+        'support' => 'support', 'operator' => 'access_control', 'support_access' => 'support', 'impersonation' => 'support',
         'approval' => 'security', 'quarantine' => 'security', 'finding' => 'security', 'policy' => 'security', 'evidence' => 'security',
         'audit' => 'audit', 'billing' => 'configuration', 'settings' => 'configuration', 'webhook' => 'configuration', 'domain' => 'configuration', 'egress' => 'network',
         'backup' => 'backup', 'snapshot' => 'backup', 'extension' => 'extension', 'ai' => 'ai', 'service' => 'deployment', 'deployment' => 'deployment',

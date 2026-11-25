@@ -378,6 +378,7 @@ final class SituationTest extends SecurityOpsTestCase
 
     public function testBackupDownloadRules(): void
     {
+        $this->asSupport($this->operator);
         $this->api('POST', "/backups/{$this->backup(null, false)->getId()}/download", $this->owner);
         self::assertProblem(409, 'backup.not_ready');
         $this->api('POST', "/backups/{$this->backup(2048)->getId()}/download", $this->other);

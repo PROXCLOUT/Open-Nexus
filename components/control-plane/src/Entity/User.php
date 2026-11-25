@@ -141,19 +141,20 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
     {
         if ($this->grants === null) {
             $operator = false;
+            $operatorCaps = null;
             $customers = $subscriptions = [];
             foreach ($this->memberships as $m) {
                 if (!$m->isActive()) {
                     continue;
                 }
                 match (true) {
-                    $m->getRole() === Role::Operator => $operator = true,
+                    $m->getRole() === Role::Operator => [$operator, $operatorCaps] = [true, \App\Security\OperatorRoles::capabilitiesOf($m->getOperatorRole(), $m->getCustomRole())],
                     $m->getSubscription() !== null => $subscriptions[$m->getSubscription()->getId()] = $m->getRole(),
                     $m->getCustomer() !== null => $customers[$m->getCustomer()->getId()] = $m->getRole(),
                     default => null,
                 };
             }
-            $this->grants = new Grants($operator, $customers, $subscriptions);
+            $this->grants = new Grants($operator, $customers, $subscriptions, operatorCaps: $operatorCaps);
         }
 
         return $this->grants;

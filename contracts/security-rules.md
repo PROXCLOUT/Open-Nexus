@@ -36,7 +36,7 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 | `mfa.required_for_admins` | Inhaber und Admins haben MFA (Stufe `professional`: Pflicht für Admins, `enterprise`: für alle) | detective, 60 min | control_plane | w | o w e | ja |
 | `session.max_age` | Sitzungen laufen spätestens nach der Höchstdauer der Stufe ab | preventive | control_plane | e | w e | ja |
 | `token.max_ttl` | API-Tokens sind kurzlebig (höchstens 90 Tage) und an Bereich und Fähigkeiten gebunden | preventive | control_plane | e | w e | ja |
-| `support.access_time_limited` | Zugriff des Betreibers auf Kundeninhalte nur mit aktiver, befristeter (≤ 24 h), begründeter Freigabe | preventive | control_plane | e | e | nein |
+| `support.access_time_limited` | Zugriff des Betreibers auf Kundeninhalte nur mit aktiver, befristeter (≤ 24 h), begründeter Freigabe **oder** mit einer Betreiberrolle, die `content.access` hält ([ADR-0021](../docs/decisions/adr-0021-operator-roles-content-access.md)); jeder Zugriff ohne Freigabe wird als `operator.content_access` protokolliert und ist für den Kunden sichtbar | preventive | control_plane | e | e | nein |
 | `member.removed_rotates_secrets` | Entfernen eines Mitglieds beendet dessen Zugänge und stößt die Rotation geteilter Secrets an | preventive | control_plane | e | w e | ja |
 | `quota.within_limits` | Verbrauch (Projekte, Services, Domains, Datenbanken, CPU, RAM, Platte) liegt innerhalb der Limits | detective, 15 min | control_plane, nexusd | w | o w e | ja |
 

@@ -25,7 +25,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final class AuditController extends ApiController
 {
     /** Metadata keys a customer may see (`kundentauglich`) */
-    private const CUSTOMER_METADATA = ['previous_role', 'new_role', 'service', 'revision', 'grant_id', 'impersonation_id', 'mode', 'content', 'method', 'count', 'name', 'prefix', 'duration_minutes', 'status', 'scope'];
+    private const CUSTOMER_METADATA = ['previous_role', 'new_role', 'service', 'revision', 'grant_id', 'impersonation_id', 'mode', 'content', 'method', 'count', 'name', 'prefix', 'duration_minutes', 'status', 'scope', 'operation', 'content_type'];
 
     public function __construct(
         private readonly EntityManagerInterface $em,

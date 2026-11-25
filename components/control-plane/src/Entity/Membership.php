@@ -21,6 +21,14 @@ class Membership
     #[ORM\Column(length: 10)]
     private string $status = 'active';
 
+    /** Platform role only (ADR-0021): `administrator|support|technician|readonly|custom` (then `customRole`) */
+    #[ORM\Column(length: 20, options: ['default' => 'administrator'])]
+    private string $operatorRole = 'administrator';
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'RESTRICT')]
+    private ?OperatorRole $customRole = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -62,6 +70,24 @@ class Membership
     public function setRole(Role $role): void
     {
         $this->role = $role;
+    }
+
+    public function getOperatorRole(): string
+    {
+        return $this->operatorRole;
+    }
+
+    public function getCustomRole(): ?OperatorRole
+    {
+        return $this->customRole;
+    }
+
+    /** @param string $key a built-in key of `OperatorRoles::BUILTIN` or `custom` together with the role */
+    public function setOperatorRole(string $key, ?OperatorRole $custom = null): void
+    {
+        $this->operatorRole = $custom === null ? $key : 'custom';
+        $this->customRole = $custom;
+        $this->user->overrideGrants(null);
     }
 
     public function getCustomer(): ?Customer
