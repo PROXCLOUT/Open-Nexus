@@ -2,13 +2,14 @@
 import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Store, ShieldCheck, BadgeCheck, Users, Wrench, PackagePlus } from 'lucide-vue-next'
+import { Gift, Tag, Store, ShieldCheck, BadgeCheck, Users, Wrench, PackagePlus } from 'lucide-vue-next'
 import { api, unwrap, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import Badge from '@/components/ui/Badge.vue'
+import { priceBadge } from '@/utils/storePrice'
 import Button from '@/components/ui/Button.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
@@ -42,6 +43,10 @@ const description = (i: S['StoreItem']) => (i.description ? i.description.slice(
     <li v-for="row in table.items.value" :key="row.id">
       <RouterLink :to="`/store/${row.id}`" class="tile">
         <span class="top"><strong>{{ row.name }}</strong><Badge :tone="trustTone[row.trust]" :icon="trustIcon[row.trust]">{{ t(`store.trust.${row.trust}`) }}</Badge></span>
+        <span class="price">
+          <Badge :tone="priceBadge(row.pricing).tone" :icon="priceBadge(row.pricing).tone === 'ok' ? Gift : Tag">{{ t(priceBadge(row.pricing).key, priceBadge(row.pricing).params) }}</Badge>
+          <s v-if="priceBadge(row.pricing).struck" class="small muted">{{ priceBadge(row.pricing).struck }}</s>
+        </span>
         <span v-if="description(row)" class="small muted">{{ description(row) }}</span>
         <span class="small faint meta"><span>{{ t(`store.kind.${row.kind}`) }} · {{ t(`store.category.${row.category}`) }}</span><span class="mono">{{ row.version }}</span></span>
       </RouterLink>
@@ -55,6 +60,7 @@ const description = (i: S['StoreItem']) => (i.description ? i.description.slice(
 .filters { display: flex; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-4); }
 .tile { display: grid; gap: var(--sp-2); align-content: start; height: 100%; padding: var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface); box-shadow: var(--hl), var(--shadow-1); color: var(--text); text-decoration: none; transition: border-color var(--ease), box-shadow var(--ease), transform var(--ease); }
 .tile:hover { border-color: var(--accent); box-shadow: var(--hl), var(--glow); }
+.price { display: flex; align-items: center; gap: var(--sp-2); }
 .top { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); }
 .meta { display: flex; justify-content: space-between; gap: var(--sp-2); }
 </style>

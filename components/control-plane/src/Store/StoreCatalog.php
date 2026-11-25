@@ -65,7 +65,7 @@ final readonly class StoreCatalog
         }
         $entity = $this->local->entity($id);
 
-        return $entity !== null && $entity->getStatus() === 'published' && $this->local->visibleTo($entity, $user) ? $item : null;
+        return $entity !== null && $entity->getStatus() === 'published' && $this->local->visibleTo($entity, $user) ? $this->local->catalogItem($entity, $user) : null;
     }
 
     public function entity(string $id): ?StoreItem

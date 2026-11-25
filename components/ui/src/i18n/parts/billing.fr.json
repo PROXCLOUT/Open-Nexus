@@ -315,5 +315,7 @@
   "finding.billing.reconciliation_mismatch.what": "Le statut de paiement enregistré et l'état chez le prestataire se contredisent. Rien n'a été suspendu.",
   "finding.billing.reconciliation_mismatch.what.simple": "Nous vérifions si votre paiement est correctement enregistré. Votre hébergement continue de fonctionner normalement.",
   "finding.billing.reconciliation_mismatch.action.reconcile": "Rapprocher avec le prestataire maintenant",
-  "finding.billing.reconciliation_mismatch.action.sync_prices": "Synchroniser les prix"
+  "finding.billing.reconciliation_mismatch.action.sync_prices": "Synchroniser les prix",
+  "billing.store_items.title": "Entrées payantes du Store",
+  "billing.store_items.intro": "Ces entrées installées sont facturées en plus de votre abonnement."
 }

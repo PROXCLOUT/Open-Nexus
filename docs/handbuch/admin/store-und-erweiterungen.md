@@ -58,6 +58,20 @@ Ein Herausgeber oder ein Sicherheitsvorfall kann eine Prüfsumme zentral sperren
 
 Der Store überwacht neue Versionen, Sicherheitshinweise, Support-Ende und geänderte Herausgeber. Sie erhalten dazu Meldungen (`extension.update_available`, `extension.security_advisory`).
 
+## Preis und Freischaltung
+
+Im Editor eines eigenen Eintrags legt der Reiter „Preis & Freischaltung“ fest, ob der Eintrag etwas kostet:
+
+1. Wählen Sie „Kostenpflichtig“ und tragen Sie Betrag, Währung (wie in der Abrechnung gewählt) und Abrechnung ein: einmalig, monatlich oder jährlich.
+2. Legen Sie fest, für wen der Eintrag gratis ist: für alle, für ausgewählte Service-Pläne, Kunden oder einzelne Abonnements. Die Gruppen wirken zusammen. Betreiber installieren immer kostenlos.
+3. Optional verknüpfen Sie einen vorhandenen Stripe-Preis. Ohne Angabe legt die Abrechnung Produkt und Preis beim ersten wiederkehrenden Kauf selbst an; ändern Sie den Betrag, entsteht ein neuer Preis.
+
+Preis und Freischaltung gehören nicht zur Version: Änderungen gelten sofort und erzeugen keine neue Version.
+
+Kunden sehen im Store „Kostenlos“, „Kostenlos in Ihrem Paket“ (mit durchgestrichenem Normalpreis) oder den Preis. Bei der Installation eines kostenpflichtigen Eintrags, für den das Abonnement nicht freigeschaltet ist, zeigt der Plan den Preis. Mit der Bestätigung entsteht bei Stripe eine einmalige Rechnungsposition oder eine Position am Abonnement des Kunden (wiederkehrend, anteilig abgerechnet). Beim Entfernen der Erweiterung (oder beim Löschen des Dienstes bei Vorlagen) endet die wiederkehrende Position; bereits berechnete Einmalposten bleiben. Installierte kostenpflichtige Einträge stehen in „Rechnungen und Zahlung“ des Kunden.
+
+Ist die Abrechnung nicht aktiviert, hat der Kunde keine Zahlungsart oder ist das Abonnement nicht über Stripe abgerechnet (nur bei wiederkehrenden Preisen), wird die Installation mit `store.payment_required` abgelehnt und der Kunde an den Betreiber verwiesen. Hinweis: Stripe verlangt für alle Positionen eines Abonnements dasselbe Intervall; ein jährlicher Eintrag passt daher nur zu einem jährlich abgerechneten Abonnement.
+
 ## Gut zu wissen
 
 - Ein Eintrag im Store ist nicht automatisch sicher. Die Vertrauensstufe ist die Entscheidung, nicht die Beschreibung.

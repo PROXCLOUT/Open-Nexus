@@ -315,5 +315,7 @@
   "finding.billing.reconciliation_mismatch.what": "The stored payment status and the state at the payment provider contradict each other. Nothing was suspended.",
   "finding.billing.reconciliation_mismatch.what.simple": "We are checking whether your payment is recorded correctly. Your hosting keeps running unchanged.",
   "finding.billing.reconciliation_mismatch.action.reconcile": "Reconcile with the provider now",
-  "finding.billing.reconciliation_mismatch.action.sync_prices": "Sync prices"
+  "finding.billing.reconciliation_mismatch.action.sync_prices": "Sync prices",
+  "billing.store_items.title": "Paid Store entries",
+  "billing.store_items.intro": "These installed entries are billed in addition to your subscription."
 }

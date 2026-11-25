@@ -38,6 +38,7 @@ final class StoreAdminController extends ApiController
         private readonly StoreScripts $scripts,
         private readonly JobQueue $jobs,
         private readonly Audit $audit,
+        private readonly StoreEntitlements $entitlements,
     ) {
     }
 
@@ -64,6 +65,7 @@ final class StoreAdminController extends ApiController
             $slug, $b->string('name', 1, 80), $b->optionalString('description', 0, 8000), $this->icon($b), $this->category($b) ?? 'other',
             $b->has('visibility') ? $this->local->parseVisibility($b) : ['mode' => 'operators', 'planIds' => []], '1.0.0', $user->getEmail(), $kind,
         );
+        $b->has('pricing') && $item->setPricing($this->entitlements->parse($b));
         $this->em->persist($item);
         $this->em->persist(new StoreItemVersion($item->getId(), '1.0.0', $content, $b->optionalString('changelog', 0, 2000), $user->getEmail()));
         $this->em->flush();
@@ -97,6 +99,7 @@ final class StoreAdminController extends ApiController
             $name, $b->has('description'), $b->optionalString('description', 0, 8000), $b->has('icon'), $this->icon($b), $category,
             $b->has('visibility') ? $this->local->parseVisibility($b) : null, $b->has('kind') ? $kind : null,
         );
+        $b->has('pricing') && $item->setPricing($this->entitlements->parse($b, $item->getPricing()));
         $created = $this->local->applyContent($item, $changes, $b->optionalString('changelog', 0, 2000), $b->has('changelog'), $b->optionalString('version', 1, 40), $user);
         $this->em->flush();
         $fields = array_keys(array_diff_key($b->all(), ['version' => 1]));

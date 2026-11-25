@@ -10,6 +10,7 @@ use App\Entity\BillingCheckout;
 use App\Entity\BillingCustomer;
 use App\Entity\BillingSubscription;
 use App\Entity\Customer;
+use App\Entity\StoreCharge;
 use App\Entity\Subscription;
 use App\Event\Events;
 use App\Subscription\Subscriptions;
@@ -60,6 +61,10 @@ final readonly class BillingService
             'customerId' => $customer->getId(),
             'providerLinked' => $link !== null,
             'subscriptions' => $rows,
+            'storeItems' => array_map(static fn (StoreCharge $c) => [
+                'chargeId' => $c->id, 'itemId' => $c->itemId, 'name' => $c->itemName, 'subscriptionId' => $c->subscriptionId, 'kind' => $c->subjectType,
+                'amount' => $c->amount, 'currency' => $c->currency, 'interval' => $c->interval, 'installedAt' => $c->createdAt->format('Y-m-d\TH:i:s\Z'),
+            ], $this->em->getRepository(StoreCharge::class)->findBy(['customerId' => $customer->getId(), 'status' => 'active'], ['createdAt' => 'ASC'])),
             'paymentMethod' => $link?->paymentMethod,
             'pendingCheckout' => $this->pending($customer),
             'stale' => $stale,

@@ -1429,11 +1429,14 @@ paths:
         `Job.resource` = `{type: service, id}`. Limits: `409 limit.exceeded` (`maxServices`, bei Datenbanken
         `maxDatabases`). Abonnement oder Umgebung nicht `active`: `409 environment.not_ready`. Git-Quellen: nur
         `https://` oder `ssh://`, sonst `422 validation.failed`. Verletzt Compose oder Einstellung eine Regel: `422
-        policy.violation` (`params.rules`).
+        policy.violation` (`params.rules`). Kostenpflichtige lokale Store-Vorlagen, für die das Abonnement nicht
+        freigeschaltet ist: ohne `confirm: true` kommt ein Plan (`200`) mit dem Preis, mit `confirm` wird der Posten
+        bei Stripe angelegt; ohne Abrechnung oder Zahlungsart `409 store.payment_required` (`params.reason`).
       operationId: createService
       x-capability: service.manage
-      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ServiceInput' } } } }
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/ServiceInput' }, { type: object, properties: { confirm: { type: boolean, description: 'Nur für kostenpflichtige Vorlagen: bestätigt den Preis' } } } ] } } } }
       responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
         '202': { $ref: '#/components/responses/JobAccepted' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1773,7 +1776,10 @@ paths:
         Der Plan nennt Rechte, Netzziele, Ressourcen und Vertrauensstufe. `acceptPermissions` muss genau
         `manifest.permissions` entsprechen (`422 extension.permissions_mismatch`). Klasse `system` ist nie pro
         Projekt installierbar (`422 extension.class_not_allowed`); Vertrauensstufe `community` nur deklarativ oder
-        streng isoliert und mit Warnung. Die Version wird auf die Prüfsumme festgelegt.
+        streng isoliert und mit Warnung. Die Version wird auf die Prüfsumme festgelegt. Kostenpflichtige Einträge, für die das
+        Abonnement nicht freigeschaltet ist (Betreiber zahlen nie): der Plan enthält den Preis (`plan.store_charge_*`), bei
+        Bestätigung entsteht ein Stripe-Posten; ohne Abrechnung, Zahlungsart oder abgerechnetes Abonnement `409 store.payment_required`
+        (`params.reason`: `billing_disabled`, `no_payment_method`, `subscription_not_billed`).
       operationId: installExtension
       x-capability: extension.manage
       requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/Confirm' }, { $ref: '#/components/schemas/ExtensionInstallBody' } ] } } } }
@@ -11278,6 +11284,7 @@ components:
         databases: { type: integer, description: 'Mitgelieferte Datenbanken (zählen auf `maxDatabases`)' }
         manifest: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ExtensionManifest' } ], description: 'Nur `extension`' }
         source: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemSource' } ], description: 'Gepinnte Quelle (ADR-0015): `compose`, `npm`, `apt`, `sysext`, `template`; null bei älteren Einträgen' }
+        pricing: { $ref: '#/components/schemas/StoreItemListingPricing' }
     # ───────── Domains ─────────
     Domain:
       type: object
@@ -13352,6 +13359,41 @@ components:
         update: { type: [string, 'null'], maxLength: 65536 }
         uninstall: { type: [string, 'null'], maxLength: 65536 }
         healthcheck: { type: [string, 'null'], maxLength: 65536 }
+    StoreItemPrice:
+      type: object
+      required: [amount, currency, interval]
+      properties:
+        amount: { type: integer, minimum: 1, maximum: 99999999, example: 1900, description: 'Kleinste Währungseinheit (Cent)' }
+        currency: { type: string, pattern: '^[a-z]{3}$', example: eur }
+        interval: { type: string, enum: [once, monthly, yearly], description: '`once` = einmalige Rechnungsposition, sonst Position am Stripe-Abonnement des Kunden' }
+    StoreItemFreeFor:
+      type: object
+      description: 'Für wen ein kostenpflichtiger Eintrag gratis ist (Betreiber bezahlen nie); die Gruppen wirken zusammen (oder)'
+      properties:
+        everyone: { type: boolean, description: 'Für alle gratis' }
+        planIds: { type: array, maxItems: 200, items: { type: string }, description: 'Service-Pläne' }
+        customerIds: { type: array, maxItems: 200, items: { type: string } }
+        subscriptionIds: { type: array, maxItems: 200, items: { type: string } }
+    StoreItemPricing:
+      type: object
+      description: 'Preis und Freischaltung eines Eintrags (nicht versioniert, ändert keine Version)'
+      required: [type]
+      properties:
+        type: { type: string, enum: [free, paid] }
+        price: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemPrice' } ], description: 'Nur `paid`' }
+        providerPriceId: { type: [string, 'null'], pattern: '^price_[A-Za-z0-9]{6,}$', description: 'Vorhandener Stripe-Preis; ohne Angabe legt die Abrechnung beim ersten Kauf Produkt und Preis an (nur wiederkehrend)' }
+        freeFor: { $ref: '#/components/schemas/StoreItemFreeFor' }
+    StoreItemListingPricing:
+      type: object
+      description: 'Preisangabe im Kunden-Store; `free` gilt für den anfragenden Benutzer (eines seiner Abonnements ist freigeschaltet), die Freigabelisten bleiben beim Betreiber'
+      required: [type, free]
+      properties:
+        type: { type: string, enum: [free, paid] }
+        amount: { type: [integer, 'null'] }
+        currency: { type: [string, 'null'] }
+        interval: { type: [string, 'null'], enum: [once, monthly, yearly, null] }
+        free: { type: boolean }
+        freeReason: { type: [string, 'null'], enum: [everyone, plan, customer, subscription, operator, null], description: 'Warum gratis, wenn `type: paid` und `free`' }
     StoreItemInputField:
       type: object
       description: 'Eingabe, die der Kunde bei der Installation ausfüllt; wird dem Skript als Umgebungsvariable `key` übergeben. `password` ist ein Geheimnis (nie im Log).'
@@ -13430,6 +13472,7 @@ components:
         updatedAt: { type: string, format: date-time }
         createdBy: { type: string }
         permissions: { type: array, items: { type: string }, description: 'Fähigkeiten des Benutzers' }
+        pricing: { $ref: '#/components/schemas/StoreItemPricing' }
     StoreItemAdminDetail:
       allOf:
         - $ref: '#/components/schemas/StoreItemAdmin'
@@ -13493,6 +13536,7 @@ components:
             icon: { type: [string, 'null'], maxLength: 60 }
             category: { $ref: '#/components/schemas/StoreCategory' }
             visibility: { $ref: '#/components/schemas/StoreItemVisibility' }
+            pricing: { $ref: '#/components/schemas/StoreItemPricing' }
     StoreItemUpdate:
       allOf:
         - $ref: '#/components/schemas/StoreItemContent'
@@ -13503,6 +13547,7 @@ components:
             icon: { type: [string, 'null'], maxLength: 60 }
             category: { $ref: '#/components/schemas/StoreCategory' }
             visibility: { $ref: '#/components/schemas/StoreItemVisibility' }
+            pricing: { $ref: '#/components/schemas/StoreItemPricing' }
             version: { type: string, description: 'Nummer der neuen Version, falls eine entsteht (sonst Patch-Stelle +1)' }
     StoreScriptFinding:
       type: object
@@ -14269,7 +14314,21 @@ components:
         paymentMethod: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/PaymentMethodSummary' } ] }
         pendingCheckout: { type: [object, 'null'], properties: { checkoutId: { type: string }, planId: { type: string }, status: { type: string, enum: [open, awaiting_confirmation, completed, expired] }, expiresAt: { type: string, format: date-time } } }
         stale: { type: boolean, description: 'Anbieter nicht erreichbar; Stand aus dem Zwischenspeicher' }
+        storeItems: { type: array, items: { $ref: '#/components/schemas/StoreCharge' }, description: 'Installierte kostenpflichtige Store-Einträge (aktive Posten)' }
         permissions: { type: array, items: { type: string } }
+    StoreCharge:
+      type: object
+      required: [chargeId, itemId, name, subscriptionId, kind, amount, currency, interval, installedAt]
+      properties:
+        chargeId: { type: string }
+        itemId: { type: string, example: local.my-tool }
+        name: { type: string }
+        subscriptionId: { type: string }
+        kind: { type: string, enum: [extension, service] }
+        amount: { type: integer }
+        currency: { type: string }
+        interval: { type: string, enum: [once, monthly, yearly] }
+        installedAt: { type: string, format: date-time }
     CheckoutRequest:
       type: object
       required: [planId, interval]
