@@ -106,6 +106,8 @@ final class StoreAdminTest extends ApiTestCase
         $job = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'cms', 'kind' => 'catalog', 'catalog' => ['catalogId' => $item['id'], 'inputs' => []]]);
         self::assertSame(202, $this->statusCode());
         self::assertSame('service.create', $job['type']);
+        self::assertSame('succeeded', $job['status'], 'the install script ran instead of a workload deploy');
+        self::assertSame('install', $this->nexusd->hosting->scriptRuns[0]['phase'] ?? null);
     }
 
     public function testOnlyOperatorsManageTheStoreAndTheImageCatalogIsReadOnly(): void

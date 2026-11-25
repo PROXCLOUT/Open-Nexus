@@ -17,7 +17,9 @@ use App\Hosting\Runtime\RuntimeSpecs;
 use App\Job\JobFailure;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
+use App\Store\LocalStore;
 use App\Store\Store;
+use App\Store\StoreCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -36,6 +38,8 @@ final readonly class DeployRunner
         private Events $events,
         private RuntimeInstaller $runtimes,
         private PhpApplier $php,
+        private StoreCatalog $catalog,
+        private LocalStore $local,
     ) {
     }
 
@@ -64,6 +68,11 @@ final readonly class DeployRunner
 
         $deployment->verifying();
         $this->em->flush();
+        if ($service->getKind() === 'catalog' && ($script = $this->scriptTemplate($service)) !== null) {
+            $this->deployScriptTemplate($deployment, $service, $job, $script);
+
+            return;
+        }
         $this->runtimes->install($service, $job);
         $result = $this->cells->call($service, 'workload.deploy', $this->payload($service, $deployment->getRef()), $job->step('workload.deploy'));
         $this->php->configure($service, $job);
@@ -229,6 +238,73 @@ final readonly class DeployRunner
     private function label(Service $service): string
     {
         return substr(preg_replace('/[^A-Za-z0-9 ._-]/', '', $service->getName()) ?? '', 0, 64);
+    }
+
+    /** @return array{item: string, version: string, content: array<string, mixed>}|null the published version of a local store template whose source is a script (installed by `store.script.run`, no workload) */
+    private function scriptTemplate(Service $service): ?array
+    {
+        $id = (string) ($service->getSpec()['catalogId'] ?? '');
+        $template = $this->catalog->template($id);
+        if ($template === null || ($template['source']['type'] ?? '') !== 'script' || !str_starts_with($id, 'local.')) {
+            return null;
+        }
+        $version = (string) ($service->getSpec()['version'] ?? $template['version']);
+
+        return ['item' => $id, 'version' => $version, 'content' => $this->local->version($id, $version)->getContent()];
+    }
+
+    /** Runs the `install` script of a local template in the cell (inputs as environment, `password` inputs from the managed environment), then the healthcheck. */
+    private function deployScriptTemplate(Deployment $deployment, Service $service, Job $job, array $script): void
+    {
+        $content = $script['content'];
+        $plain = $service->getSpec()['inputs'] ?? [];
+        $managed = $this->env->plain($service);
+        $env = [];
+        $secretKeys = [];
+        $secretValues = [];
+        foreach ($content['inputs'] as $field) {
+            $key = $field['key'];
+            if ($field['type'] === 'password') {
+                $value = $managed[EnvStore::catalogKey($key)] ?? null;
+                if ($value !== null) {
+                    $env[$key] = (string) $value;
+                    $secretKeys[] = $key;
+                    $secretValues[] = (string) $value;
+                }
+            } elseif (isset($plain[$key])) {
+                $env[$key] = is_bool($plain[$key]) ? ($plain[$key] ? '1' : '0') : (string) $plain[$key];
+            }
+        }
+        $run = function (string $phase, string $body) use ($service, $job, $content, $script, $env, $secretKeys): array {
+            return $this->cells->call($service, 'store.script.run', [
+                'service' => null, 'itemId' => $script['item'], 'version' => $script['version'], 'phase' => $phase, 'script' => $body, 'scriptSha256' => hash('sha256', $body),
+                'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],
+            ], $job->step('script:'.$phase));
+        };
+        $clean = static function (string $text) use ($secretValues): string {
+            foreach ($secretValues as $secret) {
+                strlen($secret) >= 3 && $text = str_replace($secret, '***', $text);
+            }
+
+            return $text;
+        };
+        $result = $run('install', (string) $content['scripts']['install']);
+        $healthy = (int) ($result['exitCode'] ?? 1) === 0;
+        if ($healthy && ($content['scripts']['healthcheck'] ?? null) !== null) {
+            $healthy = (int) ($run('healthcheck', (string) $content['scripts']['healthcheck'])['exitCode'] ?? 1) === 0;
+        }
+        if (!$healthy) {
+            $this->fail($deployment, 'store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1), 'output' => mb_substr($clean((string) ($result['stderr'] ?? '')), -400)]);
+
+            throw new JobFailure('store.script_failed', ['phase' => 'install', 'exitCode' => (int) ($result['exitCode'] ?? 1)]);
+        }
+        $deployment->recordHealth(['checkPath' => '-', 'observeSeconds' => 0, 'observedFor' => 0, 'restarts' => 0, 'status' => 'passing']);
+        $deployment->finish('succeeded', null);
+        $service->setStatus('online');
+        $service->setDiagnosis(null);
+        $service->setCurrentDeploymentId($deployment->getId());
+        $this->em->flush();
+        $this->events->publish('service.deployed', ['service' => $service->getName(), 'subscription' => $service->getSubscription()->getName(), 'revision' => $deployment->getRevision()], $this->ids($service), 'service.deployed:'.$deployment->getId());
     }
 
     /** @return array<string, string> catalog inputs of type secret, taken from the managed environment */
