@@ -108,6 +108,19 @@ final class ServerDomainTest extends HostingTestCase
         self::assertContains('server_domain.connected', array_column($this->items('/notifications', $this->operator), 'key'));
     }
 
+    public function testBehindTheTunnelTheDomainIsReadyWithoutAnEdgeCertificateAndPointsAtTheTunnel(): void
+    {
+        // found on the first real host: no ACME set up, Cloudflare terminates TLS; the domain stayed "error"
+        self::getContainer()->get(\App\Hosting\Ingress\IngressSettings::class)->save(['mode' => 'tunnel', 'tunnelId' => 'eb9049ba-e606-40d5-b698-4a990aa072a1', 'configured' => true]);
+        $this->lookup->records['nexus-probe.apps.example.com|CNAME'] = ['eb9049ba-e606-40d5-b698-4a990aa072a1.cfargotunnel.com'];
+        $domain = $this->connected();
+        self::assertSame('ready', $domain['status'], json_encode($domain));
+        self::assertSame(['type' => 'CNAME', 'value' => 'eb9049ba-e606-40d5-b698-4a990aa072a1.cfargotunnel.com'], $domain['dnsTarget']);
+        $this->nexusd->hosting->certs = [];
+        $this->api('POST', '/server-domains/'.$domain['id'].'/check', $this->operator);
+        self::assertSame('ready', $this->api('GET', '/server-domains/'.$domain['id'], $this->operator)['status'], 'no edge certificate is fine behind the tunnel');
+    }
+
     public function testConnectThroughCloudflareWritesTheWildcardRecord(): void
     {
         $domain = $this->connected();

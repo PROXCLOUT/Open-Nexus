@@ -169,8 +169,22 @@ final readonly class ServerDomains
         $this->em->flush();
 
         $this->writeRecord($domain, $job, $now);
-        $this->requestCertificate($domain, $job);
-        $this->refreshCertificate($domain, $now);
+        if ($this->behindTunnel()) {
+            // TLS ends at Cloudflare: the wildcard certificate at the edge is optional ("Full (strict)"); its absence
+            // (e.g. no ACME/DNS-01 set up yet) must not keep the domain from being used (found on the first real host)
+            try {
+                $this->requestCertificate($domain, $job);
+            } catch (NexusdException) {
+            }
+            $this->probeRecord($domain, $now);
+            $this->refreshCertificate($domain, $now, false);
+            if ($domain->getRecord()['status'] !== 'missing') {
+                $this->becomeReady($domain);
+            }
+        } else {
+            $this->requestCertificate($domain, $job);
+            $this->refreshCertificate($domain, $now);
+        }
         $this->em->flush();
 
         return ['status' => $domain->isReady() ? 'ready' : 'configuring', 'wildcard' => '*.'.$domain->getHostname()];
@@ -186,7 +200,7 @@ final readonly class ServerDomains
             try {
                 match ($domain->getStatus()) {
                     'verifying' => $this->proven($domain, $now) && $this->jobs->enqueue('serverdomain.connect', JobQueue::SYSTEM, $domain->getHostname(), ['serverDomainId' => $domain->getId()], null, ['type' => 'server_domain', 'id' => $domain->getId()]),
-                    'configuring' => $this->refreshCertificate($domain, $now),
+                    'configuring' => $this->behindTunnel() ? $this->check($domain, $now) : $this->refreshCertificate($domain, $now),
                     'ready', 'error' => $this->check($domain, $now),
                     default => null,
                 };
@@ -211,14 +225,13 @@ final readonly class ServerDomains
         $domain->recordCheck($now);
         $record = $domain->getRecord()['status'];
         $certificate = $domain->getCertificate()['status'];
-        $healthy = $record !== 'missing' && in_array($certificate, ['issued', 'renewing'], true);
+        $healthy = $record !== 'missing' && ($this->behindTunnel() || in_array($certificate, ['issued', 'renewing'], true));
         if ($domain->isReady() && !$healthy) {
             $domain->setStatus('error');
             $domain->setLastErrorCode($record === 'missing' ? 'serverdomain.record_missing' : 'serverdomain.certificate_failed');
             $this->unhealthy($domain, $record === 'missing' ? 'record_missing' : 'certificate');
-        } elseif ($domain->getStatus() === 'error' && $healthy && $domain->getLastErrorCode() !== 'serverdomain.verification_failed') {
-            $domain->setStatus('ready');
-            $domain->setLastErrorCode(null);
+        } elseif (in_array($domain->getStatus(), ['error', 'configuring'], true) && $healthy && $domain->getLastErrorCode() !== 'serverdomain.verification_failed') {
+            $this->becomeReady($domain);
         }
         $this->em->flush();
     }
@@ -345,6 +358,23 @@ final readonly class ServerDomains
         $name = 'nexus-probe.'.$domain->getHostname();
         $found = [...$this->lookup->records($name, 'A'), ...$this->lookup->records($name, 'AAAA'), ...$this->lookup->records($name, 'CNAME')];
         $domain->setRecord($found !== [] ? 'ok' : ($this->provider($domain->getDnsProviderId()) === null && $domain->getRecord()['status'] === 'unknown' ? 'unknown' : 'missing'), $now);
+    }
+
+    /** Behind a Cloudflare Tunnel the certificate visitors see comes from Cloudflare. */
+    private function behindTunnel(): bool
+    {
+        return ($this->ingress->all()['mode'] ?? null) === 'tunnel';
+    }
+
+    private function becomeReady(ServerDomain $domain): void
+    {
+        $was = $domain->getStatus();
+        $domain->setStatus('ready');
+        $domain->setLastErrorCode(null);
+        $this->em->flush();
+        if ($was !== 'ready') {
+            $this->events->publish('server_domain.connected', ['hostname' => $domain->getHostname(), 'node' => $domain->getNode()->getName()], ['nodeId' => $domain->getNode()->getId()], 'server_domain.connected:'.$domain->getId());
+        }
     }
 
     /** `edge.route.set` without a service reserves the certificate: the wildcard is requested by DNS-01 */
