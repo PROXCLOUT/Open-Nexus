@@ -12,6 +12,8 @@ import (
 	"io"
 	"io/fs"
 	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -29,7 +31,7 @@ import (
 //
 // Source of a cell backup is the read-only Incus snapshot taken by the control plane (snapshot.create): on a
 // btrfs or dir pool it is a directory below the pool (<pool>/containers-snapshots/<cell>/<snap>/rootfs), so restic
-// reads exactly the frozen state. The tree is stored with the real path; restore and ls address it as
+// reads exactly the frozen state. The tree is stored with the real path; ls and restore address it as
 // `<id>:<path of the snapshot>` (restic's snapshot:subfolder form), the path being the one the snapshot records.
 // Pools whose snapshots are not visible as directories (ZFS, LVM) are refused with backup.target_invalid-like
 // backend error rather than backing up the live tree.
@@ -309,8 +311,14 @@ func (b *Backend) ResticBackup(ctx context.Context, a ops.ResticBackupArgs) (ops
 			return ops.ResticBackupResult{}, err
 		}
 		root = filepath.Join(b.poolDir(), "containers-snapshots", a.Cell, *a.SnapshotID, "rootfs")
-		if st, err := os.Stat(root); err != nil || !st.IsDir() {
+		// the snapshot directory must be a real directory on the pool, not a link (restic itself stores links as links and never
+		// follows them out of the tree; this guards the root we hand it)
+		if st, err := os.Lstat(root); err != nil || !st.IsDir() {
 			return ops.ResticBackupResult{}, ops.Errorf(ops.CodeBackupPathNotFound, "snapshot directory not found; the pool must be btrfs or dir (pool %s)", b.Pool)
+		}
+		poolReal, perr := filepath.EvalSymlinks(b.poolDir())
+		if real, err := filepath.EvalSymlinks(root); err != nil || perr != nil || !strings.HasPrefix(real, poolReal+"/") {
+			return ops.ResticBackupResult{}, ops.Errorf(ops.CodeBackupPathNotFound, "snapshot directory is not below the pool")
 		}
 		if base := b.idmapBase(ctx, a.Cell); base != "" {
 			tags = append(tags, "idmap:"+base)
@@ -556,118 +564,164 @@ func (s *repoSession) spec(ctx context.Context, id string) (string, []string, er
 
 // ---- restore
 
-func (b *Backend) newStage() (string, error) {
-	if err := os.MkdirAll(b.stageDir(), 0o700); err != nil {
-		return "", ops.Errorf(ops.CodeBackend, "restic stage: %v", err)
+// newStage makes a fresh, empty, root-private staging directory (0700) below the node state dir, outside any cell. The
+// restore target is the subdirectory "tree" (restic applies the snapshot's root mode and owner to its target: that must
+// not weaken the 0700 parent). The directory is removed by the caller.
+func (b *Backend) newStage() (parent, tree string, err error) {
+	sd := b.stageDir()
+	if fi, e := os.Lstat(sd); e == nil && (fi.Mode()&os.ModeSymlink != 0 || !fi.IsDir()) {
+		return "", "", ops.Errorf(ops.CodeBackend, "restic stage: %s is not a directory", sd)
 	}
-	return os.MkdirTemp(b.stageDir(), "s-")
+	if err := os.MkdirAll(sd, 0o700); err != nil {
+		return "", "", ops.Errorf(ops.CodeBackend, "restic stage: %v", err)
+	}
+	_ = os.Chmod(sd, 0o700)
+	parent, err = os.MkdirTemp(sd, "s-")
+	if err != nil {
+		return "", "", ops.Errorf(ops.CodeBackend, "restic stage: %v", err)
+	}
+	tree = filepath.Join(parent, "tree")
+	if err := os.Mkdir(tree, 0o700); err != nil {
+		_ = os.RemoveAll(parent)
+		return "", "", ops.Errorf(ops.CodeBackend, "restic stage: %v", err)
+	}
+	return parent, tree, nil
 }
 
-// shiftIDs moves the numeric owners of a restored tree from the id range of the source cell to that of the target
-// cell (isolated cells have their own range; restic restores the host-side ids it saw in the snapshot).
-func shiftIDs(root string, from, to int) error {
-	if from == to {
-		return nil
+const idSpan = 65536
+
+// containerID turns a host-side id from the snapshot (shifted by the source cell's range) into the id inside the cell, which
+// is what the Incus file API takes (Incus applies the target cell's own range). Ids outside the source range become 65534.
+func containerID(raw, srcBase int) int {
+	if srcBase <= 0 {
+		if raw < idSpan {
+			return raw
+		}
+		return 65534
 	}
-	const span = 65536
-	shift := func(id int) int {
-		if id >= from && id < from+span {
-			return id - from + to
-		}
-		return id
+	if raw >= srcBase && raw < srcBase+idSpan {
+		return raw - srcBase
 	}
-	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		fi, err := d.Info()
-		if err != nil {
-			return err
-		}
-		st, ok := fi.Sys().(*syscall.Stat_t)
-		if !ok {
-			return nil
-		}
-		u, g := shift(int(st.Uid)), shift(int(st.Gid))
-		if u != int(st.Uid) || g != int(st.Gid) {
-			return os.Lchown(p, u, g)
-		}
-		return nil
-	})
+	return 65534
 }
 
-func copyTree(src, dst string) (files int, bytes int64, err error) {
-	err = filepath.WalkDir(src, func(p string, d fs.DirEntry, werr error) error {
+// pushNode creates one file, directory or symlink in the cell through the Incus file API. Incus resolves the path inside
+// the cell (its own root, never the host's), so a symlink planted by the customer can lead anywhere inside the cell but
+// never out of it, and nothing here writes a host path.
+func (b *Backend) pushNode(ctx context.Context, cell, abs, typ string, mode os.FileMode, uid, gid int, body io.Reader) error {
+	hdr := map[string]string{
+		"Content-Type": "application/octet-stream", "X-Incus-type": typ,
+		"X-Incus-mode": fmt.Sprintf("%04o", mode&0o1777), // setuid and setgid are never restored
+		"X-Incus-uid":  strconv.Itoa(uid), "X-Incus-gid": strconv.Itoa(gid), "X-Incus-write": "overwrite",
+	}
+	_, err := b.request(ctx, http.MethodPost, "/1.0/instances/"+url.PathEscape(cell)+"/files?path="+url.QueryEscape(abs), body, hdr)
+	return err
+}
+
+// cleanRel validates a path inside the staging tree: no "..", no empty or "." segment, no NUL.
+func cleanRel(rel string) error {
+	if rel == "" || strings.ContainsRune(rel, 0) || !strings.HasPrefix(rel, "/") {
+		return ops.Errorf(ops.CodeBackend, "restore: refused path")
+	}
+	for _, seg := range strings.Split(rel[1:], "/") {
+		if seg == "" || seg == "." || seg == ".." {
+			return ops.Errorf(ops.CodeBackend, "restore: refused path")
+		}
+	}
+	return nil
+}
+
+const maxPushFile = int64(4) << 30
+
+// placeTree moves a restored staging tree into the cell with the Incus file API. include (files mode) lists the requested
+// paths, rename maps a requested path to its destination (".restored" suffix); other directories of the tree are only parents.
+// Never followed or reproduced: hardlinks (every file is pushed as its own file), device nodes, fifos, sockets (skipped, counted).
+func (b *Backend) placeTree(ctx context.Context, cell, tree string, srcBase int, include []string, rename map[string]string) (files int, size int64, skipped int, err error) {
+	inSubtree := func(rel string) (string, bool) {
+		if include == nil {
+			return rel, true
+		}
+		for _, p := range include {
+			if rel == p || strings.HasPrefix(rel, p+"/") {
+				return rename[p] + rel[len(p):], true
+			}
+		}
+		return rel, false
+	}
+	err = filepath.WalkDir(tree, func(p string, d fs.DirEntry, werr error) error {
 		if werr != nil {
 			return werr
 		}
-		rel, _ := filepath.Rel(src, p)
-		out := filepath.Join(dst, rel)
+		if p == tree {
+			return nil
+		}
+		rel := strings.TrimPrefix(p, tree)
+		if err := cleanRel(rel); err != nil {
+			return err
+		}
+		dst, in := inSubtree(rel)
 		fi, err := d.Info()
 		if err != nil {
 			return err
 		}
 		st, _ := fi.Sys().(*syscall.Stat_t)
-		chown := func() {
-			if st != nil {
-				_ = os.Lchown(out, int(st.Uid), int(st.Gid))
-			}
+		uid, gid := 0, 0
+		if st != nil {
+			uid, gid = containerID(int(st.Uid), srcBase), containerID(int(st.Gid), srcBase)
 		}
 		switch {
-		case d.IsDir():
-			if err := os.MkdirAll(out, fi.Mode().Perm()); err != nil {
+		case fi.Mode().IsDir():
+			if !in { // a parent of a requested path: create when missing, never touch an existing one
+				if _, ok, err := b.statOne(ctx, cell, dst); err != nil || ok {
+					return err
+				}
+			}
+			if err := b.pushNode(ctx, cell, dst, "directory", fi.Mode(), uid, gid, nil); err != nil {
+				if e, ok, serr := b.statOne(ctx, cell, dst); serr == nil && ok && e.typ == "d" {
+					return nil // exists already
+				}
 				return err
 			}
-			chown()
 		case fi.Mode()&os.ModeSymlink != 0:
 			t, err := os.Readlink(p)
 			if err != nil {
 				return err
 			}
-			_ = os.Remove(out)
-			if err := os.Symlink(t, out); err != nil {
+			if err := b.pushNode(ctx, cell, dst, "symlink", 0o777, uid, gid, strings.NewReader(t)); err != nil {
 				return err
 			}
-			chown()
 			files++
 		case fi.Mode().IsRegular():
-			in, err := os.Open(p)
+			if fi.Size() > maxPushFile {
+				return ops.Errorf(ops.CodeBackend, "restore: a file is larger than %d GiB", maxPushFile>>30)
+			}
+			f, err := os.OpenFile(p, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
 			if err != nil {
 				return err
 			}
-			defer in.Close()
-			o, err := os.OpenFile(out, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, fi.Mode().Perm())
+			err = b.pushNode(ctx, cell, dst, "file", fi.Mode(), uid, gid, f)
+			f.Close()
 			if err != nil {
 				return err
 			}
-			n, err := io.Copy(o, in)
-			if cerr := o.Close(); err == nil {
-				err = cerr
-			}
-			if err != nil {
-				return err
-			}
-			chown()
 			files++
-			bytes += n
+			size += fi.Size()
+		default:
+			skipped++
 		}
 		return nil
 	})
 	return
 }
 
-// ResticRestore restores into a cell (in place / new cell: whole tree; files: single paths).
+// ResticRestore restores into a cell. restic only ever writes the root-private staging directory; from there every node
+// goes through the Incus file API (placeTree). in_place and new_cell restore the whole tree over the cell, files single paths.
 func (b *Backend) ResticRestore(ctx context.Context, a ops.ResticRestoreArgs) (ops.ResticRestoreResult, error) {
 	if a.To.Mode == "databases" {
 		return ops.ResticRestoreResult{}, ops.Errorf(ops.CodeBackend, "restore mode databases is not available on this host yet (databases are part of the file tree: use in_place, new_cell or files)")
 	}
-	in, err := b.instance(ctx, a.To.Cell)
-	if err != nil {
+	if _, err := b.instance(ctx, a.To.Cell); err != nil {
 		return ops.ResticRestoreResult{}, err
-	}
-	root := filepath.Join(b.poolDir(), "containers", a.To.Cell, "rootfs")
-	if st, err := os.Stat(root); err != nil || !st.IsDir() {
-		return ops.ResticRestoreResult{}, ops.Errorf(ops.CodeBackupPathNotFound, "cell directory not found; the pool must be btrfs or dir (pool %s)", b.Pool)
 	}
 	s, err := b.open(ctx, a.Target, a.Credentials.Read, a.Passphrase)
 	if err != nil {
@@ -679,9 +733,20 @@ func (b *Backend) ResticRestore(ctx context.Context, a ops.ResticRestoreArgs) (o
 		return ops.ResticRestoreResult{}, err
 	}
 	srcBase, _ := strconv.Atoi(tagValue(tags, "idmap:"))
-	dstBase, _ := strconv.Atoi(in.Config["volatile.idmap.base"])
-	shift := srcBase > 0 && dstBase > 0
 	res := ops.ResticRestoreResult{}
+	var include []string
+	rename := map[string]string{}
+	if a.To.Mode == "files" {
+		for _, p := range a.To.Paths {
+			include = append(include, p)
+			rename[p] = p
+			if _, ok, err := b.statOne(ctx, a.To.Cell, p); err != nil {
+				return res, err
+			} else if ok && !a.To.Overwrite {
+				rename[p] = p + ".restored"
+			}
+		}
+	}
 	if a.To.Mode == "in_place" {
 		snap, err := b.SnapshotProtect(ctx, ops.ProtectArgs{Cell: a.To.Cell, Reason: "backup.restic.restore"})
 		if err != nil {
@@ -689,66 +754,27 @@ func (b *Backend) ResticRestore(ctx context.Context, a ops.ResticRestoreArgs) (o
 		}
 		res.PreRestoreSnapshotID = &snap.ID
 	}
-	counts := func(out []byte) {
-		if m := lastJSON(out, "summary"); m != nil {
-			res.FilesRestored = int(num(m, "files_restored"))
-			res.Bytes = int64(num(m, "bytes_restored"))
-			if res.FilesRestored == 0 {
-				res.FilesRestored = int(num(m, "total_files"))
-				res.Bytes = int64(num(m, "total_bytes"))
-			}
-		}
-	}
-	if a.To.Mode == "files" {
-		stage, err := b.newStage()
-		if err != nil {
-			return res, err
-		}
-		defer os.RemoveAll(stage)
-		rest := []string{"--json", "restore", spec, "--target", stage}
-		for _, p := range a.To.Paths {
-			rest = append(rest, "--include", p)
-		}
-		out, err := s.run(ctx, longRun, rest...)
-		if err != nil {
-			return res, mapResticErr(err)
-		}
-		if shift {
-			if err := shiftIDs(stage, srcBase, dstBase); err != nil {
-				return res, ops.Errorf(ops.CodeBackend, "restore: owners: %v", err)
-			}
-		}
-		for _, p := range a.To.Paths {
-			src, dst := filepath.Join(stage, p), filepath.Join(root, p)
-			if _, err := os.Lstat(src); err != nil {
-				continue
-			}
-			if _, err := os.Lstat(dst); err == nil && !a.To.Overwrite {
-				dst += ".restored"
-			}
-			if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-				return res, ops.Errorf(ops.CodeBackend, "restore: %v", err)
-			}
-			f, n, err := copyTree(src, dst)
-			if err != nil {
-				return res, ops.Errorf(ops.CodeBackend, "restore: %v", err)
-			}
-			res.FilesRestored += f
-			res.Bytes += n
-		}
-		_ = out
-		return res, nil
-	}
-	out, err := s.run(ctx, longRun, "--json", "restore", spec, "--target", root)
+	parent, tree, err := b.newStage()
 	if err != nil {
+		return res, err
+	}
+	defer os.RemoveAll(parent)
+	rest := []string{"--json", "restore", spec, "--target", tree}
+	for _, p := range include {
+		rest = append(rest, "--include", p)
+	}
+	if _, err := s.run(ctx, longRun, rest...); err != nil {
 		return res, mapResticErr(err)
 	}
-	counts(out)
-	if shift {
-		if err := shiftIDs(root, srcBase, dstBase); err != nil {
-			return res, ops.Errorf(ops.CodeBackend, "restore: owners: %v", err)
+	files, size, _, err := b.placeTree(ctx, a.To.Cell, tree, srcBase, include, rename)
+	if err != nil {
+		var op *ops.Error
+		if errors.As(err, &op) {
+			return res, err
 		}
+		return res, ops.Errorf(ops.CodeBackend, "restore into the cell failed: %v", err)
 	}
+	res.FilesRestored, res.Bytes = files, size
 	return res, nil
 }
 
@@ -830,11 +856,11 @@ func (b *Backend) ResticVerify(ctx context.Context, a ops.ResticVerifyArgs) (ops
 	if err != nil {
 		return ops.ResticVerifyResult{}, err
 	}
-	stage, err := b.newStage()
+	parent, stage, err := b.newStage()
 	if err != nil {
 		return ops.ResticVerifyResult{}, err
 	}
-	defer os.RemoveAll(stage)
+	defer os.RemoveAll(parent)
 	res := ops.ResticVerifyResult{Checks: []ops.ResticCheck{}}
 	_, rerr := s.run(ctx, longRun, "--json", "restore", spec, "--target", stage)
 	res.Checks = append(res.Checks, ops.ResticCheck{ID: "restore", OK: rerr == nil})

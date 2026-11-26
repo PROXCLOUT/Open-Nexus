@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
@@ -198,66 +199,230 @@ func TestResticS3KeysTravelInTheEnvironmentOnly(t *testing.T) {
 	}
 }
 
-func TestResticRestoreFilesAddsRestoredSuffixAndInPlaceProtectsFirst(t *testing.T) {
-	m, b, f, pool := resticFixture(t)
-	root := filepath.Join(pool, "containers", cellA, "rootfs")
-	if err := os.MkdirAll(filepath.Join(root, "www"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, "www", "index.php"), []byte("current"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	snaps := `[{"id":"1a2b3c4d5e6f","short_id":"1a2b3c4d","time":"2026-11-26T10:00:00Z","paths":["/pool/snap/rootfs"],"tags":["cell:` + cellA + `"]}]`
-	f.Script = func(args []string) ([]byte, error) {
+// stageRestore makes the fake restic "restore" a hostile tree into the --target directory, like a snapshot of a cell whose
+// customer controls everything: a symlink www -> /etc, a file below it is impossible in one tree, so the hostile parts are the
+// link itself, hardlinks, a device node (not creatable without root: a fifo stands in), setuid files and odd names.
+func hostileRestore(t *testing.T, hostEtc string) func(args []string) ([]byte, error) {
+	snaps := `[{"id":"1a2b3c4d5e6f","short_id":"1a2b3c4d","time":"t","paths":["/pool/snap/rootfs"],"tags":["cell:` + cellA + `","idmap:1000000"]}]`
+	return func(args []string) ([]byte, error) {
 		for i, a := range args {
 			switch a {
 			case "snapshots":
 				return []byte(snaps), nil
-			case "restore":
-				target := args[i+2+0]
-				_ = target
-				for j, x := range args {
-					if x == "--target" {
-						d := filepath.Join(args[j+1], "www")
-						_ = os.MkdirAll(d, 0o755)
-						_ = os.WriteFile(filepath.Join(d, "index.php"), []byte("from backup"), 0o644)
+			case "--target":
+				tree := args[i+1]
+				must := func(err error) {
+					if err != nil {
+						t.Fatal(err)
 					}
 				}
-				return []byte(`{"message_type":"summary","files_restored":1,"bytes_restored":11}`), nil
+				must(os.Symlink(hostEtc, filepath.Join(tree, "www")))                  // www -> /etc (a host path)
+				must(os.Symlink("../../../../etc/shadow", filepath.Join(tree, "rel"))) // relative escape
+				must(os.WriteFile(filepath.Join(tree, "a.txt"), []byte("data"), 0o644))
+				must(os.Link(filepath.Join(tree, "a.txt"), filepath.Join(tree, "hard.txt"))) // hardlink
+				must(os.WriteFile(filepath.Join(tree, "suid"), []byte("x"), 0o755))
+				must(os.Chmod(filepath.Join(tree, "suid"), 0o755|os.ModeSetuid|os.ModeSetgid))
+				must(syscall.Mkfifo(filepath.Join(tree, "pipe"), 0o644)) // special file stands in for a device node
+				return []byte(`{"message_type":"summary","files_restored":5}`), nil
 			}
 		}
 		return nil, nil
+	}
+}
+
+func TestResticRestoreNeverWritesAHostPathAndDropsDangerousNodes(t *testing.T) {
+	m, b, f, pool := resticFixture(t)
+	hostEtc := t.TempDir() // plays the host's /etc
+	sentinel := filepath.Join(hostEtc, "passwd")
+	if err := os.WriteFile(sentinel, []byte("untouched"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// the cell rootfs on the pool also has the hostile link: restore must not write through it either
+	rootfs := filepath.Join(pool, "containers", cellA, "rootfs")
+	if err := os.MkdirAll(rootfs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(hostEtc, filepath.Join(rootfs, "www")); err != nil {
+		t.Fatal(err)
+	}
+	f.Script = hostileRestore(t, hostEtc)
+	res, err := b.ResticRestore(context.Background(), ops.ResticRestoreArgs{Target: localTarget(t.TempDir()), Passphrase: testPass, ResticSnapshotID: "1a2b3c4d", To: ops.ResticRestoreTo{Cell: cellA, Mode: "new_cell", Overwrite: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 4 files/links pushed (www link, rel link, a.txt, hard.txt, suid = 5); the fifo is skipped
+	if res.FilesRestored != 5 {
+		t.Errorf("restored %d", res.FilesRestored)
+	}
+	// nothing on the host changed: the Incus API was the only writer
+	if d, _ := os.ReadFile(sentinel); string(d) != "untouched" {
+		t.Error("host file changed")
+	}
+	if es, _ := os.ReadDir(hostEtc); len(es) != 1 {
+		t.Errorf("host directory got new entries: %v", es)
+	}
+	if es, _ := os.ReadDir(rootfs); len(es) != 1 {
+		t.Errorf("the pool rootfs must not be written by nexusd: %v", es)
+	}
+	key := func(p string) string { return cellA + "\x00" + p }
+	// symlinks arrive as symlinks (type symlink, target as body), not as followed content
+	if h := m.fileHdr[key("/www")]; h.Get("X-Incus-type") != "symlink" || string(m.files[key("/www")]) != hostEtc {
+		t.Errorf("www: %v %q", h, m.files[key("/www")])
+	}
+	if m.fileHdr[key("/rel")].Get("X-Incus-type") != "symlink" {
+		t.Error("rel must be a symlink")
+	}
+	// hardlink: its own regular file with its own content, never a link
+	if h := m.fileHdr[key("/hard.txt")]; h.Get("X-Incus-type") != "file" || string(m.files[key("/hard.txt")]) != "data" {
+		t.Errorf("hard.txt: %v", h)
+	}
+	// setuid and setgid are dropped
+	if mode := m.fileHdr[key("/suid")].Get("X-Incus-mode"); mode != "0755" {
+		t.Errorf("suid file mode %q", mode)
+	}
+	if _, ok := m.files[key("/pipe")]; ok {
+		t.Error("special files must not be restored")
+	}
+	// ids: the snapshot's host ids are turned into the ids inside the cell (idmap:1000000 tag), ids outside become 65534
+	if m.fileHdr[key("/a.txt")].Get("X-Incus-uid") == "" {
+		t.Error("uid header missing")
+	}
+	if es, _ := os.ReadDir(b.stageDir()); len(es) != 0 {
+		t.Error("stage must be removed")
+	}
+}
+
+func TestResticRestoreStagingIsPrivateAndNamesAreChecked(t *testing.T) {
+	_, b, _, _ := resticFixture(t)
+	parent, tree, err := b.newStage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(parent)
+	if st, _ := os.Stat(parent); st.Mode().Perm() != 0o700 {
+		t.Errorf("stage mode %v", st.Mode())
+	}
+	if st, _ := os.Stat(b.stageDir()); st.Mode().Perm() != 0o700 {
+		t.Errorf("stage root mode %v", st.Mode())
+	}
+	if !strings.HasPrefix(tree, b.NodeDir) || strings.HasPrefix(tree, b.poolDir()) {
+		t.Errorf("stage must be outside every cell: %s", tree)
+	}
+	for _, bad := range []string{"", "x", "/../etc/passwd", "/a/../b", "/a//b", "/a/./b", "/a\x00b"} {
+		if cleanRel(bad) == nil {
+			t.Errorf("%q must be refused", bad)
+		}
+	}
+	if cleanRel("/www/index.php") != nil {
+		t.Error("good path refused")
+	}
+	// a symlinked stage root is refused
+	_ = os.RemoveAll(b.stageDir())
+	if err := os.Symlink(t.TempDir(), b.stageDir()); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := b.newStage(); err == nil {
+		t.Error("a symlinked staging root must be refused")
+	}
+}
+
+func TestResticContainerIDShift(t *testing.T) {
+	for _, c := range []struct{ raw, base, want int }{{1000000, 1000000, 0}, {1001000, 1000000, 1000}, {5, 1000000, 65534}, {2000000, 1000000, 65534}, {33, 0, 33}, {1000000, 0, 65534}} {
+		if got := containerID(c.raw, c.base); got != c.want {
+			t.Errorf("%+v -> %d", c, got)
+		}
+	}
+}
+
+func TestResticRestoreFilesAddsRestoredSuffixAndInPlaceProtectsFirst(t *testing.T) {
+	m, b, f, _ := resticFixture(t)
+	snaps := `[{"id":"1a2b3c4d5e6f","short_id":"1a2b3c4d","time":"t","paths":["/pool/snap/rootfs"],"tags":["cell:` + cellA + `"]}]`
+	f.Script = func(args []string) ([]byte, error) {
+		for i, a := range args {
+			if a == "snapshots" {
+				return []byte(snaps), nil
+			}
+			if a == "--target" {
+				d := filepath.Join(args[i+1], "www")
+				_ = os.MkdirAll(d, 0o755)
+				_ = os.WriteFile(filepath.Join(d, "index.php"), []byte("from backup"), 0o644)
+			}
+		}
+		return nil, nil
+	}
+	// the cell already has /www/index.php: the restored copy gets a suffix
+	m.exec = func(argv []string) (int, string) {
+		if len(argv) > 1 && argv[0] == "/usr/bin/find" && argv[1] == "/www/index.php" {
+			return 0, "f\t4\t644\t1.0\t0:0\t0\t0\t\tindex.php\x00"
+		}
+		return 0, ""
 	}
 	a := ops.ResticRestoreArgs{Target: localTarget(t.TempDir()), Passphrase: testPass, ResticSnapshotID: "1a2b3c4d", To: ops.ResticRestoreTo{Cell: cellA, Mode: "files", Paths: []string{"/www/index.php"}}}
 	res, err := b.ResticRestore(context.Background(), a)
 	if err != nil || res.FilesRestored != 1 || res.PreRestoreSnapshotID != nil {
 		t.Fatalf("%+v %v", res, err)
 	}
-	if d, _ := os.ReadFile(filepath.Join(root, "www", "index.php")); string(d) != "current" {
+	if _, ok := m.files[cellA+"\x00/www/index.php.restored"]; !ok {
+		t.Errorf("suffix missing")
+	}
+	if _, ok := m.files[cellA+"\x00/www/index.php"]; ok {
 		t.Error("existing file must not be overwritten without overwrite")
 	}
-	if d, _ := os.ReadFile(filepath.Join(root, "www", "index.php.restored")); string(d) != "from backup" {
-		t.Errorf("restored copy missing: %q", d)
-	}
-	if es, _ := os.ReadDir(b.stageDir()); len(es) != 0 {
-		t.Error("stage must be removed")
-	}
 	restore := strings.Join(f.Restic[len(f.Restic)-1].Args, " ")
-	if !strings.Contains(restore, "restore 1a2b3c4d:/pool/snap/rootfs --target") || !strings.Contains(restore, "--include /www/index.php") {
+	if !strings.Contains(restore, "restore 1a2b3c4d:/pool/snap/rootfs --target") || !strings.Contains(restore, "--include /www/index.php") || strings.Contains(restore, "/containers/") {
 		t.Errorf("restore argv %s", restore)
 	}
-
 	// in place: the cell is snapshotted first (N2) and the id is reported
-	m.snaps[cellA] = nil
 	a.To = ops.ResticRestoreTo{Cell: cellA, Mode: "in_place"}
+	m.exec = nil
 	res, err = b.ResticRestore(context.Background(), a)
 	if err != nil || res.PreRestoreSnapshotID == nil || !strings.HasPrefix(*res.PreRestoreSnapshotID, "snap-") {
 		t.Fatalf("%+v %v", res, err)
 	}
-	// databases mode is not available and says so
 	a.To = ops.ResticRestoreTo{Cell: cellA, Mode: "databases", Services: []string{"db"}}
 	if _, err := b.ResticRestore(context.Background(), a); code(err) != ops.CodeBackend {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestResticBackupStoresLinksAsLinksAndRefusesALinkedSnapshotRoot(t *testing.T) {
+	_, b, f, pool := resticFixture(t)
+	secret := filepath.Join(t.TempDir(), "shadow")
+	_ = os.WriteFile(secret, []byte("root:secret"), 0o600)
+	snap := "snap-0a1b2c3d"
+	root := filepath.Join(pool, "containers-snapshots", cellA, snap, "rootfs")
+	_ = os.MkdirAll(root, 0o755)
+	if err := os.Symlink(secret, filepath.Join(root, "evil")); err != nil { // evil -> /etc/shadow inside the snapshot
+		t.Fatal(err)
+	}
+	f.Script = func([]string) ([]byte, error) {
+		return []byte(`{"message_type":"summary","snapshot_id":"1a2b3c4d"}`), nil
+	}
+	if _, err := b.ResticBackup(context.Background(), ops.ResticBackupArgs{Target: localTarget(t.TempDir()), Passphrase: testPass, Cell: cellA, SnapshotID: &snap}); err != nil {
+		t.Fatal(err)
+	}
+	args := f.Restic[0].Args
+	// restic gets only the snapshot root and flags from the grammar; it has no option to dereference links, and the grammar
+	// refuses everything that would read other paths
+	if args[len(args)-1] != root || strings.Contains(strings.Join(args, " "), "files-from") {
+		t.Errorf("argv %v", args)
+	}
+	for _, bad := range []string{"--files-from", "--exclude-file", "--ignore-inode", "--one-file-system", "--stdin-from-command"} {
+		if hostexec.CheckRestic(append([]string{"-r", "/r", "--password-file", "/p", "backup", bad, "/etc/shadow"}, root)) == nil {
+			t.Errorf("%s must not pass the grammar", bad)
+		}
+	}
+	// a snapshot whose rootfs is itself a link out of the pool is refused
+	snap2 := "snap-0b1b2c3d"
+	d2 := filepath.Join(pool, "containers-snapshots", cellA, snap2)
+	_ = os.MkdirAll(d2, 0o755)
+	if err := os.Symlink(filepath.Dir(secret), filepath.Join(d2, "rootfs")); err != nil {
+		t.Fatal(err)
+	}
+	f.Restic = nil
+	_, err := b.ResticBackup(context.Background(), ops.ResticBackupArgs{Target: localTarget(t.TempDir()), Passphrase: testPass, Cell: cellA, SnapshotID: &snap2})
+	if code(err) != ops.CodeBackupPathNotFound || len(f.Restic) != 0 {
+		t.Fatalf("%v (%d restic calls)", err, len(f.Restic))
 	}
 }
 
