@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 final class CloudflareDnsTest extends TestCase
 {
     private const TOKEN = 'cf-token-valid';
+    private const UUID = '11111111-2222-3333-4444-555555555555';
 
     private FakeCloudflareApi $api;
     private CloudflareDns $cf;
@@ -212,5 +213,26 @@ final class CloudflareDnsTest extends TestCase
         $this->expectException(ProviderException::class);
         $this->expectExceptionMessage('dns.zone_not_at_provider');
         $this->cf->setRrsets('cloudflare', self::TOKEN, 'nope.example', [['name' => 'x.nope.example', 'type' => 'A', 'ttl' => 300, 'records' => ['203.0.113.1']]]);
+    }
+
+    public function testTunnelsAndTheirConfigurationAreReadAndWrittenBackWithOtherKeysUntouched(): void
+    {
+        $this->api->addTunnel(self::UUID, 'edge');
+        $this->api->addTunnel('00000000-0000-0000-0000-000000000009', 'gone', 'other-account');
+        $tunnels = $this->cf->tunnels('cloudflare', self::TOKEN, 'acc1');
+        self::assertSame([[self::UUID, 'edge', 'healthy']], array_map(static fn ($t) => [$t->id, $t->name, $t->status], $tunnels));
+
+        $config = $this->cf->tunnelConfiguration('cloudflare', self::TOKEN, 'acc1', self::UUID);
+        self::assertSame([['service' => 'http_status:404']], $config['ingress']);
+        $config['ingress'] = [['hostname' => 'a.example', 'service' => 'http://127.0.0.1:18080'], ['service' => 'http_status:404']];
+        $config['warp-routing'] = ['enabled' => false];
+        $this->cf->putTunnelConfiguration('cloudflare', self::TOKEN, 'acc1', self::UUID, $config);
+        self::assertSame($config, $this->cf->tunnelConfiguration('cloudflare', self::TOKEN, 'acc1', self::UUID));
+        $put = array_values(array_filter($this->api->log, static fn (array $c) => $c['method'] === 'PUT'))[0];
+        self::assertSame(['config' => $config], $put['body']);
+
+        $this->expectException(ProviderException::class);
+        $this->expectExceptionMessage('dns.zone_not_at_provider');
+        $this->cf->tunnelConfiguration('cloudflare', self::TOKEN, 'acc1', '00000000-0000-0000-0000-000000000009'); // another account's tunnel
     }
 }

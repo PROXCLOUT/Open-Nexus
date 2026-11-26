@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Hosting\Dns;
 
+use App\Hosting\Dns\Tunnel\ProviderTunnel;
+use App\Hosting\Dns\Tunnel\TunnelApi;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -15,7 +17,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
  * - Transient errors (connection, timeout, 5xx, 429) are retried up to {@see self::RETRIES} times with backoff (0.5 s, 1 s, 2 s, at 429 the
  *   `Retry-After` of the answer, at most 10 s); after that {@see ProviderException} `dns.provider_unreachable` or `dns.provider_rate_limited`.
  */
-final readonly class CloudflareDns implements ExternalDns
+final readonly class CloudflareDns implements ExternalDns, TunnelApi
 {
     public const BASE = 'https://api.cloudflare.com/client/v4';
     public const RETRIES = 3;
@@ -189,6 +191,40 @@ final readonly class CloudflareDns implements ExternalDns
                 $this->deleteRecord($type, $token, $zoneId, (string) $have->id);
             }
         }
+    }
+
+    // ───────────── tunnels (`Account:Cloudflare Tunnel` token permissions) ─────────────
+
+    public function tunnels(string $type, #[\SensitiveParameter] string $token, string $accountId): array
+    {
+        $this->supported($type);
+        $out = [];
+        foreach ($this->pages($token, '/accounts/'.rawurlencode($accountId).'/cfd_tunnel', ['per_page' => 50, 'is_deleted' => 'false']) as $row) {
+            isset($row['id']) || throw new ProviderException('dns.provider_rejected');
+            $out[] = new ProviderTunnel((string) $row['id'], (string) ($row['name'] ?? ''), in_array($row['status'] ?? '', ['healthy', 'degraded', 'down', 'inactive'], true) ? $row['status'] : 'unknown');
+        }
+
+        return $out;
+    }
+
+    public function tunnelConfiguration(string $type, #[\SensitiveParameter] string $token, string $accountId, string $tunnelId): array
+    {
+        $this->supported($type);
+        $answer = $this->call($token, 'GET', $this->tunnelPath($accountId, $tunnelId).'/configurations');
+        $config = $answer['result']['config'] ?? null;
+
+        return is_array($config) ? $config : [];
+    }
+
+    public function putTunnelConfiguration(string $type, #[\SensitiveParameter] string $token, string $accountId, string $tunnelId, array $config): void
+    {
+        $this->supported($type);
+        $this->call($token, 'PUT', $this->tunnelPath($accountId, $tunnelId).'/configurations', ['config' => $config]);
+    }
+
+    private function tunnelPath(string $accountId, string $tunnelId): string
+    {
+        return '/accounts/'.rawurlencode($accountId).'/cfd_tunnel/'.rawurlencode($tunnelId);
     }
 
     // ───────────── wire format ─────────────

@@ -6253,6 +6253,83 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /dns/tunnels:
+    get:
+      tags: [DNS]
+      summary: 'Cloudflare-Tunnel auflisten'
+      description: >
+        Tunnel der Cloudflare-Konten (DNS-Anbieter mit `accountId`) mit Zustand, Zuweisung an Kunde/Abonnement und den Hostnamen mit **getrenntem** Zustand von DNS-Eintrag (`dnsState`) und Route in der Tunnel-Konfiguration (`ingressState`). Betreiber sehen alle, Kunden nur ihnen zugewiesene Tunnel. Sortierfelder: `name`, `status`. Die Berechtigungen für Tunnel sind getrennt von denen für DNS (`dns.tunnel.read`, `dns.tunnel.manage`).
+      operationId: listDnsTunnels
+      x-capability: dns.tunnel.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: providerId, in: query, schema: { type: string } }
+        - { name: customerId, in: query, schema: { type: string } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/DnsTunnelList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /dns/tunnels/sync:
+    post:
+      tags: [DNS]
+      summary: 'Tunnel und Hostnamen mit Cloudflare abgleichen'
+      description: >
+        Job `dns.tunnel_sync`: liest die Tunnel des Kontos (`providerId`, sonst aller Cloudflare-Anbieter mit `accountId`), legt neue an, aktualisiert den Zustand und prüft für jeden Hostnamen getrennt DNS-Eintrag und Route in der Tunnel-Konfiguration. Ändert nichts bei Cloudflare. Das Token braucht `Account:Cloudflare Tunnel:Read` (zum Ändern `:Edit`).
+      operationId: syncDnsTunnels
+      x-capability: dns.tunnel.manage
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { providerId: { type: string } } } } } }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /dns/tunnels/{tunnelId}:
+    parameters: [ { name: tunnelId, in: path, required: true, schema: { type: string } } ]
+    patch:
+      tags: [DNS]
+      summary: 'Tunnel einem Kunden oder Abonnement zuweisen'
+      description: 'Setzt oder löscht (`null`) die Zuweisung. Kunden sehen danach den Tunnel und seine Hostnamen (nur lesend). `subscriptionId` muss zum Kunden gehören.'
+      operationId: updateDnsTunnel
+      x-capability: dns.tunnel.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DnsTunnelUpdate' } } } }
+      responses:
+        '200': { description: 'Gespeichert', content: { application/json: { schema: { $ref: '#/components/schemas/DnsTunnel' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /dns/tunnels/{tunnelId}/hostnames:
+    parameters: [ { name: tunnelId, in: path, required: true, schema: { type: string } } ]
+    post:
+      tags: [DNS]
+      summary: 'Hostnamen einem Tunnel zuordnen (Plan, dann bestätigen)'
+      description: >
+        Setzt **zwei getrennte Konfigurationen**: den DNS-Eintrag `CNAME <host> → <tunnel-uuid>.cfargotunnel.com` (Cloudflare-Proxy an, Besitzer `ingress`) und die Route (öffentlicher Hostname) in der Tunnel-Konfiguration. Vorher geprüft, nie stilles Überschreiben: Zone im selben Cloudflare-Konto wie der Tunnel (`422 dns.tunnel_zone_account`, `422 dns.tunnel_zone_missing`), Hostname schon einem Tunnel zugeordnet oder in der Konfiguration eines anderen Tunnels (`409 dns.tunnel_hostname_in_use`, bei diesem Tunnel `409 dns.tunnel_hostname_assigned`), anderer Eintrag am Namen (`409 dns.tunnel_dns_conflict`, `params.type`), andere Route für den Hostnamen (Job-Fehler `dns.tunnel_route_conflict`). Der Plan nennt beide Änderungen. Job `dns.tunnel_assign`.
+      operationId: assignDnsTunnelHostname
+      x-capability: dns.tunnel.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DnsTunnelHostnameInput' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /dns/tunnels/{tunnelId}/hostnames/{hostnameId}:
+    parameters: [ { name: tunnelId, in: path, required: true, schema: { type: string } }, { name: hostnameId, in: path, required: true, schema: { type: string } } ]
+    delete:
+      tags: [DNS]
+      summary: 'Hostnamen vom Tunnel lösen (Plan, dann bestätigen)'
+      description: 'Entfernt die eigene Route aus der Tunnel-Konfiguration und den eigenen CNAME (nur was diese Plattform angelegt hat; fremde Routen und Einträge bleiben). Die Website unter dem Hostnamen ist danach nicht mehr erreichbar. Job `dns.tunnel_unassign`.'
+      operationId: unassignDnsTunnelHostname
+      x-capability: dns.tunnel.manage
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /dns/zones:
     get:
       tags: [DNS]
@@ -15744,6 +15821,53 @@ components:
       properties:
         changes: { type: array, items: { $ref: '#/components/schemas/DnsTemplateChange' } }
         summary: { type: object, required: [create, update, delete, skipped], properties: { create: { type: integer }, update: { type: integer }, delete: { type: integer }, skipped: { type: integer } } }
+    DnsTunnelStatus: { type: string, enum: [healthy, degraded, down, inactive, unknown], description: 'Zustand des Tunnels bei Cloudflare (`unknown` = noch nicht gelesen oder dort nicht mehr vorhanden); Schlüssel `dns.tunnel.status.<wert>`' }
+    DnsTunnelHostnameState: { type: string, enum: [ok, pending, missing, drift, error], description: '`ok` = wie gewollt, `pending` = wird gesetzt, `missing` = fehlt (DNS-Eintrag bzw. Route), `drift` = abweichend, `error` = Fehler (`lastError`); Schlüssel `dns.tunnel.state.<wert>`' }
+    DnsTunnelHostname:
+      type: object
+      required: [id, tunnelId, hostname, zoneId, service, dnsState, ingressState, createdAt]
+      properties:
+        id: { type: string }
+        tunnelId: { type: string }
+        hostname: { type: string }
+        zoneId: { type: string, description: 'Zone, in der der CNAME steht' }
+        service: { type: string, description: 'Ziel der Route in der Tunnel-Konfiguration (`http://127.0.0.1:18080`)', example: 'http://127.0.0.1:18080' }
+        dnsState: { $ref: '#/components/schemas/DnsTunnelHostnameState' }
+        ingressState: { $ref: '#/components/schemas/DnsTunnelHostnameState' }
+        lastSyncAt: { type: [string, 'null'], format: date-time }
+        lastError: { type: [string, 'null'], description: 'Problemcode, kein Anbietertext' }
+        createdAt: { type: string, format: date-time }
+    DnsTunnel:
+      type: object
+      required: [id, providerId, tunnelId, name, status, hostnames, createdAt]
+      properties:
+        id: { type: string }
+        providerId: { type: string, description: 'Cloudflare-Anbieter (Konto), zu dem der Tunnel gehört' }
+        tunnelId: { type: string, description: 'Tunnel-UUID bei Cloudflare' }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/DnsTunnelStatus' }
+        cnameTarget: { type: string, description: '`<uuid>.cfargotunnel.com`' }
+        customerId: { type: [string, 'null'] }
+        subscriptionId: { type: [string, 'null'] }
+        hostnames: { type: array, items: { $ref: '#/components/schemas/DnsTunnelHostname' } }
+        lastSyncAt: { type: [string, 'null'], format: date-time }
+        lastError: { type: [string, 'null'] }
+        permissions: { type: array, items: { type: string } }
+        createdAt: { type: string, format: date-time }
+    DnsTunnelList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/DnsTunnel' } } } } ]
+    DnsTunnelUpdate:
+      type: object
+      properties:
+        customerId: { type: [string, 'null'] }
+        subscriptionId: { type: [string, 'null'] }
+    DnsTunnelHostnameInput:
+      type: object
+      required: [hostname]
+      properties:
+        hostname: { type: string, maxLength: 253, example: shop.example.com }
+        service: { type: [string, 'null'], maxLength: 255, description: 'Ziel der Route; Standard `http://127.0.0.1:18080` (Edge der Plattform)' }
+        confirm: { type: boolean, default: false }
     DnsRecordType: { type: string, enum: [A, AAAA, CNAME, MX, TXT, SRV, CAA, NS] }
     DnsRecordOwner: { type: string, enum: [user, template, mail, verification, certificate, ingress, system, external], description: 'Herkunft (`origin`) des Eintrags; alle außer `user`, `template` und `external` sind geschützt. `external` = beim Abgleich/Import vom Anbieter übernommen (fremd, nie von Vorlagen verändert)' }
     DnsRecordState: { type: string, enum: [pending, applied, failed] }

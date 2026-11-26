@@ -98,6 +98,8 @@ final class Capabilities
         'dns.provider.read' => 'o',
         'dns.provider.manage' => 'o',
         'dns.template.manage' => 'o',
+        'dns.tunnel.read' => 'oOAD',
+        'dns.tunnel.manage' => 'o',
         'mail.read' => 'oOADER',
         'mail.manage' => 'oOAD',
         'mailserver.read' => 'o',

@@ -9,9 +9,11 @@ use App\Hosting\Dns\Lookup;
 use App\Hosting\Dns\ProviderException;
 use App\Hosting\Dns\ProviderRecord;
 use App\Hosting\Dns\ProviderZone;
+use App\Hosting\Dns\Tunnel\ProviderTunnel;
+use App\Hosting\Dns\Tunnel\TunnelApi;
 
 /** Public DNS (`Lookup`) and the HTTP API of DNS providers (`ExternalDns`) as one test double. */
-final class FakeLookup implements Lookup, ExternalDns
+final class FakeLookup implements Lookup, ExternalDns, TunnelApi
 {
     /** @var array<string, list<string>> domain => nameservers */
     public array $ns = [];
@@ -164,6 +166,38 @@ final class FakeLookup implements Lookup, ExternalDns
             $this->calls[] = 'delete '.$r->name.'|'.$r->type;
             $this->deleted[] = [$this->zoneName($zoneId), $r->name.'|'.$r->type];
         }
+    }
+
+    // ───────────── tunnels (in memory) ─────────────
+
+    /** @var array<string, array{name: string, status: string, config: array<string, mixed>}> tunnel uuid => state at the provider */
+    public array $tunnels = [];
+
+    public function addTunnel(string $uuid, string $name, string $status = 'healthy'): void
+    {
+        $this->tunnels[$uuid] = ['name' => $name, 'status' => $status, 'config' => ['ingress' => [['service' => 'http_status:404']]]];
+    }
+
+    public function tunnels(string $type, #[\SensitiveParameter] string $token, string $accountId): array
+    {
+        $this->reject($token);
+
+        return array_map(static fn (string $id, array $t) => new ProviderTunnel($id, $t['name'], $t['status']), array_keys($this->tunnels), array_values($this->tunnels));
+    }
+
+    public function tunnelConfiguration(string $type, #[\SensitiveParameter] string $token, string $accountId, string $tunnelId): array
+    {
+        $this->reject($token);
+
+        return $this->tunnels[$tunnelId]['config'] ?? throw new ProviderException('dns.zone_not_at_provider');
+    }
+
+    public function putTunnelConfiguration(string $type, #[\SensitiveParameter] string $token, string $accountId, string $tunnelId, array $config): void
+    {
+        $this->fail();
+        isset($this->tunnels[$tunnelId]) || throw new ProviderException('dns.zone_not_at_provider');
+        $this->calls[] = 'putTunnelConfiguration '.$tunnelId;
+        $this->tunnels[$tunnelId]['config'] = $config;
     }
 
     private function zoneName(string $zoneId): string
