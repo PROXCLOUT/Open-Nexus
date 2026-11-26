@@ -112,6 +112,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Sammelaktionen](admin/sammelaktionen.md)
 - [Server verbinden](admin/server-verbinden.md)
 - [Domain mit dem Server verbinden](admin/server-domains.md)
+- [DNS und Cloudflare verwalten](admin/dns-cloudflare.md)
 - [Mail-Betrieb](admin/mail-betrieb.md)
 - [Welt-Übersicht](admin/welt-uebersicht.md)
 - [Updates und Wartung](admin/updates-und-wartung.md)

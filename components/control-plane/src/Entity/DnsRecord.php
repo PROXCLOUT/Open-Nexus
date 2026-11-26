@@ -12,7 +12,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(columns: ['zone_id', 'name', 'type'])]
 class DnsRecord
 {
-    public const OWNERS = ['user', 'template', 'mail', 'verification', 'certificate', 'ingress', 'system'];
+    public const OWNERS = ['user', 'template', 'mail', 'verification', 'certificate', 'ingress', 'system', 'external'];
 
     /** pending, applied, failed */
     #[ORM\Column(length: 10)]
@@ -20,6 +20,35 @@ class DnsRecord
 
     #[ORM\Column(length: 26, nullable: true)]
     private ?string $jobId = null;
+
+    /** The record's id at the provider (Cloudflare); `null` until it was written or adopted */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $providerRecordId = null;
+
+    #[ORM\Column(length: 26, nullable: true)]
+    private ?string $templateId = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?int $templateVersion = null;
+
+    /** Created or changed by hand (or taken over from the provider): template sync never overwrites it */
+    #[ORM\Column]
+    private bool $isCustom;
+
+    /** Only operators change or delete it; templates never touch it */
+    #[ORM\Column]
+    private bool $isLocked = false;
+
+    /** `false` = excluded from template sync */
+    #[ORM\Column]
+    private bool $syncEnabled = true;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $lastSyncedAt = null;
+
+    /** `missing` (not at the provider any more) or `changed` (different at the provider); found by the reconcile, never overwritten silently */
+    #[ORM\Column(length: 10, nullable: true)]
+    private ?string $drift = null;
 
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
@@ -54,6 +83,8 @@ class DnsRecord
     ) {
         $this->id = Wire::id();
         $this->updatedAt = new \DateTimeImmutable();
+        $this->isCustom = in_array($managedBy, ['user', 'external'], true);
+        $managedBy === 'external' && $this->syncEnabled = false;
     }
 
     public function getId(): string
@@ -111,6 +142,117 @@ class DnsRecord
         return $this->state;
     }
 
+    public function getComment(): ?string
+    {
+        return $this->comment;
+    }
+
+    public function getProviderRecordId(): ?string
+    {
+        return $this->providerRecordId;
+    }
+
+    public function getTemplateId(): ?string
+    {
+        return $this->templateId;
+    }
+
+    public function getTemplateVersion(): ?int
+    {
+        return $this->templateVersion;
+    }
+
+    public function isCustom(): bool
+    {
+        return $this->isCustom;
+    }
+
+    public function isLocked(): bool
+    {
+        return $this->isLocked;
+    }
+
+    public function isSyncEnabled(): bool
+    {
+        return $this->syncEnabled;
+    }
+
+    public function getDrift(): ?string
+    {
+        return $this->drift;
+    }
+
+    public function getLastSyncedAt(): ?\DateTimeImmutable
+    {
+        return $this->lastSyncedAt;
+    }
+
+    public function isProxied(): ?bool
+    {
+        return $this->proxied;
+    }
+
+    public function lock(bool $locked): void
+    {
+        $this->isLocked = $locked;
+    }
+
+    public function setSyncEnabled(bool $enabled): void
+    {
+        $this->syncEnabled = $enabled;
+    }
+
+    /** The record is written by a template of that version (`template` owner) */
+    public function fromTemplate(string $templateId, int $version): void
+    {
+        [$this->templateId, $this->templateVersion, $this->isCustom] = [$templateId, $version, false];
+    }
+
+    public function setDrift(?string $drift): void
+    {
+        $this->drift = $drift;
+    }
+
+    /** Written to (or found at) the provider under this id */
+    public function synced(string $providerRecordId): void
+    {
+        [$this->providerRecordId, $this->lastSyncedAt, $this->drift, $this->state, $this->updatedAt] = [$providerRecordId, new \DateTimeImmutable(), null, 'applied', new \DateTimeImmutable()];
+    }
+
+    /** A synchronization of the template changes the record: not a manual change (`is_custom` stays false), written at the next push */
+    public function updateFromTemplate(string $value, int $ttl, ?int $priority, ?int $weight, ?int $port, ?bool $proxied, ?string $comment, string $templateId, int $version): void
+    {
+        [$this->value, $this->ttl, $this->priority, $this->weight, $this->port, $this->proxied, $this->comment] = [$value, $ttl, $priority, $weight, $port, $proxied, $comment];
+        $this->fromTemplate($templateId, $version);
+        $this->requeue();
+    }
+
+    /** Takes over what the provider has now (resolving drift with `adopt`); a template record changed that way counts as a manual change */
+    public function takeOver(string $value, int $ttl, ?int $priority, ?int $weight, ?int $port, ?bool $proxied, ?string $comment, string $providerId): void
+    {
+        [$this->value, $this->ttl, $this->priority, $this->weight, $this->port, $this->proxied, $this->comment] = [$value, $ttl, $priority, $weight, $port, $proxied, $comment];
+        $this->managedBy === 'template' && $this->isCustom = true;
+        $this->synced($providerId);
+    }
+
+    /** The record is the one with this id at the provider (without changing its state) */
+    public function linkProviderId(string $id): void
+    {
+        $this->providerRecordId = $id;
+    }
+
+    /** Wait for the next write again (the local value is wanted at the provider) */
+    public function requeue(): void
+    {
+        [$this->state, $this->drift, $this->updatedAt] = ['pending', null, new \DateTimeImmutable()];
+    }
+
+    /** Forgets the provider id (the record does not exist there any more) */
+    public function unlink(): void
+    {
+        $this->providerRecordId = null;
+    }
+
     /** The platform's own records: mail, ownership proof, certificate challenge, tunnel, the zone itself (never editable) */
     public function isProtected(): bool
     {
@@ -132,6 +274,8 @@ class DnsRecord
         $this->port = array_key_exists('port', $changes) ? $changes['port'] : $this->port;
         $this->proxied = array_key_exists('proxied', $changes) ? $changes['proxied'] : $this->proxied;
         $this->comment = array_key_exists('comment', $changes) ? $changes['comment'] : $this->comment;
+        $this->managedBy === 'template' && $this->isCustom = true; // a hand-made change to a template record: sync leaves it alone
+        $this->drift = null;
         $this->state = 'pending';
         $this->updatedAt = new \DateTimeImmutable();
     }
@@ -143,8 +287,18 @@ class DnsRecord
         $this->updatedAt = new \DateTimeImmutable();
     }
 
+    /** The stored form for a snapshot (`DnsZoneSnapshot`) @return array<string, mixed> */
+    public function snapshot(): array
+    {
+        return [
+            'name' => $this->name, 'type' => $this->type, 'value' => $this->value, 'ttl' => $this->ttl, 'priority' => $this->priority, 'weight' => $this->weight, 'port' => $this->port,
+            'proxied' => $this->proxied, 'comment' => $this->comment, 'managedBy' => $this->managedBy, 'isCustom' => $this->isCustom, 'isLocked' => $this->isLocked,
+            'syncEnabled' => $this->syncEnabled, 'templateId' => $this->templateId, 'templateVersion' => $this->templateVersion,
+        ];
+    }
+
     /** @return array<string, mixed> */
-    public function toArray(): array
+    public function toArray(bool $operator = false): array
     {
         return [
             'id' => $this->id,
@@ -164,6 +318,15 @@ class DnsRecord
             'state' => $this->state,
             'jobId' => $this->jobId,
             'updatedAt' => Wire::iso($this->updatedAt),
+            'origin' => $this->managedBy,
+            'templateId' => $this->templateId,
+            'templateVersion' => $this->templateVersion,
+            'isCustom' => $this->isCustom,
+            'isLocked' => $this->isLocked,
+            'syncEnabled' => $this->syncEnabled,
+            'lastSyncedAt' => Wire::iso($this->lastSyncedAt),
+            'providerRecordId' => $operator ? $this->providerRecordId : null,
+            'drift' => $this->drift,
         ];
     }
 }

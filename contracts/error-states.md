@@ -70,9 +70,10 @@ Regeln:
 | `dns.provider_auth_failed` | Der DNS-Anbieter lehnt den Zugang ab. | Anbieter, HTTP-Status (nie das Token) | neues Token → `updateDnsProvider`; `testDnsProvider` |
 | `dns.record_conflict` | Der Eintrag verträgt sich nicht mit vorhandenen (z. B. CNAME neben anderen Einträgen). | Name, Typ, Konflikt | Eintrag ändern → `updateDnsRecord` bzw. `deleteDnsRecord` |
 | `mail.rdns_missing` | Die Absender-IP hat keinen oder einen falschen Reverse-DNS-Namen; viele Empfänger lehnen Mail ab. | IP, gefundener PTR, erwartet | PTR beim Hoster setzen (Text, Betreiber); `checkMailServer` |
-| `mail.spf_invalid` | Der SPF-Eintrag fehlt oder erlaubt unseren Server nicht. | gefundener Wert, erwartet | Eintrag setzen/ändern → `createDnsRecord` bzw. `updateDnsRecord` (bei verwalteter Zone automatisch: `syncDnsZone`) |
-| `mail.dkim_missing` | Der DKIM-Schlüssel steht nicht im DNS. | Selektor, erwarteter Name | Eintrag setzen (`dnsValue`) oder `syncDnsZone`; `checkMailDeliverability` |
-| `mail.dmarc_missing` | Ein DMARC-Eintrag fehlt. | gefundener Wert | `createDnsRecord` (Vorschlag `p=none`) |
+| `mail.spf_invalid` | Der SPF-Eintrag fehlt oder erlaubt unseren Server nicht. | gefundener Wert, erwartet | Verwaltbare Zone (eigene Zone oder Cloudflare-Konto): **ein** Schritt `publishMailDomainDns` („DNS-Einträge automatisch setzen“, SPF wird mit vorhandenem Eintrag und Relais-Include zusammengeführt); sonst nur der Text mit dem Wert zum Kopieren, **nie ein Aufruf mit leerer Zonen-ID** |
+| `mail.dkim_missing` | Der DKIM-Schlüssel steht nicht im DNS. | Selektor, erwarteter Name | `publishMailDomainDns` bei verwaltbarer Zone, sonst Wert (`dnsValue`) zum Kopieren; danach `checkMailDeliverability` |
+| `mail.dmarc_missing` | Ein DMARC-Eintrag fehlt. | gefundener Wert | `publishMailDomainDns` bei verwaltbarer Zone (Vorschlag `p=none`), sonst Wert zum Kopieren |
+| `mail.incoming_unreachable` | Der Mail-Server ist nur über den Cloudflare Tunnel erreichbar (keine öffentliche Adresse, kein Port 25): eingehende Mail kann nicht ankommen; es wird kein MX auf ihn gesetzt. | Host | Öffentliche Adresse am Server eintragen (Betreiber) oder MX bei einem anderen Mail-Dienst; kein Aufruf |
 | `mail.blacklisted` | Die Versand-IP steht auf einer Sperrliste; Mail kommt nicht an. | Listenname (nur Betreiber), IP | Ursache klären (Missbrauch?), Austragung beim Listenbetreiber beantragen (Text); Kunde: Hilfe anfordern |
 | `mail.port25_blocked` | Der Hoster blockiert Port 25; Mail kann nicht zugestellt/empfangen werden. | Richtung, Test | Betreiber: Freischaltung beim Hoster oder Smarthost → `updateMailServer` |
 | `mail.server_offline` | Der Mail-Server antwortet nicht. | letzte Antwort, Node | `checkMailServer`; Node prüfen (Betreiber) |

@@ -26,9 +26,10 @@ final class HostingDiagnosis
         'dns.provider_auth_failed' => ['dns.provider.test', 'testDnsProvider', 'POST', '/dns/providers/{dnsProviderId}/test'],
         'dns.record_conflict' => ['dns.record.update', 'updateDnsRecord', 'PATCH', '/dns/zones/{zoneId}/records/{recordId}'],
         'mail.rdns_missing' => ['mail.server.check', 'checkMailServer', 'POST', '/mail/servers/{mailServerId}/check'],
-        'mail.spf_invalid' => ['dns.zone.sync', 'syncDnsZone', 'POST', '/dns/zones/{zoneId}/sync'],
-        'mail.dkim_missing' => ['mail.deliverability.check', 'checkMailDeliverability', 'POST', '/mail/domains/{mailDomainId}/deliverability/check'],
-        'mail.dmarc_missing' => ['dns.record.create', 'createDnsRecord', 'POST', '/dns/zones/{zoneId}/records'],
+        'mail.spf_invalid' => ['mail.dns.publish', 'publishMailDomainDns', 'POST', '/mail/domains/{mailDomainId}/dns'],
+        'mail.dkim_missing' => ['mail.dns.publish', 'publishMailDomainDns', 'POST', '/mail/domains/{mailDomainId}/dns'],
+        'mail.dmarc_missing' => ['mail.dns.publish', 'publishMailDomainDns', 'POST', '/mail/domains/{mailDomainId}/dns'],
+        'mail.incoming_unreachable' => ['mail.public_address', null, null, null],
         'mail.port25_blocked' => ['mail.server.update', 'updateMailServer', 'PATCH', '/mail/servers/{mailServerId}'],
         'mail.server_offline' => ['mail.server.check', 'checkMailServer', 'POST', '/mail/servers/{mailServerId}/check'],
         'ingress.tunnel_down' => ['ingress.test', 'testIngress', 'POST', '/system/ingress/test'],
@@ -56,6 +57,9 @@ final class HostingDiagnosis
             return Diagnoser::diagnose($code, $params, $evidence, $context);
         }
         [$action, $operationId, $method, $path] = self::NEXT[$code];
+        // a path whose ids are not known (e.g. a zone that is not managed here) is never offered as a call: `/dns/zones//sync` would only fail
+        $resolved = $path === null ? null : preg_replace_callback('/\{(\w+)\}/', static fn (array $m) => ($context[$m[1]] ?? '') !== '' ? $context[$m[1]] : $m[0], $path);
+        $callable = $operationId !== null && $resolved !== null && !str_contains($resolved, '{');
 
         return [
             'state' => $code,
@@ -66,10 +70,7 @@ final class HostingDiagnosis
                 'actionId' => $action,
                 'key' => "error_state.{$code}.next",
                 'params' => new \stdClass(),
-                'call' => $operationId === null ? null : [
-                    'operationId' => $operationId, 'method' => $method, 'body' => new \stdClass(),
-                    'path' => preg_replace_callback('/\{(\w+)\}/', static fn (array $m) => $context[$m[1]] ?? $m[0], $path),
-                ],
+                'call' => !$callable ? null : ['operationId' => $operationId, 'method' => $method, 'body' => new \stdClass(), 'path' => $resolved],
             ],
         ];
     }

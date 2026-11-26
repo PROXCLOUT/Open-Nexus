@@ -19,3 +19,4 @@ services:
         public: true
     App\Hosting\Dns\Lookup: '@App\Tests\Support\FakeLookup'
     App\Hosting\Dns\ExternalDns: '@App\Tests\Support\FakeLookup'
+    App\Hosting\Dns\Tunnel\TunnelApi: '@App\Tests\Support\FakeLookup'

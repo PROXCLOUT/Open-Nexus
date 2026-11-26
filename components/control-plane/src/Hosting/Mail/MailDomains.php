@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Hosting\Mail;
 
 use App\Entity\Job;
+use App\Job\JobFailure;
 use App\Entity\MailDomain;
 use App\Entity\MailServer;
 use App\Entity\Mailbox;
@@ -59,6 +60,32 @@ final readonly class MailDomains
     public function purgeCall(MailDomain $domain, array $args, string $requestId, array $approval): void
     {
         $this->platform->call($this->node($domain->getServer()), 'mail.purge', $args, $requestId, $approval);
+    }
+
+    public function dnsManageable(MailDomain $domain): bool
+    {
+        return $this->dns->manageable($domain);
+    }
+
+    /** @return list<array{type: string, name: string, value: string, action: string}> what `publishDns` would do */
+    public function dnsPlan(MailDomain $domain): array
+    {
+        return $this->dns->plan($domain);
+    }
+
+    /**
+     * The job `mail.dns_publish`: MX, SPF (merged with an existing one, relay aware), DMARC and DKIM into the zone (a Cloudflare zone of the account is taken over first).
+     *
+     * @return array{dnsRecords: list<array<string, mixed>>}
+     */
+    public function publishDns(MailDomain $domain, Job $job): array
+    {
+        $this->dns->publish($domain, $job->step('dns'), $job->getId()) || throw new JobFailure('mail.dns_not_manageable');
+        $domain->getDkim()['status'] === 'pending_dns' && $domain->setDkim(['status' => 'active']);
+        $this->em->flush();
+        $this->finishRotation($domain, $job->step('domain.set'));
+
+        return ['dnsRecords' => $this->dns->required($domain)];
     }
 
     /** The DMARC policy changed: write the records again (our DNS only) */
@@ -156,15 +183,20 @@ final readonly class MailDomains
             $this->finishRotation($domain);
         }
         $spf = $find($txt($name), 'v=spf1');
+        $relay = $this->dns->relay($domain);
+        $spfOk = MailSpf::allows($spf, true, null) || ($relay['include'] !== null && MailSpf::allows($spf, false, $relay['include'])); // our server, or the relay it sends through
+        $manageable = $this->dns->manageable($domain);
+        $context = $manageable ? ['mailDomainId' => $domain->getId()] : []; // no id, no call: nothing is offered that cannot work
+        $reachable = $this->dns->reachable($domain);
         $dmarc = $find($txt('_dmarc.'.$name), 'v=DMARC1');
         $mx = array_values(array_filter($this->lookup->records($name, 'MX'), fn (string $r) => str_ends_with($r, ' '.$domain->getServer()->getHostname())));
         $ptr = $domain->getServer()->toArray(0)['ptr'];
 
         $checks = [
-            ['id' => 'spf', 'status' => $spf !== null && str_contains($spf, 'mx') ? 'green' : 'red', 'expected' => 'v=spf1 mx ~all', 'found' => $spf, 'evidence' => null, 'diagnosis' => $spf === null || !str_contains($spf, 'mx') ? HostingDiagnosis::of('mail.spf_invalid', ['found' => (string) $spf], ['zoneId' => (string) $this->dns->zone($domain)?->getId()]) : null],
-            ['id' => 'dkim', 'status' => $dkimFound !== null ? 'green' : 'red', 'expected' => $dkim['dnsValue'] === '' ? null : $dkimName, 'found' => $dkimFound, 'evidence' => null, 'diagnosis' => $dkimFound === null ? HostingDiagnosis::of('mail.dkim_missing', ['selector' => (string) $dkim['selector']], ['mailDomainId' => $domain->getId()]) : null],
-            ['id' => 'dmarc', 'status' => $dmarc !== null ? 'green' : 'yellow', 'expected' => 'v=DMARC1; p='.$domain->getDmarcPolicy(), 'found' => $dmarc, 'evidence' => null, 'diagnosis' => $dmarc === null ? HostingDiagnosis::of('mail.dmarc_missing', [], ['zoneId' => (string) $this->dns->zone($domain)?->getId()]) : null],
-            ['id' => 'mx', 'status' => $mx !== [] ? 'green' : 'red', 'expected' => $domain->getServer()->getHostname(), 'found' => $mx[0] ?? null, 'evidence' => null, 'diagnosis' => null],
+            ['id' => 'spf', 'status' => $spfOk ? 'green' : 'red', 'expected' => $this->dns->spf($domain), 'found' => $spf, 'evidence' => null, 'diagnosis' => $spfOk ? null : HostingDiagnosis::of('mail.spf_invalid', ['found' => (string) $spf], $context)],
+            ['id' => 'dkim', 'status' => $dkimFound !== null ? 'green' : 'red', 'expected' => $dkim['dnsValue'] === '' ? null : $dkimName, 'found' => $dkimFound, 'evidence' => null, 'diagnosis' => $dkimFound === null ? HostingDiagnosis::of('mail.dkim_missing', ['selector' => (string) $dkim['selector']], $context) : null],
+            ['id' => 'dmarc', 'status' => $dmarc !== null ? 'green' : 'yellow', 'expected' => 'v=DMARC1; p='.$domain->getDmarcPolicy(), 'found' => $dmarc, 'evidence' => null, 'diagnosis' => $dmarc === null ? HostingDiagnosis::of('mail.dmarc_missing', [], $context) : null],
+            ['id' => 'mx', 'status' => $mx !== [] ? 'green' : ($reachable ? 'red' : 'yellow'), 'expected' => $domain->getServer()->getHostname(), 'found' => $mx[0] ?? null, 'evidence' => null, 'diagnosis' => $mx === [] && !$reachable ? HostingDiagnosis::of('mail.incoming_unreachable', ['host' => $domain->getServer()->getHostname()]) : null],
             ['id' => 'ptr', 'status' => match ($ptr['status']) { 'ok' => 'green', 'unknown' => 'unknown', default => 'red' }, 'expected' => $ptr['expected'], 'found' => $ptr['found'], 'evidence' => null, 'diagnosis' => null],
             ['id' => 'blacklist', 'status' => 'unknown', 'expected' => null, 'found' => null, 'evidence' => null, 'diagnosis' => null],
             ['id' => 'tls', 'status' => 'unknown', 'expected' => null, 'found' => null, 'evidence' => null, 'diagnosis' => null],

@@ -24,6 +24,29 @@ final readonly class DnsTarget
     ) {
     }
 
+    /** The server's own IPv4 address (node, else environment) or `null`: the template variable `{{SERVER_IPV4}}` */
+    public function ipv4(): ?string
+    {
+        $value = $this->addresses?->forLocal()['ipv4'] ?? ($this->ipv4 !== '' ? $this->ipv4 : null);
+
+        return $value === '' ? null : $value;
+    }
+
+    public function ipv6(): ?string
+    {
+        $value = $this->addresses?->forLocal()['ipv6'] ?? ($this->ipv6 !== '' ? $this->ipv6 : null);
+
+        return $value === '' ? null : $value;
+    }
+
+    /** `<tunnelId>.cfargotunnel.com` behind a Cloudflare Tunnel, else `null` */
+    public function tunnelTarget(): ?string
+    {
+        $target = $this->describe();
+
+        return str_ends_with($target['value'], '.cfargotunnel.com') ? $target['value'] : null;
+    }
+
     /** @return array{type: string, value: string} */
     public function describe(): array
     {

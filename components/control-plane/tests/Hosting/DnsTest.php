@@ -211,7 +211,7 @@ final class DnsTest extends HostingTestCase
         $job = $this->api('POST', '/dns/zones', $this->owner, ['domain' => 'cf.example', 'subscriptionId' => $this->subscription->getId()]);
         self::assertSame('succeeded', $job['status'], json_encode($job));
         $zone = $this->api('GET', '/dns/zones/'.$job['resource']['id'], $this->owner);
-        self::assertSame(['external', 'not_applicable'], [$zone['delegation']['status'], $zone['sync']['status']]);
+        self::assertSame(['external', 'in_sync'], [$zone['delegation']['status'], $zone['sync']['status']]);
         self::assertSame(0, $this->nexusd->count('dns.zone.set'));
         self::assertNotEmpty($this->lookup->written['cf.example']);
         $record = $this->api('POST', "/dns/zones/{$zone['id']}/records", $this->owner, ['name' => 'app', 'type' => 'A', 'value' => '203.0.113.7', 'proxied' => true]);

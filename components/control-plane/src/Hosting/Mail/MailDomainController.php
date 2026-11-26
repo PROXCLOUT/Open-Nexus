@@ -132,6 +132,17 @@ final class MailDomainController extends ApiController
         );
     }
 
+    /** DNS records of the mail domain set automatically where the zone is ours (plan, then job `mail.dns_publish`); otherwise `409 mail.dns_not_manageable` and the records are copied by hand */
+    #[Op('POST', '/mail/domains/{mailDomainId}/dns', 'publishMailDomainDns', 'mail.manage')]
+    public function publishDns(string $mailDomainId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $domain = $this->active($this->access->load(MailDomain::class, $mailDomainId));
+        $this->domains->dnsManageable($domain) || throw ProblemException::conflict('mail.dns_not_manageable');
+        $steps = array_map(static fn (array $r) => ['plan.mail_dns_record', ['type' => $r['type'], 'name' => $r['name'], 'action' => $r['action']]], $this->domains->dnsPlan($domain));
+
+        return $this->planOrJob($request, new Plan('mail.dns.publish', $steps), fn () => $this->jobs->enqueue('mail.dns_publish', $user, $domain->getDomain(), ['domainId' => $domain->getId()], $domain, ['type' => 'maildomain', 'id' => $domain->getId()]));
+    }
+
     #[Op('GET', '/mail/domains/{mailDomainId}/client-setup', 'getMailClientSetup', 'mail.read')]
     public function clientSetup(string $mailDomainId): JsonResponse
     {

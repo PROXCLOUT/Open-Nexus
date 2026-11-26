@@ -3,7 +3,7 @@ import type { RouteLocationRaw, Router } from 'vue-router'
 import {
   Palette, Languages, ShieldAlert, ShieldBan, ScanSearch, KeyRound, UserCog, Code2, Globe2, TerminalSquare, Clock, Database, Network, Globe, BadgeCheck, Mail, Inbox, Filter, AppWindow,
   DatabaseBackup, Target, ListChecks, Gauge, BellRing, Bell, RefreshCw, Store, Plug, Sparkles, Server, Wrench, FolderOpen, Siren, PanelTop,
- Cable, UsersRound,
+ Cable, UsersRound, Cloud,
 } from 'lucide-vue-next'
 
 /**
@@ -99,6 +99,7 @@ export const HUB: HubEntry[] = [
     ...generic('hostingDefaults', 'defaultCacheProfile'), keywords: ['webserver', 'cache', 'bot', 'nginx', 'caddy', 'standard', 'crawler'],
     status: (s, t) => (s.hostingDefaults ? t('hub.status.webserver', { cache: String(get(s.hostingDefaults, 'defaultCacheProfile') ?? ''), bot: String(get(s.hostingDefaults, 'defaultBotProfile') ?? '') }) : null),
   }),
+  E('dnsmanage', 'hosting', 'system-dns', Cloud, ['dns.provider.read'], { keywords: ['dns', 'cloudflare', 'zone', 'vorlage', 'template', 'tunnel', 'konto', 'account', 'drift'] }),
   E('ingress', 'hosting', 'system-ingress', Cable, ['ingress.read'], { keywords: ['cloudflare', 'tunnel', 'cloudflared', 'token', 'ingress', 'zugang', 'internet'] }),
   E('ssh', 'hosting', 'system-ssh', TerminalSquare, ['ssh.system.read'], { keywords: ['ssh', 'sftp', 'ftp', 'schlüssel', 'shell'] }),
   E('files', 'hosting', 'system-files', FolderOpen, ['settings.read'], { keywords: ['dateien', 'datei-manager', 'upload', 'editor'] }),

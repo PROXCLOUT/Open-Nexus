@@ -13,14 +13,14 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | Control Plane | `components/control-plane` | Symfony 7 / PHP 8.4, SQLite (dev) / PostgreSQL (prod), Messenger-Worker | API, Jobs, Audit, Rechte |
 | UI | `components/ui` | Vue 3, TypeScript, Vite | Kunden- und Betreiberoberfläche |
 | CLI | `components/cli` | Go | 92 Befehle gegen den Vertrag |
-| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 643 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
+| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 666 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
 | Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0024 | verbindlich |
 
 ## 2. Zahlen
 
 | Kennzahl | Wert |
 |---|---|
-| API-Operationen im Vertrag | 643 |
+| API-Operationen im Vertrag | 666 |
 | davon umgesetzt | 639 (4 offen: Selbstregistrierung, Backlog B1 – bewusst nicht bauen) |
 | davon durch PHPUnit abgedeckt | 501 |
 | nexusd-Operationen Vertrag / Code | 143 / 137 |
@@ -68,7 +68,7 @@ Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerk
 
 ## 7. Arbeitsweise
 
-- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 643) – bei neuen Operationen anpassen.
+- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 666) – bei neuen Operationen anpassen.
 - Jede Änderung mit Tests: PHPUnit gezielt (`--filter`), Go `make test` in `components/nexusd`, Vitest + `vue-tsc`. Nie zwei PHPUnit-Läufe gleichzeitig (gemeinsame SQLite).
 - Echte Host-Fehler bekommen einen Regressionstest, der die Wirklichkeit nachbildet (Incus-Mock).
 - UI: jedes Feld mit Hinweis, „Was ist das?“ und Beispiel; i18n de/en/fr/es; Lucide-Icons; Tabellen für große Datenmengen.

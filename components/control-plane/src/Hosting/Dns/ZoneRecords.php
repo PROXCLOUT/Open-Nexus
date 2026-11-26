@@ -13,7 +13,7 @@ use Doctrine\ORM\EntityManagerInterface;
 /** The records of a zone as desired state: reading, adding (also for other modules: mail, certificates, ingress) and writing RRsets to the backend. */
 final readonly class ZoneRecords
 {
-    public function __construct(private EntityManagerInterface $em, private DnsBackend $backend, private DnsTarget $target, private Settings $settings)
+    public function __construct(private EntityManagerInterface $em, private DnsBackend $backend, private DnsTarget $target, private Settings $settings, private ProviderSync $sync)
     {
     }
 
@@ -26,6 +26,11 @@ final readonly class ZoneRecords
     public function count(DnsZone $zone): int
     {
         return $this->em->getRepository(DnsRecord::class)->count(['zone' => $zone]);
+    }
+
+    public function driftCount(DnsZone $zone): int
+    {
+        return (int) $this->em->createQuery('SELECT COUNT(r.id) FROM '.DnsRecord::class.' r WHERE r.zone = :z AND r.drift IS NOT NULL')->setParameter('z', $zone)->getSingleScalarResult();
     }
 
     public function defaultTtl(DnsZone $zone): int
@@ -108,6 +113,24 @@ final readonly class ZoneRecords
         $all = [];
         foreach ($this->all($zone) as $r) {
             $all[$r->getName().'|'.$r->getType()][] = $r;
+        }
+        if ($this->sync->handles($zone->getProvider())) {
+            // provider with record ids (Cloudflare): record by record, foreign records untouched (ADR-0025)
+            $this->sync->guard($zone, function () use ($zone, $keys, $all): void {
+                foreach ($keys as [$name, $type]) {
+                    $this->sync->pushRrset($zone, $name, $type, $all[$name.'|'.$type] ?? []);
+                }
+            });
+            foreach ($keys as [$name, $type]) {
+                foreach ($all[$name.'|'.$type] ?? [] as $r) {
+                    $r->mark($r->getState(), $jobId);
+                }
+            }
+            $this->em->flush();
+            $zone->setSync($this->driftCount($zone) > 0 ? 'drift' : 'in_sync', []); // writing may have cleared (or found) drift
+            $this->em->flush();
+
+            return;
         }
         foreach ($keys as [$name, $type]) {
             $records = $all[$name.'|'.$type] ?? [];

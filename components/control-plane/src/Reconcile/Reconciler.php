@@ -14,6 +14,7 @@ use App\Entity\Service;
 use App\Entity\Subscription;
 use App\Event\Events;
 use App\Hosting\DbAdmin\DatabaseAdminSessions;
+use App\Hosting\Dns\DnsReconcileSchedule;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\Node\CellScanner;
@@ -45,6 +46,7 @@ final readonly class Reconciler
         private Settings $settings,
         private Capacity $capacity,
         private DatabaseAdminSessions $dbAdmin,
+        private DnsReconcileSchedule $dnsReconcile,
     ) {
     }
 
@@ -65,6 +67,7 @@ final readonly class Reconciler
         $this->applyRetention();
         $this->capacity->notify();
         $this->dbAdmin->expire();
+        $this->dnsReconcile->run();
 
         return $this->reportDrift();
     }

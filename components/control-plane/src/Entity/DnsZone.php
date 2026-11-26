@@ -39,6 +39,25 @@ class DnsZone implements Scoped
     #[ORM\Column(nullable: true)]
     private ?\DateTimeImmutable $lastCheckAt = null;
 
+    /** The zone's id at the provider (Cloudflare); zones are addressed by it, never by name */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $providerZoneId = null;
+
+    /** pending, initializing, active, error, disabled: the state at the provider (`active` is not the registrar delegation) */
+    #[ORM\Column(length: 12)]
+    private string $providerStatus = 'active';
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $lastReconciledAt = null;
+
+    /** Problem code of the last failed write or reconcile, never provider text */
+    #[ORM\Column(length: 60, nullable: true)]
+    private ?string $lastSyncError = null;
+
+    /** @var list<string> ids of the provider records this platform created, adopted or took over: only those are ever deleted there */
+    #[ORM\Column(type: 'json')]
+    private array $managedProviderIds = [];
+
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
@@ -117,6 +136,61 @@ class DnsZone implements Scoped
         return $this->status;
     }
 
+    public function getProviderZoneId(): ?string
+    {
+        return $this->providerZoneId;
+    }
+
+    public function getProviderStatus(): string
+    {
+        return $this->providerStatus;
+    }
+
+    /** @param list<string>|null $nameservers */
+    public function setProviderZone(string $id, string $status, ?array $nameservers = null): void
+    {
+        [$this->providerZoneId, $this->providerStatus] = [$id, $status];
+        $nameservers === null || $nameservers === [] || $this->nameservers = $nameservers;
+        // `active` at the provider: nothing more to delegate for us; `pending`: the registrar must still point to the nameservers
+        $this->delegation['status'] = in_array($status, ['pending', 'initializing'], true) ? 'pending' : ($this->provider->getType() === 'cloudflare' ? 'external' : $this->delegation['status']);
+    }
+
+    public function getLastReconciledAt(): ?\DateTimeImmutable
+    {
+        return $this->lastReconciledAt;
+    }
+
+    public function reconciled(): void
+    {
+        $this->lastReconciledAt = new \DateTimeImmutable();
+    }
+
+    public function getLastSyncError(): ?string
+    {
+        return $this->lastSyncError;
+    }
+
+    public function setLastSyncError(?string $code): void
+    {
+        $this->lastSyncError = $code;
+    }
+
+    /** @return list<string> */
+    public function getManagedProviderIds(): array
+    {
+        return $this->managedProviderIds;
+    }
+
+    public function manageProviderId(string $id): void
+    {
+        in_array($id, $this->managedProviderIds, true) || $this->managedProviderIds[] = $id;
+    }
+
+    public function releaseProviderId(string $id): void
+    {
+        $this->managedProviderIds = array_values(array_diff($this->managedProviderIds, [$id]));
+    }
+
     public function setStatus(string $status): void
     {
         $this->status = $status;
@@ -174,7 +248,7 @@ class DnsZone implements Scoped
     }
 
     /** @return array<string, mixed> */
-    public function toArray(bool $operator, int $recordCount, array $permissions): array
+    public function toArray(bool $operator, int $recordCount, array $permissions, int $driftCount = 0): array
     {
         return [
             'id' => $this->id,
@@ -192,6 +266,11 @@ class DnsZone implements Scoped
             'recordCount' => $recordCount,
             'permissions' => $permissions,
             'createdAt' => Wire::iso($this->createdAt),
+            'providerZoneId' => $operator ? $this->providerZoneId : null,
+            'providerStatus' => $this->providerStatus,
+            'lastReconciledAt' => Wire::iso($this->lastReconciledAt),
+            'lastSyncError' => $this->lastSyncError,
+            'driftCount' => $driftCount,
         ];
     }
 }

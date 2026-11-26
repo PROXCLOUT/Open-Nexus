@@ -14,10 +14,13 @@ use App\Api\ProblemException;
 use App\Entity\Domain;
 use App\Entity\DnsProvider;
 use App\Entity\DnsZone;
+use App\Entity\DnsZoneSnapshot;
 use App\Entity\Subscription;
 use App\Entity\User;
 use App\Event\Events;
 use App\Hosting\ConditionalReauth;
+use App\Hosting\Dns\Template\DnsTemplates;
+use App\Hosting\Dns\Template\TemplateSync;
 use App\Hosting\HostingDiagnosis;
 use App\Hosting\HostingErrors;
 use App\Job\JobQueue;
@@ -44,6 +47,11 @@ final class DnsZoneController extends ApiController
         private readonly JobQueue $jobs,
         private readonly Events $events,
         private readonly ConditionalReauth $reauth,
+        private readonly ZoneReconciler $reconciler,
+        private readonly ZoneSnapshots $snapshots,
+        private readonly ProviderSync $sync,
+        private readonly DnsTemplates $templates,
+        private readonly TemplateSync $templateSync,
         #[Autowire('%env(NEXUS_BASE_DOMAIN)%')]
         private readonly string $baseDomain,
     ) {
@@ -122,13 +130,24 @@ final class DnsZoneController extends ApiController
     {
         $zone = $this->access->load(DnsZone::class, $zoneId);
         $zone->getStatus() === 'active' || throw ProblemException::conflict('dns.zone_not_ready');
+        $removeObsolete = Body::from($request)->optionalBool('removeObsolete') ?? false;
+        $payload = ['zoneId' => $zone->getId(), 'removeObsolete' => $removeObsolete];
+        $enqueue = fn () => $this->jobs->enqueue('dns.template_apply', $user, $zone->getDomain(), $payload, $zone, ['type' => 'dnszone', 'id' => $zone->getId()]);
+        if ($this->templates->assignments($zone) !== []) {
+            // the assigned templates with the conflict rules: the plan is the summary of the preview
+            $summary = TemplateSync::present($this->templateSync->plan($zone, $removeObsolete))['summary'];
+            $steps = [['plan.dns_template_summary', ['add' => $summary['create'], 'update' => $summary['update'], 'skip' => $summary['skipped']]]];
+            $removeObsolete && $steps[] = ['plan.dns_template_delete', ['count' => $summary['delete']]];
+
+            return $this->planOrJob($request, new Plan('dns.template.apply', $steps, $summary['delete'] > 0), $enqueue);
+        }
         $steps = [];
         foreach ($this->records->template($zone) as $t) {
             $exists = $this->records->find($zone, $t['name'], $t['type'], $t['value']) !== null || $this->zones->conflicts($zone, $t['name'], $t['type']);
             $steps[] = [$exists ? 'plan.dns_template_skipped' : 'plan.dns_template_would_add', ['name' => $t['name'], 'type' => $t['type'], 'value' => $t['value']]];
         }
 
-        return $this->planOrJob($request, new Plan('dns.template.apply', $steps), fn () => $this->jobs->enqueue('dns.template_apply', $user, $zone->getDomain(), ['zoneId' => $zone->getId()], $zone, ['type' => 'dnszone', 'id' => $zone->getId()]));
+        return $this->planOrJob($request, new Plan('dns.template.apply', $steps), $enqueue);
     }
 
     #[Op('POST', '/dns/zones/{zoneId}/import', 'importDnsZone', 'dns.manage')]
@@ -168,7 +187,7 @@ final class DnsZoneController extends ApiController
         sort($expected);
         sort($found);
         $status = match (true) {
-            $zone->getProvider()->getType() === 'cloudflare' => 'external',
+            $zone->getProvider()->getType() === 'cloudflare' && $zone->getProviderStatus() === 'active' => 'external',
             $expected === [] => 'unknown',
             $found === [] => 'pending',
             $found === $expected => 'ok',
@@ -203,6 +222,60 @@ final class DnsZoneController extends ApiController
         $zone->getStatus() === 'active' || throw ProblemException::conflict('dns.zone_not_ready');
 
         return $this->accepted($this->jobs->enqueue('dns.sync', $user, $zone->getDomain(), ['zoneId' => $zone->getId()], $zone, ['type' => 'dnszone', 'id' => $zone->getId()]));
+    }
+
+    /** Reads the provider and the zone's records again and takes over what is new there (job `dns.reconcile`) */
+    #[Op('POST', '/dns/zones/{zoneId}/reconcile', 'reconcileDnsZone', 'dns.manage')]
+    public function reconcile(string $zoneId, #[CurrentUser] User $user): JsonResponse
+    {
+        $zone = $this->access->load(DnsZone::class, $zoneId);
+        $this->reconcilable($zone);
+
+        return $this->accepted($this->jobs->enqueue('dns.reconcile', $user, $zone->getDomain(), ['zoneId' => $zone->getId()], $zone, ['type' => 'dnszone', 'id' => $zone->getId()]));
+    }
+
+    /** What differs between the platform and the provider, read live, nothing changed */
+    #[Op('GET', '/dns/zones/{zoneId}/drift', 'getDnsZoneDrift', 'dns.manage')]
+    public function drift(string $zoneId): JsonResponse
+    {
+        $zone = $this->access->load(DnsZone::class, $zoneId);
+        $this->reconcilable($zone);
+        try {
+            $diff = $this->reconciler->diff($zone);
+        } catch (ProviderException $e) {
+            throw $e->toProblem();
+        }
+
+        return $this->json(['checkedAt' => gmdate('Y-m-d\TH:i:s\Z')] + $diff);
+    }
+
+    #[Op('GET', '/dns/zones/{zoneId}/snapshots', 'listDnsZoneSnapshots', 'dns.read')]
+    public function snapshotList(string $zoneId, Request $request): JsonResponse
+    {
+        $zone = $this->access->load(DnsZone::class, $zoneId);
+        $qb = $this->em->createQueryBuilder()->select('s')->from(DnsZoneSnapshot::class, 's')->where('s.zone = :z')->setParameter('z', $zone);
+
+        return $this->json(Page::from($request)->query($qb, 's', [], ['createdAt' => 's.createdAt'], '-createdAt', static fn (DnsZoneSnapshot $s) => $s->toArray()));
+    }
+
+    /** Plan: how many records come back, change and go; confirmed: job `dns.snapshot_restore` (takes a snapshot of its own first) */
+    #[Op('POST', '/dns/zones/{zoneId}/snapshots/{snapshotId}/restore', 'restoreDnsZoneSnapshot', 'dns.manage')]
+    public function restore(string $zoneId, string $snapshotId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $zone = $this->access->load(DnsZone::class, $zoneId);
+        $zone->getStatus() === 'active' || throw ProblemException::conflict('dns.zone_not_ready');
+        $snapshot = $this->em->find(DnsZoneSnapshot::class, $snapshotId);
+        $snapshot !== null && $snapshot->getZone()->getId() === $zone->getId() || throw ProblemException::notFound('dnssnapshot.not_found');
+        $plan = $this->snapshots->preview($zone, $snapshot);
+        $steps = [['plan.dns_restore_summary', ['add' => count($plan['add']), 'update' => count($plan['update']), 'remove' => count($plan['remove'])]]];
+
+        return $this->planOrJob($request, new Plan('dns.snapshot.restore', $steps, $plan['remove'] !== []), fn () => $this->jobs->enqueue('dns.snapshot_restore', $user, $zone->getDomain(), ['zoneId' => $zone->getId(), 'snapshotId' => $snapshot->getId()], $zone, ['type' => 'dnszone', 'id' => $zone->getId()]));
+    }
+
+    private function reconcilable(DnsZone $zone): void
+    {
+        $this->sync->handles($zone->getProvider()) || throw ProblemException::conflict('dns.reconcile_unsupported');
+        $zone->getStatus() === 'active' || throw ProblemException::conflict('dns.zone_not_ready');
     }
 
     private function provider(?string $id): DnsProvider
@@ -243,6 +316,6 @@ final class DnsZoneController extends ApiController
     /** @return array<string, mixed> */
     private function view(DnsZone $zone, User $user): array
     {
-        return $zone->toArray($user->grants()->operator, $this->records->count($zone), $this->access->permissions($zone, ['dns.']));
+        return $zone->toArray($user->grants()->operator, $this->records->count($zone), $this->access->permissions($zone, ['dns.']), $this->records->driftCount($zone));
     }
 }

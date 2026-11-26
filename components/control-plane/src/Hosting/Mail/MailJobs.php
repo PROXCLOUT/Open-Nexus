@@ -31,7 +31,7 @@ final readonly class MailJobs implements JobAction
 
     public static function types(): array
     {
-        return ['mail.server_create', 'mail.server_delete', 'mail.replication_set', 'mail.domain_enable', 'mail.domain_delete', 'mail.dkim_rotate', 'mail.mailbox_create', 'mail.mailbox_password', 'mail.mailbox_delete'];
+        return ['mail.server_create', 'mail.server_delete', 'mail.replication_set', 'mail.domain_enable', 'mail.domain_delete', 'mail.dkim_rotate', 'mail.dns_publish', 'mail.mailbox_create', 'mail.mailbox_password', 'mail.mailbox_delete'];
     }
 
     public function run(Job $job): ?array
@@ -45,6 +45,7 @@ final readonly class MailJobs implements JobAction
             'mail.domain_enable' => $this->domains->enable($this->domain($p['domainId']), $job),
             'mail.domain_delete' => $this->none($this->domains->disable($this->domain($p['domainId']), $job)),
             'mail.dkim_rotate' => $this->none($this->domains->rotate($this->domain($p['domainId']), $job)),
+            'mail.dns_publish' => $this->domains->publishDns($this->domain($p['domainId']), $job),
             default => $this->mailbox($job, $p),
         };
     }

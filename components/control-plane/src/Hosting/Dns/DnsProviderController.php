@@ -13,6 +13,7 @@ use App\Api\Plan;
 use App\Api\ProblemException;
 use App\Entity\DnsProvider;
 use App\Entity\DnsZone;
+use App\Entity\Subscription;
 use App\Entity\User;
 use App\Event\Events;
 use App\Hosting\ConditionalReauth;
@@ -20,6 +21,7 @@ use App\Hosting\HostingDiagnosis;
 use App\Hosting\HostingErrors;
 use App\Hosting\Platform;
 use App\Job\JobQueue;
+use App\Security\Access;
 use App\Security\Secrets;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -37,6 +39,9 @@ final class DnsProviderController extends ApiController
         private readonly JobQueue $jobs,
         private readonly Events $events,
         private readonly ConditionalReauth $reauth,
+        private readonly ExternalDns $external,
+        private readonly ProviderSync $sync,
+        private readonly Access $access,
     ) {
     }
 
@@ -139,6 +144,69 @@ final class DnsProviderController extends ApiController
         $failed === [] || $this->events->publish('dns.provider_error', ['provider' => $provider->getName(), 'code' => (string) ($failed[0]['code'] ?? 'dns.provider_unreachable')], [], 'dns.provider_error:'.$provider->getId().':'.date('Ymd'));
 
         return $this->json(['ok' => $failed === [], 'checks' => $checks]);
+    }
+
+    /** The zones of the provider's account, live, with the ones already in the platform marked */
+    #[Op('GET', '/dns/providers/{dnsProviderId}/zones', 'listDnsProviderZones', 'dns.provider.manage')]
+    public function zones(string $dnsProviderId): JsonResponse
+    {
+        $provider = $this->api($this->find($dnsProviderId));
+        $zones = $this->call(fn () => $this->external->zones($provider->getType(), $this->sync->token($provider), $provider->getAccountId()));
+        $known = [];
+        foreach ($this->em->getRepository(DnsZone::class)->findBy(['provider' => $provider]) as $z) {
+            $known[$z->getProviderZoneId() ?? $z->getDomain()] = $z;
+        }
+        $items = array_map(static function (ProviderZone $z) use ($known): array {
+            $local = $known[$z->id] ?? $known[$z->name] ?? null;
+
+            return ['providerZoneId' => $z->id, 'name' => $z->name, 'status' => $z->status, 'nameservers' => $z->nameservers, 'imported' => $local !== null, 'zoneId' => $local?->getId()];
+        }, $zones);
+
+        return $this->json(['items' => $items, 'total' => count($items)]);
+    }
+
+    /** Takes a zone of the account into the platform (job `dns.zone_import`): records become `external`, nothing is written to the provider */
+    #[Op('POST', '/dns/providers/{dnsProviderId}/zones', 'importDnsProviderZone', 'dns.provider.manage')]
+    public function importZone(string $dnsProviderId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $provider = $this->api($this->find($dnsProviderId));
+        $b = Body::from($request);
+        $subscription = $this->access->load(Subscription::class, $b->string('subscriptionId', 1, 26));
+        $zoneId = $b->string('providerZoneId', 1, 64);
+        $found = $this->call(fn () => $this->external->zone($provider->getType(), $this->sync->token($provider), $zoneId));
+        $this->em->getRepository(DnsZone::class)->findOneBy(['domain' => $found->name]) === null || throw ProblemException::conflict('dns.zone_exists');
+        $zone = new DnsZone($subscription, $provider, $found->name, $found->nameservers);
+        $zone->setProviderZone($found->id, $found->status, $found->nameservers);
+        $this->em->persist($zone);
+        $this->em->flush();
+
+        return $this->accepted($this->jobs->enqueue('dns.zone_import', $user, $found->name, ['zoneId' => $zone->getId(), 'providerId' => $provider->getId()], $zone, ['type' => 'dnszone', 'id' => $zone->getId()]));
+    }
+
+    /** Only providers with an HTTP API list and import zones */
+    private function api(DnsProvider $provider): DnsProvider
+    {
+        $this->sync->handles($provider) || throw new ProblemException(422, 'dns.provider_unsupported');
+
+        return $provider;
+    }
+
+    /**
+     * @template T
+     *
+     * @param \Closure(): T $call
+     *
+     * @return T
+     */
+    private function call(\Closure $call): mixed
+    {
+        try {
+            return $call();
+        } catch (ProviderException $e) {
+            throw $e->toProblem();
+        } catch (\RuntimeException $e) {
+            throw new ProblemException(422, str_starts_with($e->getMessage(), 'dns.') ? $e->getMessage() : 'dns.provider_unsupported');
+        }
     }
 
     private function find(string $id): DnsProvider

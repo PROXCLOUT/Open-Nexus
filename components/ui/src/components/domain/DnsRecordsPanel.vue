@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Plus, Pencil, Trash2, Lock, Radar, ListPlus, Upload, Download, RefreshCw, Network } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, Lock, Radar, Upload, Download, RefreshCw, Network, GitCompare, History, Layers } from 'lucide-vue-next'
 import { api, errorMessage, query, unwrap, useLoad } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
@@ -21,6 +21,10 @@ import DnsRecordDialog from './DnsRecordDialog.vue'
 import DnsProtectedGuard from './DnsProtectedGuard.vue'
 import DnsCheckDialog from './DnsCheckDialog.vue'
 import DnsImportDialog from './DnsImportDialog.vue'
+import DnsZoneTemplatesDialog from './DnsZoneTemplatesDialog.vue'
+import DnsDriftDialog from './DnsDriftDialog.vue'
+import DnsSnapshotsDialog from './DnsSnapshotsDialog.vue'
+import { zoneStatusTone } from '@/utils/dnsmanage'
 import type { S } from '@/api/types'
 
 /**
@@ -60,6 +64,10 @@ const adding = ref(false)
 const guarding = ref<S['DnsRecord'] | null>(null)
 const checking = ref(false)
 const importing = ref(false)
+const templating = ref(false)
+const drifting = ref(false)
+const snapshotting = ref(false)
+const live = computed(() => zone.value?.providerType === 'cloudflare')
 
 function changed() { void table.reload(); void reloadZone(); emit('changed') }
 
@@ -83,14 +91,6 @@ function acknowledged() {
   const r = guarding.value
   guarding.value = null
   if (r) removeRecord(r, true)
-}
-
-function applyTemplate() {
-  confirmPlan({
-    title: t('dns.template.title'),
-    request: (confirm) => api.POST('/dns/zones/{zoneId}/apply-template', { params: { path: { zoneId: props.zoneId } }, body: { confirm } }),
-    onDone: () => { push(t('dns.template.done')); changed() },
-  })
 }
 
 function sync() { void run(() => unwrap(api.POST('/dns/zones/{zoneId}/sync', { params: { path: { zoneId: props.zoneId } } })), t('dns.sync_done'), () => changed()) }
@@ -120,6 +120,8 @@ const protectedText = (r: S['DnsRecord']) => {
         <div class="row wrap">
           <Badge :tone="tone(zone.delegation.status)" :icon="Network">{{ simple ? t(`dns.delegation.${zone.delegation.status}.simple`) : t(`dns.delegation.${zone.delegation.status}`) }}</Badge>
           <Badge v-if="!simple" :tone="tone(zone.sync.status)" :icon="RefreshCw">{{ t(`dns.sync.${zone.sync.status}`) }}</Badge>
+          <Badge v-if="live && zone.providerStatus" :tone="zoneStatusTone(zone.providerStatus)" :icon="Network">{{ t(`dns.provider.zone_status.${zone.providerStatus}`) }}</Badge>
+          <Badge v-if="zone.driftCount" tone="warn" :icon="GitCompare">{{ t('dnsx.drift.count', { n: zone.driftCount }) }}</Badge>
           <span class="muted">{{ t('dns.zone.records', { count: zone.recordCount }) }}</span>
         </div>
         <template v-if="zone.delegation.status !== 'ok' && zone.delegation.status !== 'external' && zone.nameservers.length">
@@ -138,12 +140,14 @@ const protectedText = (r: S['DnsRecord']) => {
         </template>
         <template v-if="manage" #actions>
           <Button variant="primary" :icon="Plus" @click="adding = true">{{ t('dns.add') }}</Button>
-          <Button :icon="ListPlus" @click="applyTemplate">{{ t('dns.template.apply') }}</Button>
+          <Button :icon="Layers" @click="templating = true">{{ t('dnsx.zt.open') }}</Button>
+          <Button v-if="live" :icon="GitCompare" @click="drifting = true">{{ t('dnsx.drift.open') }}</Button>
           <Button :icon="Radar" @click="checking = true">{{ t('dns.check.now') }}</Button>
           <template v-if="!simple">
             <Button variant="ghost" :icon="Upload" @click="importing = true">{{ t('dns.import.open') }}</Button>
             <Button variant="ghost" :icon="Download" @click="exportZone">{{ t('dns.export') }}</Button>
             <Button v-if="isOperator" variant="ghost" :icon="RefreshCw" @click="sync">{{ t('dns.sync_now') }}</Button>
+            <Button variant="ghost" :icon="History" @click="snapshotting = true">{{ t('dnsx.snap.open') }}</Button>
           </template>
         </template>
         <template v-if="manage" #empty-action><Button variant="primary" :icon="Plus" @click="adding = true">{{ t('dns.add') }}</Button></template>
@@ -154,6 +158,12 @@ const protectedText = (r: S['DnsRecord']) => {
         <template #cell-status="{ row }">
           <span class="row wrap">
             <Badge v-if="row.protected" tone="warn" :icon="Lock" :title="protectedText(row)">{{ t('dns.protected_badge') }}</Badge>
+            <Badge v-if="row.origin === 'external'" tone="info">{{ t('dns.record.owner.external') }}</Badge>
+            <Badge v-else-if="row.origin === 'template'" tone="info" :title="row.templateId ? t('dnsx.rec.template_version', { v: row.templateVersion ?? 1 }) : undefined">{{ t('dns.record.owner.template') }}</Badge>
+            <Badge v-if="row.isCustom && row.origin === 'template'" tone="neutral">{{ t('dnsx.rec.custom') }}</Badge>
+            <Badge v-if="row.isLocked" tone="warn" :icon="Lock">{{ t('dnsx.rec.locked') }}</Badge>
+            <Badge v-if="!row.syncEnabled && row.origin === 'template'" tone="neutral">{{ t('dnsx.rec.excluded') }}</Badge>
+            <Badge v-if="row.drift" tone="warn" :icon="GitCompare" :title="t(`dns.record.drift.${row.drift}`)">{{ t(`dns.record.drift.${row.drift}.simple`) }}</Badge>
             <Badge v-if="row.state === 'pending'" tone="info">{{ t('dns.record.state.pending') }}</Badge>
             <Badge v-else-if="row.state === 'failed'" tone="danger">{{ t('dns.record.state.failed') }}</Badge>
             <span v-if="row.protected" class="sr-only">{{ protectedText(row) }}</span>
@@ -174,6 +184,9 @@ const protectedText = (r: S['DnsRecord']) => {
   <DnsProtectedGuard v-if="guarding" :record="guarding" :zone-domain="zone?.domain" :simple="simple" @close="guarding = null" @acknowledged="acknowledged" />
   <DnsCheckDialog v-if="checking" :zone-id="zoneId" :simple="simple" @close="checking = false; reloadZone()" />
   <DnsImportDialog v-if="importing" :zone-id="zoneId" @close="importing = false" @imported="changed" />
+  <DnsZoneTemplatesDialog v-if="templating && zone" :zone-id="zoneId" :zone-domain="zone.domain" :simple="simple" @close="templating = false" @changed="changed" />
+  <DnsDriftDialog v-if="drifting && zone" :zone-id="zoneId" :zone-domain="zone.domain" :simple="simple" :can-resolve="manage" @close="drifting = false" @changed="changed" />
+  <DnsSnapshotsDialog v-if="snapshotting" :zone-id="zoneId" :simple="simple" :can-restore="manage" @close="snapshotting = false" @changed="changed" />
 </template>
 
 <style scoped>

@@ -9,6 +9,7 @@ import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import Switch from '@/components/ui/Switch.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
+import { useAuth } from '@/composables/useAuth'
 import type { S } from '@/api/types'
 
 /**
@@ -21,6 +22,9 @@ const props = defineProps<{ zoneId: string; zoneDomain?: string; record?: S['Dns
 const emit = defineEmits<{ close: []; saved: [] }>()
 const { t, te } = useI18n()
 const { push } = useToasts()
+const { isOperator } = useAuth()
+const locked = ref(props.record?.isLocked ?? false)
+const syncEnabled = ref(props.record?.syncEnabled ?? true)
 /** "@" is passed in as {apex}: message files must not contain it (vue-i18n syntax) */
 const P = { apex: '@' }
 
@@ -47,7 +51,7 @@ async function submit() {
   failure.value = ''
   try {
     if (props.record) {
-      await unwrap(api.PATCH('/dns/zones/{zoneId}/records/{recordId}', { params: { path: { zoneId: props.zoneId, recordId: props.record.id } }, body: toUpdate(form, acknowledged.value) }))
+      await unwrap(api.PATCH('/dns/zones/{zoneId}/records/{recordId}', { params: { path: { zoneId: props.zoneId, recordId: props.record.id } }, body: { ...toUpdate(form, acknowledged.value), syncEnabled: syncEnabled.value, ...(isOperator.value ? { isLocked: locked.value } : {}) } }))
     } else {
       await unwrap(api.POST('/dns/zones/{zoneId}/records', { params: { path: { zoneId: props.zoneId } }, body: toInput(form) }))
     }
@@ -106,6 +110,11 @@ async function submit() {
     />
     <Switch v-if="cloudflare && ['A', 'AAAA', 'CNAME'].includes(form.type)" v-model="form.proxied" :label="t('dns.field.proxied')" :hint="t('dns.field.proxied_hint')" />
     <TextField v-if="!simple" v-model="form.comment" :label="t('dns.field.comment')" :hint="t('dns.field.comment_hint')" :example="t('dns.field.comment_example')" />
+
+    <template v-if="editing && !simple">
+      <Switch v-if="isOperator" v-model="locked" :label="t('form.dnsRecord.isLocked.label')" :hint="t('form.dnsRecord.isLocked.hint')" :help="t('form.dnsRecord.isLocked.help')" :example="t('form.dnsRecord.isLocked.example')" />
+      <Switch v-model="syncEnabled" :label="t('form.dnsRecord.syncEnabled.label')" :hint="t('form.dnsRecord.syncEnabled.hint')" :help="t('form.dnsRecord.syncEnabled.help')" :example="t('form.dnsRecord.syncEnabled.example')" />
+    </template>
 
     <label v-if="protectedEdit" class="ack">
       <input v-model="acknowledged" type="checkbox" />
