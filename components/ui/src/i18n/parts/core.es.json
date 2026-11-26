@@ -80,7 +80,7 @@
   "plan.revoke_ai_key": "Se revoca la clave de IA {name}.",
   "plan.delete_ai_assignment": "Se elimina la asignación de IA para {scope}.",
   "plan.delete_ai_provider": "Se elimina el proveedor de IA {name}.",
-  "plan.delete_ai_models": "Se eliminan {count} modelos de este proveedor.",
+  "plan.delete_ai_models": "Todos los modelos cargados se borran; pueden cargarse de nuevo.",
   "plan.delete_webhook": "Se elimina el webhook {url}.",
   "plan.delete_automation": "Se elimina la automatización {name}.",
   "plan.reject_open_approvals": "Se rechazan {count} aprobaciones abiertas.",
@@ -180,5 +180,6 @@
   "limits.buildTimeoutMinutes": "Build: tiempo máx. (minutos)",
   "limits.buildTimeoutMinutes_help": "El build se detiene después.",
   "limits.maxCronJobs": "Tareas cron por entorno",
-  "limits.maxCronJobs_help": "Cuántas tareas cron puede tener como máximo un entorno. 0 bloquea las tareas cron. Sin valor se aplican 10."
+  "limits.maxCronJobs_help": "Cuántas tareas cron puede tener como máximo un entorno. 0 bloquea las tareas cron. Sin valor se aplican 10.",
+  "plan.stop_ai_runtime": "La celda de IA p-ai se detiene y se borra."
 }

@@ -377,6 +377,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Sammelaktionen (siehe admin/sammelaktionen)
 - Server verbinden (siehe admin/server-verbinden)
 - Domain mit dem Server verbinden (siehe admin/server-domains)
+- DNS und Cloudflare verwalten (siehe admin/dns-cloudflare)
 - Mail-Betrieb (siehe admin/mail-betrieb)
 - Welt-Übersicht (siehe admin/welt-uebersicht)
 - Updates und Wartung (siehe admin/updates-und-wartung)
@@ -426,6 +427,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 ## Kunden
 
 - Benachrichtigungen (siehe kunden/benachrichtigungen) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Benachrichtigungen im Panel und Ruhezeiten]: Welche Meldungen Sie bekommen, wie Sie sie einstellen und wann Sie nachts in Ruhe gelassen werden.
+- DNS-Einträge Ihrer Domain verwalten (siehe kunden/dns-verwalten) [Stand: verfügbar (Entwicklungsstand)]: Unter Domains › Ihre Domain › DNS sehen Sie alle Einträge der Zone und ändern sie.
 - Domain verbinden (siehe kunden/domain-verbinden) [Stand: verfügbar (Entwicklungsstand)]: So verbinden Sie eine eigene Adresse wie www.ihre-firma.de mit Ihrer Website.
 - E-Mail (siehe kunden/e-mail) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So aktivieren Sie E-Mail für Ihre Domain, richten Postfächer ein und lesen Ihre Post im Mailprogramm, im Browser oder auf dem Handy.
 - Erste Schritte (siehe kunden/erste-schritte) [Stand: verfügbar (Entwicklungsstand)]: So melden Sie sich zum ersten Mal an, finden sich im Panel zurecht und legen Ihre erste Website an.
@@ -446,6 +448,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Abrechnung mit Stripe (siehe admin/abrechnung-stripe) [Stand: umgesetzt, bisher nur gegen simulierte Stripe-Antworten getestet (Entwicklungsstand 2026-11); ein Lauf mit einem echten Stripe-Testkonto steht noch aus]: Wie Sie den Zahlungsdienst Stripe anbinden, Preise zuordnen, Webhooks einrichten und den Zahlungsverzug steuern.
 - Automatisierungen (siehe admin/automatisierungen) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren.
 - Benachrichtigungen und Webhooks (siehe admin/benachrichtigungen-und-webhooks) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Webhooks, Ruhezeiten und die Wiederholung von Zustellungen]: Wie Meldungen an Personen und Fremdsysteme verteilt werden, welche Empfänger es gibt und wie Sie einen Webhook sicher prüfen.
+- DNS und Cloudflare verwalten (siehe admin/dns-cloudflare) [Stand: verfügbar (Entwicklungsstand), nur gegen einen nachgebauten Cloudflare-Server getestet]: Dieses Kapitel richtet sich an Betreiber. Hintergrund und Entscheidungen: ADR-0025 .
 - Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung (siehe admin/externe-sicherungen) [Stand: verfügbar (Entwicklungsstand) mit simuliertem nexusd]: So sichern Sie Ihre Server und Kundenprojekte auf einen anderen Ort (zum Beispiel einen FTPS-, SFTP- oder S3-Server) und stellen sie bei Bedarf wieder her.
 - Fehlerbehebung (siehe admin/fehlerbehebung) [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]: Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes.
 - Globale Einstellungen (siehe admin/globale-einstellungen) [Stand: in Umsetzung]: Die plattformweiten Einstellungen, nach Bereichen geordnet, und wo Sie sie heute setzen.
@@ -1758,7 +1761,9 @@ Auslöser: Für KIWI soll die Installation aus dem Store Datenbank und Website a
 - **Rückbau:** Scheitert die Kette endgültig (`failed`-Haken des Auftrags), werden die dabei angelegten Dienste in umgekehrter Reihenfolge entfernt (ohne Sicherungs-Snapshot, sie hielten keine Kundendaten; automatische Adressen werden gelöscht), eine **vorhandene genutzte Datenbank nie**; Store-Gebühren werden freigegeben (`StoreBilling::releaseFor`). Ist der Node nicht erreichbar, bleibt der Dienst mit `status: error` sichtbar und lässt sich von Hand löschen.
 - **Testlauf:** Für eine Vorlage mit Stack legt der Testlauf in der Wegwerf-Kopie (vor dem Schließen des Netzes) eine neue Datenbank mit eigenen Zugangsdaten und die PHP-Website mit Version, Erweiterungen und Startverzeichnis des Stacks an und gibt dem Skript eine echte Verbindung; die Datenbank und Website der gewählten Umgebung werden nie berührt.
 - **Eingaben:** `hidden: true` (nur mit Standardwert, nicht bei `password`) blendet ein vom Betreiber vorbelegtes Feld für den Kunden aus (z. B. `REPO_URL`, `REPO_REF`). Der Kunden-Store liefert für Vorlagen `label`, `hint`, `help`, `example`. Das GitHub-Token bleibt eine reine Installationseingabe (`password`), es gibt weiterhin **keine** gespeicherten Geheimnisse je Store-Eintrag. Ein zweites Token (`COMPOSER_GITHUB_TOKEN`) ist ein gewöhnliches optionales Passwortfeld.
-- **Grenzen/Offen:** Update- und Deinstallationsskripte laufen bisher nur für Erweiterungen (`kind: extension`); für Vorlagen verdrahtet die Control Plane nur `install` und `healthcheck` (die Skripte werden mitgespeichert und per Prüfsumme gesichert). Eine Datenbank je Stack; der Vorlagendienst zählt als Dienst auf `maxServices`. Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank bestehen (eigene Dienste). Nie auf dem echten Host gelaufen: Composer-Lauf, `php-imagick` per apt, Egress zu GitHub/Packagist.
+- **Hilfslinks, versteckte Eingaben, `DATABASE_URL` (2026-11-26):** Eingaben haben optional `links` (höchstens 5, `label` ≤ 80 Zeichen, nur `https` ohne Zugangsdaten, serverseitig geprüft; Anzeige im Assistenten in neuem Tab mit `rel="noopener noreferrer"`). Bei `hidden` nimmt der Server **immer** den gespeicherten Standardwert (ein vom Client gesendeter Wert wird ignoriert, auch im Testlauf); der Katalog liefert dafür `default: null` und nicht das Git-Repository der Quelle. **`DATABASE_URL` ist als freie Eingabe für alle Einträge verboten** (`422`): die Verbindungszeichenfolge kommt immer aus `stack.requires`, bei neuer **und** bei gewählter vorhandener Datenbank (Tests). Ältere Vorlagen ohne Stack, die sie als Eingabe führten, müssen für eine neue Version auf `stack.requires` umgestellt werden.
+- **Node.js im Stack (2026-11-26):** `stack.website.node` (`"22"`, `"24"`) wird als `php.node` an `workload.deploy` gereicht; nexusd installiert Node.js aus dem offiziellen nodejs.org-Archiv mit fest hinterlegter SHA-256 als root der Zelle in der Bereitstellungsphase (kein `curl | sh`, kein NodeSource). Die Netzfreigabe `registry.npmjs.org:443` steht weiter im `egress` des Eintrags. Nie auf echtem Host gelaufen.
+- **Grenzen/Offen:** Update- und Deinstallationsskripte laufen bisher nur für Erweiterungen (`kind: extension`); für Vorlagen verdrahtet die Control Plane nur `install` und `healthcheck` (die Skripte werden mitgespeichert und per Prüfsumme gesichert). Eine Datenbank je Stack; der Vorlagendienst zählt als Dienst auf `maxServices`. Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank bestehen (eigene Dienste). Nie auf dem echten Host gelaufen: Node.js-Tarball (`php.node`), Composer-Lauf, `php-imagick` per apt, Egress zu GitHub/Packagist.
 - Tests: `StackInstallTest` (Plan ohne Anlegen, Anlage und Verknüpfung, Schwärzung in Auftrag/Audit/API, Rückbau, vorhandene Datenbank bleibt, Grenzen, Validierung, Seed `store-item.json` samt Prüfsummen), Vitest `stack.test.ts`, Go `php_kiwi_test.go`.
 
 # Seite: adr/adr-0019-server-domains-temporary-addresses (Quelle: docs/decisions/adr-0019-server-domains-temporary-addresses.md)
@@ -2302,6 +2307,161 @@ Schaltet ein Betreiber `externalDatabase` (oder einen Serviceplan, dem das Abonn
 - Bestehende Datenbanken behalten ihr Verhalten (Debian-Standard Loopback); sie bekommen die ausdrückliche Bindung beim ersten `database.access.set` oder einem neuen Anlegen.
 - Die Zugangsschalter-API (`AccessSwitches`, `AccessOverrides`) bekommt zwei additive Felder; ältere Clients ignorieren sie.
 
+# Seite: adr/adr-0025-dns-management-cloudflare (Quelle: docs/decisions/adr-0025-dns-management-cloudflare.md)
+
+## ADR-0025: DNS-Management mit Cloudflare-Anbieter, Vorlagen und Tunnel-Hostnamen
+
+| | |
+|---|---|
+| Status | angenommen (Phasen 1–4 umgesetzt, Phase 5 dokumentiert); **Cloudflare-Token-Umgang im nächsten Fable-Sicherheitsprüfpunkt prüfen** |
+| Datum | 2026-11-26 |
+| Konfidenz | `[Wahrscheinlich]` (nur gegen einen nachgebauten Cloudflare-API-Server getestet; echter Lauf = Abnahme) |
+| Baut auf | ADR-0019 (siehe adr/adr-0019-server-domains-temporary-addresses) (Server-Domains, Cloudflare), ADR-0021 (siehe adr/adr-0021-operator-roles-content-access) (Betreiberrollen), ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host) (PowerDNS `p-dns`) |
+| Verträge | [openapi.yaml](../../contracts/openapi.yaml) (Tag `DNS`), audit-events.md (siehe contracts/audit-events), i18n.md (siehe contracts/i18n) |
+| Vorlage | Architekturvorschlag des Betreibers „DNS-Management für die Hosting-Plattform – Laravel/PHP + Cloudflare“, angepasst |
+
+## Kontext
+
+Der Betreiber legte einen Vorschlag für DNS-Verwaltung mit Cloudflare vor (Laravel). Unser Stack ist Symfony 7 / PHP 8.4, die Oberfläche Vue, die API `/api/v1` mit Verträgen zuerst. **Es gibt bereits ein DNS-Modul** (`components/control-plane/src/Hosting/Dns`): Anbieter (`DnsProvider`: `powerdns-local`, `cloudflare`, `hetzner`, `manual`; Token write-only verschlüsselt), Zonen je Abonnement (`DnsZone`), Einträge (`DnsRecord`, Besitzer `managedBy`: `user`, `template`, `mail`, `verification`, `certificate`, `ingress`, `system`; geschützte Einträge), Jobs (`dns.zone_create|zone_update|zone_delete|record_change|template_apply|import_apply|sync`), BIND-Import/-Export, Delegationsprüfung, DNSSEC, Server-Domains mit Platzhalter-Eintrag über `ExternalDns`, Ingress mit Tunnel-Token. Das Datenmodell der Control Plane ist dort der **Sollzustand**; ein Anbieter wird nur beschrieben.
+
+Lücken gegenüber dem Vorschlag: Der Cloudflare-Client ist minimal (Zone per Name, löscht und legt je RRset neu an, keine Wiederholung bei 429/5xx, keine Seitenumbrüche, löscht fremde Einträge gleichen Namens), Zonen werden nicht aus dem Konto importiert (keine Zonen-ID, kein Zonenstatus), kein Abgleich mit dem Ist-Zustand, keine Vorlagenverwaltung (nur `settings.dns.templateRecords`), keine Zuweisung/Vererbung auf Subdomains, keine Vorschau mit Änderungsübersicht, keine Sicherungen vor kritischen Änderungen, keine Tunnel-Hostnamen (Ingress-Hostnamen sind `published: false`).
+
+## Entscheidung
+
+### 1. Kein zweites DNS-Modul – Erweiterung
+
+- **Anbieter-Schnittstelle:** `ExternalDns` bleibt die providerneutrale Schnittstelle (`DnsProviderInterface` des Vorschlags) und wird um Zonen- und Eintrags-Operationen erweitert (Zonen suchen/auflisten/anlegen, Einträge je Zonen-ID lesen/anlegen/ändern/löschen, Tunnel-Konfiguration). `CloudflareDns` ist die erste Umsetzung. **PowerDNS bleibt Anbieter `powerdns-local`** hinter demselben `DnsBackend` (nexusd-Operationen `dns.*`, unverändert); `DnsBackend` entscheidet je Anbietertyp. Hetzner bleibt `dns.provider_unsupported`.
+- **Mehrere Cloudflare-Konten** = mehrere `DnsProvider`-Zeilen (`name`, `accountId`, verschlüsselter Token, `status`, `lastCheckedAt`, Zonenzahl). Kein neues Konten-Modell.
+- **Token:** wie bisher write-only (`Secrets`), nur im `Authorization`-Header, nie in Logs, Fehlern, Audit oder Antworten; Fehler an Kunden sind Codes (`dns.provider_*`), nie Antworttexte von Cloudflare. Empfohlen: **API-Token mit geringsten Rechten** (kein Global API Key; Umfang siehe `docs/handbuch/dns-cloudflare.md`). Rotation: `PATCH /dns/providers/{id}` mit neuem `apiToken` (bedingte erneute Bestätigung, bestand schon), danach `test`.
+- **Zonen werden per Cloudflare-Zonen-ID geführt** (`dns_zones.provider_zone_id`), nie nur per Name. Nur Betreiber importieren Zonen aus einem Konto und ordnen sie einem Abonnement zu (Kunden sehen nur eigene Zonen, wie bisher über `Visibility`/`Access`).
+
+### 2. Quelle der Wahrheit (Anpassung)
+
+Der Vorschlag nennt Cloudflare als Ist-Zustand und die lokale Datenbank als Metadaten. Wir **behalten den Sollzustand in der Control Plane** (Mail, Zertifikate, Ingress, Vorlagen schreiben bereits hinein) und ergänzen den Ist-Zustand:
+
+- Schreibwege gehen **zuerst an Cloudflare** (Job); ein Eintrag gilt erst nach erfolgreicher Antwort als `applied` (mit `provider_record_id`, `last_synced_at`), sonst `failed`.
+- **Abgleich** (`dns.reconcile`, manuell und periodisch im `nexus:reconcile`, je Zone höchstens alle 6 Stunden): liest alle Einträge, ordnet über die Anbieter-ID oder den identischen Inhalt zu; **fremde Einträge werden als `external` übernommen** (nie gelöscht, nie überschrieben, ohne Vorlagen-Sync), lokal vorhandene, beim Anbieter fehlende oder abweichende Einträge werden als **Drift** (`missing`/`changed`) markiert. Auflösen nur ausdrücklich je Eintrag (`adopt` = Anbieterwert übernehmen, `overwrite` = lokalen Wert schreiben).
+- **Schreiben ist eintragsweise** und nutzt gespeicherte Anbieter-IDs; Einträge ohne bekannte ID werden vorher per Inhalt gesucht (kein Duplikat bei Job-Wiederholung). Ein Löschen entfernt nur den bekannten Eintrag, nie fremde Einträge gleichen Namens und Typs.
+
+### 3. Zonenstatus und Delegation
+
+`providerStatus`: `pending` | `initializing` | `active` | `error` | `disabled` (aus Cloudflare `pending`, `initializing`, `active`, sonst `disabled`; Fehler beim Zugriff `error`). Aktivierung ≠ Delegation: die Oberfläche zeigt die von Cloudflare gelieferten Nameserver, die beim Registrar einzutragen sind. Ist am Anbieter eine `accountId` gesetzt, **legt die Plattform eine fehlende Zone an** (`type: full`), sonst bricht das Anlegen mit `dns.zone_not_at_provider` ab. Der bestehende Zustand `DnsZone.status` (Provisionierung) bleibt davon getrennt.
+
+### 4. Vorlagen (neu)
+
+- **Entitäten:** `DnsTemplate` (Name, Art `standard|wordpress|mail|static|tunnel|custom`, Geltung `global|customer|plan`, Zielkunde/Zielplan, Version, `isDefault`, archiviert, eingebaut), `DnsTemplateVersion` (unveränderlicher Stand je Version mit den Eintragsregeln), `DnsTemplateAssignment` (Zone, Host = Apex oder Subdomain, Vorlage, Modus). Vorlagen verwalten nur Betreiber (`dns.template.manage`); Kunden sehen und wählen sichtbare (global, eigener Kunde, eigener Plan).
+- **Eintragsregel:** `type`, `name` (relativ, `@`, `*`, `www`), `content` (mit Variablen), `ttl`, `priority/weight/port`, `proxied`, `comment`, `scope` (`apex` | `all_subdomains` | `selected_subdomains` | `specific_hostname`) und `hosts` bei den beiden letzten. **Keine blinde Vererbung:** `MX`, `CAA`, `NS`, `SRV` und TXT dürfen nur `apex`, `selected_subdomains` oder `specific_hostname` haben (`422 dns.template_scope_forbidden`).
+- **Variablen:** `{{DOMAIN}}` (Zone), `{{HOSTNAME}}` (Zielhost der Zuweisung), `{{ROOT_DOMAIN}}` (Zone), `{{SERVER_IPV4}}`, `{{SERVER_IPV6}}`, `{{MAIL_HOST}}` (Standard-Mailserver), `{{TUNNEL_TARGET}}` (`<uuid>.cfargotunnel.com` des Ingress-Tunnels). Auflösung und Validierung nur serverseitig; nicht auflösbar → `422 dns.template_variable_unresolved` (`params.variable`), nichts wird geändert.
+- **Zuweisung und Subdomains:** Standard ist eine Zone-weite Zuweisung (Host `@`); Subdomains sind Einträge der Eltern-Zone. Je Subdomain gibt es die Modi `inherit` (Vorlagenregeln mit passendem Geltungsbereich) und `override` (Regeln dieser Zuweisung gewinnen gegen geerbte); eigene Einträge sind gewöhnliche Einträge. **Eigene delegierte Zone** je Subdomain ist bewusst nicht Teil dieser Phase (Phase 5).
+- **Konfliktregeln (deterministisch je Name + Typ):** 1. Systemintegrität (`system`, `mail`, `verification`, `certificate`, `ingress`) > 2. ausdrückliche Kunden-/Admin-Einträge (`is_custom` oder `user`) > 3. Subdomain-spezifische Vorlagenregel (`specific_hostname`, `selected_subdomains`, `override`-Zuweisung) > 4. geerbte Vorlagenregel (`apex`, `all_subdomains`) > 5. keine automatische Änderung. Gleichrangig: stabile Reihenfolge nach Vorlagen-ID. `A`/`AAAA`/`CNAME` am gleichen Namen koexistieren nie (der höhere Rang gewinnt, der Rest wird als `skipped` mit Grund gemeldet); bei `MX`/`TXT`/`SRV`/`CAA`/`NS` koexistieren verschiedene Werte, nur Identisches wird übersprungen.
+- **Sync = Vorschau → Bestätigung.** `POST …/template-preview` liefert die Änderungsübersicht (`create`, `update`, `delete`, `skipped` mit Grund: `exists`, `manual_change`, `locked`, `excluded`, `conflict`, `protected`). **Löschen veralteter Einträge ist aus** und braucht `removeObsolete: true`. Vorlagen ändern nie Einträge mit `is_custom`, `is_locked`, `sync_enabled = false` oder Besitzer ≠ `template`. Vor jedem Sync und Wiederherstellen entsteht eine **Sicherung** (`DnsZoneSnapshot`), wiederherstellbar (Plan, dann Job).
+- **Bestehende Vorgabe:** Ist keine Vorlage als Standard markiert, gilt weiter `settings.dns.templateRecords` bzw. das Plattformziel (`DnsTarget`) – kein Bruch für bestehende Zonen.
+- **Eingebaute Vorlagen** (global, unveränderlich, kopierbar): Standard-Hosting, WordPress, Mail, Statische Website, Cloudflare-Tunnel.
+
+### 5. Eintragstypen und Editor
+
+A, AAAA, CNAME, MX, TXT, SRV, CAA, NS (wie bisher, eine Validierung in `RecordData`); PTR bleibt draußen (bei Cloudflare nicht verfügbar). Neue Felder je Eintrag: `origin` (= `managedBy`, erweitert um `external`), `templateId`, `templateVersion`, `isCustom`, `isLocked`, `syncEnabled`, `lastSyncedAt`, `providerRecordId`, `drift`. Die Unterscheidung Kunde/Admin steht im Audit (Benutzer), nicht im Eintrag. Typspezifischer Editor (SRV, CAA, MX) in der Oberfläche; die API prüft maßgeblich.
+
+### 6. Cloudflare Tunnel
+
+- **Zwei getrennte Konfigurationen:** (a) DNS-Eintrag `CNAME <host> → <uuid>.cfargotunnel.com` (proxied), (b) Public-Hostname-Route in der Tunnel-Konfiguration (`PUT /accounts/{id}/cfd_tunnel/{id}/configurations`, `ingress`-Liste mit Catch-all). Beides wird gesetzt und **getrennt überwacht** (`dnsState`, `ingressState`, `lastSyncAt`, `lastError`).
+- **Prüfungen vor dem Setzen:** Zone im selben Konto wie der Tunnel (`dns.tunnel_zone_account`), Hostname bereits auf anderem Tunnel (`dns.tunnel_hostname_in_use`), vorhandener Eintrag mit anderem Inhalt (`dns.tunnel_dns_conflict`) – **nie stilles Überschreiben**; Plan → Bestätigung. Fremde Ingress-Regeln der Tunnel-Konfiguration bleiben unverändert (nur die eigene Regel wird eingefügt/entfernt; Catch-all bleibt zuletzt).
+- **Berechtigungen getrennt:** `dns.tunnel.read` (Betreiber und Kundenrollen sehen zugewiesene Tunnel), `dns.tunnel.manage` (nur Betreiber). Zuweisung an Kunde/Abonnement über `updateDnsTunnel`.
+- **Bestehendes bleibt:** `IngressController` (Tunnel-Token an cloudflared) und Server-Domains/temporäre Adressen (Platzhalter-CNAME auf den Tunnel) laufen weiter über `ExternalDns::setRrsets`; sie profitieren von Wiederholung, Seitenumbruch und Idempotenz (kein Löschen/Neuanlegen mehr bei unverändertem Wert). Ein `DnsRecord` mit Besitzer `ingress` entsteht für Tunnel-Hostnamen, wenn für den Host eine DnsZone existiert.
+
+### 7. Zuverlässigkeit und Sicherheit
+
+Zeitlimit 10 s; höchstens 4 Versuche je Anfrage mit Backoff (0,5 s, 1 s, 2 s, bei `429` `Retry-After` höchstens 10 s) für Verbindungsfehler, `429`, `5xx`; danach `JobFailure(dns.provider_unreachable, retryable)` – der Job wird bis `Job::MAX_ATTEMPTS` wiederholt, idempotent durch Zuordnung per ID/Inhalt. `401/403` → `dns.provider_auth_failed` (nicht wiederholbar), Zone unbekannt → `dns.zone_not_at_provider`, „Eintrag existiert schon“ wird als vorhanden behandelt. Alle Aktionen mit `x-capability`; Zonen-Eigentum über `Access::load`; Audit je Änderung (Benutzer, Zeit, Ressource, Ergebnis; kein Token, bei TXT kein Wert). Löschschutz: geschützte Einträge (Mail, Verifizierung, Zertifikat, Ingress, System) wie bisher nur mit `acknowledgeProtected`; der Vorlagen-Sync fasst sie nie an.
+
+## Phasen
+
+| Phase | Inhalt | Stand |
+|---|---|---|
+| 1 | Anbieter-Schnittstelle, Cloudflare-Client (Wiederholung, Seiten, IDs), Zonenimport aus dem Konto, Zonenstatus, Eintragsmetadaten, Abgleich/Drift, Sicherungen | umgesetzt |
+| 2 | Vorlagen (Versionen, Variablen, Geltungsbereiche, Konfliktregeln), Vorschau/Anwenden, Zuweisung, Wiederherstellen | umgesetzt |
+| 3 | Oberfläche: Betreiber-Ansicht DNS (Konten, Zonen, Vorlagen, Tunnel), Kundensicht je Domain (Herkunft, Sperre, Drift, Vorlagen) | umgesetzt (Kernansichten) |
+| 4 | Cloudflare Tunnel: Tunnel, Zuweisung, Hostnamen (DNS + Route), Überwachung | umgesetzt |
+| 5 | Webhooks von Cloudflare, DNSSEC bei Cloudflare, eigene delegierte Subdomain-Zonen, PTR, Hetzner-Anbieter, Zeitplan-Einstellung für den Abgleich, Ereignisse bei Drift, Einstellungsseite | **nur dokumentiert** |
+
+## Verworfene Alternativen
+
+- **Zweites DNS-Modul/Datenmodell neben `DnsZone`:** doppelte Pflege, Mail/Zertifikate/Ingress schreiben bereits in `DnsRecord`.
+- **Cloudflare als alleinige Datenquelle ohne lokale Soll-Daten:** Mail, Zertifikate, Vorlagen und PowerDNS-Zonen bräuchten je Anbieter eine Rückleseschicht; Drift wäre nicht erkennbar.
+- **Global API Key:** zu mächtig, nicht je Aufgabe einschränkbar.
+- **Vorlagen als reine JSON-Einstellung:** keine Versionen, keine Zuweisung, keine Sichtbarkeit je Kunde/Plan.
+
+## Folgen und offene Punkte
+
+Siehe open-decisions.md (siehe adr/open-decisions) Nr. 11–14. Nur gegen einen nachgebauten Cloudflare-API-Server getestet: Seitenumbruch, Ratenbegrenzung, Fehlerformen des echten Dienstes und die Tunnel-Konfigurations-API sind auf einem echten Konto zu prüfen.
+
+# Seite: adr/adr-0026-lokale-ki-plattformzelle-p-ai (Quelle: docs/decisions/adr-0026-lokale-ki-plattformzelle-p-ai.md)
+
+## ADR-0026: Lokale KI in der Plattformzelle p-ai — Ollama nie auf dem Host, nie über einen privilegierten Helfer
+
+| | |
+|---|---|
+| Status | angenommen; **auf einem echten Host nicht erprobt** (Incus-Mock- und Fake-getestet), siehe „Folgen“ |
+| Datum | 2026-11-26 |
+| Konfidenz | `[Wahrscheinlich]` (Aufbau, Trennung und Netzregeln stehen; Ollama-Start in der Zelle, Speicherverhalten und die Registry-Hosts beweist erst der echte Host) |
+| Baut auf | ADR-0003 (siehe adr/adr-0003-agent-not-ssh) (Agent, nicht SSH), ADR-0004 (siehe adr/adr-0004-tech-stack) (nur nexusd ist privilegiert), ADR-0009 (siehe adr/adr-0009-ai-adapter) (KI-Adapter), ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host) (Hosting-Software in Zellen, nicht auf dem Host), ADR-0022 (siehe adr/adr-0022-control-plane-production) (`p-panel`), ADR-0023 (siehe adr/adr-0023-ssh-gateway-reverse-proxy) (`p-ssh`) |
+| Verträge | nexusd-ops.md (siehe contracts/nexusd-ops) (Abschnitt „Lokale KI“: `ai.runtime.set`, `ai.runtime.status`, `ai.model.pull`, `ai.model.delete`, `ai.model.list`), [openapi.yaml](../../contracts/openapi.yaml) (`SettingsAi`, `/system/ai/runtime`) |
+
+## Kontext
+
+Ein erster Entwurf der lokalen KI („Lokale KI“ in den Einstellungen, Grenzen, Schalter, Sperren für Modell-Operationen) installierte Ollama **auf dem Host**: ein Hilfsskript (`scripts/ai-runtime.sh`) legte eine systemd-Unit `opennexus-ollama` mit `MemoryMax` an, lauschte auf `127.0.0.1:11434` und lief als root, aufgerufen von der Control Plane über einen `ProcessAiRuntimeDriver` (oder über einen sudo-Wrapper, `NEXUS_AI_RUNTIME_HELPER`).
+
+Das verletzt zwei Grundsätze:
+
+1. **Nur nexusd ist privilegiert** (ADR-0003, ADR-0004). Die Control Plane startet keine Hilfsprogramme mit erhöhten Rechten und kennt kein sudo. Ein Hilfsskript, das die Control Plane als root aufruft, ist genau die SSH-/Shell-Brücke, die ADR-0003 ausschließt, nur mit einem anderen Namen.
+2. **Hosting-Software läuft in Zellen, nicht auf dem Host** (ADR-0014). Ollama ist ein großer, aus dem Internet gespeister Dienst, der **fremde Gewichte** (Modelldateien) lädt und parst. Auf dem Host hätte ein Fehler im Parser oder in einem Modell die Rechte des Hosts.
+
+Entscheidung des Betreibers (2026-11-26): „bau die KI-Laufzeit auf nexusd und p-ai um“.
+
+## Entscheidung
+
+### 1. Eine Plattformzelle `p-ai`, angelegt nur von nexusd
+
+Die lokale KI läuft in der Plattformzelle **`p-ai`** mit der festen Adresse **`.8`** des Zellennetzes (`p-edge` .2, `p-dns` .3, `p-mail` .4, `p-ssh` .5, `p-scan` .6, `p-panel` .7, **`p-ai` .8**; Projektzellen ab .10). Die Zelle entsteht und verschwindet ausschließlich mit der nexusd-Operation `ai.runtime.set`. Sie ist **kein** Fall für `platform.cell.ensure` (die Rolle `ai` ist dort nicht erlaubt): der Lebenszyklus gehört den Einstellungen des Betreibers, nicht einer Versions-Anhebung des Plattformabgleichs.
+
+Operationen (Vertrag: nexusd-ops.md): `ai.runtime.set {enabled, version?, limits:{memoryMB, diskGB, cpus, keepAliveMinutes}, allowCells?}`, `ai.runtime.status`, `ai.model.pull {name}`, `ai.model.delete {name}`, `ai.model.list`. Alle sind additiv, typisiert, mit festem Argumentvektor, ohne Shell.
+
+### 2. Installation aus dem offiziellen Release mit festgeschriebener Prüfsumme
+
+nexusd lädt das Release-Archiv **in die Zelle** (`curl --fail --proto =https --tlsv1.2`, fester Argumentvektor, **keine Pipe, kein Installationsskript**), berechnet `sha256sum` und vergleicht mit der **in nexusd festgeschriebenen** Prüfsumme der Version und Architektur (Tabelle im Quelltext, aus den vom Anbieter veröffentlichten Digests übernommen). Weicht sie ab, löscht nexusd die Datei und bricht ab (`ai.checksum_mismatch`); nichts wird entpackt. Nur Versionen dieser Tabelle sind installierbar (`ai.version_unknown`). Ollama läuft als Systembenutzer `ollama` in einer systemd-Unit der Zelle.
+
+Das Archiv ist mit rund 1,7 GB größer, als eine Operation dauern darf (Grenze 140 s). `ai.runtime.set` antwortet deshalb sofort mit `installing`; nexusd arbeitet im Hintergrund, die Control Plane fragt `ai.runtime.status` im Auftrag ab (Messenger-Job, Plan-und-Bestätigen beim Entfernen, Audit-Eintrag). Dasselbe gilt für `ai.model.pull` (ein Modell zugleich, Fortschritt in `ai.model.list`).
+
+### 3. Grenzen sind Incus-Grenzen
+
+Die Einstellungen des Betreibers (Arbeitsspeicher, Platte, CPU-Kerne, Freigabe bei Leerlauf) werden zu `limits.memory`, Größe des `root`-Geräts, `limits.cpu` und `OLLAMA_KEEP_ALIVE`. Der Kernel setzt die Grenzen durch, nicht eine Absprache. Auf einem 8-GB-Server sind 2 bis 3 GiB und ein Modell wie `llama3.2:1b` das Äußerste.
+
+### 4. Netz: nur das Panel hinein, fast nichts hinaus
+
+- **Hinein:** Ollama lauscht nur auf der Adresse von `p-ai`. Die nftables-Tabelle `inet opennexus` erlaubt neue Verbindungen zu `<p-ai>:11434` **nur von `p-panel`** (.7). Der Host erreicht die Brücke ohnehin (Entwicklung, Control Plane auf dem Host). **Projektzellen erreichen `p-ai` nicht.** Ein Betreiber kann einzelne Projektzellen mit `allowCells` benennen (Vorgabe: keine); die Regel nennt genau eine Quell- und eine Zieladresse und einen Port. (Die Oberfläche bietet diese Einstellung noch nicht an: Nachrüstung, wenn ein Kunde sie braucht.)
+- **Hinaus:** Egress-Modus `strict` mit **leerer** Liste, auch DNS ist zu. Während eines `ai.model.pull` öffnet nexusd genau `registry.ollama.ai:443` und den Objektspeicher, auf den die Registry mit `307` weiterleitet (`dd20bb891979d25aebc8bec07b2b3bbc.r2.cloudflarestorage.com:443`, Cloudflare R2; am 2026-11-26 gegen die echte Registry geprüft), als **IP-Regeln** (einmal aufgelöst) und pinnt dieselben Adressen in der `/etc/hosts` der Zelle; danach, auch bei Fehlern, schließt nexusd beides wieder. Die Installation selbst braucht den Standard-Egress einmalig (Debian-Pakete, GitHub-Release), danach ist die Zelle zu.
+- Die Gast-API der Zelle ist aus. `p-ai` ist, wie jede Plattformzelle, nicht port-isoliert; die Sperre gegen Projektzellen leistet die nftables-Regel „kein neuer Fluss in das Zellennetz außer von den genannten Plattformzellen“, und `p-ai` selbst darf (anders als `p-edge` und `p-ssh`) **keine** Verbindung in das Zellennetz öffnen.
+
+### 5. Die Control Plane: Treiber statt Skript
+
+`NexusdAiRuntimeDriver` (Muster `Hosting\Platform`) ersetzt den `ProcessAiRuntimeDriver`; `FakeAiRuntimeDriver` bleibt für Tests (Ollama wird in Tests nie gestartet). `scripts/ai-runtime.sh`, der Pfad `NEXUS_AI_RUNTIME_HELPER` und jede sudo-Anbindung entfallen. Der Anbieter `ollama` ohne eigene Adresse löst zur Adresse auf, die nexusd für `p-ai` meldet (`NEXUS_AI_OLLAMA_URL` überschreibt nur noch für einen selbst betriebenen Ollama). Lokale Modelle werden über `ai.model.pull|delete` geladen und entfernt, nicht mehr über HTTP an Ollama (die Zelle hätte dafür keinen Weg ins Internet).
+
+Aus dem ersten Entwurf bleiben: der Abschnitt **Einstellungen → Lokale KI** (ab Werk aus), die Sperren `ai.runtime_disabled` und `ai.runtime_not_ready` für lokale Modell-Operationen, die Karte mit Installieren/Entfernen als Aufträge, Handbuchseite und Tests.
+
+## Verworfene Alternativen
+
+- **Ollama auf dem Host mit systemd-`MemoryMax`:** Grenzen ohne Zelle, aber Parser und Gewichte mit Host-Rechten, ein Helfer als root; bricht ADR-0003 und ADR-0014.
+- **Ollama in einer Projektzelle oder als Dienst eines Kunden:** vermischt Betreiber- und Kundenressourcen, kein fester Platz in der Netzmatrix.
+- **Installation per `curl | sh` (offizielles Installationsskript):** lädt und führt unbekannten Code mit Root-Rechten der Zelle aus; die Prüfsumme gilt dann nicht dem, was läuft.
+- **Dauerhaft offenes Egress oder `OLLAMA_HOST=0.0.0.0` mit Firewall allein:** ein Fehler in einer Regel öffnet dann die ganze Zelle; strikt-zu mit Fenster ist die einfachere Aussage.
+- **Namen statt Adressen im Egress:** nftables kennt keine Namen; die Auflösung erfolgt einmal je Pull und wird gepinnt.
+
+## Folgen
+
+- Neuer Betreiberaufwand: RAM und Platte der Zelle müssen zum Server passen (Handbuch „KI verwalten“).
+- **Nicht auf einem echten Host erprobt.** Offen bis zum Host-Test: Start von Ollama in der Zelle ohne Grafikkarte, tatsächliche Redirect-Hosts weiterer Modelle (die Registry kann den Speicherort ändern; dann scheitert der Pull mit `ai.model_pull_failed`, und der Host-Test nennt den neuen Namen), Verhalten von `limits.memory` bei Modellen größer als das Limit (Ollama beendet sich, der Dienst startet neu), Verkleinern der Platte unter den belegten Platz (Incus verweigert).
+- **Prüfpunkt für Fable (Sicherheit):** (1) Modelle kommen aus dem Internet und werden von Ollama geparst: Isolation der Zelle (kein Zugang für Projektzellen, Egress zu), (2) Lieferkette: Prüfsumme der Release-Datei, Pflege der Tabelle, (3) die Cloudflare-R2-Adressen gehören mehreren Kunden, (4) Cell-Egress-Fenster während eines Pulls, (5) Modellnamen-Muster.
+- Die Tabelle der Prüfsummen ist Quelltext: ein neues Ollama-Release braucht eine Änderung an nexusd (bewusst).
+
 # Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md)
 
 ## Offene Entscheidungen
@@ -2320,6 +2480,10 @@ Quelle: Gesamtkonzept Kapitel 20.
 | 8 | KI-Crawler-Default | erlauben / bremsen / sperren — **technisch konfigurierbar** (`hostingDefaults.aiCrawlerDefault`), vorläufiger Standard „bremsen“ (`slow`), Produktentscheidung bleibt offen |
 | 9 | Rechtsform | Verein, Firma oder Stiftung als Träger |
 | 10 | Selbstregistrierung ohne Zahlung | Aktuell nur mit aktivem Abrechnungs-Connector (`settings.signup_requires_billing`); kostenlose Test-Pläne ohne Zahlungsmittel offen (ADR-0012 (siehe adr/adr-0012-billing-stripe-connector)) |
+| 11 | DNS: Zonen von Kunden im Cloudflare-Konto des Betreibers anlegen? | Nur wenn am Anbieter `accountId` gesetzt ist legt die Plattform eine fehlende Zone an (Kontingent/Kosten bei Cloudflare, ADR-0025 (siehe adr/adr-0025-dns-management-cloudflare)); Alternative: nur Import vorhandener Zonen durch Betreiber |
+| 12 | DNS: Standard der Vorlagen-Vererbung | Vorläufig: keine Vererbung ohne ausdrückliche Zuweisung je Zone/Subdomain; Alternative: globale Standardvorlage automatisch für neue Zonen |
+| 13 | DNS: Aufbewahrung der Zonen-Sicherungen | Vorläufig die letzten 20 je Zone; Frist/Größe offen |
+| 14 | DNS: Zeitplan des Abgleichs mit Cloudflare | Vorläufig je Zone höchstens alle 6 Stunden im `nexus:reconcile`; als Einstellung offen (Phase 5) |
 
 Status dieser Liste: **offen** — vor Stufe-1-Produktentscheidungen klären; technische Annahmen (4, 5) dürfen im Beweis (Stufe 0) vorläufig bleiben.
 
@@ -2652,6 +2816,67 @@ Eingehende Webhooks starten Automatisierungen. Der Absender signiert mit einem Z
 | `http_401` beim Empfänger | Die Signatur wird nicht akzeptiert. | Prüfen Sie das Secret und die Prüfung auf dem Empfänger. |
 | `timeout` | Der Empfänger antwortet nicht in 5 Sekunden. | Antworten Sie sofort und verarbeiten Sie im Hintergrund. |
 | Keine E-Mails | Worker läuft nicht, oder der Versandweg ist falsch. | Prüfen Sie den Worker und `MAILER_DSN`. |
+
+# Seite: admin/dns-cloudflare (Quelle: docs/handbuch/admin/dns-cloudflare.md)
+
+## DNS und Cloudflare verwalten
+
+Dieses Kapitel richtet sich an Betreiber. Hintergrund und Entscheidungen: ADR-0025 (siehe adr/adr-0025-dns-management-cloudflare).
+
+[Stand: verfügbar (Entwicklungsstand), nur gegen einen nachgebauten Cloudflare-Server getestet. Der Lauf mit einem echten Konto ist noch nicht abgenommen.]
+
+## Was die Plattform macht
+
+- Die Plattform führt zu jeder Zone den **Sollzustand** (Einträge, Vorlagen, Herkunft). Änderungen gehen zuerst an Cloudflare; ein Eintrag gilt erst nach der Antwort von Cloudflare als „angewendet“.
+- Cloudflare-Zonen werden über ihre **Zonen-Kennung** geführt, nicht über den Namen. Mehrere Cloudflare-Konten sind möglich (je Konto ein Anbieter).
+- Der **Abgleich** liest den echten Stand. Einträge, die jemand direkt bei Cloudflare angelegt hat, werden als „Extern“ übernommen (nie gelöscht, nie von Vorlagen verändert). Weicht ein Eintrag ab oder fehlt, erscheint die **Abweichung**; sie wird nie stillschweigend überschrieben, Sie entscheiden je Eintrag: *Übernehmen* oder *Überschreiben*.
+- Eigener PowerDNS (`p-dns`) bleibt als zweiter Anbieter unverändert.
+
+## Cloudflare-Konto verbinden
+
+**Einstellungen › DNS und Cloudflare › Konten › Konto verbinden.**
+
+1. In Cloudflare unter *Mein Profil › API-Tokens* ein **API-Token** mit den geringsten nötigen Rechten anlegen (nie den Global API Key):
+
+   | Aufgabe | Berechtigung |
+   |---|---|
+   | Zonen lesen, importieren | Zone › Zone › Lesen |
+   | Einträge setzen | Zone › DNS › Bearbeiten (für die gewünschten Zonen) |
+   | Fehlende Zonen anlegen (nur wenn gewollt) | Zone › Zone › Bearbeiten (auf Kontoebene) |
+   | Tunnel und Hostnamen | Konto › Cloudflare Tunnel › Bearbeiten (zum Lesen genügt „Lesen“) |
+2. Name, Token und (für Tunnel und das Anlegen fehlender Zonen) die **Konto-Kennung** eintragen. Das Token wird nur gespeichert und nie wieder angezeigt. Beim Verbinden wird der Zugang sofort geprüft.
+3. Token erneuern: das Konto ändern und ein neues Token eintragen (erneute Bestätigung), danach „Zugang prüfen“.
+
+## Zonen übernehmen
+
+*Konten › Zonen übernehmen* zeigt die Zonen des Kontos. „Übernehmen“ ordnet eine Zone einem Abonnement zu; alle vorhandenen Einträge werden als „Extern“ geführt. Es wird nichts bei Cloudflare geändert und beim Registrar muss nichts neu delegiert werden. Legt ein Kunde eine Zone an, die bei Cloudflare fehlt, erstellt die Plattform sie **nur**, wenn am Konto eine Konto-Kennung steht; die zu setzenden Nameserver zeigt die Zone dann an (Zustand „Wartet auf Delegation“, solange der Registrar nicht umgestellt ist).
+
+## Vorlagen
+
+Reiter *Vorlagen*: eingebaute Vorlagen (Standard-Hosting, WordPress, Mail, Statische Website, Cloudflare-Tunnel) sind unveränderlich und kopierbar. Eigene Vorlagen gelten für alle, einen Kunden oder ein Servicepaket. Jede Eintragsregel hat Typ, Name (relativ zum Ziel-Host), Inhalt mit Variablen und einen Geltungsbereich; MX, TXT, CAA, NS und SRV gelten nie blind für alle Subdomains. Variablen: `DOMAIN`, `HOSTNAME`, `ROOT_DOMAIN`, `SERVER_IPV4`, `SERVER_IPV6`, `MAIL_HOST`, `TUNNEL_TARGET` (fehlt ein Wert, wird nichts geändert und die Fehlermeldung nennt die Variable).
+
+Anwenden geht an der Zone (*Vorlagen*): zuweisen, **Vorschau** (anlegen, ändern, löschen, übersprungen mit Grund), bestätigen. Von Hand angelegte oder geänderte, gesperrte und von der Synchronisierung ausgenommene Einträge werden nie überschrieben; veraltete Einträge löscht nur der ausdrückliche Schalter. Vor jedem Anwenden entsteht eine **Sicherung**, aus der die Zone wiederhergestellt werden kann.
+
+## Tunnel
+
+Reiter *Tunnel*: nach „Mit Cloudflare abgleichen“ erscheinen die Tunnel des Kontos. Ein Hostname braucht **zwei getrennte Dinge**, DNS-Eintrag (CNAME auf `<uuid>.cfargotunnel.com`, über Cloudflare geleitet) und Route in der Tunnel-Konfiguration; beide haben einen eigenen Zustand und werden getrennt überwacht. Bestehende Einträge und fremde Routen werden nie überschrieben (Fehler `dns.tunnel_dns_conflict`, `dns.tunnel_hostname_in_use`, `dns.tunnel_route_conflict`). Einen Tunnel können Sie einem Kunden zuweisen; der sieht ihn nur lesend.
+
+## Mail-DNS automatisch
+
+Wird eine Mail-Domain angelegt und die Zone ist verwaltbar (Zone des Abonnements oder Zone im Cloudflare-Konto), setzt die Plattform MX, SPF, DMARC und DKIM selbst (Besitzer „Mail“, geschützt). Danach bietet die Diagnose genau einen Schritt „DNS-Einträge automatisch setzen“ (`POST /mail/domains/{id}/dns`, Plan, dann bestätigen). Besonderheiten:
+
+- **SPF wird zusammengeführt**: ein vorhandener Eintrag (zum Beispiel `include:spf.mailjet.com`) bleibt, `mx`, die Server-Adressen und bei Versand über ein bekanntes Relais (Mailjet, Brevo, SendGrid, Mailgun, Amazon SES, Postmark) dessen Include kommen dazu; nie zwei SPF-Einträge, höchstens 10 DNS-Abfragen. Die Prüfung akzeptiert den Relais-Include.
+- **DKIM**: der eigene Schlüssel `nx1` wird veröffentlicht. Die eigenen DKIM- und Bestätigungswerte des Relais stehen im Konto des Relais (zum Beispiel Mailjet) und werden dort kopiert und als eigene TXT-/CNAME-Einträge an der Zone angelegt.
+- **Eingehende Mail**: ist der Server nur über den Cloudflare Tunnel erreichbar (keine öffentliche Adresse), wird **kein MX** gesetzt und die Prüfung sagt es („eingehende Mail kann nicht ankommen“). Öffentliche Adresse eintragen oder MX bei einem anderen Mail-Dienst setzen; Senden über ein Relais geht weiter. Die A/AAAA-Einträge des Mail-Hosts sind immer nur DNS (nie über den Cloudflare-Proxy).
+- Ist die Zone nicht verwaltbar, zeigt die Oberfläche die Einträge zum Kopieren; es wird nie ein Aufruf mit leerer Zonen-ID angeboten.
+
+## Fehler und Wiederholung
+
+Cloudflare-Fehler erscheinen als Code (`dns.provider_auth_failed`, `dns.provider_rate_limited`, `dns.provider_unreachable`, `dns.provider_rejected`), nie mit Text von Cloudflare. Bei Zeitüberschreitung, `429` und `5xx` wiederholt die Plattform bis zu viermal mit Wartezeit (bei `429` nach `Retry-After`, höchstens 10 s) und danach als Auftrag; wiederholte Aufträge legen nichts doppelt an. Der Abgleich läuft automatisch höchstens alle 6 Stunden je Zone.
+
+## Noch nicht auf einem echten Konto geprüft
+
+Alles ist gegen einen nachgebauten Cloudflare-Server getestet (Seiten, 429, 5xx, Doppelte). Beim ersten Lauf auf einem echten Konto prüfen: Seitenumbruch großer Zonen, Fehlerformen, TXT-Anführungszeichen, SRV/CAA, Tunnel-Konfiguration.
 
 # Seite: admin/externe-sicherungen (Quelle: docs/handbuch/admin/externe-sicherungen.md)
 
@@ -3196,6 +3421,28 @@ Stand: verfügbar (Entwicklungsstand). Anbieter, Modelle, Zuweisungen, Einwillig
 
 Sie entscheiden, ob es KI gibt, woher sie kommt und wer sie nutzen darf. Ab Werk ist kein Anbieter aktiv und keine Zuweisung gesetzt. Erst Ihre Entscheidung macht ein Modell verfügbar.
 
+## Lokale Runtime (Ollama in der Zelle p-ai)
+
+Ab Werk ist die **lokale KI aus**. Sie läuft **nicht auf dem Server selbst**, sondern in einer eigenen, abgeschotteten Plattformzelle **`p-ai`** (Adresse `10.77.0.8` im Zellennetz). Das Panel führt dafür nichts mit erhöhten Rechten aus; es bittet nexusd, die Zelle anzulegen und Ollama darin zu installieren.
+
+**So richten Sie sie ein:**
+
+1. Öffnen Sie **Einstellungen → Lokale KI**, schalten Sie **Lokale KI aktivieren** ein, setzen Sie die Limits (Arbeitsspeicher, Platte, CPU-Kerne, Freigabe bei Leerlauf) und **speichern** Sie.
+2. Klicken Sie in der Karte **Software (Ollama in der Zelle p-ai)** auf **Software installieren**. nexusd legt die Zelle mit genau diesen Limits an, lädt das offizielle Ollama-Release (rund 1,7 GB) **mit fester Prüfsumme** in die Zelle und startet den Dienst. Das dauert einige Minuten; die Karte zeigt den Fortschritt. Stimmt die Prüfsumme nicht, wird nichts installiert (`ai.checksum_mismatch`).
+3. Legen Sie unter **KI → Anbieter** einen Ollama **ohne Adresse** an. Er verwendet die Adresse der Zelle automatisch; Sie müssen nichts eintragen.
+4. Laden Sie unter **KI** ein Modell (**Modell laden**). Die Karte zeigt Arbeitsspeicher und Platte gegen die Limits und die gerade geladenen Modelle.
+
+**Limits ändern:** Einstellungen ändern, speichern, dann in der Karte **Limits anwenden**. Die Zelle wird nicht neu installiert.
+
+**Entfernen:** **Software entfernen** (mit Bestätigung) stoppt und löscht die Zelle **samt allen geladenen Modellen**; sie lassen sich neu laden. Angelegte Anbieter und Zuweisungen bleiben.
+
+**Was Sie wissen sollten:**
+
+- **Abschottung:** Ollama lauscht nur auf der Adresse der Zelle. Nur das Panel darf sie erreichen; die Projektzellen Ihrer Kunden erreichen sie nicht. Die Zelle selbst kommt **nicht ins Internet**, außer für die Dauer eines Modell-Downloads: dann sind genau die Server der Ollama-Registry (`registry.ollama.ai` und ihr Datenspeicher bei Cloudflare, Port 443) geöffnet, danach wieder zu.
+- **Arbeitsspeicher:** Ein Modell braucht ungefähr seine Dateigröße plus 1 GiB. Ein Server mit 8 GB RAM schafft höchstens kleine Modelle wie `llama3.2:1b` mit einem Limit von 2048 bis 3072 MiB; größere Modelle brauchen einen größeren Server.
+- **Modellnamen:** klein geschrieben, `name`, `name:tag` oder `namespace/name:tag`, ohne Adressteil. Andere Registries sind nicht möglich.
+- **Fehler:** In der Karte erscheint der Grund (z. B. Prüfsumme, Netz oder Speicher). Nach dem Beheben klicken Sie erneut auf **Software installieren**.
+
 ## Die Begriffe
 
 | Begriff | Bedeutung |
@@ -3210,7 +3457,7 @@ Sie entscheiden, ob es KI gibt, woher sie kommt und wer sie nutzen darf. Ab Werk
 
 1. Öffnen Sie **KI** und legen Sie einen Anbieter an.
 2. Wählen Sie den Typ: `anthropic`, `openai`, `ollama` oder `openai-compatible`.
-3. Geben Sie die Basis-Adresse an. Bei Claude und OpenAI bleibt sie leer (Standardadresse). Ein Ollama ohne Adresse ist die KI-Zelle auf diesem Server. Ein OpenAI-kompatibler Server braucht immer eine Adresse, zum Beispiel `https://llm.example.com/v1`.
+3. Geben Sie die Basis-Adresse an. Bei Claude und OpenAI bleibt sie leer (Standardadresse). Ein Ollama ohne Adresse ist die KI-Zelle `p-ai` auf diesem Server. Ein OpenAI-kompatibler Server braucht immer eine Adresse, zum Beispiel `https://llm.example.com/v1`.
 4. Wählen Sie den Standort. Claude und OpenAI sind immer `extern`, ein Ollama ohne eigene Adresse ist immer `lokal`. Ein Ollama oder ein OpenAI-kompatibler Server auf einer anderen Maschine kann je nach Ihrer Einschätzung lokal (eigenes Netz) oder extern sein.
 5. Geben Sie den API-Schlüssel ein. Er wird verschlüsselt gespeichert und danach nie mehr angezeigt. Beim Ändern lassen Sie das Feld leer, um den gespeicherten Schlüssel zu behalten.
 6. Prüfen Sie die Erreichbarkeit. Die Prüfung listet die Modelle des Anbieters auf. Ein neuer Anbieter ist erst nach der ersten erfolgreichen Prüfung aktiv (außer Sie haben ihn beim Anlegen ausdrücklich aktiviert). Fällt eine Prüfung aus, erhalten Betreiber eine Meldung (höchstens eine pro Stunde und Anbieter).
@@ -3221,7 +3468,7 @@ Die Control Plane verbindet sich nur mit Adressen, die sie vorher geprüft hat:
 
 - `https` mit einer öffentlichen Adresse. Private, lokale und reservierte Adressen werden abgewiesen, ebenso Adressen mit Benutzer/Passwort, Abfrage oder Anker (`ai.provider_url_forbidden`).
 - Adressen im WireGuard-Netz der Server (`NEXUS_WG_NETWORK`, Standard `10.77.0.x`), auch mit `http`.
-- Was Sie ausdrücklich erlauben: die KI-Zelle (`NEXUS_AI_OLLAMA_URL`, Standard `http://127.0.0.1:11434`) und weitere Ziele in `NEXUS_AI_ALLOWED_HOSTS` (`host:port`, kommagetrennt), etwa ein Ollama im Büronetz.
+- Was Sie ausdrücklich erlauben: die KI-Zelle `p-ai` (ihre Adresse meldet nexusd, Sie tragen nichts ein; `NEXUS_AI_OLLAMA_URL` überschreibt sie nur für einen Ollama, den Sie selbst woanders betreiben) und weitere Ziele in `NEXUS_AI_ALLOWED_HOSTS` (`host:port`, kommagetrennt), etwa ein Ollama im Büronetz.
 
 Die Verbindung geht an die geprüfte Adresse (kein zweiter DNS-Abruf), folgt keinen Weiterleitungen, hat Zeitlimits und lässt höchstens 4 MiB Antwort zu (Streams 8 MiB).
 
@@ -3298,6 +3545,9 @@ Hat der Kunde keine Zuweisung, antwortet der Assistent mit `ai.no_model`. Ohne K
 | `ai.model_not_assigned` oder `ai.purpose_not_allowed` | Das Modell oder der Zweck fehlt in der Zuweisung. | Ergänzen Sie die Zuweisung. |
 | `ai.quota_exceeded` | Das Monatskontingent ist erreicht. | Warten Sie auf den nächsten Monat oder erhöhen Sie das Kontingent. |
 | `ai.consent_required` | Für externe Modelle fehlt die Einwilligung. | Der Kunde erteilt sie im Bereich **KI** seines Abonnements, oder Sie setzen sie in seinem Namen. |
+| `ai.runtime_disabled` oder `ai.runtime_not_ready` | Die lokale KI ist aus oder noch nicht installiert. | Schalten Sie sie unter **Einstellungen → Lokale KI** ein und installieren Sie die Software. |
+| `ai.checksum_mismatch` | Die heruntergeladene Software stimmt nicht mit der festgeschriebenen Prüfsumme überein. Es wurde nichts installiert. | Versuchen Sie es später erneut; bleibt es dabei, melden Sie es (Lieferkette). |
+| `ai.model_pull_failed` | Das Modell ließ sich nicht laden (Name, Netz oder Platz). | Prüfen Sie den Namen und das Plattenlimit. |
 | `ai.model_assigned` | Das Modell oder ein Modell des Anbieters ist noch zugewiesen. | Entfernen Sie zuerst die Zuweisungen. |
 | `ai.location_invalid` | Standort und Anbietertyp passen nicht. | Claude und OpenAI sind extern, Ollama ohne eigene Adresse ist lokal. |
 
@@ -3414,6 +3664,18 @@ Das System nutzt die Adresse an mehreren Stellen: als Vorgabe für den Mail-Host
 - **Port 25:** Eingehend geht Port 25 nur zur Mail-Zelle. Ausgehend ist Port 25 für alle anderen Zellen gesperrt, auch im Standardmodus. Ein Hoster kann Port 25 zusätzlich sperren; dann hilft nur eine Anfrage beim Hoster.
 - **Smarthost:** Wenn Ihr Hoster Port 25 ausgehend sperrt, versenden Sie über einen Relay-Server (Smarthost) mit Port 587 oder 465 und Zugangsdaten. Die Zugangsdaten sind Geheimnisse; sie werden nie angezeigt. Bei einem Smarthost erreicht die Mail-Zelle nur dieses Ziel.
 
+### Zwei Wege nach draußen: Relay des Panels und Smarthost des Mail-Servers
+
+Es gibt zwei getrennte Einstellungen, die oft beide „Relay“ heißen:
+
+| | Smarthost des **Mail-Servers** | **SMTP-Versand des Panels** |
+|---|---|---|
+| Wo | Mail-Betrieb, Mail-Server, Abschnitt *Ausgehendes Relay (Smarthost)* | Einstellungen, Bereich *E-Mail*, *SMTP-Versand* |
+| Was geht darüber | die E-Mail der **Kunden** (Postfix in `p-mail`) | die E-Mail des **Panels selbst**: Einladungen, Benachrichtigungen, Zusammenfassungen, Testmails |
+| Ohne Einstellung | Postfix liefert direkt aus (Port 25 nötig) | es gilt `MAILER_DSN` der Installation |
+
+Der Schalter *Gleiches Relay wie der Mail-Server verwenden* lässt das Panel denselben Smarthost benutzen wie die Kunden-Mail (Host, Port, Zugangsdaten vom Standard-Mail-Server). Ist dort kein Smarthost eingerichtet, versendet das Panel über `MAILER_DSN` weiter, und die Testmail meldet `mailserver.relay_not_set`. Der Absender kann in den Einstellungen fest vorgegeben werden (*Absenderadresse*): Anbieter wie Mailjet nehmen nur geprüfte Absender an.
+
 ### Ausgehendes Relay (Smarthost) einstellen
 
 Beim Mail-Server (Bearbeiten, oder Details) gibt es den Abschnitt **Ausgehendes Relay (Smarthost)**: Modus *Direkt* oder *Über Smarthost*, Host, Verschlüsselung (**STARTTLS**, Port 587, oder **implizites TLS**, Port 465), Benutzername und Passwort. Das Passwort ist nur zum Setzen da und erscheint danach als „hinterlegt“. Mit **Testmail über das Relay senden** (an einen Betreiber-Benutzer) prüfen Sie Host, Port, Verschlüsselung und Zugangsdaten. Ein Relay brauchen Sie, wenn Ihr Internetanbieter ausgehenden Port 25 sperrt oder Sie keinen PTR setzen können; eingehende Mail braucht trotzdem die öffentliche Adresse mit Portweiterleitung. Unter **Einstellungen → E-Mail** können die Benachrichtigungen des Panels über dasselbe Relay laufen („Gleiches Relay wie der Mail-Server verwenden“).
@@ -3485,7 +3747,7 @@ Die Virenprüfung läuft in Rspamd mit dem Antivirus-Modul gegen **clamd** (Clam
 
 1. Öffnen Sie **Einstellungen**, Bereich **E-Mail**, Abschnitt **Webmail**.
 2. Schalten Sie **Webmail** ein.
-3. Tragen Sie die **Adresse** ein, zum Beispiel `webmail.<Ihre Server-Domain>`. Die Adresse muss unter einer Server-Domain liegen (siehe Domain mit dem Server verbinden (siehe admin/server-domains)), damit das Platzhalter-Zertifikat greift. Ohne Adresse gilt der Rückfall `/webmail/<token>/` über die Edge.
+3. Tragen Sie die **Adresse** ein: entweder einen festen Hostnamen (`webmail.example.com`) oder ein **Muster mit dem Platzhalter `<DOMAIN>`**, zum Beispiel `webmail.<DOMAIN>`. Beim Muster setzt das Panel je Mail-Domain deren Namen ein: für `pipercode.dev` wird daraus `webmail.pipercode.dev`. Erlaubt ist nur `<DOMAIN>` (Groß- oder Kleinschreibung egal), und zwar als letzter Teil hinter mindestens einem Namensteil; andere Platzhalter und `<DOMAIN>` allein werden abgelehnt. Unter dem Feld zeigt das Panel die aufgelösten Adressen. Jede muss im DNS auf den Server zeigen (ein Platzhalter-Eintrag `*.domain` genügt) und unter einer Server-Domain liegen (siehe Domain mit dem Server verbinden (siehe admin/server-domains)), damit das Platzhalter-Zertifikat greift. Neue oder gelöschte Mail-Domains ergänzen oder entfernen die Adresse automatisch. Ohne Adresse gilt der Rückfall `/webmail/<token>/` über die Edge.
 4. Wählen Sie **Kalender** und **Kontakte** einzeln an oder ab.
 5. Setzen Sie **Produktname** (bis 40 Zeichen) und optional ein **Logo** (nur `https`). Der Name erscheint auf der Anmeldeseite und im Browser-Tab.
 6. Bestätigen Sie mit Ihrer erneuten Anmeldung. Das System schreibt die Einstellungen in die Mail-Zelle.
@@ -4231,6 +4493,13 @@ Ein Stack gehört zur Version: eine Änderung nach der Veröffentlichung erzeugt
 - **Grenzen des Abonnements** (Dienste, Datenbanken) werden schon im Plan geprüft. Ist eine erreicht, steht dort `limit.exceeded`, und es wird nichts angelegt.
 - Gibt es in der Umgebung bereits eine passende Datenbank (gleiche Engine, online, ab Mindestversion), kann der Kunde sie wählen. Sie bleibt bei einem Rückbau unberührt.
 - Die **Verbindung zur Datenbank** baut OpenNexus bei jedem Skriptlauf selbst aus den gespeicherten Zugangsdaten. Sie wird nie eingegeben, nie angezeigt und in jeder Ausgabe durch `***` ersetzt; sie steht weder im Auftrag noch im Audit-Protokoll.
+
+### Hilfslinks, versteckte Felder, Node.js
+
+- **Hilfslinks:** Im Reiter Eingaben kann jede Eingabe bis zu 5 Links tragen (Beschriftung bis 80 Zeichen, nur `https`), zum Beispiel „Token erzeugen“. Sie erscheinen unter dem Feld und öffnen in einem neuen Tab.
+- **Versteckte Felder** (`hidden`, nur mit Standardwert): Kunde und installierender Betreiber sehen weder Feld noch Wert; der Server nimmt immer den gespeicherten Wert, ein gesendeter Wert wird ignoriert.
+- **`DATABASE_URL` ist nie ein Eingabefeld.** Die Verbindungszeichenfolge baut OpenNexus aus der Datenbank des Stacks, auch wenn der Kunde eine vorhandene Datenbank wählt. Ältere Vorlagen mit `DATABASE_URL` als Eingabe brauchen eine neue Version mit Stack.
+- **Node.js:** Im Reiter Stack (Website) lässt sich Node.js 22 oder 24 für Build-Skripte wählen. Dann `registry.npmjs.org:443` in die Netzfreigaben eintragen.
 
 ## Wenn etwas fehlschlägt
 
@@ -5105,6 +5374,39 @@ Den vollständigen Katalog finden Sie im Ereigniskatalog (siehe contracts/events
 - Sie bekommen keine E-Mails: Prüfen Sie den Spam-Ordner und die Einstellungen. Lassen Sie sich von Ihrem Betreiber bestätigen, dass Versand aktiv ist.
 - Sie bekommen zu viele Meldungen: Erhöhen Sie die geringste Dringlichkeit oder richten Sie eine Ruhezeit ein.
 - Eine Meldung erscheint ohne Text: Melden Sie es über Hilfe anfordern (siehe kunden/hilfe-anfordern).
+
+# Seite: kunden/dns-verwalten (Quelle: docs/handbuch/kunden/dns-verwalten.md)
+
+## DNS-Einträge Ihrer Domain verwalten
+
+Unter *Domains › Ihre Domain › DNS* sehen Sie alle Einträge der Zone und ändern sie.
+
+[Stand: verfügbar (Entwicklungsstand).]
+
+## Woher ein Eintrag kommt
+
+| Kennzeichen | Bedeutung |
+|---|---|
+| (keines) | von Ihnen angelegt |
+| Vorlage | von einer DNS-Vorlage angelegt (die Version steht im Tooltip) |
+| Von Hand | ein Vorlagen-Eintrag, den Sie geändert haben: Vorlagen überschreiben ihn nie |
+| Extern | direkt beim DNS-Anbieter angelegt und übernommen |
+| Geschützt | gehört zu Mail, Zertifikat oder Tunnel: nur mit Bestätigung änderbar |
+| Gesperrt | nur der Betreiber darf ihn ändern |
+| Ohne Synchronisierung | Vorlagen fassen ihn nie an |
+| Beim Anbieter geändert / fehlt | der Anbieter hat etwas anderes als wir (siehe „Abweichungen“) |
+
+## Vorlagen
+
+*Vorlagen* weist der Domain oder einer Subdomain (zum Beispiel `shop`) eine Vorlage zu. Es passiert erst etwas, wenn Sie die **Vorschau** ansehen und **Anwenden** bestätigen. Sie sehen je Eintrag, ob er angelegt, geändert oder übersprungen wird und warum. Ihre eigenen Einträge gewinnen immer. Veraltete Einträge werden nur gelöscht, wenn Sie den Schalter setzen.
+
+## Abweichungen und Sicherungen
+
+*Abweichungen* (bei Cloudflare-Domains) vergleicht mit dem Anbieter. Pro Eintrag: **Übernehmen** (der Wert des Anbieters gilt) oder **Überschreiben** (unser Wert wird beim Anbieter gesetzt). *Sicherungen* zeigt frühere Stände, die vor Vorlagen-Anwendung, Import mit Ersetzen und Wiederherstellung angelegt wurden; **Wiederherstellen** zeigt zuerst, was sich ändern würde.
+
+## E-Mail-Einträge
+
+Für E-Mail setzt die Plattform die Einträge selbst, wenn sie die DNS-Zone verwalten kann. Sonst zeigt die E-Mail-Seite die Werte zum Kopieren. Wenn Ihr Mail-Server Mail über einen Dienst wie Mailjet verschickt, bleibt dessen SPF-Eintrag erhalten und wird ergänzt, es gibt immer nur einen SPF-Eintrag.
 
 # Seite: kunden/domain-verbinden (Quelle: docs/handbuch/kunden/domain-verbinden.md)
 
@@ -6353,7 +6655,7 @@ Hohes Volumen: jede Zustellung und jeder Aufruf erzeugt ein Ereignis; die Rate i
 
 ADR-0014/0015. Kategorien wie angegeben; `metadata` enthält nur Kennungen, Namen, Typen, Mengen.
 
-- `dns.provider.created|updated|deleted|tested` (nur Typ und Name, nie das Token; Kategorie `configuration`, Token-Änderung zusätzlich `secret`), `dns.zone.created|deleted|dnssec_changed|synced|imported|exported` (Domain, Anbieter, Zahl der Einträge), `dns.record.created|updated|deleted` (`type`, `name`, `managed_by`, `protected_acknowledged: bool`; **nicht der Wert** bei TXT), `dns.template.applied`;
+- `dns.provider.created|updated|deleted|tested` (nur Typ und Name, nie das Token; Kategorie `configuration`, Token-Änderung zusätzlich `secret`), `dns.zone.created|deleted|dnssec_changed|synced|imported|exported` (Domain, Anbieter, Zahl der Einträge), `dns.record.created|updated|deleted` (`type`, `name`, `managed_by`, `protected_acknowledged: bool`; **nicht der Wert** bei TXT), `dns.template.applied` (Job `dns.template_apply`: `removeObsolete`, Ergebnis nur Zahlen); `dns.template.created|updated|archived` (Vorlage: Name, Geltung, Version, Zahl der Regeln), `dns.template.assigned|unassigned` (Zone, Vorlage, Host, Modus); `dns.tunnel.assigned` (Tunnel einem Kunden/Abonnement zugewiesen), `dns.tunnel.hostname_requested` (Hostname einem Tunnel zugeordnet, Tunnel, Ziel der Route), Jobs `dns.tunnel_assign|tunnel_unassign|tunnel_sync` (Hostname, nie ein Token); Jobs des Cloudflare-Anbieters (ADR-0025, jeweils mit `zoneId`, nie mit Token oder TXT-Wert): `dns.zone_import` (Zone aus dem Anbieter-Konto übernommen), `dns.reconcile` (Abgleich, Ergebnis nur Zahlen), `dns.record_adopt` (Anbieterwert übernommen), `dns.snapshot_restore` (Zonenstand wiederhergestellt), jeweils `….failed` mit Problemcode;
 - `certificate.requested|issued|renewed|failed|deleted|custom_uploaded` (Hostname, Aussteller, Challenge, bei `failed` Fehlercode; **nie ein privater Schlüssel**), `settings` des Abschnitts `certificates` über `settings.section.changed`;
 - `mail.queue.action` (Aktion, Anzahl betroffener Nachrichten; nie Absender, Empfänger, Betreff oder Inhalt), `mail.quarantine.released` (Domain, Kennung, Grund; nie Inhalt oder Adressen), `mail.webmail.session.created` (Postfach-Adresse, bei Betreiberzugriff der Grund der Freigabe; **nie Token, Hash oder Passwort**; ADR-0020);
 - `node.public_address.changed` (Vorher/Nachher der öffentlichen Adressen und des Hostnamens; Kategorie `configuration`), `mail.relay.updated` (Modus, Host, Port, `passwordChanged`; **nie das Passwort**), `mail.relay.tested` (Host, Port);
@@ -6655,9 +6957,10 @@ Regeln:
 | `dns.provider_auth_failed` | Der DNS-Anbieter lehnt den Zugang ab. | Anbieter, HTTP-Status (nie das Token) | neues Token → `updateDnsProvider`; `testDnsProvider` |
 | `dns.record_conflict` | Der Eintrag verträgt sich nicht mit vorhandenen (z. B. CNAME neben anderen Einträgen). | Name, Typ, Konflikt | Eintrag ändern → `updateDnsRecord` bzw. `deleteDnsRecord` |
 | `mail.rdns_missing` | Die Absender-IP hat keinen oder einen falschen Reverse-DNS-Namen; viele Empfänger lehnen Mail ab. | IP, gefundener PTR, erwartet | PTR beim Hoster setzen (Text, Betreiber); `checkMailServer` |
-| `mail.spf_invalid` | Der SPF-Eintrag fehlt oder erlaubt unseren Server nicht. | gefundener Wert, erwartet | Eintrag setzen/ändern → `createDnsRecord` bzw. `updateDnsRecord` (bei verwalteter Zone automatisch: `syncDnsZone`) |
-| `mail.dkim_missing` | Der DKIM-Schlüssel steht nicht im DNS. | Selektor, erwarteter Name | Eintrag setzen (`dnsValue`) oder `syncDnsZone`; `checkMailDeliverability` |
-| `mail.dmarc_missing` | Ein DMARC-Eintrag fehlt. | gefundener Wert | `createDnsRecord` (Vorschlag `p=none`) |
+| `mail.spf_invalid` | Der SPF-Eintrag fehlt oder erlaubt unseren Server nicht. | gefundener Wert, erwartet | Verwaltbare Zone (eigene Zone oder Cloudflare-Konto): **ein** Schritt `publishMailDomainDns` („DNS-Einträge automatisch setzen“, SPF wird mit vorhandenem Eintrag und Relais-Include zusammengeführt); sonst nur der Text mit dem Wert zum Kopieren, **nie ein Aufruf mit leerer Zonen-ID** |
+| `mail.dkim_missing` | Der DKIM-Schlüssel steht nicht im DNS. | Selektor, erwarteter Name | `publishMailDomainDns` bei verwaltbarer Zone, sonst Wert (`dnsValue`) zum Kopieren; danach `checkMailDeliverability` |
+| `mail.dmarc_missing` | Ein DMARC-Eintrag fehlt. | gefundener Wert | `publishMailDomainDns` bei verwaltbarer Zone (Vorschlag `p=none`), sonst Wert zum Kopieren |
+| `mail.incoming_unreachable` | Der Mail-Server ist nur über den Cloudflare Tunnel erreichbar (keine öffentliche Adresse, kein Port 25): eingehende Mail kann nicht ankommen; es wird kein MX auf ihn gesetzt. | Host | Öffentliche Adresse am Server eintragen (Betreiber) oder MX bei einem anderen Mail-Dienst; kein Aufruf |
 | `mail.blacklisted` | Die Versand-IP steht auf einer Sperrliste; Mail kommt nicht an. | Listenname (nur Betreiber), IP | Ursache klären (Missbrauch?), Austragung beim Listenbetreiber beantragen (Text); Kunde: Hilfe anfordern |
 | `mail.port25_blocked` | Der Hoster blockiert Port 25; Mail kann nicht zugestellt/empfangen werden. | Richtung, Test | Betreiber: Freischaltung beim Hoster oder Smarthost → `updateMailServer` |
 | `mail.server_offline` | Der Mail-Server antwortet nicht. | letzte Antwort, Node | `checkMailServer`; Node prüfen (Betreiber) |
@@ -7096,9 +7399,9 @@ Das Panel ist ein Produkt mit Rollen-Modi (ADR-0007 (siehe adr/adr-0007-panel-st
 | `impersonation.banner.view` (`{operator}`, `{target}`, `{minutes}`: „Sie sehen die Ansicht von {target} (nur lesen). Noch {minutes} min.“), `impersonation.banner.act`, `impersonation.banner.pending`, `impersonation.banner.end`, `impersonation.banner.expired`, `impersonation.mode.<view\|act>`, `impersonation.status.<pending_approval\|active\|ended\|expired\|revoked\|denied>`, `impersonation.reason.placeholder` / `.hint`, `impersonation.customer_notice.<started\|ended\|requested>` (je `.simple`: „Ein Mitarbeiter von {operator} hat sich zur Hilfe Ihre Ansicht angesehen.“), `settings.security.impersonation.<feld>.label\|hint\|help\|example` (`enabled`, `maxMinutes`, `requireCustomerApprovalForAct`, `notifyCustomer`) | Als Kunde ansehen (support-access.md (siehe contracts/support-access)) | UI |
 | `capacity.resource.<ressource>` (`cpu`, `memory`, `disk`, `build_cpu`, `build_memory`), `capacity.segment.<system_reserved\|others\|selection\|free\|used>`, `capacity.status.<ok\|warning\|critical>`, `capacity.unit.<einheit>`, `capacity.warning.<code>` (`near_limit`, `exceeded`, `no_measurements`, `build_pool_tight`), alle je mit `.simple` für Kunden | Kapazitätsbalken und Warnungen (capacity.md (siehe contracts/capacity)) | UI |
 | `metrics.metric.<name>` (`cpu`, `memory`, `disk`, `net_in`, `net_out`, `requests`, `latency_p95`, `errors`, `ai_tokens`) je mit `.simple`, `metrics.unit.<einheit>`, `metrics.range.<1h\|24h\|7d\|30d>`, `metrics.scope.<bereich>`, `metrics.limit_line` | Diagramme | UI |
-| `form.<formular>.<feldpfad>.label` / `.hint` / `.help` / `.example` | **Jedes** Feld der Hosting-Formulare hat alle vier Schlüssel (wie bei Einstellungen und Integrationen). `formular` und Felder = Eingabeschemas der API: `dnsProvider` (`name`, `type`, `apiToken`, `accountId`, `primaryNodeId`, `secondaryNodeIds`, `nameservers`, `defaultTtl`, `isDefault`), `dnsZone` (`domain`, `subscriptionId`, `providerId`, `applyTemplate`, `dnssec`, `mailManaged`), `dnsRecord` (`name`, `type`, `value`, `ttl`, `priority`, `weight`, `port`, `proxied`, `comment`, `acknowledgeProtected`), `dnsImport` (`text`, `mode`), `certificate` (`hostname`, `issuer`, `challenge`, `wildcard`, `autoRenew`), `customCertificate` (`hostname`, `certificatePem`, `privateKeyPem`, `issuer`), `mailServer` (`name`, `type`, `nodeId`, `hostname`, `relay.mode`, `relay.host`, `relay.port`, `relay.username`, `relay.password`, `sendLimitPerHour`, `managedMailboxes`, `isDefault`), `mailReplication` (`standbyServerId`), `mailDomain` (`domain`, `subscriptionId`, `serverId`, `catchAll`, `defaultQuotaMB`, `maxMailboxes`, `sendLimitPerHour`, `dmarcPolicy`, `allowExternalForwarding`), `mailbox` (`localPart`, `displayName`, `password`, `oneTimePassword`, `quotaMB`, `sendLimitPerHour`, `enabled`, `revokeSessions`), `mailAppPassword` (`name`, `scope`), `mailAlias` (`source`, `destinations`, `keepCopy`, `enabled`), `mailAutoresponder` (`enabled`, `subject`, `body`, `from`, `until`), `mailSpam` (`level`, `action`, `allowList`, `blockList`), `phpSettings` (`version`, `engine`, `workerMode`, `memoryLimit`, `uploadMaxFilesize`, `postMaxSize`, `maxExecutionTime`, `maxInputVars`, `opcache.enabled`, `opcache.validateTimestamps`, `extensions`), `nodeSettings` (`version`, `packageManager`, `installCommand`, `buildCommand`, `startCommand`, `requireLockfile`, `workingDirectory`, `nodeEnv`), `sshUser` (`username`, `publicKeys`, `shell`, `serviceId`, `enabled`), `file` (`path`, `content`, `target`, `mode`, `recursive`, `overwrite`), `terminal` (`serviceId`, `cols`, `rows`, `maxMinutes`), `package` (`source`, `name`, `version`, `snapshot`, `dev`, `allowScripts`, `allowScriptsReason`, `acknowledgeFindings`), `storeSource` (`name`, `type`, `url`, `trust`, `enabled`, `credential`, `signingKeyFingerprint`, `suite`, `snapshotDate`, `allowlist`), `ingress` (`mode`, `tunnelToken`, `accountId`, `tunnelId`, `apiToken`, `publicIPv4`, `publicIPv6`). Auswahlwerte: `form.<formular>.<feldpfad>.option.<wert>`; je Formular `form.<formular>.title` / `.hint` / `.help`. Ein Test prüft Vollständigkeit in `de` und `en` | UI |
+| `form.<formular>.<feldpfad>.label` / `.hint` / `.help` / `.example` | **Jedes** Feld der Hosting-Formulare hat alle vier Schlüssel (wie bei Einstellungen und Integrationen). `formular` und Felder = Eingabeschemas der API: `dnsProvider` (`name`, `type`, `apiToken`, `accountId`, `primaryNodeId`, `secondaryNodeIds`, `nameservers`, `defaultTtl`, `isDefault`), `dnsZone` (`domain`, `subscriptionId`, `providerId`, `applyTemplate`, `dnssec`, `mailManaged`), `dnsRecord` (`name`, `type`, `value`, `ttl`, `priority`, `weight`, `port`, `proxied`, `comment`, `acknowledgeProtected`), `dnsImport` (`text`, `mode`), `dnsTemplate` (`name`, `description`, `kind`, `scope`, `customerId`, `planId`, `isDefault`), `dnsTemplateRule` (`type`, `name`, `content`, `scope`, `hosts`), `dnsTunnelHostname` (`hostname`, `service`); `dnsRecord` zusätzlich `isLocked`, `syncEnabled`, `certificate` (`hostname`, `issuer`, `challenge`, `wildcard`, `autoRenew`), `customCertificate` (`hostname`, `certificatePem`, `privateKeyPem`, `issuer`), `mailServer` (`name`, `type`, `nodeId`, `hostname`, `relay.mode`, `relay.host`, `relay.port`, `relay.username`, `relay.password`, `sendLimitPerHour`, `managedMailboxes`, `isDefault`), `mailReplication` (`standbyServerId`), `mailDomain` (`domain`, `subscriptionId`, `serverId`, `catchAll`, `defaultQuotaMB`, `maxMailboxes`, `sendLimitPerHour`, `dmarcPolicy`, `allowExternalForwarding`), `mailbox` (`localPart`, `displayName`, `password`, `oneTimePassword`, `quotaMB`, `sendLimitPerHour`, `enabled`, `revokeSessions`), `mailAppPassword` (`name`, `scope`), `mailAlias` (`source`, `destinations`, `keepCopy`, `enabled`), `mailAutoresponder` (`enabled`, `subject`, `body`, `from`, `until`), `mailSpam` (`level`, `action`, `allowList`, `blockList`), `phpSettings` (`version`, `engine`, `workerMode`, `memoryLimit`, `uploadMaxFilesize`, `postMaxSize`, `maxExecutionTime`, `maxInputVars`, `opcache.enabled`, `opcache.validateTimestamps`, `extensions`), `nodeSettings` (`version`, `packageManager`, `installCommand`, `buildCommand`, `startCommand`, `requireLockfile`, `workingDirectory`, `nodeEnv`), `sshUser` (`username`, `publicKeys`, `shell`, `serviceId`, `enabled`), `file` (`path`, `content`, `target`, `mode`, `recursive`, `overwrite`), `terminal` (`serviceId`, `cols`, `rows`, `maxMinutes`), `package` (`source`, `name`, `version`, `snapshot`, `dev`, `allowScripts`, `allowScriptsReason`, `acknowledgeFindings`), `storeSource` (`name`, `type`, `url`, `trust`, `enabled`, `credential`, `signingKeyFingerprint`, `suite`, `snapshotDate`, `allowlist`), `ingress` (`mode`, `tunnelToken`, `accountId`, `tunnelId`, `apiToken`, `publicIPv4`, `publicIPv6`). Auswahlwerte: `form.<formular>.<feldpfad>.option.<wert>`; je Formular `form.<formular>.title` / `.hint` / `.help`. Ein Test prüft Vollständigkeit in `de` und `en` | UI |
 | `settings.certificates.*`, `settings.files.*`, `settings.terminal.*`, `settings.ssh.*` und die neuen Felder `settings.dns.defaultProviderId`, `settings.dns.dnssecDefault`, `settings.hostingDefaults.defaultNodeVersion`, `settings.hostingDefaults.defaultPhpEngine`, `settings.mail.mailRole.hosting.<feld>`, `settings.store.packages.<feld>` | wie alle Einstellungsfelder `.label` / `.hint` / `.help` / `.example` (neue `abschnitt`-Werte `certificates`, `files`, `terminal`, `ssh`) | UI |
-| `dns.provider.type.<typ>`, `dns.sync.<status>`, `dns.delegation.<status>`, `dns.dnssec.<status>`, `dns.record.owner.<wert>`, `dns.record.state.<wert>`, `dns.protected.<grund>` (je `.simple`: „Dieser Eintrag sorgt dafür, dass E-Mail ankommt. Nicht löschen.“) | DNS | UI |
+| `dns.provider.type.<typ>`, `dns.provider.zone_status.<pending\|initializing\|active\|error\|disabled>` (+ `.simple`), `dns.record.drift.<missing\|changed>` (+ `.simple`), `dns.snapshot.reason.<template_sync\|import_replace\|restore\|manual>`, `dns.template.kind.<standard\|wordpress\|mail\|static\|tunnel\|custom>`, `dns.template.scope.<global\|customer\|plan>`, `dns.template.rule_scope.<apex\|all_subdomains\|selected_subdomains\|specific_hostname>` (+ `.simple`), `dns.template.mode.<inherit\|override>`, `dns.template.action.<create\|update\|delete\|skipped>`, `dns.template.skip.<exists\|manual_change\|locked\|excluded\|conflict\|protected\|overridden\|obsolete_kept>` (+ `.simple`), `dns.tunnel.status.<healthy\|degraded\|down\|inactive\|unknown>`, `dns.tunnel.state.<ok\|pending\|missing\|drift\|error>` (+ `.simple`), `dns.template.variable.<DOMAIN\|HOSTNAME\|ROOT_DOMAIN\|SERVER_IPV4\|SERVER_IPV6\|MAIL_HOST\|TUNNEL_TARGET>`, `dns.sync.<status>` (neu `drift`), `dns.delegation.<status>`, `dns.dnssec.<status>`, `dns.record.owner.<wert>`, `dns.record.state.<wert>`, `dns.protected.<grund>` (je `.simple`: „Dieser Eintrag sorgt dafür, dass E-Mail ankommt. Nicht löschen.“) | DNS | UI |
 | `certificate.issuer.<aussteller>`, `certificate.challenge.<art>`, `certificate.status.<status>` (je `.simple`), `certificate.tunnel_note` | Zertifikate | UI |
 | `mail.server.type.<typ>`, `mail.server.status.<status>`, `mail.domain.status.<status>`, `mail.mailbox.status.<status>`, `mail.ampel.<green\|yellow\|red\|unknown>` (je `.simple`: „Ihre E-Mails kommen an“, „Prüfen Sie diese Einstellung“, „Ihre E-Mails kommen vermutlich nicht an“), `mail.check.<spf\|dkim\|dmarc\|mx\|ptr\|blacklist\|tls>` (je `.simple`, mit `.fix` für den nächsten Schritt), `mail.replication.<status>`, `mail.onetime_password.note` | Mail | UI |
 | `runtime.kind.<art>`, `runtime.engine.<engine>`, `runtime.eol.<status>`, `runtime.node.package_manager.<npm\|pnpm\|yarn>`, `runtime.command.hint` | Laufzeiten | UI |
@@ -7134,7 +7437,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Nodes | `node.not_found` (404), `node.offline` (409), `node.not_empty` (409), `node.local` (409), `node.no_target` (409), `node.role_missing` (422), `jointoken.not_found` (404), `jointoken.invalid` (401), `jointoken.used` (401), `jointoken.expired` (401) |
 | Automatisierungen | `automation.not_found` (404), `automation.invalid` (422, `params.stepId`, `params.reason`; Gründe: `name_invalid`, `steps_count`, `step_id_invalid`, `step_id_duplicate`, `step_type_unsupported`, `trigger_invalid`, `trigger_unsupported`, `pattern_invalid`, `event_unknown`, `filter_invalid`, `schedule_invalid`, `schedule_too_frequent`, `timezone_invalid`, `operation_unknown`, `param_missing`, `param_unknown`, `body_field_unknown`, `method_invalid`, `url_not_https`, `url_forbidden`, `headers_invalid`, `header_forbidden`, `timeout_invalid`, `channel_invalid`, `recipient_invalid`, `operators_only_platform`, `severity_invalid`, `message_invalid`, `task_invalid`, `expression_invalid`, `branch_invalid`, `seconds_invalid`, `placeholder_unknown`, `secret_unsupported`, `limit_reached`), `automation.version_conflict` (409), `automation.trigger_invalid` (409), `automation.approval_required` (Laufdetail), `automation.http_url_forbidden` (Laufdetail), `automation.loop_detected` (Laufdetail), `automationrun.not_found` (404), `automationrun.not_retryable` (409), `automationrun.not_cancellable` (409), `automation.rate_limited` (409), `automation.operation_unknown`, `automation.target_invalid`, `automation.out_of_scope`, `automation.owner_unavailable`, `automation.max_steps`, `automation.expression_invalid`, `automation.step_unsupported`, `automation.http_status` (`params.status`), `automation.http_timeout`, `automation.http_unreachable`, `automation.http_response_too_large` (alle Laufdetail), `approval.not_found` (404), `approval.already_decided` (409), `approval.expired` (409), `approval.rejected` (Laufdetail) |
 | Eingehende Webhooks | `hook.not_found` (404), `hook.signature_invalid` (401), `hook.timestamp_stale` (401), `hook.payload_too_large` (413), `hook.rate_limited` (429) |
-| KI Verwaltung | `aiprovider.not_found`, `aimodel.not_found`, `aiassignment.not_found`, `aikey.not_found` (404), `ai.provider_url_forbidden` (422), `ai.location_invalid` (422), `ai.provider_not_ollama` (422), `ai.model_assigned` (409), `ai.assignment_exists` (409), `ai.provider_unreachable` (502), `ai.provider_auth_failed` (Prüfergebnis und Auftragsfehler), `ai.provider_exists` (409), `ai.model_exists` (409) |
+| KI Verwaltung | `aiprovider.not_found`, `aimodel.not_found`, `aiassignment.not_found`, `aikey.not_found` (404), `ai.provider_url_forbidden` (422), `ai.location_invalid` (422), `ai.provider_not_ollama` (422), `ai.model_assigned` (409), `ai.assignment_exists` (409), `ai.provider_unreachable` (502), `ai.provider_auth_failed` (Prüfergebnis und Auftragsfehler), `ai.provider_exists` (409), `ai.model_exists` (409), `ai.runtime_disabled` (409), `ai.runtime_not_ready` (409), Auftragsfehler der lokalen KI: `ai.checksum_mismatch`, `ai.provision_failed`, `ai.version_unknown`, `ai.model_pull_failed`, `ai.runtime_nexusd_failed` |
 | KI Nutzung | `ai.no_model` (409, keine wirksame Zuweisung), `ai.model_not_assigned` (403), `ai.purpose_not_allowed` (403), `ai.consent_required` (403), `ai.quota_exceeded` (429) |
 | Anmeldung und Identität | `auth.reauth_required` (403), `auth.ip_not_allowed` (403), `auth.mfa_required` (403, MFA muss erst eingerichtet werden), `mfa.already_enabled` (409), `mfa.required` (409), `mfa.invalid_code` (401), `passkey.invalid` (422), `passkey.not_found` (404), `session.not_found` (404), `token.not_found` (404), `token.scope_invalid` (422), `approval.required` (403), `approval.invalid` (403), `approval.no_approver` (403) |
 | Projekte und Umgebungen | `project.not_found` (404), `project.exists` (409, `slug`), `project.not_ready` (409), `project.same_node` (409), `project.not_pending_deletion` (409), `project.grace_period_active` (409), `environment.not_found` (404), `environment.not_ready` (409), `environment.production_protected` (409), `environment.not_promotable` (409), `environment.grace_period_active` (409), `limit.exceeds_ceiling` (409, `params.limit`), `limit.exceeded` neu mit `maxProjects`, `maxEnvironmentsPerProject` |
@@ -7147,7 +7450,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Kapazität | `capacity.exceeded` (422, `params.resource`, `params.over`; `params.nodeId` nur für Betreiber; Ausnahme: `/system/policy-exceptions`, `ruleId: capacity.allocatable`) |
 | Als Kunde ansehen | `impersonation.not_found` (404), `impersonation.expired` (401), `impersonation.pending_approval` (401), `impersonation.read_only` (403), `impersonation.forbidden_action` (403, `params.operationId`), `impersonation.forbidden_target` (403), `impersonation.disabled` (409), `impersonation.duration_invalid` (422, `params.max`) |
 | Metriken | `metrics.metric_unsupported` (422, `params.metric`, `params.scope`), `metrics.range_invalid` (422), `metrics.unavailable` (503), `metrics.live_limit` (429) |
-| DNS | `dnsprovider.not_found`, `dnszone.not_found`, `dnsrecord.not_found` (404), `dns.provider_in_use` (409), `dns.provider_auth_failed` (422), `dns.provider_unreachable` (502), `dns.zone_exists` (409), `dns.zone_in_use` (409, aktive Mail-Domains), `dns.domain_invalid` (422), `dns.record_invalid` (422, `params.field`, `params.reason`), `dns.record_conflict` (409), `dns.record_protected` (409, `params.reason`), `dns.dnssec_ds_present` (409), `dns.import_invalid` (422, `params.line`), `dns.check_rate_limited` (429) |
+| DNS | `dnsprovider.not_found`, `dnszone.not_found`, `dnsrecord.not_found` (404), `dns.provider_in_use` (409), `dns.provider_auth_failed` (422), `dns.provider_unreachable` (502), `dns.zone_exists` (409), `dns.zone_in_use` (409, aktive Mail-Domains), `dns.domain_invalid` (422), `dns.record_invalid` (422, `params.field`, `params.reason`), `dns.record_conflict` (409), `dns.record_protected` (409, `params.reason`), `dns.dnssec_ds_present` (409), `dns.import_invalid` (422, `params.line`), `dns.check_rate_limited` (429), Cloudflare/Anbieter (ADR-0025): `dns.provider_unsupported` (422), `dns.provider_rate_limited` (Job-Fehler, wiederholbar), `dns.provider_rejected` (422/Job-Fehler; `params.providerCode` nur numerischer Code), `dns.zone_not_at_provider` (422/Job-Fehler), `dns.reconcile_unsupported` (409), `dns.no_drift` (409), `dns.record_locked` (409; gesperrter Eintrag, nur Betreiber), `dnssnapshot.not_found` (404); Vorlagen (ADR-0025): `dnstemplate.not_found` (404), `dnstemplate.assignment_not_found` (404), `dnstemplate.exists` (409), `dns.template_builtin` (409; eingebaute Vorlage unveränderlich), `dns.template_assigned` (409), `dns.template_invalid` (422, `params.field`, `params.reason`), `dns.template_scope_forbidden` (422, `params.field`, `params.type`; MX/TXT/CAA/NS/SRV nie für alle Subdomains), `dns.template_variable_unresolved` (422, `params.variable`; auch als Job-Fehler); Tunnel (ADR-0025): `dnstunnel.not_found`, `dnstunnel.hostname_not_found` (404), `dns.tunnel_no_provider` (409; kein Cloudflare-Anbieter mit `accountId`), `dns.tunnel_zone_missing` (422, `params.hostname`), `dns.tunnel_zone_account` (422; Zone in anderem Cloudflare-Konto), `dns.tunnel_hostname_assigned` (409), `dns.tunnel_hostname_in_use` (409; anderer Tunnel oder anderer Tunnel-CNAME), `dns.tunnel_dns_conflict` (409, `params.type`), `dns.tunnel_route_conflict` (409 bzw. Job-Fehler; andere Route für den Hostnamen); Mail-DNS: `mail.dns_not_manageable` (409; Zone nicht verwaltbar, Einträge zum Kopieren) |
 | Zertifikate | `certificate.not_found` (404), `certificate.domain_unverified` (409), `certificate.wildcard_requires_dns01` (422), `certificate.challenge_unavailable` (422), `certificate.invalid` (422, `params.reason`: `key_mismatch`, `hostname_mismatch`, `expired`, `chain_incomplete`), `certificate.not_renewable` (409), `certificate.rate_limited` (429, `params.retryAfter`) |
 | Mail | `mailserver.not_found`, `maildomain.not_found`, `mailbox.not_found`, `mailalias.not_found`, `mailapppassword.not_found` (404), `mailserver.in_use` (409), `mailserver.relay_not_set` (409), `mailserver.relay_test_failed` (502, `params.reason`: `connect`, `auth`, `tls`), `mail.domain_exists` (409), `mail.server_unavailable` (422), `mail.failover_unsupported` (409), `mail.quota_below_usage` (409), `mail.alias_conflict` (409), `mail.alias_loop` (422), `mail.password_policy` (422, `params.reason`), `mail.app_password_limit` (409), `mail.check_rate_limited` (429) |
 | Laufzeiten | `runtime.version_eol` (422), `runtime.version_unavailable` (422), `runtime.extension_forbidden` (422, `params.extension`), `runtime.command_invalid` (422, `params.field`), `runtime.lockfile_missing` (422), `runtime.setting_invalid` (422, `params.field`) |
@@ -7207,7 +7510,15 @@ Gemeinsame Schritte:
 | `plan.dns_zone_delete` | `domain`, `records` | Zone und alle Einträge werden entfernt |
 | `plan.dns_domains_unreachable` | `count` | so viele Domains lösen danach nicht mehr auf |
 | `plan.dns_import_summary` | `add`, `skip`, `replace`, `mode` | Zusammenfassung des Zonenimports |
-| `plan.dns_template_summary` | `add`, `skip` | Zusammenfassung der Vorlage |
+| `plan.dns_template_summary` | `add`, `update`, `skip` | Zusammenfassung der Vorlagen (`update` nur mit Zuweisungen) |
+| `plan.dns_restore_summary` | `add`, `update`, `remove` | Zonenstand wiederherstellen (ADR-0025) |
+| `plan.dns_tunnel_dns` | `hostname`, `target`, `existing` (`yes` = der Eintrag zeigt schon auf den Tunnel) | DNS-Eintrag `CNAME hostname → target` wird gesetzt bzw. übernommen |
+| `plan.dns_tunnel_route` | `hostname`, `service`, `tunnel` | Route in der Tunnel-Konfiguration wird gesetzt |
+| `plan.dns_tunnel_unroute` | `hostname`, `tunnel` | eigene Route wird aus der Tunnel-Konfiguration entfernt |
+| `plan.dns_tunnel_undns` | `hostname` | eigener CNAME wird entfernt; die Website ist danach nicht mehr erreichbar |
+| `plan.mail_dns_record` | `type`, `name`, `action` (`create`, `update`, `merge`, `unchanged`, `skipped_unreachable`) | DNS-Eintrag der Mail-Domain wird gesetzt (SPF: mit vorhandenem zusammengeführt; MX nicht, wenn der Server nicht erreichbar ist) |
+| `plan.dns_template_delete` | `count` | veraltete Vorlagen-Einträge werden gelöscht (`removeObsolete`) |
+| `plan.dns_template_archive` | `name`, `zones` | Vorlage archivieren (Zuweisungen und Einträge bleiben) |
 | `plan.certificate_reissue` | `hostname` | das Zertifikat wird bei geroutetem Host neu ausgestellt |
 | `plan.mail_disable` | `domain`, `mailboxes`, `purgeAfter` | Mail wird abgeschaltet, Postfächer bleiben bis zur Frist |
 | `plan.mail_dkim_rotate` | `domain`, `selector` | neuer Schlüssel, alter 7 Tage gültig |
@@ -7283,7 +7594,12 @@ Aktionen:
 | `dns.provider.delete` | `plan.dns_provider_remove` (`name`) | nein |
 | `dns.zone.delete` | `plan.dns_zone_delete` (`domain`, `records`), `plan.dns_domains_unreachable` (`count`) | ja |
 | `dns.record.delete` | `plan.dns_record_protected` (nur geschützt) | nein (ja bei geschützt) |
-| `dns.template.apply` | `plan.dns_template_summary` (`add`, `skip`) | nein |
+| `dns.template.apply` | `plan.dns_template_summary` (`add`, `update`, `skip`), `plan.dns_template_delete` (`count`, nur mit `removeObsolete`) | ja, wenn Einträge gelöscht würden |
+| `dns.tunnel.hostname.assign` | `plan.dns_tunnel_dns`, `plan.dns_tunnel_route` | nein |
+| `dns.tunnel.hostname.unassign` | `plan.dns_tunnel_unroute`, `plan.dns_tunnel_undns` | ja |
+| `mail.dns.publish` | `plan.mail_dns_record` je Eintrag | nein |
+| `dns.template.archive` | `plan.dns_template_archive` (`name`, `zones`) | nein |
+| `dns.snapshot.restore` | `plan.dns_restore_summary` (`add`, `update`, `remove`) | ja, wenn Einträge entfernt würden |
 | `dns.zone.import` | `plan.dns_import_summary` | ja bei `mode: replace` |
 | `certificate.delete` | `plan.certificate_reissue` (`hostname`) | nein |
 | `mail.server.delete` | `plan.backup_before` | ja |
@@ -8108,7 +8424,7 @@ Alle Operationen dieses Abschnitts sind **additiv**, typisiert, idempotent über
 
 ### Plattform-Zellen
 
-Plattformdienste laufen in **Plattformzellen**, nicht auf dem Host. Namen: `p-edge`, `p-dns`, `p-mail`, `p-ssh` (Muster `^p-(edge|dns|mail|ssh|scan|panel)$`, je Node höchstens eine je Rolle; keine ULID, weil sie keiner Umgebung gehören). `cell.list` liefert sie mit zusätzlichem Feld `role` (`edge|dns|mail|ssh`, bei Projektzellen `null`); `cell.create/clone/import/delete/purge` und `workload.*` lehnen Plattformzellen ab (`platform.cell_protected`, 409), sie entstehen und ändern sich nur über `platform.cell.ensure`. Plattformzellen sind von Projektzellen netzwerkgetrennt; sie erreichen Projektzellen nur auf den freigegebenen Wegen (Edge zu Service-Port der Route).
+Plattformdienste laufen in **Plattformzellen**, nicht auf dem Host. Namen: `p-edge`, `p-dns`, `p-mail`, `p-ssh` (Muster `^p-(edge|dns|mail|ssh|scan|panel)$`; dazu `p-ai` (Adresse .8), die nur `ai.runtime.set` anlegt, siehe „Lokale KI“, je Node höchstens eine je Rolle; keine ULID, weil sie keiner Umgebung gehören). `cell.list` liefert sie mit zusätzlichem Feld `role` (`edge|dns|mail|ssh`, bei Projektzellen `null`); `cell.create/clone/import/delete/purge` und `workload.*` lehnen Plattformzellen ab (`platform.cell_protected`, 409), sie entstehen und ändern sich nur über `platform.cell.ensure`. Plattformzellen sind von Projektzellen netzwerkgetrennt; sie erreichen Projektzellen nur auf den freigegebenen Wegen (Edge zu Service-Port der Route).
 
 | op | args | result |
 |---|---|---|
@@ -8189,10 +8505,34 @@ Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einste
 | `mail.quarantine.release` | `{domain, id}` | `{released:bool}` (stellt die Nachricht dem Empfänger zu, `rspamc`-Neueinlieferung ohne erneute Prüfung; `mail.quarantine_not_found` (404)) |
 | `mail.quarantine.delete` | `{domain, id}` | `{}` (zerstörend, nur diese Nachricht) |
 | `mail.spam.stats` | `{domain\|null, days}` | `{days:[{date, ham, spam, virus}]}` (lesend, Zähler aus Rspamd-Statistik; `domain: null` = alle Domains der Zelle; `days` 1 bis 90) |
-| `mail.webmail.set` | `{enabled:bool, hostname\|null, calendar:bool, contacts:bool, productName, logoUrl\|null}` | `{state:"off"\|"online", version, hostname}` (Webmail-Dienste in `p-mail`, ADR-0020: Roundcube (festgeschriebene Version, Image-Digest aus `platform.cell.ensure`), Radicale für CalDAV/CardDAV, `nexus_sso`-Plugin; Konfiguration aus festen Vorlagen, `productName` 1 bis 40 Zeichen ohne Steuerzeichen, `logoUrl` nur `https`; **Roundcube und Radicale laufen nie in Kundenzellen**; die Edge leitet `hostname` an `p-mail` weiter) |
+| `mail.webmail.set` | `{enabled:bool, hostname\|null, hostnames?:[hostname] (höchstens 50, additiv), calendar:bool, contacts:bool, productName, logoUrl\|null}` | `{state:"off"\|"online", version, hostname, hostnames?}` (`hostnames`: Muster `webmail.<DOMAIN>` der Betreiber-Einstellung, vom Panel je aktiver Maildomain aufgelöst; nexusd bekommt nur fertige Hostnamen und legt je Name eine Edge-Hostroute an, nicht mehr gelistete Routen werden entfernt; Webmail-Dienste in `p-mail`, ADR-0020: Roundcube (festgeschriebene Version, Image-Digest aus `platform.cell.ensure`), Radicale für CalDAV/CardDAV, `nexus_sso`-Plugin; Konfiguration aus festen Vorlagen, `productName` 1 bis 40 Zeichen ohne Steuerzeichen, `logoUrl` nur `https`; **Roundcube und Radicale laufen nie in Kundenzellen**; die Edge leitet `hostname` an `p-mail` weiter) |
 | `mail.webmail.login.set` | `{tokenHash, address, expiresInSeconds}` | `{}` (hinterlegt den **SHA-256 (Hex) eines Einmal-Tokens** für das `nexus_sso`-Plugin; `expiresInSeconds` 30 bis 300; das Plugin löst ihn genau einmal ein und meldet per Dovecot-Master-Benutzer an, **das Postfach-Passwort kommt nie vor**; der Master-Schlüssel liegt nur in der Zelle; abgelaufene Einträge räumt nexusd auf; `mail.mailbox_not_found` (404)) |
 
 **Umsetzung (Q10, Backend `incus`, nur gegen den Incus-Mock getestet, auf echtem Host ungetestet):** nexusd hält den Sollzustand (Domains, Postfächer, Aliase, Relay, Hashes; **nie** Klartextpasswörter, `<NodeDir>/mail/state.json`, 0600) und rendert daraus die **gesamte** Konfiguration der Zelle neu (`main.cf`, `master.cf`, `vdomains`, `vmailbox`, `virtual`, `relay_passwd` 0600, Dovecot-Konfiguration für Dovecot 2.4 und `users`, Rspamd `local.d/*`); Argumentvektoren fest, Pfade nur aus geprüften Werten. `mail.domain.set` erzeugt den DKIM-Schlüssel **in der Zelle** (`rspamadm dkim_keygen`), die öffentliche Hälfte liest `openssl rsa -pubout` aus. `mail.cert.sync` benennt den Mail-Hostnamen und legt vorerst ein **selbstsigniertes** Zertifikat an (Ergebnis zusätzlich `selfSigned: true`; `mail.selftest` meldet `tls_valid` dann mit `detail: "self_signed"`); das Kopieren des ACME-Zertifikats aus dem Caddy-Speicher von `p-edge` ist der nächste Schritt. **Quarantäne:** Rspamd lässt Postfix die Nachricht über das Milter-Verfahren in die **Hold-Queue** legen (Aktion `quarantine`); `mail.quarantine.list` zeigt gehaltene Nachrichten, deren Kopfzeilen ein `X-Spamd-Result` tragen (`postcat -hq`, nur Kopfzeilen), `release` ist `postsuper -H` plus `postqueue -i` (keine erneute Prüfung), `delete` ist `postsuper -d`; eine von Hand angehaltene Nachricht (`mail.queue.action hold`) erscheint nicht in der Quarantäne; Nachrichten über `quarantineRetentionDays` räumt nexusd beim Listen ab. **Statistik:** Rspamd zählt je Zelle, nicht je Domain; `mail.spam.stats` liefert den Zuwachs der kumulierten Zähler seit dem letzten Aufruf (`rspamc stat`, `counters`) auf den heutigen Tag, Tage ohne Aufruf fehlen (`mail.queue.status` tastet mit ab), ein Domainfilter liefert die Zahlen der ganzen Zelle. `mail.queue.list` liefert `attempts: 0` (`postqueue -j` kennt sie nicht). Versandlimits je Postfach werden gespeichert, Rspamd erzwingt den höchsten eingestellten Wert als gemeinsame Grenze. Allow-/Blocklisten wirken über Rspamd-Einstellungen je Domain. **Webmail (Q10 Teil 2, Mock-getestet):** `mail.webmail.set` und `mail.webmail.login.set` sind umgesetzt (Details in docs/platform/mail.md); der Master-Schlüssel entsteht in nexusd und steht nur in zwei Dateien der Zelle, der Token-Hash liegt als Datei `/var/lib/nexus-sso/tokens/<sha256>`; Edge-Route `/webmail/*` (Präfix, ohne Token) und Hostroute des `hostname`. **Noch nicht umgesetzt (antwortet `backend.error`):** `mail.replication.set` mit Rolle `primary`/`standby` (Rolle `none` geht). Zusätzliche Argumentvektoren dieser Umsetzung (alle in `p-mail`): `["postfix","check"]`, `["postcat","-hq","<queueId>"]`, `["postqueue","-i","<queueId>"]`, `["postqueue","-f"]`, `["postsuper","-h\|-H\|-d","<queueId>"]`, `["doveconf","-n"]`, `["rspamc","-h","127.0.0.1:11334","-j","stat\|counters"]`, `["openssl","req\|rsa\|x509",…]` mit festen Pfaden, `["systemctl","enable\|reload\|restart","postfix\|dovecot\|rspamd"]`, `["mv","--",…]` und `["rm","-rf","--",…]` nur unter `/var/vmail/.trash/`, `["ss","-H","-ltn"]`, `["timeout","6","nc","-z","-w","5","<MX aus fester Liste>","25"]`. Fehlercodes: `mail.domain_not_found`, `mail.mailbox_not_found`, `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400, nur `{ARGON2ID}`, `{ARGON2I}`, `{BLF-CRYPT}`, `{SHA512-CRYPT}`), `mail.grace_period_active` (409). Der Papierkorb liegt unter `/var/vmail/.trash/`, die Frist ist 30 Tage.
+
+### Lokale KI (Ollama in `p-ai`, ADR-0026)
+
+Die lokale KI-Runtime läuft in der Plattformzelle **`p-ai`** (Adresse **`.8`** des Zellennetzes, nach `p-edge` .2, `p-dns` .3, `p-mail` .4, `p-ssh` .5, `p-scan` .6, `p-panel` .7), **nie auf dem Host**; es gibt keinen privilegierten Helfer und kein sudo außerhalb von nexusd. `p-ai` wird **nicht** über `platform.cell.ensure` angelegt (die Rolle `ai` ist dort nicht erlaubt), sondern nur über `ai.runtime.set`. Alle Operationen sind additiv, typisiert und ohne freien Text, der an eine Shell gelangen könnte.
+
+| op | args | result |
+|---|---|---|
+| `ai.runtime.set` | `{enabled:bool, version?:"<Ollama-Version>", limits:{memoryMB, diskGB, cpus, keepAliveMinutes}, allowCells?:[c-<ULID>] (höchstens 50)}` | `AiRuntimeStatus` (`{state, version, address, port, error?, limits, memoryUsedMB, diskUsedGB, loadedModels, allowCells, changed}`). `enabled:true` legt `p-ai` an bzw. wendet die Grenzen an und **antwortet sofort** mit `state:"installing"`: das Release (rund 1,7 GB) lädt nexusd im Hintergrund, der Fortschritt steht in `ai.runtime.status`. `enabled:false` stoppt und löscht die Zelle samt Modellen (idempotent; die Modelle lassen sich neu laden). Grenzen: `memoryMB` 512 bis 262144 (`limits.memory`), `diskGB` 8 bis 2000 (Größe des Wurzel-Datenträgers), `cpus` 1 bis 64 (`limits.cpu`), `keepAliveMinutes` 0 bis 1440 (`OLLAMA_KEEP_ALIVE`). `version` leer = die festgeschriebene Standardversion (`0.40.18`); nur Versionen mit in nexusd hinterlegter Prüfsumme (`ai.version_unknown`, 400). `allowCells` nennt Projektzellen, die Port 11434 erreichen dürfen (Standard: leer, keine) |
+| `ai.runtime.status` | `{}` | `AiRuntimeStatus` (lesend; `state`: `absent`, `installing`, `ready`, `stopped`, `error`; bei `error` der Code in `error`: `ai.checksum_mismatch`, `ai.provision_failed`, `ai.version_unknown`) |
+| `ai.model.pull` | `{name}` | `{name, state:"pulling"}` (startet das Laden **im Hintergrund**, eines zugleich: `ai.model_busy` (409); derselbe Name noch einmal ist idempotent; `ai.runtime_not_ready` (409), wenn `p-ai` nicht `ready` ist; Fortschritt in `ai.model.list`) |
+| `ai.model.delete` | `{name}` | `{name, state:"deleted"}` (`ai.model_not_found` (404), `ai.model_busy` (409) während des Ladens, `ai.runtime_not_ready` (409)) |
+| `ai.model.list` | `{}` | `{models:[{name, state:"pulling"\|"ready"\|"failed", sizeBytes, loaded, error?}]}` (lesend; `error` ist `ai.model_pull_failed`) |
+
+`name` ist `[namespace/]name[:tag]`: klein geschrieben, Namensraum `[a-z0-9][a-z0-9_-]{0,38}`, Name `[a-z0-9][a-z0-9._-]{0,62}`, Tag `[A-Za-z0-9][A-Za-z0-9._-]{0,62}`, höchstens 128 Zeichen. Ein Punkt im Namensraum ist verboten: ein Name kann nie auf eine andere Registry zeigen.
+
+**Umsetzung (Backend `incus`, nur gegen den Incus-Mock getestet, auf echtem Host ungetestet; das fake-Backend simuliert sofort `ready` und eine Namensliste):**
+
+- **Installation, kein `curl | sh`:** in `p-ai` installiert nexusd die Debian-Pakete `ca-certificates`, `curl`, `zstd`, lädt dann das offizielle Release-Archiv (`https://github.com/ollama/ollama/releases/download/v<Version>/ollama-linux-<amd64|arm64>.tar.zst`) **in die Zelle** (`curl --fail --proto =https --tlsv1.2 --output …`, fester Argumentvektor, keine Pipe), berechnet `sha256sum` und vergleicht es mit der **in nexusd festgeschriebenen Prüfsumme** der Version und Architektur. Weicht sie ab, löscht nexusd die Datei, entpackt nichts und meldet `ai.checksum_mismatch` (502) im Status. Erst danach folgen `tar --zstd -C /usr/local -xf`, der Systembenutzer `ollama` und die systemd-Unit `ollama.service` in der Zelle (`OLLAMA_HOST=<Adresse von p-ai>:11434`, `OLLAMA_MODELS=/var/lib/ollama/models`, `OLLAMA_KEEP_ALIVE`, `OLLAMA_MAX_LOADED_MODELS=1`, `NoNewPrivileges`). Der Marker `/var/lib/opennexus-ai/ready` enthält die Version.
+- **Grenzen:** `limits.memory`, `limits.cpu` und die Größe des `root`-Geräts der Instanz; geänderte Einstellungen wirken mit demselben `ai.runtime.set`, ohne neuen Download. Eine geänderte Keep-Alive-Zeit schreibt die Unit neu und startet Ollama neu.
+- **Netz:** Ollama lauscht nur auf der Adresse von `p-ai`. nftables (Tabelle `inet opennexus`): **nur `p-panel` (.7)** darf neue Verbindungen zu `<p-ai>:11434` öffnen (der Host erreicht die Brücke ohnehin direkt: Entwicklung mit der Control Plane auf dem Host); Projektzellen erreichen `p-ai` **nicht**, außer sie stehen in `allowCells` (Standard keine; die Regel nennt genau diese Quelladresse, diese Zieladresse und den Port). Die Gast-API der Zelle ist aus (`security.guestapi=false`).
+- **Egress von `p-ai`:** Modus `strict` mit **leerer** Erlaubnisliste, auch DNS ist zu. **Nur während** eines `ai.model.pull` öffnet nexusd genau `registry.ollama.ai:443` und `dd20bb891979d25aebc8bec07b2b3bbc.r2.cloudflarestorage.com:443` (der Objektspeicher, auf den die Registry Blob-Adressen mit `307` weiterleitet; geprüft am 2026-11-26) als **IP-Regeln** (einmal aufgelöst, nur IPv4) und trägt dieselben Adressen in `/etc/hosts` der Zelle ein (der strikte Modus hat kein DNS); danach, auch bei einem Fehler, entfernt nexusd Regeln und Einträge wieder. Die Cloudflare-Adressen gehören mehreren Kunden; das ist die engste Regel, die nftables ohne Namen kennt.
+- **Modell-Operationen:** nur in `p-ai`, feste Argumentvektoren `["/usr/local/bin/ollama","pull|rm|list|ps","<Name>"]` mit der Umgebungsvariable `OLLAMA_HOST=<Adresse>:11434`, kein Shell-String, der Name ist durch das strenge Muster geprüft.
+- **Weitere Argumentvektoren in `p-ai`:** `["uname","-m"]`, `["curl",…]`, `["sha256sum","--","<Archiv>"]`, `["tar","--zstd","-C","/usr/local","-xf","<Archiv>"]`, `["useradd","--system",…,"ollama"]`, `["chown","-R","ollama:ollama","/var/lib/ollama"]`, `["systemctl","daemon-reload|enable|restart|is-active","ollama"]`, `["apt-get",…]` mit festen Paketen.
+- Fehlercodes: `ai.version_unknown` (400), `ai.runtime_not_ready` (409), `ai.model_busy` (409), `ai.model_not_found` (404), `ai.checksum_mismatch` (502), `ai.provision_failed` (502).
 
 ### Ingress (`cloudflared`)
 
@@ -8222,7 +8562,7 @@ Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einste
 - **apt:** nur in Projektzellen, nur aus dem **Snapshot** (`snapshot` Pflicht, `package.snapshot_unknown` (400), wenn nicht gespiegelt); nexusd schreibt `/etc/apt/sources.list.d/nexus-snapshot.sources` aus typisierten Werten (`Signed-By` auf den fest hinterlegten Archiv-Schlüsselring, `check-valid-until` aus), `apt-get` läuft mit `AllowUnauthenticated=false` und ohne Empfehlungen; `sha256` des Pakets wird gegen den Snapshot-Index geprüft. `Pin-Priority` erlaubt nur dieses Paket und seine Abhängigkeiten.
 - **Maintainer-Skripte** (apt) laufen in der Zelle als root der **Zelle** (nicht des Hosts) mit Ausgangssperre `strict`; die Zelle ist die Isolationsgrenze (ADR-0002).
 - Befehle in `settings` bei `node`: `installCommand`, `buildCommand`, `startCommand` kommen als **Argumentlisten** an (`["npm","ci"]`), nie als Zeichenkette; das erste Element muss in `{node, npm, npx, pnpm, yarn}` liegen, jedes Argument erfüllt `^[A-Za-z0-9._:/@=,+-]{1,200}$`, sonst `runtime.command_invalid` (400). Die Control Plane zerlegt Eingaben nach einer strengen Grammatik (Leerzeichen trennen, keine Anführungszeichen, keine Operatoren).
-- `workload.deploy` wird additiv erweitert: `kind: app` mit `runtime: "node"` und Feld `node:{version, packageManager, installCommand:[…], buildCommand:[…]\|null, startCommand:[…], requireLockfile:bool, workingDirectory, nodeEnv}`; `kind: website` mit `runtime: "php"\|"php-legacy"` und Feld `php:{version, engine, workerMode, settings:{memoryLimit, uploadMaxFilesize, postMaxSize, maxExecutionTime, maxInputVars, opcache:{enabled, validateTimestamps}}, extensions:[…]}`. Nicht passende Felder müssen `null` sein bzw. fehlen (`op.invalid`). `php` wird **streng** wie `php.config.set` geprüft: `version` 8.1–8.5, `engine` ∈ `frankenphp`, `php-fpm`, `apache-fpm`, `workerMode` nur mit `frankenphp`, die Werte aus `settings` mit denselben Mustern und Bereichen wie die ini-Schlüssel (`memory_limit`, `upload_max_filesize`, `post_max_size` als `^[0-9]{1,5}M$`, `max_execution_time` 1–600, `max_input_vars` 100–100000, `opcache.enable`, `opcache.validate_timestamps`; sonst `args.invalid`), unbekannte Felder `op.invalid`. Das Incus-Backend schreibt die Werte als `php_admin_value[…]` in den FPM-Pool der Zelle (feste Schlüssel, keine freien Zeilen; sie bleiben bei `workload.restart` mit `env` erhalten), installiert Erweiterungen außerhalb des Grundsatzes als Debian-Pakete (`bcmath`, `pgsql`/`pdo_pgsql`, `redis`, `imagick`, `apcu`) und liefert `runtime.version_unavailable` (404), wenn die Zelle die gewünschte Nebenversion nicht hat (Debian 13: 8.4). Die Engine `frankenphp` wird im Incus-Backend vorerst von php-fpm bedient, `workerMode` ist dort `backend.error`; `node` wird akzeptiert (Befehle als Argumentlisten, `runtime: "node"`), das Incus-Backend führt Node-Apps aber noch nur mit `runtime: "auto"` aus (`backend.error` für `runtime: "node"`). Erweiterungen müssen in der Allowlist des Store-Eintrags der Laufzeit liegen (`runtime.extension_forbidden`, 400). EOL-Versionen: `runtime.version_eol` für neue Zellen; `runtime.version_unavailable` (404), wenn sie nicht im Node-Store liegt.
+- `workload.deploy` wird additiv erweitert: `kind: app` mit `runtime: "node"` und Feld `node:{version, packageManager, installCommand:[…], buildCommand:[…]\|null, startCommand:[…], requireLockfile:bool, workingDirectory, nodeEnv}`; `kind: website` mit `runtime: "php"\|"php-legacy"` und Feld `php:{version, engine, workerMode, settings:{memoryLimit, uploadMaxFilesize, postMaxSize, maxExecutionTime, maxInputVars, opcache:{enabled, validateTimestamps}}, extensions:[…], node?:"22"}`. Nicht passende Felder müssen `null` sein bzw. fehlen (`op.invalid`). `php` wird **streng** wie `php.config.set` geprüft: `version` 8.1–8.5, `engine` ∈ `frankenphp`, `php-fpm`, `apache-fpm`, `workerMode` nur mit `frankenphp`, die Werte aus `settings` mit denselben Mustern und Bereichen wie die ini-Schlüssel (`memory_limit`, `upload_max_filesize`, `post_max_size` als `^[0-9]{1,5}M$`, `max_execution_time` 1–600, `max_input_vars` 100–100000, `opcache.enable`, `opcache.validate_timestamps`; sonst `args.invalid`), unbekannte Felder `op.invalid`. Das Incus-Backend schreibt die Werte als `php_admin_value[…]` in den FPM-Pool der Zelle (feste Schlüssel, keine freien Zeilen; sie bleiben bei `workload.restart` mit `env` erhalten), installiert Erweiterungen außerhalb des Grundsatzes als Debian-Pakete (`bcmath`, `pgsql`/`pdo_pgsql`, `redis`, `imagick`, `apcu`) und liefert `runtime.version_unavailable` (404), wenn die Zelle die gewünschte Nebenversion nicht hat (Debian 13: 8.4). **`php.node`** (optional, Hauptversion `"22"` oder `"24"`, sonst `runtime.version_unavailable` 404): legt Node.js samt npm für Build-Skripte der Website auf den `PATH` der Zelle (`/usr/local/bin/{node,npm,npx}`). Quelle ist **nur** der offizielle Tarball `https://nodejs.org/dist/v<Version>/node-v<Version>-linux-<x64|arm64>.tar.xz` (URL aus der festen Tabelle `ops.NodeToolsReleases`, `curl --proto =https`, kein `curl | sh`, kein NodeSource-apt-Schlüssel); entpackt wird erst, wenn `sha256sum --check` gegen die in nexusd festgelegte Prüfsumme besteht (sonst `args.invalid`, nichts wird entpackt). Läuft als root der Zelle in der Bereitstellungsphase (wie `apt`), idempotent über eine Markierung je Release; die Zelle braucht in dieser Phase Zugriff auf `nodejs.org:443`. Die Control Plane setzt es aus `stack.website.node` einer Store-Vorlage. Die Engine `frankenphp` wird im Incus-Backend vorerst von php-fpm bedient, `workerMode` ist dort `backend.error`; `node` wird akzeptiert (Befehle als Argumentlisten, `runtime: "node"`), das Incus-Backend führt Node-Apps aber noch nur mit `runtime: "auto"` aus (`backend.error` für `runtime: "node"`). Erweiterungen müssen in der Allowlist des Store-Eintrags der Laufzeit liegen (`runtime.extension_forbidden`, 400). EOL-Versionen: `runtime.version_eol` für neue Zellen; `runtime.version_unavailable` (404), wenn sie nicht im Node-Store liegt.
 
 ### Dateien (Dateimanager, ohne Shell)
 
@@ -9138,6 +9478,8 @@ KI-Anbieter, Modelle, Zuweisungen, Verbrauch (Betreiber, ADR-0009)
 | `deleteAiProvider` | DELETE | `/system/ai/providers/{providerId}` | KI-Anbieter löschen (Plan, dann bestätigen) | `ai.manage` |  |
 | `checkAiProvider` | POST | `/system/ai/providers/{providerId}/check` | Erreichbarkeit prüfen | `ai.manage` |  |
 | `pullAiModel` | POST | `/system/ai/providers/{providerId}/pull` | Lokales Ollama-Modell laden | `ai.manage` |  |
+| `getAiRuntime` | GET | `/system/ai/runtime` | Lokale KI-Runtime abfragen | `ai.manage` |  |
+| `mutateAiRuntime` | POST | `/system/ai/runtime` | Lokale KI-Runtime installieren, Limits anwenden oder entfernen | `ai.manage` |  |
 | `listAiModels` | GET | `/system/ai/models` | KI-Modelle auflisten | `ai.manage` |  |
 | `createAiModel` | POST | `/system/ai/models` | KI-Modell registrieren | `ai.manage` |  |
 | `getAiModel` | GET | `/system/ai/models/{aiModelId}` | KI-Modell abrufen | `ai.manage` |  |
@@ -9344,6 +9686,19 @@ DNS-Anbieter, Zonen, Einträge, Vorlagen, Import/Export, Prüfung (ADR-0014)
 | `updateDnsProvider` | PATCH | `/dns/providers/{dnsProviderId}` | DNS-Anbieter ändern | `dns.provider.manage` | reauth |
 | `deleteDnsProvider` | DELETE | `/dns/providers/{dnsProviderId}` | DNS-Anbieter entfernen (Plan, dann bestätigen) | `dns.provider.manage` | reauth |
 | `testDnsProvider` | POST | `/dns/providers/{dnsProviderId}/test` | Zugang des Anbieters prüfen | `dns.provider.manage` |  |
+| `listDnsProviderZones` | GET | `/dns/providers/{dnsProviderId}/zones` | Zonen im Konto des Anbieters auflisten (Betreiber) | `dns.provider.manage` |  |
+| `importDnsProviderZone` | POST | `/dns/providers/{dnsProviderId}/zones` | Zone aus dem Konto des Anbieters importieren (Betreiber) | `dns.provider.manage` |  |
+| `listDnsTemplates` | GET | `/dns/templates` | DNS-Vorlagen auflisten | `dns.read` |  |
+| `createDnsTemplate` | POST | `/dns/templates` | DNS-Vorlage anlegen (Betreiber) | `dns.template.manage` |  |
+| `getDnsTemplate` | GET | `/dns/templates/{templateId}` | DNS-Vorlage abrufen | `dns.read` |  |
+| `updateDnsTemplate` | PATCH | `/dns/templates/{templateId}` | DNS-Vorlage ändern (neue Version) | `dns.template.manage` |  |
+| `deleteDnsTemplate` | DELETE | `/dns/templates/{templateId}` | DNS-Vorlage archivieren (Plan, dann bestätigen) | `dns.template.manage` |  |
+| `copyDnsTemplate` | POST | `/dns/templates/{templateId}/copy` | DNS-Vorlage kopieren (Betreiber) | `dns.template.manage` |  |
+| `listDnsTunnels` | GET | `/dns/tunnels` | Cloudflare-Tunnel auflisten | `dns.tunnel.read` |  |
+| `syncDnsTunnels` | POST | `/dns/tunnels/sync` | Tunnel und Hostnamen mit Cloudflare abgleichen | `dns.tunnel.manage` |  |
+| `updateDnsTunnel` | PATCH | `/dns/tunnels/{tunnelId}` | Tunnel einem Kunden oder Abonnement zuweisen | `dns.tunnel.manage` |  |
+| `assignDnsTunnelHostname` | POST | `/dns/tunnels/{tunnelId}/hostnames` | Hostnamen einem Tunnel zuordnen (Plan, dann bestätigen) | `dns.tunnel.manage` |  |
+| `unassignDnsTunnelHostname` | DELETE | `/dns/tunnels/{tunnelId}/hostnames/{hostnameId}` | Hostnamen vom Tunnel lösen (Plan, dann bestätigen) | `dns.tunnel.manage` |  |
 | `listDnsZones` | GET | `/dns/zones` | DNS-Zonen auflisten | `dns.read` |  |
 | `createDnsZone` | POST | `/dns/zones` | DNS-Zone anlegen | `dns.manage` |  |
 | `getDnsZone` | GET | `/dns/zones/{zoneId}` | DNS-Zone abrufen | `dns.read` |  |
@@ -9354,11 +9709,20 @@ DNS-Anbieter, Zonen, Einträge, Vorlagen, Import/Export, Prüfung (ADR-0014)
 | `getDnsRecord` | GET | `/dns/zones/{zoneId}/records/{recordId}` | Eintrag abrufen | `dns.read` |  |
 | `updateDnsRecord` | PATCH | `/dns/zones/{zoneId}/records/{recordId}` | Eintrag ändern | `dns.manage` |  |
 | `deleteDnsRecord` | DELETE | `/dns/zones/{zoneId}/records/{recordId}` | Eintrag löschen (Plan, dann bestätigen) | `dns.manage` |  |
-| `applyDnsTemplate` | POST | `/dns/zones/{zoneId}/apply-template` | Zonen-Vorlage anwenden (Plan, dann bestätigen) | `dns.manage` |  |
+| `applyDnsTemplate` | POST | `/dns/zones/{zoneId}/apply-template` | Zonen-Vorlagen anwenden (Plan, dann bestätigen) | `dns.manage` |  |
 | `importDnsZone` | POST | `/dns/zones/{zoneId}/import` | Zonendatei importieren (Plan, dann bestätigen) | `dns.manage` |  |
 | `exportDnsZone` | GET | `/dns/zones/{zoneId}/export` | Zonendatei exportieren | `dns.read` |  |
 | `checkDnsZone` | POST | `/dns/zones/{zoneId}/check` | Verbreitung und Delegation prüfen | `dns.manage` |  |
 | `syncDnsZone` | POST | `/dns/zones/{zoneId}/sync` | Zone erneut abgleichen | `dns.manage` |  |
+| `reconcileDnsZone` | POST | `/dns/zones/{zoneId}/reconcile` | Zone mit dem Anbieter abgleichen (Ist-Zustand lesen) | `dns.manage` |  |
+| `getDnsZoneDrift` | GET | `/dns/zones/{zoneId}/drift` | Abweichungen zwischen Plattform und Anbieter anzeigen | `dns.manage` |  |
+| `resolveDnsRecordDrift` | POST | `/dns/zones/{zoneId}/records/{recordId}/resolve` | Abweichung eines Eintrags auflösen | `dns.manage` |  |
+| `listDnsZoneSnapshots` | GET | `/dns/zones/{zoneId}/snapshots` | Sicherungen des Zonenstands auflisten | `dns.read` |  |
+| `restoreDnsZoneSnapshot` | POST | `/dns/zones/{zoneId}/snapshots/{snapshotId}/restore` | Zonenstand wiederherstellen (Plan, dann bestätigen) | `dns.manage` |  |
+| `listDnsZoneTemplates` | GET | `/dns/zones/{zoneId}/templates` | Zugewiesene Vorlagen einer Zone auflisten | `dns.read` |  |
+| `assignDnsZoneTemplate` | POST | `/dns/zones/{zoneId}/templates` | Vorlage einer Zone oder Subdomain zuweisen | `dns.manage` |  |
+| `unassignDnsZoneTemplate` | DELETE | `/dns/zones/{zoneId}/templates/{assignmentId}` | Zuweisung einer Vorlage aufheben | `dns.manage` |  |
+| `previewDnsZoneTemplates` | POST | `/dns/zones/{zoneId}/template-preview` | Änderungsübersicht der Vorlagen-Synchronisierung (Vorschau) | `dns.manage` |  |
 
 ## Domains
 
@@ -9536,6 +9900,7 @@ Mail-Server (Zelle, anderer Node, extern), Mail-Domains, Postfächer, Aliase, Sp
 | `getMailDomain` | GET | `/mail/domains/{mailDomainId}` | Mail-Domain abrufen | `mail.read` |  |
 | `updateMailDomain` | PATCH | `/mail/domains/{mailDomainId}` | Mail-Domain ändern (Sammelpostfach, Limits) | `mail.manage` |  |
 | `deleteMailDomain` | DELETE | `/mail/domains/{mailDomainId}` | Mail für die Domain abschalten (Plan, dann bestätigen) | `mail.manage` | reauth |
+| `publishMailDomainDns` | POST | `/mail/domains/{mailDomainId}/dns` | DNS-Einträge der Mail-Domain automatisch setzen (Plan, dann bestätigen) | `mail.manage` |  |
 | `rotateMailDkim` | POST | `/mail/domains/{mailDomainId}/dkim/rotate` | DKIM-Schlüssel rotieren (Plan, dann bestätigen) | `mail.manage` |  |
 | `getMailClientSetup` | GET | `/mail/domains/{mailDomainId}/client-setup` | Einrichtungsdaten für Mailprogramme | `mail.read` |  |
 | `getMailSpamSettings` | GET | `/mail/domains/{mailDomainId}/spam` | Spam-Einstellungen lesen | `mail.read` |  |

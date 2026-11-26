@@ -80,7 +80,7 @@
   "plan.revoke_ai_key": "The AI key {name} is revoked.",
   "plan.delete_ai_assignment": "The AI assignment for {scope} is deleted.",
   "plan.delete_ai_provider": "The AI provider {name} is deleted.",
-  "plan.delete_ai_models": "{count} models of this provider are removed.",
+  "plan.delete_ai_models": "All pulled models are deleted; they can be pulled again.",
   "plan.delete_webhook": "The webhook {url} is deleted.",
   "plan.delete_automation": "The automation {name} is deleted.",
   "plan.reject_open_approvals": "{count} open approvals are rejected.",
@@ -180,5 +180,6 @@
   "limits.buildTimeoutMinutes": "Build: time limit (minutes)",
   "limits.buildTimeoutMinutes_help": "A build is stopped after this.",
   "limits.maxCronJobs": "Cron jobs per environment",
-  "limits.maxCronJobs_help": "How many cron jobs an environment may have at most. 0 blocks cron jobs. If unset, 10 applies."
+  "limits.maxCronJobs_help": "How many cron jobs an environment may have at most. 0 blocks cron jobs. If unset, 10 applies.",
+  "plan.stop_ai_runtime": "The AI cell p-ai is stopped and deleted."
 }

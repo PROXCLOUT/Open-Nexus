@@ -339,5 +339,9 @@
   "settings.notifications.defaultDigest.option.daily": "Diario",
   "settings.notifications.defaultDigest.option.weekly": "Semanal",
   "hub.entry.default-pages.title": "Páginas predeterminadas",
-  "hub.entry.default-pages.desc": "Lo que ven los visitantes cuando un sitio aún está vacío, detenido o en mantenimiento"
+  "hub.entry.default-pages.desc": "Lo que ven los visitantes cuando un sitio aún está vacío, detenido o en mantenimiento",
+  "hub.status.ai_on": "IA local activada",
+  "hub.status.ai_off": "IA local desactivada",
+  "hub.entry.ai-local.title": "IA local",
+  "hub.entry.ai-local.desc": "Activar la celda p-ai, instalar el software y fijar límites."
 }

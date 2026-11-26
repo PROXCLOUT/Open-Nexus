@@ -33,7 +33,7 @@ Letzte Vollläufe: PHPUnit 699 Tests grün (ca. 41 min, nur einzeln laufen lasse
 - Debian-13-VM `OpenNexusReal`, 8 GB RAM, **kein Swap** – höchstens 2 schwere Prozesse (Tests/Builds/Agents) gleichzeitig, sonst stürzt die VM ab.
 - Incus; nexusd als systemd-Dienst (`127.0.0.1:7710`, Socket `/run/nexusd/nexusd.sock`).
 - Eingang über **Cloudflare Tunnel**. Panel: `https://panel.pipercode.dev` → Vite-UI auf `127.0.0.1:18173`. Edge-Caddy in `p-edge` (10.77.0.2), Eingang `127.0.0.1:18080`. Server-Domain `pipercode.dev`, temporäre Adressen `<zufall>.pipercode.dev`.
-- Plattformzellen: `p-edge` .2, `p-ssh` .5, `p-scan` .6, `p-panel` .7; Projektzellen ab 10.77.0.10.
+- Plattformzellen: `p-edge` .2, `p-ssh` .5, `p-scan` .6, `p-panel` .7, `p-ai` .8 (lokale KI, Ollama, nur über `ai.runtime.set`, [ADR-0026](decisions/adr-0026-lokale-ki-plattformzelle-p-ai.md); ab Werk aus); Projektzellen ab 10.77.0.10.
 - Dev-Stack im Echtmodus starten:
   `NEXUS_REAL_NEXUSD=1 NEXUS_UI_PORT=18173 NEXUS_UI_ALLOWED_HOSTS=panel.pipercode.dev setsid scripts/dev.sh`
   Neustart: Prozessgruppe von `scripts/dev.sh` beenden (`kill -- -<pgid>`), **nicht** mit `pkill`-Mustern. Nach jeder Control-Plane-Änderung neu starten (sonst alter Worker).

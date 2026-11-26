@@ -3446,6 +3446,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/ai/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lokale KI-Runtime abfragen
+         * @description Stand der lokalen Ollama-Runtime in der Plattformzelle `p-ai` (ADR-0026), gelesen aus nexusd (`ai.runtime.status`). Ab Werk `absent`. Installieren und Entfernen über die Aktion darunter; Schalter und Limits liegen unter `GET/PATCH /system/settings/ai`.
+         */
+        get: operations["getAiRuntime"];
+        put?: never;
+        /**
+         * Lokale KI-Runtime installieren, Limits anwenden oder entfernen
+         * @description `action: install` legt `p-ai` an bzw. wendet die gespeicherten Limits an (Job `ai.runtime_install`; nexusd lädt das Ollama-Release mit fester Prüfsumme in die Zelle, das dauert Minuten), wenn `settings.ai.enabled` gesetzt ist. `action: remove` stoppt und löscht die Zelle samt Modellen (Job `ai.runtime_remove`, Plan-und-Bestätigen); Modelle lassen sich später erneut laden. Fehler: `409 ai.runtime_disabled` wenn der Schalter aus ist (nur Install).
+         */
+        post: operations["mutateAiRuntime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/ai/models": {
         parameters: {
             query?: never;
@@ -11685,6 +11709,8 @@ export interface components {
             example?: string | null;
             /** @description Nur `trust: local`: vom Betreiber vorbelegt, die Oberfläche zeigt das Feld nicht (der Standardwert gilt) */
             hidden?: boolean;
+            /** @description Nur `trust: local`: Hilfslinks unter dem Feld */
+            links?: components["schemas"]["InputHelpLink"][];
             default?: string | number | boolean | null;
             /** @description Nur bei `select` */
             options?: string[];
@@ -11729,8 +11755,6 @@ export interface components {
             hostname: string;
             /** @description DNS-Zone, die diese Domain verwaltet (eigenes PowerDNS oder Cloudflare/Hetzner-Adapter); null = Einträge setzt der Kunde beim Registrar (Anleitung über `dnsTarget`/`verification`). Damit lassen sich die DNS-Einträge direkt an der Domain bearbeiten (`/dns/zones/{zoneId}/records`). */
             dnsZoneId?: string | null;
-            /** @description Nur `trust: local`: Hilfslinks unter dem Feld */
-            links?: components["schemas"]["InputHelpLink"][];
             /**
              * @description `temporary` = Adresse unterhalb einer Server-Domain (ADR-0019, einstufig, ohne Nachweis, Platzhalter-Zertifikat); `platform` = alte Plattformadresse unter der Basisdomain; `custom` = eigene Domain des Kunden
              * @enum {string}
@@ -14403,6 +14427,12 @@ export interface components {
              */
             freeReason?: "everyone" | "plan" | "customer" | "subscription" | "operator" | null;
         };
+        /** @description Hilfslink zu einer Eingabe (z. B. wo man ein Token erzeugt); öffnet in neuem Tab */
+        InputHelpLink: {
+            label: string;
+            /** @description Nur `https`, keine Zugangsdaten in der Adresse */
+            url: string;
+        };
         /** @description Eingabe, die der Kunde bei der Installation ausfüllt; wird dem Skript als Umgebungsvariable `key` übergeben. `password` ist ein Geheimnis (nie im Log). */
         StoreItemInputField: {
             /**
@@ -14474,16 +14504,15 @@ export interface components {
                 extensions?: string[];
             };
             /**
+             * @description Node.js-Hauptversion für Build-Skripte (`npm run build`): nexusd legt sie aus dem offiziellen nodejs.org-Tarball mit fester Prüfsumme auf den `PATH` der Zelle (`php.node` von `workload.deploy`); das Skript braucht dann `registry.npmjs.org:443` in `egress`
+             * @enum {string|null}
+             */
+            node?: "22" | "24" | null;
+            /**
              * @description Name einer Umgebungsvariable (meist eine Eingabe der Vorlage); lässt der Kunde sie leer, setzt die Control Plane dort die Adresse der Website (`https://…`)
              * @example APP_URL
              */
             urlAs?: string | null;
-        };
-        /** @description Hilfslink zu einer Eingabe (z. B. wo man ein Token erzeugt); öffnet in neuem Tab */
-        InputHelpLink: {
-            label: string;
-            /** @description Nur `https`, keine Zugangsdaten in der Adresse */
-            url: string;
         };
         /** @description Stack einer Vorlage: zusätzliche Dienste, die die Installation in derselben Umgebung anlegt und verknüpft (ADR-0018, Nachtrag Stack). Plan, Bestätigung und ein Auftrag `stack.install` mit je einem Kindauftrag je Dienst; bei einem Fehlschlag werden die angelegten Dienste zurückgebaut und Store-Gebühren freigegeben. Grenzen des Abonnements werden schon im Plan geprüft. */
         StoreItemStack: {
@@ -14530,11 +14559,6 @@ export interface components {
             /** @description Installationen, die genau diese Version nutzen */
             installations: number;
             hasScripts?: boolean;
-            /**
-             * @description Node.js-Hauptversion für Build-Skripte (`npm run build`): nexusd legt sie aus dem offiziellen nodejs.org-Tarball mit fester Prüfsumme auf den `PATH` der Zelle (`php.node` von `workload.deploy`); das Skript braucht dann `registry.npmjs.org:443` in `egress`
-             * @enum {string|null}
-             */
-            node?: "22" | "24" | null;
             permissions?: string[];
             egress?: string[];
         };
@@ -14701,7 +14725,7 @@ export interface components {
             runs: components["schemas"]["StoreScriptRunResult"][];
         };
         /** @enum {string} */
-        SettingsSectionId: "general" | "customerDefaults" | "hostingDefaults" | "dns" | "mail" | "backups" | "security" | "notifications" | "updates" | "store" | "legal" | "capacity" | "certificates" | "files" | "terminal" | "ssh" | "waf" | "intrusionPrevention" | "malware" | "vulnerabilities" | "monitoring";
+        SettingsSectionId: "general" | "customerDefaults" | "hostingDefaults" | "dns" | "mail" | "backups" | "security" | "notifications" | "updates" | "store" | "legal" | "capacity" | "certificates" | "files" | "terminal" | "ssh" | "waf" | "intrusionPrevention" | "malware" | "vulnerabilities" | "monitoring" | "ai";
         Hostname: string;
         /** @description Hostname oder Muster mit dem einzigen Platzhalter `<DOMAIN>` (Maildomain) als letztem Teil; der Server löst auf und speichert klein geschrieben */
         WebmailAddress: string;
@@ -15089,9 +15113,10 @@ export interface components {
             malware?: components["schemas"]["SettingsMalware"];
             vulnerabilities?: components["schemas"]["SettingsVulnerabilities"];
             monitoring?: components["schemas"]["SettingsMonitoring"];
+            ai?: components["schemas"]["SettingsAi"];
         };
         /** @description Ein Abschnitt; Form je `{section}` (siehe `SystemSettings`) */
-        SettingsSection: components["schemas"]["SettingsGeneral"] | components["schemas"]["SettingsCustomerDefaults"] | components["schemas"]["SettingsHostingDefaults"] | components["schemas"]["SettingsDns"] | components["schemas"]["SettingsMail"] | components["schemas"]["SettingsBackups"] | components["schemas"]["SettingsSecurity"] | components["schemas"]["SettingsNotifications"] | components["schemas"]["SettingsUpdates"] | components["schemas"]["SettingsStore"] | components["schemas"]["SettingsLegal"] | components["schemas"]["SettingsCapacity"] | components["schemas"]["SettingsCertificates"] | components["schemas"]["SettingsFiles"] | components["schemas"]["SettingsTerminal"] | components["schemas"]["SettingsSsh"] | components["schemas"]["SettingsWaf"] | components["schemas"]["SettingsIntrusionPrevention"] | components["schemas"]["SettingsMalware"] | components["schemas"]["SettingsVulnerabilities"] | components["schemas"]["SettingsMonitoring"];
+        SettingsSection: components["schemas"]["SettingsGeneral"] | components["schemas"]["SettingsCustomerDefaults"] | components["schemas"]["SettingsHostingDefaults"] | components["schemas"]["SettingsDns"] | components["schemas"]["SettingsMail"] | components["schemas"]["SettingsBackups"] | components["schemas"]["SettingsSecurity"] | components["schemas"]["SettingsNotifications"] | components["schemas"]["SettingsUpdates"] | components["schemas"]["SettingsStore"] | components["schemas"]["SettingsLegal"] | components["schemas"]["SettingsCapacity"] | components["schemas"]["SettingsCertificates"] | components["schemas"]["SettingsFiles"] | components["schemas"]["SettingsTerminal"] | components["schemas"]["SettingsSsh"] | components["schemas"]["SettingsWaf"] | components["schemas"]["SettingsIntrusionPrevention"] | components["schemas"]["SettingsMalware"] | components["schemas"]["SettingsVulnerabilities"] | components["schemas"]["SettingsMonitoring"] | components["schemas"]["SettingsAi"];
         /** @enum {string} */
         DefaultPageName: "empty-site" | "not-connected" | "service-stopped" | "maintenance" | "suspended" | "error-502";
         DefaultPageInfo: {
@@ -21236,6 +21261,58 @@ export interface components {
             expectedValue?: string | null;
             /** @default 14 */
             tlsWarnDays: number;
+        };
+        /** @description Lokale KI (Ollama in der Plattformzelle `p-ai`, ADR-0026). Ab Werk aus; nach Aktivierung und Speichern Software und Modelle im Panel installieren. Die Werte werden als Incus-Limits der Zelle angewendet. */
+        SettingsAi: {
+            readonly version?: number;
+            /**
+             * @description Schalter der lokalen Runtime; aus = keine Zelle, kein RAM für Modelle
+             * @default false
+             */
+            enabled: boolean;
+            /**
+             * @description RAM-Limit der Zelle in MiB (`limits.memory`)
+             * @default 2560
+             */
+            memoryMB: number;
+            /**
+             * @description Plattenlimit der Zelle in GiB (Wurzel-Datenträger; Ollama-Software etwa 5 GiB, der Rest für Modelle)
+             * @default 12
+             */
+            diskGB: number;
+            /**
+             * @description CPU-Kerne der Zelle (`limits.cpu`, an nexusd aufgerundet auf ganze Kerne)
+             * @default 2
+             */
+            cpu: number;
+            /**
+             * @description OLLAMA_KEEP_ALIVE (Idle-Freigabe der Gewichte); an nexusd in Minuten aufgerundet
+             * @default 5m
+             */
+            keepAlive: string;
+        };
+        /** @enum {string} */
+        AiRuntimeStatus: "absent" | "installing" | "ready" | "stopped" | "error" | "stopping";
+        AiRuntime: {
+            status: components["schemas"]["AiRuntimeStatus"];
+            /** @description Wert von settings.ai.enabled */
+            enabled: boolean;
+            /** @description nexusd meldet die Runtime als bereit (`ai.runtime.status`) */
+            reachable: boolean;
+            /** @description Fehlercode bei status=error (`ai.checksum_mismatch`, `ai.provision_failed`, …) */
+            error?: string | null;
+            /** Format: date-time */
+            updatedAt?: string | null;
+            /** @description Installierte Ollama-Version */
+            version?: string | null;
+            /** @description Adresse von p-ai im Zellennetz; der Anbieter `ollama` ohne URL nutzt sie automatisch */
+            address?: string | null;
+            memoryUsedMB?: number | null;
+            memoryLimitMB?: number | null;
+            diskUsedGB?: number | null;
+            diskLimitGB?: number | null;
+            /** @description Gerade im Arbeitsspeicher geladene Modelle */
+            loadedModels?: string[];
             /** @default 10 */
             timeoutSeconds: number;
         };
@@ -27976,6 +28053,60 @@ export interface operations {
             202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runtime */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRuntime"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    mutateAiRuntime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    action: "install" | "remove";
+                    /** @description Bei `remove`: Plan bestätigen (sonst 200 mit Plan) */
+                    confirm?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Plan (nur remove ohne confirm) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

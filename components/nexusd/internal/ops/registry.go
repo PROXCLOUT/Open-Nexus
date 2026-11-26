@@ -89,7 +89,7 @@ var readOnly = map[string]bool{
 	"host.info": true, "host.health": true, "node.info": true, "node.baseline": true, "cell.list": true, "route.list": true,
 	"snapshot.list": true, "snapshot.diff": true, "cell.compare": true, "compose.check": true, "workload.logs": true,
 	"workload.status": true, "platform.cell.status": true, "ingress.tunnel.status": true, "files.list": true,
-	"files.stat": true, "files.read": true, "metrics.sample": true,
+	"files.stat": true, "ai.runtime.status": true, "ai.model.list": true, "files.read": true, "metrics.sample": true,
 	"ips.decisions.list": true, "malware.scan.status": true, "malware.scan.report": true, "wp.inventory": true,
 	"backup.restic.check": true, "backup.restic.status": true, "backup.restic.snapshots": true, "backup.restic.ls": true,
 }

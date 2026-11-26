@@ -339,5 +339,9 @@
   "settings.notifications.defaultDigest.option.daily": "Täglich",
   "settings.notifications.defaultDigest.option.weekly": "Wöchentlich",
   "hub.entry.default-pages.title": "Standardseiten",
-  "hub.entry.default-pages.desc": "Was Besucher sehen, wenn eine Website noch leer, gestoppt oder in Wartung ist"
+  "hub.entry.default-pages.desc": "Was Besucher sehen, wenn eine Website noch leer, gestoppt oder in Wartung ist",
+  "hub.status.ai_on": "Lokale KI an",
+  "hub.status.ai_off": "Lokale KI aus",
+  "hub.entry.ai-local.title": "Lokale KI",
+  "hub.entry.ai-local.desc": "Zelle p-ai einschalten, Software installieren und Limits setzen."
 }

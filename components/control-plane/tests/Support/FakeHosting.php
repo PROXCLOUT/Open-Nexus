@@ -72,6 +72,7 @@ final class FakeHosting
     {
         return match (true) {
             str_starts_with($op, 'platform.') => $this->platform($op, $args),
+            str_starts_with($op, 'ai.') => $this->ai($op, $args),
             str_starts_with($op, 'dns.') => $this->dns($op, $args),
             str_starts_with($op, 'edge.') => $this->edge($op, $args),
             str_starts_with($op, 'files.') => $this->filesOp($op, $args),
@@ -531,6 +532,46 @@ final class FakeHosting
         ['domain' => 'alpha.example', 'id' => 'Q0000SPAM1', 'from' => 'spam@bad.example', 'to' => 'info@alpha.example', 'subject' => 'Win now', 'reason' => 'spam', 'score' => 18.5, 'virusName' => null, 'receivedAt' => '2026-12-01T09:00:00Z'],
         ['domain' => 'alpha.example', 'id' => 'Q0000VIRU1', 'from' => 'mal@bad.example', 'to' => 'info@alpha.example', 'subject' => null, 'reason' => 'virus', 'score' => null, 'virusName' => 'Win.Test.EICAR_HDB-1', 'receivedAt' => '2026-12-01T08:00:00Z'],
     ];
+    /** @var array<string, mixed> p-ai: state, limits, models (name => state) */
+    public array $ai = ['on' => false, 'limits' => [], 'models' => [], 'state' => 'ready', 'error' => null];
+
+    /**
+     * @param array<string, mixed> $args
+     *
+     * @return array<string, mixed>
+     */
+    private function ai(string $op, array $args): array
+    {
+        $status = fn (): array => ['state' => $this->ai['on'] ? $this->ai['state'] : 'absent', 'version' => $this->ai['on'] ? '0.40.18' : '', 'address' => $this->ai['on'] ? '10.77.0.8' : '', 'port' => 11434,
+            'limits' => $this->ai['limits'] ?: ['memoryMB' => 0, 'diskGB' => 0, 'cpus' => 0, 'keepAliveMinutes' => 0], 'memoryUsedMB' => 12, 'diskUsedGB' => 1.5, 'loadedModels' => [], 'allowCells' => [], 'changed' => true] + ($this->ai['error'] !== null ? ['error' => $this->ai['error']] : []);
+        $ready = fn () => $this->ai['on'] && $this->ai['state'] === 'ready' || throw new NexusdException('ai.runtime_not_ready', 409);
+        switch ($op) {
+            case 'ai.runtime.set':
+                $this->ai['on'] = (bool) $args['enabled'];
+                $this->ai['limits'] = $args['limits'];
+                $args['enabled'] || $this->ai['models'] = [];
+
+                return $status();
+            case 'ai.runtime.status':
+                return $status();
+            case 'ai.model.pull':
+                $ready();
+                $this->ai['models'][$args['name']] = 'ready';
+
+                return ['name' => $args['name'], 'state' => 'pulling'];
+            case 'ai.model.delete':
+                $ready();
+                isset($this->ai['models'][$args['name']]) || throw new NexusdException('ai.model_not_found', 404);
+                unset($this->ai['models'][$args['name']]);
+
+                return ['name' => $args['name'], 'state' => 'deleted'];
+            default: // ai.model.list
+                $ready();
+
+                return ['models' => array_values(array_map(static fn (string $n, string $s) => ['name' => $n, 'state' => $s, 'sizeBytes' => 1300000000, 'loaded' => false], array_keys($this->ai['models']), $this->ai['models']))];
+        }
+    }
+
     /** @var array<string, mixed> the last `mail.webmail.set` */
     public array $webmail = [];
     /** @var array<string, array<string, mixed>> token hash => `mail.webmail.login.set` */

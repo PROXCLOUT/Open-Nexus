@@ -4,6 +4,16 @@ package ops
 
 import "testing"
 
+func FuzzArgs_ai_model_delete(f *testing.F) { fuzzOp(f, "ai.model.delete") }
+
+func FuzzArgs_ai_model_list(f *testing.F) { fuzzOp(f, "ai.model.list") }
+
+func FuzzArgs_ai_model_pull(f *testing.F) { fuzzOp(f, "ai.model.pull") }
+
+func FuzzArgs_ai_runtime_set(f *testing.F) { fuzzOp(f, "ai.runtime.set") }
+
+func FuzzArgs_ai_runtime_status(f *testing.F) { fuzzOp(f, "ai.runtime.status") }
+
 func FuzzArgs_backup_restic_backup(f *testing.F) { fuzzOp(f, "backup.restic.backup") }
 
 func FuzzArgs_backup_restic_check(f *testing.F) { fuzzOp(f, "backup.restic.check") }
@@ -277,3 +287,4 @@ func FuzzArgs_wp_maintenance(f *testing.F) { fuzzOp(f, "wp.maintenance") }
 func FuzzArgs_wp_search_replace(f *testing.F) { fuzzOp(f, "wp.search_replace") }
 
 func FuzzArgs_wp_update(f *testing.F) { fuzzOp(f, "wp.update") }
+

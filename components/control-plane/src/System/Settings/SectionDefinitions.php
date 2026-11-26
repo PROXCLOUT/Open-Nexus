@@ -1419,5 +1419,43 @@ final class SectionDefinitions
                 ],
             ],
         ],
+        'ai' => [
+            'key' => 'settings.ai',
+            'fields' => [
+                [
+                    'path' => 'enabled',
+                    'type' => 'boolean',
+                    'default' => false,
+                ],
+                [
+                    'path' => 'memoryMB',
+                    'type' => 'integer',
+                    'min' => 512,
+                    'max' => 65536,
+                    'default' => 2560,
+                ],
+                [
+                    'path' => 'diskGB',
+                    'type' => 'integer',
+                    'min' => 8,
+                    'max' => 500,
+                    'default' => 12,
+                ],
+                [
+                    'path' => 'cpu',
+                    'type' => 'number',
+                    'min' => 0.5,
+                    'max' => 64,
+                    'default' => 2,
+                ],
+                [
+                    'path' => 'keepAlive',
+                    'type' => 'string',
+                    'maxLength' => 16,
+                    'pattern' => '^(0|[1-9][0-9]*[smh])$',
+                    'default' => '5m',
+                ],
+            ],
+        ],
     ];
 }

@@ -80,7 +80,7 @@
   "plan.revoke_ai_key": "Der KI-Schlüssel {name} wird widerrufen.",
   "plan.delete_ai_assignment": "Die KI-Zuweisung für {scope} wird gelöscht.",
   "plan.delete_ai_provider": "Der KI-Anbieter {name} wird gelöscht.",
-  "plan.delete_ai_models": "{count} Modelle dieses Anbieters werden entfernt.",
+  "plan.delete_ai_models": "Alle geladenen Modelle werden gelöscht; sie lassen sich neu laden.",
   "plan.delete_webhook": "Der Webhook {url} wird gelöscht.",
   "plan.delete_automation": "Die Automatisierung {name} wird gelöscht.",
   "plan.reject_open_approvals": "{count} offene Freigaben werden abgelehnt.",
@@ -180,5 +180,6 @@
   "limits.buildTimeoutMinutes": "Build: Zeitlimit (Minuten)",
   "limits.buildTimeoutMinutes_help": "Danach wird ein Build abgebrochen.",
   "limits.maxCronJobs": "Cron-Jobs je Umgebung",
-  "limits.maxCronJobs_help": "Wie viele Cron-Jobs eine Umgebung höchstens haben darf. 0 sperrt Cron-Jobs. Fehlt der Wert, gelten 10."
+  "limits.maxCronJobs_help": "Wie viele Cron-Jobs eine Umgebung höchstens haben darf. 0 sperrt Cron-Jobs. Fehlt der Wert, gelten 10.",
+  "plan.stop_ai_runtime": "Die KI-Zelle p-ai wird gestoppt und gelöscht."
 }

@@ -135,6 +135,10 @@ final class NexusdOps
             'mail.selftest' => ['hostname' => 'any'],
             'mail.cert.sync' => ['hostname' => 'any'],
             'mail.replication.set' => ['role' => 'any', 'peer' => 'any|null', 'domains' => 'any'],
+            // local AI in the platform cell p-ai (ADR-0026)
+            'ai.runtime.set' => ['enabled' => 'bool', 'version?' => 'str', 'limits' => ['memoryMB' => 'int', 'diskGB' => 'int', 'cpus' => 'int', 'keepAliveMinutes' => 'int'], 'allowCells?' => 'list'],
+            'ai.runtime.status' => [], 'ai.model.list' => [],
+            'ai.model.pull' => ['name' => 'str'], 'ai.model.delete' => ['name' => 'str'],
             'ingress.tunnel.set' => ['enabled' => 'any', 'tunnelToken?' => 'any', 'originUrl' => 'any'],
             'ingress.tunnel.status' => [],
             'runtime.install' => ['cell' => 'cell', 'service' => 'svc', 'kind' => 'any', 'version' => 'any', 'settings' => 'any'],

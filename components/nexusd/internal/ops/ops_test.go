@@ -143,9 +143,10 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "backup.restic.init", "backup.restic.backup", "backup.restic.check", "backup.restic.restore", "backup.restic.forget",
 		"backup.restic.status", "backup.restic.snapshots", "backup.restic.ls", "backup.restic.verify", "backup.target.test") // restic
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")
-	want = append(want, "node.ports.set", "inventory.collect", "wp.clone") // Q21
-	want = append(want, "database.access.set")                             // ADR-0024
-	want = append(want, "mail.webmail.set", "mail.webmail.login.set")      // webmail, calendar and contacts in the mail cell (ADR-0020)
+	want = append(want, "node.ports.set", "inventory.collect", "wp.clone")                                          // Q21
+	want = append(want, "database.access.set")                                                                      // ADR-0024
+	want = append(want, "ai.runtime.set", "ai.runtime.status", "ai.model.pull", "ai.model.delete", "ai.model.list") // local AI in p-ai (ADR-0026)
+	want = append(want, "mail.webmail.set", "mail.webmail.login.set")                                               // webmail, calendar and contacts in the mail cell (ADR-0020)
 	want = append(want, "mail.domain.set", "mail.domain.delete", "mail.mailbox.set", "mail.mailbox.delete", "mail.purge", "mail.alias.set", "mail.alias.delete", "mail.dkim.rotate",
 		"mail.queue.status", "mail.queue.list", "mail.queue.action", "mail.quarantine.list", "mail.quarantine.release", "mail.quarantine.delete", "mail.spam.stats",
 		"mail.selftest", "mail.cert.sync", "mail.replication.set") // Postfix, Dovecot, Rspamd in p-mail

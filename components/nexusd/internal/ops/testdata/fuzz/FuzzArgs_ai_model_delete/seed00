@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"name\":\"library/llama3.2:1b\"}")

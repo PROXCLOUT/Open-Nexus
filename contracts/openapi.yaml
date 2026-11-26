@@ -3514,6 +3514,45 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/ai/runtime:
+    get:
+      tags: [AiAdmin]
+      summary: Lokale KI-Runtime abfragen
+      description: >
+        Stand der lokalen Ollama-Runtime in der Plattformzelle `p-ai` (ADR-0026), gelesen aus nexusd (`ai.runtime.status`).
+        Ab Werk `absent`. Installieren und Entfernen über die Aktion darunter; Schalter und Limits liegen unter
+        `GET/PATCH /system/settings/ai`.
+      operationId: getAiRuntime
+      x-capability: ai.manage
+      responses:
+        '200': { description: Runtime, content: { application/json: { schema: { $ref: '#/components/schemas/AiRuntime' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [AiAdmin]
+      summary: Lokale KI-Runtime installieren, Limits anwenden oder entfernen
+      description: >
+        `action: install` legt `p-ai` an bzw. wendet die gespeicherten Limits an (Job `ai.runtime_install`; nexusd lädt das
+        Ollama-Release mit fester Prüfsumme in die Zelle, das dauert Minuten), wenn `settings.ai.enabled` gesetzt ist.
+        `action: remove` stoppt und löscht die Zelle samt Modellen (Job `ai.runtime_remove`, Plan-und-Bestätigen); Modelle
+        lassen sich später erneut laden. Fehler: `409 ai.runtime_disabled` wenn der Schalter aus ist (nur Install).
+      operationId: mutateAiRuntime
+      x-capability: ai.manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [install, remove] }
+                confirm: { type: boolean, description: 'Bei `remove`: Plan bestätigen (sonst 200 mit Plan)' }
+      responses:
+        '200': { description: Plan (nur remove ohne confirm), content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /system/ai/models:
     get:
       tags: [AiAdmin]
@@ -11682,6 +11721,7 @@ components:
         help: { type: [string, 'null'], maxLength: 1000, description: 'Nur `trust: local`' }
         example: { type: [string, 'null'], maxLength: 200, description: 'Nur `trust: local`' }
         hidden: { type: boolean, description: 'Nur `trust: local`: vom Betreiber vorbelegt, die Oberfläche zeigt das Feld nicht (der Standardwert gilt)' }
+        links: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/InputHelpLink' }, description: 'Nur `trust: local`: Hilfslinks unter dem Feld' }
         default: { type: [string, integer, boolean, 'null'] }
         options: { type: array, items: { type: string }, description: 'Nur bei `select`' }
     StoreItem:
@@ -11719,7 +11759,6 @@ components:
         externalRefs: { $ref: '#/components/schemas/ExternalRefs' }
         hostname: { type: string }
         dnsZoneId: { type: [string, 'null'], description: 'DNS-Zone, die diese Domain verwaltet (eigenes PowerDNS oder Cloudflare/Hetzner-Adapter); null = Einträge setzt der Kunde beim Registrar (Anleitung über `dnsTarget`/`verification`). Damit lassen sich die DNS-Einträge direkt an der Domain bearbeiten (`/dns/zones/{zoneId}/records`).' }
-        links: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/InputHelpLink' }, description: 'Nur `trust: local`: Hilfslinks unter dem Feld' }
         kind: { type: string, enum: [custom, platform, temporary], description: '`temporary` = Adresse unterhalb einer Server-Domain (ADR-0019, einstufig, ohne Nachweis, Platzhalter-Zertifikat); `platform` = alte Plattformadresse unter der Basisdomain; `custom` = eigene Domain des Kunden' }
         serverDomainId: { type: [string, 'null'], description: 'Nur `kind: temporary`' }
         expiresAt: { type: [string, 'null'], format: date-time, description: 'Nur temporäre Adressen: danach wird die Route entfernt; null = läuft nicht ab' }
@@ -13820,6 +13859,13 @@ components:
         interval: { type: [string, 'null'], enum: [once, monthly, yearly, null] }
         free: { type: boolean }
         freeReason: { type: [string, 'null'], enum: [everyone, plan, customer, subscription, operator, null], description: 'Warum gratis, wenn `type: paid` und `free`' }
+    InputHelpLink:
+      type: object
+      description: 'Hilfslink zu einer Eingabe (z. B. wo man ein Token erzeugt); öffnet in neuem Tab'
+      required: [label, url]
+      properties:
+        label: { type: string, maxLength: 80 }
+        url: { type: string, maxLength: 500, pattern: '^https://', description: 'Nur `https`, keine Zugangsdaten in der Adresse' }
     StoreItemInputField:
       type: object
       description: 'Eingabe, die der Kunde bei der Installation ausfüllt; wird dem Skript als Umgebungsvariable `key` übergeben. `password` ist ein Geheimnis (nie im Log).'
@@ -13857,14 +13903,8 @@ components:
       properties:
         documentRoot: { type: string, example: public }
         php: { type: object, properties: { version: { type: string, example: '8.4' }, extensions: { type: array, items: { type: string }, example: [imagick, intl, sodium, zip, pdo_mysql] } } }
+        node: { type: [string, 'null'], enum: ['22', '24', null], description: 'Node.js-Hauptversion für Build-Skripte (`npm run build`): nexusd legt sie aus dem offiziellen nodejs.org-Tarball mit fester Prüfsumme auf den `PATH` der Zelle (`php.node` von `workload.deploy`); das Skript braucht dann `registry.npmjs.org:443` in `egress`' }
         urlAs: { type: [string, 'null'], example: APP_URL, description: 'Name einer Umgebungsvariable (meist eine Eingabe der Vorlage); lässt der Kunde sie leer, setzt die Control Plane dort die Adresse der Website (`https://…`)' }
-    InputHelpLink:
-      type: object
-      description: 'Hilfslink zu einer Eingabe (z. B. wo man ein Token erzeugt); öffnet in neuem Tab'
-      required: [label, url]
-      properties:
-        label: { type: string, maxLength: 80 }
-        url: { type: string, maxLength: 500, pattern: '^https://', description: 'Nur `https`, keine Zugangsdaten in der Adresse' }
     StoreItemStack:
       type: object
       description: >
@@ -13901,7 +13941,6 @@ components:
         publishedAt: { type: [string, 'null'], format: date-time }
         installations: { type: integer, description: 'Installationen, die genau diese Version nutzen' }
         hasScripts: { type: boolean }
-        node: { type: [string, 'null'], enum: ['22', '24', null], description: 'Node.js-Hauptversion für Build-Skripte (`npm run build`): nexusd legt sie aus dem offiziellen nodejs.org-Tarball mit fester Prüfsumme auf den `PATH` der Zelle (`php.node` von `workload.deploy`); das Skript braucht dann `registry.npmjs.org:443` in `egress`' }
         permissions: { type: array, items: { type: string } }
         egress: { type: array, items: { type: string } }
     StoreItemVersion:
@@ -14069,7 +14108,7 @@ components:
         runs: { type: array, items: { $ref: '#/components/schemas/StoreScriptRunResult' } }
 
     # ───────── Globale Einstellungen ─────────
-    SettingsSectionId: { type: string, enum: [general, customerDefaults, hostingDefaults, dns, mail, backups, security, notifications, updates, store, legal, capacity, certificates, files, terminal, ssh, waf, intrusionPrevention, malware, vulnerabilities, monitoring] }
+    SettingsSectionId: { type: string, enum: [general, customerDefaults, hostingDefaults, dns, mail, backups, security, notifications, updates, store, legal, capacity, certificates, files, terminal, ssh, waf, intrusionPrevention, malware, vulnerabilities, monitoring, ai] }
     Hostname: { type: string, maxLength: 253, pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$' }
     WebmailAddress: { type: string, maxLength: 253, pattern: '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+(<[dD][oO][mM][aA][iI][nN]>|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)$', description: 'Hostname oder Muster mit dem einzigen Platzhalter `<DOMAIN>` (Maildomain) als letztem Teil; der Server löst auf und speichert klein geschrieben' }
     PublicBranding:
@@ -14299,6 +14338,7 @@ components:
         malware: { $ref: '#/components/schemas/SettingsMalware' }
         vulnerabilities: { $ref: '#/components/schemas/SettingsVulnerabilities' }
         monitoring: { $ref: '#/components/schemas/SettingsMonitoring' }
+        ai: { $ref: '#/components/schemas/SettingsAi' }
     SettingsSection:
       description: 'Ein Abschnitt; Form je `{section}` (siehe `SystemSettings`)'
       oneOf:
@@ -14323,6 +14363,7 @@ components:
         - $ref: '#/components/schemas/SettingsMalware'
         - $ref: '#/components/schemas/SettingsVulnerabilities'
         - $ref: '#/components/schemas/SettingsMonitoring'
+        - $ref: '#/components/schemas/SettingsAi'
     DefaultPageName: { type: string, enum: [empty-site, not-connected, service-stopped, maintenance, suspended, error-502] }
     DefaultPageInfo:
       type: object
@@ -18470,6 +18511,33 @@ components:
         dnsRecordType: { type: string, enum: [A, AAAA, CNAME, MX, TXT, NS] }
         expectedValue: { type: [string, 'null'], maxLength: 255 }
         tlsWarnDays: { type: integer, minimum: 1, maximum: 90, default: 14 }
+    SettingsAi:
+      type: object
+      description: 'Lokale KI (Ollama in der Plattformzelle `p-ai`, ADR-0026). Ab Werk aus; nach Aktivierung und Speichern Software und Modelle im Panel installieren. Die Werte werden als Incus-Limits der Zelle angewendet.'
+      properties:
+        version: { type: integer, readOnly: true }
+        enabled: { type: boolean, default: false, description: 'Schalter der lokalen Runtime; aus = keine Zelle, kein RAM für Modelle' }
+        memoryMB: { type: integer, minimum: 512, maximum: 65536, default: 2560, description: 'RAM-Limit der Zelle in MiB (`limits.memory`)' }
+        diskGB: { type: integer, minimum: 8, maximum: 500, default: 12, description: 'Plattenlimit der Zelle in GiB (Wurzel-Datenträger; Ollama-Software etwa 5 GiB, der Rest für Modelle)' }
+        cpu: { type: number, minimum: 0.5, maximum: 64, default: 2, description: 'CPU-Kerne der Zelle (`limits.cpu`, an nexusd aufgerundet auf ganze Kerne)' }
+        keepAlive: { type: string, maxLength: 16, default: '5m', pattern: '^(0|[1-9][0-9]*[smh])$', description: 'OLLAMA_KEEP_ALIVE (Idle-Freigabe der Gewichte); an nexusd in Minuten aufgerundet' }
+    AiRuntimeStatus: { type: string, enum: [absent, installing, ready, stopped, error, stopping] }
+    AiRuntime:
+      type: object
+      required: [status, enabled, reachable]
+      properties:
+        status: { $ref: '#/components/schemas/AiRuntimeStatus' }
+        enabled: { type: boolean, description: 'Wert von settings.ai.enabled' }
+        reachable: { type: boolean, description: 'nexusd meldet die Runtime als bereit (`ai.runtime.status`)' }
+        error: { type: [string, 'null'], description: 'Fehlercode bei status=error (`ai.checksum_mismatch`, `ai.provision_failed`, …)' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+        version: { type: [string, 'null'], description: 'Installierte Ollama-Version' }
+        address: { type: [string, 'null'], description: 'Adresse von p-ai im Zellennetz; der Anbieter `ollama` ohne URL nutzt sie automatisch' }
+        memoryUsedMB: { type: [integer, 'null'] }
+        memoryLimitMB: { type: [integer, 'null'] }
+        diskUsedGB: { type: [number, 'null'] }
+        diskLimitGB: { type: [integer, 'null'] }
+        loadedModels: { type: array, items: { type: string }, description: 'Gerade im Arbeitsspeicher geladene Modelle' }
         timeoutSeconds: { type: integer, minimum: 1, maximum: 30, default: 10 }
     MonitorBody:
       type: object

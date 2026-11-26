@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Api;
 
+use App\Ai\Runtime\FakeAiRuntimeDriver;
 use App\Entity\AiProvider;
 
 final class AiAdminTest extends AiTestCase
@@ -32,7 +33,7 @@ final class AiAdminTest extends AiTestCase
         $post = fn (string $url) => $this->api('POST', '/system/ai/providers', $this->operator, ['type' => 'openai-compatible', 'name' => 'X'.md5($url), 'baseUrl' => $url, 'location' => 'external']);
         $this->dns->map['internal.example'] = ['10.1.2.3'];
         $this->dns->map['rebind.example'] = ['93.184.216.34', '127.0.0.1'];
-        foreach (['https://10.0.0.5/v1', 'https://127.0.0.1/v1', 'https://169.254.169.254/latest', 'https://[::1]/v1', 'http://llm.example.com/v1', 'https://user:pw@llm.example.com/v1', 'https://internal.example/v1', 'https://rebind.example/v1', 'https://unresolvable.example/v1', 'ftp://llm.example.com', 'http://127.0.0.1:9999'] as $url) {
+        foreach (['https://10.0.0.5/v1', 'https://127.0.0.1/v1', 'https://169.254.169.254/latest', 'https://[::1]/v1', 'http://llm.example.com/v1', 'https://user:pw@llm.example.com/v1', 'https://internal.example/v1', 'https://rebind.example/v1', 'https://unresolvable.example/v1', 'ftp://llm.example.com', 'http://127.0.0.1:9999', 'http://127.0.0.1:11434'] as $url) {
             $post($url);
             $this->assertProblem(422, 'ai.provider_url_forbidden', $url);
         }
@@ -41,7 +42,7 @@ final class AiAdminTest extends AiTestCase
         self::assertSame('https://llm.example.com/v1', $this->lastProblem()['baseUrl']);
         $post('http://10.77.0.4:11434'); // WireGuard network of the nodes
         self::assertSame(201, $this->statusCode());
-        $post('http://127.0.0.1:11434'); // the AI cell
+        $post('http://10.77.0.8:11434'); // the AI cell p-ai (address from nexusd)
         self::assertSame(201, $this->statusCode());
 
         $this->api('POST', '/system/ai/providers', $this->operator, ['type' => 'openai-compatible', 'name' => 'NoUrl', 'location' => 'external']);
@@ -106,7 +107,7 @@ final class AiAdminTest extends AiTestCase
         $o = $this->provider('ollama');
         $this->http->json(['models' => [['name' => 'llama3.2:3b']]]);
         self::assertSame(['llama3.2:3b'], $this->api('POST', "/system/ai/providers/{$o['id']}/check", $this->operator)['models']);
-        self::assertSame('http://127.0.0.1:11434/api/tags', $this->http->requests[1]['url']);
+        self::assertSame('http://10.77.0.8:11434/api/tags', $this->http->requests[1]['url']);
     }
 
     public function testModelsAreRegisteredWithPricesAndProtectedWhileAssigned(): void
@@ -154,13 +155,13 @@ final class AiAdminTest extends AiTestCase
     public function testOllamaPullRegistersTheModelAndPurgeRemovesIt(): void
     {
         $o = $this->provider('ollama');
-        $this->api('POST', "/system/ai/providers/{$o['id']}/pull", $this->operator, ['model' => 'llama3.2:3b']);
-        self::assertSame(202, $this->statusCode()); // the job already ran (no answer queued: the pull fails)
-        $this->http->reset();
-        $this->http->json(['status' => 'success']);
+        $driver = static::getContainer()->get(FakeAiRuntimeDriver::class);
         $job = $this->api('POST', "/system/ai/providers/{$o['id']}/pull", $this->operator, ['model' => 'llama3.2:3b']);
+        self::assertSame(202, $this->statusCode());
         self::assertSame('ai.model_pull', $job['type']);
-        self::assertSame('http://127.0.0.1:11434/api/pull', $this->http->requests[0]['url']);
+        // the local runtime is p-ai: the pull goes through nexusd (the driver), not over HTTP to Ollama
+        self::assertContains('pull:llama3.2:3b', $driver->calls);
+        self::assertSame([], $this->http->requests);
         $models = $this->items('/system/ai/models', $this->operator);
         self::assertSame(['llama3.2:3b', 'llama3.2:3b', ['chat'], 'local'], [$models[0]['modelId'], $models[0]['slug'], $models[0]['capabilities'], $models[0]['location']]);
 
@@ -170,10 +171,10 @@ final class AiAdminTest extends AiTestCase
         $this->api('POST', "/system/ai/providers/{$other['id']}/pull", $this->operator, ['model' => 'x']);
         $this->assertProblem(422, 'ai.provider_not_ollama');
 
-        $this->http->json([]);
         $this->api('POST', "/system/ai/models/{$models[0]['id']}/purge", $this->operator, ['confirm' => true]);
         self::assertSame(202, $this->statusCode());
-        self::assertSame(['DELETE', 'http://127.0.0.1:11434/api/delete'], [$this->http->requests[1]['method'], $this->http->requests[1]['url']]);
+        self::assertContains('delete:llama3.2:3b', $driver->calls);
+        self::assertSame([], $this->http->requests);
         self::assertSame([], $this->items('/system/ai/models', $this->operator));
     }
 }

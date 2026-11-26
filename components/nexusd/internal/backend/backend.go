@@ -125,6 +125,12 @@ type Backend interface {
 	ResticLs(context.Context, ops.ResticLsArgs) (ops.ResticLsResult, error)
 	ResticVerify(context.Context, ops.ResticVerifyArgs) (ops.ResticVerifyResult, error)
 	BackupTargetTest(context.Context, ops.BackupTargetTestArgs) (ops.BackupTargetTestResult, error)
+	// Local AI in p-ai (ADR-0026).
+	AiRuntimeSet(context.Context, ops.AiRuntimeSetArgs) (ops.AiRuntimeStatus, error)
+	AiRuntimeStatus(context.Context, ops.NoArgs) (ops.AiRuntimeStatus, error)
+	AiModelPull(context.Context, ops.AiModelArgs) (ops.AiModelResult, error)
+	AiModelDelete(context.Context, ops.AiModelArgs) (ops.AiModelResult, error)
+	AiModelList(context.Context, ops.NoArgs) (ops.AiModelList, error)
 	MailWebmailSet(context.Context, ops.MailWebmailSetArgs) (ops.MailWebmailSetResult, error)
 	MailWebmailLoginSet(context.Context, ops.MailWebmailLoginSetArgs) (ops.Empty, error)
 	// Mail (Postfix, Dovecot, Rspamd in p-mail, contracts/nexusd-ops.md, "Mail").
@@ -381,6 +387,31 @@ func (Unsupported) ResticVerify(context.Context, ops.ResticVerifyArgs) (ops.Rest
 // BackupTargetTest is not implemented.
 func (Unsupported) BackupTargetTest(context.Context, ops.BackupTargetTestArgs) (ops.BackupTargetTestResult, error) {
 	return ops.BackupTargetTestResult{}, unsupported("backup.target.test")
+}
+
+// AiRuntimeSet is not implemented.
+func (Unsupported) AiRuntimeSet(context.Context, ops.AiRuntimeSetArgs) (ops.AiRuntimeStatus, error) {
+	return ops.AiRuntimeStatus{}, unsupported("ai.runtime.set")
+}
+
+// AiRuntimeStatus is not implemented.
+func (Unsupported) AiRuntimeStatus(context.Context, ops.NoArgs) (ops.AiRuntimeStatus, error) {
+	return ops.AiRuntimeStatus{}, unsupported("ai.runtime.status")
+}
+
+// AiModelPull is not implemented.
+func (Unsupported) AiModelPull(context.Context, ops.AiModelArgs) (ops.AiModelResult, error) {
+	return ops.AiModelResult{}, unsupported("ai.model.pull")
+}
+
+// AiModelDelete is not implemented.
+func (Unsupported) AiModelDelete(context.Context, ops.AiModelArgs) (ops.AiModelResult, error) {
+	return ops.AiModelResult{}, unsupported("ai.model.delete")
+}
+
+// AiModelList is not implemented.
+func (Unsupported) AiModelList(context.Context, ops.NoArgs) (ops.AiModelList, error) {
+	return ops.AiModelList{}, unsupported("ai.model.list")
 }
 
 // MailWebmailSet is not implemented.

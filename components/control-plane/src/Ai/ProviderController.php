@@ -8,6 +8,7 @@ use App\Ai\Net\AiTargetGuard;
 use App\Ai\Net\UnsafeTarget;
 use App\Ai\Provider\ProviderClient;
 use App\Ai\Provider\ProviderException;
+use App\Ai\Runtime\AiRuntime;
 use App\Api\ApiController;
 use App\Api\Body;
 use App\Api\Filters;
@@ -39,6 +40,7 @@ final class ProviderController extends ApiController
         private readonly JobQueue $jobs,
         private readonly Audit $audit,
         private readonly Events $events,
+        private readonly AiRuntime $runtime,
     ) {
     }
 
@@ -143,8 +145,9 @@ final class ProviderController extends ApiController
     {
         $provider = $this->find($providerId);
         $provider->getType() === 'ollama' || throw new ProblemException(422, 'ai.provider_not_ollama');
+        $this->runtime->assertLocalReady($provider);
         $model = Body::from($request)->string('model', 1, 200);
-        preg_match('/^[A-Za-z0-9][A-Za-z0-9._:\/-]{0,199}$/', $model) === 1 || throw ProblemException::invalid('model', 'model name');
+        preg_match('#^([a-z0-9][a-z0-9_-]{0,38}/)?[a-z0-9][a-z0-9._-]{0,62}(:[A-Za-z0-9][A-Za-z0-9._-]{0,62})?$#', $model) === 1 || throw ProblemException::invalid('model', 'model name');
 
         return $this->accepted($this->jobs->enqueue('ai.model_pull', $user, $model, ['providerId' => $provider->getId(), 'model' => $model], null, ['type' => 'ai_provider', 'id' => $provider->getId()]));
     }

@@ -7,6 +7,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Lokale KI in der Plattformzelle p-ai (2026-11-26, [ADR-0026](docs/decisions/adr-0026-lokale-ki-plattformzelle-p-ai.md))
+
+- Neu: **Einstellungen → Lokale KI** (ab Werk aus): Schalter, Arbeitsspeicher-, Platten-, CPU- und Leerlauf-Grenzen; Karte zum Installieren, Anwenden der Grenzen und Entfernen mit Fortschritt, Auslastungsbalken und Fehlergrund (de/en/fr/es, Hinweis, Hilfe, Beispiel). Lokale Modell-Operationen sind gesperrt, solange die Runtime aus oder nicht bereit ist (`ai.runtime_disabled`, `ai.runtime_not_ready`).
+- Neu: nexusd-Operationen `ai.runtime.set`, `ai.runtime.status`, `ai.model.pull`, `ai.model.delete`, `ai.model.list` (Vertrag, Incus-Backend, fake-Backend). Ollama läuft in der Plattformzelle **`p-ai`** (Adresse .8), **nie auf dem Host**: Release-Archiv mit **festgeschriebener SHA-256** in die Zelle geladen (kein `curl | sh`), Incus-Grenzen aus den Einstellungen, Ollama nur auf der Zellenadresse, nur `p-panel` erreicht Port 11434, Projektzellen nicht, Egress der Zelle zu außer während eines Modell-Downloads (nur die Ollama-Registry-Hosts). Nur gegen den Incus-Mock getestet, **auf echtem Host ungetestet**.
+- Control Plane: `NexusdAiRuntimeDriver` ersetzt den Prozess-Treiber; der Anbieter `ollama` ohne Adresse nutzt automatisch die Adresse von `p-ai`; lokale Modelle werden über nexusd geladen und entfernt; Installieren und Entfernen als Aufträge (Entfernen mit Plan-und-Bestätigen), Audit-Einträge.
+- Entfernt: `scripts/ai-runtime.sh`, `ProcessAiRuntimeDriver`, `NEXUS_AI_RUNTIME_HELPER` und jeder sudo-Weg (die Control Plane führt nichts mit erhöhten Rechten aus). Handbuch „KI verwalten“ überarbeitet.
+- Zur Prüfung beim nächsten Sicherheits-Prüfpunkt: Modelle aus dem Internet (Parser in `p-ai`), Zellen-Isolation, Prüfsummen-Tabelle der Release-Datei, Egress-Fenster beim Pull.
+
 ### Abgleich robust, Umgebungsstatus verständlich (2026-11-26, [Protokoll](docs/qualitaet/logfehler-2026-11-26.md))
 
 - Behoben: `nexus:reconcile` stürzte jede Minute an einer verwaisten phpMyAdmin-Sitzung eines gelöschten Dienstes ab. Jeder Schritt des Abgleichs (und jeder Dienst der Gesundheitsprüfung) läuft jetzt einzeln mit Log; abgelaufene Sitzungen toter Dienste werden entfernt, Sitzungen gelöschter Umgebungen ohne Zellenaufruf geschlossen; `ServiceJobs::remove` räumt Sitzungen und Pakete auf. Neu: `nexus:repair:orphans [--dry-run]` (idempotent).

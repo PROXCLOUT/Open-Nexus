@@ -12,6 +12,7 @@ import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import SettingsFieldInput from '@/components/domain/SettingsFieldInput.vue'
 import SettingsBrandingPreview from '@/components/domain/SettingsBrandingPreview.vue'
+import AiRuntimeCard from '@/views/settings/AiRuntimeCard.vue'
 import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import HelpDisclosure from '@/components/ui/HelpDisclosure.vue'
@@ -194,6 +195,12 @@ async function testMail() {
             <div><Button type="submit" :icon="Mail" :busy="mailBusy" :disabled="dirty">{{ t('settings.mail_test.send') }}</Button> <span v-if="dirty" class="small muted">{{ t('settings.mail_test.save_first') }}</span></div>
           </form>
         </Card>
+
+        <AiRuntimeCard
+          v-if="current.id === 'ai' && can('ai.manage')"
+          :enabled="!!getPath(draft, 'enabled')"
+          :dirty="dirty"
+        />
       </div>
     </div>
   </LoadState>

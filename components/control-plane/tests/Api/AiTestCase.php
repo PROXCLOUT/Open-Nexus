@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Api;
 
+use App\Ai\Runtime\AiRuntime;
+use App\Ai\Runtime\FakeAiRuntimeDriver;
 use App\Entity\AuditEvent;
 use App\Entity\Customer;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\System\Settings\SettingsEngine;
 use App\Tests\ApiTestCase;
 use App\Tests\Support\FakeAiHttp;
 use App\Tests\Support\FakeHostResolver;
@@ -26,6 +29,11 @@ abstract class AiTestCase extends ApiTestCase
         $this->http->reset();
         $this->dns = static::getContainer()->get(FakeHostResolver::class);
         $this->operator = $this->user('operator@example.test', operator: true);
+        // Local Ollama ops need settings.ai.enabled + a ready runtime (Fake driver in tests).
+        $settings = static::getContainer()->get(SettingsEngine::class);
+        $settings->patch('ai', (int) $settings->read('ai')['version'], ['enabled' => true]);
+        static::getContainer()->get(FakeAiRuntimeDriver::class)->markInstalled();
+        static::getContainer()->get(AiRuntime::class)->setStatus('ready', null, FakeAiRuntimeDriver::ADDRESS);
     }
 
     /**

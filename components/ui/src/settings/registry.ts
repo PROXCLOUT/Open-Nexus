@@ -111,6 +111,10 @@ export const HUB: HubEntry[] = [
   }),
   E('serverdomains', 'hosting', 'system-nodes', Globe, ['node.manage'], { keywords: ['server-domain', 'platzhalter', 'wildcard', 'temporäre adresse', 'node'] }),
   E('certificates', 'hosting', 'system-certificates', BadgeCheck, ['certificate.read', 'settings.read'], { keywords: ['zertifikat', 'tls', 'ssl', 'let\'s encrypt', 'acme'] }),
+  E('ai-local', 'hosting', 'system-settings-section', Sparkles, ['settings.read', 'ai.manage'], {
+    ...generic('ai', 'enabled'), keywords: ['ki', 'ai', 'ollama', 'modell', 'llm', 'assistent', 'runtime'],
+    status: (s, t) => (s.ai ? t(get(s.ai, 'enabled') ? 'hub.status.ai_on' : 'hub.status.ai_off') : null),
+  }),
 
   // Mail
   E('mail-server', 'mail', 'system-mail', Mail, ['settings.read', 'mail.read'], {

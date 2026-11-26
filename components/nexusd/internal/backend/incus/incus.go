@@ -139,6 +139,7 @@ type Backend struct {
 	ExportMaxTotal int64
 
 	scan scanRuntime // p-scan: ClamAV/YARA scans (malware.go)
+	ai   aiRuntime   // p-ai: installation and model pulls in the background (ai.go)
 
 	// OSRelease is the os-release file of the host image (default /usr/lib/os-release); sysupdate.go reads IMAGE_ID
 	// and IMAGE_VERSION from it. upMu guards upJob, the one running systemd-sysupdate download.
@@ -508,7 +509,7 @@ func (b *Backend) allocIP(ctx context.Context) (string, error) {
 
 // platformIP is the fixed address of a platform cell.
 func (b *Backend) platformIP(role string) string {
-	off := map[string]int{"edge": 2, "dns": 3, "mail": 4, "ssh": 5, "scan": 6, "panel": 7}[role]
+	off := map[string]int{"edge": 2, "dns": 3, "mail": 4, "ssh": 5, "scan": 6, "panel": 7, "ai": 8}[role]
 	ip := b.Subnet.Masked().Addr()
 	for i := 0; i < off; i++ {
 		ip = ip.Next()

@@ -80,7 +80,7 @@
   "plan.revoke_ai_key": "La clé IA {name} est révoquée.",
   "plan.delete_ai_assignment": "L'affectation IA pour {scope} est supprimée.",
   "plan.delete_ai_provider": "Le fournisseur IA {name} est supprimé.",
-  "plan.delete_ai_models": "{count} modèles de ce fournisseur sont supprimés.",
+  "plan.delete_ai_models": "Tous les modèles chargés sont supprimés ; ils peuvent être rechargés.",
   "plan.delete_webhook": "Le webhook {url} est supprimé.",
   "plan.delete_automation": "L'automatisation {name} est supprimée.",
   "plan.reject_open_approvals": "{count} approbations ouvertes sont refusées.",
@@ -180,5 +180,6 @@
   "limits.buildTimeoutMinutes": "Build : durée max. (minutes)",
   "limits.buildTimeoutMinutes_help": "Le build est interrompu au-delà.",
   "limits.maxCronJobs": "Tâches cron par environnement",
-  "limits.maxCronJobs_help": "Combien de tâches cron un environnement peut avoir au maximum. 0 bloque les tâches cron. Sans valeur, 10 s'applique."
+  "limits.maxCronJobs_help": "Combien de tâches cron un environnement peut avoir au maximum. 0 bloque les tâches cron. Sans valeur, 10 s'applique.",
+  "plan.stop_ai_runtime": "La cellule IA p-ai est arrêtée et supprimée."
 }

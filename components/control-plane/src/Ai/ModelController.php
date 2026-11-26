@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Ai;
 
+use App\Ai\Runtime\AiRuntime;
 use App\Api\ApiController;
 use App\Api\Body;
 use App\Api\Op;
@@ -31,6 +32,7 @@ final class ModelController extends ApiController
         private readonly Entitlements $entitlements,
         private readonly JobQueue $jobs,
         private readonly Audit $audit,
+        private readonly AiRuntime $runtime,
     ) {
     }
 
@@ -106,6 +108,7 @@ final class ModelController extends ApiController
     {
         $model = $this->find($aiModelId);
         $model->getProvider()->getType() === 'ollama' || throw new ProblemException(422, 'ai.provider_not_ollama');
+        $this->runtime->assertLocalReady($model->getProvider());
         $this->entitlements->assignmentCount($model) === 0 || throw ProblemException::conflict('ai.model_assigned');
 
         return $this->planOrJob(

@@ -5,13 +5,14 @@ declare(strict_types=1);
 namespace App\Ai\Net;
 
 use App\Notification\Delivery\UrlGuard;
+use App\System\Settings;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
  * SSRF guard for KI provider URLs (ADR-0009 no. 7). A target is allowed when
  *  - it is `https` and every address it resolves to is public, or
  *  - it is an address of the WireGuard network of the nodes (http or https), or
- *  - the operator allowed it explicitly: the AI cell (`NEXUS_AI_OLLAMA_URL`) or an entry of `NEXUS_AI_ALLOWED_HOSTS` (`host:port`, comma separated).
+ *  - the operator allowed it explicitly: the AI cell (the address nexusd reports for `p-ai`, ADR-0026; `NEXUS_AI_OLLAMA_URL` overrides it) or an entry of `NEXUS_AI_ALLOWED_HOSTS` (`host:port`, comma separated).
  * Never allowed: userinfo in the URL, query or fragment, a host that resolves to a private/loopback/link-local address without being allowed above.
  * The caller connects to the vetted address (`connect()`), so DNS rebinding cannot swap it afterwards.
  */
@@ -28,6 +29,7 @@ final class AiTargetGuard
         string $allowedHosts,
         #[Autowire('%env(NEXUS_WG_NETWORK)%')]
         private readonly string $wireguardNetwork,
+        private readonly Settings $store,
     ) {
         $this->allowed = array_values(array_filter(array_map(static fn (string $h) => strtolower(trim($h)), explode(',', $allowedHosts))));
     }
@@ -35,7 +37,12 @@ final class AiTargetGuard
     /** The base URL of the AI cell (an Ollama provider without its own URL) */
     public function cellUrl(): string
     {
-        return rtrim($this->cellUrl, '/');
+        if ($this->cellUrl !== '') {
+            return rtrim($this->cellUrl, '/');
+        }
+        $address = ($this->store->getJson('ai.runtime') ?? [])['address'] ?? null;
+
+        return is_string($address) && filter_var($address, FILTER_VALIDATE_IP) !== false ? 'http://'.$address.':11434' : '';
     }
 
     /**
@@ -71,7 +78,7 @@ final class AiTargetGuard
 
     private function explicitlyAllowed(string $scheme, string $host, int $port): bool
     {
-        $cell = parse_url($this->cellUrl);
+        $cell = parse_url($this->cellUrl());
         if ($cell !== false && isset($cell['host']) && strtolower($cell['host']) === $host && ($cell['port'] ?? ($cell['scheme'] === 'https' ? 443 : 80)) === $port && strtolower($cell['scheme']) === $scheme) {
             return true;
         }

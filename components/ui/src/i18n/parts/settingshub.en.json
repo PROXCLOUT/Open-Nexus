@@ -339,5 +339,9 @@
   "settings.notifications.defaultDigest.option.daily": "Daily",
   "settings.notifications.defaultDigest.option.weekly": "Weekly",
   "hub.entry.default-pages.title": "Default pages",
-  "hub.entry.default-pages.desc": "What visitors see when a website is still empty, stopped or under maintenance"
+  "hub.entry.default-pages.desc": "What visitors see when a website is still empty, stopped or under maintenance",
+  "hub.status.ai_on": "Local AI on",
+  "hub.status.ai_off": "Local AI off",
+  "hub.entry.ai-local.title": "Local AI",
+  "hub.entry.ai-local.desc": "Enable the cell p-ai, install software and set limits."
 }

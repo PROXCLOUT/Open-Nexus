@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"enabled\":true,\"version\":\"\",\"limits\":{\"memoryMB\":2560,\"diskGB\":12,\"cpus\":2,\"keepAliveMinutes\":5},\"allowCells\":[]}")

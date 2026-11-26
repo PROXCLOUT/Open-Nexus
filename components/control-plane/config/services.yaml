@@ -36,7 +36,8 @@ parameters:
     # Development only: lets webhooks target http and private addresses (ignored in prod)
     env(NEXUS_WEBHOOK_ALLOW_PRIVATE): '0'
     # KI: the AI cell (an Ollama provider without its own URL), and more non-public targets the operator allows explicitly (`host:port`, comma separated)
-    env(NEXUS_AI_OLLAMA_URL): 'http://127.0.0.1:11434'
+    # empty = the address nexusd reports for p-ai (ADR-0026); set it only for an Ollama the operator runs elsewhere
+    env(NEXUS_AI_OLLAMA_URL): ''
     env(NEXUS_AI_ALLOWED_HOSTS): ''
 
 services:
@@ -89,6 +90,8 @@ services:
             $baseDomain: '%env(NEXUS_BASE_DOMAIN)%'
             $panelUri: '%env(DEFAULT_URI)%'
 
+    App\Ai\Runtime\AiRuntimeDriver: '@App\Ai\Runtime\NexusdAiRuntimeDriver'
+
 when@prod:
     services:
         App\Notification\Delivery\UrlGuard:
@@ -101,6 +104,10 @@ when@test:
         App\Tests\Support\FakeHostResolver: { public: true }
         App\Ai\Net\HostResolver: '@App\Tests\Support\FakeHostResolver'
         App\Tests\Support\FakeAiHttp: { public: true }
+        App\Ai\Runtime\FakeAiRuntimeDriver: { public: true }
+        App\Ai\Runtime\NexusdAiRuntimeDriver: { public: true, autowire: true }
+        App\Ai\Runtime\AiRuntimeDriver: '@App\Ai\Runtime\FakeAiRuntimeDriver'
+        App\Ai\Runtime\AiRuntime: { public: true, autowire: true, arguments: { $pollSeconds: 0 } }
         App\Ai\Provider\ProviderClient:
             public: true
             autowire: true
