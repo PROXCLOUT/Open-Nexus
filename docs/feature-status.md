@@ -1,6 +1,6 @@
 # Feature-Status OpenNexus OS
 
-> Erzeugt am 2026-11-25 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
+> Erzeugt am 2026-11-26 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
 
 ## Kurzfazit
 
@@ -12,9 +12,9 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **643** |
-| davon umgesetzt in der Control Plane (nicht 501) | **639** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **501** (78 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **666** |
+| davon umgesetzt in der Control Plane (nicht 501) | **662** (99 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **525** (79 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
 | nexusd-Operationen im Vertrag / im Code | 143 / 137 |
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 731 Testmethoden, nexusd 571 Go-Tests/Fuzz-Ziele, UI 448 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 791 Testmethoden, nexusd 573 Go-Tests/Fuzz-Ziele, UI 464 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -56,9 +56,9 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 22/22 · UI ✓ (20) · nexusd cell.*, route.* · CLI ✓ (11) | 18 von 22 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzellen angelegt, Startverzeichnis, Standardseite bei leerer Website, Snapshots anlegen/wiederherstellen |
 | Services & Deployments (Websites, Apps, Datenbanken) | 🟡 umgesetzt, teils ungetestet; teils auf echtem Host geprüft | API 22/22 · UI ✓ (19) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 17 von 22 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
 | Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge), Server-Domain pipercode.dev, temporäre Adressen automatisch |
-| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 21/21 · UI ✓ (13) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 19 von 21 umgesetzten Operationen getestet |
+| DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 43/43 · UI ✓ (23) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 42 von 43 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd edge.cert.*, edge.acme.* (Incus-Mock) · CLI – | 6 von 7 umgesetzten Operationen getestet |
-| Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 49/49 · UI ✓ (35) · nexusd mail.webmail.* (Fake); übrige mail.* nur Vertrag · CLI – | 28 von 49 umgesetzten Operationen getestet |
+| Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 50/50 · UI ✓ (35) · nexusd mail.webmail.* (Fake); übrige mail.* nur Vertrag · CLI – | 29 von 50 umgesetzten Operationen getestet |
 | Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) | API 10/10 · UI ✓ (6) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 9 von 10 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend) |
 | Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd backup.restic.*, backup.target.test (Fake) · CLI ✓ (6) | 18 von 20 umgesetzten Operationen getestet |
 | Server (Nodes) & Zellen | 🧪 simuliert, teils auf echtem Host geprüft | API 20/20 · UI ✓ (12) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 18 von 20 umgesetzten Operationen getestet; auf echtem Host geprüft: Host-Setup, Edge-Zelle p-edge, Relay-Dienst, node.ports.set |
@@ -101,15 +101,15 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 114 nexusd-Operationen umgesetzt, 20 Stub und 6 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 4 von 643 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+2. 4 von 666 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
-5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (28 von 49 umgesetzte Operationen getestet). DNS (19 von 21) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
+5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (29 von 50 umgesetzte Operationen getestet). DNS (42 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
 6. Sicherheitsstack: Einbruchsabwehr 0 von 14 Operationen getestet, WordPress 1 von 11. Auf dem Host nur das Signatur-Update in p-scan geprüft.
 7. KI (26 von 29 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
 8. Dateimanager, Web-Terminal und SSH sind umgesetzt und gegen Fake oder Incus-Mock getestet; Laufzeiten (`runtime.install`) und Paketverwaltung (`package.*`) nur im Vertrag.
 9. MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).
-10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 8 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
+10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 12 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
 
 ## Geplant / nicht begonnen (aus Roadmap, ADRs, Vision)
 
@@ -165,6 +165,10 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 8 | KI-Crawler-Default | offen |
 | 9 | Rechtsform | offen |
 | 10 | Selbstregistrierung ohne Zahlung | offen |
+| 11 | DNS: Zonen von Kunden im Cloudflare-Konto des Betreibers anlegen? | offen |
+| 12 | DNS: Standard der Vorlagen-Vererbung | offen |
+| 13 | DNS: Aufbewahrung der Zonen-Sicherungen | offen |
+| 14 | DNS: Zeitplan des Abgleichs mit Cloudflare | offen |
 
 ### ADRs
 
@@ -368,6 +372,19 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `updateDnsProvider` | PATCH `/api/v1/dns/providers/{dnsProviderId}` | dns.provider.manage | ✓ | – | – | – | – | DNS-Anbieter ändern |
 | `deleteDnsProvider` | DELETE `/api/v1/dns/providers/{dnsProviderId}` | dns.provider.manage | ✓ | ✓ | – | – | – | DNS-Anbieter entfernen (Plan, dann bestätigen) |
 | `testDnsProvider` | POST `/api/v1/dns/providers/{dnsProviderId}/test` | dns.provider.manage | ✓ | ✓ | – | – | – | Zugang des Anbieters prüfen |
+| `listDnsProviderZones` | GET `/api/v1/dns/providers/{dnsProviderId}/zones` | dns.provider.manage | ✓ | ✓ | – | – | – | Zonen im Konto des Anbieters auflisten (Betreiber) |
+| `importDnsProviderZone` | POST `/api/v1/dns/providers/{dnsProviderId}/zones` | dns.provider.manage | ✓ | ✓ | – | – | – | Zone aus dem Konto des Anbieters importieren (Betreiber) |
+| `listDnsTemplates` | GET `/api/v1/dns/templates` | dns.read | ✓ | ✓ | – | ✓ | – | DNS-Vorlagen auflisten |
+| `createDnsTemplate` | POST `/api/v1/dns/templates` | dns.template.manage | ✓ | ✓ | – | – | – | DNS-Vorlage anlegen (Betreiber) |
+| `getDnsTemplate` | GET `/api/v1/dns/templates/{templateId}` | dns.read | ✓ | ✓ | – | – | – | DNS-Vorlage abrufen |
+| `updateDnsTemplate` | PATCH `/api/v1/dns/templates/{templateId}` | dns.template.manage | ✓ | ✓ | – | – | – | DNS-Vorlage ändern (neue Version) |
+| `deleteDnsTemplate` | DELETE `/api/v1/dns/templates/{templateId}` | dns.template.manage | ✓ | ✓ | – | – | – | DNS-Vorlage archivieren (Plan, dann bestätigen) |
+| `copyDnsTemplate` | POST `/api/v1/dns/templates/{templateId}/copy` | dns.template.manage | ✓ | ✓ | – | – | – | DNS-Vorlage kopieren (Betreiber) |
+| `listDnsTunnels` | GET `/api/v1/dns/tunnels` | dns.tunnel.read | ✓ | ✓ | – | – | – | Cloudflare-Tunnel auflisten |
+| `syncDnsTunnels` | POST `/api/v1/dns/tunnels/sync` | dns.tunnel.manage | ✓ | ✓ | – | – | – | Tunnel und Hostnamen mit Cloudflare abgleichen |
+| `updateDnsTunnel` | PATCH `/api/v1/dns/tunnels/{tunnelId}` | dns.tunnel.manage | ✓ | ✓ | – | – | – | Tunnel einem Kunden oder Abonnement zuweisen |
+| `assignDnsTunnelHostname` | POST `/api/v1/dns/tunnels/{tunnelId}/hostnames` | dns.tunnel.manage | ✓ | ✓ | – | – | – | Hostnamen einem Tunnel zuordnen (Plan, dann bestätigen) |
+| `unassignDnsTunnelHostname` | DELETE `/api/v1/dns/tunnels/{tunnelId}/hostnames/{hostnameId}` | dns.tunnel.manage | ✓ | ✓ | – | – | – | Hostnamen vom Tunnel lösen (Plan, dann bestätigen) |
 | `listDnsZones` | GET `/api/v1/dns/zones` | dns.read | ✓ | ✓ | – | – | ✓ | DNS-Zonen auflisten |
 | `createDnsZone` | POST `/api/v1/dns/zones` | dns.manage | ✓ | ✓ | – | ✓ | – | DNS-Zone anlegen |
 | `getDnsZone` | GET `/api/v1/dns/zones/{zoneId}` | dns.read | ✓ | ✓ | – | ✓ | – | DNS-Zone abrufen |
@@ -375,14 +392,23 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `deleteDnsZone` | DELETE `/api/v1/dns/zones/{zoneId}` | dns.manage | ✓ | ✓ | – | – | – | DNS-Zone löschen (Plan, dann bestätigen) |
 | `listDnsRecords` | GET `/api/v1/dns/zones/{zoneId}/records` | dns.read | ✓ | ✓ | – | ✓ | ✓ | Einträge einer Zone auflisten |
 | `createDnsRecord` | POST `/api/v1/dns/zones/{zoneId}/records` | dns.manage | ✓ | ✓ | – | ✓ | ✓ | Eintrag anlegen |
-| `getDnsRecord` | GET `/api/v1/dns/zones/{zoneId}/records/{recordId}` | dns.read | ✓ | – | – | – | – | Eintrag abrufen |
+| `getDnsRecord` | GET `/api/v1/dns/zones/{zoneId}/records/{recordId}` | dns.read | ✓ | ✓ | – | – | – | Eintrag abrufen |
 | `updateDnsRecord` | PATCH `/api/v1/dns/zones/{zoneId}/records/{recordId}` | dns.manage | ✓ | ✓ | – | ✓ | – | Eintrag ändern |
 | `deleteDnsRecord` | DELETE `/api/v1/dns/zones/{zoneId}/records/{recordId}` | dns.manage | ✓ | ✓ | – | ✓ | ✓ | Eintrag löschen (Plan, dann bestätigen) |
-| `applyDnsTemplate` | POST `/api/v1/dns/zones/{zoneId}/apply-template` | dns.manage | ✓ | ✓ | – | ✓ | – | Zonen-Vorlage anwenden (Plan, dann bestätigen) |
+| `applyDnsTemplate` | POST `/api/v1/dns/zones/{zoneId}/apply-template` | dns.manage | ✓ | ✓ | – | ✓ | – | Zonen-Vorlagen anwenden (Plan, dann bestätigen) |
 | `importDnsZone` | POST `/api/v1/dns/zones/{zoneId}/import` | dns.manage | ✓ | ✓ | – | ✓ | – | Zonendatei importieren (Plan, dann bestätigen) |
 | `exportDnsZone` | GET `/api/v1/dns/zones/{zoneId}/export` | dns.read | ✓ | ✓ | – | ✓ | – | Zonendatei exportieren |
 | `checkDnsZone` | POST `/api/v1/dns/zones/{zoneId}/check` | dns.manage | ✓ | ✓ | – | ✓ | – | Verbreitung und Delegation prüfen |
 | `syncDnsZone` | POST `/api/v1/dns/zones/{zoneId}/sync` | dns.manage | ✓ | ✓ | – | ✓ | – | Zone erneut abgleichen |
+| `reconcileDnsZone` | POST `/api/v1/dns/zones/{zoneId}/reconcile` | dns.manage | ✓ | ✓ | – | ✓ | – | Zone mit dem Anbieter abgleichen (Ist-Zustand lesen) |
+| `getDnsZoneDrift` | GET `/api/v1/dns/zones/{zoneId}/drift` | dns.manage | ✓ | ✓ | – | ✓ | – | Abweichungen zwischen Plattform und Anbieter anzeigen |
+| `resolveDnsRecordDrift` | POST `/api/v1/dns/zones/{zoneId}/records/{recordId}/resolve` | dns.manage | ✓ | ✓ | – | ✓ | – | Abweichung eines Eintrags auflösen |
+| `listDnsZoneSnapshots` | GET `/api/v1/dns/zones/{zoneId}/snapshots` | dns.read | ✓ | ✓ | – | ✓ | – | Sicherungen des Zonenstands auflisten |
+| `restoreDnsZoneSnapshot` | POST `/api/v1/dns/zones/{zoneId}/snapshots/{snapshotId}/restore` | dns.manage | ✓ | ✓ | – | ✓ | – | Zonenstand wiederherstellen (Plan, dann bestätigen) |
+| `listDnsZoneTemplates` | GET `/api/v1/dns/zones/{zoneId}/templates` | dns.read | ✓ | ✓ | – | ✓ | – | Zugewiesene Vorlagen einer Zone auflisten |
+| `assignDnsZoneTemplate` | POST `/api/v1/dns/zones/{zoneId}/templates` | dns.manage | ✓ | ✓ | – | ✓ | – | Vorlage einer Zone oder Subdomain zuweisen |
+| `unassignDnsZoneTemplate` | DELETE `/api/v1/dns/zones/{zoneId}/templates/{assignmentId}` | dns.manage | ✓ | ✓ | – | ✓ | – | Zuweisung einer Vorlage aufheben |
+| `previewDnsZoneTemplates` | POST `/api/v1/dns/zones/{zoneId}/template-preview` | dns.manage | ✓ | ✓ | – | ✓ | – | Änderungsübersicht der Vorlagen-Synchronisierung (Vorschau) |
 
 ### Zertifikate (Let's Encrypt, eigene)
 
@@ -415,6 +441,7 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getMailDomain` | GET `/api/v1/mail/domains/{mailDomainId}` | mail.read | ✓ | ✓ | – | ✓ | – | Mail-Domain abrufen |
 | `updateMailDomain` | PATCH `/api/v1/mail/domains/{mailDomainId}` | mail.manage | ✓ | ✓ | – | ✓ | – | Mail-Domain ändern (Sammelpostfach, Limits) |
 | `deleteMailDomain` | DELETE `/api/v1/mail/domains/{mailDomainId}` | mail.manage | ✓ | ✓ | – | ✓ | – | Mail für die Domain abschalten (Plan, dann bestätigen) |
+| `publishMailDomainDns` | POST `/api/v1/mail/domains/{mailDomainId}/dns` | mail.manage | ✓ | ✓ | – | – | – | DNS-Einträge der Mail-Domain automatisch setzen (Plan, dann bestätigen) |
 | `rotateMailDkim` | POST `/api/v1/mail/domains/{mailDomainId}/dkim/rotate` | mail.manage | ✓ | ✓ | – | ✓ | – | DKIM-Schlüssel rotieren (Plan, dann bestätigen) |
 | `getMailClientSetup` | GET `/api/v1/mail/domains/{mailDomainId}/client-setup` | mail.read | ✓ | ✓ | – | ✓ | – | Einrichtungsdaten für Mailprogramme |
 | `getMailSpamSettings` | GET `/api/v1/mail/domains/{mailDomainId}/spam` | mail.read | ✓ | – | – | ✓ | – | Spam-Einstellungen lesen |
@@ -1206,10 +1233,10 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/billing` | nav.billing | billing.read | 15 | echte Daten |
 | `/billing/return` | nav.billing | billing.read | 2 | echte Daten |
 | `/services` | nav.services | service.read | 12 | echte Daten |
-| `/services/new` | services.new | service.manage | 4 | echte Daten |
+| `/services/new` | services.new | service.manage | 5 | echte Daten |
 | `/services/:id/:section?` | (Detail) | service.read | 47 | echte Daten |
 | `/domains` | nav.domains | domain.read | 22 | echte Daten |
-| `/domains/:id/:section?` | (Detail) | domain.read | 22 | echte Daten |
+| `/domains/:id/:section?` | (Detail) | domain.read | 32 | echte Daten |
 | `/backups` | nav.backups | backup.read | 6 | echte Daten |
 | `/automations` | nav.automations | automation.read | 7 | echte Daten |
 | `/automations/new` | automations.new | automation.manage | 11 | echte Daten |
@@ -1263,7 +1290,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 345 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
+UI ruft 355 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
 
 ## Anhang D: CLI `nexus`
 
