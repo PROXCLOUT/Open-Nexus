@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { TriangleAlert, ArrowRightCircle, LifeBuoy } from 'lucide-vue-next'
+import { TriangleAlert, ArrowRightCircle, LifeBuoy, Globe } from 'lucide-vue-next'
 import { rawCall } from '@/api/client'
 import { useAuth } from '@/composables/useAuth'
 import { useDialogs } from '@/composables/useDialogs'
@@ -17,7 +17,7 @@ import type { Job, S } from '@/api/types'
 const props = defineProps<{ diagnosis: S['ErrorDiagnosis']; compact?: boolean }>()
 const emit = defineEmits<{ done: [job: Job] }>()
 const { t, te } = useI18n()
-const { simple } = useAuth()
+const { simple, can } = useAuth()
 const { confirmPlan } = useDialogs()
 
 function text(key: string, params: Record<string, unknown> | undefined, fallback: string): string {
@@ -28,6 +28,9 @@ const cause = computed(() => text(props.diagnosis.causeKey, props.diagnosis.para
 const next = computed(() => text(props.diagnosis.nextStep.key, { ...props.diagnosis.params, ...props.diagnosis.nextStep.params }, 'error_state.unknown.next'))
 const call = computed(() => props.diagnosis.nextStep.call)
 const toHelp = computed(() => !call.value && /help|unknown/.test(`${props.diagnosis.nextStep.actionId}${props.diagnosis.state}`))
+// No call because the zone is not managed by a DNS provider yet (found on the first real host: mail DNS could not be set
+// automatically and nothing told the operator why): operators who may connect a provider get the way there.
+const toDnsSetup = computed(() => !call.value && props.diagnosis.nextStep.actionId === 'mail.dns.publish' && can('dns.provider.read'))
 const evidence = computed(() => (simple.value ? [] : props.diagnosis.evidence))
 
 function run() {
@@ -51,6 +54,7 @@ function run() {
     <div class="next">
       <p><ArrowRightCircle :size="18" aria-hidden="true" /> <span><strong>{{ t('diag.next') }}</strong> {{ next }}</span></p>
       <Button v-if="call" variant="primary" size="s" @click="run">{{ t('diag.do_it') }}</Button>
+      <Button v-else-if="toDnsSetup" size="s" :icon="Globe" to="/system/dns" data-test="diag-dns-setup">{{ t('diag.connect_dns') }}</Button>
       <Button v-else-if="toHelp" size="s" :icon="LifeBuoy" to="/help">{{ t('diag.ask_help') }}</Button>
     </div>
   </section>

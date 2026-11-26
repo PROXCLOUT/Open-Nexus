@@ -16,6 +16,7 @@
   "diag.evidence": "Evidence",
   "diag.next": "Next step:",
   "diag.do_it": "Fix it now",
+  "diag.connect_dns": "Connect Cloudflare account",
   "diag.ask_help": "Ask for help",
   "diag.what_now": "What now?",
   "deploy.provenance": "Origin of this version",
