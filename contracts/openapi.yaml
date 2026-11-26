@@ -6139,6 +6139,35 @@ paths:
         '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/DnsProviderCheck' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /dns/providers/{dnsProviderId}/zones:
+    parameters: [ { $ref: '#/components/parameters/dnsProviderId' } ]
+    get:
+      tags: [DNS]
+      summary: 'Zonen im Konto des Anbieters auflisten (Betreiber)'
+      description: >
+        Liest live alle Zonen des Anbieter-Kontos (Cloudflare: Zonen-ID, Name, Status, Nameserver) und markiert, welche schon einem Abonnement zugeordnet sind (`imported`, `zoneId`). Ändert nichts. Nur für Anbieter mit API (`cloudflare`); sonst `422 dns.provider_unsupported`. Fehler: `422 dns.provider_auth_failed`, `502 dns.provider_unreachable`.
+      operationId: listDnsProviderZones
+      x-capability: dns.provider.manage
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/DnsProviderZoneList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+    post:
+      tags: [DNS]
+      summary: 'Zone aus dem Konto des Anbieters importieren (Betreiber)'
+      description: >
+        Ordnet eine vorhandene Zone des Anbieter-Kontos (per **Zonen-ID**) einem Abonnement zu (Job `dns.zone_import`): Zone und Nameserver werden gelesen, alle Einträge als Besitzer `external` übernommen (nie verändert), der Abgleich markiert den Stand. Die Zone muss nicht neu delegiert werden. `409 dns.zone_exists` (Domain schon in der Plattform), Job-Fehler `dns.zone_not_at_provider` bei unbekannter Zonen-ID.
+      operationId: importDnsProviderZone
+      x-capability: dns.provider.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DnsProviderZoneImport' } } } }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /dns/zones:
     get:
       tags: [DNS]
@@ -6361,6 +6390,82 @@ paths:
       operationId: syncDnsZone
       x-capability: dns.manage
       responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /dns/zones/{zoneId}/reconcile:
+    parameters: [ { $ref: '#/components/parameters/zoneId' } ]
+    post:
+      tags: [DNS]
+      summary: 'Zone mit dem Anbieter abgleichen (Ist-Zustand lesen)'
+      description: >
+        Job `dns.reconcile`: liest alle Einträge beim Anbieter (Cloudflare), ordnet sie über Anbieter-ID oder Inhalt den lokalen Einträgen zu, übernimmt **fremde** Einträge als Besitzer `external` (nie löschen, nie überschreiben) und markiert Abweichungen als `drift` (`missing`, `changed`). Läuft außerdem periodisch (höchstens alle 6 Stunden je Zone). Bei Anbieter ohne Ist-Abfrage `409 dns.reconcile_unsupported`.
+      operationId: reconcileDnsZone
+      x-capability: dns.manage
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /dns/zones/{zoneId}/drift:
+    parameters: [ { $ref: '#/components/parameters/zoneId' } ]
+    get:
+      tags: [DNS]
+      summary: 'Abweichungen zwischen Plattform und Anbieter anzeigen'
+      description: >
+        Liest live und liefert, was nur beim Anbieter steht (`onlyAtProvider`), was nur lokal steht (`onlyLocal`) und was abweicht (`different`). Ändert nichts. `409 dns.reconcile_unsupported`, `502 dns.provider_unreachable`.
+      operationId: getDnsZoneDrift
+      x-capability: dns.manage
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/DnsZoneDrift' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /dns/zones/{zoneId}/records/{recordId}/resolve:
+    parameters: [ { $ref: '#/components/parameters/zoneId' }, { $ref: '#/components/parameters/recordId' } ]
+    post:
+      tags: [DNS]
+      summary: 'Abweichung eines Eintrags auflösen'
+      description: >
+        `action: adopt` übernimmt den Wert des Anbieters, `action: overwrite` schreibt den lokalen Wert zum Anbieter (Job `dns.record_change`). Nur bei `drift != null`, sonst `409 dns.no_drift`. Bei geschützten Einträgen ist nur `overwrite` erlaubt (stellt den Sollzustand her), `adopt` ergibt `409 dns.record_protected`.
+      operationId: resolveDnsRecordDrift
+      x-capability: dns.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DnsDriftResolve' } } } }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /dns/zones/{zoneId}/snapshots:
+    parameters: [ { $ref: '#/components/parameters/zoneId' } ]
+    get:
+      tags: [DNS]
+      summary: 'Sicherungen des Zonenstands auflisten'
+      description: >
+        Vor kritischen Änderungen (Vorlagen-Sync, Import `replace`, Wiederherstellen) legt die Plattform einen Schnappschuss der Einträge an (die letzten 20 je Zone). Neueste zuerst.
+      operationId: listDnsZoneSnapshots
+      x-capability: dns.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/DnsZoneSnapshotList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /dns/zones/{zoneId}/snapshots/{snapshotId}/restore:
+    parameters: [ { $ref: '#/components/parameters/zoneId' }, { name: snapshotId, in: path, required: true, schema: { type: string } } ]
+    post:
+      tags: [DNS]
+      summary: 'Zonenstand wiederherstellen (Plan, dann bestätigen)'
+      description: >
+        Der Plan nennt, wie viele Einträge angelegt, geändert und entfernt würden (`plan.dns_restore_summary`). Geschützte (Mail, Verifizierung, Zertifikat, Ingress, System) und gesperrte Einträge bleiben unberührt. Vor dem Wiederherstellen entsteht selbst eine Sicherung. Job `dns.snapshot_restore`.
+      operationId: restoreDnsZoneSnapshot
+      x-capability: dns.manage
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
         '202': { $ref: '#/components/responses/JobAccepted' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -15252,7 +15357,7 @@ components:
       properties:
         ok: { type: boolean }
         checks: { type: array, items: { type: object, required: [name, ok], properties: { name: { type: string, enum: [auth, permissions, zones, cell, secondaries, tsig] }, ok: { type: boolean }, code: { type: [string, 'null'] }, detail: { type: [string, 'null'] } } } }
-    DnsSyncStatus: { type: string, enum: [in_sync, syncing, lagging, failed, not_applicable], description: '`lagging` = mindestens ein Node hinkt hinterher (Ereignis `dns.sync_lag`); `not_applicable` bei Anbieter ohne eigene Replikation' }
+    DnsSyncStatus: { type: string, enum: [in_sync, syncing, lagging, failed, not_applicable, drift], description: '`lagging` = mindestens ein Node hinkt hinterher (Ereignis `dns.sync_lag`); `not_applicable` bei Anbieter ohne eigene Replikation und ohne Abgleich; `drift` = der Abgleich mit dem Anbieter (Cloudflare) fand Abweichungen' }
     DnsZoneNodeSync:
       type: object
       required: [nodeId, role, status]
@@ -15320,10 +15425,74 @@ components:
         recordCount: { type: integer }
         permissions: { type: array, items: { type: string } }
         createdAt: { type: string, format: date-time }
+        providerZoneId: { type: [string, 'null'], description: 'Zonen-ID beim Anbieter (Cloudflare); nur Betreiber' }
+        providerStatus: { $ref: '#/components/schemas/DnsProviderZoneStatus' }
+        lastReconciledAt: { type: [string, 'null'], format: date-time }
+        lastSyncError: { type: [string, 'null'], description: 'Problemcode des letzten fehlgeschlagenen Abgleichs oder Schreibens (kein Anbietertext)' }
+        driftCount: { type: integer, description: 'Einträge mit Abweichung' }
     DnsZoneList:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/DnsZone' } } } } ]
+    DnsProviderZoneStatus: { type: string, enum: [pending, initializing, active, error, disabled], description: 'Zustand der Zone beim Anbieter. `active` heißt noch nicht, dass der Registrar auf die Nameserver zeigt (siehe `delegation`)' }
+    DnsProviderZone:
+      type: object
+      required: [providerZoneId, name, status, nameservers, imported]
+      properties:
+        providerZoneId: { type: string, description: 'Zonen-ID beim Anbieter (Cloudflare: 32 Hex-Zeichen)' }
+        name: { type: string }
+        status: { $ref: '#/components/schemas/DnsProviderZoneStatus' }
+        nameservers: { type: array, items: { type: string } }
+        imported: { type: boolean }
+        zoneId: { type: [string, 'null'], description: 'Zone in der Plattform, wenn `imported`' }
+    DnsProviderZoneList:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DnsProviderZone' } }
+        total: { type: integer }
+    DnsProviderZoneImport:
+      type: object
+      required: [providerZoneId, subscriptionId]
+      properties:
+        providerZoneId: { type: string, maxLength: 64 }
+        subscriptionId: { type: string }
+    DnsDriftResolve:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [adopt, overwrite] }
+    DnsDriftItem:
+      type: object
+      required: [name, type]
+      properties:
+        recordId: { type: [string, 'null'] }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/DnsRecordType' }
+        local: { type: [string, 'null'], description: 'Lokaler Wert (lange Texte gekürzt)' }
+        provider: { type: [string, 'null'], description: 'Wert beim Anbieter (lange Texte gekürzt)' }
+    DnsZoneDrift:
+      type: object
+      required: [checkedAt, onlyAtProvider, onlyLocal, different]
+      properties:
+        checkedAt: { type: string, format: date-time }
+        onlyAtProvider: { type: array, items: { $ref: '#/components/schemas/DnsDriftItem' } }
+        onlyLocal: { type: array, items: { $ref: '#/components/schemas/DnsDriftItem' } }
+        different: { type: array, items: { $ref: '#/components/schemas/DnsDriftItem' } }
+        unsupported: { type: integer, description: 'Einträge beim Anbieter mit nicht unterstütztem Typ (nicht verwaltet)' }
+    DnsZoneSnapshot:
+      type: object
+      required: [id, zoneId, reason, recordCount, createdAt]
+      properties:
+        id: { type: string }
+        zoneId: { type: string }
+        reason: { type: string, enum: [template_sync, import_replace, restore, manual], description: 'Schlüssel für `dns.snapshot.reason.<wert>`' }
+        recordCount: { type: integer }
+        createdBy: { type: [string, 'null'], description: 'E-Mail des Auslösers oder `system`' }
+        createdAt: { type: string, format: date-time }
+    DnsZoneSnapshotList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/DnsZoneSnapshot' } } } } ]
+    DnsRecordDrift: { type: string, enum: [missing, changed], description: '`missing` = beim Anbieter nicht (mehr) vorhanden, `changed` = beim Anbieter anders' }
     DnsRecordType: { type: string, enum: [A, AAAA, CNAME, MX, TXT, SRV, CAA, NS] }
-    DnsRecordOwner: { type: string, enum: [user, template, mail, verification, certificate, ingress, system], description: 'Wer den Eintrag verwaltet; alle außer `user` und `template` sind geschützt' }
+    DnsRecordOwner: { type: string, enum: [user, template, mail, verification, certificate, ingress, system, external], description: 'Herkunft (`origin`) des Eintrags; alle außer `user`, `template` und `external` sind geschützt. `external` = beim Abgleich/Import vom Anbieter übernommen (fremd, nie von Vorlagen verändert)' }
     DnsRecordState: { type: string, enum: [pending, applied, failed] }
     DnsRecordInput:
       type: object
@@ -15348,6 +15517,8 @@ components:
         port: { type: [integer, 'null'] }
         proxied: { type: [boolean, 'null'] }
         comment: { type: [string, 'null'], maxLength: 200 }
+        isLocked: { type: boolean, description: 'Gesperrt: nur Betreiber ändern oder löschen (`409 dns.record_locked` für Kunden); Vorlagen fassen den Eintrag nie an' }
+        syncEnabled: { type: boolean, description: 'false = von Vorlagen-Sync ausgenommen' }
         acknowledgeProtected: { type: boolean, default: false }
     DnsRecordDeleteBody:
       type: object
@@ -15375,6 +15546,15 @@ components:
         state: { $ref: '#/components/schemas/DnsRecordState' }
         jobId: { type: [string, 'null'] }
         updatedAt: { type: string, format: date-time }
+        origin: { $ref: '#/components/schemas/DnsRecordOwner' }
+        templateId: { type: [string, 'null'], description: 'Vorlage, aus der der Eintrag stammt' }
+        templateVersion: { type: [integer, 'null'] }
+        isCustom: { type: boolean, description: 'Von Hand angelegt oder geändert: Vorlagen-Sync überschreibt ihn nie' }
+        isLocked: { type: boolean }
+        syncEnabled: { type: boolean }
+        lastSyncedAt: { type: [string, 'null'], format: date-time, description: 'Letzter erfolgreicher Abgleich mit dem Anbieter' }
+        providerRecordId: { type: [string, 'null'], description: 'Kennung beim Anbieter (nur Betreiber)' }
+        drift: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/DnsRecordDrift' } ] }
     DnsRecordList:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/DnsRecord' } } } } ]
     DnsImportBody:

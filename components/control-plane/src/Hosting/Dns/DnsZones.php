@@ -14,7 +14,7 @@ use Doctrine\ORM\EntityManagerInterface;
 /** The work behind zone jobs: provisioning, DNSSEC, template, import, abgleich with the backend, removal. */
 final readonly class DnsZones
 {
-    public function __construct(private EntityManagerInterface $em, private DnsBackend $backend, private ZoneRecords $records, private Events $events, private DomainZones $domainZones)
+    public function __construct(private EntityManagerInterface $em, private DnsBackend $backend, private ZoneRecords $records, private Events $events, private DomainZones $domainZones, private ProviderSync $sync, private ZoneReconciler $reconciler, private ZoneSnapshots $snapshots)
     {
     }
 
@@ -26,7 +26,12 @@ final readonly class DnsZones
         $result = $this->backend->setZone($zone, $dnssec, $job->step('zone.set'));
         $zone->setSerial($result['serial'] ?? $zone->getSerial());
         $this->applyDnssec($zone, $dnssec, $result['dnssec']);
-        $this->records->addSystemRecords($zone);
+        if ($this->sync->handles($zone->getProvider())) {
+            // the zone must exist at the provider (found by name, created in the account if known); records already there are taken over first
+            $this->sync->guard($zone, fn () => $this->reconciler->reconcile($zone)); // finds or creates the zone first
+        } else {
+            $this->records->addSystemRecords($zone);
+        }
         $applyTemplate && $this->addTemplate($zone);
         $this->em->flush();
         $this->records->push($zone, $this->keys($this->records->all($zone)), $job->step('records'), $job->getId());
@@ -46,9 +51,45 @@ final readonly class DnsZones
         $this->em->flush();
     }
 
+    /**
+     * Zone from the account of the provider (`importDnsProviderZone`): all records there become `external`, nothing is written.
+     *
+     * @return array{nameservers: list<string>, imported: int}
+     */
+    public function importFromProvider(DnsZone $zone, Job $job): array
+    {
+        $result = $this->sync->guard($zone, fn () => $this->reconciler->reconcile($zone));
+        $zone->setStatus('active');
+        $this->domainZones->linkZone($zone);
+        $this->em->flush();
+        $this->events->publish('dns.zone_created', ['domain' => $zone->getDomain()], $this->ids($zone), 'dns.zone_created:'.$zone->getId());
+
+        return ['nameservers' => $zone->getNameservers(), 'imported' => $result['imported']];
+    }
+
+    /** The job `dns.reconcile` @return array{imported: int, drift: int, matched: int, unsupported: int} */
+    public function reconcile(DnsZone $zone): array
+    {
+        return $this->sync->guard($zone, fn () => $this->reconciler->reconcile($zone));
+    }
+
+    /** @return array{added: int, updated: int, removed: int} */
+    public function restore(DnsZone $zone, \App\Entity\DnsZoneSnapshot $snapshot, Job $job): array
+    {
+        return $this->sync->guard($zone, fn () => $this->snapshots->restore($zone, $snapshot, $job->getActor()));
+    }
+
     /** Pushes the whole zone again and reads the state back (`syncDnsZone`, idempotent) */
     public function sync(DnsZone $zone, Job $job): void
     {
+        if ($this->sync->handles($zone->getProvider())) {
+            // provider with record ids: read the real state, then write only what was changed here and is still waiting
+            $this->reconcile($zone);
+            $this->records->push($zone, $this->keys(array_filter($this->records->all($zone), static fn (DnsRecord $r) => in_array($r->getState(), ['pending', 'failed'], true))), $job->step('records'), $job->getId());
+            $this->reconcile($zone);
+
+            return;
+        }
         $result = $this->backend->setZone($zone, $zone->getDnssec()['enabled'], $job->step('zone.set'));
         $zone->setSerial($result['serial'] ?? $zone->getSerial());
         $this->records->push($zone, $this->keys($this->records->all($zone)), $job->step('records'), $job->getId());
@@ -95,6 +136,7 @@ final readonly class DnsZones
         $keys = [];
         $added = $removed = 0;
         $keep = [];
+        $mode === 'replace' && $this->snapshots->take($zone, 'import_replace', $job->getActor());
         foreach ($parsed as $p) {
             $existing = $this->records->find($zone, $p['name'], $p['type'], $p['value'], $p['priority'] ?? null, $p['weight'] ?? null, $p['port'] ?? null);
             if ($existing !== null) {
@@ -149,6 +191,7 @@ final readonly class DnsZones
     {
         $nodes = $this->backend->status($zone);
         $status = match (true) {
+            $this->sync->handles($zone->getProvider()) => $this->records->driftCount($zone) > 0 ? 'drift' : 'in_sync',
             !$zone->getProvider()->isPowerDns() => 'not_applicable',
             array_filter($nodes, static fn (array $n) => $n['status'] === 'failed') !== [] => 'failed',
             array_filter($nodes, static fn (array $n) => $n['status'] === 'lagging') !== [] => 'lagging',

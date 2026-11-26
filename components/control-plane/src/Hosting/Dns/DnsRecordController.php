@@ -33,7 +33,7 @@ final class DnsRecordController extends ApiController
     }
 
     #[Op('GET', '/dns/zones/{zoneId}/records', 'listDnsRecords', 'dns.read')]
-    public function list(string $zoneId, Request $request): JsonResponse
+    public function list(string $zoneId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $zone = $this->access->load(DnsZone::class, $zoneId);
         $qb = $this->em->createQueryBuilder()->select('r')->from(DnsRecord::class, 'r')->where('r.zone = :z')->setParameter('z', $zone);
@@ -43,7 +43,7 @@ final class DnsRecordController extends ApiController
             $qb->andWhere('r.managedBy '.($protected ? 'IN' : 'NOT IN').' (:protected)')->setParameter('protected', ['mail', 'verification', 'certificate', 'ingress', 'system']);
         }
 
-        return $this->json(Page::from($request)->query($qb, 'r', ['r.name', 'r.value'], ['name' => 'r.name', 'type' => 'r.type', 'ttl' => 'r.ttl'], 'name', static fn (DnsRecord $r) => $r->toArray()));
+        return $this->json(Page::from($request)->query($qb, 'r', ['r.name', 'r.value'], ['name' => 'r.name', 'type' => 'r.type', 'ttl' => 'r.ttl'], 'name', static fn (DnsRecord $r) => $r->toArray($user->grants()->operator)));
     }
 
     #[Op('POST', '/dns/zones/{zoneId}/records', 'createDnsRecord', 'dns.manage')]
@@ -69,13 +69,13 @@ final class DnsRecordController extends ApiController
         $this->em->flush();
         $this->change($zone, $record, $user);
 
-        return $this->json($record->toArray(), 201);
+        return $this->json($record->toArray($user->grants()->operator), 201);
     }
 
     #[Op('GET', '/dns/zones/{zoneId}/records/{recordId}', 'getDnsRecord', 'dns.read')]
-    public function show(string $zoneId, string $recordId): JsonResponse
+    public function show(string $zoneId, string $recordId, #[CurrentUser] User $user): JsonResponse
     {
-        return $this->json($this->find($zoneId, $recordId)->toArray());
+        return $this->json($this->find($zoneId, $recordId)->toArray($user->grants()->operator));
     }
 
     #[Op('PATCH', '/dns/zones/{zoneId}/records/{recordId}', 'updateDnsRecord', 'dns.manage')]
@@ -84,7 +84,7 @@ final class DnsRecordController extends ApiController
         $record = $this->find($zoneId, $recordId);
         $zone = $this->active($record->getZone());
         $b = Body::from($request);
-        $this->assertEditable($record, $b->optionalBool('acknowledgeProtected') ?? false);
+        $this->assertEditable($record, $b->optionalBool('acknowledgeProtected') ?? false, $user);
 
         $current = ['value' => $record->getValue(), 'priority' => $record->getPriority(), 'weight' => $record->getWeight(), 'port' => $record->getPort()];
         $changes = RecordData::fields($zone->getDomain(), $record->getType(), $b, $current);
@@ -99,10 +99,15 @@ final class DnsRecordController extends ApiController
         $twin === null || $twin->getId() === $record->getId() || throw ProblemException::conflict('dns.record_conflict', ['name' => $record->getName(), 'type' => $record->getType()]);
 
         $record->change($new);
+        if ($b->has('isLocked') && $b->optionalBool('isLocked') !== null) {
+            $user->grants()->operator || throw new ProblemException(403, 'auth.forbidden', ['capability' => 'dns.provider.manage']); // only operators lock
+            $record->lock((bool) $b->optionalBool('isLocked'));
+        }
+        $b->has('syncEnabled') && $b->optionalBool('syncEnabled') !== null && $record->setSyncEnabled((bool) $b->optionalBool('syncEnabled'));
         $this->em->flush();
         $this->change($zone, $record, $user);
 
-        return $this->json($record->toArray());
+        return $this->json($record->toArray($user->grants()->operator));
     }
 
     #[Op('DELETE', '/dns/zones/{zoneId}/records/{recordId}', 'deleteDnsRecord', 'dns.manage')]
@@ -114,8 +119,9 @@ final class DnsRecordController extends ApiController
         $steps = [['plan.dns_record_delete', ['name' => $record->getName(), 'type' => $record->getType()]]];
         if ($record->isProtected()) {
             $steps[] = ['plan.dns_record_protected', ['reason' => $record->getManagedBy()]];
-            $b->confirmed() && $this->assertEditable($record, $b->optionalBool('acknowledgeProtected') ?? false);
+            $b->confirmed() && $this->assertEditable($record, $b->optionalBool('acknowledgeProtected') ?? false, $user);
         }
+        $record->isLocked() && !$user->grants()->operator && throw ProblemException::conflict('dns.record_locked');
 
         return $this->planOrJob(
             $request,
@@ -124,10 +130,33 @@ final class DnsRecordController extends ApiController
         );
     }
 
-    /** Protected records change only with `acknowledgeProtected`; the zone's own records never */
-    private function assertEditable(DnsRecord $record, bool $acknowledged): void
+    /** Writes the local value to the provider (`overwrite`) or takes over the provider's value (`adopt`, job `dns.record_adopt`) */
+    #[Op('POST', '/dns/zones/{zoneId}/records/{recordId}/resolve', 'resolveDnsRecordDrift', 'dns.manage')]
+    public function resolve(string $zoneId, string $recordId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $record = $this->find($zoneId, $recordId);
+        $zone = $this->active($record->getZone());
+        $action = Body::from($request)->string('action');
+        in_array($action, ['adopt', 'overwrite'], true) || throw ProblemException::invalid('action', 'adopt or overwrite');
+        $record->getDrift() === null && throw ProblemException::conflict('dns.no_drift');
+        $record->isLocked() && !$user->grants()->operator && throw ProblemException::conflict('dns.record_locked');
+        if ($action === 'adopt') {
+            $record->isProtected() && throw ProblemException::conflict('dns.record_protected');
+            $job = $this->jobs->enqueue('dns.record_adopt', $user, $record->getName(), ['zoneId' => $zone->getId(), 'recordId' => $record->getId(), 'name' => $record->getName(), 'type' => $record->getType()], $zone, ['type' => 'dnsrecord', 'id' => $record->getId()]);
+        } else {
+            $record->requeue(); // back to `pending`: the next write sends the local value
+            $this->em->flush();
+            $job = $this->jobs->enqueue('dns.record_change', $user, $record->getName(), ['zoneId' => $zone->getId(), 'name' => $record->getName(), 'type' => $record->getType()], $zone, ['type' => 'dnsrecord', 'id' => $record->getId()]);
+        }
+
+        return $this->accepted($job);
+    }
+
+    /** Protected records change only with `acknowledgeProtected`; the zone's own records never; locked ones only operators change */
+    private function assertEditable(DnsRecord $record, bool $acknowledged, User $user): void
     {
         ($record->isSystem() || $record->isProtected() && !$acknowledged) && throw ProblemException::conflict('dns.record_protected');
+        $record->isLocked() && !$user->grants()->operator && throw ProblemException::conflict('dns.record_locked');
     }
 
     private function change(DnsZone $zone, DnsRecord $record, User $user): void

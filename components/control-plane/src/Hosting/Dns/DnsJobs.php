@@ -14,13 +14,13 @@ use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class DnsJobs implements JobAction
 {
-    public function __construct(private EntityManagerInterface $em, private DnsZones $zones, private ZoneRecords $records)
+    public function __construct(private EntityManagerInterface $em, private DnsZones $zones, private ZoneRecords $records, private ZoneReconciler $reconciler, private ProviderSync $sync)
     {
     }
 
     public static function types(): array
     {
-        return ['dns.zone_create', 'dns.zone_update', 'dns.zone_delete', 'dns.record_change', 'dns.template_apply', 'dns.import_apply', 'dns.sync', 'dns.provider_delete'];
+        return ['dns.zone_create', 'dns.zone_update', 'dns.zone_delete', 'dns.record_change', 'dns.template_apply', 'dns.import_apply', 'dns.sync', 'dns.provider_delete', 'dns.zone_import', 'dns.reconcile', 'dns.snapshot_restore', 'dns.record_adopt'];
     }
 
     public function run(Job $job): ?array
@@ -50,6 +50,10 @@ final readonly class DnsJobs implements JobAction
             'dns.zone_delete' => $this->none($this->zones->remove($zone, $job)),
             'dns.record_change' => $this->none($this->recordChange($zone, $p, $job)),
             'dns.template_apply' => ['added' => $this->zones->applyTemplate($zone, $job)],
+            'dns.zone_import' => $this->zones->importFromProvider($zone, $job),
+            'dns.reconcile' => $this->zones->reconcile($zone),
+            'dns.snapshot_restore' => $this->restore($zone, $p, $job),
+            'dns.record_adopt' => $this->none($this->adopt($zone, $p)),
             'dns.import_apply' => $this->zones->import($zone, BindFile::parse($zone->getDomain(), $p['text']), $p['mode'], $job),
             default => $this->none($this->zones->sync($zone, $job)),
         };
@@ -66,7 +70,7 @@ final readonly class DnsJobs implements JobAction
             foreach ($this->em->getRepository(DnsRecord::class)->findBy(['zone' => $zone, 'name' => $p['name'], 'type' => $p['type']]) as $record) {
                 $record->mark('failed', $job->getId());
             }
-        } elseif ($job->getType() === 'dns.zone_create') {
+        } elseif (in_array($job->getType(), ['dns.zone_create', 'dns.zone_import'], true)) {
             $zone->setStatus('error');
         } elseif ($job->getType() === 'dns.sync') {
             $zone->setSync('failed', []);
@@ -90,11 +94,29 @@ final readonly class DnsJobs implements JobAction
         if (isset($p['deleteRecordId'])) {
             $record = $this->em->find(DnsRecord::class, $p['deleteRecordId']);
             if ($record !== null) {
+                $record->getProviderRecordId() === null || $zone->manageProviderId($record->getProviderRecordId()); // the person asked for it: the provider copy may go
                 $this->em->remove($record);
                 $this->em->flush();
             }
         }
         $this->records->push($zone, [[$p['name'], $p['type']]], $job->step('rrset'), $job->getId());
+    }
+
+    /** @param array<string, mixed> $p @return array{added: int, updated: int, removed: int} */
+    private function restore(DnsZone $zone, array $p, Job $job): array
+    {
+        $snapshot = $this->em->find(\App\Entity\DnsZoneSnapshot::class, $p['snapshotId']);
+        $snapshot !== null && $snapshot->getZone()->getId() === $zone->getId() || throw new JobFailure('dnssnapshot.not_found');
+
+        return $this->zones->restore($zone, $snapshot, $job);
+    }
+
+    /** @param array<string, mixed> $p */
+    private function adopt(DnsZone $zone, array $p): void
+    {
+        $record = $this->em->find(DnsRecord::class, $p['recordId']);
+        $record !== null && $record->getZone()->getId() === $zone->getId() || throw new JobFailure('dnsrecord.not_found');
+        $this->sync->guard($zone, fn () => $this->reconciler->adopt($zone, $record));
     }
 
     private function none(mixed $ignored): ?array
