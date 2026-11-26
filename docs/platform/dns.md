@@ -8,6 +8,10 @@ Quelle: Gesamtkonzept Kapitel 7.2.
 - Kundensicht: „Domain verbinden“ mit Anbieter-Erkennung und Schritt-für-Schritt-Anleitung
 - Sekundäre DNS-Server an zweitem Standort ab erster Installation empfohlen (Kapitel 14)
 
+## Cloudflare und Vorlagen (ADR-0025)
+
+Cloudflare ist ein zweiter Anbieter hinter derselben Schnittstelle (`ExternalDns`); Zonen werden per Zonen-ID geführt, Einträge einzeln per ID geschrieben, fremde Einträge nie gelöscht. Abgleich, Vorlagen, Tunnel und Mail-DNS: [docs/handbuch/admin/dns-cloudflare.md](../handbuch/admin/dns-cloudflare.md), Entscheidungen: [ADR-0025](../decisions/adr-0025-dns-management-cloudflare.md).
+
 ## Wie `p-dns` funktioniert (Version 1.2, Q8)
 
 Vertrag: [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md), Abschnitt „DNS (PowerDNS in `p-dns`)“. Umsetzung: `components/nexusd/internal/backend/incus/dns.go` und `dnsclient.go`, Prüfregeln in `internal/ops/dns.go` (einmal, gemeinsam für das Fake-Backend und Incus), Fake in `internal/backend/fake/dns.go`.
