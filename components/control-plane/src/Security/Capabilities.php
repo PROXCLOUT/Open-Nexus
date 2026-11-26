@@ -19,6 +19,7 @@ final class Capabilities
         'customer.create' => 'o',
         'customer.suspend' => 'o',
         'customer.delete' => 'o',
+        'customer.notes.manage' => 'o',
         'customer.read' => 'oOA',
         'customer.update' => 'oOA',
         'customer.users.manage' => 'oOA',

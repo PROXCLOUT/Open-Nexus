@@ -114,7 +114,7 @@ final readonly class StoreEntitlements
 
         return match (true) {
             $p['type'] === 'free' => 'free',
-            $user?->isOperator() === true => 'operator',
+            $user?->operatorCan('store.manage') === true => 'operator',
             $p['freeFor']['everyone'] => 'everyone',
             in_array($subscription->getPlan()->getId(), $p['freeFor']['planIds'], true) => 'plan',
             in_array($subscription->customerId(), $p['freeFor']['customerIds'], true) => 'customer',
@@ -146,7 +146,7 @@ final readonly class StoreEntitlements
         $p = self::normalize($item->getPricing());
         $reason = $p['type'] === 'free' ? 'free' : null;
         if ($reason === null && $user !== null) {
-            if ($user->isOperator()) {
+            if ($user->operatorCan('store.manage')) {
                 $reason = 'operator';
             } elseif ($p['freeFor']['everyone']) {
                 $reason = 'everyone';

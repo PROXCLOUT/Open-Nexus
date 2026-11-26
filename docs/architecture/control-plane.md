@@ -65,7 +65,7 @@ Fähigkeiten (`x-capability`; o Betreiber, O Inhaber, A Admin, D Entwickler, E R
 
 | Fähigkeit | o | O | A | D | E | R |
 |---|---|---|---|---|---|---|
-| `customer.create`, `customer.suspend`, `customer.delete` | ✓ | – | – | – | – | – |
+| `customer.create`, `customer.suspend`, `customer.delete`, `customer.notes.manage` | ✓ | – | – | – | – | – |
 | `customer.read`, `customer.update`, `customer.users.manage` | ✓ | ✓ | ✓ | – | – | – |
 | `serviceplan.read` | ✓ | ✓ | ✓ | – | – | – |
 | `serviceplan.manage` | ✓ | – | – | – | – | – |

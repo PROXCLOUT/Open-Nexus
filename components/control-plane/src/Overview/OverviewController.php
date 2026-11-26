@@ -87,7 +87,7 @@ final class OverviewController extends ApiController
         foreach ($broken as $x) {
             $alerts[] = ['key' => 'alert.service_error', 'params' => ['service' => $x->getName(), 'subscription' => $x->getSubscription()->getName()], 'severity' => 'warning', 'link' => '/services/'.$x->getId()];
         }
-        if ($user->isOperator()) {
+        if ($user->operatorCan('system.read')) {
             foreach ($this->em->getRepository(Node::class)->findBy(['status' => 'offline']) as $node) {
                 $alerts[] = ['key' => 'node.offline', 'params' => ['node' => $node->getName(), 'reason' => 'unreachable'], 'severity' => 'critical', 'link' => '/system/nodes'];
             }

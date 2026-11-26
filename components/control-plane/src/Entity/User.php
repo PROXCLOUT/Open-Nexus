@@ -171,6 +171,12 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
         return $this->grants()->operator;
     }
 
+    /** An operator whose role (ADR-0021) and token hold exactly this capability; customers never do. Use it instead of `isOperator()` wherever the decision is about what an operator may do. */
+    public function operatorCan(string $capability): bool
+    {
+        return $this->isOperator() && $this->grants()->has($capability);
+    }
+
     public function eraseCredentials(): void
     {
     }

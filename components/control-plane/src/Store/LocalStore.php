@@ -466,7 +466,7 @@ final readonly class LocalStore
     public function visibleTo(StoreItem $item, User $user): bool
     {
         $visibility = $item->getVisibility();
-        if ($user->isOperator()) {
+        if ($user->operatorCan('store.read')) {
             return true;
         }
 
@@ -483,7 +483,7 @@ final readonly class LocalStore
         $visibility = $item->getVisibility();
 
         return match (true) {
-            $user->isOperator() => true,
+            $user->operatorCan('store.read') => true,
             $visibility['mode'] === 'all' => true,
             $visibility['mode'] === 'plans' => in_array($subscription->getPlan()->getId(), $visibility['planIds'], true),
             default => false,

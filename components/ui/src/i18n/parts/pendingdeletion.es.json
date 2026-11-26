@@ -1,0 +1,10 @@
+{
+  "limits.pending.title": "En eliminación – no cuenta",
+  "limits.pending.services": "Servicios",
+  "limits.pending.domains": "Dominios",
+  "limits.pending.databases": "Bases de datos",
+  "limits.pending.temporaryAddresses": "Direcciones temporales",
+  "limits.pending.projects": "Proyectos",
+  "limits.pending.environments": "Entornos",
+  "limits.pending.hint": "Los proyectos y entornos eliminados se conservan durante el periodo de gracia hasta su eliminación definitiva. Sus servicios, dominios y bases de datos no cuentan para los límites de su plan; su almacenamiento sigue ocupado hasta entonces."
+}

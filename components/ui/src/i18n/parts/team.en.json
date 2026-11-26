@@ -143,6 +143,7 @@
   "team.action.move": "move",
   "team.action.platform": "platform automations",
   "team.action.policy.manage": "manage policies",
+  "team.action.notes.manage": "manage notes",
   "team.action.provider.manage": "manage providers",
   "team.action.provider.read": "view providers",
   "team.action.quarantine": "quarantine",

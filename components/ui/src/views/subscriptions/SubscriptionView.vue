@@ -17,6 +17,7 @@ import Card from '@/components/ui/Card.vue'
 import Meter from '@/components/ui/Meter.vue'
 import Button from '@/components/ui/Button.vue'
 import Badge from '@/components/ui/Badge.vue'
+import PendingDeletionNote from '@/components/domain/PendingDeletionNote.vue'
 import ServiceTable from '@/views/services/ServiceTable.vue'
 import ProjectsView from '@/views/projects/ProjectsView.vue'
 import DomainTable from '@/views/domains/DomainTable.vue'
@@ -122,6 +123,7 @@ function toggle() {
               <Badge v-if="overridden(r.key)" tone="info">{{ t('subscriptions.overridden') }}</Badge>
             </div>
           </div>
+          <PendingDeletionNote :usage="sub.usage" />
         </Card>
         <div class="stack">
         <Card :title="t('structure.title')">

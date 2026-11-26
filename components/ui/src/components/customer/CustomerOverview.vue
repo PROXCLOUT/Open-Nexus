@@ -11,6 +11,7 @@ import { diagnosisCause } from '@/utils/diagnosis'
 import LoadState from '@/components/domain/LoadState.vue'
 import Card from '@/components/ui/Card.vue'
 import Meter from '@/components/ui/Meter.vue'
+import PendingDeletionNote from '@/components/domain/PendingDeletionNote.vue'
 import DashboardUtilization from '@/components/domain/DashboardUtilization.vue'
 import Button from '@/components/ui/Button.vue'
 import StateCard from './StateCard.vue'
@@ -149,6 +150,7 @@ const meters = computed(() => {
           <ul class="plain meters">
             <li v-for="m in meters" :key="m.id"><Meter :label="m.label" :value="m.value" :max="m.max" :text="m.text" /></li>
           </ul>
+          <PendingDeletionNote :usage="sub.data.value?.usage" />
           <p v-if="overview.data.value?.ai" class="note"><Sparkles :size="14" aria-hidden="true" /> {{ t('cust.meter.ai_hint') }}</p>
         </Card>
       </template>

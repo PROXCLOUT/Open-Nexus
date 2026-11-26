@@ -1,0 +1,10 @@
+{
+  "limits.pending.title": "In Löschung – zählt nicht",
+  "limits.pending.services": "Services",
+  "limits.pending.domains": "Domains",
+  "limits.pending.databases": "Datenbanken",
+  "limits.pending.temporaryAddresses": "Temporäre Adressen",
+  "limits.pending.projects": "Projekte",
+  "limits.pending.environments": "Umgebungen",
+  "limits.pending.hint": "Gelöschte Projekte und Umgebungen bleiben bis zum endgültigen Löschen in der Karenzzeit erhalten. Ihre Services, Domains und Datenbanken zählen nicht gegen die Limits Ihres Plans; der Speicher bleibt bis dahin belegt."
+}

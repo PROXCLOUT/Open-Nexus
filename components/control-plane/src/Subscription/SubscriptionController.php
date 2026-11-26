@@ -65,7 +65,7 @@ final class SubscriptionController extends ApiController
         $body = Body::from($request);
         $customer = $this->access->load(Customer::class, $body->string('customerId', 1, 26), 'subscription.create');
         $plan = $this->em->find(ServicePlan::class, $body->string('planId', 1, 26));
-        if ($plan === null || !$user->isOperator() && !$plan->isSelfService()) {
+        if ($plan === null || !$user->operatorCan('serviceplan.manage') && !$plan->isSelfService()) {
             throw ProblemException::notFound('serviceplan.not_found');
         }
         $name = $body->string('name', 2, 60);

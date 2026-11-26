@@ -14,6 +14,11 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 - Behoben: Scanner im Systemstatus, Prüfung `edge_cell` und DNS-Gesundheit zeigten „nicht gesund“, weil `health: healthy|unknown` mit `ok` verglichen wurde.
 - Behoben: `EventCatalogTest` (Text für `operator.content_access` in de/en/fr/es).
 - Geprüft grün auf dem echten Host: ClamAV-Scan mit EICAR-Datei, Quarantäne, Zurückholen, Löschen, Signatur-Aktualisierung, Alarmregel auf echten Arbeitsspeicher-Werten (feuert und löst auf).
+### Betreiberrollen genau prüfen, Löschung in der Nutzung, Testabdeckung (2026-11-26, [ADR-0021](docs/decisions/adr-0021-operator-roles-content-access.md) Anhang)
+
+- Geändert: Stellen, die nur `isOperator()` fragten, prüfen jetzt die passende Fähigkeit (`User::operatorCan()`): Kundennotizen (neu `customer.notes.manage`), Abo mit nicht freigegebenem Plan (`serviceplan.manage`), Kundensuche (`customer.read`), Quarantäne über Befund-Aktion (`security.quarantine`), Quarantäne-Details (`security.evidence.read`), PHP-Sperren (`php.system.*`), Knoten-/Update-Hinweise (`system.read`), Store-Sichtbarkeit und Gratis-Installation (`store.read`/`store.manage`), Malware-Scan per CLI (`malware.scan`). Techniker, Nur lesen und eigene Rollen verhalten sich damit wie definiert. Tabelle im ADR.
+- Neu: die Nutzungsbalken zeigen „In Löschung – zählt nicht“ (`usage.pendingDeletion`) auf der Abonnement-Seite und in der Kundenübersicht (de/en/fr/es).
+- Tests: 12 neue PHPUnit-Klassen mit Rechteprüfung je Operation (fremder Kunde 404, fehlende Fähigkeit 403, Erfolgsfall); `scripts/feature-status.mjs` löst jetzt Pfade aus Variablen auf (Anweisungsende `;`). Abdeckung 526 → 660 von 664 Operationen.
 
 ### Lokale KI in der Plattformzelle p-ai (2026-11-26, [ADR-0026](docs/decisions/adr-0026-lokale-ki-plattformzelle-p-ai.md))
 
