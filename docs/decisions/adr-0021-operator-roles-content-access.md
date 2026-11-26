@@ -40,9 +40,30 @@ Bisher war „Betreiber“ eine einzige Rolle, und jede Operation mit `x-content
 - **Der Kunde kann den Zugriff nicht mehr vorab verweigern.** Wer `content.access` hält, kann Inhalte lesen, ohne dass der Kunde zustimmt. Das ist die bewusste Verschiebung von „Erlaubnis vorab“ zu „Transparenz im Nachhinein“. Verträge und Datenschutzhinweise der Installation müssen den Zugriff des Betreibers nennen.
 - **Ein kompromittiertes Administratorkonto** erreicht alle Kundeninhalte. Gegenmittel: MFA-Pflicht für Betreiber (Standard `required`), IP-Erlaubnisliste für Betreiber, erneute Bestätigung für Rollenänderungen, Dienstkonten ohne `content.access`, Protokoll mit Hash-Kette und Export.
 - **Das Protokoll ist nur so gut wie sein Schutz.** Die Prüfkette (`audit.chain_broken`) und der externe Export gelten unverändert; ein Administrator kann das Protokoll nicht löschen, aber Export-Ziele ändern (auditiert).
-- **Grobe Prüfungen im Code.** Einige Stellen fragen weiterhin nur `isOperator()` (z. B. Quarantäne-Ansichten); die Operationsebene (`x-capability`) trennt die Rollen, innerhalb einer erlaubten Operation gilt aber „Betreiber“. Bei einem Ausbau des Katalogs sind diese Stellen auf Fähigkeiten umzustellen.
+- **Grobe Prüfungen im Code.** Behoben im Anhang (2026-11-26): alle `isOperator()`-Stellen, bei denen es um eine Berechtigung geht, prüfen jetzt die Fähigkeit; übrig sind nur Prüfungen, ob jemand Betreiber ist (Identität, Sichtfeld).
 - **Benachrichtigungen können abgeschaltet werden** (`notifyCustomerOnOperatorAccess`), das Protokoll im Kundenbereich nicht.
 
 ## Prüfpunkt
 
 Diese Änderung berührt die Vertrauensgrenze zwischen Betreiber und Kundendaten. Sie ist im nächsten **unabhängigen Sicherheits-Prüfpunkt (Fable)** zu prüfen: Umgehungen von `ContentAccess` (Operationen mit `x-content`, die ihn nicht erreichen), Eskalation über Rollenzuweisung, Rennen beim „letzten Administrator“, Vollständigkeit des Protokolls für den Kunden (Sichtbarkeit der Metadaten, keine Inhalte im Audit). Vermerkt in [docs/versions/1.2.md](../versions/1.2.md).
+
+## Anhang (2026-11-26): `isOperator()` durch Fähigkeitsprüfungen ersetzt
+
+`User::isOperator()` sagt nur, dass jemand die Plattformrolle hat, nicht, was die Rolle darf. Wo ein Rechtsentscheid am Ergebnis hing, gilt jetzt `User::operatorCan(<Fähigkeit>)` (Betreiber **und** Rolle/Token hält genau diese Fähigkeit). Neue Fähigkeit nur eine: `customer.notes.manage` (Betreiber, Standard: Administrator und Support, nicht Techniker und Nur lesen; Beschriftung `team.action.notes.manage` in de/en/fr/es; kein eigener Vertragsvorgang, geprüft im Körper von `updateCustomer`, daher im ContractTest ausgenommen).
+
+| Stelle | vorher | jetzt | Wirkung |
+|---|---|---|---|
+| `CustomerController::update` (Feld `notes`) | `isOperator()` (Meldung nannte `customer.create`) | `customer.notes.manage` | Techniker und Nur lesen können Notizen nicht mehr ändern |
+| `SubscriptionController::create` (Plan nicht selbst buchbar) | `isOperator()` | `serviceplan.manage` | Techniker dürfen nur selbst buchbare Pläne zuweisen (404 `serviceplan.not_found`) |
+| `SearchController` (Kunden in der Suche) | `isOperator()` | `customer.read` | eigene Rollen ohne Kundenzugriff sehen keine Kundentreffer |
+| `FindingsController::remediate` (Aktion `cell.quarantine`) | `isOperator()` | `security.quarantine` | eine Rolle mit `security.manage` ohne `security.quarantine` kann nicht über den Umweg einer Befund-Aktion isolieren |
+| `QuarantineController::view` (Details, Begründung, Zeitleiste) | `isOperator()` | `security.evidence.read` | ohne Belegrecht die Kundensicht |
+| `PhpController`, `ServiceController`, `PhpPolicy::assertChange` (Plan-Sperren überschreiben, Betreiber-Ansicht) | `isOperator()` | `php.system.manage` / `php.system.read` | |
+| `OverviewController` (Alarme Knoten offline, Update verfügbar) | `isOperator()` | `system.read` | |
+| `LocalStore::visibleTo/installableFor` | `isOperator()` | `store.read` | |
+| `StoreEntitlements::freeReason/listing` (Betreiber installiert ohne Zahlung) | `isOperator()` | `store.manage` | Umgehung der Abrechnung nur mit Store-Verwaltungsrecht |
+| `MalwareScanCommand` (CLI wählt den ausführenden Betreiber) | `isOperator()` | `malware.scan` | |
+
+**Bewusst unverändert** (Identität oder Sichtfeld, keine Berechtigung, das Recht der Operation steht schon in `x-capability`): `ContentAccess` (Mitgliedschaft und `content.access`), `AccessGate` und `SecuritySettings::sessionHours/ipAllowed` (Betreiber unterliegen den Kundenschaltern nicht), `Visibility`/`Policy`-Listen (Betreiber sehen alle Kunden, Einschränkung über die Operation), `ImpersonationController` und `SupportAccessController` (Ziel muss Betreiber bzw. Kunde sein), `RulesController`/`FindingsController::load` (Ebene Server nur für Betreiber, Operation prüft `security.rules.manage`/`security.manage`), `SubscriptionAiController` (`onBehalf`), `VulnerabilityController::visible`, `MeController`, `PlanController` (Sichtbarkeit von Plänen).
+
+Tests: `tests/Security/OperatorCapabilityChecksTest.php` (je Rolle Administrator, Support, Techniker, Nur lesen, eigene Rolle) und `PlatformOperationsAuthzTest` (Befund-Quarantäne mit und ohne `security.quarantine`).

@@ -34,7 +34,7 @@ final class EnvironmentAccessAuthzTest extends HostingTestCase
 
     public function testCronOperations(): void
     {
-        $env = $this->env();
+        $env = '/environments/'.$this->environment->getId();
         $job = $this->api('POST', $env.'/cron-jobs', $this->owner, ['name' => 'Nightly', 'schedule' => '0 3 * * 1', 'command' => 'true']);
         self::assertSame(201, $this->statusCode(), json_encode($job));
         self::assertSame(1, $this->api('GET', $env.'/cron-jobs', $this->owner)['total']);
@@ -66,7 +66,7 @@ final class EnvironmentAccessAuthzTest extends HostingTestCase
 
     public function testSshOperations(): void
     {
-        $env = $this->env();
+        $env = '/environments/'.$this->environment->getId();
         $this->api('GET', $env.'/ssh', $this->owner);
         self::assertSame(200, $this->statusCode());
         $user = $this->api('POST', $env.'/ssh-users', $this->owner, ['username' => 'deploy', 'publicKeys' => [$this->key()]]);
@@ -94,7 +94,7 @@ final class EnvironmentAccessAuthzTest extends HostingTestCase
 
     public function testFilesOperations(): void
     {
-        $env = $this->env();
+        $env = '/environments/'.$this->environment->getId();
         $cell = $this->environment->cellId();
         $this->nexusd->hosting->put($cell, null, '/index.html', '<h1>geheim</h1>');
         $list = $this->api('GET', $env.'/files?path=/', $this->owner);
@@ -124,7 +124,7 @@ final class EnvironmentAccessAuthzTest extends HostingTestCase
 
     public function testTerminalSessions(): void
     {
-        $env = $this->env();
+        $env = '/environments/'.$this->environment->getId();
         $session = $this->api('POST', $env.'/terminal-sessions', $this->owner, ['cols' => 100, 'rows' => 30]);
         self::assertContains($this->statusCode(), [200, 201], json_encode($session));
         foreach ([['POST', '/terminal-sessions'], ['DELETE', '/terminal-sessions/'.$session['id']]] as [$method, $path]) {

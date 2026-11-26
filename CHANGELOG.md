@@ -7,6 +7,12 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Betreiberrollen genau prüfen, Löschung in der Nutzung, Testabdeckung (2026-11-26, [ADR-0021](docs/decisions/adr-0021-operator-roles-content-access.md) Anhang)
+
+- Geändert: Stellen, die nur `isOperator()` fragten, prüfen jetzt die passende Fähigkeit (`User::operatorCan()`): Kundennotizen (neu `customer.notes.manage`), Abo mit nicht freigegebenem Plan (`serviceplan.manage`), Kundensuche (`customer.read`), Quarantäne über Befund-Aktion (`security.quarantine`), Quarantäne-Details (`security.evidence.read`), PHP-Sperren (`php.system.*`), Knoten-/Update-Hinweise (`system.read`), Store-Sichtbarkeit und Gratis-Installation (`store.read`/`store.manage`), Malware-Scan per CLI (`malware.scan`). Techniker, Nur lesen und eigene Rollen verhalten sich damit wie definiert. Tabelle im ADR.
+- Neu: die Nutzungsbalken zeigen „In Löschung – zählt nicht“ (`usage.pendingDeletion`) auf der Abonnement-Seite und in der Kundenübersicht (de/en/fr/es).
+- Tests: 12 neue PHPUnit-Klassen mit Rechteprüfung je Operation (fremder Kunde 404, fehlende Fähigkeit 403, Erfolgsfall); `scripts/feature-status.mjs` löst jetzt Pfade aus Variablen auf (Anweisungsende `;`). Abdeckung 526 → 660 von 664 Operationen.
+
 ### Lokale KI in der Plattformzelle p-ai (2026-11-26, [ADR-0026](docs/decisions/adr-0026-lokale-ki-plattformzelle-p-ai.md))
 
 - Neu: **Einstellungen → Lokale KI** (ab Werk aus): Schalter, Arbeitsspeicher-, Platten-, CPU- und Leerlauf-Grenzen; Karte zum Installieren, Anwenden der Grenzen und Entfernen mit Fortschritt, Auslastungsbalken und Fehlergrund (de/en/fr/es, Hinweis, Hilfe, Beispiel). Lokale Modell-Operationen sind gesperrt, solange die Runtime aus oder nicht bereit ist (`ai.runtime_disabled`, `ai.runtime_not_ready`).

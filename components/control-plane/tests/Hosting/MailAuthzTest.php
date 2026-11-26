@@ -12,7 +12,7 @@ use App\Security\Role;
  */
 final class MailAuthzTest extends HostingTestCase
 {
-    /** @return array{0: array<string, mixed>, 1: array<string, mixed>, 2: string, 3: string} server, domain, domain path, mailbox path */
+    /** @return array{server: array<string, mixed>, domain: string, box: string} server, mail domain id, mailbox id */
     private function mailbox(): array
     {
         $job = $this->api('POST', '/mail/servers', $this->operator, ['name' => 'Mail 1', 'type' => 'local-cell', 'hostname' => 'mail.nexus-host.example', 'isDefault' => true]);
@@ -24,12 +24,14 @@ final class MailAuthzTest extends HostingTestCase
         $job = $this->api('POST', '/mail/domains/'.$domain['id'].'/mailboxes', $this->owner, ['localPart' => 'info', 'password' => 'a-very-long-secret-password']);
         self::assertSame('succeeded', $job['status'], json_encode($job));
 
-        return [$server, $domain, '/mail/domains/'.$domain['id'], '/mail/domains/'.$domain['id'].'/mailboxes/'.$job['resource']['id']];
+        return ['server' => $server, 'domain' => $domain['id'], 'box' => $job['resource']['id']];
     }
 
     public function testMailboxOperations(): void
     {
-        [, , $domain, $box] = $this->mailbox();
+        $ids = $this->mailbox();
+        $domain = '/mail/domains/'.$ids['domain'];
+        $box = '/mail/domains/'.$ids['domain'].'/mailboxes/'.$ids['box'];
         $reader = $this->user('reader@example.test');
         $this->member($reader, $this->subscription, Role::Readonly);
 
@@ -79,7 +81,8 @@ final class MailAuthzTest extends HostingTestCase
 
     public function testAliasSpamAndQuarantineOperations(): void
     {
-        [, , $domain] = $this->mailbox();
+        $ids = $this->mailbox();
+        $domain = '/mail/domains/'.$ids['domain'];
         $reader = $this->user('reader@example.test');
         $this->member($reader, $this->subscription, Role::Readonly);
 
@@ -90,6 +93,8 @@ final class MailAuthzTest extends HostingTestCase
         self::assertSame(200, $this->statusCode());
         $this->api('GET', $domain.'/spam', $this->owner);
         self::assertSame(200, $this->statusCode());
+        $this->api('POST', $domain.'/quarantine/q1/release', $this->owner);
+        self::assertSame(404, $this->statusCode(), 'an unknown quarantine entry');
         $this->api('GET', $domain.'/spam/stats?days=7', $this->owner);
         self::assertSame(200, $this->statusCode());
         $this->api('GET', $domain.'/quarantine', $this->owner);
@@ -116,8 +121,8 @@ final class MailAuthzTest extends HostingTestCase
 
     public function testMailServerQueueIsOperatorsOnly(): void
     {
-        [$server] = $this->mailbox();
-        $queue = '/mail/servers/'.$server['id'].'/queue';
+        $ids = $this->mailbox();
+        $queue = '/mail/servers/'.$ids['server']['id'].'/queue';
         foreach ([['GET', $queue.'/messages'], ['POST', $queue.'/actions']] as [$method, $path]) {
             $this->api($method, $path, $this->owner, ['action' => 'flush']);
             self::assertSame(403, $this->statusCode(), 'customer '.$method);

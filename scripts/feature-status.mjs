@@ -128,7 +128,7 @@ function parseStringExpr(src, i) {
       parts.push(complex ? { v: null } : { v: name })
       i = j; continue
     }
-    if (c === ',' || c === ')') break
+    if (c === ',' || c === ')' || c === ';') break
     ok = false; i++ // unbekanntes Token: Ausdruck unsicher
     if (depth > 100) break
   }
