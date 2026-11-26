@@ -22,12 +22,13 @@ use App\Node\NodeMonitor;
 use App\Security\TokenService;
 use App\System\Settings;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * The periodic housekeeping behind `nexus:reconcile`: node health, drift between desired and actual cells (reported, never
  * corrected), domain ownership proofs, service health, backup retention, expired API tokens.
  */
-final readonly class Reconciler
+final class Reconciler
 {
     /** Failed probes in a row before `service.health_failed` */
     private const HEALTH_FAILURES = 3;
@@ -47,29 +48,60 @@ final readonly class Reconciler
         private Capacity $capacity,
         private DatabaseAdminSessions $dbAdmin,
         private DnsReconcileSchedule $dnsReconcile,
+        private LoggerInterface $logger,
     ) {
     }
+
+    /** @var list<string> steps of the last run that failed */
+    private array $failures = [];
 
     /** @return int number of drifting cells */
     public function run(): int
     {
-        $this->tokens->purgeExpired();
-        $this->domains->checkPending();
-        $this->renames->resume();
-        $this->renames->expireRedirects();
-        $this->serverDomains->reconcile();
-        foreach ($this->serverDomains->all() as $serverDomain) {
-            $serverDomain->isReady() && $this->temporary->backfill($serverDomain->getNode());
-        }
-        $this->temporary->expire();
-        $this->nodes->poll();
-        $this->probeServices();
-        $this->applyRetention();
-        $this->capacity->notify();
-        $this->dbAdmin->expire();
-        $this->dnsReconcile->run();
+        $this->failures = [];
+        $this->step('tokens', fn () => $this->tokens->purgeExpired());
+        $this->step('domains', fn () => $this->domains->checkPending());
+        $this->step('renames', function (): void {
+            $this->renames->resume();
+            $this->renames->expireRedirects();
+        });
+        $this->step('server-domains', function (): void {
+            $this->serverDomains->reconcile();
+            foreach ($this->serverDomains->all() as $serverDomain) {
+                $serverDomain->isReady() && $this->temporary->backfill($serverDomain->getNode());
+            }
+        });
+        $this->step('temporary-addresses', fn () => $this->temporary->expire());
+        $this->step('nodes', fn () => $this->nodes->poll());
+        $this->step('services', fn () => $this->probeServices());
+        $this->step('retention', fn () => $this->applyRetention());
+        $this->step('capacity', fn () => $this->capacity->notify());
+        $this->step('dbadmin', fn () => $this->dbAdmin->expire());
+        $this->step('dns', fn () => $this->dnsReconcile->run());
 
-        return $this->reportDrift();
+        return $this->step('drift', fn () => $this->reportDrift()) ?? 0;
+    }
+
+    /** @return list<string> steps of the last run that failed (logged, the run went on) */
+    public function failures(): array
+    {
+        return $this->failures;
+    }
+
+    /**
+     * One broken step (a dangling reference, a node that does not answer) must never stop the others: it is logged and
+     * listed by `failures()`, the run goes on.
+     */
+    private function step(string $name, \Closure $step): mixed
+    {
+        try {
+            return $step();
+        } catch (\Throwable $e) {
+            $this->failures[] = $name;
+            $this->logger->error('Reconcile step {step} failed: {message}', ['step' => $name, 'message' => $e->getMessage(), 'exception' => $e]);
+
+            return null;
+        }
     }
 
     /** Remembers the drifting cells; a `cell.drift` event for each newly drifting one. */
@@ -90,27 +122,37 @@ final readonly class Reconciler
     private function probeServices(): void
     {
         foreach ($this->em->getRepository(Service::class)->findBy(['status' => 'online']) as $service) {
-            if (!$service->getEnvironment()->isActive() || $service->isScriptTemplate()) {
-                continue;
-            }
-            $before = $service->getHealthFailures();
             try {
-                $status = $this->cells->call($service, 'workload.status');
-            } catch (NexusdException) {
-                continue; // the node is the node monitor's business
-            }
-            $health = $status['health'] ?? 'unknown';
-            $service->recordHealth(['status' => $health === 'unhealthy' || ($status['state'] ?? '') === 'failed' ? 'unhealthy' : ($health === 'healthy' ? 'healthy' : 'unknown'), 'state' => $status['state'] ?? null, 'restarts' => $status['restarts'] ?? null, 'checks' => []]);
-
-            $ids = ['customerId' => $service->customerId(), 'subscriptionId' => (string) $service->subscriptionId(), 'projectId' => $service->projectId(), 'environmentId' => $service->getEnvironment()->getId(), 'serviceId' => $service->getId()];
-            $params = ['service' => $service->getName(), 'subscription' => $service->getSubscription()->getName()];
-            if ($before < self::HEALTH_FAILURES && $service->getHealthFailures() >= self::HEALTH_FAILURES) {
-                $this->events->publish('service.health_failed', $params + ['detail' => (string) ($status['state'] ?? 'unhealthy')], $ids, 'service.health_failed:'.$service->getId().':'.date('YmdHis'));
-            } elseif ($before >= self::HEALTH_FAILURES && $service->getHealthFailures() === 0) {
-                $this->events->publish('service.health_recovered', $params, $ids, 'service.health_recovered:'.$service->getId().':'.date('YmdHis'));
+                $this->probeService($service);
+            } catch (\Throwable $e) { // a service with a broken reference must not stop the others
+                $this->failures[] = 'service:'.$service->getId();
+                $this->logger->error('Reconcile: probing service {id} failed: {message}', ['id' => $service->getId(), 'message' => $e->getMessage(), 'exception' => $e]);
             }
         }
         $this->em->flush();
+    }
+
+    private function probeService(Service $service): void
+    {
+        if (!$service->getEnvironment()->isActive() || $service->isScriptTemplate()) {
+            return;
+        }
+        $before = $service->getHealthFailures();
+        try {
+            $status = $this->cells->call($service, 'workload.status');
+        } catch (NexusdException) {
+            return; // the node is the node monitor's business
+        }
+        $health = $status['health'] ?? 'unknown';
+        $service->recordHealth(['status' => $health === 'unhealthy' || ($status['state'] ?? '') === 'failed' ? 'unhealthy' : ($health === 'healthy' ? 'healthy' : 'unknown'), 'state' => $status['state'] ?? null, 'restarts' => $status['restarts'] ?? null, 'checks' => []]);
+
+        $ids = ['customerId' => $service->customerId(), 'subscriptionId' => (string) $service->subscriptionId(), 'projectId' => $service->projectId(), 'environmentId' => $service->getEnvironment()->getId(), 'serviceId' => $service->getId()];
+        $params = ['service' => $service->getName(), 'subscription' => $service->getSubscription()->getName()];
+        if ($before < self::HEALTH_FAILURES && $service->getHealthFailures() >= self::HEALTH_FAILURES) {
+            $this->events->publish('service.health_failed', $params + ['detail' => (string) ($status['state'] ?? 'unhealthy')], $ids, 'service.health_failed:'.$service->getId().':'.date('YmdHis'));
+        } elseif ($before >= self::HEALTH_FAILURES && $service->getHealthFailures() === 0) {
+            $this->events->publish('service.health_recovered', $params, $ids, 'service.health_recovered:'.$service->getId().':'.date('YmdHis'));
+        }
     }
 
     /** Backups older than the plan's retention are forgotten, except the newest one and the last one with a passed restore test. */

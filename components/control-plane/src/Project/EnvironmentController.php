@@ -101,7 +101,7 @@ final class EnvironmentController extends ApiController
     public function update(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
-        $environment->isPendingDeletion() && throw ProblemException::conflict('environment.not_ready');
+        $environment->isPendingDeletion() && throw Environments::notReady($environment);
         $body = Body::from($request);
         $limits = $body->has('limits') ? $this->cellLimits($environment->getProject(), $body->object('limits')) : $environment->getLimits();
         $expires = $body->has('expiresAt') ? $this->time($body->optionalString('expiresAt'), $environment->getKind()) : $environment->getExpiresAt();
@@ -120,7 +120,7 @@ final class EnvironmentController extends ApiController
     {
         $environment = $this->access->load(Environment::class, $environmentId);
         $environment->isProduction() && throw ProblemException::conflict('environment.production_protected');
-        in_array($environment->getStatus(), ['provisioning', 'pending_deletion', 'deleting'], true) && throw ProblemException::conflict('environment.not_ready');
+        in_array($environment->getStatus(), ['provisioning', 'pending_deletion', 'deleting'], true) && throw Environments::notReady($environment);
         $purgeAfter = (new \DateTimeImmutable('+'.Project::GRACE_DAYS.' days'))->format('Y-m-d\TH:i:s\Z');
 
         return $this->planOrJob(

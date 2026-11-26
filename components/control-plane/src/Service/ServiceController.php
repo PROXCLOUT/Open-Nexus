@@ -191,6 +191,7 @@ final class ServiceController extends ApiController
         if (in_array($service->getStatus(), ['provisioning', 'deleting'], true) || $service->getEnvironment()->getStatus() === 'provisioning') {
             throw ProblemException::conflict('service.not_running');
         }
+        in_array($service->getEnvironment()->getStatus(), ['pending_deletion', 'deleting'], true) && throw Environments::notReady($service->getEnvironment()); // the cell is only waiting for the purge
         $lines = (int) $request->query->get('lines', 200);
         ($lines >= 1 && $lines <= 1000) || throw ProblemException::invalid('lines', 'integer 1-1000');
         $args = ['lines' => $lines];

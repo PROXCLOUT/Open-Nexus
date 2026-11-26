@@ -20,6 +20,12 @@ final class Environments
         if ($environment->isActive() || $allowSuspended && $environment->getStatus() === 'suspended') {
             return;
         }
-        throw ProblemException::conflict($environment->getSubscription()->isSuspended() || $environment->getProject()->isSuspended() ? 'subscription.suspended' : 'environment.not_ready');
+        throw $environment->getSubscription()->isSuspended() || $environment->getProject()->isSuspended() ? ProblemException::conflict('subscription.suspended') : self::notReady($environment);
+    }
+
+    /** 409 `environment.not_ready` with the status, so the UI can say what is going on (deleted, being built, suspended …) */
+    public static function notReady(Environment $environment): ProblemException
+    {
+        return ProblemException::conflict('environment.not_ready', ['status' => $environment->getStatus()]);
     }
 }

@@ -57,6 +57,7 @@ final readonly class ExceptionListener
     private static function fromNexusd(NexusdException $e): array
     {
         return match (true) {
+            $e->errorCode === 'cell.pending_deletion' => [409, 'environment.not_ready', ['status' => 'pending_deletion']], // the environment was deleted, its cell waits for the purge
             str_ends_with($e->errorCode, '.not_found') => [404, $e->errorCode, []],
             str_ends_with($e->errorCode, '.exists') => [409, $e->errorCode, []],
             str_starts_with($e->errorCode, 'nexusd.') => [502, $e->errorCode, []], // unavailable, key_missing

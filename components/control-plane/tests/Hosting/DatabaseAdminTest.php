@@ -100,6 +100,53 @@ final class DatabaseAdminTest extends HostingTestCase
         self::assertSame([], $this->nexusd->hosting->dbadmin);
     }
 
+    /** Real host 2026-11-26: a deleted database left an expired session behind; `nexus:reconcile` crashed with EntityNotFoundException on every run */
+    public function testReconcileSurvivesASessionOfADeletedService(): void
+    {
+        $id = $this->database();
+        $this->api('POST', $this->path($id), $this->owner);
+        $conn = $this->em->getConnection();
+        $conn->executeStatement('PRAGMA foreign_keys = OFF');
+        $conn->executeStatement('DELETE FROM services WHERE id = ?', [$id]); // SQLite: the cascade does not run, the session dangles
+        $this->em->clear();
+        $sessions = static::getContainer()->get(DatabaseAdminSessions::class);
+        self::assertSame(1, $sessions->expire(new \DateTimeImmutable('+2 hours')));
+        self::assertSame([], $this->em->getRepository(DatabaseAdminSession::class)->findAll());
+
+        // the same through the whole run: nothing may stop it
+        $this->api('POST', $this->path($this->database('mariadb', 'second')), $this->owner);
+        $conn->executeStatement('UPDATE database_admin_sessions SET service_id = ?, expires_at = ?', ['01ZZZZZZZZZZZZZZZZZZZZZZZZ', '2000-01-01 00:00:00']);
+        $this->em->clear();
+        $reconciler = static::getContainer()->get(\App\Reconcile\Reconciler::class);
+        $reconciler->run();
+        self::assertSame([], $reconciler->failures());
+        self::assertSame([], $this->em->getRepository(DatabaseAdminSession::class)->findAll());
+    }
+
+    public function testAnExpiredSessionInADeletedEnvironmentIsClosedWithoutCallingTheCell(): void
+    {
+        $id = $this->database();
+        $this->api('POST', $this->path($id), $this->owner);
+        $stops = count($this->nexusd->callsOf('dbadmin.stop'));
+        $this->environment = $this->em->find(\App\Entity\Environment::class, $this->environment->getId());
+        $this->environment->markDeleted(new \DateTimeImmutable('+7 days'));
+        $this->em->flush();
+        $sessions = static::getContainer()->get(DatabaseAdminSessions::class);
+        self::assertSame(1, $sessions->expire(new \DateTimeImmutable('+2 hours')));
+        self::assertCount($stops, $this->nexusd->callsOf('dbadmin.stop'));
+    }
+
+    public function testLogsOfAServiceInADeletedEnvironmentSayWhy(): void
+    {
+        $id = $this->database();
+        $this->environment = $this->em->find(\App\Entity\Environment::class, $this->environment->getId());
+        $this->environment->markDeleted(new \DateTimeImmutable('+7 days'));
+        $this->em->flush();
+        $this->api('GET', "/services/{$id}/logs", $this->owner);
+        $this->assertProblem(409, 'environment.not_ready');
+        self::assertSame('pending_deletion', $this->lastProblem()['params']['status']);
+    }
+
     public function testRulesOfAccess(): void
     {
         $this->asSupport($this->operator);

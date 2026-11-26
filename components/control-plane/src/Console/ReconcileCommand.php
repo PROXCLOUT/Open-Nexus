@@ -19,6 +19,9 @@ final readonly class ReconcileCommand
     {
         $drift = $this->reconciler->run();
         $io->writeln($drift === 0 ? 'No drift.' : "{$drift} cell(s) drifting.");
+        // a failed step is logged and the run went on (exit 0: cron must not treat one broken row as a crashed run)
+        $failed = $this->reconciler->failures();
+        $failed === [] || $io->warning('Steps with errors (see the log): '.implode(', ', $failed));
 
         return 0;
     }

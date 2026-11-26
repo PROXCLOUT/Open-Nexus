@@ -53,6 +53,8 @@ export function errorMessage(e: unknown): string {
       const field = te(`field.${p.field}`) ? t(`field.${p.field}`) : p.field
       return t('validation.failed_field', { field })
     }
+    // A code with a status (`environment.not_ready` + `status: pending_deletion`) gets the text that says what is going on and what to do next
+    if (typeof p.status === 'string' && te(`${e.problem.code}_${p.status}`)) return t(`${e.problem.code}_${p.status}`, p)
     return te(e.problem.code) ? t(e.problem.code, p) : e.problem.title
   }
   return t('error.network')

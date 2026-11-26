@@ -7,6 +7,11 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Abgleich robust, Umgebungsstatus verständlich (2026-11-26, [Protokoll](docs/qualitaet/logfehler-2026-11-26.md))
+
+- Behoben: `nexus:reconcile` stürzte jede Minute an einer verwaisten phpMyAdmin-Sitzung eines gelöschten Dienstes ab. Jeder Schritt des Abgleichs (und jeder Dienst der Gesundheitsprüfung) läuft jetzt einzeln mit Log; abgelaufene Sitzungen toter Dienste werden entfernt, Sitzungen gelöschter Umgebungen ohne Zellenaufruf geschlossen; `ServiceJobs::remove` räumt Sitzungen und Pakete auf. Neu: `nexus:repair:orphans [--dry-run]` (idempotent).
+- Behoben: Aktionen auf Diensten einer zum Löschen markierten Umgebung gaben 502 `nexusd.error` („Etwas ist schiefgegangen“); jetzt `409 environment.not_ready` mit `params.status`, und die UI sagt de/en/fr/es, was los ist und was zu tun ist.
+
 ### Mail und Webmail auf dem echten Host (2026-11-26, [Protokoll](docs/qualitaet/host-e2e-2026-11-26-mail.md))
 
 - Webmail-Adresse akzeptiert das Muster `webmail.<DOMAIN>` (einziger Platzhalter, je Mail-Domain aufgelöst, aufgelöste Adressen in den Einstellungen sichtbar, `resolvedHostnames`); `mail.webmail.set` bekommt additiv `hostnames`. Kundenlinks (`webmailUrl`, Sitzungs-URL) sind je Domain aufgelöst. Hinweise und Beispiele de/en/fr/es korrigiert.

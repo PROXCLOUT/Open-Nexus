@@ -217,6 +217,9 @@ final readonly class ServiceJobs implements JobAction
 
         $this->em->createQuery('DELETE '.Deployment::class.' d WHERE d.service = :s')->setParameter('s', $service)->execute();
         $this->em->createQuery('DELETE '.EnvVar::class.' e WHERE e.service = :s')->setParameter('s', $service)->execute();
+        // children by hand: SQLite does not enforce ON DELETE CASCADE (an expired phpMyAdmin session of a deleted database once broke `nexus:reconcile` every run)
+        $this->em->createQuery('DELETE '.\App\Entity\DatabaseAdminSession::class.' d WHERE d.service = :s')->setParameter('s', $service)->execute();
+        $this->em->createQuery('DELETE '.\App\Entity\ProjectPackage::class.' p WHERE p.service = :s')->setParameter('s', $service)->execute();
         $serviceId = $service->getId();
         $this->em->remove($service);
         $this->em->flush();

@@ -15,6 +15,7 @@ use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\System\Settings;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\EntityNotFoundException;
 
 /**
  * Database administration in the browser: starts phpMyAdmin (MariaDB/MySQL) or Adminer (PostgreSQL) in the cell of the database, behind a short-lived
@@ -103,12 +104,23 @@ final readonly class DatabaseAdminSessions
                 continue;
             }
             try {
-                $this->cells->idempotent($session->getService(), 'dbadmin.stop');
-            } catch (NexusdException) {
-                continue; // node unreachable: try again at the next run
+                $service = $session->getService();
+                $environment = $service->getEnvironment();
+                // a cell in deletion (or being built) runs no tool: nothing to stop there, the record is simply closed
+                if (!in_array($environment->getStatus(), ['pending_deletion', 'deleting'], true)) {
+                    $this->cells->idempotent($service, 'dbadmin.stop');
+                }
+            } catch (EntityNotFoundException) {
+                $this->em->remove($session); // the service is gone (found on the real host: it stopped `nexus:reconcile` every run)
+                $done[] = $session->getId();
+                continue;
+            } catch (NexusdException $e) {
+                if ($e->errorCode !== 'cell.pending_deletion') {
+                    continue; // node unreachable: try again at the next run
+                }
             }
             $session->end();
-            $this->audit('database.admin_session.ended', $session->getService(), 'system', ['tool' => $session->getTool(), 'reason' => 'expired']);
+            $this->audit('database.admin_session.ended', $service, 'system', ['tool' => $session->getTool(), 'reason' => 'expired']);
             $done[] = $session->getId();
         }
         $this->em->flush();
