@@ -14061,6 +14061,7 @@ components:
     # ───────── Globale Einstellungen ─────────
     SettingsSectionId: { type: string, enum: [general, customerDefaults, hostingDefaults, dns, mail, backups, security, notifications, updates, store, legal, capacity, certificates, files, terminal, ssh, waf, intrusionPrevention, malware, vulnerabilities, monitoring] }
     Hostname: { type: string, maxLength: 253, pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$' }
+    WebmailAddress: { type: string, maxLength: 253, pattern: '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+(<[dD][oO][mM][aA][iI][nN]>|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)$', description: 'Hostname oder Muster mit dem einzigen Platzhalter `<DOMAIN>` (Maildomain) als letztem Teil; der Server löst auf und speichert klein geschrieben' }
     PublicBranding:
       type: object
       required: [productName, defaultLocale, selfServiceSignup]
@@ -16402,7 +16403,8 @@ components:
           description: 'Webmail (Roundcube) mit Kalender und Kontakten (Radicale), nur in der Mail-Zelle (ADR-0020)'
           properties:
             enabled: { type: boolean, default: false }
-            url: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/Hostname' } ], description: 'Adresse, z. B. `webmail.<Server-Domain>` (ADR-0019); null: Weiterleitung `/webmail/<token>/`' }
+            url: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/WebmailAddress' } ], description: 'Adresse: fester Hostname (`webmail.example.com`) oder Muster mit dem Platzhalter `<DOMAIN>` (`webmail.<DOMAIN>`, je Maildomain, z. B. `webmail.pipercode.dev`); null: Weiterleitung `/webmail/<token>/`' }
+            resolvedHostnames: { type: array, readOnly: true, items: { $ref: '#/components/schemas/Hostname' }, description: 'Die vom Server aufgelösten Hostnamen (bei Muster je aktiver Maildomain, bei festem Hostnamen genau einer)' }
             calendarEnabled: { type: boolean, default: true, description: 'Kalender (CalDAV) und Einladungen per iMIP' }
             contactsEnabled: { type: boolean, default: true, description: 'Adressbuch (CardDAV)' }
             productName: { type: string, maxLength: 40, default: 'Webmail', description: 'Name im Kopf der Anmeldeseite und im Browser-Tab' }
@@ -16429,7 +16431,7 @@ components:
         autoconfigEnabled: { type: boolean }
         spam: { type: object, properties: { defaultLevel: { type: string, enum: [relaxed, balanced, strict] }, defaultAction: { type: string, enum: [mark, junk_folder, reject] }, quarantineRetentionDays: { type: integer, minimum: 1, maximum: 90 } } }
         antivirus: { type: object, properties: { enabled: { type: boolean }, action: { type: string, enum: [reject, quarantine, tag] }, lockedForCustomers: { type: boolean } } }
-        webmail: { type: object, properties: { enabled: { type: boolean }, url: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/Hostname' } ] }, calendarEnabled: { type: boolean }, contactsEnabled: { type: boolean }, productName: { type: string, maxLength: 40 }, logoUrl: { type: [string, 'null'], format: uri, maxLength: 300 } } }
+        webmail: { type: object, properties: { enabled: { type: boolean }, url: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/WebmailAddress' } ] }, calendarEnabled: { type: boolean }, contactsEnabled: { type: boolean }, productName: { type: string, maxLength: 40 }, logoUrl: { type: [string, 'null'], format: uri, maxLength: 300 } } }
     MailQueueMessage:
       type: object
       required: [id, from, to, sizeBytes, queuedAt, ageSeconds, status]

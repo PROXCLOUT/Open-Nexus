@@ -130,7 +130,7 @@ final class NexusdOps
             'mail.quarantine.release' => ['domain' => 'any', 'id' => 'any'],
             'mail.quarantine.delete' => ['domain' => 'any', 'id' => 'any'],
             'mail.spam.stats' => ['domain' => 'any|null', 'days' => 'any'],
-            'mail.webmail.set' => ['enabled' => 'any', 'hostname' => 'any|null', 'calendar' => 'any', 'contacts' => 'any', 'productName' => 'any', 'logoUrl' => 'any|null'],
+            'mail.webmail.set' => ['enabled' => 'any', 'hostname' => 'any|null', 'hostnames?' => 'list', 'calendar' => 'any', 'contacts' => 'any', 'productName' => 'any', 'logoUrl' => 'any|null'],
             'mail.webmail.login.set' => ['tokenHash' => 'any', 'address' => 'any', 'expiresInSeconds' => 'any'],
             'mail.selftest' => ['hostname' => 'any'],
             'mail.cert.sync' => ['hostname' => 'any'],

@@ -14,7 +14,7 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 |---|---|
 | Operationen im API-Vertrag (`contracts/openapi.yaml`) | **666** |
 | davon umgesetzt in der Control Plane (nicht 501) | **662** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **525** (79 % der umgesetzten) |
+| davon getestet (PHPUnit fragt den Pfad an) | **526** (79 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
 | nexusd-Operationen im Vertrag / im Code | 143 / 137 |
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 791 Testmethoden, nexusd 573 Go-Tests/Fuzz-Ziele, UI 464 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 793 Testmethoden, nexusd 575 Go-Tests/Fuzz-Ziele, UI 465 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -58,7 +58,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge), Server-Domain pipercode.dev, temporäre Adressen automatisch |
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 43/43 · UI ✓ (23) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 42 von 43 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd edge.cert.*, edge.acme.* (Incus-Mock) · CLI – | 6 von 7 umgesetzten Operationen getestet |
-| Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 50/50 · UI ✓ (35) · nexusd mail.webmail.* (Fake); übrige mail.* nur Vertrag · CLI – | 29 von 50 umgesetzten Operationen getestet |
+| Mail (Server, Domains, Postfächer, Spam) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 50/50 · UI ✓ (35) · nexusd mail.webmail.* (Fake); übrige mail.* nur Vertrag · CLI – | 30 von 50 umgesetzten Operationen getestet |
 | Sicherungen & Wiederherstellen | 🧪 nur simuliert (Fake-Backend) | API 10/10 · UI ✓ (6) · nexusd snapshot.*, cell.export/import · CLI ✓ (4) | 9 von 10 umgesetzten Operationen getestet; 3 mit echter nexusd (Fake-Backend) |
 | Sicherungsziele & Richtlinien (restic, 3-2-1) | 🧪 nur simuliert (Fake-Backend) | API 20/20 · UI – · nexusd backup.restic.*, backup.target.test (Fake) · CLI ✓ (6) | 18 von 20 umgesetzten Operationen getestet |
 | Server (Nodes) & Zellen | 🧪 simuliert, teils auf echtem Host geprüft | API 20/20 · UI ✓ (12) · nexusd host.*, node.*, cell.*, platform.cell.* · CLI ✓ (2) | 18 von 20 umgesetzten Operationen getestet; auf echtem Host geprüft: Host-Setup, Edge-Zelle p-edge, Relay-Dienst, node.ports.set |
@@ -104,7 +104,7 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 2. 4 von 666 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
-5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (29 von 50 umgesetzte Operationen getestet). DNS (42 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
+5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (30 von 50 umgesetzte Operationen getestet). DNS (42 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
 6. Sicherheitsstack: Einbruchsabwehr 0 von 14 Operationen getestet, WordPress 1 von 11. Auf dem Host nur das Signatur-Update in p-scan geprüft.
 7. KI (26 von 29 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
 8. Dateimanager, Web-Terminal und SSH sind umgesetzt und gegen Fake oder Incus-Mock getestet; Laufzeiten (`runtime.install`) und Paketverwaltung (`package.*`) nur im Vertrag.
@@ -474,7 +474,7 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `deleteMailQuarantine` | DELETE `/api/v1/mail/domains/{mailDomainId}/quarantine/{quarantineId}` | mail.manage | ✓ | – | – | ✓ | – | Nachricht aus der Quarantäne löschen |
 | `getMailForward` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward` | mail.read | ✓ | – | – | ✓ | – | Weiterleitung des Postfachs lesen |
 | `setMailForward` | PUT `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward` | mail.manage | ✓ | – | – | ✓ | – | Weiterleitung des Postfachs setzen |
-| `createMailWebmailSession` | POST `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/webmail-session` | mail.manage | ✓ | – | – | ✓ | – | Webmail öffnen (Einmal-Anmeldung) |
+| `createMailWebmailSession` | POST `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/webmail-session` | mail.manage | ✓ | ✓ | – | ✓ | – | Webmail öffnen (Einmal-Anmeldung) |
 | `getMailGroupwareSetup` | GET `/api/v1/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/groupware` | mail.read | ✓ | – | – | ✓ | – | Kalender und Kontakte: Daten für Handy und Thunderbird |
 
 ### Sicherungen & Wiederherstellen

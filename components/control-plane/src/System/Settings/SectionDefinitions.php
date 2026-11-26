@@ -357,7 +357,7 @@ final class SectionDefinitions
                     'path' => 'mailRole.hosting.webmail.url',
                     'type' => 'url',
                     'maxLength' => 253,
-                    'pattern' => '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$',
+                    'pattern' => '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+(<domain>|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)$',
                     'default' => null,
                     'reauth' => true,
                     'nullable' => true,

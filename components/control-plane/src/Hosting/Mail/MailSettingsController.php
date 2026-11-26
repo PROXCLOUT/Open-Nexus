@@ -14,7 +14,6 @@ use App\Entity\MailServer;
 use App\Entity\User;
 use App\Event\Events;
 use App\Hosting\HostingErrors;
-use App\Hosting\Platform;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -28,13 +27,12 @@ final class MailSettingsController extends ApiController
 {
     private const LEVELS = ['relaxed', 'balanced', 'strict'];
     private const ACTIONS = ['mark', 'junk_folder', 'reject'];
-    private const HOSTNAME = '/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/';
 
     public function __construct(
         private readonly MailPlatformSettings $settings,
         private readonly EntityManagerInterface $em,
-        private readonly Platform $platform,
         private readonly MailDomains $domains,
+        private readonly MailWebmailHosts $webmailHosts,
         private readonly Audit $audit,
         private readonly Events $events,
     ) {
@@ -83,9 +81,8 @@ final class MailSettingsController extends ApiController
             $w->has('calendarEnabled') && $next['webmail']['calendarEnabled'] = $w->optionalBool('calendarEnabled') ?? true;
             $w->has('contactsEnabled') && $next['webmail']['contactsEnabled'] = $w->optionalBool('contactsEnabled') ?? true;
             if ($w->has('url')) {
-                $url = $w->optionalString('url', 3, 253);
-                $url = $url === null ? null : strtolower(rtrim($url, '.'));
-                $url === null || preg_match(self::HOSTNAME, $url) === 1 || throw ProblemException::invalid('webmail.url', 'hostname');
+                $raw = $w->optionalString('url', 3, 253);
+                $url = $raw === null ? null : (MailWebmailHosts::normalize($raw) ?? throw ProblemException::invalid('webmail.url', 'hostname or pattern like webmail.<DOMAIN>'));
                 $next['webmail']['url'] = $url;
             }
             if ($w->has('productName')) {
@@ -117,14 +114,7 @@ final class MailSettingsController extends ApiController
     {
         if ($before['webmail'] !== $after['webmail']) {
             foreach ($this->em->getRepository(MailServer::class)->findAll() as $server) {
-                if ($server->isExternal() || !in_array($server->getStatus(), ['online', 'degraded'], true)) {
-                    continue;
-                }
-                $w = $after['webmail'];
-                HostingErrors::guard(fn () => $this->platform->call($this->domains->node($server), 'mail.webmail.set', [
-                    'enabled' => $w['enabled'], 'hostname' => $w['url'], 'calendar' => $w['calendarEnabled'], 'contacts' => $w['contactsEnabled'],
-                    'productName' => $w['productName'], 'logoUrl' => $w['logoUrl'],
-                ]));
+                $this->webmailHosts->push($server);
             }
         }
         if ($before['antivirus'] !== $after['antivirus'] || $before['maxMessageSizeMB'] !== $after['maxMessageSizeMB'] || $before['greylisting'] !== $after['greylisting'] || $before['spam']['quarantineRetentionDays'] !== $after['spam']['quarantineRetentionDays']) {
@@ -138,6 +128,7 @@ final class MailSettingsController extends ApiController
     private function view(array $s): array
     {
         $s['webmail']['version'] = MailPlatformSettings::ROUNDCUBE_VERSION;
+        $s['webmail']['resolvedHostnames'] = $this->webmailHosts->hostnames($s['webmail']['url']);
 
         return $s + ['status' => ['webmail' => $s['webmail']['enabled'] ? 'online' : 'off', 'antivirus' => $s['antivirus']['enabled'] ? 'online' : 'off', 'signaturesAt' => null]];
     }

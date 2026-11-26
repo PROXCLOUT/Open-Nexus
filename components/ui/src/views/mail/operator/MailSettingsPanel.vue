@@ -28,7 +28,7 @@ const saving = ref(false)
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
 // version/status/readonly Felder gehoeren nicht zum Vergleich
-const editable = (s: Settings) => { const c = clone(s) as Record<string, unknown>; delete c.version; delete c.status; if (c.webmail) delete (c.webmail as Record<string, unknown>).version; return c }
+const editable = (s: Settings) => { const c = clone(s) as Record<string, unknown>; delete c.version; delete c.status; if (c.webmail) { delete (c.webmail as Record<string, unknown>).version; delete (c.webmail as Record<string, unknown>).resolvedHostnames } return c }
 
 async function load() {
   try {
@@ -113,6 +113,12 @@ const tone = (s?: string) => (s === 'online' ? 'ok' : s === 'off' || !s ? 'neutr
         <p class="row small muted"><Badge :tone="tone(wmStatus)">{{ t(`mailadmin.status.webmail.${wmStatus ?? 'off'}`) }}</Badge></p>
         <Switch v-model="draft.webmail.enabled" :label="t('mailadmin.settings.wm_enabled')" :hint="t('mailadmin.settings.wm_enabled_hint')" :example="t('mailadmin.settings.wm_enabled_example')" />
         <TextField :model-value="draft.webmail.url ?? ''" :label="t('mailadmin.settings.wm_url')" :hint="t('mailadmin.settings.wm_url_hint')" :example="t('mailadmin.settings.wm_url_example')" mono @update:model-value="emptyToNull(draft.webmail as never, 'url')($event)" />
+        <p v-if="original?.webmail?.url" class="small muted" data-test="wm-resolved">
+          <strong>{{ t('mailadmin.settings.wm_resolved') }}:</strong>
+          <template v-if="original.webmail.resolvedHostnames?.length"> <code v-for="h in original.webmail.resolvedHostnames" :key="h" class="mono">{{ h }} </code></template>
+          <template v-else> {{ t('mailadmin.settings.wm_resolved_none') }}</template>
+          <br />{{ t('mailadmin.settings.wm_resolved_help') }}
+        </p>
         <div class="grid">
           <Switch v-model="draft.webmail.calendarEnabled" :label="t('mailadmin.settings.wm_calendar')" :hint="t('mailadmin.settings.wm_calendar_hint')" :example="t('mailadmin.settings.wm_calendar_example')" />
           <Switch v-model="draft.webmail.contactsEnabled" :label="t('mailadmin.settings.wm_contacts')" :hint="t('mailadmin.settings.wm_contacts_hint')" :example="t('mailadmin.settings.wm_contacts_example')" />

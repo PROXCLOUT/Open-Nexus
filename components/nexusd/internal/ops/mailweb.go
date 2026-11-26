@@ -19,6 +19,8 @@ const (
 	MaxLogoURLLen          = 300
 	// MailWebmailVersion is the pinned Roundcube version (ADR-0020); the image digest comes with platform.cell.ensure.
 	MailWebmailVersion = "1.6.9"
+	// MaxWebmailHostnames limits the resolved webmail host names of one mail.webmail.set.
+	MaxWebmailHostnames = 50
 )
 
 var (
@@ -30,18 +32,28 @@ var (
 
 // MailWebmailSetArgs are the arguments of mail.webmail.set.
 type MailWebmailSetArgs struct {
-	Enabled     bool    `json:"enabled"`
-	Hostname    *string `json:"hostname"`
-	Calendar    bool    `json:"calendar"`
-	Contacts    bool    `json:"contacts"`
-	ProductName string  `json:"productName"`
-	LogoURL     *string `json:"logoUrl"`
+	Enabled  bool    `json:"enabled"`
+	Hostname *string `json:"hostname"`
+	// Hostnames are further finished host names (pattern `webmail.<DOMAIN>` resolved by the panel, one per mail domain); additive.
+	Hostnames   []string `json:"hostnames,omitempty"`
+	Calendar    bool     `json:"calendar"`
+	Contacts    bool     `json:"contacts"`
+	ProductName string   `json:"productName"`
+	LogoURL     *string  `json:"logoUrl"`
 }
 
 // Validate checks hostname, product name (plain text) and the https logo address.
 func (a MailWebmailSetArgs) Validate() error {
 	if a.Hostname != nil && (len(*a.Hostname) > 253 || !webmailHostname.MatchString(*a.Hostname)) {
 		return invalid("hostname must be a lowercase hostname or null")
+	}
+	if len(a.Hostnames) > MaxWebmailHostnames {
+		return invalid("hostnames must have at most %d entries", MaxWebmailHostnames)
+	}
+	for _, h := range a.Hostnames {
+		if len(h) > 253 || !webmailHostname.MatchString(h) {
+			return invalid("hostnames must be lowercase hostnames")
+		}
 	}
 	if n := len([]rune(a.ProductName)); n < 1 || n > MaxProductNameLen {
 		return invalid("productName must be 1-%d characters", MaxProductNameLen)
@@ -59,9 +71,10 @@ func (a MailWebmailSetArgs) Validate() error {
 
 // MailWebmailSetResult is the result of mail.webmail.set.
 type MailWebmailSetResult struct {
-	State    string  `json:"state"` // off | online
-	Version  string  `json:"version"`
-	Hostname *string `json:"hostname"`
+	State     string   `json:"state"` // off | online
+	Version   string   `json:"version"`
+	Hostname  *string  `json:"hostname"`
+	Hostnames []string `json:"hostnames,omitempty"`
 }
 
 // MailWebmailLoginSetArgs are the arguments of mail.webmail.login.set.

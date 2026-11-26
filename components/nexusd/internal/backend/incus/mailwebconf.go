@@ -24,6 +24,7 @@ const (
 	webDovecotConf = "/etc/dovecot/nexus-web.conf"
 	webNginxConf   = "/etc/nginx/conf.d/nexus-webmail.conf"
 	webReadyMk     = "/var/lib/opennexus/webmail-ready"
+	webRoundcubeDB = "/var/lib/roundcube/db/roundcube.db"
 	webWWWUID      = 33 // www-data on Debian
 )
 

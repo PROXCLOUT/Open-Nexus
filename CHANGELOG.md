@@ -7,6 +7,12 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Mail und Webmail auf dem echten Host (2026-11-26, [Protokoll](docs/qualitaet/host-e2e-2026-11-26-mail.md))
+
+- Webmail-Adresse akzeptiert das Muster `webmail.<DOMAIN>` (einziger Platzhalter, je Mail-Domain aufgelöst, aufgelöste Adressen in den Einstellungen sichtbar, `resolvedHostnames`); `mail.webmail.set` bekommt additiv `hostnames`. Kundenlinks (`webmailUrl`, Sitzungs-URL) sind je Domain aufgelöst. Hinweise und Beispiele de/en/fr/es korrigiert.
+- Behoben: Roundcube-Datenbank (Debian 13 hat kein `bin/initdb.sh`) wird mit `sqlite3` und `sqlite.initial.sql` angelegt.
+- `SystemMailer`: die SMTP-Einstellungen des Panels (eigener SMTP-Server oder Smarthost des Mail-Servers, Absender) gelten jetzt für echte Panel-Mails, nicht nur für die Testmail. Handbuch erklärt die zwei Ausgangswege.
+
 ### Hinzugefügt (DNS-Verwaltung mit Cloudflare, [ADR-0025](docs/decisions/adr-0025-dns-management-cloudflare.md))
 
 - **Anbieter-Schicht und Cloudflare-Client:** `ExternalDns` um Zonen- und Eintragsoperationen je Zonen-ID erweitert, `CloudflareDns` neu (Seitenumbruch, Wiederholung mit Backoff bei Zeitüberschreitung/429 mit `Retry-After`/5xx, idempotentes Anlegen, Token nur im Header und als `SensitiveParameter`, Fehler nur als Codes); Server-Domain-Platzhalter und Ingress profitieren (kein Löschen/Neuanlegen mehr bei unverändertem Wert). Zonenimport aus dem Konto (`listDnsProviderZones`, `importDnsProviderZone`), Zonenstatus `pending|initializing|active|error|disabled`, fehlende Zonen werden nur mit Konto-Kennung angelegt.

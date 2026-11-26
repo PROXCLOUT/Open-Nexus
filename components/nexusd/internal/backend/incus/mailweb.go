@@ -23,6 +23,7 @@ import (
 type mailWebState struct {
 	Enabled     bool     `json:"enabled"`
 	Hostname    *string  `json:"hostname"`
+	Hostnames   []string `json:"hostnames,omitempty"`
 	Calendar    bool     `json:"calendar"`
 	Contacts    bool     `json:"contacts"`
 	ProductName string   `json:"productName"`
@@ -188,9 +189,15 @@ func (b *Backend) MailWebmailSet(ctx context.Context, a ops.MailWebmailSetArgs) 
 		}
 	}
 	if !b.webTry(ctx, "/usr/bin/test", "-f", webReadyMk) {
-		if _, err := b.mailRun(ctx, "/usr/sbin/runuser", "-u", "www-data", "--", "/usr/bin/php",
-			"/usr/share/roundcube/bin/initdb.sh", "--dir", "/usr/share/roundcube/SQL"); err != nil {
-			return ops.MailWebmailSetResult{}, err
+		// Debian 13 ships no bin/initdb.sh (only updatedb.sh): the schema file is read by the sqlite3 CLI (package roundcube-sqlite3).
+		// No marker means no finished set-up, so a half-written file of an earlier run is removed first.
+		for _, argv := range [][]string{
+			{"/usr/bin/rm", "-f", webRoundcubeDB},
+			{"/usr/sbin/runuser", "-u", "www-data", "--", "/usr/bin/sqlite3", webRoundcubeDB, ".read /usr/share/roundcube/SQL/sqlite.initial.sql"},
+		} {
+			if _, err := b.mailRun(ctx, argv...); err != nil {
+				return ops.MailWebmailSetResult{}, err
+			}
 		}
 		if _, err := b.mailRun(ctx, "/usr/bin/touch", webReadyMk); err != nil {
 			return ops.MailWebmailSetResult{}, err
@@ -217,19 +224,27 @@ func (b *Backend) MailWebmailSet(ctx context.Context, a ops.MailWebmailSetArgs) 
 		return ops.MailWebmailSetResult{}, err
 	}
 	hosts := []string{}
+	seen := map[string]bool{}
+	addHost := func(h string) {
+		if h != "" && !seen[h] {
+			seen[h] = true
+			hosts = append(hosts, h)
+		}
+	}
 	if a.Hostname != nil {
-		hosts = append(hosts, *a.Hostname)
+		addHost(*a.Hostname)
 	}
-	if davHost != "" {
-		hosts = append(hosts, davHost)
+	for _, h := range a.Hostnames {
+		addHost(h)
 	}
+	addHost(davHost)
 	b.webRoutes(ctx, ip, prev.Routes, hosts)
-	w := &mailWebState{Enabled: true, Hostname: a.Hostname, Calendar: a.Calendar, Contacts: a.Contacts,
+	w := &mailWebState{Enabled: true, Hostname: a.Hostname, Hostnames: a.Hostnames, Calendar: a.Calendar, Contacts: a.Contacts,
 		ProductName: a.ProductName, LogoURL: a.LogoURL, ManageSieve: sieve, Routes: hosts}
 	if err := b.webSave(w); err != nil {
 		return ops.MailWebmailSetResult{}, err
 	}
-	return ops.MailWebmailSetResult{State: "online", Version: b.webVersion(ctx), Hostname: a.Hostname}, nil
+	return ops.MailWebmailSetResult{State: "online", Version: b.webVersion(ctx), Hostname: a.Hostname, Hostnames: a.Hostnames}, nil
 }
 
 // webVersion reports the installed Roundcube package version (the pinned version if the cell does not tell).

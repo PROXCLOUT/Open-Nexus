@@ -30,6 +30,7 @@ final readonly class MailDomains
         private Settings $settings,
         private Lookup $lookup,
         private MailPlatformSettings $platformSettings,
+        private MailWebmailHosts $webmailHosts,
     ) {
     }
 
@@ -51,6 +52,7 @@ final readonly class MailDomains
         $domain->setDkim(['status' => $managed || $domain->getDkim()['publicKey'] === '' ? 'active' : 'pending_dns']);
         $domain->setStatus('active');
         $this->em->flush();
+        $this->refreshWebmail($server);
         $this->events->publish('mail.domain_enabled', ['domain' => $domain->getDomain()], $this->ids($domain), 'mail.domain_enabled:'.$domain->getId());
 
         return ['dnsRecords' => $this->dns->required($domain)];
@@ -140,6 +142,17 @@ final readonly class MailDomains
             $mailbox->markDeleted($purgeAfter);
         }
         $this->em->flush();
+        $this->refreshWebmail($server);
+    }
+
+    /** A pattern address (`webmail.<DOMAIN>`) follows the domains; best effort, the domain work itself must not fail because of webmail routes */
+    private function refreshWebmail(MailServer $server): void
+    {
+        try {
+            $this->webmailHosts->refresh($server);
+        } catch (\Throwable) {
+            // the next change of the webmail settings pushes the routes again
+        }
     }
 
     /** New DKIM key with the next selector. With our DNS it is published and switched to at once, otherwise it waits for the record (`finishRotation`). */

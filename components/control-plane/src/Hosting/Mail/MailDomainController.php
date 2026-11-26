@@ -37,6 +37,7 @@ final class MailDomainController extends ApiController
         private readonly MailDomains $domains,
         private readonly JobQueue $jobs,
         private readonly MailPlatformSettings $platformSettings,
+        private readonly MailWebmailHosts $webmailHosts,
         #[Autowire('%env(NEXUS_BASE_DOMAIN)%')]
         private readonly string $baseDomain,
     ) {
@@ -155,7 +156,7 @@ final class MailDomainController extends ApiController
 
         return $this->json([
             'username' => '<name>@'.$name, 'imap' => ['host' => $host, 'port' => 993, 'security' => 'tls'], 'smtp' => ['host' => $host, 'port' => 587, 'security' => 'starttls'],
-            'webmailUrl' => $this->webmailUrl(), 'autoconfigUrl' => $autoconfig, 'qrPayload' => $autoconfig,
+            'webmailUrl' => $this->webmailUrl($domain), 'autoconfigUrl' => $autoconfig, 'qrPayload' => $autoconfig,
         ]);
     }
 
@@ -260,14 +261,15 @@ final class MailDomainController extends ApiController
     {
         $used = (int) $this->em->createQuery('SELECT COALESCE(SUM(m.usedMB), 0) FROM '.Mailbox::class.' m WHERE m.domain = :d')->setParameter('d', $domain)->getSingleScalarResult();
 
-        return ['webmailUrl' => $this->webmailUrl()] + $domain->toArray($this->mailboxCount($domain), $used, $this->access->permissions($domain, ['mail.']));
+        return ['webmailUrl' => $this->webmailUrl($domain)] + $domain->toArray($this->mailboxCount($domain), $used, $this->access->permissions($domain, ['mail.']));
     }
 
     /** Address of the webmail from the global settings, null when it is not offered */
-    private function webmailUrl(): ?string
+    private function webmailUrl(MailDomain $domain): ?string
     {
         $w = $this->platformSettings->get()['webmail'];
+        $host = $w['enabled'] ? $this->webmailHosts->hostFor($w['url'], $domain) : null; // a pattern (`webmail.<DOMAIN>`) resolves per domain
 
-        return $w['enabled'] && $w['url'] !== null ? 'https://'.$w['url'].'/' : null;
+        return $host === null ? null : 'https://'.$host.'/';
     }
 }

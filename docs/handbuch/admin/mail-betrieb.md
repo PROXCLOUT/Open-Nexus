@@ -33,6 +33,18 @@ Das System nutzt die Adresse an mehreren Stellen: als Vorgabe für den Mail-Host
 - **Port 25:** Eingehend geht Port 25 nur zur Mail-Zelle. Ausgehend ist Port 25 für alle anderen Zellen gesperrt, auch im Standardmodus. Ein Hoster kann Port 25 zusätzlich sperren; dann hilft nur eine Anfrage beim Hoster.
 - **Smarthost:** Wenn Ihr Hoster Port 25 ausgehend sperrt, versenden Sie über einen Relay-Server (Smarthost) mit Port 587 oder 465 und Zugangsdaten. Die Zugangsdaten sind Geheimnisse; sie werden nie angezeigt. Bei einem Smarthost erreicht die Mail-Zelle nur dieses Ziel.
 
+### Zwei Wege nach draußen: Relay des Panels und Smarthost des Mail-Servers
+
+Es gibt zwei getrennte Einstellungen, die oft beide „Relay“ heißen:
+
+| | Smarthost des **Mail-Servers** | **SMTP-Versand des Panels** |
+|---|---|---|
+| Wo | Mail-Betrieb, Mail-Server, Abschnitt *Ausgehendes Relay (Smarthost)* | Einstellungen, Bereich *E-Mail*, *SMTP-Versand* |
+| Was geht darüber | die E-Mail der **Kunden** (Postfix in `p-mail`) | die E-Mail des **Panels selbst**: Einladungen, Benachrichtigungen, Zusammenfassungen, Testmails |
+| Ohne Einstellung | Postfix liefert direkt aus (Port 25 nötig) | es gilt `MAILER_DSN` der Installation |
+
+Der Schalter *Gleiches Relay wie der Mail-Server verwenden* lässt das Panel denselben Smarthost benutzen wie die Kunden-Mail (Host, Port, Zugangsdaten vom Standard-Mail-Server). Ist dort kein Smarthost eingerichtet, versendet das Panel über `MAILER_DSN` weiter, und die Testmail meldet `mailserver.relay_not_set`. Der Absender kann in den Einstellungen fest vorgegeben werden (*Absenderadresse*): Anbieter wie Mailjet nehmen nur geprüfte Absender an.
+
 ### Ausgehendes Relay (Smarthost) einstellen
 
 Beim Mail-Server (Bearbeiten, oder Details) gibt es den Abschnitt **Ausgehendes Relay (Smarthost)**: Modus *Direkt* oder *Über Smarthost*, Host, Verschlüsselung (**STARTTLS**, Port 587, oder **implizites TLS**, Port 465), Benutzername und Passwort. Das Passwort ist nur zum Setzen da und erscheint danach als „hinterlegt“. Mit **Testmail über das Relay senden** (an einen Betreiber-Benutzer) prüfen Sie Host, Port, Verschlüsselung und Zugangsdaten. Ein Relay brauchen Sie, wenn Ihr Internetanbieter ausgehenden Port 25 sperrt oder Sie keinen PTR setzen können; eingehende Mail braucht trotzdem die öffentliche Adresse mit Portweiterleitung. Unter **Einstellungen → E-Mail** können die Benachrichtigungen des Panels über dasselbe Relay laufen („Gleiches Relay wie der Mail-Server verwenden“).
@@ -104,7 +116,7 @@ Die Virenprüfung läuft in Rspamd mit dem Antivirus-Modul gegen **clamd** (Clam
 
 1. Öffnen Sie **Einstellungen**, Bereich **E-Mail**, Abschnitt **Webmail**.
 2. Schalten Sie **Webmail** ein.
-3. Tragen Sie die **Adresse** ein, zum Beispiel `webmail.<Ihre Server-Domain>`. Die Adresse muss unter einer Server-Domain liegen (siehe [Domain mit dem Server verbinden](server-domains.md)), damit das Platzhalter-Zertifikat greift. Ohne Adresse gilt der Rückfall `/webmail/<token>/` über die Edge.
+3. Tragen Sie die **Adresse** ein: entweder einen festen Hostnamen (`webmail.example.com`) oder ein **Muster mit dem Platzhalter `<DOMAIN>`**, zum Beispiel `webmail.<DOMAIN>`. Beim Muster setzt das Panel je Mail-Domain deren Namen ein: für `pipercode.dev` wird daraus `webmail.pipercode.dev`. Erlaubt ist nur `<DOMAIN>` (Groß- oder Kleinschreibung egal), und zwar als letzter Teil hinter mindestens einem Namensteil; andere Platzhalter und `<DOMAIN>` allein werden abgelehnt. Unter dem Feld zeigt das Panel die aufgelösten Adressen. Jede muss im DNS auf den Server zeigen (ein Platzhalter-Eintrag `*.domain` genügt) und unter einer Server-Domain liegen (siehe [Domain mit dem Server verbinden](server-domains.md)), damit das Platzhalter-Zertifikat greift. Neue oder gelöschte Mail-Domains ergänzen oder entfernen die Adresse automatisch. Ohne Adresse gilt der Rückfall `/webmail/<token>/` über die Edge.
 4. Wählen Sie **Kalender** und **Kontakte** einzeln an oder ab.
 5. Setzen Sie **Produktname** (bis 40 Zeichen) und optional ein **Logo** (nur `https`). Der Name erscheint auf der Anmeldeseite und im Browser-Tab.
 6. Bestätigen Sie mit Ihrer erneuten Anmeldung. Das System schreibt die Einstellungen in die Mail-Zelle.

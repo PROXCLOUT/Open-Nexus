@@ -24,6 +24,12 @@ func webMock(t *testing.T) *mailMock {
 				return 0, ""
 			}
 		}
+		// reality on Debian 13 (real host 2026-11-26): roundcube-core has no bin/initdb.sh
+		for _, a := range argv {
+			if strings.HasSuffix(a, "/initdb.sh") {
+				return 1, "Could not open input file: " + a
+			}
+		}
 		if argv[0] == "/usr/bin/touch" {
 			mm.m.files[mailCellName+"\x00"+argv[1]] = []byte{}
 		}
@@ -238,5 +244,56 @@ func TestMailWebmailRenderers(t *testing.T) {
 	}
 	if !strings.Contains(renderPostfixMaster(), "127.0.0.1:10587 inet") || !strings.Contains(renderDovecot(), "nexus-web.conf") {
 		t.Error("loopback submission and the dovecot include")
+	}
+}
+
+// The panel resolves the pattern `webmail.<DOMAIN>` per mail domain and sends the finished names: every one becomes an edge route
+// (here: stored as route), duplicates collapse, names that are no longer listed drop out.
+func TestMailWebmailSetRoutesEveryResolvedHostname(t *testing.T) {
+	mm := webMock(t)
+	a := webArgs()
+	a.Hostname = nil
+	a.Hostnames = []string{"webmail.alpha.example", "webmail.beta.example", "webmail.alpha.example"}
+	r, err := mm.b.MailWebmailSet(mm.ctx, a)
+	if err != nil || len(r.Hostnames) != 3 {
+		t.Fatalf("set: %+v %v", r, err)
+	}
+	if got := mm.b.webLoad().Routes; strings.Join(got, ",") != "webmail.alpha.example,webmail.beta.example" {
+		t.Fatalf("routes: %v", got)
+	}
+	a.Hostnames = []string{"webmail.beta.example"}
+	if _, err := mm.b.MailWebmailSet(mm.ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	if got := mm.b.webLoad().Routes; strings.Join(got, ",") != "webmail.beta.example" {
+		t.Fatalf("routes after removal: %v", got)
+	}
+	a.Hostnames = []string{"Not A Host"}
+	if err := a.Validate(); err == nil {
+		t.Fatal("an invalid hostname must be rejected")
+	}
+	a.Hostnames = make([]string, ops.MaxWebmailHostnames+1)
+	if err := a.Validate(); err == nil {
+		t.Fatal("too many hostnames must be rejected")
+	}
+}
+
+// Real host 2026-11-26: mail.webmail.set failed with "Could not open input file: /usr/share/roundcube/bin/initdb.sh" (Debian 13 ships only
+// updatedb.sh). The schema now comes from SQL/sqlite.initial.sql through the sqlite3 CLI, as www-data, and only once.
+func TestMailWebmailSetCreatesTheRoundcubeDatabaseWithoutInitdb(t *testing.T) {
+	mm := webMock(t)
+	if _, err := mm.b.MailWebmailSet(mm.ctx, webArgs()); err != nil {
+		t.Fatalf("set must work without initdb.sh: %v", err)
+	}
+	all := strings.Join(flatten(mm.m.execs), " ")
+	if !strings.Contains(all, "/usr/bin/sqlite3 /var/lib/roundcube/db/roundcube.db .read /usr/share/roundcube/SQL/sqlite.initial.sql") || strings.Contains(all, "initdb.sh") {
+		t.Fatalf("database set-up: %s", all)
+	}
+	before := strings.Count(all, "sqlite.initial.sql")
+	if _, err := mm.b.MailWebmailSet(mm.ctx, webArgs()); err != nil {
+		t.Fatal(err)
+	}
+	if after := strings.Count(strings.Join(flatten(mm.m.execs), " "), "sqlite.initial.sql"); after != before {
+		t.Fatalf("the schema must be read once, not again on every call (%d -> %d)", before, after)
 	}
 }

@@ -7118,6 +7118,28 @@ export interface paths {
         patch: operations["updateMailDomain"];
         trace?: never;
     };
+    "/mail/domains/{mailDomainId}/dns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * DNS-Einträge der Mail-Domain automatisch setzen (Plan, dann bestätigen)
+         * @description Setzt MX, SPF, DMARC und DKIM in die Zone, wenn die Zone verwaltbar ist: eine Zone des Abonnements oder, sonst, eine Zone im Konto eines Cloudflare-Anbieters (wird dabei übernommen, vorhandene Einträge dort bleiben als `external`). Besitzer `mail`, geschützt gegen versehentliches Löschen. **SPF wird zusammengeführt**: ein vorhandener Eintrag (z. B. `include:spf.mailjet.com`) bleibt erhalten, `mx` und die Server-Adressen und bei Versand über ein Relais dessen Include kommen dazu, es gibt nie zwei SPF-Einträge und höchstens 10 DNS-Abfragen. Ist der Server nicht von außen erreichbar (nur Cloudflare Tunnel, keine öffentliche Adresse), wird **kein MX** gesetzt (der Plan zeigt `skipped_unreachable`). Der Plan nennt je Eintrag `create`, `update`, `merge`, `unchanged` oder `skipped_unreachable` (`plan.mail_dns_record`). Nicht verwaltbar: `409 mail.dns_not_manageable` (die Einträge stehen in `MailDomain.requiredDnsRecords` zum Kopieren). Job `mail.dns_publish`.
+         */
+        post: operations["publishMailDomainDns"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mail/domains/{mailDomainId}/dkim/rotate": {
         parameters: {
             query?: never;
@@ -14666,6 +14688,8 @@ export interface components {
         /** @enum {string} */
         SettingsSectionId: "general" | "customerDefaults" | "hostingDefaults" | "dns" | "mail" | "backups" | "security" | "notifications" | "updates" | "store" | "legal" | "capacity" | "certificates" | "files" | "terminal" | "ssh" | "waf" | "intrusionPrevention" | "malware" | "vulnerabilities" | "monitoring";
         Hostname: string;
+        /** @description Hostname oder Muster mit dem einzigen Platzhalter `<DOMAIN>` (Maildomain) als letztem Teil; der Server löst auf und speichert klein geschrieben */
+        WebmailAddress: string;
         PublicBranding: {
             productName: string;
             logoUrl?: string | null;
@@ -18064,8 +18088,10 @@ export interface components {
             webmail?: {
                 /** @default false */
                 enabled: boolean;
-                /** @description Adresse, z. B. `webmail.<Server-Domain>` (ADR-0019); null: Weiterleitung `/webmail/<token>/` */
-                url?: null | components["schemas"]["Hostname"];
+                /** @description Adresse: fester Hostname (`webmail.example.com`) oder Muster mit dem Platzhalter `<DOMAIN>` (`webmail.<DOMAIN>`, je Maildomain, z. B. `webmail.pipercode.dev`); null: Weiterleitung `/webmail/<token>/` */
+                url?: null | components["schemas"]["WebmailAddress"];
+                /** @description Die vom Server aufgelösten Hostnamen (bei Muster je aktiver Maildomain, bei festem Hostnamen genau einer) */
+                readonly resolvedHostnames?: components["schemas"]["Hostname"][];
                 /**
                  * @description Kalender (CalDAV) und Einladungen per iMIP
                  * @default true
@@ -18123,7 +18149,7 @@ export interface components {
             };
             webmail?: {
                 enabled?: boolean;
-                url?: null | components["schemas"]["Hostname"];
+                url?: null | components["schemas"]["WebmailAddress"];
                 calendarEnabled?: boolean;
                 contactsEnabled?: boolean;
                 productName?: string;
@@ -34219,6 +34245,24 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    publishMailDomainDns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     rotateMailDkim: {

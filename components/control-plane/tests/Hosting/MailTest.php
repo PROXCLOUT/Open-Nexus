@@ -468,6 +468,35 @@ final class MailTest extends HostingTestCase
         self::assertSame('https://mail.nexus-host.example/dav/info@alpha.example/calendar/', $dav['caldavUrl']);
     }
 
+    /** Operator report: `webmail.<DOMAIN>` (as the hint says) was rejected. It now resolves per mail domain, only the documented token is accepted. */
+    public function testWebmailAddressPatternResolvesPerMailDomain(): void
+    {
+        $this->asSupport($this->operator);
+        $domain = $this->domain();
+        $box = $this->mailbox($domain);
+        $saved = $this->settings(['webmail' => ['enabled' => true, 'url' => 'webmail.<DOMAIN>']]);
+        self::assertSame(200, $this->statusCode(), json_encode($saved));
+        self::assertSame(['webmail.<domain>', ['webmail.alpha.example']], [$saved['webmail']['url'], $saved['webmail']['resolvedHostnames']]);
+        $pushed = $this->nexusd->hosting->webmail;
+        self::assertSame([null, ['webmail.alpha.example']], [$pushed['hostname'], $pushed['hostnames']]);
+
+        $session = $this->api('POST', "/mail/domains/{$domain['id']}/mailboxes/{$box['id']}/webmail-session", $this->owner);
+        self::assertStringStartsWith('https://webmail.alpha.example/?_nxsso=', $session['url']);
+        // the link customers see is resolved for their domain, never the raw pattern
+        self::assertSame('https://webmail.alpha.example/', $this->api('GET', "/mail/domains/{$domain['id']}/client-setup", $this->owner)['webmailUrl']);
+        self::assertSame('https://webmail.alpha.example/', $this->api('GET', "/mail/domains/{$domain['id']}", $this->owner)['webmailUrl']);
+
+        // a fixed hostname keeps working and sends no list
+        $fixed = $this->settings(['webmail' => ['url' => 'webmail.host.example']]);
+        self::assertSame(['webmail.host.example'], $fixed['webmail']['resolvedHostnames']);
+        self::assertArrayNotHasKey('hostnames', $this->nexusd->hosting->webmail);
+
+        foreach (['<DOMAIN>', '<domain>.example.com', 'webmail.<SERVER>', 'webmail.<DOMAIN>.<DOMAIN>', 'web<DOMAIN>', 'webmail.{domain}', 'webmail.<DOMAIN'] as $bad) {
+            $this->api('PATCH', '/mail/settings', $this->operator, ['version' => $fixed['version'], 'webmail' => ['url' => $bad]]);
+            self::assertSame(422, $this->statusCode(), $bad);
+        }
+    }
+
     public function testWebmailSessionIsOneTimeHashedAndNeverContainsThePassword(): void
     {
         $this->asSupport($this->operator);

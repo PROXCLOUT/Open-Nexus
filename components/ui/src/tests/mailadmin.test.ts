@@ -55,3 +55,16 @@ describe('isHostname', () => {
     expect(isHostname('nohost')).toBe(false)
   })
 })
+
+describe('webmail address texts', () => {
+  const parts = import.meta.glob('../i18n/parts/mailadmin.*.json', { eager: true, import: 'default' }) as Record<string, Record<string, string>>
+  it('hint and example name the documented placeholder <DOMAIN> in all languages', () => {
+    const langs = Object.keys(parts)
+    expect(langs).toHaveLength(4)
+    for (const f of langs) {
+      expect(parts[f]['mailadmin.settings.wm_url_hint'], f).toContain('<DOMAIN>')
+      expect(parts[f]['mailadmin.settings.wm_url_example'], f).toBe('webmail.<DOMAIN>')
+      for (const k of ['wm_resolved', 'wm_resolved_help', 'wm_resolved_none']) expect(parts[f][`mailadmin.settings.${k}`], `${f} ${k}`).toBeTruthy()
+    }
+  })
+})

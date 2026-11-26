@@ -35,6 +35,7 @@ final class MailWebmailController extends ApiController
         private readonly Platform $platform,
         private readonly MailDomains $domains,
         private readonly MailPlatformSettings $settings,
+        private readonly MailWebmailHosts $webmailHosts,
         private readonly Audit $audit,
         #[Autowire('%kernel.environment%')]
         private readonly string $environment,
@@ -62,7 +63,7 @@ final class MailWebmailController extends ApiController
             'resource' => ['type' => 'mailbox', 'id' => $mailbox->getId()], 'metadata' => ['address' => $mailbox->address(), 'ttlSeconds' => self::TTL_SECONDS],
         ]);
 
-        $host = $webmail['url'];
+        $host = $this->webmailHosts->hostFor($webmail['url'], $domain);
 
         return $this->json([
             'url' => $host === null ? '/webmail/'.$token.'/' : 'https://'.$host.'/?_nxsso='.$token,

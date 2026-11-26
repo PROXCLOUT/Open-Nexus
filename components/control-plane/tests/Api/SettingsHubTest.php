@@ -116,6 +116,31 @@ final class SettingsHubTest extends ApiTestCase
         $this->assertProblem(409, 'mailserver.relay_not_set'); // no mail server (or no smarthost) yet: nothing falls back silently
     }
 
+    /** Operator report: "SMTP relay" and "smarthost" had to work. The panel's own mailer follows settings.mail.smtp; customer mail follows the mail server relay. */
+    public function testThePanelMailerFollowsTheSettingsAndTheMailServerSmarthost(): void
+    {
+        $mailer = self::getContainer()->get(\App\System\SystemMailer::class);
+        $smtp = fn () => $this->api('GET', '/system/settings/mail', $this->operator)['smtp'];
+        self::assertNull($mailer->dsn($smtp()), 'nothing set: the installation default (MAILER_DSN) stays');
+
+        $this->patch('mail', ['smtp' => ['enabled' => true, 'host' => 'smtp.relay.example', 'port' => 587, 'security' => 'starttls', 'username' => 'api key', 'password' => 'p@ss/word']]);
+        self::assertSame('smtp://api%20key:p%40ss%2Fword@smtp.relay.example:587', $mailer->dsn($smtp()));
+        $this->patch('mail', ['smtp' => ['security' => 'tls', 'port' => 465]]);
+        self::assertStringStartsWith('smtps://', $mailer->dsn($smtp()));
+        $this->patch('mail', ['smtp' => ['security' => 'none', 'port' => 25]]);
+        self::assertStringEndsWith(':25?auto_tls=false', $mailer->dsn($smtp()));
+        $this->patch('mail', ['smtp' => ['enabled' => false]]);
+        self::assertNull($mailer->dsn($smtp()));
+
+        // the smarthost of the (default) mail server: same host, port and credentials as for customer mail
+        $secrets = self::getContainer()->get(\App\Security\Secrets::class);
+        $em = self::getContainer()->get(\Doctrine\ORM\EntityManagerInterface::class);
+        $em->persist(new \App\Entity\MailServer('p-mail', 'local-cell', null, 'mail.host.example', ['mode' => 'smarthost', 'host' => 'in-v3.relay.example', 'port' => 587, 'username' => 'user', 'password' => $secrets->encrypt('sh-secret')], 500, true, true));
+        $em->flush();
+        $this->patch('mail', ['smtp' => ['useMailServerRelay' => true]]);
+        self::assertSame('smtp://user:sh-secret@in-v3.relay.example:587', $mailer->dsn($smtp()));
+    }
+
     public function testTheSmtpTestSendsToAnOperatorOnly(): void
     {
         $this->api('POST', '/system/settings/mail/test', $this->operator, ['to' => 'op@example.test']);

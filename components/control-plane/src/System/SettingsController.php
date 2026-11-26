@@ -43,6 +43,7 @@ final class SettingsController extends ApiController
         private readonly EntityManagerInterface $em,
         private readonly MailerInterface $mailer,
         private readonly MailRelayTester $relayTester,
+        private readonly SystemMailer $systemMailer,
     ) {
     }
 
@@ -81,7 +82,8 @@ final class SettingsController extends ApiController
         $mail = (new Email())->from(($smtp['fromName'] ?? null) ? "{$smtp['fromName']} <{$from}>" : $from)->to($to)
             ->subject('OpenNexus: Testnachricht / test message')->text("Die SMTP-Einstellungen funktionieren.\nThe SMTP settings work.");
         try {
-            $mailer = !empty($smtp['enabled']) && !empty($smtp['host']) ? new Mailer(Transport::fromDsn($this->dsn($smtp))) : $this->mailer;
+            $dsn = $this->systemMailer->dsn($smtp);
+            $mailer = $dsn !== null ? new Mailer(Transport::fromDsn($dsn)) : $this->mailer;
             $mailer->send($mail);
         } catch (TransportExceptionInterface $e) {
             throw new ProblemException(502, 'settings.mail_test_failed', ['reason' => self::reason($e->getMessage())]);
@@ -136,16 +138,6 @@ final class SettingsController extends ApiController
             $ip = (string) $request->getClientIp();
             IpUtils::checkIp($ip, array_values(array_filter($list, 'is_string'))) || throw new ProblemException(422, 'security.ip_lockout');
         }
-    }
-
-    /** @param array<string, mixed> $smtp */
-    private function dsn(array $smtp): string
-    {
-        $scheme = ($smtp['security'] ?? 'starttls') === 'tls' ? 'smtps' : 'smtp';
-        $user = ($smtp['username'] ?? '') !== '' ? rawurlencode((string) $smtp['username']).':'.rawurlencode((string) $this->engine->value('mail', 'smtp.password')).'@' : '';
-        $query = ($smtp['security'] ?? 'starttls') === 'none' ? '?auto_tls=false' : '';
-
-        return sprintf('%s://%s%s:%d%s', $scheme, $user, $smtp['host'], (int) ($smtp['port'] ?? 587), $query);
     }
 
     private static function reason(string $message): string
