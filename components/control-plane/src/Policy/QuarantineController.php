@@ -178,6 +178,6 @@ final class QuarantineController extends ApiController
     /** @return array<string, mixed> */
     private function view(Quarantine $quarantine, User $user): array
     {
-        return $quarantine->toArray($this->em->getRepository(Evidence::class)->count(['quarantineId' => $quarantine->getId()]), !$user->isOperator());
+        return $quarantine->toArray($this->em->getRepository(Evidence::class)->count(['quarantineId' => $quarantine->getId()]), !$user->operatorCan('security.evidence.read'));
     }
 }

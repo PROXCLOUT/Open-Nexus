@@ -103,7 +103,7 @@ final class FindingsController extends ApiController
             $candidate['id'] === $actionId && $action = $candidate;
         }
         ($action === null || !$finding->isOpen()) && throw ProblemException::conflict('finding.action_invalid');
-        $action['id'] === 'cell.quarantine' && !$user->isOperator() && throw new ProblemException(403, 'auth.forbidden', ['capability' => 'security.quarantine']);
+        $action['id'] === 'cell.quarantine' && !$user->operatorCan('security.quarantine') && throw new ProblemException(403, 'auth.forbidden', ['capability' => 'security.quarantine']);
 
         return $this->planOrJob(
             $request,

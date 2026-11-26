@@ -133,7 +133,7 @@ final class PhpController extends ApiController
     #[Op('GET', '/services/{serviceId}/php', 'getServicePhp', 'php.read')]
     public function show(string $serviceId, #[CurrentUser] User $user): JsonResponse
     {
-        return $this->json($this->view->service($this->php($serviceId), $user->isOperator()));
+        return $this->json($this->view->service($this->php($serviceId), $user->operatorCan('php.system.read')));
     }
 
     #[Op('PUT', '/services/{serviceId}/php', 'updateServicePhp', 'php.manage')]
@@ -179,7 +179,7 @@ final class PhpController extends ApiController
         $input = $body->all();
         array_diff(array_keys($input), self::FIELDS) === [] || throw ProblemException::invalid((string) array_values(array_diff(array_keys($input), self::FIELDS))[0], 'unknown field');
         $new = RuntimeSpecs::php(self::merge($current, $input), $spec['runtime'], null, $current['version']);
-        $operator = $user->isOperator();
+        $operator = $user->operatorCan('php.system.manage');
         $changed = $this->policy->assertChange($service, $current, $new, $operator);
         if ($patchOnly) {
             $row['upgrade']['patch'] === null && throw ProblemException::conflict('php.already_current');

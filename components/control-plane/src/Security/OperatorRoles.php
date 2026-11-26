@@ -19,7 +19,7 @@ final class OperatorRoles
 
     /** Taken away from `technician` on top of the `support` set */
     private const TECHNICIAN_WITHOUT = [
-        'billing.manage', 'customer.create', 'customer.delete', 'customer.suspend', 'settings.manage', 'serviceplan.manage',
+        'billing.manage', 'customer.notes.manage', 'customer.create', 'customer.delete', 'customer.suspend', 'settings.manage', 'serviceplan.manage',
         'support.impersonate', 'support.impersonate.act', 'serviceaccount.manage', 'integration.manage', 'subscription.limits', 'subscription.suspend',
     ];
 

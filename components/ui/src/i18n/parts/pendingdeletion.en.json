@@ -1,0 +1,10 @@
+{
+  "limits.pending.title": "Being deleted – does not count",
+  "limits.pending.services": "Services",
+  "limits.pending.domains": "Domains",
+  "limits.pending.databases": "Databases",
+  "limits.pending.temporaryAddresses": "Temporary addresses",
+  "limits.pending.projects": "Projects",
+  "limits.pending.environments": "Environments",
+  "limits.pending.hint": "Deleted projects and environments are kept during the grace period until they are removed for good. Their services, domains and databases do not count against your plan limits; their storage stays in use until then."
+}

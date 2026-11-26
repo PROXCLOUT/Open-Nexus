@@ -67,7 +67,7 @@ final class ContractTest extends KernelTestCase
     public function testEveryCapabilityInTheMapIsUsedByTheContract(): void
     {
         $used = array_column(self::operations(), 2);
-        foreach (array_diff(Capabilities::all(), ['automation.platform', 'support.impersonate.act', 'content.access']) as $capability) { // checked in the body of the operation (platform automations, acting impersonation, customer content without a grant: ContentAccess)
+        foreach (array_diff(Capabilities::all(), ['automation.platform', 'support.impersonate.act', 'content.access', 'customer.notes.manage']) as $capability) { // checked in the body of the operation (platform automations, acting impersonation, customer content without a grant: ContentAccess, customer notes in updateCustomer)
             self::assertContains($capability, $used, "capability {$capability} is not used by any operation");
         }
     }

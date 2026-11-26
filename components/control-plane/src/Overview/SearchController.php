@@ -40,7 +40,7 @@ final class SearchController extends ApiController
         $like = '%'.addcslashes(mb_strtolower($q), '%_\\').'%';
 
         $hits = [];
-        if ($user->isOperator() && in_array('customer', $types, true)) {
+        if ($user->operatorCan('customer.read') && in_array('customer', $types, true)) {
             foreach ($this->find(Customer::class, 'c', 'c.name', $like) as $c) {
                 $hits[] = ['type' => 'customer', 'id' => $c->getId(), 'title' => $c->getName(), 'subtitle' => $c->getContactEmail(), 'link' => '/customers/'.$c->getId()];
             }

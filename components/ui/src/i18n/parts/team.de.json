@@ -143,6 +143,7 @@
   "team.action.move": "verschieben",
   "team.action.platform": "Plattform-Automatisierungen",
   "team.action.policy.manage": "Richtlinien verwalten",
+  "team.action.notes.manage": "Notizen verwalten",
   "team.action.provider.manage": "Anbieter verwalten",
   "team.action.provider.read": "Anbieter ansehen",
   "team.action.quarantine": "isolieren",

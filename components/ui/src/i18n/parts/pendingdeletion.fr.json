@@ -1,0 +1,10 @@
+{
+  "limits.pending.title": "En suppression – ne compte pas",
+  "limits.pending.services": "Services",
+  "limits.pending.domains": "Domaines",
+  "limits.pending.databases": "Bases de données",
+  "limits.pending.temporaryAddresses": "Adresses temporaires",
+  "limits.pending.projects": "Projets",
+  "limits.pending.environments": "Environnements",
+  "limits.pending.hint": "Les projets et environnements supprimés sont conservés pendant le délai de grâce jusqu’à leur suppression définitive. Leurs services, domaines et bases de données ne comptent pas dans les limites de votre offre ; leur stockage reste occupé jusque-là."
+}

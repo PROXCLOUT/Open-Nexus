@@ -81,7 +81,7 @@ final class CustomerController extends ApiController
         $customer = $this->access->load(Customer::class, $customerId);
         $body = Body::from($request);
         if ($body->has('notes')) {
-            $user->isOperator() || throw new ProblemException(403, 'auth.forbidden', ['capability' => 'customer.create']); // notes are operator-only
+            $user->operatorCan('customer.notes.manage') || throw new ProblemException(403, 'auth.forbidden', ['capability' => 'customer.notes.manage']); // notes are operator-only
             $customer->setNotes($body->optionalString('notes', 0, 5000));
         }
         $customer->update(array_filter([

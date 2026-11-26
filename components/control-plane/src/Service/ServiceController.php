@@ -123,7 +123,7 @@ final class ServiceController extends ApiController
         if ($spec !== $service->getSpec()) {
             if ($service->getKind() === 'website' && isset($spec['php'])) {
                 // the same rules as `PUT /services/{id}/php`: enabled versions, locks of the plan, limits of the cell
-                $this->phpPolicy->assertChange($service, RuntimeSpecs::phpFilled($service->getSpec()['php'] ?? []), $spec['php'], $user->isOperator());
+                $this->phpPolicy->assertChange($service, RuntimeSpecs::phpFilled($service->getSpec()['php'] ?? []), $spec['php'], $user->operatorCan('php.system.manage'));
             }
             $service->setSpec($spec);
             $service->markPendingRedeploy();
