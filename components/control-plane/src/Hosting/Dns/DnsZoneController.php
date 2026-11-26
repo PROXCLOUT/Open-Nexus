@@ -19,6 +19,8 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Event\Events;
 use App\Hosting\ConditionalReauth;
+use App\Hosting\Dns\Template\DnsTemplates;
+use App\Hosting\Dns\Template\TemplateSync;
 use App\Hosting\HostingDiagnosis;
 use App\Hosting\HostingErrors;
 use App\Job\JobQueue;
@@ -48,6 +50,8 @@ final class DnsZoneController extends ApiController
         private readonly ZoneReconciler $reconciler,
         private readonly ZoneSnapshots $snapshots,
         private readonly ProviderSync $sync,
+        private readonly DnsTemplates $templates,
+        private readonly TemplateSync $templateSync,
         #[Autowire('%env(NEXUS_BASE_DOMAIN)%')]
         private readonly string $baseDomain,
     ) {
@@ -126,13 +130,24 @@ final class DnsZoneController extends ApiController
     {
         $zone = $this->access->load(DnsZone::class, $zoneId);
         $zone->getStatus() === 'active' || throw ProblemException::conflict('dns.zone_not_ready');
+        $removeObsolete = Body::from($request)->optionalBool('removeObsolete') ?? false;
+        $payload = ['zoneId' => $zone->getId(), 'removeObsolete' => $removeObsolete];
+        $enqueue = fn () => $this->jobs->enqueue('dns.template_apply', $user, $zone->getDomain(), $payload, $zone, ['type' => 'dnszone', 'id' => $zone->getId()]);
+        if ($this->templates->assignments($zone) !== []) {
+            // the assigned templates with the conflict rules: the plan is the summary of the preview
+            $summary = TemplateSync::present($this->templateSync->plan($zone, $removeObsolete))['summary'];
+            $steps = [['plan.dns_template_summary', ['add' => $summary['create'], 'update' => $summary['update'], 'skip' => $summary['skipped']]]];
+            $removeObsolete && $steps[] = ['plan.dns_template_delete', ['count' => $summary['delete']]];
+
+            return $this->planOrJob($request, new Plan('dns.template.apply', $steps, $summary['delete'] > 0), $enqueue);
+        }
         $steps = [];
         foreach ($this->records->template($zone) as $t) {
             $exists = $this->records->find($zone, $t['name'], $t['type'], $t['value']) !== null || $this->zones->conflicts($zone, $t['name'], $t['type']);
             $steps[] = [$exists ? 'plan.dns_template_skipped' : 'plan.dns_template_would_add', ['name' => $t['name'], 'type' => $t['type'], 'value' => $t['value']]];
         }
 
-        return $this->planOrJob($request, new Plan('dns.template.apply', $steps), fn () => $this->jobs->enqueue('dns.template_apply', $user, $zone->getDomain(), ['zoneId' => $zone->getId()], $zone, ['type' => 'dnszone', 'id' => $zone->getId()]));
+        return $this->planOrJob($request, new Plan('dns.template.apply', $steps), $enqueue);
     }
 
     #[Op('POST', '/dns/zones/{zoneId}/import', 'importDnsZone', 'dns.manage')]

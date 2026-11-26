@@ -6168,6 +6168,91 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /dns/templates:
+    get:
+      tags: [DNS]
+      summary: 'DNS-Vorlagen auflisten'
+      description: >
+        Betreiber sehen alle Vorlagen, Kunden die sichtbaren: globale, die ihres Kunden und die ihres Servicepakets (nie archivierte). Sortierfelder: `name`, `kind`, `createdAt`. Eingebaute Vorlagen (Standard-Hosting, WordPress, Mail, Statische Website, Cloudflare-Tunnel) entstehen beim ersten Aufruf.
+      operationId: listDnsTemplates
+      x-capability: dns.read
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+        - { name: kind, in: query, schema: { $ref: '#/components/schemas/DnsTemplateKind' } }
+        - { name: scope, in: query, schema: { $ref: '#/components/schemas/DnsTemplateScope' } }
+        - { name: archived, in: query, schema: { type: boolean }, description: 'Nur Betreiber' }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplateList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [DNS]
+      summary: 'DNS-Vorlage anlegen (Betreiber)'
+      description: >
+        Legt eine Vorlage an (Version 1). Jede Eintragsregel hat Typ, Name (relativ zum Zielhost: `@`, `www`, `*`), Inhalt mit Variablen (`{{DOMAIN}}`, `{{HOSTNAME}}`, `{{ROOT_DOMAIN}}`, `{{SERVER_IPV4}}`, `{{SERVER_IPV6}}`, `{{MAIL_HOST}}`, `{{TUNNEL_TARGET}}`) und einen Geltungsbereich (`apex`, `all_subdomains`, `selected_subdomains`, `specific_hostname`). MX, CAA, NS, SRV und TXT dürfen nie `all_subdomains` haben (`422 dns.template_scope_forbidden`). Unbekannte Variablen und ungültige Felder: `422 dns.template_invalid` (`params.field`). Geltung `customer` braucht `customerId`, `plan` braucht `planId`; `isDefault` nur bei `global`.
+      operationId: createDnsTemplate
+      x-capability: dns.template.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplateInput' } } } }
+      responses:
+        '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplate' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /dns/templates/{templateId}:
+    parameters: [ { name: templateId, in: path, required: true, schema: { type: string } } ]
+    get:
+      tags: [DNS]
+      summary: 'DNS-Vorlage abrufen'
+      operationId: getDnsTemplate
+      x-capability: dns.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplate' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [DNS]
+      summary: 'DNS-Vorlage ändern (neue Version)'
+      description: >
+        Eine Änderung der Einträge erzeugt eine neue Version (`version` + 1). Zonen mit dieser Vorlage ändern sich dadurch **nicht** von selbst: erst die Vorschau (`previewDnsZoneTemplates`) und das Anwenden bringen die Änderung, und nie über manuell geänderte Einträge hinweg. Eingebaute Vorlagen sind unveränderlich (`409 dns.template_builtin`), kopieren geht.
+      operationId: updateDnsTemplate
+      x-capability: dns.template.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplateUpdate' } } } }
+      responses:
+        '200': { description: 'Gespeichert', content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplate' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [DNS]
+      summary: 'DNS-Vorlage archivieren (Plan, dann bestätigen)'
+      description: >
+        Archiviert die Vorlage (sie verschwindet aus der Auswahl). Zuweisungen und bereits angelegte Einträge bleiben bestehen; der Plan nennt, wie viele Zonen sie benutzen. Eingebaute Vorlagen: `409 dns.template_builtin`.
+      operationId: deleteDnsTemplate
+      x-capability: dns.template.manage
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '204': { description: 'Archiviert' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /dns/templates/{templateId}/copy:
+    parameters: [ { name: templateId, in: path, required: true, schema: { type: string } } ]
+    post:
+      tags: [DNS]
+      summary: 'DNS-Vorlage kopieren (Betreiber)'
+      description: 'Legt eine Kopie als Vorlage der Art `custom` an (Version 1, nie Standard, nie eingebaut).'
+      operationId: copyDnsTemplate
+      x-capability: dns.template.manage
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { name: { type: string, maxLength: 80 } } } } } }
+      responses:
+        '201': { description: 'Angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplate' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /dns/zones:
     get:
       tags: [DNS]
@@ -6324,12 +6409,12 @@ paths:
     parameters: [ { $ref: '#/components/parameters/zoneId' } ]
     post:
       tags: [DNS]
-      summary: 'Zonen-Vorlage anwenden (Plan, dann bestätigen)'
+      summary: 'Zonen-Vorlagen anwenden (Plan, dann bestätigen)'
       description: >
-        Der Plan listet je Vorlageneintrag `would_add` oder `skipped` (existiert, bleibt unverändert). Nie überschreibend.
+        Hat die Zone Zuweisungen (`assignDnsZoneTemplate`), werden sie mit den Konfliktregeln angewendet (Details je Eintrag: `previewDnsZoneTemplates`); der Plan fasst zusammen (`plan.dns_template_summary`: Anlegen, Ändern, Überspringen, `plan.dns_template_delete` bei `removeObsolete`). Ohne Zuweisung gilt die bisherige Vorgabe (`settings.dns.templateRecords` bzw. Plattformziel) und der Plan listet je Eintrag `would_add` oder `skipped`. **Nie überschreibend** gegenüber manuell angelegten oder geänderten, gesperrten oder von der Synchronisierung ausgenommenen Einträgen; vor dem Anwenden entsteht eine Sicherung des Zonenstands (`listDnsZoneSnapshots`).
       operationId: applyDnsTemplate
       x-capability: dns.manage
-      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplateApplyBody' } } } }
       responses:
         '200': { $ref: '#/components/responses/PlanResponse' }
         '202': { $ref: '#/components/responses/JobAccepted' }
@@ -6470,6 +6555,60 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /dns/zones/{zoneId}/templates:
+    parameters: [ { $ref: '#/components/parameters/zoneId' } ]
+    get:
+      tags: [DNS]
+      summary: 'Zugewiesene Vorlagen einer Zone auflisten'
+      description: 'Zuweisungen je Host (Apex der Zone oder Subdomain) mit Modus. Die Zone übernimmt nichts von selbst: erst die Vorschau und das Anwenden legen Einträge an.'
+      operationId: listDnsZoneTemplates
+      x-capability: dns.read
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplateAssignmentList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [DNS]
+      summary: 'Vorlage einer Zone oder Subdomain zuweisen'
+      description: >
+        `host` ist der Apex der Zone (Standard) oder eine Subdomain (Hostname innerhalb der Zone). `mode: inherit` (Standard) übernimmt die Regeln mit passendem Geltungsbereich, `mode: override` gibt den Regeln dieser Zuweisung Vorrang vor geerbten. `pinnedVersion` hält eine Version fest (sonst immer die aktuelle). Nur sichtbare Vorlagen (`404 dnstemplate.not_found`); doppelt: `409 dns.template_assigned`. Legt noch keine Einträge an.
+      operationId: assignDnsZoneTemplate
+      x-capability: dns.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplateAssignmentInput' } } } }
+      responses:
+        '201': { description: 'Zugewiesen', content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplateAssignment' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /dns/zones/{zoneId}/templates/{assignmentId}:
+    parameters: [ { $ref: '#/components/parameters/zoneId' }, { name: assignmentId, in: path, required: true, schema: { type: string } } ]
+    delete:
+      tags: [DNS]
+      summary: 'Zuweisung einer Vorlage aufheben'
+      description: 'Hebt nur die Zuweisung auf; bereits angelegte Einträge bleiben (Besitzer `template`) und gehören danach niemandem mehr zur Synchronisierung.'
+      operationId: unassignDnsZoneTemplate
+      x-capability: dns.manage
+      responses:
+        '204': { description: 'Aufgehoben' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /dns/zones/{zoneId}/template-preview:
+    parameters: [ { $ref: '#/components/parameters/zoneId' } ]
+    post:
+      tags: [DNS]
+      summary: 'Änderungsübersicht der Vorlagen-Synchronisierung (Vorschau)'
+      description: >
+        Rechnet alle Zuweisungen der Zone mit den Konfliktregeln durch und liefert je Eintrag `create`, `update`, `delete` oder `skipped` mit Grund (`exists`, `manual_change`, `locked`, `excluded`, `conflict`, `protected`, `overridden`, `obsolete_kept`). Ändert nichts. `delete` erscheint nur mit `removeObsolete: true`. Variablen, die nicht aufgelöst werden können: `422 dns.template_variable_unresolved` (`params.variable`).
+      operationId: previewDnsZoneTemplates
+      x-capability: dns.manage
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplatePreviewBody' } } } }
+      responses:
+        '200': { description: 'OK', content: { application/json: { schema: { $ref: '#/components/schemas/DnsTemplatePreview' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /certificates:
     get:
       tags: [Certificates]
@@ -15491,6 +15630,120 @@ components:
     DnsZoneSnapshotList:
       allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/DnsZoneSnapshot' } } } } ]
     DnsRecordDrift: { type: string, enum: [missing, changed], description: '`missing` = beim Anbieter nicht (mehr) vorhanden, `changed` = beim Anbieter anders' }
+    DnsTemplateKind: { type: string, enum: [standard, wordpress, mail, static, tunnel, custom], description: 'Schlüssel für `dns.template.kind.<wert>` (i18n)' }
+    DnsTemplateScope: { type: string, enum: [global, customer, plan], description: 'Wer die Vorlage sieht: alle, ein Kunde oder alle Abonnements eines Servicepakets' }
+    DnsTemplateRuleScope: { type: string, enum: [apex, all_subdomains, selected_subdomains, specific_hostname], description: '`apex`: nur wenn der Zielhost der Zonen-Apex ist. `all_subdomains`: bei jeder Subdomain, der die Vorlage zugewiesen ist. `selected_subdomains`: nur bei den Subdomains in `hosts`. `specific_hostname`: legt den Eintrag genau bei den Hosts in `hosts` an (Zuweisung am Apex).' }
+    DnsTemplateRule:
+      type: object
+      required: [type, name, content, scope]
+      properties:
+        type: { $ref: '#/components/schemas/DnsRecordType' }
+        name: { type: string, maxLength: 253, description: 'Relativ zum Zielhost: `@` = der Host selbst, `www`, `*`', example: www }
+        content: { type: string, maxLength: 2048, description: 'Inhalt, Variablen `{{DOMAIN}}` (Zielhost), `{{HOSTNAME}}` (Name des Eintrags), `{{ROOT_DOMAIN}}` (Zone), `{{SERVER_IPV4}}`, `{{SERVER_IPV6}}`, `{{MAIL_HOST}}`, `{{TUNNEL_TARGET}}`', example: '{{SERVER_IPV4}}' }
+        ttl: { type: [integer, 'null'], minimum: 30, maximum: 86400 }
+        priority: { type: [integer, 'null'], minimum: 0, maximum: 65535 }
+        weight: { type: [integer, 'null'], minimum: 0, maximum: 65535 }
+        port: { type: [integer, 'null'], minimum: 1, maximum: 65535 }
+        proxied: { type: [boolean, 'null'] }
+        comment: { type: [string, 'null'], maxLength: 200 }
+        scope: { $ref: '#/components/schemas/DnsTemplateRuleScope' }
+        hosts: { type: array, items: { type: string, maxLength: 253 }, maxItems: 50, description: 'Bei `selected_subdomains` und `specific_hostname`: Labels oder Hostnamen der Zone' }
+    DnsTemplate:
+      type: object
+      required: [id, name, kind, scope, version, isDefault, isBuiltin, archived, records, zoneCount, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: [string, 'null'] }
+        kind: { $ref: '#/components/schemas/DnsTemplateKind' }
+        scope: { $ref: '#/components/schemas/DnsTemplateScope' }
+        customerId: { type: [string, 'null'] }
+        planId: { type: [string, 'null'] }
+        version: { type: integer, minimum: 1 }
+        isDefault: { type: boolean, description: 'Wird bei neuen Zonen mit `applyTemplate: true` zugewiesen und angewendet' }
+        isBuiltin: { type: boolean }
+        archived: { type: boolean }
+        records: { type: array, items: { $ref: '#/components/schemas/DnsTemplateRule' } }
+        zoneCount: { type: integer, description: 'Zonen mit Zuweisung (nur Betreiber, sonst 0)' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    DnsTemplateInput:
+      type: object
+      required: [name, records]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: [string, 'null'], maxLength: 500 }
+        kind: { $ref: '#/components/schemas/DnsTemplateKind' }
+        scope: { $ref: '#/components/schemas/DnsTemplateScope' }
+        customerId: { type: [string, 'null'] }
+        planId: { type: [string, 'null'] }
+        isDefault: { type: boolean, default: false }
+        records: { type: array, items: { $ref: '#/components/schemas/DnsTemplateRule' }, maxItems: 200 }
+    DnsTemplateUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: [string, 'null'], maxLength: 500 }
+        isDefault: { type: boolean }
+        records: { type: array, items: { $ref: '#/components/schemas/DnsTemplateRule' }, maxItems: 200 }
+    DnsTemplateList:
+      allOf: [ { $ref: '#/components/schemas/PageMeta' }, { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/DnsTemplate' } } } } ]
+    DnsTemplateAssignmentMode: { type: string, enum: [inherit, override] }
+    DnsTemplateAssignment:
+      type: object
+      required: [id, zoneId, templateId, templateName, host, mode, templateVersion, createdAt]
+      properties:
+        id: { type: string }
+        zoneId: { type: string }
+        templateId: { type: string }
+        templateName: { type: string }
+        host: { type: string, description: 'Zielhost: Apex der Zone oder Subdomain' }
+        mode: { $ref: '#/components/schemas/DnsTemplateAssignmentMode' }
+        pinnedVersion: { type: [integer, 'null'] }
+        templateVersion: { type: integer, description: 'Aktuelle Version der Vorlage (maßgeblich ist `pinnedVersion`, falls gesetzt)' }
+        createdAt: { type: string, format: date-time }
+    DnsTemplateAssignmentInput:
+      type: object
+      required: [templateId]
+      properties:
+        templateId: { type: string }
+        host: { type: [string, 'null'], maxLength: 253, description: 'Standard: Apex der Zone' }
+        mode: { $ref: '#/components/schemas/DnsTemplateAssignmentMode' }
+        pinnedVersion: { type: [integer, 'null'], minimum: 1 }
+    DnsTemplateAssignmentList:
+      type: object
+      required: [items]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/DnsTemplateAssignment' } }
+    DnsTemplatePreviewBody:
+      type: object
+      properties:
+        removeObsolete: { type: boolean, default: false, description: 'Auch Einträge löschen, die eine Vorlage nicht mehr verlangt (nur unveränderte Vorlagen-Einträge)' }
+    DnsTemplateApplyBody:
+      type: object
+      properties:
+        confirm: { type: boolean, default: false }
+        removeObsolete: { type: boolean, default: false }
+    DnsTemplateChange:
+      type: object
+      required: [action, name, type]
+      properties:
+        action: { type: string, enum: [create, update, delete, skipped] }
+        reason: { type: [string, 'null'], enum: [exists, manual_change, locked, excluded, conflict, protected, overridden, obsolete_kept, null], description: 'Bei `skipped`; Schlüssel für `dns.template.skip.<grund>`' }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/DnsRecordType' }
+        value: { type: string, description: 'Neuer bzw. gewünschter Wert (TXT gekürzt)' }
+        oldValue: { type: [string, 'null'], description: 'Bei `update`: bisheriger Wert' }
+        recordId: { type: [string, 'null'] }
+        templateId: { type: [string, 'null'] }
+        templateName: { type: [string, 'null'] }
+        templateVersion: { type: [integer, 'null'] }
+    DnsTemplatePreview:
+      type: object
+      required: [changes, summary]
+      properties:
+        changes: { type: array, items: { $ref: '#/components/schemas/DnsTemplateChange' } }
+        summary: { type: object, required: [create, update, delete, skipped], properties: { create: { type: integer }, update: { type: integer }, delete: { type: integer }, skipped: { type: integer } } }
     DnsRecordType: { type: string, enum: [A, AAAA, CNAME, MX, TXT, SRV, CAA, NS] }
     DnsRecordOwner: { type: string, enum: [user, template, mail, verification, certificate, ingress, system, external], description: 'Herkunft (`origin`) des Eintrags; alle außer `user`, `template` und `external` sind geschützt. `external` = beim Abgleich/Import vom Anbieter übernommen (fremd, nie von Vorlagen verändert)' }
     DnsRecordState: { type: string, enum: [pending, applied, failed] }

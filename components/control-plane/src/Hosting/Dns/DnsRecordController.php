@@ -98,14 +98,16 @@ final class DnsRecordController extends ApiController
         $twin = $this->records->find($zone, $record->getName(), $record->getType(), $changes['value'], $changes['priority'], $changes['weight'], $changes['port']);
         $twin === null || $twin->getId() === $record->getId() || throw ProblemException::conflict('dns.record_conflict', ['name' => $record->getName(), 'type' => $record->getType()]);
 
-        $record->change($new);
+        // only the flags (lock, sync) changed: not a change of the record, nothing to write
+        $touched = array_filter(['value', 'ttl', 'priority', 'weight', 'port', 'proxied', 'comment'], static fn (string $k) => $b->has($k)) !== [];
+        $touched && $record->change($new);
         if ($b->has('isLocked') && $b->optionalBool('isLocked') !== null) {
             $user->grants()->operator || throw new ProblemException(403, 'auth.forbidden', ['capability' => 'dns.provider.manage']); // only operators lock
             $record->lock((bool) $b->optionalBool('isLocked'));
         }
         $b->has('syncEnabled') && $b->optionalBool('syncEnabled') !== null && $record->setSyncEnabled((bool) $b->optionalBool('syncEnabled'));
         $this->em->flush();
-        $this->change($zone, $record, $user);
+        $touched && $this->change($zone, $record, $user);
 
         return $this->json($record->toArray($user->grants()->operator));
     }

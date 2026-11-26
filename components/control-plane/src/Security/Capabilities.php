@@ -97,6 +97,7 @@ final class Capabilities
         'certificate.manage' => 'oOAD',
         'dns.provider.read' => 'o',
         'dns.provider.manage' => 'o',
+        'dns.template.manage' => 'o',
         'mail.read' => 'oOADER',
         'mail.manage' => 'oOAD',
         'mailserver.read' => 'o',

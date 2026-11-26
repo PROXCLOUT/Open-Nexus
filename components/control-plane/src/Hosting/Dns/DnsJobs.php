@@ -49,7 +49,7 @@ final readonly class DnsJobs implements JobAction
             'dns.zone_update' => $this->update($zone, $p, $job),
             'dns.zone_delete' => $this->none($this->zones->remove($zone, $job)),
             'dns.record_change' => $this->none($this->recordChange($zone, $p, $job)),
-            'dns.template_apply' => ['added' => $this->zones->applyTemplate($zone, $job)],
+            'dns.template_apply' => $this->zones->applyTemplate($zone, $job, (bool) ($p['removeObsolete'] ?? false)),
             'dns.zone_import' => $this->zones->importFromProvider($zone, $job),
             'dns.reconcile' => $this->zones->reconcile($zone),
             'dns.snapshot_restore' => $this->restore($zone, $p, $job),

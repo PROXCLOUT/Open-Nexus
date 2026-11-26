@@ -219,6 +219,14 @@ class DnsRecord
         [$this->providerRecordId, $this->lastSyncedAt, $this->drift, $this->state, $this->updatedAt] = [$providerRecordId, new \DateTimeImmutable(), null, 'applied', new \DateTimeImmutable()];
     }
 
+    /** A synchronization of the template changes the record: not a manual change (`is_custom` stays false), written at the next push */
+    public function updateFromTemplate(string $value, int $ttl, ?int $priority, ?int $weight, ?int $port, ?bool $proxied, ?string $comment, string $templateId, int $version): void
+    {
+        [$this->value, $this->ttl, $this->priority, $this->weight, $this->port, $this->proxied, $this->comment] = [$value, $ttl, $priority, $weight, $port, $proxied, $comment];
+        $this->fromTemplate($templateId, $version);
+        $this->requeue();
+    }
+
     /** Takes over what the provider has now (resolving drift with `adopt`); a template record changed that way counts as a manual change */
     public function takeOver(string $value, int $ttl, ?int $priority, ?int $weight, ?int $port, ?bool $proxied, ?string $comment, string $providerId): void
     {

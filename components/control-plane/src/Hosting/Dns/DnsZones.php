@@ -9,12 +9,15 @@ use App\Entity\DnsRecord;
 use App\Entity\DnsZone;
 use App\Entity\Job;
 use App\Event\Events;
+use App\Hosting\Dns\Template\DnsTemplates;
+use App\Hosting\Dns\Template\TemplateSync;
+use App\Job\JobFailure;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** The work behind zone jobs: provisioning, DNSSEC, template, import, abgleich with the backend, removal. */
 final readonly class DnsZones
 {
-    public function __construct(private EntityManagerInterface $em, private DnsBackend $backend, private ZoneRecords $records, private Events $events, private DomainZones $domainZones, private ProviderSync $sync, private ZoneReconciler $reconciler, private ZoneSnapshots $snapshots)
+    public function __construct(private EntityManagerInterface $em, private DnsBackend $backend, private ZoneRecords $records, private Events $events, private DomainZones $domainZones, private ProviderSync $sync, private ZoneReconciler $reconciler, private ZoneSnapshots $snapshots, private TemplateSync $templateSync, private DnsTemplates $templates)
     {
     }
 
@@ -32,7 +35,7 @@ final readonly class DnsZones
         } else {
             $this->records->addSystemRecords($zone);
         }
-        $applyTemplate && $this->addTemplate($zone);
+        $applyTemplate && $this->provisionTemplate($zone, $job);
         $this->em->flush();
         $this->records->push($zone, $this->keys($this->records->all($zone)), $job->step('records'), $job->getId());
         $zone->setStatus('active');
@@ -114,14 +117,47 @@ final readonly class DnsZones
         $this->events->publish('dns.zone_deleted', ['domain' => $domain], $ids);
     }
 
-    /** @return int number of records added */
-    public function applyTemplate(DnsZone $zone, Job $job): int
+    /**
+     * `applyDnsTemplate`: the assigned templates with the conflict rules (ADR-0025), or without assignments the former default (settings, platform target).
+     *
+     * @return array{added: int, created: int, updated: int, deleted: int, skipped: int}
+     */
+    public function applyTemplate(DnsZone $zone, Job $job, bool $removeObsolete = false): array
     {
+        if ($this->templates->assignments($zone) !== []) {
+            $result = $this->templated(fn () => $this->templateSync->apply($zone, $removeObsolete, $job->getActor()));
+
+            return ['added' => $result['created']] + $result;
+        }
         $added = $this->addTemplate($zone);
         $this->em->flush();
         $this->records->push($zone, $this->keys($added), $job->step('template'), $job->getId());
 
-        return count($added);
+        return ['added' => count($added), 'created' => count($added), 'updated' => 0, 'deleted' => 0, 'skipped' => 0];
+    }
+
+    /** New zone: the default template (assigned to the apex and applied), else the former default */
+    private function provisionTemplate(DnsZone $zone, Job $job): void
+    {
+        $default = $this->templates->defaultFor($zone);
+        if ($default === null) {
+            $this->addTemplate($zone);
+
+            return;
+        }
+        $this->em->persist(new \App\Entity\DnsTemplateAssignment($zone, $default, $zone->getDomain()));
+        $this->em->flush();
+        $this->templated(fn () => $this->templateSync->apply($zone, false, $job->getActor()));
+    }
+
+    /** @template T @param \Closure(): T $call @return T */
+    private function templated(\Closure $call): mixed
+    {
+        try {
+            return $call();
+        } catch (\App\Api\ProblemException $e) {
+            throw new JobFailure($e->errorCode, $e->params);
+        }
     }
 
     /**
@@ -208,6 +244,12 @@ final readonly class DnsZones
     public function conflicts(DnsZone $zone, string $name, string $type): bool
     {
         $same = array_filter($this->records->all($zone), static fn (DnsRecord $r) => $r->getName() === $name);
+        if ($name === $zone->getDomain() && $zone->getProvider()->getType() === 'cloudflare') {
+            // Cloudflare flattens a CNAME at the apex: it may stand next to MX, TXT, CAA, but never next to an address record
+            $address = static fn (string $t): bool => in_array($t, ['A', 'AAAA', 'CNAME'], true);
+
+            return $address($type) && array_filter($same, static fn (DnsRecord $r) => $address($r->getType()) && ($type === 'CNAME' || $r->getType() === 'CNAME')) !== [];
+        }
         if ($type === 'CNAME') {
             return $name === $zone->getDomain() || $same !== [];
         }
