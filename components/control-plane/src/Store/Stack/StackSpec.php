@@ -12,7 +12,7 @@ use App\Service\DocumentRoot;
  * The `stack` of a store template (ADR-0018, addendum "Stack"): the services the installation creates next to the template's own service and
  * how they are linked. Pure validation and small helpers, no database access.
  *
- * Shape (`StoreItemStack`): `{website: {documentRoot, php: {version, extensions}, urlAs}|null, requires: [{kind: database, engine, minVersion, version, as, format}]}`
+ * Shape (`StoreItemStack`): `{website: {documentRoot, php: {version, extensions}, node?, urlAs}|null, requires: [{kind: database, engine, minVersion, version, as, format}]}`
  */
 final class StackSpec
 {
@@ -21,6 +21,8 @@ final class StackSpec
     public const PLACEHOLDERS = ['user', 'password', 'host', 'port', 'db', 'version'];
     /** Version of a new database service when the entry names none (the Debian 13 package of the cell is MariaDB 11.8, PostgreSQL 17) */
     public const DEFAULT_VERSION = ['mariadb' => '11.8', 'postgres' => '17'];
+    /** Node.js majors nexusd offers for build scripts of the website (`php.node` of `workload.deploy`, pinned releases) */
+    public const NODE_VERSIONS = ['22', '24'];
     private const ENGINES = ['mariadb', 'postgres'];
     private const RESERVED = ['PATH', 'HOME', 'IFS', 'ENV', 'BASH_ENV', 'SHELL', 'USER', 'LOGNAME', 'PWD', 'OLDPWD', 'SHELLOPTS', 'PS4', 'CDPATH', 'GLOBIGNORE', 'LANG', 'LC_ALL'];
 
@@ -69,7 +71,10 @@ final class StackSpec
         $urlAs = $w['urlAs'] ?? null;
         $urlAs === null || self::envName($urlAs) || throw ProblemException::invalid('stack.website.urlAs', 'environment variable name, upper case');
 
-        return ['documentRoot' => $root, 'php' => ['version' => $version, 'extensions' => array_values($extensions)], 'urlAs' => $urlAs];
+        $node = $w['node'] ?? null;
+        $node === null || (is_string($node) && in_array($node, self::NODE_VERSIONS, true)) || throw ProblemException::invalid('stack.website.node', 'one of: '.implode(', ', self::NODE_VERSIONS));
+
+        return ['documentRoot' => $root, 'php' => ['version' => $version, 'extensions' => array_values($extensions)], 'urlAs' => $urlAs] + ($node === null ? [] : ['node' => $node]);
     }
 
     /** @param array<string, mixed> $e @return array<string, mixed> */

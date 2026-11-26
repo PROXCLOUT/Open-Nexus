@@ -35,6 +35,13 @@ Ein Stack gehört zur Version: eine Änderung nach der Veröffentlichung erzeugt
 - Gibt es in der Umgebung bereits eine passende Datenbank (gleiche Engine, online, ab Mindestversion), kann der Kunde sie wählen. Sie bleibt bei einem Rückbau unberührt.
 - Die **Verbindung zur Datenbank** baut OpenNexus bei jedem Skriptlauf selbst aus den gespeicherten Zugangsdaten. Sie wird nie eingegeben, nie angezeigt und in jeder Ausgabe durch `***` ersetzt; sie steht weder im Auftrag noch im Audit-Protokoll.
 
+### Hilfslinks, versteckte Felder, Node.js
+
+- **Hilfslinks:** Im Reiter Eingaben kann jede Eingabe bis zu 5 Links tragen (Beschriftung bis 80 Zeichen, nur `https`), zum Beispiel „Token erzeugen“. Sie erscheinen unter dem Feld und öffnen in einem neuen Tab.
+- **Versteckte Felder** (`hidden`, nur mit Standardwert): Kunde und installierender Betreiber sehen weder Feld noch Wert; der Server nimmt immer den gespeicherten Wert, ein gesendeter Wert wird ignoriert.
+- **`DATABASE_URL` ist nie ein Eingabefeld.** Die Verbindungszeichenfolge baut OpenNexus aus der Datenbank des Stacks, auch wenn der Kunde eine vorhandene Datenbank wählt. Ältere Vorlagen mit `DATABASE_URL` als Eingabe brauchen eine neue Version mit Stack.
+- **Node.js:** Im Reiter Stack (Website) lässt sich Node.js 22 oder 24 für Build-Skripte wählen. Dann `registry.npmjs.org:443` in die Netzfreigaben eintragen.
+
 ## Wenn etwas fehlschlägt
 
 Scheitert die Kette (zum Beispiel das Klonen mit falschem Token), werden die dabei angelegten Dienste samt automatischer Adresse wieder entfernt, eine vorhandene gewählte Datenbank bleibt bestehen, und eine Store-Gebühr wird freigegeben. Der Kunde kann mit korrigierten Angaben sofort neu beginnen. Ist der Server währenddessen nicht erreichbar, bleibt der Dienst mit Status „Fehler“ sichtbar und lässt sich von Hand löschen.

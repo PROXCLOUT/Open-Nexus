@@ -17,6 +17,7 @@ export const SOURCE_TYPES = ['script', 'compose', 'npm', 'apt'] as const
 export type SourceType = (typeof SOURCE_TYPES)[number]
 export const VISIBILITY = ['all', 'plans', 'operators'] as const
 export const MAX_SCRIPT_KB = 64
+export const NODE_VERSIONS = ['22', '24'] as const
 export const PHP_VERSIONS = ['8.1', '8.2', '8.3', '8.4', '8.5'] as const
 export const PHP_EXTENSIONS = ['bcmath', 'curl', 'gd', 'intl', 'mbstring', 'mysqli', 'opcache', 'pdo_mysql', 'pdo_pgsql', 'pgsql', 'redis', 'sodium', 'xml', 'zip', 'imagick', 'apcu'] as const
 export const DB_ENGINES = ['mariadb', 'postgres'] as const
@@ -86,12 +87,12 @@ export function pricingBody(d: PricingDraft): S['StoreItemPricing'] | null {
  */
 export interface StackDraft {
   enabled: boolean
-  website: boolean; documentRoot: string; phpVersion: string; extensions: string[]; urlAs: string
+  website: boolean; documentRoot: string; phpVersion: string; extensions: string[]; node: string; urlAs: string
   database: boolean; engine: (typeof DB_ENGINES)[number]; minVersion: string; version: string; as: string; format: string
 }
 
 export const emptyStack = (): StackDraft => ({
-  enabled: false, website: true, documentRoot: 'public', phpVersion: '8.4', extensions: [], urlAs: '',
+  enabled: false, website: true, documentRoot: 'public', phpVersion: '8.4', extensions: [], node: '', urlAs: '',
   database: true, engine: 'mariadb', minVersion: '', version: '', as: 'DATABASE_URL', format: DB_FORMATS.mariadb,
 })
 
@@ -102,7 +103,7 @@ export function stackDraft(st: S['StoreItemStack'] | null | undefined): StackDra
   const db = st.requires?.[0]
   return {
     enabled: true,
-    website: !!web, documentRoot: web?.documentRoot ?? 'public', phpVersion: web?.php?.version ?? '8.4', extensions: [...(web?.php?.extensions ?? [])], urlAs: web?.urlAs ?? '',
+    website: !!web, documentRoot: web?.documentRoot ?? 'public', phpVersion: web?.php?.version ?? '8.4', extensions: [...(web?.php?.extensions ?? [])], node: web?.node ?? '', urlAs: web?.urlAs ?? '',
     database: !!db, engine: db?.engine ?? 'mariadb', minVersion: db?.minVersion ?? '', version: db?.version ?? '', as: db?.as ?? 'DATABASE_URL', format: db?.format ?? DB_FORMATS[db?.engine ?? 'mariadb'],
   }
 }
@@ -111,7 +112,7 @@ export function stackDraft(st: S['StoreItemStack'] | null | undefined): StackDra
 export function stackBody(d: StackDraft): S['StoreItemStack'] | null {
   if (!d.enabled) return null
   return {
-    website: d.website ? { documentRoot: d.documentRoot.trim() || '.', php: { version: d.phpVersion, extensions: [...d.extensions] }, urlAs: d.urlAs.trim() || null } : null,
+    website: d.website ? { documentRoot: d.documentRoot.trim() || '.', php: { version: d.phpVersion, extensions: [...d.extensions] }, ...(d.node ? { node: d.node as '22' | '24' } : {}), urlAs: d.urlAs.trim() || null } : null,
     requires: d.database ? [{ kind: 'database', engine: d.engine, minVersion: d.minVersion.trim() || null, version: d.version.trim() || null, as: d.as.trim(), format: d.format.trim() }] : [],
   }
 }

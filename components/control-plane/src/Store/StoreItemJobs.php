@@ -141,6 +141,7 @@ final readonly class StoreItemJobs implements JobAction
             $w = $stack['website'];
             $php = ['version' => $w['php']['version'], 'extensions' => $w['php']['extensions']];
             $parsed = ServiceSpec::parse(Body::of(['kind' => 'website', 'website' => ['runtime' => 'php', 'documentRoot' => $w['documentRoot'], 'php' => $php]]), 'testsite');
+            isset($w['node']) && $parsed['spec']['nodeTools'] = $w['node'];
             $service = new Service($environment, 'testsite', 'website', $parsed['spec']); // never persisted: it only carries the payload
             $service->adoptWorkload('s-'.$suffix.'w');
             $payload = $this->deploy->payload($service, null);

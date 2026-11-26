@@ -14530,6 +14530,11 @@ export interface components {
             /** @description Installationen, die genau diese Version nutzen */
             installations: number;
             hasScripts?: boolean;
+            /**
+             * @description Node.js-Hauptversion für Build-Skripte (`npm run build`): nexusd legt sie aus dem offiziellen nodejs.org-Tarball mit fester Prüfsumme auf den `PATH` der Zelle (`php.node` von `workload.deploy`); das Skript braucht dann `registry.npmjs.org:443` in `egress`
+             * @enum {string|null}
+             */
+            node?: "22" | "24" | null;
             permissions?: string[];
             egress?: string[];
         };

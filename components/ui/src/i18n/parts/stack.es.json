@@ -65,5 +65,9 @@
   "plan.stack_website_create": "Se crea un sitio web {name} (PHP {php}, directorio de inicio {documentRoot}, extensiones: {extensions}).",
   "plan.stack_address": "El sitio web {name} recibe una dirección temporal; se registra como dirección de la aplicación.",
   "plan.stack_script": "Después se ejecuta el script de instalación de {name} y la comprobación de estado.",
-  "plan.stack_rollback": "Si algo falla, los servicios creados para ello se eliminan de nuevo y no se cobra nada."
+  "plan.stack_rollback": "Si algo falla, los servicios creados para ello se eliminan de nuevo y no se cobra nada.",
+  "storeadmin.stack.node": "Node.js para scripts de compilación",
+  "storeadmin.stack.node_none": "Sin Node.js",
+  "storeadmin.stack.node_hint": "Solo hace falta si el script de instalación compila recursos de frontend (npm run build).",
+  "storeadmin.stack.node_help": "OpenNexus coloca Node.js con npm en la ruta de la celda del sitio desde el archivo oficial de nodejs.org, con suma de verificación fija. El script necesita entonces acceso de red a registry.npmjs.org:443."
 }

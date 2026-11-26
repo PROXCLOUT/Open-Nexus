@@ -369,4 +369,52 @@ final class StackInstallTest extends ApiTestCase
             self::assertSame(422, $this->statusCode(), $name);
         }
     }
+
+    public function testTheStackAsksNexusdForNodeToolsOnTheWebsiteAndRefusesUnknownVersions(): void
+    {
+        $stack = self::stack();
+        $stack['website']['node'] = '22';
+        $this->template(['stack' => $stack]);
+        $job = $this->install();
+        self::assertSame('succeeded', $job['status'], json_encode($job));
+        $php = null;
+        foreach ($this->nexusd->log as $i => $op) {
+            $op === 'workload.deploy' && ($this->nexusd->args[$i]['php']['node'] ?? null) !== null && $php = $this->nexusd->args[$i]['php'];
+        }
+        self::assertNotNull($php, 'workload.deploy of the website carries php.node');
+        self::assertSame('22', $php['node']);
+
+        $stack['website']['node'] = '20';
+        $this->api('POST', '/system/store/items', $this->operator, ['slug' => 'bad-node', 'name' => 'Bad', 'kind' => 'template', 'stack' => $stack, 'scripts' => ['install' => "echo x\n"]]);
+        self::assertSame(422, $this->statusCode(), 'only the Node.js majors nexusd offers');
+    }
+
+    /** The KIWI scripts: valid POSIX sh, standalone and within 64 KiB, hardening kept, the bundle repository and Node.js 22 declared */
+    public function testTheKiwiScriptsAreValidShAndKeepTheHardening(): void
+    {
+        $dir = dirname(__DIR__, 4).'/docs/superpowers/specs/store-scripts/kiwi';
+        $body = json_decode((string) file_get_contents($dir.'/store-item.json'), true, 32, JSON_THROW_ON_ERROR);
+        $byKey = array_column($body['inputs'], null, 'key');
+        self::assertSame('https://github.com/PROXCLOUT/core-management-bundle', $byKey['REPO_URL']['default']);
+        self::assertTrue($byKey['REPO_URL']['hidden']);
+        self::assertSame('22', $body['stack']['website']['node']);
+        self::assertNotContains('DATABASE_URL', array_keys($byKey));
+        foreach (['registry.npmjs.org:443', 'nodejs.org:443', 'getcomposer.org:443', 'repo.packagist.org:443'] as $host) {
+            self::assertContains($host, $body['egress']);
+        }
+        foreach (['install', 'update'] as $phase) {
+            $file = "{$dir}/{$phase}.sh";
+            $text = (string) file_get_contents($file);
+            self::assertLessThanOrEqual(65536, strlen($text));
+            self::assertStringNotContainsString('. ./lib.sh', $text, 'store scripts are standalone');
+            foreach (['s/\\$/\\\\$/g', "trap 'rm -f \"\$COMPOSER_HOME/auth.json\"", 'COMPOSER_GITHUB_TOKEN', 'PHP_VERSION_ID >= 80400', 'composer create-project', 'build_host_app', 'cache:warmup --env=prod --no-debug ||'] as $needle) {
+                self::assertStringContainsString($needle, $text, "{$phase}.sh keeps: {$needle}");
+            }
+            $process = proc_open(['/bin/sh', '-n', $file], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            $err = stream_get_contents($pipes[2]);
+            self::assertSame(0, proc_close($process), "sh -n {$phase}.sh: {$err}");
+        }
+        self::assertStringContainsString('core:setup', (string) file_get_contents($dir.'/install.sh'));
+        self::assertStringContainsString('core:admin-create', (string) file_get_contents($dir.'/install.sh'));
+    }
 }

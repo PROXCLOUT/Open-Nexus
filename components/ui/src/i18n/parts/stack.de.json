@@ -65,5 +65,9 @@
   "plan.stack_website_create": "Eine Website {name} (PHP {php}, Startverzeichnis {documentRoot}, Erweiterungen: {extensions}) wird angelegt.",
   "plan.stack_address": "Die Website {name} bekommt eine temporäre Adresse; sie wird als Adresse der Anwendung eingetragen.",
   "plan.stack_script": "Danach läuft das Installationsskript für {name} und anschließend die Gesundheitsprüfung.",
-  "plan.stack_rollback": "Schlägt etwas fehl, werden die dabei angelegten Dienste wieder entfernt und eine Gebühr wird nicht berechnet."
+  "plan.stack_rollback": "Schlägt etwas fehl, werden die dabei angelegten Dienste wieder entfernt und eine Gebühr wird nicht berechnet.",
+  "storeadmin.stack.node": "Node.js für Build-Skripte",
+  "storeadmin.stack.node_none": "Ohne Node.js",
+  "storeadmin.stack.node_hint": "Nur nötig, wenn das Installationsskript Frontend-Assets baut (npm run build).",
+  "storeadmin.stack.node_help": "OpenNexus legt Node.js samt npm aus dem offiziellen nodejs.org-Archiv mit fest hinterlegter Prüfsumme auf den Pfad der Website-Zelle. Das Skript braucht dann die Netzfreigabe registry.npmjs.org:443."
 }

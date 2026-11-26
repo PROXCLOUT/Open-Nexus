@@ -13901,6 +13901,7 @@ components:
         publishedAt: { type: [string, 'null'], format: date-time }
         installations: { type: integer, description: 'Installationen, die genau diese Version nutzen' }
         hasScripts: { type: boolean }
+        node: { type: [string, 'null'], enum: ['22', '24', null], description: 'Node.js-Hauptversion für Build-Skripte (`npm run build`): nexusd legt sie aus dem offiziellen nodejs.org-Tarball mit fester Prüfsumme auf den `PATH` der Zelle (`php.node` von `workload.deploy`); das Skript braucht dann `registry.npmjs.org:443` in `egress`' }
         permissions: { type: array, items: { type: string } }
         egress: { type: array, items: { type: string } }
     StoreItemVersion:

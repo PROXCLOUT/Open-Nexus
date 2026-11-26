@@ -40,6 +40,9 @@ type PhpDeploy struct {
 	WorkerMode bool              `json:"workerMode"`
 	Settings   PhpDeploySettings `json:"settings"`
 	Extensions []string          `json:"extensions"`
+	// Node is an optional Node.js major version ("22") for build scripts of the website (npm run build); "" = none. It is installed as
+	// root of the cell from the official tarball with a pinned SHA-256 (NodeToolsReleases), never through a shell pipe.
+	Node string `json:"node,omitempty"`
 }
 
 // Validate checks the version, engine, every value like php.config.set and the extension allowlist.
@@ -73,6 +76,11 @@ func (p PhpDeploy) Validate() error {
 		}
 		if !slices.Contains(PhpExtensionAllowlist, e) {
 			return Errorf(CodeRuntimeExtensionForbidden, "extension %q is not in the allowlist of the runtime", e)
+		}
+	}
+	if p.Node != "" {
+		if _, ok := NodeToolsReleases[p.Node]; !ok {
+			return Errorf(CodeRuntimeVersionUnavailable, "php.node %q is not offered (known: %s)", p.Node, strings.Join(NodeToolsMajors(), ", "))
 		}
 	}
 	return nil

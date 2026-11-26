@@ -140,8 +140,10 @@ final readonly class StackInstaller
     {
         $php = ['version' => $config['php']['version'], 'extensions' => $config['php']['extensions']];
         $parsed = ServiceSpec::parse(Body::of(['kind' => 'website', 'website' => ['runtime' => 'php', 'documentRoot' => $config['documentRoot'], 'php' => $php]]), $name);
+        $parsed = $this->phpPolicy->onCreate($environment, $parsed, ['php' => $php]);
+        isset($config['node']) && $parsed['spec']['nodeTools'] = $config['node']; // Node.js for the build scripts of the template (nexusd: `php.node`)
 
-        return $this->phpPolicy->onCreate($environment, $parsed, ['php' => $php]);
+        return $parsed;
     }
 
     /** @return array<string, true> service names taken in the environment */

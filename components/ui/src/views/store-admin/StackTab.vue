@@ -5,7 +5,7 @@ import { Database, Globe } from 'lucide-vue-next'
 import SelectField from '@/components/ui/SelectField.vue'
 import Switch from '@/components/ui/Switch.vue'
 import TextField from '@/components/ui/TextField.vue'
-import { DB_ENGINES, DB_FORMATS, PHP_EXTENSIONS, PHP_VERSIONS, stackProblems, type Draft } from '@/components/store/storeAdmin'
+import { DB_ENGINES, DB_FORMATS, NODE_VERSIONS, PHP_EXTENSIONS, PHP_VERSIONS, stackProblems, type Draft } from '@/components/store/storeAdmin'
 
 /**
  * Tab "Stack" (templates only): the services the installation creates next to the template's own service and how they are linked. The customer
@@ -57,6 +57,10 @@ function engine(value: string) {
             </label>
             <p class="small muted">{{ t('storeadmin.stack.extensions_help') }}</p>
           </fieldset>
+          <SelectField
+            v-model="st.node" :label="t('storeadmin.stack.node')" :empty="t('storeadmin.stack.node_none')" :options="NODE_VERSIONS.map((v) => ({ value: v, label: `Node.js ${v}` }))"
+            :hint="t('storeadmin.stack.node_hint')" :help="t('storeadmin.stack.node_help')" example="22"
+          />
           <TextField v-model="st.urlAs" mono :label="t('storeadmin.stack.url_as')" :hint="t('storeadmin.stack.url_as_hint')" :help="t('storeadmin.stack.url_as_help')" example="APP_URL" :error="err('url_as')" />
         </template>
       </fieldset>

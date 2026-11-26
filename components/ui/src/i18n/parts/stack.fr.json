@@ -65,5 +65,9 @@
   "plan.stack_website_create": "Un site web {name} (PHP {php}, répertoire de départ {documentRoot}, extensions : {extensions}) est créé.",
   "plan.stack_address": "Le site web {name} reçoit une adresse temporaire ; elle est enregistrée comme adresse de l'application.",
   "plan.stack_script": "Ensuite, le script d'installation de {name} s'exécute, puis le contrôle de santé.",
-  "plan.stack_rollback": "En cas d'échec, les services créés pour cela sont supprimés et aucun frais n'est facturé."
+  "plan.stack_rollback": "En cas d'échec, les services créés pour cela sont supprimés et aucun frais n'est facturé.",
+  "storeadmin.stack.node": "Node.js pour les scripts de build",
+  "storeadmin.stack.node_none": "Sans Node.js",
+  "storeadmin.stack.node_hint": "Nécessaire seulement si le script d'installation compile les ressources front (npm run build).",
+  "storeadmin.stack.node_help": "OpenNexus place Node.js avec npm dans le chemin de la cellule du site depuis l'archive officielle de nodejs.org, avec une somme de contrôle fixe. Le script a alors besoin de l'accès réseau à registry.npmjs.org:443."
 }

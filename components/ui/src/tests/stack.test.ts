@@ -45,6 +45,14 @@ describe('stack of a template (editor model)', () => {
     expect(stackBody(d)).toEqual(stack)
   })
 
+  it('Node.js for the build scripts is part of the stack and survives the round trip', () => {
+    const withNode = { ...stack, website: { ...stack.website!, node: '22' as const } }
+    const d = stackDraft(withNode)
+    expect(d.node).toBe('22')
+    expect(stackBody(d)).toEqual(withNode)
+    expect(stackBody({ ...d, node: '' })?.website).not.toHaveProperty('node')
+  })
+
   it('the patch holds the stack only when it changed, and null removes it', () => {
     const base = draftFrom(detail({ stack }))
     const draft = clone(base)
