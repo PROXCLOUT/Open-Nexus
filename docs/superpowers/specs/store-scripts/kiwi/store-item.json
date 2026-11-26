@@ -4,7 +4,7 @@
   "kind": "template",
   "category": "cms",
   "icon": "globe",
-  "description": "KIWI (Symfony-CMS mit Core Management Bundle). Die Installation legt in einem Zug die MariaDB-Datenbank (ab 10.11) und die PHP-8.4-Website (Startverzeichnis `public`, mit imagick) an, verknüpft beide und richtet KIWI samt erstem Administrator ein. Du brauchst nur ein GitHub-Token mit Leserecht und die Zugangsdaten des ersten Administrators.",
+  "description": "KIWI (Symfony-CMS mit Core Management Bundle). Die Installation legt in einem Zug die MariaDB-Datenbank (ab 10.11) und die PHP-8.4-Website (Startverzeichnis `public`, mit imagick und Node.js 22) an, verknüpft beide und richtet KIWI samt erstem Administrator ein. Du brauchst nur ein GitHub-Token mit Leserecht und die Zugangsdaten des ersten Administrators.",
   "visibility": {
     "mode": "operators",
     "planIds": []
@@ -12,7 +12,7 @@
   "source": {
     "type": "script",
     "git": {
-      "url": "https://github.com/OPERATOR-ORG/KIWI-REPO",
+      "url": "https://github.com/PROXCLOUT/core-management-bundle",
       "ref": "main"
     }
   },
@@ -23,7 +23,7 @@
       "label": "GitHub-Token",
       "required": true,
       "hint": "Lesender GitHub-Token für das KIWI-Repository; empfohlen: Fine-grained Token (Links unten).",
-      "help": "Drei Arten von GitHub-Tokens: (1) Fine-grained Token, empfohlen: nur das KIWI-Repository (und core-management-bundle, falls beim selben Besitzer) wählen, Repository permissions › Contents: Read-only, Ablaufdatum setzen. (2) Klassisches Token, nur wenn (1) nicht geht (z. B. Organisations-Richtlinie): Scope `repo` – gibt Zugriff auf ALLE deine Repositories, daher weniger sicher. (3) Gehört das Repository einer Organisation, muss ein Owner Fine-grained Tokens ggf. freigeben. GitHub App oder Deploy-Key werden für diese Installation nicht unterstützt. Das Token wird nur für diese Installation gebraucht.",
+      "help": "Drei Arten von GitHub-Tokens: (1) Fine-grained Token, empfohlen: nur das Repository PROXCLOUT/core-management-bundle wählen, Repository permissions › Contents: Read-only, Ablaufdatum setzen. (2) Klassisches Token, nur wenn (1) nicht geht (z. B. Organisations-Richtlinie): Scope `repo` – gibt Zugriff auf ALLE deine Repositories, daher weniger sicher. (3) Gehört das Repository einer Organisation, muss ein Owner Fine-grained Tokens ggf. freigeben. GitHub App oder Deploy-Key werden für diese Installation nicht unterstützt. Das Token wird nur für diese Installation gebraucht.",
       "example": "github_pat_11A…",
       "links": [
         {
@@ -61,9 +61,9 @@
       "label": "KIWI-Repository",
       "required": true,
       "hidden": true,
-      "default": "https://github.com/OPERATOR-ORG/KIWI-REPO",
+      "default": "https://github.com/PROXCLOUT/core-management-bundle",
       "hint": "Vom Betreiber vorbelegt.",
-      "help": "https://github.com/<Besitzer>/<Repository>, ohne Zugangsdaten.",
+      "help": "https://github.com/<Besitzer>/<Repository>, ohne Zugangsdaten. Ein Repository mit bin/console wird als Website genommen, sonst als Bundle in eine Symfony-Anwendung eingebaut.",
       "example": "https://github.com/mein-team/kiwi"
     },
     {
@@ -152,15 +152,19 @@
   ],
   "permissions": [],
   "egress": [
+    "api.anthropic.com:443",
     "api.github.com:443",
+    "api.openai.com:443",
     "codeload.github.com:443",
+    "flex.symfony.com:443",
     "getcomposer.org:443",
     "github.com:443",
+    "nodejs.org:443",
     "objects.githubusercontent.com:443",
     "packagist.org:443",
-    "repo.packagist.org:443",
-    "api.anthropic.com:443",
-    "api.openai.com:443"
+    "raw.githubusercontent.com:443",
+    "registry.npmjs.org:443",
+    "repo.packagist.org:443"
   ],
   "resources": {
     "memoryMB": 1024,
@@ -184,7 +188,8 @@
           "xml"
         ]
       },
-      "urlAs": "APP_URL"
+      "urlAs": "APP_URL",
+      "node": "22"
     },
     "requires": [
       {
@@ -197,5 +202,5 @@
       }
     ]
   },
-  "changelog": "Stack: legt MariaDB und PHP-8.4-Website selbst an und verknüpft sie (DATABASE_URL und APP_URL setzt OpenNexus). Skripte des KIWI-Teams, von OpenNexus gehärtet (siehe docs/store/kiwi-entwickler-anleitung.md, Abschnitt 8)."
+  "changelog": "Neue Skripte des KIWI-Teams (Kette core:setup bis core:admin-create), von OpenNexus gehärtet. Das Repository ist das private Bundle: OpenNexus baut eine Symfony-Anwendung drumherum (create-project + require per VCS-Repository). Stack mit Node.js 22 für den Asset-Build."
 }

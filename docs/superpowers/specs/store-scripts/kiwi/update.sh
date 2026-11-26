@@ -1,5 +1,6 @@
 #!/bin/sh
-# KIWI — OpenNexus Update (baut in www.tmp, schaltet erst bei Erfolg um)
+# KIWI — OpenNexus Update (baut in www.tmp, schaltet erst bei Erfolg atomar um; POSIX sh, max 64 KiB)
+# Kein core:install / core:base-install / admin-create (würde Daten/Custom Code zerstören)
 # Anpassungen von OpenNexus gegenüber der Lieferung des KIWI-Teams sind mit "OpenNexus:" markiert (docs/store/kiwi-entwickler-anleitung.md, Abschnitt 8).
 set -eu
 
@@ -16,9 +17,13 @@ export COMPOSER_NO_INTERACTION=1
 export COMPOSER_MEMORY_LIMIT="${COMPOSER_MEMORY_LIMIT:-512M}"
 export APP_ENV="${APP_ENV:-prod}"
 export APP_DEBUG="${APP_DEBUG:-0}"
+export DATABASE_URL
 
+# --- helpers (inline; Spiegel von lib.sh) ---
 die() { echo "$1" >&2; exit 1; }
 require_cmd() { command -v "$1" >/dev/null 2>&1 || die "Befehl fehlt: $1"; }
+
+# OpenNexus: "$" wird mit maskiert, sonst wertet Symfony Dotenv $VAR und $(befehl) in doppelten Anführungszeichen aus (MAILER_DSN mit "$" im Passwort).
 env_set() {
 	_key=$1; _val=$2; _file=$3
 	touch "$_file"
@@ -27,14 +32,21 @@ env_set() {
 	printf '%s="%s"\n' "$_key" "$_esc" >>"${_file}.new"
 	mv "${_file}.new" "$_file"
 }
+env_set_if_missing() {
+	_key=$1; _val=$2; _file=$3
+	touch "$_file"
+	grep -q "^${_key}=" "$_file" 2>/dev/null && return 0
+	env_set "$_key" "$_val" "$_file"
+}
 
-# OpenNexus: das Token liegt nur während des Laufs auf der Platte
-trap 'rm -f "$COMPOSER_HOME/auth.json"' EXIT
+# OpenNexus: Das Token liegt nur während des Laufs auf der Platte (auth.json), danach nie mehr (auch nicht nach einem Fehler).
+trap 'rm -f "$COMPOSER_HOME/auth.json"; rm -rf "$ROOT/src.tmp"' EXIT
 
 require_cmd php
 require_cmd git
 require_cmd curl
 
+# OpenNexus: nur https://github.com/<org>/<repo>; sonst entsteht eine kaputte Klon-URL (und ein Token in falscher Umgebung).
 case "$REPO_URL" in
 https://github.com/*/*) ;;
 *) die "REPO_URL muss https://github.com/<org>/<repo> sein (ohne Zugangsdaten)" ;;
@@ -42,43 +54,111 @@ esac
 case "$REPO_URL" in
 *@*) die "REPO_URL darf keine Zugangsdaten enthalten" ;;
 esac
+
+# OpenNexus: verständliche Meldung statt eines späten composer-Fehlers (Stack: PHP 8.4 mit diesen Erweiterungen).
 php -r 'exit(PHP_VERSION_ID >= 80400 ? 0 : 1);' || die "PHP 8.4 oder neuer nötig (Website des Stacks prüfen)"
+for _ext in ctype iconv mbstring openssl pdo pdo_mysql json tokenizer xml dom simplexml fileinfo intl imagick sodium curl zip; do
+	php -m | grep -qix "$_ext" || die "PHP-Erweiterung fehlt: $_ext (Website des Stacks prüfen)"
+done
 
-[ -d "$ROOT/www" ] || die "Keine bestehende Installation unter /srv/project/www — zuerst install.sh"
-
+# Composer.phar + GitHub-OAuth (privates Repository).
+# OpenNexus: COMPOSER_GITHUB_TOKEN (optional) gilt nur für Composer, wenn das Bundle einem anderen Besitzer gehört als das Repository.
 mkdir -p "$COMPOSER_HOME"
-# OpenNexus: COMPOSER_GITHUB_TOKEN (optional) nur für Composer, wenn das Bundle einem anderen Besitzer gehört
+# (umask nur hier: die übrigen Dateien müssen für den Webserver lesbar bleiben)
 (umask 077; printf '{"github-oauth":{"github.com":"%s"}}\n' "${COMPOSER_GITHUB_TOKEN:-$GITHUB_TOKEN}" >"$COMPOSER_HOME/auth.json")
 [ -f "$COMPOSER_PHAR" ] || curl -fsSL -o "$COMPOSER_PHAR" \
 	https://getcomposer.org/download/latest-stable/composer.phar \
-	|| die "composer.phar Download fehlgeschlagen"
+	|| die "composer.phar Download fehlgeschlagen: getcomposer.org:443 freigeben"
+
+# OpenNexus: Das Repository kann eine fertige Website (bin/console) oder nur das Core-Management-Bundle sein (privates Bundle-Repository).
+# Ein Bundle bekommt eine Symfony-Anwendung drumherum (composer create-project symfony/skeleton + require des Bundles per VCS-Repository).
+# Nur Lesen von composer.json des geklonten Repositorys (JSON), nichts davon wird ausgeführt.
+json_field() { php -r '$j = json_decode((string) @file_get_contents($argv[1]), true); $v = $j; foreach (explode(".", $argv[2]) as $k) { $v = is_array($v) ? ($v[$k] ?? null) : null; } echo is_string($v) ? $v : "";' "$1" "$2"; }
+
+# Zielbaum $1 (leer oder bestehend): Bundle als Anwendung aufbauen. $2 = geklontes Bundle-Repository.
+build_host_app() {
+	_app=$1; _src=$2
+	BUNDLE_NAME=$(json_field "$_src/composer.json" name)
+	[ -n "$BUNDLE_NAME" ] || die "composer.json des Repositorys ohne Paketnamen"
+	# Tag (v1.2.0) oder Zweig (dev-main) als Version des Pakets
+	if git -C "$_src" show-ref --verify --quiet "refs/tags/$REF"; then _cons=$REF; else _cons="dev-$REF"; fi
+	# Symfony-Linie des Bundles (z. B. ^8.1 -> 8.*), damit das Skelett passt
+	_sf=$(json_field "$_src/composer.json" require.symfony/framework-bundle)
+	[ -n "$_sf" ] || _sf=$(json_field "$_src/composer.json" require.symfony/http-kernel)
+	_major=$(printf '%s' "$_sf" | sed -n 's/^[^0-9]*\([0-9][0-9]*\).*/\1/p')
+	if [ ! -f "$_app/composer.json" ]; then
+		echo "==> composer create-project symfony/skeleton${_major:+ (${_major}.*)}"
+		php "$COMPOSER_PHAR" create-project "symfony/skeleton${_major:+:${_major}.*}" "$_app" --no-interaction --no-progress --no-scripts \
+			|| die "composer create-project symfony/skeleton fehlgeschlagen: repo.packagist.org:443, github.com:443 freigeben"
+	fi
+	cd "$_app"
+	php "$COMPOSER_PHAR" config repositories.opennexus-bundle vcs "$REPO_URL" \
+		|| die "composer config fehlgeschlagen"
+	php "$COMPOSER_PHAR" config --no-plugins allow-plugins.symfony/flex true >/dev/null 2>&1 || true
+	echo "==> composer require $BUNDLE_NAME:$_cons"
+	php "$COMPOSER_PHAR" require "$BUNDLE_NAME:$_cons" --no-interaction --no-progress -W \
+		|| die "composer require $BUNDLE_NAME fehlgeschlagen (GITHUB_TOKEN: Contents:read auf das Bundle-Repository; REPO_REF prüfen)"
+	register_bundle "$_app" "$BUNDLE_NAME"
+}
+
+# Trägt die Bundle-Klasse in config/bundles.php ein, falls Flex (Recipe) das nicht getan hat.
+register_bundle() {
+	php -r '
+$app = $argv[1]; $pkg = $argv[2];
+$dir = "$app/vendor/$pkg/src";
+$class = null;
+foreach (glob("$dir/*Bundle.php") ?: [] as $f) {
+	$s = (string) file_get_contents($f);
+	if (preg_match("/^namespace\s+([^;]+);/m", $s, $ns) && preg_match("/^(?:final\s+|abstract\s+)?class\s+(\w+Bundle)\b/m", $s, $c)) { $class = $ns[1] . "\\" . $c[1]; break; }
+}
+if ($class === null) { fwrite(STDERR, "Bundle-Klasse nicht gefunden (src/*Bundle.php)\n"); exit(1); }
+$file = "$app/config/bundles.php";
+$body = (string) file_get_contents($file);
+if (str_contains($body, $class . "::class")) { exit(0); }
+$line = "    \\" . $class . "::class => [\"all\" => true],\n";
+$new = preg_replace("/\n\];\s*$/", "\n" . rtrim($line, "\n") . "\n];\n", $body, 1, $n);
+if ($n !== 1) { fwrite(STDERR, "config/bundles.php nicht lesbar\n"); exit(1); }
+file_put_contents($file, $new);
+' "$1" "$2" || die "Bundle konnte nicht registriert werden (config/bundles.php): Rückfrage an das KIWI-Team"
+}
+
+[ -d "$ROOT/www" ] || die "Keine bestehende Installation unter /srv/project/www — zuerst install.sh"
 
 # Staging — laufende Version bleibt bis zum Schluss unangetastet
-rm -rf "$ROOT/www.tmp"
+rm -rf "$ROOT/www.tmp" "$ROOT/src.tmp"
 git clone --depth 1 --branch "$REF" \
 	"https://x-access-token:${GITHUB_TOKEN}@${REPO_URL#https://}" \
-	"$ROOT/www.tmp" >/dev/null 2>&1 \
+	"$ROOT/src.tmp" >/dev/null 2>&1 \
 	|| die "git clone fehlgeschlagen: Token / REPO_URL / REPO_REF prüfen"
-git -C "$ROOT/www.tmp" remote set-url origin "$REPO_URL"
+git -C "$ROOT/src.tmp" remote set-url origin "$REPO_URL"
 
-# Secrets + Uploads aus Live-Version übernehmen (APP_SECRET / JWT behalten!)
-[ -f "$ROOT/www/.env.local" ] && cp "$ROOT/www/.env.local" "$ROOT/www.tmp/.env.local"
-if [ -d "$ROOT/www/config/jwt" ]; then
-	mkdir -p "$ROOT/www.tmp/config/jwt"
-	cp -a "$ROOT/www/config/jwt/." "$ROOT/www.tmp/config/jwt/" 2>/dev/null || true
+if [ -f "$ROOT/src.tmp/bin/console" ]; then
+	# Fertige Website: der Klon ist die Anwendung; Secrets + Uploads aus der Live-Version übernehmen (APP_SECRET / JWT behalten!)
+	mv "$ROOT/src.tmp" "$ROOT/www.tmp"
+	[ -f "$ROOT/www/.env.local" ] && cp "$ROOT/www/.env.local" "$ROOT/www.tmp/.env.local"
+	if [ -d "$ROOT/www/config/jwt" ]; then
+		mkdir -p "$ROOT/www.tmp/config/jwt"
+		cp -a "$ROOT/www/config/jwt/." "$ROOT/www.tmp/config/jwt/" 2>/dev/null || true
+	fi
+	if [ -d "$ROOT/www/public/media" ]; then
+		mkdir -p "$ROOT/www.tmp/public/media"
+		cp -a "$ROOT/www/public/media/." "$ROOT/www.tmp/public/media/" 2>/dev/null || true
+	fi
+	if [ -d "$ROOT/www/var/share" ]; then
+		mkdir -p "$ROOT/www.tmp/var/share"
+		cp -a "$ROOT/www/var/share/." "$ROOT/www.tmp/var/share/" 2>/dev/null || true
+	fi
+	cd "$ROOT/www.tmp"
+	php "$COMPOSER_PHAR" install --no-dev --optimize-autoloader --no-progress --prefer-dist \
+		|| die "composer install fehlgeschlagen — Update abgebrochen, Live-Version unverändert"
+else
+	# OpenNexus: nur das Bundle: die vorhandene Anwendung kopieren und das Bundle auf die neue Version heben (die Live-Version bleibt unberührt)
+	[ -f "$ROOT/www/composer.json" ] || die "Keine Anwendung unter /srv/project/www (composer.json fehlt)"
+	cp -a "$ROOT/www" "$ROOT/www.tmp" || die "Kopie der Live-Version fehlgeschlagen (Speicherplatz?)"
+	build_host_app "$ROOT/www.tmp" "$ROOT/src.tmp"
+	rm -rf "$ROOT/src.tmp"
+	cd "$ROOT/www.tmp"
 fi
-if [ -d "$ROOT/www/public/media" ]; then
-	mkdir -p "$ROOT/www.tmp/public/media"
-	cp -a "$ROOT/www/public/media/." "$ROOT/www.tmp/public/media/" 2>/dev/null || true
-fi
-if [ -d "$ROOT/www/var/share" ]; then
-	mkdir -p "$ROOT/www.tmp/var/share"
-	cp -a "$ROOT/www/var/share/." "$ROOT/www.tmp/var/share/" 2>/dev/null || true
-fi
-
-cd "$ROOT/www.tmp"
-php "$COMPOSER_PHAR" install --no-dev --optimize-autoloader --no-progress --prefer-dist \
-	|| die "composer install fehlgeschlagen — Update abgebrochen, Live-Version unverändert"
 
 ENVF="$ROOT/www.tmp/.env.local"
 touch "$ENVF"
@@ -101,14 +181,28 @@ grep -q '^JWT_PASSPHRASE=.\+' "$ENVF" 2>/dev/null \
 
 mkdir -p var/cache var/log var/share public/media public/bundles config/jwt
 
-if [ "${BUILD_ASSETS:-0}" = "1" ]; then
-	require_cmd node
-	require_cmd npm
-	npm ci 2>/dev/null || npm install \
-		|| die "npm install fehlgeschlagen — Update abgebrochen"
-	npm run build || die "npm run build fehlgeschlagen — Update abgebrochen"
+echo "==> core:npm-install"
+php bin/console core:npm-install --no-ansi \
+	|| die "core:npm-install fehlgeschlagen — Update abgebrochen, Live-Version unverändert"
+
+if command -v npm >/dev/null 2>&1; then
+	command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=18)?0:1)' \
+		|| die "Node.js 22.18 oder neuer nötig (Encore) — Update abgebrochen"
+	echo "==> npm install + build"
+	npm install || die "npm install fehlgeschlagen — Update abgebrochen, Live-Version unverändert"
+	npm install sass-loader sass --save-dev 2>/dev/null || true
+	npm run build || die "npm run build fehlgeschlagen — Update abgebrochen, Live-Version unverändert"
+elif [ "${BUILD_ASSETS:-0}" = "1" ]; then
+	die "BUILD_ASSETS=1, aber npm fehlt — Update abgebrochen"
 elif [ ! -d public/build ] || [ -z "$(ls -A public/build 2>/dev/null || true)" ]; then
-	echo "Warnung: public/build fehlt im neuen Release" >&2
+	# Live-Build übernehmen falls neues Release ohne build kommt
+	if [ -d "$ROOT/www/public/build" ]; then
+		mkdir -p public/build
+		cp -a "$ROOT/www/public/build/." public/build/
+		echo "public/build aus Live-Version übernommen"
+	else
+		die "public/build fehlt — Update abgebrochen"
+	fi
 fi
 
 if [ ! -f config/jwt/private.pem ] || [ ! -f config/jwt/public.pem ]; then
@@ -116,10 +210,17 @@ if [ ! -f config/jwt/private.pem ] || [ ! -f config/jwt/public.pem ]; then
 		|| die "JWT-Keypair fehlgeschlagen — Update abgebrochen"
 fi
 
-# Migrationen gegen Staging-Baum; bei Fehler Live unangetastet
-php bin/console doctrine:migrations:migrate --no-interaction \
-	|| die "Migration fehlgeschlagen — Update abgebrochen, Live-Version unverändert"
+# Schema nachziehen (core:install würde CoreOptions duplizieren → nicht hier); gegen den Staging-Baum, bei Fehler bleibt die Live-Version
+echo "==> Schema-Update"
+if [ -d migrations ] && [ -n "$(ls migrations/*.php 2>/dev/null || true)" ]; then
+	php bin/console doctrine:migrations:migrate --no-interaction --no-ansi \
+		|| die "Migration fehlgeschlagen — Live-Version unverändert"
+else
+	php bin/console doctrine:schema:update --force --no-ansi \
+		|| die "schema:update fehlgeschlagen — Live-Version unverändert"
+fi
 
+# OpenNexus: Fehler nicht verschlucken (Abbruch vor dem Umschalten, die Live-Version bleibt)
 php bin/console cache:clear --env=prod --no-debug --no-warmup || die "cache:clear fehlgeschlagen — Update abgebrochen, Live-Version unverändert"
 php bin/console cache:warmup --env=prod --no-debug || die "cache:warmup fehlgeschlagen — Update abgebrochen, Live-Version unverändert"
 printf 'ok\n' >"$ROOT/www.tmp/$DOCROOT_NAME/.opennexus-health"

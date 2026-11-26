@@ -166,6 +166,23 @@ Offene Hinweise, die wir **nicht** selbst geändert haben:
 - **`.opennexus-health`** liegt im Startverzeichnis und ist damit öffentlich abrufbar (Inhalt `ok`, harmlos). Wenn ihr das stört: Datei unter `/srv/project/www/` statt `public/` ablegen, wir prüfen nur `www/<startverzeichnis>/.opennexus-health` zusätzlich, nicht zwingend.
 - **`cron`:** enthält nur Kommentare; OpenNexus legt für Vorlagen keine Cron-Aufgaben aus dieser Datei an.
 
-### 8.4 Nicht unterstützt
+### 8.4 Node.js und Asset-Build (geändert, 2. Runde)
 
-`BUILD_ASSETS=1`: Die Website-Zelle hat kein Node.js. Bitte weiter vorgebaute Assets (`public/build`) im Release-Tag ausliefern (euer empfohlener Weg). Das Skript meldet sonst klar „Befehl fehlt: node“.
+Die Website-Zelle bekommt Node.js jetzt über den Stack: `stack.website.node = "22"`. nexusd legt Node.js 22 (derzeit 22.23.5, erfüllt Encore `^22.18`) samt npm aus dem **offiziellen** Archiv von nodejs.org mit **fest hinterlegter SHA-256-Prüfsumme** auf den `PATH` der Zelle (`/usr/local/bin/node|npm|npx`), vor eurem Skript; kein `curl | sh`, kein NodeSource-Schlüssel. Euer Schritt `npm install` + `npm run build` läuft damit in der Zelle (Netzfreigabe `registry.npmjs.org:443` ist im Eintrag). Das Skript prüft die Version (≥ 22.18) und bricht sonst klar ab. `BUILD_ASSETS` bieten wir nicht als Eingabe an (der Build läuft, wenn `npm` da ist; sonst wird `public/build` aus dem Release verwendet).
+
+### 8.5 Zweite Runde: neue Skripte, Bundle-Repository (2026-11-26)
+
+**Das Repository.** Der Betreiber kennt nur `PROXCLOUT/core-management-bundle` (privat): das ist das **Bundle**, nicht die Website. `REPO_URL` ist deshalb `https://github.com/PROXCLOUT/core-management-bundle` (für Kunden unsichtbar, `REPO_REF` zunächst `main`); ein Token genügt. Wir brauchen **keine** URL eines Site-Repositorys mehr, wenn ihr den folgenden Weg bestätigt:
+
+- Hat der Klon `bin/console`, ist er die Website (wie bisher: `composer install`).
+- Sonst behandelt `install.sh` das Repository als Bundle: `composer create-project symfony/skeleton:<Linie des Bundles>.*` (Linie aus `require.symfony/framework-bundle` der `composer.json`), `composer config repositories.opennexus-bundle vcs <REPO_URL>`, `composer require <Paketname>:<Tag oder dev-Zweig> -W` (Token über `auth.json`, nach dem Lauf gelöscht), dann Eintrag in `config/bundles.php`, falls Flex das nicht tut. Danach läuft eure Kette unverändert. `update.sh` kopiert die vorhandene Anwendung und hebt nur das Bundle auf die neue Version.
+
+**Bitte bestätigt oder liefert:** (1) dass „leeres Symfony-Skelett + Bundle“ als Host-Anwendung reicht, oder gebt uns ein minimales Skelett/Rezept (Routen, `config/packages/*.yaml`, `bundles.php`, `public/index.php`, `.env`), das `core:setup`/`core:install`/`core:base-install` erwarten, am besten als `opennexus/host-app/` im Bundle-Repository; (2) ob `core:setup` in diesem Aufbau die fehlenden Konfigurationsdateien selbst anlegt; (3) wie ein Release-Tag des Bundles aussieht (Kunden bekommen einen Tag, keinen Zweig). Dieser Weg ist **nie gegen das echte Repository gelaufen** (privat, nur durch die Skripttests und `sh -n` abgesichert).
+
+**Was wir aus eurer neuen Lieferung übernommen haben** (`install.sh`, `update.sh`; `lib.sh` nicht, der Store speichert je Phase einen Skripttext): die Kette `core:setup` → `core:install` → `core:base-install` → `core:npm-install` → `npm install` + `npm run build` → `core:admin-create`, `DATABASE_URL`-Parser für `core:setup`, euer FRESH-Konzept (Re-Lauf ohne `core:install`), Medien/JWT/`var/share` behalten, Schema-Update (Migrationen oder `schema:update`) im Update-Pfad, Fallback auf `public/build` der Live-Version.
+
+**Was wir wieder eingebaut haben** (jeweils mit `OpenNexus:` markiert; bitte in euer Repository übernehmen): `$`-Maskierung in `env_set`; `trap`, das `auth.json` (und `src.tmp`) immer löscht; `COMPOSER_GITHUB_TOKEN`; PHP-Version- und Erweiterungsprüfung vor `composer`; Validierung von `REPO_URL`; Zurückrollen, wenn das Umschalten scheitert; engere Admin-Fehlerbehandlung (nur `already exists`, `already in use`, `duplicate entry`, `bereits vorhanden`); `cache:clear`/`cache:warmup` brechen bei Fehlern ab; Node-Versionsprüfung. **Neu gegenüber eurem Stand:** die FRESH-Erkennung nutzt eine PDO-Abfrage statt `bin/console dbal:run-sql` (der Befehl fehlt mit DBAL 4, und ein Verbindungsfehler wurde als „leer“ gelesen, dann wäre `core:install` auf eine gefüllte Datenbank gelaufen): Ergebnis 0 = installiert, 1 = leer, 2 = nicht erreichbar (Abbruch). Bitte übernehmen; im `healthcheck.sh` steht noch `dbal:run-sql`, den ersetzen wir nach eurer Rückmeldung genauso.
+
+**Was ihr übernehmen solltet:** alle `OpenNexus:`-Stellen oben; `INSTALL.md` und `ANTWORT-OPENNEXUS.md` nennen noch ein Site-Repository, `BUILD_ASSETS` und eine selbst angelegte Umgebung mit Website und MariaDB: im Store legt OpenNexus beides selbst an. Der Token-Abschnitt lautet jetzt: ein Fine-grained Token nur für `PROXCLOUT/core-management-bundle`, `Contents: Read-only`, Ablaufdatum.
+
+
