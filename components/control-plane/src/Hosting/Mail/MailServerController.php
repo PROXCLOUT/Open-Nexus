@@ -128,6 +128,12 @@ final class MailServerController extends ApiController
             ]);
         }
         $b->has('hostname') && $this->hostDns->publish($server);
+        // the relay lives in the Postfix of the cell: without this push it keeps delivering directly (real host 2026-11-26: queue "deferred: timeout")
+        if ($relayInput !== null && !$server->isExternal()) {
+            foreach ($this->em->getRepository(MailDomain::class)->findBy(['server' => $server, 'status' => ['active', 'degraded']]) as $domain) {
+                HostingErrors::guard(fn () => $this->domains->push($domain));
+            }
+        }
 
         return $this->json($this->view($server));
     }

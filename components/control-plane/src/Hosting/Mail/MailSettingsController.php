@@ -98,7 +98,13 @@ final class MailSettingsController extends ApiController
         }
 
         $saved = $this->settings->save($next);
-        $this->apply($current, $saved);
+        try {
+            $this->apply($current, $saved);
+            $this->settings->setWebmailApplied(true);
+        } catch (\Throwable $e) {
+            $this->settings->setWebmailApplied(false); // the status shows the real result, not only the wish
+            throw $e;
+        }
         $changed = array_keys(array_filter($next, static fn (mixed $v, string $k) => $k !== 'version' && $current[$k] !== $v, ARRAY_FILTER_USE_BOTH));
         $this->audit->log('settings.section.changed', [
             'category' => 'configuration', 'actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'settings', 'id' => 'mail'],
@@ -130,7 +136,7 @@ final class MailSettingsController extends ApiController
         $s['webmail']['version'] = MailPlatformSettings::ROUNDCUBE_VERSION;
         $s['webmail']['resolvedHostnames'] = $this->webmailHosts->hostnames($s['webmail']['url']);
 
-        return $s + ['status' => ['webmail' => $s['webmail']['enabled'] ? 'online' : 'off', 'antivirus' => $s['antivirus']['enabled'] ? 'online' : 'off', 'signaturesAt' => null]];
+        return $s + ['status' => ['webmail' => !$s['webmail']['enabled'] ? 'off' : ($this->settings->webmailApplied() ? 'online' : 'error'), 'antivirus' => $s['antivirus']['enabled'] ? 'online' : 'off', 'signaturesAt' => null]];
     }
 
     private function serverId(?string $id): ?string

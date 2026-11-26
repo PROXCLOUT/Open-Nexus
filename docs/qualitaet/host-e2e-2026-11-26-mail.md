@@ -28,3 +28,19 @@ Siehe Handbuch `docs/handbuch/admin/mail-betrieb.md`, Abschnitt „Zwei Wege nac
 2. Danach in den Mail-Einstellungen Webmail einmal aus- und einschalten (löst `mail.webmail.set` aus), dann die Sitzung für `e2e-a@pipercode.dev` öffnen. Zeigt Roundcube Fehler, Diagnose (Ausgabe in eine Datei, nur lesbar machen):
    `sudo incus exec p-mail -- sh -c 'systemctl --no-pager status nginx php8.4-fpm radicale dovecot postfix; tail -n 40 /var/log/nginx/error.log /var/log/roundcube/errors.log; ls -la /var/lib/roundcube/db; nginx -t' > ~/opennexus-diag.txt 2>&1; chmod 644 ~/opennexus-diag.txt`
 3. Für den Nachweis „Postfix übergibt an den Smarthost“ einen **Empfänger nennen**, an den eine Testmail von e2e-a gehen darf; Beleg dann: `sudo incus exec p-mail -- grep -E "relay=in-v3.mailjet.com.*status=sent" /var/log/mail.log | tail -3` (erwartet `250` mit Queue-ID von Mailjet).
+
+## Nachlauf (12:19, nexusd mit initdb-Fix installiert)
+
+| Nr. | Szenario | Ergebnis |
+|---|---|---|
+| 6 | Webmail aus/an, Adresse `webmail.<DOMAIN>` (`PATCH /mail/settings`, Reauth) | **grün**: `mail.webmail.set` 200 (Journal), `resolvedHostnames: ["webmail.pipercode.dev"]`, `https://webmail.pipercode.dev/` antwortet 200 über den Tunnel |
+| 7 | Sitzung für e2e-a öffnen, Einmal-Link aufrufen | **Teilweise**: `mail.webmail.login.set` 200, Roundcube zeigt aber die Anmeldeseite statt des Postfachs (SSO-Einlösung oder Dovecot-Master-Anmeldung scheitert); Ursache braucht Zellen-Logs (Diagnosebefehl unten). Roundcube-Versand und Radicale deshalb noch nicht geprüft |
+| 8 | Ausgang e2e-a → `ciwej26942@bcough.com` (vom Betreiber freigegeben), Submission 587 | Postfix nahm an, die Nachricht blieb aber `deferred: timeout` in der Queue |
+
+Fehler und Ursachen:
+
+4. **Smarthost wirkte nicht auf Postfix.** Der Smarthost steht im Mail-Server, `PATCH /mail/servers/{id}` schrieb ihn aber nur in die Datenbank; die Mail-Zelle bekommt ihn nur mit `mail.domain.set`. Postfix lieferte daher direkt (Port 25, Timeout). Fix: Änderung des Relays pusht jetzt alle aktiven Domains des Servers. Test `testChangingTheRelayIsPushedToTheDomainsOfTheServer`. Auf dem Host danach `mail.domain.set` 200, die Nachricht blieb nach „Queue leeren“ trotzdem `deferred: timeout`: Verbindung von `p-mail` zum Smarthost (`in-v3.mailjet.com:587`) kommt nicht zustande (Verdacht: Ausgangsregel der Zelle für den Smarthost); Diagnose nötig.
+5. **Status „online“ trotz Fehler.** Der Status zeigt jetzt das echte Ergebnis des letzten `mail.webmail.set` (`error`, solange es fehlschlug). Test `testWebmailStatusShowsTheRealApplyResult`.
+
+Diagnose (ein Befehl, Ausgabe nach `~/opennexus-diag.txt`):
+`sudo incus exec p-mail -- sh -c 'postconf relayhost smtp_sasl_auth_enable smtp_tls_security_level; postqueue -p | head -20; grep -E "postfix/(smtp|qmgr)" /var/log/mail.log | tail -15; getent hosts in-v3.mailjet.com; timeout 6 nc -vz in-v3.mailjet.com 587; echo ---; tail -n 30 /var/log/nginx/error.log /var/log/roundcube/errors.log; ls -la /var/lib/nexus-sso/tokens; grep -iE "master|nexus" /var/log/mail.log | tail -10; doveconf -n | grep -iE "master|auth_" | head' > ~/opennexus-diag.txt 2>&1; chmod 644 ~/opennexus-diag.txt; sudo nft list ruleset 2>/dev/null | grep -iE "587|10.77.0.4|mailjet" | head >> ~/opennexus-diag.txt`

@@ -468,6 +468,33 @@ final class MailTest extends HostingTestCase
         self::assertSame('https://mail.nexus-host.example/dav/info@alpha.example/calendar/', $dav['caldavUrl']);
     }
 
+    /** Real host 2026-11-26: mail.webmail.set failed, the panel still showed "online". */
+    public function testWebmailStatusShowsTheRealApplyResult(): void
+    {
+        $this->domain();
+        $this->nexusd->failures['mail.webmail.set'] = new \App\Nexusd\NexusdException('backend.error', 500);
+        $this->api('PATCH', '/mail/settings', $this->operator, ['version' => 0, 'webmail' => ['enabled' => true]]);
+        self::assertSame(502, $this->statusCode());
+        $s = $this->api('GET', '/mail/settings', $this->operator);
+        self::assertSame(['error', true], [$s['status']['webmail'], $s['webmail']['enabled']]);
+        unset($this->nexusd->failures['mail.webmail.set']);
+        $ok = $this->settings(['webmail' => ['productName' => 'Post']], $s);
+        self::assertSame('online', $ok['status']['webmail']);
+    }
+
+    /** Real host 2026-11-26: the smarthost was saved in the panel, but Postfix kept delivering directly (queue "deferred: timeout"). */
+    public function testChangingTheRelayIsPushedToTheDomainsOfTheServer(): void
+    {
+        $domain = $this->domain();
+        $before = count($this->nexusd->callsOf('mail.domain.set'));
+        $this->api('PATCH', '/mail/servers/'.$domain['serverId'], $this->operator, ['relay' => ['mode' => 'smarthost', 'host' => 'in-v3.relay.example', 'port' => 587, 'username' => 'u', 'password' => 'relay-secret']]);
+        self::assertSame(200, $this->statusCode());
+        $calls = $this->nexusd->callsOf('mail.domain.set');
+        self::assertCount($before + 1, $calls);
+        $last = end($calls);
+        self::assertSame([$domain['domain'], 'smarthost', 'in-v3.relay.example', 'relay-secret'], [$last['domain'], $last['relay']['mode'], $last['relay']['host'], $last['relay']['password']]);
+    }
+
     /** Operator report: `webmail.<DOMAIN>` (as the hint says) was rejected. It now resolves per mail domain, only the documented token is accepted. */
     public function testWebmailAddressPatternResolvesPerMailDomain(): void
     {

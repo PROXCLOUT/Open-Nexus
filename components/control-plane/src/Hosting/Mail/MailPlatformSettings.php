@@ -61,6 +61,17 @@ final readonly class MailPlatformSettings
         return $av['enabled'] && $av['lockedForCustomers'];
     }
 
+    /** Result of the last push of the webmail settings to the mail cells (`mail.webmail.set`): false while the cell does not run what is wanted */
+    public function webmailApplied(): bool
+    {
+        return ($this->settings->getJson(self::KEY.'.webmail_apply')['ok'] ?? true) === true;
+    }
+
+    public function setWebmailApplied(bool $ok): void
+    {
+        $this->settings->setJson(self::KEY.'.webmail_apply', ['ok' => $ok, 'at' => gmdate('Y-m-d\TH:i:s\Z')]);
+    }
+
     public function webmailEnabled(): bool
     {
         return $this->get()['webmail']['enabled'] === true;
