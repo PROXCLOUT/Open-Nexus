@@ -156,11 +156,12 @@ final readonly class StoreScripts
     /**
      * Runs a script of a version in a given cell with plain input values (test run). The cell must belong to `$environment`'s node.
      *
-     * @param array<string, array{v: string, s: bool}> $inputs plain values
+     * @param array<string, array{v: string, s: bool}>                                                  $inputs plain values
+     * @param array{env: array<string, string>, secretKeys: list<string>, secretValues: list<string>}|null $linked values a stack adds (connection string, secret)
      *
      * @return array{phase: string, exitCode: int, stdout: string, stderr: string, truncated: bool, timedOut: bool, durationMs: int}|null
      */
-    public function runIn(Environment $environment, string $cell, string $itemId, string $version, string $phase, array $content, array $inputs, Job $job): ?array
+    public function runIn(Environment $environment, string $cell, string $itemId, string $version, string $phase, array $content, array $inputs, Job $job, ?array $linked = null): ?array
     {
         $script = $content['scripts'][$phase] ?? null;
         if ($script === null) {
@@ -178,6 +179,9 @@ final readonly class StoreScripts
                 }
             }
         }
+        $env = ($linked['env'] ?? []) + $env;
+        $secretKeys = [...$secretKeys, ...($linked['secretKeys'] ?? [])];
+        $secretValues = [...$secretValues, ...($linked['secretValues'] ?? [])];
         $result = $this->cells->client($environment)->call('store.script.run', [
             'cell' => $cell, 'service' => null, 'itemId' => $itemId, 'version' => $version, 'phase' => $phase, 'script' => $script, 'scriptSha256' => hash('sha256', $script),
             'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],

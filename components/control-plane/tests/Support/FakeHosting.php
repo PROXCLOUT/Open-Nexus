@@ -108,9 +108,11 @@ final class FakeHosting
 
     /** @var list<array<string, mixed>> store.script.run calls (env values are NOT kept) */
     public array $scriptRuns = [];
+    /** @var list<array<string, string>> the environment of each `store.script.run` call, as the cell receives it (tests that check what is injected) */
+    public array $scriptEnvs = [];
 
     /**
-     * Pretends to run a store script: synthetic output that names the env entries (so redaction is visible), a line `exit <n>` fails.
+     * Pretends to run a store script: synthetic output that names the env entries (so redaction is visible), a line `exit <n>` at the start of a line fails (indented ones belong to a real script's branches).
      *
      * @param array<string, mixed> $args
      *
@@ -119,11 +121,12 @@ final class FakeHosting
     private function storeScript(array $args): array
     {
         $env = (array) $args['env'];
+        $this->scriptEnvs[] = $env;
         $stdout = "[fake] {$args['phase']} {$args['itemId']}@{$args['version']} as project\n";
         foreach ($env as $key => $value) {
             $stdout .= "{$key}={$value}\n";
         }
-        $failed = preg_match('/^\s*exit\s+[1-9][0-9]*\s*$/m', (string) $args['script']) === 1;
+        $failed = preg_match('/^exit\s+[1-9][0-9]*\s*$/m', (string) $args['script']) === 1;
         $stderr = $failed ? "[fake] script exited with a non-zero status\n" : '';
         foreach ($args['secretKeys'] as $key) {
             $stdout = str_replace((string) ($env[$key] ?? "\0"), '***', $stdout);

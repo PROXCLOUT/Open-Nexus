@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { toSlug, SLUG_PATTERN } from '@/utils/slug'
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Globe, GitBranch, Container, Database, LayoutGrid, ArrowLeft, ArrowRight } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad, query } from '@/composables/useApi'
+import { useDialogs } from '@/composables/useDialogs'
+import { databaseFits } from '@/utils/stack'
 import { invalidateSubscriptions } from '@/api/lists'
 import EnvironmentPicker from '@/components/domain/EnvironmentPicker.vue'
 import PageHeader from '@/components/domain/PageHeader.vue'
@@ -25,6 +27,7 @@ import type { Job, S } from '@/api/types'
 type Kind = 'website' | 'git' | 'image' | 'database' | 'catalog'
 const { t, te } = useI18n()
 const route = useRoute()
+const { confirmPlan } = useDialogs()
 const router = useRouter()
 
 const step = ref(1)
@@ -61,7 +64,22 @@ function choose(item: S['StoreItem']) {
   for (const f of item.inputs) inputs[f.key] = f.default ?? (f.type === 'bool' ? false : '')
   if (!name.value) name.value = item.id
 }
-const labelOf = (f: S['CatalogInputField']) => (f.labelKey && te(f.labelKey) ? t(f.labelKey) : te(`catalog.${chosen.value?.id}.input.${f.key}`) ? t(`catalog.${chosen.value?.id}.input.${f.key}`) : f.key)
+const labelOf = (f: S['CatalogInputField']) => (f.label ? f.label : f.labelKey && te(f.labelKey) ? t(f.labelKey) : te(`catalog.${chosen.value?.id}.input.${f.key}`) ? t(`catalog.${chosen.value?.id}.input.${f.key}`) : f.key)
+
+// Stack (ADR-0018, addendum): the template creates a database and a website itself; the customer may reuse a fitting database of the environment instead
+const visibleInputs = computed(() => (chosen.value?.inputs ?? []).filter((f) => !f.hidden))
+const requirement = computed(() => chosen.value?.stack?.requires?.[0])
+const databases = ref<S['Service'][]>([])
+const reuseId = ref('')
+watch([() => chosen.value?.id, environmentId], async () => {
+  databases.value = []
+  reuseId.value = ''
+  const req = requirement.value
+  if (!req || !environmentId.value) return
+  const res = await unwrap(api.GET('/services', { params: { query: query({ environmentId: environmentId.value, kind: 'database', perPage: 100 }) } })).catch(() => null)
+  databases.value = (res?.items ?? []).filter((s) => databaseFits(s, req))
+})
+const reuseOptions = computed(() => databases.value.map((d) => ({ value: d.id, label: d.name })))
 
 const slugValid = computed(() => SLUG_PATTERN.test(toSlug(name.value)))
 
@@ -71,7 +89,7 @@ function body(): S['ServiceInput'] {
   if (kind.value === 'git') return { ...base, kind: 'app', app: { runtime: forms.git.runtime, ...(forms.git.runtime === 'node' ? { node: { version: forms.git.nodeVersion as '18' | '20' | '22' | '24', packageManager: 'npm' as const, installCommand: forms.git.installCommand, buildCommand: forms.git.buildCommand || null, startCommand: forms.git.startCommand, requireLockfile: true, workingDirectory: '.', nodeEnv: 'production' as const } } : {}), source: { type: 'git', url: forms.git.url, branch: forms.git.branch }, build: forms.git.build, dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.git.port), healthCheck: { path: forms.git.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
   if (kind.value === 'image') return { ...base, kind: 'app', app: { runtime: 'container' as const, source: { type: 'image', image: forms.image.image, tag: forms.image.tag }, build: 'auto', dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.image.port), healthCheck: { path: forms.image.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
   if (kind.value === 'database') return { ...base, kind: 'database', database: { engine: forms.db.engine, version: forms.db.version, ...(forms.db.databaseName ? { databaseName: forms.db.databaseName } : {}) } }
-  return { ...base, kind: 'catalog', catalog: { catalogId: chosen.value?.id ?? '', inputs: { ...inputs } } }
+  return { ...base, kind: 'catalog', catalog: { catalogId: chosen.value?.id ?? '', inputs: { ...inputs }, ...(reuseId.value ? { stack: { reuseDatabaseId: reuseId.value } } : {}) } }
 }
 
 function rootValue(): string {
@@ -89,6 +107,14 @@ const configValid = computed(() => {
 })
 
 async function create() {
+  if (kind.value === 'catalog' && chosen.value?.stack) { // one plan lists every service that is created; nothing happens before the confirmation
+    confirmPlan({
+      title: t('services.wizard.stack_plan', { name: chosen.value.name }),
+      request: (confirm) => api.POST('/environments/{environmentId}/services', { params: { path: { environmentId: environmentId.value } }, body: { ...body(), confirm } as S['ServiceInput'] }),
+      onDone: (job) => { invalidateSubscriptions(); void router.push(`/services/${job.resource?.id}`) },
+    })
+    return
+  }
   busy.value = true
   error.value = ''
   try {
@@ -148,10 +174,17 @@ function done(job: Job) {
               </div>
             </LoadState>
             <template v-if="chosen">
-              <template v-for="f in chosen.inputs" :key="f.key">
-                <Switch v-if="f.type === 'bool'" :model-value="Boolean(inputs[f.key])" :label="labelOf(f)" @update:model-value="inputs[f.key] = $event" />
-                <SelectField v-else-if="f.type === 'select'" :model-value="String(inputs[f.key])" :label="labelOf(f)" :options="(f.options ?? []).map((o) => ({ value: o, label: o }))" :required="f.required" @update:model-value="inputs[f.key] = $event" />
-                <TextField v-else :model-value="String(inputs[f.key])" :type="f.type === 'secret' ? 'password' : f.type === 'int' ? 'number' : f.type === 'email' ? 'email' : 'text'" :label="labelOf(f)" :required="f.required" :autocomplete="f.type === 'secret' ? 'new-password' : undefined" @update:model-value="inputs[f.key] = f.type === 'int' ? Number($event) : $event" />
+              <template v-if="chosen.stack">
+                <p class="small muted">{{ t('services.wizard.stack_note') }}</p>
+                <SelectField
+                  v-if="requirement && reuseOptions.length" v-model="reuseId" :label="t('services.wizard.stack_reuse')" :empty="t('services.wizard.stack_reuse_new')" :options="reuseOptions"
+                  :hint="t('services.wizard.stack_reuse_hint')" :help="t('services.wizard.stack_reuse_help')" :example="reuseOptions[0]?.label"
+                />
+              </template>
+              <template v-for="f in visibleInputs" :key="f.key">
+                <Switch v-if="f.type === 'bool'" :model-value="Boolean(inputs[f.key])" :label="labelOf(f)" :hint="f.hint ?? undefined" :help="f.help ?? undefined" :example="f.example ?? undefined" @update:model-value="inputs[f.key] = $event" />
+                <SelectField v-else-if="f.type === 'select'" :model-value="String(inputs[f.key])" :label="labelOf(f)" :hint="f.hint ?? undefined" :help="f.help ?? undefined" :example="f.example ?? undefined" :options="(f.options ?? []).map((o) => ({ value: o, label: o }))" :required="f.required" @update:model-value="inputs[f.key] = $event" />
+                <TextField v-else :model-value="String(inputs[f.key])" :type="f.type === 'secret' ? 'password' : f.type === 'int' ? 'number' : f.type === 'email' ? 'email' : 'text'" :label="labelOf(f)" :hint="f.hint ?? undefined" :help="f.help ?? undefined" :example="f.example ?? undefined" :required="f.required" :autocomplete="f.type === 'secret' ? 'new-password' : undefined" @update:model-value="inputs[f.key] = f.type === 'int' ? Number($event) : $event" />
               </template>
             </template>
           </template>

@@ -6,8 +6,10 @@ namespace App\Store;
 
 use App\Audit\Audit;
 use App\Backup\BackupTaker;
+use App\Api\Body;
 use App\Entity\Environment;
 use App\Entity\Job;
+use App\Entity\Service;
 use App\Entity\StoreItem;
 use App\Entity\StoreItemVersion;
 use App\Event\Events;
@@ -15,6 +17,9 @@ use App\Job\JobAction;
 use App\Job\JobFailure;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
+use App\Service\DeployRunner;
+use App\Service\ServiceSpec;
+use App\Store\Stack\StackSpec;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -32,6 +37,7 @@ final readonly class StoreItemJobs implements JobAction
         private StoreScripts $scripts,
         private BackupTaker $backups,
         private Cells $cells,
+        private DeployRunner $deploy,
     ) {
     }
 
@@ -117,6 +123,45 @@ final readonly class StoreItemJobs implements JobAction
         return null;
     }
 
+    /**
+     * The stack of a template inside the disposable clone (the real database and website of the environment are never touched): a new database
+     * with its own credentials and the PHP website with the version, extensions and start directory of the stack. The connection string and the
+     * address are built like for a real install and travel as environment values of the script (the connection string as a secret).
+     *
+     * @param array<string, mixed> $stack
+     *
+     * @return array{env: array<string, string>, secretKeys: list<string>, secretValues: list<string>}
+     */
+    private function provisionStack(Environment $environment, string $cell, array $stack, Job $job): array
+    {
+        $client = $this->cells->client($environment);
+        $suffix = strtolower(substr($job->getId(), 0, 25));
+        $out = ['env' => [], 'secretKeys' => [], 'secretValues' => []];
+        if (($stack['website'] ?? null) !== null) {
+            $w = $stack['website'];
+            $php = ['version' => $w['php']['version'], 'extensions' => $w['php']['extensions']];
+            $parsed = ServiceSpec::parse(Body::of(['kind' => 'website', 'website' => ['runtime' => 'php', 'documentRoot' => $w['documentRoot'], 'php' => $php]]), 'testsite');
+            $service = new Service($environment, 'testsite', 'website', $parsed['spec']); // never persisted: it only carries the payload
+            $service->adoptWorkload('s-'.$suffix.'w');
+            $payload = $this->deploy->payload($service, null);
+            if (isset($payload['php'])) { // as `RuntimeInstaller` does for a PHP version or settings the cell does not have yet
+                $client->call('runtime.install', ['cell' => $cell, 'service' => $service->getWorkload(), 'kind' => 'php', 'version' => $php['version'], 'settings' => ['engine' => $payload['php']['engine'], 'workerMode' => $payload['php']['workerMode'], 'extensions' => $payload['php']['extensions']] + $payload['php']['settings']], $job->step('stack:php'));
+            }
+            $client->call('workload.deploy', ['cell' => $cell, 'service' => $service->getWorkload()] + $payload, $job->step('stack:website'));
+        }
+        foreach ($stack['requires'] ?? [] as $i => $require) {
+            $version = StackSpec::databaseVersion($require);
+            $name = 's-'.$suffix.chr(ord('d') + (int) $i); // same shape as a workload name: s- and 26 characters
+            $created = $client->call('database.create', ['cell' => $cell, 'service' => $name, 'label' => 'test database', 'engine' => $require['engine'], 'version' => $version, 'database' => 'testdb'], $job->step('stack:database'.$i));
+            $value = StackSpec::render($require, ['host' => $created['host'], 'port' => $created['port'], 'database' => $created['database'], 'username' => $created['username']], (string) $created['password'], $version);
+            $out['env'][$require['as']] = $value;
+            $out['secretKeys'][] = $require['as'];
+            $out['secretValues'] = [...$out['secretValues'], $value, (string) $created['password']];
+        }
+
+        return $out;
+    }
+
     /** @param array<string, scalar> $params @param array<string, scalar> $audit */
     private function done(string $event, StoreItem $item, Job $job, array $params, array $audit): void
     {
@@ -148,9 +193,11 @@ final readonly class StoreItemJobs implements JobAction
                     throw $e;
                 }
             }
+            // a template with a stack: the clone gets what the install would create (database, PHP website with its extensions), before the network is closed (packages come from the mirrors)
+            $linked = ($content['stack'] ?? null) === null ? null : $this->provisionStack($environment, $temporary, $content['stack'], $job);
             $client->call('cell.egress.set', ['name' => $temporary, 'mode' => 'strict', 'allow' => $content['egress']], $job->step('egress'));
             foreach (['install', 'healthcheck'] as $phase) {
-                $run = $this->scripts->runIn($environment, $temporary, $item->getId(), $row->getVersion(), $phase, $content, $inputs, $job);
+                $run = $this->scripts->runIn($environment, $temporary, $item->getId(), $row->getVersion(), $phase, $content, $inputs, $job, $linked);
                 if ($run === null) {
                     continue;
                 }

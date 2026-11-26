@@ -1,0 +1,51 @@
+# Store-Vorlagen mit Stack
+
+Wie eine Vorlage im Store die Datenbank und die Website selbst anlegt und verknüpft, wie Sie den Stack im Editor einstellen und was bei einem Fehlschlag passiert.
+
+> Stand: simuliert getestet (Fake-Backend, Incus-Mock). Auf dem echten Host ist KIWI als erste Vorlage mit Stack noch nicht installiert worden. Entscheidung: [ADR-0018](../../decisions/adr-0018-store-editor-install-scripts.md), Nachtrag „Stack“.
+
+## Worum geht es?
+
+Viele Anwendungen brauchen mehr als ein Skript: eine Datenbank, eine PHP-Website mit dem richtigen Startverzeichnis und die Zugangsdaten dazwischen. Ohne Stack müsste der Kunde das alles von Hand anlegen und die Verbindung abtippen. Mit einem **Stack** erledigt OpenNexus das in einem Zug:
+
+1. Der Kunde wählt die Vorlage, trägt nur seine Angaben ein (zum Beispiel GitHub-Token, Administrator) und sieht **einen Plan** mit jedem Dienst, der angelegt wird.
+2. Nach der Bestätigung legt OpenNexus die Datenbank (oder nutzt eine vorhandene passende) und die Website mit temporärer Adresse an.
+3. Das Installationsskript läuft mit der fertigen Verbindung, danach die Gesundheitsprüfung. Fortschritt und Fehler stehen je Dienst im Auftrag.
+
+## Stack im Editor einstellen
+
+*Store verwalten → Eintrag → Tab „Stack“* (nur bei Vorlagen). Jedes Feld hat Hinweis, „Was ist das?“ und Beispiel.
+
+| Feld | Bedeutung |
+|---|---|
+| Website anlegen | PHP-Website mit Startverzeichnis (zum Beispiel `public`), PHP-Version (muss beim Betreiber freigegeben sein) und PHP-Erweiterungen (zum Beispiel `imagick`). |
+| Variable für die Adresse | Name einer Eingabe der Vorlage (zum Beispiel `APP_URL`). Lässt der Kunde sie leer, trägt OpenNexus die Adresse der neuen Website ein. |
+| Datenbank anlegen | Engine (MariaDB oder PostgreSQL), Mindestversion, Version der neuen Datenbank. |
+| Variable für die Verbindung | Name der Umgebungsvariable des Skripts (zum Beispiel `DATABASE_URL`). **Darf keine Eingabe der Vorlage sein**: der Kunde tippt sie nie ein. |
+| Adressformat | Zum Beispiel `mysql://{user}:{password}@{host}:{port}/{db}?serverVersion={version}-MariaDB&charset=utf8mb4`. Erlaubte Platzhalter: `user`, `password`, `host`, `port`, `db`, `version`; `password` ist Pflicht. Alle Werte werden URL-kodiert eingesetzt. |
+
+Zeitlimit je Skript (`timeoutSeconds`, höchstens 1800) und Netzfreigaben (`egress`) stehen wie gewohnt in den Tabs Skripte und Rechte & Netz. Eingaben, die der Betreiber vorgibt (zum Beispiel die Repository-Adresse), lassen sich mit „Vor dem Kunden verbergen“ ausblenden; der Standardwert gilt.
+
+Ein Stack gehört zur Version: eine Änderung nach der Veröffentlichung erzeugt eine neue Version, wie bei Skripten.
+
+## Was der Kunde sieht und was nicht
+
+- Der Plan nennt jeden Dienst (Namen `<name>-db`, `<name>-web`), die Datenbank-Engine, PHP-Version, Startverzeichnis, Erweiterungen und die temporäre Adresse.
+- **Grenzen des Abonnements** (Dienste, Datenbanken) werden schon im Plan geprüft. Ist eine erreicht, steht dort `limit.exceeded`, und es wird nichts angelegt.
+- Gibt es in der Umgebung bereits eine passende Datenbank (gleiche Engine, online, ab Mindestversion), kann der Kunde sie wählen. Sie bleibt bei einem Rückbau unberührt.
+- Die **Verbindung zur Datenbank** baut OpenNexus bei jedem Skriptlauf selbst aus den gespeicherten Zugangsdaten. Sie wird nie eingegeben, nie angezeigt und in jeder Ausgabe durch `***` ersetzt; sie steht weder im Auftrag noch im Audit-Protokoll.
+
+## Wenn etwas fehlschlägt
+
+Scheitert die Kette (zum Beispiel das Klonen mit falschem Token), werden die dabei angelegten Dienste samt automatischer Adresse wieder entfernt, eine vorhandene gewählte Datenbank bleibt bestehen, und eine Store-Gebühr wird freigegeben. Der Kunde kann mit korrigierten Angaben sofort neu beginnen. Ist der Server währenddessen nicht erreichbar, bleibt der Dienst mit Status „Fehler“ sichtbar und lässt sich von Hand löschen.
+
+## Grenzen
+
+- Update- und Deinstallationsskripte einer Vorlage werden mitgespeichert, aber heute nur für Erweiterungen automatisch ausgeführt; für Vorlagen laufen Installation und Gesundheitsprüfung.
+- Eine Datenbank je Stack. Der Vorlagendienst selbst zählt als Dienst auf dem Limit.
+- Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank als eigene Dienste bestehen.
+- PHP-Erweiterungen außerhalb der Grundausstattung (zum Beispiel `imagick`) werden beim Bereitstellen der Website als Debian-Pakete installiert; die Zelle braucht dafür Zugriff auf die Paketquellen.
+
+## Beispiel: KIWI
+
+Der Eintrag liegt als Entwurf bereit: `docs/superpowers/specs/store-scripts/kiwi/` (`store-item.json`, die vier Skripte, `seed.sh`). Vor dem Anlegen die Repository-Adresse eintragen, dann im Panel prüfen, einen Testlauf machen und veröffentlichen. Hinweise an das KIWI-Team: [kiwi-entwickler-anleitung.md](../../store/kiwi-entwickler-anleitung.md), Abschnitt 8.

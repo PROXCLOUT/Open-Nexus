@@ -19,6 +19,7 @@ use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\Store\LocalStore;
 use App\Store\Store;
+use App\Store\Stack\StackEnv;
 use App\Store\StoreCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -40,6 +41,7 @@ final readonly class DeployRunner
         private PhpApplier $php,
         private StoreCatalog $catalog,
         private LocalStore $local,
+        private StackEnv $stack,
     ) {
     }
 
@@ -281,6 +283,11 @@ final readonly class DeployRunner
                 $env[$key] = is_bool($plain[$key]) ? ($plain[$key] ? '1' : '0') : (string) $plain[$key];
             }
         }
+        // a stack (ADR-0018, addendum): the connection string of the linked database and the address of the website, built now from the credentials the control plane holds
+        $linked = $this->stack->resolve($service, $content['stack'] ?? null, $env);
+        $env = $linked['env'] + $env;
+        $secretKeys = [...$secretKeys, ...$linked['secretKeys']];
+        $secretValues = [...$secretValues, ...$linked['secretValues']];
         $run = function (string $phase, string $body) use ($service, $job, $content, $script, $env, $secretKeys): array {
             return $this->cells->call($service->getEnvironment(), 'store.script.run', [
                 'service' => null, 'itemId' => $script['item'], 'version' => $script['version'], 'phase' => $phase, 'script' => $body, 'scriptSha256' => hash('sha256', $body),

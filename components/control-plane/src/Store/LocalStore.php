@@ -13,6 +13,7 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Security\Capabilities;
 use App\Security\Visibility;
+use App\Store\Stack\StackSpec;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -27,7 +28,7 @@ final readonly class LocalStore
     private const INPUT_TYPES = ['text', 'password', 'number', 'bool', 'select'];
     private const SOURCES = ['script', 'compose', 'npm', 'apt'];
     private const RESERVED_ENV = ['PATH', 'HOME', 'IFS', 'ENV', 'BASH_ENV', 'SHELL', 'USER', 'LOGNAME', 'PWD', 'OLDPWD', 'SHELLOPTS', 'PS4', 'CDPATH', 'GLOBIGNORE', 'LANG', 'LC_ALL'];
-    private const CODE_FIELDS = ['source', 'inputs', 'permissions', 'egress', 'resources', 'scripts', 'timeoutSeconds'];
+    private const CODE_FIELDS = ['source', 'inputs', 'permissions', 'egress', 'resources', 'scripts', 'timeoutSeconds', 'stack'];
     private const INPUT_TO_CATALOG = ['text' => 'string', 'password' => 'secret', 'number' => 'int', 'bool' => 'bool', 'select' => 'select'];
 
     public function __construct(private EntityManagerInterface $em, private ScriptChecker $checker, private StoreEntitlements $entitlements)
@@ -51,6 +52,7 @@ final readonly class LocalStore
         $b->has('resources') && $out['resources'] = $this->resources($b->object('resources'));
         $b->has('scripts') && $out['scripts'] = $this->scripts($b->object('scripts'));
         $b->has('timeoutSeconds') && $out['timeoutSeconds'] = $b->int('timeoutSeconds', 1, 1800);
+        $b->has('stack') && $out['stack'] = StackSpec::parse($b->optionalObject('stack'));
 
         return $out;
     }
@@ -146,10 +148,12 @@ final readonly class LocalStore
             $default = $field['default'] ?? null;
             is_scalar($default) || $default === null || throw ProblemException::invalid("inputs.{$i}.default", 'scalar');
             ($type === 'password' && $default !== null) && throw ProblemException::invalid("inputs.{$i}.default", 'no default for a password');
+            $hidden = ($field['hidden'] ?? false) === true;
+            $hidden && $default === null && throw ProblemException::invalid("inputs.{$i}.hidden", 'a default value for a hidden input');
             $out[] = [
                 'key' => $key, 'type' => $type, 'label' => $text('label', 120, true), 'hint' => $text('hint', 200), 'help' => $text('help', 1000), 'example' => $text('example', 200),
                 'required' => ($field['required'] ?? false) === true, 'default' => $default,
-            ] + ($type === 'select' ? ['options' => $options] : []);
+            ] + ($type === 'select' ? ['options' => $options] : []) + ($hidden ? ['hidden' => true] : []);
         }
 
         return $out;
@@ -233,11 +237,14 @@ final readonly class LocalStore
     public function assertKindWithContent(string $kind, array $content): void
     {
         ($kind !== 'template' || ($content['source']['type'] ?? '') === 'script') || throw ProblemException::invalid('source.type', 'script required for a template');
+        ($kind === 'template' || ($content['stack'] ?? null) === null) || throw ProblemException::invalid('stack', 'only for a template');
     }
 
     /** Errors block (422 `storeitem.script_invalid`), warnings are returned. @param array<string, mixed> $content @return list<array<string, mixed>> */
     public function assertValid(array $content): array
     {
+        $clash = array_intersect(StackSpec::writtenKeys($content['stack'] ?? null), array_column($content['inputs'], 'key'));
+        $clash === [] || throw ProblemException::invalid('stack', 'variables that are not inputs of the entry ('.implode(', ', $clash).')');
         $findings = $this->checker->check($content['scripts'], $content['egress']);
         foreach ($findings as $f) {
             $f['severity'] === 'error' && throw new ProblemException(422, 'storeitem.script_invalid', ['phase' => $f['phase'] ?? '', 'rule' => $f['rule']] + $f['params']);
@@ -359,7 +366,7 @@ final readonly class LocalStore
         $c = $v->getContent();
 
         return $this->versionSummary($v) + [
-            'source' => $c['source'], 'inputs' => $c['inputs'], 'resources' => $c['resources'], 'scripts' => $c['scripts'], 'timeoutSeconds' => $c['timeoutSeconds'], 'runAs' => 'project',
+            'source' => $c['source'], 'inputs' => $c['inputs'], 'resources' => $c['resources'], 'scripts' => $c['scripts'], 'timeoutSeconds' => $c['timeoutSeconds'], 'runAs' => 'project', 'stack' => $c['stack'] ?? null,
             'scriptSha256' => (object) array_map(static fn (string $s) => hash('sha256', $s), array_filter($c['scripts'], static fn (?string $s) => $s !== null)),
         ];
     }
@@ -388,7 +395,7 @@ final readonly class LocalStore
         ];
         if ($item->getKind() === 'template') {
             return $base + [
-                'inputs' => $this->catalogInputs($c['inputs']), 'databases' => 0, 'manifest' => null, 'port' => null,
+                'inputs' => $this->catalogInputs($c['inputs']), 'databases' => 0, 'manifest' => null, 'port' => null, 'stack' => $c['stack'] ?? null,
             ];
         }
         $hex = substr($latest->getDigest(), 7);
@@ -411,7 +418,8 @@ final readonly class LocalStore
         foreach ($inputs as $field) {
             $type = self::INPUT_TO_CATALOG[$field['type']] ?? throw new \LogicException('unknown input type');
             $out[] = ['key' => $field['key'], 'type' => $type, 'required' => $field['required'], 'default' => $field['default']]
-                + ($type === 'select' ? ['options' => $field['options']] : []);
+                + ($type === 'select' ? ['options' => $field['options']] : [])
+                + ['label' => $field['label'], 'hint' => $field['hint'] ?? null, 'help' => $field['help'] ?? null, 'example' => $field['example'] ?? null, 'hidden' => ($field['hidden'] ?? false) === true];
         }
 
         return $out;

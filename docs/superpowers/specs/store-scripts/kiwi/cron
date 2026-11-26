@@ -1,0 +1,9 @@
+# KIWI OpenNexus — Cron-Aufgaben
+# Format: <Ausdruck><TAB oder Spaces><Befehl>
+# Derzeit keine Pflicht-Crons. KIWI braucht keinen dauerhaften Worker.
+#
+# Optional (nur aktivieren, wenn Messenger/Async genutzt wird):
+# */5 * * * *	cd /srv/project/www && php bin/console messenger:consume async --time-limit=280 --memory-limit=128M -vv
+#
+# Optional: abgelaufene Reset-Password-Tokens aufräumen (falls Bundle aktiv)
+# 15 3 * * *	cd /srv/project/www && php bin/console doctrine:query:sql "SELECT 1" >/dev/null 2>&1

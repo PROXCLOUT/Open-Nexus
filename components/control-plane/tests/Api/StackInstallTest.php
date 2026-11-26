@@ -1,0 +1,288 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\Api;
+
+use App\Entity\AuditEvent;
+use App\Entity\Environment;
+use App\Entity\Job;
+use App\Entity\Service;
+use App\Entity\User;
+use App\Store\Stack\StackSpec;
+use App\Tests\ApiTestCase;
+
+/**
+ * Installing a store template with a stack (ADR-0018, addendum): one plan, one confirmation, one job chain that creates the database and the
+ * website, links them (connection string built by the control plane, never typed, never shown), runs the install script and rolls everything
+ * back when it fails.
+ */
+final class StackInstallTest extends ApiTestCase
+{
+    private User $operator;
+    private User $owner;
+    private Environment $environment;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->operator = $this->user('ops@example.test', true);
+        $this->owner = $this->user('owner@example.test');
+        $this->environment = $this->environment($this->customer('Demo', $this->owner), 'demo', $this->plan('P', limits: ['maxServices' => 4, 'maxDatabases' => 2]));
+    }
+
+    /** @return array<string, mixed> */
+    private static function stack(): array
+    {
+        return [
+            'website' => ['documentRoot' => 'public', 'php' => ['version' => '8.4', 'extensions' => ['imagick', 'intl', 'sodium', 'zip', 'pdo_mysql']], 'urlAs' => 'APP_URL'],
+            'requires' => [['kind' => 'database', 'engine' => 'mariadb', 'minVersion' => '10.11', 'as' => 'DATABASE_URL', 'format' => 'mysql://{user}:{password}@{host}:{port}/{db}?serverVersion={version}-MariaDB&charset=utf8mb4']],
+        ];
+    }
+
+    /** @param array<string, mixed> $override @return array<string, mixed> the published item */
+    private function template(array $override = [], string $install = "echo installing\n"): array
+    {
+        $item = $this->api('POST', '/system/store/items', $this->operator, $override + [
+            'slug' => 'kiwi-test', 'name' => 'KIWI Test', 'kind' => 'template', 'category' => 'cms', 'visibility' => ['mode' => 'all', 'planIds' => []],
+            'permissions' => [], 'egress' => ['github.com:443'], 'timeoutSeconds' => 1800, 'stack' => self::stack(),
+            'inputs' => [
+                ['key' => 'GITHUB_TOKEN', 'type' => 'password', 'label' => 'GitHub-Token', 'required' => true, 'hint' => 'Nur Leserecht', 'example' => 'github_pat_…'],
+                ['key' => 'REPO_URL', 'type' => 'text', 'label' => 'Repository', 'required' => true, 'default' => 'https://github.com/example/kiwi', 'hidden' => true],
+                ['key' => 'APP_URL', 'type' => 'text', 'label' => 'Adresse', 'required' => false],
+            ],
+            'scripts' => ['install' => $install, 'healthcheck' => "true\n"],
+        ]);
+        self::assertSame(201, $this->statusCode(), json_encode($item));
+        $this->api('POST', "/system/store/items/{$item['id']}/publish", $this->operator, ['confirm' => true]);
+        self::assertSame(202, $this->statusCode());
+
+        return $item;
+    }
+
+    /** @param array<string, mixed> $catalog @return array<string, mixed> */
+    private function install(array $catalog = [], bool $confirm = true, string $name = 'kiwi'): array
+    {
+        return $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, [
+            'name' => $name, 'kind' => 'catalog', 'confirm' => $confirm,
+            'catalog' => $catalog + ['catalogId' => 'local.kiwi-test', 'inputs' => ['GITHUB_TOKEN' => 'github_pat_TOPSECRET']],
+        ]);
+    }
+
+    /** @return array<string, Service> by name */
+    private function services(): array
+    {
+        $this->em->clear();
+        $out = [];
+        foreach ($this->em->getRepository(Service::class)->findAll() as $service) {
+            $out[$service->getName()] = $service;
+        }
+
+        return $out;
+    }
+
+    public function testThePlanListsEveryServiceAndCreatesNothing(): void
+    {
+        $this->template();
+        $plan = $this->install(confirm: false);
+        self::assertSame(200, $this->statusCode(), json_encode($plan));
+        $keys = array_column($plan['steps'], 'key');
+        self::assertSame(['plan.stack_database_create', 'plan.stack_website_create', 'plan.stack_address', 'plan.stack_script', 'plan.stack_rollback'], $keys);
+        self::assertSame(['name' => 'kiwi-db', 'engine' => 'mariadb', 'version' => '11.8', 'key' => 'DATABASE_URL'], $plan['steps'][0]['params']);
+        self::assertSame('kiwi-web', $plan['steps'][1]['params']['name']);
+        self::assertSame('public', $plan['steps'][1]['params']['documentRoot']);
+        self::assertSame('8.4', $plan['steps'][1]['params']['php']);
+        self::assertStringContainsString('imagick', $plan['steps'][1]['params']['extensions']);
+        self::assertSame([], $this->services(), 'the plan creates nothing');
+    }
+
+    public function testInstallCreatesDatabaseAndWebsiteLinksThemAndRedactsTheConnectionString(): void
+    {
+        $this->template();
+        $job = $this->install();
+        self::assertSame([202, 'stack.install', 'succeeded'], [$this->statusCode(), $job['type'], $job['status']], json_encode($job));
+
+        $services = $this->services();
+        self::assertEqualsCanonicalizing(['kiwi', 'kiwi-db', 'kiwi-web'], array_keys($services));
+        self::assertSame('online', $services['kiwi-db']->getStatus());
+        self::assertSame('online', $services['kiwi-web']->getStatus());
+        self::assertSame('online', $services['kiwi']->getStatus());
+        $web = $services['kiwi-web']->getSpec();
+        self::assertSame('public', $web['documentRoot']);
+        self::assertSame('8.4', $web['php']['version']);
+        self::assertContains('imagick', $web['php']['extensions']);
+        $link = $services['kiwi']->getSpec()['stack'];
+        self::assertSame($services['kiwi-db']->getId(), $link['databaseId']);
+        self::assertSame($services['kiwi-web']->getId(), $link['websiteId']);
+
+        // the script got DATABASE_URL (built from the database credentials) and APP_URL (the temporary address of the website), the token as typed
+        $env = $this->nexusd->hosting->scriptEnvs[0];
+        self::assertMatchesRegularExpression('#^mysql://kiwi_db:pw-1@s-[a-z0-9]+:3306/kiwi_db\?serverVersion=11\.8-MariaDB&charset=utf8mb4$#', $env['DATABASE_URL']);
+        self::assertSame('https://', substr($env['APP_URL'], 0, 8));
+        self::assertSame('github_pat_TOPSECRET', $env['GITHUB_TOKEN']);
+        self::assertSame('https://github.com/example/kiwi', $env['REPO_URL'], 'the operator prefilled value of a hidden input');
+        self::assertSame(['install', 'healthcheck'], array_column($this->nexusd->hosting->scriptRuns, 'phase'));
+
+        // one job chain: a child job per service
+        $children = $this->em->getRepository(Job::class)->findBy(['parentJobId' => $job['id']]);
+        self::assertCount(3, $children);
+        foreach ($children as $child) {
+            self::assertSame('succeeded', $child->getStatus());
+        }
+
+        // the connection string is never stored with a job, an audit entry or an event
+        $stored = json_encode(array_map(static fn (Job $j) => [$j->getPayload(), $j->getResult(), $j->getErrorParams()], $this->em->getRepository(Job::class)->findAll()))
+            .json_encode(array_map(static fn (AuditEvent $e) => $e->toArray(), $this->em->getRepository(AuditEvent::class)->findAll()));
+        self::assertStringNotContainsString('pw-1', $stored);
+        self::assertStringNotContainsString('TOPSECRET', $stored);
+        self::assertStringNotContainsString('mysql://', $stored);
+        self::assertStringNotContainsString('pw-1', json_encode($this->api('GET', '/services/'.$services['kiwi']->getId(), $this->owner)));
+    }
+
+    public function testAFailedInstallRemovesTheCreatedServicesAgain(): void
+    {
+        $this->template(install: "echo boom >&2\nexit 1\n");
+        $job = $this->install();
+        self::assertSame('failed', $job['status'], json_encode($job));
+        self::assertSame('store.script_failed', $job['error']['code'] ?? null);
+        self::assertSame([], $this->services(), 'database, website and the template service are removed');
+        self::assertSame([], $this->em->getRepository(\App\Entity\Domain::class)->findBy(['environment' => $this->em->getReference(Environment::class, $this->environment->getId())]), 'the automatic address of the website is gone too');
+        self::assertSame([], array_values(array_filter($this->nexusd->services[$this->environment->cellId()] ?? [], static fn (array $s) => $s['kind'] === 'database')), 'the database is gone in the cell too');
+    }
+
+    public function testAFailureKeepsAReusedDatabase(): void
+    {
+        $this->template(install: "exit 1\n");
+        $db = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'shared-db', 'kind' => 'database', 'database' => ['engine' => 'mariadb', 'version' => '11']]);
+        self::assertSame('succeeded', $db['status']);
+        $plan = $this->install(['stack' => ['reuseDatabaseId' => $db['resource']['id']]], confirm: false);
+        self::assertSame(['plan.stack_database_reuse', 'plan.stack_website_create', 'plan.stack_address', 'plan.stack_script', 'plan.stack_rollback'], array_column($plan['steps'], 'key'));
+        $job = $this->install(['stack' => ['reuseDatabaseId' => $db['resource']['id']]]);
+        self::assertSame('failed', $job['status']);
+        self::assertSame(['shared-db'], array_keys($this->services()), 'only the database that existed before is left');
+    }
+
+    public function testAnIncompatibleDatabaseIsRefusedInThePlan(): void
+    {
+        $this->template();
+        $pg = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'pg', 'kind' => 'database', 'database' => ['engine' => 'postgres', 'version' => '17']]);
+        $this->install(['stack' => ['reuseDatabaseId' => $pg['resource']['id']]], confirm: false);
+        $this->assertProblem(422, 'stack.database_incompatible');
+        $old = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'old', 'kind' => 'database', 'database' => ['engine' => 'mariadb', 'version' => '10.6']]);
+        $this->install(['stack' => ['reuseDatabaseId' => $old['resource']['id']]], confirm: false);
+        $this->assertProblem(422, 'stack.database_incompatible');
+    }
+
+    public function testLimitsAreCheckedInThePlanBeforeAnythingIsCreated(): void
+    {
+        $this->template();
+        $before = count($this->services());
+        $plan = $this->plan('Tiny', limits: ['maxServices' => 1, 'maxDatabases' => 1]);
+        $env = $this->environment($this->customer('Tiny Co', $this->owner), 'tiny', $plan);
+        $this->api('POST', "/environments/{$env->getId()}/services", $this->owner, ['name' => 'kiwi', 'kind' => 'catalog', 'confirm' => false, 'catalog' => ['catalogId' => 'local.kiwi-test', 'inputs' => ['GITHUB_TOKEN' => 'x-token-value']]]);
+        $this->assertProblem(409, 'limit.exceeded');
+        self::assertSame('maxServices', $this->lastProblem()['params']['limit']);
+
+        $noDb = $this->plan('NoDb', limits: ['maxServices' => 4, 'maxDatabases' => 0]);
+        $env2 = $this->environment($this->customer('NoDb Co', $this->owner), 'nodb', $noDb);
+        $this->api('POST', "/environments/{$env2->getId()}/services", $this->owner, ['name' => 'kiwi', 'kind' => 'catalog', 'confirm' => true, 'catalog' => ['catalogId' => 'local.kiwi-test', 'inputs' => ['GITHUB_TOKEN' => 'x-token-value']]]);
+        $this->assertProblem(409, 'limit.exceeded');
+        self::assertSame('maxDatabases', $this->lastProblem()['params']['limit']);
+        self::assertCount($before, $this->services(), 'nothing was created');
+    }
+
+    public function testStackVariablesMustNotBeInputsAndTheShapeIsValidated(): void
+    {
+        $this->api('POST', '/system/store/items', $this->operator, [
+            'slug' => 'clash', 'name' => 'Clash', 'kind' => 'template', 'stack' => self::stack(),
+            'inputs' => [['key' => 'DATABASE_URL', 'type' => 'password', 'label' => 'DB', 'required' => true]],
+            'scripts' => ['install' => "echo x\n"],
+        ]);
+        self::assertSame(422, $this->statusCode(), 'the customer never types the connection string');
+        foreach ([
+            ['website' => ['documentRoot' => '../etc']],
+            ['website' => ['documentRoot' => 'public', 'php' => ['extensions' => ['nonsense']]]],
+            ['requires' => [['kind' => 'database', 'engine' => 'mariadb', 'as' => 'DATABASE_URL', 'format' => 'mysql://{user}@{host}/{db}']]],
+            ['requires' => [['kind' => 'database', 'engine' => 'mariadb', 'as' => 'DATABASE_URL', 'format' => '{password}{unknown}']]],
+            ['requires' => []],
+        ] as $bad) {
+            $this->api('POST', '/system/store/items', $this->operator, ['slug' => 'bad', 'name' => 'Bad', 'kind' => 'template', 'stack' => $bad, 'scripts' => ['install' => "echo x\n"]]);
+            self::assertSame(422, $this->statusCode(), json_encode($bad));
+        }
+        $this->api('POST', '/system/store/items', $this->operator, ['slug' => 'ext', 'name' => 'Ext', 'kind' => 'extension', 'stack' => self::stack(), 'scripts' => ['install' => "echo x\n"]]);
+        self::assertSame(422, $this->statusCode(), 'a stack belongs to a template');
+    }
+
+    public function testTheCustomerStoreShowsLabelsHiddenFieldsAndTheStack(): void
+    {
+        $item = $this->template();
+        $shown = $this->api('GET', '/store/'.$item['id'], $this->owner);
+        self::assertSame('mariadb', $shown['stack']['requires'][0]['engine']);
+        $byKey = array_column($shown['inputs'], null, 'key');
+        self::assertSame('GitHub-Token', $byKey['GITHUB_TOKEN']['label']);
+        self::assertSame('Nur Leserecht', $byKey['GITHUB_TOKEN']['hint']);
+        self::assertTrue($byKey['REPO_URL']['hidden']);
+        self::assertFalse($byKey['GITHUB_TOKEN']['hidden']);
+    }
+
+    /** The seed of the KIWI entry (store-item.json + the scripts of the KIWI team): valid, within limits, installable as one stack, checksums intact */
+    public function testTheKiwiSeedIsValidAndInstallsAsOneStack(): void
+    {
+        $dir = dirname(__DIR__, 4).'/docs/superpowers/specs/store-scripts/kiwi';
+        $body = json_decode((string) file_get_contents($dir.'/store-item.json'), true, 32, JSON_THROW_ON_ERROR);
+        $scripts = [];
+        foreach (['install', 'update', 'uninstall', 'healthcheck'] as $phase) {
+            $scripts[$phase] = (string) file_get_contents("{$dir}/{$phase}.sh");
+            self::assertLessThanOrEqual(65536, strlen($scripts[$phase]), $phase.' stays within 64 KiB');
+        }
+        $item = $this->api('POST', '/system/store/items', $this->operator, ['slug' => 'kiwi-seed', 'visibility' => ['mode' => 'all', 'planIds' => []]] + ['scripts' => $scripts] + $body);
+        self::assertSame(201, $this->statusCode(), json_encode($item));
+        self::assertSame([], array_values(array_filter($item['findings'] ?? [], static fn (array $f) => $f['severity'] === 'error')));
+        foreach ($scripts as $phase => $text) {
+            self::assertSame(hash('sha256', $text), $item['head']['scriptSha256'][$phase], 'the checksum nexusd verifies is that of the delivered script');
+        }
+        $this->api('POST', "/system/store/items/{$item['id']}/publish", $this->operator, ['confirm' => true]);
+        self::assertSame(202, $this->statusCode());
+
+        $job = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, [
+            'name' => 'kiwi', 'kind' => 'catalog', 'confirm' => true,
+            'catalog' => ['catalogId' => $item['id'], 'inputs' => ['GITHUB_TOKEN' => 'github_pat_SEED', 'ADMIN_EMAIL' => 'admin@example.test', 'ADMIN_PASSWORD' => 'Correct-Horse-9']],
+        ]);
+        self::assertSame('succeeded', $job['status'], json_encode($job));
+        $env = $this->nexusd->hosting->scriptEnvs[0];
+        self::assertStringStartsWith('mysql://', $env['DATABASE_URL']);
+        self::assertSame('main', $env['REPO_REF']);
+        self::assertArrayNotHasKey('COMPOSER_GITHUB_TOKEN', $env, 'optional and left empty');
+        self::assertStringStartsWith('https://', $env['APP_URL']);
+    }
+
+    /** The test run mirrors the stack in the disposable clone: MariaDB, the PHP website with imagick; the real services of the environment are not touched */
+    public function testTheTestRunMirrorsTheStackInTheClone(): void
+    {
+        $item = $this->template();
+        $job = $this->api('POST', "/system/store/items/{$item['id']}/versions/1.0.0/test-run", $this->operator, ['environmentId' => $this->environment->getId(), 'inputs' => ['GITHUB_TOKEN' => 'github_pat_TESTRUN']]);
+        self::assertSame([202, 'succeeded', true], [$this->statusCode(), $job['status'], $job['result']['passed'] ?? null], json_encode($job));
+        $temporary = 'c-'.strtolower($job['id']);
+        $log = $this->nexusd->log;
+        $ops = array_flip($log);
+        self::assertLessThan(array_search('cell.egress.set', $log, true), array_search('database.create', $log, true), 'packages are installed before the network is closed');
+        self::assertArrayHasKey('workload.deploy', $ops);
+        $deploy = $this->nexusd->args[array_search('workload.deploy', $log, true)];
+        self::assertSame([$temporary, 'php', 'public'], [$deploy['cell'], $deploy['runtime'], $deploy['documentRoot']]);
+        self::assertContains('imagick', $deploy['php']['extensions']);
+        $db = $this->nexusd->args[array_search('database.create', $log, true)];
+        self::assertSame([$temporary, 'mariadb'], [$db['cell'], $db['engine']]);
+        self::assertStringStartsWith('mysql://', $this->nexusd->hosting->scriptEnvs[0]['DATABASE_URL']);
+        self::assertSame($temporary, $this->nexusd->hosting->scriptRuns[0]['cell']);
+        self::assertSame([], $this->services(), 'nothing was created in the environment');
+        self::assertStringNotContainsString('mysql://', json_encode($job));
+        self::assertStringNotContainsString('pw-1', json_encode($job));
+    }
+
+    public function testTheConnectionStringIsUrlEncoded(): void
+    {
+        $require = self::stack()['requires'][0];
+        $url = StackSpec::render($require, ['host' => 'db', 'port' => 3306, 'database' => 'kiwi', 'username' => 'kiwi'], 'p@ss:w/rd#1?&', '11.8');
+        self::assertSame('mysql://kiwi:p%40ss%3Aw%2Frd%231%3F%26@db:3306/kiwi?serverVersion=11.8-MariaDB&charset=utf8mb4', $url);
+    }
+}

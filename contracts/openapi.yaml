@@ -1432,9 +1432,14 @@ paths:
         policy.violation` (`params.rules`). Kostenpflichtige lokale Store-Vorlagen, für die das Abonnement nicht
         freigeschaltet ist: ohne `confirm: true` kommt ein Plan (`200`) mit dem Preis, mit `confirm` wird der Posten
         bei Stripe angelegt; ohne Abrechnung oder Zahlungsart `409 store.payment_required` (`params.reason`).
+        Vorlagen mit `stack` (`StoreItem.stack`): immer erst ein Plan (`200`, ohne `confirm`) mit jedem Dienst, der angelegt
+        wird (Datenbank, Website, Vorlagendienst); Grenzen und eine gewählte vorhandene Datenbank
+        (`catalog.stack.reuseDatabaseId`, `422 stack.database_incompatible`) werden schon dort geprüft, nichts wird angelegt.
+        Mit `confirm: true` `202` mit dem Auftrag `stack.install` (Kindaufträge `service.create` je Dienst; `Job.resource` =
+        Vorlagendienst); bei einem endgültigen Fehlschlag werden die angelegten Dienste zurückgebaut.
       operationId: createService
       x-capability: service.manage
-      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/ServiceInput' }, { type: object, properties: { confirm: { type: boolean, description: 'Nur für kostenpflichtige Vorlagen: bestätigt den Preis' } } } ] } } } }
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/ServiceInput' }, { type: object, properties: { confirm: { type: boolean, description: 'Nur für kostenpflichtige Vorlagen und Vorlagen mit Stack: bestätigt Preis bzw. Plan' } } } ] } } } }
       responses:
         '200': { $ref: '#/components/responses/PlanResponse' }
         '202': { $ref: '#/components/responses/JobAccepted' }
@@ -11210,6 +11215,11 @@ components:
       properties:
         catalogId: { type: string }
         inputs: { type: object, additionalProperties: true, description: 'Werte zu `CatalogItem.inputs`; Pflichtfelder fehlen: `422 validation.failed`' }
+        stack:
+          type: object
+          description: 'Nur bei einer Vorlage mit `stack` (ADR-0018, Nachtrag Stack): Wahl des Kunden zu den mitzuinstallierenden Diensten. Ohne Angabe werden alle Dienste neu angelegt.'
+          properties:
+            reuseDatabaseId: { type: [string, 'null'], description: 'Kennung eines vorhandenen Datenbank-Dienstes derselben Umgebung (passende Engine und Mindestversion), der statt eines neuen genutzt wird' }
     CatalogSpec:
       type: object
       required: [catalogId, version]
@@ -11217,6 +11227,13 @@ components:
         catalogId: { type: string }
         version: { type: string }
         inputs: { type: object, additionalProperties: true, description: 'Eingaben ohne Geheimnisse' }
+        stack:
+          type: [object, 'null']
+          description: 'Verknüpfte Dienste einer Stack-Vorlage; nie Zugangsdaten (die baut die Control Plane bei jedem Lauf aus den Daten des Datenbank-Dienstes)'
+          properties:
+            databaseId: { type: string }
+            websiteId: { type: [string, 'null'] }
+            createdIds: { type: array, items: { type: string }, description: 'Dienste, die die Installation angelegt hat (nur diese werden bei einem Fehlschlag zurückgebaut)' }
     ServiceHealth:
       type: object
       required: [status, checkedAt]
@@ -11323,6 +11340,11 @@ components:
         type: { type: string, enum: [string, secret, email, bool, int, select] }
         required: { type: boolean }
         labelKey: { type: string, description: 'i18n-Schlüssel `catalog.<id>.input.<key>`' }
+        label: { type: [string, 'null'], maxLength: 120, description: 'Nur `trust: local`: Beschriftung des Betreibers (nicht übersetzt)' }
+        hint: { type: [string, 'null'], maxLength: 200, description: 'Nur `trust: local`' }
+        help: { type: [string, 'null'], maxLength: 1000, description: 'Nur `trust: local`' }
+        example: { type: [string, 'null'], maxLength: 200, description: 'Nur `trust: local`' }
+        hidden: { type: boolean, description: 'Nur `trust: local`: vom Betreiber vorbelegt, die Oberfläche zeigt das Feld nicht (der Standardwert gilt)' }
         default: { type: [string, integer, boolean, 'null'] }
         options: { type: array, items: { type: string }, description: 'Nur bei `select`' }
     StoreItem:
@@ -11347,6 +11369,7 @@ components:
         inputs: { type: array, items: { $ref: '#/components/schemas/CatalogInputField' }, description: 'Nur `template`; bei `trust: local` die Eingaben des Eintrags (`StoreItemInputField`), die bei der Installation ausgefüllt werden (`ExtensionInstallBody.inputs`)' }
         minResources: { type: object, properties: { memoryMB: { type: integer }, diskGB: { type: integer } } }
         databases: { type: integer, description: 'Mitgelieferte Datenbanken (zählen auf `maxDatabases`)' }
+        stack: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStack' } ], description: 'Nur `template`, `trust: local`: die Dienste, die die Installation zusätzlich anlegt (Datenbank, Website); null = keine' }
         manifest: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ExtensionManifest' } ], description: 'Nur `extension`' }
         source: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemSource' } ], description: 'Gepinnte Quelle (ADR-0015): `compose`, `npm`, `apt`, `sysext`, `template`; null bei älteren Einträgen' }
         pricing: { $ref: '#/components/schemas/StoreItemListingPricing' }
@@ -13470,9 +13493,41 @@ components:
         hint: { type: [string, 'null'], maxLength: 200, description: 'Kurzer Hinweis unter dem Feld' }
         help: { type: [string, 'null'], maxLength: 1000, description: 'Ausführliche Hilfe (Markdown)' }
         example: { type: [string, 'null'], maxLength: 200 }
+        hidden: { type: boolean, description: 'Vorlagen: vom Betreiber vorbelegt (`default`), der Kunde sieht das Feld nicht; Standard false' }
         required: { type: boolean }
         default: { type: [string, number, boolean, 'null'] }
         options: { type: array, items: { type: string }, description: 'Nur bei `select`' }
+    StoreItemStackRequire:
+      type: object
+      description: >
+        Ein zusätzlich anzulegender Dienst. Heute nur `kind: database`. Die Control Plane legt die Datenbank an (oder nutzt auf Wunsch eine vorhandene passende)
+        und baut aus ihren Zugangsdaten bei jedem Skriptlauf die Umgebungsvariable `as` nach `format`. Der Wert ist ein Geheimnis: nie eingegeben, nie angezeigt,
+        in jeder Ausgabe geschwärzt, nie im Auftrag oder Protokoll.
+      required: [kind, engine, as, format]
+      properties:
+        kind: { type: string, enum: [database] }
+        engine: { type: string, enum: [mariadb, postgres] }
+        minVersion: { type: [string, 'null'], example: '10.11', description: 'Mindestversion; eine vorhandene Datenbank darunter wird nicht angeboten' }
+        version: { type: [string, 'null'], example: '11.8', description: 'Version, mit der ein neuer Dienst angelegt wird (Standard: mariadb 11.8, postgres 17); darf nicht unter `minVersion` liegen' }
+        as: { type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$', example: DATABASE_URL, description: 'Name der Umgebungsvariable für das Skript; darf keine Eingabe der Vorlage sein' }
+        format: { type: string, maxLength: 300, example: 'mysql://{user}:{password}@{host}:{port}/{db}?serverVersion={version}-MariaDB&charset=utf8mb4', description: 'Platzhalter `{user}` `{password}` `{host}` `{port}` `{db}` `{version}`; Werte werden URL-kodiert' }
+    StoreItemStackWebsite:
+      type: object
+      description: 'Die Website, die die Installation anlegt (PHP): Startverzeichnis, PHP-Version und Erweiterungen; sie bekommt die temporäre Adresse nach den üblichen Regeln'
+      required: [documentRoot]
+      properties:
+        documentRoot: { type: string, example: public }
+        php: { type: object, properties: { version: { type: string, example: '8.4' }, extensions: { type: array, items: { type: string }, example: [imagick, intl, sodium, zip, pdo_mysql] } } }
+        urlAs: { type: [string, 'null'], example: APP_URL, description: 'Name einer Umgebungsvariable (meist eine Eingabe der Vorlage); lässt der Kunde sie leer, setzt die Control Plane dort die Adresse der Website (`https://…`)' }
+    StoreItemStack:
+      type: object
+      description: >
+        Stack einer Vorlage: zusätzliche Dienste, die die Installation in derselben Umgebung anlegt und verknüpft (ADR-0018, Nachtrag Stack).
+        Plan, Bestätigung und ein Auftrag `stack.install` mit je einem Kindauftrag je Dienst; bei einem Fehlschlag werden die angelegten Dienste zurückgebaut
+        und Store-Gebühren freigegeben. Grenzen des Abonnements werden schon im Plan geprüft.
+      properties:
+        website: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStackWebsite' } ] }
+        requires: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/StoreItemStackRequire' } }
     StoreItemResources:
       type: object
       properties:
@@ -13514,6 +13569,7 @@ components:
             resources: { $ref: '#/components/schemas/StoreItemResources' }
             scripts: { $ref: '#/components/schemas/StoreScripts' }
             scriptSha256: { type: object, additionalProperties: { type: string }, description: 'Phase → SHA-256 (hex) des Skripts; nexusd prüft sie' }
+            stack: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStack' } ], description: 'Nur Vorlagen; null = keine zusätzlichen Dienste' }
             timeoutSeconds: { type: integer, minimum: 1, maximum: 1800 }
             runAs: { type: string, enum: [project] }
     StoreItemAdmin:
@@ -13588,6 +13644,7 @@ components:
         resources: { $ref: '#/components/schemas/StoreItemResources' }
         scripts: { $ref: '#/components/schemas/StoreScripts' }
         timeoutSeconds: { type: integer, minimum: 1, maximum: 1800, description: 'Zeitlimit je Skript in Sekunden (Standard 300)' }
+        stack: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/StoreItemStack' } ], description: 'Nur Vorlagen: zusätzliche Dienste (Datenbank, Website); null entfernt den Stack' }
         changelog: { type: [string, 'null'], maxLength: 2000 }
     StoreItemCreate:
       allOf:

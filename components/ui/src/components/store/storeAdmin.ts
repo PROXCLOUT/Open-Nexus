@@ -16,6 +16,14 @@ export const SOURCE_TYPES = ['script', 'compose', 'npm', 'apt'] as const
 export type SourceType = (typeof SOURCE_TYPES)[number]
 export const VISIBILITY = ['all', 'plans', 'operators'] as const
 export const MAX_SCRIPT_KB = 64
+export const PHP_VERSIONS = ['8.1', '8.2', '8.3', '8.4', '8.5'] as const
+export const PHP_EXTENSIONS = ['bcmath', 'curl', 'gd', 'intl', 'mbstring', 'mysqli', 'opcache', 'pdo_mysql', 'pdo_pgsql', 'pgsql', 'redis', 'sodium', 'xml', 'zip', 'imagick', 'apcu'] as const
+export const DB_ENGINES = ['mariadb', 'postgres'] as const
+export const DB_FORMATS: Record<(typeof DB_ENGINES)[number], string> = {
+  mariadb: 'mysql://{user}:{password}@{host}:{port}/{db}?serverVersion={version}-MariaDB&charset=utf8mb4',
+  postgres: 'postgresql://{user}:{password}@{host}:{port}/{db}?serverVersion={version}&charset=utf8',
+}
+export const STACK_PLACEHOLDERS = ['user', 'password', 'host', 'port', 'db', 'version'] as const
 
 /** Curated Lucide icons an operator can pick (names are the kebab-case names stored in `StoreItem.icon`). */
 export const ICONS: Record<string, Component> = {
@@ -71,6 +79,59 @@ export function pricingBody(d: PricingDraft): S['StoreItemPricing'] | null {
   }
 }
 
+/**
+ * The stack of a template (ADR-0018, addendum "Stack") as the form edits it: the website and one database that the installation creates and links.
+ * `enabled: false` is no stack (`stack: null`).
+ */
+export interface StackDraft {
+  enabled: boolean
+  website: boolean; documentRoot: string; phpVersion: string; extensions: string[]; urlAs: string
+  database: boolean; engine: (typeof DB_ENGINES)[number]; minVersion: string; version: string; as: string; format: string
+}
+
+export const emptyStack = (): StackDraft => ({
+  enabled: false, website: true, documentRoot: 'public', phpVersion: '8.4', extensions: [], urlAs: '',
+  database: true, engine: 'mariadb', minVersion: '', version: '', as: 'DATABASE_URL', format: DB_FORMATS.mariadb,
+})
+
+export function stackDraft(st: S['StoreItemStack'] | null | undefined): StackDraft {
+  const d = emptyStack()
+  if (!st) return d
+  const web = st.website
+  const db = st.requires?.[0]
+  return {
+    enabled: true,
+    website: !!web, documentRoot: web?.documentRoot ?? 'public', phpVersion: web?.php?.version ?? '8.4', extensions: [...(web?.php?.extensions ?? [])], urlAs: web?.urlAs ?? '',
+    database: !!db, engine: db?.engine ?? 'mariadb', minVersion: db?.minVersion ?? '', version: db?.version ?? '', as: db?.as ?? 'DATABASE_URL', format: db?.format ?? DB_FORMATS[db?.engine ?? 'mariadb'],
+  }
+}
+
+/** The API shape; `null` removes the stack. */
+export function stackBody(d: StackDraft): S['StoreItemStack'] | null {
+  if (!d.enabled) return null
+  return {
+    website: d.website ? { documentRoot: d.documentRoot.trim() || '.', php: { version: d.phpVersion, extensions: [...d.extensions] }, urlAs: d.urlAs.trim() || null } : null,
+    requires: d.database ? [{ kind: 'database', engine: d.engine, minVersion: d.minVersion.trim() || null, version: d.version.trim() || null, as: d.as.trim(), format: d.format.trim() }] : [],
+  }
+}
+
+/** What is wrong with a stack draft (i18n key suffixes under `storeadmin.stack.problem.`), client-side mirror of the server rules; the server decides. */
+export function stackProblems(d: StackDraft, inputKeys: string[]): string[] {
+  if (!d.enabled) return []
+  const out: string[] = []
+  if (!d.website && !d.database) out.push('empty')
+  if (d.website && !/^(\.|[A-Za-z0-9][A-Za-z0-9._-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}){0,9})$/.test(d.documentRoot.trim() || '.')) out.push('document_root')
+  if (d.website && d.urlAs.trim() !== '' && !/^[A-Z][A-Z0-9_]{0,63}$/.test(d.urlAs.trim())) out.push('url_as')
+  if (d.database) {
+    if (!/^[A-Z][A-Z0-9_]{0,63}$/.test(d.as.trim())) out.push('as')
+    else if (inputKeys.includes(d.as.trim())) out.push('as_is_input')
+    const used = [...d.format.matchAll(/\{([A-Za-z_]*)\}/g)].map((m) => m[1])
+    if (used.some((p) => !(STACK_PLACEHOLDERS as readonly string[]).includes(p)) || !used.includes('password')) out.push('format')
+    for (const v of [d.minVersion, d.version]) if (v.trim() !== '' && !/^\d{1,3}(\.\d{1,3}){0,2}$/.test(v.trim())) { out.push('version'); break }
+  }
+  return out
+}
+
 export interface Draft {
   name: string
   description: string
@@ -85,6 +146,7 @@ export interface Draft {
   resources: { memoryMB: number; diskGB: number; cpu: number }
   scripts: Record<Phase, string>
   timeoutSeconds: number
+  stack: StackDraft
   changelog: string
 }
 
@@ -127,7 +189,7 @@ export function draftFrom(d: Detail): Draft {
     source: sourceDraft(h.source as unknown as Record<string, unknown>), inputs: h.inputs.map((i) => ({ ...i, options: i.options ? [...i.options] : undefined })),
     permissions: [...(h.permissions ?? [])], egress: [...(h.egress ?? [])],
     resources: { memoryMB: h.resources.memoryMB ?? 0, diskGB: h.resources.diskGB ?? 0, cpu: h.resources.cpu ?? 0 },
-    scripts, timeoutSeconds: h.timeoutSeconds, changelog: h.changelog ?? '',
+    scripts, timeoutSeconds: h.timeoutSeconds, stack: stackDraft(h.stack), changelog: h.changelog ?? '',
   }
 }
 
@@ -149,6 +211,7 @@ export function patchBody(draft: Draft, base: Draft): S['StoreItemUpdate'] {
   if (differs(draft.egress, base.egress)) body.egress = draft.egress
   if (differs(draft.resources, base.resources)) body.resources = draft.resources
   if (differs(draft.timeoutSeconds, base.timeoutSeconds)) body.timeoutSeconds = draft.timeoutSeconds
+  if (differs(draft.stack, base.stack)) body.stack = stackBody(draft.stack)
   const scripts: Record<string, string | null> = {}
   for (const p of PHASES) if (draft.scripts[p] !== base.scripts[p]) scripts[p] = draft.scripts[p].trim() === '' ? null : draft.scripts[p]
   if (Object.keys(scripts).length) body.scripts = scripts
@@ -205,4 +268,4 @@ export function inputValues(model: Record<string, string | boolean>): Record<str
   return Object.fromEntries(Object.entries(model).filter(([, v]) => v !== ''))
 }
 
-export const newInput = (): InputField => ({ key: '', type: 'text', label: '', hint: '', help: '', example: '', required: false, default: null })
+export const newInput = (): InputField => ({ key: '', type: 'text', label: '', hint: '', help: '', example: '', required: false, default: null, hidden: false })

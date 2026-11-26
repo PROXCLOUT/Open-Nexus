@@ -1338,7 +1338,7 @@ export interface paths {
         put?: never;
         /**
          * Service anlegen
-         * @description Legt den Service in dieser Umgebung an und startet das erste Deployment bzw. die Einrichtung. Genau das Objekt, das zu `kind` passt (`website`, `app`, `database`, `catalog`), ist Pflicht. `202` mit Job; `Job.resource` = `{type: service, id}`. Limits: `409 limit.exceeded` (`maxServices`, bei Datenbanken `maxDatabases`). Abonnement oder Umgebung nicht `active`: `409 environment.not_ready`. Git-Quellen: nur `https://` oder `ssh://`, sonst `422 validation.failed`. Verletzt Compose oder Einstellung eine Regel: `422 policy.violation` (`params.rules`). Kostenpflichtige lokale Store-Vorlagen, für die das Abonnement nicht freigeschaltet ist: ohne `confirm: true` kommt ein Plan (`200`) mit dem Preis, mit `confirm` wird der Posten bei Stripe angelegt; ohne Abrechnung oder Zahlungsart `409 store.payment_required` (`params.reason`).
+         * @description Legt den Service in dieser Umgebung an und startet das erste Deployment bzw. die Einrichtung. Genau das Objekt, das zu `kind` passt (`website`, `app`, `database`, `catalog`), ist Pflicht. `202` mit Job; `Job.resource` = `{type: service, id}`. Limits: `409 limit.exceeded` (`maxServices`, bei Datenbanken `maxDatabases`). Abonnement oder Umgebung nicht `active`: `409 environment.not_ready`. Git-Quellen: nur `https://` oder `ssh://`, sonst `422 validation.failed`. Verletzt Compose oder Einstellung eine Regel: `422 policy.violation` (`params.rules`). Kostenpflichtige lokale Store-Vorlagen, für die das Abonnement nicht freigeschaltet ist: ohne `confirm: true` kommt ein Plan (`200`) mit dem Preis, mit `confirm` wird der Posten bei Stripe angelegt; ohne Abrechnung oder Zahlungsart `409 store.payment_required` (`params.reason`). Vorlagen mit `stack` (`StoreItem.stack`): immer erst ein Plan (`200`, ohne `confirm`) mit jedem Dienst, der angelegt wird (Datenbank, Website, Vorlagendienst); Grenzen und eine gewählte vorhandene Datenbank (`catalog.stack.reuseDatabaseId`, `422 stack.database_incompatible`) werden schon dort geprüft, nichts wird angelegt. Mit `confirm: true` `202` mit dem Auftrag `stack.install` (Kindaufträge `service.create` je Dienst; `Job.resource` = Vorlagendienst); bei einem endgültigen Fehlschlag werden die angelegten Dienste zurückgebaut.
          */
         post: operations["createService"];
         delete?: never;
@@ -11115,6 +11115,11 @@ export interface components {
             inputs?: {
                 [key: string]: unknown;
             };
+            /** @description Nur bei einer Vorlage mit `stack` (ADR-0018, Nachtrag Stack): Wahl des Kunden zu den mitzuinstallierenden Diensten. Ohne Angabe werden alle Dienste neu angelegt. */
+            stack?: {
+                /** @description Kennung eines vorhandenen Datenbank-Dienstes derselben Umgebung (passende Engine und Mindestversion), der statt eines neuen genutzt wird */
+                reuseDatabaseId?: string | null;
+            };
         };
         CatalogSpec: {
             catalogId: string;
@@ -11123,6 +11128,13 @@ export interface components {
             inputs?: {
                 [key: string]: unknown;
             };
+            /** @description Verknüpfte Dienste einer Stack-Vorlage; nie Zugangsdaten (die baut die Control Plane bei jedem Lauf aus den Daten des Datenbank-Dienstes) */
+            stack?: {
+                databaseId?: string;
+                websiteId?: string | null;
+                /** @description Dienste, die die Installation angelegt hat (nur diese werden bei einem Fehlschlag zurückgebaut) */
+                createdIds?: string[];
+            } | null;
         };
         ServiceHealth: {
             /** @enum {string} */
@@ -11252,6 +11264,16 @@ export interface components {
             required: boolean;
             /** @description i18n-Schlüssel `catalog.<id>.input.<key>` */
             labelKey?: string;
+            /** @description Nur `trust: local`: Beschriftung des Betreibers (nicht übersetzt) */
+            label?: string | null;
+            /** @description Nur `trust: local` */
+            hint?: string | null;
+            /** @description Nur `trust: local` */
+            help?: string | null;
+            /** @description Nur `trust: local` */
+            example?: string | null;
+            /** @description Nur `trust: local`: vom Betreiber vorbelegt, die Oberfläche zeigt das Feld nicht (der Standardwert gilt) */
+            hidden?: boolean;
             default?: string | number | boolean | null;
             /** @description Nur bei `select` */
             options?: string[];
@@ -11282,6 +11304,8 @@ export interface components {
             };
             /** @description Mitgelieferte Datenbanken (zählen auf `maxDatabases`) */
             databases?: number;
+            /** @description Nur `template`, `trust: local`: die Dienste, die die Installation zusätzlich anlegt (Datenbank, Website); null = keine */
+            stack?: null | components["schemas"]["StoreItemStack"];
             /** @description Nur `extension` */
             manifest?: null | components["schemas"]["ExtensionManifest"];
             /** @description Gepinnte Quelle (ADR-0015): `compose`, `npm`, `apt`, `sysext`, `template`; null bei älteren Einträgen */
@@ -13982,10 +14006,68 @@ export interface components {
             /** @description Ausführliche Hilfe (Markdown) */
             help?: string | null;
             example?: string | null;
+            /** @description Vorlagen: vom Betreiber vorbelegt (`default`), der Kunde sieht das Feld nicht; Standard false */
+            hidden?: boolean;
             required: boolean;
             default?: string | number | boolean | null;
             /** @description Nur bei `select` */
             options?: string[];
+        };
+        /** @description Ein zusätzlich anzulegender Dienst. Heute nur `kind: database`. Die Control Plane legt die Datenbank an (oder nutzt auf Wunsch eine vorhandene passende) und baut aus ihren Zugangsdaten bei jedem Skriptlauf die Umgebungsvariable `as` nach `format`. Der Wert ist ein Geheimnis: nie eingegeben, nie angezeigt, in jeder Ausgabe geschwärzt, nie im Auftrag oder Protokoll. */
+        StoreItemStackRequire: {
+            /** @enum {string} */
+            kind: "database";
+            /** @enum {string} */
+            engine: "mariadb" | "postgres";
+            /**
+             * @description Mindestversion; eine vorhandene Datenbank darunter wird nicht angeboten
+             * @example 10.11
+             */
+            minVersion?: string | null;
+            /**
+             * @description Version, mit der ein neuer Dienst angelegt wird (Standard: mariadb 11.8, postgres 17); darf nicht unter `minVersion` liegen
+             * @example 11.8
+             */
+            version?: string | null;
+            /**
+             * @description Name der Umgebungsvariable für das Skript; darf keine Eingabe der Vorlage sein
+             * @example DATABASE_URL
+             */
+            as: string;
+            /**
+             * @description Platzhalter `{user}` `{password}` `{host}` `{port}` `{db}` `{version}`; Werte werden URL-kodiert
+             * @example mysql://{user}:{password}@{host}:{port}/{db}?serverVersion={version}-MariaDB&charset=utf8mb4
+             */
+            format: string;
+        };
+        /** @description Die Website, die die Installation anlegt (PHP): Startverzeichnis, PHP-Version und Erweiterungen; sie bekommt die temporäre Adresse nach den üblichen Regeln */
+        StoreItemStackWebsite: {
+            /** @example public */
+            documentRoot: string;
+            php?: {
+                /** @example 8.4 */
+                version?: string;
+                /**
+                 * @example [
+                 *       "imagick",
+                 *       "intl",
+                 *       "sodium",
+                 *       "zip",
+                 *       "pdo_mysql"
+                 *     ]
+                 */
+                extensions?: string[];
+            };
+            /**
+             * @description Name einer Umgebungsvariable (meist eine Eingabe der Vorlage); lässt der Kunde sie leer, setzt die Control Plane dort die Adresse der Website (`https://…`)
+             * @example APP_URL
+             */
+            urlAs?: string | null;
+        };
+        /** @description Stack einer Vorlage: zusätzliche Dienste, die die Installation in derselben Umgebung anlegt und verknüpft (ADR-0018, Nachtrag Stack). Plan, Bestätigung und ein Auftrag `stack.install` mit je einem Kindauftrag je Dienst; bei einem Fehlschlag werden die angelegten Dienste zurückgebaut und Store-Gebühren freigegeben. Grenzen des Abonnements werden schon im Plan geprüft. */
+        StoreItemStack: {
+            website?: null | components["schemas"]["StoreItemStackWebsite"];
+            requires?: components["schemas"]["StoreItemStackRequire"][];
         };
         StoreItemResources: {
             memoryMB?: number;
@@ -14040,6 +14122,8 @@ export interface components {
             scriptSha256: {
                 [key: string]: string;
             };
+            /** @description Nur Vorlagen; null = keine zusätzlichen Dienste */
+            stack?: null | components["schemas"]["StoreItemStack"];
             timeoutSeconds: number;
             /** @enum {string} */
             runAs: "project";
@@ -14112,6 +14196,8 @@ export interface components {
             scripts?: components["schemas"]["StoreScripts"];
             /** @description Zeitlimit je Skript in Sekunden (Standard 300) */
             timeoutSeconds?: number;
+            /** @description Nur Vorlagen: zusätzliche Dienste (Datenbank, Website); null entfernt den Stack */
+            stack?: null | components["schemas"]["StoreItemStack"];
             changelog?: string | null;
         };
         StoreItemCreate: components["schemas"]["StoreItemContent"] & {
@@ -23794,7 +23880,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ServiceInput"] & {
-                    /** @description Nur für kostenpflichtige Vorlagen: bestätigt den Preis */
+                    /** @description Nur für kostenpflichtige Vorlagen und Vorlagen mit Stack: bestätigt Preis bzw. Plan */
                     confirm?: boolean;
                 };
             };

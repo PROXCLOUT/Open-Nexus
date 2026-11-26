@@ -117,3 +117,55 @@ Zum Testen: Im Panel unter *Store verwalten → KIWI → Testlauf* läuft das Sk
 - Build: vorgebaut oder in der Zelle (Node-Version)
 - Cron-Aufgaben und Hintergrund-Worker
 - Ressourcenbedarf (RAM, Speicher)
+
+
+## 8. Rückmeldung von OpenNexus an das KIWI-Team (2026-11-26)
+
+Danke für das Paket (`opennexus/`). Wir haben alle Skripte gegen unseren Vertrag geprüft (POSIX-`sh`, je höchstens 64 KiB, unprivilegierter Benutzer `project`, `/srv/project`, keine Geheimnisse in Ausgaben, wiederholbar, atomares Umschalten). `dash -n` ist für alle vier grün, alle Skripte bestehen die Store-Prüfung (`ScriptChecker`), die Prüfsumme (SHA-256) bleibt die des gelieferten Textes. **Unsere Kopie** liegt unter `docs/superpowers/specs/store-scripts/kiwi/`; die Änderungen sind dort mit `OpenNexus:` markiert. Bitte übernehmt sie in euer Repository, damit beide Stände gleich bleiben.
+
+### 8.1 Was sich für euch ändert: der Stack legt Datenbank und Website selbst an
+
+Der Kunde installiert KIWI im Store mit **einem** Plan: OpenNexus legt die MariaDB (ab 10.11) und die PHP-8.4-Website (Startverzeichnis `public`, mit `imagick`) in der Umgebung an (oder nutzt eine vorhandene passende Datenbank), verknüpft beide und führt dann euer `install.sh` und `healthcheck.sh` aus. Für euch heißt das:
+
+- **`DATABASE_URL` kommt von OpenNexus** (aus den Zugangsdaten des Datenbank-Dienstes, Format `mysql://{user}:{password}@{host}:{port}/{db}?serverVersion=11.8-MariaDB&charset=utf8mb4`, alle Werte URL-kodiert). Der Kunde tippt sie nie ein, sie ist ein Geheimnis (in jeder Ausgabe `***`). Euer Skript liest sie wie bisher aus der Umgebung. Der Host ist der Dienstname der Datenbank in der Zelle (zum Beispiel `s-01j…`), nicht `localhost`.
+- **`APP_URL`** ist vorbelegt mit der temporären Adresse der neuen Website (`https://<zufall>.<server-domain>`), wenn der Kunde das Feld leer lässt.
+- **`REPO_URL` und `REPO_REF`** setzt der Betreiber im Store-Eintrag; der Kunde sieht sie nicht.
+- Der Kunde gibt nur ein: `GITHUB_TOKEN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` sowie optional `COMPOSER_GITHUB_TOKEN`, `APP_URL`, `MAILER_DSN`, `CORS_ALLOW_ORIGIN`, `AI_API_KEY`, `AI_PROVIDER`, `AI_MODEL`. `BUILD_ASSETS` bieten wir nicht an (siehe 8.4).
+- Scheitert eine Stufe, baut OpenNexus die angelegten Dienste wieder zurück; der Kunde kann sofort neu beginnen. Euer Skript muss dafür nur mit Exit ≠ 0 enden und auf `stderr` eine verständliche Meldung schreiben (macht ihr schon).
+- Zeitlimit: 1800 s (Höchstwert). Netzfreigaben: eure Liste (`github.com`, `api.github.com`, `codeload.github.com`, `objects.githubusercontent.com`, `getcomposer.org`, `repo.packagist.org`, `packagist.org`, je `:443`) plus `api.anthropic.com:443` und `api.openai.com:443` für die KI-Felder.
+
+### 8.2 Antworten auf eure offenen Punkte
+
+1. **`ext-imagick`:** Nicht Teil der Grundausstattung des Service-Typs „Website (PHP)“, aber **verfügbar und jetzt Teil des Stacks**: Der Stack bestellt `imagick` als Erweiterung der Website, nexusd installiert `php-imagick` (Debian 13, PHP 8.4, für FPM **und** CLI) beim Bereitstellen, **bevor** euer Skript läuft. Die übrigen Pflicht-Erweiterungen sind abgedeckt: `mbstring`, `curl`, `xml`/`dom`/`simplexml`, `zip`, `intl`, `gd`, `pdo_mysql` kommen aus der Grundausstattung, `ctype`, `iconv`, `openssl`, `pdo`, `tokenizer`, `fileinfo`, `sodium`, `json` aus PHP selbst. Ein Test sichert das (nexusd `php_kiwi_test.go`). Ohne `imagick` bricht jetzt unser Skript früh mit „PHP-Erweiterung fehlt: imagick“ ab, statt erst bei `composer install`.
+2. **Ein Token für mehrere Repositories?** Ein Fine-grained-Token gilt immer nur für Repositories **eines** Besitzers (Benutzer oder Organisation). Gehört `PROXCLOUT/core-management-bundle` einem anderen Besitzer als das KIWI-Repository, reicht **ein** Token nicht. Wir haben deshalb das optionale Passwortfeld **`COMPOSER_GITHUB_TOKEN`** eingebaut: Composer nutzt `${COMPOSER_GITHUB_TOKEN:-$GITHUB_TOKEN}` (`auth.json`), `git clone` nutzt weiter `GITHUB_TOKEN`. Gleicher Besitzer: Feld leer lassen.
+3. **Testlauf:** Der Testlauf im Store-Editor spiegelt den Stack jetzt in der Wegwerf-Kopie: eine neue MariaDB (mit eigenen Zugangsdaten, die echte Datenbank der Umgebung wird nie berührt), die PHP-8.4-Website mit `imagick` und Startverzeichnis `public`, dann euer Skript mit einer echten `DATABASE_URL`. Das Netz wird erst danach auf eure Freigabeliste geschlossen.
+
+### 8.3 Befunde und Änderungen in unserer Kopie
+
+Behoben in unserer Kopie (bitte übernehmen):
+
+| Skript | Befund | Änderung |
+|---|---|---|
+| `install.sh`, `update.sh` | `env_set` maskiert `$` nicht. Symfony Dotenv wertet in doppelten Anführungszeichen `$VAR` und `$(befehl)` aus; ein `$` im Passwort einer `MAILER_DSN` zerstört den Wert, ein Wert mit `$(…)` führt einen Befehl aus. | `$` wird mit `\$` maskiert. |
+| `install.sh`, `update.sh` | `auth.json` mit dem Token blieb nach dem Lauf in `/srv/project/.composer` liegen (und damit in Sicherungen), nur `uninstall.sh` löschte sie. | `trap … EXIT` löscht sie immer, auch nach einem Fehler; angelegt mit `umask 077` nur für diese Datei (die übrigen Dateien müssen für den Webserver lesbar bleiben). |
+| `install.sh`, `update.sh` | Umschalten: schlägt das zweite `mv` fehl, ist `www` weg (Seite offline). | Bei Fehler kommt `www.old` zurück, Meldung auf `stderr`. |
+| `install.sh` | Admin-Anlage: `*exist*` im Ausgabetext wurde als „Admin gibt es schon“ gewertet, auch bei „Table … doesn't exist“; ein echter Fehler wurde als Erfolg gemeldet. | Nur noch `already exists`, `already in use`, `duplicate entry`, `bereits vorhanden`. **Wunsch:** ein nicht interaktiver Befehl `core:admin-create --email … --password-from-env=ADMIN_PASSWORD --if-not-exists` wäre robuster als stdin und Textvergleich. |
+| `install.sh`, `update.sh` | `cache:clear`/`cache:warmup` mit `2>/dev/null \|\| true`: ein Fehler fällt erst beim ersten Seitenaufruf als 500 auf. | Fehler brechen ab (bei `update.sh` vor dem Umschalten, die Live-Version bleibt). |
+| `install.sh`, `update.sh` | `REPO_URL` wurde nicht geprüft (`http://`, Zugangsdaten in der URL, Schrägstrich am Ende führen zu kaputter Klon-URL oder Token in falscher Umgebung). | Nur `https://github.com/<org>/<repo>` ohne `@`. |
+| `install.sh` | Kein Test von PHP-Version und Erweiterungen; Fehler erscheinen spät und unklar. | Frühe Prüfung (PHP ≥ 8.4, alle Pflicht-Erweiterungen) mit klarer Meldung. |
+| `install.sh`, `update.sh` | `npm ci --omit=dev` lässt `webpack-encore` (devDependency) weg: `npm run build` kann so nie laufen. | `npm ci` ohne `--omit=dev`. |
+| `lib.sh` | Wird im Store nicht mitgeliefert (ein Skripttext je Phase), daher nie eingebunden; doppelte Pflege. | Nicht in den Store übernommen. Nur als Referenz behalten oder streichen. |
+
+Offene Hinweise, die wir **nicht** selbst geändert haben:
+
+- **Echt atomar umschalten:** `mv www www.old; mv www.tmp www` hat eine kurze Lücke. Besser sind Release-Verzeichnisse und `ln -sfn <release> www.new && mv -Tf www.new www` (ein Umbenennen). Der Webserver folgt dem Symlink.
+- **Medien kopieren:** `cp -a public/media` verdoppelt bei großen Mediatheken Platz und Zeit bei jedem Update. Besser ein gemeinsames Verzeichnis `/srv/project/shared/media` mit Symlink aus jeder Version.
+- **Migration vor dem Umschalten:** `update.sh` migriert die **Live-Datenbank**, bevor umgeschaltet wird. Scheitert danach ein Schritt, läuft der alte Code gegen das neue Schema. Rückwärtskompatible Migrationen (erst erweitern, später aufräumen) oder eine Sicherung vorher sind nötig; OpenNexus sichert Vorlagen-Dienste nicht automatisch vor einem Skriptlauf.
+- **`dbal:run-sql`** (im Healthcheck): bitte bestätigen, dass der Befehl in eurer DoctrineBundle-/DBAL-Version existiert (DBAL 4 hat die Konsolenbefehle entfernt). Alternative: eine kurze PHP-Zeile mit `Doctrine\DBAL\DriverManager`.
+- **Update und Deinstallation:** `update.sh` und `uninstall.sh` werden mitgespeichert und per Prüfsumme gesichert, aber OpenNexus führt sie heute nur für **Erweiterungen** automatisch aus; für Vorlagen (wie KIWI) laufen `install.sh` und `healthcheck.sh`. Ein Update ist bis dahin ein erneuter Aufruf des Installationsablaufs. Das Anbinden von Update/Deinstallation für Vorlagen steht auf unserer Liste.
+- **`.opennexus-health`** liegt im Startverzeichnis und ist damit öffentlich abrufbar (Inhalt `ok`, harmlos). Wenn ihr das stört: Datei unter `/srv/project/www/` statt `public/` ablegen, wir prüfen nur `www/<startverzeichnis>/.opennexus-health` zusätzlich, nicht zwingend.
+- **`cron`:** enthält nur Kommentare; OpenNexus legt für Vorlagen keine Cron-Aufgaben aus dieser Datei an.
+
+### 8.4 Nicht unterstützt
+
+`BUILD_ASSETS=1`: Die Website-Zelle hat kein Node.js. Bitte weiter vorgebaute Assets (`public/build`) im Release-Tag ausliefern (euer empfohlener Weg). Das Skript meldet sonst klar „Befehl fehlt: node“.

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Ban, CheckCircle2, FileText, FlaskConical, History, Network, Rocket, Save, Terminal, Trash2, Undo2, Package, ListChecks, Tag } from 'lucide-vue-next'
+import { Ban, CheckCircle2, FileText, FlaskConical, History, Network, Rocket, Save, Terminal, Trash2, Undo2, Package, ListChecks, Tag, Layers } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad } from '@/composables/useApi'
 import { useCrumbTitle } from '@/composables/useCrumbs'
 import { useDialogs } from '@/composables/useDialogs'
@@ -20,6 +20,7 @@ import SourceTab from './SourceTab.vue'
 import ScriptsTab from './ScriptsTab.vue'
 import RightsTab from './RightsTab.vue'
 import PricingTab from './PricingTab.vue'
+import StackTab from './StackTab.vue'
 import VersionsTab from './VersionsTab.vue'
 import TestRunTab from './TestRunTab.vue'
 import type { S } from '@/api/types'
@@ -59,6 +60,7 @@ const tabs = computed<TabItem[]>(() => [
   { id: 'source', label: t('storeadmin.tab.source'), icon: Package },
   { id: 'inputs', label: t('storeadmin.tab.inputs'), icon: ListChecks, badge: draft.value?.inputs.length || undefined },
   { id: 'scripts', label: t('storeadmin.tab.scripts'), icon: Terminal },
+  ...(detail.value?.kind === 'template' ? [{ id: 'stack', label: t('storeadmin.tab.stack'), icon: Layers, badge: draft.value?.stack.enabled ? 1 : undefined }] : []),
   { id: 'rights', label: t('storeadmin.tab.rights'), icon: Network },
   { id: 'pricing', label: t('storeadmin.tab.pricing'), icon: Tag },
   { id: 'versions', label: t('storeadmin.tab.versions'), icon: History, badge: detail.value?.versions },
@@ -140,6 +142,7 @@ const testVersion = computed(() => detail.value?.headVersion ?? '1.0.0')
         <InputsBuilder v-model="draft.inputs" />
       </section>
       <ScriptsTab v-else-if="tab === 'scripts'" v-model="draft" :findings="findings" :doc-key="docKey" @findings="findings = $event" />
+      <StackTab v-else-if="tab === 'stack'" v-model="draft" />
       <RightsTab v-else-if="tab === 'rights'" v-model="draft" />
       <PricingTab v-else-if="tab === 'pricing'" v-model="draft" />
       <VersionsTab v-else-if="tab === 'versions'" :item-id="detail.id" :reload-key="reloadKey" />

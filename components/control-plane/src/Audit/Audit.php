@@ -27,7 +27,7 @@ final class Audit
         'support' => 'support', 'operator' => 'access_control', 'support_access' => 'support', 'impersonation' => 'support',
         'approval' => 'security', 'quarantine' => 'security', 'finding' => 'security', 'policy' => 'security', 'evidence' => 'security',
         'audit' => 'audit', 'billing' => 'configuration', 'settings' => 'configuration', 'webhook' => 'configuration', 'domain' => 'configuration', 'egress' => 'network',
-        'backup' => 'backup', 'snapshot' => 'backup', 'extension' => 'extension', 'ai' => 'ai', 'service' => 'deployment', 'deployment' => 'deployment',
+        'backup' => 'backup', 'snapshot' => 'backup', 'stack' => 'deployment', 'extension' => 'extension', 'ai' => 'ai', 'service' => 'deployment', 'deployment' => 'deployment',
         'update' => 'system', 'system' => 'system', 'maintenance' => 'system', 'node' => 'system', 'nexusd' => 'system',
         'member' => 'access_control', 'security' => 'security', 'integration' => 'configuration', 'external_ref' => 'configuration', 'service_account' => 'access_control', 'ssh' => 'access_control', 'database' => 'access_control',
     ];

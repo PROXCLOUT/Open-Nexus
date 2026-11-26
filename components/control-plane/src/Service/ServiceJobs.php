@@ -74,6 +74,12 @@ final readonly class ServiceJobs implements JobAction
         }
     }
 
+    /** The first deployment or database setup of a service, for a job that sets up several services (`stack.install`). @return array<string, mixed>|null */
+    public function provision(Service $service, Job $job): ?array
+    {
+        return $this->create($service, $job);
+    }
+
     /** @return array<string, mixed>|null */
     private function create(Service $service, Job $job): ?array
     {
@@ -189,8 +195,18 @@ final readonly class ServiceJobs implements JobAction
     /** @return array<string, mixed>|null */
     private function delete(Service $service, Job $job): ?array
     {
+        return $this->remove($service, $job, true);
+    }
+
+    /**
+     * Removes a service. `$backup: false` skips the safety snapshot: only for the rollback of a failed install, where the service never held data.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function remove(Service $service, Job $job, bool $backup): ?array
+    {
         $environment = $service->getEnvironment();
-        $this->backups->take($environment, 'pre-delete: '.$service->getName(), 'manual', $job, 'backup', $service);
+        $backup && $this->backups->take($environment, 'pre-delete: '.$service->getName(), 'manual', $job, 'backup', $service);
         foreach ($this->em->getRepository(Domain::class)->findBy(['service' => $service]) as $domain) {
             $domain->routeTo(null); // domains stay, without a route
             $this->router->sync($domain, $job);

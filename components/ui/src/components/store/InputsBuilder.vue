@@ -82,6 +82,10 @@ const setDefault = (f: InputField, v: string) => { f.default = v === '' ? null :
           :example="t('storeadmin.inputs.required_example')"
         />
         <Switch
+          v-if="f.type !== 'password' && f.default != null && f.default !== ''" :model-value="f.hidden === true" :label="t('storeadmin.inputs.hidden')" :hint="t('storeadmin.inputs.hidden_hint')"
+          :help="t('storeadmin.inputs.hidden_help')" :example="t('storeadmin.inputs.hidden_example')" @update:model-value="f.hidden = $event"
+        />
+        <Switch
           v-if="f.type === 'bool'" :model-value="f.default === true" :label="t('storeadmin.inputs.default')" :hint="t('storeadmin.inputs.default_bool_hint')"
           @update:model-value="f.default = $event"
         />

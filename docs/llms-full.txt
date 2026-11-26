@@ -449,7 +449,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung (siehe admin/externe-sicherungen) [Stand: verfügbar (Entwicklungsstand) mit simuliertem nexusd]: So sichern Sie Ihre Server und Kundenprojekte auf einen anderen Ort (zum Beispiel einen FTPS-, SFTP- oder S3-Server) und stellen sie bei Bedarf wieder her.
 - Fehlerbehebung (siehe admin/fehlerbehebung) [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]: Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes.
 - Globale Einstellungen (siehe admin/globale-einstellungen) [Stand: in Umsetzung]: Die plattformweiten Einstellungen, nach Bereichen geordnet, und wo Sie sie heute setzen.
-- Installation und Ersteinrichtung (siehe admin/installation-und-ersteinrichtung) [Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack]: Wie Sie OpenNexus OS heute lokal in Betrieb nehmen und wie die Installation als fertiges Image später aussehen soll.
+- Installation und Ersteinrichtung (siehe admin/installation-und-ersteinrichtung) [Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack]: Wie Sie OpenNexus OS lokal ausprobieren, auf einem Server (Hetzner-VPS) produktiv installieren und wie die Installation als fertiges Image später aussehen soll.
 - Integrationen und Dienstkonten (siehe admin/integrationen) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie andere Systeme (zum Beispiel Plane oder ein eigenes Kundenportal) ohne Programmcode an OpenNexus anbinden und wie sich Fremdsysteme mit eng begrenztem Zugang bei OpenNexus melden.
 - KI verwalten (siehe admin/ki-verwalten) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
 - Kunden und Abonnements (siehe admin/kunden-und-abonnements) [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]: So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder.
@@ -464,6 +464,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Sicherheit (siehe admin/sicherheit) [Stand: in Umsetzung]: Wie die Festung aufgebaut ist, welche Regeln gelten, wie Befunde, Quarantäne und Ausnahmen funktionieren und was Sie als Betreiber tun müssen.
 - Software-Update-Center (siehe admin/software-update-center) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Wie Sie sehen, welche Software wo läuft, Updates für viele Websites auf einmal einspielen und festlegen, was automatisch geschehen darf.
 - Standardseiten (siehe admin/standardseiten) [Stand: verfügbar (Entwicklungsstand) für Einstellungen, Vorschau und Verteilung an die Server]: Welche Seite Besucher sehen, wenn eine Website noch keine Inhalte hat oder ein Dienst nicht erreichbar ist, und wie Sie sie mit Ihrer eigenen Marke versehen.
+- Store-Vorlagen mit Stack (siehe admin/store-stack-vorlagen) [Stand: simuliert getestet (Fake-Backend, Incus-Mock)]: Wie eine Vorlage im Store die Datenbank und die Website selbst anlegt und verknüpft, wie Sie den Stack im Editor einstellen und was bei einem Fehlschlag passiert.
 - Store und Erweiterungen (siehe admin/store-und-erweiterungen) [Stand: in Umsetzung]: Wie der Store aufgebaut ist, was Vorlagen und Erweiterungen unterscheidet und wie Sie Vertrauen, Updates und Entfernen steuern.
 - Updates und Wartung (siehe admin/updates-und-wartung) [Stand: in Umsetzung]: Wie Sie Updates für die Plattform prüfen, einspielen, verschieben und automatisch im Wartungsfenster erlauben.
 - Welt-Übersicht und Lagezentrum (siehe admin/welt-uebersicht) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Die Welt ist Ihre Lagezentrale im Vollbild: Sie zeigt, woher Angriffe kommen, was sie treffen, wie es Ihren Servern geht und was als Nächstes Ihre Aufmerksamkeit braucht.
@@ -973,7 +974,10 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | 0016 (siehe adr/adr-0016-security-ops-stack) | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
 | 0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
 | 0019 (siehe adr/adr-0019-server-domains-temporary-addresses) | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
+| 0021 (siehe adr/adr-0021-operator-roles-content-access) | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | 0020 (siehe adr/adr-0020-webmail-calendar) | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
+| 0022 (siehe adr/adr-0022-control-plane-production) | Control Plane in Produktion: eigene Plattformzelle `p-panel` (Caddy, PHP-FPM, Worker, Timer), PostgreSQL in derselben Zelle (Unix-Socket, Peer), signiertes Release, Installation und Update mit Rückfall | angenommen, auf echtem Host ungetestet |
+| 0023 (siehe adr/adr-0023-ssh-gateway-reverse-proxy) | SSH/SFTP-Gateway als Reverse-Proxy: Anmeldung (Schlüssel/Passwort) in `p-ssh`, Sitzung in einem sshd der Projektzelle (nur `project`, nur Gateway-Schlüssel); kein Dateizugriff zwischen Zellen, kein chroot | angenommen, auf echtem Host ungetestet |
 | 0009 (siehe adr/adr-0009-ai-adapter) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Offene Produktfragen (noch keine ADR): open-decisions.md (siehe adr/open-decisions).
@@ -1735,6 +1739,28 @@ Der Store-Katalog war bisher Teil des Images. Betreiber wollen eigene Einträge 
 - Tests: Versionspinning, Rechtezuwachs braucht Zustimmung, Löschen bei Nutzung gesperrt, Skript geht nie an eine fremde Zelle, Geheimnisse nie im Log, Hash-Abweichung abgelehnt.
 - Offen: Schlüsselbasiertes Signieren der Skripte durch einen zweiten Betreiber (Vier-Augen) für Einträge mit Sichtbarkeit `all`; Vorlagen (`kind: template`) als Betreiber-Einträge (heute nur `kind: extension`); `shellcheck`-Bündelung im Image.
 
+## Nachtrag: Preis und Freischaltung (2026-12-19)
+
+- `StoreItem.pricing` (JSON, nicht versioniert, ändert nie eine Version): `type: free | paid`, bei `paid` `price {amount (kleinste Einheit), currency, interval: once | monthly | yearly}`, optional `providerPriceId` (Stripe) und `freeFor {everyone, planIds, customerIds, subscriptionIds}`. Ohne Angabe ist ein Eintrag kostenlos. Änderung über `PATCH /system/store/items/{id}` (Feld `pricing`).
+- Freischaltung je Abonnement: Betreiber zahlen nie; sonst gratis bei `everyone`, Plan, Kunde oder Abonnement in `freeFor`. Der Kunden-Store zeigt `pricing` ohne die Freigabelisten (`free`, `freeReason` gelten für den Benutzer).
+- Bezahlung über das Abrechnungsmodul (`StoreBilling`, Q16): einmalig = Stripe-Rechnungsposition (`/v1/invoiceitems`), wiederkehrend = Position am Stripe-Abonnement des Kunden (`/v1/subscription_items`, Preis verknüpft oder beim ersten Kauf angelegt). Die Installation von Erweiterungen und Vorlagen prüft vor dem Plan (`409 store.payment_required`, `params.reason`: `billing_disabled`, `no_payment_method`, `subscription_not_billed`), der Plan nennt den Preis (`plan.store_charge_*`), die Bestätigung bucht ab. Der Posten wird als `StoreCharge` festgehalten (Kundenansicht `CustomerBilling.storeItems`), beim Entfernen, bei fehlgeschlagener Installation oder beim Löschen des Dienstes beendet (`store.item.charge_released`).
+- Audit: `store.item.charged|charge_released|charge_release_failed`.
+- Offen: Wiederherstellen einer entfernten Erweiterung (Karenzzeit) bucht nicht neu; Einmalposten werden nicht erstattet; keine Steuerlogik außerhalb von Stripe.
+
+## Nachtrag: Stack – Vorlagen legen ihre Dienste selbst an (2026-11-26)
+
+Auslöser: Für KIWI soll die Installation aus dem Store Datenbank und Website automatisch anlegen und verknüpfen; der Kunde gibt nur Token, Administrator und optionale Felder ein.
+
+- **Deklaration:** `stack` ist ein codewirksames Feld einer Vorlagen-Version (`kind: template`, Teil des Digest, versioniert). `website: {documentRoot, php: {version, extensions}, urlAs}` und `requires: [{kind: database, engine, minVersion, version, as, format}]` (höchstens 3, heute eine Datenbank). Prüfung wie überall in der Control Plane: Startverzeichnis nach `DocumentRoot`, PHP-Version und Erweiterungen nach `RuntimeCatalog`, `as` ein erlaubter Variablenname, der **keine Eingabe** der Vorlage sein darf (der Kunde tippt die Verbindung nie), `format` nur mit den Platzhaltern `{user} {password} {host} {port} {db} {version}` und mit `{password}`. Timeout und Egress bleiben die bekannten Felder (`timeoutSeconds` bis 1800 s, `egress`).
+- **Plan, dann Bestätigung:** `POST /environments/{id}/services` mit `kind: catalog` einer Vorlage mit Stack antwortet ohne `confirm` immer mit einem Plan (`plan.stack_database_create|reuse`, `plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, `plan.stack_rollback`, ggf. Preis). Vorher werden Namen (`<name>-db`, `<name>-web`, bei Kollision `-2`…), Grenzen (`maxServices` = Vorlagendienst + Website, `maxDatabases` bei neuer Datenbank) und eine gewählte vorhandene Datenbank (`catalog.stack.reuseDatabaseId`: gleiche Umgebung, Engine, online, Mindestversion, `422 stack.database_incompatible`) geprüft: Fehler erscheinen im Plan, es wird **nichts** angelegt. Mit `confirm: true` entstehen die Zeilen (Datenbank, Website mit automatischer temporärer Adresse, Vorlagendienst mit `spec.stack = {databaseId, websiteId, createdIds}`) und ein Auftrag `stack.install`.
+- **Auftragskette:** `StackJobs` führt Datenbank, Website, dann den Vorlagendienst nacheinander aus, je als Kindauftrag `service.create` (`parentJobId`), damit Fortschritt und Fehler je Dienst sichtbar bleiben. Ein Wiederholungslauf macht dort weiter, wo er stand (fertige Kinder werden übersprungen, nexusd-`requestId`s bleiben gleich). Das Skript und die Gesundheitsprüfung laufen wie bisher über `store.script.run` in der Zelle; die Website ist zu diesem Zeitpunkt bereitgestellt (PHP-Erweiterungen, auch `imagick`, kommen als Debian-Pakete über `workload.deploy` mit `php.extensions`; nexusd unverändert).
+- **Verknüpfung:** `StackEnv` baut den Wert von `as` bei **jedem** Skriptlauf aus `connection` und dem verschlüsselten Passwort des Datenbank-Dienstes (alle Werte URL-kodiert) und setzt ihn wie ein `password`-Feld (`secretKeys`, in jeder Ausgabe geschwärzt, auch das nackte Passwort). Er wird nirgends gespeichert; ein erneuertes Passwort kommt beim nächsten Lauf an. `urlAs` bekommt `https://<Adresse der Website>`, wenn die Eingabe leer ist (eine Eingabe gewinnt).
+- **Rückbau:** Scheitert die Kette endgültig (`failed`-Haken des Auftrags), werden die dabei angelegten Dienste in umgekehrter Reihenfolge entfernt (ohne Sicherungs-Snapshot, sie hielten keine Kundendaten; automatische Adressen werden gelöscht), eine **vorhandene genutzte Datenbank nie**; Store-Gebühren werden freigegeben (`StoreBilling::releaseFor`). Ist der Node nicht erreichbar, bleibt der Dienst mit `status: error` sichtbar und lässt sich von Hand löschen.
+- **Testlauf:** Für eine Vorlage mit Stack legt der Testlauf in der Wegwerf-Kopie (vor dem Schließen des Netzes) eine neue Datenbank mit eigenen Zugangsdaten und die PHP-Website mit Version, Erweiterungen und Startverzeichnis des Stacks an und gibt dem Skript eine echte Verbindung; die Datenbank und Website der gewählten Umgebung werden nie berührt.
+- **Eingaben:** `hidden: true` (nur mit Standardwert, nicht bei `password`) blendet ein vom Betreiber vorbelegtes Feld für den Kunden aus (z. B. `REPO_URL`, `REPO_REF`). Der Kunden-Store liefert für Vorlagen `label`, `hint`, `help`, `example`. Das GitHub-Token bleibt eine reine Installationseingabe (`password`), es gibt weiterhin **keine** gespeicherten Geheimnisse je Store-Eintrag. Ein zweites Token (`COMPOSER_GITHUB_TOKEN`) ist ein gewöhnliches optionales Passwortfeld.
+- **Grenzen/Offen:** Update- und Deinstallationsskripte laufen bisher nur für Erweiterungen (`kind: extension`); für Vorlagen verdrahtet die Control Plane nur `install` und `healthcheck` (die Skripte werden mitgespeichert und per Prüfsumme gesichert). Eine Datenbank je Stack; der Vorlagendienst zählt als Dienst auf `maxServices`. Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank bestehen (eigene Dienste). Nie auf dem echten Host gelaufen: Composer-Lauf, `php-imagick` per apt, Egress zu GitHub/Packagist.
+- Tests: `StackInstallTest` (Plan ohne Anlegen, Anlage und Verknüpfung, Schwärzung in Auftrag/Audit/API, Rückbau, vorhandene Datenbank bleibt, Grenzen, Validierung, Seed `store-item.json` samt Prüfsummen), Vitest `stack.test.ts`, Go `php_kiwi_test.go`.
+
 # Seite: adr/adr-0019-server-domains-temporary-addresses (Quelle: docs/decisions/adr-0019-server-domains-temporary-addresses.md)
 
 ## ADR-0019: Server-Domains und temporäre Adressen
@@ -1817,7 +1843,7 @@ Ein neuer Service bekommt automatisch eine temporäre Adresse auf der **Standard
 
 | | |
 |---|---|
-| Status | angenommen |
+| Status | angenommen; Webmail, SSO und Radicale auf Incus umgesetzt (Q10 Teil 2, nur Mock-getestet), Roundcube-Kalender-Plugin und Replikation offen |
 | Datum | 2026-11-24 |
 | Konfidenz | `[Wahrscheinlich]` (Entscheidung und Architektur stehen; der Anmeldeweg von Radicale gegen Dovecot und die Reife des CalDAV-Treibers im Roundcube-Kalender sind im Spike zu belegen, siehe 6) |
 | Ergänzt | ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host) (Mail = Postfix, Dovecot, Rspamd in `p-mail`; Webmail war dort `[Geraten]`), ADR-0016 (siehe adr/adr-0016-security-ops-stack) (ClamAV nur auf Mail- und Scanner-Nodes), ADR-0019 (siehe adr/adr-0019-server-domains-temporary-addresses) (einstufige Adressen `<name>.<Server-Domain>`) |
@@ -1928,6 +1954,353 @@ Wird der Spike nicht bestanden, greift der Rückfall SabreDAV, ohne den Vertrag 
 - Digest des Roundcube-Images und Eintrag in die Plattform-Image-Tabelle: bei der Umsetzung der Zelle `p-mail`.
 - Gruppenkalender (mehrere Postfächer teilen einen Kalender) über Radicale-Rechte: nach dem Spike entscheiden.
 - Automatische Aufbewahrung von Kalenderdaten im Sicherungskonzept (Restore-Test wie bei Postfächern) festlegen.
+
+# Seite: adr/adr-0021-operator-roles-content-access (Quelle: docs/decisions/adr-0021-operator-roles-content-access.md)
+
+## ADR-0021: Betreiberrollen und Kundeninhalte ohne Support-Freigabe (`content.access`)
+
+| | |
+|---|---|
+| Status | angenommen; **unabhängige Sicherheitsprüfung (Prüfpunkt) ausstehend**, siehe 6 |
+| Datum | 2026-11-25 |
+| Konfidenz | `[Wahrscheinlich]` (Rechtemodell und Protokollpflicht stehen; ob Kunden den Zugriff ohne Freigabe akzeptieren, ist eine Produktfrage je Installation) |
+| Ändert | ADR-0011 (siehe adr/adr-0011-environments-security-contracts) (Support-Freigabe als einziger Weg zu Kundeninhalten), ADR-0007 (siehe adr/adr-0007-panel-structure) (Rollenmatrix: Betreiber war eine einzige Rolle) |
+| Verträge | [openapi.yaml](../../contracts/openapi.yaml) (Tag `Team`: `/system/operator-roles*`, `/system/operators*`, `/system/operator-capabilities`; `Me.operatorRole`), security-rules.md (siehe contracts/security-rules), support-access.md (siehe contracts/support-access), audit-events.md (siehe contracts/audit-events), events.md (siehe contracts/events) |
+
+## Kontext
+
+Der Betreiber der Installation meldete: Im Dateimanager erscheint als Administrator „Dafür braucht der Betreiber eine aktive Supportfreigabe für den Kunden“. Gewünscht ist, **mit Berechtigungen zu steuern, wer was darf**, und dass **Administratoren überall Zugriff haben**.
+
+Bisher war „Betreiber“ eine einzige Rolle, und jede Operation mit `x-content` (Dateien, Logs, Umgebungswerte, Datenbank-Verwaltung, Sicherungs-Download, Beweise, Webmail) verlangte für Betreiber ohne Mitgliedschaft im Kunden eine aktive, befristete Support-Freigabe des Kunden (`403 support.access_required`). Das schützt Kunden, blockiert aber den Inhaber der Installation bei seinen eigenen Servern und bietet keine Abstufung im Team.
+
+## Entscheidung
+
+1. **Betreiberrollen.** Jeder Betreiber hat genau eine Rolle: eingebaut `Administrator` (alle Fähigkeiten, einschließlich der neuen `content.access`), `Support` (alle Lese- und Betriebsfähigkeiten, Kundeninhalte nur mit Support-Freigabe: das bisherige Verhalten), `Techniker` (Betrieb ohne Kunden-, Abrechnungs- und Plattformverwaltung), `Nur lesen` (nur Lesefähigkeiten). Dazu **eigene Rollen** als Auswahl aus dem Katalog der Betreiberfähigkeiten.
+2. **`content.access`** = Kundeninhalte ohne Support-Freigabe. Hält eine Rolle sie, entfällt die Freigabe-Prüfung für `x-content`-Operationen. Alle anderen Rollen unterliegen unverändert dem Freigabemodell.
+3. **Jeder** Zugriff über `content.access` wird protokolliert (Audit `operator.content_access`: Operation, Bereich Abonnement/Projekt/Umgebung, Inhaltstyp, Betreiber) und erscheint im Zugriffsprotokoll des Kunden (`/subscriptions/{id}/audit`, Kunden-Metadaten `operation`, `content_type`, `scope`). Zusätzlich benachrichtigt ein Ereignis `operator.content_access` die Inhaber und Admins des Kunden; die Einstellung `security.notifyCustomerOnOperatorAccess` (Standard **an**, nur mit erneuter Bestätigung änderbar) schaltet **nur das Ereignis** ab, nie das Protokoll.
+4. **Rollenverwaltung nur durch Administratoren**, mit erneuter Bestätigung (`x-reauth`) und Audit (`operator.role.created|updated|deleted|assigned`). Eine Rolle kann **nie mehr Fähigkeiten** enthalten oder zuweisen, als der Bearbeitende selbst hält (`403 operator.role_escalation`). Der **letzte aktive Administrator** kann nicht herabgestuft werden (`409 operator.last_administrator`). Eingebaute Rollen sind unveränderlich; eine Rolle mit zugewiesenen Betreibern lässt sich nicht löschen.
+5. **Migration.** Alle bestehenden Betreiber werden `Administrator` (`memberships.operator_role = 'administrator'`); der erste Administrator der Installation verliert nichts. Neue Betreiber starten ebenfalls als Administrator, bis ein Administrator eine engere Rolle zuweist. Ein eigener Rollenverweis ohne Zeile gilt als „keine Fähigkeiten“, nie als Administrator.
+6. **Weitergabe.** Dienstkonten und persönliche Tokens erben `content.access` und `operator.*` nie; sie tragen höchstens, was die Rolle des Besitzers im Moment der Anfrage hält.
+
+**Nicht geändert:** „Als Kunde ansehen“ (Impersonation) behält eigene Regeln (Ziel nur Kundenbenutzer, höchstens 60 min, nie mehr Rechte als der Zielbenutzer, Banner, Sichtbarkeit für den Kunden). Mitglieder des Kunden sehen weiter ihre eigenen Inhalte ohne Prüfung. Die Support-Freigabe bleibt der Weg für alle Rollen ohne `content.access`.
+
+## Gegenüber dem Freigabemodell
+
+| | Support-Freigabe | `content.access` |
+|---|---|---|
+| Zustimmung des Kunden | ja, vorab, befristet | nein (Entscheidung des Betreibers) |
+| Zeitliche Begrenzung | ≤ 24 h | keine (so lange die Rolle sie hält) |
+| Begründung | Pflicht (Text) | keine; stattdessen Protokoll je Zugriff |
+| Für den Kunden sichtbar | ja | ja (Protokoll immer, Benachrichtigung standardmäßig) |
+| Widerruf durch den Kunden | ja | nein |
+
+## Restrisiko
+
+- **Der Kunde kann den Zugriff nicht mehr vorab verweigern.** Wer `content.access` hält, kann Inhalte lesen, ohne dass der Kunde zustimmt. Das ist die bewusste Verschiebung von „Erlaubnis vorab“ zu „Transparenz im Nachhinein“. Verträge und Datenschutzhinweise der Installation müssen den Zugriff des Betreibers nennen.
+- **Ein kompromittiertes Administratorkonto** erreicht alle Kundeninhalte. Gegenmittel: MFA-Pflicht für Betreiber (Standard `required`), IP-Erlaubnisliste für Betreiber, erneute Bestätigung für Rollenänderungen, Dienstkonten ohne `content.access`, Protokoll mit Hash-Kette und Export.
+- **Das Protokoll ist nur so gut wie sein Schutz.** Die Prüfkette (`audit.chain_broken`) und der externe Export gelten unverändert; ein Administrator kann das Protokoll nicht löschen, aber Export-Ziele ändern (auditiert).
+- **Grobe Prüfungen im Code.** Einige Stellen fragen weiterhin nur `isOperator()` (z. B. Quarantäne-Ansichten); die Operationsebene (`x-capability`) trennt die Rollen, innerhalb einer erlaubten Operation gilt aber „Betreiber“. Bei einem Ausbau des Katalogs sind diese Stellen auf Fähigkeiten umzustellen.
+- **Benachrichtigungen können abgeschaltet werden** (`notifyCustomerOnOperatorAccess`), das Protokoll im Kundenbereich nicht.
+
+## Prüfpunkt
+
+Diese Änderung berührt die Vertrauensgrenze zwischen Betreiber und Kundendaten. Sie ist im nächsten **unabhängigen Sicherheits-Prüfpunkt (Fable)** zu prüfen: Umgehungen von `ContentAccess` (Operationen mit `x-content`, die ihn nicht erreichen), Eskalation über Rollenzuweisung, Rennen beim „letzten Administrator“, Vollständigkeit des Protokolls für den Kunden (Sichtbarkeit der Metadaten, keine Inhalte im Audit). Vermerkt in docs/versions/1.2.md.
+
+# Seite: adr/adr-0022-control-plane-production (Quelle: docs/decisions/adr-0022-control-plane-production.md)
+
+## ADR-0022: Control Plane in Produktion — eigene Plattformzelle `p-panel`, PostgreSQL in derselben Zelle, signiertes Release
+
+| | |
+|---|---|
+| Status | angenommen; **nie auf einem echten Host gelaufen** (nur Mock-, Fake- und Trockenlauf-getestet), siehe 7 |
+| Datum | 2026-11-25 |
+| Konfidenz | `[Wahrscheinlich]` (Aufbau und Trennung stehen; Debian-13-Pakete, idmapped Mount und Datenfluss über Proxy-Geräte sind erst durch eine echte Installation bewiesen) |
+| Baut auf | ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host) (Hosting-Software läuft in Zellen, nicht auf dem Host), ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) (Freigabeseite mit eigener Herkunft), ADR-0021 (siehe adr/adr-0021-operator-roles-content-access) (Betreiberrollen), Festung (nur nexusd ist privilegiert; Control Plane in eigener Zelle) |
+| Verträge | nexusd-ops.md (siehe contracts/nexusd-ops) (`platform.cell.ensure` Rolle `panel`, `route.set` für `p-panel`), update-feed.md (siehe contracts/update-feed) (Signaturschema des Release-Eintrags) |
+
+## Kontext
+
+Die Control Plane lief bisher nur über `scripts/dev.sh`: `php -S` mit acht Prozessen, der Vite-Entwicklungsserver, SQLite, eine Bash-Schleife als Zeitgeber. Für einen Hetzner-VPS ist das nicht tragfähig: kein Neustart nach Absturz, keine Härtung, kein Zertifikats- und Proxy-Weg, kein Update mit Rückfall, keine PostgreSQL, keine Wartungsseite.
+
+Zugleich gelten die harten Regeln: **Distribution, kein Panel auf Debian** (ADR-0001 (siehe adr/adr-0001-distribution-not-panel)), **Hosting-Software läuft in Zellen** (ADR-0014), **nur nexusd ist privilegiert** (Festung), **PHP nie als root, keine Shell-Ausführung in PHP** (AGENTS.md). `scripts/host-setup.sh` installiert absichtlich weder PHP noch einen Webserver auf den Host. Das Handbuch nannte „Produktionsbetrieb: Mindestkonfiguration“ nur als Liste von Variablen.
+
+## Entscheidung
+
+### 1. Die Control Plane läuft in der Plattformzelle `p-panel`
+
+Eine neue Plattformrolle `panel` (`platform.cell.ensure {role: "panel"}`, Zelle `p-panel`, Adresse `.7`, Standardgrenzen 2 CPU, 2048 MB, 20 GB). Sie ist wie `p-edge` und `p-mail` eine Plattformzelle: nicht in `cell.list`, nicht port-isoliert, nur über nexusd anlegbar. Dasselbe tut das fake-Backend (nur diese Rolle), damit der Weg ohne Host ausprobierbar bleibt.
+
+**nexusd legt nur die Zelle an, nie die Anwendung:** Debian-Pakete (PHP 8.4 mit FPM, PostgreSQL 17, Caddy), den Benutzer `nexus-cp` (uid 2000), die Verzeichnisse und drei Geräte:
+
+| Gerät | Art | Zweck |
+|---|---|---|
+| `nexusd` | Proxy, lauscht **in der Zelle** auf `/run/nexusd/nexusd.sock` (Besitzer `nexus-cp`, 0660), verbindet mit dem Unix-Socket von nexusd auf dem Host | die Control Plane erreicht nexusd mit `NEXUSD_URL=unix:///run/nexusd/nexusd.sock`; nexusd braucht `--listen unix:…` (Pflicht, sonst klare Fehlermeldung) |
+| `relay` | Proxy `127.0.0.1:7720` (Zelle) zu `127.0.0.1:7720` (Host) | Terminal und binäre Datei-Übertragung über `nexus-relay`, das nur auf Loopback des Hosts lauscht |
+| `cpkeys` | Platte, `/etc/opennexus-cp` des Hosts, **nur lesend**, idmapped (`shift`) | Schlüssel der Control Plane (`nexusd-client.key`, `audit.key`, `update.pub`), auf dem Host Besitzer uid 2000 = `nexus-cp` in der Zelle, Modus 0400/0600 |
+
+Nichts Privilegiertes kommt in die Zelle: keine Incus-Gruppe, kein Docker-Socket, kein Schreibzugriff auf den Schlüsselordner. Was die Zelle bekommt, ist genau das, was die Control Plane vorher auf dem Host auch hatte: ein signierender Schlüssel und einen Socket. **Ein Einbruch in `p-panel` gibt dem Angreifer diesen Schlüssel und damit alle nexusd-Operationen, die keine zweite Signatur brauchen**; die zerstörenden Operationen verlangen weiter die Freigabe eines Genehmigers auf **eigener Herkunft** (ADR-0017, Freigabeseite von nexusd). Neu gegenüber dem Betrieb auf dem Host: der Angreifer hat weder das Dateisystem noch die Prozesse des Hosts.
+
+Die **Schlüsselerzeugung** läuft vor `host-setup.sh` (`install-panel.sh keygen`), weil der öffentliche Schlüssel `--trust-key` von nexusd wird. `install-panel.sh` prüft, dass nexusd genau diesem Schlüssel vertraut, und dass `--login-origin` von nexusd zum Panel-Hostnamen passt.
+
+**Netz:** Standardmäßig dürfen Zellen nur Web (80/443) und DNS ins Internet; private Bereiche sind gesperrt. Die Control Plane braucht mehr (SMTP-Relay des Mailers, später weitere Nodes). Dafür gibt es **`nexusd --panel-egress host:port,…`** (`host-setup.sh --panel-egress`), das **nur** `p-panel` erlaubt; Port 25 bleibt für alle gesperrt.
+
+**Zugang von außen:** nur die Edge (`p-edge`) darf mit `p-panel` sprechen. Der Caddy in der Zelle antwortet allen anderen Quellen mit 403 (Projektzellen erreichen Plattformzellen), glaubt `X-Forwarded-For` nur von der Edge, und Symfony vertraut Proxys nur über `NEXUS_TRUSTED_PROXIES` (neu in `framework.yaml`; ohne Wert wird kein Proxy geglaubt). Die Route `panel.<domain>` setzt `install-panel.sh` mit der **bestehenden** Operation `route.set` (Zelle `p-panel`, Dienst `panel`, Port 80); `ingress.tunnel.set` und Zertifikate bleiben in der Hand des Panels.
+
+### 2. PostgreSQL in derselben Zelle (nicht in `p-db`)
+
+**Entscheidung: gleiche Zelle**, ausschließlich über den Unix-Socket (`listen_addresses = ''`), Anmeldung per **Peer-Authentifizierung** als Betriebssystem-Benutzer `nexus-cp` (Rolle `"nexus-cp"`, Datenbank `nexus`). Es gibt kein Datenbankpasswort, das gestohlen, rotiert oder falsch abgelegt werden könnte (`DATABASE_URL` enthält keines).
+
+Begründung:
+
+- Die Datenbank der Control Plane gehört **nur** der Control Plane. Eine eigene Zelle `p-db` änderte die Vertrauensgrenze nicht: wer `p-panel` übernimmt, hat die Daten ohnehin (die Anwendung öffnet sie), und er hat den nexusd-Schlüssel. Ein TCP-Weg und ein Datenbankpasswort zwischen zwei Zellen wären zusätzliche Angriffsfläche ohne Gewinn.
+- Eine zweite Plattformrolle bedeutet einen zweiten Weg für Bereitstellung, Update, Sicherung und Wiederherstellung. Konsistente Sicherungen (Zelle plus Datenbank) und der Ausfall („Panel unten, weil die Datenbank unten ist“) bleiben **eine** Einheit.
+- Auf einem einzelnen VPS ist das die kleinste Lösung, die funktioniert. Die Grenze: keine Hochverfügbarkeit, kein getrennter Lebenszyklus von Daten und Anwendung.
+
+Zurückgestellt: eine eigene `p-db`, sobald es mehrere Control-Plane-Instanzen oder einen Replikationswunsch gibt. Die Anwendung ändert sich dafür nicht (nur `DATABASE_URL`).
+
+**Sicherung der Panel-Datenbank:**
+
+1. täglich 03:30 (`opennexus-pgdump.timer`): `pg_dump --format=custom`, danach `pg_restore --list` als Lesbarkeitsprüfung, die letzten 14 Dumps in `/var/lib/opennexus-panel/dumps` der Zelle (Modus 0600);
+2. `update-panel.sh` schreibt vor jeder Migration einen Dump und kopiert ihn auf den **Host** (`/var/backups/opennexus-panel`, 0700, die letzten 5);
+3. die Sicherungsrichtlinie mit Umfang **System** (`cell: "platform"` in `backup.restic.backup`) soll `/var/lib/opennexus-panel/dumps` mitnehmen: das ist der Weg zu externen Zielen (restic: S3, SFTP) und **noch nicht gebaut**, weil `backup.restic.backup` auf Incus erst mit Q22 kommt. **Bis dahin liegen die Dumps auf demselben Datenträger wie die Datenbank**; wer vorher produktiv geht, kopiert `/var/backups/opennexus-panel` selbst weg.
+
+„Backup zählt erst nach Restore-Test“: der Wiederherstellungsweg der Datenbank (`pg_restore`) ist in `update-panel.sh` als Rückfall eingebaut und im Handbuch beschrieben, **aber noch nicht auf einem echten Host geübt**.
+
+### 3. Dienste in der Zelle: Caddy, PHP-FPM, Messenger-Worker, Timer
+
+| Teil | Wahl |
+|---|---|
+| Statische UI | Caddy liefert `components/ui/dist` aus (Einzelseitenanwendung, `immutable`-Cache für `/assets/*`) |
+| API | PHP-FPM, eigener Pool `opennexus` (Benutzer `nexus-cp`, Unix-Socket nur für Gruppe `caddy`), `public/index.php`, Pfade `/api/*` und `/ai/*` (KI-Gateway); `disable_functions` sperrt `exec`, `shell_exec`, `proc_open` u. a. (keine Prozesse aus PHP); `/ws/*` und `/stream/*` gehen an den Relay des Hosts |
+| Betriebsart | `APP_ENV=prod`, `APP_DEBUG=0`; OPcache an (`validate_timestamps=0`: Code ändert sich nur mit einem neuen Release und einem FPM-Neustart), kein JIT |
+| Worker | `opennexus-worker.service`: `messenger:consume async delivery --memory-limit=300M --time-limit=3600`, `Restart=always` (Jobs bleiben sonst „queued“) |
+| Zeitgeber | systemd-Timer, die Befehle und Abstände von `scripts/dev.sh`; ein Test (`tests/Deploy/DeployFilesTest`) hält beide gleich |
+| Logs | alles nach journald (`monolog` in `prod` schreibt JSON nach stderr, FPM mit `catch_workers_output`); `journalctl -u opennexus-worker -f` |
+| Härtung der Units | eigener Benutzer, `NoNewPrivileges`, `ProtectSystem=strict` (schreibbar nur `/opt/opennexus-panel` und `/var/lib/opennexus-panel`), `ProtectHome`, `PrivateDevices`, leere Capability-Menge, Adressfamilien auf UNIX/IPv4/IPv6 |
+
+Zeitgeber (alle `Type=oneshot`, jeder Befehl mit `-`, damit ein Fehler die anderen nicht aufhält; `OnUnitInactiveSec`, also nie überlappend):
+
+| Timer | Abstand | Befehle |
+|---|---|---|
+| `opennexus-tick-fast` | 30 s | `nexus:reconcile`, `nexus:metrics:sample`, `nexus:monitors:run`, `nexus:alerts:evaluate`, `nexus:cron:tick`, `nexus:automations:tick`, `nexus:integrations:tick` |
+| `opennexus-tick-slow` | 5 min | `nexus:updates:check`, `nexus:maintenance:run`, `nexus:vulnerabilities:check`, `nexus:geoip:update`, `nexus:billing:run` |
+| `opennexus-backup` | 1 min | `nexus:backup:run` |
+| `opennexus-digest` | 15 min | `nexus:notifications:digest` |
+| `opennexus-pgdump` | täglich 03:30 | Dump der Panel-Datenbank |
+
+**Bekannte Grenze:** `GET /metrics/live` (Server-Sent Events, höchstens `NEXUS_LIVE_MAX_SECONDS`, in Produktion 300) hält einen FPM-Worker für die ganze Dauer. Der Pool hat 24 Worker; viele gleichzeitige Betrachter des Live-Dashboards können die API verdrängen. FrankenPHP oder ein eigener Stream-Dienst würden das beheben; FrankenPHP kommt nicht aus Debian und stünde außerhalb der signierten Paketquelle, deshalb nicht gewählt.
+
+### 4. Konfiguration und Geheimnisse
+
+- **`/etc/opennexus-panel/panel.env`** in der Zelle (0640 `root:nexus-cp`): echte Umgebungsvariablen für FPM (`EnvironmentFile` + `clear_env = no`), Worker und Timer. `APP_SECRET` wird bei der Installation mit `openssl rand -base64 48` erzeugt, **nie ausgegeben, nie ersetzt** (ein späterer Wechsel macht gespeicherte Geheimnisse unlesbar). `AppSecretGuard` verhindert ohnehin den Start mit dem Dev-Wert.
+- Statt `.env.local` im Release: eine echte Umgebungsvariable schlägt jede `.env`-Datei (Dotenv überschreibt sie nie), das Release ist unveränderlich, und ein Geheimnis liegt nirgends im Code-Baum. Der Befehl `nexus-console` (in der Zelle) lädt dieselbe Datei für Konsolenaufrufe als `nexus-cp`.
+- Die Schlüssel (`nexusd-client.key`, `audit.key`) liegen **nicht** in der Zelle, sondern im nur lesbar eingehängten Host-Ordner. Der Betreiber sichert sie außerhalb des Servers.
+
+### 5. Das Release: ein signierter Tarball
+
+`scripts/build-panel-release.sh` (Muster von `components/edge-caddy/build.sh`): `check` (Pins gegen die Lock-Dateien, Pflichtdateien, `bash -n`), `build` (`composer install --no-dev --classmap-authoritative --no-scripts`, `npm ci` und `npm run build`, nur die gebauten Dateien, ein Test-Start im Produktionsmodus), `entry`, `sign` (Ed25519 über die rohen Bytes des Eintrags, Base64, wie update-feed.md (siehe contracts/update-feed)), `verify` (Signatur, SHA-256, Größe, nur Pfade unter dem Wurzelverzeichnis, keine Gerätedateien), `refresh-pins`. `components/control-plane/deploy/pins.json` hält die SHA-256 von `composer.lock` und `package-lock.json`; ein Test vergleicht sie. Der Tarball ist deterministisch (sortiert, Besitzer 0, Zeit des letzten Commits) und enthält keine Geheimnisse, keine Tests, keine Entwicklungsdateien.
+
+Inhalt: `components/control-plane` (ohne Tests und `vendor/bin/phpunit`), `components/ui/dist`, `components/default-pages/dist`, `contracts/openapi.yaml` (die Sicherheits-Flags der Operationen), `deploy/` (Caddyfile, FPM-Pool, php.ini, systemd-Units, `activate.sh`, `nexus-console`, `pg-dump.sh`), `RELEASE.json`. **Die Konfiguration der Laufzeit reist mit dem Release**, damit ein Update Code und Einheiten gemeinsam und konsistent tauscht.
+
+**Der Cache wird auf dem Ziel gewärmt** (`cache:warmup` als `nexus-cp`), nicht im Tarball: der kompilierte Container enthält absolute Pfade des Releases.
+
+### 6. Installation und Update
+
+`scripts/install-panel.sh` (nach `host-setup.sh`, als root, idempotent, `--dry-run`): Release prüfen → `p-edge` und `p-panel` anlegen (`platform.cell.ensure`, mit Wiederholung, weil nexusd Aufrufe nach 140 s abbricht und die Paketinstallation länger dauern kann) → Release in die Zelle → `panel.env` (nie überschreiben) → `activate.sh` → Rolle und Datenbank → `current` schalten, `cache:warmup`, Migrationen, Dienste und Timer starten → erster Betreiber (`nexus:user:create --operator --password-stdin`, Passwort zufällig, einmal angezeigt, nie in einer Befehlszeile) → Route `panel.<domain>` → Gesundheitsprüfung → Hinweise (Tunnel oder direkt, Freigabeseite, Passkeys, Sicherung).
+
+`scripts/update-panel.sh`: neues Release neben das alte → **Wartungsseite** (Caddy antwortet 503 mit `Retry-After`, solange `/var/lib/opennexus-panel/maintenance` existiert) → Worker und Timer anhalten → Dump → Migration mit dem neuen Code (`--all-or-nothing`: PostgreSQL rollt die Transaktion zurück) → `current` umschalten, `activate.sh`, PHP-FPM neu starten → **Gesundheitsprüfung** (Port `127.0.0.1:8081` ohne Wartungsseite: `/api/v1/health`, `SELECT 1`, Worker aktiv) → Wartungsseite aus. **Rückfall:** schlägt etwas nach dem Umschalten fehl, kommt das alte Release zurück; antwortet es mit dem neuen Schema nicht, wird der Dump von vor dem Update eingespielt (während der Wartung konnte niemand schreiben). Schlägt die Migration fehl, wurde nichts umgeschaltet.
+
+**Regel für Migrationen (neu):** eine Migration darf den Code des **vorherigen** Release nicht brechen (erst ergänzen, dann im übernächsten Release entfernen). Nur dann ist „altes Release auf neuem Schema“ ein sicherer erster Rückfallschritt.
+
+### 7. Produktionsmodus
+
+Geprüft und angepasst: die drei Dev-Stand-in-Routen (`/dbadmin`, `/webmail`, `/__default-pages`, 404 außerhalb von dev/test) existieren in `prod` nicht mehr (nur `when@dev`/`when@test`); `monolog` (JSON nach stderr), `doctrine` (Query- und Ergebnis-Cache), `messenger` (Doctrine-Transport, `auto_setup=0`, Tabelle aus der ersten Migration), `framework` (neu: `trusted_proxies`) sind für `prod` gültig. `tests/Deploy/ProdKernelTest` startet den Kernel mit `APP_ENV=prod`, gültigem Geheimnis und einer PostgreSQL-DSN (nur geparst, keine Verbindung), prüft Routen, `/api/v1/health` im Produktionsmodus, Proxy-Vertrauen und die Wärmung des Caches.
+
+## Verworfen
+
+- **Control Plane auf dem Host:** bricht ADR-0001 und ADR-0014 und die Festung (privilegierter Host, PHP neben nexusd).
+- **Eigene `p-db`:** siehe 2 (zurückgestellt, nicht ausgeschlossen).
+- **FrankenPHP/Octane:** nicht aus Debian, daher außerhalb der Paketsicherheit; löst das SSE-Problem, aber auf Kosten der Lieferkette.
+- **Docker/Compose für die Control Plane:** eine geteilte Engine ist ausgeschlossen („Zelle pro Projekt, keine geteilte Docker-Engine“).
+- **`.env.local` im Release:** ein Geheimnis im Code-Baum, ein Release, das nicht unveränderlich ist.
+- **SSH oder `incus exec` als Dauerweg:** `install-panel.sh` und `update-panel.sh` benutzen `incus exec/file push` als **einmalige Verwaltung des Hosts durch root** (wie `host-setup.sh`), nicht als Orchestrierung durch die Control Plane. Die Control Plane selbst ruft nur typisierte nexusd-Operationen.
+
+## Konsequenzen
+
+- Neue Plattformrolle `panel`: `contracts/nexusd-ops.md`, `PlatformImages::ROLES`, Inventar (`inventory.collect` scope `platform_cell`).
+- `route.set` kennt genau eine Plattform-Ausnahme: Zelle `p-panel`, Dienst `panel`.
+- `host-setup.sh --panel-egress`; neue Skripte `install-panel.sh`, `update-panel.sh`, `build-panel-release.sh`, `lib/nexusd-call.sh` (signierte nexusd-Aufrufe aus der Shell, gleiche Signatur wie die Control Plane).
+- `nexus:user:create --password-stdin`.
+- **Was nur eine echte Installation beweist:** Paketnamen und -versionen von Debian 13 (PHP 8.4, PostgreSQL 17, Caddy 2.x: `resolve_root_symlink`, `trusted_proxies`, `flush_interval` im `php_fastcgi`-Block); der idmapped Mount des Schlüsselordners (`shift=true`, Besitzer uid 2000) und ob `nexus-cp` in der Zelle die Dateien liest; die Proxy-Geräte mit Unix-Socket (`bind=instance`) in beide Richtungen; dass die Edge-Route zu `10.77.0.7:80` bei Tunnel und bei direkter Anbindung funktioniert; das Zusammenspiel von Caddy-`trusted_proxies`, `REMOTE_ADDR` in FPM und Symfony-`trusted_proxies`; SSE hinter Caddy und Edge ohne Pufferung; Dauer der ersten Paketinstallation gegen das 140-s-Limit von nexusd; Migrationen auf echter PostgreSQL (nur auf SQLite ausgeführt, die Migrationen sind Schema-API); der Rückfall mit Dump; Speicherbedarf von PHP-FPM, Worker und PostgreSQL in 2 GB.
+- Weiter offen: Sicherung des Umfangs „System“ nach extern (Q22), Restore-Test der Panel-Datenbank, Aufteilung von Live-Metriken aus FPM, unabhängige Sicherheitsprüfung des Schlüsselwegs (Schlüsselordner, Proxy-Geräte, `route.set` für `p-panel`).
+
+# Seite: adr/adr-0023-ssh-gateway-reverse-proxy (Quelle: docs/decisions/adr-0023-ssh-gateway-reverse-proxy.md)
+
+## ADR-0023: SSH/SFTP-Gateway als Reverse-Proxy — Anmeldung in `p-ssh`, Sitzung im sshd der Projektzelle
+
+| | |
+|---|---|
+| Status | angenommen; **auf einem echten Host nicht erprobt** (Mock- und Fake-getestet), siehe „Folgen“ |
+| Datum | 2026-11-25 |
+| Konfidenz | `[Wahrscheinlich]` (Aufbau und Trennung stehen; das Verhalten von `ForceCommand` bei Subsystemen, `libnss-extrausers` mit PAM und der sshd-Start in der Zelle beweist erst der echte Host) |
+| Baut auf | ADR-0002 (siehe adr/adr-0002-cell-per-project) (eine Zelle je Projekt), ADR-0010 (siehe adr/adr-0010-project-layer-fortress) (Festung: Zellen getrennt, Plattformzellen dürfen hinein), ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host) (Hosting-Software nur in Zellen) |
+| Verträge | nexusd-ops.md (siehe contracts/nexusd-ops) (Abschnitt „SSH-Gateway“, `ssh.user.set`, `ssh.user.delete`, `ssh.gateway.set`) |
+
+## Kontext
+
+Der erste Entwurf des Gateways war ein Gerüst: `p-ssh` sollte pro Kunde ein `ChrootDirectory` auf die Dateien der Projektzelle bekommen. Der Host-Test vom 2026-11-25 (host-e2e-2026-11-25.md) zeigte: `ssh.user.set` gelingt, sshd lauscht auf `10.77.0.5:2222`, die Anmeldung scheitert (`Permission denied (publickey,password)`). Es gab keinen lokalen Benutzer je Anmeldung, kein Neuladen von sshd, keine Auswertung des Passwort-Hashs und keinen Zugriff von `p-ssh` auf die Dateien einer anderen Zelle.
+
+Der naheliegende Ausweg, die Wurzel der Projektzelle in `p-ssh` einzuhängen (Incus-Plattengerät mit ID-Zuordnung, Brücke über die Datei-API), **bricht die Festung**: `p-ssh` bekäme dauerhaft Dateizugriff auf jede Kundenzelle, Besitzer- und Rechtefragen (uid-Zuordnung je Zelle, `security.idmap.isolated`) müssten zwischen zwei Zellen aufgelöst werden, und ein `chroot` ersetzt keinen Benutzerwechsel.
+
+## Entscheidung
+
+### 1. `p-ssh` ist ein SSH-Reverse-Proxy, kein Dateiserver
+
+`p-ssh` **authentifiziert** den Kunden (Schlüssel oder Passwort, je Anmeldung, aus dem Zustand, den nexusd schreibt) und **leitet die Sitzung** an einen sshd **in der Projektzelle** weiter. Shell, SFTP und SCP laufen dort als unprivilegierter Projektbenutzer `project` (uid 1000), genau wie das Web-Terminal. Es gibt **keine** zellübergreifenden Einhängungen und **kein** `chroot`.
+
+```
+Kunde ──:2222──► Host (DNAT, node.ports.set) ──► p-ssh  (10.77.0.5)
+                                                  │ sshd: Anmeldung deploy@shop → Konto deploy_at_shop
+                                                  │ ForceCommand ssh-forward <shell|sftp> <Zellen-IP> <Wurzel>
+                                                  ▼ neue SSH-Verbindung, Schlüssel gateway_key, Host-Schlüssel gepinnt
+                                              Projektzelle (nur ihre Adresse, Port 22)
+                                                  sshd: AllowUsers project, nur der Gateway-Schlüssel
+                                                  └─► Shell / sftp-server als `project`
+```
+
+### 2. Umsetzung: OpenSSH in `p-ssh` mit `ForceCommand`, nicht `sshpiperd`
+
+Gewählt ist **OpenSSH** in `p-ssh` mit einem Konto je Anmeldung und `Match User … ForceCommand /usr/lib/opennexus/ssh-forward <Modus> <Zellen-IP> <Wurzel>`. Das Skript startet `ssh` mit festen Optionen zum sshd der Zelle.
+
+Warum nicht `sshpiperd` (Go, MIT): Er würde den privaten Gateway-Schlüssel nie in der Reichweite eines Kundenkontos haben und braucht keine lokalen Konten. Aber: (a) es gibt kein Debian-Paket, nexusd müsste einen gepinnten, signierten Binär-Artefakt-Weg bekommen (wie beim Edge-Caddy), den dieser Schnitt ohne Host-Zugang nicht beweisen kann; (b) die Zuordnung `Anmeldung → Zelle`, Passwort-Hashes und Schlüssellisten müssten in ein eigenes Plugin-Format übersetzt werden; (c) ein zweites Programm im Pfad jeder Anmeldung ist zusätzliche Angriffsfläche und Wartung. OpenSSH aus Debian ist beim Betreiber bereits Standardwissen, kommt mit Sicherheitsupdates, und die vorhandene Einbruchsabwehr liest dessen Logs. **Wenn** ein gepinnter `sshpiperd`-Artefaktweg später existiert, ist der Wechsel möglich, ohne den Vertrag zu ändern (`ssh.user.set` bleibt gleich); die Kontenschicht entfiele dann.
+
+### 3. Anmeldung in `p-ssh`
+
+- **Konten:** je Anmeldung `user@slug` ein Konto `user_at_slug` (uid ab 20001, gemeinsame gid 20000) in der **extrausers**-Datenbank (`libnss-extrausers`: `/var/lib/extrausers/passwd` und `shadow`, Auflösung über `nsswitch.conf`). nexusd rendert beide Dateien aus dem getippten Zustand; es gibt kein `useradd`, und der Passwort-Hash steht in keinem Argumentvektor. Das Konto hat die Shell `dash`, die nur den `ForceCommand` ausführt.
+- **Schlüssel:** `AuthorizedKeysFile /var/lib/opennexus/ssh/users/%u/authorized_keys`, aus `ssh.user.set` (ohne Optionen, höchstens 10, Typen und RSA-Länge nach `ssh.gateway.set`: `PubkeyAcceptedAlgorithms`, `RequiredRSASize`).
+- **Passwort:** der Hash aus `passwordHash` (sha512-crypt oder yescrypt) steht in `shadow`; `UsePAM yes` mit `pam_unix`. Ohne Hash schaltet der `Match`-Block `PasswordAuthentication no`, ohne Schlüssel `PubkeyAuthentication no`.
+- **Deaktiviert/gelöscht:** die Anmeldung kommt nicht in `passwd`; laufende Sitzungen werden über die numerische uid beendet (`pkill -KILL -u <uid>`).
+- **Gehärtet:** keine Weiterleitungen, kein X11, kein Tunnel, `MaxAuthTries 3`, `LoginGraceTime 30`, `MaxStartups 10:30:60`, `LogLevel VERBOSE` (Quelladresse und Fehlschlag stehen im Journal von `p-ssh`; die Einbruchsabwehr liest dieses Journal, siehe 6).
+- **Anwenden:** nexusd schreibt `/etc/ssh/sshd_config` **vollständig** (die `Match`-Blöcke müssen am Ende stehen) als `.new`, prüft sie mit `sshd -t -f`, ersetzt erst dann die laufende Datei (`mv -f -T`) und lädt mit `systemctl reload ssh` (Rückfall `restart`, falls sshd nicht läuft). Eine ungültige Konfiguration ersetzt nie die laufende.
+
+### 4. Der sshd in der Projektzelle (Bereitstellung beim ersten SSH-Benutzer)
+
+Der erste aktive `ssh.user.set` einer Zelle installiert dort `openssh-server` (Basis der Zelle wie bei jeder Bereitstellung), schreibt `/etc/ssh/sshd_config` und startet ihn:
+
+- `ListenAddress <Zellenadresse>`, `AllowUsers project`, `AuthenticationMethods publickey`, `PasswordAuthentication no`, `PermitRootLogin no`, keine Weiterleitungen, `LogLevel INFO`.
+- Schlüsseldatei unter `/etc/opennexus/ssh/authorized_keys` (Besitzer root, vom Projektbenutzer nicht änderbar) mit genau einer Zeile: `restrict,pty,from="<Adresse von p-ssh>" <Gateway-Schlüssel>`.
+- Eine systemd-Ergänzung `Restart=on-failure`, weil die Zellenadresse beim Start noch fehlen kann; `ssh.socket` wird abgeschaltet (er würde `ListenAddress` ignorieren).
+- Neustart nur, wenn sich Konfiguration oder Schlüssel ändern (ein Neustart beendet Sitzungen anderer Anmeldungen der Zelle). Ohne aktive Anmeldung hält nexusd den sshd der Zelle an (`disable --now`).
+- Den **Host-Schlüssel** des Zellen-sshd liest nexusd und pinnt ihn in `known_hosts` von `p-ssh` (`StrictHostKeyChecking=yes`); bei jedem `ssh.user.set` wird er neu gelesen (heilt Zellen, die neu entstanden sind).
+
+Die Firewall (`inet opennexus`) lässt Verbindungen von der Adresse von `p-ssh` in das Zellennetz schon zu (wie für die Edge); Zellen untereinander bleiben getrennt.
+
+### 5. Weiterleitung: `ssh-forward`
+
+Eine feste, eingebettete Datei (`internal/backend/incus/sshforward.sh`, `dash`, `set -eu`), die ein Argument-Dreier von sshd bekommt (`shell|sftp`, Zellen-IP, Wurzel; alle von nexusd aus getippten Werten gerendert, keine Kundeneingabe). Sie startet **genau ein** `ssh` mit festen Optionen (`BatchMode`, `StrictHostKeyChecking=yes`, eigene `known_hosts`, `ClearAllForwardings`, `-F /dev/null`):
+
+- SFTP (`SSH_ORIGINAL_COMMAND=internal-sftp`, auch `scp` ab OpenSSH 9) → `cd '<Wurzel>' && exec /usr/lib/openssh/sftp-server` in der Zelle. Die Wurzel ist `/srv/project` oder die eines Dienstes (`ProjectFilesRoot`). **Das ist keine Sperre**, sondern der Startpunkt: `project` darf in der eigenen Zelle alles lesen, was `project` darf (wie im Terminal). `shell: false` heißt „nur SFTP“, nicht „eingesperrt“; der Vertrag nennt das jetzt so.
+- `shell: true`: ohne Befehl eine Anmeldeshell (`bash -l`, mit Terminal, wenn der Kunde eines verlangt), mit Befehl genau dieser Befehl als **ein** Argument. Der Befehl wird lokal nie ausgewertet.
+- `shell: false` mit anderem als SFTP: Fehlermeldung, Abbruch.
+
+Der private Gateway-Schlüssel muss für das Konto lesbar sein, unter dem das Skript läuft (nicht root): Datei root:20000, Modus 0640; nur die Anmeldekonten haben die gid 20000. Ein Kundenkonto kann in `p-ssh` nichts ausführen außer `ssh-forward` (`ForceCommand`, keine Weiterleitungen, keine Umgebung, kein SFTP-Dateizugriff in `p-ssh`).
+
+### 6. Einbruchsabwehr
+
+`LogLevel VERBOSE` schreibt Fehlversuche mit Quelladresse (die echte Adresse des Clients, weil `node.ports.set` per DNAT weiterleitet und nicht maskiert) in das Journal von `p-ssh`. Die Engine aus ADR-0016 (siehe adr/adr-0016-security-ops-stack) liest dieses Journal laut Vertrag; Sperren setzt der nftables-Bouncer am Node auf den veröffentlichten Port. **Nicht gebaut** in diesem Schnitt: eine eigene Logdatei oder ein fail2ban-Dienst in der Zelle. `MaxAuthTries 3` und `MaxStartups 10:30:60` drosseln bis dahin.
+
+### 7. Restrisiko und Minderung
+
+**Wer `p-ssh` übernimmt, erreicht jede Zelle mit SSH-Anmeldung als `project`.** Das ist der Preis eines Proxys: er hält ein Geheimnis, das in alle Zellen passt. Minderung:
+
+1. Der Schlüssel liegt **nur** in `p-ssh` (kein Host, keine Control Plane, keine Projektzelle); in den Zellen steht nur die öffentliche Hälfte.
+2. In den Zellen gilt der Schlüssel nur **von der Adresse von `p-ssh`** (`from=`), mit `restrict` (keine Weiterleitung, kein Agent, kein X11; nur `pty` ist wieder erlaubt) und nur für `project`; kein root, kein Passwort.
+3. Zellen ohne SSH-Anmeldung haben keinen laufenden sshd (nexusd hält ihn an), und der sshd einer Zelle lauscht nur auf der Zellenadresse.
+4. Angriffsfläche in `p-ssh`: Kundenkonten können nichts ausführen außer dem festen Skript; `p-ssh` hat keinen Dateizugriff auf Kundenzellen; die Zelle ist wie jede Plattformzelle vom Host getrennt, ohne Zugang zu nexusd.
+5. Der Host-Schlüssel jeder Zelle ist in `p-ssh` gepinnt (kein Abfangen durch eine andere Zelle auf dieser Adresse).
+
+**Nicht gebaut: ein Schlüssel je Zelle.** Er würde nur den Fall mindern, dass *eine* Zelle den öffentlichen Schlüssel an Dritte gibt (unkritisch, er ist öffentlich); die private Hälfte läge weiter in `p-ssh`, also hilft er gegen die Übernahme von `p-ssh` nicht. Ein Schlüsselwechsel (Rotation) ist ein späterer Schnitt: neuen Schlüssel erzeugen, in alle Zellen schreiben, Datei in `p-ssh` ersetzen.
+
+### 8. Was nicht Teil dieser Entscheidung ist
+
+- FTP/FTPS: bleibt wie im Vertrag (`ftps` nur mit `settings.ssh.ftpLegacy`, nie unverschlüsseltes FTP); dieser Schnitt setzt FTPS **nicht** um (die Datei `ftps.note` bleibt ein Merkzettel).
+- Ein Zellen-Neubau mit anderer Adresse oder anderem Host-Schlüssel wird beim nächsten `ssh.user.set` (Abgleich der Control Plane) geheilt, nicht sofort.
+- Der Vertrag der Control Plane bleibt unverändert (gleiche Argumente und Ergebnisse von `ssh.user.set`).
+
+## Folgen
+
+- Positiv: keine Dateizugriffe zwischen Zellen, die Sitzung hat dieselben Rechte und dieselbe Umgebung wie das Web-Terminal; SFTP, SCP, Shell und Befehle funktionieren mit Standardwerkzeugen; die Kundenanmeldung (Schlüssel, Passwort-Hash) wird tatsächlich ausgewertet.
+- Negativ: ein zweiter sshd je Zelle mit SSH-Anmeldung (Speicher), Restrisiko aus 7, ein `ForceCommand`-Skript, das bei Fehlern in der Zelle (sshd tot, Adresse geändert) die Anmeldung mit einem allgemeinen Fehler beendet.
+- Neu zu beweisen auf dem Host: siehe host-e2e-2026-11-25.md, Abschnitt SSH.
+
+# Seite: adr/adr-0024-database-local-only-external-optin (Quelle: docs/decisions/adr-0024-database-local-only-external-optin.md)
+
+## ADR-0024: Datenbanken nur lokal erreichbar — Fernzugriff nur auf ausdrückliche Freigabe des Betreibers je Abonnement
+
+| | |
+|---|---|
+| Status | angenommen; **auf einem echten Host nicht erprobt** (Mock-, Fake- und PHPUnit-getestet), **für den nächsten Sicherheitsprüfpunkt vorgemerkt** (1.2, Tabelle „Vom Betreiber zusätzlich priorisiert“) |
+| Datum | 2026-11-25 |
+| Konfidenz | `[Wahrscheinlich]` (Standard „nur lokal“ ist durch vier voneinander unabhängige Schichten belegt, siehe unten; das Verhalten von `require_secure_transport`, `hostssl` und des DNAT auf Projektzellen beweist erst der echte Host) |
+| Baut auf | ADR-0002 (siehe adr/adr-0002-cell-per-project) (eine Zelle je Projekt), ADR-0010 (siehe adr/adr-0010-project-layer-fortress) (Festung: Zellen sehen sich nicht), ADR-0021 (siehe adr/adr-0021-operator-roles-content-access) (Betreiberrollen), ADR-0023 (siehe adr/adr-0023-ssh-gateway-reverse-proxy) (Portweiterleitung `node.ports.set`) |
+| Verträge | nexusd-ops.md (siehe contracts/nexusd-ops) (`database.access.set`, `node.ports.set` Rolle `db`), [openapi.yaml](../../contracts/openapi.yaml) (`getDatabaseExternalAccess`, `setDatabaseExternalAccess`, Zugangsschalter `externalDatabase`, `externalDatabaseAny`) |
+
+## Anforderung des Betreibers
+
+„Datenbanken sollen nur vom serverlocal zugelassen werden (außer ein Admin stellt es explizit ein, dass es erlaubt ist für ein Abo).“
+
+## Kontext: Prüfung des Ist-Zustands (2026-11-25)
+
+| Frage | Befund vor dieser Änderung |
+|---|---|
+| Veröffentlicht etwas Datenbank-Ports? | **Nein.** `PortForwards::forwards()` baut `node.ports.set` nur aus Edge (80/443), Mail, SSH-Gateway und eigenem DNS. `nexusd` erlaubt in `node.ports.set` ohnehin nur die Rollen `edge`, `dns`, `mail`, `ssh` (alles andere: `ports.forbidden`). |
+| Lässt die Zellen-Firewall andere Zellen oder Hosts an Port 3306/5432? | **Nein.** Die Weiterleitungskette von `inet opennexus` verwirft **jede neue Verbindung in die Brücke** (`oifname <Brücke> ct state new drop`), also auch von Projektzelle zu Projektzelle. Ausnahmen: Plattformzellen `edge` und `ssh` (sie öffnen Verbindungen in Projektzellen) und Flüsse mit der Marke aus `node.ports.set`. Keine Regel nennt einen Datenbank-Port. |
+| An welche Adresse bindet die Engine? | **Nicht ausdrücklich festgelegt.** `database.create` installierte MariaDB/PostgreSQL und startete sie, ohne `bind-address` oder `listen_addresses` zu schreiben. Debian bindet beide standardmäßig an `127.0.0.1`/`localhost`; der Standard hing also an der Paketvorgabe, nicht an unserem Code. Der MariaDB-Benutzer wird als `'<benutzer>'@'%'` angelegt (nur durch die Bindung an Loopback und die Firewall auf lokal begrenzt). |
+
+Ergebnis: Der Standard war **faktisch lokal**, aber nur durch eine Paketvorgabe und die Firewall, nicht durch eine geprüfte Eigenschaft von OpenNexus. Das ist die Lücke, die diese Entscheidung schließt, bevor es einen Fernzugriff gibt.
+
+## Entscheidung
+
+### 1. Standard: nur lokal, durch vier voneinander unabhängige Schichten
+
+1. **Engine:** nexusd schreibt beim Anlegen ausdrücklich `bind-address = 127.0.0.1` (MariaDB, Drop-in `99-opennexus-access.cnf`, vor dem ersten Start) bzw. `listen_addresses = 'localhost'` (PostgreSQL, `ALTER SYSTEM`). `database.access.set {external:false}` stellt diesen Zustand jederzeit wieder her.
+2. **Zellen-Firewall:** unverändert, jede neue Verbindung in eine Projektzelle wird verworfen (außer Plattformzellen und markierte Flüsse). Ein Regressionstest prüft, dass die Tabelle weder 3306, 5432 noch 33060 nennt und keine Regel Verkehr aus einer Projektzelle in das Zellennetz zulässt.
+3. **Portliste:** `PortForwards` nimmt nur Datenbanken auf, deren Abonnement den Fernzugriff erlaubt **und** die der Kunde eingeschaltet hat. Ein gespeicherter „an“-Zustand ohne Erlaubnis veröffentlicht nichts (der Schalter des Betreibers gewinnt; PHPUnit-Test).
+4. **nexusd:** `node.ports.set` akzeptiert die neue Rolle `db` nur mit Projektzelle (`cell`), nicht-leerer Quellliste (`from`), erlaubtem Zellen-Port (3306/5432), nicht reserviertem Host-Port; Plattformzellen sind als Ziel verboten.
+
+Erreichbar bleibt eine Datenbank lokal: aus der Zelle selbst (Anwendungen derselben Umgebung), über phpMyAdmin/Adminer-Sitzungen (sprechen `127.0.0.1` in der Zelle an) und über den SSH-Tunnel (`p-ssh` darf als Plattformzelle in die Zelle).
+
+### 2. Fernzugriff: zwei Schalter, beide Pflicht
+
+- **Betreiber (je Abonnement, oder als Vorgabe des Serviceplans):** Zugangsschalter `externalDatabase` (Standard **aus**), dazu `externalDatabaseAny` (Standard **aus**: erlaubt zusätzlich `0.0.0.0/0`). Sie folgen dem bestehenden Muster der Zugangsschalter (Plan `access`, Überschreibung `access-overrides`). Ändern darf sie nur, wer `subscription.limits` (Betreiberrolle Administrator/Support, nicht Techniker, nicht Kunde) bzw. `serviceplan.manage` (Plan) hat; jede Änderung wird als `subscription.access_overrides.set` protokolliert (Prüfpfad).
+- **Kunde (je Datenbankdienst):** `PUT /services/{id}/database/external-access` mit Plan und Bestätigung. Pflicht: laufender Dienst, **1 bis 20 Quelladressen** (IPv4-Adressen/CIDR; keine Loopback-/Link-Local-/Multicast-/Reserviert-Bereiche, kein IPv6, `0.0.0.0/0` nur mit `externalDatabaseAny`).
+
+### 3. Was beim Einschalten geschieht (Auftrag `database.external_access`, protokolliert)
+
+1. nexusd `database.access.set {external:true}`: Engine lauscht auf allen Zellenadressen, **TLS Pflicht** für alles außer Loopback/Unix-Socket (MariaDB: selbst signiertes Zertifikat, `require_secure_transport=ON`; PostgreSQL: nur `hostssl`-Zeile, `ssl=on`).
+2. Die Control Plane vergibt einen freien öffentlichen Port aus dem einstellbaren Bereich (Einstellung `database.external`, Standard 33000–33999; ein Port je Dienst) und ruft `node.ports.set` mit `{role:"db", hostPort, cellPort, cell, from:[…]}`.
+3. Schlägt der Port fehl, wird der Dienst auf „nur lokal“ zurückgestellt (nichts bleibt halb offen). Reihenfolge beim Öffnen: Engine, dann Port; beim Schließen: Port, dann Engine.
+
+Angezeigt werden `host:port` (`db.<Basisdomäne>`, der Betreiber richtet den Namen auf den Node, wie bei `ssh.<Basisdomäne>`) und eine Verbindungs-URL **ohne Passwort** (`sslmode=require` bzw. `ssl-mode=REQUIRED`).
+
+### 4. Zurücknehmen schließt alles
+
+Schaltet ein Betreiber `externalDatabase` (oder einen Serviceplan, dem das Abonnement folgt) aus, startet der Auftrag `subscription.close_external_databases`: je offene Datenbank zuerst Port schließen, dann die Engine zurückstellen, Zustand löschen. Unabhängig davon enthält die Portliste solche Datenbanken sofort nicht mehr (Schicht 3), schon bevor der Auftrag läuft. Wird nur `externalDatabaseAny` zurückgenommen, schließen sich genau die Datenbanken mit `0.0.0.0/0`. Der Kunde kann jederzeit selbst ausschalten.
+
+## Restrisiko (für den Sicherheitsprüfpunkt)
+
+- **Brute-Force/Passwortraten** auf einem offenen Datenbank-Port. Gegenmittel: Pflicht-Quellliste, zufällige 24-Zeichen-Passwörter, TLS. Eine Anmelde-Drosselung auf dem Port gibt es noch nicht (CrowdSec/IPS sieht den Verkehr nicht, er läuft am Edge vorbei). Mit `externalDatabaseAny` ist das Risiko am größten; deshalb ein eigener Schalter.
+- **Selbst signiertes Zertifikat:** Clients prüfen es nicht, sofern sie den Fingerprint nicht festlegen; TLS schützt dann vor Mitlesen, nicht vor einem aktiven Mittelsmann. Ein Zertifikat der Plattform-CA ist offen.
+- **Quelladressen** sind Angaben des Kunden; ein geteilter NAT (Büro, Hoster) öffnet für alle dahinter.
+- **Hostport-Bereich:** Der Betreiber muss den Bereich in der Host-Firewall dem Node zuordnen; ein falsch gesetzter Bereich (Kollision mit Diensten des Hosts) wird nur gegen die festen reservierten Bereiche geprüft.
+- **`require_secure_transport` (MariaDB)** gilt auch für Loopback-TCP: Anwendungen derselben Umgebung, die `127.0.0.1` ohne TLS ansprechen, brechen, solange der Fernzugriff an ist (Unix-Socket und TLS gehen weiter). Das Anwendungsverhalten ist im UI (`dbaccess.tls_note`) nur kurz benannt. phpMyAdmin/Adminer sind davon betroffen und müssen vor dem Host-Lauf geprüft werden.
+- **Auf echtem Host ungetestet:** DNAT auf eine Projektzelle (Marke, Quarantäne-Reihenfolge), Neustartverhalten der gespeicherten Liste, `ALTER SYSTEM`/`pg_hba.conf` der Debian-PostgreSQL-Version, Zertifikatserzeugung in der Zelle.
+
+## Folgen
+
+- **Neuer nexusd-Build nötig** (neue Operation `database.access.set`, Rolle `db` in `node.ports.set`, ausdrückliche Bindung bei `database.create`). Eine Control Plane mit einem älteren nexusd antwortet beim Einschalten mit `op.invalid`; das Einschalten schlägt dann fehl, **nichts wird geöffnet** (die Bindung wird zuerst gesetzt).
+- Bestehende Datenbanken behalten ihr Verhalten (Debian-Standard Loopback); sie bekommen die ausdrückliche Bindung beim ersten `database.access.set` oder einem neuen Anlegen.
+- Die Zugangsschalter-API (`AccessSwitches`, `AccessOverrides`) bekommt zwei additive Felder; ältere Clients ignorieren sie.
 
 # Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md)
 
@@ -2471,7 +2844,7 @@ Als Betreiber legen Sie fest, wie der gesamte Server arbeitet: Adresse, E-Mail, 
 |---|---|---|
 | **Allgemein** | Panel-Adresse, Standardsprache, Name des Servers | `DEFAULT_URI`, Sprache der Oberfläche |
 | **E-Mail** | Versandweg und Absender für Benachrichtigungen und Einladungen | `MAILER_DSN`, `MAILER_FROM` |
-| **Domains und Adressen** | Basis-Domain für Plattform-Adressen, Ziel für eigene Domains | `NEXUS_BASE_DOMAIN`, `NEXUS_PUBLIC_IPV4`, `NEXUS_PUBLIC_IPV6`, `NEXUS_EDGE_HOSTNAME` |
+| **Domains und Adressen** | Basis-Domain für Plattform-Adressen, Ziel für eigene Domains | `NEXUS_BASE_DOMAIN`, `NEXUS_EDGE_HOSTNAME`; die öffentliche Adresse des Servers tragen Sie auf der Server-Seite ein (`NEXUS_PUBLIC_IPV4`/`NEXUS_PUBLIC_IPV6` gelten nur noch als Ersatz) |
 | **Updates** | Update-Feed, Kanal, Wartungsfenster, automatische Sicherheitsupdates | `NEXUS_UPDATE_FEED`, `NEXUS_UPDATE_PUBKEY`, `NEXUS_UPDATE_MAX_AGE_DAYS`; Wartung über die API |
 | **Sicherheit** | Standardmodus der Regeln, Ausnahmen, Mindestanforderungen je Sicherheitsstufe | Regelkatalog im Code, Ausnahmen über die API |
 | **Protokoll** | Aufbewahrung, Kopie außerhalb des Servers | Audit-Export über die API |
@@ -2512,13 +2885,13 @@ Eine Kopie des Protokolls außerhalb des Servers ist wichtig. Ohne sie kann ein 
 
 ## Installation und Ersteinrichtung
 
-Wie Sie OpenNexus OS heute lokal in Betrieb nehmen und wie die Installation als fertiges Image später aussehen soll.
+Wie Sie OpenNexus OS lokal ausprobieren, auf einem Server (Hetzner-VPS) produktiv installieren und wie die Installation als fertiges Image später aussehen soll.
 
-[Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack. Stand: geplant (Stufe 0) für das installierbare Basis-Image mit Rescue-Installer.]
+[Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack. Stand: verfügbar, auf einem echten Host noch ungetestet, für die Produktionsinstallation mit `host-setup.sh` und `install-panel.sh`. Stand: geplant (Stufe 0) für das installierbare Basis-Image mit Rescue-Installer.]
 
 ## Worum geht es?
 
-OpenNexus OS wird als eigenes Betriebssystem-Image ausgeliefert, nicht als Programm, das Sie auf einem fremden System installieren (ADR-0001 (siehe adr/adr-0001-distribution-not-panel)). Das fertige Image ist noch nicht verfügbar. Dieser Abschnitt zeigt deshalb zwei Wege: den heutigen Entwicklungsstack und das Zielbild.
+OpenNexus OS wird als eigenes Betriebssystem-Image ausgeliefert, nicht als Programm, das Sie auf einem fremden System installieren (ADR-0001 (siehe adr/adr-0001-distribution-not-panel)). Das fertige Image ist noch nicht verfügbar. Dieser Abschnitt zeigt deshalb drei Wege: den Entwicklungsstack, die Installation auf einem Debian-13-Server und das Zielbild.
 
 ## Heute: Entwicklungsstack
 
@@ -2559,8 +2932,76 @@ Die Installation der Werkzeuge ohne Root-Rechte beschreibt Entwicklungsumgebung 
 ### Was der Entwicklungsstack nicht kann
 
 - Keine echten Zellen. nexusd läuft mit dem Fake-Backend, Websites werden nicht wirklich isoliert.
-- Keine Produktionsdatenbank. Getestet wird auf SQLite, PostgreSQL ist als Ziel vorgesehen.
-- Kein automatischer Start als Dienst.
+- Keine Produktionsdatenbank. Getestet wird auf SQLite; für Produktion gibt es die PostgreSQL-Installation im nächsten Abschnitt.
+- Kein automatischer Start als Dienst. Für Produktion nicht verwenden: `scripts/dev.sh` ist kein Produktionsbetrieb.
+
+## Produktion auf einem Server (Hetzner-VPS, Debian 13)
+
+Die Control Plane läuft **nicht** auf dem Host, sondern unprivilegiert in einer eigenen Plattformzelle `p-panel` (ADR-0022 (siehe adr/adr-0022-control-plane-production)). Auf dem Host läuft nur nexusd. Die Zelle enthält Caddy (liefert die Oberfläche aus), PHP-FPM, den Aufgaben-Worker, alle Zeitgeber und PostgreSQL. Die Datenbank ist nur über einen Unix-Socket erreichbar und braucht kein Passwort.
+
+[Stand: verfügbar, auf einem echten Server noch nie gelaufen (nur gegen Simulation und Trockenlauf geprüft). Planen Sie den ersten Lauf auf einem Wegwerf-Server ein.]
+
+### Voraussetzungen
+
+- Ein Server mit Debian 13, mindestens 4 GB RAM, 40 GB Platte, root-Zugang, eine Domain, deren DNS Sie steuern.
+- Ein **signiertes Release** der Control Plane (`scripts/build-panel-release.sh build`, dann `sign`; gebaut wird auf einem Build-Rechner, nicht auf dem Server) und der **öffentliche** Store-Schlüssel, mit dem es signiert wurde.
+- Das Repository auf dem Server (für die Skripte) und das gebaute nexusd (`make -C components/nexusd build`).
+- Zwei Hostnamen: `panel.<domain>` für die Oberfläche und **ein anderer** (z. B. `freigabe.<domain>`) für die Freigabeseite (zweite Signatur, ADR-0017).
+
+### Schritte
+
+1. **Schlüssel der Control Plane erzeugen** (vor dem Host-Setup, weil nexusd dem öffentlichen Schlüssel vertrauen muss):
+
+   ```sh
+   sudo bash scripts/install-panel.sh keygen
+   ```
+
+   Das legt `/etc/opennexus-cp` an (`nexusd-client.key`, `nexusd-client.pub`, `audit.key`). Sichern Sie die beiden privaten Schlüssel **außerhalb** des Servers.
+2. **Host einrichten** (Incus, Firewall, nexusd, Relay), siehe Entwicklungs-Host:
+
+   ```sh
+   sudo bash scripts/host-setup.sh --trust-key /etc/opennexus-cp/nexusd-client.pub \
+     --login-origin https://panel.<domain> --no-nexusd-tcp \
+     --approval-listen 0.0.0.0:7730 --approval-origin https://freigabe.<domain> \
+     --panel-egress smtp.<anbieter>:587
+   ```
+
+   `--panel-egress` brauchen Sie nur, wenn die Control Plane E-Mails über einen SMTP-Dienst senden soll. Port 25 bleibt immer gesperrt.
+3. **Control Plane installieren.** Erst ansehen, dann ausführen:
+
+   ```sh
+   sudo bash scripts/install-panel.sh --dry-run --release opennexus-panel-1.0.0.tar.gz --pubkey store-pubkey.pem \
+     --domain <domain> --operator-email <ihre-adresse> \
+     --mail-dsn 'smtp://user:pass@smtp.<anbieter>:587' --mail-from panel@<domain>
+   sudo bash scripts/install-panel.sh <dieselben Optionen ohne --dry-run>
+   ```
+
+   Das Skript prüft zuerst Signatur und Hash des Release, legt `p-panel` an, erzeugt `APP_SECRET` und die Datenbank, führt die Migrationen aus, startet alle Dienste, legt den ersten Betreiber an und routet `panel.<domain>`. **Das Passwort des Betreibers erscheint genau einmal am Ende.** Ein zweiter Lauf ändert nichts, was schon stimmt; ein vorhandenes `panel.env` (mit `APP_SECRET`) wird nie überschrieben.
+4. **Erreichbarkeit herstellen:** mit Cloudflare Tunnel `panel.<domain>` als Public Hostname auf den Tunnel-Port legen; direkt per DNS-Eintrag auf die öffentliche IP und mit offenen Ports 80/443. Das Skript nennt am Ende die passende Anleitung.
+5. **Anmelden, Passwort ändern, Passkey registrieren.** Danach den Genehmiger-Passkey auf der Freigabeseite registrieren (siehe Entwicklungs-Host, „Zweite Signatur“).
+6. **Sicherung einrichten:** ein Sicherungsziel und eine Richtlinie mit Umfang „System“. Die Datenbank der Control Plane wird täglich nach `/var/lib/opennexus-panel/dumps` in der Zelle gesichert und vor jedem Update zusätzlich auf den Host (`/var/backups/opennexus-panel`). Solange kein externes Ziel läuft, liegen alle Kopien auf demselben Server: kopieren Sie diesen Ordner selbst weg. **Eine Sicherung zählt erst nach einem Restore-Test.**
+
+### Updates
+
+```sh
+sudo bash scripts/update-panel.sh --release opennexus-panel-1.1.0.tar.gz --pubkey store-pubkey.pem
+```
+
+Ablauf: Release prüfen, Wartungsseite an (Besucher sehen „Wartungsarbeiten“, Status `503`), Worker anhalten, Dump, Migration, umschalten, Gesundheitsprüfung, Wartungsseite aus. **Schlägt etwas fehl, geht es zurück:** zuerst auf das alte Release; passt das nicht zum neuen Datenbankschema, wird der Dump von vor dem Update eingespielt. Die letzten Releases bleiben liegen.
+
+### Im Alltag
+
+| Was | Befehl (auf dem Host) |
+|---|---|
+| Befehl der Control Plane ausführen | `incus exec p-panel -- nexus-console <befehl>` |
+| Weiteren Betreiber anlegen | `incus exec p-panel -- nexus-console nexus:user:create <email> <name> --operator` |
+| Logs ansehen | `incus exec p-panel -- journalctl -u opennexus-worker -u php8.4-fpm -u caddy -f` |
+| Zeitgeber prüfen | `incus exec p-panel -- systemctl list-timers 'opennexus-*'` |
+| Gesundheit | `incus exec p-panel -- curl -s http://127.0.0.1:8081/api/v1/health` |
+
+## Auf einem gemieteten Server (Hetzner Cloud)
+
+Wer OpenNexus OS auf einem Hetzner-VPS betreiben will, findet Servergröße, Firewall, cloud-init, Host-Setup, Mail (Port 25, PTR) und Sicherung auf eine Storage Box im Runbook Hetzner Cloud. Stand: Debian 13 mit `scripts/host-setup.sh`, noch nicht das Image.
 
 ## Zielbild: Installation vom Image
 
@@ -2589,27 +3030,33 @@ Ein Server darf erst Kundenarbeit annehmen, wenn die Basisprüfung besteht. Sieh
 
 ## Produktionsbetrieb: Mindestkonfiguration
 
-Bis das Image verfügbar ist, betreiben Sie die Control Plane selbst. Diese Variablen sind in Produktion wichtig:
+`scripts/install-panel.sh` schreibt diese Konfiguration für Sie nach `/etc/opennexus-panel/panel.env` in der Zelle `p-panel` (Modus 0640, nur für den Benutzer der Control Plane lesbar). Von Hand brauchen Sie sie nur, wenn Sie die Control Plane anders betreiben. Diese Variablen sind in Produktion wichtig:
 
 | Variable | Bedeutung |
 |---|---|
 | `APP_ENV=prod` | Schaltet den Produktionsmodus ein. |
 | `APP_SECRET` | Eigenes, zufälliges Geheimnis (mindestens 32 Zeichen, z. B. `openssl rand -base64 48`). Es schützt auch die gespeicherten Geheimnisse und die Bestätigungs-Token. Mit dem Dev-Wert aus `.env` oder einem zu kurzen Wert startet die Control Plane in `prod` nicht. Nicht in `.env` im Repo, sondern als Umgebungsvariable oder in einer Datei `0600` außerhalb des Repos. |
-| `DATABASE_URL` | PostgreSQL-Verbindung. |
-| `NEXUS_UPDATE_PUBKEY` | Öffentlicher Schlüssel für den Update-Feed. In Produktion Pflicht. |
+| `DATABASE_URL` | PostgreSQL-Verbindung. Die Installation nutzt den Unix-Socket ohne Passwort: `postgresql://nexus-cp@localhost/nexus?host=/var/run/postgresql&serverVersion=17&charset=utf8`. |
+| `NEXUSD_URL`, `NEXUSD_KEY` | Der Socket von nexusd (in der Zelle `unix:///run/nexusd/nexusd.sock`) und der private Schlüssel, mit dem die Control Plane signiert. |
+| `NEXUS_AUDIT_KEY` | Schlüssel für die Prüfpunkte der Audit-Kette. In Produktion Pflicht. |
+| `NEXUS_UPDATE_FEED`, `NEXUS_UPDATE_PUBKEY` | Adresse (https) und öffentlicher Schlüssel des Update-Feeds. In Produktion Pflicht, sonst läuft der Update-Check nicht. |
 | `NEXUS_BASE_DOMAIN` | Basis-Domain für Plattform-Adressen. |
-| `DEFAULT_URI` | Öffentliche Adresse des Panels, für Links in E-Mails. |
-| `MAILER_DSN`, `MAILER_FROM` | E-Mail-Versand. |
+| `DEFAULT_URI`, `NEXUS_ORIGIN`, `NEXUS_RP_ID` | Öffentliche Adresse des Panels (Links in E-Mails, Passkeys). |
+| `NEXUSD_APPROVAL_URL` | Adresse der Freigabeseite (eigene Herkunft). |
+| `NEXUS_TRUSTED_PROXIES` | Adressen, deren `X-Forwarded-For` geglaubt wird (die Edge). Ohne Wert gilt der Header nicht. |
+| `MAILER_DSN`, `MAILER_FROM` | E-Mail-Versand (SMTP). Das Ziel muss bei `host-setup.sh --panel-egress` erlaubt sein. |
 
 Die vollständige Liste steht im Komponenten-README der Control Plane.
 
-Dazu laufen als Dienste:
+Dazu laufen in der Zelle als systemd-Dienste (alle unter dem unprivilegierten Benutzer `nexus-cp`, Logs im Journal):
 
-- der Worker für Aufgaben und Zustellung: `messenger:consume async delivery`
-- stündlich: `nexus:updates:check` und `nexus:reconcile`
-- alle paar Minuten: `nexus:maintenance:run`, `nexus:vulnerabilities:check` (Schwachstellen-Abgleich, Digests, automatische Updates) und `nexus:billing:run` (Abgleich und Mahnlauf der Abrechnung, tut nichts ohne aktivierten Connector)
+- der Worker für Aufgaben und Zustellung: `messenger:consume async delivery`, bei Absturz automatisch neu gestartet
+- alle 30 Sekunden: Abgleich (`nexus:reconcile`), Metriken, Monitore, Alarme, Cron, Automatisierungen, Integrationen
+- alle 5 Minuten: `nexus:updates:check`, `nexus:maintenance:run`, `nexus:vulnerabilities:check` (Schwachstellen-Abgleich, Digests, automatische Updates), GeoIP und `nexus:billing:run` (Abgleich und Mahnlauf der Abrechnung, tut nichts ohne aktivierten Connector)
+- jede Minute `nexus:backup:run` (Sicherungsrichtlinien), alle 15 Minuten die Benachrichtigungs-Zusammenfassungen
+- täglich ein Dump der Datenbank der Control Plane
 
-Alle Dienste laufen unter einem unprivilegierten Benutzer. Die Control Plane startet selbst keine Prozesse und läuft nie als root.
+Die Control Plane startet selbst keine Prozesse und läuft nie als root.
 
 ## Gut zu wissen
 
@@ -2620,9 +3067,11 @@ Alle Dienste laufen unter einem unprivilegierten Benutzer. Die Control Plane sta
 
 | Symptom | Ursache | Nächster Schritt |
 |---|---|---|
-| Abonnements bleiben auf „provisioning“. | Der Worker läuft nicht. | Starten Sie den Worker und prüfen Sie die Logs. |
-| `/api/v1/health` antwortet nicht. | Die API läuft nicht oder der Port ist falsch. | Prüfen Sie den Dienst und den Port `8080`. |
-| Die Anmeldung schlägt fehl. | Konto fehlt oder falsches Passwort. | Legen Sie den Betreiber mit `nexus:user:create` neu an. |
+| Abonnements bleiben auf „provisioning“. | Der Worker läuft nicht. | Starten Sie den Worker und prüfen Sie die Logs (Produktion: `incus exec p-panel -- journalctl -u opennexus-worker`). |
+| `/api/v1/health` antwortet nicht. | Die API läuft nicht oder der Port ist falsch. | Entwicklung: Port `8080`. Produktion: in der Zelle `systemctl status php8.4-fpm caddy`. |
+| Die Anmeldung schlägt fehl. | Konto fehlt oder falsches Passwort. | Legen Sie den Betreiber mit `nexus:user:create` neu an (Produktion: `incus exec p-panel -- nexus-console nexus:user:create …`). |
+| Das Panel zeigt „Wartungsarbeiten“. | `update-panel.sh` läuft oder wurde abgebrochen. | Auf das Ende warten. Nach einem Abbruch das Journal lesen und `incus exec p-panel -- rm /var/lib/opennexus-panel/maintenance` ausführen, falls das Skript es nicht getan hat. |
+| `install-panel.sh` meldet, nexusd vertraue dem Schlüssel nicht. | `host-setup.sh` lief mit einem anderen `--trust-key`. | `host-setup.sh --trust-key /etc/opennexus-cp/nexusd-client.pub --replace-trust-key` erneut ausführen. |
 
 # Seite: admin/integrationen (Quelle: docs/handbuch/admin/integrationen.md)
 
@@ -2951,11 +3400,23 @@ Pro Mail-Domain gibt es genau einen **aktiven** Mailserver. Ein Standby-Server k
 
 Der Server braucht eine **öffentliche IP-Adresse**, auf der Port 25 offen ist. Der Tunnel-Modus reicht dafür nicht, weil Mail nicht über den HTTP-Tunnel läuft (siehe ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host)).
 
+### Öffentliche Adresse des Servers
+
+Mail (Ports 25, 465, 587, 993) und DNS (Port 53) brauchen die **öffentliche Adresse** des Servers; Webseiten laufen über den Cloudflare Tunnel und brauchen sie nicht. Tragen Sie die Adresse auf der Server-Seite ein (**System → Server → Ihr Server → Öffentliche Adresse**): IPv4, optional IPv6 und den öffentlichen Hostnamen, zum Beispiel `mail.pipercode.dev`. Private Adressen wie 192.168.x.x werden abgelehnt. Mit **Prüfen** vergleicht das System per DNS, ob der Hostname auf die Adresse zeigt und ob der Rückwärtseintrag (PTR) auf den Hostnamen zurückzeigt; es fragt dafür nur DNS, keinen anderen Dienst.
+
+Das System nutzt die Adresse an mehreren Stellen: als Vorgabe für den Mail-Hostnamen beim Einrichten, für die A- und AAAA-Einträge des Mail-Hostnamens in Ihrer eigenen Zone, im SPF-Eintrag der Mail-Domains (`ip4:`/`ip6:`) und als Ziel eigener Domains im direkten Modus. Bei Cloudflare als DNS-Anbieter steht der Mail-Eintrag auf **Nur DNS** (ohne Proxy), weil Mail nicht durch den Cloudflare-Proxy läuft.
+
+**Router-Portweiterleitung:** Leiten Sie TCP 25, 465, 587 und 993 an die interne Adresse des Servers weiter (bei eigenem Nameserver zusätzlich TCP und UDP 53). **PTR:** Der PTR-Eintrag der IP muss auf den Hostnamen lauten. Ihn setzt Ihr Internet- oder Hosting-Anbieter.
+
 ### PTR, Port 25 und Smarthost
 
 - **PTR (Reverse-DNS):** Die IP-Adresse muss auf den Mail-Hostnamen zurückzeigen. Ohne PTR nehmen viele Empfänger Post nicht an. Den PTR setzt Ihr Hoster; die Prüfung zeigt, ob er stimmt.
 - **Port 25:** Eingehend geht Port 25 nur zur Mail-Zelle. Ausgehend ist Port 25 für alle anderen Zellen gesperrt, auch im Standardmodus. Ein Hoster kann Port 25 zusätzlich sperren; dann hilft nur eine Anfrage beim Hoster.
 - **Smarthost:** Wenn Ihr Hoster Port 25 ausgehend sperrt, versenden Sie über einen Relay-Server (Smarthost) mit Port 587 oder 465 und Zugangsdaten. Die Zugangsdaten sind Geheimnisse; sie werden nie angezeigt. Bei einem Smarthost erreicht die Mail-Zelle nur dieses Ziel.
+
+### Ausgehendes Relay (Smarthost) einstellen
+
+Beim Mail-Server (Bearbeiten, oder Details) gibt es den Abschnitt **Ausgehendes Relay (Smarthost)**: Modus *Direkt* oder *Über Smarthost*, Host, Verschlüsselung (**STARTTLS**, Port 587, oder **implizites TLS**, Port 465), Benutzername und Passwort. Das Passwort ist nur zum Setzen da und erscheint danach als „hinterlegt“. Mit **Testmail über das Relay senden** (an einen Betreiber-Benutzer) prüfen Sie Host, Port, Verschlüsselung und Zugangsdaten. Ein Relay brauchen Sie, wenn Ihr Internetanbieter ausgehenden Port 25 sperrt oder Sie keinen PTR setzen können; eingehende Mail braucht trotzdem die öffentliche Adresse mit Portweiterleitung. Unter **Einstellungen → E-Mail** können die Benachrichtigungen des Panels über dasselbe Relay laufen („Gleiches Relay wie der Mail-Server verwenden“).
 
 ## Replikation
 
@@ -3427,6 +3888,15 @@ Ein neues Abonnement landet auf einem Server mit der Rolle **Web**, der online i
 
 Weitere Zustände: Fehlerbehebung (siehe admin/fehlerbehebung).
 
+## Öffentliche Adresse eintragen
+
+Auf der Seite eines Servers (**System → Server**, dann der Server) steht die Karte **Öffentliche Adresse**. Dort hinterlegen Sie die öffentliche IPv4- und IPv6-Adresse und den öffentlichen Hostnamen des Servers. Sie brauchen sie für **Mail und DNS**; Webseiten laufen über den Cloudflare Tunnel und brauchen sie nicht. Private und reservierte Adressen (zum Beispiel 192.168.x.x, 10.x.x.x, 100.64.x.x) lehnt das System ab, die Änderung steht im Protokoll (`node.public_address.changed`).
+
+- **Prüfen** vergleicht per DNS, ob der Hostname auf die Adresse zeigt (A/AAAA) und ob der Rückwärtseintrag (PTR) auf den Hostnamen lautet. Zeigt der Hostname bei Cloudflare auf Cloudflare-Adressen, steht der Eintrag auf „Proxy“; stellen Sie ihn auf „Nur DNS“.
+- **Portweiterleitung:** Im Router TCP 25, 465, 587 und 993 an den Server weiterleiten (Mail), bei eigenem Nameserver zusätzlich TCP und UDP 53.
+- **PTR:** Ihn setzt der Anbieter der IP-Adresse. Geht das nicht, nutzen Sie für ausgehende Mail ein Relay (siehe Mail-Betrieb (siehe admin/mail-betrieb)).
+- Ohne Eintrag gelten weiter die Umgebungsvariablen `NEXUS_PUBLIC_IPV4` und `NEXUS_PUBLIC_IPV6` (nur für den lokalen Server).
+
 # Seite: admin/serviceplaene-und-limits (Quelle: docs/handbuch/admin/serviceplaene-und-limits.md)
 
 ## Servicepläne und Limits
@@ -3723,6 +4193,60 @@ Im Entwicklungsmodus zeigt `/__default-pages/<seite>?lang=de` (zum Beispiel `emp
 
 Quelle der Seiten: `components/default-pages` (eine Vorlage, `node scripts/build-default-pages.mjs` erzeugt je Seite und Sprache eine Datei; Test: `node --test` im Ordner). Vertrag: nexusd-ops.md (siehe contracts/nexusd-ops), Abschnitt „Standardseiten“.
 
+# Seite: admin/store-stack-vorlagen (Quelle: docs/handbuch/admin/store-stack-vorlagen.md)
+
+## Store-Vorlagen mit Stack
+
+Wie eine Vorlage im Store die Datenbank und die Website selbst anlegt und verknüpft, wie Sie den Stack im Editor einstellen und was bei einem Fehlschlag passiert.
+
+Stand: simuliert getestet (Fake-Backend, Incus-Mock). Auf dem echten Host ist KIWI als erste Vorlage mit Stack noch nicht installiert worden. Entscheidung: [ADR-0018 (siehe adr/adr-0018-store-editor-install-scripts), Nachtrag „Stack“.]
+
+## Worum geht es?
+
+Viele Anwendungen brauchen mehr als ein Skript: eine Datenbank, eine PHP-Website mit dem richtigen Startverzeichnis und die Zugangsdaten dazwischen. Ohne Stack müsste der Kunde das alles von Hand anlegen und die Verbindung abtippen. Mit einem **Stack** erledigt OpenNexus das in einem Zug:
+
+1. Der Kunde wählt die Vorlage, trägt nur seine Angaben ein (zum Beispiel GitHub-Token, Administrator) und sieht **einen Plan** mit jedem Dienst, der angelegt wird.
+2. Nach der Bestätigung legt OpenNexus die Datenbank (oder nutzt eine vorhandene passende) und die Website mit temporärer Adresse an.
+3. Das Installationsskript läuft mit der fertigen Verbindung, danach die Gesundheitsprüfung. Fortschritt und Fehler stehen je Dienst im Auftrag.
+
+## Stack im Editor einstellen
+
+*Store verwalten → Eintrag → Tab „Stack“* (nur bei Vorlagen). Jedes Feld hat Hinweis, „Was ist das?“ und Beispiel.
+
+| Feld | Bedeutung |
+|---|---|
+| Website anlegen | PHP-Website mit Startverzeichnis (zum Beispiel `public`), PHP-Version (muss beim Betreiber freigegeben sein) und PHP-Erweiterungen (zum Beispiel `imagick`). |
+| Variable für die Adresse | Name einer Eingabe der Vorlage (zum Beispiel `APP_URL`). Lässt der Kunde sie leer, trägt OpenNexus die Adresse der neuen Website ein. |
+| Datenbank anlegen | Engine (MariaDB oder PostgreSQL), Mindestversion, Version der neuen Datenbank. |
+| Variable für die Verbindung | Name der Umgebungsvariable des Skripts (zum Beispiel `DATABASE_URL`). **Darf keine Eingabe der Vorlage sein**: der Kunde tippt sie nie ein. |
+| Adressformat | Zum Beispiel `mysql://{user}:{password}@{host}:{port}/{db}?serverVersion={version}-MariaDB&charset=utf8mb4`. Erlaubte Platzhalter: `user`, `password`, `host`, `port`, `db`, `version`; `password` ist Pflicht. Alle Werte werden URL-kodiert eingesetzt. |
+
+Zeitlimit je Skript (`timeoutSeconds`, höchstens 1800) und Netzfreigaben (`egress`) stehen wie gewohnt in den Tabs Skripte und Rechte & Netz. Eingaben, die der Betreiber vorgibt (zum Beispiel die Repository-Adresse), lassen sich mit „Vor dem Kunden verbergen“ ausblenden; der Standardwert gilt.
+
+Ein Stack gehört zur Version: eine Änderung nach der Veröffentlichung erzeugt eine neue Version, wie bei Skripten.
+
+## Was der Kunde sieht und was nicht
+
+- Der Plan nennt jeden Dienst (Namen `<name>-db`, `<name>-web`), die Datenbank-Engine, PHP-Version, Startverzeichnis, Erweiterungen und die temporäre Adresse.
+- **Grenzen des Abonnements** (Dienste, Datenbanken) werden schon im Plan geprüft. Ist eine erreicht, steht dort `limit.exceeded`, und es wird nichts angelegt.
+- Gibt es in der Umgebung bereits eine passende Datenbank (gleiche Engine, online, ab Mindestversion), kann der Kunde sie wählen. Sie bleibt bei einem Rückbau unberührt.
+- Die **Verbindung zur Datenbank** baut OpenNexus bei jedem Skriptlauf selbst aus den gespeicherten Zugangsdaten. Sie wird nie eingegeben, nie angezeigt und in jeder Ausgabe durch `***` ersetzt; sie steht weder im Auftrag noch im Audit-Protokoll.
+
+## Wenn etwas fehlschlägt
+
+Scheitert die Kette (zum Beispiel das Klonen mit falschem Token), werden die dabei angelegten Dienste samt automatischer Adresse wieder entfernt, eine vorhandene gewählte Datenbank bleibt bestehen, und eine Store-Gebühr wird freigegeben. Der Kunde kann mit korrigierten Angaben sofort neu beginnen. Ist der Server währenddessen nicht erreichbar, bleibt der Dienst mit Status „Fehler“ sichtbar und lässt sich von Hand löschen.
+
+## Grenzen
+
+- Update- und Deinstallationsskripte einer Vorlage werden mitgespeichert, aber heute nur für Erweiterungen automatisch ausgeführt; für Vorlagen laufen Installation und Gesundheitsprüfung.
+- Eine Datenbank je Stack. Der Vorlagendienst selbst zählt als Dienst auf dem Limit.
+- Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank als eigene Dienste bestehen.
+- PHP-Erweiterungen außerhalb der Grundausstattung (zum Beispiel `imagick`) werden beim Bereitstellen der Website als Debian-Pakete installiert; die Zelle braucht dafür Zugriff auf die Paketquellen.
+
+## Beispiel: KIWI
+
+Der Eintrag liegt als Entwurf bereit: `docs/superpowers/specs/store-scripts/kiwi/` (`store-item.json`, die vier Skripte, `seed.sh`). Vor dem Anlegen die Repository-Adresse eintragen, dann im Panel prüfen, einen Testlauf machen und veröffentlichen. Hinweise an das KIWI-Team: kiwi-entwickler-anleitung.md, Abschnitt 8.
+
 # Seite: admin/store-und-erweiterungen (Quelle: docs/handbuch/admin/store-und-erweiterungen.md)
 
 ## Store und Erweiterungen
@@ -3784,6 +4308,20 @@ Ein Herausgeber oder ein Sicherheitsvorfall kann eine Prüfsumme zentral sperren
 ## Aktualität
 
 Der Store überwacht neue Versionen, Sicherheitshinweise, Support-Ende und geänderte Herausgeber. Sie erhalten dazu Meldungen (`extension.update_available`, `extension.security_advisory`).
+
+## Preis und Freischaltung
+
+Im Editor eines eigenen Eintrags legt der Reiter „Preis & Freischaltung“ fest, ob der Eintrag etwas kostet:
+
+1. Wählen Sie „Kostenpflichtig“ und tragen Sie Betrag, Währung (wie in der Abrechnung gewählt) und Abrechnung ein: einmalig, monatlich oder jährlich.
+2. Legen Sie fest, für wen der Eintrag gratis ist: für alle, für ausgewählte Service-Pläne, Kunden oder einzelne Abonnements. Die Gruppen wirken zusammen. Betreiber installieren immer kostenlos.
+3. Optional verknüpfen Sie einen vorhandenen Stripe-Preis. Ohne Angabe legt die Abrechnung Produkt und Preis beim ersten wiederkehrenden Kauf selbst an; ändern Sie den Betrag, entsteht ein neuer Preis.
+
+Preis und Freischaltung gehören nicht zur Version: Änderungen gelten sofort und erzeugen keine neue Version.
+
+Kunden sehen im Store „Kostenlos“, „Kostenlos in Ihrem Paket“ (mit durchgestrichenem Normalpreis) oder den Preis. Bei der Installation eines kostenpflichtigen Eintrags, für den das Abonnement nicht freigeschaltet ist, zeigt der Plan den Preis. Mit der Bestätigung entsteht bei Stripe eine einmalige Rechnungsposition oder eine Position am Abonnement des Kunden (wiederkehrend, anteilig abgerechnet). Beim Entfernen der Erweiterung (oder beim Löschen des Dienstes bei Vorlagen) endet die wiederkehrende Position; bereits berechnete Einmalposten bleiben. Installierte kostenpflichtige Einträge stehen in „Rechnungen und Zahlung“ des Kunden.
+
+Ist die Abrechnung nicht aktiviert, hat der Kunde keine Zahlungsart oder ist das Abonnement nicht über Stripe abgerechnet (nur bei wiederkehrenden Preisen), wird die Installation mit `store.payment_required` abgelehnt und der Kunde an den Betreiber verwiesen. Hinweis: Stripe verlangt für alle Positionen eines Abonnements dasselbe Intervall; ein jährlicher Eintrag passt daher nur zu einem jährlich abgerechneten Abonnement.
 
 ## Gut zu wissen
 
@@ -5229,10 +5767,14 @@ So bekommen Sie in Sekunden eine Adresse wie `blue-fox-4f2a.apps.example.com` f�
 
 Eine temporäre Adresse ist ein Name unterhalb einer Domain Ihres Betreibers. Sie brauchen keinen Nachweis und kein eigenes Zertifikat: Die Adresse funktioniert sofort, mit gültigem Schloss im Browser. Sie können ein **Ablaufdatum** setzen (24 Stunden, 7 Tage, 30 Tage oder keins). Nach Ablauf wird die Adresse entfernt; 24 Stunden vorher bekommen Sie eine Benachrichtigung.
 
+## Die temporäre Domain ist die Standard-Adresse
+
+Hat der Server eine verbundene Domain und besitzt Ihr Service keine andere Adresse (keine eigene Domain, noch keine temporäre Adresse), bekommt er **automatisch** eine temporäre Domain ohne Ablaufdatum. Das gilt für neue Services und, sobald der Betreiber eine Domain mit dem Server verbindet oder zur Standard-Domain macht, auch für bestehende Websites und Apps (Datenbanken haben keine Adresse). Diese automatischen Adressen zählen nicht gegen Ihr Limit und werden nicht doppelt angelegt. Als Adresse Ihres Services zeigt die Oberfläche immer die beste vorhandene: eigene Domain, sonst temporäre Domain. Die interne Plattform-Adresse (`…nexus.localhost`) sehen nur Betreiber, klein und mit dem Hinweis „Intern“.
+
 ## Schritt für Schritt
 
-1. Öffnen Sie Ihren **Service** und dann **Domains**.
-2. Klicken Sie auf **Temporäre Adresse ausstellen**.
+1. Öffnen Sie Ihren **Service**. Auf der Übersicht steht neben der Adresse die Schaltfläche **Temporäre Domain** (alternativ unter **Domains** die Schaltfläche **Temporäre Adresse ausstellen**).
+2. Klicken Sie darauf. Steht noch keine Domain bereit, erklärt das Fenster, warum: Betreiber kommen mit **Domain mit dem Server verbinden** direkt zu den Domains des Servers, Kunden bitten den Betreiber darum.
 3. Wählen Sie die **Domain** (meist gibt es nur eine).
 4. Nehmen Sie den vorgeschlagenen Zufallsnamen, würfeln Sie mit **Neu würfeln** einen anderen oder geben Sie einen **eigenen Namen** ein (Kleinbuchstaben, Ziffern und Bindestriche, 3 bis 40 Zeichen, beginnt mit einem Buchstaben). Namen wie `www`, `mail`, `admin`, `panel` oder `api` sind nicht möglich.
 5. Wählen Sie, wie lange die Adresse gelten soll. Die Vorschau zeigt die komplette Adresse.
@@ -5244,7 +5786,7 @@ Temporäre Adressen tragen das Zeichen **Temporär** mit einem Countdown. **Verl
 
 ## Grenzen
 
-Wie viele temporäre Adressen Sie selbst ausstellen dürfen, steht in Ihrem Abonnement unter **Limits** (Standard 5). Adressen, die ein neuer Service automatisch bekommt, zählen nicht mit.
+Wie viele temporäre Adressen Sie selbst ausstellen dürfen, steht in Ihrem Abonnement unter **Limits** (Standard 5). Adressen, die ein Service automatisch bekommt (beim Anlegen oder nachträglich, wenn eine Domain mit dem Server verbunden wird), zählen nicht mit, und sie ignorieren die Freigabe für Kunden: Sie sind vom Betreiber ausgestellt.
 
 ## Siehe auch
 
@@ -5325,6 +5867,24 @@ Wenn Sie nicht sicher sind, wählen Sie **Statisch** oder **PHP**. Fragen Sie im
 5. Bestätigen Sie die Anlage. Das System startet die Einrichtung im Hintergrund. Der Status wechselt von „Einrichtung“ auf „online“.
 6. Öffnen Sie die Adresse des Services. Sie finden sie auf der Detailseite. Sie hat das Format `<service>.<abonnement>.<domain>`.
 7. Laden Sie Ihre Dateien hoch oder verbinden Sie Ihr Projekt, je nach Art. Die Details dazu stehen in den Entwickler-Seiten.
+
+## Startverzeichnis festlegen
+
+Die Website wird aus dem Ordner **www** Ihres Projekts ausgeliefert. Liegt Ihre `index.html` oder `index.php` direkt dort, brauchen Sie nichts einzustellen. Viele Anwendungen halten ihre öffentlichen Dateien aber in einem Unterordner. Dann legen Sie dieses **Startverzeichnis** (englisch *Document Root*) fest:
+
+| Anwendung | Startverzeichnis |
+|---|---|
+| Einfache HTML-Seite, WordPress | `.` (der Ordner `www` selbst) |
+| Laravel, Symfony | `public` |
+| Contao, Drupal | `web` |
+
+1. Öffnen Sie den Service und dann den Reiter **Einstellungen**.
+2. Unter **Startverzeichnis** tippen Sie den Pfad ein oder wählen mit **Ordner wählen** einen Ordner unter `www` aus.
+3. Wählen Sie **Startverzeichnis anwenden** und bestätigen Sie den Plan.
+
+Der Pfad gilt relativ zu `www`: ohne führenden Schrägstrich, ohne `..`, höchstens 10 Ordnerebenen, erlaubt sind Buchstaben, Ziffern, `.`, `-` und `_`. Die Änderung gilt sofort und braucht keine neue Bereitstellung; die Website ist dabei höchstens eine Sekunde nicht erreichbar. Antwortet die Website danach nicht mehr, stellt das System das vorige Verzeichnis selbst wieder her. Beim Anlegen einer Website können Sie das Startverzeichnis schon im Formular wählen.
+
+**Was Besucher sehen, solange nichts da ist:** Ist das Startverzeichnis leer, fehlt es oder liegt dort keine `index.html`, `index.htm` oder `index.php`, zeigt die Website die **Standardseite von OpenNexus** (nicht auffindbar für Suchmaschinen). Sobald Sie eine eigene Startdatei anlegen, erscheint sie ohne weiteres Zutun. Einzelne Dateien (`/bild.png`) und PHP-Skripte werden nie von der Standardseite überdeckt.
 
 ## Gut zu wissen
 
@@ -5796,11 +6356,12 @@ ADR-0014/0015. Kategorien wie angegeben; `metadata` enthält nur Kennungen, Name
 - `dns.provider.created|updated|deleted|tested` (nur Typ und Name, nie das Token; Kategorie `configuration`, Token-Änderung zusätzlich `secret`), `dns.zone.created|deleted|dnssec_changed|synced|imported|exported` (Domain, Anbieter, Zahl der Einträge), `dns.record.created|updated|deleted` (`type`, `name`, `managed_by`, `protected_acknowledged: bool`; **nicht der Wert** bei TXT), `dns.template.applied`;
 - `certificate.requested|issued|renewed|failed|deleted|custom_uploaded` (Hostname, Aussteller, Challenge, bei `failed` Fehlercode; **nie ein privater Schlüssel**), `settings` des Abschnitts `certificates` über `settings.section.changed`;
 - `mail.queue.action` (Aktion, Anzahl betroffener Nachrichten; nie Absender, Empfänger, Betreff oder Inhalt), `mail.quarantine.released` (Domain, Kennung, Grund; nie Inhalt oder Adressen), `mail.webmail.session.created` (Postfach-Adresse, bei Betreiberzugriff der Grund der Freigabe; **nie Token, Hash oder Passwort**; ADR-0020);
+- `node.public_address.changed` (Vorher/Nachher der öffentlichen Adressen und des Hostnamens; Kategorie `configuration`), `mail.relay.updated` (Modus, Host, Port, `passwordChanged`; **nie das Passwort**), `mail.relay.tested` (Host, Port);
 - `mail.server.created|updated|deleted|checked`, `mail.replication.set` (Server, Peer), `mail.domain.enabled|disabled|dkim_rotated|updated`, `mail.mailbox.created|updated|deleted|password_set|quota_changed` (Adresse; `password_set` mit `method: password|one_time`, **nie das Passwort oder der Hash**), `mail.app_password.created|revoked` (Präfix und ID), `mail.alias.created|updated|deleted`, `mail.autoresponder.changed` (nur `enabled`), `mail.spam.changed` (Stufe, Aktion), `mail.purge` (Domain/Postfach, zweite Signatur);
 - `runtime.version_changed` (Service, von/nach), `runtime.settings_changed` (Feldnamen, Vorher/Nachher der Zahlen/Schalter; Befehle nur Länge und erstes Programm), `sftp`/`ssh`: `ssh.user.created|updated|deleted|enabled|disabled`, `ssh.key_added|removed` (Fingerabdruck, Typ; nie der Schlüsseltext), `ssh.shell_enabled|disabled`, `ssh.gateway.changed` (Kategorie `access_control`);
 - `files.saved` (Pfad, Größe, `snapshot_id`, `ephemeral`; **nie der Inhalt**), `files.uploaded|deleted|moved|copied|extracted|compressed|chmod|downloaded` (Pfade und Zahlen; Kategorie `data_export` bei `downloaded`), `files.listed` wird nicht einzeln protokolliert; Betreiber auf Kundendateien: zusätzlich `support_access.used`;
 - `terminal.session.started|ended|killed` (Umgebung, Service, Grund, Dauer, `recording: bool`; **nie Ein- oder Ausgaben**; Kategorie `access_control`), `terminal.recording.changed` (Einstellung);
-- `store.item.created|updated|published|disabled|enabled|deleted` (Eintrag, Version, bei `updated` die Namen der geänderten Felder, `version_created`; **nie Skripttext oder Eingabewerte**), `store.script.run|run_failed` (Eintrag, Version, Phase, Umgebung, Prüfsumme des Skripts, Exit-Code, Dauer; **nie Ausgabe oder Umgebung**; Kategorie `extension`), `store.item.test_run` (Umgebung, Ergebnis);
+- `store.item.created|updated|published|disabled|enabled|deleted` (Eintrag, Version, bei `updated` die Namen der geänderten Felder, `version_created`; **nie Skripttext oder Eingabewerte**), `store.script.run|run_failed` (Eintrag, Version, Phase, Umgebung, Prüfsumme des Skripts, Exit-Code, Dauer; **nie Ausgabe oder Umgebung**; Kategorie `extension`), `store.item.test_run` (Umgebung, Ergebnis); `store.item.charged|charge_released|charge_release_failed` (Eintrag, Betrag, Währung, Intervall, bzw. Grund; Kunde und Abonnement als Bezug; Kategorie `billing`);
 - `package.installed|removed|disabled|enabled|scan_overridden|scripts_allowed` (Quelle, Name, Version, Prüfsumme (gekürzt), Befunde-IDs, Begründung bei Skripten als Text des Benutzers), `store.source.created|updated|deleted|synced` (Typ, URL ohne Zugangsdaten, `trust`; Kategorie `extension`);
 - `server_domain.connect_requested|updated|disconnected` (Hostname, Node, Anbietertyp, `isDefault`, `customerSelectable`, Zahl der entfernten Adressen; Kategorie `network`; **nie ein Anbieter-Token**), `domain.temporary_issued|temporary_extended` (Hostname, Service, `expiresAt`; Kategorie `network`; ADR-0019);
 - `ingress.configured|tested|tunnel_token_set|enabled|disabled` (Modus; **nie Token**; Kategorie `network`), `platform_cell.ensured|updated` (Rolle, Version, Image-Digest; Kategorie `system`).
@@ -5811,7 +6372,7 @@ nexusd-Ereignisse folgen dem Schema `nexusd.<op>` (z. B. `nexusd.dns.record.set`
 
 ## Aktionen von „Als Kunde ansehen“
 
-`support.impersonation.requested|approved|denied|started|ended|expired|revoked` (Kategorie `support`; `metadata`: `impersonation_id`, `mode`, `target_user_id`, `duration_minutes`, `reason` als Text des Betreibers). In `act` trägt **jede Anfrage** der Sitzung `actor: {type: support, id: <operator>, on_behalf_of: <zielbenutzer>}` und `metadata.impersonation_id`; in `view` jede Anfrage auf `x-content`-Daten. Details: support-access.md (siehe contracts/support-access).
+`operator.content_access` (Kategorie `support`; Operator greift per Rolle mit `content.access` ohne Freigabe auf Kundeninhalt zu; `metadata`: `operation`, `content_type`, `scope`, `operator_role`; **nie der Inhalt**; für den Kunden im Zugriffsprotokoll sichtbar), `operator.role.created|updated|deleted|assigned` (Kategorie `access_control`; `metadata`: Name, hinzugefügte/entfernte Fähigkeiten bzw. von → nach, `content_access`), `support.impersonation.requested|approved|denied|started|ended|expired|revoked` (Kategorie `support`; `metadata`: `impersonation_id`, `mode`, `target_user_id`, `duration_minutes`, `reason` als Text des Betreibers). In `act` trägt **jede Anfrage** der Sitzung `actor: {type: support, id: <operator>, on_behalf_of: <zielbenutzer>}` und `metadata.impersonation_id`; in `view` jede Anfrage auf `x-content`-Daten. Details: support-access.md (siehe contracts/support-access).
 
 ## Schwärzen an der Quelle („nie protokolliert“)
 
@@ -6125,6 +6686,7 @@ Regeln:
 | `ips.engine_unhealthy` | Die Einbruchsabwehr antwortet nicht; Angriffe werden zurzeit nicht automatisch gesperrt. | Node, Engine, letzter Kontakt | Betreiber: Zustand prüfen → `getIntrusionPreventionStatus`; Engine wechseln → `switchIntrusionPreventionEngine` |
 | `ips.self_ban_blocked` | Die Sperre betrifft eine geschützte Adresse (eigene, erlaubnislistete oder Betreiber-IP). | Ziel, Regel | anderes Ziel wählen |
 | `malware.scanner_unavailable` | Auf diesem Node läuft kein Scanner (Rolle `scanner` fehlt oder Scanner nicht gesund). | Node, Rolle, Zustand | Betreiber: Rolle zuweisen → `updateNode`; Kunde: Hilfe anfordern |
+| `op.not_implemented` | Das Backend dieses Servers kennt die Operation noch nicht (Incus-Meldung „not implemented“). Wird nicht wiederholt, der Auftrag endet mit diesem Code. | Operation, Backend | Betreiber: Funktion steht auf diesem Backend noch nicht zur Verfügung; Version prüfen |
 | `malware.scan_failed` | Der Scan ist fehlgeschlagen oder blieb unvollständig. | Fehlercode, Zahl übersprungener Dateien, Zeitüberschreitung | erneut starten → `createMalwareScan`; Pfade einschränken; Grenzen prüfen (Betreiber) |
 | `malware.signatures_outdated` | Die Virensignaturen sind veraltet; neue Schadsoftware wird möglicherweise nicht erkannt. | Stand, Alter, Quelle | Betreiber: `updateMalwareSignatures`; Spiegel prüfen → `getSystemMalware` |
 | `malware.quarantine_restore_conflict` | Die Datei kann nicht zurückgeholt werden, weil am Ort schon eine Datei liegt. | Pfad | vorhandene Datei prüfen (Dateimanager); später erneut |
@@ -6267,6 +6829,7 @@ Zielgruppe `customer` gilt nur für Ereignisse mit Kundenbezug; Schicht-Server-E
 | `passkey.registered` | `name` | `info` | betroffener Benutzer | `registerPasskey` | `/me/security` |
 | `support_access.granted` | `scope`, `expiresAt`, `by` (`customer`, `operator`) | `warning` | customer (Inhaber/Admins) | `createSupportAccessGrant` | `/subscriptions/{id}/security` |
 | `support_access.used` | `scope`, `content` (Typ), `count` | `info` | customer (gesammelt je Freigabe, höchstens stündlich) | jede Nutzung (Audit einzeln) | `/subscriptions/{id}/security` |
+| `operator.content_access` | `scope`, `content` (Typ), `operator`, `operation` | `info` | customer (Inhaber/Admins), nur mit `security.notifyCustomerOnOperatorAccess` | jeder Zugriff eines Betreibers mit `content.access` auf Kundeninhalt ohne Freigabe (ADR-0021; Audit einzeln und immer) | `/subscriptions/{id}/security` |
 | `support.impersonation_requested` | `operator`, `target`, `mode`, `reason` | `warning` | customer (Inhaber/Admins) | `createImpersonation` mit `pending_approval` (support-access.md (siehe contracts/support-access)) | `/subscriptions/{id}/security` |
 | `support.impersonation_started` | `operator`, `target`, `mode`, `reason`, `expiresAt` | `warning` | customer, operator (ohne Benachrichtigung des Kunden bei `notifyCustomer: false`; die Support-Liste zeigt es immer) | `createImpersonation` (aktiv) bzw. Bestätigung | `/subscriptions/{id}/security` |
 | `support.impersonation_ended` | `operator`, `target`, `mode`, `reason` (`ended`, `expired`, `revoked`, `denied`) | `info` | customer, operator | Ende, Ablauf, Widerruf | `/subscriptions/{id}/security` |
@@ -6564,7 +7127,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Abonnements | `subscription.not_found` (404), `subscription.exists` (409, `slug` vergeben), `subscription.not_ready` (409, nicht `active`), `subscription.suspended` (409), `subscription.limits_below_usage` (409, `params.resource`), `subscription.same_node` (409) |
 | Limits | `limit.exceeded` (409, `params.limit` = `maxServices`\|`maxDomains`\|`maxDatabases`, `params.max`) |
 | Mitglieder | `member.not_found` (404) |
-| Services | `service.not_found` (404), `service.exists` (409), `service.kind_invalid` (409, Aktion passt nicht zur Art), `service.not_running` (409) |
+| Services | `service.not_found` (404), `service.exists` (409), `service.kind_invalid` (409, Aktion passt nicht zur Art), `service.not_running` (409), `database.external_ports_exhausted` (409, kein öffentlicher Datenbank-Port frei), `database.external_close_incomplete` (Auftragsfehler, `count`), `feature.disabled_for_subscription` (403, `feature: externalDatabase`: der Betreiber hat den Fernzugriff nicht erlaubt) |
 | Katalog | `catalog.not_found` (404) |
 | Domains | `domain.service_invalid` (422, Service nicht im selben Abonnement) |
 | Sicherungen | `backup.not_found` (404), `backup.not_ready` (409), `backup.in_progress` (409), `backup.last_verified` (409) |
@@ -6586,14 +7149,14 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Metriken | `metrics.metric_unsupported` (422, `params.metric`, `params.scope`), `metrics.range_invalid` (422), `metrics.unavailable` (503), `metrics.live_limit` (429) |
 | DNS | `dnsprovider.not_found`, `dnszone.not_found`, `dnsrecord.not_found` (404), `dns.provider_in_use` (409), `dns.provider_auth_failed` (422), `dns.provider_unreachable` (502), `dns.zone_exists` (409), `dns.zone_in_use` (409, aktive Mail-Domains), `dns.domain_invalid` (422), `dns.record_invalid` (422, `params.field`, `params.reason`), `dns.record_conflict` (409), `dns.record_protected` (409, `params.reason`), `dns.dnssec_ds_present` (409), `dns.import_invalid` (422, `params.line`), `dns.check_rate_limited` (429) |
 | Zertifikate | `certificate.not_found` (404), `certificate.domain_unverified` (409), `certificate.wildcard_requires_dns01` (422), `certificate.challenge_unavailable` (422), `certificate.invalid` (422, `params.reason`: `key_mismatch`, `hostname_mismatch`, `expired`, `chain_incomplete`), `certificate.not_renewable` (409), `certificate.rate_limited` (429, `params.retryAfter`) |
-| Mail | `mailserver.not_found`, `maildomain.not_found`, `mailbox.not_found`, `mailalias.not_found`, `mailapppassword.not_found` (404), `mailserver.in_use` (409), `mail.domain_exists` (409), `mail.server_unavailable` (422), `mail.failover_unsupported` (409), `mail.quota_below_usage` (409), `mail.alias_conflict` (409), `mail.alias_loop` (422), `mail.password_policy` (422, `params.reason`), `mail.app_password_limit` (409), `mail.check_rate_limited` (429) |
+| Mail | `mailserver.not_found`, `maildomain.not_found`, `mailbox.not_found`, `mailalias.not_found`, `mailapppassword.not_found` (404), `mailserver.in_use` (409), `mailserver.relay_not_set` (409), `mailserver.relay_test_failed` (502, `params.reason`: `connect`, `auth`, `tls`), `mail.domain_exists` (409), `mail.server_unavailable` (422), `mail.failover_unsupported` (409), `mail.quota_below_usage` (409), `mail.alias_conflict` (409), `mail.alias_loop` (422), `mail.password_policy` (422, `params.reason`), `mail.app_password_limit` (409), `mail.check_rate_limited` (429) |
 | Laufzeiten | `runtime.version_eol` (422), `runtime.version_unavailable` (422), `runtime.extension_forbidden` (422, `params.extension`), `runtime.command_invalid` (422, `params.field`), `runtime.lockfile_missing` (422), `runtime.setting_invalid` (422, `params.field`) |
 | Dateien | `files.path_invalid` (422), `files.path_denied` (403), `files.not_found` (404), `files.conflict` (409, `params.currentMtime`), `files.exists` (409), `files.too_large` (413, `params.maxKB`), `files.not_text` (415), `files.archive_unsafe` (422), `files.mode_invalid` (422), `files.stream_unavailable` (409; kein Stream-Relay, Rückfall auf den Text-Upload), `relay.unavailable` (502) |
 | Terminal | `terminal.disabled` (403), `terminal.limit` (409), `terminal.not_found` (404), `terminal.zone_not_running` (409) |
 | Datenbank-Verwaltung im Browser | `dbadmin.disabled` (403), `dbadmin.tool_unsupported` (422, `params.tool`), `database.not_ready` (409) |
 | SSH | `sshuser.not_found` (404), `ssh.username_exists` (409), `ssh.key_invalid` (422, `params.reason`: `type_not_allowed`, `too_short`, `format`, `options_not_allowed`), `ssh.disabled` (409) |
 | Bibliothek und Pakete | `package.not_found` (404), `package.source_not_allowed` (422), `package.vulnerable` (422, `params.ids`), `package.license_forbidden` (422, `params.license`), `package.integrity_mismatch` (409), `package.plan_changed` (409), `package.not_deactivated` (409), `package.scripts_reason_required` (422), `package.too_many_dependencies` (422), `storesource.not_found` (404), `storesource.in_use` (409), `storesource.url_forbidden` (422), `storesource.unreachable` (502) |
-| Store-Verwaltung (ADR-0018) | `storeitem.id_exists` (409), `storeitem.not_editable` (409), `storeitem.invalid_state` (409), `storeitem.in_use` (409, `params.installations`), `storeitem.version_immutable` (409), `storeitem.script_invalid` (422, `params.phase`, `params.rule`), `storeitem.disabled` (409), `extension.input_missing` (422, `params.key`), `extension.environment_required` (422), `store.script_failed` (409, Job; `params.phase`, `params.exitCode`), `store.script_hash_mismatch` (nexusd, 400), Befunde `store.finding.*` (`pipe_to_shell`, `too_large`, `not_utf8`, `egress_invalid`, `egress_port25`, `egress_private`, `rm_root`, `no_scripts`, `shellcheck`) |
+| Store-Verwaltung (ADR-0018) | `storeitem.id_exists` (409), `storeitem.not_editable` (409), `storeitem.invalid_state` (409), `storeitem.in_use` (409, `params.installations`), `storeitem.version_immutable` (409), `storeitem.script_invalid` (422, `params.phase`, `params.rule`), `storeitem.disabled` (409), `store.payment_required` (409, `params.reason`: `billing_disabled`, `no_payment_method`, `subscription_not_billed`), Plan-Schritt `plan.store_charge_once|monthly|yearly` (`name`, `price`), `extension.input_missing` (422, `params.key`), `extension.environment_required` (422), `store.script_failed` (409, Job; `params.phase`, `params.exitCode`), `store.script_hash_mismatch` (nexusd, 400), Stack (Nachtrag): `stack.database_incompatible` (422, `params.engine`, `params.minVersion`), Plan-Schritte `plan.stack_database_create|reuse`, `plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, `plan.stack_rollback`, Auftrag `stack.install` (Kindaufträge `service.create`), Befunde `store.finding.*` (`pipe_to_shell`, `too_large`, `not_utf8`, `egress_invalid`, `egress_port25`, `egress_private`, `rm_root`, `no_scripts`, `shellcheck`) |
 | Ingress | `ingress.switch_needs_confirm` (409), `ingress.token_invalid` (422), `ingress.api_unreachable` (502), `ingress.mode_invalid` (422) |
 | Updates | `update.postpone_too_long` (422) |
 | Einstellungen | `settings.section_not_found` (404), `settings.version_conflict` (409), `settings.invalid` (422, `params.field`, `params.reason`: u. a. `contrast`, `operator_without_mfa`, `below_floor`, `plan_not_purchasable`), `settings.signup_requires_billing` (409), `settings.mail_test_failed` (502, `params.reason`: `connect`, `auth`, `tls`, `rejected`) |
@@ -6703,6 +7266,8 @@ Aktionen:
 | `service.delete` | `plan.backup_before`, `plan.delete_service` (`name`) | ja |
 | `service.rollback` | `plan.backup_before`, `plan.impact`, `plan.rollback_service` (`at`, `revision`) | ja |
 | `database.rotate_password` | `plan.rotate_db_password` (`name`), `plan.restart_connected_services` (`count`) | nein |
+| `database.external_access.enable` | `plan.db_external_enable` (`name`, `sources`), `plan.db_external_tls`, `plan.db_restart` (`name`) | nein |
+| `database.external_access.disable` | `plan.db_external_disable` (`name`), `plan.db_restart` (`name`) | nein |
 | `backup.restore` | `plan.backup_before`, `plan.impact`, `plan.restore_backup` (`at`) | ja |
 | `backup.delete` | `plan.delete_backup` (`label`), `plan.second_signature` | ja |
 | `domain.delete` | `plan.delete_domain` (`hostname`) | ja |
@@ -6764,7 +7329,7 @@ Neue Fehlercodes (Problem `code`):
 |---|---|
 | WAF | `waf.below_floor` (422), `waf.off_not_allowed` (422), `waf.exclusion_too_broad` (422), `waf.rule_id_conflict` (422), `waf.rule_not_validated` (409), `waf.not_found` / `waf_rule.not_found` / `waf_exclusion.not_found` (404), `waf.apply_failed` (409) |
 | Einbruchsabwehr | `ips.use_switch_engine` (422), `ips.target_protected` (422), `ips.field_unsupported` (422), `ips.engine_unhealthy` (409), `ips_decision.not_found` (404), `ips_scenario.not_found` (404) |
-| Schadsoftware | `malware.scanner_unavailable` (409), `malware.scan_running` (409), `malware_scan.not_found` (404), `malware_schedule.not_found` (404), `malware_quarantine.not_found` (404), `malware.restore_target_exists` (409), `malware.allowlist_scope_forbidden` (422), `malware.not_finished` (409, Bericht eines laufenden Scans) |
+| Schadsoftware | `op.not_implemented` (Auftragsfehler, Backend kennt die Operation nicht), `malware.scanner_unavailable` (409), `malware.scan_running` (409), `malware_scan.not_found` (404), `malware_schedule.not_found` (404), `malware_quarantine.not_found` (404), `malware.restore_target_exists` (409), `malware.allowlist_scope_forbidden` (422), `malware.not_finished` (409, Bericht eines laufenden Scans) |
 | WordPress | `wordpress.not_found` (404), `wordpress.staging_unavailable` (409), `wordpress.scan_rate_limited` (429), `wordpress.search_replace_invalid` (422), `wordpress.admin_name_forbidden` (422), `wordpress.update_failed` (Jobfehler), `wordpress.breaking_not_acknowledged` (422) |
 | Sicherungen | `backup_target.not_found` (404), `backup_target.in_use` (409), `backup_target.lock_shorten` (422), `backup_target.can_delete` (Warnung), `backup_target.unreachable` (502), `backup_target.not_recommended` (Warnung), `backup_policy.not_found` (404), `backup_policy.needs_offsite_target` (422), `backup_policy.retention_reduction_unconfirmed` (409), `backup.repository_corrupt` (Jobfehler) |
 | Überwachung | `monitor.not_found` (404), `monitor.target_not_owned` (422), `monitor.managed` (409), `monitor.run_rate_limited` (429), `monitor_location.in_use` (409), `monitor_location.not_found` (404), `alert_rule.not_found` (404), `incident.not_found` (404) |
@@ -7312,7 +7877,7 @@ Kein Bestandteil verlässt sich auf einen Namen: Zellen, Services und Netze werd
 | Zelle (je Umgebung) | `c-<ulid>` | `<ulid>` = ULID der **Umgebung**, kleingeschrieben; Muster `^c-[0-9a-hjkmnp-tv-z]{26}$` (28 Zeichen) |
 | Service in der Zelle | `s-<ulid>` | `<ulid>` = ULID des Services; Muster `^s-[0-9a-hjkmnp-tv-z]{26}$` |
 | Build | `b-<ulid>` | Wegwerf-Zelle eines `build.run` |
-| Plattformzelle | `p-edge`, `p-dns`, `p-mail`, `p-ssh` | je Node höchstens eine je Rolle, nur über `platform.cell.ensure`; Muster `^p-(edge\|dns\|mail\|ssh\|scan)$` (`scan` seit ADR-0016) |
+| Plattformzelle | `p-edge`, `p-dns`, `p-mail`, `p-ssh` | je Node höchstens eine je Rolle, nur über `platform.cell.ensure`; Muster `^p-(edge\|dns\|mail\|ssh\|scan\|panel)$` (`scan` seit ADR-0016, `panel` seit ADR-0022) |
 | Netze, Volumes, Container-Namen | abgeleitet von Zell- und Servicekennung | nie von Anzeigenamen |
 
 Menschliche Namen reisen nur als **Markierungen** (`label`, optional, höchstens 64 Zeichen, nur Anzeige und Logs) mit: `cell.create`, `workload.deploy`, `database.create` nehmen `label` an und geben es in Listen zurück; nexusd verwendet es nie zur Adressierung. Muster `^[A-Za-z0-9 ._-]{0,64}$`.
@@ -7340,7 +7905,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.quarantine` | `{name, evidence:{memory:bool}}` | `{snapshotId, memoryDumpRef\|null, quarantinedAt}` |
 | `cell.compare` | `{name, other}` | `{added, removed, modified, truncated, paths:[{path, change}]}` (höchstens 1000 Pfade, nur Metadaten, nie Inhalte) |
 | `cell.release` | `{name, replacement?}` | `{cell:Cell, retired:string\|null}` |
-| `route.set` | `{host, cell, service, port, redirect?:{to:"https://<neuer Host>", status:301, until:RFC3339}, page?:"maintenance"\|"suspended"\|"service-stopped"}` | `Route` (mit `page`: der Edge liefert statt der Weiterleitung an den Service die gleichnamige Standardseite mit ihrem Status, siehe „Standardseiten“; mit `redirect`: der Host antwortet nur noch mit `301` auf `to` bis `until`, danach entfernt ihn die Control Plane per `route.delete`; ältere Edges ohne Weiterleitung antworten `args.invalid`, die Control Plane entfernt dann die alte Route) |
+| `route.set` | `{host, cell, service, port, redirect?:{to:"https://<neuer Host>", status:301, until:RFC3339}, page?:"maintenance"\|"suspended"\|"service-stopped"}` | `Route` (mit `page`: der Edge liefert statt der Weiterleitung an den Service die gleichnamige Standardseite mit ihrem Status, siehe „Standardseiten“; mit `redirect`: der Host antwortet nur noch mit `301` auf `to` bis `until`, danach entfernt ihn die Control Plane per `route.delete`; ältere Edges ohne Weiterleitung antworten `args.invalid`, die Control Plane entfernt dann die alte Route) **Ausnahme (ADR-0022):** `cell: "p-panel"` mit `service: "panel"` routet den Hostnamen der Control Plane an die Plattformzelle `p-panel` (Port 80); ohne `page`, ohne Dienst-Prüfung, die Zelle muss laufen. |
 | `route.delete` | `{host}` | `{}` |
 | `route.list` | – | `{routes:[Route]}` |
 | `snapshot.create` | `{cell, label, quiesce:bool}` | `Snapshot` (mit `consistency:"application"\|"crash"`) |
@@ -7352,24 +7917,29 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.import` | `{name, label?, isolation, limits:{cpu, memoryMB, diskGB}, from:{address, exportId, transferToken, sha256}}` | `Cell` |
 | `build.run` | `{buildId, cell, source:{git, ref}, dockerfile?, limits:{cpu, memoryMB, diskGB, timeoutSeconds}}` | `{buildId, outcome:"succeeded"\|"failed"\|"timeout"\|"oom", imageDigest\|null, sbomRef\|null, durationSeconds}` |
 | `compose.check` | `{spec: string (Compose-YAML, ≤ 256 KiB), exceptions:[ruleId]}` | `{ok, violations:[{rule, service, path}]}` |
-| `workload.deploy` | `{cell, service, label?, kind, runtime, source:{git, ref}\|null, image:{name, tag, digest?}\|null, catalog:{id, inputs}\|null, port (1–65535)\|null, env:{KEY:value}, healthCheck:{path, expectedStatus, timeoutSeconds, observeSeconds}\|null, exclusiveVolume:bool, policyExceptions:[ruleId]}` | `{revision, startedAt, finishedAt, outcome:"switched"\|"rolled_back", verified:bool, observedFor, restarts}` |
+| `workload.deploy` | `{cell, service, label?, kind, runtime, source:{git, ref}\|null, image:{name, tag, digest?}\|null, catalog:{id, inputs}\|null, port (1–65535)\|null, env:{KEY:value}, healthCheck:{path, expectedStatus, timeoutSeconds, observeSeconds}\|null, exclusiveVolume:bool, policyExceptions:[ruleId], documentRoot?:string}` | `{revision, startedAt, finishedAt, outcome:"switched"\|"rolled_back", verified:bool, observedFor, restarts}` |
 | `workload.logs` | `{cell, service, lines (1–1000), since?}` | `{lines:[{time, stream, text}]}` |
 | `workload.start` / `workload.stop` | `{cell, service}` | `WorkloadStatus` |
-| `workload.restart` | `{cell, service, env?:{KEY:value}}` | `WorkloadStatus` (siehe unten) |
+| `workload.restart` | `{cell, service, env?:{KEY:value}, documentRoot?:string}` | `WorkloadStatus` (siehe unten) |
 | `workload.status` | `{cell, service}` | `WorkloadStatus` |
 | `workload.delete` | `{cell, service, purgeData:bool}` | `{}` (zerstörend) |
 | `database.create` | `{cell, service, label?, engine:"mariadb"\|"postgres", version, database}` | `{host, port, database, username, password}` |
 | `database.delete` | `{cell, service}` | `{}` (zerstörend) |
 | `database.rotate_password` | `{cell, service}` | `{password, rotatedAt}` |
+| `database.access.set` | `{cell, service, external:bool}` | `{external, port, tls}` (ADR-0024: `external:false` = Standard, die Engine lauscht nur auf Loopback; `true` = alle Zellenadressen, TLS Pflicht; veröffentlicht für sich **nichts**, das tut nur `node.ports.set` Rolle `db`) |
 | `node.info` | – | `NodeInfo` |
-| `metrics.sample` | `{cells?: [name]}` (leer = alle Zellen des Nodes) | `{time, node:{cpuPercent, memoryUsedBytes, memoryTotalBytes, diskUsedBytes, diskTotalBytes, netInBytes, netOutBytes}, cells:[{cell, cpuSeconds, memoryUsedBytes, memoryLimitBytes\|null, diskUsedBytes, diskLimitBytes\|null, netInBytes, netOutBytes, services:[{service, cpuSeconds, memoryUsedBytes, restarts}]}]}` (nur lesend; kumulative Zähler `*Bytes`/`cpuSeconds` seit Zellenstart, die Rate bildet der Aufrufer; keine Inhalte, siehe metrics.md (siehe contracts/metrics)) |
+| `metrics.sample` | `{cells?: [name]}` (leer = alle Zellen des Nodes) | `{time, node:{cpuPercent, memoryUsedBytes, memoryTotalBytes, diskUsedBytes, diskTotalBytes, netInBytes, netOutBytes}, cells:[{cell, cpuSeconds, memoryUsedBytes, memoryLimitBytes\|null, diskUsedBytes, diskLimitBytes\|null, netInBytes, netOutBytes, services:[{service, cpuSeconds, memoryUsedBytes, restarts}]}]}` (nur lesend; kumulative Zähler `*Bytes`/`cpuSeconds` seit Zellenstart, die Rate bildet der Aufrufer; keine Inhalte, siehe metrics.md (siehe contracts/metrics); Incus: `services` aus den systemd-Units der Dienste in der laufenden Zelle, ein `systemctl show` mit festem Argumentvektor je Zelle) |
 | `node.isolate` | `{evidence:{memory:bool}}` | `{cells:[{name, snapshotId, memoryDumpRef\|null}], isolatedAt}` |
 | `node.release` | `{}` | `{releasedAt}` (nur nach bestandenem `node.baseline`, sonst `node.baseline_failed`) |
 | `node.decommission` | `{}` | `{}` (**2. Signatur**, zerstörend: löscht Vertrauensschlüssel und WireGuard-Konfiguration; Daten bleiben bis zur Übergabe) |
 | `host.keys.rotate` | `{add:[pem], remove:[pem]}` | `{trustedKeys:int}` (**2. Signatur**, zerstörend; mindestens ein Schlüssel muss bleiben) |
-| `system.update.apply` | `{version}` | `{previous, staged, rebootRequired}` |
+| `system.update.apply` | `{version}` | `{previous, staged, rebootRequired}` (Incus: nur auf dem OpenNexus-OS-Image, siehe „Systemupdate auf Incus“ unten; sonst `update.unsupported_host`) |
 
 `GET /v1/events?after=<seq>&limit=<n>` (signiert, siehe „Ereignisstrom“) ist keine Operation, sondern ein lesender Zugriff.
+
+### Systemupdate auf Incus
+
+`system.update.apply` ruft auf dem **OpenNexus-OS-Image** (`/usr/lib/os-release` mit `IMAGE_ID=opennexus-os`; `host.info.version` ist dort `IMAGE_VERSION`) über `hostexec` genau `systemd-sysupdate update <x.y.z>` auf: das nächste `/usr`-Image samt Verity-Baum und Signatur kommt aus dem signierten Kanal (`/etc/sysupdate.d`, `Verify=yes`) in den freien A/B-Slot, ein neuer Boot-Eintrag mit Zähler entsteht. **Kein `--reboot`**: das laufende System bleibt unberührt, das Ergebnis meldet `rebootRequired: true`, der Neustart ist ein eigener, angekündigter Schritt (`systemd-bless-boot` und das Gesundheitstor des Images schalten bei Misserfolg auf den alten Slot zurück). Die Positivliste kennt nur diese eine Form (`update` und eine Version `n.n.n`; kein `--reboot`, `--root`, `--definitions`, `vacuum`, `reboot`). Der Aufruf kann länger dauern als eine Anfrage (140 s): er läuft abgekoppelt (Grenze 30 Minuten), die Anfrage wartet; läuft sie vorher ab, antwortet sie `update.in_progress` (409), und derselbe Aufruf erneut hängt sich an den laufenden Vorgang an und liefert dessen Ergebnis (nie ein zweiter Prozess; eine andere Version während des Laufs ebenfalls `update.in_progress`). Entspricht `version` der laufenden Version, geschieht nichts (`rebootRequired: false`). Auf jedem anderen Host (Entwicklungs-Host) läuft nichts: `update.unsupported_host` (409). Das Fake-Backend simuliert weiter. Nur mit `hostexec`-Fake getestet; der Image-Bau und das Verhalten von `sysupdate` sind **nicht** erprobt.
 
 ### workload.* und database.*
 
@@ -7386,6 +7956,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 - `workload.delete` entfernt Container und Konfiguration des Services; mit `purgeData: true` auch dessen Daten im Zellen-Dataset. Datenbanken werden mit `database.delete` entfernt (immer inklusive Daten).
 - `database.create` legt Datenbankdienst, Datenbank und Benutzer in der Zelle an und erzeugt ein Passwort; die Antwort ist die **einzige** Stelle, an der nexusd das Passwort ausgibt. Die Control Plane speichert es verschlüsselt und leitet es als verwaltete Umgebungsvariable an Services weiter. `host` ist der Servicename (nur innerhalb der Zelle auflösbar). `database.rotate_password` setzt ein neues Passwort und startet den Datenbankdienst nicht neu.
 - `workload.status`/`start`/`stop`/`restart` gelten für `workload.*`-Services und Datenbanken gleichermaßen.
+- **Startverzeichnis einer Website (`documentRoot`, additiv):** `workload.deploy` (nur `kind: website`, sonst `op.invalid`) und `workload.restart` (nur Websites, sonst `op.invalid`) nehmen `documentRoot` an: ein **normalisierter relativer Pfad unter `www`** (Standard `.`/fehlend = `www` selbst). Streng geprüft (`args.invalid`): höchstens 10 Ebenen und 255 Zeichen, je Ebene `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`; kein `..`, kein führendes oder abschließendes `/`, kein `//`, keine `.`-Ebene. Das Incus-Backend schreibt `root * /srv/project/www/<documentRoot>` in das Caddyfile der Zelle (PHP: `php_fastcgi` folgt demselben `root`, der FPM-Pool braucht keine Änderung) und merkt sich den Wert beim Service. `workload.restart` mit `documentRoot` ändert das Startverzeichnis **ohne neue Revision und ohne Neubereitstellung**: Caddyfile und Standardseiten werden neu geschrieben, der Dienst startet neu (Caddy läuft mit `admin off`, ein sanftes Neuladen gibt es dort nicht; die Unterbrechung dauert eine Sekunde). Jeder `workload.restart` einer Website schreibt Caddyfile und `empty-site`-Seiten neu und heilt so Zellen, die vor der Standardseite bereitgestellt wurden. Fehlt das Verzeichnis oder enthält es kein `index.*`, zeigt die Website die Standardseite `empty-site` (200, `noindex`); die Seiten liegen in der Zelle unter `/usr/share/opennexus/default-pages`, unabhängig vom Startverzeichnis.
 - **Umgebungsvariablen ändern = `workload.restart` mit `env`** (Entscheidung): ist `env` gesetzt, **ersetzt** es die gesamte Umgebung des Services (wie bei `deploy`, vollständiger Satz, nie ein Teil), nexusd legt sie in der Zelle ab und startet den Service neu, ohne neue Revision; fehlt `env`, bleibt sie unverändert. So muss kein Build laufen, um ein Secret zu drehen. `env` wird nie geloggt oder in Ereignissen gespeichert. Compose-Apps: jeder Compose-Dienst erhält nur die ihm zugewiesenen Variablen (N7); die Zuordnung steckt in der Control Plane (`assignedTo`), nexusd bekommt `env` je Compose-Dienst als verschachtelten Schlüssel `{"<dienst>": {KEY: value}}`, wenn `kind: app` und `runtime: compose`.
 - **Deployment ist erst bei bestandener Prüfung erfolgreich (N10):** `workload.deploy` startet die neue Revision **neben** der alten, prüft `healthCheck` (Standard: `GET /` auf `port`, erwartet `2xx`/`3xx`), beobachtet `observeSeconds` (Standard 60) und schaltet **erst danach** die Route um. Neustart-Schleife, Fehlschlag oder Zeitüberschreitung: die alte Revision läuft unverändert weiter, Ergebnis `outcome: rolled_back`, `verified: false` (kein Aussetzer). `exclusiveVolume: true`: die alte Revision wird vor der neuen gestoppt (kurzer, von der Oberfläche vorher angekündigter Aussetzer); bei Fehlschlag startet nexusd die alte Revision erneut.
 - **Compose- und Container-Regeln (`policy.violation`):** `workload.deploy` führt dieselbe Prüfung wie `compose.check` selbst aus (jede Schicht hält allein), unabhängig davon, ob die Control Plane vorab geprüft hat. Regeln: `compose.no_privileged`, `compose.no_host_network`, `compose.no_host_mounts` (Einhängungen außerhalb des Projekts, auch `/var/run/docker.sock`), `compose.no_added_caps`, `compose.no_public_db_ports`. `policyExceptions` enthält ausschließlich von der Control Plane mitgesendete, gültige Ausnahmen (sie stehen im signierten Body und im Ereignis).
@@ -7537,13 +8108,13 @@ Alle Operationen dieses Abschnitts sind **additiv**, typisiert, idempotent über
 
 ### Plattform-Zellen
 
-Plattformdienste laufen in **Plattformzellen**, nicht auf dem Host. Namen: `p-edge`, `p-dns`, `p-mail`, `p-ssh` (Muster `^p-(edge|dns|mail|ssh)$`, je Node höchstens eine je Rolle; keine ULID, weil sie keiner Umgebung gehören). `cell.list` liefert sie mit zusätzlichem Feld `role` (`edge|dns|mail|ssh`, bei Projektzellen `null`); `cell.create/clone/import/delete/purge` und `workload.*` lehnen Plattformzellen ab (`platform.cell_protected`, 409), sie entstehen und ändern sich nur über `platform.cell.ensure`. Plattformzellen sind von Projektzellen netzwerkgetrennt; sie erreichen Projektzellen nur auf den freigegebenen Wegen (Edge zu Service-Port der Route).
+Plattformdienste laufen in **Plattformzellen**, nicht auf dem Host. Namen: `p-edge`, `p-dns`, `p-mail`, `p-ssh` (Muster `^p-(edge|dns|mail|ssh|scan|panel)$`, je Node höchstens eine je Rolle; keine ULID, weil sie keiner Umgebung gehören). `cell.list` liefert sie mit zusätzlichem Feld `role` (`edge|dns|mail|ssh`, bei Projektzellen `null`); `cell.create/clone/import/delete/purge` und `workload.*` lehnen Plattformzellen ab (`platform.cell_protected`, 409), sie entstehen und ändern sich nur über `platform.cell.ensure`. Plattformzellen sind von Projektzellen netzwerkgetrennt; sie erreichen Projektzellen nur auf den freigegebenen Wegen (Edge zu Service-Port der Route).
 
 | op | args | result |
 |---|---|---|
 | `platform.cell.ensure` | `{role:"edge"\|"dns"\|"mail"\|"ssh", version, image:{digest}, limits?:{cpu, memoryMB, diskGB}}` | `{cell, role, version, imageDigest, state, changed:bool, restarted:bool}` (legt die Zelle an oder bringt sie auf `version`; `image.digest` Pflicht und gegen den signierten Store-Eintrag geprüft: `platform.image_unpinned` (400), `platform.image_unverified` (400); Update ersetzt die Zelle **neben** der alten und schaltet erst nach `host`-seitiger Gesundheitsprüfung um (Rückfall wie N10); Daten liegen in einem eigenen Volume und überleben das Update) |
 | `platform.cell.status` | `{role?}` | `{cells:[{cell, role, version, state, health, restarts, startedAt}]}` (lesend) |
-| `node.ports.set` | `{forwards:[{role:"edge"\|"dns"\|"mail"\|"ssh", proto:"tcp"\|"udp", hostPort, cellPort, from?:[cidr]}]}` | `{forwards, appliedAt}` (setzt die **gesamte** Liste, ersetzt die alte; nur Plattformrollen, nur die Paare der Tabelle unten, sonst `ports.forbidden` (400); alles andere bleibt zu) |
+| `node.ports.set` | `{forwards:[{role:"edge"\|"dns"\|"mail"\|"ssh"\|"db", proto:"tcp"\|"udp", hostPort, cellPort, from?:[cidr], cell?}]}` | `{forwards, appliedAt}` (setzt die **gesamte** Liste, ersetzt die alte; nur Plattformrollen, nur die Paare der Tabelle unten, sonst `ports.forbidden` (400); alles andere bleibt zu) |
 
 **Erlaubte Portweiterleitungen** (Host-Port → Zellen-Port; `hostPort` darf abweichen nur, wo „frei“ steht):
 
@@ -7552,7 +8123,10 @@ Plattformdienste laufen in **Plattformzellen**, nicht auf dem Host. Namen: `p-ed
 | `edge` | 80, 443 (tcp), 443 (udp, HTTP/3) | entfällt im Modus Tunnel (dann nur loopback für `cloudflared`) |
 | `dns` | 53 (tcp, udp) | nur wenn der Node die Nameserver-Adresse trägt; Zonenübertragung (AXFR) nur an konfigurierte Sekundäre (`dns.secondary.set`) |
 | `mail` | **25 (tcp)** eingehend, 465, 587, 993 (tcp) | 25 **nur** zu `p-mail`; 110/143/995 (unverschlüsselt/POP3) nie |
+| `db` | `hostPort` frei (nicht reserviert) → 3306 oder 5432 (tcp) der **Projektzelle** `cell` | ADR-0024: nur wenn ein Betreiber es für das Abonnement erlaubt hat; `cell` und eine **nicht leere** Quellliste `from` sind Pflicht, sonst `ports.forbidden`; `cell` muss eine Projektzelle sein (keine Plattformzelle); beim Laden nach einem Neustart entfällt die Weiterleitung einer inzwischen gelöschten Zelle (geschlossen) |
 | `ssh` | `hostPort` frei (Standard 2222) → 22 (tcp) | das Host-System hat kein SSH (`ssh.absent` der Basisprüfung gilt für den Host; der Gateway läuft in `p-ssh`) |
+
+**Umsetzung auf Incus (`node.ports.set`, Q21):** nexusd besitzt eine zweite nftables-Tabelle `inet opennexus_ports` (neben `inet opennexus` der Zellen) und lädt sie über die `hostexec`-Positivliste (`nft -c -f -`, dann `nft -f -`, Skript nur aus getypten Werten). Sie enthält je Weiterleitung **eine DNAT-Regel** im `prerouting`-Haken: Pakete, die weder aus der Zellenbrücke noch von `lo` kommen, an `<Host>:<hostPort>` (optional nur von den IPv4-Netzen aus `from`) gehen als `<Adresse der Plattformzelle>:<cellPort>` weiter und tragen die Conntrack-Marke `0x6f6e`. Die Tabelle `inet opennexus_host` des Host-Setups (`policy drop` im Eingang) bleibt unberührt: weitergeleitete Pakete erreichen den Eingangshaken des Hosts nie, es öffnet sich also genau, was in der Liste steht (ein Proxy-Gerät mit lauschendem Socket bräuchte eine Annahmeregel in der Host-Tabelle, die nexusd nicht schreiben darf; ein Proxy auf `:53` scheitert zudem am dnsmasq der Brücke). Die Weiterleitungstabelle der Zellen (`inet opennexus`) lässt neue Verbindungen in die Brücke **nur** mit dieser Marke zu (nach den Quarantäneregeln; eine Zelle kann die Marke nicht setzen). Die Plattformzelle sieht die echte Client-Adresse (Edge-WAF, Einbruchsabwehr, Mail-Reputation). Nur IPv4 (das Zellennetz hat kein IPv6); `from` nimmt nur IPv4-CIDRs. Zusätzlich zur Tabelle der Pfade lehnt `ports.forbidden` für `ssh` Host-Ports unter 1024, 7700–7799 (nexusd, Entwicklungsstack), 18000–18999 (Tunnel-Ursprung), 20241 und 5173 ab, weil das DNAT auch Verbindungen zu eigenen Diensten des Hosts auf diesem Port abfangen würde. Die Liste liegt in `<state-dir>/ports.json` (Prüfung beim Laden wie bei einem neuen Aufruf) und wird beim Start von nexusd wieder geladen; die Regeldatei liegt daneben (`nft-opennexus-ports.nft`). Eine leere Liste lädt eine leere Tabelle (alles zu). **Mock- und Fake-getestet, auf echtem Host ungetestet** (offen: DNAT von außen, Marke in der Weiterleitungstabelle, UDP/443, Verhalten nach Neustart).
 
 **Ausgangsregeln, konsistent mit „Ausgangssperre“:** Port 25 **ausgehend** ist für **alle** Zellen gesperrt, **außer** `p-mail` (Ausgang zu beliebigen Zielen, Zustellung); bei `relay.mode: smarthost` (Port 587/465) darf `p-mail` zusätzlich nur den Smarthost erreichen. `p-mail` darf sonst nur DNS, die ACME-/Spiegelziele und die Replikation (WireGuard-Peer) erreichen. `cell.egress.set` verhält sich für Projektzellen unverändert; ein Eintrag mit Port 25 bleibt `egress.port25_forbidden`. Die Regel gilt unabhängig von der Control Plane (nftables auf dem Node); ein Test pro Rolle belegt „25 aus Projektzelle: gesperrt, aus `p-mail`: erlaubt, ein: nur zu `p-mail`“.
 
@@ -7617,6 +8191,8 @@ Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einste
 | `mail.spam.stats` | `{domain\|null, days}` | `{days:[{date, ham, spam, virus}]}` (lesend, Zähler aus Rspamd-Statistik; `domain: null` = alle Domains der Zelle; `days` 1 bis 90) |
 | `mail.webmail.set` | `{enabled:bool, hostname\|null, calendar:bool, contacts:bool, productName, logoUrl\|null}` | `{state:"off"\|"online", version, hostname}` (Webmail-Dienste in `p-mail`, ADR-0020: Roundcube (festgeschriebene Version, Image-Digest aus `platform.cell.ensure`), Radicale für CalDAV/CardDAV, `nexus_sso`-Plugin; Konfiguration aus festen Vorlagen, `productName` 1 bis 40 Zeichen ohne Steuerzeichen, `logoUrl` nur `https`; **Roundcube und Radicale laufen nie in Kundenzellen**; die Edge leitet `hostname` an `p-mail` weiter) |
 | `mail.webmail.login.set` | `{tokenHash, address, expiresInSeconds}` | `{}` (hinterlegt den **SHA-256 (Hex) eines Einmal-Tokens** für das `nexus_sso`-Plugin; `expiresInSeconds` 30 bis 300; das Plugin löst ihn genau einmal ein und meldet per Dovecot-Master-Benutzer an, **das Postfach-Passwort kommt nie vor**; der Master-Schlüssel liegt nur in der Zelle; abgelaufene Einträge räumt nexusd auf; `mail.mailbox_not_found` (404)) |
+
+**Umsetzung (Q10, Backend `incus`, nur gegen den Incus-Mock getestet, auf echtem Host ungetestet):** nexusd hält den Sollzustand (Domains, Postfächer, Aliase, Relay, Hashes; **nie** Klartextpasswörter, `<NodeDir>/mail/state.json`, 0600) und rendert daraus die **gesamte** Konfiguration der Zelle neu (`main.cf`, `master.cf`, `vdomains`, `vmailbox`, `virtual`, `relay_passwd` 0600, Dovecot-Konfiguration für Dovecot 2.4 und `users`, Rspamd `local.d/*`); Argumentvektoren fest, Pfade nur aus geprüften Werten. `mail.domain.set` erzeugt den DKIM-Schlüssel **in der Zelle** (`rspamadm dkim_keygen`), die öffentliche Hälfte liest `openssl rsa -pubout` aus. `mail.cert.sync` benennt den Mail-Hostnamen und legt vorerst ein **selbstsigniertes** Zertifikat an (Ergebnis zusätzlich `selfSigned: true`; `mail.selftest` meldet `tls_valid` dann mit `detail: "self_signed"`); das Kopieren des ACME-Zertifikats aus dem Caddy-Speicher von `p-edge` ist der nächste Schritt. **Quarantäne:** Rspamd lässt Postfix die Nachricht über das Milter-Verfahren in die **Hold-Queue** legen (Aktion `quarantine`); `mail.quarantine.list` zeigt gehaltene Nachrichten, deren Kopfzeilen ein `X-Spamd-Result` tragen (`postcat -hq`, nur Kopfzeilen), `release` ist `postsuper -H` plus `postqueue -i` (keine erneute Prüfung), `delete` ist `postsuper -d`; eine von Hand angehaltene Nachricht (`mail.queue.action hold`) erscheint nicht in der Quarantäne; Nachrichten über `quarantineRetentionDays` räumt nexusd beim Listen ab. **Statistik:** Rspamd zählt je Zelle, nicht je Domain; `mail.spam.stats` liefert den Zuwachs der kumulierten Zähler seit dem letzten Aufruf (`rspamc stat`, `counters`) auf den heutigen Tag, Tage ohne Aufruf fehlen (`mail.queue.status` tastet mit ab), ein Domainfilter liefert die Zahlen der ganzen Zelle. `mail.queue.list` liefert `attempts: 0` (`postqueue -j` kennt sie nicht). Versandlimits je Postfach werden gespeichert, Rspamd erzwingt den höchsten eingestellten Wert als gemeinsame Grenze. Allow-/Blocklisten wirken über Rspamd-Einstellungen je Domain. **Webmail (Q10 Teil 2, Mock-getestet):** `mail.webmail.set` und `mail.webmail.login.set` sind umgesetzt (Details in docs/platform/mail.md); der Master-Schlüssel entsteht in nexusd und steht nur in zwei Dateien der Zelle, der Token-Hash liegt als Datei `/var/lib/nexus-sso/tokens/<sha256>`; Edge-Route `/webmail/*` (Präfix, ohne Token) und Hostroute des `hostname`. **Noch nicht umgesetzt (antwortet `backend.error`):** `mail.replication.set` mit Rolle `primary`/`standby` (Rolle `none` geht). Zusätzliche Argumentvektoren dieser Umsetzung (alle in `p-mail`): `["postfix","check"]`, `["postcat","-hq","<queueId>"]`, `["postqueue","-i","<queueId>"]`, `["postqueue","-f"]`, `["postsuper","-h\|-H\|-d","<queueId>"]`, `["doveconf","-n"]`, `["rspamc","-h","127.0.0.1:11334","-j","stat\|counters"]`, `["openssl","req\|rsa\|x509",…]` mit festen Pfaden, `["systemctl","enable\|reload\|restart","postfix\|dovecot\|rspamd"]`, `["mv","--",…]` und `["rm","-rf","--",…]` nur unter `/var/vmail/.trash/`, `["ss","-H","-ltn"]`, `["timeout","6","nc","-z","-w","5","<MX aus fester Liste>","25"]`. Fehlercodes: `mail.domain_not_found`, `mail.mailbox_not_found`, `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400, nur `{ARGON2ID}`, `{ARGON2I}`, `{BLF-CRYPT}`, `{SHA512-CRYPT}`), `mail.grace_period_active` (409). Der Papierkorb liegt unter `/var/vmail/.trash/`, die Frist ist 30 Tage.
 
 ### Ingress (`cloudflared`)
 
@@ -7723,13 +8299,13 @@ Ein von 0 verschiedener `exitCode` ist **kein** Operationsfehler: die Control Pl
 
 ### SSH-Gateway (`p-ssh`)
 
-Ein Gateway auf **einem** Port leitet Anmeldungen **nach Schlüssel und Anmeldename** `<benutzer>@<umgebungs-slug>` an die richtige Zelle. Der Slug ist nur eine **Anmeldebezeichnung**, keine Adresse (N14): nexusd führt die Zuordnung `login → Zelle` aus `ssh.user.set` (Schlüssel: Zellenkennung); wird ein Slug umbenannt, schickt die Control Plane `ssh.user.set` mit neuem `login` (Reconciler gleicht ab), Zellen und Pfade ändern sich nicht. Passwort-Anmeldung nur für Benutzer mit `passwordHash` (Einstellung `ssh.allowPasswordAuth`; Fehlversuche speist das Gateway in die Einbruchsabwehr), unverschlüsseltes FTP ist immer aus.
+Ein Gateway auf **einem** Port leitet Anmeldungen **nach Schlüssel und Anmeldename** `<benutzer>@<umgebungs-slug>` an die richtige Zelle. Der Slug ist nur eine **Anmeldebezeichnung**, keine Adresse (N14): nexusd führt die Zuordnung `login → Zelle` aus `ssh.user.set` (Schlüssel: Zellenkennung); wird ein Slug umbenannt, schickt die Control Plane `ssh.user.set` mit neuem `login` (Reconciler gleicht ab), Zellen und Pfade ändern sich nicht. **Technik (ADR-0023 (siehe adr/adr-0023-ssh-gateway-reverse-proxy)): `p-ssh` ist ein SSH-Reverse-Proxy, kein Dateiserver.** `p-ssh` (OpenSSH, ein Konto je Anmeldung) authentifiziert und leitet die Sitzung per `ForceCommand` (festes Skript, feste Optionen, gepinnter Host-Schlüssel) an einen sshd **in der Projektzelle** weiter; der lauscht nur auf der Zellenadresse, lässt nur `project` und nur den Gateway-Schlüssel (`restrict,pty,from=<p-ssh>`) herein. Shell, SFTP und SCP laufen damit als unprivilegierter Projektbenutzer in der Zelle des Kunden; es gibt keine zellübergreifenden Einhängungen und kein `chroot`. nexusd installiert den sshd der Zelle beim ersten aktiven `ssh.user.set` der Zelle und hält ihn an, wenn keine aktive Anmeldung bleibt. Passwort-Anmeldung nur für Benutzer mit `passwordHash` (Einstellung `ssh.allowPasswordAuth`; Fehlversuche speist das Gateway in die Einbruchsabwehr), unverschlüsseltes FTP ist immer aus.
 
 | op | args | result |
 |---|---|---|
-| `ssh.user.set` | `{cell, service\|null, login:"user@slug", username, publicKeys:[openssh-line], passwordHash:string|null (yescrypt/sha512-crypt, nie das Klartext-Passwort; nexusd loggt ihn nie), shell:bool, enabled:bool}` | `{login, fingerprints:[sha256], state}` (`publicKeys`: ssh-ed25519, ecdsa-sha2-nistp256/384/521, ssh-rsa ≥ 3072 Bit, einzeilig, ohne Optionen (`command=`, `from=`, `permitopen=` werden **abgelehnt**: `ssh.key_invalid`), höchstens 10; `shell: false` = nur `internal-sftp`, eingesperrt (chroot) in `root` des Services; `shell: true` = Anmeldeshell wie bei `terminal.open` als Projektbenutzer in der Zelle, nie auf dem Host) |
+| `ssh.user.set` | `{cell, service\|null, login:"user@slug", username, publicKeys:[openssh-line], passwordHash:string|null (yescrypt/sha512-crypt, nie das Klartext-Passwort; nexusd loggt ihn nie), shell:bool, enabled:bool}` | `{login, fingerprints:[sha256], state}` (`publicKeys`: ssh-ed25519, ecdsa-sha2-nistp256/384/521, ssh-rsa ≥ 3072 Bit, einzeilig, ohne Optionen (`command=`, `from=`, `permitopen=` werden **abgelehnt**: `ssh.key_invalid`), höchstens 10; `shell: false` = nur SFTP/SCP (andere Befehle und Shell werden abgewiesen), Startverzeichnis `root` des Services (**kein** chroot: der Benutzer `project` sieht in der eigenen Zelle, was er auch im Terminal sieht); `shell: true` = Anmeldeshell, Befehle, SFTP und SCP wie bei `terminal.open` als Projektbenutzer in der Zelle, nie auf dem Host; `enabled: false` oder `ssh.user.delete` entfernt das Konto aus `p-ssh` und beendet laufende Sitzungen; `passwordHash` nur `$6$…`/`$y$…` aus `[A-Za-z0-9./$,=_-]`) |
 | `ssh.user.delete` | `{cell, login}` | `{}` (beendet laufende Sitzungen) |
-| `ssh.gateway.set` | `{enabled:bool, port (1–65535), allowedKeyTypes:["ed25519"\|"ecdsa"\|"rsa"], rsaMinBits:3072\|4096, ftps:{enabled:bool, port?}}` | `{port, hostKeyFingerprints:[sha256], appliedAt}` (der Host-Schlüssel des Gateways wird einmal erzeugt und bleibt über Updates stabil; `ftps.enabled` nur mit `settings.ssh.ftpLegacy`, nie unverschlüsseltes FTP) |
+| `ssh.gateway.set` | `{enabled:bool, port (1–65535), allowedKeyTypes:["ed25519"\|"ecdsa"\|"rsa"], rsaMinBits:3072\|4096, ftps:{enabled:bool, port?}}` | `{port, hostKeyFingerprints:[sha256], appliedAt}` (der Host-Schlüssel des Gateways wird einmal erzeugt und bleibt über Updates stabil; ebenso das Schlüsselpaar des Gateways zu den Zellen (nur in `p-ssh`); die Konfiguration wird mit `sshd -t` geprüft, bevor sie die laufende ersetzt, dann `systemctl reload ssh`; `ftps.enabled` nur mit `settings.ssh.ftpLegacy`, nie unverschlüsseltes FTP) |
 
 ### Erlaubte Befehle in Zellen (feste Argumentvektoren)
 
@@ -7746,13 +8322,14 @@ Dienste in Plattform- und Projektzellen werden über die **Incus-API** (`POST /1
 | Projektzelle | PHP | `["systemctl","reload","php<8.1\|8.2\|8.3\|8.4>-fpm.service"]`, `["systemctl","reload","frankenphp.service"]`, `["php-fpm<ver>","-t"]`, `["frankenphp","validate","--config","/etc/frankenphp/Caddyfile"]` |
 | Projektzelle | Node.js (Build, Start über Dienst-Einheit) | `["npm","ci","--ignore-scripts","--no-audit","--no-fund"]`, `["pnpm","install","--frozen-lockfile","--ignore-scripts"]`, `["yarn","install","--frozen-lockfile","--ignore-scripts"]`, `["npm","install","--save-exact","--ignore-scripts","--no-audit","--no-fund","--package-lock-only","--","<name>@<version>"]` (nur `package.resolve`), `["npm","install","--save-exact","--ignore-scripts","--no-audit","--no-fund","--","<name>@<version>"]`, `["npm","rebuild","--","<name>"]` (nur mit `allowScripts`, ohne Netz), `["npm","uninstall","--ignore-scripts","--","<name>"]`, `["npm","ls","--json","--all"]`; Build- und Startbefehle des Kunden als Argumentliste mit erstem Element aus `{node, npm, npx, pnpm, yarn}` und Mustern wie oben |
 | Projektzelle | apt (nur Snapshot, nur Zelle) | `["apt-get","update","-o","Dir::Etc::sourcelist=/dev/null","-o","Dir::Etc::sourceparts=/etc/apt/sources.list.d/nexus-snapshot.sources.d"]` (Pfade fest), `["apt-get","install","-y","--no-install-recommends","--","<name>=<version>"]`, `["apt-get","install","--simulate","--no-install-recommends","--","<name>=<version>"]`, `["apt-get","remove","-y","--","<name>"]`, `["dpkg-query","-W","-f=${Package} ${Version}\n","<name>"]` |
+| `p-ssh`, Projektzelle mit SSH-Anmeldung | sshd (ADR-0023) | `["sshd","-t","-f","<datei>.new"]` (Datei fest `/etc/ssh/sshd_config.new`), `["mv","-f","-T","/etc/ssh/sshd_config.new","/etc/ssh/sshd_config"]`, `["systemctl","reload\|restart\|enable\|stop","ssh"]` (in der Zelle `ssh.service`, zusätzlich `disable --now ssh.service\|ssh.socket`), `["pkill","-KILL","-u","<uid>"]` (numerische uid ab 20001, nur `p-ssh`), `["mkdir","-p","<feste Verzeichnisse>"]` |
 | beliebige Zelle | Dienststatus | `["systemctl","is-active","<unit>"]`, `["systemctl","restart","<unit>"]` mit `<unit>` aus `^(nexus-s-[0-9a-hjkmnp-tv-z]{26}|php8\.[1-4]-fpm|frankenphp|caddy|pdns|postfix|dovecot|rspamd|sshd)\.service$` |
 
 **Host-Dienste:** `cloudflared.service` (Entwicklungs-Host) steuert nexusd über die systemd-D-Bus-Schnittstelle (`StartUnit`/`StopUnit`/`RestartUnit` auf diese eine, feste Einheit), nicht über einen Prozessaufruf. *Stand der Umsetzung (B-26):* der Entwicklungs-Host nutzt `systemctl` (feste Argumentvektoren in `hostexec`) und die Pfade `/etc/opennexus/…` (Genehmiger, `host.nft`) und `/var/lib/opennexus/nexusd/…` (Zustand, `trusted-keys.pem`) statt `/etc/nexusd/…`. Der Host führt sonst keine Hosting-Software aus (Basisprüfung `host.no_hosting_software`: kein Caddy, PowerDNS, Postfix, Dovecot, PHP, Node.js, sshd auf dem Host).
 
 ### Fehlercodes dieser Operationen
 
-`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409), `store.script_hash_mismatch` (400).
+`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `update.unsupported_host` (409), `update.in_progress` (409), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409), `store.script_hash_mismatch` (400).
 
 ### Offene Fragen (Plattform-Zellen)
 
@@ -7761,7 +8338,7 @@ Dienste in Plattform- und Projektzellen werden über die **Incus-API** (`POST /1
 3. **Reputation neuer Mail-IPs und PTR-Pflege** hängen vom Hoster ab (Entwicklungs-VM: oft kein PTR, Port 25 ausgehend gesperrt); `mail.port25_blocked` und der Smarthost-Modus sind der Weg.
 4. **Tunnel-Hostnamen** (Veröffentlichung über die Cloudflare-API) liegen bei der Control Plane, nicht bei nexusd; bei Ausfall der API bleiben bestehende Routen erhalten.
 5. **Terminal-Mitschnitt**: Speicherort, Aufbewahrung und Einsicht (Rechtsfrage) sind offen; Standard bleibt aus.
-6. **Gateway-Technik** (OpenSSH mit Zuordnungsschicht oder eigener Go-Proxy) ist Implementierungsentscheidung; der Vertrag fixiert nur Anmeldeverhalten, Schlüssel- und Chroot-Regeln.
+6. **Gateway-Technik**: entschieden in ADR-0023 (siehe adr/adr-0023-ssh-gateway-reverse-proxy) (OpenSSH-Proxy in `p-ssh`, sshd in der Zelle; `sshpiperd` erst mit gepinntem Artefaktweg). Offen: Rotation des Gateway-Schlüssels, FTPS-Umsetzung, eigene Logdatei/fail2ban-Dienst in `p-ssh` (bisher Journal mit `LogLevel VERBOSE`).
 
 ## Sicherheits-Betrieb: WAF, Einbruchsabwehr, Schadsoftware, WordPress, restic, Inventar (ADR-0016)
 
@@ -7806,13 +8383,13 @@ Mail-Scan läuft in `p-mail` (Rspamd-Antivirus-Modul gegen `clamd` in derselben 
 
 ### WordPress (WP-CLI in Projektzellen)
 
-WP-CLI läuft **in der Projektzelle als Projektbenutzer** (nie als root, nie auf dem Host) im Verzeichnis der Installation; `--path` ist fest der erkannte, validierte Pfad (`^/[A-Za-z0-9._/-]{1,255}$`, ohne `..`). Kein `eval`, `shell`, `wp --exec`, `db query`, `package` oder Plugin-/Theme-Installation aus freien URLs: Updates holen Pakete aus dem Node-Spiegel (offizielle WordPress.org-Pakete mit Prüfsumme, Ausgangssperre `strict` für die Dauer, nur Spiegel). Argumente sind typisiert (Slug `^[a-z0-9][a-z0-9_-]{0,99}$`, Version `^[0-9A-Za-z.+_-]{1,40}$`). **Allowlist (Code: `internal/ops/wpargv.go`, geprüft vor jedem Start):** `core version|check-update|update|update-db|is-installed|verify-checksums`, `plugin list|update|activate|deactivate|verify-checksums`, `theme list|update`, `option get` (`siteurl`, `home`, `blogname`, `blog_public`, `WPLANG`), `config get` (`DISALLOW_FILE_EDIT`, `WP_DEBUG`, `table_prefix`), `config set` (`DISALLOW_FILE_EDIT`, `WP_DEBUG` mit `true|false --raw`), `user list` (nur Felder ohne Passwort), `user reset-password|session destroy`, `maintenance-mode status|activate|deactivate`, `cache flush`, `search-replace` (feste Zeichenmuster). Alles andere (`eval`, `shell`, `db`, `package`, `--exec`, `--require`, `--url`, `--ssh`) ist nicht erreichbar. Nur lesende Aufrufe laufen mit `--skip-plugins --skip-themes`. Der Programmname steht in genau einer Datei (`internal/backend/incus/wordpress.go`; `TestWordpressIsNarrow` in `internal/nosh`). `wp.update` mit `dryRun` startet keine Aktualisierung; `wp.search_replace` ohne `dryRun` legt vorher einen geschützten Schnappschuss an (ADR-0017). `wp.clone` ist noch nicht umgesetzt.
+WP-CLI läuft **in der Projektzelle als Projektbenutzer** (nie als root, nie auf dem Host) im Verzeichnis der Installation; `--path` ist fest der erkannte, validierte Pfad (`^/[A-Za-z0-9._/-]{1,255}$`, ohne `..`). Kein `eval`, `shell`, `wp --exec`, `db query`, `package` oder Plugin-/Theme-Installation aus freien URLs: Updates holen Pakete aus dem Node-Spiegel (offizielle WordPress.org-Pakete mit Prüfsumme, Ausgangssperre `strict` für die Dauer, nur Spiegel). Argumente sind typisiert (Slug `^[a-z0-9][a-z0-9_-]{0,99}$`, Version `^[0-9A-Za-z.+_-]{1,40}$`). **Allowlist (Code: `internal/ops/wpargv.go`, geprüft vor jedem Start):** `core version|check-update|update|update-db|is-installed|verify-checksums`, `plugin list|update|activate|deactivate|verify-checksums`, `theme list|update`, `option get` (`siteurl`, `home`, `blogname`, `blog_public`, `WPLANG`), `option update` (nur `blog_public` mit `0`), `config get` (`DISALLOW_FILE_EDIT`, `WP_DEBUG`, `table_prefix`), `config set` (`DISALLOW_FILE_EDIT`, `WP_DEBUG` mit `true|false --raw`), `user list` (nur Felder ohne Passwort), `user reset-password|session destroy`, `maintenance-mode status|activate|deactivate`, `cache flush`, `search-replace` (feste Zeichenmuster). Alles andere (`eval`, `shell`, `db`, `package`, `--exec`, `--require`, `--url`, `--ssh`) ist nicht erreichbar. Nur lesende Aufrufe laufen mit `--skip-plugins --skip-themes`. Der Programmname steht in genau einer Datei (`internal/backend/incus/wordpress.go`; `TestWordpressIsNarrow` in `internal/nosh`). `wp.update` mit `dryRun` startet keine Aktualisierung; `wp.search_replace` ohne `dryRun` legt vorher einen geschützten Schnappschuss an (ADR-0017). `wp.clone` hängt `option update blog_public 0` an die Liste an (nur dieser Name, nur dieser Wert) und schreibt eine Datei mit festem Inhalt als Mail-Sperre (siehe unten).
 
 | op | args | result |
 |---|---|---|
 | `wp.inventory` | `{cell, service, paths?:[path]}` | `{installs:[{path, version, siteUrl, multisite, locale, plugins:[{slug, version, active, updateVersion\|null, tested\|null}], themes:[…], core:{updateVersion\|null}, hardening:[{id, status}], maintenance}], scannedAt}` (nur lesend; Erkennung per `wp-config.php`/`wp-includes/version.php`; höchstens 20 Installationen; additiv je Installation `checksums` (`ok\|fail\|unknown`, `wp core verify-checksums`) und `core.updateType` (`major\|minor`); Prüfungen zusätzlich `table_prefix` (nur Hinweis); Erkennung per festem `find` nach `wp-includes/version.php` unterhalb des Dienst-Verzeichnisses) |
 | `wp.update` | `{cell, service, path, mode:"core"\|"plugins"\|"themes"\|"plugin_state", core:{version}\|null, plugins:[slug], themes:[slug], state:{slug, active}\|null, dryRun:bool}` | `{updated:[{type, slug, from, to}], failed:[{slug, code}], dbUpdated:bool}` (`wp core update`, `wp plugin update`, `wp theme update`, `wp core update-db`, `wp plugin activate\|deactivate`; `dryRun` = `--dry-run`) |
-| `wp.clone` | `{cell, service, path, fromSnapshot, targetUrl, discourageIndexing:bool, disableMail:bool}` | `{searchReplaced:int, options:{blog_public, mail}}` (läuft in der **Ziel-Zelle** nach `cell.clone`: `wp search-replace` serialisierungssicher, `blog_public=0`, Mail-Plugin/`wp_mail`-Sperre; Secrets nicht kopiert) |
+| `wp.clone` | `{cell, service, path, fromSnapshot, targetUrl, discourageIndexing:bool, disableMail:bool}` | `{searchReplaced:int, options:{blog_public, mail}}` (läuft in der **Ziel-Zelle** nach `cell.clone`: `wp search-replace` serialisierungssicher, `blog_public=0`, Mail-Plugin/`wp_mail`-Sperre; Secrets nicht kopiert; `targetUrl` `^https?://<host>[:port]$` ohne Pfad, sonst `wp.argument_invalid`; `fromSnapshot` wird nur geprüft und im Ereignis festgehalten; `options.mail` ist `disabled` oder `enabled`) |
 | `wp.maintenance` | `{cell, service, path, enabled:bool}` | `{enabled}` (`wp maintenance-mode activate\|deactivate`) |
 | `wp.hardening` | `{cell, service, path, checks:[id], mode:"check"\|"apply"}` | `{results:[{id, status, changed:bool, undo}]}` (Dateirechte, `DISALLOW_FILE_EDIT` per `wp config set`, XML-RPC-Sperre als mu-Plugin-Datei mit festem Inhalt, Benutzer-Enumeration, `WP_DEBUG` aus) |
 | `wp.admin.reset_password` | `{cell, service, path, userLogin?}` | `{userLogin, password}` (`wp user reset-password --skip-email --porcelain`; das von WP-CLI erzeugte Passwort steht **nur im Ergebnis**, nie in Ereignis, Log oder Argumenten; danach `wp user session destroy --all`) |
@@ -7844,6 +8421,7 @@ Zieltypen und Zuordnung zu restic: `s3` → `s3:`-Backend (`provider` setzt Stan
 | `inventory.collect` | `{scope:"node"\|"cell"\|"platform_cell", cell?, role?, include:["apt","npm","composer","sbom","wordpress"]}` | `{collectedAt, components:[{ecosystem:"debian"\|"npm"\|"packagist"\|"oci"\|"wordpress"\|"go", name, version, purl, source:"apt"\|"npm_lock"\|"composer_lock"\|"sbom"\|"wp", path\|null, debianRelease\|null, sourcePackage\|null}], sbomRefs:[{kind:"image"\|"build", digest}], truncated:bool}` (nur lesend; höchstens 50 000 Komponenten) |
 
 - **apt:** `dpkg-query` mit festem Vektor (`["dpkg-query","-W","-f=${Package}\t${Version}\t${source:Package}\t${source:Version}\n"]`); **npm:** Lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`) im Arbeitsverzeichnis des Services werden gelesen und geparst (kein `npm`-Aufruf nötig; Eingabepfade wie `files.*` geprüft); **composer:** `composer.lock` ebenso; **sbom:** SBOM-Verweise (CycloneDX/SPDX) von Image und Build (`build.run` liefert `sbomRef`; für Compose-Vorlagen des Stores mit Image-Digest die im signierten Eintrag hinterlegte SBOM); **wordpress:** über `wp.inventory` (Kern, Plugins, Themes). Es werden nur Namen, Versionen und Pfade der Dateien übertragen, nie Inhalte.
+- **Incus (Q21, Mock-getestet, auf echtem Host ungetestet):** `apt` ruft in der Zelle genau den obigen `dpkg-query`-Vektor auf (Pakete ohne Version, also entfernt mit Restkonfiguration, entfallen; `purl` `pkg:deb/debian/<name>@<version>?distro=debian-<VERSION_ID>`, `debianRelease` = `VERSION_CODENAME` aus `/etc/os-release` der Zelle). `npm`/`composer`: je Dienst ein `find` mit festem Vektor (Tiefe 4, ohne `node_modules` und `vendor`, nur Dateien unterhalb des Dienstverzeichnisses, höchstens 50) findet `package-lock.json` und `composer.lock`; gelesen werden sie über die Incus-Datei-API (höchstens 8 MiB je Datei, größere Dateien werden übersprungen und setzen `truncated`), geparst wird in Go (lockfileVersion 1 bis 3; kein `npm`/`composer`-Aufruf); `yarn.lock` und `pnpm-lock.yaml` werden noch nicht gelesen. `wordpress` ruft `wp.inventory` je Dienst auf (Kern, Plugins, Themes; `ecosystem` `wordpress`, `purl` `pkg:generic/wordpress-core|plugin/<slug>|theme/<slug>@<version>`). `sbom`: der Image-Digest einer Plattformzelle als `sbomRefs` (SBOM-Dokumente liegen auf dem Node noch nicht). Ergebnis nach Ökosystem, Name, Version, Pfad sortiert, höchstens 50 000. `scope: "node"` antwortet auf Incus mit einer leeren Liste (das Host-Image hat keinen Paketmanager; seine Pakete kommen aus der SBOM des Images, die der Node nicht kennt).
 - `scope: "node"` liefert die Pakete des unveränderlichen Host-Images aus dessen SBOM (kein `apt` auf dem Host), `platform_cell` die der Plattformzellen (Image-SBOM).
 
 ### Argumentvektoren (Ergänzung zur Tabelle „Erlaubte Befehle in Zellen“)
@@ -7872,6 +8450,18 @@ Neue Fehlercodes: `waf.apply_failed` (409), `waf.directive_forbidden` (400), `wa
 - Jede Container-Zelle: `limits.processes` (2048), `limits.disk.priority` (3), `security.guestapi=false` (B-14, B-26); ältere Zellen werden beim Start nachgerüstet, ein vom Betreiber gesetzter Wert bleibt. Virtuelle Maschinen: ohne `limits.processes` (gibt es dort nicht).
 - Das Basis-Image wird nach dem ersten Abruf an den Fingerabdruck gebunden; ein erneuter Abruf mit anderem Fingerabdruck wird abgelehnt (B-15).
 - Zugangsdaten in Fehlermeldungen von Werkzeugen der Zelle (URL mit `user:token@`, `Authorization`, `token=`, bekannte Token-Muster) werden entfernt, bevor nexusd sie loggt (B-24). `source.git` darf weiterhin Zugangsdaten in der URL tragen (siehe „Offene Entscheidungen“ im Prüfbericht).
+
+### Incus-Backend: Export, Import, Klon und `p-scan` (Q19)
+
+Gegen den Incus-Mock getestet, **nie auf einem echten Host**. Die Operationen und ihre Signaturen bleiben wie oben; hier steht, wie das Incus-Backend sie ausführt.
+
+- **`cell.export`**: Incus exportiert Instanzen, keine Schnappschüsse. nexusd kopiert den Schnappschuss in eine kurzlebige, nie gestartete Hilfsinstanz `nxtmp-<hex>` (ohne Isolationsmarke, taucht in `cell.list` nicht auf), legt dort ein Backup an (`POST /1.0/instances/<n>/backups`, gzip, nur die Instanz) und lädt es (`GET …/backups/export/export`) in das Export-Verzeichnis von nexusd (`<state>/exports`, Verzeichnis 0700, Dateien 0600). Der Datenstrom wird beim Schreiben mit SHA-256 gehasht und auf `ExportMaxBytes` (8 GiB je Export) begrenzt; die Hilfsinstanz wird in jedem Fall gelöscht. Der Einmal-Token liegt nur als Hash neben der Datei. **Aufbewahrung:** ein Export gilt 1 Stunde; abgelaufene Dateien, verwaiste Dateien und – über `ExportMaxTotal` (24 GiB) hinaus – die ältesten Exporte werden bei jedem Export-/Abruf-Aufruf entfernt. `GET /v1/exports/<id>` **streamt** aus der Datei (`Content-Length`, kein Puffern im Speicher); nach vollständigem Lesen wird der Export gelöscht (ein abgebrochener Abruf kann bis zum Ablauf wiederholt werden). Der Quell-Schnappschuss wird nur gelesen (ADR-0017: nichts wird zerstört, kein geschützter Schnappschuss nötig).
+- **`cell.import`**: der Strom wird in eine temporäre Datei geholt (Hash und Größe geprüft, `transfer.FetchTo`), dann wird der Tarball geprüft (gzip, nur Einträge unter `backup/`, keine absoluten oder `..`-Namen, keine Links aus dem Backup heraus, `backup/index.yaml` vorhanden, Instanztyp passt zur gewünschten `isolation`) und über die Incus-Import-API angelegt. Danach bekommt die Zelle neue Adresse, Isolationsmarke, Bezeichnung, Grenzen, gefilterte und portisolierte Netzwerkkarte; Löschmarke, Quarantäne und Schnappschuss-Marken der Quelle werden geleert. Existiert der Name, `cell.exists` (409) vor jedem Abruf.
+- **`cell.clone`**: Incus-Kopie aus `<Zelle>/<Schnappschuss>` mit neuer Adresse/Bezeichnung/Grenzen (nur Projekt-Container). **Geheimnisse werden nie kopiert:** die Umgebungsdateien der Dienste (`/etc/opennexus/env`) werden entfernt; ohne `copyData` werden die Datenbankdienste der Kopie samt Daten gelöscht (`database.delete`). Die Kopie wird gestartet.
+- **`platform.cell.ensure` Rolle `scan`**: Zelle `p-scan` (Adresse `.6`, Standardgrenzen 2 CPU, 2048 MB, 10 GB: ClamAV lädt die Signaturen in den Speicher) mit Debian-Paketen `clamav`, `clamav-freshclam`, `yara` (apt in der Zelle). Der Dienst `clamav-freshclam` prüft 24 Mal am Tag auf neue Signaturen; die erste Aktualisierung läuft bei der Einrichtung. Marker `/var/lib/opennexus/scan-ready`; erneuter Aufruf ändert nichts.
+- **`platform.cell.ensure` Rolle `panel`** (ADR-0022): Zelle `p-panel` (Adresse `.7`, Standardgrenzen 2 CPU, 2048 MB, 20 GB) für die Control Plane selbst. nexusd legt nur die Zelle an: Debian-Pakete (PHP 8.4, PostgreSQL 17, Caddy), Benutzer `nexus-cp` (uid 2000), Verzeichnisse, Marker `/var/lib/opennexus-panel/ready`, und drei Geräte: Proxy `nexusd` (lauscht in der Zelle auf `/run/nexusd/nexusd.sock`, verbindet mit dem Unix-Socket von nexusd auf dem Host; `--listen unix:...` ist Pflicht), Proxy `relay` (`127.0.0.1:7720` in der Zelle zu `127.0.0.1:7720` des Hosts) und Platte `cpkeys` (Host-Verzeichnis `/etc/opennexus-cp`, **nur lesend**, idmapped, gehört auf dem Host uid 2000). Die Anwendung (signiertes Release) installieren `scripts/install-panel.sh` und `scripts/update-panel.sh`, nicht nexusd. Das fake-Backend kennt nur diese Rolle.
+- **`malware.*`**: Die Dateien kommen über die **Incus-Datei-API** (Auflisten per `find` mit festem Argumentvektor in der Zielzelle, Lesen je Datei über `GET …/files`) in ein Verzeichnis je Scan in `p-scan` (`/var/lib/nexus-scan/<scanId>`, Dateinamen sind Zähler mit Endung, nie Pfade der Kunden); `clamscan`/`yara` lesen dort. Es wird **nichts** in `p-scan` eingehängt (kein gemeinsames Laufwerk, nichts auf dem Host), das Ziel wird nur gelesen, die Kopie wird am Ende gelöscht. Vor dem Scan entsteht ein geschützter Schnappschuss (`auto:malware.scan`, ADR-0017); `snapshotId` nennt ihn. Grenzen: Dateien über 64 MiB werden nicht gezogen (`filesSkipped.maxFileSize`), ein Scan zur Zeit (weitere `queued`, höchstens 16), Zeitüberschreitung beendet `clamscan`/`yara` in `p-scan`. Der Scanzustand liegt im Zustandsverzeichnis (`<state>/malware/<scanId>.json`) und übersteht einen Neustart (ein laufender Scan gilt danach als `failed`). YARA-Regeln: eingebaute Menge `opennexus-webshells`. **Quarantäne:** Hash prüfen (`malware.hash_mismatch`), Datei nach `p-scan:/var/lib/nexus-quarantine/<id>.blob` (0400, root) mit Metadaten (Zelle, Pfad, Rechte, Eigentümer), erst danach aus der Zelle entfernen; `restore` stellt Eigentümer und Rechte wieder her (ohne Ausführbarkeit bei `keepNonExecutable`, `malware.restore_target_exists`), `delete` löscht nur die Kopie in `p-scan`. `malware.quarantine.move` ist mit `Protect` registriert: nexusd legt vor dem Entfernen einen geschützten Schnappschuss an (ADR-0017). `malware.signatures.update`: `freshclam` in `p-scan` (mit `mirrorUrl`: eigene Konfigurationsdatei mit `DatabaseMirror`).
+- Nicht umgesetzt: `concurrency` wirkt nicht (ein Scanprozess).
 
 ## Backends
 
@@ -8123,7 +8713,7 @@ Spalten: Standardmodus (**D**), erlaubte Modi (**M**: o = observe, w = warn, e =
 | `mfa.required_for_admins` | Inhaber und Admins haben MFA (Stufe `professional`: Pflicht für Admins, `enterprise`: für alle) | detective, 60 min | control_plane | w | o w e | ja |
 | `session.max_age` | Sitzungen laufen spätestens nach der Höchstdauer der Stufe ab | preventive | control_plane | e | w e | ja |
 | `token.max_ttl` | API-Tokens sind kurzlebig (höchstens 90 Tage) und an Bereich und Fähigkeiten gebunden | preventive | control_plane | e | w e | ja |
-| `support.access_time_limited` | Zugriff des Betreibers auf Kundeninhalte nur mit aktiver, befristeter (≤ 24 h), begründeter Freigabe | preventive | control_plane | e | e | nein |
+| `support.access_time_limited` | Zugriff des Betreibers auf Kundeninhalte nur mit aktiver, befristeter (≤ 24 h), begründeter Freigabe **oder** mit einer Betreiberrolle, die `content.access` hält (ADR-0021 (siehe adr/adr-0021-operator-roles-content-access)); jeder Zugriff ohne Freigabe wird als `operator.content_access` protokolliert und ist für den Kunden sichtbar | preventive | control_plane | e | e | nein |
 | `member.removed_rotates_secrets` | Entfernen eines Mitglieds beendet dessen Zugänge und stößt die Rotation geteilter Secrets an | preventive | control_plane | e | w e | ja |
 | `quota.within_limits` | Verbrauch (Projekte, Services, Domains, Datenbanken, CPU, RAM, Platte) liegt innerhalb der Limits | detective, 15 min | control_plane, nexusd | w | o w e | ja |
 
@@ -8212,7 +8802,7 @@ Ereignisse: events.md (siehe contracts/events). Jobs: `software.update` (Eltern)
 
 **Update-Center.** Bestand (`InstalledSoftware`) aus den Daten der Control Plane: PHP-Services mit Patchstand, Node-Apps, Datenbanken, Katalog-Vorlagen, installierte Erweiterungen; Plattform über den Update-Feed. Verfügbare Updates: PHP-Patchstände (Auslöser: neuer Patchstand im Feed), neuere veröffentlichte Versionen installierter Erweiterungen und Vorlagen, die Plattform (nur Betreiber). Einspielen läuft als Sammelaktion (`resource: software`, Aktion `apply`): PHP über `php.apply` (Sicherung nur bei Nebenversion, Zustandsprüfung, Rollback), Erweiterungen über `extension.update` (mehr Rechte nie stillschweigend: `extension.permission_change_requires_consent` → `skipped`), Plattform über `system.update`. `when: maintenance_window` verzögert die Kind-Jobs bis zum nächsten Fenster von `MaintenanceSettings` (einzige Quelle). Richtlinien (`auto`, `pins`, `notifyDaysBefore`) liegen je Abonnement und Projekt; wirksam ist die strengere Stufe aus Server-Decke (`updates.customerAutoMax`, Standard `security_only`), Abonnement und Projekt. Automatisch (`nexus:vulnerabilities:check`) werden nur PHP-Patchstände eingespielt, erst nach der Ankündigung (`software.update_auto_scheduled`) und `notifyDaysBefore` Tagen, nur im Fenster, nie Hauptversionen, nie bei Pin.
 
-Noch nicht umgesetzt: `trialInStaging` (Ziel `skipped` mit `software.trial_unavailable`), App-Pakete (WordPress-Kern/Plugins/Themes: Q17), Datenbank-Nebenversionen (kein Feed), `software.update_item` als eigener Kind-Job (die Kind-Jobs haben ihre normale Art: `php.apply`, `extension.update`, `system.update`; die Ereignisse `software.update_applied|failed` entstehen beim Abschluss der Sammelaktion).
+Noch nicht umgesetzt: `trialInStaging` für PHP und Erweiterungen (Ziel `skipped` mit `software.trial_unavailable`; für WordPress-Installationen läuft der Probelauf seit Q19 auf einem frischen Staging-Klon, `wordpress.clone_staging` mit `thenUpdate`, ein vorhandenes Staging wird ersetzt), App-Pakete (WordPress-Kern/Plugins/Themes: Q17), Datenbank-Nebenversionen (kein Feed), `software.update_item` als eigener Kind-Job (die Kind-Jobs haben ihre normale Art: `php.apply`, `extension.update`, `system.update`; die Ereignisse `software.update_applied|failed` entstehen beim Abschluss der Sammelaktion).
 
 **Sammelaktionen.** Der Eltern-Job `bulk.run` hat keinen Worker: er bleibt `running`, bis alle Kind-Jobs beendet sind, und wird beim Lesen (`GET /bulk/operations*`) oder vom Zeitgeber (`nexus:vulnerabilities:check`) geschlossen. Jedes Element läuft über **dieselbe Einzelaktion** (Controller-Methode mit der `x-item-capability` als Fähigkeit): der Plan ist der Plan der Einzelaktion (soweit sie einen hat), die Ausführung ihr Auftrag; ein Element, das die Einzelaktion verweigert, ist `skipped` (409/422/404) oder `forbidden` (403). Staffelung: je `concurrency` Elemente eine Gruppe, Gruppen im Abstand von 5 Sekunden (`DelayStamp`); `onError: stop` und Abbruch werden vor dem Start jedes Kind-Jobs geprüft (`bulk.canceled`). Wiederholen und Idempotenz wie oben; `planHash` bindet Aktion, Parameter und das Ergebnis je Element.
 
@@ -8233,6 +8823,17 @@ Schemas und Operationen: [openapi.yaml](openapi.yaml), Tag `Security` (`/subscri
 ## Support-Freigaben (Kurzfassung)
 
 Befristete (≤ 24 h), begründete, widerrufbare `SupportAccessGrant` je Bereich und Inhaltstyp; ohne sie `403 support.access_required` an Operationen mit `x-content`. Jede Nutzung: `support_access.used`. Details in der OpenAPI-Beschreibung der Operationen und in events.md (siehe contracts/events). Neu: Feld `kind: grant | impersonation` an `SupportAccessGrant`, damit Kunden **eine** Liste sehen.
+
+## Betreiberrollen und `content.access` (ADR-0021)
+
+Betreiber haben eine Rolle (`Administrator`, `Support`, `Techniker`, `Nur lesen` oder eine eigene). Hält die Rolle die Fähigkeit **`content.access`** (Administrator immer), entfällt die Support-Freigabe für Operationen mit `x-content`; **jeder** solche Zugriff wird trotzdem festgehalten:
+
+- Audit `operator.content_access` (Kategorie `support`; `metadata`: `operation`, `content_type`, `scope {type, id}`, `operator_role`), mit `customer_id` und `subscription_id`; im Zugriffsprotokoll des Kunden (`GET /subscriptions/{id}/audit`) mit den Kunden-Metadaten `operation`, `content_type`, `scope`.
+- Ereignis `operator.content_access` an Inhaber und Admins des Kunden, solange `security.notifyCustomerOnOperatorAccess` (Standard `true`, erneute Bestätigung bei Änderung) gesetzt ist. Abschalten verhindert nur die Benachrichtigung, nie den Audit-Eintrag.
+- Rollen mit **Support-Rolle** (ohne `content.access`) verhalten sich wie bisher: `403 support.access_required` ohne aktive Freigabe, `support_access.denied` im Audit.
+- Dienstkonten und persönliche Tokens erhalten `content.access` nie.
+
+Rollen und Zuweisungen: nur Administratoren, `x-reauth`, nie mehr Fähigkeiten als der Bearbeitende hält (`403 operator.role_escalation`), der letzte Administrator bleibt (`409 operator.last_administrator`). Fehlercodes: `operator.role_escalation` (403), `operator.last_administrator`, `operator.role_builtin`, `operator.role_in_use` (409), `operator.not_found`, `operator.role_not_found` (404).
 
 ## Als Kunde ansehen
 
@@ -8922,10 +9523,12 @@ Mail-Server (Zelle, anderer Node, extern), Mail-Domains, Postfächer, Aliase, Sp
 |---|---|---|---|---|---|
 | `listMailServers` | GET | `/mail/servers` | Mail-Server auflisten (Betreiber) | `mailserver.read` |  |
 | `createMailServer` | POST | `/mail/servers` | Mail-Server anlegen | `mailserver.manage` | reauth |
+| `setupLocalMailServer` | POST | `/mail/servers/local` | Lokalen Mail-Server einrichten | `mailserver.manage` | reauth |
 | `getMailServer` | GET | `/mail/servers/{mailServerId}` | Mail-Server abrufen | `mailserver.read` |  |
 | `updateMailServer` | PATCH | `/mail/servers/{mailServerId}` | Mail-Server ändern | `mailserver.manage` | reauth |
 | `deleteMailServer` | DELETE | `/mail/servers/{mailServerId}` | Mail-Server entfernen (Plan, dann bestätigen) | `mailserver.manage` | reauth |
 | `checkMailServer` | POST | `/mail/servers/{mailServerId}/check` | Mail-Server prüfen (PTR, Port 25, TLS, Selbsttest) | `mailserver.manage` |  |
+| `testMailRelay` | POST | `/mail/servers/{mailServerId}/relay/test` | Ausgehendes Relay testen (Testmail) | `mailserver.manage` |  |
 | `setMailReplication` | PUT | `/mail/servers/{mailServerId}/replication` | Replikation zu einem Standby setzen | `mailserver.manage` | reauth |
 | `getMailQueue` | GET | `/mail/servers/{mailServerId}/queue` | Mailwarteschlange und Replikationsstatus | `mailserver.read` |  |
 | `listMailDomains` | GET | `/mail/domains` | Mail-Domains auflisten | `mail.read` |  |
@@ -9237,8 +9840,9 @@ Nodes verbinden, Zellen mit Soll/Ist, Platzierung (Betreiber)
 | `createJoinToken` | POST | `/system/nodes/join-tokens` | Join-Token erzeugen | `node.manage` |  |
 | `revokeJoinToken` | DELETE | `/system/nodes/join-tokens/{joinTokenId}` | Join-Token widerrufen | `node.manage` |  |
 | `getNode` | GET | `/system/nodes/{nodeId}` | Node abrufen | `system.read` |  |
-| `updateNode` | PATCH | `/system/nodes/{nodeId}` | Node umbenennen oder Rollen ändern | `node.manage` |  |
+| `updateNode` | PATCH | `/system/nodes/{nodeId}` | Node umbenennen, Rollen oder öffentliche Adresse ändern | `node.manage` |  |
 | `removeNode` | DELETE | `/system/nodes/{nodeId}` | Node entfernen (Plan, dann bestätigen) | `node.manage` | reauth, approval |
+| `checkNodePublicAddress` | POST | `/system/nodes/{nodeId}/public-address/check` | Öffentliche Adresse prüfen (DNS und PTR) | `node.manage` |  |
 | `getNodeCapacity` | GET | `/system/nodes/{nodeId}/capacity` | Kapazität eines Nodes (Zuteilung und Nutzung) | `system.read` |  |
 | `previewCapacity` | POST | `/capacity/preview` | Was-wäre-wenn: Kapazitätsvorschau für eine Änderung | `subscription.limits | project.manage | project.move | subscription.create | project.create (je nach change)` |  |
 | `drainNode` | POST | `/system/nodes/{nodeId}/drain` | Node leeren (Plan, dann bestätigen) | `node.manage` |  |
@@ -9269,6 +9873,9 @@ Websites, Apps, Datenbanken, Katalogdienste einer Umgebung; Deployments, Logs, U
 | `createDatabaseAdminSession` | POST | `/services/{serviceId}/database/admin-session` | Datenbank im Browser verwalten (phpMyAdmin / Adminer) – kurzlebige Sitzung | `database.admin` | reauth, content |
 | `deleteDatabaseAdminSession` | DELETE | `/services/{serviceId}/database/admin-session` | Datenbank-Verwaltungssitzung beenden | `database.admin` |  |
 | `rotateDatabasePassword` | POST | `/services/{serviceId}/database/rotate-password` | Datenbankpasswort erneuern (Plan, dann bestätigen) | `service.manage` | content |
+| `getDatabaseExternalAccess` | GET | `/services/{serviceId}/database/external-access` | Zugriff von außen auf eine Datenbank lesen | `service.read` |  |
+| `setDatabaseExternalAccess` | PUT | `/services/{serviceId}/database/external-access` | Zugriff von außen ein- oder ausschalten (Plan, dann bestätigen) | `service.manage` | content |
+| `updateServiceDocumentRoot` | PUT | `/services/{serviceId}/document-root` | Startverzeichnis einer Website ändern (Plan, dann bestätigen) | `service.manage` |  |
 
 ## Settings
 
@@ -9390,6 +9997,20 @@ Updates, Wartung (Betreiber)
 | `getIngress` | GET | `/system/ingress` | Ingress: Tunnel oder direkt | `ingress.read` |  |
 | `updateIngress` | PUT | `/system/ingress` | Ingress einstellen | `ingress.manage` | reauth |
 | `testIngress` | POST | `/system/ingress/test` | Ingress prüfen | `ingress.manage` |  |
+
+## Team
+
+Betreiber-Team und Rollen (ADR-0021): Rollen, Fähigkeitenkatalog, Rollenzuweisung
+
+| operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
+|---|---|---|---|---|---|
+| `listOperatorCapabilities` | GET | `/system/operator-capabilities` | Katalog der Betreiber-Fähigkeiten (gruppiert nach Bereich) | `operator.team.read` |  |
+| `listOperatorRoles` | GET | `/system/operator-roles` | Betreiberrollen (eingebaute und eigene) | `operator.team.read` |  |
+| `createOperatorRole` | POST | `/system/operator-roles` | Eigene Betreiberrolle anlegen (nur Administratoren) | `operator.team.manage` | reauth |
+| `updateOperatorRole` | PATCH | `/system/operator-roles/{roleId}` | Eigene Betreiberrolle ändern (nur Administratoren) | `operator.team.manage` | reauth |
+| `deleteOperatorRole` | DELETE | `/system/operator-roles/{roleId}` | Eigene Betreiberrolle löschen (nur Administratoren) | `operator.team.manage` | reauth |
+| `listOperators` | GET | `/system/operators` | Betreiber mit ihrer Rolle | `operator.team.read` |  |
+| `assignOperatorRole` | PUT | `/system/operators/{userId}/role` | Rolle eines Betreibers setzen (nur Administratoren) | `operator.team.manage` | reauth |
 
 ## Vulnerabilities
 

@@ -27,6 +27,7 @@ use App\Job\JobQueue;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\Security\Access;
+use App\Store\Stack\StackInstaller;
 use App\Store\StoreCatalog;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -46,6 +47,7 @@ final class ServiceController extends ApiController
         private readonly StoreCatalog $store,
         private readonly StoreEntitlements $entitlements,
         private readonly StoreBilling $storeBilling,
+        private readonly StackInstaller $stacks,
     ) {
     }
 
@@ -70,14 +72,23 @@ final class ServiceController extends ApiController
 
         $entity = $parsed['kind'] === 'catalog' ? $this->store->entity((string) ($parsed['spec']['catalogId'] ?? '')) : null;
         $due = $entity === null ? null : $this->entitlements->due($entity, $environment->getSubscription(), $user);
+        // a template with a stack (ADR-0018, addendum): database and website are created with it; the plan lists every service, limits are checked before anything is created
+        $stack = $parsed['kind'] === 'catalog' ? ($this->store->template((string) $parsed['spec']['catalogId'])['stack'] ?? null) : null;
+        $prepared = null;
+        if ($stack !== null) {
+            $this->em->getRepository(Service::class)->findOneBy(['environment' => $environment, 'name' => $name]) !== null && throw ProblemException::conflict('service.exists');
+            $reuse = Body::of($body->optionalObject('catalog') ?? [])->optionalObject('stack')['reuseDatabaseId'] ?? null;
+            $prepared = $this->stacks->prepare($environment, $name, $parsed, $stack, is_string($reuse) && $reuse !== '' ? $reuse : null);
+        }
+        $start = fn (): Job => $prepared === null ? $this->creator->create($environment, $name, $parsed, $user) : $this->stacks->start($environment, $prepared, $user);
         if ($due !== null) { // a paid local template that is not free for this subscription: price in the plan, charged on confirm
             $this->storeBilling->assertCollectable($due, $environment->getSubscription());
             if (!$body->confirmed()) {
-                return $this->json((new Plan('service.create', [StoreEntitlements::chargeStep($entity->getName(), $due)]))->toArray());
+                return $this->json((new Plan('service.create', [...($prepared['plan'] ?? []), StoreEntitlements::chargeStep($entity->getName(), $due)]))->toArray());
             }
             $charge = $this->storeBilling->charge($entity, $environment->getSubscription(), $due, 'service', $user->getEmail());
             try {
-                $job = $this->creator->create($environment, $name, $parsed, $user);
+                $job = $start();
             } catch (\Throwable $e) { // limit reached, name taken: nothing was installed, so nothing is paid
                 $this->storeBilling->release($charge, $user->getEmail());
 
@@ -89,8 +100,11 @@ final class ServiceController extends ApiController
 
             return $this->accepted($job);
         }
+        if ($prepared !== null && !$body->confirmed()) {
+            return $this->json((new Plan('service.create', $prepared['plan']))->toArray());
+        }
 
-        return $this->accepted($this->creator->create($environment, $name, $parsed, $user));
+        return $this->accepted($start());
     }
 
     #[Op('GET', '/services/{serviceId}', 'getService', 'service.read')]
