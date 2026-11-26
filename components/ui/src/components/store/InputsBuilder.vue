@@ -7,6 +7,7 @@ import SelectField from '@/components/ui/SelectField.vue'
 import Switch from '@/components/ui/Switch.vue'
 import TextField from '@/components/ui/TextField.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
+import LinksEditor from './LinksEditor.vue'
 import { INPUT_TYPES, newInput, type InputField } from './storeAdmin'
 
 /**
@@ -68,6 +69,7 @@ const setDefault = (f: InputField, v: string) => { f.default = v === '' ? null :
         :model-value="f.help" multiline :rows="2" :label="t('storeadmin.inputs.help')" :hint="t('storeadmin.inputs.help_hint')" :help="t('storeadmin.inputs.help_help')"
         :example="t('storeadmin.inputs.help_example')" @update:model-value="f.help = $event"
       />
+      <LinksEditor v-model="f.links" />
       <TextField
         :model-value="f.example" :label="t('storeadmin.inputs.example')" :hint="t('storeadmin.inputs.example_hint')" :help="t('storeadmin.inputs.example_help')"
         :example="t('storeadmin.inputs.example_example')" @update:model-value="f.example = $event"

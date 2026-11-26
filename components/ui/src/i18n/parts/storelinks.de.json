@@ -1,0 +1,15 @@
+{
+  "storeadmin.links.title": "Hilfslinks",
+  "storeadmin.links.new_tab": "(öffnet in neuem Tab)",
+  "storeadmin.links.hint": "Optional, bis zu 5 Links unter dem Feld, z. B. wo man ein Token erzeugt. Nur https.",
+  "storeadmin.links.label": "Beschriftung",
+  "storeadmin.links.label_hint": "Text des Links, bis 80 Zeichen.",
+  "storeadmin.links.label_help": "Kurz sagen, wohin der Link führt.",
+  "storeadmin.links.label_example": "Fine-grained Token erzeugen",
+  "storeadmin.links.url": "Adresse (https)",
+  "storeadmin.links.url_hint": "Muss mit https:// beginnen.",
+  "storeadmin.links.url_help": "Der Link öffnet in einem neuen Tab. Keine Zugangsdaten in die Adresse schreiben.",
+  "storeadmin.links.url_invalid": "Nur https-Adressen ohne Zugangsdaten sind erlaubt.",
+  "storeadmin.links.add": "Link hinzufügen",
+  "storeadmin.links.remove": "Link entfernen"
+}

@@ -285,4 +285,88 @@ final class StackInstallTest extends ApiTestCase
         $url = StackSpec::render($require, ['host' => 'db', 'port' => 3306, 'database' => 'kiwi', 'username' => 'kiwi'], 'p@ss:w/rd#1?&', '11.8');
         self::assertSame('mysql://kiwi:p%40ss%3Aw%2Frd%231%3F%26@db:3306/kiwi?serverVersion=11.8-MariaDB&charset=utf8mb4', $url);
     }
+
+    public function testAReusedDatabaseGetsItsConnectionStringBuiltServerSideAndNeverShown(): void
+    {
+        $item = $this->template();
+        $db = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'shared-db', 'kind' => 'database', 'database' => ['engine' => 'mariadb', 'version' => '11']]);
+        self::assertSame('succeeded', $db['status']);
+        $shown = $this->api('GET', '/store/'.$item['id'], $this->owner);
+        self::assertNotContains('DATABASE_URL', array_column($shown['inputs'], 'key'), 'the wizard never offers the connection string, with a new or an existing database');
+
+        $job = $this->install(['stack' => ['reuseDatabaseId' => $db['resource']['id']]]);
+        self::assertSame('succeeded', $job['status'], json_encode($job));
+        $env = $this->nexusd->hosting->scriptEnvs[0];
+        $reused = $this->services()['shared-db'];
+        $connection = $reused->getSpec()['connection'];
+        self::assertSame(1, preg_match('#^mysql://([^:]+):([^@]+)@([^:]+):(\d+)/([^?]+)\?serverVersion=(11[0-9.]*)-MariaDB&charset=utf8mb4$#', $env['DATABASE_URL'], $m), $env['DATABASE_URL']);
+        self::assertSame([(string) $connection['username'], (string) $connection['host'], (string) $connection['port'], (string) $connection['database']], [rawurldecode($m[1]), $m[3], $m[4], $m[5]], 'built from the credentials of the chosen database');
+        $names = array_keys($this->services());
+        sort($names);
+        self::assertSame(['kiwi', 'kiwi-web', 'shared-db'], $names, 'no second database was created');
+        $stored = json_encode(array_map(static fn (Job $j) => [$j->getPayload(), $j->getResult(), $j->getErrorParams()], $this->em->getRepository(Job::class)->findAll()))
+            .json_encode(array_map(static fn (AuditEvent $e) => $e->toArray(), $this->em->getRepository(AuditEvent::class)->findAll()));
+        self::assertStringNotContainsString('mysql://', $stored);
+        self::assertStringNotContainsString(rawurldecode($m[2]), $stored, 'the password is not stored with a job or an audit entry');
+        self::assertStringNotContainsString('mysql://', json_encode($this->api('GET', '/services/'.$this->services()['kiwi']->getId(), $this->owner)));
+    }
+
+    public function testDatabaseUrlIsNeverAFreeInput(): void
+    {
+        $this->api('POST', '/system/store/items', $this->operator, [
+            'slug' => 'old-style', 'name' => 'Old', 'kind' => 'template', 'scripts' => ['install' => "echo x\n"],
+            'inputs' => [['key' => 'DATABASE_URL', 'type' => 'text', 'label' => 'DB', 'required' => true]],
+        ]);
+        self::assertSame(422, $this->statusCode(), 'a template without a stack must declare `stack.requires` instead of asking for the connection string');
+    }
+
+    public function testAHiddenInputAlwaysUsesTheStoredDefaultAndIsNotExposed(): void
+    {
+        $item = $this->template(['source' => ['type' => 'script', 'git' => ['url' => 'https://github.com/secret-org/kiwi-private', 'ref' => 'v1.0.0']]]);
+        $shown = $this->api('GET', '/store/'.$item['id'], $this->owner);
+        $byKey = array_column($shown['inputs'], null, 'key');
+        self::assertNull($byKey['REPO_URL']['default'], 'the preset of a hidden input is not shown');
+        self::assertStringNotContainsString('secret-org', json_encode($shown));
+        self::assertStringNotContainsString('secret-org', json_encode($this->api('GET', '/store', $this->owner)));
+
+        // a client that sends a value for the hidden input is ignored: the stored default is used
+        $job = $this->install(['inputs' => ['GITHUB_TOKEN' => 'github_pat_X', 'REPO_URL' => 'https://evil.example/steal']]);
+        self::assertSame('succeeded', $job['status'], json_encode($job));
+        self::assertSame('https://github.com/example/kiwi', $this->nexusd->hosting->scriptEnvs[0]['REPO_URL']);
+
+        // the same for the test run of the operator
+        $run = $this->api('POST', "/system/store/items/{$item['id']}/versions/1.0.0/test-run", $this->operator, ['environmentId' => $this->environment->getId(), 'inputs' => ['GITHUB_TOKEN' => 'github_pat_T', 'REPO_URL' => 'https://evil.example/steal']]);
+        self::assertSame(202, $this->statusCode(), json_encode($run));
+        self::assertSame('https://github.com/example/kiwi', $this->nexusd->hosting->scriptEnvs[1]['REPO_URL']);
+    }
+
+    public function testHelpLinksAreValidatedAndShown(): void
+    {
+        $input = static fn (array $links): array => ['key' => 'TOKEN', 'type' => 'password', 'label' => 'Token', 'required' => true, 'links' => $links];
+        $create = fn (string $slug, array $links) => $this->api('POST', '/system/store/items', $this->operator, ['slug' => $slug, 'name' => 'L', 'kind' => 'template', 'visibility' => ['mode' => 'all', 'planIds' => []], 'scripts' => ['install' => "echo x\n"], 'inputs' => [$input($links)]]);
+        $ok = [['label' => 'Fine-grained Token', 'url' => 'https://github.com/settings/personal-access-tokens/new'], ['label' => 'Classic', 'url' => 'https://github.com/settings/tokens/new?scopes=repo&description=OpenNexus%20KIWI']];
+        $item = $create('links-ok', $ok);
+        self::assertSame(201, $this->statusCode(), json_encode($item));
+        self::assertSame($ok, $item['head']['inputs'][0]['links']);
+        $this->api('POST', "/system/store/items/{$item['id']}/publish", $this->operator, ['confirm' => true]);
+        $shown = $this->api('GET', '/store/'.$item['id'], $this->owner);
+        self::assertSame($ok, $shown['inputs'][0]['links']);
+
+        $bad = [
+            'http' => [['label' => 'x', 'url' => 'http://example.org']],
+            'javascript' => [['label' => 'x', 'url' => 'javascript:alert(1)']],
+            'data' => [['label' => 'x', 'url' => 'data:text/html,<script>1</script>']],
+            'credentials' => [['label' => 'x', 'url' => 'https://user:pw@example.org']],
+            'no host' => [['label' => 'x', 'url' => 'https://']],
+            'whitespace' => [['label' => 'x', 'url' => "https://example.org/a b"]],
+            'label long' => [['label' => str_repeat('a', 81), 'url' => 'https://example.org']],
+            'label empty' => [['label' => ' ', 'url' => 'https://example.org']],
+            'too many' => array_fill(0, 6, ['label' => 'x', 'url' => 'https://example.org']),
+            'not a list' => ['label' => 'x'],
+        ];
+        foreach ($bad as $name => $links) {
+            $create('links-bad', $links);
+            self::assertSame(422, $this->statusCode(), $name);
+        }
+    }
 }

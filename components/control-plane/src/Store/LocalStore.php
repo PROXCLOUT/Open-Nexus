@@ -129,6 +129,7 @@ final readonly class LocalStore
             is_string($key) && preg_match('/^[A-Z][A-Z0-9_]{0,63}$/', $key) === 1 && !in_array($key, self::RESERVED_ENV, true) && !str_starts_with($key, 'LD_') && !str_starts_with($key, 'NEXUS_')
                 || throw ProblemException::invalid("inputs.{$i}.key", 'environment variable name, upper case');
             isset($seen[$key]) && throw ProblemException::invalid("inputs.{$i}.key", 'unique');
+            $key === 'DATABASE_URL' && throw ProblemException::invalid("inputs.{$i}.key", 'not DATABASE_URL: the connection string is built by the control plane (stack.requires), never typed');
             $seen[$key] = true;
             $type = $field['type'] ?? null;
             in_array($type, self::INPUT_TYPES, true) || throw ProblemException::invalid("inputs.{$i}.type", 'one of: '.implode(', ', self::INPUT_TYPES));
@@ -150,10 +151,35 @@ final readonly class LocalStore
             ($type === 'password' && $default !== null) && throw ProblemException::invalid("inputs.{$i}.default", 'no default for a password');
             $hidden = ($field['hidden'] ?? false) === true;
             $hidden && $default === null && throw ProblemException::invalid("inputs.{$i}.hidden", 'a default value for a hidden input');
+            $links = self::links($field['links'] ?? null, $i);
             $out[] = [
                 'key' => $key, 'type' => $type, 'label' => $text('label', 120, true), 'hint' => $text('hint', 200), 'help' => $text('help', 1000), 'example' => $text('example', 200),
                 'required' => ($field['required'] ?? false) === true, 'default' => $default,
-            ] + ($type === 'select' ? ['options' => $options] : []) + ($hidden ? ['hidden' => true] : []);
+            ] + ($type === 'select' ? ['options' => $options] : []) + ($hidden ? ['hidden' => true] : []) + ($links === [] ? [] : ['links' => $links]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Help links of an input: at most 5, `https` only (no `javascript:`, `http:`, credentials in the URL), label up to 80 characters.
+     *
+     * @return list<array{label: string, url: string}>
+     */
+    private static function links(mixed $links, int|string $i): array
+    {
+        $links === null && $links = [];
+        is_array($links) && array_is_list($links) && count($links) <= 5 || throw ProblemException::invalid("inputs.{$i}.links", 'list of up to 5 links');
+        $out = [];
+        foreach ($links as $n => $link) {
+            $label = is_array($link) ? ($link['label'] ?? null) : null;
+            $url = is_array($link) ? ($link['url'] ?? null) : null;
+            is_string($label) && trim($label) !== '' && mb_strlen($label) <= 80 || throw ProblemException::invalid("inputs.{$i}.links.{$n}.label", 'text up to 80 characters');
+            $parts = is_string($url) ? parse_url($url) : false;
+            is_string($url) && strlen($url) <= 500 && str_starts_with($url, 'https://') && preg_match('/[\s\x00-\x1f<>"\\\\]/', $url) !== 1
+                && is_array($parts) && ($parts['scheme'] ?? '') === 'https' && ($parts['host'] ?? '') !== '' && !isset($parts['user']) && !isset($parts['pass'])
+                || throw ProblemException::invalid("inputs.{$i}.links.{$n}.url", 'https URL');
+            $out[] = ['label' => $label, 'url' => $url];
         }
 
         return $out;
@@ -419,7 +445,8 @@ final readonly class LocalStore
             $type = self::INPUT_TO_CATALOG[$field['type']] ?? throw new \LogicException('unknown input type');
             $out[] = ['key' => $field['key'], 'type' => $type, 'required' => $field['required'], 'default' => $field['default']]
                 + ($type === 'select' ? ['options' => $field['options']] : [])
-                + ['label' => $field['label'], 'hint' => $field['hint'] ?? null, 'help' => $field['help'] ?? null, 'example' => $field['example'] ?? null, 'hidden' => ($field['hidden'] ?? false) === true];
+                + ['label' => $field['label'], 'hint' => $field['hint'] ?? null, 'help' => $field['help'] ?? null, 'example' => $field['example'] ?? null, 'hidden' => ($field['hidden'] ?? false) === true]
+                + (($field['links'] ?? []) === [] ? [] : ['links' => $field['links']]);
         }
 
         return $out;

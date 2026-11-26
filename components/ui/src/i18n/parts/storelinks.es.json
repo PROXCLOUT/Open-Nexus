@@ -1,0 +1,15 @@
+{
+  "storeadmin.links.title": "Enlaces de ayuda",
+  "storeadmin.links.new_tab": "(se abre en una pestaña nueva)",
+  "storeadmin.links.hint": "Opcional, hasta 5 enlaces bajo el campo, p. ej. dónde crear un token. Solo https.",
+  "storeadmin.links.label": "Etiqueta",
+  "storeadmin.links.label_hint": "Texto del enlace, hasta 80 caracteres.",
+  "storeadmin.links.label_help": "Indique brevemente adónde lleva el enlace.",
+  "storeadmin.links.label_example": "Crear un token de acceso detallado",
+  "storeadmin.links.url": "Dirección (https)",
+  "storeadmin.links.url_hint": "Debe empezar por https://.",
+  "storeadmin.links.url_help": "El enlace se abre en una pestaña nueva. No ponga credenciales en la dirección.",
+  "storeadmin.links.url_invalid": "Solo se permiten direcciones https sin credenciales.",
+  "storeadmin.links.add": "Añadir enlace",
+  "storeadmin.links.remove": "Quitar enlace"
+}

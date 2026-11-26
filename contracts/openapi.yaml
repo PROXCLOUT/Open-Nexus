@@ -11719,6 +11719,7 @@ components:
         externalRefs: { $ref: '#/components/schemas/ExternalRefs' }
         hostname: { type: string }
         dnsZoneId: { type: [string, 'null'], description: 'DNS-Zone, die diese Domain verwaltet (eigenes PowerDNS oder Cloudflare/Hetzner-Adapter); null = Einträge setzt der Kunde beim Registrar (Anleitung über `dnsTarget`/`verification`). Damit lassen sich die DNS-Einträge direkt an der Domain bearbeiten (`/dns/zones/{zoneId}/records`).' }
+        links: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/InputHelpLink' }, description: 'Nur `trust: local`: Hilfslinks unter dem Feld' }
         kind: { type: string, enum: [custom, platform, temporary], description: '`temporary` = Adresse unterhalb einer Server-Domain (ADR-0019, einstufig, ohne Nachweis, Platzhalter-Zertifikat); `platform` = alte Plattformadresse unter der Basisdomain; `custom` = eigene Domain des Kunden' }
         serverDomainId: { type: [string, 'null'], description: 'Nur `kind: temporary`' }
         expiresAt: { type: [string, 'null'], format: date-time, description: 'Nur temporäre Adressen: danach wird die Route entfernt; null = läuft nicht ab' }
@@ -13824,13 +13825,14 @@ components:
       description: 'Eingabe, die der Kunde bei der Installation ausfüllt; wird dem Skript als Umgebungsvariable `key` übergeben. `password` ist ein Geheimnis (nie im Log).'
       required: [key, type, label, required]
       properties:
-        key: { type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$', example: SITE_TITLE, description: 'Name der Umgebungsvariable (nicht `PATH`, `HOME`, `LD_*`, `NEXUS_*` u. a.)' }
+        key: { type: string, pattern: '^[A-Z][A-Z0-9_]{0,63}$', example: SITE_TITLE, description: 'Name der Umgebungsvariable (nicht `PATH`, `HOME`, `LD_*`, `NEXUS_*` u. a.; nicht `DATABASE_URL` – die Verbindungszeichenfolge baut die Control Plane aus `stack.requires`)' }
         type: { type: string, enum: [text, password, number, bool, select] }
         label: { type: string, maxLength: 120, example: 'Titel der Website' }
         hint: { type: [string, 'null'], maxLength: 200, description: 'Kurzer Hinweis unter dem Feld' }
         help: { type: [string, 'null'], maxLength: 1000, description: 'Ausführliche Hilfe (Markdown)' }
         example: { type: [string, 'null'], maxLength: 200 }
-        hidden: { type: boolean, description: 'Vorlagen: vom Betreiber vorbelegt (`default`), der Kunde sieht das Feld nicht; Standard false' }
+        hidden: { type: boolean, description: 'Vorlagen: vom Betreiber vorbelegt (`default`), der Kunde sieht das Feld nicht und kann den Wert nicht setzen (der Server nimmt immer den gespeicherten Standardwert); im Katalog ist `default` solcher Felder `null`. Standard false' }
+        links: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/InputHelpLink' }, description: 'Hilfslinks unter dem Feld (Label bis 80 Zeichen, nur `https`); `422 validation.failed` sonst' }
         required: { type: boolean }
         default: { type: [string, number, boolean, 'null'] }
         options: { type: array, items: { type: string }, description: 'Nur bei `select`' }
@@ -13856,6 +13858,13 @@ components:
         documentRoot: { type: string, example: public }
         php: { type: object, properties: { version: { type: string, example: '8.4' }, extensions: { type: array, items: { type: string }, example: [imagick, intl, sodium, zip, pdo_mysql] } } }
         urlAs: { type: [string, 'null'], example: APP_URL, description: 'Name einer Umgebungsvariable (meist eine Eingabe der Vorlage); lässt der Kunde sie leer, setzt die Control Plane dort die Adresse der Website (`https://…`)' }
+    InputHelpLink:
+      type: object
+      description: 'Hilfslink zu einer Eingabe (z. B. wo man ein Token erzeugt); öffnet in neuem Tab'
+      required: [label, url]
+      properties:
+        label: { type: string, maxLength: 80 }
+        url: { type: string, maxLength: 500, pattern: '^https://', description: 'Nur `https`, keine Zugangsdaten in der Adresse' }
     StoreItemStack:
       type: object
       description: >

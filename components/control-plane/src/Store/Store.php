@@ -99,6 +99,11 @@ final class Store
     public static function view(array $item): array
     {
         unset($item['compose'], $item['port'], $item['releases']);
+        // operator presets never leave the server: not the default of a hidden input, not the repository the install script clones
+        foreach ($item['inputs'] ?? [] as $n => $field) {
+            ($field['hidden'] ?? false) === true && $item['inputs'][$n]['default'] = null;
+        }
+        isset($item['source']['git']) && $item['source'] = ['type' => $item['source']['type'] ?? 'script'];
 
         return $item;
     }

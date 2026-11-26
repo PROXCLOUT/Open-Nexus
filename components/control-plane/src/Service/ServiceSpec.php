@@ -177,7 +177,7 @@ final class ServiceSpec
         $plain = $secret = [];
         foreach ($item['inputs'] as $field) {
             $key = $field['key'];
-            $value = $values[$key] ?? $field['default'];
+            $value = ($field['hidden'] ?? false) === true ? $field['default'] : ($values[$key] ?? $field['default']); // hidden: the operator's default, never the client's value
             if ($value === null || $value === '') {
                 $field['required'] && throw ProblemException::invalid("inputs.{$key}", 'required');
                 continue;

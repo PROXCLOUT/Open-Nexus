@@ -36,7 +36,7 @@ async function run() {
   jobId.value = ''
   try {
     const job = await unwrap(api.POST('/system/store/items/{storeItemId}/versions/{version}/test-run', {
-      params: { path: { storeItemId: props.itemId, version: props.version } }, body: { environmentId: environmentId.value, inputs: inputValues(values.value) },
+      params: { path: { storeItemId: props.itemId, version: props.version } }, body: { environmentId: environmentId.value, inputs: inputValues(values.value, props.inputs) },
     }))
     jobId.value = job.id
   } catch (e) { error.value = errorMessage(e); busy.value = false }

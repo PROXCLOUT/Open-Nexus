@@ -5,73 +5,196 @@
   "category": "cms",
   "icon": "globe",
   "description": "KIWI (Symfony-CMS mit Core Management Bundle). Die Installation legt in einem Zug die MariaDB-Datenbank (ab 10.11) und die PHP-8.4-Website (Startverzeichnis `public`, mit imagick) an, verknüpft beide und richtet KIWI samt erstem Administrator ein. Du brauchst nur ein GitHub-Token mit Leserecht und die Zugangsdaten des ersten Administrators.",
-  "visibility": { "mode": "operators", "planIds": [] },
-  "source": { "type": "script", "git": { "url": "https://github.com/OPERATOR-ORG/KIWI-REPO", "ref": "main" } },
+  "visibility": {
+    "mode": "operators",
+    "planIds": []
+  },
+  "source": {
+    "type": "script",
+    "git": {
+      "url": "https://github.com/OPERATOR-ORG/KIWI-REPO",
+      "ref": "main"
+    }
+  },
   "inputs": [
     {
-      "key": "GITHUB_TOKEN", "type": "password", "label": "GitHub-Token", "required": true,
-      "hint": "Fine-grained Token mit Leserecht (Contents: Read) auf das KIWI-Repository.",
-      "help": "GitHub → Settings → Developer settings → Fine-grained tokens. Nur das KIWI-Repository (und, falls es demselben Besitzer gehört, das private Bundle core-management-bundle) auswählen, Berechtigung `Contents: Read-only`, Ablaufdatum setzen. Das Token wird nur für diese Installation gebraucht und nicht gespeichert.",
-      "example": "github_pat_11A…"
+      "key": "GITHUB_TOKEN",
+      "type": "password",
+      "label": "GitHub-Token",
+      "required": true,
+      "hint": "Lesender GitHub-Token für das KIWI-Repository; empfohlen: Fine-grained Token (Links unten).",
+      "help": "Drei Arten von GitHub-Tokens: (1) Fine-grained Token, empfohlen: nur das KIWI-Repository (und core-management-bundle, falls beim selben Besitzer) wählen, Repository permissions › Contents: Read-only, Ablaufdatum setzen. (2) Klassisches Token, nur wenn (1) nicht geht (z. B. Organisations-Richtlinie): Scope `repo` – gibt Zugriff auf ALLE deine Repositories, daher weniger sicher. (3) Gehört das Repository einer Organisation, muss ein Owner Fine-grained Tokens ggf. freigeben. GitHub App oder Deploy-Key werden für diese Installation nicht unterstützt. Das Token wird nur für diese Installation gebraucht.",
+      "example": "github_pat_11A…",
+      "links": [
+        {
+          "label": "Fine-grained Token erzeugen (empfohlen)",
+          "url": "https://github.com/settings/personal-access-tokens/new"
+        },
+        {
+          "label": "Klassisches Token erzeugen (nur Scope repo, unsicherer)",
+          "url": "https://github.com/settings/tokens/new?scopes=repo&description=OpenNexus%20KIWI"
+        },
+        {
+          "label": "Freigabe von Tokens in Organisationen (für Owner)",
+          "url": "https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/managing-requests-for-personal-access-tokens-in-your-organization"
+        }
+      ]
     },
     {
-      "key": "COMPOSER_GITHUB_TOKEN", "type": "password", "label": "GitHub-Token für das Bundle (optional)", "required": false,
+      "key": "COMPOSER_GITHUB_TOKEN",
+      "type": "password",
+      "label": "GitHub-Token für das Bundle (optional)",
+      "required": false,
       "hint": "Nur nötig, wenn das private Bundle einem anderen Besitzer gehört als das KIWI-Repository.",
-      "help": "Ein Fine-grained Token gilt immer nur für Repositories **eines** Besitzers (Benutzer oder Organisation). Liegt `core-management-bundle` bei einem anderen Besitzer, hier ein zweites Token mit Leserecht eintragen. Leer lassen, wenn das erste Token reicht.",
-      "example": "github_pat_11B…"
+      "help": "Ein Fine-grained Token gilt immer nur für Repositories **eines** Besitzers (Benutzer oder Organisation). Liegt `core-management-bundle` bei einem anderen Besitzer, hier ein zweites Token mit Leserecht eintragen. Leer lassen, wenn das erste Token reicht. Auf der GitHub-Seite als Besitzer den Besitzer des Bundles wählen und Contents: Read-only vergeben.",
+      "example": "github_pat_11B…",
+      "links": [
+        {
+          "label": "Fine-grained Token erzeugen",
+          "url": "https://github.com/settings/personal-access-tokens/new"
+        }
+      ]
     },
     {
-      "key": "REPO_URL", "type": "text", "label": "KIWI-Repository", "required": true, "hidden": true, "default": "https://github.com/OPERATOR-ORG/KIWI-REPO",
-      "hint": "Vom Betreiber vorbelegt.", "help": "https://github.com/<Besitzer>/<Repository>, ohne Zugangsdaten.", "example": "https://github.com/mein-team/kiwi"
+      "key": "REPO_URL",
+      "type": "text",
+      "label": "KIWI-Repository",
+      "required": true,
+      "hidden": true,
+      "default": "https://github.com/OPERATOR-ORG/KIWI-REPO",
+      "hint": "Vom Betreiber vorbelegt.",
+      "help": "https://github.com/<Besitzer>/<Repository>, ohne Zugangsdaten.",
+      "example": "https://github.com/mein-team/kiwi"
     },
     {
-      "key": "REPO_REF", "type": "text", "label": "Version (Tag oder Zweig)", "required": false, "hidden": true, "default": "main",
-      "hint": "Vom Betreiber vorbelegt.", "help": "Für Kunden besser ein Release-Tag als ein Zweig.", "example": "v1.0.0"
+      "key": "REPO_REF",
+      "type": "text",
+      "label": "Version (Tag oder Zweig)",
+      "required": false,
+      "hidden": true,
+      "default": "main",
+      "hint": "Vom Betreiber vorbelegt.",
+      "help": "Für Kunden besser ein Release-Tag als ein Zweig.",
+      "example": "v1.0.0"
     },
     {
-      "key": "ADMIN_EMAIL", "type": "text", "label": "E-Mail des ersten Administrators", "required": true,
-      "hint": "Damit meldest du dich nach der Installation in KIWI an.", "help": "Der erste Administrator bekommt die Rolle Super-Admin. Weitere Benutzer legst du danach in KIWI an.", "example": "admin@meine-firma.de"
+      "key": "ADMIN_EMAIL",
+      "type": "text",
+      "label": "E-Mail des ersten Administrators",
+      "required": true,
+      "hint": "Damit meldest du dich nach der Installation in KIWI an.",
+      "help": "Der erste Administrator bekommt die Rolle Super-Admin. Weitere Benutzer legst du danach in KIWI an.",
+      "example": "admin@meine-firma.de"
     },
     {
-      "key": "ADMIN_PASSWORD", "type": "password", "label": "Passwort des ersten Administrators", "required": true,
-      "hint": "Mindestens 12 Zeichen empfohlen.", "help": "Das Passwort wird nur zur Anlage des Administrators gebraucht und nirgends angezeigt oder gespeichert.", "example": "ein langer, einmaliger Satz"
+      "key": "ADMIN_PASSWORD",
+      "type": "password",
+      "label": "Passwort des ersten Administrators",
+      "required": true,
+      "hint": "Mindestens 12 Zeichen empfohlen.",
+      "help": "Das Passwort wird nur zur Anlage des Administrators gebraucht und nirgends angezeigt oder gespeichert.",
+      "example": "ein langer, einmaliger Satz"
     },
     {
-      "key": "APP_URL", "type": "text", "label": "Öffentliche Adresse (optional)", "required": false,
-      "hint": "Leer lassen: OpenNexus trägt die Adresse der neuen Website ein.", "help": "Die Adresse, unter der KIWI erreichbar ist (wird zu DEFAULT_URI). Eine eigene Domain trägst du später an der Website ein und änderst sie hier.", "example": "https://www.meine-firma.de"
+      "key": "APP_URL",
+      "type": "text",
+      "label": "Öffentliche Adresse (optional)",
+      "required": false,
+      "hint": "Leer lassen: OpenNexus trägt die Adresse der neuen Website ein.",
+      "help": "Die Adresse, unter der KIWI erreichbar ist (wird zu DEFAULT_URI). Eine eigene Domain trägst du später an der Website ein und änderst sie hier.",
+      "example": "https://www.meine-firma.de"
     },
     {
-      "key": "MAILER_DSN", "type": "password", "label": "Mail-Zugang (optional)", "required": false,
-      "hint": "Ohne Angabe verschickt KIWI keine E-Mails.", "help": "Symfony-Mailer-DSN deines Mailanbieters. Das Zielnetz (SMTP-Server) muss für die Zelle freigegeben sein.", "example": "smtp://benutzer:passwort@smtp.example.org:587"
+      "key": "MAILER_DSN",
+      "type": "password",
+      "label": "Mail-Zugang (optional)",
+      "required": false,
+      "hint": "Ohne Angabe verschickt KIWI keine E-Mails.",
+      "help": "Symfony-Mailer-DSN deines Mailanbieters. Das Zielnetz (SMTP-Server) muss für die Zelle freigegeben sein.",
+      "example": "smtp://benutzer:passwort@smtp.example.org:587"
     },
     {
-      "key": "CORS_ALLOW_ORIGIN", "type": "text", "label": "Erlaubte Herkunft für die API (optional)", "required": false,
-      "hint": "Regulärer Ausdruck für CORS, nur wenn eine andere Website die KIWI-API aufruft.", "help": "Leer lassen, wenn die API nur von KIWI selbst genutzt wird.", "example": "^https://www\\.meine-firma\\.de$"
+      "key": "CORS_ALLOW_ORIGIN",
+      "type": "text",
+      "label": "Erlaubte Herkunft für die API (optional)",
+      "required": false,
+      "hint": "Regulärer Ausdruck für CORS, nur wenn eine andere Website die KIWI-API aufruft.",
+      "help": "Leer lassen, wenn die API nur von KIWI selbst genutzt wird.",
+      "example": "^https://www\\.meine-firma\\.de$"
     },
     {
-      "key": "AI_API_KEY", "type": "password", "label": "KI-Schlüssel (optional)", "required": false,
-      "hint": "Schaltet die KI-Funktionen im Admin ein.", "help": "API-Schlüssel des KI-Anbieters. Nur zusammen mit Anbieter und Modell.", "example": "sk-…"
+      "key": "AI_API_KEY",
+      "type": "password",
+      "label": "KI-Schlüssel (optional)",
+      "required": false,
+      "hint": "Schaltet die KI-Funktionen im Admin ein.",
+      "help": "API-Schlüssel des KI-Anbieters. Nur zusammen mit Anbieter und Modell.",
+      "example": "sk-…"
     },
     {
-      "key": "AI_PROVIDER", "type": "text", "label": "KI-Anbieter (optional)", "required": false,
-      "hint": "Zum KI-Schlüssel.", "help": "Zum Beispiel `anthropic` oder `openai`.", "example": "anthropic"
+      "key": "AI_PROVIDER",
+      "type": "text",
+      "label": "KI-Anbieter (optional)",
+      "required": false,
+      "hint": "Zum KI-Schlüssel.",
+      "help": "Zum Beispiel `anthropic` oder `openai`.",
+      "example": "anthropic"
     },
     {
-      "key": "AI_MODEL", "type": "text", "label": "KI-Modell (optional)", "required": false,
-      "hint": "Zum KI-Schlüssel.", "help": "Name des Modells beim Anbieter.", "example": "claude-sonnet-4-5"
+      "key": "AI_MODEL",
+      "type": "text",
+      "label": "KI-Modell (optional)",
+      "required": false,
+      "hint": "Zum KI-Schlüssel.",
+      "help": "Name des Modells beim Anbieter.",
+      "example": "claude-sonnet-4-5"
     }
   ],
   "permissions": [],
   "egress": [
-    "api.github.com:443", "codeload.github.com:443", "getcomposer.org:443", "github.com:443", "objects.githubusercontent.com:443",
-    "packagist.org:443", "repo.packagist.org:443", "api.anthropic.com:443", "api.openai.com:443"
+    "api.github.com:443",
+    "codeload.github.com:443",
+    "getcomposer.org:443",
+    "github.com:443",
+    "objects.githubusercontent.com:443",
+    "packagist.org:443",
+    "repo.packagist.org:443",
+    "api.anthropic.com:443",
+    "api.openai.com:443"
   ],
-  "resources": { "memoryMB": 1024, "diskGB": 5, "cpu": 0 },
+  "resources": {
+    "memoryMB": 1024,
+    "diskGB": 5,
+    "cpu": 0
+  },
   "timeoutSeconds": 1800,
   "stack": {
-    "website": { "documentRoot": "public", "php": { "version": "8.4", "extensions": ["imagick", "intl", "sodium", "zip", "pdo_mysql", "mbstring", "curl", "xml"] }, "urlAs": "APP_URL" },
+    "website": {
+      "documentRoot": "public",
+      "php": {
+        "version": "8.4",
+        "extensions": [
+          "imagick",
+          "intl",
+          "sodium",
+          "zip",
+          "pdo_mysql",
+          "mbstring",
+          "curl",
+          "xml"
+        ]
+      },
+      "urlAs": "APP_URL"
+    },
     "requires": [
-      { "kind": "database", "engine": "mariadb", "minVersion": "10.11", "version": "11.8", "as": "DATABASE_URL", "format": "mysql://{user}:{password}@{host}:{port}/{db}?serverVersion={version}-MariaDB&charset=utf8mb4" }
+      {
+        "kind": "database",
+        "engine": "mariadb",
+        "minVersion": "10.11",
+        "version": "11.8",
+        "as": "DATABASE_URL",
+        "format": "mysql://{user}:{password}@{host}:{port}/{db}?serverVersion={version}-MariaDB&charset=utf8mb4"
+      }
     ]
   },
   "changelog": "Stack: legt MariaDB und PHP-8.4-Website selbst an und verknüpft sie (DATABASE_URL und APP_URL setzt OpenNexus). Skripte des KIWI-Teams, von OpenNexus gehärtet (siehe docs/store/kiwi-entwickler-anleitung.md, Abschnitt 8)."

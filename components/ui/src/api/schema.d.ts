@@ -11729,6 +11729,8 @@ export interface components {
             hostname: string;
             /** @description DNS-Zone, die diese Domain verwaltet (eigenes PowerDNS oder Cloudflare/Hetzner-Adapter); null = Einträge setzt der Kunde beim Registrar (Anleitung über `dnsTarget`/`verification`). Damit lassen sich die DNS-Einträge direkt an der Domain bearbeiten (`/dns/zones/{zoneId}/records`). */
             dnsZoneId?: string | null;
+            /** @description Nur `trust: local`: Hilfslinks unter dem Feld */
+            links?: components["schemas"]["InputHelpLink"][];
             /**
              * @description `temporary` = Adresse unterhalb einer Server-Domain (ADR-0019, einstufig, ohne Nachweis, Platzhalter-Zertifikat); `platform` = alte Plattformadresse unter der Basisdomain; `custom` = eigene Domain des Kunden
              * @enum {string}
@@ -14404,7 +14406,7 @@ export interface components {
         /** @description Eingabe, die der Kunde bei der Installation ausfüllt; wird dem Skript als Umgebungsvariable `key` übergeben. `password` ist ein Geheimnis (nie im Log). */
         StoreItemInputField: {
             /**
-             * @description Name der Umgebungsvariable (nicht `PATH`, `HOME`, `LD_*`, `NEXUS_*` u. a.)
+             * @description Name der Umgebungsvariable (nicht `PATH`, `HOME`, `LD_*`, `NEXUS_*` u. a.; nicht `DATABASE_URL` – die Verbindungszeichenfolge baut die Control Plane aus `stack.requires`)
              * @example SITE_TITLE
              */
             key: string;
@@ -14417,8 +14419,10 @@ export interface components {
             /** @description Ausführliche Hilfe (Markdown) */
             help?: string | null;
             example?: string | null;
-            /** @description Vorlagen: vom Betreiber vorbelegt (`default`), der Kunde sieht das Feld nicht; Standard false */
+            /** @description Vorlagen: vom Betreiber vorbelegt (`default`), der Kunde sieht das Feld nicht und kann den Wert nicht setzen (der Server nimmt immer den gespeicherten Standardwert); im Katalog ist `default` solcher Felder `null`. Standard false */
             hidden?: boolean;
+            /** @description Hilfslinks unter dem Feld (Label bis 80 Zeichen, nur `https`); `422 validation.failed` sonst */
+            links?: components["schemas"]["InputHelpLink"][];
             required: boolean;
             default?: string | number | boolean | null;
             /** @description Nur bei `select` */
@@ -14474,6 +14478,12 @@ export interface components {
              * @example APP_URL
              */
             urlAs?: string | null;
+        };
+        /** @description Hilfslink zu einer Eingabe (z. B. wo man ein Token erzeugt); öffnet in neuem Tab */
+        InputHelpLink: {
+            label: string;
+            /** @description Nur `https`, keine Zugangsdaten in der Adresse */
+            url: string;
         };
         /** @description Stack einer Vorlage: zusätzliche Dienste, die die Installation in derselben Umgebung anlegt und verknüpft (ADR-0018, Nachtrag Stack). Plan, Bestätigung und ein Auftrag `stack.install` mit je einem Kindauftrag je Dienst; bei einem Fehlschlag werden die angelegten Dienste zurückgebaut und Store-Gebühren freigegeben. Grenzen des Abonnements werden schon im Plan geprüft. */
         StoreItemStack: {

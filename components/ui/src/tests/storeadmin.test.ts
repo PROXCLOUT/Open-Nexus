@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { i18n, setLocale } from '../i18n'
 import VersionDiff from '../components/store/VersionDiff.vue'
 import InputsBuilder from '../components/store/InputsBuilder.vue'
+import InputsForm from '../components/store/InputsForm.vue'
 import LucideIconPicker from '../components/store/LucideIconPicker.vue'
 import {
   clone, draftFrom, egressProblem, ICONS, inputValues, isDirty, lineDiff, listDiff, patchBody, sourceBody, sourceDraft,
@@ -124,5 +125,42 @@ describe('store editor components render', () => {
     expect(html).toContain('role="radiogroup"')
     expect(html).toContain('Keins')
     expect(html).toContain('checked')
+  })
+})
+
+describe('help links of inputs', () => {
+  it('accepts https only, without credentials', async () => {
+    const { isHttpsUrl } = await import('@/components/store/storeAdmin')
+    expect(isHttpsUrl('https://github.com/settings/personal-access-tokens/new')).toBe(true)
+    for (const bad of ['http://github.com', 'javascript:alert(1)', 'https://user:pw@github.com', 'data:text/html,x', 'github.com', '']) expect(isHttpsUrl(bad)).toBe(false)
+  })
+  it('drops empty rows and sends nothing for an input without links', async () => {
+    const { cleanLinks } = await import('@/components/store/storeAdmin')
+    expect(cleanLinks([{ label: ' A ', url: ' https://a.example ' }, { label: '', url: '' }])).toEqual([{ label: 'A', url: 'https://a.example' }])
+    expect(cleanLinks([])).toBeUndefined()
+    expect(cleanLinks(undefined)).toBeUndefined()
+  })
+  it('never sends a value for a hidden input', async () => {
+    const { inputValues } = await import('@/components/store/storeAdmin')
+    expect(inputValues({ REPO_URL: 'https://evil.example', TOKEN: 'x' }, [{ key: 'REPO_URL', hidden: true }, { key: 'TOKEN' }])).toEqual({ TOKEN: 'x' })
+  })
+})
+
+describe('install form', () => {
+  const fields = [
+    { key: 'TOKEN', type: 'password', label: 'Token', required: true, links: [{ label: 'Erzeugen', url: 'https://github.com/settings/personal-access-tokens/new' }, { label: 'Böse', url: 'javascript:alert(1)' }] },
+    { key: 'REPO_URL', type: 'text', label: 'Repo-Feld', required: true, hidden: true, default: null },
+  ]
+  it('shows help links in a new tab, never a javascript link, and never a hidden input', async () => {
+    const html = await render(InputsForm, { fields, modelValue: {} })
+    expect(html).toContain('href="https://github.com/settings/personal-access-tokens/new"')
+    expect(html).toContain('target="_blank"')
+    expect(html).toContain('rel="noopener noreferrer"')
+    expect(html).not.toContain('javascript:')
+    expect(html).not.toContain('Repo-Feld')
+  })
+  it('lets the editor edit links', async () => {
+    const html = await render(InputsBuilder, { modelValue: [{ ...fields[0], links: (fields[0]?.links ?? []).slice(0, 1) }] })
+    expect(html).toContain('github.com/settings/personal-access-tokens/new')
   })
 })

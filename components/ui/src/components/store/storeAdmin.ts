@@ -8,6 +8,7 @@ import type { S } from '@/api/types'
 export type Detail = S['StoreItemAdminDetail']
 export type VersionView = S['StoreItemVersion']
 export type InputField = S['StoreItemInputField']
+export type InputLink = S['InputHelpLink']
 export const PHASES = ['install', 'update', 'uninstall', 'healthcheck'] as const
 export type Phase = (typeof PHASES)[number]
 export const CATEGORIES = ['cms', 'files', 'automation', 'monitoring', 'analytics', 'security', 'development', 'integration', 'other'] as const
@@ -206,7 +207,7 @@ export function patchBody(draft: Draft, base: Draft): S['StoreItemUpdate'] {
   if (differs(draft.visibility, base.visibility)) body.visibility = draft.visibility
   if (differs(draft.pricing, base.pricing)) { const p = pricingBody(draft.pricing); if (p) body.pricing = p }
   if (differs(draft.source, base.source)) body.source = sourceBody(draft.source)
-  if (differs(draft.inputs, base.inputs)) body.inputs = draft.inputs.map((i) => ({ ...i, options: i.type === 'select' ? i.options ?? [] : undefined, default: i.default === '' ? null : i.default }))
+  if (differs(draft.inputs, base.inputs)) body.inputs = draft.inputs.map((i) => ({ ...i, options: i.type === 'select' ? i.options ?? [] : undefined, default: i.default === '' ? null : i.default, links: cleanLinks(i.links) }))
   if (differs(draft.permissions, base.permissions)) body.permissions = draft.permissions
   if (differs(draft.egress, base.egress)) body.egress = draft.egress
   if (differs(draft.resources, base.resources)) body.resources = draft.resources
@@ -264,8 +265,20 @@ export function egressProblem(entry: string): string | null {
 }
 
 /** Form values as API `inputs`: empty texts are left out (the server applies defaults or reports the missing required one). */
-export function inputValues(model: Record<string, string | boolean>): Record<string, string | boolean> {
-  return Object.fromEntries(Object.entries(model).filter(([, v]) => v !== ''))
+export function inputValues(model: Record<string, string | boolean>, fields?: { key: string; hidden?: boolean }[]): Record<string, string | boolean> {
+  const hidden = new Set((fields ?? []).filter((f) => f.hidden).map((f) => f.key)) // preset by the operator: the server uses the stored default, the client sends nothing
+  return Object.fromEntries(Object.entries(model).filter(([k, v]) => v !== '' && !hidden.has(k)))
+}
+
+export const MAX_LINKS = 5
+/** Help links are `https` only (the server refuses everything else, so `javascript:` never reaches a page). */
+export const isHttpsUrl = (u: string): boolean => {
+  try { const x = new URL(u); return x.protocol === 'https:' && x.host !== '' && !x.username && !x.password } catch { return false }
+}
+/** Rows the operator left empty are dropped; an input without links sends nothing. */
+export const cleanLinks = (links: InputLink[] | undefined): InputLink[] | undefined => {
+  const out = (links ?? []).filter((l) => l.label.trim() !== '' || l.url.trim() !== '').map((l) => ({ label: l.label.trim(), url: l.url.trim() }))
+  return out.length ? out : undefined
 }
 
 export const newInput = (): InputField => ({ key: '', type: 'text', label: '', hint: '', help: '', example: '', required: false, default: null, hidden: false })

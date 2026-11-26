@@ -1,0 +1,15 @@
+{
+  "storeadmin.links.title": "Help links",
+  "storeadmin.links.new_tab": "(opens in a new tab)",
+  "storeadmin.links.hint": "Optional, up to 5 links under the field, e.g. where to create a token. https only.",
+  "storeadmin.links.label": "Label",
+  "storeadmin.links.label_hint": "Link text, up to 80 characters.",
+  "storeadmin.links.label_help": "Say briefly where the link leads.",
+  "storeadmin.links.label_example": "Create a fine-grained token",
+  "storeadmin.links.url": "Address (https)",
+  "storeadmin.links.url_hint": "Must start with https://.",
+  "storeadmin.links.url_help": "The link opens in a new tab. Never put credentials in the address.",
+  "storeadmin.links.url_invalid": "Only https addresses without credentials are allowed.",
+  "storeadmin.links.add": "Add link",
+  "storeadmin.links.remove": "Remove link"
+}

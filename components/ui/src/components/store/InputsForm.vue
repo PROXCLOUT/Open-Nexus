@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import SelectField from '@/components/ui/SelectField.vue'
 import Switch from '@/components/ui/Switch.vue'
 import TextField from '@/components/ui/TextField.vue'
+import HelpLinks from './HelpLinks.vue'
 import type { InputField } from './storeAdmin'
 
 /**
@@ -11,6 +12,7 @@ import type { InputField } from './storeAdmin'
  * fields are write-only secrets. `model` maps the input key to its value (booleans stay booleans).
  */
 const props = defineProps<{ fields: InputField[] }>()
+const shown = computed(() => props.fields.filter((f) => f.hidden !== true)) // hidden inputs are preset by the operator; the server applies the stored default
 const model = defineModel<Record<string, string | boolean>>({ required: true })
 const { t } = useI18n()
 
@@ -26,7 +28,7 @@ const set = (k: string, v: string | boolean) => { model.value = { ...model.value
 
 <template>
   <div class="stack">
-    <template v-for="f in fields" :key="f.key">
+    <div v-for="f in shown" :key="f.key" class="one">
       <Switch v-if="f.type === 'bool'" :model-value="model[f.key] === true" :label="f.label" :hint="f.hint ?? undefined" :help="f.help ?? undefined" :example="f.example ?? undefined" @update:model-value="set(f.key, $event)" />
       <SelectField
         v-else-if="f.type === 'select'" :model-value="text(f.key)" :label="f.label" :required="f.required" :options="(f.options ?? []).map((o) => ({ value: o, label: o }))"
@@ -37,6 +39,11 @@ const set = (k: string, v: string | boolean) => { model.value = { ...model.value
         :label="f.label" :required="f.required" :hint="f.hint ?? (f.type === 'password' ? t('storeadmin.install.password_hint') : undefined)" :help="f.help ?? undefined" :example="f.example ?? undefined"
         @update:model-value="set(f.key, $event)"
       />
-    </template>
+      <HelpLinks :links="f.links" />
+    </div>
   </div>
 </template>
+
+<style scoped>
+.one { display: grid; gap: var(--sp-2); }
+</style>

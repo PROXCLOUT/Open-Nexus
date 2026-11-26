@@ -57,7 +57,9 @@ final readonly class StoreScripts
         foreach ($spec as $field) {
             $key = $field['key'];
             $secret = $field['type'] === 'password';
-            if (array_key_exists($key, $given) && $given[$key] !== null && $given[$key] !== '') {
+            if (($field['hidden'] ?? false) === true) { // preset by the operator: the stored default always wins, a client-sent value is ignored
+                ($field['default'] ?? null) !== null && $out[$key] = ['v' => $this->coerce($field, $field['default']), 's' => $secret];
+            } elseif (array_key_exists($key, $given) && $given[$key] !== null && $given[$key] !== '') {
                 $out[$key] = ['v' => $this->coerce($field, $given[$key]), 's' => $secret];
             } elseif (isset($existing[$key])) {
                 $out[$key] = ['v' => $secret ? $this->secrets->decrypt($existing[$key]['v']) : $existing[$key]['v'], 's' => $secret];

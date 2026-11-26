@@ -1,0 +1,15 @@
+{
+  "storeadmin.links.title": "Liens d'aide",
+  "storeadmin.links.new_tab": "(s'ouvre dans un nouvel onglet)",
+  "storeadmin.links.hint": "Facultatif, jusqu'à 5 liens sous le champ, p. ex. où créer un jeton. https uniquement.",
+  "storeadmin.links.label": "Libellé",
+  "storeadmin.links.label_hint": "Texte du lien, 80 caractères maximum.",
+  "storeadmin.links.label_help": "Dites brièvement où mène le lien.",
+  "storeadmin.links.label_example": "Créer un jeton à granularité fine",
+  "storeadmin.links.url": "Adresse (https)",
+  "storeadmin.links.url_hint": "Doit commencer par https://.",
+  "storeadmin.links.url_help": "Le lien s'ouvre dans un nouvel onglet. N'indiquez jamais d'identifiants dans l'adresse.",
+  "storeadmin.links.url_invalid": "Seules les adresses https sans identifiants sont autorisées.",
+  "storeadmin.links.add": "Ajouter un lien",
+  "storeadmin.links.remove": "Supprimer le lien"
+}

@@ -16,6 +16,7 @@ import Button from '@/components/ui/Button.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import Switch from '@/components/ui/Switch.vue'
+import HelpLinks from '@/components/store/HelpLinks.vue'
 import WebsiteFields from './kinds/WebsiteFields.vue'
 import GitFields from './kinds/GitFields.vue'
 import ImageFields from './kinds/ImageFields.vue'
@@ -81,6 +82,9 @@ watch([() => chosen.value?.id, environmentId], async () => {
 })
 const reuseOptions = computed(() => databases.value.map((d) => ({ value: d.id, label: d.name })))
 
+// hidden inputs are preset by the operator: nothing is sent for them, the server uses the stored default
+const sentInputs = () => Object.fromEntries(Object.entries(inputs).filter(([k]) => visibleInputs.value.some((f) => f.key === k)))
+
 const slugValid = computed(() => SLUG_PATTERN.test(toSlug(name.value)))
 
 function body(): S['ServiceInput'] {
@@ -89,7 +93,7 @@ function body(): S['ServiceInput'] {
   if (kind.value === 'git') return { ...base, kind: 'app', app: { runtime: forms.git.runtime, ...(forms.git.runtime === 'node' ? { node: { version: forms.git.nodeVersion as '18' | '20' | '22' | '24', packageManager: 'npm' as const, installCommand: forms.git.installCommand, buildCommand: forms.git.buildCommand || null, startCommand: forms.git.startCommand, requireLockfile: true, workingDirectory: '.', nodeEnv: 'production' as const } } : {}), source: { type: 'git', url: forms.git.url, branch: forms.git.branch }, build: forms.git.build, dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.git.port), healthCheck: { path: forms.git.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
   if (kind.value === 'image') return { ...base, kind: 'app', app: { runtime: 'container' as const, source: { type: 'image', image: forms.image.image, tag: forms.image.tag }, build: 'auto', dockerfilePath: 'Dockerfile', composeFile: 'docker-compose.yml', port: Number(forms.image.port), healthCheck: { path: forms.image.health, expectedStatus: '2xx', timeoutSeconds: 5, observeSeconds: 60 }, exclusiveVolume: false } }
   if (kind.value === 'database') return { ...base, kind: 'database', database: { engine: forms.db.engine, version: forms.db.version, ...(forms.db.databaseName ? { databaseName: forms.db.databaseName } : {}) } }
-  return { ...base, kind: 'catalog', catalog: { catalogId: chosen.value?.id ?? '', inputs: { ...inputs }, ...(reuseId.value ? { stack: { reuseDatabaseId: reuseId.value } } : {}) } }
+  return { ...base, kind: 'catalog', catalog: { catalogId: chosen.value?.id ?? '', inputs: sentInputs(), ...(reuseId.value ? { stack: { reuseDatabaseId: reuseId.value } } : {}) } }
 }
 
 function rootValue(): string {
@@ -101,7 +105,7 @@ const configValid = computed(() => {
   if (!environmentId.value || name.value.trim().length < 2) return false
   if (kind.value === 'git') return !!forms.git.url && !!forms.git.port
   if (kind.value === 'image') return !!forms.image.image && !!forms.image.port
-  if (kind.value === 'catalog') return !!chosen.value && chosen.value.inputs.every((f) => !f.required || inputs[f.key] !== '')
+  if (kind.value === 'catalog') return !!chosen.value && visibleInputs.value.every((f) => !f.required || inputs[f.key] !== '')
   if (kind.value === 'website') return normalizeDocumentRoot(forms.web.documentRoot).ok
   return true
 })
@@ -181,11 +185,12 @@ function done(job: Job) {
                   :hint="t('services.wizard.stack_reuse_hint')" :help="t('services.wizard.stack_reuse_help')" :example="reuseOptions[0]?.label"
                 />
               </template>
-              <template v-for="f in visibleInputs" :key="f.key">
+              <div v-for="f in visibleInputs" :key="f.key" class="one">
                 <Switch v-if="f.type === 'bool'" :model-value="Boolean(inputs[f.key])" :label="labelOf(f)" :hint="f.hint ?? undefined" :help="f.help ?? undefined" :example="f.example ?? undefined" @update:model-value="inputs[f.key] = $event" />
                 <SelectField v-else-if="f.type === 'select'" :model-value="String(inputs[f.key])" :label="labelOf(f)" :hint="f.hint ?? undefined" :help="f.help ?? undefined" :example="f.example ?? undefined" :options="(f.options ?? []).map((o) => ({ value: o, label: o }))" :required="f.required" @update:model-value="inputs[f.key] = $event" />
                 <TextField v-else :model-value="String(inputs[f.key])" :type="f.type === 'secret' ? 'password' : f.type === 'int' ? 'number' : f.type === 'email' ? 'email' : 'text'" :label="labelOf(f)" :hint="f.hint ?? undefined" :help="f.help ?? undefined" :example="f.example ?? undefined" :required="f.required" :autocomplete="f.type === 'secret' ? 'new-password' : undefined" @update:model-value="inputs[f.key] = f.type === 'int' ? Number($event) : $event" />
-              </template>
+              <HelpLinks :links="f.links" />
+              </div>
             </template>
           </template>
 
@@ -206,6 +211,7 @@ function done(job: Job) {
 
 <style scoped>
 .wiz { max-width: 56rem; }
+.one { display: grid; gap: var(--sp-2); }
 .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: var(--sp-3); }
 .kind { display: grid; gap: var(--sp-1); align-content: start; padding: var(--sp-4); border: 1px solid var(--border-strong); border-radius: var(--radius-l); cursor: pointer; background: var(--surface); }
 .kind:hover { border-color: var(--text-3); }

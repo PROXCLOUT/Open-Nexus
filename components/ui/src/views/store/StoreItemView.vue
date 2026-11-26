@@ -58,7 +58,7 @@ function install() {
       params: { path: { projectId: target } },
       body: {
         confirm, storeItemId: it.id, version: it.version, acceptPermissions: permissions.value, acceptEgress: egress.value,
-        ...(isLocal.value ? { environmentId: environmentId.value || undefined, inputs: inputValues(values.value) } : {}),
+        ...(isLocal.value ? { environmentId: environmentId.value || undefined, inputs: inputValues(values.value, localFields.value) } : {}),
       },
     }),
     onDone: () => { push(t('store.installed', { name: it.name })); void router.push(`/projects/${target}?tab=extensions`) },
