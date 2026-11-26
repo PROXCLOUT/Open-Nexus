@@ -49,3 +49,16 @@ Diagnose (ein Befehl, Ausgabe nach `~/opennexus-diag.txt`):
 
 - **Smarthost:** Diagnose aus `p-mail`: `relayhost = [in-v3.mailjet.com]:587`, Testmail an die vom Betreiber freigegebene Adresse hing mit `connect to in-v3.mailjet.com[34.22.188.249]:587: Connection timed out`. Ursache: Ausgangsregel der Mail-Zelle erlaubte nur Port 25. Fix `1e810d8` (465/587/2525 zu öffentlichen Adressen). Nach Installation ist die Warteschlange leer (`active 0, deferred 0`) – die Mail hat die Zelle verlassen; Zustellung im Empfängerpostfach bestätigt der Betreiber.
 - **Roundcube-SSO:** `errors.log`: `Failed to load plugin file /var/lib/roundcube/plugins/nexus_sso/nexus_sso.php` – Debian lädt Plugins aus `/var/lib/roundcube/plugins`. Fix `1e810d8`. Danach: Einlösen klappt (Weiterleitung auf `?_task=mail`), aber nur das Cookie `roundcube_sessid`, kein `roundcube_sessauth` → nächste Anfrage wieder Anmeldeseite. Ursache: das Plugin beendet vor `set_auth_cookie()`, das `index.php` nach einer Formular-Anmeldung aufruft. Fix im Plugin + Test; braucht erneute nexusd-Installation und Webmail aus/an.
+
+## Vierter Nachlauf (12:45, alle Webmail-Fixes installiert) – grün
+
+| Prüfung | Ergebnis |
+|---|---|
+| Smarthost Mailjet: Kunden-Mail an freigegebene externe Adresse | ✅ beim Empfänger angekommen (Betreiber bestätigt) |
+| Roundcube-SSO über `https://webmail.pipercode.dev/?_nxsso=…` | ✅ Posteingang direkt, Cookies `roundcube_sessid` + `roundcube_sessauth` |
+| CalDAV: PROPFIND 207, Kalender anlegen 201, Termin speichern 201 und wieder lesen | ✅ |
+| CardDAV: Adressbuch anlegen 201, Kontakt speichern 201 | ✅ |
+| Falsches Passwort | ✅ 401 |
+| Postfach b liest Kalender von a | ✅ 403 (owner_only) |
+
+Ursache Radicale: Debian-Paket lässt `/var/lib/radicale/collections` root gehören, der Dienst läuft als `radicale` → Absturz, Start-Limit. Fix `d1c38ff`. Offen: Versand aus der Roundcube-Oberfläche selbst (SMTP `127.0.0.1:10587`) nicht per Formular geprüft; Zustellung lokal und über Mailjet ist belegt.
