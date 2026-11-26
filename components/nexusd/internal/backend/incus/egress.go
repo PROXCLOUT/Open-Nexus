@@ -93,6 +93,9 @@ func buildRuleset(bridge string, cells []nftCell, platform []netip.Addr, subnet 
 		ip := c.IP.String()
 		if c.Mail {
 			fmt.Fprintf(&s, "\t\tiifname %q ip saddr %s tcp dport 25 accept\n", bridge, ip)
+			// smarthost/relay (Mailjet, Brevo, …): submission ports to public addresses only (found on the first real host:
+			// Postfix in p-mail timed out on in-v3.mailjet.com:587 because only port 25 was open)
+			fmt.Fprintf(&s, "\t\tiifname %q ip saddr %s ip daddr != { %s } tcp dport { 465, 587, 2525 } accept\n", bridge, ip, privateRanges)
 		}
 		for _, a := range c.Allow {
 			if len(a.Dst) == 0 || len(a.Ports) == 0 {

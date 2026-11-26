@@ -166,11 +166,14 @@ func (b *Backend) MailWebmailSet(ctx context.Context, a ops.MailWebmailSetArgs) 
 	files := []struct{ path, content, mode string }{
 		{"/etc/roundcube/config.inc.php", renderRoundcubeConfig(a.ProductName, a.LogoURL, sieve), "0640"},
 		{"/usr/share/roundcube/plugins/nexus_sso/nexus_sso.php", nexusSSOPlugin, "0644"},
+		// Debian's Roundcube loads plugins from /var/lib/roundcube/plugins (found on the first real host: "Failed to load
+		// plugin file /var/lib/roundcube/plugins/nexus_sso/nexus_sso.php", the login page appeared instead of the mailbox)
+		{"/var/lib/roundcube/plugins/nexus_sso/nexus_sso.php", nexusSSOPlugin, "0644"},
 		{webNginxConf, renderNginxWeb(ip, dav, davHost), "0644"},
 		{"/etc/radicale/config", radicaleConfig, "0644"},
 		{"/usr/lib/python3/dist-packages/nexus_imap_auth/__init__.py", radicaleAuthModule, "0644"},
 	}
-	for _, d := range []string{"/usr/share/roundcube/plugins/nexus_sso", "/usr/lib/python3/dist-packages/nexus_imap_auth"} {
+	for _, d := range []string{"/usr/share/roundcube/plugins/nexus_sso", "/var/lib/roundcube/plugins/nexus_sso", "/usr/lib/python3/dist-packages/nexus_imap_auth"} {
 		if _, err := b.mailRun(ctx, "/usr/bin/install", "-d", "-m", "0755", d); err != nil {
 			return ops.MailWebmailSetResult{}, err
 		}

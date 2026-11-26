@@ -87,8 +87,10 @@ func TestMailWebmailSetInstallsAndConfigures(t *testing.T) {
 	if !strings.Contains(mm.file("/etc/radicale/config"), "type = nexus_imap_auth") || !strings.Contains(mm.file("/usr/lib/python3/dist-packages/nexus_imap_auth/__init__.py"), "IMAP4_SSL") {
 		t.Error("radicale auth against dovecot")
 	}
-	if !strings.Contains(mm.file("/usr/share/roundcube/plugins/nexus_sso/nexus_sso.php"), "hash('sha256', $token)") {
-		t.Error("plugin missing")
+	for _, p := range []string{"/usr/share/roundcube/plugins/nexus_sso/nexus_sso.php", "/var/lib/roundcube/plugins/nexus_sso/nexus_sso.php"} { // Debian loads from /var/lib (real host)
+		if !strings.Contains(mm.file(p), "hash('sha256', $token)") {
+			t.Errorf("plugin missing at %s", p)
+		}
 	}
 	// master password: in the cell only, in both files, 0600/0640, never in an argument vector
 	secret := strings.TrimSpace(mm.file(webSSOSecret))
