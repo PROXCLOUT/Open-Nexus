@@ -211,6 +211,18 @@ func (b *Backend) MailWebmailSet(ctx context.Context, a ops.MailWebmailSetArgs) 
 	}
 	services := []string{"nginx", webPHPService}
 	if dav {
+		// Debian's radicale runs as user radicale, the package leaves /var/lib/radicale/collections owned by root (found on
+		// the first real host: "Permission denied: /var/lib/radicale/collections/collection-root", start limit hit);
+		// reset-failed so a unit that hit the start limit earlier can start again.
+		for _, argv := range [][]string{
+			{"/usr/bin/install", "-d", "-o", "radicale", "-g", "radicale", "-m", "0750", "/var/lib/radicale/collections"},
+			{"/usr/bin/chown", "-R", "radicale:radicale", "/var/lib/radicale/collections"},
+			{"/usr/bin/systemctl", "reset-failed", "radicale"},
+		} {
+			if _, err := b.mailRun(ctx, argv...); err != nil {
+				return ops.MailWebmailSetResult{}, err
+			}
+		}
 		services = append(services, "radicale")
 	} else {
 		_, _ = b.exec(ctx, mailCellName, []string{"/usr/bin/systemctl", "disable", "--now", "radicale"}, execOpts{})

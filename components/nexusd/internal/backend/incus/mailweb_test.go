@@ -111,6 +111,10 @@ func TestMailWebmailSetInstallsAndConfigures(t *testing.T) {
 			t.Errorf("dovecot web include: %s", mm.file(p))
 		}
 	}
+	// real host: the Debian package leaves the storage owned by root while radicale runs as user radicale
+	if !mm.ran("/usr/bin/chown", "-R", "radicale:radicale", "/var/lib/radicale/collections") || !mm.ran("/usr/bin/systemctl", "reset-failed", "radicale") {
+		t.Error("radicale storage must belong to the radicale user and the unit must be reset before the start")
+	}
 	if !mm.ran("/usr/sbin/nginx", "-t") || !mm.ran("/usr/bin/systemctl", "restart", "radicale") {
 		t.Error("nginx check and radicale start")
 	}
