@@ -1035,6 +1035,8 @@
 "notification.alert.fired.body": "Se ha activado la regla de alerta {rule} (ámbito: {scope}, valor: {value}, umbral: {threshold}, gravedad: {severity})."
 "notification.alert.resolved.subject": "Alerta resuelta: {rule}"
 "notification.alert.resolved.body": "La regla de alerta {rule} ha vuelto a la normalidad. Duración: {durationSeconds} segundos."
+"notification.operator.content_access.subject": "Acceso a su contenido: {scope}"
+"notification.operator.content_access.body": "Un operador ({operator}) accedió a contenido de tipo {content} en {scope} (operación: {operation}). El acceso queda registrado en el registro de auditoría."
 "notification.alert.test.subject": "Mensaje de prueba: {rule}"
 "notification.alert.test.body": "Este es un mensaje de prueba de la regla de alerta {rule}. No se ha activado ninguna alerta."
 "ssh.password_auth_disabled": "El inicio de sesión con contraseña está desactivado en los ajustes."

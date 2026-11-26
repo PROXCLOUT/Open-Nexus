@@ -12,12 +12,12 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **666** |
-| davon umgesetzt in der Control Plane (nicht 501) | **662** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **526** (79 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **668** |
+| davon umgesetzt in der Control Plane (nicht 501) | **664** (99 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **528** (80 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
-| nexusd-Operationen im Vertrag / im Code | 143 / 137 |
+| nexusd-Operationen im Vertrag / im Code | 148 / 142 |
 | UI-Seiten (Routen) / davon mit echten Daten / nur Platzhalter oder Demo | 45 / 39 / 3 |
 | CLI-Befehle (README) / davon gegen den aktuellen Vertrag auflösbar | 92 / 89 |
 
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 795 Testmethoden, nexusd 575 Go-Tests/Fuzz-Ziele, UI 465 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 813 Testmethoden, nexusd 604 Go-Tests/Fuzz-Ziele, UI 476 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -80,7 +80,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Webhooks (ausgehend/eingehend) | 🟡 umgesetzt, teils ungetestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 5 von 7 umgesetzten Operationen getestet |
 | Metriken (Verlauf, live) | 🧪 simuliert, teils auf echtem Host geprüft | API 4/4 · UI ✓ (1) · nexusd metrics.sample · CLI – | 4 von 4 umgesetzten Operationen getestet; auf echtem Host geprüft: metrics.sample |
 | Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd – · CLI – | 23 von 23 umgesetzten Operationen getestet |
-| KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (13) · nexusd – · CLI – | 26 von 29 umgesetzten Operationen getestet |
+| KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 31/31 · UI ✓ (13) · nexusd – · CLI – | 28 von 31 umgesetzten Operationen getestet |
 | Automatisierungen & Freigaben | ✅ umgesetzt + getestet | API 18/18 · UI ✓ (17) · nexusd – · CLI – | 18 von 18 umgesetzten Operationen getestet |
 | Store & Erweiterungen (App-Vorlagen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 9/9 · UI ✓ (8) · nexusd workload.deploy (catalog) · CLI ✓ (3) | 3 von 9 umgesetzten Operationen getestet |
 | Erweiterungsbibliothek (Pakete npm/apt, Quellen) | 🟡 umgesetzt, teils ungetestet (nur simuliert) | API 12/12 · UI – · nexusd package.* (nur Vertrag) · CLI – | 9 von 12 umgesetzten Operationen getestet |
@@ -100,13 +100,13 @@ Weitere Bereiche ohne eigene API-Operationen:
 
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
-1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 114 nexusd-Operationen umgesetzt, 20 Stub und 6 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 4 von 666 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 129 nexusd-Operationen umgesetzt, 10 Stub und 6 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
+2. 4 von 668 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
 5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (30 von 50 umgesetzte Operationen getestet). DNS (42 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
 6. Sicherheitsstack: Einbruchsabwehr 0 von 14 Operationen getestet, WordPress 1 von 11. Auf dem Host nur das Signatur-Update in p-scan geprüft.
-7. KI (26 von 29 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
+7. KI (28 von 31 getestet) und Automatisierungen (18 von 18 getestet) sind umgesetzt; auf dem Host nicht geprüft.
 8. Dateimanager, Web-Terminal und SSH sind umgesetzt und gegen Fake oder Incus-Mock getestet; Laufzeiten (`runtime.install`) und Paketverwaltung (`package.*`) nur im Vertrag.
 9. MCP-Server, Terraform-Provider und `nexus.yaml` fehlen (die CLI selbst passt zum aktuellen Vertrag).
 10. Plesk-Importer, Fachsystem-Connectoren, VMs/GPU, Multi-Node-Failover, KI Ebene C: nur Roadmap; 12 offene Grundsatzentscheidungen (z. B. Rechtsform, Name, Budget).
@@ -910,6 +910,8 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `deleteAiProvider` | DELETE `/api/v1/system/ai/providers/{providerId}` | ai.manage | ✓ | ✓ | – | – | – | KI-Anbieter löschen (Plan, dann bestätigen) |
 | `checkAiProvider` | POST `/api/v1/system/ai/providers/{providerId}/check` | ai.manage | ✓ | ✓ | – | – | – | Erreichbarkeit prüfen |
 | `pullAiModel` | POST `/api/v1/system/ai/providers/{providerId}/pull` | ai.manage | ✓ | ✓ | – | – | – | Lokales Ollama-Modell laden |
+| `getAiRuntime` | GET `/api/v1/system/ai/runtime` | ai.manage | ✓ | ✓ | – | – | – | Lokale KI-Runtime abfragen |
+| `mutateAiRuntime` | POST `/api/v1/system/ai/runtime` | ai.manage | ✓ | ✓ | – | – | – | Lokale KI-Runtime installieren, Limits anwenden oder entfernen |
 | `listAiModels` | GET `/api/v1/system/ai/models` | ai.manage | ✓ | ✓ | – | ✓ | – | KI-Modelle auflisten |
 | `createAiModel` | POST `/api/v1/system/ai/models` | ai.manage | ✓ | ✓ | – | – | – | KI-Modell registrieren |
 | `getAiModel` | GET `/api/v1/system/ai/models/{aiModelId}` | ai.manage | ✓ | ✓ | – | – | – | KI-Modell abrufen |
@@ -1055,7 +1057,7 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 
 Quelle: Operationstabellen in `contracts/nexusd-ops.md` gegen die Läufer in `components/nexusd/internal/api/api.go` und die Backends in `internal/backend/{fake,incus}`. **Hinweis:** „Incus umgesetzt“ heißt: Code vorhanden und in Tests gegen den nachgebauten Incus-REST-Mock geprüft. Welche Pfade auf dem echten Host gelaufen sind, steht im Kurzfazit.
 
-Im Vertrag: 143 Operationen; im Code mit Läufer und Schema: 137; Fake-Backend umgesetzt: 127; Incus umgesetzt: 114; Handler (backend-unabhängig): 3.
+Im Vertrag: 148 Operationen; im Code mit Läufer und Schema: 142; Fake-Backend umgesetzt: 132; Incus umgesetzt: 129; Handler (backend-unabhängig): 3.
 
 Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebettetes `backend.Unsupported`). Incus: „Stub“ = Methode antwortet „not implemented“; „nicht umgesetzt“ = nicht überschrieben, also ebenfalls `backend.error`.
 
@@ -1143,6 +1145,11 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `mail.spam.stats` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
 | `mail.webmail.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `mail.webmail.login.set` | Mail (Postfix, Dovecot, Rspamd in `p-mail`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `ai.runtime.set` | Lokale KI (Ollama in `p-ai`, ADR-0026) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `ai.runtime.status` | Lokale KI (Ollama in `p-ai`, ADR-0026) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `ai.model.pull` | Lokale KI (Ollama in `p-ai`, ADR-0026) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `ai.model.delete` | Lokale KI (Ollama in `p-ai`, ADR-0026) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
+| `ai.model.list` | Lokale KI (Ollama in `p-ai`, ADR-0026) | ✓ | umgesetzt | umgesetzt | API/Ops, Incus (Mock) |
 | `ingress.tunnel.set` | Ingress (`cloudflared`) | ✓ | nicht unterstützt | umgesetzt | API/Ops, Incus (Mock) |
 | `ingress.tunnel.status` | Ingress (`cloudflared`) | ✓ | nicht unterstützt | umgesetzt | API/Ops |
 | `runtime.install` | Laufzeiten und Pakete (in Projektzellen) | nur Vertrag | – | – | – |
@@ -1191,16 +1198,16 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `wp.hardening` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.admin.reset_password` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `wp.search_replace` | WordPress (WP-CLI in Projektzellen) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
-| `backup.restic.init` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `backup.restic.backup` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `backup.restic.check` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `backup.restic.restore` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `backup.restic.forget` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `backup.restic.status` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `backup.restic.snapshots` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `backup.restic.ls` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `backup.restic.verify` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
-| `backup.target.test` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | nicht umgesetzt | API/Ops, Fake |
+| `backup.restic.init` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `backup.restic.backup` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `backup.restic.check` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake |
+| `backup.restic.restore` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `backup.restic.forget` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `backup.restic.status` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `backup.restic.snapshots` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `backup.restic.ls` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `backup.restic.verify` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
+| `backup.target.test` | restic (Sicherung auf Ziele) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `inventory.collect` | Inventar für den Schwachstellen-Abgleich | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `dbadmin.start` | Datenbank-Verwaltung im Browser (`dbadmin.*`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |
 | `dbadmin.stop` | Datenbank-Verwaltung im Browser (`dbadmin.*`) | ✓ | umgesetzt | umgesetzt | API/Ops, Fake, Incus (Mock) |

@@ -7,6 +7,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Q22 Echtbetrieb Teil 2, erste Hälfte (2026-11-26, [Protokoll](docs/qualitaet/host-e2e-2026-11-26-q22.md))
+
+- Neu: **restic im Incus-Backend** (`backup.restic.init|backup|check|restore|forget|status|snapshots|ls|verify`, `backup.target.test`): bisher nur im Fake vorhanden, auf dem echten Host „not implemented“. Host-restic über die `hostexec`-Allowlist (Grammatik `CheckRestic`, `ssh-keyscan` für die Host-Schlüssel-Prüfung ohne Vertrauen beim ersten Mal), Quelle ist das Verzeichnis des Incus-Schnappschusses (btrfs/dir), Zugangsdaten nur tmpfs/Umgebung, Zieltypen `local`, `sftp`, `s3`, `rest` (ADR-0016 Nachtrag). `scripts/host-setup.sh` installiert `restic` und `openssh-client` und erlaubt nexusd das Schreiben in `/var/lib/incus/storage-pools`. Nur gegen Mock getestet; Lauf auf dem Host wartet auf die Installation.
+- Behoben: Zurückholen aus der Quarantäne scheiterte auf dem echten Host (`files.path_invalid`: Pfad ohne führenden `/`); das Fake lehnt solche Pfade jetzt wie das echte nexusd ab.
+- Behoben: Scanner im Systemstatus, Prüfung `edge_cell` und DNS-Gesundheit zeigten „nicht gesund“, weil `health: healthy|unknown` mit `ok` verglichen wurde.
+- Behoben: `EventCatalogTest` (Text für `operator.content_access` in de/en/fr/es).
+- Geprüft grün auf dem echten Host: ClamAV-Scan mit EICAR-Datei, Quarantäne, Zurückholen, Löschen, Signatur-Aktualisierung, Alarmregel auf echten Arbeitsspeicher-Werten (feuert und löst auf).
+
 ### Lokale KI in der Plattformzelle p-ai (2026-11-26, [ADR-0026](docs/decisions/adr-0026-lokale-ki-plattformzelle-p-ai.md))
 
 - Neu: **Einstellungen → Lokale KI** (ab Werk aus): Schalter, Arbeitsspeicher-, Platten-, CPU- und Leerlauf-Grenzen; Karte zum Installieren, Anwenden der Grenzen und Entfernen mit Fortschritt, Auslastungsbalken und Fehlergrund (de/en/fr/es, Hinweis, Hilfe, Beispiel). Lokale Modell-Operationen sind gesperrt, solange die Runtime aus oder nicht bereit ist (`ai.runtime_disabled`, `ai.runtime_not_ready`).

@@ -60,3 +60,8 @@ Betreiber erwarten von einer Hosting-Distribution den Funktionsumfang, den Plesk
   7. **Aufbewahrungsfristen** für IP-Ebene rechtlich prüfen (DSGVO); Standardwerte 14 Tage/13 Monate sind `[Geraten]`.
   8. **Messwerte ClamAV** je Rolle vor Veröffentlichung (Begleitdokument 4.6).
   9. **CrowdSec-Hub-Spiegel** und Signierung der Szenarien.
+
+## Nachtrag 2026-11-26: restic als Host-Prozess (Q22)
+
+Das Incus-Backend führt `backup.restic.*` und `backup.target.test` mit dem **Host-restic** aus (`components/nexusd/internal/backend/incus/restic.go`), nicht in der im Vertrag beschriebenen Hilfszelle. Gründe: restic braucht Zugangsdaten in der Umgebung und einen veränderlichen Argumentvektor (Repository, Marken, Ausschlüsse), und die Quelle ist das Verzeichnis des schreibgeschützten Incus-Schnappschusses auf dem btrfs-/dir-Pool. Begrenzung: zweite, geprüfte Ausnahme der `hostexec`-Allowlist (nach `cloudflared`): `/usr/bin/restic` nur mit der Grammatik `CheckRestic` (`-r` und `--password-file` Pflicht, ein Verb aus einer festen Liste, jedes Argument nach Muster, kein `--files-from`, kein Programm außer dem von nexusd gebauten `sftp.command`), Umgebung nur aus einer Liste (`AWS_*`, `RESTIC_REST_*`, `RESTIC_CACHE_DIR`, `HOME`), `/usr/bin/ssh-keyscan` mit festem Vektor für die Host-Schlüssel-Prüfung. Folge: nexusd braucht Schreibzugriff auf `/var/lib/incus/storage-pools` (Wiederherstellung). Zur Prüfung beim nächsten Sicherheits-Prüfpunkt vorgemerkt; Ziel bleibt die Hilfszelle ohne Zugang zu Kundendaten außer dem Schnappschuss.
+

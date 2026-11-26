@@ -1041,6 +1041,8 @@
 "notification.alert.fired.body": "Die Alarmregel {rule} wurde ausgelöst (Bereich: {scope}, Wert: {value}, Schwelle: {threshold}, Schweregrad: {severity})."
 "notification.alert.resolved.subject": "Alarm beendet: {rule}"
 "notification.alert.resolved.body": "Die Alarmregel {rule} ist wieder in Ordnung. Dauer: {durationSeconds} Sekunden."
+"notification.operator.content_access.subject": "Zugriff auf Ihre Inhalte: {scope}"
+"notification.operator.content_access.body": "Ein Betreiber ({operator}) hat auf Inhalte vom Typ {content} im Bereich {scope} zugegriffen (Vorgang: {operation}). Der Zugriff ist im Protokoll vermerkt."
 "notification.alert.test.subject": "Testmeldung: {rule}"
 "notification.alert.test.body": "Dies ist eine Testmeldung der Alarmregel {rule}. Es wurde kein Alarm ausgelöst."
 "ssh.password_auth_disabled": "Die Anmeldung mit Passwort ist in den Einstellungen abgeschaltet."

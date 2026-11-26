@@ -615,6 +615,8 @@ WP-CLI läuft **in der Projektzelle als Projektbenutzer** (nie als root, nie auf
 
 ### restic (Sicherung auf Ziele)
 
+> **Stand Incus-Backend (2026-11-26):** läuft mit dem Host-restic (Ausnahme der `hostexec`-Allowlist, [ADR-0016 Nachtrag](../docs/decisions/adr-0016-security-ops-stack.md)); Zieltypen `local`, `sftp`, `s3`, `rest`, alle anderen `backup.target_invalid`; Quelle ist das Verzeichnis des Incus-Schnappschusses (btrfs/dir); Sicherung absturzkonsistent (`databases`/`mail` ohne Dump), Wiederherstellungsmodus `databases` und die Prüfungen `database.*` von `backup.restic.verify` fehlen noch.
+
 nexusd führt `restic` mit festem Argumentvektor **auf dem Node** aus (Host-Werkzeug des Images, in einer Hilfszelle ohne Zugang zu Kundendaten außer dem eingehängten Schnappschuss, nur das Zielnetz erreichbar). Das Repository wird pro Aufruf aus `target` (typisierte Verbindung) und `credentials` (nur die für die Operation nötige Klasse) zusammengesetzt; **Passphrase und Zugangsdaten gehen nie als Argument, nie in die Prozessliste** (nur `RESTIC_PASSWORD_FILE` und Umgebung des einen Prozesses auf `tmpfs`).
 
 | op | args | result |

@@ -114,7 +114,7 @@ final class IngressController extends ApiController
             $checks[] = ['id' => 'api_permissions', 'ok' => ($settings['apiToken'] ?? null) !== null, 'hostname' => null, 'detail' => null];
         }
         $cells = HostingErrors::guard(fn () => $this->platform->call(null, 'platform.cell.status', ['role' => 'edge'])['cells'] ?? []);
-        $checks[] = ['id' => 'edge_cell', 'ok' => $cells !== [] && ($cells[0]['health'] ?? 'ok') === 'ok', 'hostname' => null, 'detail' => null];
+        $checks[] = ['id' => 'edge_cell', 'ok' => $cells !== [] && in_array($cells[0]['health'] ?? 'ok', ['ok', 'healthy'], true), 'hostname' => null, 'detail' => null];
         foreach ($this->hostnames() as $host) {
             $found = [...$this->lookup->records($host, 'A'), ...$this->lookup->records($host, 'AAAA'), ...$this->lookup->records($host, 'CNAME')];
             $checks[] = ['id' => 'hostname_dns', 'ok' => $found !== [], 'hostname' => $host, 'detail' => $found[0] ?? null];

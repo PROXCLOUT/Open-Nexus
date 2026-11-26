@@ -145,7 +145,7 @@ final readonly class DnsBackend
             $checks = [];
             foreach ([$provider->getPrimaryNodeId(), ...$provider->getSecondaryNodeIds()] as $i => $id) {
                 $cells = $this->platform->call($this->platform->node($id), 'platform.cell.status', ['role' => 'dns'])['cells'] ?? [];
-                $ok = $cells !== [] && ($cells[0]['health'] ?? 'ok') === 'ok';
+                $ok = $cells !== [] && in_array($cells[0]['health'] ?? 'ok', ['ok', 'healthy'], true);
                 $checks[] = ['name' => $i === 0 ? 'cell' : 'secondaries', 'ok' => $ok, 'code' => $ok ? null : 'dns.cell_missing', 'detail' => null];
             }
 

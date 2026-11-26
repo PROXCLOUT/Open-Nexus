@@ -142,7 +142,8 @@ final class FakeHosting
     {
         if ($op === 'platform.cell.ensure') {
             $existing = $this->platform[$args['role']] ?? null;
-            $this->platform[$args['role']] = ['cell' => 'p-'.$args['role'], 'role' => $args['role'], 'version' => $args['version'], 'imageDigest' => $args['image']['digest'], 'state' => 'running', 'health' => 'ok', 'restarts' => 0, 'startedAt' => '2026-01-01T00:00:00Z'];
+            $this->platform[$args['role']] = ['cell' => 'p-'.$args['role'], 'role' => $args['role'], 'version' => $args['version'], 'imageDigest' => $args['image']['digest'], 'state' => 'running', 'health' => in_array($args['role'], ['edge', 'dns'], true) ? 'healthy' : 'unknown', 'restarts' => 0, // like the real host: only edge and dns have a probe
+                 'startedAt' => '2026-01-01T00:00:00Z'];
 
             return $this->platform[$args['role']] + ['changed' => $existing === null || $existing['version'] !== $args['version'], 'restarted' => false];
         }
@@ -239,6 +240,10 @@ final class FakeHosting
         $bucket = &$this->files[$args['cell']][$args['service'] ?? '-'];
         $bucket ??= [];
         $path = $args['path'] ?? null;
+        // like the real ValidFilePath: files.* paths start with "/" (the Incus host answered files.path_invalid for "www/x.txt")
+        if (is_string($path) && !str_starts_with($path, '/')) {
+            throw new NexusdException('files.path_invalid', 400);
+        }
         switch ($op) {
             case 'files.list':
                 $prefix = rtrim($path, '/').'/';

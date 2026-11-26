@@ -81,6 +81,15 @@ var ErrNotAllowed = errors.New("hostexec: command not on the allowlist")
 
 // Check reports whether bin with args is allowed.
 func Check(bin string, args []string) error {
+	if bin == Restic {
+		return CheckRestic(args)
+	}
+	if bin == SSHKeyscan {
+		if len(args) == 7 && args[0] == "-p" && rePort.MatchString(args[1]) && args[2] == "-t" && args[3] == "ed25519,ecdsa,rsa" && args[4] == "-T" && args[5] == "10" && reHost.MatchString(args[6]) {
+			return nil
+		}
+		return fmt.Errorf("%w: %s %v", ErrNotAllowed, bin, args)
+	}
 	for _, shape := range allow[bin] {
 		if len(shape) != len(args) {
 			continue

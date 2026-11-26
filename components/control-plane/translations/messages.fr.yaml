@@ -1035,6 +1035,8 @@
 "notification.alert.fired.body": "La règle d'alerte {rule} s'est déclenchée (périmètre : {scope}, valeur : {value}, seuil : {threshold}, gravité : {severity})."
 "notification.alert.resolved.subject": "Alerte résolue : {rule}"
 "notification.alert.resolved.body": "La règle d'alerte {rule} est revenue à la normale. Durée : {durationSeconds} secondes."
+"notification.operator.content_access.subject": "Accès à vos contenus : {scope}"
+"notification.operator.content_access.body": "Un opérateur ({operator}) a accédé à des contenus de type {content} dans {scope} (opération : {operation}). L'accès est consigné dans le journal."
 "notification.alert.test.subject": "Message de test : {rule}"
 "notification.alert.test.body": "Ceci est un message de test de la règle d'alerte {rule}. Aucune alerte n'a été déclenchée."
 "ssh.password_auth_disabled": "La connexion par mot de passe est désactivée dans les paramètres."

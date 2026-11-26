@@ -100,8 +100,13 @@ type Backend struct {
 	// (refuse anything else); empty: the first pull is pinned (TOFU).
 	ImageFingerprint string
 
-	Exec   hostexec.Runner
-	lookup func(context.Context, string) ([]netip.Addr, error)
+	Exec hostexec.Runner
+	// Restic runs the host's restic (restic.go); ResticTmp is the tmpfs for passphrase/key files of one call (default /run/nexusd),
+	// PoolDir the mount of the storage pool (default /var/lib/incus/storage-pools/<Pool>). Tests inject fakes and temp dirs.
+	Restic    hostexec.ResticRunner
+	ResticTmp string
+	PoolDir   string
+	lookup    func(context.Context, string) ([]netip.Addr, error)
 	// healthURL builds the URL for deploy health checks (tests override it).
 	healthURL func(ip string, port int, p string) string
 	// sleep is the pause between observation steps; wait/poll bound the wait

@@ -12,6 +12,9 @@ type Fake struct {
 	Err   error
 	// Out maps "<bin> <args>" to the stdout of a read-only call (tests).
 	Out map[string]string
+	// Restic records the restic calls; Script answers them (nil: empty success).
+	Restic []ResticCall
+	Script func(args []string) ([]byte, error)
 }
 
 // Run implements Runner after the same allowlist check as Exec.

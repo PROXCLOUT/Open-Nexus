@@ -248,7 +248,7 @@ export DEBIAN_FRONTEND=noninteractive
 # --------------------------------------------------------------------------
 step "Debian-Pakete: incus, nftables, btrfs-progs, curl, gnupg, ca-certificates"
 run apt-get update -q
-run apt-get install -y -q --no-install-recommends incus nftables btrfs-progs curl gnupg ca-certificates
+run apt-get install -y -q --no-install-recommends incus nftables btrfs-progs curl gnupg ca-certificates restic openssh-client
 
 # --------------------------------------------------------------------------
 # 2. Gruppe opennexus (Zugriff auf den nexusd-Socket) - NICHT incus-admin
@@ -671,7 +671,7 @@ RestartSec=3
 NoNewPrivileges=true
 ProtectHome=true
 ProtectSystem=strict
-ReadWritePaths=$STATE_DIR /run/nexusd $CF_DIR
+ReadWritePaths=$STATE_DIR /run/nexusd $CF_DIR /var/lib/incus/storage-pools
 PrivateTmp=true
 ProtectKernelModules=true
 ProtectControlGroups=true
