@@ -7039,6 +7039,22 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /mail/domains/{mailDomainId}/dns:
+    parameters: [ { $ref: '#/components/parameters/mailDomainId' } ]
+    post:
+      tags: [Mail]
+      summary: 'DNS-Einträge der Mail-Domain automatisch setzen (Plan, dann bestätigen)'
+      description: >
+        Setzt MX, SPF, DMARC und DKIM in die Zone, wenn die Zone verwaltbar ist: eine Zone des Abonnements oder, sonst, eine Zone im Konto eines Cloudflare-Anbieters (wird dabei übernommen, vorhandene Einträge dort bleiben als `external`). Besitzer `mail`, geschützt gegen versehentliches Löschen. **SPF wird zusammengeführt**: ein vorhandener Eintrag (z. B. `include:spf.mailjet.com`) bleibt erhalten, `mx` und die Server-Adressen und bei Versand über ein Relais dessen Include kommen dazu, es gibt nie zwei SPF-Einträge und höchstens 10 DNS-Abfragen. Ist der Server nicht von außen erreichbar (nur Cloudflare Tunnel, keine öffentliche Adresse), wird **kein MX** gesetzt (der Plan zeigt `skipped_unreachable`). Der Plan nennt je Eintrag `create`, `update`, `merge`, `unchanged` oder `skipped_unreachable` (`plan.mail_dns_record`). Nicht verwaltbar: `409 mail.dns_not_manageable` (die Einträge stehen in `MailDomain.requiredDnsRecords` zum Kopieren). Job `mail.dns_publish`.
+      operationId: publishMailDomainDns
+      x-capability: mail.manage
+      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
   /mail/domains/{mailDomainId}/dkim/rotate:
     parameters: [ { $ref: '#/components/parameters/mailDomainId' } ]
     post:

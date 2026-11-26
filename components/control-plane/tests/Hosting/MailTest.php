@@ -66,6 +66,8 @@ final class MailTest extends HostingTestCase
     public function testDomainWithOurZoneGetsProtectedMailRecordsAndDkim(): void
     {
         $zone = $this->zone();
+        $node = $this->api('GET', '/system/nodes', $this->operator)['items'][0];
+        $this->api('PATCH', '/system/nodes/'.$node['id'], $this->operator, ['publicIPv4' => '8.8.8.8']); // no MX to a server nobody can reach (tunnel only)
         $domain = $this->domain();
         self::assertSame(['active', true, 'nx1'], [$domain['status'], $domain['dnsManaged'], $domain['dkim']['selector']]);
         self::assertSame('PUBKEY-nx1', $domain['dkim']['publicKey']);
@@ -112,7 +114,7 @@ final class MailTest extends HostingTestCase
         self::assertSame(200, $this->statusCode(), json_encode($result));
         self::assertSame('red', $result['status']);
         $by = array_column($result['checks'], 'status', 'id');
-        self::assertSame(['red', 'red', 'yellow', 'red'], [$by['spf'], $by['dkim'], $by['dmarc'], $by['mx']]);
+        self::assertSame(['red', 'red', 'yellow', 'yellow'], [$by['spf'], $by['dkim'], $by['dmarc'], $by['mx']]);
         $this->api('POST', "/mail/domains/{$domain['id']}/deliverability/check", $this->owner);
         $this->assertProblem(429, 'mail.check_rate_limited');
 
