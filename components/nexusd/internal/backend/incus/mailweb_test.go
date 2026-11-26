@@ -91,6 +91,9 @@ func TestMailWebmailSetInstallsAndConfigures(t *testing.T) {
 		if !strings.Contains(mm.file(p), "hash('sha256', $token)") {
 			t.Errorf("plugin missing at %s", p)
 		}
+		if !strings.Contains(mm.file(p), "set_auth_cookie()") {
+			t.Errorf("plugin at %s must set the Roundcube auth cookie after the SSO login", p)
+		}
 	}
 	// master password: in the cell only, in both files, 0600/0640, never in an argument vector
 	secret := strings.TrimSpace(mm.file(webSSOSecret))

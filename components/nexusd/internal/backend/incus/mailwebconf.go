@@ -290,6 +290,9 @@ class nexus_sso extends rcube_plugin
         if ($rcmail->login($addr, bin2hex(random_bytes(16)), null, false)) {
             $_SESSION['nx_sso'] = true;
             $rcmail->session->remove('temp');
+            // like index.php after a form login: without the auth cookie the next request is no valid session (found on
+            // the first real host: the SSO login succeeded, the redirect landed on the login page again)
+            $rcmail->session->set_auth_cookie();
             $rcmail->log_login();
             header('Location: ./?_task=mail');
             exit;
