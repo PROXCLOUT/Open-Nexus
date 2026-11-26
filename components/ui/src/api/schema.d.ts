@@ -6211,6 +6211,212 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dns/providers/{dnsProviderId}/zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dnsProviderId: components["parameters"]["dnsProviderId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Zonen im Konto des Anbieters auflisten (Betreiber)
+         * @description Liest live alle Zonen des Anbieter-Kontos (Cloudflare: Zonen-ID, Name, Status, Nameserver) und markiert, welche schon einem Abonnement zugeordnet sind (`imported`, `zoneId`). Ändert nichts. Nur für Anbieter mit API (`cloudflare`); sonst `422 dns.provider_unsupported`. Fehler: `422 dns.provider_auth_failed`, `502 dns.provider_unreachable`.
+         */
+        get: operations["listDnsProviderZones"];
+        put?: never;
+        /**
+         * Zone aus dem Konto des Anbieters importieren (Betreiber)
+         * @description Ordnet eine vorhandene Zone des Anbieter-Kontos (per **Zonen-ID**) einem Abonnement zu (Job `dns.zone_import`): Zone und Nameserver werden gelesen, alle Einträge als Besitzer `external` übernommen (nie verändert), der Abgleich markiert den Stand. Die Zone muss nicht neu delegiert werden. `409 dns.zone_exists` (Domain schon in der Plattform), Job-Fehler `dns.zone_not_at_provider` bei unbekannter Zonen-ID.
+         */
+        post: operations["importDnsProviderZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * DNS-Vorlagen auflisten
+         * @description Betreiber sehen alle Vorlagen, Kunden die sichtbaren: globale, die ihres Kunden und die ihres Servicepakets (nie archivierte). Sortierfelder: `name`, `kind`, `createdAt`. Eingebaute Vorlagen (Standard-Hosting, WordPress, Mail, Statische Website, Cloudflare-Tunnel) entstehen beim ersten Aufruf.
+         */
+        get: operations["listDnsTemplates"];
+        put?: never;
+        /**
+         * DNS-Vorlage anlegen (Betreiber)
+         * @description Legt eine Vorlage an (Version 1). Jede Eintragsregel hat Typ, Name (relativ zum Zielhost: `@`, `www`, `*`), Inhalt mit Variablen (`{{DOMAIN}}`, `{{HOSTNAME}}`, `{{ROOT_DOMAIN}}`, `{{SERVER_IPV4}}`, `{{SERVER_IPV6}}`, `{{MAIL_HOST}}`, `{{TUNNEL_TARGET}}`) und einen Geltungsbereich (`apex`, `all_subdomains`, `selected_subdomains`, `specific_hostname`). MX, CAA, NS, SRV und TXT dürfen nie `all_subdomains` haben (`422 dns.template_scope_forbidden`). Unbekannte Variablen und ungültige Felder: `422 dns.template_invalid` (`params.field`). Geltung `customer` braucht `customerId`, `plan` braucht `planId`; `isDefault` nur bei `global`.
+         */
+        post: operations["createDnsTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        /** DNS-Vorlage abrufen */
+        get: operations["getDnsTemplate"];
+        put?: never;
+        post?: never;
+        /**
+         * DNS-Vorlage archivieren (Plan, dann bestätigen)
+         * @description Archiviert die Vorlage (sie verschwindet aus der Auswahl). Zuweisungen und bereits angelegte Einträge bleiben bestehen; der Plan nennt, wie viele Zonen sie benutzen. Eingebaute Vorlagen: `409 dns.template_builtin`.
+         */
+        delete: operations["deleteDnsTemplate"];
+        options?: never;
+        head?: never;
+        /**
+         * DNS-Vorlage ändern (neue Version)
+         * @description Eine Änderung der Einträge erzeugt eine neue Version (`version` + 1). Zonen mit dieser Vorlage ändern sich dadurch **nicht** von selbst: erst die Vorschau (`previewDnsZoneTemplates`) und das Anwenden bringen die Änderung, und nie über manuell geänderte Einträge hinweg. Eingebaute Vorlagen sind unveränderlich (`409 dns.template_builtin`), kopieren geht.
+         */
+        patch: operations["updateDnsTemplate"];
+        trace?: never;
+    };
+    "/dns/templates/{templateId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * DNS-Vorlage kopieren (Betreiber)
+         * @description Legt eine Kopie als Vorlage der Art `custom` an (Version 1, nie Standard, nie eingebaut).
+         */
+        post: operations["copyDnsTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/tunnels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cloudflare-Tunnel auflisten
+         * @description Tunnel der Cloudflare-Konten (DNS-Anbieter mit `accountId`) mit Zustand, Zuweisung an Kunde/Abonnement und den Hostnamen mit **getrenntem** Zustand von DNS-Eintrag (`dnsState`) und Route in der Tunnel-Konfiguration (`ingressState`). Betreiber sehen alle, Kunden nur ihnen zugewiesene Tunnel. Sortierfelder: `name`, `status`. Die Berechtigungen für Tunnel sind getrennt von denen für DNS (`dns.tunnel.read`, `dns.tunnel.manage`).
+         */
+        get: operations["listDnsTunnels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/tunnels/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tunnel und Hostnamen mit Cloudflare abgleichen
+         * @description Job `dns.tunnel_sync`: liest die Tunnel des Kontos (`providerId`, sonst aller Cloudflare-Anbieter mit `accountId`), legt neue an, aktualisiert den Zustand und prüft für jeden Hostnamen getrennt DNS-Eintrag und Route in der Tunnel-Konfiguration. Ändert nichts bei Cloudflare. Das Token braucht `Account:Cloudflare Tunnel:Read` (zum Ändern `:Edit`).
+         */
+        post: operations["syncDnsTunnels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/tunnels/{tunnelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tunnelId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Tunnel einem Kunden oder Abonnement zuweisen
+         * @description Setzt oder löscht (`null`) die Zuweisung. Kunden sehen danach den Tunnel und seine Hostnamen (nur lesend). `subscriptionId` muss zum Kunden gehören.
+         */
+        patch: operations["updateDnsTunnel"];
+        trace?: never;
+    };
+    "/dns/tunnels/{tunnelId}/hostnames": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tunnelId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hostnamen einem Tunnel zuordnen (Plan, dann bestätigen)
+         * @description Setzt **zwei getrennte Konfigurationen**: den DNS-Eintrag `CNAME <host> → <tunnel-uuid>.cfargotunnel.com` (Cloudflare-Proxy an, Besitzer `ingress`) und die Route (öffentlicher Hostname) in der Tunnel-Konfiguration. Vorher geprüft, nie stilles Überschreiben: Zone im selben Cloudflare-Konto wie der Tunnel (`422 dns.tunnel_zone_account`, `422 dns.tunnel_zone_missing`), Hostname schon einem Tunnel zugeordnet oder in der Konfiguration eines anderen Tunnels (`409 dns.tunnel_hostname_in_use`, bei diesem Tunnel `409 dns.tunnel_hostname_assigned`), anderer Eintrag am Namen (`409 dns.tunnel_dns_conflict`, `params.type`), andere Route für den Hostnamen (Job-Fehler `dns.tunnel_route_conflict`). Der Plan nennt beide Änderungen. Job `dns.tunnel_assign`.
+         */
+        post: operations["assignDnsTunnelHostname"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/tunnels/{tunnelId}/hostnames/{hostnameId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tunnelId: string;
+                hostnameId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Hostnamen vom Tunnel lösen (Plan, dann bestätigen)
+         * @description Entfernt die eigene Route aus der Tunnel-Konfiguration und den eigenen CNAME (nur was diese Plattform angelegt hat; fremde Routen und Einträge bleiben). Die Website unter dem Hostnamen ist danach nicht mehr erreichbar. Job `dns.tunnel_unassign`.
+         */
+        delete: operations["unassignDnsTunnelHostname"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dns/zones": {
         parameters: {
             query?: never;
@@ -6328,8 +6534,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Zonen-Vorlage anwenden (Plan, dann bestätigen)
-         * @description Der Plan listet je Vorlageneintrag `would_add` oder `skipped` (existiert, bleibt unverändert). Nie überschreibend.
+         * Zonen-Vorlagen anwenden (Plan, dann bestätigen)
+         * @description Hat die Zone Zuweisungen (`assignDnsZoneTemplate`), werden sie mit den Konfliktregeln angewendet (Details je Eintrag: `previewDnsZoneTemplates`); der Plan fasst zusammen (`plan.dns_template_summary`: Anlegen, Ändern, Überspringen, `plan.dns_template_delete` bei `removeObsolete`). Ohne Zuweisung gilt die bisherige Vorgabe (`settings.dns.templateRecords` bzw. Plattformziel) und der Plan listet je Eintrag `would_add` oder `skipped`. **Nie überschreibend** gegenüber manuell angelegten oder geänderten, gesperrten oder von der Synchronisierung ausgenommenen Einträgen; vor dem Anwenden entsteht eine Sicherung des Zonenstands (`listDnsZoneSnapshots`).
          */
         post: operations["applyDnsTemplate"];
         delete?: never;
@@ -6420,6 +6626,189 @@ export interface paths {
          * @description Löst den Abgleich Control Plane, Primär, Sekundäre (bzw. Anbieter-API) neu aus (Job `dns.sync`, bei eigenem PowerDNS `NOTIFY` an die Sekundären). Idempotent.
          */
         post: operations["syncDnsZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/reconcile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zone mit dem Anbieter abgleichen (Ist-Zustand lesen)
+         * @description Job `dns.reconcile`: liest alle Einträge beim Anbieter (Cloudflare), ordnet sie über Anbieter-ID oder Inhalt den lokalen Einträgen zu, übernimmt **fremde** Einträge als Besitzer `external` (nie löschen, nie überschreiben) und markiert Abweichungen als `drift` (`missing`, `changed`). Läuft außerdem periodisch (höchstens alle 6 Stunden je Zone). Bei Anbieter ohne Ist-Abfrage `409 dns.reconcile_unsupported`.
+         */
+        post: operations["reconcileDnsZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/drift": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Abweichungen zwischen Plattform und Anbieter anzeigen
+         * @description Liest live und liefert, was nur beim Anbieter steht (`onlyAtProvider`), was nur lokal steht (`onlyLocal`) und was abweicht (`different`). Ändert nichts. `409 dns.reconcile_unsupported`, `502 dns.provider_unreachable`.
+         */
+        get: operations["getDnsZoneDrift"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/records/{recordId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+                recordId: components["parameters"]["recordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abweichung eines Eintrags auflösen
+         * @description `action: adopt` übernimmt den Wert des Anbieters, `action: overwrite` schreibt den lokalen Wert zum Anbieter (Job `dns.record_change`). Nur bei `drift != null`, sonst `409 dns.no_drift`. Bei geschützten Einträgen ist nur `overwrite` erlaubt (stellt den Sollzustand her), `adopt` ergibt `409 dns.record_protected`.
+         */
+        post: operations["resolveDnsRecordDrift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Sicherungen des Zonenstands auflisten
+         * @description Vor kritischen Änderungen (Vorlagen-Sync, Import `replace`, Wiederherstellen) legt die Plattform einen Schnappschuss der Einträge an (die letzten 20 je Zone). Neueste zuerst.
+         */
+        get: operations["listDnsZoneSnapshots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/snapshots/{snapshotId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+                snapshotId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Zonenstand wiederherstellen (Plan, dann bestätigen)
+         * @description Der Plan nennt, wie viele Einträge angelegt, geändert und entfernt würden (`plan.dns_restore_summary`). Geschützte (Mail, Verifizierung, Zertifikat, Ingress, System) und gesperrte Einträge bleiben unberührt. Vor dem Wiederherstellen entsteht selbst eine Sicherung. Job `dns.snapshot_restore`.
+         */
+        post: operations["restoreDnsZoneSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Zugewiesene Vorlagen einer Zone auflisten
+         * @description Zuweisungen je Host (Apex der Zone oder Subdomain) mit Modus. Die Zone übernimmt nichts von selbst: erst die Vorschau und das Anwenden legen Einträge an.
+         */
+        get: operations["listDnsZoneTemplates"];
+        put?: never;
+        /**
+         * Vorlage einer Zone oder Subdomain zuweisen
+         * @description `host` ist der Apex der Zone (Standard) oder eine Subdomain (Hostname innerhalb der Zone). `mode: inherit` (Standard) übernimmt die Regeln mit passendem Geltungsbereich, `mode: override` gibt den Regeln dieser Zuweisung Vorrang vor geerbten. `pinnedVersion` hält eine Version fest (sonst immer die aktuelle). Nur sichtbare Vorlagen (`404 dnstemplate.not_found`); doppelt: `409 dns.template_assigned`. Legt noch keine Einträge an.
+         */
+        post: operations["assignDnsZoneTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/templates/{assignmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Zuweisung einer Vorlage aufheben
+         * @description Hebt nur die Zuweisung auf; bereits angelegte Einträge bleiben (Besitzer `template`) und gehören danach niemandem mehr zur Synchronisierung.
+         */
+        delete: operations["unassignDnsZoneTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dns/zones/{zoneId}/template-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Änderungsübersicht der Vorlagen-Synchronisierung (Vorschau)
+         * @description Rechnet alle Zuweisungen der Zone mit den Konfliktregeln durch und liefert je Eintrag `create`, `update`, `delete` oder `skipped` mit Grund (`exists`, `manual_change`, `locked`, `excluded`, `conflict`, `protected`, `overridden`, `obsolete_kept`). Ändert nichts. `delete` erscheint nur mit `removeObsolete: true`. Variablen, die nicht aufgelöst werden können: `422 dns.template_variable_unresolved` (`params.variable`).
+         */
+        post: operations["previewDnsZoneTemplates"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16516,10 +16905,10 @@ export interface components {
             }[];
         };
         /**
-         * @description `lagging` = mindestens ein Node hinkt hinterher (Ereignis `dns.sync_lag`); `not_applicable` bei Anbieter ohne eigene Replikation
+         * @description `lagging` = mindestens ein Node hinkt hinterher (Ereignis `dns.sync_lag`); `not_applicable` bei Anbieter ohne eigene Replikation und ohne Abgleich; `drift` = der Abgleich mit dem Anbieter (Cloudflare) fand Abweichungen
          * @enum {string}
          */
-        DnsSyncStatus: "in_sync" | "syncing" | "lagging" | "failed" | "not_applicable";
+        DnsSyncStatus: "in_sync" | "syncing" | "lagging" | "failed" | "not_applicable" | "drift";
         DnsZoneNodeSync: {
             nodeId: string;
             /** @enum {string} */
@@ -16595,17 +16984,303 @@ export interface components {
             permissions: string[];
             /** Format: date-time */
             createdAt: string;
+            /** @description Zonen-ID beim Anbieter (Cloudflare); nur Betreiber */
+            providerZoneId?: string | null;
+            providerStatus?: components["schemas"]["DnsProviderZoneStatus"];
+            /** Format: date-time */
+            lastReconciledAt?: string | null;
+            /** @description Problemcode des letzten fehlgeschlagenen Abgleichs oder Schreibens (kein Anbietertext) */
+            lastSyncError?: string | null;
+            /** @description Einträge mit Abweichung */
+            driftCount?: number;
         };
         DnsZoneList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["DnsZone"][];
         };
+        /**
+         * @description Zustand der Zone beim Anbieter. `active` heißt noch nicht, dass der Registrar auf die Nameserver zeigt (siehe `delegation`)
+         * @enum {string}
+         */
+        DnsProviderZoneStatus: "pending" | "initializing" | "active" | "error" | "disabled";
+        DnsProviderZone: {
+            /** @description Zonen-ID beim Anbieter (Cloudflare: 32 Hex-Zeichen) */
+            providerZoneId: string;
+            name: string;
+            status: components["schemas"]["DnsProviderZoneStatus"];
+            nameservers: string[];
+            imported: boolean;
+            /** @description Zone in der Plattform, wenn `imported` */
+            zoneId?: string | null;
+        };
+        DnsProviderZoneList: {
+            items: components["schemas"]["DnsProviderZone"][];
+            total: number;
+        };
+        DnsProviderZoneImport: {
+            providerZoneId: string;
+            subscriptionId: string;
+        };
+        DnsDriftResolve: {
+            /** @enum {string} */
+            action: "adopt" | "overwrite";
+        };
+        DnsDriftItem: {
+            recordId?: string | null;
+            name: string;
+            type: components["schemas"]["DnsRecordType"];
+            /** @description Lokaler Wert (lange Texte gekürzt) */
+            local?: string | null;
+            /** @description Wert beim Anbieter (lange Texte gekürzt) */
+            provider?: string | null;
+        };
+        DnsZoneDrift: {
+            /** Format: date-time */
+            checkedAt: string;
+            onlyAtProvider: components["schemas"]["DnsDriftItem"][];
+            onlyLocal: components["schemas"]["DnsDriftItem"][];
+            different: components["schemas"]["DnsDriftItem"][];
+            /** @description Einträge beim Anbieter mit nicht unterstütztem Typ (nicht verwaltet) */
+            unsupported?: number;
+        };
+        DnsZoneSnapshot: {
+            id: string;
+            zoneId: string;
+            /**
+             * @description Schlüssel für `dns.snapshot.reason.<wert>`
+             * @enum {string}
+             */
+            reason: "template_sync" | "import_replace" | "restore" | "manual";
+            recordCount: number;
+            /** @description E-Mail des Auslösers oder `system` */
+            createdBy?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DnsZoneSnapshotList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["DnsZoneSnapshot"][];
+        };
+        /**
+         * @description `missing` = beim Anbieter nicht (mehr) vorhanden, `changed` = beim Anbieter anders
+         * @enum {string}
+         */
+        DnsRecordDrift: "missing" | "changed";
+        /**
+         * @description Schlüssel für `dns.template.kind.<wert>` (i18n)
+         * @enum {string}
+         */
+        DnsTemplateKind: "standard" | "wordpress" | "mail" | "static" | "tunnel" | "custom";
+        /**
+         * @description Wer die Vorlage sieht: alle, ein Kunde oder alle Abonnements eines Servicepakets
+         * @enum {string}
+         */
+        DnsTemplateScope: "global" | "customer" | "plan";
+        /**
+         * @description `apex`: nur wenn der Zielhost der Zonen-Apex ist. `all_subdomains`: bei jeder Subdomain, der die Vorlage zugewiesen ist. `selected_subdomains`: nur bei den Subdomains in `hosts`. `specific_hostname`: legt den Eintrag genau bei den Hosts in `hosts` an (Zuweisung am Apex).
+         * @enum {string}
+         */
+        DnsTemplateRuleScope: "apex" | "all_subdomains" | "selected_subdomains" | "specific_hostname";
+        DnsTemplateRule: {
+            type: components["schemas"]["DnsRecordType"];
+            /**
+             * @description Relativ zum Zielhost: `@` = der Host selbst, `www`, `*`
+             * @example www
+             */
+            name: string;
+            /**
+             * @description Inhalt, Variablen `{{DOMAIN}}` (Zielhost), `{{HOSTNAME}}` (Name des Eintrags), `{{ROOT_DOMAIN}}` (Zone), `{{SERVER_IPV4}}`, `{{SERVER_IPV6}}`, `{{MAIL_HOST}}`, `{{TUNNEL_TARGET}}`
+             * @example {{SERVER_IPV4}}
+             */
+            content: string;
+            ttl?: number | null;
+            priority?: number | null;
+            weight?: number | null;
+            port?: number | null;
+            proxied?: boolean | null;
+            comment?: string | null;
+            scope: components["schemas"]["DnsTemplateRuleScope"];
+            /** @description Bei `selected_subdomains` und `specific_hostname`: Labels oder Hostnamen der Zone */
+            hosts?: string[];
+        };
+        DnsTemplate: {
+            id: string;
+            name: string;
+            description?: string | null;
+            kind: components["schemas"]["DnsTemplateKind"];
+            scope: components["schemas"]["DnsTemplateScope"];
+            customerId?: string | null;
+            planId?: string | null;
+            version: number;
+            /** @description Wird bei neuen Zonen mit `applyTemplate: true` zugewiesen und angewendet */
+            isDefault: boolean;
+            isBuiltin: boolean;
+            archived: boolean;
+            records: components["schemas"]["DnsTemplateRule"][];
+            /** @description Zonen mit Zuweisung (nur Betreiber, sonst 0) */
+            zoneCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        DnsTemplateInput: {
+            name: string;
+            description?: string | null;
+            kind?: components["schemas"]["DnsTemplateKind"];
+            scope?: components["schemas"]["DnsTemplateScope"];
+            customerId?: string | null;
+            planId?: string | null;
+            /** @default false */
+            isDefault: boolean;
+            records: components["schemas"]["DnsTemplateRule"][];
+        };
+        DnsTemplateUpdate: {
+            name?: string;
+            description?: string | null;
+            isDefault?: boolean;
+            records?: components["schemas"]["DnsTemplateRule"][];
+        };
+        DnsTemplateList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["DnsTemplate"][];
+        };
+        /** @enum {string} */
+        DnsTemplateAssignmentMode: "inherit" | "override";
+        DnsTemplateAssignment: {
+            id: string;
+            zoneId: string;
+            templateId: string;
+            templateName: string;
+            /** @description Zielhost: Apex der Zone oder Subdomain */
+            host: string;
+            mode: components["schemas"]["DnsTemplateAssignmentMode"];
+            pinnedVersion?: number | null;
+            /** @description Aktuelle Version der Vorlage (maßgeblich ist `pinnedVersion`, falls gesetzt) */
+            templateVersion: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DnsTemplateAssignmentInput: {
+            templateId: string;
+            /** @description Standard: Apex der Zone */
+            host?: string | null;
+            mode?: components["schemas"]["DnsTemplateAssignmentMode"];
+            pinnedVersion?: number | null;
+        };
+        DnsTemplateAssignmentList: {
+            items: components["schemas"]["DnsTemplateAssignment"][];
+        };
+        DnsTemplatePreviewBody: {
+            /**
+             * @description Auch Einträge löschen, die eine Vorlage nicht mehr verlangt (nur unveränderte Vorlagen-Einträge)
+             * @default false
+             */
+            removeObsolete: boolean;
+        };
+        DnsTemplateApplyBody: {
+            /** @default false */
+            confirm: boolean;
+            /** @default false */
+            removeObsolete: boolean;
+        };
+        DnsTemplateChange: {
+            /** @enum {string} */
+            action: "create" | "update" | "delete" | "skipped";
+            /**
+             * @description Bei `skipped`; Schlüssel für `dns.template.skip.<grund>`
+             * @enum {string|null}
+             */
+            reason?: "exists" | "manual_change" | "locked" | "excluded" | "conflict" | "protected" | "overridden" | "obsolete_kept" | null;
+            name: string;
+            type: components["schemas"]["DnsRecordType"];
+            /** @description Neuer bzw. gewünschter Wert (TXT gekürzt) */
+            value?: string;
+            /** @description Bei `update`: bisheriger Wert */
+            oldValue?: string | null;
+            recordId?: string | null;
+            templateId?: string | null;
+            templateName?: string | null;
+            templateVersion?: number | null;
+        };
+        DnsTemplatePreview: {
+            changes: components["schemas"]["DnsTemplateChange"][];
+            summary: {
+                create: number;
+                update: number;
+                delete: number;
+                skipped: number;
+            };
+        };
+        /**
+         * @description Zustand des Tunnels bei Cloudflare (`unknown` = noch nicht gelesen oder dort nicht mehr vorhanden); Schlüssel `dns.tunnel.status.<wert>`
+         * @enum {string}
+         */
+        DnsTunnelStatus: "healthy" | "degraded" | "down" | "inactive" | "unknown";
+        /**
+         * @description `ok` = wie gewollt, `pending` = wird gesetzt, `missing` = fehlt (DNS-Eintrag bzw. Route), `drift` = abweichend, `error` = Fehler (`lastError`); Schlüssel `dns.tunnel.state.<wert>`
+         * @enum {string}
+         */
+        DnsTunnelHostnameState: "ok" | "pending" | "missing" | "drift" | "error";
+        DnsTunnelHostname: {
+            id: string;
+            tunnelId: string;
+            hostname: string;
+            /** @description Zone, in der der CNAME steht */
+            zoneId: string;
+            /**
+             * @description Ziel der Route in der Tunnel-Konfiguration (`http://127.0.0.1:18080`)
+             * @example http://127.0.0.1:18080
+             */
+            service: string;
+            dnsState: components["schemas"]["DnsTunnelHostnameState"];
+            ingressState: components["schemas"]["DnsTunnelHostnameState"];
+            /** Format: date-time */
+            lastSyncAt?: string | null;
+            /** @description Problemcode, kein Anbietertext */
+            lastError?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DnsTunnel: {
+            id: string;
+            /** @description Cloudflare-Anbieter (Konto), zu dem der Tunnel gehört */
+            providerId: string;
+            /** @description Tunnel-UUID bei Cloudflare */
+            tunnelId: string;
+            name: string;
+            status: components["schemas"]["DnsTunnelStatus"];
+            /** @description `<uuid>.cfargotunnel.com` */
+            cnameTarget?: string;
+            customerId?: string | null;
+            subscriptionId?: string | null;
+            hostnames: components["schemas"]["DnsTunnelHostname"][];
+            /** Format: date-time */
+            lastSyncAt?: string | null;
+            lastError?: string | null;
+            permissions?: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DnsTunnelList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["DnsTunnel"][];
+        };
+        DnsTunnelUpdate: {
+            customerId?: string | null;
+            subscriptionId?: string | null;
+        };
+        DnsTunnelHostnameInput: {
+            /** @example shop.example.com */
+            hostname: string;
+            /** @description Ziel der Route; Standard `http://127.0.0.1:18080` (Edge der Plattform) */
+            service?: string | null;
+            /** @default false */
+            confirm: boolean;
+        };
         /** @enum {string} */
         DnsRecordType: "A" | "AAAA" | "CNAME" | "MX" | "TXT" | "SRV" | "CAA" | "NS";
         /**
-         * @description Wer den Eintrag verwaltet; alle außer `user` und `template` sind geschützt
+         * @description Herkunft (`origin`) des Eintrags; alle außer `user`, `template` und `external` sind geschützt. `external` = beim Abgleich/Import vom Anbieter übernommen (fremd, nie von Vorlagen verändert)
          * @enum {string}
          */
-        DnsRecordOwner: "user" | "template" | "mail" | "verification" | "certificate" | "ingress" | "system";
+        DnsRecordOwner: "user" | "template" | "mail" | "verification" | "certificate" | "ingress" | "system" | "external";
         /** @enum {string} */
         DnsRecordState: "pending" | "applied" | "failed";
         DnsRecordInput: {
@@ -16637,6 +17312,10 @@ export interface components {
             port?: number | null;
             proxied?: boolean | null;
             comment?: string | null;
+            /** @description Gesperrt: nur Betreiber ändern oder löschen (`409 dns.record_locked` für Kunden); Vorlagen fassen den Eintrag nie an */
+            isLocked?: boolean;
+            /** @description false = von Vorlagen-Sync ausgenommen */
+            syncEnabled?: boolean;
             /** @default false */
             acknowledgeProtected: boolean;
         };
@@ -16673,6 +17352,22 @@ export interface components {
             jobId?: string | null;
             /** Format: date-time */
             updatedAt?: string;
+            origin?: components["schemas"]["DnsRecordOwner"];
+            /** @description Vorlage, aus der der Eintrag stammt */
+            templateId?: string | null;
+            templateVersion?: number | null;
+            /** @description Von Hand angelegt oder geändert: Vorlagen-Sync überschreibt ihn nie */
+            isCustom?: boolean;
+            isLocked?: boolean;
+            syncEnabled?: boolean;
+            /**
+             * Format: date-time
+             * @description Letzter erfolgreicher Abgleich mit dem Anbieter
+             */
+            lastSyncedAt?: string | null;
+            /** @description Kennung beim Anbieter (nur Betreiber) */
+            providerRecordId?: string | null;
+            drift?: null | components["schemas"]["DnsRecordDrift"];
         };
         DnsRecordList: components["schemas"]["PageMeta"] & {
             items: components["schemas"]["DnsRecord"][];
@@ -31926,6 +32621,347 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listDnsProviderZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dnsProviderId: components["parameters"]["dnsProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsProviderZoneList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    importDnsProviderZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dnsProviderId: components["parameters"]["dnsProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsProviderZoneImport"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listDnsTemplates: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                kind?: components["schemas"]["DnsTemplateKind"];
+                scope?: components["schemas"]["DnsTemplateScope"];
+                /** @description Nur Betreiber */
+                archived?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsTemplateList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createDnsTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsTemplate"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDnsTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsTemplate"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteDnsTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            /** @description Archiviert */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateDnsTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsTemplate"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    copyDnsTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsTemplate"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listDnsTunnels: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+                providerId?: string;
+                customerId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsTunnelList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    syncDnsTunnels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    providerId?: string;
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateDnsTunnel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tunnelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsTunnelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Gespeichert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsTunnel"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assignDnsTunnelHostname: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tunnelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsTunnelHostnameInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unassignDnsTunnelHostname: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tunnelId: string;
+                hostnameId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     listDnsZones: {
         parameters: {
             query?: {
@@ -32203,7 +33239,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: components["requestBodies"]["Confirm"];
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DnsTemplateApplyBody"];
+            };
+        };
         responses: {
             200: components["responses"]["PlanResponse"];
             202: components["responses"]["JobAccepted"];
@@ -32299,6 +33339,226 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    reconcileDnsZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getDnsZoneDrift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZoneDrift"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    resolveDnsRecordDrift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+                recordId: components["parameters"]["recordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsDriftResolve"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listDnsZoneSnapshots: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+            };
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsZoneSnapshotList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    restoreDnsZoneSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+                snapshotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: components["requestBodies"]["Confirm"];
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    listDnsZoneTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsTemplateAssignmentList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    assignDnsZoneTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DnsTemplateAssignmentInput"];
+            };
+        };
+        responses: {
+            /** @description Zugewiesen */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsTemplateAssignment"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unassignDnsZoneTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+                assignmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aufgehoben */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    previewDnsZoneTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: components["parameters"]["zoneId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DnsTemplatePreviewBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DnsTemplatePreview"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listCertificates: {
