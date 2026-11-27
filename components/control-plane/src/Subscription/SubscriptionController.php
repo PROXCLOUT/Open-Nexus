@@ -23,7 +23,10 @@ use App\Audit\Audit;
 use App\Capacity\Capacity;
 use App\Plan\Access as AccessSwitches;
 use App\Plan\Limits;
+use App\Auth\Approvals;
+use App\Project\PurgeNowPlan;
 use App\Security\Access;
+use App\Security\PurgeNow;
 use App\Security\Visibility;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -43,6 +46,8 @@ final class SubscriptionController extends ApiController
         private readonly Capacity $capacity,
         private readonly JobQueue $jobs,
         private readonly Audit $audit,
+        private readonly Approvals $approvals,
+        private readonly PurgeNowPlan $purgePlan,
     ) {
     }
 
@@ -111,6 +116,31 @@ final class SubscriptionController extends ApiController
                 $this->em->flush();
 
                 return $this->job('subscription.delete', $user, $subscription);
+            },
+        );
+    }
+
+    /** "Endgültig löschen" (operator, `system.purge`): all projects, their cells and the subscription itself at once; one second signature per cell over `cell.purge_now`. */
+    #[Op('POST', '/subscriptions/{subscriptionId}/purge-now', 'purgeSubscriptionNow', PurgeNow::CAPABILITY)]
+    public function purgeNow(string $subscriptionId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $subscription = $this->access->load(Subscription::class, $subscriptionId);
+        $subscription->getStatus() === 'provisioning' && throw ProblemException::conflict('subscription.not_ready');
+        $body = Body::from($request);
+        $reason = PurgeNow::reason($body);
+        PurgeNow::assertName($body, $subscription->getName());
+        $projects = $this->em->getRepository(Project::class)->findBy(['subscription' => $subscription], ['createdAt' => 'ASC', 'id' => 'ASC']);
+
+        return $this->planOrJob(
+            $request,
+            new Plan('subscription.purge_now', $this->purgePlan->steps($projects, $reason, 'subscription', $subscription->getName()), true),
+            function () use ($subscription, $user, $body, $reason, $projects) {
+                $cells = array_merge(...array_map(fn (Project $p) => array_map(static fn (\App\Entity\Environment $e) => $e->cellId(), $this->purgePlan->cells($p)), $projects));
+                $approvals = $cells === [] ? [] : $this->approvals->forCells($body, $user, $cells, 'cell.purge_now');
+                $subscription->setStatus('deleting');
+                $this->em->flush();
+
+                return $this->job('subscription.purge_now', $user, $subscription, ['reason' => $reason, 'approvals' => $approvals]);
             },
         );
     }

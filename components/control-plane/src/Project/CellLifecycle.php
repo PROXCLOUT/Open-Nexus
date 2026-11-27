@@ -113,15 +113,23 @@ final readonly class CellLifecycle
      *
      * @param array<string, mixed>|null $approval
      */
-    public function purgeEnvironment(Environment $environment, ?array $approval, Job $job): void
+    public function purgeEnvironment(Environment $environment, ?array $approval, Job $job, bool $now = false): void
     {
         try {
-            $this->cells->cell($environment, 'cell.purge', [], $job->step('cell.purge:'.$environment->cellId()), false, $approval);
+            // `now`: "Endgültig löschen" of an operator: the same removal without waiting for purgeAfter, signed as its own operation
+            $this->cells->cell($environment, $now ? 'cell.purge_now' : 'cell.purge', [], $job->step('cell.purge:'.$environment->cellId()), false, $approval);
         } catch (NexusdException $e) {
             if ($e->httpStatus !== 404) { // 404: gone already
                 throw $e;
             }
         }
+    }
+
+    /** Immediate purge of an environment that is not marked yet: the cell is marked first (nexusd only purges what is `pending_deletion`), without the customer notification of a normal deletion. */
+    public function markForPurge(Environment $environment, Job $job): void
+    {
+        $environment->isPendingDeletion() || $this->markEnvironmentCell($environment, $job);
+        $this->em->flush();
     }
 
     /** New effective limits reach the cells (`cell.update_limits`, no restart where the backend can avoid it). */

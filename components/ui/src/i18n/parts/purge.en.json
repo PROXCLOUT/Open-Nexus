@@ -1,0 +1,12 @@
+{
+  "plan.purge_now_environment": "Environment {name} is deleted for good RIGHT NOW, without the grace period: cell with all data, {services} services, {domains} domains, {backups} backups.",
+  "plan.purge_now_project": "Project {name} is deleted for good RIGHT NOW, without the grace period: {cells} cells with all data, {services} services, {domains} domains, {backups} backups.",
+  "plan.purge_now_subscription": "Subscription {name} is deleted for good RIGHT NOW, without the grace period: {projects} projects, {cells} cells with all data, {services} services, {domains} domains, {backups} backups. Billing ends as with a normal deletion.",
+  "plan.purge_now_mail_domain": "Mail domain {domain} is deleted for good RIGHT NOW: {mailboxes} mailboxes with all their messages and the mail settings of the domain.",
+  "plan.purge_now_mailbox": "Mailbox {address} ({usedMB} MB) is deleted for good RIGHT NOW, with all its messages.",
+  "plan.purge_now_reason": "Reason (recorded; the customer sees it in the log): {reason}",
+  "plan.purge_now_irreversible": "This cannot be undone: no restore, no trash.",
+  "plan.purge_now_second_signature": "A second signature (passkey) is required: the server demands it for every irreversible deletion, administrators included. It is valid for exactly this deletion only.",
+  "plan.purge_now_second_signature_per_cell": "Second signature (passkey), once per cell ({cells} cells): the server demands it for every irreversible deletion, administrators included.",
+  "plan.purge_now_no_cell": "The mail server is external: there is no cell here and no second signature."
+}

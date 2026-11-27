@@ -97,6 +97,7 @@ final class FakeNexusd implements NexusdClientInterface
             'cell.delete' => $this->markDeleted($args['name']),
             'cell.undelete' => $this->undelete($args['name']),
             'cell.purge' => $this->purge($args['name']),
+            'cell.purge_now' => $this->purge($args['name'], true),
             'cell.start', 'cell.stop' => $this->setCellState($args['name'], $op === 'cell.start' ? 'running' : 'stopped'),
             'cell.list' => ['cells' => array_values($this->cells)],
             'cell.egress.set' => $this->setEgress($args),
@@ -286,11 +287,11 @@ final class FakeNexusd implements NexusdClientInterface
         return $this->cells[$name] = ['state' => 'stopped'] + $this->cells[$name];
     }
 
-    private function purge(string $name): array
+    private function purge(string $name, bool $waiveGrace = false): array
     {
         $this->cell($name);
         $this->cells[$name]['state'] === 'pending_deletion' || throw new NexusdException('cell.not_pending_deletion', 409);
-        strtotime((string) $this->cells[$name]['purgeAfter']) > time() && throw new NexusdException('cell.grace_period_active', 409);
+        !$waiveGrace && strtotime((string) $this->cells[$name]['purgeAfter']) > time() && throw new NexusdException('cell.grace_period_active', 409);
         unset($this->cells[$name], $this->services[$name], $this->snapshots[$name]);
         foreach ($this->routes as $host => $route) {
             $route['cell'] === $name && $this->routes = array_diff_key($this->routes, [$host => 1]);

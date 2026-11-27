@@ -89,7 +89,7 @@ func (b *Backend) MailMailboxDelete(_ context.Context, a ops.MailMailboxRef) (op
 }
 
 // MailPurge refuses before purgeAfter, like the real cell.
-func (b *Backend) MailPurge(_ context.Context, a ops.MailPurgeArgs) (ops.MailPurgeResult, error) {
+func (b *Backend) MailPurge(ctx context.Context, a ops.MailPurgeArgs) (ops.MailPurgeResult, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.mail.init()
@@ -110,7 +110,7 @@ func (b *Backend) MailPurge(_ context.Context, a ops.MailPurgeArgs) (ops.MailPur
 	if after == "" {
 		return ops.MailPurgeResult{Purged: false}, nil
 	}
-	if t, err := time.Parse(time.RFC3339, after); err == nil && b.now().Before(t) {
+	if t, err := time.Parse(time.RFC3339, after); err == nil && b.now().Before(t) && !ops.GraceWaived(ctx) {
 		return ops.MailPurgeResult{}, ops.Errorf(ops.CodeMailGracePeriodActive, "the trash is kept until %s", after)
 	}
 	if a.LocalPart != nil {

@@ -110,6 +110,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Software-Update-Center](admin/software-update-center.md)
 - [Schwachstellen (CVE)](admin/schwachstellen-und-cve.md)
 - [Sammelaktionen](admin/sammelaktionen.md)
+- [Endgültig löschen (ohne Wartezeit)](admin/endgueltig-loeschen.md)
 - [Server verbinden](admin/server-verbinden.md)
 - [Domain mit dem Server verbinden](admin/server-domains.md)
 - [DNS und Cloudflare verwalten](admin/dns-cloudflare.md)

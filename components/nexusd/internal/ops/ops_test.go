@@ -121,7 +121,7 @@ func TestEnvForms(t *testing.T) {
 
 func TestEveryOpHasASpec(t *testing.T) {
 	want := []string{"host.info", "host.health", "node.baseline", "cell.create", "cell.clone", "cell.update_limits", "cell.delete",
-		"cell.undelete", "cell.purge", "cell.start", "cell.stop", "cell.list", "cell.egress.set", "cell.quarantine", "cell.compare",
+		"cell.undelete", "cell.purge", "cell.purge_now", "cell.start", "cell.stop", "cell.list", "cell.egress.set", "cell.quarantine", "cell.compare",
 		"cell.release", "route.set", "route.delete", "route.list", "snapshot.create", "snapshot.list", "snapshot.diff", "snapshot.restore",
 		"snapshot.delete", "cell.export", "cell.import", "build.run", "compose.check", "workload.deploy", "workload.logs", "workload.start",
 		"workload.stop", "workload.restart", "workload.status", "workload.delete", "database.create", "database.delete",
@@ -147,7 +147,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "database.access.set")                                                                      // ADR-0024
 	want = append(want, "ai.runtime.set", "ai.runtime.status", "ai.model.pull", "ai.model.delete", "ai.model.list") // local AI in p-ai (ADR-0026)
 	want = append(want, "mail.webmail.set", "mail.webmail.login.set")                                               // webmail, calendar and contacts in the mail cell (ADR-0020)
-	want = append(want, "mail.domain.set", "mail.domain.delete", "mail.mailbox.set", "mail.mailbox.delete", "mail.purge", "mail.alias.set", "mail.alias.delete", "mail.dkim.rotate",
+	want = append(want, "mail.domain.set", "mail.domain.delete", "mail.mailbox.set", "mail.mailbox.delete", "mail.purge", "mail.purge_now", "mail.alias.set", "mail.alias.delete", "mail.dkim.rotate",
 		"mail.queue.status", "mail.queue.list", "mail.queue.action", "mail.quarantine.list", "mail.quarantine.release", "mail.quarantine.delete", "mail.spam.stats",
 		"mail.selftest", "mail.cert.sync", "mail.replication.set") // Postfix, Dovecot, Rspamd in p-mail
 	want = append(want, "terminal.open", "files.download.prepare", "files.upload.prepare")                                                // byte streams (tickets)
@@ -161,7 +161,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 		t.Errorf("%d specs, %d ops in the contract", len(Specs), len(want))
 	}
 	// second signature and rate limit follow the contract list
-	approval := map[string]bool{"cell.purge": true, "snapshot.delete": true, "node.decommission": true, "host.keys.rotate": true, "backup.restic.forget": true, "mail.purge": true}
+	approval := map[string]bool{"cell.purge": true, "snapshot.delete": true, "node.decommission": true, "host.keys.rotate": true, "backup.restic.forget": true, "mail.purge": true, "cell.purge_now": true, "mail.purge_now": true}
 	for n, s := range Specs {
 		if (s.Target != nil) != approval[n] {
 			t.Errorf("%s: approval mismatch", n)

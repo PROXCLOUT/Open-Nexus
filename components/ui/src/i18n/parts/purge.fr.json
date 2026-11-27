@@ -1,0 +1,12 @@
+{
+  "plan.purge_now_environment": "L'environnement {name} est supprimé définitivement MAINTENANT, sans délai de grâce : cellule avec toutes les données, {services} services, {domains} domaines, {backups} sauvegardes.",
+  "plan.purge_now_project": "Le projet {name} est supprimé définitivement MAINTENANT, sans délai de grâce : {cells} cellules avec toutes les données, {services} services, {domains} domaines, {backups} sauvegardes.",
+  "plan.purge_now_subscription": "L'abonnement {name} est supprimé définitivement MAINTENANT, sans délai de grâce : {projects} projets, {cells} cellules avec toutes les données, {services} services, {domains} domaines, {backups} sauvegardes. La facturation s'arrête comme lors d'une suppression normale.",
+  "plan.purge_now_mail_domain": "Le domaine mail {domain} est supprimé définitivement MAINTENANT : {mailboxes} boîtes mail avec tous leurs messages et les réglages mail du domaine.",
+  "plan.purge_now_mailbox": "La boîte mail {address} ({usedMB} Mo) est supprimée définitivement MAINTENANT, avec tous ses messages.",
+  "plan.purge_now_reason": "Motif (consigné ; le client le voit dans le journal) : {reason}",
+  "plan.purge_now_irreversible": "Ceci est irréversible : ni restauration ni corbeille.",
+  "plan.purge_now_second_signature": "Une seconde signature (passkey) est requise : le serveur l'exige pour toute suppression irréversible, y compris des administrateurs. Elle ne vaut que pour cette suppression.",
+  "plan.purge_now_second_signature_per_cell": "Seconde signature (passkey), une fois par cellule ({cells} cellules) : le serveur l'exige pour toute suppression irréversible, y compris des administrateurs.",
+  "plan.purge_now_no_cell": "Le serveur mail est externe : il n'y a ici ni cellule ni seconde signature."
+}

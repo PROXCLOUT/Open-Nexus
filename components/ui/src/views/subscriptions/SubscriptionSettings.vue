@@ -3,10 +3,11 @@ import { LIMIT_KEYS, type LimitKey } from '@/utils/limits'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Trash2 } from 'lucide-vue-next'
+import { Trash2, Skull } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, query } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useDialogs } from '@/composables/useDialogs'
+import type { PurgeNowSpec } from '@/composables/usePurgeNow'
 import { useToasts } from '@/composables/useToasts'
 import { invalidateSubscriptions } from '@/api/lists'
 import WebhookManager from '@/components/domain/WebhookManager.vue'
@@ -24,7 +25,8 @@ const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const router = useRouter()
 const { can } = useAuth()
-const { confirmPlan } = useDialogs()
+const { confirmPlan, openPurgeNow } = useDialogs()
+const purgeSpec = (): PurgeNowSpec => ({ kind: 'subscription', id: props.subscription.id, name: props.subscription.name, onDone: () => { invalidateSubscriptions(); void router.push('/subscriptions') } })
 const { push } = useToasts()
 
 const name = ref(props.subscription.name)
@@ -106,6 +108,7 @@ function remove() {
     title: t('subscriptions.delete_title', { name: props.subscription.name }),
     request: (confirm) => api.DELETE('/subscriptions/{subscriptionId}', { params: id(), body: { confirm } }),
     onDone: () => { invalidateSubscriptions(); push(t('subscriptions.deleted')); void router.push('/subscriptions') },
+    purgeNow: purgeSpec(),
   })
 }
 </script>
@@ -173,7 +176,11 @@ function remove() {
 
     <Card v-if="can('subscription.delete')" :title="t('subscriptions.danger')" tone="danger">
       <p class="muted">{{ t('subscriptions.delete_hint') }}</p>
-      <Button variant="danger" :icon="Trash2" @click="remove">{{ t('subscriptions.delete') }}</Button>
+      <div class="row">
+        <Button variant="danger" :icon="Trash2" @click="remove">{{ t('subscriptions.delete') }}</Button>
+        <Button v-if="can('system.purge')" variant="danger" :icon="Skull" @click="openPurgeNow(purgeSpec())">{{ t('purge.now') }}</Button>
+      </div>
+      <p v-if="can('system.purge')" class="muted small">{{ t('purge.now_hint') }}</p>
     </Card>
   </div>
 </template>

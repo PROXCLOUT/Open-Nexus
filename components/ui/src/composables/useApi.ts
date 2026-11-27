@@ -15,10 +15,10 @@ export class ApiError extends Error {
 interface Result<T> { data?: T; error?: unknown; response: Response }
 
 /** Plan-and-confirm call: `false` returns the Plan, `true` starts the Job. */
-export type ConfirmRequest = (confirm: boolean, approval?: ApprovalAssertion) => Promise<Result<unknown>>
+export type ConfirmRequest = (confirm: boolean, approval?: ApprovalAssertion, approvals?: ApprovalAssertion[]) => Promise<Result<unknown>>
 
 /** Second signature (N5): for plans with the step `plan.second_signature` the dialog obtains this assertion before confirming. */
-export interface ApprovalSpec { op: string; target: ApprovalTarget }
+export interface ApprovalSpec { op: string; target: ApprovalTarget; /** several cells (project, subscription): one signature each; resolved when confirming */ targets?: () => Promise<ApprovalTarget[]> }
 
 /** Returns the response body or throws ApiError / network error. */
 export async function unwrap<T>(request: Promise<Result<T>>): Promise<T> {

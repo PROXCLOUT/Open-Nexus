@@ -375,6 +375,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Software-Update-Center (siehe admin/software-update-center)
 - Schwachstellen (CVE) (siehe admin/schwachstellen-und-cve)
 - Sammelaktionen (siehe admin/sammelaktionen)
+- Endgültig löschen (ohne Wartezeit) (siehe admin/endgueltig-loeschen)
 - Server verbinden (siehe admin/server-verbinden)
 - Domain mit dem Server verbinden (siehe admin/server-domains)
 - DNS und Cloudflare verwalten (siehe admin/dns-cloudflare)
@@ -449,6 +450,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Automatisierungen (siehe admin/automatisierungen) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren.
 - Benachrichtigungen und Webhooks (siehe admin/benachrichtigungen-und-webhooks) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Webhooks, Ruhezeiten und die Wiederholung von Zustellungen]: Wie Meldungen an Personen und Fremdsysteme verteilt werden, welche Empfänger es gibt und wie Sie einen Webhook sicher prüfen.
 - DNS und Cloudflare verwalten (siehe admin/dns-cloudflare) [Stand: verfügbar (Entwicklungsstand), nur gegen einen nachgebauten Cloudflare-Server getestet]: Dieses Kapitel richtet sich an Betreiber. Hintergrund und Entscheidungen: ADR-0025 .
+- Endgültig löschen (ohne Wartezeit) (siehe admin/endgueltig-loeschen) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-27)]: Wie Administratoren etwas sofort und unwiderruflich löschen, statt die Wartezeit abzuwarten, und warum dafür trotzdem eine zweite Signatur mit dem Passkey nötig sein kann.
 - Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung (siehe admin/externe-sicherungen) [Stand: verfügbar (Entwicklungsstand) mit simuliertem nexusd]: So sichern Sie Ihre Server und Kundenprojekte auf einen anderen Ort (zum Beispiel einen FTPS-, SFTP- oder S3-Server) und stellen sie bei Bedarf wieder her.
 - Fehlerbehebung (siehe admin/fehlerbehebung) [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]: Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes.
 - Globale Einstellungen (siehe admin/globale-einstellungen) [Stand: in Umsetzung]: Die plattformweiten Einstellungen, nach Bereichen geordnet, und wo Sie sie heute setzen.
@@ -1673,6 +1675,10 @@ Betreiber erwarten von einer Hosting-Distribution den Funktionsumfang, den Plesk
   8. **Messwerte ClamAV** je Rolle vor Veröffentlichung (Begleitdokument 4.6).
   9. **CrowdSec-Hub-Spiegel** und Signierung der Szenarien.
 
+## Nachtrag 2026-11-26: restic als Host-Prozess (Q22)
+
+Das Incus-Backend führt `backup.restic.*` und `backup.target.test` mit dem **Host-restic** aus (`components/nexusd/internal/backend/incus/restic.go`), nicht in der im Vertrag beschriebenen Hilfszelle. Gründe: restic braucht Zugangsdaten in der Umgebung und einen veränderlichen Argumentvektor (Repository, Marken, Ausschlüsse), und die Quelle ist das Verzeichnis des schreibgeschützten Incus-Schnappschusses auf dem btrfs-/dir-Pool. Begrenzung: zweite, geprüfte Ausnahme der `hostexec`-Allowlist (nach `cloudflared`): `/usr/bin/restic` nur mit der Grammatik `CheckRestic` (`-r` und `--password-file` Pflicht, ein Verb aus einer festen Liste, jedes Argument nach Muster, kein `--files-from`, kein Programm außer dem von nexusd gebauten `sftp.command`), Umgebung nur aus einer Liste (`AWS_*`, `RESTIC_REST_*`, `RESTIC_CACHE_DIR`, `HOME`), `/usr/bin/ssh-keyscan` mit festem Vektor für die Host-Schlüssel-Prüfung. Härtung (Kundin kontrolliert alles in ihrer Zelle, ADR-0002/0003): Sicherung liest nur das schreibgeschützte Schnappschuss-Verzeichnis (Stamm kein Symlink, unterhalb des Pools); Wiederherstellung schreibt nur in ein root-privates Staging-Verzeichnis außerhalb der Zellen und schiebt von dort über die Incus-Datei-API in die Zelle (keine Host-Pfade der Zelle, keine Symlink-Verfolgung, setuid/setgid und Gerätedateien entfallen, Hardlinks werden eigene Dateien). Dadurch braucht nexusd **keinen** zusätzlichen Schreibzugriff auf den Pool. Zur Prüfung beim nächsten Sicherheits-Prüfpunkt vorgemerkt; Ziel bleibt die Hilfszelle ohne Zugang zu Kundendaten außer dem Schnappschuss.
+
 # Seite: adr/adr-0017-pruefpunkt-1-entscheidungen (Quelle: docs/decisions/adr-0017-pruefpunkt-1-entscheidungen.md)
 
 ## ADR-0017: Entscheidungen aus Prüfpunkt 1 (zweite Signatur, Unumkehrbares, nexusd-Ausfall)
@@ -2004,12 +2010,46 @@ Bisher war „Betreiber“ eine einzige Rolle, und jede Operation mit `x-content
 - **Der Kunde kann den Zugriff nicht mehr vorab verweigern.** Wer `content.access` hält, kann Inhalte lesen, ohne dass der Kunde zustimmt. Das ist die bewusste Verschiebung von „Erlaubnis vorab“ zu „Transparenz im Nachhinein“. Verträge und Datenschutzhinweise der Installation müssen den Zugriff des Betreibers nennen.
 - **Ein kompromittiertes Administratorkonto** erreicht alle Kundeninhalte. Gegenmittel: MFA-Pflicht für Betreiber (Standard `required`), IP-Erlaubnisliste für Betreiber, erneute Bestätigung für Rollenänderungen, Dienstkonten ohne `content.access`, Protokoll mit Hash-Kette und Export.
 - **Das Protokoll ist nur so gut wie sein Schutz.** Die Prüfkette (`audit.chain_broken`) und der externe Export gelten unverändert; ein Administrator kann das Protokoll nicht löschen, aber Export-Ziele ändern (auditiert).
-- **Grobe Prüfungen im Code.** Einige Stellen fragen weiterhin nur `isOperator()` (z. B. Quarantäne-Ansichten); die Operationsebene (`x-capability`) trennt die Rollen, innerhalb einer erlaubten Operation gilt aber „Betreiber“. Bei einem Ausbau des Katalogs sind diese Stellen auf Fähigkeiten umzustellen.
+- **Grobe Prüfungen im Code.** Behoben im Anhang (2026-11-26): alle `isOperator()`-Stellen, bei denen es um eine Berechtigung geht, prüfen jetzt die Fähigkeit; übrig sind nur Prüfungen, ob jemand Betreiber ist (Identität, Sichtfeld).
 - **Benachrichtigungen können abgeschaltet werden** (`notifyCustomerOnOperatorAccess`), das Protokoll im Kundenbereich nicht.
 
 ## Prüfpunkt
 
 Diese Änderung berührt die Vertrauensgrenze zwischen Betreiber und Kundendaten. Sie ist im nächsten **unabhängigen Sicherheits-Prüfpunkt (Fable)** zu prüfen: Umgehungen von `ContentAccess` (Operationen mit `x-content`, die ihn nicht erreichen), Eskalation über Rollenzuweisung, Rennen beim „letzten Administrator“, Vollständigkeit des Protokolls für den Kunden (Sichtbarkeit der Metadaten, keine Inhalte im Audit). Vermerkt in docs/versions/1.2.md.
+
+## Anhang (2026-11-26): `isOperator()` durch Fähigkeitsprüfungen ersetzt
+
+`User::isOperator()` sagt nur, dass jemand die Plattformrolle hat, nicht, was die Rolle darf. Wo ein Rechtsentscheid am Ergebnis hing, gilt jetzt `User::operatorCan(<Fähigkeit>)` (Betreiber **und** Rolle/Token hält genau diese Fähigkeit). Neue Fähigkeit nur eine: `customer.notes.manage` (Betreiber, Standard: Administrator und Support, nicht Techniker und Nur lesen; Beschriftung `team.action.notes.manage` in de/en/fr/es; kein eigener Vertragsvorgang, geprüft im Körper von `updateCustomer`, daher im ContractTest ausgenommen).
+
+| Stelle | vorher | jetzt | Wirkung |
+|---|---|---|---|
+| `CustomerController::update` (Feld `notes`) | `isOperator()` (Meldung nannte `customer.create`) | `customer.notes.manage` | Techniker und Nur lesen können Notizen nicht mehr ändern |
+| `SubscriptionController::create` (Plan nicht selbst buchbar) | `isOperator()` | `serviceplan.manage` | Techniker dürfen nur selbst buchbare Pläne zuweisen (404 `serviceplan.not_found`) |
+| `SearchController` (Kunden in der Suche) | `isOperator()` | `customer.read` | eigene Rollen ohne Kundenzugriff sehen keine Kundentreffer |
+| `FindingsController::remediate` (Aktion `cell.quarantine`) | `isOperator()` | `security.quarantine` | eine Rolle mit `security.manage` ohne `security.quarantine` kann nicht über den Umweg einer Befund-Aktion isolieren |
+| `QuarantineController::view` (Details, Begründung, Zeitleiste) | `isOperator()` | `security.evidence.read` | ohne Belegrecht die Kundensicht |
+| `PhpController`, `ServiceController`, `PhpPolicy::assertChange` (Plan-Sperren überschreiben, Betreiber-Ansicht) | `isOperator()` | `php.system.manage` / `php.system.read` | |
+| `OverviewController` (Alarme Knoten offline, Update verfügbar) | `isOperator()` | `system.read` | |
+| `LocalStore::visibleTo/installableFor` | `isOperator()` | `store.read` | |
+| `StoreEntitlements::freeReason/listing` (Betreiber installiert ohne Zahlung) | `isOperator()` | `store.manage` | Umgehung der Abrechnung nur mit Store-Verwaltungsrecht |
+| `MalwareScanCommand` (CLI wählt den ausführenden Betreiber) | `isOperator()` | `malware.scan` | |
+
+**Bewusst unverändert** (Identität oder Sichtfeld, keine Berechtigung, das Recht der Operation steht schon in `x-capability`): `ContentAccess` (Mitgliedschaft und `content.access`), `AccessGate` und `SecuritySettings::sessionHours/ipAllowed` (Betreiber unterliegen den Kundenschaltern nicht), `Visibility`/`Policy`-Listen (Betreiber sehen alle Kunden, Einschränkung über die Operation), `ImpersonationController` und `SupportAccessController` (Ziel muss Betreiber bzw. Kunde sein), `RulesController`/`FindingsController::load` (Ebene Server nur für Betreiber, Operation prüft `security.rules.manage`/`security.manage`), `SubscriptionAiController` (`onBehalf`), `VulnerabilityController::visible`, `MeController`, `PlanController` (Sichtbarkeit von Plänen).
+
+Tests: `tests/Security/OperatorCapabilityChecksTest.php` (je Rolle Administrator, Support, Techniker, Nur lesen, eigene Rolle) und `PlatformOperationsAuthzTest` (Befund-Quarantäne mit und ohne `security.quarantine`).
+
+## Anhang (2026-11-27): „Endgültig löschen“ (`system.purge`)
+
+Wunsch des Betreibers: „als admin will ich immer die option haben etwas endgültig zu löschen.“ Überall, wo Löschen eine Wartezeit mit Wiederherstellung hat, kann ein Betreiber mit der neuen Fähigkeit **`system.purge`** sofort und unwiderruflich löschen, beim Löschen („sofort endgültig löschen“ im Dialog) und später bei Dingen in Löschung („Jetzt endgültig löschen“).
+
+1. **Fähigkeit.** Eine einzige, `system.purge` (Matrix `o`). Administrator hat sie, Support, Techniker und Nur lesen nicht (`OperatorRoles::PURGE` wird aus der Support-Menge genommen, die Techniker und Nur lesen erben), eigene Rollen können sie bekommen (im Katalog als „sensibel“ markiert; Eskalationsregel Nr. 4 gilt: nur wer sie selbst hält, kann sie vergeben). Persönliche Tokens und Dienstkonten halten sie **nie** (wie `content.access`). Kunden haben sie nicht: sie löschen weiter mit Wartezeit und dürfen danach wie bisher endgültig löschen (`project.delete`), die Rechte der Kunden sind nicht erweitert.
+2. **Umfang.** Alles, was heute eine Wartezeit mit Wiederherstellung hat: Umgebung, Projekt, Abonnement (über seine Projekte), Mail-Domain, Postfach. Vorgänge `purgeEnvironmentNow`, `purgeProjectNow`, `purgeSubscriptionNow`, `purgeMailDomainNow`, `purgeMailboxNow` (`POST …/purge-now`), jeweils Plan, dann Bestätigung, mit `x-reauth`; sie funktionieren bei aktiven **und** bei schon markierten Dingen. Kunden, Domains, DNS-Zonen, Store-Einträge, Erweiterungen, Benutzer, Sicherungen haben **keine** Wartezeit (sie werden hart gelöscht oder haben eine eigene Schutzfrist mit zweiter Signatur), also gibt es dort nichts zu überspringen.
+3. **Pflichtangaben.** `reason` (3 bis 500 Zeichen) und bei `confirm: true` `confirmName` (der Name der Ressource, auch im API geprüft, nicht nur in der Oberfläche). Der Plan nennt gezählt, was vernichtet wird (Zellen, Services, Domains, Sicherungsverweise, Postfächer), das Ende der Abrechnung, die Begründung und dass es nicht rückgängig zu machen ist.
+4. **Zweite Signatur bleibt.** nexusd-Schutz (ADR-0017) wird **nicht** umgangen: Zellen und Mail-Postfachdaten verlangen weiter die zweite Signatur eines Genehmigers, auch vom Administrator. Neu sind die **eigenen nexusd-Operationen `cell.purge_now` und `mail.purge_now`**. Sie sind wie `cell.purge`/`mail.purge` Operationen mit zweiter Signatur und Zählung als zerstörend (10 je Stunde), tun dasselbe und überspringen nur die Karenzzeit. Die Operation steckt in der Challenge (`op`), deshalb gilt die Signatur für `cell.purge` **nicht** für den Sofort-Weg und umgekehrt: Wer die Signatur für ein normales Löschen mitschneidet, kann damit nie eine Wartezeit überspringen. Das Überspringen setzt nur die Api-Schicht von nexusd nach der Prüfung der Signatur (`ops.WithGraceWaived`). Projekte und Abonnements mit mehreren Zellen brauchen eine Signatur je Zelle (`approvals`), ein externer Mail-Server hat keine Zelle und keine Signatur. Eine noch nicht markierte Zelle wird im selben Auftrag zuerst markiert (`cell.delete`), dann sofort entfernt.
+5. **Gleiche Aufräumarbeit.** Der Auftrag nutzt dieselben Wege wie das Löschen nach der Wartezeit (`CellLifecycle::purgeEnvironment`, `Removal`, `MailPurge`, `SubscriptionJobs`), die Abrechnung endet über `cancelAtPeriodEnd` wie beim normalen Löschen des Abonnements; Store-Installationen verschwinden mit dem Projekt.
+6. **Sichtbarkeit für den Kunden.** Audit `environment.purged`, `project.purged`, `subscription.purged`, `mail.domain.purged`, `mail.mailbox.purged` mit Akteur und `metadata`: `name`, `purge_reason`, `purged_kind`, `immediate: true`. `purge_reason` und `purged_kind` stehen auf der Liste der kundentauglichen Metadaten: Der Kunde sieht im Zugriffsprotokoll des Abonnements, wer wann was mit welcher Begründung vernichtet hat (Sichtbarkeitsregel aus Nr. 3).
+
+Restrisiko: Ein kompromittiertes Administratorkonto kann Kundendaten sofort vernichten, braucht dafür aber Passwort (erneute Bestätigung), den eigenen Genehmiger-Passkey auf dem Node und hinterlässt Begründung und Protokoll. Beim nächsten Prüfpunkt prüfen: Umgehung der Signaturbindung (`cell.purge` gegen `cell.purge_now`), Kundensicht auf `purge_reason`, Mail-Löschung bei externem Server (ohne Signatur).
 
 # Seite: adr/adr-0022-control-plane-production (Quelle: docs/decisions/adr-0022-control-plane-production.md)
 
@@ -2877,6 +2917,76 @@ Cloudflare-Fehler erscheinen als Code (`dns.provider_auth_failed`, `dns.provider
 ## Noch nicht auf einem echten Konto geprüft
 
 Alles ist gegen einen nachgebauten Cloudflare-Server getestet (Seiten, 429, 5xx, Doppelte). Beim ersten Lauf auf einem echten Konto prüfen: Seitenumbruch großer Zonen, Fehlerformen, TXT-Anführungszeichen, SRV/CAA, Tunnel-Konfiguration.
+
+# Seite: admin/endgueltig-loeschen (Quelle: docs/handbuch/admin/endgueltig-loeschen.md)
+
+## Endgültig löschen (ohne Wartezeit)
+
+Wie Administratoren etwas sofort und unwiderruflich löschen, statt die Wartezeit abzuwarten, und warum dafür trotzdem eine zweite Signatur mit dem Passkey nötig sein kann.
+
+[Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-27). Auf einem echten Host noch nicht gelaufen.]
+
+## Worum es geht
+
+Umgebungen, Projekte, Abonnements, Mail-Domains und Postfächer werden beim Löschen zuerst **markiert** („in Löschung“). Die Daten bleiben eine Wartezeit lang erhalten (Standard 7 Tage, Mail 30 Tage), man kann **wiederherstellen**, erst danach geht das **Endgültig löschen**. Als Administrator wollen Sie manchmal nicht warten: eine Anfrage nach Datenschutzrecht, ein Testsystem, ein beendeter Vertrag. Dafür gibt es **Endgültig löschen**: sofort, ohne Wartezeit, ohne Wiederherstellung.
+
+Kunden können das nicht. Sie löschen weiter mit Wartezeit und dürfen erst danach endgültig löschen.
+
+## Wer darf das
+
+Nur wer die Fähigkeit **`system.purge`** hat („endgültig löschen, ohne Karenzzeit“):
+
+| Rolle | `system.purge` |
+|---|---|
+| Administrator | ja (Standard) |
+| Support, Techniker, Nur lesen | nein |
+| Eigene Rolle | nur, wenn ein Administrator sie unter **Einstellungen → Team und Rollen** ankreuzt (als „sensibel“ markiert) |
+| Kunden, persönliche Tokens, Dienstkonten | nie |
+
+## Wo finden Sie es
+
+- **Beim Löschen:** Im Löschen-Dialog von Umgebung, Projekt, Abonnement, Mail-Domain und Postfach steht unter dem Plan **„Stattdessen sofort endgültig löschen …“** (nur sichtbar, wenn Sie die Fähigkeit haben).
+- **Bei Dingen in Löschung:** Neben **Wiederherstellen** und **Endgültig löschen** (nach Ablauf der Wartezeit) steht **„Jetzt endgültig löschen“**, auch mitten in der Wartezeit.
+- Bei Mail-Domain und Postfach finden Sie **„Sofort endgültig löschen“** im roten Kasten der Einstellungen.
+
+Die Produktionsumgebung eines Projekts lässt sich nur über das Projekt endgültig löschen.
+
+## So läuft es ab
+
+1. **Begründung** eintippen (Pflicht, mindestens 3 Zeichen). Sie steht im Protokoll und ist für den Kunden sichtbar.
+2. **Namen tippen:** Den Namen der Ressource (bei Mail die Domain bzw. die Adresse) erneut eintippen, damit nichts Falsches gelöscht wird.
+3. **Plan lesen.** Er nennt genau, was vernichtet wird (Zellen mit Daten, Services, Domains, Sicherungsverweise, Postfächer samt Nachrichten, Ende der Abrechnung) und dass es nicht rückgängig zu machen ist. Es ist noch nichts passiert.
+4. **Bestätigen**, dann fragt das Panel erneut nach Ihrem Passwort (erneute Anmeldung).
+5. **Zweite Signatur (Passkey)**, wenn der Plan sie nennt (siehe unten).
+
+## Warum trotzdem eine zweite Signatur
+
+Der Server (nexusd) verlangt für **jede unumkehrbare Löschung einer Zelle oder von Mail-Postfachdaten** eine zweite Signatur mit einem eigenen Genehmiger-Passkey, auch von Administratoren. Das ist die Schutzschicht aus ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen): Eine übernommene Verwaltung (Control Plane) soll nichts Endgültiges vernichten können. Beim sofortigen Löschen **entfällt nur die Wartezeit, nicht diese Schicht**.
+
+- Die Signatur gilt für **diese eine Operation** (`cell.purge_now`, `mail.purge_now`), nicht für das normale Löschen. Eine Signatur fürs normale Löschen reicht nicht, um die Wartezeit zu überspringen.
+- Bei einem Projekt oder Abonnement mit mehreren Zellen unterschreiben Sie **einmal je Zelle**.
+- Bei einem **externen Mail-Server** gibt es keine Zelle, der Plan sagt es („keine zweite Signatur“).
+- Vor dem Löschen legt nexusd bei Dateioperationen automatisch geschützte Schnappschüsse an. Beim Entfernen einer ganzen Zelle gehen diese mit der Zelle.
+
+## Was passiert danach
+
+- Dasselbe wie beim Endgültig löschen nach der Wartezeit: Zelle weg, Datenbankzeilen (Services, Domains, Sicherungen, Erweiterungen) entfernt, Abonnement mit dem letzten Projekt entfernt. Die **Abrechnung endet** wie bei einer normalen Löschung (Kündigung zum Ende des bezahlten Zeitraums, Store-Installationen verschwinden mit dem Projekt).
+- Ein **Protokolleintrag** `environment.purged`, `project.purged`, `subscription.purged`, `mail.domain.purged` oder `mail.mailbox.purged` mit Akteur und Begründung. Der Kunde sieht ihn in seinem Protokoll (Abonnement → Protokoll), siehe ADR-0021 (siehe adr/adr-0021-operator-roles-content-access).
+- Hinweis: nexusd begrenzt zerstörende Operationen auf 10 je Stunde und Node. Ein Löschen einer noch nicht markierten Zelle zählt doppelt (markieren, löschen).
+
+## Was es (noch) nicht gibt
+
+Wiederherstellbares Löschen mit Wartezeit gibt es heute nur für Umgebungen, Projekte, Abonnements, Mail-Domains und Postfächer. Kunden, Domains, DNS-Zonen, Store-Einträge, Erweiterungen und Benutzer werden ohne Wartezeit gelöscht; dort gibt es nichts zu überspringen. Sicherungen und Schnappschüsse löschen Sie weiter über deren eigene Aktion (mit zweiter Signatur bei geschützten Schnappschüssen).
+
+## Fehlerbilder
+
+| Meldung | Bedeutung |
+|---|---|
+| `403 auth.forbidden` (`system.purge`) | Ihre Rolle hat die Fähigkeit nicht |
+| `422 validation.failed` (`reason` oder `confirmName`) | Begründung fehlt oder der getippte Name stimmt nicht |
+| `403 approval.required` / `approval.invalid` | Zweite Signatur fehlt, ist abgelaufen oder gehört zu einer anderen Operation |
+| `409 environment.production_protected` | Produktion nur über das Projekt |
+| `429 destructive.rate_limited` | Zu viele zerstörende Operationen in der Stunde auf diesem Node |
 
 # Seite: admin/externe-sicherungen (Quelle: docs/handbuch/admin/externe-sicherungen.md)
 
@@ -6659,7 +6769,7 @@ ADR-0014/0015. Kategorien wie angegeben; `metadata` enthält nur Kennungen, Name
 - `certificate.requested|issued|renewed|failed|deleted|custom_uploaded` (Hostname, Aussteller, Challenge, bei `failed` Fehlercode; **nie ein privater Schlüssel**), `settings` des Abschnitts `certificates` über `settings.section.changed`;
 - `mail.queue.action` (Aktion, Anzahl betroffener Nachrichten; nie Absender, Empfänger, Betreff oder Inhalt), `mail.quarantine.released` (Domain, Kennung, Grund; nie Inhalt oder Adressen), `mail.webmail.session.created` (Postfach-Adresse, bei Betreiberzugriff der Grund der Freigabe; **nie Token, Hash oder Passwort**; ADR-0020);
 - `node.public_address.changed` (Vorher/Nachher der öffentlichen Adressen und des Hostnamens; Kategorie `configuration`), `mail.relay.updated` (Modus, Host, Port, `passwordChanged`; **nie das Passwort**), `mail.relay.tested` (Host, Port);
-- `mail.server.created|updated|deleted|checked`, `mail.replication.set` (Server, Peer), `mail.domain.enabled|disabled|dkim_rotated|updated`, `mail.mailbox.created|updated|deleted|password_set|quota_changed` (Adresse; `password_set` mit `method: password|one_time`, **nie das Passwort oder der Hash**), `mail.app_password.created|revoked` (Präfix und ID), `mail.alias.created|updated|deleted`, `mail.autoresponder.changed` (nur `enabled`), `mail.spam.changed` (Stufe, Aktion), `mail.purge` (Domain/Postfach, zweite Signatur);
+- `mail.server.created|updated|deleted|checked`, `mail.replication.set` (Server, Peer), `mail.domain.enabled|disabled|dkim_rotated|updated`, `mail.mailbox.created|updated|deleted|password_set|quota_changed` (Adresse; `password_set` mit `method: password|one_time`, **nie das Passwort oder der Hash**), `mail.app_password.created|revoked` (Präfix und ID), `mail.alias.created|updated|deleted`, `mail.autoresponder.changed` (nur `enabled`), `mail.spam.changed` (Stufe, Aktion), `mail.purge` (Domain/Postfach, zweite Signatur), `mail.domain.purged|mail.mailbox.purged`;
 - `runtime.version_changed` (Service, von/nach), `runtime.settings_changed` (Feldnamen, Vorher/Nachher der Zahlen/Schalter; Befehle nur Länge und erstes Programm), `sftp`/`ssh`: `ssh.user.created|updated|deleted|enabled|disabled`, `ssh.key_added|removed` (Fingerabdruck, Typ; nie der Schlüsseltext), `ssh.shell_enabled|disabled`, `ssh.gateway.changed` (Kategorie `access_control`);
 - `files.saved` (Pfad, Größe, `snapshot_id`, `ephemeral`; **nie der Inhalt**), `files.uploaded|deleted|moved|copied|extracted|compressed|chmod|downloaded` (Pfade und Zahlen; Kategorie `data_export` bei `downloaded`), `files.listed` wird nicht einzeln protokolliert; Betreiber auf Kundendateien: zusätzlich `support_access.used`;
 - `terminal.session.started|ended|killed` (Umgebung, Service, Grund, Dauer, `recording: bool`; **nie Ein- oder Ausgaben**; Kategorie `access_control`), `terminal.recording.changed` (Einstellung);
@@ -6720,6 +6830,8 @@ ADR-0016. `metadata` nur Kennungen, Namen, Zahlen, Modi; **nie**: SecLang-Text d
 - nexusd: `nexusd.waf.config.set`, `nexusd.ips.*`, `nexusd.malware.*`, `nexusd.wp.*`, `nexusd.backup.restic.*`, `nexusd.inventory.collect` (`metadata`: Kennungen, Zähler, Prüfsummen; für `backup.restic.*` nie Repository-Pfad mit Zugangsdaten, nie Passphrase).
 
 **Zusätzlich nie protokolliert:** SecLang-Regeltexte (nur `hash`), Dateinamen aus Funden über die letzten zwei Pfadsegmente hinaus, Dateiinhalte und Hashes **nicht** erlaubnislistet übergreifend, restic-Passphrasen, S3/B2/Azure/GCS/SFTP/rclone-Zugangsdaten, CrowdSec-Konsolen-Schlüssel, Prüf-Agent-Token, WordPress-Passwörter, KI-Eingaben und -Ausgaben des Lageberichts.
+
+**Endgültig gelöscht (ADR-0021 Anhang):** `environment.purged`, `project.purged`, `subscription.purged`, `mail.domain.purged`, `mail.mailbox.purged` (Kategorie `resource`; Betreiber mit `system.purge` löscht sofort, ohne Karenzzeit). `metadata`: `name`, `purge_reason` (Pflicht, Text des Betreibers), `purged_kind`, `immediate: true`. Für den Kunden im Zugriffsprotokoll sichtbar (`purge_reason`, `purged_kind`, `name`).
 
 # Seite: contracts/billing (Quelle: contracts/billing.md)
 
@@ -7552,6 +7664,11 @@ Aktionen:
 | `environment.create` | `plan.clone_environment` (`from`, `kind`), `plan.secrets_not_copied`, `plan.cell_create` (`limits`) | nein |
 | `environment.delete` | `plan.delete_environment` (`name`), `plan.mark_deleted` (`purgeAfter`) | ja |
 | `environment.purge` | `plan.purge_environment` (`name`), `plan.second_signature` | ja |
+| `environment.purge_now` | `plan.purge_now_environment` (`name`, `services`, `domains`, `backups`), `plan.purge_now_reason` (`reason`), `plan.purge_now_irreversible`, `plan.purge_now_second_signature` | ja |
+| `project.purge_now` | `plan.purge_now_project` (`name`, `projects`, `cells`, `services`, `domains`, `backups`), `plan.purge_now_reason`, `plan.purge_now_irreversible`, `plan.purge_now_second_signature` bzw. `plan.purge_now_second_signature_per_cell` (`cells`) | ja |
+| `subscription.purge_now` | `plan.purge_now_subscription` (wie Projekt), `plan.purge_now_reason`, `plan.purge_now_irreversible`, `plan.purge_now_second_signature` bzw. `…_per_cell` | ja |
+| `mail.domain.purge_now` | `plan.purge_now_mail_domain` (`domain`, `mailboxes`), `plan.purge_now_reason`, optional `plan.mail_dns_removed`, `plan.purge_now_irreversible`, `plan.purge_now_second_signature` bzw. `plan.purge_now_no_cell` | ja |
+| `mail.mailbox.purge_now` | `plan.purge_now_mailbox` (`address`, `usedMB`), `plan.purge_now_reason`, `plan.purge_now_irreversible`, `plan.purge_now_second_signature` bzw. `plan.purge_now_no_cell` | ja |
 | `environment.promote` | `plan.backup_before`, `plan.promote_environment` (`from`, `to`, `count`), `plan.deploy_with_health_check` | nein |
 | `quarantine.start` | `plan.quarantine_network_cut`, `plan.quarantine_freeze`, `plan.quarantine_evidence` (`memory`), `plan.quarantine_revoke_sessions` (`count`), `plan.quarantine_mark_secrets`, `plan.quarantine_finding` | ja |
 | `quarantine.release` | `plan.quarantine_restore_clean` (`backup`), `plan.quarantine_compare`, `plan.quarantine_await_approval` | nein |
@@ -8215,6 +8332,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.delete` | `{name}` | `{state:"pending_deletion", purgeAfter}` (**markiert nur**; zerstörend; Zelle gestoppt, ohne Netz, Daten bleiben) |
 | `cell.undelete` | `{name}` | `Cell` (nur in der Karenzzeit; `cell.not_pending_deletion`) |
 | `cell.purge` | `{name}` | `{}` (**2. Signatur**, zerstörend; erst nach `purgeAfter`, sonst `cell.grace_period_active`) |
+| `cell.purge_now` | `{name}` | `{}` (**2. Signatur über genau diese Operation**, zerstörend; wie `cell.purge`, aber ohne Karenzzeit; die Zelle muss `pending_deletion` sein, die Control Plane markiert sie davor mit `cell.delete`; Administratorwunsch „Endgültig löschen“, ADR-0021 Anhang) |
 | `cell.start` / `cell.stop` | `{name}` | `Cell` (`cell.quarantined`/`cell.pending_deletion` bei gesperrtem Zustand) |
 | `cell.list` | – | `{cells:[Cell]}` |
 | `cell.egress.set` | `{name, mode:"default"\|"strict", allow:["host:port", …]}` | `{name, mode, allow, appliedAt}` |
@@ -8387,7 +8505,7 @@ nexusd führt ein **eigenes, nur anfügendes, per Prüfsumme verkettetes Protoko
 | Datenbanken | `database.create` auf einen belegten Service-Namen → `database.exists`; `workload.delete`/`deploy` auf eine Datenbank → `args.invalid` (dafür `database.delete`) |
 | Kennungen | Zellen `c-<ulid>`, Services `s-<ulid>`; Anzeigenamen nie als Schlüssel (N14) |
 | Health beim Start | `state: starting` meldet `health: unknown` |
-| Freigabe-Ziele (Challenge) | `cell.purge` → Zellname · `snapshot.delete` → `<cell>/<id>` · `node.decommission` → `node` · `host.keys.rotate` → `node/add:<fp,…>;remove:<fp,…>` (Fingerabdrücke sortiert, je 32 Hex-Zeichen von SHA-256 über das DER des Schlüssels) · `mail.purge` → `<mailCell>/<domain>` (Papierkorb einer Domain) bzw. `<mailCell>/<domain>/<localPart>` (Postfach); `<mailCell>` ist `p-mail` (Plattformzelle), `domain` in der kleingeschriebenen ASCII-Form (Punycode), `localPart` kleingeschrieben |
+| Freigabe-Ziele (Challenge) | `cell.purge` → Zellname · `snapshot.delete` → `<cell>/<id>` · `node.decommission` → `node` · `host.keys.rotate` → `node/add:<fp,…>;remove:<fp,…>` (Fingerabdrücke sortiert, je 32 Hex-Zeichen von SHA-256 über das DER des Schlüssels) · `cell.purge_now` → Zellname · `mail.purge_now` → wie `mail.purge` · `mail.purge` → `<mailCell>/<domain>` (Papierkorb einer Domain) bzw. `<mailCell>/<domain>/<localPart>` (Postfach); `<mailCell>` ist `p-mail` (Plattformzelle), `domain` in der kleingeschriebenen ASCII-Form (Punycode), `localPart` kleingeschrieben |
 | Mehrere Zellen mit zweiter Signatur | Löscht eine Aktion der Control Plane mehrere Zellen auf einmal (`purgeProject` mit mehreren Umgebungen), ist jede `cell.purge`-Anfrage einzeln gesichert: **eine Freigabe je Zelle**, Ziel = Zellname. nexusd kennt keine Sammelfreigabe; die Control Plane legt je Zelle eine Challenge an (`POST /auth/approval-challenge`, Ziel `{type: environment, id}`), die UI lässt den Menschen nacheinander signieren und sendet `approvals: [ApprovalAssertion]` (eine je Zelle), die Control Plane ordnet sie über das Ziel der Challenge zu und reicht jede unverändert an ihr `cell.purge` weiter. Plan: Schritt `plan.second_signature_per_cell` (`cells`), Fehler `403 approval.required` mit `params.cell`. |
 | `signCount` | muss größer als der gemerkte Wert sein – außer beide sind 0 (Passkeys ohne Zähler) |
 | Genehmiger | `origin` und `rpId` je Genehmiger in `approvers.json` (kein globaler Wert) |
@@ -8736,6 +8854,8 @@ WP-CLI läuft **in der Projektzelle als Projektbenutzer** (nie als root, nie auf
 | `wp.search_replace` | `{cell, service, path, search, replace, tables:"prefix"\|"all", dryRun:bool}` | `{matches:int, replacements:int, perTable:[{table, count}]}` (`wp search-replace --skip-columns=guid --precise --report-changed-only`; `search`/`replace` Muster `^[A-Za-z0-9._~:/?#@!$&()*+,;=%-]{1,255}$`, kein führendes `-`: `wp.argument_invalid` 400) |
 
 ### restic (Sicherung auf Ziele)
+
+> **Stand Incus-Backend (2026-11-26):** läuft mit dem Host-restic (Ausnahme der `hostexec`-Allowlist, ADR-0016 Nachtrag (siehe adr/adr-0016-security-ops-stack)); Zieltypen `local`, `sftp`, `s3`, `rest`, alle anderen `backup.target_invalid`; Quelle ist das Verzeichnis des Incus-Schnappschusses (btrfs/dir); Sicherung absturzkonsistent (`databases`/`mail` ohne Dump), Wiederherstellungsmodus `databases` und die Prüfungen `database.*` von `backup.restic.verify` fehlen noch.
 
 nexusd führt `restic` mit festem Argumentvektor **auf dem Node** aus (Host-Werkzeug des Images, in einer Hilfszelle ohne Zugang zu Kundendaten außer dem eingehängten Schnappschuss, nur das Zielnetz erreichbar). Das Repository wird pro Aufruf aus `target` (typisierte Verbindung) und `credentials` (nur die für die Operation nötige Klasse) zusammengesetzt; **Passphrase und Zugangsdaten gehen nie als Argument, nie in die Prozessliste** (nur `RESTIC_PASSWORD_FILE` und Umgebung des einen Prozesses auf `tmpfs`).
 
@@ -9746,6 +9866,7 @@ Umgebungen eines Projekts (Produktion, Staging, Vorschau); je eine eigene Zelle
 
 | operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
 |---|---|---|---|---|---|
+| `purgeEnvironmentNow` | POST | `/environments/{environmentId}/purge-now` | Umgebung sofort endgültig löschen (Plan, dann bestätigen) | `system.purge` | reauth, approval |
 | `listEnvironments` | GET | `/projects/{projectId}/environments` | Umgebungen eines Projekts | `project.read` |  |
 | `createEnvironment` | POST | `/projects/{projectId}/environments` | Umgebung anlegen (Plan, dann bestätigen) | `project.manage` |  |
 | `getEnvironment` | GET | `/environments/{environmentId}` | Umgebung abrufen | `project.read` |  |
@@ -9901,6 +10022,7 @@ Mail-Server (Zelle, anderer Node, extern), Mail-Domains, Postfächer, Aliase, Sp
 | `updateMailDomain` | PATCH | `/mail/domains/{mailDomainId}` | Mail-Domain ändern (Sammelpostfach, Limits) | `mail.manage` |  |
 | `deleteMailDomain` | DELETE | `/mail/domains/{mailDomainId}` | Mail für die Domain abschalten (Plan, dann bestätigen) | `mail.manage` | reauth |
 | `publishMailDomainDns` | POST | `/mail/domains/{mailDomainId}/dns` | DNS-Einträge der Mail-Domain automatisch setzen (Plan, dann bestätigen) | `mail.manage` |  |
+| `purgeMailDomainNow` | POST | `/mail/domains/{mailDomainId}/purge-now` | Mail-Domain sofort endgültig löschen (Plan, dann bestätigen) | `system.purge` | reauth, approval |
 | `rotateMailDkim` | POST | `/mail/domains/{mailDomainId}/dkim/rotate` | DKIM-Schlüssel rotieren (Plan, dann bestätigen) | `mail.manage` |  |
 | `getMailClientSetup` | GET | `/mail/domains/{mailDomainId}/client-setup` | Einrichtungsdaten für Mailprogramme | `mail.read` |  |
 | `getMailSpamSettings` | GET | `/mail/domains/{mailDomainId}/spam` | Spam-Einstellungen lesen | `mail.read` |  |
@@ -9910,6 +10032,7 @@ Mail-Server (Zelle, anderer Node, extern), Mail-Domains, Postfächer, Aliase, Sp
 | `getMailbox` | GET | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}` | Postfach abrufen | `mail.read` |  |
 | `updateMailbox` | PATCH | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}` | Postfach ändern | `mail.manage` |  |
 | `deleteMailbox` | DELETE | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}` | Postfach löschen (Plan, dann bestätigen) | `mail.manage` | reauth |
+| `purgeMailboxNow` | POST | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/purge-now` | Postfach sofort endgültig löschen (Plan, dann bestätigen) | `system.purge` | reauth, approval |
 | `setMailboxPassword` | POST | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/password` | Passwort setzen oder Einmalpasswort erzeugen | `mail.manage` | reauth |
 | `listMailAppPasswords` | GET | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords` | App-Passwörter auflisten | `mail.read` |  |
 | `createMailAppPassword` | POST | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords` | App-Passwort erzeugen | `mail.manage` | reauth |
@@ -10098,6 +10221,7 @@ Projekte = harte Isolationsgrenze, Platzierung auf einem Node, Ausgangssperre (A
 | `deleteProject` | DELETE | `/projects/{projectId}` | Projekt löschen markieren (Plan, dann bestätigen) | `project.delete` | reauth |
 | `undeleteProject` | POST | `/projects/{projectId}/undelete` | Gelöschtes Projekt wiederherstellen | `project.delete` |  |
 | `purgeProject` | POST | `/projects/{projectId}/purge` | Projekt endgültig löschen (Plan, dann bestätigen) | `project.delete` | reauth, approval |
+| `purgeProjectNow` | POST | `/projects/{projectId}/purge-now` | Projekt sofort endgültig löschen (Plan, dann bestätigen) | `system.purge` | reauth, approval |
 | `moveProject` | POST | `/projects/{projectId}/move` | Projekt auf anderen Node verschieben (Plan, dann bestätigen) | `project.move` |  |
 | `getProjectEgress` | GET | `/projects/{projectId}/egress` | Ausgangssperre des Projekts | `project.read` |  |
 | `setProjectEgress` | PUT | `/projects/{projectId}/egress` | Ausgangssperre des Projekts setzen | `project.manage` |  |
@@ -10332,6 +10456,7 @@ Abonnements = Berechtigungs-, Kontingent- und Abrechnungsgrenze (Decke); Team, S
 | `getSubscription` | GET | `/subscriptions/{subscriptionId}` | Abonnement abrufen | `subscription.read` |  |
 | `updateSubscription` | PATCH | `/subscriptions/{subscriptionId}` | Abonnement umbenennen | `subscription.update` |  |
 | `deleteSubscription` | DELETE | `/subscriptions/{subscriptionId}` | Abonnement löschen (Plan, dann bestätigen) | `subscription.delete` | reauth |
+| `purgeSubscriptionNow` | POST | `/subscriptions/{subscriptionId}/purge-now` | Abonnement sofort endgültig löschen (Plan, dann bestätigen) | `system.purge` | reauth, approval |
 | `changeSubscriptionPlan` | POST | `/subscriptions/{subscriptionId}/change-plan` | Serviceplan wechseln (Plan, dann bestätigen) | `subscription.limits` |  |
 | `setSubscriptionLimitOverrides` | PUT | `/subscriptions/{subscriptionId}/limit-overrides` | Limits überschreiben (Plan, dann bestätigen) | `subscription.limits` |  |
 | `setSubscriptionAccessOverrides` | PUT | `/subscriptions/{subscriptionId}/access-overrides` | Zugangsschalter des Abonnements überschreiben | `subscription.limits` |  |

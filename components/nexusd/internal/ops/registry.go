@@ -137,6 +137,12 @@ func init() {
 		Target:      func(a any) string { return a.(CellRef).Name },
 		Destructive: func(any) bool { return true },
 	})
+	// admin choice "Endgueltig loeschen": the same removal without waiting for purgeAfter; own operation, so the approver signs this very intent
+	def[CellRef]("cell.purge_now", Spec{
+		Resource:    cellRes(cellOf),
+		Target:      func(a any) string { return a.(CellRef).Name },
+		Destructive: func(any) bool { return true },
+	})
 	def[CellRef]("cell.start", Spec{Resource: cellRes(cellOf)})
 	def[CellRef]("cell.stop", Spec{Resource: cellRes(cellOf)})
 	def[NoArgs]("cell.list", Spec{Resource: resNode})

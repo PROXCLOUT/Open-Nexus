@@ -2,7 +2,7 @@
 import { computed, type Component } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Rocket, ShieldCheck, Trash2, Undo2, Flame, Copy } from 'lucide-vue-next'
+import { Rocket, ShieldCheck, Trash2, Undo2, Flame, Copy, Skull } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useObjectContext } from '@/composables/useObjectContext'
@@ -36,7 +36,7 @@ useObjectContext(computed(() => env.value ? {
   status: { badge: 'project' as const, kind: 'environment', value: env.value.status },
   parent: { type: 'project' as const, id: env.value.projectId },
 } : null))
-const { promoting, checking, creating, remove, undelete, purge } = useEnvironmentActions(() => { void reload() })
+const { promoting, checking, creating, remove, undelete, purge, purgeNow } = useEnvironmentActions(() => { void reload() })
 
 const manage = computed(() => can('project.manage'))
 const TABS: { id: string; show: () => boolean; component?: Component; props: () => Record<string, unknown> }[] = [
@@ -71,6 +71,7 @@ const active = computed(() => TABS.find((x) => x.id === tab.value))
           <template v-if="env.status === 'pending_deletion'">
             <Button :icon="Undo2" @click="undelete(env)">{{ t('environment.undelete') }}</Button>
             <Button v-if="can('project.delete')" variant="danger" :icon="Flame" @click="purge(env)">{{ t('environment.purge') }}</Button>
+            <Button v-if="can('system.purge') && env.kind !== 'production'" variant="danger" :icon="Skull" @click="purgeNow(env)">{{ t('purge.now') }}</Button>
           </template>
           <Button v-else-if="env.kind !== 'production'" variant="ghost" :icon="Trash2" @click="remove(env)">{{ t('common.delete') }}</Button>
         </template>

@@ -16,6 +16,8 @@ final class OperatorRoles
     public const BUILTIN = ['administrator', 'support', 'technician', 'readonly'];
     public const CONTENT = 'content.access';
     public const MANAGE = 'operator.team.manage';
+    /** Delete for good, skipping the retention period: Administrator by default, custom roles on request, never a built-in lower role */
+    public const PURGE = 'system.purge';
 
     /** Taken away from `technician` on top of the `support` set */
     private const TECHNICIAN_WITHOUT = [
@@ -41,7 +43,7 @@ final class OperatorRoles
     /** @return list<string>|null null = every capability (administrator) */
     public static function builtinCapabilities(string $id): ?array
     {
-        $support = array_values(array_diff(self::catalog(), [self::CONTENT, self::MANAGE]));
+        $support = array_values(array_diff(self::catalog(), [self::CONTENT, self::MANAGE, self::PURGE]));
 
         return match ($id) {
             'support' => $support,

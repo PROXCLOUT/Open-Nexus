@@ -9,6 +9,7 @@ import { provideWorld } from '@/composables/useWorld'
 import { useWorldKeys } from '@/composables/useWorldKeys'
 import { reauthPrompt, approvalPrompt } from '@/api/gate'
 import PlanConfirm from '@/components/ui/PlanConfirm.vue'
+import PurgeNowDialog from '@/components/domain/PurgeNowDialog.vue'
 import ToastHost from '@/components/ui/ToastHost.vue'
 import ReauthDialog from '@/components/layout/ReauthDialog.vue'
 import ApprovalDialog from '@/components/layout/ApprovalDialog.vue'
@@ -31,7 +32,7 @@ import '@/components/world/world.css'
 const { t, locale } = useI18n()
 const router = useRouter()
 const auth = useAuth()
-const { planDialog, closePlan } = useDialogs()
+const { planDialog, closePlan, purgeDialog, closePurge, startPurge } = useDialogs()
 const w = provideWorld()
 const nf = (n: number | undefined) => new Intl.NumberFormat(locale.value).format(n ?? 0)
 
@@ -170,7 +171,8 @@ void viewIcon
       <div v-show="feedOpen" class="rail"><LiveFeed /></div>
     </div>
 
-    <PlanConfirm v-if="planDialog" :title="planDialog.title" :request="planDialog.request" :initial-plan="planDialog.initialPlan" :approval="planDialog.approval" @close="closePlan" @done="(j) => planDialog?.onDone?.(j)" />
+    <PurgeNowDialog v-if="purgeDialog" :spec="purgeDialog" @close="closePurge" />
+    <PlanConfirm v-if="planDialog" :title="planDialog.title" :request="planDialog.request" :initial-plan="planDialog.initialPlan" :approval="planDialog.approval" :purge-now="planDialog.purgeNow" @purge-now="startPurge" @close="closePlan" @done="(j) => planDialog?.onDone?.(j)" />
     <ReauthDialog v-if="reauthPrompt" :prompt="reauthPrompt" />
     <ApprovalDialog v-if="approvalPrompt" :request="approvalPrompt" />
     <ToastHost />

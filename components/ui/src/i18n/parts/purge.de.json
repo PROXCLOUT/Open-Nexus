@@ -1,0 +1,12 @@
+{
+  "plan.purge_now_environment": "Umgebung {name} wird SOFORT endgültig gelöscht, ohne Karenzzeit: Zelle samt Daten, {services} Services, {domains} Domains, {backups} Sicherungen.",
+  "plan.purge_now_project": "Projekt {name} wird SOFORT endgültig gelöscht, ohne Karenzzeit: {cells} Zellen samt Daten, {services} Services, {domains} Domains, {backups} Sicherungen.",
+  "plan.purge_now_subscription": "Abonnement {name} wird SOFORT endgültig gelöscht, ohne Karenzzeit: {projects} Projekte, {cells} Zellen samt Daten, {services} Services, {domains} Domains, {backups} Sicherungen. Die Abrechnung endet wie bei einer normalen Löschung.",
+  "plan.purge_now_mail_domain": "Mail-Domain {domain} wird SOFORT endgültig gelöscht: {mailboxes} Postfächer samt allen Nachrichten und die Mail-Einstellungen der Domain.",
+  "plan.purge_now_mailbox": "Postfach {address} ({usedMB} MB) wird SOFORT endgültig gelöscht, samt allen Nachrichten.",
+  "plan.purge_now_reason": "Begründung (wird protokolliert, der Kunde sieht sie im Protokoll): {reason}",
+  "plan.purge_now_irreversible": "Das lässt sich nicht rückgängig machen: keine Wiederherstellung, kein Papierkorb.",
+  "plan.purge_now_second_signature": "Zweite Signatur (Passkey) nötig: der Server verlangt sie für jede unumkehrbare Löschung, auch von Administratoren. Sie gilt nur für genau dieses Löschen.",
+  "plan.purge_now_second_signature_per_cell": "Zweite Signatur (Passkey), einmal je Zelle ({cells} Zellen): der Server verlangt sie für jede unumkehrbare Löschung, auch von Administratoren.",
+  "plan.purge_now_no_cell": "Der Mail-Server ist extern: es gibt hier keine Zelle und keine zweite Signatur."
+}

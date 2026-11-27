@@ -28,7 +28,7 @@ final class NexusdOps
             'cell.create' => $cell + ['label?' => 'label', 'isolation' => self::ISOLATION, 'limits' => self::LIMITS],
             'cell.clone' => $cell + ['label?' => 'label', 'from' => ['cell' => 'cell', 'snapshotId' => 'snap'], 'limits?' => self::LIMITS, 'copyData' => 'bool'],
             'cell.update_limits' => $cell + ['limits' => self::LIMITS],
-            'cell.delete' => $cell, 'cell.undelete' => $cell, 'cell.purge' => $cell, 'cell.start' => $cell, 'cell.stop' => $cell,
+            'cell.delete' => $cell, 'cell.undelete' => $cell, 'cell.purge' => $cell, 'cell.purge_now' => $cell, 'cell.start' => $cell, 'cell.stop' => $cell,
             'cell.egress.set' => $cell + ['mode' => 'enum:default|strict', 'allow' => 'list'],
             'cell.quarantine' => $cell + ['evidence' => ['memory' => 'bool']],
             'cell.compare' => $cell + ['other' => 'cell'],
@@ -120,6 +120,7 @@ final class NexusdOps
             'mail.mailbox.set' => ['domain' => 'any', 'localPart' => 'any', 'passwordHash?' => 'any', 'quotaMB' => 'any', 'enabled' => 'any', 'sendLimitPerHour' => 'any|null', 'displayName?' => 'any', 'forward?' => 'any', 'forwardKeepCopy?' => 'any', 'autoresponder?' => 'any'],
             'mail.mailbox.delete' => ['domain' => 'any', 'localPart' => 'any'],
             'mail.purge' => ['domain' => 'any', 'localPart?' => 'any'],
+            'mail.purge_now' => ['domain' => 'any', 'localPart?' => 'any'],
             'mail.alias.set' => ['domain' => 'any', 'source' => 'any', 'destinations' => 'any', 'keepCopy' => 'any'],
             'mail.alias.delete' => ['domain' => 'any', 'source' => 'any'],
             'mail.dkim.rotate' => ['domain' => 'any', 'selector' => 'any'],
@@ -174,7 +175,7 @@ final class NexusdOps
     }
 
     /** Operations that need the second signature (`approval`) */
-    public const APPROVAL = ['cell.purge', 'snapshot.delete', 'node.decommission', 'host.keys.rotate', 'mail.purge'];
+    public const APPROVAL = ['cell.purge', 'snapshot.delete', 'node.decommission', 'host.keys.rotate', 'mail.purge', 'cell.purge_now', 'mail.purge_now'];
 
     /**
      * @param array<string, mixed> $args

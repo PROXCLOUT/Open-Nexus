@@ -32,7 +32,7 @@ final class Approvals
 {
     public const LIFETIME_MINUTES = 9;
     /** op => capability the person needs on the target */
-    private const OPS = ['cell.purge' => 'project.delete', 'snapshot.delete' => 'backup.manage', 'node.decommission' => 'node.manage', 'mail.purge' => 'mail.manage'];
+    private const OPS = ['cell.purge' => 'project.delete', 'snapshot.delete' => 'backup.manage', 'node.decommission' => 'node.manage', 'mail.purge' => 'mail.manage', 'cell.purge_now' => 'system.purge', 'mail.purge_now' => 'system.purge'];
     private const MIN_REMAINING_SECONDS = 30;
 
     public function __construct(
@@ -123,7 +123,7 @@ final class Approvals
      *
      * @throws ProblemException 403 approval.required|approval.invalid
      */
-    public function forCells(Body $body, User $user, array $cells): array
+    public function forCells(Body $body, User $user, array $cells, string $op = 'cell.purge'): array
     {
         $assertions = $body->all()['approvals'] ?? (isset($body->all()['approval']) ? [$body->all()['approval']] : null);
         is_array($assertions) && array_is_list($assertions) && $assertions !== [] || throw new ProblemException(403, 'approval.required');
@@ -137,7 +137,7 @@ final class Approvals
         $envelopes = [];
         foreach ($cells as $cell) {
             isset($byCell[$cell]) || throw new ProblemException(403, 'approval.required', ['cell' => $cell]);
-            $envelopes[$cell] = $this->fromAssertion($byCell[$cell], $user, 'cell.purge', $cell);
+            $envelopes[$cell] = $this->fromAssertion($byCell[$cell], $user, $op, $cell);
         }
 
         return $envelopes;
@@ -205,8 +205,10 @@ final class Approvals
         $capability = self::OPS[$op];
         $match = [
             'cell.purge' => ['environment', 'project'],
+            'cell.purge_now' => ['environment', 'project'], // immediate: own challenge, so the signature of `cell.purge` never skips the grace period
             'snapshot.delete' => ['backup'],
             'node.decommission' => ['node'],
+            'mail.purge_now' => ['mailDomain', 'mailbox'],
             'mail.purge' => ['mailDomain', 'mailbox'], // `p-mail/<domain>` or `p-mail/<domain>/<localPart>`
         ][$op];
         in_array($type, $match, true) || throw new ProblemException(422, 'approval.target_invalid', ['op' => $op, 'type' => $type]);

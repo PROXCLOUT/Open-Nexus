@@ -180,6 +180,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"cell.delete":                bind(b.CellDelete),
 		"cell.undelete":              bind(b.CellUndelete),
 		"cell.purge":                 bind(b.CellPurge),
+		"cell.purge_now":             bind(func(ctx context.Context, a ops.CellRef) (ops.Empty, error) { return b.CellPurge(ops.WithGraceWaived(ctx), a) }),
 		"cell.start":                 bind(b.CellStart),
 		"cell.stop":                  bind(b.CellStop),
 		"cell.list":                  bind(b.CellList),
@@ -252,6 +253,9 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"mail.mailbox.set":           bind(b.MailMailboxSet),
 		"mail.mailbox.delete":        bind(b.MailMailboxDelete),
 		"mail.purge":                 bind(b.MailPurge),
+		"mail.purge_now": bind(func(ctx context.Context, a ops.MailPurgeArgs) (ops.MailPurgeResult, error) {
+			return b.MailPurge(ops.WithGraceWaived(ctx), a)
+		}),
 		"mail.alias.set":             bind(b.MailAliasSet),
 		"mail.alias.delete":          bind(b.MailAliasDelete),
 		"mail.dkim.rotate":           bind(b.MailDKIMRotate),
@@ -618,7 +622,7 @@ func severity(c *call, oe *ops.Error, result string) string {
 		return "warning"
 	}
 	switch c.req.Op {
-	case "cell.quarantine", "cell.release", "node.isolate", "cell.purge", "node.decommission", "host.keys.rotate":
+	case "cell.quarantine", "cell.release", "node.isolate", "cell.purge", "cell.purge_now", "mail.purge_now", "node.decommission", "host.keys.rotate":
 		return "warning"
 	}
 	return "info"

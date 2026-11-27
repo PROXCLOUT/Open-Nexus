@@ -26,6 +26,7 @@ use App\Nexusd\NexusdException;
 use App\Node\Nodes;
 use App\Plan\Limits;
 use App\Security\Access;
+use App\Security\PurgeNow;
 use App\Security\Visibility;
 use App\Subscription\Usage;
 use Doctrine\ORM\EntityManagerInterface;
@@ -48,6 +49,7 @@ final class ProjectController extends ApiController
         private readonly CellLifecycle $lifecycle,
         private readonly Audit $audit,
         private readonly Approvals $approvals,
+        private readonly PurgeNowPlan $purgePlan,
         private readonly Capacity $capacity,
         private readonly Nodes $nodes,
     ) {
@@ -163,6 +165,23 @@ final class ProjectController extends ApiController
             $request,
             new Plan('project.purge', [['plan.purge_project', ['name' => $project->getName()]], $cells > 1 ? ['plan.second_signature_per_cell', ['cells' => $cells]] : 'plan.second_signature'], true),
             fn () => $this->job('project.purge', $user, $project, ['approvals' => $this->approvals->forCells(Body::from($request), $user, array_map(static fn (Environment $e) => $e->cellId(), $this->lifecycle->environments($project, ['pending_deletion'])))]),
+        );
+    }
+
+    /** "Endgültig löschen" (operator, `system.purge`): every cell of the project goes at once, without the retention period; one second signature per cell over `cell.purge_now`. */
+    #[Op('POST', '/projects/{projectId}/purge-now', 'purgeProjectNow', PurgeNow::CAPABILITY)]
+    public function purgeNow(string $projectId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $project = $this->access->load(Project::class, $projectId);
+        in_array($project->getStatus(), ['provisioning', 'deleting'], true) && throw ProblemException::conflict('project.not_ready');
+        $body = Body::from($request);
+        $reason = PurgeNow::reason($body);
+        PurgeNow::assertName($body, $project->getName());
+
+        return $this->planOrJob(
+            $request,
+            new Plan('project.purge_now', $this->purgePlan->steps([$project], $reason, 'project', $project->getName()), true),
+            fn () => $this->job('project.purge_now', $user, $project, ['reason' => $reason, 'approvals' => $this->approvals->forCells($body, $user, array_map(static fn (Environment $e) => $e->cellId(), $this->purgePlan->cells($project)), 'cell.purge_now')]),
         );
     }
 

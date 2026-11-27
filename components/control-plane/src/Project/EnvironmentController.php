@@ -22,6 +22,7 @@ use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\Plan\Limits;
 use App\Security\Access;
+use App\Security\PurgeNow;
 use App\Subscription\Usage;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -155,6 +156,37 @@ final class EnvironmentController extends ApiController
             new Plan('environment.purge', [['plan.purge_environment', ['name' => $environment->getName()]], 'plan.second_signature'], true),
             fn () => $this->job('environment.purge', $user, $environment, ['approval' => $this->approvals->envelope(Body::from($request), $user, 'cell.purge', $environment->cellId())]),
         );
+    }
+
+    /**
+     * "Endgültig löschen" (operator, `system.purge`): the environment is deleted for good at once, without the retention period, whether it is
+     * active or already pending deletion. nexusd still wants the second signature, over `cell.purge_now`.
+     */
+    #[Op('POST', '/environments/{environmentId}/purge-now', 'purgeEnvironmentNow', PurgeNow::CAPABILITY)]
+    public function purgeNow(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $environment = $this->access->load(Environment::class, $environmentId);
+        $environment->isProduction() && throw ProblemException::conflict('environment.production_protected');
+        in_array($environment->getStatus(), ['provisioning', 'deleting'], true) && throw Environments::notReady($environment);
+        $body = Body::from($request);
+        $reason = PurgeNow::reason($body);
+        PurgeNow::assertName($body, $environment->getName());
+
+        return $this->planOrJob(
+            $request,
+            new Plan('environment.purge_now', [
+                ['plan.purge_now_environment', ['name' => $environment->getName(), 'services' => $this->count(Service::class, 'x.environment', $environment), 'domains' => $this->count(\App\Entity\Domain::class, 'x.environment', $environment), 'backups' => $this->count(\App\Entity\Backup::class, 'x.environment', $environment)]],
+                ['plan.purge_now_reason', ['reason' => $reason]],
+                'plan.purge_now_irreversible',
+                'plan.purge_now_second_signature',
+            ], true),
+            fn () => $this->job('environment.purge_now', $user, $environment, ['reason' => $reason, 'name' => $environment->getName(), 'approval' => $this->approvals->envelope($body, $user, 'cell.purge_now', $environment->cellId())]),
+        );
+    }
+
+    private function count(string $class, string $field, object $subject): int
+    {
+        return (int) $this->em->createQuery('SELECT COUNT(x.id) FROM '.$class.' x WHERE '.$field.' = :s')->setParameter('s', $subject)->getSingleScalarResult();
     }
 
     #[Op('POST', '/environments/{environmentId}/promote', 'promoteEnvironment', 'project.manage')]

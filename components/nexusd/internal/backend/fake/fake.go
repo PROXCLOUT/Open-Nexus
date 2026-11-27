@@ -392,7 +392,7 @@ func (b *Backend) CellUndelete(_ context.Context, a ops.CellRef) (ops.Cell, erro
 }
 
 // CellPurge removes a cell with everything in it, after the grace period.
-func (b *Backend) CellPurge(_ context.Context, a ops.CellRef) (ops.Empty, error) {
+func (b *Backend) CellPurge(ctx context.Context, a ops.CellRef) (ops.Empty, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	c, err := b.cell(a.Name)
@@ -402,7 +402,7 @@ func (b *Backend) CellPurge(_ context.Context, a ops.CellRef) (ops.Empty, error)
 	if c.State != "pending_deletion" || c.PurgeAfter == nil {
 		return ops.Empty{}, ops.Errorf(ops.CodeCellNotPending, "cell '%s' is not pending deletion", a.Name)
 	}
-	if t, err := time.Parse(time.RFC3339, *c.PurgeAfter); err != nil || b.now().Before(t) {
+	if t, err := time.Parse(time.RFC3339, *c.PurgeAfter); err != nil || (b.now().Before(t) && !ops.GraceWaived(ctx)) {
 		return ops.Empty{}, ops.Errorf(ops.CodeGracePeriodActive, "purge allowed after %s", *c.PurgeAfter)
 	}
 	delete(b.st.Cells, a.Name)

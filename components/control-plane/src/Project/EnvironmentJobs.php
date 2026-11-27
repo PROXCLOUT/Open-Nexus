@@ -17,6 +17,8 @@ use App\Job\JobFailure;
 use App\Domain\TemporaryAddresses;
 use App\Nexusd\Cells;
 use App\Nexusd\Label;
+use App\Audit\Audit;
+use App\Security\PurgeNow;
 use App\Security\Secrets;
 use App\Service\DeployRunner;
 use App\Service\EnvStore;
@@ -38,13 +40,14 @@ final readonly class EnvironmentJobs implements JobAction
         private Secrets $secrets,
         private TemporaryAddresses $addresses,
         private Removal $removal,
+        private Audit $audit,
         private Events $events,
     ) {
     }
 
     public static function types(): array
     {
-        return ['environment.create', 'environment.delete', 'environment.purge', 'environment.promote'];
+        return ['environment.create', 'environment.delete', 'environment.purge', 'environment.purge_now', 'environment.promote'];
     }
 
     public function run(Job $job): ?array
@@ -55,6 +58,7 @@ final readonly class EnvironmentJobs implements JobAction
             'environment.create' => $this->create($environment, (bool) ($payload['copyData'] ?? false), $job),
             'environment.delete' => $this->lifecycle->markEnvironment($environment, $job),
             'environment.purge' => $this->purge($environment, $payload['approval'] ?? null, $job),
+            'environment.purge_now' => $this->purgeNow($environment, $payload['approval'] ?? null, (string) $payload['reason'], $job),
             default => $this->promote($environment, $payload['serviceIds'] ?? [], $job),
         };
 
@@ -163,6 +167,16 @@ final readonly class EnvironmentJobs implements JobAction
         $this->env->setManaged($database, 'DB_PASSWORD', $rotated['password'], true);
         $database->setSpec(['passwordRotatedAt' => $rotated['rotatedAt']] + $database->getSpec());
         $this->em->flush();
+    }
+
+    /** The same cleanup as `purge` (cell, then rows), but without the retention period; marked first when needed. Audit `environment.purged` with actor and reason (visible to the customer). */
+    private function purgeNow(Environment $environment, ?array $approval, string $reason, Job $job): void
+    {
+        $ids = ['customer' => $environment->customerId(), 'subscription' => (string) $environment->subscriptionId(), 'project' => $environment->projectId(), 'name' => $environment->getName(), 'id' => $environment->getId(), 'cell' => $environment->cellId()];
+        $this->lifecycle->markForPurge($environment, $job);
+        $this->lifecycle->purgeEnvironment($environment, $approval, $job, true);
+        $this->removal->environment($environment);
+        PurgeNow::audit($this->audit, $job->getActor(), 'environment.purged', $ids['cell'], $ids['name'], $reason, $ids['customer'], $ids['subscription'], $ids['project'], ['environmentId' => $ids['id']]);
     }
 
     private function purge(Environment $environment, ?array $approval, Job $job): void
