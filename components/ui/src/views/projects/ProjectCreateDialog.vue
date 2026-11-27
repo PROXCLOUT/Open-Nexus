@@ -34,7 +34,15 @@ onMounted(async () => {
 })
 
 const subscriptionOk = (x: S['Subscription']) => x.permissions.includes('project.create') || x.status === 'active'
-const valid = computed(() => form.subscriptionId && form.name.trim().length >= 2 && (!form.slug || /^[a-z][a-z0-9-]{0,39}[a-z0-9]$/.test(form.slug)))
+const slugOk = computed(() => !form.slug || /^[a-z][a-z0-9-]{0,39}[a-z0-9]$/.test(form.slug))
+// Why the submit button is disabled – shown under the form instead of a silently greyed-out button (found by the operator)
+const blocker = computed(() => {
+  if (!form.subscriptionId) return t('projects.blocked_subscription')
+  if (form.name.trim().length < 2) return t('projects.blocked_name')
+  if (!slugOk.value) return t('projects.blocked_slug')
+  return ''
+})
+const valid = computed(() => blocker.value === '')
 
 async function submit() {
   busy.value = true
@@ -59,11 +67,12 @@ function done(job: Job) { if (job.status === 'succeeded') emit('created', job.re
         @loaded="(l) => { if (!form.subscriptionId && l.length === 1) form.subscriptionId = (l[0] as { id: string }).id }"
       />
       <TextField v-model="form.name" required :label="t('project.name')" :hint="t('project.name_hint')" :help="t('project.name_help')" :example="t('project.name_example')" />
-      <TextField v-model="form.slug" mono :label="t('project.slug')" :hint="t('project.slug_hint_optional')" :help="t('project.slug_help')" :example="t('project.slug_example')" />
+      <TextField v-model="form.slug" mono :error="slugOk ? '' : t('projects.blocked_slug')" :label="t('project.slug')" :hint="t('project.slug_hint_optional')" :help="t('project.slug_help')" :example="t('project.slug_example')" />
       <SelectField
         v-if="isOperator" v-model="form.nodeId" :label="t('projects.server')" :options="nodes" :empty="t('projects.server_auto')" :hint="t('projects.server_hint')"
         :help="t('projects.server_help')" :example="t('projects.server_example')"
       />
+      <p v-if="blocker" class="small muted" role="status" data-test="project-create-blocker">{{ blocker }}</p>
     </template>
     <JobProgress v-else :job-id="jobId" @done="done" />
   </FormDialog>
