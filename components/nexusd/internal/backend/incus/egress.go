@@ -173,8 +173,13 @@ func parseAllow(ctx context.Context, e string, lookup func(context.Context, stri
 	return a, len(a.Dst) > 0
 }
 
+// lookupTimeout covers several resolv.conf servers: the Go resolver waits up to 5 s per server, so 5 s in total never
+// reached the second one (found on the first real host: the first nameserver did not answer, every egress host name
+// and the Ollama registry failed with "lookup …: i/o timeout").
+const lookupTimeout = 20 * time.Second
+
 func defaultLookup(ctx context.Context, host string) ([]netip.Addr, error) {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, lookupTimeout)
 	defer cancel()
 	return net.DefaultResolver.LookupNetIP(ctx, "ip4", host)
 }
