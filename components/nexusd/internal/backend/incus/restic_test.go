@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -581,5 +582,31 @@ func TestResticRestoreToleratesMetadataOnlyErrorsButNotMissingFiles(t *testing.T
 	f.Script = mk(2)
 	if _, err := b.ResticRestore(context.Background(), a); err == nil {
 		t.Error("missing files must fail")
+	}
+}
+
+func TestResticRestoreReplacesAnExistingSymlink(t *testing.T) {
+	m, b, f, _ := resticFixture(t)
+	snaps := `[{"id":"1a2b3c4d5e6f","short_id":"1a2b3c4d","time":"t","paths":["/p/rootfs"],"tags":[]}]`
+	f.Script = func(args []string) ([]byte, error) {
+		for i, a := range args {
+			if a == "snapshots" {
+				return []byte(snaps), nil
+			}
+			if a == "--target" {
+				_ = os.Symlink("/usr/bin/gawk", filepath.Join(args[i+1], "awk"))
+			}
+		}
+		return nil, nil
+	}
+	// a fresh Debian cell already has /awk (like /etc/alternatives/awk): the real file API answers "file exists" for a symlink push
+	m.files[cellA+"\x00/awk"] = []byte("/usr/bin/mawk")
+	m.fileHdr[cellA+"\x00/awk"] = http.Header{"X-Incus-Type": {"symlink"}}
+	a := ops.ResticRestoreArgs{Target: localTarget(t.TempDir()), Passphrase: testPass, ResticSnapshotID: "1a2b3c4d", To: ops.ResticRestoreTo{Cell: cellA, Mode: "new_cell", Overwrite: true}}
+	if _, err := b.ResticRestore(context.Background(), a); err != nil {
+		t.Fatal(err)
+	}
+	if string(m.files[cellA+"\x00/awk"]) != "/usr/bin/gawk" {
+		t.Errorf("symlink not replaced: %q", m.files[cellA+"\x00/awk"])
 	}
 }

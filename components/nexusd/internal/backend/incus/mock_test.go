@@ -310,12 +310,22 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 		io.WriteString(w, m.outputs[key])
 	case sub == "files":
 		key := name + "\x00" + r.URL.Query().Get("path")
+		if r.Method == "DELETE" {
+			delete(m.files, key)
+			delete(m.fileHdr, key)
+			sync_(w, nil)
+			return
+		}
 		if r.Method == "POST" {
 			if m.strictDirs != nil && !m.strictDirs[name+"\x00"+path.Dir(r.URL.Query().Get("path"))] {
 				fail(w, 404, "Not Found")
 				return
 			}
 			data, _ := io.ReadAll(r.Body)
+			if _, exists := m.files[key]; exists && r.Header.Get("X-Incus-type") == "symlink" {
+				fail(w, 500, `sftp: "symlink `+string(data)+" "+r.URL.Query().Get("path")+`: file exists" (SSH_FX_FAILURE)`) // like the real file API
+				return
+			}
 			m.files[key] = data
 			m.fileHdr[key] = r.Header.Clone()
 			sync_(w, nil)

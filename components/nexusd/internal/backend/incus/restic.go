@@ -617,7 +617,13 @@ func (b *Backend) pushNode(ctx context.Context, cell, abs, typ string, mode os.F
 		"X-Incus-mode": fmt.Sprintf("%04o", mode&0o1777), // setuid and setgid are never restored
 		"X-Incus-uid":  strconv.Itoa(uid), "X-Incus-gid": strconv.Itoa(gid), "X-Incus-write": "overwrite",
 	}
-	_, err := b.request(ctx, http.MethodPost, "/1.0/instances/"+url.PathEscape(cell)+"/files?path="+url.QueryEscape(abs), body, hdr)
+	p := "/1.0/instances/" + url.PathEscape(cell) + "/files?path=" + url.QueryEscape(abs)
+	if typ == "symlink" {
+		// the Incus file API refuses a symlink over an existing path even with X-Incus-write: overwrite (found on the real host:
+		// sftp "symlink …: file exists" for /etc/alternatives/awk), so the old entry is removed first (unlink; a directory stays)
+		_, _ = b.request(ctx, http.MethodDelete, p, nil, nil)
+	}
+	_, err := b.request(ctx, http.MethodPost, p, body, hdr)
 	return err
 }
 
