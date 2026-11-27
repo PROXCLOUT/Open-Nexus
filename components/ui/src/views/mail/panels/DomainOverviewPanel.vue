@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RefreshCw, KeyRound, Trash2, Save } from 'lucide-vue-next'
+import { RefreshCw, KeyRound, Trash2, Save, Skull } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import { api, errorMessage, query, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useDialogs } from '@/composables/useDialogs'
+import type { PurgeNowSpec } from '@/composables/usePurgeNow'
 import { useToasts } from '@/composables/useToasts'
 import { EXAMPLE, ampelTone, fillDnsValue } from '@/utils/mail'
 import { formatDate } from '@/utils/format'
@@ -26,8 +27,9 @@ const props = defineProps<{ domain: S['MailDomain']; canManage: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t, te } = useI18n()
 const router = useRouter()
-const { simple } = useAuth()
-const { confirmPlan } = useDialogs()
+const { simple, can } = useAuth()
+const { confirmPlan, openPurgeNow } = useDialogs()
+const purgeSpec = (): PurgeNowSpec => ({ kind: 'mailDomain', id: props.domain.id, name: props.domain.domain, onDone: () => { void router.push('/mail') } })
 const { push } = useToasts()
 const base = computed(() => ({ params: { path: { mailDomainId: props.domain.id } } }))
 
@@ -104,6 +106,7 @@ function remove() {
     title: t('mail.domain.delete_title', { domain: props.domain.domain }),
     request: (confirm) => api.DELETE('/mail/domains/{mailDomainId}', { ...base.value, body: { confirm } }),
     onDone: () => { push(t('mail.domain.deleted')); void router.push('/mail') },
+    purgeNow: purgeSpec(),
   })
 }
 const dmarcOptions = computed(() => ['none', 'quarantine', 'reject'].map((v) => ({ value: v, label: t(`mail.dmarc.${v}`) })))
@@ -173,7 +176,11 @@ const dkimStatus = computed(() => t(`mail.dkim.status.${props.domain.dkim.status
 
     <Card v-if="canManage" tone="danger" :title="t('mail.domain.danger')">
       <p class="muted">{{ t('mail.domain.delete_text') }}</p>
-      <Button variant="danger" :icon="Trash2" @click="remove">{{ t('mail.domain.delete') }}</Button>
+      <div class="row">
+        <Button variant="danger" :icon="Trash2" @click="remove">{{ t('mail.domain.delete') }}</Button>
+        <Button v-if="can('system.purge')" variant="danger" :icon="Skull" @click="openPurgeNow(purgeSpec())">{{ domain.status === 'pending_deletion' ? t('purge.now') : t('purge.now_direct') }}</Button>
+      </div>
+      <p v-if="can('system.purge')" class="muted small">{{ t('purge.now_hint') }}</p>
     </Card>
   </div>
 </template>

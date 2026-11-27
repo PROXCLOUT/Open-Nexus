@@ -17,7 +17,9 @@ use App\Entity\Mailbox;
 use App\Entity\User;
 use App\Hosting\HostingErrors;
 use App\Job\JobQueue;
+use App\Auth\Approvals;
 use App\Security\Access;
+use App\Security\PurgeNow;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -35,6 +37,7 @@ final class MailboxController extends ApiController
         private readonly Access $access,
         private readonly MailDomains $domains,
         private readonly JobQueue $jobs,
+        private readonly Approvals $approvals,
     ) {
     }
 
@@ -107,6 +110,24 @@ final class MailboxController extends ApiController
             $request,
             new Plan('mail.mailbox.delete', [['plan.mail_mailbox_delete', ['address' => $mailbox->address(), 'usedMB' => $mailbox->getUsedMB()]], 'plan.mail_mailbox_grace'], true),
             fn () => $this->jobs->enqueue('mail.mailbox_delete', $user, $mailbox->address(), ['mailboxId' => $mailbox->getId()], $mailbox->getDomain(), ['type' => 'mailbox', 'id' => $mailbox->getId()]),
+        );
+    }
+
+    /** "Endgültig löschen" (operator, `system.purge`): the mailbox and its mail at once, without the retention period; second signature over `mail.purge_now` unless the mail server is external. */
+    #[Op('POST', '/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/purge-now', 'purgeMailboxNow', PurgeNow::CAPABILITY)]
+    public function purgeNow(string $mailDomainId, string $mailboxId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $mailbox = $this->find($mailDomainId, $mailboxId);
+        $body = Body::from($request);
+        $reason = PurgeNow::reason($body);
+        PurgeNow::assertName($body, $mailbox->address());
+        $domain = $mailbox->getDomain();
+        $external = $domain->getServer()->isExternal();
+
+        return $this->planOrJob(
+            $request,
+            new Plan('mail.mailbox.purge_now', [['plan.purge_now_mailbox', ['address' => $mailbox->address(), 'usedMB' => $mailbox->getUsedMB()]], ['plan.purge_now_reason', ['reason' => $reason]], 'plan.purge_now_irreversible', $external ? 'plan.purge_now_no_cell' : 'plan.purge_now_second_signature'], true),
+            fn () => $this->jobs->enqueue('mail.mailbox_purge_now', $user, $mailbox->address(), ['mailboxId' => $mailbox->getId(), 'reason' => $reason, 'approval' => $external ? [] : $this->approvals->envelope($body, $user, 'mail.purge_now', 'p-mail/'.$domain->getDomain().'/'.$mailbox->getLocalPart())], $domain, ['type' => 'mailbox', 'id' => $mailbox->getId()]),
         );
     }
 

@@ -91,6 +91,7 @@ final class Capabilities
         'serviceaccount.manage' => 'o',
         'system.read' => 'o',
         'system.update' => 'o',
+        'system.purge' => 'o', // "Endgültig löschen" without the grace period (ADR-0021 addendum); not held by Support/Technician/Read-only, see OperatorRoles
         'node.manage' => 'o',
         'dns.read' => 'oOADER',
         'certificate.read' => 'oOADER',

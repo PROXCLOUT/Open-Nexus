@@ -59,9 +59,10 @@ final readonly class MailDomains
     }
 
     /** @param array<string, mixed> $args @param array<string, mixed> $approval */
-    public function purgeCall(MailDomain $domain, array $args, string $requestId, array $approval): void
+    public function purgeCall(MailDomain $domain, array $args, string $requestId, array $approval, bool $now = false): void
     {
-        $this->platform->call($this->node($domain->getServer()), 'mail.purge', $args, $requestId, $approval);
+        // `now` = "Endgültig löschen" without the grace period: its own operation and challenge (`mail.purge_now`)
+        $this->platform->call($this->node($domain->getServer()), $now ? 'mail.purge_now' : 'mail.purge', $args, $requestId, $approval);
     }
 
     public function dnsManageable(MailDomain $domain): bool

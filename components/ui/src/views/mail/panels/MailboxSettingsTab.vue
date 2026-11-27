@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Save, Trash2 } from 'lucide-vue-next'
+import { Save, Trash2, Skull } from 'lucide-vue-next'
 import { api, errorMessage, unwrap } from '@/composables/useApi'
 import { useDialogs } from '@/composables/useDialogs'
+import { useAuth } from '@/composables/useAuth'
+import type { PurgeNowSpec } from '@/composables/usePurgeNow'
 import { useToasts } from '@/composables/useToasts'
 import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
@@ -16,7 +18,9 @@ const props = defineProps<{ domain: S['MailDomain']; mailbox: S['MailMailbox']; 
 const emit = defineEmits<{ changed: []; close: [] }>()
 const { t } = useI18n()
 const { push } = useToasts()
-const { confirmPlan } = useDialogs()
+const { confirmPlan, openPurgeNow } = useDialogs()
+const { can } = useAuth()
+const purgeSpec = (): PurgeNowSpec => ({ kind: 'mailbox', id: props.mailbox.id, mailDomainId: props.domain.id, name: props.mailbox.address, onDone: () => { emit('changed'); emit('close') } })
 const form = reactive({ displayName: props.mailbox.displayName ?? '', quotaMB: String(props.mailbox.quotaMB), enabled: props.mailbox.enabled })
 const busy = ref(false)
 const formError = ref('')
@@ -38,6 +42,7 @@ function remove() {
     title: t('mail.mailbox.delete_title', { address: props.mailbox.address }),
     request: (confirm) => api.DELETE('/mail/domains/{mailDomainId}/mailboxes/{mailboxId}', { params: { path: { mailDomainId: props.domain.id, mailboxId: props.mailbox.id } }, body: { confirm } }),
     onDone: () => { push(t('mail.mailbox.deleted')); emit('changed'); emit('close') },
+    purgeNow: purgeSpec(),
   })
 }
 </script>
@@ -53,7 +58,11 @@ function remove() {
     </form>
     <Card v-if="canManage" tone="danger" :title="t('mail.mailbox.danger')">
       <p class="muted">{{ t('mail.mailbox.delete_text') }}</p>
-      <Button variant="danger" :icon="Trash2" @click="remove">{{ t('mail.mailbox.delete') }}</Button>
+      <div class="row">
+        <Button variant="danger" :icon="Trash2" @click="remove">{{ t('mail.mailbox.delete') }}</Button>
+        <Button v-if="can('system.purge')" variant="danger" :icon="Skull" @click="openPurgeNow(purgeSpec())">{{ mailbox.status === 'pending_deletion' ? t('purge.now') : t('purge.now_direct') }}</Button>
+      </div>
+      <p v-if="can('system.purge')" class="muted small">{{ t('purge.now_hint') }}</p>
     </Card>
   </div>
 </template>

@@ -17,6 +17,7 @@ import IconButton from '@/components/ui/IconButton.vue'
 import Breadcrumbs, { type Crumb } from '@/components/ui/Breadcrumbs.vue'
 import Drawer from '@/components/ui/Drawer.vue'
 import PlanConfirm from '@/components/ui/PlanConfirm.vue'
+import PurgeNowDialog from '@/components/domain/PurgeNowDialog.vue'
 import SecretDialog from '@/components/ui/SecretDialog.vue'
 import ToastHost from '@/components/ui/ToastHost.vue'
 import SidebarNav from './SidebarNav.vue'
@@ -38,7 +39,7 @@ const route = useRoute()
 const router = useRouter()
 const { navGroups } = useAuth()
 const { sidebarCollapsed, assistantOpen } = usePrefs()
-const { planDialog, secretDialog, paletteOpen, closePlan, closeSecrets } = useDialogs()
+const { planDialog, secretDialog, paletteOpen, closePlan, closeSecrets, purgeDialog, closePurge, startPurge } = useDialogs()
 const { detailTitle, clear } = useCrumbState()
 const trailCrumbs = useTrailCrumbs(t)
 const { object: currentObject } = useObjectState()
@@ -146,7 +147,8 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
     <Drawer v-if="showAssistantDrawer" :title="t('assistant.title')" side="right" @close="assistantOpen = false"><AssistantPanel drawer /></Drawer>
 
     <CommandPalette v-if="paletteOpen" @close="paletteOpen = false" />
-    <PlanConfirm v-if="planDialog" :title="planDialog.title" :request="planDialog.request" :initial-plan="planDialog.initialPlan" :approval="planDialog.approval" @close="closePlan" @done="(j) => planDialog?.onDone?.(j)" />
+    <PurgeNowDialog v-if="purgeDialog" :spec="purgeDialog" @close="closePurge" />
+    <PlanConfirm v-if="planDialog" :title="planDialog.title" :request="planDialog.request" :initial-plan="planDialog.initialPlan" :approval="planDialog.approval" :purge-now="planDialog.purgeNow" @purge-now="startPurge" @close="closePlan" @done="(j) => planDialog?.onDone?.(j)" />
     <SecretDialog v-if="secretDialog" :title="secretDialog.title" :secrets="secretDialog.secrets" :text="secretDialog.text" @close="closeSecrets" />
     <ImpersonateDialog v-if="impersonateRequest" :customer-id="impersonateRequest" @close="impersonateRequest = null" />
     <ReauthDialog v-if="reauthPrompt" :prompt="reauthPrompt" />

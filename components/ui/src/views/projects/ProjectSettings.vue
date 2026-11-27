@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Trash2, Undo2, Flame, MoveRight, Hourglass } from 'lucide-vue-next'
+import { Trash2, Undo2, Flame, MoveRight, Hourglass, Skull } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, query } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useDialogs } from '@/composables/useDialogs'
+import type { PurgeNowSpec } from '@/composables/usePurgeNow'
 import { useToasts } from '@/composables/useToasts'
 import { formatDate } from '@/utils/format'
 import Card from '@/components/ui/Card.vue'
@@ -20,7 +21,8 @@ const props = defineProps<{ project: S['Project'] }>()
 const emit = defineEmits<{ changed: []; deleted: [] }>()
 const { t } = useI18n()
 const { can, isOperator } = useAuth()
-const { confirmPlan } = useDialogs()
+const { confirmPlan, openPurgeNow } = useDialogs()
+const purgeSpec = (): PurgeNowSpec => ({ kind: 'project', id: props.project.id, name: props.project.name, onDone: () => emit('deleted') })
 const { push } = useToasts()
 
 const name = ref(props.project.name)
@@ -66,6 +68,7 @@ function remove() {
     title: t('project.delete_title', { name: props.project.name }),
     request: (confirm) => api.DELETE('/projects/{projectId}', { params: pathOf(), body: { confirm } }),
     onDone: () => { push(t('project.marked_deleted')); emit('changed') },
+    purgeNow: purgeSpec(),
   })
 }
 async function undelete() {
@@ -95,6 +98,7 @@ function purge() {
       <div class="row">
         <Button v-if="can('project.delete')" variant="primary" :icon="Undo2" @click="undelete">{{ t('project.undelete') }}</Button>
         <Button v-if="can('project.delete')" variant="danger" :icon="Flame" :disabled="remainingMs > 0" @click="purge">{{ t('project.purge') }}</Button>
+        <Button v-if="can('system.purge')" variant="danger" :icon="Skull" @click="openPurgeNow(purgeSpec())">{{ t('purge.now') }}</Button>
       </div>
       <p class="muted small">{{ t('project.purge_hint') }}</p>
     </Card>

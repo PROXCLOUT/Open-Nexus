@@ -8,10 +8,12 @@ use App\Entity\Job;
 use App\Entity\MailDomain;
 use App\Entity\MailServer;
 use App\Entity\Mailbox;
+use App\Audit\Audit;
 use App\Hosting\Platform;
 use App\Hosting\PortForwards;
 use App\Job\JobAction;
 use App\Job\JobFailure;
+use App\Security\PurgeNow;
 use App\Security\Secrets;
 use App\System\Settings;
 use Doctrine\ORM\EntityManagerInterface;
@@ -26,12 +28,14 @@ final readonly class MailJobs implements JobAction
         private Secrets $secrets,
         private Settings $settings,
         private MailHostDns $hostDns,
+        private MailPurge $purge,
+        private Audit $audit,
     ) {
     }
 
     public static function types(): array
     {
-        return ['mail.server_create', 'mail.server_delete', 'mail.replication_set', 'mail.domain_enable', 'mail.domain_delete', 'mail.dkim_rotate', 'mail.dns_publish', 'mail.mailbox_create', 'mail.mailbox_password', 'mail.mailbox_delete'];
+        return ['mail.server_create', 'mail.server_delete', 'mail.replication_set', 'mail.domain_enable', 'mail.domain_delete', 'mail.dkim_rotate', 'mail.dns_publish', 'mail.mailbox_create', 'mail.mailbox_password', 'mail.mailbox_delete', 'mail.domain_purge_now', 'mail.mailbox_purge_now'];
     }
 
     public function run(Job $job): ?array
@@ -44,6 +48,7 @@ final readonly class MailJobs implements JobAction
             'mail.replication_set' => $this->replication($this->em->find(MailServer::class, $p['serverId']) ?? throw new JobFailure('mailserver.not_found'), $p['standbyServerId'], $job),
             'mail.domain_enable' => $this->domains->enable($this->domain($p['domainId']), $job),
             'mail.domain_delete' => $this->none($this->domains->disable($this->domain($p['domainId']), $job)),
+            'mail.domain_purge_now' => $this->none($this->purgeDomainNow($this->domain($p['domainId']), $p, $job)),
             'mail.dkim_rotate' => $this->none($this->domains->rotate($this->domain($p['domainId']), $job)),
             'mail.dns_publish' => $this->domains->publishDns($this->domain($p['domainId']), $job),
             default => $this->mailbox($job, $p),
@@ -141,6 +146,36 @@ final readonly class MailJobs implements JobAction
         return null;
     }
 
+    private function markMailbox(Mailbox $mailbox, Job $job): void
+    {
+        $domain = $mailbox->getDomain();
+        if (!$domain->getServer()->isExternal()) {
+            $result = $this->platform->call($this->domains->node($domain->getServer()), 'mail.mailbox.delete', ['domain' => $domain->getDomain(), 'localPart' => $mailbox->getLocalPart()], $job->step('delete'));
+            $mailbox->markDeleted(isset($result['purgeAfter']) ? new \DateTimeImmutable((string) $result['purgeAfter']) : new \DateTimeImmutable('+'.(int) ($this->settings->get('legal.pendingDeletionGraceDays') ?? 30).' days'));
+        } else {
+            $mailbox->markDeleted(new \DateTimeImmutable('+30 days'));
+        }
+        $this->em->flush();
+    }
+
+    /** "Endgültig löschen" of a domain: marked first when needed (mail stops, DNS records go), then the same purge as the scheduled one without the grace period. @param array<string, mixed> $p */
+    private function purgeDomainNow(MailDomain $domain, array $p, Job $job): void
+    {
+        $name = $domain->getDomain();
+        $domain->getStatus() === 'pending_deletion' || $this->domains->disable($domain, $job);
+        $this->purge->purge($domain, $p['approval'] ?? [], $job->step('purge'), true);
+        PurgeNow::audit($this->audit, $job->getActor(), 'mail.domain.purged', $name, $name, (string) $p['reason'], $job->getCustomerId(), $job->getSubscriptionId());
+    }
+
+    /** @param array<string, mixed> $p */
+    private function purgeMailboxNow(Mailbox $mailbox, array $p, Job $job): void
+    {
+        $address = $mailbox->address();
+        $mailbox->isPendingDeletion() || $this->markMailbox($mailbox, $job);
+        $this->purge->purge($mailbox, $p['approval'] ?? [], $job->step('purge'), true);
+        PurgeNow::audit($this->audit, $job->getActor(), 'mail.mailbox.purged', $address, $address, (string) $p['reason'], $job->getCustomerId(), $job->getSubscriptionId());
+    }
+
     /** @param array<string, mixed> $p @return array<string, mixed>|null */
     private function mailbox(Job $job, array $p): ?array
     {
@@ -153,13 +188,12 @@ final readonly class MailJobs implements JobAction
         }
         $domain = $mailbox->getDomain();
         if ($job->getType() === 'mail.mailbox_delete') {
-            if (!$domain->getServer()->isExternal()) {
-                $result = $this->platform->call($this->domains->node($domain->getServer()), 'mail.mailbox.delete', ['domain' => $domain->getDomain(), 'localPart' => $mailbox->getLocalPart()], $job->step('delete'));
-                $mailbox->markDeleted(isset($result['purgeAfter']) ? new \DateTimeImmutable((string) $result['purgeAfter']) : new \DateTimeImmutable('+'.(int) ($this->settings->get('legal.pendingDeletionGraceDays') ?? 30).' days'));
-            } else {
-                $mailbox->markDeleted(new \DateTimeImmutable('+30 days'));
-            }
-            $this->em->flush();
+            $this->markMailbox($mailbox, $job);
+
+            return null;
+        }
+        if ($job->getType() === 'mail.mailbox_purge_now') {
+            $this->purgeMailboxNow($mailbox, $p, $job);
 
             return null;
         }

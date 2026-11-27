@@ -11,9 +11,11 @@ use App\Entity\Subscription;
 use App\Event\Events;
 use App\Job\JobAction;
 use App\Job\JobFailure;
+use App\Audit\Audit;
 use App\Nexusd\Cells;
 use App\Nexusd\Label;
 use App\Node\Nodes;
+use App\Security\PurgeNow;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Job types of a project: create (production cell), delete (mark), purge, move to another node, apply new limits. */
@@ -27,12 +29,13 @@ final readonly class ProjectJobs implements JobAction
         private Removal $removal,
         private Events $events,
         private Nodes $nodes,
+        private Audit $audit,
     ) {
     }
 
     public static function types(): array
     {
-        return ['project.create', 'project.delete', 'project.purge', 'project.move', 'project.apply_limits', 'node.drain', 'node.remove'];
+        return ['project.create', 'project.delete', 'project.purge', 'project.purge_now', 'project.move', 'project.apply_limits', 'node.drain', 'node.remove'];
     }
 
     public function run(Job $job): ?array
@@ -49,6 +52,7 @@ final readonly class ProjectJobs implements JobAction
             'project.create' => $this->create($project, $job),
             'project.delete' => $this->lifecycle->markProject($project, $job),
             'project.purge' => $this->purge($project, $payload['approvals'] ?? [], $job),
+            'project.purge_now' => $this->purge($project, $payload['approvals'] ?? [], $job, (string) $payload['reason']),
             'project.move' => $this->move($project, $this->node($payload['fromNodeId']), $this->node($payload['nodeId']), $job),
             default => $this->lifecycle->applyLimits($project, $job),
         };
@@ -89,15 +93,21 @@ final readonly class ProjectJobs implements JobAction
     }
 
     /** `cell.purge` per cell with the second signature, then the rows go; a deleted subscription goes with its last project. */
-    private function purge(Project $project, array $approvals, Job $job): void
+    public function purge(Project $project, array $approvals, Job $job, ?string $nowReason = null): void
     {
-        foreach ($this->lifecycle->environments($project, ['pending_deletion']) as $environment) {
-            $this->lifecycle->purgeEnvironment($environment, $approvals[$environment->cellId()] ?? null, $job);
+        $now = $nowReason !== null; // "Endgültig löschen": mark what is not marked yet, purge without the retention period
+        $environments = $now
+            ? $this->lifecycle->environments($project, ['provisioning', 'active', 'stopped', 'suspended', 'quarantined', 'error', 'pending_deletion'])
+            : $this->lifecycle->environments($project, ['pending_deletion']);
+        foreach ($environments as $environment) {
+            $now && $this->lifecycle->markForPurge($environment, $job);
+            $this->lifecycle->purgeEnvironment($environment, $approvals[$environment->cellId()] ?? null, $job, $now);
         }
         $subscription = $project->getSubscription();
         $name = $project->getName();
         $ids = $this->ids($project);
         $this->removal->project($project);
+        $now && PurgeNow::audit($this->audit, $job->getActor(), 'project.purged', $ids['projectId'], $name, $nowReason, $ids['customerId'], $ids['subscriptionId'], $ids['projectId'], ['cells' => count($environments)]);
         $this->events->publish('project.purged', ['project' => $name], $ids);
         if ($subscription->getStatus() === 'deleting' && $this->em->getRepository(Project::class)->count(['subscription' => $subscription]) === 0) {
             $this->removal->subscription($subscription);

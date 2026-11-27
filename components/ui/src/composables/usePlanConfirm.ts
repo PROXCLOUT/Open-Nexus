@@ -15,11 +15,11 @@ export function usePlanConfirm(request: ConfirmRequest, initialPlan?: Plan, appr
   const error = ref('')
   const busy = ref(false)
 
-  async function call(confirm: boolean, approval?: ApprovalAssertion) {
+  async function call(confirm: boolean, approval?: ApprovalAssertion, approvals?: ApprovalAssertion[]) {
     busy.value = true
     error.value = ''
     try {
-      return await unwrap(approval ? request(confirm, approval) : request(confirm))
+      return await unwrap(approval || approvals ? request(confirm, approval, approvals) : request(confirm))
     } catch (e) {
       error.value = errorMessage(e)
     } finally {
@@ -35,11 +35,22 @@ export function usePlanConfirm(request: ConfirmRequest, initialPlan?: Plan, appr
   async function confirm() {
     if (!plan.value || jobId.value) return
     let approval: ApprovalAssertion | undefined
-    if (approvalSpec && plan.value.steps.some((s) => s.key === 'plan.second_signature')) {
-      approval = (await requestApproval(approvalSpec.op, approvalSpec.target)) ?? undefined
-      if (!approval) return // dismissed: nothing happens
+    let approvals: ApprovalAssertion[] | undefined
+    if (approvalSpec && plan.value.steps.some((s) => s.key === 'plan.second_signature' || s.key.startsWith('plan.purge_now_second_signature'))) {
+      const targets = approvalSpec.targets ? await approvalSpec.targets() : [approvalSpec.target]
+      if (targets.length === 1) {
+        approval = (await requestApproval(approvalSpec.op, targets[0]!)) ?? undefined
+        if (!approval) return // dismissed: nothing happens
+      } else if (targets.length > 1) {
+        approvals = [] // one signature per cell: each has its own challenge
+        for (const target of targets) {
+          const a = await requestApproval(approvalSpec.op, target)
+          if (!a) return
+          approvals.push(a)
+        }
+      }
     }
-    const job = (await call(true, approval)) as Job | undefined
+    const job = (await call(true, approval, approvals)) as Job | undefined
     if (job?.id) jobId.value = job.id
   }
 

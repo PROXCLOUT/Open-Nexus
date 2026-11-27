@@ -463,6 +463,7 @@ final class FakeHosting
 
                 return ['state' => 'pending_deletion', 'purgeAfter' => gmdate('Y-m-d\TH:i:s\Z', time() + 86400 * 30)];
             case 'mail.purge':
+            case 'mail.purge_now':
                 return ['purged' => true];
             case 'mail.alias.set':
                 $this->aliases[$domain.'/'.$args['source']] = $args;

@@ -7,6 +7,13 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Endgültig löschen für Administratoren (2026-11-27, [ADR-0021](docs/decisions/adr-0021-operator-roles-content-access.md) Anhang)
+
+- Neu: Fähigkeit **`system.purge`** (Administrator ja; Support, Techniker, Nur lesen, Kunden, Tokens und Dienstkonten nie; eigene Rollen auf Wunsch). Damit löschen Betreiber **sofort und unwiderruflich**, ohne Wartezeit: Umgebung, Projekt, Abonnement, Mail-Domain, Postfach. Im Löschen-Dialog („Stattdessen sofort endgültig löschen …“) und bei Dingen in Löschung („Jetzt endgültig löschen“), mit Begründung, getipptem Namen, erneuter Anmeldung und einem Plan, der genau nennt, was vernichtet wird (de/en/fr/es).
+- Neu: 5 API-Vorgänge `purgeEnvironmentNow`, `purgeProjectNow`, `purgeSubscriptionNow`, `purgeMailDomainNow`, `purgeMailboxNow` (673 Operationen), Audit `*.purged` mit Akteur und Begründung, für den Kunden im Protokoll sichtbar; die Abrechnung endet wie beim normalen Löschen.
+- Neu: nexusd-Operationen `cell.purge_now` und `mail.purge_now` (**zweite Signatur bleibt**, eigene Challenge: die Signatur fürs normale Löschen überspringt nie die Wartezeit). Projekte/Abonnements mit mehreren Zellen: eine Signatur je Zelle. Die Oberfläche erklärt, warum der Passkey-Schritt erscheint.
+- Tests: Go (Registry, Fuzz, Fake-Backend, Api mit falscher Signatur), PHPUnit `PurgeNowTest` und `MailPurgeNowTest`, Vitest `purgenow.test.ts`.
+
 ### Q22 Echtbetrieb Teil 2, erste Hälfte (2026-11-26, [Protokoll](docs/qualitaet/host-e2e-2026-11-26-q22.md))
 
 - Neu: **restic im Incus-Backend** (`backup.restic.init|backup|check|restore|forget|status|snapshots|ls|verify`, `backup.target.test`): bisher nur im Fake vorhanden, auf dem echten Host „not implemented“. Host-restic über die `hostexec`-Allowlist (Grammatik `CheckRestic`, `ssh-keyscan` für die Host-Schlüssel-Prüfung ohne Vertrauen beim ersten Mal), Quelle ist das Verzeichnis des Incus-Schnappschusses (btrfs/dir), Zugangsdaten nur tmpfs/Umgebung, Zieltypen `local`, `sftp`, `s3`, `rest` (ADR-0016 Nachtrag). Wiederherstellung gehärtet: restic schreibt nur in ein root-privates Staging-Verzeichnis, Zellen werden nur über die Incus-Datei-API beschrieben (keine Symlink-Verfolgung, setuid/setgid und Gerätedateien entfallen, Hardlinks als eigene Dateien); Regressionstests mit feindlichem Schnappschuss. `scripts/host-setup.sh` installiert `restic` und `openssh-client`. Nur gegen Mock getestet; Lauf auf dem Host wartet auf die Installation.

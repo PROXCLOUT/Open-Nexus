@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Plus, Rocket, ShieldCheck, Trash2, Undo2, Flame, Layers } from 'lucide-vue-next'
+import { Plus, Rocket, ShieldCheck, Trash2, Undo2, Flame, Layers, Skull } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useEnvironmentActions } from '@/views/projects/useEnvironmentActions'
@@ -20,7 +20,7 @@ const props = defineProps<{ projectId: string; projectDeleted?: boolean }>()
 const { t } = useI18n()
 const { can, simple } = useAuth()
 const { data, loading, error, reload } = useLoad(() => unwrap(api.GET('/projects/{projectId}/environments', { params: { path: { projectId: props.projectId } } })))
-const { promoting, checking, creating, remove, undelete, purge } = useEnvironmentActions(() => { void reload() })
+const { promoting, checking, creating, remove, undelete, purge, purgeNow } = useEnvironmentActions(() => { void reload() })
 const manage = computed(() => can('project.manage') && !props.projectDeleted)
 const items = computed(() => data.value?.items ?? [])
 </script>
@@ -49,6 +49,7 @@ const items = computed(() => data.value?.items ?? [])
           <template v-if="e.status === 'pending_deletion'">
             <Button size="s" variant="ghost" :icon="Undo2" @click="undelete(e)">{{ t('environment.undelete') }}</Button>
             <Button v-if="can('project.delete')" size="s" variant="danger" :icon="Flame" @click="purge(e)">{{ t('environment.purge') }}</Button>
+            <Button v-if="can('system.purge') && e.kind !== 'production'" size="s" variant="danger" :icon="Skull" @click="purgeNow(e)">{{ t('purge.now') }}</Button>
           </template>
           <Button v-else-if="e.kind !== 'production'" size="s" variant="ghost" :icon="Trash2" @click="remove(e)">{{ t('common.delete') }}</Button>
         </div>

@@ -796,6 +796,28 @@ export interface paths {
         patch: operations["updateSubscription"];
         trace?: never;
     };
+    "/subscriptions/{subscriptionId}/purge-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Abonnement sofort endgültig löschen (Plan, dann bestätigen)
+         * @description **Endgültig löschen (Betreiber, Fähigkeit `system.purge`):** Löscht alle Projekte des Abonnements mit ihren Zellen und Daten sowie das Abonnement selbst; die Abrechnung endet wie bei `deleteSubscription` (Kündigung zum Ende des bezahlten Zeitraums). Ohne Karenzzeit; geht auch bei Dingen, die noch nicht zum Löschen markiert sind (erst Markieren, dann Löschen in einem Auftrag). Pflicht: `reason` (3 bis 500 Zeichen, landet im Audit `subscription.purged` und im Zugriffsprotokoll des Kunden) und bei `confirm: true` `confirmName` (der Name der Ressource, sonst `422 validation.failed`). Der Plan nennt, was genau vernichtet wird, und dass es nicht rückgängig zu machen ist. Sensible Aktion: `X-Nexus-Reauth`. Unumkehrbar (`x-approval`): nexusd verlangt die zweite Signatur (Passkey) auch vom Administrator, über die **eigene** Operation `cell.purge_now` (Challenge mit `op: cell.purge_now`, `target: {type: environment|project, id}`); die Signatur für `cell.purge` gilt hier nicht (`403 approval.invalid`). Bei mehreren Zellen eine Assertion je Zelle in `approvals` (`403 approval.required` mit `params.cell`). Kunden und Rollen ohne `system.purge` (Support, Techniker, Nur lesen, Tokens, Dienstkonten) erhalten `403 auth.forbidden`.
+         */
+        post: operations["purgeSubscriptionNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/subscriptions/{subscriptionId}/change-plan": {
         parameters: {
             query?: never;
@@ -1090,6 +1112,50 @@ export interface paths {
          * @description Nur nach Ablauf von `purgeAfter` (`409 project.grace_period_active`). Löscht Zellen, Daten und Sicherungsverweise unwiderruflich (`cell.purge` mit zweiter Signatur). Offsite-Kopien bleiben nach Aufbewahrungsregel des Ziels. Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. Unumkehrbar (`x-approval`): `confirm: true` braucht zusätzlich `approval` (Passkey-Signatur eines berechtigten Menschen über `POST /auth/approval-challenge`); nexusd prüft sie selbst (`403 approval.required`, `403 approval.invalid`). **Mehrere Zellen:** Hat das Projekt mehr als eine zu löschende Umgebung (Zelle), braucht **jede Zelle ihre eigene** zweite Signatur (nexusd bindet sie an `cell.purge` + Zellname). `confirm: true` trägt dann `approvals`: eine `ApprovalAssertion` je Zelle (beliebige Reihenfolge; jede Challenge wird mit `op: cell.purge` und `target: {type: environment, id: <Umgebungs-ID>}` angelegt, die Control Plane leitet daraus den Zellnamen als Freigabe-Ziel ab; die Zuordnung der Assertions folgt dem Ziel der gespeicherten Challenge). Der Plan nennt dann statt `plan.second_signature` den Schritt `plan.second_signature_per_cell` (`cells`: Anzahl). Bei genau einer Zelle genügt weiter `approval`. Fehlt die Signatur einer Zelle: `403 approval.required` mit `params.cell`. Dasselbe gilt für jede künftige Aktion, die mehrere Zellen mit zweiter Signatur löscht.
          */
         post: operations["purgeProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/purge-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Umgebung sofort endgültig löschen (Plan, dann bestätigen)
+         * @description **Endgültig löschen (Betreiber, Fähigkeit `system.purge`):** Löscht die Umgebung samt Zelle, Daten, Domains und Sicherungsverweisen sofort und unwiderruflich (Produktion: `409 environment.production_protected`, nur über das Projekt). Ohne Karenzzeit; geht auch bei Dingen, die noch nicht zum Löschen markiert sind (erst Markieren, dann Löschen in einem Auftrag). Pflicht: `reason` (3 bis 500 Zeichen, landet im Audit `environment.purged` und im Zugriffsprotokoll des Kunden) und bei `confirm: true` `confirmName` (der Name der Ressource, sonst `422 validation.failed`). Der Plan nennt, was genau vernichtet wird, und dass es nicht rückgängig zu machen ist. Sensible Aktion: `X-Nexus-Reauth`. Unumkehrbar (`x-approval`): nexusd verlangt die zweite Signatur (Passkey) auch vom Administrator, über die **eigene** Operation `cell.purge_now` (Challenge mit `op: cell.purge_now`, `target: {type: environment|project, id}`); die Signatur für `cell.purge` gilt hier nicht (`403 approval.invalid`). Bei mehreren Zellen eine Assertion je Zelle in `approvals` (`403 approval.required` mit `params.cell`). Kunden und Rollen ohne `system.purge` (Support, Techniker, Nur lesen, Tokens, Dienstkonten) erhalten `403 auth.forbidden`.
+         */
+        post: operations["purgeEnvironmentNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/purge-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Projekt sofort endgültig löschen (Plan, dann bestätigen)
+         * @description **Endgültig löschen (Betreiber, Fähigkeit `system.purge`):** Löscht alle Umgebungen (Zellen) des Projekts mit Daten sofort und unwiderruflich, wie `purgeProject` nach Ablauf der Karenzzeit. Ohne Karenzzeit; geht auch bei Dingen, die noch nicht zum Löschen markiert sind (erst Markieren, dann Löschen in einem Auftrag). Pflicht: `reason` (3 bis 500 Zeichen, landet im Audit `project.purged` und im Zugriffsprotokoll des Kunden) und bei `confirm: true` `confirmName` (der Name der Ressource, sonst `422 validation.failed`). Der Plan nennt, was genau vernichtet wird, und dass es nicht rückgängig zu machen ist. Sensible Aktion: `X-Nexus-Reauth`. Unumkehrbar (`x-approval`): nexusd verlangt die zweite Signatur (Passkey) auch vom Administrator, über die **eigene** Operation `cell.purge_now` (Challenge mit `op: cell.purge_now`, `target: {type: environment|project, id}`); die Signatur für `cell.purge` gilt hier nicht (`403 approval.invalid`). Bei mehreren Zellen eine Assertion je Zelle in `approvals` (`403 approval.required` mit `params.cell`). Kunden und Rollen ohne `system.purge` (Support, Techniker, Nur lesen, Tokens, Dienstkonten) erhalten `403 auth.forbidden`.
+         */
+        post: operations["purgeProjectNow"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7164,6 +7230,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mail/domains/{mailDomainId}/purge-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mail-Domain sofort endgültig löschen (Plan, dann bestätigen)
+         * @description **Endgültig löschen (Betreiber, Fähigkeit `system.purge`):** Löscht die Mail-Domain mit allen Postfächern und Nachrichten sofort und unwiderruflich (nicht markiert: erst wird Mail angehalten und werden die DNS-Einträge entfernt). Ohne Karenzzeit; geht auch bei Dingen, die noch nicht zum Löschen markiert sind (erst Markieren, dann Löschen in einem Auftrag). Pflicht: `reason` (3 bis 500 Zeichen, landet im Audit `mail.domain.purged` und im Zugriffsprotokoll des Kunden) und bei `confirm: true` `confirmName` (der Name der Ressource, sonst `422 validation.failed`). Der Plan nennt, was genau vernichtet wird, und dass es nicht rückgängig zu machen ist. Sensible Aktion: `X-Nexus-Reauth`. Auf dem eigenen Mail-Server (Zelle `p-mail`) verlangt nexusd die zweite Signatur über `mail.purge_now` (Challenge mit `op: mail.purge_now`, `target: {type: mailDomain|mailbox, id}`); bei einem externen Mail-Server gibt es keine Zelle und keine Signatur. Kunden und Rollen ohne `system.purge` (Support, Techniker, Nur lesen, Tokens, Dienstkonten) erhalten `403 auth.forbidden`.
+         */
+        post: operations["purgeMailDomainNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mail/domains/{mailDomainId}/dkim/rotate": {
         parameters: {
             query?: never;
@@ -7283,6 +7371,29 @@ export interface paths {
          * @description Anzeigename, Kontingent (nicht unter Belegung: `409 mail.quota_below_usage`), `enabled`, Versandlimit, Weiterleitung. Passwort ändern über `POST …/password`.
          */
         patch: operations["updateMailbox"];
+        trace?: never;
+    };
+    "/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/purge-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Postfach sofort endgültig löschen (Plan, dann bestätigen)
+         * @description **Endgültig löschen (Betreiber, Fähigkeit `system.purge`):** Löscht das Postfach mit allen Nachrichten sofort und unwiderruflich. Ohne Karenzzeit; geht auch bei Dingen, die noch nicht zum Löschen markiert sind (erst Markieren, dann Löschen in einem Auftrag). Pflicht: `reason` (3 bis 500 Zeichen, landet im Audit `mail.mailbox.purged` und im Zugriffsprotokoll des Kunden) und bei `confirm: true` `confirmName` (der Name der Ressource, sonst `422 validation.failed`). Der Plan nennt, was genau vernichtet wird, und dass es nicht rückgängig zu machen ist. Sensible Aktion: `X-Nexus-Reauth`. Auf dem eigenen Mail-Server (Zelle `p-mail`) verlangt nexusd die zweite Signatur über `mail.purge_now` (Challenge mit `op: mail.purge_now`, `target: {type: mailDomain|mailbox, id}`); bei einem externen Mail-Server gibt es keine Zelle und keine Signatur. Kunden und Rollen ohne `system.purge` (Support, Techniker, Nur lesen, Tokens, Dienstkonten) erhalten `403 auth.forbidden`.
+         */
+        post: operations["purgeMailboxNow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/password": {
@@ -13108,6 +13219,18 @@ export interface components {
         ConfirmApprovals: components["schemas"]["Confirm"] & {
             approval?: components["schemas"]["ApprovalAssertion"];
             approvals?: components["schemas"]["ApprovalAssertion"][];
+        };
+        /** @description Endgültig löschen: wie `ConfirmApproval`, dazu Pflicht `reason`; bei `confirm: true` auch `confirmName` */
+        PurgeNowConfirm: components["schemas"]["ConfirmApproval"] & {
+            /** @description Begründung; im Audit und im Zugriffsprotokoll des Kunden sichtbar (`purge_reason`) */
+            reason: string;
+            /** @description Name der Ressource, erneut getippt (Pflicht bei `confirm: true`; Mail: Domain bzw. Adresse) */
+            confirmName?: string;
+        };
+        /** @description Wie `PurgeNowConfirm`, mit `approvals` (eine Assertion je Zelle, Ziel der Challenge = Zellname) */
+        PurgeNowConfirmCells: components["schemas"]["ConfirmApprovals"] & {
+            reason: string;
+            confirmName?: string;
         };
         SessionDevice: {
             browser?: string | null;
@@ -23775,6 +23898,32 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    purgeSubscriptionNow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeNowConfirmCells"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     changeSubscriptionPlan: {
         parameters: {
             query?: never;
@@ -24282,6 +24431,58 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    purgeEnvironmentNow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeNowConfirm"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    purgeProjectNow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                projectId: components["parameters"]["projectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeNowConfirmCells"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     moveProject: {
@@ -34411,6 +34612,32 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    purgeMailDomainNow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeNowConfirm"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     rotateMailDkim: {
         parameters: {
             query?: never;
@@ -34634,6 +34861,33 @@ export interface operations {
                     "application/json": components["schemas"]["MailMailbox"];
                 };
             };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    purgeMailboxNow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                mailDomainId: components["parameters"]["mailDomainId"];
+                mailboxId: components["parameters"]["mailboxId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeNowConfirm"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

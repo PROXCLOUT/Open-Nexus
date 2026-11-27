@@ -853,7 +853,7 @@ func (b *Backend) CellPurge(ctx context.Context, a ops.CellRef) (ops.Empty, erro
 	if after == "" {
 		return ops.Empty{}, ops.Errorf(ops.CodeCellNotPending, "cell '%s' is not pending deletion", a.Name)
 	}
-	if t, err := time.Parse(time.RFC3339, after); err != nil || time.Now().Before(t) {
+	if t, err := time.Parse(time.RFC3339, after); err != nil || (time.Now().Before(t) && !ops.GraceWaived(ctx)) {
 		return ops.Empty{}, ops.Errorf(ops.CodeGracePeriodActive, "purge allowed after %s", after)
 	}
 	if err := b.do(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(a.Name), nil, nil); err != nil {

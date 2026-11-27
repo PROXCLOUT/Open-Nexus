@@ -18,7 +18,9 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Hosting\HostingErrors;
 use App\Job\JobQueue;
+use App\Auth\Approvals;
 use App\Security\Access;
+use App\Security\PurgeNow;
 use App\Security\Visibility;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -38,6 +40,7 @@ final class MailDomainController extends ApiController
         private readonly JobQueue $jobs,
         private readonly MailPlatformSettings $platformSettings,
         private readonly MailWebmailHosts $webmailHosts,
+        private readonly Approvals $approvals,
         #[Autowire('%env(NEXUS_BASE_DOMAIN)%')]
         private readonly string $baseDomain,
     ) {
@@ -117,6 +120,27 @@ final class MailDomainController extends ApiController
         $domain->isDnsManaged() && $steps[] = ['plan.mail_dns_removed', ['domain' => $domain->getDomain()]];
 
         return $this->planOrJob($request, new Plan('mail.domain.delete', $steps, true), fn () => $this->jobs->enqueue('mail.domain_delete', $user, $domain->getDomain(), ['domainId' => $domain->getId()], $domain, ['type' => 'maildomain', 'id' => $domain->getId()]));
+    }
+
+    /** "Endgültig löschen" (operator, `system.purge`): mail domain with all its mailboxes and their mail, without the retention period. On the mail cell nexusd wants the second signature over `mail.purge_now`. */
+    #[Op('POST', '/mail/domains/{mailDomainId}/purge-now', 'purgeMailDomainNow', PurgeNow::CAPABILITY)]
+    public function purgeNow(string $mailDomainId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $domain = $this->access->load(MailDomain::class, $mailDomainId);
+        in_array($domain->getStatus(), ['provisioning'], true) && throw ProblemException::conflict('mail.domain_not_ready');
+        $body = Body::from($request);
+        $reason = PurgeNow::reason($body);
+        PurgeNow::assertName($body, $domain->getDomain());
+        $external = $domain->getServer()->isExternal();
+        $steps = [['plan.purge_now_mail_domain', ['domain' => $domain->getDomain(), 'mailboxes' => $this->mailboxCount($domain)]], ['plan.purge_now_reason', ['reason' => $reason]]];
+        $domain->isDnsManaged() && $domain->getStatus() !== 'pending_deletion' && $steps[] = ['plan.mail_dns_removed', ['domain' => $domain->getDomain()]];
+        array_push($steps, 'plan.purge_now_irreversible', $external ? 'plan.purge_now_no_cell' : 'plan.purge_now_second_signature');
+
+        return $this->planOrJob(
+            $request,
+            new Plan('mail.domain.purge_now', $steps, true),
+            fn () => $this->jobs->enqueue('mail.domain_purge_now', $user, $domain->getDomain(), ['domainId' => $domain->getId(), 'reason' => $reason, 'approval' => $external ? [] : $this->approvals->envelope($body, $user, 'mail.purge_now', 'p-mail/'.$domain->getDomain())], $domain, ['type' => 'maildomain', 'id' => $domain->getId()]),
+        );
     }
 
     #[Op('POST', '/mail/domains/{mailDomainId}/dkim/rotate', 'rotateMailDkim', 'mail.manage')]

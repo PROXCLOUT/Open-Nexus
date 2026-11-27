@@ -506,7 +506,7 @@ func (b *Backend) MailPurge(ctx context.Context, a ops.MailPurgeArgs) (ops.MailP
 		if after == "" {
 			continue
 		}
-		if t, err := time.Parse(time.RFC3339, after); err == nil && now.Before(t) {
+		if t, err := time.Parse(time.RFC3339, after); err == nil && now.Before(t) && !ops.GraceWaived(ctx) {
 			return ops.MailPurgeResult{}, ops.Errorf(ops.CodeMailGracePeriodActive, "the trash is kept until %s", after)
 		}
 	}

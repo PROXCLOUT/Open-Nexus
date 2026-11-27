@@ -853,6 +853,30 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /subscriptions/{subscriptionId}/purge-now:
+    parameters: [ { $ref: '#/components/parameters/subscriptionId' } ]
+    post:
+      tags: [Subscriptions]
+      summary: 'Abonnement sofort endgültig löschen (Plan, dann bestätigen)'
+      description: >
+        **Endgültig löschen (Betreiber, Fähigkeit `system.purge`):** Löscht alle Projekte des Abonnements mit ihren Zellen und Daten sowie das Abonnement selbst; die Abrechnung endet wie bei `deleteSubscription` (Kündigung zum Ende des bezahlten Zeitraums). Ohne Karenzzeit; geht auch bei Dingen, die noch nicht zum Löschen markiert sind (erst Markieren, dann
+        Löschen in einem Auftrag). Pflicht: `reason` (3 bis 500 Zeichen, landet im Audit `subscription.purged` und im Zugriffsprotokoll des Kunden) und bei `confirm: true`
+        `confirmName` (der Name der Ressource, sonst `422 validation.failed`). Der Plan nennt, was genau vernichtet wird, und dass es nicht rückgängig zu machen ist. Sensible
+        Aktion: `X-Nexus-Reauth`. Unumkehrbar (`x-approval`): nexusd verlangt die zweite Signatur (Passkey) auch vom Administrator, über die **eigene** Operation `cell.purge_now` (Challenge mit `op: cell.purge_now`, `target: {type: environment|project, id}`); die Signatur für `cell.purge` gilt hier nicht (`403 approval.invalid`). Bei mehreren Zellen eine Assertion je Zelle in `approvals` (`403 approval.required` mit `params.cell`). Kunden und Rollen ohne `system.purge` (Support, Techniker, Nur lesen, Tokens, Dienstkonten) erhalten `403 auth.forbidden`.
+      operationId: purgeSubscriptionNow
+      x-capability: system.purge
+      x-reauth: true
+      x-approval: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PurgeNowConfirmCells' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /subscriptions/{subscriptionId}/change-plan:
     parameters: [ { $ref: '#/components/parameters/subscriptionId' } ]
     post:
@@ -1172,6 +1196,54 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /environments/{environmentId}/purge-now:
+    parameters: [ { $ref: '#/components/parameters/environmentId' } ]
+    post:
+      tags: [Environments]
+      summary: 'Umgebung sofort endgültig löschen (Plan, dann bestätigen)'
+      description: >
+        **Endgültig löschen (Betreiber, Fähigkeit `system.purge`):** Löscht die Umgebung samt Zelle, Daten, Domains und Sicherungsverweisen sofort und unwiderruflich (Produktion: `409 environment.production_protected`, nur über das Projekt). Ohne Karenzzeit; geht auch bei Dingen, die noch nicht zum Löschen markiert sind (erst Markieren, dann
+        Löschen in einem Auftrag). Pflicht: `reason` (3 bis 500 Zeichen, landet im Audit `environment.purged` und im Zugriffsprotokoll des Kunden) und bei `confirm: true`
+        `confirmName` (der Name der Ressource, sonst `422 validation.failed`). Der Plan nennt, was genau vernichtet wird, und dass es nicht rückgängig zu machen ist. Sensible
+        Aktion: `X-Nexus-Reauth`. Unumkehrbar (`x-approval`): nexusd verlangt die zweite Signatur (Passkey) auch vom Administrator, über die **eigene** Operation `cell.purge_now` (Challenge mit `op: cell.purge_now`, `target: {type: environment|project, id}`); die Signatur für `cell.purge` gilt hier nicht (`403 approval.invalid`). Bei mehreren Zellen eine Assertion je Zelle in `approvals` (`403 approval.required` mit `params.cell`). Kunden und Rollen ohne `system.purge` (Support, Techniker, Nur lesen, Tokens, Dienstkonten) erhalten `403 auth.forbidden`.
+      operationId: purgeEnvironmentNow
+      x-capability: system.purge
+      x-reauth: true
+      x-approval: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PurgeNowConfirm' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /projects/{projectId}/purge-now:
+    parameters: [ { $ref: '#/components/parameters/projectId' } ]
+    post:
+      tags: [Projects]
+      summary: 'Projekt sofort endgültig löschen (Plan, dann bestätigen)'
+      description: >
+        **Endgültig löschen (Betreiber, Fähigkeit `system.purge`):** Löscht alle Umgebungen (Zellen) des Projekts mit Daten sofort und unwiderruflich, wie `purgeProject` nach Ablauf der Karenzzeit. Ohne Karenzzeit; geht auch bei Dingen, die noch nicht zum Löschen markiert sind (erst Markieren, dann
+        Löschen in einem Auftrag). Pflicht: `reason` (3 bis 500 Zeichen, landet im Audit `project.purged` und im Zugriffsprotokoll des Kunden) und bei `confirm: true`
+        `confirmName` (der Name der Ressource, sonst `422 validation.failed`). Der Plan nennt, was genau vernichtet wird, und dass es nicht rückgängig zu machen ist. Sensible
+        Aktion: `X-Nexus-Reauth`. Unumkehrbar (`x-approval`): nexusd verlangt die zweite Signatur (Passkey) auch vom Administrator, über die **eigene** Operation `cell.purge_now` (Challenge mit `op: cell.purge_now`, `target: {type: environment|project, id}`); die Signatur für `cell.purge` gilt hier nicht (`403 approval.invalid`). Bei mehreren Zellen eine Assertion je Zelle in `approvals` (`403 approval.required` mit `params.cell`). Kunden und Rollen ohne `system.purge` (Support, Techniker, Nur lesen, Tokens, Dienstkonten) erhalten `403 auth.forbidden`.
+      operationId: purgeProjectNow
+      x-capability: system.purge
+      x-reauth: true
+      x-approval: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PurgeNowConfirmCells' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /projects/{projectId}/move:
     parameters: [ { $ref: '#/components/parameters/projectId' } ]
     post:
@@ -7099,6 +7171,30 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /mail/domains/{mailDomainId}/purge-now:
+    parameters: [ { $ref: '#/components/parameters/mailDomainId' } ]
+    post:
+      tags: [Mail]
+      summary: 'Mail-Domain sofort endgültig löschen (Plan, dann bestätigen)'
+      description: >
+        **Endgültig löschen (Betreiber, Fähigkeit `system.purge`):** Löscht die Mail-Domain mit allen Postfächern und Nachrichten sofort und unwiderruflich (nicht markiert: erst wird Mail angehalten und werden die DNS-Einträge entfernt). Ohne Karenzzeit; geht auch bei Dingen, die noch nicht zum Löschen markiert sind (erst Markieren, dann
+        Löschen in einem Auftrag). Pflicht: `reason` (3 bis 500 Zeichen, landet im Audit `mail.domain.purged` und im Zugriffsprotokoll des Kunden) und bei `confirm: true`
+        `confirmName` (der Name der Ressource, sonst `422 validation.failed`). Der Plan nennt, was genau vernichtet wird, und dass es nicht rückgängig zu machen ist. Sensible
+        Aktion: `X-Nexus-Reauth`. Auf dem eigenen Mail-Server (Zelle `p-mail`) verlangt nexusd die zweite Signatur über `mail.purge_now` (Challenge mit `op: mail.purge_now`, `target: {type: mailDomain|mailbox, id}`); bei einem externen Mail-Server gibt es keine Zelle und keine Signatur. Kunden und Rollen ohne `system.purge` (Support, Techniker, Nur lesen, Tokens, Dienstkonten) erhalten `403 auth.forbidden`.
+      operationId: purgeMailDomainNow
+      x-capability: system.purge
+      x-reauth: true
+      x-approval: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PurgeNowConfirm' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /mail/domains/{mailDomainId}/dkim/rotate:
     parameters: [ { $ref: '#/components/parameters/mailDomainId' } ]
     post:
@@ -7227,6 +7323,30 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /mail/domains/{mailDomainId}/mailboxes/{mailboxId}/purge-now:
+    parameters: [ { $ref: '#/components/parameters/mailDomainId' }, { $ref: '#/components/parameters/mailboxId' } ]
+    post:
+      tags: [Mail]
+      summary: 'Postfach sofort endgültig löschen (Plan, dann bestätigen)'
+      description: >
+        **Endgültig löschen (Betreiber, Fähigkeit `system.purge`):** Löscht das Postfach mit allen Nachrichten sofort und unwiderruflich. Ohne Karenzzeit; geht auch bei Dingen, die noch nicht zum Löschen markiert sind (erst Markieren, dann
+        Löschen in einem Auftrag). Pflicht: `reason` (3 bis 500 Zeichen, landet im Audit `mail.mailbox.purged` und im Zugriffsprotokoll des Kunden) und bei `confirm: true`
+        `confirmName` (der Name der Ressource, sonst `422 validation.failed`). Der Plan nennt, was genau vernichtet wird, und dass es nicht rückgängig zu machen ist. Sensible
+        Aktion: `X-Nexus-Reauth`. Auf dem eigenen Mail-Server (Zelle `p-mail`) verlangt nexusd die zweite Signatur über `mail.purge_now` (Challenge mit `op: mail.purge_now`, `target: {type: mailDomain|mailbox, id}`); bei einem externen Mail-Server gibt es keine Zelle und keine Signatur. Kunden und Rollen ohne `system.purge` (Support, Techniker, Nur lesen, Tokens, Dienstkonten) erhalten `403 auth.forbidden`.
+      operationId: purgeMailboxNow
+      x-capability: system.purge
+      x-reauth: true
+      x-approval: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PurgeNowConfirm' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /mail/domains/{mailDomainId}/mailboxes/{mailboxId}/password:
     parameters: [ { $ref: '#/components/parameters/mailDomainId' }, { $ref: '#/components/parameters/mailboxId' } ]
     post:
@@ -12752,7 +12872,7 @@ components:
       type: object
       required: [op, target]
       properties:
-        op: { type: string, example: cell.purge, description: 'nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md)' }
+        op: { type: string, example: cell.purge, description: 'nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `mail.purge`, `mail.purge_now`' }
         target: { type: object, required: [type, id], properties: { type: { type: string, enum: [project, environment, backup, node, subscription, mailDomain, mailbox] }, id: { type: string, description: '`mailDomain`: ID der Maildomain (Freigabe-Ziel `<mailCell>/<domain>`); `mailbox`: ID des Postfachs (`<mailCell>/<domain>/<localPart>`), jeweils für `op: mail.purge`' } } }
     ApprovalChallenge:
       allOf:
@@ -12799,6 +12919,24 @@ components:
           properties:
             approval: { $ref: '#/components/schemas/ApprovalAssertion' }
             approvals: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ApprovalAssertion' } }
+    PurgeNowConfirm:
+      description: 'Endgültig löschen: wie `ConfirmApproval`, dazu Pflicht `reason`; bei `confirm: true` auch `confirmName`'
+      allOf:
+        - $ref: '#/components/schemas/ConfirmApproval'
+        - type: object
+          required: [reason]
+          properties:
+            reason: { type: string, minLength: 3, maxLength: 500, description: 'Begründung; im Audit und im Zugriffsprotokoll des Kunden sichtbar (`purge_reason`)' }
+            confirmName: { type: string, description: 'Name der Ressource, erneut getippt (Pflicht bei `confirm: true`; Mail: Domain bzw. Adresse)' }
+    PurgeNowConfirmCells:
+      description: 'Wie `PurgeNowConfirm`, mit `approvals` (eine Assertion je Zelle, Ziel der Challenge = Zellname)'
+      allOf:
+        - $ref: '#/components/schemas/ConfirmApprovals'
+        - type: object
+          required: [reason]
+          properties:
+            reason: { type: string, minLength: 3, maxLength: 500 }
+            confirmName: { type: string }
     SessionDevice:
       type: object
       properties: { browser: { type: [string, 'null'] }, os: { type: [string, 'null'] }, label: { type: [string, 'null'] } }

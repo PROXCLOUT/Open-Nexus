@@ -720,6 +720,11 @@ func init() {
 		Target:      func(a any) string { return a.(MailPurgeArgs).MailPurgeTarget() },
 		Destructive: always,
 	})
+	def[MailPurgeArgs]("mail.purge_now", Spec{ // like mail.purge without the grace period (own challenge, see cell.purge_now)
+		Resource:    mailCell,
+		Target:      func(a any) string { return a.(MailPurgeArgs).MailPurgeTarget() },
+		Destructive: always,
+	})
 	def[MailAliasSetArgs]("mail.alias.set", Spec{Resource: mailCell})
 	def[MailAliasDeleteArgs]("mail.alias.delete", Spec{Resource: mailCell})
 	def[MailDKIMRotateArgs]("mail.dkim.rotate", Spec{Resource: mailCell})
