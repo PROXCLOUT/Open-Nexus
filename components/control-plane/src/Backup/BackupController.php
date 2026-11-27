@@ -105,7 +105,7 @@ final class BackupController extends ApiController
         $name = $mode === 'new_environment' ? $b->string('targetEnvironmentName', 2, 60) : null;
         $project = $backup->getEnvironment()->getProject();
         if ($name !== null) {
-            $others = $this->em->createQuery('SELECT COUNT(e.id) FROM '.Environment::class." e WHERE e.project = :p AND e.kind <> 'production' AND e.status <> 'deleting'")->setParameter('p', $project)->getSingleScalarResult();
+            $others = $this->em->createQuery('SELECT COUNT(e.id) FROM '.Environment::class." e WHERE e.project = :p AND e.kind <> 'production' AND e.status NOT IN ('pending_deletion', 'deleting')")->setParameter('p', $project)->getSingleScalarResult();
             $others >= $project->effectiveLimits()['maxEnvironmentsPerProject'] && throw ProblemException::conflict('limit.exceeded', ['limit' => 'maxEnvironmentsPerProject', 'max' => $project->effectiveLimits()['maxEnvironmentsPerProject']]);
         }
         $impact = $mode === 'in_place' ? $this->impact->of($backup) : null;

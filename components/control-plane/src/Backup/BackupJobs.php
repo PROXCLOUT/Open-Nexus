@@ -56,6 +56,13 @@ final readonly class BackupJobs implements JobAction
 
     public function failed(Job $job): void
     {
+        // a restore into a new environment that failed leaves no half-built "provisioning" environment behind (found on the real host:
+        // it could not be deleted and used up the environment limit): it becomes `error` like a failed environment.create
+        $new = $job->getType() === 'backup.restore' ? $this->em->find(Environment::class, $job->getPayload()['newEnvironmentId'] ?? '') : null;
+        if ($new !== null && !$new->isActive()) {
+            $new->setStatus('error');
+            $this->em->flush();
+        }
         $backup = $this->em->find(Backup::class, $job->getPayload()['backupId'] ?? '');
         if ($backup !== null && $job->getType() === 'backup.restore_test') {
             $backup->recordRestoreTest(false, $backup->getRestoreTestChecks());

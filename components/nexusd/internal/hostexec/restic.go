@@ -2,6 +2,7 @@ package hostexec
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -31,13 +32,48 @@ type ResticRunner interface {
 
 // ResticError is a failed restic run.
 type ResticError struct {
-	Exit   int
-	Class  string // see classify
-	Detail string // last lines of stderr for the operator log (ClassOther only; lines that could carry credentials are dropped)
+	Exit  int
+	Class string // see classify
+	// MetadataOnly: every error restic reported was a refused chmod/chown (the unit's RestrictSUIDSGID forbids setuid/setgid bits); the data is complete.
+	MetadataOnly bool
+	Detail       string // last lines of stderr for the operator log (ClassOther only; lines that could carry credentials are dropped)
 }
 
 func (e *ResticError) Error() string {
 	return fmt.Sprintf("restic failed (exit %d, %s)", e.Exit, e.Class)
+}
+
+var reMetaErr = regexp.MustCompile(`^(chmod|lchown|chown|fchmodat|fchownat) [^:]+: operation not permitted$`)
+
+// onlyMetadataErrors reports whether stderr holds at least one restic error line (`--json` or plain) and all of them are refused chmod/chown calls.
+func onlyMetadataErrors(stderr string) bool {
+	n := 0
+	for _, l := range strings.Split(stderr, "\n") {
+		l = strings.TrimSpace(l)
+		if l == "" {
+			continue
+		}
+		var m struct {
+			Type  string `json:"message_type"`
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if json.Unmarshal([]byte(l), &m) != nil {
+			return false
+		}
+		switch m.Type {
+		case "error":
+			if !reMetaErr.MatchString(m.Error.Message) {
+				return false
+			}
+			n++
+		case "exit_error": // "Fatal: There were N errors": the summary of the same errors
+		default:
+			return false
+		}
+	}
+	return n > 0
 }
 
 // stderrDetail keeps the last three non-empty stderr lines (at most 600 bytes) without anything that looks like a credential.
@@ -230,7 +266,7 @@ func (e Exec) RunRestic(ctx context.Context, args, env []string, limit time.Dura
 			code = ee.code
 		}
 		c := classify(string(stderr))
-		re := &ResticError{Exit: code, Class: c}
+		re := &ResticError{Exit: code, Class: c, MetadataOnly: c == ClassOther && onlyMetadataErrors(string(stderr))}
 		if c == ClassOther {
 			re.Detail = stderrDetail(string(stderr))
 		}

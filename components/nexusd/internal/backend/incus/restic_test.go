@@ -562,6 +562,22 @@ func TestResticRestoreToleratesMetadataOnlyErrorsButNotMissingFiles(t *testing.T
 	if _, ok := m.files[cellA+"\x00/su"]; !ok {
 		t.Error("the file must still be placed")
 	}
+	// real output: no summary, only refused chmod calls
+	f.Script = func(args []string) ([]byte, error) {
+		for i, x := range args {
+			if x == "snapshots" {
+				return []byte(snaps), nil
+			}
+			if x == "--target" {
+				_ = os.WriteFile(filepath.Join(args[i+1], "su2"), []byte("x"), 0o755)
+				return nil, &hostexec.ResticError{Exit: 1, Class: hostexec.ClassOther, MetadataOnly: true}
+			}
+		}
+		return nil, nil
+	}
+	if _, err := b.ResticRestore(context.Background(), a); err != nil {
+		t.Fatalf("metadata-only errors without summary: %v", err)
+	}
 	f.Script = mk(2)
 	if _, err := b.ResticRestore(context.Background(), a); err == nil {
 		t.Error("missing files must fail")

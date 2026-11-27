@@ -174,6 +174,27 @@ final class BackupTargetsTest extends HostingTestCase
         self::assertContains('wiederhergestellt', array_column($envs['items'], 'name'));
     }
 
+    public function testFailedRestoreIntoANewEnvironmentLeavesNoProvisioningEnvironment(): void
+    {
+        [$t] = $this->policy();
+        $p = $this->api('GET', '/backup-policies', $this->owner)['items'][0];
+        $this->api('POST', '/backup-policies/'.$p['id'].'/run', $this->owner);
+        $run = $this->api('GET', '/backup-runs', $this->owner)['items'][0];
+        $this->nexusd->failures['backup.restic.restore'] = new \App\Nexusd\NexusdException('backup.path_not_found', 400);
+        $job = $this->api('POST', '/backups/'.$run['backupId'].'/restore', $this->owner, ['mode' => 'new_environment', 'targetEnvironmentName' => 'kaputt', 'sourceTargetId' => $t['id'], 'confirm' => true]);
+        self::assertSame('failed', $job['status'], json_encode($job));
+        $envs = $this->api('GET', '/projects/'.$this->environment->projectId().'/environments', $this->owner)['items'];
+        $broken = array_values(array_filter($envs, static fn (array $e) => $e['name'] === 'kaputt'));
+        // the real host kept it "provisioning": it could not be deleted and used up the environment limit
+        self::assertSame('error', $broken[0]['status'] ?? null);
+
+        // deleted (marked) environments do not count against maxEnvironmentsPerProject, like at POST /environments (the real host refused a retry)
+        $this->api('DELETE', '/environments/'.$broken[0]['id'], $this->owner, ['confirm' => true]);
+        unset($this->nexusd->failures['backup.restic.restore']);
+        $job = $this->api('POST', '/backups/'.$run['backupId'].'/restore', $this->owner, ['mode' => 'new_environment', 'targetEnvironmentName' => 'zweiter-versuch', 'sourceTargetId' => $t['id'], 'confirm' => true]);
+        self::assertSame('succeeded', $job['status'], json_encode($job));
+    }
+
     public function testRestoreTestRecordsAResultAndCountsTheBackup(): void
     {
         [, $p] = $this->policy();

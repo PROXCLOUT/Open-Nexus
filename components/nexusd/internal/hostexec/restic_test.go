@@ -81,3 +81,23 @@ func TestClassify(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyMetadataErrors(t *testing.T) {
+	good := `{"message_type":"error","error":{"message":"chmod /var/lib/x/tree/var/log/journal: operation not permitted"},"during":"restore","item":"/var/log/journal"}
+{"message_type":"error","error":{"message":"chmod /var/lib/x/tree/usr/bin/su: operation not permitted"},"during":"restore","item":"/usr/bin/su"}
+{"message_type":"exit_error","code":1,"message":"Fatal: There were 2 errors"}
+`
+	if !onlyMetadataErrors(good) {
+		t.Error("real restic output of the failing restore must count as metadata only")
+	}
+	for _, bad := range []string{
+		"",
+		`{"message_type":"error","error":{"message":"open /x/y: no space left on device"},"during":"restore","item":"/y"}` + "\n",
+		good + `{"message_type":"error","error":{"message":"write /x/y: input/output error"},"during":"restore","item":"/y"}` + "\n",
+		"Fatal: unable to open repository\n",
+	} {
+		if onlyMetadataErrors(bad) {
+			t.Errorf("must not count as metadata only: %q", bad)
+		}
+	}
+}

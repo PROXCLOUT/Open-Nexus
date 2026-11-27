@@ -795,6 +795,9 @@ func metadataOnlyFailure(out []byte, err error) bool {
 	if !errors.As(err, &re) || re.Exit != 1 || re.Class != hostexec.ClassOther {
 		return false
 	}
+	if re.MetadataOnly { // restic reported only refused chmod/chown calls (found on the real host: 22 of them, no summary line)
+		return true
+	}
 	m := lastJSON(out, "summary")
 	return m != nil && num(m, "total_files") > 0 && num(m, "files_restored") >= num(m, "total_files")
 }
