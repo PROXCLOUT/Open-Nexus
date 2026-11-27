@@ -31,12 +31,34 @@ type ResticRunner interface {
 
 // ResticError is a failed restic run.
 type ResticError struct {
-	Exit  int
-	Class string // see classify
+	Exit   int
+	Class  string // see classify
+	Detail string // last lines of stderr for the operator log (ClassOther only; lines that could carry credentials are dropped)
 }
 
 func (e *ResticError) Error() string {
 	return fmt.Sprintf("restic failed (exit %d, %s)", e.Exit, e.Class)
+}
+
+// stderrDetail keeps the last three non-empty stderr lines (at most 600 bytes) without anything that looks like a credential.
+func stderrDetail(stderr string) string {
+	var keep []string
+	for _, l := range strings.Split(stderr, "\n") {
+		l = strings.TrimSpace(l)
+		low := strings.ToLower(l)
+		if l == "" || strings.Contains(low, "password") || strings.Contains(low, "secret") || strings.Contains(low, "aws_") || strings.Contains(low, "key") {
+			continue
+		}
+		keep = append(keep, l)
+	}
+	if len(keep) > 3 {
+		keep = keep[len(keep)-3:]
+	}
+	d := strings.Join(keep, " | ")
+	if len(d) > 600 {
+		d = d[:600]
+	}
+	return d
 }
 
 // Classes of a restic failure.
@@ -207,7 +229,12 @@ func (e Exec) RunRestic(ctx context.Context, args, env []string, limit time.Dura
 		if errors.As(err, &ee) {
 			code = ee.code
 		}
-		return out, &ResticError{Exit: code, Class: classify(string(stderr))}
+		c := classify(string(stderr))
+		re := &ResticError{Exit: code, Class: c}
+		if c == ClassOther {
+			re.Detail = stderrDetail(string(stderr))
+		}
+		return out, re
 	}
 	return out, nil
 }

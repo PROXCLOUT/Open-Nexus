@@ -532,3 +532,38 @@ func TestBackupTargetTestLocalProbesWriteAndRead(t *testing.T) {
 		t.Errorf("probe repository must sit next to the real one: %v", f.Restic[0].Args)
 	}
 }
+
+func TestResticRestoreToleratesMetadataOnlyErrorsButNotMissingFiles(t *testing.T) {
+	m, b, f, _ := resticFixture(t)
+	snaps := `[{"id":"1a2b3c4d5e6f","short_id":"1a2b3c4d","time":"t","paths":["/p/rootfs"],"tags":[]}]`
+	summary := func(done int) []byte {
+		return []byte(`{"message_type":"summary","total_files":3,"files_restored":` + string(rune('0'+done)) + `}`)
+	}
+	mk := func(done int) func([]string) ([]byte, error) {
+		return func(args []string) ([]byte, error) {
+			for i, a := range args {
+				if a == "snapshots" {
+					return []byte(snaps), nil
+				}
+				if a == "--target" {
+					_ = os.WriteFile(filepath.Join(args[i+1], "su"), []byte("x"), 0o755)
+					// like the real host: chmod of a setuid binary refused by RestrictSUIDSGID -> exit 1 with the summary
+					return summary(done), &hostexec.ResticError{Exit: 1, Class: hostexec.ClassOther, Detail: "ignoring error for /usr/bin/su: chmod: operation not permitted"}
+				}
+			}
+			return nil, nil
+		}
+	}
+	a := ops.ResticRestoreArgs{Target: localTarget(t.TempDir()), Passphrase: testPass, ResticSnapshotID: "1a2b3c4d", To: ops.ResticRestoreTo{Cell: cellA, Mode: "new_cell", Overwrite: true}}
+	f.Script = mk(3)
+	if _, err := b.ResticRestore(context.Background(), a); err != nil {
+		t.Fatalf("all files restored, only metadata failed: %v", err)
+	}
+	if _, ok := m.files[cellA+"\x00/su"]; !ok {
+		t.Error("the file must still be placed")
+	}
+	f.Script = mk(2)
+	if _, err := b.ResticRestore(context.Background(), a); err == nil {
+		t.Error("missing files must fail")
+	}
+}

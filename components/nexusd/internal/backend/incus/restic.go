@@ -248,7 +248,8 @@ func mapResticErr(err error) error {
 	case hostexec.ClassLocked:
 		return ops.Errorf(ops.CodeBackupObjectLocked, "the repository is locked")
 	}
-	return ops.Errorf(ops.CodeBackend, "restic failed (exit %d)", re.Exit)
+	// a plain error: nexusd logs it (scrubbed) and answers backend.error; the detail is stderr without credential-like lines
+	return fmt.Errorf("restic failed (exit %d): %s", re.Exit, re.Detail)
 }
 
 func lastJSON(out []byte, typ string) map[string]any {
@@ -771,7 +772,7 @@ func (b *Backend) ResticRestore(ctx context.Context, a ops.ResticRestoreArgs) (o
 	for _, p := range include {
 		rest = append(rest, "--include", p)
 	}
-	if _, err := s.run(ctx, longRun, rest...); err != nil {
+	if out, err := s.run(ctx, longRun, rest...); err != nil && !metadataOnlyFailure(out, err) {
 		return res, mapResticErr(err)
 	}
 	files, size, _, err := b.placeTree(ctx, a.To.Cell, tree, srcBase, include, rename)
@@ -784,6 +785,18 @@ func (b *Backend) ResticRestore(ctx context.Context, a ops.ResticRestoreArgs) (o
 	}
 	res.FilesRestored, res.Bytes = files, size
 	return res, nil
+}
+
+// metadataOnlyFailure: restic exits 1 when it could not set some file metadata although every file was written (the unit runs
+// with RestrictSUIDSGID, so restoring a setuid binary such as /usr/bin/su fails on the chmod; setuid is dropped on purpose
+// anyway). The summary tells: all files restored means the tree is complete.
+func metadataOnlyFailure(out []byte, err error) bool {
+	var re *hostexec.ResticError
+	if !errors.As(err, &re) || re.Exit != 1 || re.Class != hostexec.ClassOther {
+		return false
+	}
+	m := lastJSON(out, "summary")
+	return m != nil && num(m, "total_files") > 0 && num(m, "files_restored") >= num(m, "total_files")
 }
 
 // ---- forget
