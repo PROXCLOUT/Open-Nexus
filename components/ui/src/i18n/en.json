@@ -78,6 +78,7 @@
   "ai.model_assigned": "The model is still assigned to customers.",
   "ai.model_not_assigned": "This model is not assigned to you.",
   "ai.no_model": "No AI model is assigned to you.",
+  "ai.no_model_operator": "No active AI model is set up yet. As an operator you need no assignment: add a provider under AI › Providers (e.g. “ollama” for local AI) and load or enable a chat model. Customers get models under AI › Assignments.",
   "ai.none": "No AI assigned",
   "ai.none_hint": "Your operator must assign models to you first.",
   "ai.none_hint.simple": "No AI help is enabled for you yet. Ask your provider.",

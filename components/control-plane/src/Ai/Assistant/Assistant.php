@@ -120,7 +120,9 @@ final readonly class Assistant
         if ($model === null) {
             $models = array_values(array_filter($this->em->getRepository(AiModel::class)->findBy(['enabled' => true], ['createdAt' => 'ASC']), static fn (AiModel $m) => $m->getProvider()->isEnabled() && in_array('chat', $m->getCapabilities(), true)));
             usort($models, static fn (AiModel $a, AiModel $b) => ($a->getLocation() === 'local' ? 0 : 1) <=> ($b->getLocation() === 'local' ? 0 : 1));
-            $model = $models[0] ?? throw ProblemException::conflict('ai.no_model');
+            // operators need no assignment, only one enabled chat model (found on the first real host: the customer text
+            // "no model assigned to you" sent the operator looking for an assignment page)
+            $model = $models[0] ?? throw ProblemException::conflict('ai.no_model_operator');
         }
 
         return [new AiCaller(null, $subscription?->getId(), null, $user->getEmail()), $model];

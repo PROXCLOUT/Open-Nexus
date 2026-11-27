@@ -78,6 +78,7 @@
   "ai.model_assigned": "Das Modell ist noch Kunden zugewiesen.",
   "ai.model_not_assigned": "Dieses Modell ist Ihnen nicht zugewiesen.",
   "ai.no_model": "Für Sie ist kein KI-Modell zugewiesen.",
+  "ai.no_model_operator": "Es ist noch kein aktives KI-Modell eingerichtet. Als Betreiber brauchen Sie keine Zuweisung: Legen Sie unter KI › Anbieter einen Anbieter an (z. B. „ollama“ für die lokale KI) und laden bzw. aktivieren Sie ein Chat-Modell. Kunden geben Sie Modelle unter KI › Zuweisungen frei.",
   "ai.none": "Keine KI zugewiesen",
   "ai.none_hint": "Ihr Betreiber muss Ihnen zuerst Modelle zuweisen.",
   "ai.none_hint.simple": "Für Sie ist noch keine KI-Hilfe freigeschaltet. Fragen Sie bei Ihrem Anbieter nach.",

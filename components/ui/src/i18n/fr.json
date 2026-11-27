@@ -78,6 +78,7 @@
   "ai.model_assigned": "Le modèle est encore attribué à des clients.",
   "ai.model_not_assigned": "Ce modèle ne vous est pas attribué.",
   "ai.no_model": "Aucun modèle d’IA ne vous est attribué.",
+  "ai.no_model_operator": "Aucun modèle d’IA actif n’est encore configuré. En tant qu’opérateur, aucune attribution n’est nécessaire : ajoutez un fournisseur sous IA › Fournisseurs (p. ex. « ollama » pour l’IA locale) et chargez ou activez un modèle de chat. Les clients reçoivent des modèles sous IA › Attributions.",
   "ai.none": "Aucune IA attribuée",
   "ai.none_hint": "Votre opérateur doit d’abord vous attribuer des modèles.",
   "ai.none_hint.simple": "Aucune aide IA n’est encore activée pour vous. Renseignez-vous auprès de votre fournisseur.",

@@ -78,6 +78,7 @@
   "ai.model_assigned": "El modelo aún está asignado a clientes.",
   "ai.model_not_assigned": "Este modelo no está asignado a usted.",
   "ai.no_model": "No tiene ningún modelo de IA asignado.",
+  "ai.no_model_operator": "Todavía no hay ningún modelo de IA activo. Como operador no necesita asignación: añada un proveedor en IA › Proveedores (p. ej. «ollama» para la IA local) y cargue o active un modelo de chat. Los clientes reciben modelos en IA › Asignaciones.",
   "ai.none": "Sin IA asignada",
   "ai.none_hint": "Su operador debe asignarle primero modelos.",
   "ai.none_hint.simple": "Aún no hay ayuda de IA activada para usted. Consulte a su proveedor.",
