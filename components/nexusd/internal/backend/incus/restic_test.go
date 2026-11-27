@@ -122,7 +122,7 @@ func TestResticSftpPinsTheHostKeyAndNeverTrustsOnFirstUse(t *testing.T) {
 				}
 			}
 		}
-		return []byte(`{"id":"abc123","version":2}`), nil
+		return []byte("{\n  \"version\": 2,\n  \"id\": \"abc123\",\n  \"chunker_polynomial\": \"2bdeb9102a37f1\"\n}\n"), nil
 	}
 	creds := ops.BackupCredentials{Write: map[string]string{"privateKey": "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----"}}
 	res, err := b.ResticInit(context.Background(), ops.ResticInitArgs{Target: sftpTarget(fp), Credentials: creds, Passphrase: testPass})
@@ -154,6 +154,24 @@ func TestResticSftpPinsTheHostKeyAndNeverTrustsOnFirstUse(t *testing.T) {
 	_, err = b.ResticInit(context.Background(), ops.ResticInitArgs{Target: sftpTarget(fp), Credentials: creds, Passphrase: testPass})
 	if code(err) != ops.CodeBackupTargetDown {
 		t.Fatalf("%v", err)
+	}
+}
+
+func TestResticSftpRelativePathStaysRelative(t *testing.T) {
+	_, b, f, _ := resticFixture(t)
+	ex := b.Exec.(*hostexec.Fake)
+	line, fp := keyLine("10.77.0.5")
+	ex.Out = map[string]string{hostexec.SSHKeyscan + " -p 22 -t ed25519,ecdsa,rsa -T 10 10.77.0.5": line}
+	f.Script = func([]string) ([]byte, error) { return []byte(`{"id":"x","version":2}`), nil }
+	tg := sftpTarget(fp)
+	rel := "q22-repo"
+	tg.Config.Path = &rel
+	creds := ops.BackupCredentials{Write: map[string]string{"privateKey": "KEY"}}
+	if _, err := b.ResticInit(context.Background(), ops.ResticInitArgs{Target: tg, Credentials: creds, Passphrase: testPass}); err != nil {
+		t.Fatal(err)
+	}
+	if r := f.Restic[0].Args[1]; r != "sftp:e2e@10.77.0.5:q22-repo" {
+		t.Errorf("a relative path must stay relative (found on the real host: /q22-repo is the filesystem root): %s", r)
 	}
 }
 

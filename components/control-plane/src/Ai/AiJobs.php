@@ -127,8 +127,28 @@ final readonly class AiJobs implements JobAction
         } catch (AiRuntimeException $e) {
             throw new JobFailure($e->errorCode);
         }
+        $this->ensureLocalProvider();
 
         return $this->runtime->view();
+    }
+
+    /**
+     * Installing the local runtime also sets up its provider (operator wish: nobody should have to add "ollama without URL"
+     * by hand). Idempotent: an existing local provider (ollama without URL) is kept as it is, also when an operator disabled it.
+     */
+    private function ensureLocalProvider(): void
+    {
+        foreach ($this->em->getRepository(AiProvider::class)->findBy(['type' => 'ollama']) as $p) {
+            if (AiRuntime::isLocal($p)) {
+                return;
+            }
+        }
+        $name = 'Lokale KI (Ollama)';
+        for ($i = 2; $this->em->getRepository(AiProvider::class)->findOneBy(['name' => $name]) !== null; ++$i) {
+            $name = 'Lokale KI (Ollama) '.$i;
+        }
+        $this->em->persist(new AiProvider('ollama', $name, null, 'local', true));
+        $this->em->flush();
     }
 
     private function runtimeRemove(): ?array

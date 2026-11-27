@@ -146,10 +146,9 @@ func (b *Backend) open(ctx context.Context, t ops.BackupTarget, creds map[string
 			return fail(err)
 		}
 		opts = []string{"-o", fmt.Sprintf("sftp.command=ssh -F /dev/null -p %d -i %s -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=%s -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes -l %s %s -s sftp", port, idFile, khFile, *c.Username, *c.Host)}
+		// the path is taken as given: absolute ("/srv/x") or relative to where the login lands ("x"; Storage Boxes and the
+		// SFTP gateway of a cell land in the home or project root, where "/x" would be the root of the filesystem)
 		p := str(c.Path)
-		if !strings.HasPrefix(p, "/") {
-			p = "/" + p
-		}
 		repo = "sftp:" + *c.Username + "@" + *c.Host + ":" + p
 	case "s3":
 		if creds["accessKeyId"] == "" || creds["secretAccessKey"] == "" {
@@ -284,7 +283,10 @@ func (b *Backend) ResticInit(ctx context.Context, a ops.ResticInitArgs) (ops.Res
 	if err != nil {
 		return ops.ResticInitResult{}, mapResticErr(err)
 	}
-	cfg := lastJSON(out, "")
+	var cfg map[string]any
+	if json.Unmarshal(bytes.TrimSpace(out), &cfg) != nil { // restic prints this document indented over several lines (found with restic 0.18.0)
+		cfg = lastJSON(out, "")
+	}
 	return ops.ResticInitResult{RepositoryID: fmt.Sprint(cfg["id"]), Version: int(num(cfg, "version")), Created: true}, nil
 }
 
@@ -669,6 +671,12 @@ func (b *Backend) placeTree(ctx context.Context, cell, tree string, srcBase int,
 		if st != nil {
 			uid, gid = containerID(int(st.Uid), srcBase), containerID(int(st.Gid), srcBase)
 		}
+		wrap := func(err error) error {
+			if err == nil {
+				return nil
+			}
+			return fmt.Errorf("%s %s: %w", fi.Mode().Type(), dst, err) // paths and Incus messages hold no secrets
+		}
 		switch {
 		case fi.Mode().IsDir():
 			if !in { // a parent of a requested path: create when missing, never touch an existing one
@@ -680,7 +688,7 @@ func (b *Backend) placeTree(ctx context.Context, cell, tree string, srcBase int,
 				if e, ok, serr := b.statOne(ctx, cell, dst); serr == nil && ok && e.typ == "d" {
 					return nil // exists already
 				}
-				return err
+				return wrap(err)
 			}
 		case fi.Mode()&os.ModeSymlink != 0:
 			t, err := os.Readlink(p)
@@ -688,7 +696,7 @@ func (b *Backend) placeTree(ctx context.Context, cell, tree string, srcBase int,
 				return err
 			}
 			if err := b.pushNode(ctx, cell, dst, "symlink", 0o777, uid, gid, strings.NewReader(t)); err != nil {
-				return err
+				return wrap(err)
 			}
 			files++
 		case fi.Mode().IsRegular():
@@ -702,7 +710,7 @@ func (b *Backend) placeTree(ctx context.Context, cell, tree string, srcBase int,
 			err = b.pushNode(ctx, cell, dst, "file", fi.Mode(), uid, gid, f)
 			f.Close()
 			if err != nil {
-				return err
+				return wrap(err)
 			}
 			files++
 			size += fi.Size()
@@ -772,7 +780,7 @@ func (b *Backend) ResticRestore(ctx context.Context, a ops.ResticRestoreArgs) (o
 		if errors.As(err, &op) {
 			return res, err
 		}
-		return res, ops.Errorf(ops.CodeBackend, "restore into the cell failed: %v", err)
+		return res, fmt.Errorf("restore into the cell failed at %w", err) // a plain error: nexusd logs it (scrubbed) and answers backend.error
 	}
 	res.FilesRestored, res.Bytes = files, size
 	return res, nil

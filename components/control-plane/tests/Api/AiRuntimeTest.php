@@ -72,6 +72,13 @@ final class AiRuntimeTest extends AiTestCase
         self::assertSame('0.40.18', $runtime['version']);
         self::assertSame(3000, $runtime['memoryLimitMB']);
         self::assertStringContainsString('ai.runtime_install', $this->auditDump());
+        // the install sets up the local provider (ollama without URL) exactly once
+        $local = array_values(array_filter($this->api('GET', '/system/ai/providers', $this->operator)['items'], static fn (array $p) => $p['type'] === 'ollama'));
+        self::assertCount(1, $local);
+        self::assertNull($local[0]['baseUrl'] ?? null);
+        self::assertTrue($local[0]['enabled']);
+        $this->api('POST', '/system/ai/runtime', $this->operator, ['action' => 'install']);
+        self::assertCount(1, array_filter($this->api('GET', '/system/ai/providers', $this->operator)['items'], static fn (array $p) => $p['type'] === 'ollama'));
 
         $plan = $this->api('POST', '/system/ai/runtime', $this->operator, ['action' => 'remove']);
         self::assertSame(200, $this->statusCode());
