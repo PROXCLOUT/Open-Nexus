@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/netip"
 	"net/url"
@@ -551,6 +552,9 @@ func (b *Backend) aiPull(name, ip string) {
 	b.ai.mu.Lock()
 	defer b.ai.mu.Unlock()
 	if err != nil {
+		// background work has no caller to return the error to: log it (scrubbed), otherwise the operator only sees
+		// "ai.model_pull_failed" (found on the first real host)
+		slog.Warn("ai model pull failed", "model", name, "error", ops.Scrub(err.Error()))
 		b.ai.pulls[name] = &aiPull{State: "failed", Err: "ai.model_pull_failed"}
 		return
 	}
