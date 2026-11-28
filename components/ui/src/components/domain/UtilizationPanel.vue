@@ -20,20 +20,22 @@ const props = withDefaults(defineProps<{
   criticalAt?: number
   /** Ids (services) whose requests are summed; empty = no requests card */
   requestIds?: string[]
+  /** Adds the load average card (nodes only) */
+  withLoad?: boolean
   title?: string
   height?: number
-}>(), { warnAt: 80, criticalAt: 95, requestIds: () => [], title: undefined, height: 200 })
+}>(), { warnAt: 80, criticalAt: 95, requestIds: () => [], withLoad: false, title: undefined, height: 200 })
 
 const { t, locale } = useI18n()
 const range = ref<RangeId>('24h')
-type CardId = 'cpu' | 'memory' | 'disk' | 'net' | 'requests'
+type CardId = 'cpu' | 'memory' | 'disk' | 'net' | 'requests' | 'load'
 const selected = ref<CardId>('cpu')
-const NATIVE: MetricName[] = ['cpu', 'memory', 'disk', 'net_in', 'net_out']
+const NATIVE: MetricName[] = ['cpu', 'memory', 'disk', 'net_in', 'net_out', ...(props.withLoad && props.scope === 'node' ? ['load' as const] : [])]
 const main = useUtilization({ scope: props.scope, ids: toRef(() => props.ids) as never, range, metrics: NATIVE, live: true })
 const req = useUtilization({ scope: 'service', ids: toRef(() => props.requestIds) as never, range, metrics: ['requests'] })
 
-const ICON = { cpu: Cpu, memory: MemoryStick, disk: HardDrive, net: ArrowDownUp, requests: Activity } as const
-const cards = computed<CardId[]>(() => ['cpu', 'memory', 'disk', 'net', ...(props.requestIds.length ? ['requests' as const] : [])])
+const ICON = { cpu: Cpu, memory: MemoryStick, disk: HardDrive, net: ArrowDownUp, requests: Activity, load: Gauge } as const
+const cards = computed<CardId[]>(() => ['cpu', 'memory', 'disk', 'net', ...(NATIVE.includes('load') ? ['load' as const] : []), ...(props.requestIds.length ? ['requests' as const] : [])])
 
 /** Network is shown as in + out summed into one series */
 const net = computed(() => {

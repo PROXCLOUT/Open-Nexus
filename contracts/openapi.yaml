@@ -6383,6 +6383,32 @@ paths:
         '200': { description: Aufschlüsselung, content: { application/json: { schema: { $ref: '#/components/schemas/MetricBreakdown' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /metrics/monitoring:
+    get:
+      tags: [Metrics]
+      summary: 'Betreiber-Monitoring: Auslastung des Servers nach Kunde, Abonnement, Projekt, Umgebung und Service'
+      description: >
+        Eine Ebene der Hierarchie Kunde → Abonnement → Projekt → Umgebung → Service (`level`), optional unterhalb eines Elternelements der Ebene darüber (`parentId`;
+        ohne `parentId` alle Zeilen der Ebene, z. B. alle Services). Je Zeile CPU (Prozent eines Kerns, 100 = ein Kern), Arbeitsspeicher, Platte, Netzwerk (ein/aus) und
+        `requests` (nur wenn der Edge sie misst, sonst `null`), jeweils mit aktuellem Wert, Durchschnitt und Spitze des Zeitraums, Grenze, Anteil an der Grenze (`pct`),
+        **Anteil am ganzen Server** (`pctOfServer`) und Mini-Verlauf (höchstens 30 Werte, LTTB). Summen über Umgebungen bildet die Control Plane aus den Messwerten je Zelle.
+        Auf Service-Ebene gibt es nur CPU, Arbeitsspeicher und Requests. `sort` bestimmt die Reihenfolge (absteigend), `top` begrenzt auf die größten n Zeilen (Standard 200).
+        **Objekte in Löschung** (die Zeile selbst oder ein Elternelement in `pending_deletion`/`deleting`) stehen getrennt in `pendingItems` und zählen nirgends mit:
+        nicht in den Summen der Elternzeilen (`pendingEnvironments` nennt, wie viele Umgebungen einer Zeile ausgenommen sind), nicht in `totals`. `server` nennt Grenzen und
+        aktuelle Werte des ganzen Servers (Summe aller Nodes). Messwerte ohne Kundeninhalt; nur für Betreiber mit `metrics.system.read` (Kunden `403`).
+      operationId: getMonitoringBreakdown
+      x-capability: metrics.system.read
+      parameters:
+        - { name: level, in: query, schema: { type: string, enum: [customer, subscription, project, environment, service], default: customer } }
+        - { name: parentId, in: query, description: 'Kennung des Elements der übergeordneten Ebene; `422` bei `level=customer`', schema: { type: string } }
+        - { name: range, in: query, schema: { type: string, enum: ['1h', '24h', '7d', '30d'], default: '24h' } }
+        - { name: sort, in: query, schema: { type: string, enum: [cpu, memory, disk, net_in, net_out, requests], default: cpu } }
+        - { name: top, in: query, schema: { type: integer, minimum: 1, maximum: 200 } }
+      responses:
+        '200': { description: Aufschlüsselung der Ebene, content: { application/json: { schema: { $ref: '#/components/schemas/MonitoringBreakdown' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /metrics/live:
     get:
       tags: [Metrics]
@@ -15880,13 +15906,13 @@ components:
 
     # ───────── Metriken ─────────
     MetricScope: { type: string, enum: [node, subscription, project, environment, service] }
-    MetricName: { type: string, enum: [cpu, memory, disk, net_in, net_out, requests, latency_p95, errors, ai_tokens] }
+    MetricName: { type: string, enum: [cpu, memory, disk, net_in, net_out, load, requests, latency_p95, errors, ai_tokens] }
     MetricSeries:
       type: object
       required: [metric, unit, points, summary]
       properties:
         metric: { $ref: '#/components/schemas/MetricName' }
-        unit: { type: string, enum: [percent, bytes, bytes_per_second, per_second, milliseconds, count], description: 'Einheiten je Metrik: contracts/metrics.md' }
+        unit: { type: string, enum: [percent, bytes, bytes_per_second, per_second, milliseconds, count, load], description: 'Einheiten je Metrik: contracts/metrics.md' }
         points: { type: array, items: { type: array, minItems: 2, maxItems: 2, prefixItems: [ { type: integer, description: 'Unix-Sekunden' }, { type: [number, 'null'] } ] }, description: '`[unixSeconds, wert|null]`, aufsteigend, höchstens `maxPoints`' }
         summary: { type: object, required: [current, min, max, avg], properties: { current: { type: [number, 'null'] }, min: { type: [number, 'null'] }, max: { type: [number, 'null'] }, avg: { type: [number, 'null'] } }, description: 'Über die **ungekürzten** Daten des Zeitraums berechnet' }
         limit: { type: number, description: 'Wirksame Obergrenze in `unit`, falls vorhanden' }
@@ -15955,6 +15981,61 @@ components:
         range: { type: string }
         truncated: { type: boolean }
         items: { type: array, items: { $ref: '#/components/schemas/MetricBreakdownRow' } }
+    MonitoringMetric:
+      type: [object, 'null']
+      description: '`null`, wenn die Metrik auf dieser Ebene nicht gemessen wird (Requests ohne Edge-Messung, Platte und Netzwerk je Service)'
+      required: [current, avg, max, limit, pct, pctOfServer, sparkline]
+      properties:
+        current: { type: [number, 'null'] }
+        avg: { type: [number, 'null'] }
+        max: { type: [number, 'null'] }
+        limit: { type: [number, 'null'], description: 'Wirksame Obergrenze der Zeile in der Einheit der Metrik' }
+        pct: { type: [number, 'null'], description: 'current / limit in Prozent' }
+        pctOfServer: { type: [number, 'null'], description: 'current / Kapazität des ganzen Servers (CPU: alle Kerne, Arbeitsspeicher, Platte) in Prozent' }
+        sparkline: { type: array, maxItems: 30, items: { type: [number, 'null'] } }
+    MonitoringRow:
+      type: object
+      required: [level, id, label, context, pendingDeletion, pendingEnvironments, environments, drillable, metrics]
+      properties:
+        level: { type: string, enum: [customer, subscription, project, environment, service] }
+        id: { type: string }
+        label: { type: string }
+        context: { type: array, items: { type: string }, description: 'Namen der Elternelemente von oben nach unten (Kunde, Abonnement, Projekt, Umgebung), soweit oberhalb der Ebene' }
+        pendingDeletion: { type: boolean, description: 'Die Zeile ist in Löschung (nur in `pendingItems`)' }
+        pendingEnvironments: { type: integer, description: 'Umgebungen unterhalb, die in Löschung sind und in den Werten dieser Zeile nicht mitzählen' }
+        environments: { type: [integer, 'null'], description: 'Anzahl gezählter Umgebungen (`null` bei Services)' }
+        drillable: { type: boolean, description: 'Es gibt eine Ebene darunter' }
+        metrics:
+          type: object
+          required: [cpu, memory, disk, net_in, net_out, requests]
+          properties:
+            cpu: { $ref: '#/components/schemas/MonitoringMetric' }
+            memory: { $ref: '#/components/schemas/MonitoringMetric' }
+            disk: { $ref: '#/components/schemas/MonitoringMetric' }
+            net_in: { $ref: '#/components/schemas/MonitoringMetric' }
+            net_out: { $ref: '#/components/schemas/MonitoringMetric' }
+            requests: { $ref: '#/components/schemas/MonitoringMetric' }
+    MonitoringBreakdown:
+      type: object
+      required: [level, parent, range, sort, truncated, server, totals, items, pendingItems]
+      properties:
+        level: { type: string, enum: [customer, subscription, project, environment, service] }
+        parent: { type: [object, 'null'], required: [level, id, label], properties: { level: { type: string }, id: { type: string }, label: { type: string } } }
+        range: { type: string }
+        sort: { type: string }
+        truncated: { type: boolean }
+        server:
+          type: object
+          required: [nodes, metrics]
+          properties:
+            nodes: { type: integer }
+            metrics:
+              type: object
+              description: 'cpu, memory, disk, net_in, net_out: aktueller Wert und Kapazität (Summe aller Nodes)'
+              additionalProperties: { type: object, required: [current, limit], properties: { current: { type: [number, 'null'] }, limit: { type: [number, 'null'] } } }
+        totals: { type: object, description: 'Summe der aktuellen Werte der angezeigten, nicht gelöschten Zeilen je Metrik', additionalProperties: { type: [number, 'null'] } }
+        items: { type: array, items: { $ref: '#/components/schemas/MonitoringRow' } }
+        pendingItems: { type: array, items: { $ref: '#/components/schemas/MonitoringRow' }, description: 'In Löschung: getrennt, zählt nicht mit' }
     MetricSummaryResponse:
       type: object
       required: [scope, id, range, items]

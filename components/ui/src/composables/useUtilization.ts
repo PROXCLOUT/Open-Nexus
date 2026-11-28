@@ -4,7 +4,7 @@ import { getToken } from '@/api/client'
 import { combine, deltaPct, summarize, type MetricName, type Point, type RangeId } from '@/utils/metrics'
 import type { S } from '@/api/types'
 
-export type UtilScope = 'node' | 'subscription' | 'service'
+export type UtilScope = 'node' | 'subscription' | 'project' | 'environment' | 'service'
 
 export interface MetricView {
   metric: MetricName

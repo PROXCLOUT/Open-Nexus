@@ -73,6 +73,7 @@ final class MetricSampler
             isset($n['cpuPercent']) && $put('node', $node->getId(), 'cpu', $n['cpuPercent']);
             isset($n['memoryUsedBytes']) && $put('node', $node->getId(), 'memory', $n['memoryUsedBytes']);
             isset($n['diskUsedBytes']) && $put('node', $node->getId(), 'disk', $n['diskUsedBytes']);
+            isset($n['load1']) && $put('node', $node->getId(), 'load', $n['load1']);
             isset($n['netInBytes']) && $rate('node', $node->getId(), 'net_in', $n['netInBytes']);
             isset($n['netOutBytes']) && $rate('node', $node->getId(), 'net_out', $n['netOutBytes']);
             $this->settings->setJson(self::TOTALS.$node->getId(), array_filter([

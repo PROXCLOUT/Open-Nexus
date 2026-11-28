@@ -90,6 +90,7 @@ final class Capabilities
         'serviceaccount.read' => 'o',
         'serviceaccount.manage' => 'o',
         'system.read' => 'o',
+        'metrics.system.read' => 'o', // operator monitoring: utilisation of the whole server by customer, subscription, project, environment, service
         'system.update' => 'o',
         'system.purge' => 'o', // "Endgültig löschen" without the grace period (ADR-0021 addendum); not held by Support/Technician/Read-only, see OperatorRoles
         'system.shell' => 'o', // break-glass system terminal (ADR-0027): root shell on the host; Administrator only, never tokens or service accounts, not Support/Technician/Read-only, see OperatorRoles

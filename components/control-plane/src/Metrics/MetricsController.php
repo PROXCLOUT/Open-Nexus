@@ -30,6 +30,7 @@ final class MetricsController extends ApiController
         private readonly MetricQuery $query,
         private readonly LiveConnections $connections,
         private readonly MetricBreakdown $breakdown,
+        private readonly MonitoringBreakdown $monitoring,
         #[Autowire('%env(int:NEXUS_LIVE_SLEEP)%')]
         private readonly int $sleep,
         #[Autowire('%env(int:NEXUS_LIVE_MAX_TICKS)%')]
@@ -72,6 +73,20 @@ final class MetricsController extends ApiController
         in_array($by, ['node', 'subscription', 'service'], true) || throw ProblemException::invalid('by', 'one of node, subscription, service');
 
         return $this->json($this->breakdown->run($user, $by, (string) $request->query->get('metric', 'cpu'), (string) $request->query->get('range', '24h'), $limit, time()));
+    }
+
+    #[Op('GET', '/metrics/monitoring', 'getMonitoringBreakdown', 'metrics.system.read')]
+    public function monitoring(Request $request): JsonResponse
+    {
+        $top = $request->query->get('top');
+        $top = $top === null ? null : (ctype_digit((string) $top) ? (int) $top : throw ProblemException::invalid('top', 'integer'));
+        $parent = $request->query->get('parentId');
+        is_string($parent) || $parent === null || throw ProblemException::invalid('parentId', 'string');
+
+        return $this->json($this->monitoring->run(
+            (string) $request->query->get('level', 'customer'), $parent === '' ? null : $parent, (string) $request->query->get('range', '24h'),
+            (string) $request->query->get('sort', 'cpu'), $top, time(),
+        ));
     }
 
     /**

@@ -12,9 +12,9 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **684** |
-| davon umgesetzt in der Control Plane (nicht 501) | **680** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **673** (99 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **685** |
+| davon umgesetzt in der Control Plane (nicht 501) | **681** (99 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **674** (99 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
 | nexusd-Operationen im Vertrag / im Code | 146 / 143 |
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 944 Testmethoden, nexusd 668 Go-Tests/Fuzz-Ziele, UI 551 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 952 Testmethoden, nexusd 671 Go-Tests/Fuzz-Ziele, UI 564 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -78,7 +78,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Abrechnung (Stripe-Connector, Selbstregistrierung) | ✅ umgesetzt + getestet (15/19) | API 15/19 · UI ✓ (14) · nexusd – · CLI – | 15 von 15 umgesetzten Operationen getestet; 4 noch 501 |
 | Integrationen & Dienstkonten | ✅ umgesetzt + getestet | API 50/50 · UI ✓ (23) · nexusd – · CLI – | 50 von 50 umgesetzten Operationen getestet |
 | Webhooks (ausgehend/eingehend) | ✅ umgesetzt + getestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 7 von 7 umgesetzten Operationen getestet |
-| Metriken (Verlauf, live) | 🧪 simuliert, teils auf echtem Host geprüft | API 4/4 · UI ✓ (1) · nexusd metrics.sample · CLI – | 4 von 4 umgesetzten Operationen getestet; auf echtem Host geprüft: metrics.sample |
+| Metriken (Verlauf, live) | 🧪 simuliert, teils auf echtem Host geprüft | API 5/5 · UI ✓ (1) · nexusd metrics.sample · CLI – | 5 von 5 umgesetzten Operationen getestet; auf echtem Host geprüft: metrics.sample |
 | Monitoring & Alarmierung | 🧪 nur simuliert (Fake-Backend) | API 23/23 · UI ✓ (1) · nexusd – · CLI – | 23 von 23 umgesetzten Operationen getestet |
 | KI & Assistent (Anbieter, Zuweisung, Gateway, Diagnose) | ✅ umgesetzt + getestet | API 31/31 · UI ✓ (13) · nexusd – · CLI – | 31 von 31 umgesetzten Operationen getestet |
 | Automatisierungen & Freigaben | ✅ umgesetzt + getestet | API 18/18 · UI ✓ (17) · nexusd – · CLI – | 18 von 18 umgesetzten Operationen getestet |
@@ -101,7 +101,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 129 nexusd-Operationen umgesetzt, 10 Stub und 3 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 4 von 684 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+2. 4 von 685 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
 5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (52 von 52 umgesetzte Operationen getestet). DNS (43 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
@@ -883,6 +883,7 @@ Achtung: 31 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getMetricSeries` | GET `/api/v1/metrics/series` | system.read (scope=node) \| subscription.read \| project.read \| service.read | ✓ | ✓ | – | ✓ | – | Zeitreihen für Diagramme |
 | `getMetricSummary` | GET `/api/v1/metrics/summary` | system.read (scope=node) \| subscription.read \| project.read \| service.read | ✓ | ✓ | – | – | – | Kurzübersicht mit Trend |
 | `getMetricBreakdown` | GET `/api/v1/metrics/breakdown` | system.read (by=node) \| subscription.read \| service.read | ✓ | ✓ | – | – | – | Aufschlüsselung der Auslastung nach Node, Abonnement oder Service |
+| `getMonitoringBreakdown` | GET `/api/v1/metrics/monitoring` | metrics.system.read | ✓ | ✓ | – | – | – | Betreiber-Monitoring: Auslastung des Servers nach Kunde, Abonnement, Projekt, Umgebung und Service |
 | `streamMetricsLive` | GET `/api/v1/metrics/live` | system.read (scope=node) \| subscription.read \| project.read \| service.read | ✓ | ✓ | – | – | – | Live-Auslastung (SSE) |
 
 ### Monitoring & Alarmierung
@@ -1305,6 +1306,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | storeadmin | `/system/store-items` | system | store.manage | more |
 | plans | `/plans` | system | serviceplan.manage | more |
 | servers | `/system/nodes` | system | node.manage | more |
+| monitoring | `/monitoring` | system | metrics.system.read | more |
 | php | `/system/php` | system | php.system.read | more |
 | backuptargets | `/system/backup-targets` | system | backuptarget.read | more |
 | updates | `/system/updates` | system | system.update | more |

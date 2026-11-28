@@ -28,6 +28,7 @@ export function formatMetric(value: number | null | undefined, unit: string, loc
     case 'bytes': return bytesText(value, locale)
     case 'bytes_per_second': return `${bytesText(value, locale)}/s`
     case 'per_second': return `${num(value, value < 10 ? 1 : 0, locale)} /s`
+    case 'load': return num(value, 2, locale)
     case 'milliseconds': return `${num(value, 0, locale)} ms`
     default: return num(value, 0, locale)
   }

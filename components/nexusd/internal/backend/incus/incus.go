@@ -134,8 +134,12 @@ type Backend struct {
 	// destinations the control plane needs beyond web and DNS (nexusd --panel-egress). Port 25 is refused like everywhere.
 	PanelEgress []string
 
-	cpuMu   sync.Mutex
-	cpuLast cpuTimes // previous /proc/stat sample (memory only); cpuPercent is the delta to it
+	cpuMu       sync.Mutex
+	duMu        sync.Mutex
+	duCache     map[string]duEntry // cell -> last measured size (metrics_disk.go)
+	duRefreshed int                // refreshes done in the current metrics.sample
+	duTTL       time.Duration      // tests; 0 = duDefaultTTL
+	cpuLast     cpuTimes           // previous /proc/stat sample (memory only); cpuPercent is the delta to it
 
 	// ExportDir holds cell exports (default <NodeDir>/exports); ExportMaxBytes
 	// limits one export (default 8 GiB), ExportMaxTotal all exports (24 GiB).

@@ -7,6 +7,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Betreiber-Monitoring: Auslastung des ganzen Servers nach Kunde, Abonnement, Projekt, Umgebung, Service (2026-11-28)
+
+- Betreiberwunsch: „wir brauchen einen monitoring tab für admin und den gesamten server damit man die auslastung nach Projekten, Subscriptions, Kunden und Services sehen kann.“
+- Vertrag (additiv, +1 Operation = 685): `GET /metrics/monitoring` (`getMonitoringBreakdown`, neue Fähigkeit `metrics.system.read`, nur Betreiber). Eine Ebene Kunde → Abonnement → Projekt → Umgebung → Service je Aufruf (`level`, `parentId`, `range`, `sort`, `top`), je Zeile CPU, RAM, Platte, Netz ein/aus, Requests (nur mit Edge-Messung) mit Durchschnitt, Spitze, Grenze, **Anteil am ganzen Server** und LTTB-Verlauf; Summen aus den Messwerten je Zelle (Umgebung). **Objekte in Löschung** stehen getrennt in `pendingItems` und zählen nicht in Summen, Top n und Anteile. Neue Metrik `load` (Lastmittel des Hosts, nur Node), Einheit `load`.
+- nexusd (`metrics.sample`, additiv): `node.load1|5|15` aus `/proc/loadavg`. **Fix Platte je Umgebung:** Incus meldet auf btrfs nur den exklusiven Anteil (geklonte Zellen: 16384 Bytes, [Q22 §C Nr. 5](docs/qualitaet/host-e2e-2026-11-26-q22.md)); `diskUsedBytes` ist jetzt das Größere aus Incus und `du -sxc --block-size=1 -- / /srv/project` in der Zelle (höchstens alle 10 min je Zelle, höchstens 2 Zellen je Aufruf, dazwischen gilt der letzte Wert). **Neues nexusd einspielen**, bis dahin ist die Platte je Umgebung ungenau (die Oberfläche sagt es).
+- Oberfläche: Hauptmenü **Monitoring** (Betreiber, `g 1`) mit Reiter **Server** (CPU, RAM, Platte, Netz, Last je Server oder alle, Zeitraum 1 h/24 h/7 d/30 d, große Zahl, Verlauf mit Scrubbing, Live über `/metrics/live`; Kapazität je Server zugeteilt/zuteilbar/belegt als Balken) und Reiter **Aufschlüsselung** (Tabelle mit Minigrafiken, sortierbar, filterbar, Drill-down per Pfad, Top 10, Anteil am Server, Detailgrafik je Zeile, Live-Modus 5 s, CSV-Export, „In Löschung“ getrennt). de/en/fr/es.
+- Tests: PHPUnit `MonitoringTest` (Summen auf Fake-Messwerten, Löschung getrennt, Anteil am Server, Top/Sort, Validierung, Kunde 403, Betreiberrolle ohne Fähigkeit 403, Nur-Lesen 200), `ContractTest` (685); Go `metrics_disk_test.go` (`du`-Argumentvektor, Zwischenspeicher, Größeres gewinnt, Fehler), `readLoadavg`; Vitest `monitoring.test.ts`, vue-tsc. Handbuch [Monitoring](docs/handbuch/admin/monitoring.md).
+
 ### Stack-Anwendung: KIWI als eine Anwendung mit PHP- und Datenbank-Reiter (2026-11-28)
 
 - Betreiberwunsch: „Bei kiwi service gibt es den Reiter php nicht.“ Der Vorlagendienst eines Stacks hatte keinen Workload und damit keinen PHP-Reiter; Website und Datenbank standen als lose Dienste daneben.

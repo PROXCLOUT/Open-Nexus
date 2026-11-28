@@ -6410,6 +6410,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/metrics/monitoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Betreiber-Monitoring: Auslastung des Servers nach Kunde, Abonnement, Projekt, Umgebung und Service
+         * @description Eine Ebene der Hierarchie Kunde → Abonnement → Projekt → Umgebung → Service (`level`), optional unterhalb eines Elternelements der Ebene darüber (`parentId`; ohne `parentId` alle Zeilen der Ebene, z. B. alle Services). Je Zeile CPU (Prozent eines Kerns, 100 = ein Kern), Arbeitsspeicher, Platte, Netzwerk (ein/aus) und `requests` (nur wenn der Edge sie misst, sonst `null`), jeweils mit aktuellem Wert, Durchschnitt und Spitze des Zeitraums, Grenze, Anteil an der Grenze (`pct`), **Anteil am ganzen Server** (`pctOfServer`) und Mini-Verlauf (höchstens 30 Werte, LTTB). Summen über Umgebungen bildet die Control Plane aus den Messwerten je Zelle. Auf Service-Ebene gibt es nur CPU, Arbeitsspeicher und Requests. `sort` bestimmt die Reihenfolge (absteigend), `top` begrenzt auf die größten n Zeilen (Standard 200). **Objekte in Löschung** (die Zeile selbst oder ein Elternelement in `pending_deletion`/`deleting`) stehen getrennt in `pendingItems` und zählen nirgends mit: nicht in den Summen der Elternzeilen (`pendingEnvironments` nennt, wie viele Umgebungen einer Zeile ausgenommen sind), nicht in `totals`. `server` nennt Grenzen und aktuelle Werte des ganzen Servers (Summe aller Nodes). Messwerte ohne Kundeninhalt; nur für Betreiber mit `metrics.system.read` (Kunden `403`).
+         */
+        get: operations["getMonitoringBreakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/metrics/live": {
         parameters: {
             query?: never;
@@ -17126,14 +17146,14 @@ export interface components {
         /** @enum {string} */
         MetricScope: "node" | "subscription" | "project" | "environment" | "service";
         /** @enum {string} */
-        MetricName: "cpu" | "memory" | "disk" | "net_in" | "net_out" | "requests" | "latency_p95" | "errors" | "ai_tokens";
+        MetricName: "cpu" | "memory" | "disk" | "net_in" | "net_out" | "load" | "requests" | "latency_p95" | "errors" | "ai_tokens";
         MetricSeries: {
             metric: components["schemas"]["MetricName"];
             /**
              * @description Einheiten je Metrik: contracts/metrics.md
              * @enum {string}
              */
-            unit: "percent" | "bytes" | "bytes_per_second" | "per_second" | "milliseconds" | "count";
+            unit: "percent" | "bytes" | "bytes_per_second" | "per_second" | "milliseconds" | "count" | "load";
             /** @description `[unixSeconds, wert|null]`, aufsteigend, höchstens `maxPoints` */
             points: [
                 number,
@@ -17208,6 +17228,72 @@ export interface components {
             range: string;
             truncated: boolean;
             items: components["schemas"]["MetricBreakdownRow"][];
+        };
+        /** @description `null`, wenn die Metrik auf dieser Ebene nicht gemessen wird (Requests ohne Edge-Messung, Platte und Netzwerk je Service) */
+        MonitoringMetric: {
+            current: number | null;
+            avg: number | null;
+            max: number | null;
+            /** @description Wirksame Obergrenze der Zeile in der Einheit der Metrik */
+            limit: number | null;
+            /** @description current / limit in Prozent */
+            pct: number | null;
+            /** @description current / Kapazität des ganzen Servers (CPU: alle Kerne, Arbeitsspeicher, Platte) in Prozent */
+            pctOfServer: number | null;
+            sparkline: (number | null)[];
+        } | null;
+        MonitoringRow: {
+            /** @enum {string} */
+            level: "customer" | "subscription" | "project" | "environment" | "service";
+            id: string;
+            label: string;
+            /** @description Namen der Elternelemente von oben nach unten (Kunde, Abonnement, Projekt, Umgebung), soweit oberhalb der Ebene */
+            context: string[];
+            /** @description Die Zeile ist in Löschung (nur in `pendingItems`) */
+            pendingDeletion: boolean;
+            /** @description Umgebungen unterhalb, die in Löschung sind und in den Werten dieser Zeile nicht mitzählen */
+            pendingEnvironments: number;
+            /** @description Anzahl gezählter Umgebungen (`null` bei Services) */
+            environments: number | null;
+            /** @description Es gibt eine Ebene darunter */
+            drillable: boolean;
+            metrics: {
+                cpu: components["schemas"]["MonitoringMetric"];
+                memory: components["schemas"]["MonitoringMetric"];
+                disk: components["schemas"]["MonitoringMetric"];
+                net_in: components["schemas"]["MonitoringMetric"];
+                net_out: components["schemas"]["MonitoringMetric"];
+                requests: components["schemas"]["MonitoringMetric"];
+            };
+        };
+        MonitoringBreakdown: {
+            /** @enum {string} */
+            level: "customer" | "subscription" | "project" | "environment" | "service";
+            parent: {
+                level: string;
+                id: string;
+                label: string;
+            } | null;
+            range: string;
+            sort: string;
+            truncated: boolean;
+            server: {
+                nodes: number;
+                /** @description cpu, memory, disk, net_in, net_out: aktueller Wert und Kapazität (Summe aller Nodes) */
+                metrics: {
+                    [key: string]: {
+                        current: number | null;
+                        limit: number | null;
+                    };
+                };
+            };
+            /** @description Summe der aktuellen Werte der angezeigten, nicht gelöschten Zeilen je Metrik */
+            totals: {
+                [key: string]: number | null;
+            };
+            items: components["schemas"]["MonitoringRow"][];
+            /** @description In Löschung: getrennt, zählt nicht mit */
+            pendingItems: components["schemas"]["MonitoringRow"][];
         };
         MetricSummaryResponse: {
             scope: components["schemas"]["MetricScope"];
@@ -33767,6 +33853,36 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMonitoringBreakdown: {
+        parameters: {
+            query?: {
+                level?: "customer" | "subscription" | "project" | "environment" | "service";
+                /** @description Kennung des Elements der übergeordneten Ebene; `422` bei `level=customer` */
+                parentId?: string;
+                range?: "1h" | "24h" | "7d" | "30d";
+                sort?: "cpu" | "memory" | "disk" | "net_in" | "net_out" | "requests";
+                top?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Aufschlüsselung der Ebene */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitoringBreakdown"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

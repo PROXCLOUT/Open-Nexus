@@ -36,6 +36,10 @@ type NodeMetrics struct {
 	DiskTotalBytes   int64   `json:"diskTotalBytes"`
 	NetInBytes       int64   `json:"netInBytes"`
 	NetOutBytes      int64   `json:"netOutBytes"`
+	// Load1, Load5, Load15 are the load averages of the node (additive; 0 when the host does not tell).
+	Load1  float64 `json:"load1"`
+	Load5  float64 `json:"load5"`
+	Load15 float64 `json:"load15"`
 }
 
 // ServiceMetrics are the values of one service of a cell.

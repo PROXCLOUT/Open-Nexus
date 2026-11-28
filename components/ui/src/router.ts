@@ -76,6 +76,7 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/security/QuarantineView.vue'), detailOf({ label: 'nav.security', to: '/security' }, ['security.read']), 'security/quarantines/:id', true),
       named('system-settings', page(() => import('@/views/settings/SettingsHubView.vue'), { title: 'nav.settings', capabilities: ['settings.read'] }, 'system/settings')),
       named('system-settings-section', page(() => import('@/views/settings/GlobalSettingsView.vue'), { title: 'settings.page_title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['settings.read'] }, 'system/settings/:section')),
+      named('monitoring', page(() => import('@/views/monitoring/MonitoringView.vue'), { title: 'sysmon.title', capabilities: ['metrics.system.read'] }, 'monitoring')),
       named('system-utilization', page(() => import('@/views/settings/UtilizationView.vue'), { title: 'util.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['system.read'] }, 'system/utilization')),
       named('system-certificates', page(() => import('@/views/system/CertificatesOverviewView.vue'), { title: 'certops.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['certificate.read'] }, 'system/certificates')),
       named('system-alerts', page(() => import('@/views/system/AlertsOverviewView.vue'), { title: 'alertops.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['monitor.read', 'alert.read'] }, 'system/alerts')),

@@ -377,6 +377,8 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Schwachstellen (CVE) (siehe admin/schwachstellen-und-cve)
 - Sammelaktionen (siehe admin/sammelaktionen)
 - Endgültig löschen (ohne Wartezeit) (siehe admin/endgueltig-loeschen)
+- Freigaben einrichten (siehe admin/freigaben-einrichten)
+- System-Terminal (Root-Shell auf dem Server) (siehe admin/system-terminal)
 - Server verbinden (siehe admin/server-verbinden)
 - Domain mit dem Server verbinden (siehe admin/server-domains)
 - DNS und Cloudflare verwalten (siehe admin/dns-cloudflare)
@@ -440,6 +442,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Sicherheit (siehe kunden/sicherheit) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
 - Software-Updates und Sicherheitslücken (siehe kunden/software-updates-und-sicherheitsluecken) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Was Sie tun, wenn Ihre Website ein Update oder eine Sicherheitslücke meldet.
+- Stack-Anwendungen (z. B. KIWI) (siehe kunden/stack-anwendungen) [Stand: verfügbar (Entwicklungsstand)]: Wo: Services. Manche Store-Vorlagen, zum Beispiel KIWI , legen bei der Installation mehr als einen Service an: die Vorlage selbst, eine PHP-Website und eine Datenbank. Im Panel sehen Sie das als eine Anwendung .
 - Team einladen (siehe kunden/team-einladen) [Stand: verfügbar (Entwicklungsstand)]: So laden Sie Kollegen oder Dienstleister ein, mit einer Rolle, die genau zu ihrer Aufgabe passt.
 - Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse) [Stand: verfügbar (Entwicklungsstand)]: So bekommen Sie in Sekunden eine Adresse wie blue-fox-4f2a.apps.example.com für Ihre Website, zum Testen oder zum Zeigen an Kunden.
 - Übersicht verstehen (siehe kunden/uebersicht-verstehen) [Stand: verfügbar (Entwicklungsstand)]: Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht.
@@ -457,12 +460,14 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Endgültig löschen (ohne Wartezeit) (siehe admin/endgueltig-loeschen) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-27)]: Wie Administratoren etwas sofort und unwiderruflich löschen, statt die Wartezeit abzuwarten, und warum dafür trotzdem eine zweite Signatur mit dem Passkey nötig sein kann.
 - Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung (siehe admin/externe-sicherungen) [Stand: verfügbar (Entwicklungsstand) mit simuliertem nexusd]: So sichern Sie Ihre Server und Kundenprojekte auf einen anderen Ort (zum Beispiel einen FTPS-, SFTP- oder S3-Server) und stellen sie bei Bedarf wieder her.
 - Fehlerbehebung (siehe admin/fehlerbehebung) [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]: Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes.
+- Freigaben einrichten (siehe admin/freigaben-einrichten) [Stand: umgesetzt (Entwicklungsstand 2026-11-28), mit Fake-Backend und Browser-Tests geprüft]: Wie Sie die Freigabeseite (zweite Signatur) auf einem Server einrichten, einen eigenen Genehmiger-Passkey registrieren und danach unwiderrufliche Aktionen mit einem Klick freigeben.
 - Globale Einstellungen (siehe admin/globale-einstellungen) [Stand: in Umsetzung]: Die plattformweiten Einstellungen, nach Bereichen geordnet, und wo Sie sie heute setzen.
 - Installation und Ersteinrichtung (siehe admin/installation-und-ersteinrichtung) [Stand: verfügbar (Entwicklungsstand) für den Entwicklungsstack]: Wie Sie OpenNexus OS lokal ausprobieren, auf einem Server (Hetzner-VPS) produktiv installieren und wie die Installation als fertiges Image später aussehen soll.
 - Integrationen und Dienstkonten (siehe admin/integrationen) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie andere Systeme (zum Beispiel Plane oder ein eigenes Kundenportal) ohne Programmcode an OpenNexus anbinden und wie sich Fremdsysteme mit eng begrenztem Zugang bei OpenNexus melden.
 - KI verwalten (siehe admin/ki-verwalten) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
 - Kunden und Abonnements (siehe admin/kunden-und-abonnements) [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]: So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder.
 - Mail-Betrieb (siehe admin/mail-betrieb) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So richten Sie den Mailserver ein, betreiben ihn mit Warteschlange, Replikation und Quarantäne und stellen die globalen Mail-Einstellungen ein, einschließlich Webmail, Kalender und Virenprüfung.
+- Monitoring: Auslastung des ganzen Servers (siehe admin/monitoring) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-28)]: Das Monitoring zeigt Ihnen als Betreiber, wie stark der Server ausgelastet ist und wer wie viel verbraucht: nach Kunden, Abonnements, Projekten, Umgebungen und Services.
 - PHP-Versionen, Einstellungen und Sicherheitsupdates (siehe admin/php-versionen-und-sicherheit) [Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11); `php]: Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
 - Protokoll und Audit (siehe admin/protokoll-und-audit) [Stand: verfügbar (Entwicklungsstand) für das Anzeigen des Protokolls]: Was im Protokoll steht, was niemals hineinkommt, wie die Prüfsummen-Kette funktioniert und wie Sie eine Kopie außerhalb des Servers einrichten.
 - Sammelaktionen (siehe admin/sammelaktionen) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Wie Sie viele Abonnements, Services, Domains oder Kunden auf einmal ändern: mit Vorschau je Element, gestaffelter Ausführung, Ergebnis je Element und Abbruch.
@@ -475,6 +480,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Standardseiten (siehe admin/standardseiten) [Stand: verfügbar (Entwicklungsstand) für Einstellungen, Vorschau und Verteilung an die Server]: Welche Seite Besucher sehen, wenn eine Website noch keine Inhalte hat oder ein Dienst nicht erreichbar ist, und wie Sie sie mit Ihrer eigenen Marke versehen.
 - Store-Vorlagen mit Stack (siehe admin/store-stack-vorlagen) [Stand: simuliert getestet (Fake-Backend, Incus-Mock)]: Wie eine Vorlage im Store die Datenbank und die Website selbst anlegt und verknüpft, wie Sie den Stack im Editor einstellen und was bei einem Fehlschlag passiert.
 - Store und Erweiterungen (siehe admin/store-und-erweiterungen) [Stand: in Umsetzung]: Wie der Store aufgebaut ist, was Vorlagen und Erweiterungen unterscheidet und wie Sie Vertrauen, Updates und Entfernen steuern.
+- System-Terminal (Root-Shell auf dem Server) (siehe admin/system-terminal) [Stand: umgesetzt gegen Fakes und einen echten Pseudo-Terminal im Test (Entwicklungsstand 2026-11-28)]: Wie Sie als Inhaber im Notfall eine Shell als root direkt auf dem Server öffnen („wie per SSH als Administrator“), wie Sie sie einschalten, was dabei aufgezeichnet wird und wie Sie jede Zelle eines Kunden öffnen.
 - Updates und Wartung (siehe admin/updates-und-wartung) [Stand: in Umsetzung]: Wie Sie Updates für die Plattform prüfen, einspielen, verschieben und automatisch im Wartungsfenster erlauben.
 - Welt-Übersicht und Lagezentrum (siehe admin/welt-uebersicht) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Die Welt ist Ihre Lagezentrale im Vollbild: Sie zeigt, woher Angriffe kommen, was sie treffen, wie es Ihren Servern geht und was als Nächstes Ihre Aufmerksamkeit braucht.
 
@@ -1709,6 +1715,34 @@ Die unabhängige Prüfung vor dem ersten Einsatz mit echten Daten fand 8 hohe Be
 - Der nexusd-Vertrag ändert sich: Die Challenge enthält die Node-Kennung, und eine Genehmigung mit dem Typ Anmelde-Passkey ist ausgeschlossen. Dazu kommt `snapshot.protected` mit eigener Ablauffrist sowie der Firewall-Dienst samt Abnahmetest (T-01).
 - Die Umsetzung erfolgt in Stufe A der Aufgabenliste aus dem Prüfbericht. Danach folgt eine erneute Vorlage „echte Daten“ mit den Abnahmetests auf der VM.
 
+## Nachtrag 2026-11-28: eine Unterschrift für mehrere Zellen, eine Abfrage statt zwei
+
+Anlass (Betreiber, echter Host, „Endgültig löschen“ eines Projekts mit drei Umgebungen): erst Anmelde-Bestätigung (Passwort/Passkey/Handy), dann „Mit Passkey unterschreiben“, dann noch zweimal; der Passkey-Dialog schien nach der PIN nichts zu tun.
+
+1. **Sammelfreigabe.** Eine Signatur deckt eine Menge von Zielen **eines Servers** ab. Challenge = `SHA-256(op "\n" nodeId "\n" "batch:" + sortierte Ziele "\n" nonce "\n" notAfter)`; nexusd nimmt dieselbe Assertion für jedes gelistete Ziel genau einmal an (je Nonce die verbrauchten Ziele und der `signCount`, fail-closed persistiert). Keine Wiederverwendung für andere Ziele, andere Operationen (`cell.purge` ≠ `cell.purge_now`), andere Server, nach Ablauf oder zweimal für dasselbe Ziel. Die Einzelfreigabe je Zelle bleibt unverändert gültig (Rückfall, Freigabeseite Stufe B). Sicherheitsniveau: weiterhin eine menschliche Passkey-Signatur über genau diese Aktion und genau diese Ziele, von nexusd geprüft; die Menge der Ziele steht in der signierten Challenge. Vertrag: nexusd-ops.md (siehe contracts/nexusd-ops), „Sammelfreigabe“.
+2. **Die Passkey-Signatur gilt als frische Anmeldebestätigung.** Eine gültige Freigabe-Assertion des angemeldeten Benutzers (Browser-Zeremonie, Passkey mit Benutzerverifikation, Challenge dieser Sitzung, einmalig) beweist dieselbe Person und ist frisch; die Control Plane akzeptiert sie bei `x-approval`-Operationen anstelle von `X-Nexus-Reauth` (sie prüft die Signatur selbst gegen den Anmelde-Passkey; nexusd prüft sie unabhängig davon als Zweitsignatur). Der Plan (`confirm: false`, ändert nichts) verlangt bei diesen Operationen keine erneute Anmeldung mehr, wenn die Person einen Passkey hat; ausgeführt wird nur mit Token **oder** Signatur. Ohne Passkey (Passwort/TOTP) und für alle Operationen ohne zweite Signatur bleibt `X-Nexus-Reauth` unverändert Pflicht. Impersonation erfüllt es nie.
+3. Für den **nächsten Fable-Prüfpunkt** vorgemerkt: Sammelfreigabe (Zustand `batches`, Wiederverwendungsgrenzen, Listenbindung), Reauth-durch-Freigabe (Plan ohne Reauth, Prüfung der Assertion in `SecurityGate`/`ApprovalReauth`, Sitzungsbindung der Challenge).
+
+## Nachtrag 2026-11-28 (2): Freigabeseite mit Rückgabe, Sammelfreigabe und Reauth durch Umschlag
+
+Entscheidung des Betreibers: Zweite Signaturen laufen über die eigene Freigabeseite von nexusd auf eigener Herkunft (`approve.<domain>`, B-04) mit einem **eigenen Genehmiger-Passkey**, nie mit dem Anmelde-Passkey des Panels. Damit das angenehm bleibt:
+
+1. **Automatische Rückgabe.** Die Oberfläche öffnet die Seite per `window.open` (Opener bleibt erhalten); nach der Signatur sendet die Seite den Umschlag per `window.opener.postMessage` **nur** an eine Anmelde-Herkunft, die nexusd selbst kennt (`--login-origin`, über `/approve/info`), nie `*` und nie an eine Herkunft allein aus dem Link. Die Oberfläche nimmt Nachrichten nur von `ApprovalChallenge.approvalOrigin` (aus `NEXUSD_APPROVAL_URL`), nur vom selbst geöffneten Fenster und nur in der Form `{type:"opennexus.approval", envelope}` an; Nonce und Ablauf setzt sie aus der eigenen Challenge. Rückfall: Kopieren und Einfügen; blockiertes Pop-up: Knopf „Freigabeseite öffnen“. Folge: Die Seite sendet `Cross-Origin-Opener-Policy: unsafe-none` statt `same-origin` (sonst kein `window.opener`); Framing bleibt verboten. Restrisiko: Ein Fenster, das die Seite öffnet und `window.opener` hat, kann nichts lesen; die Nachricht enthält nur die Signatur, die ohnehin an die Control Plane gehen soll.
+2. **Sammelfreigabe auf der Seite.** Fragment mit `targets=a,b,c`; die Seite zeigt Operation, Server, Zellenliste, Ablauf, sortiert und signiert `batch:`+Liste exakt wie nexusd prüft. Die Control Plane erlaubt Sammel-Challenges auch mit `NEXUSD_APPROVAL_URL` (`approval.batch_unsupported` bleibt nur für Operationen ohne Sammelfreigabe).
+3. **Reauth durch Umschlag.** Für Benutzer ohne Anmelde-Passkey ersetzt ein Umschlag der Freigabeseite die Passwort-Reauth beim ausführenden Request, wenn er zu einer unverbrauchten Challenge **dieser Person und Sitzung** gehört, vollständig ist und Nonce, Ablauf (und bei einer Sammelfreigabe die Zellenliste) der Challenge nennt. Die Control Plane kann die Signatur nicht prüfen (Genehmiger-Schlüssel liegen nur bei nexusd); die Bindung an genau Operation und Ziel und das Verbrauchen der Challenge macht `Approvals::fromAssertion` im selben Request, die Signatur prüft nexusd. Ein gefälschter Umschlag öffnet also nichts, scheitert aber erst dort (`approval.invalid`) statt vorher an der Reauth.
+4. Für den **nächsten Fable-Prüfpunkt** vorgemerkt: `postMessage`-Rückgabe (Zielherkunft, Nachrichtenprüfung, COOP `unsafe-none`), Seite für Sammelfreigaben (Listenbindung, `parseFragment`), `ApprovalReauth::envelopeBelongsToSession` (Reauth ohne Signaturprüfung durch die Control Plane: reicht die Bindung an Sitzung/Challenge, oder soll `X-Nexus-Reauth` für Umschläge bleiben?).
+
+## Nachtrag 2026-11-28 (3): Freigabeseite nur für angemeldete Administratoren (Zugangsticket)
+
+Betreiber: „Und diese Seite soll nur als eingeloggter Administrator funktionieren.“ Bisher konnte jeder im Internet die Seite laden (Signieren braucht einen eingetragenen Genehmiger-Passkey, Eintragen braucht root; die Seite und `#register` waren aber öffentlich).
+
+1. **Zugangsticket, B-04 bleibt.** Die Seite bleibt auf eigener Herkunft und prüft unabhängig von der Oberfläche. Die Control Plane unterschreibt beim Anlegen einer Freigabe-Challenge (nur nach der Rechteprüfung der Operation, also Administrator/`system.purge` oder das Recht der Aktion) und für die Registrierung (neu: `POST /auth/approver-registration`, `system.purge`, frische Bestätigung) ein Ticket mit dem Ed25519-Schlüssel, dem nexusd ohnehin vertraut (`--trusted-keys`). Es bindet Benutzer-ID und E-Mail, Zweck (`approve`|`register`), Herkunft der Seite, bei `approve` Operation, Ziel(e), Nonce und Ablauf, eine Ticket-ID und läuft nach höchstens 5 Minuten ab. Es steht im Fragment (nie bei Cloudflare in Protokollen). Das vorhandene `internal/ticket` (nexusd-eigene Zufallstickets im Speicher für Terminal/Dateien) passt nicht: hier stellt die Control Plane aus und nexusd prüft nur, also ein signiertes Ticket mit Domänentrennung (`opennexus.approval-ticket.v1`).
+2. **nexusd prüft selbst** (`POST /approve/info`): Unterschrift, Herkunft, Lebensdauer, Ablauf, Zweck, Übereinstimmung mit den Werten, die die Seite anzeigt und signiert, dann Einmaligkeit über einen persistenten Wiederholungsspeicher (`approve-tickets.json`); ist er nicht les- oder schreibbar, wird nichts akzeptiert (fail closed). Ohne gültiges Ticket `403`, nie Daten (Knoten-ID, Genehmiger, Anmelde-Herkunft), und die Seite zeigt nur den Hinweis „nur über das Panel erreichbar“. Fehlversuche begrenzt (10/min je Client, 100/min gesamt).
+3. **Registrierung** zeigt am Ende den fertigen Befehl `nexusd approver add …` mit den echten Pfaden dieser Installation (Programm aus `os.Executable()`, `--approvers`, `--state-dir`, `--login-origin`), Kopieren-Knopf und den Schlüssel als Datei.
+4. **Zusatzschicht (Handbuch):** Cloudflare Access auf `approve.<domain>` (nur die E-Mail des Administrators). Sie ersetzt das Ticket nicht, weil nexusd Cloudflare nicht vertraut.
+5. **Grenzen, ehrlich:** Das Ticket schützt vor dem Aufrufen der Seite und ihrer Daten durch Fremde, nicht vor einem Angreifer, der die Sitzung eines Administrators samt frischer Bestätigung hat (der bekommt auch die Challenge); signiert wird weiterhin nur mit dem Genehmiger-Passkey. Der Schlüssel der Control Plane unterschreibt jetzt auch Tickets: die Domänentrennung verhindert, dass eine Anfragesignatur als Ticket gilt (und umgekehrt). Ein Benutzer mit dem Recht einer Aktion (zum Beispiel `project.delete`) bekommt ein Ticket für **diese** Aktion, wie schon die Challenge.
+6. Für den **nächsten Fable-Prüfpunkt** vorgemerkt: `approvepage/access.go` (Prüfreihenfolge, Domänentrennung, Wiederholungsspeicher fail closed, Fehlversuch-Begrenzung hinter dem Tunnel: die Client-Adresse aus `CF-Connecting-IP`/`X-Forwarded-For` ist vom Anrufer wählbar, die Gesamtgrenze begrenzt trotzdem), `Approvals::registrationLink`/`ApprovalTicket` (Rechte, Ticket nur nach Rechteprüfung), Befehlsausgabe (Quoting der E-Mail und Pfade).
+
 # Seite: adr/adr-0018-store-editor-install-scripts (Quelle: docs/decisions/adr-0018-store-editor-install-scripts.md)
 
 ## ADR-0018: Bearbeitbarer Store mit Installationsskripten
@@ -1773,7 +1807,7 @@ Auslöser: Für KIWI soll die Installation aus dem Store Datenbank und Website a
 - **Eingaben:** `hidden: true` (nur mit Standardwert, nicht bei `password`) blendet ein vom Betreiber vorbelegtes Feld für den Kunden aus (z. B. `REPO_URL`, `REPO_REF`). Der Kunden-Store liefert für Vorlagen `label`, `hint`, `help`, `example`. Das GitHub-Token bleibt eine reine Installationseingabe (`password`), es gibt weiterhin **keine** gespeicherten Geheimnisse je Store-Eintrag. Ein zweites Token (`COMPOSER_GITHUB_TOKEN`) ist ein gewöhnliches optionales Passwortfeld.
 - **Hilfslinks, versteckte Eingaben, `DATABASE_URL` (2026-11-26):** Eingaben haben optional `links` (höchstens 5, `label` ≤ 80 Zeichen, nur `https` ohne Zugangsdaten, serverseitig geprüft; Anzeige im Assistenten in neuem Tab mit `rel="noopener noreferrer"`). Bei `hidden` nimmt der Server **immer** den gespeicherten Standardwert (ein vom Client gesendeter Wert wird ignoriert, auch im Testlauf); der Katalog liefert dafür `default: null` und nicht das Git-Repository der Quelle. **`DATABASE_URL` ist als freie Eingabe für alle Einträge verboten** (`422`): die Verbindungszeichenfolge kommt immer aus `stack.requires`, bei neuer **und** bei gewählter vorhandener Datenbank (Tests). Ältere Vorlagen ohne Stack, die sie als Eingabe führten, müssen für eine neue Version auf `stack.requires` umgestellt werden.
 - **Node.js im Stack (2026-11-26):** `stack.website.node` (`"22"`, `"24"`) wird als `php.node` an `workload.deploy` gereicht; nexusd installiert Node.js aus dem offiziellen nodejs.org-Archiv mit fest hinterlegter SHA-256 als root der Zelle in der Bereitstellungsphase (kein `curl | sh`, kein NodeSource). Die Netzfreigabe `registry.npmjs.org:443` steht weiter im `egress` des Eintrags. Nie auf echtem Host gelaufen.
-- **Grenzen/Offen:** Update- und Deinstallationsskripte laufen bisher nur für Erweiterungen (`kind: extension`); für Vorlagen verdrahtet die Control Plane nur `install` und `healthcheck` (die Skripte werden mitgespeichert und per Prüfsumme gesichert). Eine Datenbank je Stack; der Vorlagendienst zählt als Dienst auf `maxServices`. Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank bestehen (eigene Dienste). Nie auf dem echten Host gelaufen: Node.js-Tarball (`php.node`), Composer-Lauf, `php-imagick` per apt, Egress zu GitHub/Packagist.
+- **Grenzen/Offen:** Update- und Deinstallationsskripte laufen bisher nur für Erweiterungen (`kind: extension`); für Vorlagen verdrahtet die Control Plane nur `install` und `healthcheck` (die Skripte werden mitgespeichert und per Prüfsumme gesichert). Eine Datenbank je Stack; der Vorlagendienst zählt als Dienst auf `maxServices`. Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank bestehen (eigene Dienste), es sei denn, er wählt `deleteMembers` (der Plan nennt sie vorher). **Mitgliedschaft (2026-11-28):** `services.stack_parent_id` verweist von Website/Datenbank auf den Vorlagendienst; die API liefert `Service.stack = {role, appServiceId, members}`, die UI zeigt den Vorlagendienst als eine Anwendung mit den Reitern PHP/Datenbank/Einstellungen seiner Mitglieder und gruppiert die Mitglieder in der Liste. Nie auf dem echten Host gelaufen: Node.js-Tarball (`php.node`), Composer-Lauf, `php-imagick` per apt, Egress zu GitHub/Packagist.
 - Tests: `StackInstallTest` (Plan ohne Anlegen, Anlage und Verknüpfung, Schwärzung in Auftrag/Audit/API, Rückbau, vorhandene Datenbank bleibt, Grenzen, Validierung, Seed `store-item.json` samt Prüfsummen), Vitest `stack.test.ts`, Go `php_kiwi_test.go`.
 
 # Seite: adr/adr-0019-server-domains-temporary-addresses (Quelle: docs/decisions/adr-0019-server-domains-temporary-addresses.md)
@@ -2506,6 +2540,76 @@ Aus dem ersten Entwurf bleiben: der Abschnitt **Einstellungen → Lokale KI** (a
 - **Prüfpunkt für Fable (Sicherheit):** (1) Modelle kommen aus dem Internet und werden von Ollama geparst: Isolation der Zelle (kein Zugang für Projektzellen, Egress zu), (2) Lieferkette: Prüfsumme der Release-Datei, Pflege der Tabelle, (3) die Cloudflare-R2-Adressen gehören mehreren Kunden, (4) Cell-Egress-Fenster während eines Pulls, (5) Modellnamen-Muster.
 - Die Tabelle der Prüfsummen ist Quelltext: ein neues Ollama-Release braucht eine Änderung an nexusd (bewusst).
 
+# Seite: adr/adr-0027-break-glass-system-terminal (Quelle: docs/decisions/adr-0027-break-glass-system-terminal.md)
+
+## ADR-0027: Break-glass System-Terminal — eine Root-Shell auf dem Host, nur mit zweiter Signatur, aufgezeichnet und befristet
+
+| | |
+|---|---|
+| Status | angenommen; **auf einem echten Host nicht erprobt** (gegen Fakes und einen echten PTY im Test getestet); **für den nächsten Fable-Sicherheitsprüfpunkt vorgemerkt** |
+| Datum | 2026-11-28 |
+| Konfidenz | `[Wahrscheinlich]` (Aufbau und Schutzmechanismen stehen; Verhalten der Shell unter systemd, Zusammenspiel mit Tunnel/Relay und das Restrisiko eines kompromittierten Administrators beweist erst die VM) |
+| Baut auf | ADR-0003 (siehe adr/adr-0003-agent-not-ssh) (Agent, nicht SSH), ADR-0004 (siehe adr/adr-0004-tech-stack) (nur nexusd ist privilegiert), ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) (zweite Signatur, Freigabeseite, Nachträge: Zugangsticket, Sammelfreigabe), ADR-0021 (siehe adr/adr-0021-operator-roles-content-access) (Betreiberrollen, `content.access`) |
+| Verträge | nexusd-ops.md (siehe contracts/nexusd-ops) (Abschnitt „Break-glass System-Terminal“, `terminal.open` `asRoot`), [openapi.yaml](../../contracts/openapi.yaml) (`createSystemShellSession`, `TerminalSessionInput.asRoot`), audit-events.md (siehe contracts/audit-events) |
+
+## Kontext
+
+Wunsch des Inhabers (2026-11-28, wörtlich): „Ich brauch als Inhaber die Möglichkeit ein System-Terminal zu haben, wo ich auch in alle Subscriptions kann und das Gleiche machen kann wie wenn ich mit SSH als Admin verbunden bin.“
+
+Das widerspricht dem Grundsatz „keine Shell auf dem Host“ (ADR-0003, `internal/nosh`). Bisher gab es zwei bewusste Ausnahmen, **beide in einer Zelle**: `terminal.open` (Shell der Kunden in ihrer Zelle) und `store.script.run`. Eine Root-Shell auf dem Host ist qualitativ etwas anderes: Sie ist genau die SSH-Brücke, die ADR-0003 verhindert, nur im Browser. Wer das Panel übernimmt (gestohlenes Konto, Schwachstelle in der Control Plane), hätte damit sofort den ganzen Server.
+
+Die Entscheidung ist trotzdem ja, weil der Inhaber seine eigene Maschine betreibt und für Notfälle (voller Datenträger, kaputtes Incus, defekte Zelle) eine Hintertür braucht, die **nicht** das Panel ist. Die Hintertür wird so gebaut, dass das Panel allein sie nie öffnen kann („Break-glass“): sie ist ausgeschaltet, bis jemand mit Zugriff auf den Server sie einschaltet, und jede Sitzung braucht etwas, das die Control Plane nicht besitzt.
+
+## Entscheidung
+
+### 1. Dritte, letzte Ausnahme „Shell“, eng gefasst
+
+nexusd bekommt die Operation `host.shell.open` `{reason, ttlSeconds, cols, rows}`. Sie liefert wie `terminal.open` ein Einmal-Ticket (60 s) für denselben Strom `GET /v1/terminal/{ticket}`; der Stream-Relay verbindet den Browser. Der Prozess wird an **genau einer Stelle** gestartet (`internal/hostshell/pty_linux.go`): `exec.Command("/bin/bash", "-l")` auf einem PTY (Setsid, Arbeitsverzeichnis `/root`) mit **fester Umgebung**. Nichts aus der Operation (Grund, Dauer, Größe) erreicht Argumentvektor, Umgebung oder Benutzer; `Start` bekommt nur die Fenstergröße. Eingaben der Person sind ausschließlich Tastenanschläge auf dem PTY. Der Build-Test (`internal/nosh`, `TestHostShellIsNarrow`) legt Datei, Vektor, Umgebung und die Abwesenheit von `os.Getenv`/`Sprintf` fest; `TestNoShellAnywhere` erlaubt `os/exec`, `exec.Command` und das Literal `/bin/bash` für diese Datei als dritte, dokumentierte Ausnahme (neben `hostexec/run.go` für den Allowlist-Runner und den beiden Zellen-Dateien).
+
+### 2. Schutzmechanismen (jeder allein reicht nicht, zusammen schon)
+
+| Schutz | Wirkung |
+|---|---|
+| **Schalter aus** | nexusd öffnet nichts, solange `--allow-host-shell` (`NEXUSD_ALLOW_HOST_SHELL=1`) fehlt. Antwort `hostshell.disabled` (403), **vor** der Signaturprüfung (eine ausgeschaltete Host-Shell verbraucht keine Signatur); Ereignis `denied`. Einschalten kann nur, wer den Server selbst bedient. |
+| **Zweite Signatur** | `host.shell.open` hat das Ziel `node` und braucht die Signatur eines registrierten Genehmigers auf der Freigabeseite von nexusd (eigener Passkey, eigene Herkunft, Zugangsticket des angemeldeten Administrators, Nachtrag 2026-11-28). nexusd prüft sie selbst, an die Node-ID gebunden, höchstens 10 Minuten gültig, Nonce einmalig. **Die Control Plane allein kann nie eine Host-Shell öffnen.** |
+| **Fähigkeit `system.shell`** | Nur der eingebaute Administrator (`OperatorRoles::SHELL` wird aus der Support-Menge genommen, die Techniker und Nur lesen erben). Eigene Rollen können sie bekommen (im Katalog „sensibel“, Eskalationsregel Nr. 4 des ADR-0021 gilt). **Nie** für persönliche Tokens (`BearerTokenAuthenticator` entfernt sie), Dienstkonten (`ServiceAccounts::FORBIDDEN`), „Als Kunde ansehen“ und Kunden. |
+| **Frische Bestätigung** | `x-reauth: true`. Die Signatur ersetzt sie hier **nicht** (kein `x-approval`: kein „eine Abfrage statt zwei“): beides ist nötig. |
+| **Begründung und Dauer** | `reason` (10–500 Zeichen, keine Steuerzeichen) und `durationMinutes` (1–60) sind Pflicht. Ende hart bei `ttlSeconds`. |
+| **Eine Sitzung, Leerlauf** | Höchstens eine Sitzung gleichzeitig (`hostshell.busy`, der Platz ist ab dem Öffnen bis zum Ende oder bis zum Ablauf des Tickets belegt). 15 Minuten ohne Datenverkehr beenden sie. |
+| **Aufzeichnung ohne Lücke** | Eingabe und Ausgabe mit Zeitstempel als JSON-Zeilen unter `<state-dir>/host-shell/` (Verzeichnis 0700, Dateien 0600, 90 Tage). Kann nicht aufgezeichnet werden, startet die Sitzung nicht bzw. endet sofort (`recording_failed`). Die Aufzeichnung verlässt den Host nie (nicht im Audit, nicht im Export). |
+| **Audit** | nexusd: `nexusd.host.shell.open` (`success`/`denied`/`failure`) und `nexusd.host.shell.closed` (Dauer, Bytes, Grund, Dateiname) in der Hash-Kette. Control Plane: `system.shell.opened`/`system.shell.denied` (kritisch, für alle Betreiber sichtbar) und das Ereignis `system_shell.opened` an alle Betreiber (Benachrichtigung). |
+
+### 3. systemd-Härtung und der Preis dafür
+
+Der Dienst `nexusd` läuft gehärtet (`ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, `RestrictNamespaces`, …). Ein Kind-Prozess erbt das alles: die Root-Shell hätte ein schreibgeschütztes Dateisystem, ohne `/root`, ohne `/tmp` des Hosts und ohne setuid. Das wäre keine Shell „wie per SSH als Admin“. Deshalb gilt: **mit `--allow-host-shell` schreibt `host-setup.sh` die Unit ohne diese Härtung** (Hinweis im Lauf, im Handbuch und in der Unit). Das ist der ehrliche Preis: nexusd selbst läuft dann ungehärtet; der Schutz verlagert sich vom Sandbox-Mechanismus auf den Schalter, die zweite Signatur und die Aufzeichnung. Wer die Host-Shell nicht braucht, lässt den Schalter aus und behält die Härtung. (Alternativen, die verworfen wurden: eine eigene Unit mit Unix-Socket-Aktivierung, die nexusd über einen weiteren privilegierten Pfad ansprechen müsste, und `systemd-run`, das nexusd freie Kommandozeilen mitgeben müsste. Beides öffnet mehr als der feste Aufruf.)
+
+### 4. „In alle Subscriptions“
+
+1. **Im System-Terminal** hat der Inhaber als root auf dem Host alles: `incus exec <zelle> -- bash`, `incus file`, Logs, Netz.
+2. **Im Panel**: unter Einstellungen › System-Terminal die Auswahl **„Zelle öffnen“** (Kunde → Abonnement → Projekt → Umgebung, alle Kunden) für das normale Zellen-Terminal. Für Betreiber mit `content.access` gibt es dort zusätzlich **„Als root in der Zelle“** (`terminal.open` bekommt `asRoot: true`; uid/gid 0 und `HOME=/root` **in der Zelle**, Argumentvektor und übrige Umgebung unverändert, nie auf dem Host). Pflicht: Begründung (mindestens 3 Zeichen). Audit `operator.terminal_root` mit Kunden-, Abonnement-, Projekt- und Umgebungsbezug und der Begründung (`access_reason`, `as_root` stehen auf der Liste der kundentauglichen Metadaten): der **Kunde sieht** den Zugriff im Zugriffsprotokoll (ADR-0021); zusätzlich läuft wie für jeden `x-content`-Aufruf `operator.content_access`. Ohne `content.access` (Support, Techniker, Nur lesen, Tokens, Dienstkonten, Kunden): `403`.
+
+## Bedrohungsmodell
+
+| Angreifer | Gewinnt er eine Host-Shell? | Warum |
+|---|---|---|
+| Kunde, Entwickler, Mitglied | nein | keine Fähigkeit; Zellen-Terminal läuft weiter als Projektbenutzer, `asRoot` verlangt `content.access` |
+| Support, Techniker, Nur lesen | nein | `system.shell` fehlt; auch `content.access` fehlt |
+| gestohlenes Token / Dienstkonto | nein | Fähigkeit wird entfernt bzw. ist verboten |
+| Angreifer im Panel (Schwachstelle, SQL-Injection, übernommene Sitzung eines Administrators **ohne** den Genehmiger-Passkey) | nein | die zweite Signatur entsteht auf der Freigabeseite von nexusd mit dem Passkey des Genehmigers; die Control Plane kann sie weder erzeugen noch fälschen; nexusd prüft selbst |
+| Angreifer mit dem Signaturschlüssel der Control Plane (kann nexusd-Operationen signieren) | nein | `host.shell.open` verlangt zusätzlich die Signatur des Genehmigers; ohne sie `approval.required` |
+| Angreifer mit dem Administratorkonto **und** dem Genehmiger-Passkey (Person oder Gerät übernommen) | **ja, befristet** | das ist die Restgefahr; sie ist auf eine Sitzung (≤ 60 min), Aufzeichnung, kritisches Audit und die Benachrichtigung aller Betreiber begrenzt. Nicht verhinderbar, solange die Funktion existiert; deshalb ist sie standardmäßig aus. |
+| Angreifer mit Root auf dem Host | irrelevant | hat schon alles; kann aber die Aufzeichnung löschen. Gegenmittel: Audit-Kette der Control Plane (Offsite-Export, ADR zum Audit) hält Öffnen/Schließen fest, nicht den Inhalt. |
+| Eingaben des Aufrufers als Kommando | nein | feste Argumentvektoren, kein Feld erreicht den Prozess; `TestHostShellIsNarrow` |
+
+Restrisiken, die der Prüfpunkt ansehen soll: (a) die Kombination Administratorkonto + Genehmiger-Passkey auf demselben Gerät (die Freigabeseite verlangt eine eigene Herkunft und ein Zugangsticket, ein Gerät kann trotzdem beides halten); (b) die Aufzeichnung liegt auf dem Host, den die Shell kontrolliert (Löschen möglich; das Audit hält Beginn und Ende); (c) fehlender Ausgabefilter: Geheimnisse, die in der Shell getippt oder angezeigt werden (Passwörter, Schlüssel), stehen **im Klartext in der Aufzeichnung** (Datei 0600, 90 Tage); (d) ungehärtetes nexusd, solange der Schalter an ist; (e) Leerlauf zählt auch Ausgabe (ein laufendes `tail -f` hält die Sitzung bis zum harten Ende offen).
+
+## Folgen
+
+- Neue nexusd-Operation (`host.shell.open`, Vertrag 144, Code 138), Fehlercodes `hostshell.disabled`/`hostshell.busy`, neuer Zweig `internal/hostshell`, Flag `--allow-host-shell`, Option `--allow-host-shell` in `host-setup.sh` und `install.sh` (verlangt die Freigabeseite).
+- Neue API-Operation `createSystemShellSession` (684 Operationen), Fähigkeit `system.shell`, Ereignis `system_shell.opened`, Audit `system.shell.*` und `operator.terminal_root`, UI Einstellungen › System-Terminal mit rotem Banner, Countdown und „Zelle öffnen“.
+- Tests: Go (`hostshell`, `api/hostshell_test.go`, `nosh`, `incus` `asRoot`), PHPUnit `SystemShellTest`, Vitest `systemshell.test.ts`.
+- **Auf echtem Host ungetestet:** Terminalbetrieb unter systemd, Relay-Weg, Verhalten von `incus exec` aus der Shell. Beim nächsten Fable-Prüfpunkt prüfen (siehe `docs/versions/1.2.md`): Reihenfolge Schalter/Signatur in `execute`, Bindung der Signatur an Operation und Node (nicht an Grund und Dauer), Ein-Sitzung-Zustand und Ticket, Aufzeichnungsfehler → Ende, `asRoot`-Pfad (Berechtigung, Kundensichtbarkeit), der Preis der abgeschalteten Härtung.
+
 # Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md)
 
 ## Offene Entscheidungen
@@ -2960,15 +3064,15 @@ Die Produktionsumgebung eines Projekts lässt sich nur über das Projekt endgül
 1. **Begründung** eintippen (Pflicht, mindestens 3 Zeichen). Sie steht im Protokoll und ist für den Kunden sichtbar.
 2. **Namen tippen:** Den Namen der Ressource (bei Mail die Domain bzw. die Adresse) erneut eintippen, damit nichts Falsches gelöscht wird.
 3. **Plan lesen.** Er nennt genau, was vernichtet wird (Zellen mit Daten, Services, Domains, Sicherungsverweise, Postfächer samt Nachrichten, Ende der Abrechnung) und dass es nicht rückgängig zu machen ist. Es ist noch nichts passiert.
-4. **Bestätigen**, dann fragt das Panel erneut nach Ihrem Passwort (erneute Anmeldung).
-5. **Zweite Signatur (Passkey)**, wenn der Plan sie nennt (siehe unten).
+4. **Bestätigen.** Wenn der Plan eine zweite Signatur nennt und Sie einen Passkey haben, folgt **genau eine** Passkey-Abfrage: Sie bestätigen am Gerät (PIN oder Fingerabdruck), fertig. Diese Unterschrift gilt zugleich als erneute Anmeldung, das Panel fragt nicht noch einmal nach Passwort oder Handy-Code. Der Passkey-Dialog startet von selbst; bis Sie am Gerät bestätigt haben, steht dort „Warte auf Ihren Passkey …“. Klappt es nicht (Abbruch, Zeitüberschreitung nach 90 Sekunden, falsche Adresse), sagt der Dialog warum und bietet „Erneut versuchen“ an.
+5. Ohne Passkey (nur Passwort oder Handy-Code) bleibt es bei der erneuten Anmeldung, und die zweite Signatur gibt es über die Freigabeseite des Servers (siehe unten).
 
 ## Warum trotzdem eine zweite Signatur
 
 Der Server (nexusd) verlangt für **jede unumkehrbare Löschung einer Zelle oder von Mail-Postfachdaten** eine zweite Signatur mit einem eigenen Genehmiger-Passkey, auch von Administratoren. Das ist die Schutzschicht aus ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen): Eine übernommene Verwaltung (Control Plane) soll nichts Endgültiges vernichten können. Beim sofortigen Löschen **entfällt nur die Wartezeit, nicht diese Schicht**.
 
 - Die Signatur gilt für **diese eine Operation** (`cell.purge_now`, `mail.purge_now`), nicht für das normale Löschen. Eine Signatur fürs normale Löschen reicht nicht, um die Wartezeit zu überspringen.
-- Bei einem Projekt oder Abonnement mit mehreren Zellen unterschreiben Sie **einmal je Zelle**.
+- Bei einem Projekt oder Abonnement mit mehreren Zellen auf demselben Server unterschreiben Sie **nur einmal**: Die Unterschrift gilt für genau diese Aktion und genau die aufgelisteten Zellen, der Server nimmt sie für jede dieser Zellen genau einmal an. Liegen die Zellen auf mehreren Servern oder nutzen Sie die Freigabeseite des Servers, unterschreiben Sie einmal je Zelle („Unterschrift n von m“).
 - Bei einem **externen Mail-Server** gibt es keine Zelle, der Plan sagt es („keine zweite Signatur“).
 - Vor dem Löschen legt nexusd bei Dateioperationen automatisch geschützte Schnappschüsse an. Beim Entfernen einer ganzen Zelle gehen diese mit der Zelle.
 
@@ -3165,6 +3269,94 @@ Diese Codes erscheinen in der Oberfläche und im Fehler-Feld der Antwort (Katalo
 
 Schreiben Sie dem Team mit Kontext: Die Anfrage-ID (`request_id`) und der Zeitpunkt helfen am meisten. Das Panel legt bei einer Hilfeanfrage den Kontext automatisch bei. Ein Fehler, den das System nicht kennt, erscheint als `unknown` mit einem Hinweis auf die Hilfe. Jeder solche Fall wird ergänzt, sobald er einmal aufgetreten ist.
 
+# Seite: admin/freigaben-einrichten (Quelle: docs/handbuch/admin/freigaben-einrichten.md)
+
+## Freigaben einrichten
+
+Wie Sie die Freigabeseite (zweite Signatur) auf einem Server einrichten, einen eigenen Genehmiger-Passkey registrieren und danach unwiderrufliche Aktionen mit einem Klick freigeben.
+
+[Stand: umgesetzt (Entwicklungsstand 2026-11-28), mit Fake-Backend und Browser-Tests geprüft. Auf einem echten Host noch nicht abgenommen.]
+
+## Worum es geht
+
+Unwiderrufliche Aktionen (Zelle, Schnappschuss oder Server endgültig löschen, Postfachdaten sofort löschen, Vertrauensschlüssel ändern) verlangen eine **zweite Signatur**. Sie wird auf einer eigenen Seite gegeben, die **nexusd selbst** ausliefert, unter einem **eigenen Hostnamen** (`approve.<domain>`). Die Verwaltungsoberfläche (`panel.<domain>`) kann diese Seite weder verändern noch den Passkey nutzen: Der Genehmiger-Passkey ist ein **eigener Passkey**, nicht der Passkey, mit dem Sie sich anmelden.
+
+Die Seite zeigt Aktion, Ziel (bei mehreren Zellen die ganze Liste), Server und Ablauf. Ein Klick auf „Mit Passkey genehmigen“ signiert genau das. Das Ergebnis geht **von selbst** zurück in die Verwaltungsoberfläche; sie führt die Aktion sofort aus. Für mehrere Zellen eines Servers (zum Beispiel ein Projekt mit drei Umgebungen) genügt **eine** Unterschrift.
+
+## Einrichten (einmal je Server)
+
+Sie brauchen: root auf dem Server, die Domain `<domain>` mit Cloudflare als DNS, die laufende Verwaltung unter `panel.<domain>`.
+
+1. **nexusd mit Freigabeseite starten.** In der Einheit von nexusd (`/etc/systemd/system/nexusd.service`, oder wie `host-setup.sh` sie angelegt hat) diese Optionen ergänzen. `--login-origin` ist die Herkunft der Verwaltung und muss schon gesetzt sein:
+
+   ```sh
+   --login-origin https://panel.<domain> \
+   --approval-listen 127.0.0.1:18730 \
+   --approval-origin https://approve.<domain>
+   ```
+
+   Danach `sudo systemctl daemon-reload && sudo systemctl restart nexusd`. nexusd startet nicht, wenn `--approval-origin` gleich oder verwandt mit der Anmelde-Herkunft ist (zum Beispiel `approve.panel.<domain>` unter `panel.<domain>`): nehmen Sie einen **eigenen** Hostnamen.
+
+2. **Hostname im Cloudflare-Tunnel anlegen.** Zero Trust, Netzwerke, Tunnels, Ihr Tunnel, Public Hostname hinzufügen: Hostname `approve.<domain>`, Dienst `HTTP`, URL `http://127.0.0.1:18730`. Der Tunnel muss auf demselben Server laufen wie nexusd.
+
+   Wichtig: Der Port muss im Bereich **18000-18999** liegen (die Host-Firewall lässt cloudflared nur dort auf Loopback zu; sonst: `dial tcp 127.0.0.1:…: i/o timeout`). Nehmen Sie `127.0.0.1`, nicht `localhost` (das wird zu `::1` aufgelöst). Der Public Hostname `approve.<domain>` muss in der Liste **über** einem Wildcard-Eintrag `*.<domain>` stehen, sonst fängt dieser die Anfragen ab.
+
+   > Die Seite ist nur so vertrauenswürdig wie ihr Weg zum Browser. Wenn Sie dem Cloudflare-Konto nicht allein vertrauen, liefern Sie die Seite direkt mit TLS aus (`--approval-tls-cert` und `--approval-tls-key`) statt über den Tunnel.
+
+3. **Verwaltung auf die Seite zeigen lassen.** In der Umgebung der Control Plane (`panel.env`) setzen und die Control Plane neu starten:
+
+   ```sh
+   NEXUSD_APPROVAL_URL=https://approve.<domain>
+   ```
+
+4. **Genehmiger-Passkey registrieren.** Melden Sie sich in der Verwaltung als **Administrator** an und öffnen Sie **Sicherheit › Anmeldung** (Karte „Freigabe-Passkey einrichten“). Bestätigen Sie Ihre Identität erneut; es öffnet sich die Freigabeseite im Registrierungsmodus. Wählen Sie dort „Passkey erzeugen“ (im Browser, auf dem Ihr Passkey liegt: Handy, Sicherheitsschlüssel, Passwortmanager). Die Seite zeigt danach den **fertigen Befehl für genau diesen Server** (mit dem echten Pfad von nexusd, der Genehmiger-Datei und dem Zustandsordner), eine Schaltfläche „Kopieren“ und den öffentlichen Schlüssel mit „Als Datei speichern“. Speichern Sie den Schlüssel als `approver-key.pem` in den Ordner, aus dem Sie den Befehl ausführen, und führen Sie den Befehl **auf dem Server** aus. Er sieht so aus:
+
+   ```sh
+   sudo /usr/local/libexec/opennexus/nexusd approver add --name "<Ihre E-Mail>" --credential-id <ID> \
+     --public-key ./approver-key.pem --rp-id approve.<domain> --origin https://approve.<domain> \
+     --login-origin https://panel.<domain> --approvers <Pfad der Genehmiger-Datei> --state-dir <Zustandsordner>
+   ```
+
+   Eingetragen wird der Genehmiger **nur** durch diesen Befehl auf der Konsole, nie über die Oberfläche. Ein Passkey, der auf der Anmelde-Herkunft liegt, wird abgelehnt.
+
+5. **Prüfen.** Legen Sie eine Wegwerf-Umgebung an, wählen Sie „Endgültig löschen“ und bestätigen Sie. Es öffnet sich ein kleines Fenster mit `approve.<domain>`; nach der Passkey-Abfrage schließt es sich und die Aktion läuft.
+
+## Wer die Seite öffnen kann
+
+Die Freigabeseite funktioniert **nur**, wenn sie aus der Verwaltung geöffnet wird, von einem angemeldeten Benutzer mit dem passenden Recht (Administrator beziehungsweise das Recht der Aktion, die freigegeben wird). Wer die Adresse `https://approve.<domain>/approve` einfach im Browser aufruft, sieht nur den Hinweis „Diese Seite ist nur über das Panel erreichbar (als Administrator angemeldet)“. Es wird weder eine Unterschrift noch eine Registrierung angeboten, und nexusd gibt ohne Berechtigung keine Daten heraus.
+
+So geht das: Die Verwaltung stellt beim Öffnen ein **Zugangsticket** aus. Es gilt höchstens 5 Minuten, genau **einmal**, nur für diese eine Aktion (Aktion, Ziel, Nonce und Ablauf sind darin eingetragen) beziehungsweise für die Registrierung, und ist mit dem Schlüssel der Verwaltung unterschrieben, dem nexusd ohnehin vertraut. Es steht im Teil der Adresse nach dem `#`; den bekommt weder Cloudflare noch ein Server zu sehen, er wandert nicht in Protokolle. nexusd prüft das Ticket selbst (Unterschrift, Ablauf, Einmaligkeit, Übereinstimmung mit der Anfrage). Folgen: Laden Sie die Seite nach dem ersten Öffnen neu, oder öffnen Sie dieselbe Adresse noch einmal, ist das Ticket verbraucht; starten Sie dann die Aktion in der Verwaltung neu. Zu viele Fehlversuche (zehn pro Minute von einer Adresse) werden gebremst.
+
+### Zusätzlicher Schutz: Cloudflare Access (empfohlen, optional)
+
+Zusätzlich können Sie den Hostnamen `approve.<domain>` hinter **Cloudflare Access** stellen: Zero Trust, Zugriff, Anwendungen, „Selbst gehostet“, Domain `approve.<domain>`, Richtlinie „Zulassen“ nur für die E-Mail-Adresse(n) der Administratoren (Anmeldung per Einmal-PIN oder Ihr Identitätsanbieter). Dann erreicht auch niemand sonst die Seite selbst, und das Zugangsticket ist die zweite Schicht dahinter. Hinweis: Der Browser des Administrators meldet sich dann einmal zusätzlich bei Cloudflare an; das Zugangsticket bleibt unverändert nötig, weil nexusd Cloudflare nicht vertraut.
+
+## So läuft eine Freigabe
+
+1. Sie starten die Aktion in der Verwaltung und bestätigen den Plan.
+2. Die Verwaltung öffnet die Freigabeseite in einem kleinen Fenster. Prüfen Sie dort **Aktion, Ziel und Server**.
+3. „Mit Passkey genehmigen“, PIN oder Fingerabdruck. Die Seite schickt das Ergebnis an die Verwaltung und meldet „an die Verwaltungsoberfläche übergeben“. Sie darf nur an die Herkunft schicken, die nexusd als Anmelde-Herkunft kennt (`--login-origin`); die Verwaltung nimmt es nur von `approve.<domain>` an.
+4. Die Aktion startet. nexusd prüft die Signatur selbst.
+
+Wer sich **ohne Anmelde-Passkey** (nur mit Passwort) anmeldet, kann trotzdem freigeben: Das Passwort wird nicht noch einmal abgefragt, wenn die Freigabe für genau diese Aktion mitkommt.
+
+## Wenn etwas nicht klappt
+
+| Was Sie sehen | Ursache | Abhilfe |
+| --- | --- | --- |
+| Kein Fenster geöffnet, Hinweis „vom Browser blockiert“ | Der Browser blockiert Pop-ups. | Auf „Freigabeseite öffnen“ klicken; oder Pop-ups für die Verwaltung erlauben. |
+| Die Seite meldet „Genehmigt“ und zeigt einen Text, die Verwaltung wartet weiter | Die automatische Übergabe war nicht möglich (zum Beispiel anderes Browserfenster, nexusd kennt `--login-origin` nicht). | Den Text kopieren und in der Verwaltung ins Feld „Text der Freigabeseite“ einfügen. Das geht immer. |
+| „Auf diesem Server ist kein Genehmiger … eingetragen“ | Schritt 4 fehlt oder gehört zu einer anderen Herkunft. | `sudo nexusd approver list`, Schritt 4 wiederholen. |
+| „Die Anfrage ist abgelaufen“ | Freigaben gelten nur wenige Minuten. | In der Verwaltung neu starten. |
+| „Diese Seite ist nur über das Panel erreichbar …“ | Die Adresse wurde direkt aufgerufen, das Ticket fehlt, ist abgelaufen oder schon verbraucht, oder der Benutzer hat das Recht nicht. | Die Aktion beziehungsweise „Freigabe-Passkey einrichten“ in der Verwaltung als Administrator neu starten. |
+| Seite nicht erreichbar | Tunnel oder `--approval-listen` falsch. | `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18730/approve` auf dem Server; er muss `200` liefern (`/approve/info` antwortet ohne Ticket absichtlich mit `403`). Timeout im Tunnel: Port außerhalb 18000-18999, `localhost` statt `127.0.0.1`, oder Wildcard über dem Eintrag. |
+
+## Siehe auch
+
+- Sicherheit, zweite Signatur (siehe admin/sicherheit)
+- Endgültig löschen (siehe admin/endgueltig-loeschen)
+- Installation und Ersteinrichtung (siehe admin/installation-und-ersteinrichtung)
+
 # Seite: admin/globale-einstellungen (Quelle: docs/handbuch/admin/globale-einstellungen.md)
 
 ## Globale Einstellungen
@@ -3301,7 +3493,7 @@ Die Control Plane läuft **nicht** auf dem Host, sondern unprivilegiert in einer
    ```sh
    sudo bash scripts/host-setup.sh --trust-key /etc/opennexus-cp/nexusd-client.pub \
      --login-origin https://panel.<domain> --no-nexusd-tcp \
-     --approval-listen 0.0.0.0:7730 --approval-origin https://freigabe.<domain> \
+     --approval-listen 0.0.0.0:18730 --approval-origin https://freigabe.<domain> \
      --panel-egress smtp.<anbieter>:587
    ```
 
@@ -3905,6 +4097,71 @@ Die Statistik hilft beim Einstellen des Spam-Filters: Steigt der Spam-Anteil deu
 - E-Mail (für Kunden) (siehe kunden/e-mail)
 - ADR-0014 (siehe adr/adr-0014-hosting-stack-dev-host), ADR-0020 (siehe adr/adr-0020-webmail-calendar)
 
+# Seite: admin/monitoring (Quelle: docs/handbuch/admin/monitoring.md)
+
+## Monitoring: Auslastung des ganzen Servers
+
+Das Monitoring zeigt Ihnen als Betreiber, wie stark der Server ausgelastet ist und wer wie viel verbraucht: nach Kunden, Abonnements, Projekten, Umgebungen und Services.
+
+[Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-28). Auf dem echten Host sind die Werte erst nach dem Einspielen des neuen nexusd vollständig (Last, Platte je Umgebung, siehe „Platte je Umgebung“ unten).]
+
+## Worum geht es?
+
+Sie öffnen **Monitoring** in der Seitenleiste unter **Mehr** (Tastenkürzel `g 1`). Der Bereich ist nur für Betreiber sichtbar und braucht die Fähigkeit `metrics.system.read`. Kunden sehen ihn nicht (die Schnittstelle antwortet ihnen mit 403); Betreiberrollen, die nur lesen dürfen, behalten ihn, eine eigene Rolle ohne diese Fähigkeit nicht.
+
+Es gibt zwei Reiter.
+
+## Reiter „Server“
+
+- Ganz oben wählen Sie **Alle Server** oder einen einzelnen Server.
+- Fünf Karten zeigen **CPU, Arbeitsspeicher, Speicherplatz, Netzwerk (ein und aus zusammen) und Last** als große Zahl mit Veränderung seit Beginn des Zeitraums und Minigrafik. Ein Klick auf eine Karte öffnet den großen Verlauf.
+- Den **Zeitraum** schalten Sie zwischen 1 Stunde, 24 Stunden, 7 Tagen und 30 Tagen um. Im großen Verlauf fahren Sie mit der Maus (oder dem Finger) über die Kurve und lesen den Wert zu jedem Zeitpunkt ab.
+- Die Werte kommen vom Host selbst (`metrics.sample` von nexusd) und aktualisieren sich live alle 5 Sekunden.
+- Darunter steht die **Kapazität je Server** für CPU, Arbeitsspeicher und Speicherplatz: ein Balken aus Systemreserve, zugeteilt (Summe der Limits aller Projekte) und frei, dazu eine Marke für das, was wirklich belegt ist. Zugeteilt, zuteilbar und belegt stehen als Zahlen darunter. Der Status steht immer als Wort und Symbol da, nie nur als Farbe.
+
+## Reiter „Aufschlüsselung“
+
+Die Tabelle zeigt **eine Ebene** der Hierarchie **Kunde → Abonnement → Projekt → Umgebung → Service**. Mit dem Pfeil hinter einem Namen gehen Sie eine Ebene tiefer; die Brotkrumen oben bringen Sie zurück.
+
+Je Zeile sehen Sie:
+
+| Spalte | Bedeutung |
+|---|---|
+| CPU | Prozent eines Kerns (100 % = ein Kern), darunter das Limit der Zeile |
+| RAM | belegt / Limit, mit Balken |
+| Platte | belegt / Limit, mit Balken (nicht je Service) |
+| Netz ein / aus | Durchsatz je Sekunde (nicht je Service) |
+| Anfragen | nur, wenn der Edge sie zählt, sonst ein Strich |
+| Anteil am Server | wie viel Prozent der Kapazität des **ganzen Servers** die Zeile belegt |
+| Verlauf | Minigrafik der gewählten Metrik |
+
+Bedienung:
+
+- **Sortieren:** Klick auf eine Spaltenüberschrift (nochmal = Richtung umkehren). Zeilen ohne Messwert stehen immer am Ende.
+- **Filter:** sucht im Namen und in den übergeordneten Namen (Kunde, Abonnement, Projekt).
+- **Nur die Top 10:** zeigt die zehn größten Verbraucher nach der gewählten Metrik.
+- **Verlauf und Anteil von:** welche Metrik die Minigrafik, den Anteilsbalken und die Top-10-Reihenfolge bestimmt.
+- **Zeile anklicken:** öffnet darunter die Verlaufsgrafiken der Zeile (wie im Reiter „Server“, mit Zeitraum und Live-Werten). Bei einem Kunden ist es die Summe seiner Abonnements.
+- **Live-Modus:** aktualisiert die Tabelle alle 5 Sekunden.
+- **Als CSV exportieren:** lädt die angezeigten Zeilen (und die in Löschung) als Datei; Zahlen in Grundeinheiten (Byte, Prozent), Punkt als Dezimaltrenner.
+
+### Was zählt, was nicht: Objekte in Löschung
+
+Alles, was gelöscht ist und auf die endgültige Entfernung wartet (Projekt, Umgebung, Abonnement in Wartezeit), erscheint **getrennt** unter „In Löschung“. Es zählt nicht in die Summen der Kunden und Abonnements, und nicht in den Top 10. In der Zeile des Kunden steht, wie viele Umgebungen deshalb nicht mitgezählt sind. Die Daten gelöschter Umgebungen belegen weiter Platz, bis Sie endgültig löschen (Endgültig löschen (siehe admin/endgueltig-loeschen)).
+
+### Platte je Umgebung
+
+nexusd meldet die belegte Plattengröße je Zelle jetzt als **Größe der Dateien** (`du` in der Zelle, höchstens alle 10 Minuten je Zelle). Davor zeigte Incus auf btrfs nur den exklusiven Anteil, geklonte Zellen standen bei 16384 Bytes. Mit einem **älteren nexusd** ist der Wert deshalb **ungenau**; die Tabelle weist darauf hin. Neues nexusd einspielen (nur Betreiber mit sudo):
+
+`sudo install -m 0755 components/nexusd/bin/nexusd /usr/local/libexec/opennexus/nexusd && sudo systemctl restart nexusd`
+
+## Gut zu wissen
+
+- Alle Werte sind Zahlen und Kennungen, nie Kundeninhalt; dafür braucht es keine Support-Freigabe.
+- Die Messwerte werden alle 30 Sekunden erhoben und in drei Stufen aufbewahrt (15 Sekunden für 2 Tage, 5 Minuten für 30 Tage, 1 Stunde für 13 Monate). Lange Zeiträume werden auf dem Server verdichtet, damit die Seite schnell bleibt.
+- Schwellwerte für Warnung und Kritisch stellen Sie unter Einstellungen › Auslastung ein.
+- Technische Beschreibung: contracts/metrics.md (siehe contracts/metrics), Schnittstelle `GET /metrics/monitoring`.
+
 # Seite: admin/php-versionen-und-sicherheit (Quelle: docs/handbuch/admin/php-versionen-und-sicherheit.md)
 
 ## PHP-Versionen, Einstellungen und Sicherheitsupdates
@@ -4464,7 +4721,7 @@ Sie als Betreiber verwalten Server und Abonnements. Kundeninhalte sehen Sie nur 
 
 ## Zweite Signatur
 
-Unumkehrbare Aktionen verlangen zusätzlich eine Freigabe mit Passkey eines registrierten Genehmigers. Der Server führt diese Aktionen nur aus, wenn die Signatur gültig ist. Diese Prüfung macht nexusd selbst, nicht die Verwaltung. Betroffen sind endgültiges Löschen von Zellen, Schnappschüssen und Servern sowie das Erneuern von Host-Schlüsseln.
+Unumkehrbare Aktionen verlangen zusätzlich eine Freigabe mit Passkey eines registrierten Genehmigers. Einrichtung Schritt für Schritt: Freigaben einrichten (siehe admin/freigaben-einrichten). Der Server führt diese Aktionen nur aus, wenn die Signatur gültig ist. Diese Prüfung macht nexusd selbst, nicht die Verwaltung. Betroffen sind endgültiges Löschen von Zellen, Schnappschüssen und Servern sowie das Erneuern von Host-Schlüsseln.
 
 Löschen ist grundsätzlich zweistufig: Zuerst wird markiert, mit Karenzzeit (Standard 7 Tage, nie unter 24 Stunden). Erst danach kann endgültig gelöscht werden.
 
@@ -4746,6 +5003,81 @@ Ist die Abrechnung nicht aktiviert, hat der Kunde keine Zahlungsart oder ist das
 | `extension.class_not_allowed` | Die Klasse ist für diesen Kunden nicht erlaubt. | Wählen Sie eine andere Erweiterung oder ändern Sie die Freigabe. |
 | `extension.permission_change_requires_consent` | Die neue Version braucht eine Zustimmung. | Der Kunde bestätigt die Änderung. |
 | `extension.revoked` | Die Erweiterung wurde gesperrt. | Schalten Sie sie ab und wählen Sie den letzten sicheren Stand. |
+
+# Seite: admin/system-terminal (Quelle: docs/handbuch/admin/system-terminal.md)
+
+## System-Terminal (Root-Shell auf dem Server)
+
+Wie Sie als Inhaber im Notfall eine Shell als root direkt auf dem Server öffnen („wie per SSH als Administrator“), wie Sie sie einschalten, was dabei aufgezeichnet wird und wie Sie jede Zelle eines Kunden öffnen.
+
+Stand: umgesetzt gegen Fakes und einen echten Pseudo-Terminal im Test (Entwicklungsstand 2026-11-28). Auf einem echten Host noch nicht gelaufen. Entscheidung und Bedrohungsmodell: [ADR-0027 (siehe adr/adr-0027-break-glass-system-terminal).]
+
+## Worum es geht
+
+Das System-Terminal ist ein **Notfallzugang**: eine Login-Shell als root auf dem Server (Einstellungen › System-Terminal). Von dort geht alles, was auch per SSH geht, auch `incus exec <zelle> -- bash`, um in jede Zelle zu kommen. Es ist absichtlich unbequem: Das Panel soll nie eine dauerhafte Root-Hintertür sein.
+
+## Wer darf das
+
+Nur Administratoren (Fähigkeit **`system.shell`**). Support, Techniker und Nur lesen haben sie nicht; eigene Rollen können sie bekommen (im Katalog als „sensibel“ markiert). Persönliche Tokens, Dienstkonten, „Als Kunde ansehen“ und Kunden **nie**.
+
+## Einschalten (einmalig, auf dem Server)
+
+Standardmäßig ist die Host-Shell **aus**. Dann meldet das Panel ruhig „Die Host-Shell ist auf diesem Server ausgeschaltet“. Einschalten kann nur, wer sich am Server anmelden kann:
+
+- **Neue Installation:** `sudo scripts/install.sh … --approval-listen <h:p> --approval-origin <https-url> --allow-host-shell` (die Freigabeseite ist Pflicht: ohne zweite Signatur gibt es keine Host-Shell). Oder `scripts/host-setup.sh … --allow-host-shell`.
+- **Bestehender Host** (nur nexusd-Dienst ändern):
+
+  ```bash
+  sudo mkdir -p /etc/systemd/system/nexusd.service.d
+  sudo tee /etc/systemd/system/nexusd.service.d/host-shell.conf >/dev/null <<'EOF'
+  [Service]
+  Environment=NEXUSD_ALLOW_HOST_SHELL=1
+  NoNewPrivileges=no
+  ProtectHome=no
+  ProtectSystem=no
+  PrivateTmp=no
+  ProtectKernelModules=no
+  ProtectControlGroups=no
+  ProtectKernelTunables=no
+  RestrictNamespaces=no
+  RestrictSUIDSGID=no
+  RestrictRealtime=no
+  LockPersonality=no
+  RestrictAddressFamilies=
+  SystemCallArchitectures=
+  EOF
+  sudo systemctl daemon-reload && sudo systemctl restart nexusd
+  ```
+
+  Ausschalten: die Datei löschen, `daemon-reload`, `restart nexusd`. **Wichtig:** Mit eingeschalteter Host-Shell läuft nexusd bewusst **ohne** systemd-Härtung (sonst wäre die Shell schreibgeschützt und ohne `/root`). Ein Neustart von nexusd beendet laufende Sitzungen.
+
+## Öffnen
+
+1. Einstellungen › System-Terminal › **System-Terminal öffnen**.
+2. **Server**, **Grund** (10 bis 500 Zeichen, Pflicht) und **Höchstdauer** (5, 15, 30 oder 60 Minuten) wählen.
+3. **Signieren und öffnen**: Das Panel fragt die frische Bestätigung ab (Passwort, Code oder Passkey) und öffnet die Freigabeseite des Servers, wo Sie mit Ihrem Genehmiger-Passkey signieren (Freigaben einrichten (siehe admin/freigaben-einrichten)). Die Seite kehrt von selbst zurück.
+4. Das Terminal erscheint mit **rotem Banner** „System-Terminal (root auf dem Host) – alles wird aufgezeichnet – endet um HH:MM“ und einem Countdown. **Beenden** schließt die Sitzung sofort.
+
+## Was dabei passiert
+
+- Die Sitzung endet **hart** zur gewählten Zeit (höchstens 60 Minuten) und nach **15 Minuten ohne Ein- oder Ausgabe**. Es gibt nur **eine** Sitzung gleichzeitig.
+- **Alles wird aufgezeichnet** (Eingabe und Ausgabe mit Zeitstempel) unter `/var/lib/opennexus/nexusd/host-shell/` (nur root, 90 Tage). **Auch Passwörter, die Sie in der Shell eintippen oder anzeigen, stehen im Klartext in der Aufzeichnung.** Lässt sich nicht aufzeichnen, startet die Sitzung nicht.
+- **Alle Betreiber** sehen im Protokoll (`system.shell.opened`, kritisch) und per Benachrichtigung, dass, wann, von wem und warum die Host-Shell geöffnet wurde; nexusd führt `nexusd.host.shell.open` und `…closed` in seiner eigenen Kette.
+- Das Panel allein kann sie nicht öffnen: nexusd prüft die Signatur selbst.
+
+## Jede Zelle öffnen („Zelle öffnen“)
+
+Auf derselben Seite wählen Sie **Kunde → Abonnement → Projekt → Umgebung** und öffnen das normale Terminal der Zelle (Projektbenutzer). Mit der Fähigkeit `content.access` (Administrator) können Sie **Als root in der Zelle** einschalten: root nur **in der Zelle**, nie auf dem Server. Dafür ist ein **Grund** Pflicht. Der **Kunde sieht** den Zugriff mit Ihrem Grund im Zugriffsprotokoll seines Abonnements (und wird je nach Einstellung benachrichtigt).
+
+## Wenn etwas nicht klappt
+
+| Meldung | Bedeutung |
+|---|---|
+| „Die Host-Shell ist auf diesem Server ausgeschaltet“ | siehe „Einschalten“ |
+| „Es ist schon eine Sitzung offen“ | höchstens eine gleichzeitig; erst beenden |
+| „Die zweite Signatur wurde nicht akzeptiert“ | sie gilt kurz und nur für genau diese Aktion auf diesem Server; noch einmal signieren |
+| „Es ist noch kein Genehmiger-Passkey eingerichtet“ | Freigaben einrichten (siehe admin/freigaben-einrichten) |
+| Verbindung kommt nicht zustande | läuft der Stream-Relay (`nexus-relay`)? |
 
 # Seite: admin/updates-und-wartung (Quelle: docs/handbuch/admin/updates-und-wartung.md)
 
@@ -6185,6 +6517,52 @@ Sicherheitsupdates für PHP spielen wir im Wartungsfenster automatisch ein, **na
 
 Dann informieren wir Sie sofort per Nachricht. Bitte spielen Sie das Update zeitnah ein. Können Sie das nicht, melden Sie sich über **Hilfe anfordern**.
 
+# Seite: kunden/stack-anwendungen (Quelle: docs/handbuch/kunden/stack-anwendungen.md)
+
+## Stack-Anwendungen (z. B. KIWI)
+
+Wo: Services. Manche Store-Vorlagen, zum Beispiel **KIWI**, legen bei der Installation mehr als einen Service an: die Vorlage selbst, eine PHP-Website und eine Datenbank. Im Panel sehen Sie das als **eine Anwendung**.
+
+[Stand: verfügbar (Entwicklungsstand). Auf einem echten Host noch nicht ausprobiert. Ältere Installationen der Vorlage in Version 1.0.0 haben keinen Stack (siehe unten).]
+
+## Was nach der Installation entsteht
+
+Der Plan der Installation nennt jeden Service. Danach gibt es drei Einträge in der Umgebung:
+
+| Service | Rolle |
+|---|---|
+| `kiwi` | die **Anwendung** (der Vorlagen-Service, läuft nicht selbst) |
+| `kiwi-web` | die PHP-Website mit Startverzeichnis `public` |
+| `kiwi-db` | die Datenbank (MariaDB) |
+
+In der Service-Liste stehen Website und Datenbank **direkt unter der Anwendung**, eingerückt, mit dem Hinweis „gehört zu kiwi“. Die Anwendung trägt die Markierung „Anwendung“.
+
+## Die Anwendung öffnen
+
+Öffnen Sie `kiwi`. Die Reiter zeigen, was zur Anwendung gehört:
+
+- **Übersicht**: Status von Website und Datenbank mit Links.
+- **PHP**: Version, Erweiterungen und php.ini der Website, wie bei jeder PHP-Website.
+- **Datenbank**: Verbindungsdaten, Passwort neu erzeugen, phpMyAdmin oder Adminer mit einem Klick, Fernzugriff.
+- **Domains**, **Logs**: die der Website.
+- **Einstellungen**: Startverzeichnis, Webserver, Ressourcen und Cron der Website. Im Gefahrenbereich löschen Sie die Anwendung.
+- **Dateien** und **Terminal** (linke Leiste) öffnen die Dateien und das Terminal der Website.
+
+Öffnen Sie `kiwi-web` oder `kiwi-db` direkt, steht oben „gehört zu kiwi“ mit einem Link zurück zur Anwendung.
+
+## Anwendung löschen
+
+Der Plan nennt Website und Datenbank. Sie wählen:
+
+- **Anwendung mit Website und Datenbank löschen**: alle drei Services werden entfernt (mit Sicherung vorher, wie bei jedem Löschen).
+- **Nur die Anwendung löschen**: Website und Datenbank bleiben als eigene Services bestehen.
+
+Eine vorhandene Datenbank, die Sie bei der Installation nur **ausgewählt** haben, wird nie mitgelöscht.
+
+## Vorlage ohne Stack (Version 1.0.0)
+
+Eine ältere Installation hat keine eigene Website und keine Datenbank: Es gibt keinen PHP-Reiter. Einstellungen zeigt dann den Hinweis, dass die Vorlage keine eigene Website hat, mit einem Link zur neuen Version mit Stack. Installieren Sie diese Version, damit PHP, Startverzeichnis und Datenbank vorhanden sind.
+
 # Seite: kunden/team-einladen (Quelle: docs/handbuch/kunden/team-einladen.md)
 
 ## Team einladen
@@ -7008,6 +7386,13 @@ ADR-0016. `metadata` nur Kennungen, Namen, Zahlen, Modi; **nie**: SecLang-Text d
 
 **Endgültig gelöscht (ADR-0021 Anhang):** `environment.purged`, `project.purged`, `subscription.purged`, `mail.domain.purged`, `mail.mailbox.purged` (Kategorie `resource`; Betreiber mit `system.purge` löscht sofort, ohne Karenzzeit). `metadata`: `name`, `purge_reason` (Pflicht, Text des Betreibers), `purged_kind`, `immediate: true`. Für den Kunden im Zugriffsprotokoll sichtbar (`purge_reason`, `purged_kind`, `name`).
 
+## Break-glass System-Terminal und Root in der Zelle (ADR-0027)
+
+- `system.shell.opened` / `system.shell.denied` (Kategorie `security`, Schweregrad `critical`, Ressource `node`; Control Plane; `metadata`: `reason`, `duration_minutes`, `session_id`, `ends_at`, `credential_id` bzw. `error`). Für **alle Betreiber** im Audit sichtbar, nie für Kunden (kein Kundenbezug).
+- `nexusd.host.shell.open` (Ereignis von nexusd: `success`, `denied` bei ausgeschalteter Host-Shell oder fehlender/ungültiger Signatur, `failure` bei `hostshell.busy`) und `nexusd.host.shell.closed` (`session_id`, `approver`, `reason`, `ended`, `duration_s`, `bytes_in`, `bytes_out`, `recording`); beide in der Hash-Kette von nexusd und in der Kette der Control Plane (Synchronisation).
+- `operator.terminal_root` (Kategorie `support`, Schweregrad `warning`; Betreiber mit `content.access` öffnet das Zellen-Terminal als root **in der Zelle**; `metadata`: `operation`, `content`, `access_reason`, `as_root`, `name`; mit Kunden-, Abonnement-, Projekt- und Umgebungsbezug, für den Kunden im Zugriffsprotokoll sichtbar; `access_reason` und `as_root` stehen auf der Liste der kundentauglichen Metadaten).
+- Aufzeichnungen der Host-Shell (Eingabe und Ausgabe) liegen nur auf dem Host unter `<state-dir>/host-shell/` (0700/0600, 90 Tage) und sind **nie** Teil von Audit oder Export.
+
 # Seite: contracts/billing (Quelle: contracts/billing.md)
 
 ## Vertrag: Abrechnung (Billing-Connector)
@@ -7432,6 +7817,7 @@ Zielgruppe `customer` gilt nur für Ereignisse mit Kundenbezug; Schicht-Server-E
 | `node.quarantined` | `node`, `reason` | `critical` | operator | Job `node.quarantine` | `/system/nodes` |
 | `destructive.rate_limited` | `node`, `op` | `critical` | operator | nexusd-Ratenbegrenzung | `/system/nodes` |
 | `approval.denied` | `op`, `reason` | `critical` | operator | nexusd weist zweite Signatur ab | `/system/audit` |
+| `system_shell.opened` | `operator`, `node`, `minutes`, `reason` | `critical` | operator | `POST /system/nodes/{id}/shell-sessions`: das Break-glass-System-Terminal (Root-Shell auf dem Host, ADR-0027) wurde geöffnet | `/system/audit` |
 | `extension.update_available` | `extension`, `version`, `permissionsChanged` | `info` / `warning` | developer (Projekt) | Store-Überwachung | `/projects/{id}/extensions` |
 | `extension.security_advisory` | `extension`, `version` | `critical` | developer | Store-Überwachung | `/projects/{id}/extensions` |
 | `extension.revoked` | `extension`, `digest` | `critical` | developer, operator | zentraler Widerruf; Node schaltet ab | `/projects/{id}/extensions` |
@@ -8352,6 +8738,7 @@ Schemas und Operationen: [openapi.yaml](openapi.yaml), Tag `Metrics` (`GET /metr
 | `memory` | `bytes` | belegter Arbeitsspeicher (ohne Dateicache) | alle |
 | `disk` | `bytes` | belegter Speicherplatz | alle |
 | `net_in`, `net_out` | `bytes_per_second` | Netzwerkdurchsatz | alle |
+| `load` | `load` | Lastmittel des Hosts (1 Minute, aus `/proc/loadavg`) | node |
 | `requests` | `per_second` | HTTP-Anfragen (vom Edge gezählt) | environment, service (Domains eines Services) |
 | `latency_p95` | `milliseconds` | 95. Perzentil der Antwortzeit am Edge | environment, service |
 | `errors` | `per_second` | Antworten mit 5xx am Edge | environment, service |
@@ -8411,6 +8798,10 @@ Metriken bestehen nur aus Zahlen, Zeitstempeln und festen Bezeichnern (`c-<ulid>
 ## Live-Auslastung (`GET /metrics/live`)
 
 Server-Sent Events für Übersichten: alle `intervalSeconds` (Standard 5) ein `sample` je Bereich mit aktuellem Wert, Grenze, Prozent und Status (`ok` · `warning` ab `warnAtPct` aus den Kapazitätseinstellungen · `critical` ab 95 %). Ohne `ids` bekommen Betreiber alle Nodes. Höchstens 3 Verbindungen je Benutzer (Fehler `metrics.live_limit`, 429). Fallback ohne SSE: `GET /metrics/summary` im gleichen Takt.
+
+## Betreiber-Monitoring (`GET /metrics/monitoring`)
+
+Fähigkeit `metrics.system.read` (nur Betreiber; Kunden `403`, Betreiberrollen ohne die Fähigkeit `403`). Eine Ebene der Hierarchie **Kunde → Abonnement → Projekt → Umgebung → Service** (`level`, `parentId` für das Eingrenzen auf ein Element der Ebene darüber): je Zeile CPU, Arbeitsspeicher, Platte, Netzwerk ein/aus und Requests (nur mit Edge-Messung, sonst `null`) mit aktuellem Wert, Durchschnitt, Spitze, Grenze, `pct` (an der Grenze der Zeile), **`pctOfServer`** (an der Kapazität aller Nodes) und LTTB-Mini-Verlauf. Summen bilden die Control Plane aus den Messwerten je Zelle (Umgebung); Services zählen aus den systemd-Einheiten der Zelle. `sort` + `top` liefern „Top n“. **Objekte in Löschung** (Zeile oder ein Elternelement `pending_deletion`/`deleting`) stehen getrennt in `pendingItems`, fehlen in den Summen ihrer Elternzeilen (`pendingEnvironments`) und in `totals`. Platte je Umgebung ist seit dem Nachtrag zu `metrics.sample` (nexusd-ops.md) die belegte Größe der Dateien (`du`), nicht mehr nur der exklusive btrfs-Anteil.
 
 # Seite: contracts/nexusd-ops (Quelle: contracts/nexusd-ops.md)
 
@@ -8516,7 +8907,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.quarantine` | `{name, evidence:{memory:bool}}` | `{snapshotId, memoryDumpRef\|null, quarantinedAt}` |
 | `cell.compare` | `{name, other}` | `{added, removed, modified, truncated, paths:[{path, change}]}` (höchstens 1000 Pfade, nur Metadaten, nie Inhalte) |
 | `cell.release` | `{name, replacement?}` | `{cell:Cell, retired:string\|null}` |
-| `route.set` | `{host, cell, service, port, redirect?:{to:"https://<neuer Host>", status:301, until:RFC3339}, page?:"maintenance"\|"suspended"\|"service-stopped", options?:RouteOptions}` | `Route` (mit `page`: der Edge liefert statt der Weiterleitung an den Service die gleichnamige Standardseite mit ihrem Status, siehe „Standardseiten“; mit `redirect`: der Host antwortet nur noch mit `301` auf `to` bis `until`, danach entfernt ihn die Control Plane per `route.delete`; ältere Edges ohne Weiterleitung antworten `args.invalid`, die Control Plane entfernt dann die alte Route) **Ausnahme (ADR-0022):** `cell: "p-panel"` mit `service: "panel"` routet den Hostnamen der Control Plane an die Plattformzelle `p-panel` (Port 80); ohne `page`, ohne Dienst-Prüfung, die Zelle muss laufen. |
+| `route.set` | `{host, cell, service, port, redirect?:{to:"https://<neuer Host>", status:301, until:RFC3339}, page?:"maintenance"\|"suspended"\|"service-stopped"\|"empty-site", options?:RouteOptions}` | `Route` (mit `page`: die Zelle muss existieren, der Dienst nicht (Skript-Vorlagen haben keine Arbeitslast); der Edge liefert statt der Weiterleitung an den Service die gleichnamige Standardseite mit ihrem Status, siehe „Standardseiten“; mit `redirect`: der Host antwortet nur noch mit `301` auf `to` bis `until`, danach entfernt ihn die Control Plane per `route.delete`; ältere Edges ohne Weiterleitung antworten `args.invalid`, die Control Plane entfernt dann die alte Route) **Ausnahme (ADR-0022):** `cell: "p-panel"` mit `service: "panel"` routet den Hostnamen der Control Plane an die Plattformzelle `p-panel` (Port 80); ohne `page`, ohne Dienst-Prüfung, die Zelle muss laufen. |
 | `route.delete` | `{host}` | `{}` |
 | `route.list` | – | `{routes:[Route]}` |
 | `snapshot.create` | `{cell, label, quiesce:bool}` | `Snapshot` (mit `consistency:"application"\|"crash"`) |
@@ -8539,7 +8930,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `database.rotate_password` | `{cell, service}` | `{password, rotatedAt}` |
 | `database.access.set` | `{cell, service, external:bool}` | `{external, port, tls}` (ADR-0024: `external:false` = Standard, die Engine lauscht nur auf Loopback; `true` = alle Zellenadressen, TLS Pflicht; veröffentlicht für sich **nichts**, das tut nur `node.ports.set` Rolle `db`) |
 | `node.info` | – | `NodeInfo` |
-| `metrics.sample` | `{cells?: [name]}` (leer = alle Zellen des Nodes) | `{time, node:{cpuPercent, memoryUsedBytes, memoryTotalBytes, diskUsedBytes, diskTotalBytes, netInBytes, netOutBytes}, cells:[{cell, cpuSeconds, memoryUsedBytes, memoryLimitBytes\|null, diskUsedBytes, diskLimitBytes\|null, netInBytes, netOutBytes, services:[{service, cpuSeconds, memoryUsedBytes, restarts}]}]}` (nur lesend; kumulative Zähler `*Bytes`/`cpuSeconds` seit Zellenstart, die Rate bildet der Aufrufer; keine Inhalte, siehe metrics.md (siehe contracts/metrics); Incus: `services` aus den systemd-Units der Dienste in der laufenden Zelle, ein `systemctl show` mit festem Argumentvektor je Zelle) |
+| `metrics.sample` | `{cells?: [name]}` (leer = alle Zellen des Nodes) | `{time, node:{cpuPercent, memoryUsedBytes, memoryTotalBytes, diskUsedBytes, diskTotalBytes, netInBytes, netOutBytes, load1, load5, load15}, cells:[{cell, cpuSeconds, memoryUsedBytes, memoryLimitBytes\|null, diskUsedBytes, diskLimitBytes\|null, netInBytes, netOutBytes, services:[{service, cpuSeconds, memoryUsedBytes, restarts}]}]}` (nur lesend; kumulative Zähler `*Bytes`/`cpuSeconds` seit Zellenstart, die Rate bildet der Aufrufer; keine Inhalte, siehe metrics.md (siehe contracts/metrics); Incus: `services` aus den systemd-Units der Dienste in der laufenden Zelle, ein `systemctl show` mit festem Argumentvektor je Zelle; `load*` = Lastmittel des Hosts aus `/proc/loadavg`, additiv, 0 wenn unbekannt; **`diskUsedBytes` je Zelle** = das Größere aus dem Incus-Zustand und `du -sxc --block-size=1 -- / /srv/project` in der Zelle: Incus meldet auf btrfs nur den exklusiven Anteil, geklonte Zellen zeigten 16384 Bytes; `du` läuft höchstens alle 10 min je Zelle und für höchstens 2 Zellen je Aufruf, dazwischen gilt der letzte Wert) |
 | `node.isolate` | `{evidence:{memory:bool}}` | `{cells:[{name, snapshotId, memoryDumpRef\|null}], isolatedAt}` |
 | `node.release` | `{}` | `{releasedAt}` (nur nach bestandenem `node.baseline`, sonst `node.baseline_failed`) |
 | `node.decommission` | `{}` | `{}` (**2. Signatur**, zerstörend: löscht Vertrauensschlüssel und WireGuard-Konfiguration; Daten bleiben bis zur Übergabe) |
@@ -8628,7 +9019,7 @@ Zeitangaben: RFC 3339, UTC.
 
 ### Zweite Signatur (N5)
 
-Die Control Plane allein darf nichts Unumkehrbares. Zerstörende Operationen mit Vermerk „2. Signatur“ (`cell.purge`, `snapshot.delete`, `node.decommission`, `host.keys.rotate`) tragen im Envelope:
+Die Control Plane allein darf nichts Unumkehrbares. Zerstörende Operationen mit Vermerk „2. Signatur“ (`cell.purge`, `snapshot.delete`, `node.decommission`, `host.keys.rotate`, `host.shell.open`) tragen im Envelope:
 
 ```json
 "approval": { "type": "webauthn", "credentialId": "…", "clientDataJSON": "…", "authenticatorData": "…", "signature": "…", "nonce": "…", "notAfter": "2026-11-23T12:10:00Z" }
@@ -8644,14 +9035,26 @@ Alle Binärfelder Base64url. **nexusd prüft sie selbst** und vertraut dabei nic
 
 Fehler: `approval.required` (fehlt), `approval.invalid` (Prüfung fehlgeschlagen), alle als `denied`-Ereignis. **Registrierung der Genehmiger** nur über die Node-Konfiguration (`/etc/nexusd/approvers.json`: `[{name, credentialId, publicKey (SPKI-PEM), rpId, origin}]`) bzw. das lokale Kommando `nexusd approver add` (Konsole, nie über eine Operation und nie über die Control Plane); Änderungen erzeugen ein Ereignis. **Genehmiger sind keine Anmelde-Passkeys (ADR-0017 Nr. 1):** Der Node kennt die Herkunft der Control-Plane-Anmeldung (`--login-origin`/`NEXUSD_LOGIN_ORIGIN`, bei `--backend incus` Pflicht). Ein Genehmiger, dessen `origin` gleich der Anmelde-Herkunft ist oder dessen `rpId` mit dem Host der Anmelde-Herkunft übereinstimmt oder dazu in Eltern-/Kind-Beziehung steht, wird bei `nexusd approver add` abgelehnt; eine Assertion mit so einer Herkunft ist `approval.invalid`. Genehmiger brauchen deshalb ein eigenes Credential mit eigener Herkunft (eigene Genehmigungsseite, Stufe B). Der Zustand der Zweitsignatur (`approval-state.json`: verbrauchte Nonces, Zähler) ist ein Sicherheitszustand: **fehlende Datei = leer, unlesbare oder defekte Datei = `backend.error` (Ereignis `critical`), nie stilles Zurücksetzen.**
 
+**Sammelfreigabe (Batch, ADR-0017 Nachtrag 2026-11-28).** Löscht eine Aktion mehrere Zellen **desselben Servers**, signiert der Mensch **einmal**. Der Umschlag trägt zusätzlich `"targets": ["<zelle1>", "<zelle2>", …]` (1 bis 64 verschiedene Kennungen ohne `,`, `:` und Leerraum). Die Challenge ist `Base64url(SHA-256(op "\n" nodeId "\n" "batch:" + join(",", sortiert(targets)) "\n" nonce "\n" notAfter))`; die Reihenfolge in `targets` ist egal, nexusd sortiert selbst. Die Control Plane reicht denselben Umschlag unverändert mit jeder der Zell-Anfragen weiter. nexusd prüft alles wie oben, zusätzlich:
+
+1. Das Ziel der Anfrage (`args.name` bzw. das Ziel der Operation) muss in `targets` stehen, sonst `approval.invalid`. Die Liste im Umschlag ist durch die Challenge gebunden; eine verlängerte oder geänderte Liste verifiziert nicht.
+2. Die Signatur bindet die **Operation** (`cell.purge` ≠ `cell.purge_now`), den **Server** (`nodeId`) und `notAfter`/`nonce` wie bisher.
+3. **Jedes Ziel höchstens einmal:** nexusd merkt je Nonce die verbrauchten Ziele und den `signCount` der Assertion (`approval-state.json`, Feld `batches`; fail-closed wie die Nonces). Dieselbe Assertion darf für jedes gelistete Ziel genau einmal erscheinen (gleicher `signCount`); ein zweites Mal für dasselbe Ziel, für ein Ziel außerhalb der Liste oder als Einzelfreigabe mit derselben Nonce ist `approval.invalid` („nonce already used“). Ablauf und Aufräumen wie bei Nonces (`notAfter` + 1 Minute).
+4. Der erste Gebrauch erhöht den `signCount` des Genehmigers wie eine Einzelfreigabe; die Folgeanfragen derselben Sammelfreigabe verlangen genau diesen Wert.
+
+Zellen auf verschiedenen Servern brauchen je Server eine Sammelfreigabe (die Control Plane lehnt gemischte Listen mit `422 approval.batch_multi_node` ab). Die Freigabeseite von nexusd (Stufe B) signiert die Sammelfreigabe selbst: der Link trägt `targets=<Zellen, kommagetrennt>`, die Seite zeigt Operation, Server, Zellenliste und Ablauf, sortiert die Zellen und berechnet die Challenge als `approval.Challenge(op, nodeId, "batch:"+sortierte Zellen, nonce, notAfter)`; der Umschlag enthält `targets`. `422 approval.batch_unsupported` bleibt für Operationen ohne Sammelfreigabe.
+
 Die Control Plane vermittelt nur: `POST /auth/approval-challenge` erzeugt die Challenge, der Passkey des Menschen signiert, die Antwort wandert unverändert in `approval`.
 
 **Freigabeseite von nexusd (B-04, Stufe B).** Damit der Mensch sieht, was er signiert, liefert nexusd selbst eine kleine statische Seite aus (`--approval-listen <host:port>`, `--approval-origin https://<eigener Hostname>`, optional `--approval-tls-cert`/`--approval-tls-key`; die Herkunft darf nicht (und nicht verwandt mit) der Anmelde-Herkunft sein, sonst startet nexusd nicht). Ihr Hostname ist die `rpId` der Genehmiger. Die Seite:
 
-- `GET /approve` (HTML), `/approve/app.js`, `/approve/app.css` und `GET /approve/info` (`{nodeId, rpId, origin, credentials:[{id, name}]}` — die Genehmiger **dieser** Herkunft). Sonst nichts: kein `POST`, keine Operation, kein Geheimnis. Antwort-Köpfe: `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`.
-- Die Anfrage steht im **Fragment** der URL (`/approve#op=…&target=…&nonce=…&notAfter=…`, wird von keinem Server gesehen). Die Seite zeigt Aktion, Ziel, **Server (aus `/approve/info`, also von nexusd selbst, nie aus dem Link)** und Ablauf, lehnt Unvollständiges, Abgelaufenes und mehr als 10 Minuten Gültigkeit ab, berechnet die Challenge selbst (`SHA-256(op "\n" nodeId "\n" target "\n" nonce "\n" notAfter)`), führt `navigator.credentials.get` mit `rpId` und den registrierten Genehmigern aus (UV erforderlich) und zeigt als Ergebnis den `approval`-Umschlag (JSON, Felder wie oben) zum Kopieren.
-- `/approve#register` erzeugt einen neuen Passkey für diese Herkunft und gibt den öffentlichen Schlüssel (SPKI-PEM) und den Befehl `nexusd approver add …` aus; eingetragen wird er nur auf der Konsole.
-- Die Control Plane liefert beim Anlegen der Challenge (`ApprovalChallenge.approvalUrl`, wenn `NEXUSD_APPROVAL_URL` gesetzt ist) den Link und nimmt den Umschlag als `ApprovalAssertion.envelope` entgegen; sie prüft nur, dass er zu ihrer eigenen Challenge (Operation, Ziel, Nonce, Ablauf, ein Benutzer, einmalig) gehört, und reicht ihn unverändert weiter. nexusd prüft alles selbst.
+- `GET /approve` (HTML), `/approve/app.js`, `/approve/app.css` und `POST /approve/info` (Zugangsticket, siehe unten; Antwort `{nodeId, rpId, origin, loginOrigins, credentials:[{id, name}], purpose, user, command?}` — die Genehmiger **dieser** Herkunft). Sonst nichts: keine Operation, kein Geheimnis. `GET /approve/info` und `POST` ohne gültiges Ticket antworten `403` ohne Daten. Antwort-Köpfe: `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: unsafe-none`.
+- Die Anfrage steht im **Fragment** der URL (`/approve#op=…&target=…&nonce=…&notAfter=…`, wird von keinem Server gesehen). Die Seite zeigt Aktion, Ziel, **Server (aus `/approve/info`, also von nexusd selbst, nie aus dem Link)** und Ablauf, lehnt Unvollständiges, Abgelaufenes und mehr als 10 Minuten Gültigkeit ab, berechnet die Challenge selbst (`SHA-256(op "\n" nodeId "\n" target "\n" nonce "\n" notAfter)`), führt `navigator.credentials.get` mit `rpId` und den registrierten Genehmigern aus (UV erforderlich) und zeigt als Ergebnis den `approval`-Umschlag (JSON, Felder wie oben).
+- **Rückgabe an die Oberfläche (2026-11-28).** Die Verwaltung öffnet die Seite per `window.open` (mit `&return=<Herkunft der Verwaltung>` im Fragment). Nach der Signatur sendet die Seite `window.opener.postMessage({type:"opennexus.approval", envelope}, <Ziel>)`. `<Ziel>` ist ausschließlich eine Anmelde-Herkunft, die nexusd selbst kennt (`--login-origin`, in `/approve/info` als `loginOrigins`); `return` wählt nur unter ihnen, bei genau einer ist sie das Ziel, sonst (oder bei unbekannter) keine Rückgabe. Nie `*`. Die Oberfläche nimmt die Nachricht nur von der Freigabe-Herkunft (`ApprovalChallenge.approvalOrigin`, aus `NEXUSD_APPROVAL_URL`), nur vom selbst geöffneten Fenster und nur in dieser Form an; Nonce und Ablauf stammen aus ihrer eigenen Challenge. Dafür sendet die Seite **kein** `Cross-Origin-Opener-Policy: same-origin` (das würde `window.opener` kappen), sondern `unsafe-none`; `frame-ancestors none` bleibt. Rückfall: der Umschlag steht weiter zum Kopieren und Einfügen da; ein blockiertes Pop-up zeigt den Knopf „Freigabeseite öffnen“.
+- **Sammelfreigabe auf der Seite.** Fragment `#op=…&targets=a,b,c&nonce=…&notAfter=…` (statt `target`); die Seite zeigt die Zellenliste, sortiert sie und signiert `batch:`+Liste; der Umschlag trägt `targets`. Ein einzelnes `target=batch:…` lehnt die Seite ab (eine Liste wird nur sichtbar akzeptiert).
+- `/approve#register&ticket=…` erzeugt einen neuen Passkey für diese Herkunft und gibt den öffentlichen Schlüssel (SPKI-PEM, „Als Datei speichern“) und den fertigen Befehl für **diese** Installation aus (`command` aus `POST /approve/info`, `{{CREDENTIAL_ID}}` füllt die Seite): `sudo <os.Executable()> approver add --name "<E-Mail des Tickets>" --credential-id <ID> --public-key ./approver-key.pem --rp-id <rpId> --origin <Herkunft> --login-origin <Anmelde-Herkunft(en)> --approvers <--approvers> --state-dir <--state-dir>` (Werte mit Sonderzeichen werden für die Shell gequotet), mit Knopf „Kopieren“; eingetragen wird der Genehmiger nur auf der Konsole.
+- **Zugangsticket (2026-11-28).** Die Seite funktioniert nur, wenn die Verwaltung sie für einen angemeldeten Benutzer mit dem passenden Recht geöffnet hat. Die Control Plane unterschreibt (Ed25519, der Schlüssel aus `--trusted-keys`, bei jedem Aufruf neu gelesen) ein Ticket `base64url(JSON) "." base64url(Signatur)` über `"opennexus.approval-ticket.v1\n" + base64url(JSON)` (Domänentrennung: eine Anfragesignatur ist kein Ticket). Felder: `v:1`, `p` (`approve`|`register`), `aud` (Herkunft der Freigabeseite), `u` (Benutzer-ID), `e` (E-Mail), `op`/`t` (signiertes Ziel, bei Sammelfreigabe `batch:`+sortierte Zellen)/`n` (Nonce)/`na` (notAfter) nur bei `approve`, `j` (Ticket-ID), `iat`, `x` (Ablauf; höchstens 5 Minuten nach `iat`). Es steht im Fragment (`&ticket=…`), wird also von keinem Server gesehen. Die Seite sendet es mit den Werten, die sie anzeigt und signiert (`op`, `target`, `nonce`, `notAfter`, bei der Registrierung `register:true`) im Body von `POST /approve/info`; nexusd prüft Unterschrift (jeder vertraute Schlüssel), `aud` gleich Herkunft der Seite, Lebensdauer, Ablauf, Zweck und **Übereinstimmung** mit den gesendeten Werten und verbraucht dann die Ticket-ID (Wiederholungsspeicher in `<state-dir>/approve-tickets.json`, atomar geschrieben; kann der Speicher nicht gelesen oder geschrieben werden, wird **nichts** akzeptiert, `503 ticket_unavailable`, fail closed). Fehler: `403` mit `{"error": ticket_required|ticket_invalid|ticket_expired|ticket_used|ticket_mismatch}`; Fehlversuche werden begrenzt (10 je Minute und Client, 100 insgesamt, `429`). Ohne Ticket zeigt die Seite nur „Diese Seite ist nur über das Panel erreichbar (als Administrator angemeldet)“ und bietet weder Signatur noch Registrierung. Ein Fehlversuch (falsche Werte) verbraucht das Ticket nicht, ein Erfolg genau einmal.
+- Die Control Plane liefert beim Anlegen der Challenge (`ApprovalChallenge.approvalUrl`, wenn `NEXUSD_APPROVAL_URL` gesetzt ist; mit Zugangsticket, ausgestellt nur nach der Rechteprüfung der Operation) den Link und nimmt den Umschlag als `ApprovalAssertion.envelope` entgegen; sie prüft nur, dass er zu ihrer eigenen Challenge (Operation, Ziel, Nonce, Ablauf, ein Benutzer, einmalig) gehört, und reicht ihn unverändert weiter. nexusd prüft alles selbst.
 
 Die Seite ist nur so vertrauenswürdig wie ihr Weg zum Browser: nicht über ein Anbieter-Konto ausliefern, dem der Betreiber nicht traut (Tunnel-Benutzer: Ausgangsregel, B-12).
 
@@ -8682,8 +9085,8 @@ nexusd führt ein **eigenes, nur anfügendes, per Prüfsumme verkettetes Protoko
 | Datenbanken | `database.create` auf einen belegten Service-Namen → `database.exists`; `workload.delete`/`deploy` auf eine Datenbank → `args.invalid` (dafür `database.delete`) |
 | Kennungen | Zellen `c-<ulid>`, Services `s-<ulid>`; Anzeigenamen nie als Schlüssel (N14) |
 | Health beim Start | `state: starting` meldet `health: unknown` |
-| Freigabe-Ziele (Challenge) | `cell.purge` → Zellname · `snapshot.delete` → `<cell>/<id>` · `node.decommission` → `node` · `host.keys.rotate` → `node/add:<fp,…>;remove:<fp,…>` (Fingerabdrücke sortiert, je 32 Hex-Zeichen von SHA-256 über das DER des Schlüssels) · `cell.purge_now` → Zellname · `mail.purge_now` → wie `mail.purge` · `mail.purge` → `<mailCell>/<domain>` (Papierkorb einer Domain) bzw. `<mailCell>/<domain>/<localPart>` (Postfach); `<mailCell>` ist `p-mail` (Plattformzelle), `domain` in der kleingeschriebenen ASCII-Form (Punycode), `localPart` kleingeschrieben |
-| Mehrere Zellen mit zweiter Signatur | Löscht eine Aktion der Control Plane mehrere Zellen auf einmal (`purgeProject` mit mehreren Umgebungen), ist jede `cell.purge`-Anfrage einzeln gesichert: **eine Freigabe je Zelle**, Ziel = Zellname. nexusd kennt keine Sammelfreigabe; die Control Plane legt je Zelle eine Challenge an (`POST /auth/approval-challenge`, Ziel `{type: environment, id}`), die UI lässt den Menschen nacheinander signieren und sendet `approvals: [ApprovalAssertion]` (eine je Zelle), die Control Plane ordnet sie über das Ziel der Challenge zu und reicht jede unverändert an ihr `cell.purge` weiter. Plan: Schritt `plan.second_signature_per_cell` (`cells`), Fehler `403 approval.required` mit `params.cell`. |
+| Freigabe-Ziele (Challenge) | `cell.purge` → Zellname · `snapshot.delete` → `<cell>/<id>` · `node.decommission` → `node` · `host.shell.open` → `node` · `host.keys.rotate` → `node/add:<fp,…>;remove:<fp,…>` (Fingerabdrücke sortiert, je 32 Hex-Zeichen von SHA-256 über das DER des Schlüssels) · `cell.purge_now` → Zellname · `mail.purge_now` → wie `mail.purge` · `mail.purge` → `<mailCell>/<domain>` (Papierkorb einer Domain) bzw. `<mailCell>/<domain>/<localPart>` (Postfach); `<mailCell>` ist `p-mail` (Plattformzelle), `domain` in der kleingeschriebenen ASCII-Form (Punycode), `localPart` kleingeschrieben |
+| Mehrere Zellen mit zweiter Signatur | Löscht eine Aktion der Control Plane mehrere Zellen auf einmal (`purgeProject` mit mehreren Umgebungen), ist jede `cell.purge`-Anfrage einzeln gesichert: **eine Freigabe je Zelle**, Ziel = Zellname. nexusd kennt je Anfrage genau eine Zelle; seit dem Nachtrag „Sammelfreigabe“ (ADR-0017) kann **eine** Signatur alle Zellen eines Servers abdecken (Feld `targets`, siehe dort), die Einzelfreigabe je Zelle bleibt gültig (Verfahren: die Control Plane legt je Zelle eine Challenge an (`POST /auth/approval-challenge`, Ziel `{type: environment, id}`), die UI lässt den Menschen nacheinander signieren und sendet `approvals: [ApprovalAssertion]` (eine je Zelle), die Control Plane ordnet sie über das Ziel der Challenge zu und reicht jede unverändert an ihr `cell.purge` weiter). Plan: Schritt `plan.second_signature_per_cell` (`cells`), Fehler `403 approval.required` mit `params.cell`. |
 | `signCount` | muss größer als der gemerkte Wert sein – außer beide sind 0 (Passkeys ohne Zähler) |
 | Genehmiger | `origin` und `rpId` je Genehmiger in `approvers.json` (kein globaler Wert) |
 | `GET /v1/events` | Antwort auf oberster Ebene `{ok, events, lastSeq, headHash}`; nur für Akteur `system:ingest` |
@@ -8716,8 +9119,8 @@ Mit nexusd werden **eingebaute Standardseiten** ausgeliefert (Quelle `components
 
 | Seite | Wer liefert sie | Status | Weitere Kopfzeilen |
 |---|---|---|---|
-| `empty-site` | die **Website-Zelle** (`kind: website`, `static`, `php`, `php-legacy`) für `/` und Verzeichnisanfragen **ohne** `index.html`, `index.htm`, `index.php` | `200` | `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store` |
-| `not-connected` | der Edge für einen Host, der auf diesen Node zeigt, aber keine Route hat | `404` | `X-Robots-Tag`, `Cache-Control: no-store` |
+| `empty-site` | die **Website-Zelle** (`kind: website`, `static`, `php`, `php-legacy`) und der **Edge** für eine Route mit `page: "empty-site"` (Dienst ohne Webserver, z. B. Skript-Vorlage) für `/` und Verzeichnisanfragen **ohne** `index.html`, `index.htm`, `index.php` | `200` | `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store` |
+| `not-connected` | der Edge für einen Host, der auf diesen Node zeigt, aber keine Route hat (**Catch-all**: letzte Route des Edge ohne Host-Bedingung, `@id` `nexus-fallback`; ohne sie antwortet Caddy `200` mit leerem Körper) | `404` | `X-Robots-Tag`, `Cache-Control: no-store` |
 | `service-stopped` | der Edge für eine Route mit `page: "service-stopped"` (Service pausiert oder gestoppt) | `503` | `Retry-After: 300` |
 | `maintenance` | der Edge für eine Route mit `page: "maintenance"` | `503` | `Retry-After: 600` |
 | `suspended` | der Edge für eine Route mit `page: "suspended"` (Abonnement gesperrt; neutral formuliert, nennt weder Grund noch Kunde) | `503` | `Retry-After: 3600` |
@@ -8727,7 +9130,7 @@ Mit nexusd werden **eingebaute Standardseiten** ausgeliefert (Quelle `components
 - **Sprache:** nach `Accept-Language` (erste passende von `de`, `en`, `fr`, `es`; Rückfall `de`). `{{hostname}}` ersetzt der Edge bzw. die Website-Zelle je Anfrage durch den **HTML-maskierten** Host; in der Website-Zelle geschieht das über Caddys `templates` mit `{{.Req.Host | html}}`, jedes andere `{{` in der Seite wird vorher maskiert (kein Vorlagen-Aufruf aus gelieferten Texten). Die Seite nennt keine Pfade, Versionen, Kundennamen oder internen Adressen.
 - **Platzhalter der Vorlage:** `{{hostname}}`, `{{panelUrl}}`, `{{productName}}`, `{{logo}}`, `{{brandCss}}`, `{{customText}}`. Die Control Plane setzt alle außer `{{hostname}}` ein, bevor sie die Seiten sendet; `panelUrl: null` entfernt den Block „Zum Panel“ (`…`).
 - **Ablage:** nexusd speichert die gesendeten Seiten auf dem Node (`edge-pages.json`) und schreibt `empty-site` bei jedem `workload.deploy` einer Website nach `/usr/share/opennexus/default-pages/` der Zelle (root, 0644, für das Projekt nur lesbar). Ohne gesendete Seiten rendert nexusd die eingebauten Seiten ohne Panel-Link.
-- **Caddy (Incus-Backend):** Die Website-Zelle erhält ein Caddyfile mit `@noindex { path */; not file { try_files {path}index.html {path}index.htm {path}index.php } }` und einem `handle @noindex`, der `/empty-site.<sprache>.html` mit `templates` ausliefert; der Edge nutzt `handle_errors` für `502|503|504` und je Route-`page` einen eigenen Handler (Quelltext der Vorlagen: `internal/defaultpages/caddy.go`). **Incus-Umsetzung:** `edge.pages.set` (und die Bereitstellung des Edge) kopiert jede Seite außer `empty-site` in jeder Sprache fertig als Caddy-Vorlage nach `p-edge:/usr/share/opennexus/default-pages/<seite>.<sprache>.html` (root, 0644) und legt über die Admin-API die Fehlerroute des Servers `nexus` an (`errors.routes`: Status 502/503/504 → `error-502`, Sprache aus `Accept-Language` per `map`-Handler, Status 502); `route.set` mit `page` schreibt statt `reverse_proxy` eine Route mit `vars`/`map`/`rewrite`/`headers`/`templates`/`file_server` (Status und `Retry-After` aus der Seitenbeschreibung) und `route.list` zeigt sie mit `page` (der Port ist dort nicht bekannt, `0`). **Auf echtem Host ungetestet** (Admin-API-Mock); die JSON-Form folgt den dokumentierten Modulen.
+- **Caddy (Incus-Backend):** Die Website-Zelle erhält ein Caddyfile mit `@noindex { path */; not file { try_files {path}index.html {path}index.htm {path}index.php } }` und einem `handle @noindex`, der `/empty-site.<sprache>.html` mit `templates` ausliefert; der Edge nutzt `handle_errors` für `502|503|504` und je Route-`page` einen eigenen Handler (Quelltext der Vorlagen: `internal/defaultpages/caddy.go`). **Incus-Umsetzung:** `edge.pages.set` (und die Bereitstellung des Edge) kopiert jede Seite in jeder Sprache fertig als Caddy-Vorlage nach `p-edge:/usr/share/opennexus/default-pages/<seite>.<sprache>.html` (root, 0644) und legt über die Admin-API die Fehlerroute des Servers `nexus` und den Catch-all `nexus-fallback` (immer die letzte Route; `route.set` rückt ihn hinter neue Routen) an; beim Start führt nexusd das einmal und mit Wiederholung aus (`ReconcileEdge`: Sperrroute, Seiten, Fehlerroute, Catch-all), damit ein neu angelegter oder später gestarteter Edge nicht leer antwortet; die Kundenrouten setzt der Abgleich der Control Plane (`nexus:reconcile`, Schritt `routes`) neu (`errors.routes`: Status 502/503/504 → `error-502`, Sprache aus `Accept-Language` per `map`-Handler, Status 502); `route.set` mit `page` schreibt statt `reverse_proxy` eine Route mit `vars`/`map`/`rewrite`/`headers`/`templates`/`file_server` (Status und `Retry-After` aus der Seitenbeschreibung) und `route.list` zeigt sie mit `page` (der Port ist dort nicht bekannt, `0`). **Auf echtem Host ungetestet** (Admin-API-Mock); die JSON-Form folgt den dokumentierten Modulen.
 - **Betreiber-Anpassung:** Die Control Plane hält Marke (Name, Akzentfarbe, bereinigtes Logo) und eigene Zusatztexte je Seite und Sprache (`GET|PUT /system/default-pages`) und sendet nach jeder Änderung (Job `default_pages.apply`) die fertigen Seiten an **alle** Nodes. Die Seiten tragen immer den Hinweis auf `{{productName}}`; der Akzent färbt nur Flächen (Schaltfläche, Ring), die Textfarbe darauf wird nach Kontrast (mindestens 4,5:1) gewählt.
 
 ## Plattform-Zellen und Hosting-Operationen (ADR-0014, ADR-0015)
@@ -8916,11 +9319,30 @@ Die **Schnappschüsse vor dem Speichern** (N3) legt nexusd **selbst** an (ADR-00
 
 | op | args | result |
 |---|---|---|
-| `terminal.open` | `{cell, service\|null, cols (20–500), rows (5–200), maxMinutes (1–60), idleMinutes (1–60), record:bool}` | `{ticket, expiresAt}` (Einmal-Ticket, 60 s; der **Stream-Relay** verbindet seinen WebSocket mit `GET /v1/terminal/{ticket}` von nexusd über die Verwaltungsverbindung und reicht Frames durch, siehe „Stream-Relay“) |
+| `terminal.open` | `{cell, service\|null, cols (20–500), rows (5–200), maxMinutes (1–60), idleMinutes (1–60), record:bool, asRoot?:bool}` | `{ticket, expiresAt}` (Einmal-Ticket, 60 s; der **Stream-Relay** verbindet seinen WebSocket mit `GET /v1/terminal/{ticket}` von nexusd über die Verwaltungsverbindung und reicht Frames durch, siehe „Stream-Relay“) |
 
 **Begründung der Ausnahme „Shell“:** nexusd führt **keine Shell auf dem Host** aus und nimmt keine Befehle entgegen. `terminal.open` startet über den **Incus-Exec-WebSocket** der Zelle einen interaktiven Prozess mit **festem Argumentvektor** `["/bin/bash","-l"]`, **festem Benutzer** (unprivilegierter Projektbenutzer, uid/gid der Zelle, nie root), **fester Umgebung** (`TERM=xterm-256color`, `HOME`, `LANG`, `PATH`; keine Variablen vom Aufrufer) und Arbeitsverzeichnis `root` des Services. Das ist erlaubt, weil (1) die Zelle die eigene, isolierte Umgebung des Kunden ist (ADR-0002; Befehle im Terminal sind so wirksam wie ein `RUN` im Dockerfile des Kunden), (2) der Host, die Verwaltungsverbindung, Geheimnisse anderer Projekte und Nachbarzellen von der Zelle aus nicht erreichbar sind (Ausgangssperre, kein gemeinsames Netz), (3) Zugang nur mit erneuter Bestätigung, Berechtigung, Laufzeitgrenze und Audit besteht. Verboten bleibt jede Variante, bei der Eingaben des Aufrufers Argumente, Benutzer oder Umgebung des gestarteten Prozesses bestimmen. Frames: binäre PTY-Daten, JSON für `resize`/`ping`; Leerlauf-Timeout und harte Obergrenze trennt nexusd selbst (`closed`-Frame mit `reason`). Mitschnitt nur mit `record: true` (in den Beweisspeicher des Nodes, nie in Logs). `terminal.open` auf eine Zelle in Quarantäne: `cell.quarantined`.
 
+**`asRoot` (Nachtrag, ADR-0027):** mit `asRoot: true` läuft dieselbe Shell **in der Zelle** als root (uid/gid 0, `HOME=/root`); Argumentvektor, übrige Umgebung und Arbeitsverzeichnis bleiben fest. Nie auf dem Host. Die Control Plane setzt es nur für Betreiber mit `content.access` und begründet, auditiert und macht es für den Kunden sichtbar (ADR-0021).
+
 **Umsetzung (Incus):** `terminal.open` prüft Zelle und Service und merkt sich Wurzelverzeichnis, Größe und Grenzen unter einem Ticket (nur dessen SHA-256 im Speicher, 60 s, einmalig). Erst `GET /v1/terminal/{ticket}` (WebSocket-Upgrade, **ohne Signatur**; das Ticket ist die Berechtigung) startet den Prozess: ein Incus-Exec mit `wait-for-websocket`/`interactive`, Argumentvektor `["/bin/bash","-l"]`, Benutzer/Gruppe 1000, Umgebung `TERM`, `HOME`, `LANG`, `PATH`, Arbeitsverzeichnis = Wurzel. Binärrahmen sind PTY-Bytes in beide Richtungen; Textrahmen: `{"type":"resize","cols","rows"}` (nur 20–500 × 5–200, sonst ignoriert), `{"type":"ping"}` (Antwort `{"type":"pong"}`) und von nexusd `{"type":"warning","key":"terminal.idle_warning","params":{"seconds":60}}` (60 s vor dem Leerlauf-Ende, einmal je Leerlaufphase) sowie `{"type":"closed","reason":"idle"|"max_time"|"closed_by_user"}` (`closed_by_user`: die Shell wurde beendet; der Relay ergänzt `node_offline`, wenn die Verbindung zu nexusd ohne `closed` abbricht; Namen wie im Schema `TerminalSession`; der Relay beantwortet das Unterprotokoll `nexus.terminal.v1`). Die Datei `internal/backend/incus/terminal.go` ist die **einzige** Stelle mit dem Literal `/bin/bash`; der Build-Test `internal/nosh` (`TestTerminalIsNarrow`) legt Vektor, Benutzer und Umgebung fest und verbietet in dieser Datei jeden anderen Prozessstart. Das fake-Backend liefert eine simulierte Shell (`echo`, `pwd`, `ls`, `whoami`, `exit`). **Auf echtem Host ungetestet** (gegen den Incus-Mock getestet).
+
+### Break-glass System-Terminal (`host.shell.open`, ADR-0027)
+
+| op | args | result |
+|---|---|---|
+| `host.shell.open` | `{reason (10–500 Zeichen, keine Steuerzeichen), ttlSeconds (60–3600), cols (20–500), rows (5–200)}` | `{ticket, expiresAt, sessionId, endsAt}` (**2. Signatur**, Ziel `node`; Einmal-Ticket, 60 s, derselbe Strom `GET /v1/terminal/{ticket}` wie beim Zellen-Terminal) |
+
+**Dritte, die einzige Ausnahme von „keine Shell auf dem Host“.** Die beiden anderen (`terminal.open`, `store.script.run`) laufen **in einer Zelle**; diese hier ist eine Login-Shell als root **auf dem Host** für den Inhaber der Installation, der „wie per SSH als Admin“ arbeiten will (auch `incus exec <zelle> -- bash`). Sie ist deshalb eng gefasst:
+
+1. **Aus, solange der Betreiber des Hosts sie nicht einschaltet** (`nexusd --allow-host-shell` bzw. `NEXUSD_ALLOW_HOST_SHELL=1`). Ausgeschaltet antwortet die Operation `hostshell.disabled` (403), **bevor** die Signatur geprüft oder verbraucht wird; das Ereignis `nexusd.host.shell.open` hat `result: denied`.
+2. **Zweite Signatur von nexusd selbst** (`approval.Verify`, Operation `host.shell.open`, Ziel `node`, an die Node-ID gebunden, höchstens 10 Minuten gültig, Nonce einmalig). Die Control Plane allein kann nie eine Host-Shell öffnen; ein gestohlenes Panel-Konto oder ein gestohlener Signaturschlüssel der Control Plane reicht nicht. Begründung und Dauer stehen im Ereignis (nicht in der Signatur: wer signiert, sieht sie auf der Freigabeseite des Panels nicht; das Ziel ist der ganze Node).
+3. **Eine Sitzung zugleich** (`hostshell.busy`, 409; der Platz ist ab `host.shell.open` bis zum Ende der Sitzung oder dem Ablauf des Tickets belegt). **Harte Obergrenze** `ttlSeconds` (höchstens 60 Minuten) ab dem Öffnen, **15 Minuten ohne Datenverkehr** beenden die Sitzung (`closed`-Frame mit `reason` `max_time` bzw. `idle`).
+4. **Lückenlose Aufzeichnung** (Eingabe **und** Ausgabe mit Zeitstempel in Millisekunden): JSON-Zeilen unter `<state-dir>/host-shell/<UTC-Zeit>-<sessionId>.jsonl`, Verzeichnis 0700, Dateien 0600, Aufbewahrung 90 Tage (älteres entfernt nexusd beim nächsten Öffnen). Die erste Zeile hält Genehmiger, Begründung und Ende, die letzte den Grund des Endes. **Kann die Aufzeichnung nicht geschrieben werden, startet die Sitzung nicht bzw. endet sofort** (`recording_failed`). Das Ereignis `nexusd.host.shell.closed` nennt Sitzung, Dauer, Bytes und Dateinamen; die Aufzeichnung selbst verlässt den Host nicht.
+5. **Fester Prozess:** die einzige Stelle ist `internal/hostshell/pty_linux.go`: `exec.Command("/bin/bash", "-l")` auf einem PTY, `Setsid`, Arbeitsverzeichnis `/root`, **feste** Umgebung (`TERM`, `HOME=/root`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `PATH`). Kein Argument, keine Variable und kein Feld der Operation erreicht Argumentvektor, Umgebung oder Benutzer; `Start` bekommt nur die Fenstergröße. Eingaben der Person werden ausschließlich Tastenanschläge auf dem PTY. Der Build-Test `internal/nosh` (`TestHostShellIsNarrow`) legt Datei, Vektor und Umgebung fest, `TestNoShellAnywhere` lässt `os/exec`, `exec.Command` und das Literal `/bin/bash` nur dort (und in den beiden Zellen-Ausnahmen) zu.
+6. nexusd läuft als root auf dem Host (`nexusd.service`); die Shell ist daher root. Ein nicht privilegierter nexusd würde eine nicht privilegierte Shell öffnen.
+
+Ereignisse (Kategorie `security`, Schweregrad `warning`; bei Ablehnung `denied`): `nexusd.host.shell.open` (Metadaten `reason`, `ttl_seconds`, `approver`, `credential_id`, `result_session_id`, `result_ends_at`) und `nexusd.host.shell.closed` (`session_id`, `approver`, `reason`, `ended`: `closed_by_user|idle|max_time|disconnected|recording_failed|start_failed`, `duration_s`, `bytes_in`, `bytes_out`, `recording`). Fehlercodes: `hostshell.disabled` (403), `hostshell.busy` (409), dazu `approval.*`.
 
 ### Stream-Relay (Terminal und binäre Dateien im Browser)
 
@@ -8984,7 +9406,7 @@ Dienste in Plattform- und Projektzellen werden über die **Incus-API** (`POST /1
 
 ### Fehlercodes dieser Operationen
 
-`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `update.unsupported_host` (409), `update.in_progress` (409), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409), `store.script_hash_mismatch` (400).
+`platform.cell_protected` (409), `platform.image_unpinned` (400), `platform.image_unverified` (400), `platform.role_invalid` (400), `ports.forbidden` (400), `update.unsupported_host` (409), `update.in_progress` (409), `exec.forbidden` (400), `route.challenge_unavailable` (400), `dns.zone_not_found` (404), `dns.zone_exists` (409), `dns.record_invalid` (400), `mail.domain_not_found` (404), `mail.mailbox_not_found` (404), `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400), `mail.grace_period_active` (409), `ingress.origin_forbidden` (400), `runtime.version_unavailable` (404), `runtime.version_eol` (400), `runtime.extension_forbidden` (400), `runtime.command_invalid` (400), `package.integrity_mismatch` (409), `package.snapshot_unknown` (400), `package.not_deactivated` (409), `package.not_found` (404), `files.*` (siehe oben), `ssh.key_invalid` (400), `ssh.login_exists` (409), `terminal.limit` (409), `store.script_hash_mismatch` (400), `hostshell.disabled` (403), `hostshell.busy` (409).
 
 ### Offene Fragen (Plattform-Zellen)
 
@@ -9848,6 +10270,7 @@ Anmelden (MFA, Passkey), erneute Bestätigung, zweite Signatur
 | `reauth` | POST | `/auth/reauth` | Erneut bestätigen (für sensible Aktionen) | `authenticated` |  |
 | `getReauthPasskeyOptions` | POST | `/auth/reauth/passkey-options` | WebAuthn-Optionen für die erneute Bestätigung | `authenticated` |  |
 | `createApprovalChallenge` | POST | `/auth/approval-challenge` | Challenge für eine zweite Signatur (unumkehrbare Aktion) | `authenticated` |  |
+| `createApproverRegistration` | POST | `/auth/approver-registration` | Freigabe-Passkey einrichten (Link zur Freigabeseite, Registrierungsmodus) | `system.purge` | reauth |
 
 ## Automations
 
@@ -10329,6 +10752,7 @@ Verlaufsdaten für Diagramme: Zeitreihen und Kurzübersicht (contracts/metrics.m
 | `getMetricSeries` | GET | `/metrics/series` | Zeitreihen für Diagramme | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
 | `getMetricSummary` | GET | `/metrics/summary` | Kurzübersicht mit Trend | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
 | `getMetricBreakdown` | GET | `/metrics/breakdown` | Aufschlüsselung der Auslastung nach Node, Abonnement oder Service | `system.read (by=node) | subscription.read | service.read` |  |
+| `getMonitoringBreakdown` | GET | `/metrics/monitoring` | Betreiber-Monitoring: Auslastung des Servers nach Kunde, Abonnement, Projekt, Umgebung und Service | `metrics.system.read` |  |
 | `streamMetricsLive` | GET | `/metrics/live` | Live-Auslastung (SSE) | `system.read (scope=node) | subscription.read | project.read | service.read` |  |
 
 ## Monitoring
@@ -10537,6 +10961,7 @@ Nodes verbinden, Zellen mit Soll/Ist, Platzierung (Betreiber)
 | `getNodeCapacity` | GET | `/system/nodes/{nodeId}/capacity` | Kapazität eines Nodes (Zuteilung und Nutzung) | `system.read` |  |
 | `previewCapacity` | POST | `/capacity/preview` | Was-wäre-wenn: Kapazitätsvorschau für eine Änderung | `subscription.limits | project.manage | project.move | subscription.create | project.create (je nach change)` |  |
 | `drainNode` | POST | `/system/nodes/{nodeId}/drain` | Node leeren (Plan, dann bestätigen) | `node.manage` |  |
+| `createSystemShellSession` | POST | `/system/nodes/{nodeId}/shell-sessions` | System-Terminal öffnen (Break-glass, Root-Shell auf dem Host) | `system.shell` | reauth |
 | `listCells` | GET | `/system/cells` | Zellen mit Soll/Ist | `system.read` |  |
 
 ## Services

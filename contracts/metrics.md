@@ -10,6 +10,7 @@ Schemas und Operationen: [openapi.yaml](openapi.yaml), Tag `Metrics` (`GET /metr
 | `memory` | `bytes` | belegter Arbeitsspeicher (ohne Dateicache) | alle |
 | `disk` | `bytes` | belegter Speicherplatz | alle |
 | `net_in`, `net_out` | `bytes_per_second` | Netzwerkdurchsatz | alle |
+| `load` | `load` | Lastmittel des Hosts (1 Minute, aus `/proc/loadavg`) | node |
 | `requests` | `per_second` | HTTP-Anfragen (vom Edge gezählt) | environment, service (Domains eines Services) |
 | `latency_p95` | `milliseconds` | 95. Perzentil der Antwortzeit am Edge | environment, service |
 | `errors` | `per_second` | Antworten mit 5xx am Edge | environment, service |
@@ -69,3 +70,7 @@ Metriken bestehen nur aus Zahlen, Zeitstempeln und festen Bezeichnern (`c-<ulid>
 ## Live-Auslastung (`GET /metrics/live`)
 
 Server-Sent Events für Übersichten: alle `intervalSeconds` (Standard 5) ein `sample` je Bereich mit aktuellem Wert, Grenze, Prozent und Status (`ok` · `warning` ab `warnAtPct` aus den Kapazitätseinstellungen · `critical` ab 95 %). Ohne `ids` bekommen Betreiber alle Nodes. Höchstens 3 Verbindungen je Benutzer (Fehler `metrics.live_limit`, 429). Fallback ohne SSE: `GET /metrics/summary` im gleichen Takt.
+
+## Betreiber-Monitoring (`GET /metrics/monitoring`)
+
+Fähigkeit `metrics.system.read` (nur Betreiber; Kunden `403`, Betreiberrollen ohne die Fähigkeit `403`). Eine Ebene der Hierarchie **Kunde → Abonnement → Projekt → Umgebung → Service** (`level`, `parentId` für das Eingrenzen auf ein Element der Ebene darüber): je Zeile CPU, Arbeitsspeicher, Platte, Netzwerk ein/aus und Requests (nur mit Edge-Messung, sonst `null`) mit aktuellem Wert, Durchschnitt, Spitze, Grenze, `pct` (an der Grenze der Zeile), **`pctOfServer`** (an der Kapazität aller Nodes) und LTTB-Mini-Verlauf. Summen bilden die Control Plane aus den Messwerten je Zelle (Umgebung); Services zählen aus den systemd-Einheiten der Zelle. `sort` + `top` liefern „Top n“. **Objekte in Löschung** (Zeile oder ein Elternelement `pending_deletion`/`deleting`) stehen getrennt in `pendingItems`, fehlen in den Summen ihrer Elternzeilen (`pendingEnvironments`) und in `totals`. Platte je Umgebung ist seit dem Nachtrag zu `metrics.sample` (nexusd-ops.md) die belegte Größe der Dateien (`du`), nicht mehr nur der exklusive btrfs-Anteil.

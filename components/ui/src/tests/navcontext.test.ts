@@ -5,7 +5,7 @@ import { MAIN_LIMIT, NAV, navLayout } from '../nav'
 import { CONTEXTS, activeSection, backTarget, contextOfRoute, sectionPath, visibleSections, type ContextType } from '../navContext'
 
 const READ = ['subscription.read', 'project.read', 'service.read', 'domain.read', 'backup.read', 'automation.read', 'help.read', 'mail.read']
-const operator = [...READ, 'customer.create', 'serviceplan.manage', 'node.manage', 'system.read', 'system.update', 'extension.read', 'store.manage', 'software.read', 'billing.read', 'settings.read', 'php.system.read', 'ai.use', 'ai.manage', 'service.logs', 'service.env.read', 'service.deploy', 'automation.manage', 'backuptarget.read']
+const operator = [...READ, 'customer.create', 'serviceplan.manage', 'node.manage', 'system.read', 'system.update', 'extension.read', 'store.manage', 'software.read', 'billing.read', 'settings.read', 'php.system.read', 'ai.use', 'ai.manage', 'service.logs', 'service.env.read', 'service.deploy', 'automation.manage', 'backuptarget.read', 'metrics.system.read']
 const customer = [...READ, 'extension.read', 'software.read', 'billing.read', 'ai.use']
 const can = (caps: string[]) => (...needed: string[]) => needed.some((n) => n === 'authenticated' || caps.includes(n))
 

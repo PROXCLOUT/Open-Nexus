@@ -531,7 +531,7 @@ final class FakeNexusd implements NexusdClientInterface
 
         return [
             'time' => gmdate('Y-m-d\TH:i:s\Z'),
-            'node' => ['cpuPercent' => 12.5, 'memoryUsedBytes' => 8 * 1073741824, 'memoryTotalBytes' => 64 * 1073741824, 'diskUsedBytes' => 50 * 1073741824, 'diskTotalBytes' => 500 * 1073741824, 'netInBytes' => 3000 * $n, 'netOutBytes' => 6000 * $n],
+            'node' => ['cpuPercent' => 12.5, 'memoryUsedBytes' => 8 * 1073741824, 'memoryTotalBytes' => 64 * 1073741824, 'diskUsedBytes' => 50 * 1073741824, 'diskTotalBytes' => 500 * 1073741824, 'netInBytes' => 3000 * $n, 'netOutBytes' => 6000 * $n, 'load1' => 0.5, 'load5' => 0.4, 'load15' => 0.3],
             'cells' => $cells,
         ];
     }

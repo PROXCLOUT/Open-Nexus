@@ -42,6 +42,9 @@ func (b *Backend) MetricsSample(ctx context.Context, a ops.MetricsSampleArgs) (o
 		return out, err
 	}
 	out.Node = node
+	b.duMu.Lock()
+	b.duRefreshed = 0
+	b.duMu.Unlock()
 	want := map[string]bool{}
 	for _, c := range a.Cells {
 		want[c] = true
@@ -100,7 +103,7 @@ func (b *Backend) cellMetrics(ctx context.Context, in instance) (ops.CellMetrics
 	}
 	cm.CPUSeconds = float64(st.CPU.Usage) / 1e9
 	cm.MemoryUsedBytes = st.Memory.Usage
-	cm.DiskUsedBytes = st.Disk["root"].Usage
+	cm.DiskUsedBytes = b.cellDiskUsed(ctx, in.Name, st.Disk["root"].Usage)
 	eth := st.Network["eth0"].Counters
 	cm.NetInBytes, cm.NetOutBytes = eth.BytesReceived, eth.BytesSent
 	cm.Services = b.serviceMetrics(ctx, in)
@@ -139,6 +142,7 @@ func (b *Backend) nodeMetrics(ctx context.Context) (ops.NodeMetrics, error) {
 	if n.NetInBytes, n.NetOutBytes, err = readNetDev(filepath.Join(b.procDir(), "net", "dev"), b.bridge()); err != nil {
 		return n, err
 	}
+	n.Load1, n.Load5, n.Load15 = readLoadavg(filepath.Join(b.procDir(), "loadavg"))
 	var res struct {
 		Space struct {
 			Used  int64 `json:"used"`
@@ -266,4 +270,20 @@ func readNetDev(path, skip string) (in, out int64, err error) {
 		out += tx
 	}
 	return in, out, nil
+}
+
+// readLoadavg reads the 1, 5 and 15 minute load; a missing or odd file is 0 (the load is a nice-to-have, never a reason to fail the sample).
+func readLoadavg(path string) (l1, l5, l15 float64) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return 0, 0, 0
+	}
+	f := strings.Fields(string(data))
+	if len(f) < 3 {
+		return 0, 0, 0
+	}
+	l1, _ = strconv.ParseFloat(f[0], 64)
+	l5, _ = strconv.ParseFloat(f[1], 64)
+	l15, _ = strconv.ParseFloat(f[2], 64)
+	return l1, l5, l15
 }

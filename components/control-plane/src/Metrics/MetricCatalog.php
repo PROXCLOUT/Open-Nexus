@@ -18,6 +18,7 @@ final class MetricCatalog
         'disk' => ['bytes', self::ALL],
         'net_in' => ['bytes_per_second', self::ALL],
         'net_out' => ['bytes_per_second', self::ALL],
+        'load' => ['load', ['node']],
         'requests' => ['per_second', self::EDGE],
         'latency_p95' => ['milliseconds', self::EDGE],
         'errors' => ['per_second', self::EDGE],

@@ -33,6 +33,7 @@ func (b *Backend) MetricsSample(_ context.Context, a ops.MetricsSampleArgs) (ops
 		Node: ops.NodeMetrics{
 			CPUPercent: 12.5, MemoryUsedBytes: 8 * gib, MemoryTotalBytes: 64 * gib,
 			DiskUsedBytes: 50 * gib, DiskTotalBytes: 500 * gib, NetInBytes: 3000 * n, NetOutBytes: 6000 * n,
+			Load1: 0.5, Load5: 0.4, Load15: 0.3,
 		},
 		Cells: []ops.CellMetrics{},
 	}
