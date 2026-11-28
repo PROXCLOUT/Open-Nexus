@@ -299,8 +299,20 @@ func startCaddyMock(t *testing.T, b *Backend, got *[]string) *caddyMock {
 				return
 			}
 			http.Error(w, "unknown id", 404)
+		case r.Method == "PATCH" && strings.HasPrefix(r.URL.Path, "/config/"): // replaces an existing key only (real Caddy)
+			if _, ok := m.cfg[r.URL.Path]; !ok {
+				http.Error(w, "["+r.URL.Path+"] key does not exist", 404)
+				return
+			}
+			m.cfg[r.URL.Path] = body
 		case r.Method == "PATCH":
 			http.Error(w, "unknown id", 404)
+		case r.Method == "PUT" && strings.HasPrefix(r.URL.Path, "/config/") && !strings.Contains(r.URL.Path, "/routes/"): // creates only
+			if _, ok := m.cfg[r.URL.Path]; ok {
+				http.Error(w, "["+r.URL.Path+"] key already exists: "+r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:], 500)
+				return
+			}
+			m.cfg[r.URL.Path] = body
 		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/id/"):
 			i := m.indexOf(strings.TrimPrefix(r.URL.Path, "/id/"))
 			if i < 0 {

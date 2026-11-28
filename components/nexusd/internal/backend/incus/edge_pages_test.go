@@ -67,7 +67,7 @@ func TestEdgePagesAreCopiedIntoTheEdgeAndErrorsInstalled(t *testing.T) {
 	if _, err := b.EdgePagesSet(ctx, ops.EdgePagesSetArgs{Pages: custom}); err != nil {
 		t.Fatal(err)
 	}
-	if len(*calls) == 0 || !strings.Contains(strings.Join(*calls, "\n"), "PUT /config/apps/http/servers/nexus/errors") {
+	if len(*calls) == 0 || !strings.Contains(strings.Join(*calls, "\n"), " /config/apps/http/servers/nexus/errors") {
 		t.Errorf("pages are applied to the running edge: %v", *calls)
 	}
 	if got := string(m.files["p-edge\x00"+defaultpages.PagesDir+"/maintenance.de.html"]); !strings.Contains(got, "Mein Hosting") {
@@ -248,5 +248,20 @@ func TestEdgeCatchAllStaysLastAndIsRestoredAtStart(t *testing.T) {
 	}
 	if again := routeIDsOf(t, cm); strings.Join(again, ",") != strings.Join(ids, ",") {
 		t.Errorf("the reconcile is not idempotent: %v -> %v", ids, again)
+	}
+}
+
+// Real host: Caddy's PUT only creates; once the error route existed, every later route.set failed with
+// "key already exists: errors". EnsureErrors must replace an existing error route.
+func TestEnsureErrorsTwiceDoesNotFail(t *testing.T) {
+	m, b := newMock(t)
+	ctx := context.Background()
+	var calls []string
+	startCaddy(t, b, &calls)
+	m.exec = func(argv []string) (int, string) { return 0, "" }
+	for i := 0; i < 2; i++ {
+		if err := b.ReconcileEdge(ctx); err != nil {
+			t.Fatalf("run %d: %v", i, err)
+		}
 	}
 }

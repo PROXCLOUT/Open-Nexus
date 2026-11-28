@@ -74,6 +74,11 @@ func (c *Client) EnsureErrors(ctx context.Context, dir string) error {
 		"match":  []any{map[string]any{"expression": "{http.error.status_code} in [502, 503, 504]"}},
 		"handle": pageHandlers(dir, "error-502", meta), "terminal": true,
 	}}}
+	// Caddy: PUT only creates (an existing key answers 500 "key already exists" – found on the first real host, every
+	// route.set failed after the error route was there), PATCH only replaces: replace first, create if missing.
+	if _, err := c.do(ctx, http.MethodPatch, errorsPath, errs, nil); err == nil {
+		return nil
+	}
 	_, err := c.do(ctx, http.MethodPut, errorsPath, errs, nil)
 	return err
 }
