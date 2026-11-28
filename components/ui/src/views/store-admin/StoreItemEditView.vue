@@ -145,7 +145,7 @@ const testVersion = computed(() => detail.value?.headVersion ?? '1.0.0')
       <StackTab v-else-if="tab === 'stack'" v-model="draft" />
       <RightsTab v-else-if="tab === 'rights'" v-model="draft" />
       <PricingTab v-else-if="tab === 'pricing'" v-model="draft" />
-      <VersionsTab v-else-if="tab === 'versions'" :item-id="detail.id" :reload-key="reloadKey" />
+      <VersionsTab v-else-if="tab === 'versions'" :item-id="detail.id" :reload-key="reloadKey" :can-publish="canPublish" @publish="act('publish')" />
       <TestRunTab v-else :item-id="detail.id" :version="testVersion" :inputs="detail.head.inputs" :dirty="dirty" :has-scripts="hasScripts" />
 
       <div v-if="tab !== 'versions' && tab !== 'test'" class="savebar" role="region" :aria-label="t('storeadmin.savebar')">

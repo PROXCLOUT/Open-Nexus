@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { GitCompare, History } from 'lucide-vue-next'
+import { GitCompare, History, Rocket } from 'lucide-vue-next'
+import Button from '@/components/ui/Button.vue'
 import { api, errorMessage, unwrap, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import ListView from '@/components/domain/ListView.vue'
@@ -13,7 +14,9 @@ import type { VersionView } from '@/components/store/storeAdmin'
 import type { S } from '@/api/types'
 
 /** Tab "Versionen": history, a diff between two versions (rights first) and which installation runs which version. */
-const props = defineProps<{ itemId: string; reloadKey: number }>()
+const props = defineProps<{ itemId: string; reloadKey: number; canPublish?: boolean }>()
+// the working version can be published right here (operators looked for the button in this tab)
+const emit = defineEmits<{ publish: [] }>()
 const { t, d } = useI18n()
 
 const versions = useTable<S['StoreItemVersionSummary']>((p) => unwrap(api.GET('/system/store/items/{storeItemId}/versions', { params: { path: { storeItemId: props.itemId }, query: query(p) } })), { sort: '-createdAt', perPage: 100 })
@@ -61,7 +64,8 @@ watch([from, to, () => props.reloadKey], async () => {
       <p class="muted small">{{ t('storeadmin.versions.intro') }}</p>
       <ListView :table="versions" :columns="columns" :row-key="(v) => v.version" :caption="t('storeadmin.versions.history')" :empty-title="t('storeadmin.versions.empty')" :searchable="false">
         <template #cell-version="{ row }"><span class="mono">{{ row.version }}</span> <code class="small muted">{{ row.digest.slice(7, 19) }}</code></template>
-        <template #cell-state="{ row }"><Badge :tone="row.sealed ? 'ok' : 'neutral'" dot>{{ row.sealed ? t('storeadmin.versions.published') : t('storeadmin.versions.working') }}</Badge></template>
+        <template #cell-state="{ row }"><Badge :tone="row.sealed ? 'ok' : 'neutral'" dot>{{ row.sealed ? t('storeadmin.versions.published') : t('storeadmin.versions.working') }}</Badge>
+          <Button v-if="!row.sealed && canPublish" size="s" variant="primary" :icon="Rocket" data-test="versions-publish" @click.stop="emit('publish')">{{ t('storeadmin.publish') }}</Button></template>
         <template #cell-createdAt="{ row }">{{ d(new Date(row.createdAt), 'short') }}</template>
         <template #cell-changelog="{ row }"><span class="small">{{ row.changelog }}</span></template>
       </ListView>
