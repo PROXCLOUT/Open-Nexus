@@ -247,6 +247,8 @@ final readonly class ServiceJobs implements JobAction
         $this->em->createQuery('DELETE '.\App\Entity\DatabaseAdminSession::class.' d WHERE d.service = :s')->setParameter('s', $service)->execute();
         $this->em->createQuery('DELETE '.\App\Entity\ProjectPackage::class.' p WHERE p.service = :s')->setParameter('s', $service)->execute();
         $serviceId = $service->getId();
+        // members of a stack app that stay (app deleted alone) become independent services: no dead "gehört zu …" link
+        $this->em->createQuery('UPDATE '.Service::class.' m SET m.stackParentId = NULL WHERE m.stackParentId = :id')->setParameter('id', $serviceId)->execute();
         $this->em->remove($service);
         $this->em->flush();
         $this->storeBilling->releaseFor('service', $serviceId, $job->getActor());
