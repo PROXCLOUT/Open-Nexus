@@ -112,6 +112,7 @@ final class FakeNexusd implements NexusdClientInterface
             'cell.import' => $this->import($args),
             'route.set' => $this->setRoute($args),
             'route.delete' => $this->deleteRoute($args['host']),
+            'route.list' => ['routes' => array_values($this->routes)],
             'snapshot.create' => $this->createSnapshot($args),
             'snapshot.diff' => $this->snapshotDiff($args),
             'snapshot.restore' => $this->restore($args),
@@ -328,9 +329,9 @@ final class FakeNexusd implements NexusdClientInterface
     private function setRoute(array $args): array
     {
         $this->live($args['cell']);
-        isset($this->services[$args['cell']][$args['service']]) || throw new NexusdException('service.not_found', 404); // deploy first, then route
+        isset($args['page']) || isset($this->services[$args['cell']][$args['service']]) || throw new NexusdException('service.not_found', 404); // deploy first, then route
 
-        return $this->routes[$args['host']] = ['host' => $args['host'], 'cell' => $args['cell'], 'service' => $args['service'], 'port' => $args['port'], 'tls' => 'active'] + (isset($args['redirect']) ? ['redirect' => $args['redirect']] : []);
+        return $this->routes[$args['host']] = ['host' => $args['host'], 'cell' => $args['cell'], 'service' => $args['service'], 'port' => $args['port'], 'tls' => 'active'] + (isset($args['page']) ? ['page' => $args['page']] : []) + (isset($args['redirect']) ? ['redirect' => $args['redirect']] : []);
     }
 
     private function deleteRoute(string $host): array

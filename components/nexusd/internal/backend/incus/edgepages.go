@@ -94,7 +94,7 @@ func (b *Backend) applyEdgePagesIfEdge(ctx context.Context) error {
 	return b.applyEdgePages(ctx)
 }
 
-// applyEdgePages writes every page (except empty-site, which website cells carry) in every language into the edge
+// applyEdgePages writes every page (empty-site too: the edge answers services without a web server with it) in every language into the edge
 // cell, root-owned and read-only, and installs the error route in the edge Caddy. Idempotent.
 func (b *Backend) applyEdgePages(ctx context.Context) error {
 	if _, err := b.run(ctx, edgeName, []string{"/usr/bin/mkdir", "-p", defaultpages.PagesDir}, execOpts{}); err != nil {
@@ -102,9 +102,6 @@ func (b *Backend) applyEdgePages(ctx context.Context) error {
 	}
 	c := b.loadPages()
 	for _, p := range defaultpages.Pages() {
-		if p.Name == "empty-site" {
-			continue
-		}
 		for _, lang := range defaultpages.Languages {
 			page, err := c.Page(p.Name, lang)
 			if err != nil {
@@ -115,7 +112,23 @@ func (b *Backend) applyEdgePages(ctx context.Context) error {
 			}
 		}
 	}
-	return b.caddy.EnsureErrors(ctx, defaultpages.PagesDir)
+	if err := b.caddy.EnsureErrors(ctx, defaultpages.PagesDir); err != nil {
+		return err
+	}
+	return b.caddy.EnsureFallback(ctx, defaultpages.PagesDir)
+}
+
+// ReconcileEdge brings a running edge back to the state nexusd owns: the deny route, the default pages, the error route and
+// the catch-all. Called at start (the edge may have been re-created or started after nexusd); idempotent. The customer routes
+// are not touched here: they belong to the control plane (its reconcile run sets the missing ones again).
+func (b *Backend) ReconcileEdge(ctx context.Context) error {
+	if in, err := b.instance(ctx, edgeName); err != nil || in.Status != "Running" {
+		return nil
+	}
+	if err := b.caddy.EnsureDenyFrom(ctx, []string{b.Subnet.Masked().String()}); err != nil {
+		return err
+	}
+	return b.applyEdgePages(ctx)
 }
 
 // putEmptySite writes the empty-site pages into a website cell (root-owned, 0644).

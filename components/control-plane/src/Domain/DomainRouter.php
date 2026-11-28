@@ -9,6 +9,7 @@ use App\Entity\Job;
 use App\Entity\Service;
 use App\Hosting\Ingress\IngressSettings;
 use App\Nexusd\Cells;
+use App\Nexusd\NexusdException;
 use App\Service\WebSettings;
 use Doctrine\ORM\EntityManagerInterface;
 
@@ -22,22 +23,60 @@ final readonly class DomainRouter
     {
     }
 
-    /** Routes one domain to its service, or removes the route when it has none. Idempotent. */
-    public function sync(Domain $domain, Job $job): void
+    /** Environment states in which the edge answers with the "not available" page instead of forwarding */
+    private const UNAVAILABLE = ['suspended', 'quarantined', 'pending_deletion', 'deleting'];
+
+    /**
+     * What the edge should do for the domain: `none` (no route), `skip` (not routable yet: no deployment), `route` (forward to the
+     * service) or `page` (answer with a default page: maintenance, not available, empty website without a web server).
+     *
+     * @return array{action: 'none'|'skip'|'route'|'page', page?: string, args?: array<string, mixed>}
+     */
+    public function desired(Domain $domain): array
     {
-        $environment = $domain->getEnvironment();
         $service = $domain->getService();
         if ($service === null || !$domain->isVerified()) {
-            $this->cells->idempotent($environment, 'route.delete', ['host' => $domain->getHostname()], $job->step('route.delete:'.$domain->getHostname()));
+            return ['action' => 'none'];
+        }
+        if ($service->isDatabase() || $service->getCurrentDeploymentId() === null) {
+            return ['action' => 'skip'];
+        }
+        $args = ['host' => $domain->getHostname(), 'service' => $service->getWorkload(), 'port' => $service->routePort() ?? 80];
+        if (in_array($domain->getEnvironment()->getStatus(), self::UNAVAILABLE, true)) {
+            return ['action' => 'page', 'page' => 'suspended', 'args' => $args + ['page' => 'suspended']];
+        }
+        if ($service->routePort() === null) { // a script template or other service without a web server: nothing to forward to
+            return ['action' => 'page', 'page' => 'empty-site', 'args' => $args + ['page' => 'empty-site']];
+        }
+        if (($service->getSpec()['maintenance'] ?? false) === true) {
+            return ['action' => 'page', 'page' => 'maintenance', 'args' => $args + ['page' => 'maintenance']]; // the edge answers with the maintenance page instead of forwarding
+        }
+        if (($options = WebSettings::routeOptions($service->getSpec(), $this->ingress->mode() === 'tunnel')) !== null) {
+            $args['options'] = $options; // always the complete set: a route.set without options removes them
+        }
+
+        return ['action' => 'route', 'args' => $args];
+    }
+
+    /** Routes one domain to its service, or removes the route when it has none. Idempotent. */
+    public function sync(Domain $domain, ?Job $job = null): void
+    {
+        $environment = $domain->getEnvironment();
+        $want = $this->desired($domain);
+        if ($want['action'] === 'none') {
+            $this->cells->idempotent($environment, 'route.delete', ['host' => $domain->getHostname()], $job?->step('route.delete:'.$domain->getHostname()));
             $domain->setCertificate('pending');
-        } elseif ($service->getCurrentDeploymentId() !== null && $service->routePort() !== null) {
-            $args = ['host' => $domain->getHostname(), 'service' => $service->getWorkload(), 'port' => $service->routePort()];
-            if (($service->getSpec()['maintenance'] ?? false) === true) {
-                $args['page'] = 'maintenance'; // the edge answers with the maintenance page instead of forwarding
-            } elseif (($options = WebSettings::routeOptions($service->getSpec(), $this->ingress->mode() === 'tunnel')) !== null) {
-                $args['options'] = $options; // always the complete set: a route.set without options removes them
+        } elseif ($want['action'] !== 'skip') {
+            try {
+                $route = $this->cells->call($environment, 'route.set', $want['args'], $job?->step('route.set:'.$domain->getHostname()));
+            } catch (NexusdException $e) {
+                if ($want['action'] !== 'page' || !in_array($e->httpStatus, [404, 409], true)) {
+                    throw $e;
+                }
+                // the cell or service is already gone (deletion): the edge falls back to its "not assigned" page
+                $this->cells->idempotent($environment, 'route.delete', ['host' => $domain->getHostname()], $job?->step('route.delete:'.$domain->getHostname()));
+                $route = [];
             }
-            $route = $this->cells->call($environment, 'route.set', $args, $job->step('route.set:'.$domain->getHostname()));
             $domain->setCertificate(($route['tls'] ?? 'pending') === 'active' ? 'active' : 'pending');
         }
         $this->em->flush();

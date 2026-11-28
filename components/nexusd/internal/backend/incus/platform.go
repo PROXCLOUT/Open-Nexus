@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/defaultpages"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostexec"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
@@ -361,6 +362,7 @@ func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, 
 		if in.Status != "Running" {
 			return ops.Route{}, ops.Errorf(ops.CodeBackend, "the panel cell is not running: run platform.cell.ensure {role: panel} first")
 		}
+	case a.Page != "": // a default page needs no workload behind it (a script template has none): the cell is enough
 	case in.Config[svcKey(a.Service)] == "":
 		return ops.Route{}, ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", a.Service, a.Cell)
 	}
@@ -379,6 +381,10 @@ func (b *Backend) RouteSet(ctx context.Context, a ops.RouteSetArgs) (ops.Route, 
 	}
 	route, err := b.caddy.Set(ctx, a, fmt.Sprintf("%s:%d", in.Config[keyIP], a.Port), b.tlsState())
 	if err != nil {
+		return route, err
+	}
+	// the catch-all stays behind the customer routes (Caddy appends new routes at the end)
+	if err := b.caddy.KeepFallbackLast(ctx, defaultpages.PagesDir); err != nil {
 		return route, err
 	}
 	b.autoCert(ctx, a.Host)

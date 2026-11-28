@@ -2,6 +2,7 @@ package incus
 
 import (
 	"context"
+	"encoding/json"
 	"strconv"
 	"strings"
 	"testing"
@@ -38,8 +39,10 @@ func TestEdgePagesAreCopiedIntoTheEdgeAndErrorsInstalled(t *testing.T) {
 		if h := m.fileHdr[k]; h.Get("X-Incus-uid") != "0" || h.Get("X-Incus-mode") != "0644" || len(m.files[k]) == 0 {
 			t.Errorf("error-502.%s must be a root-owned page in the edge: %v", lang, h)
 		}
-		if _, ok := m.files["p-edge\x00"+defaultpages.PagesDir+"/empty-site."+lang+".html"]; ok {
-			t.Error("empty-site belongs to website cells, not to the edge")
+		for _, page := range []string{"empty-site", "not-connected", "suspended"} { // the edge answers with them (script templates, unknown hosts, deletion)
+			if len(m.files["p-edge\x00"+defaultpages.PagesDir+"/"+page+"."+lang+".html"]) == 0 {
+				t.Errorf("%s.%s is missing in the edge", page, lang)
+			}
 		}
 	}
 	joined := strings.Join(*calls, "\n")
@@ -158,5 +161,92 @@ func TestDbAdminSessionRouteAtStartAndStop(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(*calls, "\n"), "DELETE /id/nexus-session.dbadmin."+cell+"."+svcDB) {
 		t.Errorf("stop must close the edge route: %v", *calls)
+	}
+}
+
+func routeIDsOf(t *testing.T, cm *caddyMock) []string {
+	t.Helper()
+	var ids []string
+	for _, r := range cm.Routes() {
+		var v struct {
+			ID string `json:"@id"`
+		}
+		if err := json.Unmarshal(r, &v); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, v.ID)
+	}
+	return ids
+}
+
+// A host no route matches got 200 and an empty body from Caddy (the white page of the temporary addresses): the edge
+// has a catch-all route with the not-connected page (404) that stays the LAST route, whatever is appended.
+func TestEdgeCatchAllStaysLastAndIsRestoredAtStart(t *testing.T) {
+	m, b := newMock(t)
+	ctx := context.Background()
+	cm := startCaddyMock(t, b, nil)
+	ready := false
+	m.exec = func(argv []string) (int, string) {
+		if argv[0] == "/usr/bin/test" && argv[len(argv)-1] == edgeReadyMk && !ready {
+			return 1, ""
+		}
+		return 0, ""
+	}
+	createCell(t, b, cellA)
+	m.instances[cellA]["config"].(map[string]string)[svcKey(svcA)] = `{"kind":"catalog","port":0,"units":[]}`
+	if _, err := b.PlatformCellEnsure(ctx, edgeArgs); err != nil {
+		t.Fatal(err)
+	}
+	ready = true
+	last := func(ids []string) string { return ids[len(ids)-1] }
+	if ids := routeIDsOf(t, cm); len(ids) < 2 || ids[0] != "nexus-deny-cells" || last(ids) != "nexus-fallback" {
+		t.Fatalf("provisioning must leave deny first and the catch-all last: %v", ids)
+	}
+	fb := string(cm.Routes()[len(cm.Routes())-1])
+	for _, want := range []string{`"uri":"/not-connected.{nx_lang}.html"`, `"status_code":"404"`, `"terminal":true`} {
+		if !strings.Contains(fb, want) {
+			t.Errorf("catch-all lacks %q: %s", want, fb)
+		}
+	}
+	if strings.Contains(fb, `"match"`) {
+		t.Errorf("the catch-all must match every host: %s", fb)
+	}
+
+	// a script template has no web server: its route is the empty-site page, a customer route is added in front of the catch-all
+	for _, a := range []ops.RouteSetArgs{
+		{Host: "kiwi.example.com", Cell: cellA, Service: "s-without-workload", Port: 80, Page: "empty-site"},
+		{Host: "web.example.com", Cell: cellA, Service: svcA, Port: 80},
+	} {
+		if _, err := b.RouteSet(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+		if ids := routeIDsOf(t, cm); last(ids) != "nexus-fallback" {
+			t.Fatalf("after route.set %s the catch-all is not last: %v", a.Host, ids)
+		}
+	}
+	if !strings.Contains(strings.Join(routeIDsOf(t, cm), " "), "nexus-route."+cellA+".s-without-workload.kiwi.example.com") {
+		t.Errorf("the empty-site route is missing: %v", routeIDsOf(t, cm))
+	}
+	if len(m.files["p-edge\x00"+defaultpages.PagesDir+"/empty-site.de.html"]) == 0 {
+		t.Error("the edge has no empty-site page for the route")
+	}
+
+	// the edge was re-created (empty Caddy config): nexusd's start-up reconcile puts deny route and catch-all back
+	cm.mu.Lock()
+	cm.routes = []json.RawMessage{}
+	cm.mu.Unlock()
+	if err := b.ReconcileEdge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ids := routeIDsOf(t, cm)
+	if len(ids) != 2 || ids[0] != "nexus-deny-cells" || ids[1] != "nexus-fallback" {
+		t.Errorf("after a re-created edge: %v", ids)
+	}
+	// and a second run changes nothing
+	if err := b.ReconcileEdge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if again := routeIDsOf(t, cm); strings.Join(again, ",") != strings.Join(ids, ",") {
+		t.Errorf("the reconcile is not idempotent: %v -> %v", ids, again)
 	}
 }

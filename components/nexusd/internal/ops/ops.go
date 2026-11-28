@@ -265,7 +265,7 @@ type RouteSetArgs struct {
 	Service string `json:"service"`
 	Port    int    `json:"port"`
 	// Page, if set, makes the edge answer the host with that default page instead of forwarding
-	// (maintenance | suspended | service-stopped; empty = forward as usual).
+	// (maintenance | suspended | service-stopped | empty-site; empty = forward as usual).
 	Page string `json:"page,omitempty"`
 	// Options are the web server settings of the route (redirects, error pages, access protection, headers, upload limit);
 	// a route.set without options removes them again, so the caller always sends the complete set.
@@ -302,9 +302,9 @@ func (a RouteSetArgs) Validate() error {
 		return invalid("port must be 1-65535")
 	}
 	switch a.Page {
-	case "", "maintenance", "suspended", "service-stopped":
+	case "", "maintenance", "suspended", "service-stopped", "empty-site":
 	default:
-		return invalid("page must be maintenance, suspended or service-stopped")
+		return invalid("page must be maintenance, suspended, service-stopped or empty-site")
 	}
 	if a.Options != nil {
 		return a.Options.Validate()

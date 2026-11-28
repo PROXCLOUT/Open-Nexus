@@ -33,7 +33,7 @@ final class NexusdOps
             'cell.quarantine' => $cell + ['evidence' => ['memory' => 'bool']],
             'cell.compare' => $cell + ['other' => 'cell'],
             'cell.release' => $cell + ['replacement?' => 'cell'],
-            'route.set' => ['host' => 'str', 'cell' => 'cell', 'service' => 'svc', 'port' => 'int', 'page?' => 'enum:maintenance|suspended|service-stopped', 'redirect?' => ['to' => 'str', 'status' => 'int', 'until' => 'str'], 'options?' => ['redirect?' => ['www?' => 'str', 'https?' => 'bool'], 'errorPages?' => 'map', 'basicAuth?' => ['realm?' => 'str', 'users' => 'list'], 'ipAllow?' => 'list', 'ipDeny?' => 'list', 'headers?' => 'map', 'staticCacheSeconds?' => 'int', 'maxBodyMB?' => 'int']],
+            'route.set' => ['host' => 'str', 'cell' => 'cell', 'service' => 'svc', 'port' => 'int', 'page?' => 'enum:maintenance|suspended|service-stopped|empty-site', 'redirect?' => ['to' => 'str', 'status' => 'int', 'until' => 'str'], 'options?' => ['redirect?' => ['www?' => 'str', 'https?' => 'bool'], 'errorPages?' => 'map', 'basicAuth?' => ['realm?' => 'str', 'users' => 'list'], 'ipAllow?' => 'list', 'ipDeny?' => 'list', 'headers?' => 'map', 'staticCacheSeconds?' => 'int', 'maxBodyMB?' => 'int']],
             'route.delete' => ['host' => 'str'],
             'snapshot.create' => ['cell' => 'cell', 'label' => 'str', 'quiesce' => 'bool'],
             'snapshot.list' => ['cell' => 'cell'],

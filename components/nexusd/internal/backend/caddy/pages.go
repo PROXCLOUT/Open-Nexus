@@ -120,3 +120,86 @@ func (c *Client) DeleteSession(ctx context.Context, kind, cell, service string) 
 	}
 	return err
 }
+
+// FallbackID is the @id of the catch-all route of the edge: the last route, without a matcher. Without it Caddy answers a host
+// no route matches with 200 and an empty body (a white page); with it the visitor gets the not-connected page (404).
+const FallbackID = "nexus-fallback"
+
+// FallbackPage is the default page of the catch-all route.
+const FallbackPage = "not-connected"
+
+func fallbackRoute(dir string) (map[string]any, error) {
+	meta, ok := defaultpages.Meta(FallbackPage)
+	if !ok {
+		return nil, ops.Errorf(ops.CodeBackend, "default page %s is missing", FallbackPage)
+	}
+	return map[string]any{"@id": FallbackID, "handle": pageHandlers(dir, FallbackPage, meta), "terminal": true}, nil
+}
+
+// routeIDs returns the @id of every route in order.
+func (c *Client) routeIDs(ctx context.Context) ([]string, error) {
+	var raw []struct {
+		ID string `json:"@id"`
+	}
+	if _, err := c.do(ctx, http.MethodGet, routesPath, nil, &raw); err != nil {
+		return nil, err
+	}
+	ids := make([]string, len(raw))
+	for i, r := range raw {
+		ids[i] = r.ID
+	}
+	return ids, nil
+}
+
+// EnsureFallback installs the catch-all route as the LAST route (customer routes are appended with POST, so the fallback
+// is moved behind them again by KeepFallbackLast). Idempotent; an existing fallback is replaced in place when it is last.
+func (c *Client) EnsureFallback(ctx context.Context, dir string) error {
+	route, err := fallbackRoute(dir)
+	if err != nil {
+		return err
+	}
+	ids, err := c.routeIDs(ctx)
+	if err != nil {
+		return err
+	}
+	if n := len(ids); n > 0 && ids[n-1] == FallbackID {
+		_, err = c.do(ctx, http.MethodPatch, "/id/"+FallbackID, route, nil)
+		return err
+	}
+	return c.moveFallbackLast(ctx, route, ids)
+}
+
+// KeepFallbackLast moves an existing fallback behind the routes appended after it; without a fallback nothing happens.
+func (c *Client) KeepFallbackLast(ctx context.Context, dir string) error {
+	ids, err := c.routeIDs(ctx)
+	if err != nil {
+		return err
+	}
+	n := len(ids)
+	if n == 0 || ids[n-1] == FallbackID {
+		return nil
+	}
+	for _, id := range ids {
+		if id == FallbackID {
+			route, err := fallbackRoute(dir)
+			if err != nil {
+				return err
+			}
+			return c.moveFallbackLast(ctx, route, ids)
+		}
+	}
+	return nil
+}
+
+func (c *Client) moveFallbackLast(ctx context.Context, route map[string]any, ids []string) error {
+	for _, id := range ids {
+		if id == FallbackID {
+			if status, err := c.do(ctx, http.MethodDelete, "/id/"+FallbackID, nil, nil); err != nil && status != http.StatusNotFound {
+				return err
+			}
+			break
+		}
+	}
+	_, err := c.do(ctx, http.MethodPost, routesPath, route, nil)
+	return err
+}

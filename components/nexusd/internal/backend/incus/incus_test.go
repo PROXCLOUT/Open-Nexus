@@ -238,6 +238,19 @@ func (c *caddyMock) Routes() []json.RawMessage {
 	return append([]json.RawMessage{}, c.routes...)
 }
 
+// indexOf is the position of the route with that @id (the caller holds the lock), -1 if there is none.
+func (c *caddyMock) indexOf(id string) int {
+	for i, r := range c.routes {
+		var v struct {
+			ID string `json:"@id"`
+		}
+		if json.Unmarshal(r, &v) == nil && v.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
 func (c *caddyMock) Config(path string) string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -280,8 +293,21 @@ func startCaddyMock(t *testing.T, b *Backend, got *[]string) *caddyMock {
 				return
 			}
 			m.routes = rs
+		case r.Method == "PATCH" && strings.HasPrefix(r.URL.Path, "/id/"): // replaces the route with that @id in place
+			if i := m.indexOf(strings.TrimPrefix(r.URL.Path, "/id/")); i >= 0 {
+				m.routes[i] = body
+				return
+			}
+			http.Error(w, "unknown id", 404)
 		case r.Method == "PATCH":
 			http.Error(w, "unknown id", 404)
+		case r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/id/"):
+			i := m.indexOf(strings.TrimPrefix(r.URL.Path, "/id/"))
+			if i < 0 {
+				http.Error(w, "unknown id", 404)
+				return
+			}
+			m.routes = append(m.routes[:i:i], m.routes[i+1:]...)
 		case r.Method == "POST" && r.URL.Path == routesPath:
 			m.routes = append(m.routes, body)
 		case r.Method == "POST":

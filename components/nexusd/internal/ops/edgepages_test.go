@@ -135,12 +135,12 @@ func TestRouteSetPage(t *testing.T) {
 	ok := func(page string) error {
 		return RouteSetArgs{Host: "a.example.com", Cell: testCell, Service: testSvc, Port: 80, Page: page}.Validate()
 	}
-	for _, p := range []string{"", "maintenance", "suspended", "service-stopped"} {
+	for _, p := range []string{"", "maintenance", "suspended", "service-stopped", "empty-site"} {
 		if err := ok(p); err != nil {
 			t.Errorf("%q: %v", p, err)
 		}
 	}
-	for _, p := range []string{"empty-site", "error-502", "../x", "Maintenance"} {
+	for _, p := range []string{"not-connected", "error-502", "../x", "Maintenance"} {
 		if ok(p) == nil {
 			t.Errorf("%q accepted", p)
 		}

@@ -7,6 +7,7 @@ namespace App\Reconcile;
 use App\Capacity\Capacity;
 use App\Domain\DomainRenamer;
 use App\Domain\DomainVerifier;
+use App\Domain\RouteReconciler;
 use App\Domain\ServerDomains;
 use App\Domain\TemporaryAddresses;
 use App\Entity\Backup;
@@ -48,6 +49,7 @@ final class Reconciler
         private Capacity $capacity,
         private DatabaseAdminSessions $dbAdmin,
         private DnsReconcileSchedule $dnsReconcile,
+        private RouteReconciler $routes,
         private LoggerInterface $logger,
     ) {
     }
@@ -73,6 +75,7 @@ final class Reconciler
         });
         $this->step('temporary-addresses', fn () => $this->temporary->expire());
         $this->step('nodes', fn () => $this->nodes->poll());
+        $this->step('routes', fn () => $this->routes->run());
         $this->step('services', fn () => $this->probeServices());
         $this->step('retention', fn () => $this->applyRetention());
         $this->step('capacity', fn () => $this->capacity->notify());

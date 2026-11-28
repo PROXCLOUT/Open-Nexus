@@ -7,6 +7,13 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Weiße Seite bei temporären Adressen: Catch-all am Edge, Routen-Abgleich (2026-11-28)
+
+- Anlass (Betreiber): „ich sehe bei allen temporären Domains nur eine weiße Seite.“ Ursache: Caddy antwortet auf Hosts ohne Route `200` mit leerem Körper; es gab keinen Catch-all, Skript-Vorlagen ohne Webserver wurden nie geroutet, und nichts glich die Routen mit den Domains ab.
+- Neu (nexusd): Catch-all-Route `nexus-fallback` (immer die letzte Route) mit der Standardseite `not-connected` (404); `ReconcileEdge` beim Start stellt Sperrroute, Standardseiten (jetzt auch `empty-site`), Fehlerroute und Catch-all wieder her; `route.set` akzeptiert `page: "empty-site"` und braucht für Seiten-Routen nur die Zelle (Vertrag `nexusd-ops.md`, additiv).
+- Neu (Control Plane): `DomainRouter::desired()` (gesperrte/gelöschte Umgebung → `suspended`, Dienst ohne Webserver → `empty-site`) und `RouteReconciler` als Schritt `routes` von `nexus:reconcile`.
+- Tests: Go `TestEdgeCatchAllStaysLastAndIsRestoredAtStart`; PHPUnit `RouteReconcilerTest`. Protokoll: `docs/qualitaet/host-e2e-2026-11-28.md`.
+
 ### PHP-Einstellungen wie in Plesk, Systemstandards, stabile Reiter, imagick-Prüfung (2026-11-28)
 
 - Anlass (Betreiber): „der Reiter ‚php‘ erscheint im Service, wenn ich auf Dateien bin, aber verschwindet dann wieder; wenn ich ihn anklicke, komme ich in die Übersicht. Ich möchte wie bei Plesk die Standardwerte bzw. die ini verändern können, auch gesamt im System. Ich kann immer noch nicht den Root verändern und imagick funktioniert nicht.“

@@ -222,6 +222,17 @@ func serve(args []string) error {
 		if err := ib.RestorePorts(context.Background()); err != nil {
 			slog.Warn("restoring the forwarded ports failed; nothing is forwarded until node.ports.set is called again", "err", err)
 		}
+		go func() { // the edge may have been re-created or started after nexusd: bring its own state (deny route, default pages, catch-all) back, retrying until it answers
+			for i := 0; i < 40; i++ {
+				err := ib.ReconcileEdge(context.Background())
+				if err == nil {
+					slog.Info("edge reconciled")
+					return
+				}
+				slog.Warn("reconciling the edge failed; trying again", "err", err)
+				time.Sleep(15 * time.Second)
+			}
+		}()
 		incus.PurgeGrace = *purgeGrace
 		b = ib
 	default:
