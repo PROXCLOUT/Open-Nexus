@@ -80,6 +80,41 @@ cd components/ui && npm install && cd -
 
 Die Datenbank (`components/control-plane/var/data.db`) legt `scripts/dev.sh` beim ersten Start selbst an (Migration und Demodaten).
 
+## Make-Ziele (Einstieg)
+
+Im Wurzelverzeichnis: `make help` listet alles. Gedacht für eine Dev-VM mit **8–16 GB RAM**: alles läuft nacheinander (`.NOTPARALLEL`) und mit wenig Parallelität.
+
+| Ziel | Wirkung |
+|---|---|
+| `make dev` | Dev-Stack (`scripts/dev.sh`) |
+| `make build` | nexusd + nexus-relay (`-trimpath`, Versionsstempel `-X main.version`), CLI `nexus`, UI (`vue-tsc` + `vite build`, ohne Source-Maps) |
+| `make test-fast` | **nur geänderte Dateien** (gegen `main`, plus nicht eingecheckte): `go vet`/`go test -p 2` der betroffenen Pakete, `vitest related --maxWorkers=2`, `phpunit --filter <Testklassen>` (geänderte Tests und Tests, die den Klassennamen einer geänderten Quelldatei nennen), `ContractTest` bei Vertragsänderung, `bash -n` + Skript-Tests. `bash scripts/test-fast.sh --dry-run` zeigt nur, was liefe; `--base <ref>` ändert den Vergleich |
+| `make test-all` | Skript-Tests, Go (nexusd + CLI), UI (Vitest + `vue-tsc`), PHPUnit komplett nacheinander. PHPUnit allein ca. 40 Minuten: nur auf einer ruhigen VM |
+| `make test-go` / `test-ui` / `test-php` / `test-scripts` | einzeln |
+| `make lint` | `bash -n` (+ `shellcheck`, wenn installiert), `go vet` + `gofmt -l`, `vue-tsc`, `php -l` und `lint:container`/`lint:yaml` |
+| `make nexusd-install` | baut nexusd und **zeigt** den Einspiel-Befehl (`sudo opennexus update nexusd --from … --sha256 …`); mit `NEXUSD_INSTALL=1` führt er ihn aus (nur der Betreiber hat sudo) |
+| `make worker-reload` | lädt den Dev-Worker neu (siehe unten) |
+| `make clean-logs` | kürzt Dev-Logs |
+
+**Geschwindigkeit.** Go nutzt den Build-Cache von selbst (`go env GOCACHE`); bleib beim selben Checkout/Pfad, dann sind Neubauten inkrementell. `GO_P=2` und `VITEST_W=2` begrenzen die Parallelität (`make test-go GO_P=1` auf 8 GB, wenn nebenbei andere Arbeit läuft). Composer in Produktion: `--no-dev --classmap-authoritative` (`scripts/build-panel-release.sh`); lokal reicht `composer install` (der Autoloader wird bei Bedarf mit `composer dump-autoload -o` optimiert). Vite: Source-Maps und Größenbericht sind im Build ausgeschaltet, Monaco ist bewusst ein großer, träge geladener Chunk.
+
+**PHPUnit.** `components/control-plane/phpunit.dist.xml` setzt 512 MB `memory_limit`; `make test-php` ruft `php -d memory_limit=512M vendor/bin/phpunit --no-coverage`. PHPUnit hat keine eigene Parallelität und die Tests teilen sich **eine SQLite-Datei**: nie zwei PHPUnit-Läufe gleichzeitig (auch nicht aus zwei Terminals oder zwei Worktrees mit demselben `var/`). Gezielt: `vendor/bin/phpunit --filter KlasseTest` oder `--filter 'KlasseA|KlasseB'`; ohne Coverage (`--no-coverage`), das spart Speicher. Nie PHPUnit, Go-Vollbuild und Vite-Build zugleich auf einer 8-GB-VM ohne Swap.
+
+## Die Dev-VM (opennexus-dev.service)
+
+Auf der Test-VM läuft der Dev-Stack mit dem **echten** nexusd als Dienst, damit er einen Neustart überlebt:
+
+1. Einmalig (root): `sudo bash scripts/dev-autostart/install-dev-autostart.sh <benutzer> [repo-pfad] [--now]` schreibt `/etc/systemd/system/opennexus-dev.service` (Benutzer, Pfad eingesetzt) und legt `~/.config/opennexus/dev.env` aus `scripts/dev-autostart/dev.env.example` an.
+2. `~/.config/opennexus/dev.env` (systemd-`EnvironmentFile`, `KEY=wert`, **keine Geheimnisse**): `NEXUS_REAL_NEXUSD=1`, `NEXUS_UI_PORT=18173`, `NEXUS_UI_ALLOWED_HOSTS=panel.example.com`, optional `NEXUS_UI_HOST`, `NEXUS_DEV_LOG_MAX_MB`. `NEXUSD_URL`/`NEXUSD_KEY` bleiben wie bisher in `components/control-plane/.env.local`.
+3. Betrieb: `sudo systemctl start|stop|restart opennexus-dev`, Log `journalctl -u opennexus-dev` (ohne sudo: `sg systemd-journal -c "journalctl -u opennexus-dev"`), Dateilogs in `.dev/logs/`.
+4. Die Einheit ist absichtlich **entbehrlich**: `OOMScoreAdjust=500`, `MemoryHigh=1536M`, `MemoryMax=2G`. Bei Speichermangel stirbt zuerst der Dev-Stack, nie nexusd oder Incus.
+
+**Worker neu laden (nach Änderungen an der Control Plane).** Der Worker läuft in `scripts/dev.sh` in einer Bash-Schleife (`while true; php … messenger:consume …; sleep 1; done`). Zum Neuladen **nur den php-Prozess** beenden, die Schleife startet ihn neu: `make worker-reload`. Niemals `pkill -f messenger` oder Ähnliches: das Muster steht auch in der Kommandozeile der Schleife (und der Einheit), die dann mitstirbt. Den ganzen Stack neu starten: `sudo systemctl restart opennexus-dev` (beendet die Prozessgruppe sauber, `KillMode=control-group`); von Hand gestartet: die Prozessgruppe von `scripts/dev.sh` beenden (`kill -- -<pgid>`).
+
+**Logs wachsen nicht mehr unbegrenzt.** `scripts/dev.sh` kürzt alle Dateien unter `.dev/logs/` und `components/control-plane/var/log/` alle 5 Minuten auf die letzten 2 MB, sobald sie `NEXUS_DEV_LOG_MAX_MB` (Standard 20) überschreiten; Monolog schreibt in dev täglich rotiert (`dev-<datum>.log`, 3 Dateien, Stufe `info`, ohne Doctrine-Debug).
+
+**nexusd auf der VM aktualisieren.** `make nexusd-install` (siehe oben); Host-Befehle: [betrieb/opennexus-befehl.md](betrieb/opennexus-befehl.md).
+
 ## Starten und Stoppen
 
 ```sh
@@ -104,7 +139,7 @@ Zurücksetzen: Stack stoppen, `components/control-plane/var/data.db` löschen, `
 
 | Komponente | Befehl | Umfang |
 |---|---|---|
-| nexusd | `make -C components/nexusd test` | `go vet` und `go test ./...` |
+| nexusd | `make -C components/nexusd test` (`make test-go` auch mit CLI) | `go vet` und `go test ./...` |
 | Control Plane | `components/control-plane/bin/phpunit` | WebTestCase gegen SQLite, `sync://`-Transport und `FakeNexusd` |
 | CLI | `make -C components/cli test` | `go vet` und `go test ./...` gegen `httptest`-Server |
 | UI | `cd components/ui && npm test` | Vitest: Sprachdateien, Schlüsselgleichheit, keine festen Texte in Templates |

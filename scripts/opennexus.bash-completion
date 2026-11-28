@@ -1,0 +1,32 @@
+# Bash-Vervollstaendigung fuer `opennexus` (host-setup.sh installiert sie nach /etc/bash_completion.d/opennexus)
+_opennexus_cells() { incus list --format csv -c n 2>/dev/null; }
+
+_opennexus() {
+  local cur prev words cword
+  if declare -F _init_completion >/dev/null 2>&1; then _init_completion || return
+  else cur="${COMP_WORDS[COMP_CWORD]}"; prev="${COMP_WORDS[COMP_CWORD-1]}"; words=("${COMP_WORDS[@]}"); cword=$COMP_CWORD; fi
+  local cmds="status logs restart update diag approver cell backup version completion help"
+  local sub="${words[1]:-}"
+  if [ "$cword" -le 1 ]; then COMPREPLY=($(compgen -W "$cmds --dry-run" -- "$cur")); return; fi
+  case "$sub" in
+    logs)
+      if [ "$prev" = cell ]; then COMPREPLY=($(compgen -W "$(_opennexus_cells)" -- "$cur")); return; fi
+      COMPREPLY=($(compgen -W "nexusd relay panel cloudflared incus dev cell -f -n" -- "$cur")) ;;
+    restart) COMPREPLY=($(compgen -W "nexusd relay cloudflared panel all" -- "$cur")) ;;
+    update)
+      if [ "$cword" -eq 2 ]; then COMPREPLY=($(compgen -W "nexusd panel" -- "$cur")); return; fi
+      case "$prev" in --from|--release|--pubkey) COMPREPLY=($(compgen -f -- "$cur")); return ;; esac
+      if [ "${words[2]:-}" = nexusd ]; then COMPREPLY=($(compgen -W "--from --sha256 --no-restart --rollback --dry-run" -- "$cur"))
+      else COMPREPLY=($(compgen -W "--release --pubkey --keep --dry-run" -- "$cur")); fi ;;
+    approver)
+      if [ "$cword" -eq 2 ]; then COMPREPLY=($(compgen -W "add list remove" -- "$cur")); return; fi
+      case "$prev" in --public-key) COMPREPLY=($(compgen -f -- "$cur")); return ;; esac
+      COMPREPLY=($(compgen -W "--name --credential-id --public-key --rp-id --origin" -- "$cur")) ;;
+    cell)
+      if [ "$cword" -eq 2 ]; then COMPREPLY=($(compgen -W "exec" -- "$cur")); return; fi
+      if [ "$cword" -eq 3 ]; then COMPREPLY=($(compgen -W "$(_opennexus_cells)" -- "$cur")); fi ;;
+    backup) COMPREPLY=($(compgen -W "now" -- "$cur")) ;;
+    status) COMPREPLY=($(compgen -W "--quiet --no-color" -- "$cur")) ;;
+  esac
+}
+complete -F _opennexus opennexus

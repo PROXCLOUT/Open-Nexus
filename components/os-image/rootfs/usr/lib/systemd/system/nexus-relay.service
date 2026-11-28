@@ -1,0 +1,52 @@
+[Unit]
+Description=OpenNexus stream relay (Terminal, Datei-Up-/Download; nur Loopback)
+Documentation=file:///usr/share/doc/opennexus/os-image.md
+After=network.target nexusd.service
+StartLimitIntervalSec=0
+# wie nexusd: erst nach der Ersteinrichtung (opennexus-firstboot legt nexusd.env und /etc/nexus-relay/trusted-keys.pem an)
+ConditionPathExists=/etc/opennexus/nexusd.env
+ConditionPathExists=/etc/nexus-relay/trusted-keys.pem
+
+[Service]
+Type=simple
+User=nexus-relay
+Group=opennexus
+EnvironmentFile=/etc/opennexus/nexusd.env
+ExecStart=/usr/libexec/opennexus/nexus-relay --listen 127.0.0.1:7720 --trusted-keys /etc/nexus-relay/trusted-keys.pem --allowed-origin ${NEXUSD_LOGIN_ORIGIN}
+Restart=always
+RestartSec=3
+OOMScoreAdjust=-100
+MemoryHigh=384M
+MemoryMax=512M
+TasksMax=1024
+# Haertung wie scripts/host-setup.sh (7c)
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+UMask=0077
+IPAddressDeny=any
+IPAddressAllow=localhost 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+
+[Install]
+WantedBy=multi-user.target

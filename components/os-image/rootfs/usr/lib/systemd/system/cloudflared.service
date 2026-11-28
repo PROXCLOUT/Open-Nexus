@@ -3,14 +3,19 @@ Description=cloudflared tunnel (Token von nexusd in /etc/cloudflared/token)
 After=network-online.target opennexus-cell-firewall.service
 Wants=network-online.target
 ConditionPathExists=/etc/cloudflared/token
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
 User=cloudflared
 Group=cloudflared
 ExecStart=/usr/bin/cloudflared --no-autoupdate --metrics 127.0.0.1:20241 tunnel run --token-file /etc/cloudflared/token
-Restart=on-failure
+Restart=always
 RestartSec=5
+OOMScoreAdjust=-200
+MemoryHigh=256M
+MemoryMax=512M
+TasksMax=512
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

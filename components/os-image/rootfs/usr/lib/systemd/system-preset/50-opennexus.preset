@@ -3,6 +3,7 @@ enable opennexus-firstboot.service
 enable opennexus-health-gate.service
 enable opennexus-issue.service
 enable nexusd.service
+enable nexus-relay.service
 enable incus.socket
 enable incus.service
 enable systemd-bless-boot.service

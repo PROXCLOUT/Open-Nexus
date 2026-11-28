@@ -55,6 +55,8 @@ if [ -n "$TRUST_KEY_FILE" ] && [ ! -e "$STATE/nexusd/trusted-keys.pem" ]; then
   install -m 0644 -o root -g root "$tk" "$STATE/nexusd/trusted-keys.pem"
 fi
 
+# Der Stream-Relay (eigener Benutzer) liest nur diese Kopie des OEFFENTLICHEN Schluessels, nie das Zustandsverzeichnis von nexusd
+if [ -e "$STATE/nexusd/trusted-keys.pem" ]; then install -D -m 0644 -o root -g root "$STATE/nexusd/trusted-keys.pem" /etc/nexus-relay/trusted-keys.pem; fi
 [ -e "$CONF/approvers.json" ] || { echo '[]' >"$CONF/approvers.json"; chmod 0644 "$CONF/approvers.json"; }
 umask 022
 cat >"$CONF/nexusd.env" <<EOF

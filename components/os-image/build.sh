@@ -42,8 +42,8 @@ prefetch_cloudflare_key() {
 stage() {
   command -v go >/dev/null || die "go missing"
   rm -rf "$STAGE"; mkdir -p "$STAGE/usr/libexec/opennexus" "$STAGE/usr/lib/opennexus/edge-caddy" "$STAGE/usr/share/doc/opennexus"
-  (cd "$REPO/components/nexusd" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -o "$STAGE/usr/libexec/opennexus/nexusd" ./cmd/nexusd \
-    && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags='-s -w -buildid=' -o "$STAGE/usr/libexec/opennexus/nexus-relay" ./cmd/nexus-relay)
+  (cd "$REPO/components/nexusd" && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w -buildid= -X main.version=${OPENNEXUS_VERSION:-dev}" -o "$STAGE/usr/libexec/opennexus/nexusd" ./cmd/nexusd \
+    && CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags="-s -w -buildid= -X main.version=${OPENNEXUS_VERSION:-dev}" -o "$STAGE/usr/libexec/opennexus/nexus-relay" ./cmd/nexus-relay)
   # Edge Caddy: only as a signed artifact. A missing artifact or signature stops the build.
   local caddy="${OPENNEXUS_EDGE_CADDY_DIR:-$REPO/components/edge-caddy/out}"
   [ -f "$caddy/caddy" ] && [ -f "$caddy/caddy.entry.json.sig" ] || die "signed edge Caddy missing in $caddy (components/edge-caddy: make build sign)"
@@ -53,6 +53,11 @@ stage() {
   install -m 0644 "$caddy/caddy.entry.json" "$caddy/caddy.entry.json.sig" "$STAGE/usr/lib/opennexus/edge-caddy/"
   install -m 0644 "$NEXUS_STORE_PUBKEY" "$STAGE/usr/lib/opennexus/edge-caddy/store-pubkey.pem"
   grep -q 'PRIVATE KEY' "$STAGE/usr/lib/opennexus/edge-caddy/store-pubkey.pem" && die "NEXUS_STORE_PUBKEY is a private key"
+  # Betriebsbefehl `opennexus` (+ Selbstpruefung, Vervollstaendigung); Voreinstellungen fuer das Image liegen in rootfs/usr/lib/opennexus/opennexus.env
+  install -d "$STAGE/usr/sbin" "$STAGE/usr/share/bash-completion/completions"
+  install -m 0755 "$REPO/scripts/opennexus.sh" "$STAGE/usr/sbin/opennexus"
+  install -m 0755 "$REPO/scripts/opennexus-status.sh" "$STAGE/usr/sbin/opennexus-status"
+  install -m 0644 "$REPO/scripts/opennexus.bash-completion" "$STAGE/usr/share/bash-completion/completions/opennexus"
   install -m 0644 "$REPO/docs/architecture/os-image.md" "$STAGE/usr/share/doc/opennexus/os-image.md"
   ( cd "$STAGE" && find . -type f -print0 | sort -z | xargs -0 sha256sum ) >"$HERE/build/stage.sha256"
   echo "build.sh: staged, manifest build/stage.sha256"

@@ -103,6 +103,8 @@ type Options struct {
 	AllowHostShell bool
 	// HostShellStart replaces the real host shell (tests only).
 	HostShellStart hostshell.StartFunc
+	// HostShellSocket is the socket of the unsandboxed helper unit (default hostshell.DefaultSocket).
+	HostShellSocket string
 }
 
 // Handler serves /v1/ops, /v1/events and /v1/health.
@@ -166,7 +168,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 	if h.rl, err = ratelimit.New(filepath.Join(opt.StateDir, RateLimitFile), opt.DestructiveLimit, func() time.Time { return h.now() }); err != nil {
 		return nil, err
 	}
-	h.shell = hostshell.New(hostshell.Config{Enabled: opt.AllowHostShell, Dir: opt.StateDir, Start: opt.HostShellStart, Now: func() time.Time { return h.now() }, OnClose: h.hostShellClosed})
+	h.shell = hostshell.New(hostshell.Config{Enabled: opt.AllowHostShell, Dir: opt.StateDir, Start: opt.HostShellStart, HelperSocket: opt.HostShellSocket, Now: func() time.Time { return h.now() }, OnClose: h.hostShellClosed})
 	h.run = map[string]runFn{
 		"host.shell.open":     bind(h.hostShellOpen),
 		"host.info":           bind(b.HostInfo),

@@ -7,7 +7,8 @@
 //   - one session at a time, hard end at the chosen lifetime (at most 60 minutes), 15 minutes without any traffic;
 //   - the whole session is recorded (input and output with timestamps) under the state directory, root only, kept 90 days;
 //     if the recording cannot be written the session does not start (and an already running one ends);
-//   - the process is started in exactly one place (pty_linux.go) with a fixed argument vector and a fixed environment.
+//   - the process is started in exactly one place (pty_linux.go) with a fixed argument vector and a fixed environment, and NOT by
+//     nexusd: in the unsandboxed unit opennexus-hostshell@.service (helper.go); nexusd keeps its full systemd sandbox.
 package hostshell
 
 import (
@@ -44,7 +45,8 @@ type Process interface {
 	backend.TerminalSession
 }
 
-// StartFunc starts the shell on a PTY of the given size. The default (Start) is the one place that starts a process.
+// StartFunc starts the shell on a PTY of the given size. Start (pty_linux.go) is the one place that starts a process;
+// nexusd's default is Dial (a request to the helper unit).
 type StartFunc func(cols, rows int) (Process, error)
 
 // Info describes a finished session (the `closed` audit event).
@@ -65,8 +67,10 @@ type Config struct {
 	Enabled bool
 	// Dir is the state directory of nexusd; recordings go to <Dir>/host-shell.
 	Dir string
-	// Start starts the shell; nil = the real host shell (Start).
+	// Start starts the shell; nil = ask the unsandboxed helper behind HelperSocket (Dial). nexusd itself never forks the shell.
 	Start StartFunc
+	// HelperSocket is the socket of opennexus-hostshell.socket; empty = DefaultSocket.
+	HelperSocket string
 	// OnClose is called once when a session ended (audit event).
 	OnClose func(Info)
 	Now     func() time.Time
@@ -101,7 +105,10 @@ func New(cfg Config) *Manager {
 		cfg.Now = time.Now
 	}
 	if cfg.Start == nil {
-		cfg.Start = Start
+		if cfg.HelperSocket == "" {
+			cfg.HelperSocket = DefaultSocket
+		}
+		cfg.Start = Dial(cfg.HelperSocket)
 	}
 	if cfg.Idle <= 0 {
 		cfg.Idle = IdleLimit

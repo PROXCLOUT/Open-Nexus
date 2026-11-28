@@ -70,6 +70,16 @@ run rm -f /etc/systemd/system/incus.service.requires/opennexus-cell-firewall.ser
 run rm -f /etc/apt/preferences.d/cloudflare
 run systemctl daemon-reload
 
+step "System-Terminal, Betriebsbefehl und Betriebs-Einstellungen entfernen"
+try systemctl disable --now opennexus-hostshell.socket
+run rm -f /etc/systemd/system/opennexus-hostshell.socket /etc/systemd/system/opennexus-hostshell@.service
+run rm -rf /etc/systemd/system/nexusd.service.d
+run rm -f /etc/systemd/system/incus.service.d/10-opennexus.conf
+run rm -f /usr/local/sbin/opennexus /usr/local/sbin/opennexus-status /etc/bash_completion.d/opennexus
+run rm -f /etc/sysctl.d/90-opennexus.conf /etc/systemd/journald.conf.d/10-opennexus.conf /etc/tmpfiles.d/opennexus.conf
+note "Swapdatei /swapfile (falls von --swap-gb angelegt) bleibt: swapoff /swapfile; rm /swapfile; Zeile in /etc/fstab loeschen."
+run systemctl daemon-reload
+
 step "Firewall-Tabellen entfernen"
 if have nft; then
   try nft delete table inet opennexus_ports

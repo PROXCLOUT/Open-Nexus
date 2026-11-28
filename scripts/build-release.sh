@@ -80,8 +80,8 @@ for arch in "${arch_list[@]}"; do
   case "$arch" in amd64|arm64) ;; *) die "--arch: amd64 oder arm64" ;; esac
   stage="$(mktemp -d)"; top="opennexus-host-$VERSION-linux-$arch"
   mkdir -p "$stage/$top/scripts" "$stage/$top/components/nexusd/bin" "$stage/$top/components/cli/bin" "$stage/$top/docs"
-  ( cd "$ROOT/components/nexusd" && GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$stage/$top/components/nexusd/bin/nexusd" ./cmd/nexusd \
-    && GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$stage/$top/components/nexusd/bin/nexus-relay" ./cmd/nexus-relay )
+  ( cd "$ROOT/components/nexusd" && GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$stage/$top/components/nexusd/bin/nexusd" ./cmd/nexusd \
+    && GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o "$stage/$top/components/nexusd/bin/nexus-relay" ./cmd/nexus-relay )
   ( cd "$ROOT/components/cli" && GOOS=linux GOARCH="$arch" CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$stage/$top/components/cli/bin/nexus" ./cmd/nexus )
   cp -a "$ROOT/scripts/." "$stage/$top/scripts/"
   rm -rf "$stage/$top/scripts/dev-autostart"   # nur fuer die Test-VM, gehoert nicht in ein Release

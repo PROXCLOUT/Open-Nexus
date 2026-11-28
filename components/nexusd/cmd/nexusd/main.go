@@ -31,12 +31,16 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend/incus"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/edgebuild"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostshell"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 )
 
 // shutdownGrace is how long SIGTERM waits for in-flight operations; it
 // exceeds the per-operation timeout of the api package.
+// version is stamped at build time: -ldflags "-X main.version=$(VERSION)" (Makefile, scripts/build-release.sh).
+var version = "dev"
+
 const shutdownGrace = 150 * time.Second
 
 func main() {
@@ -45,6 +49,8 @@ func main() {
 	syscall.Umask(0o027)
 	var err error
 	switch {
+	case len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version"):
+		fmt.Println("nexusd", version)
 	case len(os.Args) > 1 && os.Args[1] == "keygen":
 		err = keygen(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "join":
@@ -53,6 +59,8 @@ func main() {
 		err = approverCmd(os.Args[2:])
 	case len(os.Args) > 1 && os.Args[1] == "events":
 		err = eventsCmd(os.Args[2:])
+	case len(os.Args) > 1 && os.Args[1] == "hostshell-helper":
+		err = hostshell.RunHelper()
 	case len(os.Args) > 1 && os.Args[1] == "firewall":
 		err = firewallCmd(os.Args[2:])
 	default:
@@ -101,6 +109,7 @@ func serve(args []string) error {
 	protectedGrace := fs.Duration("protected-snapshot-grace", 7*24*time.Hour, "how long the protected snapshots nexusd takes before destroying data live (at least 24h); expired ones are removed without approval")
 	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
 	allowHostShell := fs.Bool("allow-host-shell", envBool("NEXUSD_ALLOW_HOST_SHELL"), "enable the break-glass system terminal (host.shell.open: root login shell on THIS host, second signature, recorded; ADR-0027). Off by default")
+	hostShellSocket := fs.String("host-shell-socket", env("NEXUSD_HOST_SHELL_SOCKET", hostshell.DefaultSocket), "socket of opennexus-hostshell.socket: the host shell runs in that unsandboxed unit, never inside nexusd (ADR-0027)")
 	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
 	fs.Parse(args)
 	if *mode != "standalone" && *mode != "worker" {
@@ -286,6 +295,7 @@ func serve(args []string) error {
 	h, err := api.New(b, keys, log, api.Options{
 		RequireNodeBinding: *be == "incus",
 		AllowHostShell:     *allowHostShell,
+		HostShellSocket:    *hostShellSocket,
 		LoginOrigins:       loginOrigins,
 		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },

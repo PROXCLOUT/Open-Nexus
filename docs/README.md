@@ -13,7 +13,8 @@ Einstieg und Landkarte aller Projektdokumente.
 
 | Dokument | Inhalt |
 |---|---|
-| [development.md](development.md) | Lokaler Start, Toolchain, Tests, Arbeitsablauf |
+| [development.md](development.md) | Lokaler Start, Toolchain, `make`-Ziele, Dev-VM, Tests, Arbeitsablauf |
+| [betrieb/opennexus-befehl.md](betrieb/opennexus-befehl.md) | Der Betriebsbefehl `opennexus` (status, logs, update, diag, …) |
 | [../contracts/README.md](../contracts/README.md) | Verbindliche Schnittstellen (OpenAPI, nexusd, Update-Feed, i18n) |
 | [decisions/adr-0006-frontend-vue-i18n.md](decisions/adr-0006-frontend-vue-i18n.md) | ADR-0006: Vue 3 + TypeScript, Mehrsprachigkeit per Schlüssel |
 

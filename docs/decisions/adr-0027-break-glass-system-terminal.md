@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | angenommen; **auf einem echten Host nicht erprobt** (gegen Fakes und einen echten PTY im Test getestet); **für den nächsten Fable-Sicherheitsprüfpunkt vorgemerkt** |
+| Status | angenommen (Nachtrag 2026-11-28: Shell in eigener Einheit statt abgeschalteter Härtung von nexusd); **auf einem echten Host nicht erprobt** (gegen Fakes und einen echten PTY im Test getestet); **für den nächsten Fable-Sicherheitsprüfpunkt vorgemerkt** |
 | Datum | 2026-11-28 |
 | Konfidenz | `[Wahrscheinlich]` (Aufbau und Schutzmechanismen stehen; Verhalten der Shell unter systemd, Zusammenspiel mit Tunnel/Relay und das Restrisiko eines kompromittierten Administrators beweist erst die VM) |
 | Baut auf | [ADR-0003](adr-0003-agent-not-ssh.md) (Agent, nicht SSH), [ADR-0004](adr-0004-tech-stack.md) (nur nexusd ist privilegiert), [ADR-0017](adr-0017-pruefpunkt-1-entscheidungen.md) (zweite Signatur, Freigabeseite, Nachträge: Zugangsticket, Sammelfreigabe), [ADR-0021](adr-0021-operator-roles-content-access.md) (Betreiberrollen, `content.access`) |
@@ -35,9 +35,27 @@ nexusd bekommt die Operation `host.shell.open` `{reason, ttlSeconds, cols, rows}
 | **Aufzeichnung ohne Lücke** | Eingabe und Ausgabe mit Zeitstempel als JSON-Zeilen unter `<state-dir>/host-shell/` (Verzeichnis 0700, Dateien 0600, 90 Tage). Kann nicht aufgezeichnet werden, startet die Sitzung nicht bzw. endet sofort (`recording_failed`). Die Aufzeichnung verlässt den Host nie (nicht im Audit, nicht im Export). |
 | **Audit** | nexusd: `nexusd.host.shell.open` (`success`/`denied`/`failure`) und `nexusd.host.shell.closed` (Dauer, Bytes, Grund, Dateiname) in der Hash-Kette. Control Plane: `system.shell.opened`/`system.shell.denied` (kritisch, für alle Betreiber sichtbar) und das Ereignis `system_shell.opened` an alle Betreiber (Benachrichtigung). |
 
-### 3. systemd-Härtung und der Preis dafür
+### 3. systemd-Härtung: nexusd bleibt gehärtet, die Shell läuft in einer eigenen Einheit (Nachtrag 2026-11-28)
 
-Der Dienst `nexusd` läuft gehärtet (`ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, `RestrictNamespaces`, …). Ein Kind-Prozess erbt das alles: die Root-Shell hätte ein schreibgeschütztes Dateisystem, ohne `/root`, ohne `/tmp` des Hosts und ohne setuid. Das wäre keine Shell „wie per SSH als Admin“. Deshalb gilt: **mit `--allow-host-shell` schreibt `host-setup.sh` die Unit ohne diese Härtung** (Hinweis im Lauf, im Handbuch und in der Unit). Das ist der ehrliche Preis: nexusd selbst läuft dann ungehärtet; der Schutz verlagert sich vom Sandbox-Mechanismus auf den Schalter, die zweite Signatur und die Aufzeichnung. Wer die Host-Shell nicht braucht, lässt den Schalter aus und behält die Härtung. (Alternativen, die verworfen wurden: eine eigene Unit mit Unix-Socket-Aktivierung, die nexusd über einen weiteren privilegierten Pfad ansprechen müsste, und `systemd-run`, das nexusd freie Kommandozeilen mitgeben müsste. Beides öffnet mehr als der feste Aufruf.)
+**Ursprüngliche Fassung (ersetzt):** `--allow-host-shell` ließ `host-setup.sh` die Unit von nexusd ohne `ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges` usw. schreiben, weil ein Kindprozess die Sandbox erbt und die Shell sonst schreibgeschützt wäre. Das war der falsche Preis: wer die Break-glass-Funktion einschaltete, entwaffnete dauerhaft den einzigen privilegierten Dienst, auch zwischen den Sitzungen.
+
+**Jetzt:** nexusd forkt die Shell **nie**. Die Shell startet in einer **eigenen, ungesandboxten Einheit**, die systemd selbst verwaltet:
+
+| Teil | Aufgabe |
+|---|---|
+| `opennexus-hostshell.socket` | lauscht auf `/run/opennexus/hostshell.sock` (Verzeichnis 0700, Socket 0600, nur root), `Accept=yes`, `MaxConnections=1` (eine Sitzung) |
+| `opennexus-hostshell@.service` | pro Verbindung eine Instanz, **ohne** Sandbox-Optionen; einziger Befehl: `nexusd hostshell-helper`; `KillMode=control-group`, `RuntimeMaxSec=3720` als Rückfall |
+| `nexusd hostshell-helper` (`internal/hostshell/helper*.go`) | prüft den Peer per `SO_PEERCRED` (uid 0 **und** `/proc/<pid>/exe` = dieses Binary), liest den ersten Rahmen (Fenstergröße), startet über das unveränderte `Start` in `pty_linux.go` die Login-Shell auf dem PTY und pumpt Bytes |
+| nexusd (`hostshell.Dial`) | verbindet sich mit dem Socket, schickt Rahmen (`r` Fenstergröße, `d` Tastenanschläge), liest die Ausgabe zurück, führt Ticket, Ein-Sitzung-Zustand, Leerlauf/Höchstdauer und die **Aufzeichnung** wie zuvor |
+
+Folgen:
+
+- nexusd läuft **immer** voll gehärtet (`opennexus status` prüft `ProtectSystem=strict` und warnt vor einem alten Drop-in). `host-setup.sh --allow-host-shell` schreibt nur noch Socket und Vorlagen-Einheit und startet den Socket; ohne die Option werden sie entfernt. Ein altes Drop-in `nexusd.service.d/host-shell.conf` wird entfernt.
+- Der Schalter bleibt zweistufig: `--allow-host-shell` in nexusd (sonst `hostshell.disabled` vor der Signatur) **und** der Socket (ohne ihn scheitert der Start mit `start_failed`, der Platz wird frei).
+- Neue Angriffsfläche: der Socket. Er ist nur für root erreichbar und der Helfer akzeptiert nur das nexusd-Binary; ein kompromittierter nexusd (root, gesandboxt) kann ihn trotzdem nutzen, **ohne** die zweite Signatur, weil die Prüfung in nexusd selbst liegt. Das ist kein Rückschritt gegenüber vorher (dort war nexusd ungesandboxt), aber auch kein Gewinn gegen diesen Angreifer: die Sandbox schützt vor Fehlern in nexusd außerhalb der Host-Shell, nicht vor einem vollständig übernommenen nexusd. Die Signaturprüfung im Helfer zu wiederholen würde die Genehmiger-Schlüssel in eine zweite Einheit tragen und wurde verworfen.
+- Verworfene Alternativen: `systemd-run --pty` über D-Bus aus nexusd (braucht eine D-Bus-Bibliothek im Modul, gibt nexusd das Recht, beliebige transiente Units zu starten, und `ProtectSystem` hindert den Zugriff auf den Bus nicht, würde aber die freie Befehlszeile an nexusd binden), und die Shell weiter als Kindprozess mit `ExecStart`-Wechsel der Umgebung (erbt die Sandbox).
+- Tests: `internal/hostshell/helper_test.go` (Dial gegen Serve über einen echten Unix-Socket mit gefälschtem PTY: Rahmen, Größe, Aufhängen beendet die Shell, Ende der Shell = EOF, abgelehnter Peer startet nichts, falscher erster Rahmen, Peer-Prüfung gegen `/proc`, Standardstarter ist der Helfer und nicht ein Fork), `TestHostShellIsNarrow` unverändert (die einzige Startstelle bleibt `pty_linux.go`), `scripts/tests/host-setup-dryrun-test.sh` (Einheiten, keine abgeschaltete Härtung), OS-Image `TestOperationsUnits`.
+- Auf einem echten Host weiterhin **ungetestet**: die Socket-Aktivierung und `SO_PEERCRED` unter systemd, das Verhalten der Shell in der ungesandboxten Einheit (Prüfpunkt-Liste unten gilt weiter).
 
 ### 4. „In alle Subscriptions“
 
@@ -57,11 +75,11 @@ Der Dienst `nexusd` läuft gehärtet (`ProtectSystem=strict`, `ProtectHome`, `Pr
 | Angreifer mit Root auf dem Host | irrelevant | hat schon alles; kann aber die Aufzeichnung löschen. Gegenmittel: Audit-Kette der Control Plane (Offsite-Export, ADR zum Audit) hält Öffnen/Schließen fest, nicht den Inhalt. |
 | Eingaben des Aufrufers als Kommando | nein | feste Argumentvektoren, kein Feld erreicht den Prozess; `TestHostShellIsNarrow` |
 
-Restrisiken, die der Prüfpunkt ansehen soll: (a) die Kombination Administratorkonto + Genehmiger-Passkey auf demselben Gerät (die Freigabeseite verlangt eine eigene Herkunft und ein Zugangsticket, ein Gerät kann trotzdem beides halten); (b) die Aufzeichnung liegt auf dem Host, den die Shell kontrolliert (Löschen möglich; das Audit hält Beginn und Ende); (c) fehlender Ausgabefilter: Geheimnisse, die in der Shell getippt oder angezeigt werden (Passwörter, Schlüssel), stehen **im Klartext in der Aufzeichnung** (Datei 0600, 90 Tage); (d) ungehärtetes nexusd, solange der Schalter an ist; (e) Leerlauf zählt auch Ausgabe (ein laufendes `tail -f` hält die Sitzung bis zum harten Ende offen).
+Restrisiken, die der Prüfpunkt ansehen soll: (a) die Kombination Administratorkonto + Genehmiger-Passkey auf demselben Gerät (die Freigabeseite verlangt eine eigene Herkunft und ein Zugangsticket, ein Gerät kann trotzdem beides halten); (b) die Aufzeichnung liegt auf dem Host, den die Shell kontrolliert (Löschen möglich; das Audit hält Beginn und Ende); (c) fehlender Ausgabefilter: Geheimnisse, die in der Shell getippt oder angezeigt werden (Passwörter, Schlüssel), stehen **im Klartext in der Aufzeichnung** (Datei 0600, 90 Tage); (d) der Socket `/run/opennexus/hostshell.sock`: ein übernommenes (gesandboxtes) nexusd erreicht ihn ohne zweite Signatur; (e) Leerlauf zählt auch Ausgabe (ein laufendes `tail -f` hält die Sitzung bis zum harten Ende offen).
 
 ## Folgen
 
 - Neue nexusd-Operation (`host.shell.open`, Vertrag 144, Code 138), Fehlercodes `hostshell.disabled`/`hostshell.busy`, neuer Zweig `internal/hostshell`, Flag `--allow-host-shell`, Option `--allow-host-shell` in `host-setup.sh` und `install.sh` (verlangt die Freigabeseite).
 - Neue API-Operation `createSystemShellSession` (684 Operationen), Fähigkeit `system.shell`, Ereignis `system_shell.opened`, Audit `system.shell.*` und `operator.terminal_root`, UI Einstellungen › System-Terminal mit rotem Banner, Countdown und „Zelle öffnen“.
 - Tests: Go (`hostshell`, `api/hostshell_test.go`, `nosh`, `incus` `asRoot`), PHPUnit `SystemShellTest`, Vitest `systemshell.test.ts`.
-- **Auf echtem Host ungetestet:** Terminalbetrieb unter systemd, Relay-Weg, Verhalten von `incus exec` aus der Shell. Beim nächsten Fable-Prüfpunkt prüfen (siehe `docs/versions/1.2.md`): Reihenfolge Schalter/Signatur in `execute`, Bindung der Signatur an Operation und Node (nicht an Grund und Dauer), Ein-Sitzung-Zustand und Ticket, Aufzeichnungsfehler → Ende, `asRoot`-Pfad (Berechtigung, Kundensichtbarkeit), der Preis der abgeschalteten Härtung.
+- **Auf echtem Host ungetestet:** Terminalbetrieb unter systemd, Relay-Weg, Verhalten von `incus exec` aus der Shell. Beim nächsten Fable-Prüfpunkt prüfen (siehe `docs/versions/1.2.md`): Reihenfolge Schalter/Signatur in `execute`, Bindung der Signatur an Operation und Node (nicht an Grund und Dauer), Ein-Sitzung-Zustand und Ticket, Aufzeichnungsfehler → Ende, `asRoot`-Pfad (Berechtigung, Kundensichtbarkeit), die Socket-Einheit und der Peer-Check des Helfers (der Preis der abgeschalteten Härtung entfällt).

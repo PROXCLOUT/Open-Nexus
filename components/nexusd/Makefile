@@ -1,5 +1,8 @@
 BIN := bin/nexusd
 export CGO_ENABLED := 0
+# Version stamping (nexusd version / nexus-relay version): git describe, else "dev". The Go build cache (GOCACHE) makes rebuilds incremental.
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+LDFLAGS := -X main.version=$(VERSION)
 
 # Fuzz time per target (N4: one fuzz target per op argument decoder).
 FUZZTIME ?= 2s
@@ -8,8 +11,8 @@ FUZZ_TARGETS = $(shell grep -ho 'func FuzzArgs_[A-Za-z0-9_]*' internal/ops/fuzz_
 .PHONY: build test fuzz fuzz-gen run-dev run-dev-node2 run-dev-relay
 
 build:
-	go build -trimpath -o $(BIN) ./cmd/nexusd
-	go build -trimpath -o bin/nexus-relay ./cmd/nexus-relay
+	go build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/nexusd
+	go build -trimpath -ldflags "$(LDFLAGS)" -o bin/nexus-relay ./cmd/nexus-relay
 
 # vet and all tests, including the seed corpora of the fuzz targets, the
 # "no shell" source scan and the hash-chain tests. Fuzzing itself: make fuzz.

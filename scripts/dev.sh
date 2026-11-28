@@ -11,9 +11,23 @@ mkdir -p "$LOGS"
 # Stop the whole process group (incl. grandchildren such as nexusd under make) on exit.
 trap 'trap - INT TERM EXIT; kill 0 2>/dev/null || true' INT TERM EXIT
 
+# Log size cap (a dev.log once grew to millions of lines): every log of the stack stays below NEXUS_DEV_LOG_MAX_MB (default 20);
+# when a file is bigger, only its newest 2 MB are kept. Files are opened in append mode (>>) so truncating in place is safe.
+LOG_MAX_BYTES=$(( ${NEXUS_DEV_LOG_MAX_MB:-20} * 1024 * 1024 ))
+cap_logs() {
+  local f size
+  for f in "$LOGS"/*.log "$CP"/var/log/*.log; do
+    [ -f "$f" ] || continue
+    size=$(stat -c %s "$f" 2>/dev/null || echo 0)
+    if [ "$size" -gt "$LOG_MAX_BYTES" ]; then tail -c 2097152 "$f" >"$f.cap" && cat "$f.cap" >"$f" && rm -f "$f.cap"; fi
+  done
+}
+cap_logs
+( while sleep 300; do cap_logs; done ) &
+
 start() { # name, command...
   local name=$1; shift
-  "$@" >"$LOGS/$name.log" 2>&1 &
+  "$@" >>"$LOGS/$name.log" 2>&1 &
 }
 
 # NEXUS_REAL_NEXUSD=1: use the host's real nexusd (scripts/host-setup.sh, NEXUSD_URL/NEXUSD_KEY from .env.local) instead of the fake,

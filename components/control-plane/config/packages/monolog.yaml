@@ -5,11 +5,14 @@ monolog:
 when@dev:
     monolog:
         handlers:
+            # Rotating (one file per day, 3 kept) and "info": the plain stream handler at "debug" logged every Doctrine query
+            # and grew to millions of lines. Dev stack: scripts/dev.sh additionally caps the size of every log file.
             main:
-                type: stream
+                type: rotating_file
                 path: "%kernel.logs_dir%/%kernel.environment%.log"
-                level: debug
-                channels: ["!event"]
+                level: info
+                max_files: 3
+                channels: ["!event", "!doctrine"]
             console:
                 type: console
                 process_psr_3_messages: false

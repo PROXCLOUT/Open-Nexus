@@ -1,0 +1,15 @@
+[Unit]
+Description=OpenNexus Host-Shell (Break-glass, ADR-0027): Socket nur fuer nexusd (root, 0600)
+Documentation=file:///usr/share/doc/opennexus/os-image.md
+# NICHT in 50-opennexus.preset: Einschalten durch den Betreiber der Maschine:
+#   echo NEXUSD_ALLOW_HOST_SHELL=1 >> /etc/opennexus/nexusd.env && systemctl enable --now opennexus-hostshell.socket && systemctl restart nexusd
+
+[Socket]
+ListenStream=/run/opennexus/hostshell.sock
+SocketMode=0600
+DirectoryMode=0700
+Accept=yes
+MaxConnections=1
+
+[Install]
+WantedBy=sockets.target

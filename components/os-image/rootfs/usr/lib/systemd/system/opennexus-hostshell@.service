@@ -1,0 +1,14 @@
+[Unit]
+Description=OpenNexus Host-Shell Sitzung %i (Root-Shell auf dem Host, aufgezeichnet von nexusd)
+Documentation=file:///usr/share/doc/opennexus/os-image.md
+
+[Service]
+Type=simple
+# Absichtlich KEINE Sandbox-Optionen: diese Einheit ist die Root-Shell. nexusd.service bleibt voll gehaertet (ADR-0027).
+ExecStart=/usr/libexec/opennexus/nexusd hostshell-helper
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+KillMode=control-group
+TimeoutStopSec=5
+RuntimeMaxSec=3720

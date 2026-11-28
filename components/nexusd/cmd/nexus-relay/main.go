@@ -27,7 +27,14 @@ func env(k, def string) string {
 	return def
 }
 
+// version is stamped at build time: -ldflags "-X main.version=$(VERSION)".
+var version = "dev"
+
 func main() {
+	if len(os.Args) > 1 && (os.Args[1] == "version" || os.Args[1] == "--version") {
+		fmt.Println("nexus-relay", version)
+		return
+	}
 	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, "nexus-relay:", err)
 		os.Exit(1)

@@ -3,6 +3,7 @@ Description=OpenNexus control plane: Messenger worker (async jobs and delivery)
 Documentation=file:///opt/opennexus-panel/current/components/control-plane/README.md
 After=postgresql.service network.target
 Wants=postgresql.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -16,6 +17,11 @@ Restart=always
 RestartSec=2
 TimeoutStopSec=60
 SyslogIdentifier=opennexus-worker
+# 2 GB cell: the worker is recycled at 300M (--memory-limit); these are the safety nets above that, and it is the first thing
+# the OOM killer takes inside the cell (PostgreSQL and PHP-FPM keep the panel usable).
+MemoryHigh=700M
+MemoryMax=1G
+OOMScoreAdjust=300
 
 NoNewPrivileges=true
 PrivateTmp=true

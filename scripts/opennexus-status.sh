@@ -56,6 +56,52 @@ if [ -s /etc/cloudflared/token ]; then unit_check cloudflared.service 1 "cloudfl
 else unit_check cloudflared.service 0 "cloudflared ($(tr_ 'noch kein Token: ingress.tunnel.set' 'no token yet: ingress.tunnel.set'))"; fi
 if systemctl is-enabled opennexus-dev.service >/dev/null 2>&1; then warn "opennexus-dev.service $(tr_ 'ist aktiv geschaltet (nur Test-VM, nicht fuer Produktion)' 'is enabled (test VM only, not for production)')"; fi
 
+head_ "$(tr_ '== Betrieb (Kernel, Speicher, Haertung) ==' '== Operations (kernel, memory, hardening) ==')"
+# sysctl-Werte fuer Incus (scripts/host-setup.sh schreibt /etc/sysctl.d/90-opennexus.conf)
+sysctl_min() { # schluessel minimum
+  local v; v="$(sysctl -n "$1" 2>/dev/null || true)"
+  if [ -z "$v" ]; then warn "sysctl $1: $(tr_ 'nicht lesbar' 'unreadable')"
+  elif [ "$v" -ge "$2" ] 2>/dev/null; then ok "sysctl $1 = $v"
+  else bad "sysctl $1 = $v ($(tr_ "erwartet >= $2: host-setup.sh erneut ausfuehren" "expected >= $2: re-run host-setup.sh"))"; fi
+}
+sysctl_min fs.inotify.max_user_instances 1024
+sysctl_min fs.inotify.max_user_watches 524288
+sysctl_min vm.max_map_count 262144
+# Swap: ohne Swap toetet der OOM-Killer bei Spitzen sofort (Hinweis, kein Fehler)
+swap_kb="$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+mem_kb="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+if [ "${swap_kb:-0}" -gt 0 ]; then ok "Swap $((swap_kb / 1024)) MB, vm.swappiness=$(sysctl -n vm.swappiness 2>/dev/null)"
+elif [ "${mem_kb:-0}" -le 17000000 ]; then warn "$(tr_ "kein Swap bei $((mem_kb / 1024)) MB RAM (empfohlen: host-setup.sh --swap-gb 4)" "no swap with $((mem_kb / 1024)) MB RAM (recommended: host-setup.sh --swap-gb 4)")"
+else ok "$(tr_ 'kein Swap (genug RAM)' 'no swap (enough RAM)')"; fi
+# nexusd muss gehaertet bleiben und vor dem OOM-Killer geschuetzt sein (ADR-0027: die Host-Shell laeuft in einer eigenen Einheit)
+if systemctl cat nexusd.service >/dev/null 2>&1; then
+  if [ "$(systemctl show -p ProtectSystem --value nexusd.service 2>/dev/null)" = strict ]; then ok "nexusd systemd-Haertung (ProtectSystem=strict)"
+  else bad "nexusd: $(tr_ 'systemd-Haertung fehlt (ProtectSystem != strict): host-setup.sh erneut ausfuehren, alte Drop-ins unter nexusd.service.d entfernen' 'systemd hardening missing (ProtectSystem != strict): re-run host-setup.sh, remove old drop-ins in nexusd.service.d')"; fi
+  oom="$(systemctl show -p OOMScoreAdjust --value nexusd.service 2>/dev/null || true)"
+  if [ "${oom:-0}" -le -500 ] 2>/dev/null; then ok "nexusd OOMScoreAdjust=$oom"; else warn "nexusd OOMScoreAdjust=${oom:-0} ($(tr_ 'erwartet <= -500: host-setup.sh erneut ausfuehren' 'expected <= -500: re-run host-setup.sh'))"; fi
+  if systemctl cat opennexus-hostshell.socket >/dev/null 2>&1; then
+    if [ "$(systemctl is-active opennexus-hostshell.socket 2>/dev/null)" = active ]; then warn "$(tr_ 'System-Terminal ist EINGESCHALTET (opennexus-hostshell.socket aktiv, Root-Shell nur mit zweiter Signatur)' 'system terminal is ON (opennexus-hostshell.socket active, root shell only with second signature)')"
+    else bad "opennexus-hostshell.socket $(tr_ 'ist installiert, aber nicht aktiv' 'is installed but not active')"; fi
+  fi
+  [ ! -e /etc/systemd/system/nexusd.service.d/host-shell.conf ] || bad "$(tr_ 'veraltetes Drop-in nexusd.service.d/host-shell.conf schaltet die Haertung ab: entfernen (host-setup.sh erneut ausfuehren)' 'obsolete drop-in nexusd.service.d/host-shell.conf disables hardening: remove it (re-run host-setup.sh)')"
+fi
+# Platten: Wurzel, Incus-Pool-Datei und Journal duerfen nicht volllaufen
+root_use="$(df -P / 2>/dev/null | awk 'NR==2 {gsub("%",""); print $5}')"
+if [ -n "${root_use:-}" ]; then
+  if [ "$root_use" -ge 95 ]; then bad "$(tr_ "Wurzel-Dateisystem zu ${root_use}% voll" "root filesystem ${root_use}% full")"
+  elif [ "$root_use" -ge 85 ]; then warn "$(tr_ "Wurzel-Dateisystem zu ${root_use}% voll" "root filesystem ${root_use}% full")"
+  else ok "$(tr_ "Wurzel-Dateisystem ${root_use}% belegt" "root filesystem ${root_use}% used")"; fi
+fi
+if have journalctl; then
+  j="$(journalctl --disk-usage 2>/dev/null | grep -oE '[0-9.]+[KMGT]' | tail -1 || true)"
+  [ -n "$j" ] && ok "Journal $j ($(tr_ 'Grenze: /etc/systemd/journald.conf.d/10-opennexus.conf' 'limit: /etc/systemd/journald.conf.d/10-opennexus.conf'))"
+  [ -f /etc/systemd/journald.conf.d/10-opennexus.conf ] || warn "$(tr_ 'keine journald-Grenze (host-setup.sh erneut ausfuehren)' 'no journald size limit (re-run host-setup.sh)')"
+fi
+if have incus && incus storage show default >/dev/null 2>&1; then
+  pool_line="$(incus storage info default 2>/dev/null | awk '/space used:|total space:/ {print $NF}' | paste -sd' ' || true)"
+  [ -z "$pool_line" ] || ok "Incus-Pool default: $(tr_ 'belegt/gesamt' 'used/total') $pool_line"
+fi
+
 head_ "$(tr_ '== nexusd ==' '== nexusd ==')"
 if have curl && curl -fsS --max-time 5 http://127.0.0.1:7710/v1/health >/dev/null 2>&1; then ok "nexusd /v1/health (127.0.0.1:7710)"
 elif have curl && [ -S /run/nexusd/nexusd.sock ] && curl -fsS --max-time 5 --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health >/dev/null 2>&1; then ok "nexusd /v1/health (Unix-Socket)"

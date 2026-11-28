@@ -15,6 +15,7 @@ PHP=8.4
 changed_pg=0
 changed_fpm=0
 changed_caddy=0
+changed_journal=0
 
 # put <source> <target> <mode> [flag-variable]: copies when different and sets the flag
 put() {
@@ -66,6 +67,12 @@ EOF
   rm -f "$pg_tmp"
 fi
 
+# --- journald: logs of the panel go to the journal (monolog -> stderr); the cell's journal must not fill its disk ----------------
+jd_tmp="$(mktemp)"
+printf '[Journal]\nSystemMaxUse=200M\nSystemMaxFileSize=32M\nMaxRetentionSec=2week\n' >"$jd_tmp"
+put "$jd_tmp" /etc/systemd/journald.conf.d/10-opennexus.conf 0644 changed_journal
+rm -f "$jd_tmp"
+
 # --- systemd units, wrapper ------------------------------------------------------------------------------------------------
 for f in "$DEPLOY"/systemd/*.service "$DEPLOY"/systemd/*.timer; do
   put "$f" "/etc/systemd/system/$(basename "$f")" 0644
@@ -74,6 +81,7 @@ put "$DEPLOY/nexus-console" /usr/local/bin/nexus-console 0755
 systemctl daemon-reload
 
 # --- apply what changed ------------------------------------------------------------------------------------------------------
+if [ "$changed_journal" = 1 ]; then systemctl restart systemd-journald; fi
 if [ "$changed_pg" = 1 ]; then systemctl restart postgresql; fi
 if [ "$changed_fpm" = 1 ] && systemctl is-active --quiet "php$PHP-fpm"; then systemctl restart "php$PHP-fpm"; fi
 if [ "$changed_caddy" = 1 ] && systemctl is-active --quiet caddy; then systemctl restart caddy; fi

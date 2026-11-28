@@ -4,6 +4,8 @@ Documentation=file:///usr/share/doc/opennexus/os-image.md
 After=network.target incus.socket opennexus-cell-firewall.service opennexus-firstboot.service
 Wants=incus.socket
 Requires=opennexus-cell-firewall.service
+# nie aufgeben (wie scripts/host-setup.sh): nach Absturz oder OOM kommt nexusd immer wieder
+StartLimitIntervalSec=0
 # Erst nach der Ersteinrichtung (opennexus-firstboot schreibt nexusd.env aus node.conf).
 ConditionPathExists=/etc/opennexus/nexusd.env
 
@@ -21,8 +23,13 @@ ExecStart=/usr/libexec/opennexus/nexusd --backend incus \
   --edge-caddy-pubkey /usr/lib/opennexus/edge-caddy/store-pubkey.pem
 RuntimeDirectory=nexusd
 RuntimeDirectoryMode=0755
-Restart=on-failure
+Restart=always
 RestartSec=3
+# SIGTERM wartet bis zu 150 s auf laufende Operationen (shutdownGrace in cmd/nexusd)
+TimeoutStopSec=180
+# bei Speichermangel stirbt nie nexusd vor Zellen oder Panel
+OOMScoreAdjust=-900
+LimitNOFILE=1048576
 # Haertung wie scripts/host-setup.sh (Stufe A/B): nexusd bleibt root (Incus, nft, systemctl), /etc ist
 # nicht beschreibbar, /usr ist ohnehin schreibgeschuetzt (dm-verity).
 NoNewPrivileges=true

@@ -8,6 +8,8 @@ const API = `http://127.0.0.1:${process.env.NEXUS_API_PORT ?? 8080}`
 export default defineConfig({
   worker: { format: 'es' }, // Monaco workers (module workers; no CDN)
   plugins: [vue()],
+  // Build: no source maps and no gzip size report (both cost time and memory on an 8 GB VM); Monaco is one large lazy chunk by design.
+  build: { sourcemap: false, reportCompressedSize: false, chunkSizeWarningLimit: 4000 },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
     host: '127.0.0.1',

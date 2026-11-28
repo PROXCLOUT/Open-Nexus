@@ -42,6 +42,7 @@ PANEL_EGRESS=""           # weitere Ziele der Control-Plane-Zelle p-panel (host:
 EXPECTED_PORTS=""         # weitere Ports, die auf einer Nicht-Loopback-Adresse lauschen duerfen (node.baseline ports.expected)
 IMAGE_FINGERPRINT=""      # erwarteter Fingerabdruck von images:debian/13 (B-15); ohne: Pin beim ersten Abruf, Baseline meldet image.verified rot
 DEV_REDEPLOY=0
+SWAP_GB=0                 # >0: Swapdatei /swapfile in dieser Groesse anlegen (empfohlen bei <= 16 GB RAM ohne Swap); 0 = nur Hinweis
 LOGIN_ORIGIN=""           # Pflicht: Herkunft der Control-Plane-Anmeldung (Genehmiger-Passkeys muessen eine ANDERE haben, ADR-0017)
 REPLACE_TRUST_KEY=0       # vorhandene trusted-keys.pem ersetzen (sonst bleibt sie, B-21)
 RELAY=1                   # nexus-relay (Terminal, Datei-Up-/Download) als Dienst einrichten, wenn das Binary gebaut ist
@@ -80,7 +81,9 @@ Optionen:
   --no-nexusd-tcp         nexusd lauscht nur auf dem Unix-Socket (kein TCP-Port). Empfohlen, sobald die Control
                           Plane den Socket nutzt (NEXUSD_URL=unix:///run/nexusd/nexusd.sock) (B-12).
   --allow-host-shell      schaltet das System-Terminal ein (nexusd --allow-host-shell, ADR-0027): Root-Shell AUF DEM HOST, nur mit zweiter Signatur,
-                          aufgezeichnet unter /var/lib/opennexus/nexusd/host-shell (90 Tage), schaltet die systemd-Haertung von nexusd ab. Standard: aus. Setzt --approval-listen/--approval-origin voraus.
+                          aufgezeichnet unter /var/lib/opennexus/nexusd/host-shell (90 Tage). Die Shell laeuft in einer EIGENEN, unsandboxed
+                          Einheit (opennexus-hostshell.socket + opennexus-hostshell@.service); nexusd behaelt seine volle systemd-Haertung.
+                          Standard: aus (Einheiten werden entfernt). Setzt --approval-listen/--approval-origin voraus.
   --approval-listen <h:p> Freigabeseite von nexusd (B-04): Adresse, z. B. 127.0.0.1:18730 (hinter Cloudflare-Tunnel: Loopback-Port 18000-18999). Mit --approval-origin.
   --approval-origin <url> https-Herkunft der Freigabeseite, EIGENER Hostname (nicht die Herkunft der Anmeldung)
   --approval-tls-cert <f> TLS-Zertifikat der Freigabeseite (PEM) und --approval-tls-key <f> (Schluessel)
@@ -100,6 +103,8 @@ Optionen:
                           wenn Signatur oder Hash nicht stimmen
   --cloudflared-version <v>  cloudflared auf diese Version festhalten (apt-Pin 1001); sonst nur
                           "nur dieses Paket aus der Cloudflare-Quelle"
+  --swap-gb <n>           legt /swapfile (n GB) an, trägt sie in /etc/fstab ein und aktiviert sie, wenn der Host noch keinen Swap hat
+                          (empfohlen bei <= 16 GB RAM: ein OOM-Kill trifft sonst auch Incus-Zellen). Standard: nur ein Hinweis
   --dev-redeploy          Dev-Komfort: Neuaufspielen von nexusd ohne Passwort (gibt dem aufrufenden
                           Benutzer faktisch root). NUR auf einem Wegwerf-Host: wird verweigert, wenn
                           /var/lib/opennexus/real-data oder /etc/opennexus/production existiert, und
@@ -135,6 +140,7 @@ while [ $# -gt 0 ]; do
     --edge-caddy) EDGE_CADDY="${2:?--edge-caddy braucht den Pfad zum Binary}"; shift ;;
     --edge-caddy-pubkey) EDGE_CADDY_PUBKEY="${2:?--edge-caddy-pubkey braucht eine PEM-Datei}"; shift ;;
     --cloudflared-version) CLOUDFLARED_VERSION="${2:?--cloudflared-version braucht eine Version}"; shift ;;
+    --swap-gb) SWAP_GB="${2:?--swap-gb braucht eine Zahl}"; shift ;;
     --dev-redeploy) DEV_REDEPLOY=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unbekannte Option: $1" >&2; usage >&2; exit 2 ;;
@@ -195,6 +201,7 @@ grep -q 'PRIVATE KEY' "$TRUST_KEY" && die "$TRUST_KEY enthaelt einen PRIVATEN Sc
 [ -n "$LOGIN_ORIGIN" ] || die "--login-origin <url> fehlt (Herkunft der Control-Plane-Anmeldung, z. B. https://panel.example.com)"
 [[ "$LOGIN_ORIGIN" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || die "--login-origin: Form http(s)://host[:port] ohne Pfad erwartet"
 [ -z "$CLOUDFLARED_VERSION" ] || [[ "$CLOUDFLARED_VERSION" =~ ^[0-9A-Za-z.+~:-]+$ ]] || die "--cloudflared-version: ungueltige Versionsangabe"
+case "$SWAP_GB" in ''|*[!0-9]*) die "--swap-gb muss eine Zahl sein" ;; esac
 case "$POOL_SIZE_GB" in ''|*[!0-9]*) die "--pool-size muss eine Zahl sein" ;; esac
 [ "$POOL_SIZE_GB" -ge 5 ] || die "--pool-size: mindestens 5 GB"
 case "$POOL_DRIVER" in auto|zfs|btrfs) ;; *) die "--pool-driver: auto | zfs | btrfs" ;; esac
@@ -497,6 +504,7 @@ Description=Cloudflare Tunnel (Token schreibt nexusd: ingress.tunnel.set)
 After=network-online.target
 Wants=network-online.target
 ConditionPathExists=/etc/cloudflared/token
+StartLimitIntervalSec=0
 
 [Service]
 User=cloudflared
@@ -505,6 +513,10 @@ Group=cloudflared
 ExecStart=/usr/bin/cloudflared --no-autoupdate --metrics 127.0.0.1:20241 tunnel run --token-file /etc/cloudflared/token
 Restart=always
 RestartSec=5
+OOMScoreAdjust=-200
+MemoryHigh=256M
+MemoryMax=512M
+TasksMax=512
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
@@ -656,15 +668,9 @@ NEXUSD_EXTRA=""
 [ -z "$EDGE_CADDY" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --edge-caddy-binary $EDGE_DIR/caddy --edge-caddy-pubkey $STORE_PUBKEY"
 [ -n "$APPROVAL_LISTEN" ] || note "Keine Freigabeseite (--approval-listen/--approval-origin): Freigaben koennen dem Menschen nicht zeigen, was er signiert (B-04)."
 [ -n "$IMAGE_FINGERPRINT" ] || note "Kein --image-fingerprint: das Basis-Image wird beim ersten Abruf gepinnt (node.baseline image.verified bleibt rot) (B-15)."
-# systemd-Haertung von nexusd. Mit --allow-host-shell entfaellt sie bewusst (ADR-0027): eine Root-Shell, die von ProtectSystem=strict (alles read-only),
-# ProtectHome, PrivateTmp, NoNewPrivileges und RestrictNamespaces umschlossen ist, waere keine Shell "wie per SSH als Admin". Der Preis ist, dass nexusd
-# selbst ungehaertet laeuft; deshalb ist der Schalter standardmaessig aus und die Shell verlangt die zweite Signatur.
-if [ "$ALLOW_HOST_SHELL" = 1 ]; then
-  NEXUSD_HARDENING="# KEINE systemd-Haertung: --allow-host-shell (System-Terminal, ADR-0027) braucht eine unbeschraenkte Root-Shell.
-# Ausschalten: Installation ohne --allow-host-shell erneut ausfuehren (die Haertung kommt zurueck)."
-  note "ACHTUNG: --allow-host-shell schaltet die systemd-Haertung von nexusd ab (Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet unter $STATE_DIR/nexusd/host-shell)."
-else
-  NEXUSD_HARDENING=$(cat <<'HARD'
+# systemd-Haertung von nexusd: IMMER an (ADR-0027, Nachtrag 2026-11-28). Die Host-Shell laeuft nicht in nexusd, sondern in der
+# eigenen Einheit opennexus-hostshell@.service (Abschnitt 7d); nexusd vermittelt nur den Byte-Strom.
+NEXUSD_HARDENING=$(cat <<'HARD'
 # Haertung (nexusd bleibt root: er spricht mit Incus, nft, systemctl).
 # CONF_DIR (approvers.json, host.nft) ist NICHT beschreibbar: nexusd kann seine Genehmiger nie selbst aendern.
 NoNewPrivileges=true
@@ -683,9 +689,8 @@ RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 LockPersonality=true
 HARD
 )
-  NEXUSD_HARDENING="${NEXUSD_HARDENING//@STATE_DIR@/$STATE_DIR}"
-  NEXUSD_HARDENING="${NEXUSD_HARDENING//@CF_DIR@/$CF_DIR}"
-fi
+NEXUSD_HARDENING="${NEXUSD_HARDENING//@STATE_DIR@/$STATE_DIR}"
+NEXUSD_HARDENING="${NEXUSD_HARDENING//@CF_DIR@/$CF_DIR}"
 write_file /etc/systemd/system/nexusd.service 0644 root:root <<EOF
 [Unit]
 Description=OpenNexus nexusd (privilegierter Host-Agent)
@@ -708,6 +713,11 @@ RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes
 Restart=always
 RestartSec=3
+# SIGTERM wartet bis zu 150 s auf laufende Operationen (shutdownGrace in cmd/nexusd)
+TimeoutStopSec=180
+# bei Speichermangel stirbt nie nexusd (und mit ihm die Verwaltung) vor dem Dev-Stack, Panel-Zelle oder Projekten
+OOMScoreAdjust=-900
+LimitNOFILE=1048576
 $NEXUSD_HARDENING
 
 [Install]
@@ -716,6 +726,68 @@ EOF
 run systemctl daemon-reload
 run systemctl enable nexusd.service
 run systemctl restart nexusd.service
+
+# --------------------------------------------------------------------------
+# 7d. Break-glass System-Terminal: EIGENE, unsandboxed Einheit (ADR-0027). nexusd bleibt gehaertet.
+# --------------------------------------------------------------------------
+HS_SOCKET_UNIT=/etc/systemd/system/opennexus-hostshell.socket
+HS_SERVICE_UNIT=/etc/systemd/system/opennexus-hostshell@.service
+LEGACY_DROPIN=/etc/systemd/system/nexusd.service.d/host-shell.conf
+if [ -e "$LEGACY_DROPIN" ]; then
+  step "Altlast: $LEGACY_DROPIN (schaltete die Haertung von nexusd ab) entfernen"
+  run rm -f "$LEGACY_DROPIN"
+  run rmdir --ignore-fail-on-non-empty /etc/systemd/system/nexusd.service.d
+  run systemctl daemon-reload
+  run systemctl restart nexusd.service
+fi
+if [ "$ALLOW_HOST_SHELL" = 1 ]; then
+  step "System-Terminal: opennexus-hostshell.socket (Root-Shell in eigener Einheit, nexusd bleibt gehaertet)"
+  write_file "$HS_SOCKET_UNIT" 0644 root:root <<EOF
+[Unit]
+Description=OpenNexus Host-Shell (Break-glass, ADR-0027): Socket nur fuer nexusd (root, 0600)
+Documentation=file://$REPO_DIR/docs/decisions/adr-0027-break-glass-system-terminal.md
+
+[Socket]
+ListenStream=/run/opennexus/hostshell.sock
+SocketMode=0600
+DirectoryMode=0700
+Accept=yes
+# genau eine Sitzung zugleich
+MaxConnections=1
+
+[Install]
+WantedBy=sockets.target
+EOF
+  write_file "$HS_SERVICE_UNIT" 0644 root:root <<EOF
+[Unit]
+Description=OpenNexus Host-Shell Sitzung %i (Root-Shell auf dem Host, aufgezeichnet von nexusd)
+Documentation=file://$REPO_DIR/docs/decisions/adr-0027-break-glass-system-terminal.md
+
+[Service]
+Type=simple
+# Absichtlich KEINE Sandbox-Optionen (ProtectSystem, PrivateTmp, NoNewPrivileges, ...): diese Einheit ist die Root-Shell "wie per SSH".
+# Der Helfer prueft den Peer (root, Binary = nexusd), legt das PTY an und startet "/bin/bash -l"; mehr tut er nicht.
+ExecStart=$LIBEXEC_DIR/nexusd hostshell-helper
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+KillMode=control-group
+TimeoutStopSec=5
+# Rueckfall: auch ohne nexusd endet eine Sitzung spaetestens nach 62 Minuten (Obergrenze 60 min + Ticketfrist)
+RuntimeMaxSec=3720
+EOF
+  run systemctl daemon-reload
+  run systemctl enable opennexus-hostshell.socket
+  run systemctl restart opennexus-hostshell.socket
+  note "System-Terminal AN: Root-Shell in opennexus-hostshell@.service (unsandboxed), nexusd selbst bleibt gehaertet. Aufzeichnung: $STATE_DIR/nexusd/host-shell"
+else
+  if [ -e "$HS_SOCKET_UNIT" ] || [ -e "$HS_SERVICE_UNIT" ]; then
+    step "System-Terminal aus: opennexus-hostshell.* entfernen"
+    run systemctl disable --now opennexus-hostshell.socket
+    run rm -f "$HS_SOCKET_UNIT" "$HS_SERVICE_UNIT"
+    run systemctl daemon-reload
+  fi
+fi
 
 # --------------------------------------------------------------------------
 # 7c. Stream-Relay nexus-relay (Terminal und Datei-Up-/Download): eigener Benutzer, nur Loopback
@@ -740,6 +812,7 @@ if [ "$RELAY" = 1 ] && [ -x "$RELAY_BIN" ]; then
 Description=OpenNexus stream relay (Terminal, Datei-Up-/Download; nur Loopback)
 Documentation=file://$REPO_DIR/docs/betrieb/entwicklungs-host.md
 After=network.target nexusd.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -748,6 +821,10 @@ Group=opennexus
 ExecStart=$LIBEXEC_DIR/nexus-relay --listen 127.0.0.1:$RELAY_PORT --trusted-keys /etc/nexus-relay/trusted-keys.pem --allowed-origin $LOGIN_ORIGIN
 Restart=always
 RestartSec=3
+OOMScoreAdjust=-100
+MemoryHigh=384M
+MemoryMax=512M
+TasksMax=1024
 NoNewPrivileges=true
 CapabilityBoundingSet=
 AmbientCapabilities=
@@ -849,6 +926,90 @@ EOF
     note "geschrieben: $SUDOERS"
   fi
   rm -f "$SUDOERS_TMP"
+fi
+
+# --------------------------------------------------------------------------
+# Betrieb: Kernel-Parameter fuer Incus, journald-Grenze, Aufraeumen von /tmp, Swap, OOM-Schutz von Incus (idempotent)
+# --------------------------------------------------------------------------
+step "Betrieb: sysctl, journald, tmpfiles, Swap, OOM-Schutz"
+# Incus ("production setup"): viele Zellen brauchen viele inotify-Instanzen/-Watches und Speicherabbildungen. Nur anheben, nie senken
+# (die Datei setzt feste Werte; sysctl --system laedt sie, opennexus-status prueft sie).
+write_file /etc/sysctl.d/90-opennexus.conf 0644 root:root <<'EOF'
+# OpenNexus OS: Kernel-Parameter fuer Incus-Zellen (scripts/host-setup.sh; opennexus status prueft sie)
+fs.inotify.max_queued_events = 1048576
+fs.inotify.max_user_instances = 1048576
+fs.inotify.max_user_watches = 1048576
+vm.max_map_count = 262144
+fs.aio-max-nr = 524288
+kernel.keys.maxkeys = 2000
+net.core.bpf_jit_limit = 1000000000
+net.ipv4.ip_forward = 1
+# Swap nur als Puffer, nicht als Arbeitsspeicher: der Kernel soll Seiten erst bei echter Knappheit auslagern
+vm.swappiness = 10
+vm.vfs_cache_pressure = 100
+EOF
+if [ "$DRY_RUN" = 1 ]; then note "(wuerde sysctl --system ausfuehren)"; else sysctl -q --load=/etc/sysctl.d/90-opennexus.conf || note "Hinweis: nicht alle sysctl-Werte liessen sich setzen (Container? Kernel?)"; fi
+# journald: das Journal darf die Platte nicht fuellen (nexusd, Relay, Dev-Stack schreiben viel)
+write_file /etc/systemd/journald.conf.d/10-opennexus.conf 0644 root:root <<'EOF'
+[Journal]
+SystemMaxUse=500M
+SystemKeepFree=1G
+SystemMaxFileSize=64M
+MaxRetentionSec=1month
+RateLimitIntervalSec=30s
+RateLimitBurst=2000
+EOF
+run install -d -m 0755 /etc/tmpfiles.d
+write_file /etc/tmpfiles.d/opennexus.conf 0644 root:root <<'EOF'
+# OpenNexus OS: liegengebliebene Wegwerfdateien aufraeumen (Uploads, Builds, Diagnose-Buendel)
+e /tmp/opennexus-* - - - 1d
+e /var/tmp/opennexus-* - - - 7d
+e /root/opennexus-diag-*.tar.gz - - - 30d
+EOF
+# Incus ist die zweite Lebensader: bei Speichermangel zuletzt sterben (nexusd: -900 in der eigenen Einheit). Die Zellen erben den Wert,
+# bleiben aber vor dem Dev-Stack (+500) und allem anderen auf dem Host geschuetzt; je Zelle begrenzen die cgroup-Limits.
+run install -d -m 0755 /etc/systemd/system/incus.service.d
+write_file /etc/systemd/system/incus.service.d/10-opennexus.conf 0644 root:root <<'EOF'
+[Service]
+OOMScoreAdjust=-500
+EOF
+# Swap: ohne Swap toetet der OOM-Killer sofort (auf der Test-VM mit 8 GB schon vorgekommen). Empfehlung: 2-4 GB Swapdatei.
+swap_total_kb="$(awk '/^SwapTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+mem_total_kb="$(awk '/^MemTotal:/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)"
+if [ "${swap_total_kb:-0}" -gt 0 ]; then
+  note "Swap vorhanden ($((swap_total_kb / 1024)) MB)"
+elif [ "$SWAP_GB" -gt 0 ]; then
+  if [ -e /swapfile ]; then note "/swapfile existiert schon: nicht angefasst"; else
+    if [ "$(stat -f -c %T / 2>/dev/null)" = btrfs ]; then run btrfs filesystem mkswapfile --size "${SWAP_GB}G" /swapfile
+    else run fallocate -l "${SWAP_GB}G" /swapfile; run chmod 0600 /swapfile; run mkswap /swapfile; fi
+    grep -qs '^/swapfile ' /etc/fstab || { [ "$DRY_RUN" = 1 ] && note "wuerde in /etc/fstab eintragen: /swapfile none swap sw 0 0" || printf '%s\n' '/swapfile none swap sw 0 0' >>/etc/fstab; }
+    run swapon /swapfile
+  fi
+elif [ "${mem_total_kb:-0}" -le 17000000 ]; then
+  note "EMPFEHLUNG: kein Swap bei $((mem_total_kb / 1024)) MB RAM. Ein Speicherspitzen-OOM trifft sonst auch Zellen. Mit --swap-gb 4 erneut ausfuehren."
+fi
+
+# --------------------------------------------------------------------------
+# Der Befehl `opennexus` (status, logs, restart, update, diag, approver, cell, backup, version) + Bash-Vervollstaendigung
+# --------------------------------------------------------------------------
+step "Befehl opennexus (/usr/local/sbin/opennexus)"
+CLI_SRC="$REPO_DIR/scripts/opennexus.sh"
+if [ -f "$CLI_SRC" ]; then
+  run install -m 0755 -o root -g root "$CLI_SRC" /usr/local/sbin/opennexus
+  run install -d -m 0755 /etc/bash_completion.d
+  run install -m 0644 -o root -g root "$REPO_DIR/scripts/opennexus.bash-completion" /etc/bash_completion.d/opennexus
+  # Pfade, die der Befehl braucht (er laeuft ausserhalb des Repos): Repo, Zustand, Freigabeseite, Anmelde-Herkunft
+  write_file "$CONF_DIR/opennexus.env" 0644 root:root <<EOF
+# von scripts/host-setup.sh geschrieben; gelesen von /usr/local/sbin/opennexus (keine Geheimnisse)
+OPENNEXUS_REPO=$REPO_DIR
+OPENNEXUS_STATE_DIR=$STATE_DIR/nexusd
+OPENNEXUS_APPROVERS=$CONF_DIR/approvers.json
+OPENNEXUS_LOGIN_ORIGIN=$LOGIN_ORIGIN
+OPENNEXUS_LIBEXEC=$LIBEXEC_DIR
+OPENNEXUS_NEXUSD_PORT=$NEXUSD_PORT
+OPENNEXUS_RELAY_PORT=$RELAY_PORT
+EOF
+  note "opennexus status | logs | restart | update | diag | approver add | cell exec | backup now | version   (opennexus help)"
 fi
 
 # --------------------------------------------------------------------------

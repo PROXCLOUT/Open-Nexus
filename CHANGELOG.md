@@ -7,6 +7,16 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Betrieb: Befehl `opennexus`, Dev-Makefile, Systemd-Feinschliff, System-Terminal ohne abgeschaltete Härtung (2026-11-28)
+
+- Betreiberwunsch: „optimise the linux build (custom commands), make it dev friendly and running smoothly and optimized“.
+- Neu: **`opennexus`** (`scripts/opennexus.sh`, von `host-setup.sh` nach `/usr/local/sbin` installiert, mit Bash-Vervollständigung): `status`, `logs [nexusd|relay|panel|cloudflared|incus|dev|cell <name>] [-f]`, `restart`, `update nexusd` (SHA-256 Pflicht, ELF-Prüfung, Rückfall bei fehlender Gesundheit, `--rollback`), `update panel` (→ `update-panel.sh`), `diag` (redigiertes Bündel `/root/opennexus-diag-<zeit>.tar.gz`), `approver add|list|remove` (richtige Pfade), `cell exec`, `backup now`, `version`, globales `--dry-run`. Doku [betrieb/opennexus-befehl.md](docs/betrieb/opennexus-befehl.md), Tests `scripts/tests/opennexus-cli-test.sh` (43 Prüfungen).
+- Neu: **Makefile** im Wurzelverzeichnis (`make help|dev|build|test-fast|test-all|test-go|test-ui|test-php|test-scripts|lint|nexusd-install`), `scripts/test-fast.sh` (nur geänderte Dateien: `go test` der betroffenen Pakete, `vitest related`, `phpunit --filter`), Versionsstempel (`nexusd version`, `-X main.version`), `-trimpath`, Vite-Build ohne Source-Maps. `docs/development.md` überarbeitet.
+- Neu (Betrieb, `host-setup.sh`, idempotent, von `opennexus status` geprüft): sysctl für Incus (`/etc/sysctl.d/90-opennexus.conf`: inotify, `vm.max_map_count`, `vm.swappiness=10`, …), journald-Grenze (500 MB), tmpfiles-Aufräumen, optional Swapdatei (`--swap-gb`), `OOMScoreAdjust` (nexusd -900, Incus -500, cloudflared -200, Relay -100, Dev-Stack +500), `StartLimitIntervalSec=0` und Speichergrenzen für Relay/cloudflared/Worker, `TimeoutStopSec=180` für nexusd.
+- Neu: Dev-Logs wachsen nicht mehr unbegrenzt (`scripts/dev.sh` kürzt alle Logs auf `NEXUS_DEV_LOG_MAX_MB`, Monolog dev: `rotating_file`, Stufe `info`, 3 Dateien); Produktion: journald-Grenze in `p-panel` (`deploy/activate.sh`).
+- **Geändert (ADR-0027 Nachtrag):** `--allow-host-shell` schaltet die systemd-Härtung von nexusd **nicht mehr ab**. Die Root-Shell läuft in `opennexus-hostshell@.service` (Socket-Aktivierung, `Accept=yes`, `MaxConnections=1`, ohne Sandbox), gestartet über `nexusd hostshell-helper` (Peer-Prüfung `SO_PEERCRED`); nexusd vermittelt nur den Strom und zeichnet auf. Tests: `internal/hostshell/helper_test.go`. Die Anleitung „Härtung per Drop-in abschalten“ ist aus dem Handbuch entfernt; `host-setup.sh` entfernt ein altes Drop-in.
+- OS-Image (Q9, nie gebaut): Drift behoben (nexusd `Restart=always`/OOM/StartLimit, neue `nexus-relay.service` samt Benutzer, Host-Shell-Einheiten mitgeliefert aber aus, sysctl/journald/tmpfiles, `restic`/`openssh-client` im Paketsatz, `opennexus` im Image), Test `TestOperationsUnits`.
+
 ### Betreiber-Monitoring: Auslastung des ganzen Servers nach Kunde, Abonnement, Projekt, Umgebung, Service (2026-11-28)
 
 - Betreiberwunsch: „wir brauchen einen monitoring tab für admin und den gesamten server damit man die auslastung nach Projekten, Subscriptions, Kunden und Services sehen kann.“

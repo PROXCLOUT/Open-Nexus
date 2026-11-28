@@ -446,3 +446,65 @@ func TestFirstbootNeverEmitsPrivateKeys(t *testing.T) {
 		t.Error("issue banner must only use public data")
 	}
 }
+
+// Operations drift guard (same values as scripts/host-setup.sh): restart policy, OOM protection, relay, host shell as its own unit.
+func TestOperationsUnits(t *testing.T) {
+	const U = "rootfs/usr/lib/systemd/system/"
+	nx := parseINI(t, U+"nexusd.service")
+	if nx["Service"].one("Restart") != "always" || nx["Service"].one("OOMScoreAdjust") != "-900" || nx["Unit"].one("StartLimitIntervalSec") != "0" {
+		t.Error("nexusd.service: Restart=always, OOMScoreAdjust=-900, StartLimitIntervalSec=0 (like host-setup.sh)")
+	}
+	if strings.Contains(readFile(t, U+"nexusd.service"), "allow-host-shell") {
+		t.Error("nexusd.service must not hard-wire --allow-host-shell (NEXUSD_ALLOW_HOST_SHELL in nexusd.env switches it on)")
+	}
+	cf := parseINI(t, U+"cloudflared.service")
+	if cf["Service"].one("Restart") != "always" || cf["Service"].one("MemoryMax") == "" {
+		t.Error("cloudflared.service: Restart=always and a memory limit")
+	}
+	rl := readFile(t, U+"nexus-relay.service")
+	for _, s := range []string{"User=nexus-relay", "ProtectSystem=strict", "IPAddressDeny=any", "MemoryMax=512M", "--listen 127.0.0.1:7720", "/etc/nexus-relay/trusted-keys.pem"} {
+		if !strings.Contains(rl, s) {
+			t.Errorf("nexus-relay.service lacks %q", s)
+		}
+	}
+	if !strings.Contains(readFile(t, "rootfs/usr/lib/systemd/system-preset/50-opennexus.preset"), "enable nexus-relay.service") {
+		t.Error("preset must enable nexus-relay.service")
+	}
+	if !strings.Contains(readFile(t, "rootfs/usr/lib/sysusers.d/opennexus.conf"), "nexus-relay") {
+		t.Error("sysusers: user nexus-relay")
+	}
+	// ADR-0027: the host shell is a separate, unsandboxed unit pair that is shipped but NOT enabled by the preset
+	hs := readFile(t, U+"opennexus-hostshell@.service")
+	if !strings.Contains(hs, "nexusd hostshell-helper") || !strings.Contains(hs, "StandardInput=socket") {
+		t.Error("opennexus-hostshell@.service must run `nexusd hostshell-helper` on the accepted socket")
+	}
+	for _, sandbox := range []string{"ProtectSystem", "PrivateTmp", "NoNewPrivileges", "ProtectHome", "RestrictNamespaces"} {
+		if strings.Contains(hs, sandbox) {
+			t.Errorf("opennexus-hostshell@.service is the root shell: %s would make it a restricted shell", sandbox)
+		}
+	}
+	so := readFile(t, U+"opennexus-hostshell.socket")
+	if !strings.Contains(so, "SocketMode=0600") || !strings.Contains(so, "MaxConnections=1") || !strings.Contains(so, "Accept=yes") {
+		t.Error("opennexus-hostshell.socket: 0600, one connection, Accept=yes")
+	}
+	if strings.Contains(readFile(t, "rootfs/usr/lib/systemd/system-preset/50-opennexus.preset"), "hostshell") {
+		t.Error("the host shell must stay off by default (not in the preset)")
+	}
+	for _, f := range []string{"rootfs/usr/lib/sysctl.d/90-opennexus.conf", "rootfs/usr/lib/systemd/journald.conf.d/10-opennexus.conf", U + "incus.service.d/20-opennexus-oom.conf", "rootfs/usr/lib/opennexus/opennexus.env"} {
+		if _, err := os.Stat(f); err != nil {
+			t.Errorf("missing %s", f)
+		}
+	}
+	bs := readFile(t, "build.sh")
+	for _, s := range []string{"scripts/opennexus.sh", "opennexus.bash-completion", "main.version"} {
+		if !strings.Contains(bs, s) {
+			t.Errorf("build.sh stage lacks %q", s)
+		}
+	}
+	mk := readFile(t, "mkosi.conf")
+	for _, s := range []string{"restic", "openssh-client"} {
+		if !strings.Contains(mk, s) {
+			t.Errorf("mkosi.conf: package %s (backups use the host restic, like host-setup.sh)", s)
+		}
+	}
+}

@@ -17,31 +17,10 @@ Nur Administratoren (Fähigkeit **`system.shell`**). Support, Techniker und Nur 
 Standardmäßig ist die Host-Shell **aus**. Dann meldet das Panel ruhig „Die Host-Shell ist auf diesem Server ausgeschaltet“. Einschalten kann nur, wer sich am Server anmelden kann:
 
 - **Neue Installation:** `sudo scripts/install.sh … --approval-listen <h:p> --approval-origin <https-url> --allow-host-shell` (die Freigabeseite ist Pflicht: ohne zweite Signatur gibt es keine Host-Shell). Oder `scripts/host-setup.sh … --allow-host-shell`.
-- **Bestehender Host** (nur nexusd-Dienst ändern):
+- **Bestehender Host:** `sudo bash scripts/host-setup.sh --trust-key <pfad> --login-origin <url> --approval-listen <h:p> --approval-origin <https-url> --allow-host-shell` mit den bisherigen Optionen erneut ausführen (idempotent). Das schreibt `opennexus-hostshell.socket` und `opennexus-hostshell@.service` und startet nexusd mit `--allow-host-shell` neu.
+- **OS-Image:** `echo NEXUSD_ALLOW_HOST_SHELL=1 | sudo tee -a /etc/opennexus/nexusd.env && sudo systemctl enable --now opennexus-hostshell.socket && sudo systemctl restart nexusd`.
 
-  ```bash
-  sudo mkdir -p /etc/systemd/system/nexusd.service.d
-  sudo tee /etc/systemd/system/nexusd.service.d/host-shell.conf >/dev/null <<'EOF'
-  [Service]
-  Environment=NEXUSD_ALLOW_HOST_SHELL=1
-  NoNewPrivileges=no
-  ProtectHome=no
-  ProtectSystem=no
-  PrivateTmp=no
-  ProtectKernelModules=no
-  ProtectControlGroups=no
-  ProtectKernelTunables=no
-  RestrictNamespaces=no
-  RestrictSUIDSGID=no
-  RestrictRealtime=no
-  LockPersonality=no
-  RestrictAddressFamilies=
-  SystemCallArchitectures=
-  EOF
-  sudo systemctl daemon-reload && sudo systemctl restart nexusd
-  ```
-
-  Ausschalten: die Datei löschen, `daemon-reload`, `restart nexusd`. **Wichtig:** Mit eingeschalteter Host-Shell läuft nexusd bewusst **ohne** systemd-Härtung (sonst wäre die Shell schreibgeschützt und ohne `/root`). Ein Neustart von nexusd beendet laufende Sitzungen.
+Ausschalten: `host-setup.sh` ohne `--allow-host-shell` erneut ausführen (entfernt Socket und Einheit) bzw. `sudo systemctl disable --now opennexus-hostshell.socket`. **Wichtig:** nexusd bleibt dabei **voll gehärtet** (`ProtectSystem=strict` usw.); die Root-Shell läuft in einer eigenen Einheit, nexusd vermittelt nur den Datenstrom und zeichnet auf. Ein Neustart von nexusd beendet laufende Sitzungen. `sudo opennexus status` zeigt den Zustand (gelb: eingeschaltet).
 
 ## Öffnen
 
