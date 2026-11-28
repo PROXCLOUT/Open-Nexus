@@ -1337,6 +1337,7 @@
   "updates.title": "Actualizaciones y mantenimiento",
   "user.exists": "Este usuario ya está invitado o existe.",
   "user.menu": "Menú de usuario",
+  "user.account_security": "Inicio de sesión y passkeys",
   "user.not_found": "Usuario no encontrado.",
   "user.simple_view": "Vista sencilla",
   "user.simple_view_hint": "Oculta las pestañas técnicas y usa un lenguaje sencillo.",

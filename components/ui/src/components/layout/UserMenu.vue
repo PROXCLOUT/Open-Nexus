@@ -2,7 +2,7 @@
 import { ref, useId } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Monitor, Sun, Moon, BellRing, LogOut, UserRound, Languages, Palette, Layers3 } from 'lucide-vue-next'
+import { Monitor, Sun, Moon, BellRing, LogOut, UserRound, Languages, Palette, Layers3, KeyRound } from 'lucide-vue-next'
 import { useAuth } from '@/composables/useAuth'
 import { usePrefs, type ThemeChoice } from '@/composables/usePrefs'
 import { LOCALES } from '@/i18n'
@@ -28,6 +28,11 @@ async function out() {
   open.value = false
   await logout()
   await router.push('/login')
+}
+// own sign-in security (MFA, passkeys, sessions) for everybody – operators see the security centre under "Sicherheit"
+function account() {
+  open.value = false
+  void router.push('/account/security')
 }
 function settings() {
   open.value = false
@@ -64,6 +69,7 @@ function settings() {
         <Switch v-model="simpleMode" :label="t('user.simple_view')" :hint="t('user.simple_view_hint')" />
       </div>
 
+      <button type="button" class="item" data-test="usermenu-account-security" @click="account"><KeyRound :size="16" aria-hidden="true" /> {{ t('user.account_security') }}</button>
       <button type="button" class="item" @click="settings"><BellRing :size="16" aria-hidden="true" /> {{ t('settings.notifications.menu') }}</button>
       <button type="button" class="item" @click="out"><LogOut :size="16" aria-hidden="true" /> {{ t('auth.logout') }}</button>
       <p class="ver faint small"><Layers3 :size="12" aria-hidden="true" /> {{ t('app.name') }}</p>

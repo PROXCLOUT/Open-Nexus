@@ -70,6 +70,8 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/store-admin/StoreItemEditView.vue'), detailOf({ label: 'nav.storeadmin', to: '/system/store-items' }, ['store.manage']), 'system/store-items/:id', true),
       page(() => import('@/views/software/SoftwareView.vue'), { title: 'nav.software', capabilities: ['software.read'] }, 'software'),
       page(() => import('@/views/security/SecurityView.vue'), { title: 'nav.security' }, 'security'),
+      // own account: MFA, passkeys, sessions, tokens – also for operators (their "Sicherheit" is the security centre)
+      page(() => import('@/views/security/account/CustomerSecurity.vue'), { title: 'user.account_security' }, 'account/security'),
       page(() => import('@/views/security/FindingView.vue'), detailOf({ label: 'nav.security', to: '/security' }, ['security.read']), 'security/findings/:id', true),
       page(() => import('@/views/security/QuarantineView.vue'), detailOf({ label: 'nav.security', to: '/security' }, ['security.read']), 'security/quarantines/:id', true),
       named('system-settings', page(() => import('@/views/settings/SettingsHubView.vue'), { title: 'nav.settings', capabilities: ['settings.read'] }, 'system/settings')),

@@ -1337,6 +1337,7 @@
   "updates.title": "Updates & maintenance",
   "user.exists": "This user is already invited or exists.",
   "user.menu": "User menu",
+  "user.account_security": "Sign-in & passkeys",
   "user.not_found": "User not found.",
   "user.simple_view": "Simple view",
   "user.simple_view_hint": "Hides technical tabs and uses plain language.",

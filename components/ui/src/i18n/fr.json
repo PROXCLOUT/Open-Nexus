@@ -1337,6 +1337,7 @@
   "updates.title": "Mises à jour et maintenance",
   "user.exists": "Cet utilisateur est déjà invité ou existe déjà.",
   "user.menu": "Menu utilisateur",
+  "user.account_security": "Connexion et passkeys",
   "user.not_found": "Utilisateur introuvable.",
   "user.simple_view": "Vue simplifiée",
   "user.simple_view_hint": "Masque les onglets techniques et utilise un langage simple.",

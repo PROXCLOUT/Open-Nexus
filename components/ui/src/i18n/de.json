@@ -1337,6 +1337,7 @@
   "updates.title": "Updates & Wartung",
   "user.exists": "Dieser Benutzer ist bereits eingeladen oder vorhanden.",
   "user.menu": "Benutzermenü",
+  "user.account_security": "Anmeldung & Passkeys",
   "user.not_found": "Benutzer nicht gefunden.",
   "user.simple_view": "Einfache Ansicht",
   "user.simple_view_hint": "Blendet Fachreiter aus und nutzt einfache Sprache.",
