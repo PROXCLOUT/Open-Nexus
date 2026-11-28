@@ -219,6 +219,8 @@
 "notification.destructive.rate_limited.body": "Le serveur {node} a refusé l'opération {op} en raison de la limite de suppressions."
 "notification.approval.denied.subject": "Seconde signature refusée"
 "notification.approval.denied.body": "Un serveur a refusé la seconde signature pour {op} ({reason})."
+"notification.system_shell.opened.subject": "Terminal système ouvert"
+"notification.system_shell.opened.body": "{operator} a ouvert le terminal système (shell root sur l'hôte) sur le serveur {node} pour {minutes} minutes. Motif : {reason}. La session est enregistrée."
 "notification.extension.update_available.subject": "Mise à jour pour {extension}"
 "notification.extension.update_available.body": "La version {version} de l'extension {extension} est disponible."
 "notification.extension.security_advisory.subject": "Avis de sécurité pour {extension}"

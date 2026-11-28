@@ -20,6 +20,7 @@
 #   --ingress tunnel|direct   Zugang: Cloudflare Tunnel (Standard) oder oeffentliche IP mit Port 80/443
 #   --tunnel-token-file <f>   Datei mit dem Cloudflare-Tunnel-Token (NIE als Argument; die Datei wird nicht veraendert)
 #   --approval-listen <h:p> --approval-origin <https-url>   Freigabeseite von nexusd (zweite Signatur, ADR-0017)
+#   --allow-host-shell      System-Terminal (Root-Shell auf dem Host, ADR-0027) einschalten; Standard aus; verlangt die Freigabeseite
 #   --version <X.Y.Z>         bestimmte Version statt "latest"
 #   --yes, -y                 keine Rueckfragen
 #   --dry-run                 nur den Plan zeigen; aendert nichts, laedt nichts, braucht kein root
@@ -57,7 +58,7 @@ REC_RAM_MB=4096
 MIN_DISK_GB=20
 
 DOMAIN=""; EMAIL=""; INGRESS=tunnel; TOKEN_FILE=""; YES=0; DRY=0; UNINSTALL=0; PURGE=0; DOWNLOAD_ONLY=0
-APPROVAL_LISTEN=""; APPROVAL_ORIGIN=""; VERSION=""; LANG_OPT=""
+APPROVAL_LISTEN=""; APPROVAL_ORIGIN=""; ALLOW_HOST_SHELL=0; VERSION=""; LANG_OPT=""
 
 # --------------------------------------------------------------------------
 # Ausgabe (Deutsch, Englisch wenn LANG nicht de*)
@@ -87,6 +88,7 @@ while [ $# -gt 0 ]; do
     --email) EMAIL="${2:?--email braucht eine Adresse / needs an address}"; shift ;;
     --ingress) INGRESS="${2:?--ingress tunnel|direct}"; shift ;;
     --tunnel-token-file) TOKEN_FILE="${2:?--tunnel-token-file braucht eine Datei / needs a file}"; shift ;;
+    --allow-host-shell) ALLOW_HOST_SHELL=1 ;;
     --approval-listen) APPROVAL_LISTEN="${2:?}"; shift ;;
     --approval-origin) APPROVAL_ORIGIN="${2:?}"; shift ;;
     --version) VERSION="${2:?--version braucht X.Y.Z}"; shift ;;
@@ -121,6 +123,7 @@ if [ "$UNINSTALL" = 0 ]; then
       [ -z "$(find "$TOKEN_FILE" -perm /077 2>/dev/null)" ] || warn "Die Token-Datei ist fuer andere lesbar: chmod 600 $TOKEN_FILE" "The token file is readable by others: chmod 600 $TOKEN_FILE"
     fi
   fi
+  { [ "$ALLOW_HOST_SHELL" = 0 ] || [ -n "$APPROVAL_LISTEN" ]; } || die "--allow-host-shell braucht die Freigabeseite (--approval-listen/--approval-origin): ohne zweite Signatur gibt es keine Host-Shell" "--allow-host-shell needs the approval page (--approval-listen/--approval-origin): without a second signature there is no host shell"
   { [ -z "$APPROVAL_LISTEN" ] && [ -z "$APPROVAL_ORIGIN" ]; } || { [ -n "$APPROVAL_LISTEN" ] && [ -n "$APPROVAL_ORIGIN" ]; } || die "--approval-listen und --approval-origin gehoeren zusammen" "--approval-listen and --approval-origin go together"
 fi
 case "$BASE_URL" in https://*|file://*) ;; *) die "OPENNEXUS_RELEASE_URL muss mit https:// beginnen" "OPENNEXUS_RELEASE_URL must start with https://" ;; esac
@@ -301,6 +304,7 @@ step "Host einrichten (scripts/host-setup.sh)" "Setting up the host (scripts/hos
 HS=(bash "$SC/host-setup.sh" --trust-key "$CP_DIR/nexusd-client.pub" --login-origin "https://panel.$DOMAIN" --no-nexusd-tcp)
 [ "$INGRESS" != direct ] || HS+=(--allow-tcp 80 --allow-tcp 443)
 [ -z "$APPROVAL_LISTEN" ] || HS+=(--approval-listen "$APPROVAL_LISTEN" --approval-origin "$APPROVAL_ORIGIN")
+[ "$ALLOW_HOST_SHELL" = 0 ] || HS+=(--allow-host-shell)
 if [ "$DRY" = 1 ]; then
   plan "bash $SC/install-panel.sh keygen   # $(t 'Schluessel der Control Plane (ueberschreibt nie vorhandene)' 'control plane keys (never overwrites existing ones)')"
 else

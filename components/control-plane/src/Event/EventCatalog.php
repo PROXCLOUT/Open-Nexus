@@ -110,6 +110,7 @@ final class EventCatalog
         'node.quarantined' => ['critical', self::OP, '/system/nodes'],
         'destructive.rate_limited' => ['critical', self::OP, '/system/nodes'],
         'approval.denied' => ['critical', self::OP, '/system/audit'],
+        'system_shell.opened' => ['critical', self::OP, '/system/audit'],
         'extension.update_available' => ['info', self::DEVELOPER, '/projects/{projectId}/extensions'],
         'extension.security_advisory' => ['critical', self::DEVELOPER, '/projects/{projectId}/extensions'],
         'extension.revoked' => ['critical', ['developer', 'operator'], '/projects/{projectId}/extensions'],

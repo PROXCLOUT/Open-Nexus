@@ -33,6 +33,7 @@ SSH_GATEWAY_PORT=2222     # vorbereiteter Port fuer das SSH-Gateway (0 = nicht o
 NEXUSD_PORT=7710          # TCP-Port (nur 127.0.0.1) des echten nexusd; 7701/7702 belegt der simulierte Dev-Stack
 NEXUSD_TCP=1              # 0: nur der Unix-Socket (B-12: kein TCP-Listener, den ein Tunnel erreichen koennte)
 DNS_PUBLIC=0              # 1: Port 53 (tcp/udp) von aussen oeffnen (Nameserver-Adresse, p-dns; docs/platform/dns.md)
+ALLOW_HOST_SHELL=0        # 1: Break-glass System-Terminal (Root-Shell auf dem Host, ADR-0027) einschalten; Standard AUS
 APPROVAL_LISTEN=""        # Freigabeseite von nexusd (eigene Herkunft, B-04), z. B. 0.0.0.0:7720
 APPROVAL_ORIGIN=""        # https-Herkunft der Freigabeseite (eigener Hostname = eigene rpId), z. B. https://freigabe.example.com
 APPROVAL_CERT=""          # TLS-Zertifikat/-Schluessel der Freigabeseite (PEM); ohne: nur hinter einem Terminator, den DU betreibst
@@ -78,6 +79,8 @@ Optionen:
   --nexusd-port <p>       lokaler TCP-Port des echten nexusd (Standard 7710; nur 127.0.0.1)
   --no-nexusd-tcp         nexusd lauscht nur auf dem Unix-Socket (kein TCP-Port). Empfohlen, sobald die Control
                           Plane den Socket nutzt (NEXUSD_URL=unix:///run/nexusd/nexusd.sock) (B-12).
+  --allow-host-shell      schaltet das System-Terminal ein (nexusd --allow-host-shell, ADR-0027): Root-Shell AUF DEM HOST, nur mit zweiter Signatur,
+                          aufgezeichnet unter /var/lib/opennexus/nexusd/host-shell (90 Tage), schaltet die systemd-Haertung von nexusd ab. Standard: aus. Setzt --approval-listen/--approval-origin voraus.
   --approval-listen <h:p> Freigabeseite von nexusd (B-04): Adresse, z. B. 127.0.0.1:18730 (hinter Cloudflare-Tunnel: Loopback-Port 18000-18999). Mit --approval-origin.
   --approval-origin <url> https-Herkunft der Freigabeseite, EIGENER Hostname (nicht die Herkunft der Anmeldung)
   --approval-tls-cert <f> TLS-Zertifikat der Freigabeseite (PEM) und --approval-tls-key <f> (Schluessel)
@@ -117,6 +120,7 @@ while [ $# -gt 0 ]; do
     --nexusd-port) NEXUSD_PORT="${2:?}"; shift ;;
     --no-nexusd-tcp) NEXUSD_TCP=0 ;;
     --public-dns) DNS_PUBLIC=1 ;;
+    --allow-host-shell) ALLOW_HOST_SHELL=1 ;;
     --approval-listen) APPROVAL_LISTEN="${2:?--approval-listen braucht host:port}"; shift ;;
     --approval-origin) APPROVAL_ORIGIN="${2:?--approval-origin braucht eine https-URL}"; shift ;;
     --approval-tls-cert) APPROVAL_CERT="${2:?}"; shift ;;
@@ -644,12 +648,44 @@ NEXUSD_LISTEN="unix:/run/nexusd/nexusd.sock"
 NEXUSD_EXTRA=""
 [ -z "$APPROVAL_LISTEN" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --approval-listen $APPROVAL_LISTEN --approval-origin $APPROVAL_ORIGIN"
 [ -z "$APPROVAL_CERT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --approval-tls-cert $APPROVAL_CERT --approval-tls-key $APPROVAL_KEY"
+[ "$ALLOW_HOST_SHELL" = 0 ] || [ -n "$APPROVAL_LISTEN" ] || die "--allow-host-shell braucht die Freigabeseite (--approval-listen/--approval-origin): ohne zweite Signatur gibt es keine Host-Shell"
+[ "$ALLOW_HOST_SHELL" = 0 ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --allow-host-shell"
 [ -z "$EXPECTED_PORTS" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --expected-ports $EXPECTED_PORTS"
 [ -z "$IMAGE_FINGERPRINT" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --image-fingerprint $IMAGE_FINGERPRINT"
 [ -z "$PANEL_EGRESS" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --panel-egress $PANEL_EGRESS"
 [ -z "$EDGE_CADDY" ] || NEXUSD_EXTRA="$NEXUSD_EXTRA --edge-caddy-binary $EDGE_DIR/caddy --edge-caddy-pubkey $STORE_PUBKEY"
 [ -n "$APPROVAL_LISTEN" ] || note "Keine Freigabeseite (--approval-listen/--approval-origin): Freigaben koennen dem Menschen nicht zeigen, was er signiert (B-04)."
 [ -n "$IMAGE_FINGERPRINT" ] || note "Kein --image-fingerprint: das Basis-Image wird beim ersten Abruf gepinnt (node.baseline image.verified bleibt rot) (B-15)."
+# systemd-Haertung von nexusd. Mit --allow-host-shell entfaellt sie bewusst (ADR-0027): eine Root-Shell, die von ProtectSystem=strict (alles read-only),
+# ProtectHome, PrivateTmp, NoNewPrivileges und RestrictNamespaces umschlossen ist, waere keine Shell "wie per SSH als Admin". Der Preis ist, dass nexusd
+# selbst ungehaertet laeuft; deshalb ist der Schalter standardmaessig aus und die Shell verlangt die zweite Signatur.
+if [ "$ALLOW_HOST_SHELL" = 1 ]; then
+  NEXUSD_HARDENING="# KEINE systemd-Haertung: --allow-host-shell (System-Terminal, ADR-0027) braucht eine unbeschraenkte Root-Shell.
+# Ausschalten: Installation ohne --allow-host-shell erneut ausfuehren (die Haertung kommt zurueck)."
+  note "ACHTUNG: --allow-host-shell schaltet die systemd-Haertung von nexusd ab (Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet unter $STATE_DIR/nexusd/host-shell)."
+else
+  NEXUSD_HARDENING=$(cat <<'HARD'
+# Haertung (nexusd bleibt root: er spricht mit Incus, nft, systemctl).
+# CONF_DIR (approvers.json, host.nft) ist NICHT beschreibbar: nexusd kann seine Genehmiger nie selbst aendern.
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=@STATE_DIR@ /run/nexusd @CF_DIR@
+PrivateTmp=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LockPersonality=true
+HARD
+)
+  NEXUSD_HARDENING="${NEXUSD_HARDENING//@STATE_DIR@/$STATE_DIR}"
+  NEXUSD_HARDENING="${NEXUSD_HARDENING//@CF_DIR@/$CF_DIR}"
+fi
 write_file /etc/systemd/system/nexusd.service 0644 root:root <<EOF
 [Unit]
 Description=OpenNexus nexusd (privilegierter Host-Agent)
@@ -672,22 +708,7 @@ RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes
 Restart=always
 RestartSec=3
-# Haertung (nexusd bleibt root: er spricht mit Incus, nft, systemctl).
-# $CONF_DIR (approvers.json, host.nft) ist NICHT beschreibbar: nexusd kann seine Genehmiger nie selbst aendern.
-NoNewPrivileges=true
-ProtectHome=true
-ProtectSystem=strict
-ReadWritePaths=$STATE_DIR /run/nexusd $CF_DIR
-PrivateTmp=true
-ProtectKernelModules=true
-ProtectControlGroups=true
-ProtectKernelTunables=true
-RestrictNamespaces=true
-RestrictRealtime=true
-RestrictSUIDSGID=true
-SystemCallArchitectures=native
-RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
-LockPersonality=true
+$NEXUSD_HARDENING
 
 [Install]
 WantedBy=multi-user.target

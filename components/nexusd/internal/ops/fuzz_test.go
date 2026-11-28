@@ -116,6 +116,7 @@ var seedArgs = map[string][]string{
 	"files.list":               {`{"cell":` + fc + `,"service":null,"path":"/","limit":100}`},
 	"files.stat":               {`{"cell":` + fc + `,"service":` + fs + `,"path":"/www/index.php"}`},
 	"files.read":               {`{"cell":` + fc + `,"service":null,"path":"/www/index.php","maxBytes":65536}`},
+	"host.shell.open":          {`{"reason":"Wartung des Hosts","ttlSeconds":900,"cols":120,"rows":30}`},
 	"terminal.open":            {`{"cell":` + fc + `,"service":null,"cols":120,"rows":30,"maxMinutes":30,"idleMinutes":10,"record":false}`},
 	"files.download.prepare":   {`{"cell":` + fc + `,"service":` + fs + `,"path":"/www/archive.zip","maxBytes":1073741824}`},
 	"files.upload.prepare":     {`{"cell":` + fc + `,"service":null,"dir":"/www","name":"photo 1.png","maxBytes":104857600,"overwrite":false}`},

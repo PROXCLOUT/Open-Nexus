@@ -19,7 +19,8 @@ import (
 
 // Web terminal (terminal.open, contracts/nexusd-ops.md "Terminal"): the one place besides store.script.run that
 // names a shell. nexusd runs NOTHING on the host; through the Incus exec websocket it starts, INSIDE the cell, a login
-// shell with a FIXED argument vector, as the unprivileged project user (never root), with a FIXED environment
+// shell with a FIXED argument vector, as the unprivileged project user (root INSIDE the cell only for an operator who asked
+// for it, see asRoot; never on the host), with a FIXED environment
 // (TERM, HOME, LANG, PATH; nothing from the caller) and the root of the service as working directory. Input of the
 // caller only becomes keystrokes on the PTY. The nosh build test pins this file (TestTerminalIsNarrow).
 //
@@ -30,6 +31,7 @@ const terminalShell = "/bin/bash"
 type terminalTicket struct {
 	cell, cwd  string
 	cols, rows int
+	asRoot     bool // an operator with content.access asked for root inside the cell (contract "Terminal", ADR-0027 addendum)
 	limits     backend.TerminalLimits
 }
 
@@ -41,7 +43,7 @@ func (b *Backend) TerminalOpen(ctx context.Context, a ops.TerminalOpenArgs) (ops
 	}
 	// cells provisioned before composer was part of the PHP setup get it now (best effort: a failed download must not block the shell)
 	_ = b.installComposer(ctx, a.Cell)
-	t, exp, err := b.issue("terminal", terminalTicket{cell: a.Cell, cwd: root, cols: a.Cols, rows: a.Rows,
+	t, exp, err := b.issue("terminal", terminalTicket{cell: a.Cell, cwd: root, cols: a.Cols, rows: a.Rows, asRoot: a.AsRoot,
 		limits: backend.TerminalLimits{MaxDuration: time.Duration(a.MaxMinutes) * time.Minute, Idle: time.Duration(a.IdleMinutes) * time.Minute}})
 	return ops.TicketResult{Ticket: t, ExpiresAt: exp}, err
 }
@@ -53,11 +55,15 @@ func (b *Backend) TerminalAttach(ctx context.Context, tk string) (backend.Termin
 		return nil, backend.TerminalLimits{}, badTicket()
 	}
 	t := v.(terminalTicket)
+	uid, home := projectUID, "/home/project"
+	if t.asRoot {
+		uid, home = 0, "/root"
+	}
 	body, _ := json.Marshal(map[string]any{
 		"command": []string{terminalShell, "-l"},
-		"environment": map[string]string{"TERM": "xterm-256color", "HOME": "/home/project", "LANG": "C.UTF-8",
+		"environment": map[string]string{"TERM": "xterm-256color", "HOME": home, "LANG": "C.UTF-8",
 			"PATH": "/usr/local/bin:/usr/bin:/bin"},
-		"wait-for-websocket": true, "interactive": true, "user": projectUID, "group": projectUID, "cwd": t.cwd,
+		"wait-for-websocket": true, "interactive": true, "user": uid, "group": uid, "cwd": t.cwd,
 		"width": t.cols, "height": t.rows,
 	})
 	env, err := b.request(ctx, http.MethodPost, "/1.0/instances/"+url.PathEscape(t.cell)+"/exec", bytes.NewReader(body), map[string]string{"Content-Type": "application/json"})

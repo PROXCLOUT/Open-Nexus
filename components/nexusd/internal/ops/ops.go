@@ -95,7 +95,7 @@ func (e *Error) Status() int {
 		return 415
 	case CodeActorInvalid:
 		return 401
-	case CodeApprovalRequired, CodeApprovalInvalid, CodeApprovalUnknownCred:
+	case CodeApprovalRequired, CodeApprovalInvalid, CodeApprovalUnknownCred, CodeHostShellDisabled:
 		return 403
 	case CodeRateLimited:
 		return 429
@@ -103,7 +103,7 @@ func (e *Error) Status() int {
 		CodeCellQuarantined, CodeCellNotQuarantined, CodeCellPendingDeletion, CodeCellNotPending,
 		CodeGracePeriodActive, CodeBuildQueueFull, CodeNodeBaselineFailed, CodeNodeIsolated, CodeEvidenceProtected,
 		CodePlatformCellProtected, CodeFilesConflict, CodeFilesExists, CodeSshLoginExists,
-		CodeBackupRepoExists, CodeBackupHostKeyMismatch, CodeBackupObjectLocked:
+		CodeBackupRepoExists, CodeBackupHostKeyMismatch, CodeBackupObjectLocked, CodeHostShellBusy:
 		return 409
 	}
 	switch {

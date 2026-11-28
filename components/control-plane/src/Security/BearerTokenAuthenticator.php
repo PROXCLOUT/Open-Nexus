@@ -126,7 +126,7 @@ final class BearerTokenAuthenticator extends AbstractAuthenticator implements Au
         $base = $user->grants();
         $allowed = $token->getCapabilities() ?? [];
         $base->operatorCaps === null || $allowed = array_values(array_intersect($allowed, $base->operatorCaps));
-        $allowed = array_values(array_diff($allowed, ['content.access', 'system.purge']));
+        $allowed = array_values(array_diff($allowed, ['content.access', 'system.purge', 'system.shell']));
         if ($token->getSubscriptionId() === null) {
             return new Grants($base->operator, $base->customers, $base->subscriptions, $allowed, operatorCaps: $base->operatorCaps);
         }

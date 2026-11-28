@@ -92,6 +92,7 @@ final class Capabilities
         'system.read' => 'o',
         'system.update' => 'o',
         'system.purge' => 'o', // "Endgültig löschen" without the grace period (ADR-0021 addendum); not held by Support/Technician/Read-only, see OperatorRoles
+        'system.shell' => 'o', // break-glass system terminal (ADR-0027): root shell on the host; Administrator only, never tokens or service accounts, not Support/Technician/Read-only, see OperatorRoles
         'node.manage' => 'o',
         'dns.read' => 'oOADER',
         'certificate.read' => 'oOADER',

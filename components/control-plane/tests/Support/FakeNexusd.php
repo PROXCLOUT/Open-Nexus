@@ -128,6 +128,7 @@ final class FakeNexusd implements NexusdClientInterface
             'database.delete' => $this->deleteDatabase($args),
             'database.rotate_password' => $this->rotate($args),
             'metrics.sample' => $this->sampleMetrics($args),
+            'host.shell.open' => ['ticket' => 'hs-ticket-'.(++$this->counter), 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', time() + 60), 'sessionId' => 'hs_'.str_pad((string) $this->counter, 16, '0', STR_PAD_LEFT), 'endsAt' => gmdate('Y-m-d\TH:i:s\Z', time() + $args['ttlSeconds'])],
             'node.decommission' => [], // trust keys and WireGuard configuration go, the data stays until the hand-over
             'system.update.apply' => ['previous' => $this->version, 'staged' => $args['version'], 'rebootRequired' => true],
             'cell.quarantine' => $this->quarantine($args),

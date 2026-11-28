@@ -24,7 +24,7 @@ final readonly class ServiceAccounts
 {
     public const PREFIX = 'nxsa_';
     /** Never grantable: managing service accounts, integrations, approvals, audit, support and everything about people's own sign-in */
-    public const FORBIDDEN = ['serviceaccount.read', 'serviceaccount.manage', 'integration.manage', 'approval.decide', 'audit.manage', 'system.purge'];
+    public const FORBIDDEN = ['serviceaccount.read', 'serviceaccount.manage', 'integration.manage', 'approval.decide', 'audit.manage', 'system.purge', 'system.shell'];
 
     public function __construct(private EntityManagerInterface $em, private CacheItemPoolInterface $cache)
     {

@@ -13,17 +13,17 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | Control Plane | `components/control-plane` | Symfony 8.1 / PHP 8.4, SQLite (dev) / PostgreSQL (prod), Messenger-Worker | API, Jobs, Audit, Rechte |
 | UI | `components/ui` | Vue 3, TypeScript, Vite | Kunden- und Betreiberoberfläche |
 | CLI | `components/cli` | Go | 92 Befehle gegen den Vertrag |
-| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 683 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
-| Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0024 | verbindlich |
+| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 684 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
+| Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0027 | verbindlich |
 
 ## 2. Zahlen
 
 | Kennzahl | Wert |
 |---|---|
-| API-Operationen im Vertrag | 683 (davon neu 2026-11-28: `createApproverRegistration`, `applyPhpDefaults`, `resetEnvironment`, `getJobLog`; 2026-11-27: 5 × `purge*Now`) |
+| API-Operationen im Vertrag | 684 (davon neu 2026-11-28: `createSystemShellSession`, `createApproverRegistration`, `applyPhpDefaults`, `resetEnvironment`, `getJobLog`; 2026-11-27: 5 × `purge*Now`) |
 | davon umgesetzt | 639 (4 offen: Selbstregistrierung, Backlog B1 – bewusst nicht bauen) |
 | davon durch PHPUnit abgedeckt | 660 (von 664; Skript zählt seit 2026-11-26 auch Pfade aus Variablen) |
-| nexusd-Operationen Vertrag / Code | 143 / 137 |
+| nexusd-Operationen Vertrag / Code | 144 / 138 |
 | UI-Routen / mit echten Daten | 45 / 39 |
 
 Letzte Vollläufe: PHPUnit 699 Tests grün (ca. 41 min, nur einzeln laufen lassen), Vitest grün, `make test` (nexusd) grün. Seitdem nur gezielte Läufe nach jedem Merge.
@@ -52,6 +52,7 @@ Terminal + Stream-Relay, Cron in Zellen, Snapshots/Wiederherstellen, Dateimanage
 | Nr. | Thema | Stand |
 |---|---|---|
 | Q20 Rest | SSH-Login von außen über den öffentlichen Port; Binär-Upload/Bildvorschau im Dateimanager über den Relay | braucht direkte Erreichbarkeit (Hetzner) bzw. einen Test |
+| ADR-0027 | Break-glass System-Terminal (Root-Shell auf dem Host, `host.shell.open`, Schalter `--allow-host-shell`, zweite Signatur, Aufzeichnung) und Root in der Zelle für Betreiber | gebaut, **nur Fake-/PTY-getestet**; auf der Test-VM erst nach Einschalten (siehe Handbuch „System-Terminal“) prüfbar; **Fable-Prüfpunkt vorgemerkt** |
 | ADR-0024 | Datenbank-Fernzugriff (Port je Datenbank, IP-Liste, TLS) | gebaut, **nur Mock-getestet**; neues nexusd bauen/einspielen und auf dem Host prüfen. Achtung: MariaDB `require_secure_transport` gilt auch für 127.0.0.1 – phpMyAdmin/Apps ohne TLS brechen, solange Fernzugriff an ist |
 | Q22 | Backups mit echtem restic (SFTP/S3) + Wiederherstellungstest, Monitoring/Alarme mit echten Daten, ClamAV-Scan, WAF (Coraza im gebauten Caddy), WordPress, Update-Center | wartet |
 | Q23 | PowerDNS `p-dns` (Port 53), Mail-Zelle Ende-zu-Ende (öffentliche IP, PTR, Port 25 oder Relay), Ollama, Stripe Testmodus, Integrationen | wartet; Mail braucht Hetzner-IP oder Relay (z. B. Brevo 587) |
@@ -65,11 +66,11 @@ Terminal + Stream-Relay, Cron in Zellen, Snapshots/Wiederherstellen, Dateimanage
 
 ## 6. Sicherheit
 
-Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerkt: ADR-0017 Nachtrag 2026-11-28 (Sammelfreigabe in nexusd, Passkey-Freigabe als erneute Anmeldung in `SecurityGate`), ADR-0021 (Administratoren sehen Kundeninhalte ohne Freigabe), ADR-0023 (SSH-Gateway-Schlüssel gruppenlesbar), ADR-0024 (Datenbank-Fernzugriff), Webmail-Loopback-Postfix ohne Anmeldung, `isOperator()`-Prüfungen (aufgeräumt, Zuordnung im Anhang von ADR-0021; übrig sind bewusste Betreiber-Identitätsprüfungen). Testplan: [security/securitytesting.md](security/securitytesting.md). Feste Regeln: nie Klartext-FTP (auch nicht für Backups), Geheimnisse nur write-only, Host-Setup nur mit Wegwerfdaten, kein `--dev-redeploy` auf Hosts mit echten Daten, cloudflared-Schlüssel-Fingerabdruck prüfen (`CC94B39C77AE7342A68B89628A682D308D4E5E73`).
+Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerkt: ADR-0017 Nachtrag 2026-11-28 (Sammelfreigabe in nexusd, Passkey-Freigabe als erneute Anmeldung in `SecurityGate`), ADR-0021 (Administratoren sehen Kundeninhalte ohne Freigabe), ADR-0023 (SSH-Gateway-Schlüssel gruppenlesbar), ADR-0024 (Datenbank-Fernzugriff), **ADR-0027 (Break-glass System-Terminal: Schalter-vor-Signatur-Reihenfolge, Ein-Sitzung-Zustand, Aufzeichnung, `asRoot`, abgeschaltete systemd-Härtung)**, Webmail-Loopback-Postfix ohne Anmeldung, `isOperator()`-Prüfungen (aufgeräumt, Zuordnung im Anhang von ADR-0021; übrig sind bewusste Betreiber-Identitätsprüfungen). Testplan: [security/securitytesting.md](security/securitytesting.md). Feste Regeln: nie Klartext-FTP (auch nicht für Backups), Geheimnisse nur write-only, Host-Setup nur mit Wegwerfdaten, kein `--dev-redeploy` auf Hosts mit echten Daten, cloudflared-Schlüssel-Fingerabdruck prüfen (`CC94B39C77AE7342A68B89628A682D308D4E5E73`).
 
 ## 7. Arbeitsweise
 
-- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 683) – bei neuen Operationen anpassen.
+- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 684) – bei neuen Operationen anpassen.
 - Jede Änderung mit Tests: PHPUnit gezielt (`--filter`), Go `make test` in `components/nexusd`, Vitest + `vue-tsc`. Nie zwei PHPUnit-Läufe gleichzeitig (gemeinsame SQLite).
 - Echte Host-Fehler bekommen einen Regressionstest, der die Wirklichkeit nachbildet (Incus-Mock).
 - UI: jedes Feld mit Hinweis, „Was ist das?“ und Beispiel; i18n de/en/fr/es; Lucide-Icons; Tabellen für große Datenmengen.

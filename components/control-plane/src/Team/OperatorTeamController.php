@@ -37,7 +37,7 @@ final class OperatorTeamController extends ApiController
     {
         $grants = $user->grants();
 
-        return $this->json(['items' => array_map(static fn (string $c) => OperatorRoles::split($c) + ['id' => $c, 'sensitive' => in_array($c, [OperatorRoles::CONTENT, OperatorRoles::PURGE], true), 'held' => $grants->has($c)], OperatorRoles::catalog())]);
+        return $this->json(['items' => array_map(static fn (string $c) => OperatorRoles::split($c) + ['id' => $c, 'sensitive' => in_array($c, [OperatorRoles::CONTENT, OperatorRoles::PURGE, OperatorRoles::SHELL], true), 'held' => $grants->has($c)], OperatorRoles::catalog())]);
     }
 
     #[Op('GET', '/system/operator-roles', 'listOperatorRoles', 'operator.team.read')]

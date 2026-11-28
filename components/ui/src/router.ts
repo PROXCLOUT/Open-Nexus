@@ -81,6 +81,7 @@ export const routes: RouteRecordRaw[] = [
       named('system-alerts', page(() => import('@/views/system/AlertsOverviewView.vue'), { title: 'alertops.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['monitor.read', 'alert.read'] }, 'system/alerts')),
       named('system-databases', page(() => import('@/views/system/DatabasesOverviewView.vue'), { title: 'dbops.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['service.read'] }, 'system/databases')),
       named('notifications', page(() => import('@/views/notifications/NotificationsView.vue'), { title: 'notifc.title' }, 'notifications')),
+      named('system-shell', page(() => import('@/views/system/SystemShellView.vue'), { title: 'sysshell.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['system.shell', 'terminal.use'] }, 'system/shell')),
       named('system-team', page(() => import('@/views/settings/TeamRolesView.vue'), { title: 'team.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['operator.team.read'] }, 'system/team')),
       named('system-default-pages', page(() => import('@/views/settings/DefaultPagesView.vue'), { title: 'defaultpages.title', parent: { label: 'nav.settings', to: '/system/settings' }, capabilities: ['settings.read'] }, 'system/default-pages')),
       page(() => import('@/views/bulk/BulkView.vue'), detailOf({ label: 'nav.audit', to: '/system/audit?tab=bulk' }, []), 'bulk/:id', true),

@@ -147,11 +147,12 @@ var (
 		"isolation": true, "kind": true, "runtime": true, "host": true, "port": true, "purgeData": true,
 		"copyData": true, "other": true, "replacement": true, "buildId": true, "engine": true, "version": true,
 		"exclusiveVolume": true, "documentRoot": true, "policyExceptions": true, "exceptions": true, "itemId": true, "phase": true, "scriptSha256": true,
+		"reason": true, "ttlSeconds": true,
 	}
 	resultKeys = map[string]bool{
 		"outcome": true, "verified": true, "restarts": true, "restarted": true, "consistency": true, "state": true,
 		"ok": true, "purgeAfter": true, "revision": true, "retired": true, "snapshotId": true,
-		"preRestoreSnapshotId": true, "trustedKeys": true, "mode": true, "exitCode": true, "timedOut": true, "durationMs": true,
+		"preRestoreSnapshotId": true, "sessionId": true, "endsAt": true, "trustedKeys": true, "mode": true, "exitCode": true, "timedOut": true, "durationMs": true,
 	}
 )
 

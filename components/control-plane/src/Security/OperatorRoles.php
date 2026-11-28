@@ -18,6 +18,8 @@ final class OperatorRoles
     public const MANAGE = 'operator.team.manage';
     /** Delete for good, skipping the retention period: Administrator by default, custom roles on request, never a built-in lower role */
     public const PURGE = 'system.purge';
+    /** Break-glass system terminal, root on the host (ADR-0027): Administrator by default, custom roles on request, never a built-in lower role */
+    public const SHELL = 'system.shell';
 
     /** Taken away from `technician` on top of the `support` set */
     private const TECHNICIAN_WITHOUT = [
@@ -43,7 +45,7 @@ final class OperatorRoles
     /** @return list<string>|null null = every capability (administrator) */
     public static function builtinCapabilities(string $id): ?array
     {
-        $support = array_values(array_diff(self::catalog(), [self::CONTENT, self::MANAGE, self::PURGE]));
+        $support = array_values(array_diff(self::catalog(), [self::CONTENT, self::MANAGE, self::PURGE, self::SHELL]));
 
         return match ($id) {
             'support' => $support,

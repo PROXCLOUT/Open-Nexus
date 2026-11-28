@@ -82,7 +82,10 @@ type terminalFrame struct {
 }
 
 func (h *Handler) handleTerminal(w http.ResponseWriter, r *http.Request) {
-	sess, lim, err := h.b.TerminalAttach(r.Context(), r.PathValue("ticket"))
+	sess, lim, mine, err := h.shell.Attach(r.PathValue("ticket")) // break-glass host shell tickets first (ADR-0027)
+	if !mine {
+		sess, lim, err = h.b.TerminalAttach(r.Context(), r.PathValue("ticket"))
+	}
 	if err != nil {
 		h.streamError(w, "terminal", err)
 		return
@@ -105,6 +108,9 @@ func runTerminal(c *ws.Conn, sess backend.TerminalSession, lim backend.TerminalL
 	var once sync.Once
 	end := func(reason string) {
 		once.Do(func() {
+			if sr, ok := sess.(interface{ SetReason(string) }); ok {
+				sr.SetReason(reason) // the host shell records why it ended
+			}
 			b, _ := json.Marshal(terminalFrame{Type: "closed", Reason: reason})
 			_ = c.WriteMessage(ws.OpText, b)
 			_ = sess.Close()
