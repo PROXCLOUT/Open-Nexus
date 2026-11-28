@@ -42,5 +42,7 @@
   "error_state.package.integrity_mismatch.cause": "La suma de comprobación del paquete no coincide; no se instala.",
   "error_state.package.integrity_mismatch.next": "Vuelva a instalar el paquete desde una fuente de confianza.",
   "error_state.package.source_unreachable.cause": "No se puede acceder a la fuente de paquetes.",
-  "error_state.package.source_unreachable.next": "Sincronice la fuente de nuevo."
+  "error_state.package.source_unreachable.next": "Sincronice la fuente de nuevo.",
+  "error_state.store.script_failed.cause": "El script de instalación de la plantilla terminó con el error {exitCode} (paso: {phase}). Las últimas líneas del script están en la evidencia.",
+  "error_state.store.script_failed.next": "Lea el mensaje de la evidencia. Causas habituales: token de acceso sin permiso de lectura o caducado, dirección del repositorio incorrecta, falta permiso de red. Después vuelva a iniciar la instalación; los operadores pueden hacer una prueba en Gestionar tienda."
 }

@@ -74,6 +74,20 @@ try { $pdo->query("SELECT 1 FROM core_option LIMIT 1"); exit(0); } catch (Throwa
 # OpenNexus: Das Token liegt nur während des Laufs auf der Platte (auth.json), danach nie mehr (auch nicht nach einem Fehler).
 trap 'rm -f "$COMPOSER_HOME/auth.json"; rm -rf "$ROOT/src.tmp"' EXIT
 
+# OpenNexus: sagt, WARUM git clone scheiterte (git-Meldung ohne Token), statt nur "fehlgeschlagen"
+clone_failed() {
+	_e=$(sed "s#x-access-token:[^@]*@#x-access-token:***@#g" "$ROOT/.clone.err" 2>/dev/null | tail -n 3)
+	rm -f "$ROOT/.clone.err"
+	case "$_e" in
+	*"not found"*|*"Repository not found"*) _why="Repository nicht gefunden oder kein Leserecht: Token braucht Contents: Read auf $REPO_URL (bei Organisationen ggf. erst vom Org-Admin freigeben lassen)" ;;
+	*"Authentication failed"*|*"Invalid username or password"*|*"403"*) _why="Token ungültig, abgelaufen oder ohne Rechte" ;;
+	*"Could not resolve host"*|*"Failed to connect"*|*"timed out"*) _why="github.com nicht erreichbar: Netzfreigabe github.com:443 prüfen" ;;
+	*"Remote branch"*|*"not found in upstream"*) _why="Version/Zweig $REF gibt es im Repository nicht" ;;
+	*) _why="git clone fehlgeschlagen" ;;
+	esac
+	printf '%s\n%s\n' "$_why" "$_e" >&2
+	exit 1
+}
 require_cmd php
 require_cmd git
 require_cmd curl
@@ -158,8 +172,8 @@ file_put_contents($file, $new);
 rm -rf "$ROOT/www.tmp" "$ROOT/src.tmp"
 git clone --depth 1 --branch "$REF" \
 	"https://x-access-token:${GITHUB_TOKEN}@${REPO_URL#https://}" \
-	"$ROOT/src.tmp" >/dev/null 2>&1 \
-	|| die "git clone fehlgeschlagen: Token / REPO_URL / REPO_REF prüfen"
+	"$ROOT/src.tmp" >/dev/null 2>"$ROOT/.clone.err" \
+	|| clone_failed
 git -C "$ROOT/src.tmp" remote set-url origin "$REPO_URL"
 
 # Re-Install: Secrets/Medien behalten (wird nach dem Aufbau des Baums eingespielt)

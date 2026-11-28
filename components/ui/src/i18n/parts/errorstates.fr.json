@@ -42,5 +42,7 @@
   "error_state.package.integrity_mismatch.cause": "La somme de contrôle du paquet ne correspond pas ; il n'est pas installé.",
   "error_state.package.integrity_mismatch.next": "Réinstaller le paquet depuis une source de confiance.",
   "error_state.package.source_unreachable.cause": "La source de paquets est injoignable.",
-  "error_state.package.source_unreachable.next": "Synchroniser à nouveau la source."
+  "error_state.package.source_unreachable.next": "Synchroniser à nouveau la source.",
+  "error_state.store.script_failed.cause": "Le script d'installation du modèle s'est terminé avec l'erreur {exitCode} (étape : {phase}). Les dernières lignes du script figurent dans la preuve.",
+  "error_state.store.script_failed.next": "Lisez le message dans la preuve. Causes fréquentes : jeton d'accès sans droit de lecture ou expiré, adresse du dépôt erronée, autorisation réseau manquante. Relancez ensuite l'installation ; les opérateurs peuvent lancer un test sous Gérer le store."
 }

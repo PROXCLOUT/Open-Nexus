@@ -42,5 +42,7 @@
   "error_state.package.integrity_mismatch.cause": "Die Prüfsumme des Pakets stimmt nicht; es wird nicht installiert.",
   "error_state.package.integrity_mismatch.next": "Das Paket erneut aus einer vertrauenswürdigen Quelle installieren.",
   "error_state.package.source_unreachable.cause": "Die Paketquelle ist nicht erreichbar.",
-  "error_state.package.source_unreachable.next": "Die Quelle erneut abgleichen."
+  "error_state.package.source_unreachable.next": "Die Quelle erneut abgleichen.",
+  "error_state.store.script_failed.cause": "Das Installationsskript der Vorlage ist mit Fehler {exitCode} beendet (Schritt: {phase}). Die letzten Zeilen des Skripts stehen im Beleg.",
+  "error_state.store.script_failed.next": "Die Meldung im Beleg lesen. Häufige Ursachen: Zugangstoken ohne Leserecht oder abgelaufen, Repository-Adresse falsch, Netzfreigabe fehlt. Danach die Installation erneut starten; als Betreiber hilft ein Testlauf unter Store verwalten."
 }

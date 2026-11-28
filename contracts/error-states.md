@@ -21,6 +21,7 @@ Regeln:
 
 | Zustand | Ursache (sinngemäß) | Beleg | Nächster Schritt (`actionId` → Aufruf) |
 |---|---|---|---|
+| `store.script_failed` | Das Installationsskript einer Store-Vorlage ist mit Fehler beendet. | letzte Skriptzeilen (`store:script`, Geheimnisse geschwärzt) | `store.item.test` (Testlauf unter Store verwalten); sonst Eingaben prüfen und erneut installieren |
 | `deployment.restart_loop` | Die neue Version startet immer wieder neu. | Neustartzahl, letzte Logzeilen | `service.rollback` → `rollbackService`; sonst Logs ansehen |
 | `deployment.health_check_failed` | Die Zustandsprüfung (`path`) antwortet nicht mit Erfolg. | Prüfpfad, Antwortcode, Zeit | Prüfpfad ändern → `updateService`; Rollback ist bereits erfolgt |
 | `deployment.build_failed` | Der Build ist fehlgeschlagen. | letzte Build-Zeilen | Logs; Quelle ändern → `updateService` |

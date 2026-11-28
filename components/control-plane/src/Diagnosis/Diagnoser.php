@@ -13,6 +13,7 @@ final class Diagnoser
     /** error code (or nexusd outcome) => error state */
     private const STATES = [
         'deployment.restart_loop' => 'deployment.restart_loop',
+        'store.script_failed' => 'store.script_failed',
         'deployment.health_check_failed' => 'deployment.health_check_failed',
         'deployment.build_failed' => 'deployment.build_failed',
         'build.timeout' => 'deployment.build_resource_limit',
@@ -62,6 +63,7 @@ final class Diagnoser
         'backup.repository_corrupt' => ['help.create', null, null, null],
         'egress.blocked_connection' => ['environment.egress', 'setEnvironmentEgress', 'PUT', '/environments/{environmentId}/egress'],
         'subscription.quota_exceeded' => ['subscription.change_plan', null, null, null],
+        'store.script_failed' => ['store.item.test', null, null, null],
         'unknown' => ['help.create', null, null, null],
     ];
 
@@ -84,6 +86,14 @@ final class Diagnoser
         $state = self::stateOf($code);
         if ($state === 'unknown') {
             $evidence = [['source' => 'job:error', 'time' => gmdate('Y-m-d\TH:i:s\Z'), 'text' => $code]] + $evidence;
+        }
+        // the installation script's own last lines are the evidence (found on the first real host: "unknown error" although
+        // the script had said "git clone fehlgeschlagen"); the control plane already scrubbed the secrets out of them
+        if ($state === 'store.script_failed' && is_string($params['output'] ?? null) && trim($params['output']) !== '') {
+            foreach (array_slice(array_values(array_filter(array_map('trim', explode("\n", $params['output'])))), -5) as $line) {
+                $evidence[] = ['source' => 'store:script', 'time' => gmdate('Y-m-d\TH:i:s\Z'), 'text' => $line];
+            }
+            unset($params['output']);
         }
         [$action, $operationId, $method, $path] = self::NEXT[$state] ?? ['help.create', null, null, null];
         $call = $operationId === null ? null : [
