@@ -12,6 +12,7 @@ use App\Entity\Job;
 use App\Entity\Service;
 use App\Event\Events;
 use App\Job\JobFailure;
+use App\Job\JobLog;
 use App\Nexusd\Cells;
 use App\Security\Secrets;
 use Doctrine\ORM\EntityManagerInterface;
@@ -33,6 +34,7 @@ final readonly class StoreScripts
         private LocalStore $local,
         private Events $events,
         private Audit $audit,
+        private JobLog $log,
     ) {
     }
 
@@ -130,10 +132,10 @@ final readonly class StoreScripts
         $resource = $installation->getServiceId() === null ? $environment : ($this->em->find(Service::class, $installation->getServiceId()) ?? $environment);
 
         [$env, $secretKeys, $secretValues] = $this->environment($content['inputs'], $installation->getInputs());
-        $result = $this->cells->call($resource, 'store.script.run', ($resource instanceof Service ? [] : ['service' => null]) + [
+        $result = $this->log->step($job, 'script_'.$phase, 'store.script.run', $installation->getStoreItemId().' '.$version.' · timeout '.(int) $content['timeoutSeconds'].' s', fn () => $this->cells->call($resource, 'store.script.run', ($resource instanceof Service ? [] : ['service' => null]) + [
             'itemId' => $installation->getStoreItemId(), 'version' => $version, 'phase' => $phase, 'script' => $script, 'scriptSha256' => hash('sha256', $script),
             'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],
-        ], $job->step('script:'.$phase));
+        ], $job->step('script:'.$phase)), $secretValues, fn (array $r) => $this->outcome($phase, $r, $secretValues));
 
         $run = $this->outcome($phase, $result, $secretValues);
         $installation->recordScript($phase, $run['exitCode']);
@@ -184,10 +186,10 @@ final readonly class StoreScripts
         $env = ($linked['env'] ?? []) + $env;
         $secretKeys = [...$secretKeys, ...($linked['secretKeys'] ?? [])];
         $secretValues = [...$secretValues, ...($linked['secretValues'] ?? [])];
-        $result = $this->cells->client($environment)->call('store.script.run', [
+        $result = $this->log->step($job, 'script_'.$phase, 'store.script.run', $itemId.' '.$version.' · timeout '.(int) $content['timeoutSeconds'].' s', fn () => $this->cells->client($environment)->call('store.script.run', [
             'cell' => $cell, 'service' => null, 'itemId' => $itemId, 'version' => $version, 'phase' => $phase, 'script' => $script, 'scriptSha256' => hash('sha256', $script),
             'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],
-        ], $job->step('testscript:'.$phase));
+        ], $job->step('testscript:'.$phase)), $secretValues, fn (array $r) => $this->outcome($phase, $r, $secretValues));
 
         return $this->outcome($phase, $result, $secretValues);
     }

@@ -49,6 +49,10 @@ class Job
     #[ORM\Column(length: 26, nullable: true)]
     private ?string $parentJobId = null;
 
+    /** Step-by-step log (`App\Job\JobLog`): bounded, scrubbed, kept with the job (and its retention), also after a failure */
+    #[ORM\Column(type: 'json', nullable: true)]
+    private ?array $log = null;
+
     #[ORM\Column]
     private \DateTimeImmutable $createdAt;
 
@@ -111,6 +115,18 @@ class Job
     public function setParentJobId(?string $id): void
     {
         $this->parentJobId = $id;
+    }
+
+    /** @return array<string, mixed>|null */
+    public function getLog(): ?array
+    {
+        return $this->log;
+    }
+
+    /** @param array<string, mixed>|null $log */
+    public function setLog(?array $log): void
+    {
+        $this->log = $log;
     }
 
     public function getResult(): ?array
@@ -269,6 +285,7 @@ class Job
             'projectId' => $this->projectId,
             'parentJobId' => $this->parentJobId,
             'attempts' => $this->attempts,
+            'hasLog' => $this->log !== null,
             'error' => $this->errorCode === null ? null : ['code' => $this->errorCode, 'params' => Wire::object($this->errorParams)],
             'diagnosis' => $diagnosis,
             'result' => $result === null ? null : Wire::object($result),

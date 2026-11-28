@@ -10,6 +10,7 @@ use App\Entity\Job;
 use App\Entity\Service;
 use App\Job\JobAction;
 use App\Job\JobFailure;
+use App\Job\JobLog;
 use App\Job\JobQueue;
 use App\Nexusd\NexusdException;
 use App\Service\ServiceJobs;
@@ -32,6 +33,7 @@ final readonly class StackJobs implements JobAction
         private ServiceJobs $services,
         private StoreBilling $storeBilling,
         private LoggerInterface $logger,
+        private JobLog $log,
     ) {
     }
 
@@ -56,7 +58,7 @@ final readonly class StackJobs implements JobAction
                 $child->getStatus() === 'running' || $child->start(); // a fresh child is running already
                 $this->em->flush();
                 try {
-                    $this->services->provision($service, $child);
+                    $this->log->step($job, 'stack_service', null, $service->getKind().' '.$service->getName().' (child job '.$child->getId().')', fn () => $this->services->provision($service, $child));
                 } catch (\Throwable $e) {
                     [$code, $params] = match (true) {
                         $e instanceof NexusdException => [$e->publicCode(), []],

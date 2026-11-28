@@ -14,6 +14,7 @@ final class Diagnoser
     private const STATES = [
         'deployment.restart_loop' => 'deployment.restart_loop',
         'store.script_failed' => 'store.script_failed',
+        'store.test_run_failed' => 'store.test_run_failed',
         'deployment.health_check_failed' => 'deployment.health_check_failed',
         'deployment.build_failed' => 'deployment.build_failed',
         'build.timeout' => 'deployment.build_resource_limit',
@@ -64,6 +65,7 @@ final class Diagnoser
         'egress.blocked_connection' => ['environment.egress', 'setEnvironmentEgress', 'PUT', '/environments/{environmentId}/egress'],
         'subscription.quota_exceeded' => ['subscription.change_plan', null, null, null],
         'store.script_failed' => ['store.item.test', null, null, null],
+        'store.test_run_failed' => ['store.item.test', null, null, null],
         'unknown' => ['help.create', null, null, null],
     ];
 
@@ -94,6 +96,16 @@ final class Diagnoser
                 $evidence[] = ['source' => 'store:script', 'time' => gmdate('Y-m-d\TH:i:s\Z'), 'text' => $line];
             }
             unset($params['output']);
+        }
+        // a test run that broke off: the failing step with nexusd's own message first, then the last lines of the last script output
+        if ($state === 'store.test_run_failed') {
+            $now = gmdate('Y-m-d\TH:i:s\Z');
+            $where = trim(((string) ($params['step'] ?? '')).(($params['op'] ?? '') !== '' ? ' ('.$params['op'].')' : ''));
+            $evidence[] = ['source' => 'store:test_run', 'time' => $now, 'text' => mb_substr(($where === '' ? '' : $where.': ').((string) ($params['code'] ?? '')).(($params['message'] ?? '') !== '' && ($params['message'] ?? '') !== ($params['code'] ?? '') ? ' - '.$params['message'] : ''), 0, 500)];
+            foreach (array_slice(array_values(array_filter(array_map('trim', explode("\n", (string) ($params['output'] ?? ''))))), -5) as $line) {
+                $evidence[] = ['source' => 'store:script', 'time' => $now, 'text' => mb_substr($line, 0, 300)];
+            }
+            unset($params['output'], $params['message'], $params['op']);
         }
         [$action, $operationId, $method, $path] = self::NEXT[$state] ?? ['help.create', null, null, null];
         $call = $operationId === null ? null : [

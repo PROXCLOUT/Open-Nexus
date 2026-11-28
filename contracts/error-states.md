@@ -22,6 +22,7 @@ Regeln:
 | Zustand | Ursache (sinngemäß) | Beleg | Nächster Schritt (`actionId` → Aufruf) |
 |---|---|---|---|
 | `store.script_failed` | Das Installationsskript einer Store-Vorlage ist mit Fehler beendet. | letzte Skriptzeilen (`store:script`, Geheimnisse geschwärzt) | `store.item.test` (Testlauf unter Store verwalten); sonst Eingaben prüfen und erneut installieren |
+| `store.test_run_failed` | Der Testlauf einer Store-Vorlage ist abgebrochen, weil ein Schritt in der Kopie (Sicherung, Klon, Datenbank, Website, Netzfreigabe, Skript) mit einem nexusd-Fehler scheiterte. | fehlgeschlagener Schritt mit Operation, Fehlercode und der bereinigten Meldung von nexusd (`store:test_run`), letzte Zeilen der letzten Skriptausgabe (`store:script`, Geheimnisse geschwärzt); das vollständige Protokoll steht am Job (`getJobLog`) | `store.item.test` (Meldung lesen, Ursache beheben, Testlauf wiederholen) |
 | `deployment.restart_loop` | Die neue Version startet immer wieder neu. | Neustartzahl, letzte Logzeilen | `service.rollback` → `rollbackService`; sonst Logs ansehen |
 | `deployment.health_check_failed` | Die Zustandsprüfung (`path`) antwortet nicht mit Erfolg. | Prüfpfad, Antwortcode, Zeit | Prüfpfad ändern → `updateService`; Rollback ist bereits erfolgt |
 | `deployment.build_failed` | Der Build ist fehlgeschlagen. | letzte Build-Zeilen | Logs; Quelle ändern → `updateService` |

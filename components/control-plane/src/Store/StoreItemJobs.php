@@ -15,6 +15,7 @@ use App\Entity\StoreItemVersion;
 use App\Event\Events;
 use App\Job\JobAction;
 use App\Job\JobFailure;
+use App\Job\JobLog;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\Service\DeployRunner;
@@ -38,6 +39,7 @@ final readonly class StoreItemJobs implements JobAction
         private BackupTaker $backups,
         private Cells $cells,
         private DeployRunner $deploy,
+        private JobLog $log,
     ) {
     }
 
@@ -147,12 +149,13 @@ final readonly class StoreItemJobs implements JobAction
             $payload = $this->deploy->payload($service, null);
             // no separate runtime.install: workload.deploy carries `php` (version, extensions, settings) and nexusd installs the
             // packages itself (found on the first real host: nexusd has no runtime.install, the test run died with op.invalid)
-            $client->call('workload.deploy', ['cell' => $cell, 'service' => $service->getWorkload()] + $payload, $job->step('stack:website'));
+            $detail = 'php '.$w['php']['version'].($w['php']['extensions'] === [] ? '' : ' · extensions '.implode(', ', $w['php']['extensions'])).(isset($w['node']) ? ' · node '.$w['node'] : '').' · document root '.($w['documentRoot'] === '' ? '/' : $w['documentRoot']);
+            $this->log->step($job, 'stack_website', 'workload.deploy', $detail, fn () => $client->call('workload.deploy', ['cell' => $cell, 'service' => $service->getWorkload()] + $payload, $job->step('stack:website')));
         }
         foreach ($stack['requires'] ?? [] as $i => $require) {
             $version = StackSpec::databaseVersion($require);
             $name = 's-'.$suffix.chr(ord('d') + (int) $i); // same shape as a workload name: s- and 26 characters
-            $created = $client->call('database.create', ['cell' => $cell, 'service' => $name, 'label' => 'test database', 'engine' => $require['engine'], 'version' => $version, 'database' => 'testdb'], $job->step('stack:database'.$i));
+            $created = $this->log->step($job, 'stack_database', 'database.create', $require['engine'].' '.$version, fn () => $client->call('database.create', ['cell' => $cell, 'service' => $name, 'label' => 'test database', 'engine' => $require['engine'], 'version' => $version, 'database' => 'testdb'], $job->step('stack:database'.$i)));
             $value = StackSpec::render($require, ['host' => $created['host'], 'port' => $created['port'], 'database' => $created['database'], 'username' => $created['username']], (string) $created['password'], $version);
             $out['env'][$require['as']] = $value;
             $out['secretKeys'][] = $require['as'];
@@ -181,21 +184,28 @@ final readonly class StoreItemJobs implements JobAction
         $temporary = 'c-'.strtolower($job->getId());
         $client = $this->cells->client($environment);
 
-        $backup = $this->backups->take($environment, mb_substr('store test run '.$item->getId(), 0, 80), 'manual', $job, 'testrun-backup');
+        $secrets = [];
+        foreach ($inputs as $input) {
+            $input['s'] && $secrets[] = $input['v'];
+        }
         $runs = [];
         try {
-            try {
-                $client->call('cell.clone', [
-                    'name' => $temporary, 'from' => ['cell' => $environment->cellId(), 'snapshotId' => (string) $backup->getNexusdId()], 'limits' => $environment->cellLimits(), 'copyData' => false,
-                ], $job->step('clone'));
-            } catch (NexusdException $e) {
-                if ($e->httpStatus !== 409) { // 409: a retry finds its clone
-                    throw $e;
+            $backup = $this->log->step($job, 'backup', null, 'snapshot of the environment, the clone is made from it', fn () => $this->backups->take($environment, mb_substr('store test run '.$item->getId(), 0, 80), 'manual', $job, 'testrun-backup'), $secrets);
+            $this->log->step($job, 'clone', 'cell.clone', $temporary.' (without data)', function () use ($client, $temporary, $environment, $backup, $job): void {
+                try {
+                    $client->call('cell.clone', [
+                        'name' => $temporary, 'from' => ['cell' => $environment->cellId(), 'snapshotId' => (string) $backup->getNexusdId()], 'limits' => $environment->cellLimits(), 'copyData' => false,
+                    ], $job->step('clone'));
+                } catch (NexusdException $e) {
+                    if ($e->httpStatus !== 409) { // 409: a retry finds its clone
+                        throw $e;
+                    }
                 }
-            }
+            }, $secrets);
             // a template with a stack: the clone gets what the install would create (database, PHP website with its extensions), before the network is closed (packages come from the mirrors)
             $linked = ($content['stack'] ?? null) === null ? null : $this->provisionStack($environment, $temporary, $content['stack'], $job);
-            $client->call('cell.egress.set', ['name' => $temporary, 'mode' => 'strict', 'allow' => $content['egress']], $job->step('egress'));
+            $secrets = [...$secrets, ...($linked['secretValues'] ?? [])];
+            $this->log->step($job, 'egress', 'cell.egress.set', 'strict · '.($content['egress'] === [] ? 'no targets' : implode(', ', $content['egress'])), fn () => $client->call('cell.egress.set', ['name' => $temporary, 'mode' => 'strict', 'allow' => $content['egress']], $job->step('egress')), $secrets);
             foreach (['install', 'healthcheck'] as $phase) {
                 $run = $this->scripts->runIn($environment, $temporary, $item->getId(), $row->getVersion(), $phase, $content, $inputs, $job, $linked);
                 if ($run === null) {
@@ -203,16 +213,23 @@ final readonly class StoreItemJobs implements JobAction
                 }
                 $runs[] = $run;
                 if ($run['exitCode'] !== 0) {
+                    $phase === 'install' && ($content['scripts']['healthcheck'] ?? null) !== null && $this->log->skip($job, 'script_healthcheck', 'install failed');
                     break;
                 }
             }
         } catch (NexusdException $e) {
-            throw $e->isRetryable() ? $e : new JobFailure('store.test_run_failed', ['code' => $e->errorCode]);
+            if ($e->isRetryable()) {
+                throw $e;
+            }
+            $failed = $this->log->lastFailure($job);
+            throw new JobFailure('store.test_run_failed', [
+                'code' => $e->errorCode, 'step' => $failed['step'] ?? '', 'op' => $failed['op'] ?? '', 'message' => JobLog::scrub($e->getMessage(), $secrets, 300), 'output' => $this->log->lastOutput($job),
+            ]);
         } finally {
             try {
-                $client->call('cell.delete', ['name' => $temporary], $job->step('cleanup'));
+                $this->log->step($job, 'cleanup', 'cell.delete', $temporary, fn () => $client->call('cell.delete', ['name' => $temporary], $job->step('cleanup')), $secrets);
             } catch (NexusdException) {
-                // gone already, or nexusd is unreachable: the reconciler reports stray cells
+                // gone already, or nexusd is unreachable: the reconciler reports stray cells (the log has the failure)
             }
         }
 

@@ -15,6 +15,7 @@ use App\Hosting\Php\PhpApplier;
 use App\Hosting\Runtime\RuntimeInstaller;
 use App\Hosting\Runtime\RuntimeSpecs;
 use App\Job\JobFailure;
+use App\Job\JobLog;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use App\Store\LocalStore;
@@ -42,6 +43,7 @@ final readonly class DeployRunner
         private StoreCatalog $catalog,
         private LocalStore $local,
         private StackEnv $stack,
+        private JobLog $log,
     ) {
     }
 
@@ -60,7 +62,7 @@ final readonly class DeployRunner
         $service->setStatus('deploying');
         $this->em->flush();
 
-        $deployment->attachBackup($this->backups->take($service->getEnvironment(), 'pre-deploy: '.$service->getName(), 'pre-deploy', $job, 'backup', $service));
+        $deployment->attachBackup($this->log->step($job, 'backup', null, 'snapshot before the deployment', fn () => $this->backups->take($service->getEnvironment(), 'pre-deploy: '.$service->getName(), 'pre-deploy', $job, 'backup', $service)));
         $provenance = ['commit' => null, 'imageDigest' => null, 'sbomRef' => null, 'trigger' => $deployment->getTrigger(), 'actor' => $this->actor($job)];
         $spec = $service->getSpec();
         if ($service->getKind() === 'app' && ($spec['source']['type'] ?? '') === 'git') {
@@ -76,7 +78,7 @@ final readonly class DeployRunner
             return;
         }
         $this->runtimes->install($service, $job);
-        $result = $this->cells->call($service, 'workload.deploy', $this->payload($service, $deployment->getRef()), $job->step('workload.deploy'));
+        $result = $this->log->step($job, 'deploy', 'workload.deploy', $service->getWorkload(), fn () => $this->cells->call($service, 'workload.deploy', $this->payload($service, $deployment->getRef()), $job->step('workload.deploy')));
         $this->php->configure($service, $job);
 
         $check = $this->check($service);
@@ -288,11 +290,11 @@ final readonly class DeployRunner
         $env = $linked['env'] + $env;
         $secretKeys = [...$secretKeys, ...$linked['secretKeys']];
         $secretValues = [...$secretValues, ...$linked['secretValues']];
-        $run = function (string $phase, string $body) use ($service, $job, $content, $script, $env, $secretKeys): array {
-            return $this->cells->call($service->getEnvironment(), 'store.script.run', [
+        $run = function (string $phase, string $body) use ($service, $job, $content, $script, $env, $secretKeys, $secretValues): array {
+            return $this->log->step($job, 'script_'.$phase, 'store.script.run', $script['item'].' '.$script['version'].' · timeout '.(int) $content['timeoutSeconds'].' s', fn () => $this->cells->call($service->getEnvironment(), 'store.script.run', [
                 'service' => null, 'itemId' => $script['item'], 'version' => $script['version'], 'phase' => $phase, 'script' => $body, 'scriptSha256' => hash('sha256', $body),
                 'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],
-            ], $job->step('script:'.$phase));
+            ], $job->step('script:'.$phase)), $secretValues, static fn (array $r) => ['phase' => $phase, 'exitCode' => (int) ($r['exitCode'] ?? 1)] + $r);
         };
         $clean = static function (string $text) use ($secretValues): string {
             foreach ($secretValues as $secret) {

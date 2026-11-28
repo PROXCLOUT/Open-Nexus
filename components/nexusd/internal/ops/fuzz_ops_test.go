@@ -53,6 +53,7 @@ func FuzzArgs_cell_import(f *testing.F) { fuzzOp(f, "cell.import") }
 func FuzzArgs_cell_list(f *testing.F) { fuzzOp(f, "cell.list") }
 
 func FuzzArgs_cell_purge(f *testing.F) { fuzzOp(f, "cell.purge") }
+
 func FuzzArgs_cell_purge_now(f *testing.F) { fuzzOp(f, "cell.purge_now") }
 
 func FuzzArgs_cell_quarantine(f *testing.F) { fuzzOp(f, "cell.quarantine") }
@@ -172,6 +173,7 @@ func FuzzArgs_mail_mailbox_delete(f *testing.F) { fuzzOp(f, "mail.mailbox.delete
 func FuzzArgs_mail_mailbox_set(f *testing.F) { fuzzOp(f, "mail.mailbox.set") }
 
 func FuzzArgs_mail_purge(f *testing.F) { fuzzOp(f, "mail.purge") }
+
 func FuzzArgs_mail_purge_now(f *testing.F) { fuzzOp(f, "mail.purge_now") }
 
 func FuzzArgs_mail_quarantine_delete(f *testing.F) { fuzzOp(f, "mail.quarantine.delete") }
@@ -237,6 +239,8 @@ func FuzzArgs_route_delete(f *testing.F) { fuzzOp(f, "route.delete") }
 func FuzzArgs_route_list(f *testing.F) { fuzzOp(f, "route.list") }
 
 func FuzzArgs_route_set(f *testing.F) { fuzzOp(f, "route.set") }
+
+func FuzzArgs_runtime_install(f *testing.F) { fuzzOp(f, "runtime.install") }
 
 func FuzzArgs_snapshot_create(f *testing.F) { fuzzOp(f, "snapshot.create") }
 

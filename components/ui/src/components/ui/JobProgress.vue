@@ -1,20 +1,24 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CheckCircle2, XCircle, Loader2, Clock } from 'lucide-vue-next'
 import { api, unwrap, errorMessage } from '@/composables/useApi'
 import { usePolling } from '@/composables/usePolling'
 import DiagnosisCard from '@/components/domain/DiagnosisCard.vue'
 import JobAskAi from '@/components/domain/JobAskAi.vue'
+import JobLog from '@/components/ui/JobLog.vue'
 import type { Job } from '@/api/types'
 
 /** Honest job state: shows what the server reports (queued, running, done, failed with translated reason). Announced via aria-live. */
-const props = defineProps<{ jobId: string }>()
+/** `openLog`: show the step log from the start (test run); otherwise it opens by itself when the job fails. */
+const props = defineProps<{ jobId: string; openLog?: boolean }>()
 const emit = defineEmits<{ done: [job: Job] }>()
 const { t, te } = useI18n()
 
 const job = ref<Job>()
 const failure = ref('')
+const logOpen = ref(props.openLog ?? false)
+watch(() => job.value?.status, (status) => { if (status === 'failed' && job.value?.hasLog) logOpen.value = true })
 
 const { stop } = usePolling(async () => {
   try {
@@ -51,6 +55,10 @@ const icon = computed(() => ({ succeeded: CheckCircle2, failed: XCircle, running
     </p>
     <DiagnosisCard v-if="job?.status === 'failed' && job.diagnosis" :diagnosis="job.diagnosis" compact />
     <JobAskAi v-if="job?.status === 'failed'" :job-id="job.id" />
+    <details v-if="job?.hasLog || openLog" class="logbox" :open="logOpen" @toggle="logOpen = ($event.target as HTMLDetailsElement).open">
+      <summary>{{ t('joblog.show') }}</summary>
+      <JobLog v-if="logOpen" :job-id="jobId" />
+    </details>
   </div>
 </template>
 
@@ -59,6 +67,8 @@ const icon = computed(() => ({ succeeded: CheckCircle2, failed: XCircle, running
 .job { display: flex; gap: var(--sp-2); align-items: center; margin: 0; min-height: 1.5rem; }
 .s-failed { color: var(--danger); font-weight: 600; }
 .s-succeeded { color: var(--ok); font-weight: 600; }
+summary { cursor: pointer; font-weight: 600; margin-bottom: var(--sp-2); }
+.logbox { min-width: 0; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 </style>

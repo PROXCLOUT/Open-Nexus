@@ -140,6 +140,7 @@ func TestEveryOpHasASpec(t *testing.T) {
 	want = append(want, "edge.pages.set")                                                                                              // default pages of the edge
 	want = append(want, "edge.route.set", "edge.cert.status", "edge.cert.renew", "edge.cert.delete", "edge.acme.set")                  // certificates and ACME of the edge
 	want = append(want, "php.config.set")                                                                                              // PHP settings and graceful FPM reload
+	want = append(want, "runtime.install")                                                                                             // PHP or Node.js runtime into the cell
 	want = append(want, "backup.restic.init", "backup.restic.backup", "backup.restic.check", "backup.restic.restore", "backup.restic.forget",
 		"backup.restic.status", "backup.restic.snapshots", "backup.restic.ls", "backup.restic.verify", "backup.target.test") // restic
 	want = append(want, "ssh.user.set", "ssh.user.delete", "ssh.gateway.set")

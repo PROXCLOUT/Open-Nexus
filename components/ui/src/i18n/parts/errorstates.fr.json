@@ -44,5 +44,7 @@
   "error_state.package.source_unreachable.cause": "La source de paquets est injoignable.",
   "error_state.package.source_unreachable.next": "Synchroniser à nouveau la source.",
   "error_state.store.script_failed.cause": "Le script d'installation du modèle s'est terminé avec l'erreur {exitCode} (étape : {phase}). Les dernières lignes du script figurent dans la preuve.",
-  "error_state.store.script_failed.next": "Lisez le message dans la preuve. Causes fréquentes : jeton d'accès sans droit de lecture ou expiré, adresse du dépôt erronée, autorisation réseau manquante. Relancez ensuite l'installation ; les opérateurs peuvent lancer un test sous Gérer le store."
+  "error_state.store.script_failed.next": "Lisez le message dans la preuve. Causes fréquentes : jeton d'accès sans droit de lecture ou expiré, adresse du dépôt erronée, autorisation réseau manquante. Relancez ensuite l'installation ; les opérateurs peuvent lancer un test sous Gérer le store.",
+  "error_state.store.test_run_failed.cause": "Le test s'est interrompu à l'étape {step} avec l'erreur {code}. L'étape en échec avec le message de nexusd et les dernières lignes du script figurent dans la preuve.",
+  "error_state.store.test_run_failed.next": "Lisez le message de la preuve et corrigez la cause (par exemple autorisation réseau manquante, version ou extension indisponible, espace insuffisant). Le journal complet se trouve dans le test sous Gérer le store et sur la tâche ; relancez ensuite le test."
 }

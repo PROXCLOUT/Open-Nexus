@@ -159,6 +159,7 @@ type Backend interface {
 	EdgeCertDelete(context.Context, ops.EdgeCertDeleteArgs) (ops.Empty, error)
 	EdgeAcmeSet(context.Context, ops.EdgeAcmeSetArgs) (ops.EdgeAcmeSetResult, error)
 	PhpConfigSet(context.Context, ops.PhpConfigSetArgs) (ops.PhpConfigSetResult, error)
+	RuntimeInstall(context.Context, ops.RuntimeInstallArgs) (ops.RuntimeInstallResult, error)
 	SSHUserSet(context.Context, ops.SSHUserSetArgs) (ops.SSHUserSetResult, error)
 	SSHUserDelete(context.Context, ops.SSHUserDeleteArgs) (ops.Empty, error)
 	SSHGatewaySet(context.Context, ops.SSHGatewaySetArgs) (ops.SSHGatewaySetResult, error)
@@ -437,6 +438,11 @@ func (Unsupported) CronSet(context.Context, ops.CronSetArgs) (ops.CronSetResult,
 // CronRun is not implemented.
 func (Unsupported) CronRun(context.Context, ops.CronRunArgs) (ops.CronRunResult, error) {
 	return ops.CronRunResult{}, unsupported("cron.run")
+}
+
+// RuntimeInstall is not implemented.
+func (Unsupported) RuntimeInstall(context.Context, ops.RuntimeInstallArgs) (ops.RuntimeInstallResult, error) {
+	return ops.RuntimeInstallResult{}, unsupported("runtime.install")
 }
 
 // PhpConfigSet is not implemented.

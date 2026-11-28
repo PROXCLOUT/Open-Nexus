@@ -11,6 +11,7 @@ use App\Entity\Service;
 use App\Event\Events;
 use App\Hosting\Runtime\RuntimeSpecs;
 use App\Job\JobFailure;
+use App\Job\JobLog;
 use App\Nexusd\Cells;
 use App\Nexusd\NexusdException;
 use Doctrine\ORM\EntityManagerInterface;
@@ -28,6 +29,7 @@ final readonly class PhpApplier
         private Events $events,
         private Audit $audit,
         private PhpPolicy $policy,
+        private JobLog $log,
     ) {
     }
 
@@ -99,14 +101,14 @@ final readonly class PhpApplier
     /** @return string the exact patch version that is active now */
     private function push(Service $service, array $php, Job $job, string $step, bool $install = true): string
     {
-        $install && $this->cells->call($service, 'runtime.install', [
+        $install && $this->log->step($job, 'php_'.$step.'_install', 'runtime.install', 'php '.$php['version'], fn () => $this->cells->call($service, 'runtime.install', [
             'kind' => 'php', 'version' => $php['version'],
             'settings' => ['engine' => $php['engine'], 'workerMode' => $php['workerMode'], 'extensions' => $php['extensions']] + RuntimeSpecs::phpPayload($php)['settings'],
-        ], $job->step($step.':install'));
-        $result = $this->cells->call($service, 'php.config.set', [
+        ], $job->step($step.':install')));
+        $result = $this->log->step($job, 'php_'.$step.'_config', 'php.config.set', 'php '.$php['version'], fn () => $this->cells->call($service, 'php.config.set', [
             'version' => $php['version'], 'ini' => PhpDirectives::ini($php), 'fpm' => $php['fpm'], 'extensions' => $php['extensions'],
             'disableFunctions' => $this->policy->effectiveDisabledFunctions($php),
-        ], $job->step($step.':config'));
+        ], $job->step($step.':config')));
         $patch = (string) ($result['version'] ?? '');
 
         return PhpFeed::isPatch($patch) ? $patch : PhpFeed::latest($php['version']);

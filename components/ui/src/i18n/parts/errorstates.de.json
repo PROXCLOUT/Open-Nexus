@@ -44,5 +44,7 @@
   "error_state.package.source_unreachable.cause": "Die Paketquelle ist nicht erreichbar.",
   "error_state.package.source_unreachable.next": "Die Quelle erneut abgleichen.",
   "error_state.store.script_failed.cause": "Das Installationsskript der Vorlage ist mit Fehler {exitCode} beendet (Schritt: {phase}). Die letzten Zeilen des Skripts stehen im Beleg.",
-  "error_state.store.script_failed.next": "Die Meldung im Beleg lesen. Häufige Ursachen: Zugangstoken ohne Leserecht oder abgelaufen, Repository-Adresse falsch, Netzfreigabe fehlt. Danach die Installation erneut starten; als Betreiber hilft ein Testlauf unter Store verwalten."
+  "error_state.store.script_failed.next": "Die Meldung im Beleg lesen. Häufige Ursachen: Zugangstoken ohne Leserecht oder abgelaufen, Repository-Adresse falsch, Netzfreigabe fehlt. Danach die Installation erneut starten; als Betreiber hilft ein Testlauf unter Store verwalten.",
+  "error_state.store.test_run_failed.cause": "Der Testlauf ist im Schritt {step} mit Fehler {code} abgebrochen. Der fehlgeschlagene Schritt mit der Meldung von nexusd und die letzten Skriptzeilen stehen im Beleg.",
+  "error_state.store.test_run_failed.next": "Die Meldung im Beleg lesen und die Ursache beheben (z. B. fehlende Netzfreigabe, nicht verfügbare Version oder Erweiterung, zu wenig Platz). Das vollständige Protokoll steht im Testlauf unter Store verwalten und am Job; danach den Testlauf wiederholen."
 }

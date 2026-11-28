@@ -429,6 +429,94 @@ final class StoreAdminTest extends ApiTestCase
         self::assertSame([], $this->items("/system/store/items/{$id}/installations", $this->operator));
     }
 
+    public function testTheTestRunKeepsAStepByStepLogWithTheScriptOutput(): void
+    {
+        $id = $this->create()['id'];
+        $job = $this->api('POST', "/system/store/items/{$id}/versions/1.0.0/test-run", $this->operator, ['environmentId' => $this->environment->getId(), 'inputs' => ['SITE_TITLE' => 'Test', 'ADMIN_PASSWORD' => self::SECRET]]);
+        self::assertSame('succeeded', $job['status']);
+        self::assertTrue($job['hasLog']);
+
+        $log = $this->api('GET', "/jobs/{$job['id']}/log", $this->operator);
+        self::assertSame([200, $job['id'], 'succeeded', false], [$this->statusCode(), $log['jobId'], $log['status'], $log['truncated']]);
+        self::assertSame(['backup', 'clone', 'egress', 'script_install', 'script_healthcheck', 'cleanup'], array_column($log['entries'], 'step'));
+        foreach ($log['entries'] as $entry) {
+            self::assertSame('ok', $entry['status']);
+            self::assertNotNull($entry['startedAt']);
+            self::assertNotNull($entry['finishedAt']);
+            self::assertIsInt($entry['durationMs']);
+        }
+        self::assertSame(['cell.clone', 'cell.egress.set', 'store.script.run', 'store.script.run', 'cell.delete'], array_values(array_filter(array_column($log['entries'], 'op'))));
+        $install = $log['entries'][3]['run'];
+        self::assertSame(['install', 0], [$install['phase'], $install['exitCode']]);
+        self::assertStringContainsString('[fake] install', $install['stdout']);
+        self::assertStringContainsString('ADMIN_PASSWORD=***', $install['stdout']);
+        self::assertStringNotContainsString(self::SECRET, json_encode($log));
+
+        $this->client->request('GET', "/api/v1/jobs/{$job['id']}/log?format=text", server: ['HTTP_AUTHORIZATION' => 'Bearer '.$this->login($this->operator)]);
+        $text = (string) $this->client->getResponse()->getContent();
+        self::assertStringStartsWith('text/plain', (string) $this->client->getResponse()->headers->get('Content-Type'));
+        self::assertStringContainsString('script_install (store.script.run)', $text);
+        self::assertStringContainsString('--- stdout ---', $text);
+        self::assertStringNotContainsString(self::SECRET, $text);
+
+        $this->api('GET', "/jobs/{$job['id']}/log", $this->owner);
+        self::assertSame(404, $this->statusCode(), 'visible like the job: the owner of another customer sees nothing');
+    }
+
+    public function testAFailingScriptIsInTheLogAndTheHealthcheckIsSkipped(): void
+    {
+        $id = $this->create()['id'];
+        $this->api('PATCH', "/system/store/items/{$id}", $this->operator, ['scripts' => ['install' => "exit 1\n"]]);
+        $job = $this->api('POST', "/system/store/items/{$id}/versions/1.0.0/test-run", $this->operator, ['environmentId' => $this->environment->getId(), 'inputs' => ['SITE_TITLE' => 'Test', 'ADMIN_PASSWORD' => self::SECRET]]);
+        $log = $this->api('GET', "/jobs/{$job['id']}/log", $this->operator);
+        $install = array_values(array_filter($log['entries'], static fn (array $e) => $e['step'] === 'script_install'))[0];
+        self::assertSame(['failed', 1], [$install['status'], $install['run']['exitCode']]);
+        self::assertStringContainsString('non-zero', $install['run']['stderr']);
+        self::assertSame('cleanup', end($log['entries'])['step']);
+    }
+
+    public function testANexusdFailureKeepsTheLogWithOpCodeAndScrubbedMessageAndIsDiagnosed(): void
+    {
+        $id = $this->create()['id'];
+        $this->nexusd->failures['cell.egress.set'] = new \App\Nexusd\NexusdException('op.invalid', 400, 'egress target rejected for '.self::SECRET.' via https://admin:hunter22@registry.example.org');
+        $job = $this->api('POST', "/system/store/items/{$id}/versions/1.0.0/test-run", $this->operator, ['environmentId' => $this->environment->getId(), 'inputs' => ['SITE_TITLE' => 'Test', 'ADMIN_PASSWORD' => self::SECRET]]);
+        self::assertSame(['failed', 'store.test_run_failed'], [$job['status'], $job['error']['code']]);
+        self::assertSame(['code' => 'op.invalid', 'step' => 'egress', 'op' => 'cell.egress.set'], array_intersect_key($job['error']['params'], array_flip(['code', 'step', 'op'])));
+        self::assertTrue($job['hasLog']);
+        self::assertContains('cell.delete', $this->nexusd->log, 'the clone is discarded after the failure');
+
+        $log = $this->api('GET', "/jobs/{$job['id']}/log", $this->operator);
+        self::assertSame('failed', $log['status']);
+        self::assertSame(['backup', 'clone', 'egress', 'cleanup'], array_column($log['entries'], 'step'));
+        $egress = $log['entries'][2];
+        self::assertSame(['failed', 'cell.egress.set', 'op.invalid', 400], [$egress['status'], $egress['op'], $egress['error']['code'], $egress['error']['httpStatus']]);
+        self::assertStringContainsString('egress target rejected for ***', $egress['error']['message']);
+        self::assertStringContainsString('https://***@registry.example.org', $egress['error']['message']);
+        self::assertStringNotContainsString('hunter22', json_encode([$log, $job]));
+        self::assertStringNotContainsString(self::SECRET, json_encode([$log, $job]));
+        self::assertSame('ok', $log['entries'][1]['status']);
+
+        $diagnosis = $this->api('GET', "/jobs/{$job['id']}", $this->operator)['diagnosis'];
+        self::assertSame('store.test_run_failed', $diagnosis['state']);
+        self::assertSame('error_state.store.test_run_failed.cause', $diagnosis['causeKey']);
+        self::assertSame('store.item.test', $diagnosis['nextStep']['actionId']);
+        $evidence = implode("\n", array_column($diagnosis['evidence'], 'text'));
+        self::assertStringContainsString('egress (cell.egress.set): op.invalid', $evidence);
+        self::assertStringContainsString('egress target rejected', $evidence);
+        self::assertStringNotContainsString(self::SECRET, $evidence);
+    }
+
+    public function testTheLogOfAFailedNexusdCallInTheScriptStepShowsTheMessage(): void
+    {
+        $id = $this->create()['id'];
+        $this->nexusd->failures['store.script.run'] = new \App\Nexusd\NexusdException('backend.error', 400, 'cell has no network');
+        $job = $this->api('POST', "/system/store/items/{$id}/versions/1.0.0/test-run", $this->operator, ['environmentId' => $this->environment->getId(), 'inputs' => ['SITE_TITLE' => 'Test', 'ADMIN_PASSWORD' => self::SECRET]]);
+        self::assertSame('store.test_run_failed', $job['error']['code']);
+        $log = $this->api('GET', "/jobs/{$job['id']}/log", $this->operator);
+        $step = array_values(array_filter($log['entries'], static fn (array $e) => $e['status'] === 'failed'))[0];
+        self::assertSame(['script_install', 'store.script.run', 'cell has no network'], [$step['step'], $step['op'], $step['error']['message']]);
+    }
+
     /** @param list<string> $values @return list<string> */
     private function sorted(array $values): array
     {
