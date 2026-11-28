@@ -189,6 +189,7 @@ final readonly class StoreItemJobs implements JobAction
             $input['s'] && $secrets[] = $input['v'];
         }
         $runs = [];
+        $retrying = false;
         try {
             $backup = $this->log->step($job, 'backup', null, 'snapshot of the environment, the clone is made from it', fn () => $this->backups->take($environment, mb_substr('store test run '.$item->getId(), 0, 80), 'manual', $job, 'testrun-backup'), $secrets);
             $this->log->step($job, 'clone', 'cell.clone', $temporary.' (without data)', function () use ($client, $temporary, $environment, $backup, $job): void {
@@ -219,6 +220,9 @@ final readonly class StoreItemJobs implements JobAction
             }
         } catch (NexusdException $e) {
             if ($e->isRetryable()) {
+                // the retry continues in this clone (same request ids: nexusd replays what was done). Deleting it now would only mark it
+                // (grace period), and the retry would die with cell.pending_deletion (real host: nexusd timeout, then exactly that)
+                $retrying = $job->getAttempts() < Job::MAX_ATTEMPTS;
                 throw $e;
             }
             $failed = $this->log->lastFailure($job);
@@ -227,7 +231,7 @@ final readonly class StoreItemJobs implements JobAction
             ]);
         } finally {
             try {
-                $this->log->step($job, 'cleanup', 'cell.delete', $temporary, fn () => $client->call('cell.delete', ['name' => $temporary], $job->step('cleanup')), $secrets);
+                $retrying || $this->log->step($job, 'cleanup', 'cell.delete', $temporary, fn () => $client->call('cell.delete', ['name' => $temporary], $job->step('cleanup')), $secrets);
             } catch (NexusdException) {
                 // gone already, or nexusd is unreachable: the reconciler reports stray cells (the log has the failure)
             }

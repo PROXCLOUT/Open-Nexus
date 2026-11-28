@@ -7,6 +7,12 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Testlauf auf dem echten Host, `php.config.set` (2026-11-28)
+
+- Behoben (Control Plane): Wiederholt sich ein Testlauf nach einem vorübergehenden nexusd-Fehler (z. B. Neustart des Dienstes), löschte das Aufräumen den Wegwerf-Klon nur zum Löschen vor (Schonfrist); der zweite Versuch scheiterte mit `cell.pending_deletion` im Schritt `stack_website`. Jetzt bleibt der Klon bis zum letzten Versuch erhalten. Test `StackInstallTest::testARetriedTestRunKeepsItsCloneUntilTheLastAttempt`.
+- Behoben (nexusd): `php.config.set` war im Incus-Backend ein Gerüst; jede Installation einer PHP-Website brach im Schritt `php_deploy_config` mit `op.not_implemented` ab. Jetzt schreibt nexusd den FPM-Pool (typisierte Werte, `env[...]` bleiben, Einstellungen überleben `workload.restart`), prüft mit `php-fpm<ver> -t` (bei Fehler wird die alte Datei zurückgelegt) und lädt sanft nach. Tests `php_config_test.go`. **Neues nexusd einspielen.**
+- Protokoll: `docs/qualitaet/host-e2e-2026-11-28.md`.
+
 ### Umgebung zurücksetzen, Produktionsumgebung löschen (2026-11-28)
 
 - Anlass (Betreiber): „die Produktionsumgebung soll auch gelöscht werden können bzw. zurückgesetzt werden (alle Services darin löschen)“.

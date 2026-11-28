@@ -56,17 +56,18 @@ const (
 )
 
 type svcMeta struct {
-	Kind       string         `json:"kind"`
-	Runtime    string         `json:"runtime"`
-	Label      string         `json:"label,omitempty"`
-	Port       int            `json:"port"`
-	Revision   string         `json:"revision"`
-	Units      []string       `json:"units"`
-	HealthPath string         `json:"healthPath"`
-	HealthCode int            `json:"healthCode,omitempty"`
-	StartedAt  string         `json:"startedAt,omitempty"`
-	Php        *ops.PhpDeploy `json:"php,omitempty"`          // typed php settings of the last deploy (re-applied when the pool is rewritten)
-	DocRoot    string         `json:"documentRoot,omitempty"` // start directory of a website below www ("" = www itself)
+	Kind       string                `json:"kind"`
+	Runtime    string                `json:"runtime"`
+	Label      string                `json:"label,omitempty"`
+	Port       int                   `json:"port"`
+	Revision   string                `json:"revision"`
+	Units      []string              `json:"units"`
+	HealthPath string                `json:"healthPath"`
+	HealthCode int                   `json:"healthCode,omitempty"`
+	StartedAt  string                `json:"startedAt,omitempty"`
+	Php        *ops.PhpDeploy        `json:"php,omitempty"`          // typed php settings of the last deploy (re-applied when the pool is rewritten)
+	PhpConf    *ops.PhpConfigSetArgs `json:"phpConf,omitempty"`      // last php.config.set (kept when the pool is rewritten)
+	DocRoot    string                `json:"documentRoot,omitempty"` // start directory of a website below www ("" = www itself)
 }
 
 func (b *Backend) meta(in instance, service string) (svcMeta, bool) {
@@ -326,7 +327,7 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 	}
 	if a.Runtime == "php" {
 		var err error
-		if phpVer, err = b.phpPool(ctx, cell, a.Env, a.Php); err != nil {
+		if phpVer, err = b.phpPool(ctx, cell, a.Env, a.Php, nil); err != nil {
 			return ops.DeployResult{}, err
 		}
 		if a.Php != nil && a.Php.Version != phpMinor(phpVer) {
@@ -431,17 +432,21 @@ func (b *Backend) phpInstalledVersion(ctx context.Context, cell string) (string,
 
 // phpPool writes the php-fpm pool (user project, socket for Caddy) and
 // returns the PHP version that Debian installed.
-func (b *Backend) phpPool(ctx context.Context, cell string, env ops.Env, php *ops.PhpDeploy) (string, error) {
+func (b *Backend) phpPool(ctx context.Context, cell string, env ops.Env, php *ops.PhpDeploy, conf *ops.PhpConfigSetArgs) (string, error) {
 	ver, err := b.phpInstalledVersion(ctx, cell)
 	if err != nil {
 		return "", err
 	}
 	var sb strings.Builder
-	sb.WriteString("[opennexus]\nuser = project\ngroup = project\nlisten = /run/php/opennexus.sock\nlisten.owner = caddy\nlisten.group = caddy\nlisten.mode = 0660\n")
-	sb.WriteString("pm = ondemand\npm.max_children = 8\nclear_env = yes\n")
-	if php != nil {
-		s := php.Settings
-		sb.WriteString(phpPoolSettings(s))
+	if conf != nil { // the settings of the last php.config.set win over those of the deploy
+		sb.WriteString(phpConfigPool(*conf, ""))
+	} else {
+		sb.WriteString("[opennexus]\nuser = project\ngroup = project\nlisten = /run/php/opennexus.sock\nlisten.owner = caddy\nlisten.group = caddy\nlisten.mode = 0660\n")
+		sb.WriteString("pm = ondemand\npm.max_children = 8\nclear_env = yes\n")
+		if php != nil {
+			s := php.Settings
+			sb.WriteString(phpPoolSettings(s))
+		}
 	}
 	keys := make([]string, 0, len(env.Flat))
 	for k := range env.Flat {
@@ -778,7 +783,7 @@ func (b *Backend) WorkloadRestart(ctx context.Context, a ops.RestartArgs) (ops.W
 			}
 		case "website":
 			if m.Runtime == "php" {
-				if _, err := b.phpPool(ctx, a.Cell, *a.Env, m.Php); err != nil {
+				if _, err := b.phpPool(ctx, a.Cell, *a.Env, m.Php, m.PhpConf); err != nil {
 					return ops.WorkloadStatus{}, err
 				}
 			}

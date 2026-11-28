@@ -42,6 +42,8 @@ final class FakeNexusd implements NexusdClientInterface
     public array $approvals = [];
     /** op => error to throw */
     public array $failures = [];
+    /** op => error thrown by the next call only (a transient failure the job retries) */
+    public array $failuresOnce = [];
     /** id of the last restored snapshot */
     public ?string $restored = null;
     /** @var list<array<string, mixed>> the node's own audit chain (`events()`) */
@@ -79,6 +81,11 @@ final class FakeNexusd implements NexusdClientInterface
         }
         if (in_array($op, NexusdOps::APPROVAL, true) && $approval === null) {
             throw new NexusdException('approval.required', 403);
+        }
+        if (isset($this->failuresOnce[$op])) {
+            $once = $this->failuresOnce[$op];
+            unset($this->failuresOnce[$op]);
+            throw $once;
         }
         if (isset($this->failures[$op])) {
             throw $this->failures[$op];

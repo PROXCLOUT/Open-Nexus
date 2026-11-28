@@ -279,6 +279,22 @@ final class StackInstallTest extends ApiTestCase
         self::assertStringNotContainsString('pw-1', json_encode($job));
     }
 
+    /** Real host 2026-11-28: nexusd timed out in the stack step, the cleanup marked the clone for deletion, the retry reused it and died with cell.pending_deletion */
+    public function testARetriedTestRunKeepsItsCloneUntilTheLastAttempt(): void
+    {
+        $item = $this->template();
+        $this->nexusd->failuresOnce['workload.deploy'] = new \App\Nexusd\NexusdException('nexusd.unavailable');
+        $this->api('POST', "/system/store/items/{$item['id']}/versions/1.0.0/test-run", $this->operator, ['environmentId' => $this->environment->getId(), 'inputs' => ['GITHUB_TOKEN' => 'github_pat_TESTRUN']]);
+        self::assertSame(500, $this->statusCode(), 'the test transport raises the retry (production: Messenger redelivers)');
+        self::assertNotContains('cell.delete', $this->nexusd->log, 'a retryable failure leaves the clone to the retry');
+        $job = $this->em->getRepository(Job::class)->findOneBy(['type' => 'store.item_test_run']);
+        self::assertSame('queued', $job->getStatus());
+        static::getContainer()->get(\App\Job\RunJobHandler::class)(new \App\Job\RunJob($job->getId())); // the retry
+        $this->em->refresh($job);
+        self::assertSame(['succeeded', true], [$job->getStatus(), $job->getResult()['passed'] ?? null], json_encode([$job->getErrorCode(), $job->getErrorParams()]));
+        self::assertSame(['cell.delete'], array_values(array_intersect($this->nexusd->log, ['cell.delete'])), 'the clone is deleted once, after the successful attempt');
+    }
+
     public function testTheConnectionStringIsUrlEncoded(): void
     {
         $require = self::stack()['requires'][0];
