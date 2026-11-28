@@ -79,7 +79,7 @@ defineExpose({ reload: () => table.reload() })
     <template #cell-actions="{ row }">
       <div class="row end">
         <DatabaseAdminRowButton v-if="canOpenDbAdmin({ kind: row.kind, status: row.status, engine: row.database?.engine, allowed: can('database.admin') })" :service-id="row.id" :engine="row.database!.engine" />
-        <template v-if="can('service.control')">
+        <template v-if="can('service.control') && !(row.kind === 'catalog' && (row.catalog?.catalogId ?? '').startsWith('local.'))">
         <Button v-if="row.status === 'stopped'" size="s" variant="ghost" :icon="Play" @click="control(row, 'start')">{{ t('services.start') }}</Button>
         <template v-else-if="row.status === 'online' || row.status === 'error'">
           <Button size="s" variant="ghost" :icon="RotateCw" @click="control(row, 'restart')">{{ t('services.restart') }}</Button>

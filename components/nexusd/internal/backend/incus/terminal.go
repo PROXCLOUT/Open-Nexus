@@ -39,6 +39,8 @@ func (b *Backend) TerminalOpen(ctx context.Context, a ops.TerminalOpenArgs) (ops
 	if err != nil {
 		return ops.TicketResult{}, err
 	}
+	// cells provisioned before composer was part of the PHP setup get it now (best effort: a failed download must not block the shell)
+	_ = b.installComposer(ctx, a.Cell)
 	t, exp, err := b.issue("terminal", terminalTicket{cell: a.Cell, cwd: root, cols: a.Cols, rows: a.Rows,
 		limits: backend.TerminalLimits{MaxDuration: time.Duration(a.MaxMinutes) * time.Minute, Idle: time.Duration(a.IdleMinutes) * time.Minute}})
 	return ops.TicketResult{Ticket: t, ExpiresAt: exp}, err

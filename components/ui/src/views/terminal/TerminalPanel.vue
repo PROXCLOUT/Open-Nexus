@@ -134,6 +134,9 @@ function sendResize() {
 function endSocket() {
   phase.value = phaseAfterSocketEnd(opened, gotClosed)
   cleanup(phase.value === 'closed')
+  // Host E2E 2026-11-28: a session whose socket ended (or never opened) still counted against the limit of 3 open sessions for its whole lifetime
+  const s = session.value
+  if (s) void api.DELETE('/environments/{environmentId}/terminal-sessions/{terminalSessionId}', { params: { path: { environmentId: props.environmentId, terminalSessionId: s.id } } }).catch(() => {})
 }
 
 async function stop() {

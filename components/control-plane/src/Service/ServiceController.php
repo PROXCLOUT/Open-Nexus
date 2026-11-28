@@ -194,6 +194,9 @@ final class ServiceController extends ApiController
         in_array($service->getEnvironment()->getStatus(), ['pending_deletion', 'deleting'], true) && throw Environments::notReady($service->getEnvironment()); // the cell is only waiting for the purge
         $lines = (int) $request->query->get('lines', 200);
         ($lines >= 1 && $lines <= 1000) || throw ProblemException::invalid('lines', 'integer 1-1000');
+        if ($service->isScriptTemplate()) {
+            return $this->json(['items' => $this->scriptLog($service, $lines), 'truncated' => false]);
+        }
         $args = ['lines' => $lines];
         if (is_string($since = $request->query->get('since'))) {
             try {
@@ -259,9 +262,31 @@ final class ServiceController extends ApiController
         $service = $this->access->load(Service::class, $serviceId);
         Environments::assertUsable($service->getEnvironment());
         in_array($service->getStatus(), ['provisioning', 'deleting'], true) && throw ProblemException::conflict('service.not_running');
+        // a local store template runs no workload: start/stop/restart would reach nexusd as service.not_found (restart only applies a changed environment)
+        $service->isScriptTemplate() && !($type === 'service.restart' && $service->isEnvDirty()) && throw ProblemException::conflict('service.no_workload');
         $type === 'service.start' && $this->env->missing($service) !== [] && throw ProblemException::conflict('service.secret_missing');
 
         return $this->accepted($this->job($type, $user, $service));
+    }
+
+    /**
+     * A service from a local store template has no workload, so there is no workload log: show the output of its last failed
+     * install/deploy job, or say that there is nothing to show (never `service.not_found`).
+     *
+     * @return list<array{time: string, stream: string, text: string}>
+     */
+    private function scriptLog(Service $service, int $lines): array
+    {
+        foreach ($this->em->getRepository(Job::class)->findBy(['type' => ['service.create', 'service.deploy']], ['createdAt' => 'DESC'], 50) as $job) {
+            $output = $job->getErrorParams()['output'] ?? null;
+            if (($job->getPayload()['serviceId'] ?? null) === $service->getId() && $job->getStatus() === 'failed' && is_string($output) && $output !== '') {
+                $time = ($job->getFinishedAt() ?? $job->getCreatedAt())->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s\Z');
+
+                return array_map(static fn (string $l) => ['time' => $time, 'stream' => 'stderr', 'text' => $l], array_slice(preg_split('/\R/', rtrim($output)) ?: [], -$lines));
+            }
+        }
+
+        return [['time' => gmdate('Y-m-d\TH:i:s\Z'), 'stream' => 'system', 'text' => 'service.no_workload']];
     }
 
     private function deleteInFlight(Service $service): bool

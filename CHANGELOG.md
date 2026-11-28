@@ -7,6 +7,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Dateien, Logs und Terminal bei Services aus lokalen Store-Vorlagen; Composer im Terminal (2026-11-28)
+
+- Anlass (Betreiber, Projekt KIWI, Umgebung production): Dateien und Logs des Services `kiwi` meldeten „Service nicht gefunden“, das Terminal „funktioniert noch nicht“, `php`/`composer` fehlten im Terminal. Ursache: Ein Service aus einer lokalen Store-Vorlage (`local.*`, Installationsskript) hat **keinen Workload** bei nexusd; Dateimanager, Terminal und Logs fragten trotzdem `files.*`/`terminal.open`/`workload.logs` mit seinem Dienstnamen und bekamen `service.not_found`.
+- Geändert (Control Plane): `FileGateway::target` löst einen solchen Service auf das Wurzelverzeichnis der Umgebung (`/srv/project`) auf (Dateien, Terminal, Up-/Download). `GET /services/{id}/logs` liefert für ihn die Ausgabe des letzten fehlgeschlagenen Installations-/Deploy-Jobs, sonst eine `system`-Zeile `service.no_workload` (UI: erklärender Text). Start/Stopp/Neustart antworten `409 service.no_workload` (Neustart nur zum Übernehmen geänderter Variablen); die UI blendet die Knöpfe aus. Vertrag und i18n (de/en/fr/es) ergänzt. Test: `ScriptTemplateServiceTest`.
+- Geändert (UI): Terminal löscht die Sitzung beim Ende des Sockets (auch bei gescheiterter Verbindung); vorher zählten solche Sitzungen bis zu 30 Minuten gegen das Limit von 3 offenen Sitzungen (`terminal.limit`).
+- Neu (nexusd): `installComposer` legt das gepinnte `composer.phar` (2.8.12, SHA-256 im Code, HTTPS, `sha256sum --check`, kein `curl | sh`) nach `/usr/local/bin/composer` einer Zelle mit PHP-CLI; bei `workload.deploy` (PHP) und bei `terminal.open` (für bereits vorhandene Zellen, best effort). Git und unzip bringt die Basis-Einrichtung mit. Go-Tests mit Incus-Mock (Schritte, Summe, Zelle ohne PHP). **Auf dem echten Host ungetestet.**
+- Protokoll: `docs/qualitaet/host-e2e-2026-11-28.md`.
+
 ### Autostart nach jedem Neustart und Ein-Befehl-Installer (2026-11-28, Q24/Q25)
 
 - Anlass: Die Test-VM startete neu (vermutlich Speichermangel) und das Panel war weg, weil es als Dev-Stack lief und kein Dienst war.

@@ -1028,6 +1028,7 @@
   "service.exists": "A service with this name already exists.",
   "service.kind_invalid": "This action does not fit this kind of service.",
   "service.not_found": "Service not found.",
+  "service.no_workload": "This service from a local template has no container (only an install script). Start, stop and restart do not apply; files and terminal open the project directory.",
   "service.not_running": "The service is not running.",
   "serviceplan.exists": "A service plan with this name already exists.",
   "serviceplan.in_use": "The service plan is still used by subscriptions.",

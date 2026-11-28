@@ -31,8 +31,10 @@ final readonly class FileGateway
             return $environment;
         }
         $service = $this->em->find(Service::class, $serviceId);
+        $service !== null && $service->getEnvironment()->getId() === $environment->getId() && !$service->isDatabase() || throw ProblemException::notFound('service.not_found');
 
-        return $service !== null && $service->getEnvironment()->getId() === $environment->getId() && !$service->isDatabase() ? $service : throw ProblemException::notFound('service.not_found');
+        // a script-template service (local store item) has no workload at nexusd: its files and shell are the cell root's (nexusd would answer service.not_found)
+        return $service->isScriptTemplate() ? $environment : $service;
     }
 
     /**

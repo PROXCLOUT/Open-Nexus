@@ -1028,6 +1028,7 @@
   "service.exists": "Einen Service mit diesem Namen gibt es schon.",
   "service.kind_invalid": "Diese Aktion passt nicht zu dieser Art von Service.",
   "service.not_found": "Service nicht gefunden.",
+  "service.no_workload": "Dieses Service aus einer lokalen Vorlage hat keinen Container (nur ein Installationsskript). Starten, Stoppen und Neustarten gibt es hier nicht; Dateien und Terminal öffnen das Projektverzeichnis.",
   "service.not_running": "Der Service läuft gerade nicht.",
   "serviceplan.exists": "Einen Serviceplan mit diesem Namen gibt es schon.",
   "serviceplan.in_use": "Der Serviceplan wird noch von Abonnements verwendet.",

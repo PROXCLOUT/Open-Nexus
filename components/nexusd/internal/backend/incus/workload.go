@@ -297,6 +297,11 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 			}
 		}
 	}
+	if a.Runtime == "php" {
+		if err := b.installComposer(ctx, cell); err != nil {
+			return ops.DeployResult{}, err
+		}
+	}
 	if a.Php != nil && a.Php.Node != "" {
 		if err := b.installNodeTools(ctx, cell, a.Php.Node); err != nil {
 			return ops.DeployResult{}, err

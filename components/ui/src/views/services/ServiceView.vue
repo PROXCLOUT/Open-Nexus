@@ -51,6 +51,9 @@ const allowed = computed(() => {
 })
 const tab = useTabQuery(allowed)
 
+/** A service of a local store template runs no workload: no start/stop/restart (the API answers 409 service.no_workload) */
+const noWorkload = computed(() => service.value?.kind === 'catalog' && (service.value.catalog?.catalogId ?? '').startsWith('local.'))
+
 function control(action: 'start' | 'stop' | 'restart') {
   const paths = { start: '/services/{serviceId}/start', stop: '/services/{serviceId}/stop', restart: '/services/{serviceId}/restart' } as const
   void run(() => unwrap(api.POST(paths[action], { params: { path: { serviceId: props.id } } })), t(`services.done_${action}`), () => reload())
@@ -64,11 +67,11 @@ function control(action: 'start' | 'stop' | 'restart') {
         <template #status><StatusBadge kind="service" :value="service.status" /></template>
         <template v-if="can('service.control')">
           <Button v-if="service.status === 'stopped'" variant="primary" :icon="Play" @click="control('start')">{{ t('services.start') }}</Button>
-          <template v-else-if="service.status === 'online' || service.status === 'error'">
+          <template v-else-if="(service.status === 'online' || service.status === 'error') && !noWorkload">
             <Button :icon="RotateCw" @click="control('restart')">{{ t('services.restart') }}</Button>
           </template>
         </template>
-        <template v-if="can('service.control') && (service.status === 'online' || service.status === 'error')" #more>
+        <template v-if="can('service.control') && (service.status === 'online' || service.status === 'error') && !noWorkload" #more>
           <Button :icon="Square" @click="control('stop')">{{ t('services.stop') }}</Button>
         </template>
       </PageHeader>

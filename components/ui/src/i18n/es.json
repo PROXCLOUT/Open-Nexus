@@ -1028,6 +1028,7 @@
   "service.exists": "Ya existe un servicio con este nombre.",
   "service.kind_invalid": "Esta acción no corresponde a este tipo de servicio.",
   "service.not_found": "Servicio no encontrado.",
+  "service.no_workload": "Este servicio de una plantilla local no tiene contenedor (solo un script de instalación). Iniciar, detener y reiniciar no se aplican; archivos y terminal abren el directorio del proyecto.",
   "service.not_running": "El servicio no se está ejecutando.",
   "serviceplan.exists": "Ya existe un plan de servicio con este nombre.",
   "serviceplan.in_use": "El plan de servicio aún lo usan suscripciones.",

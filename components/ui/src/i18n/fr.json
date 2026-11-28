@@ -1028,6 +1028,7 @@
   "service.exists": "Un service portant ce nom existe déjà.",
   "service.kind_invalid": "Cette action ne convient pas à ce type de service.",
   "service.not_found": "Service introuvable.",
+  "service.no_workload": "Ce service issu d’un modèle local n’a pas de conteneur (seulement un script d’installation). Démarrer, arrêter et redémarrer ne s’appliquent pas ; fichiers et terminal ouvrent le dossier du projet.",
   "service.not_running": "Le service n’est pas en cours d’exécution.",
   "serviceplan.exists": "Un plan de service portant ce nom existe déjà.",
   "serviceplan.in_use": "Le plan de service est encore utilisé par des abonnements.",

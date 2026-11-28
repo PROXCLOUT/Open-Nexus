@@ -33,7 +33,7 @@ let timer: ReturnType<typeof setInterval> | undefined
 async function load() {
   try {
     const res = await unwrap(api.GET('/services/{serviceId}/logs', { params: { path: { serviceId: props.service.id }, query: { lines: Number(count.value) } } }))
-    lines.value = res.items
+    lines.value = res.items.map((l) => (l.text === 'service.no_workload' ? { ...l, text: t('service.no_workload') } : l))
     truncated.value = !!res.truncated
     error.value = ''
     if (follow.value) { await nextTick(); box.value?.scrollTo({ top: box.value.scrollHeight }) }
