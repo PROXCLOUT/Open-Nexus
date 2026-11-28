@@ -63,7 +63,7 @@
       "hidden": true,
       "default": "https://github.com/PROXCLOUT/core-management-bundle",
       "hint": "Vom Betreiber vorbelegt.",
-      "help": "https://github.com/<Besitzer>/<Repository>, ohne Zugangsdaten. Ein Repository mit bin/console wird als Website genommen, sonst als Bundle in eine Symfony-Anwendung eingebaut.",
+      "help": "https://github.com/<Besitzer>/<Repository>, ohne Zugangsdaten. Bei REPO_KIND=bundle (Standard) das Bundle-Repository, bei site eine fertige Website mit bin/console.",
       "example": "https://github.com/mein-team/kiwi"
     },
     {
@@ -76,6 +76,39 @@
       "hint": "Vom Betreiber vorbelegt.",
       "help": "Für Kunden besser ein Release-Tag als ein Zweig.",
       "example": "v1.0.0"
+    },
+    {
+      "key": "REPO_KIND",
+      "type": "text",
+      "label": "Art des Repositorys",
+      "required": false,
+      "hidden": true,
+      "default": "bundle",
+      "hint": "Vom Betreiber vorbelegt.",
+      "help": "bundle: das Repository ist das Core-Management-Bundle, OpenNexus legt zuerst ein Symfony-Projekt an und holt das Bundle per Composer. site: das Repository ist eine fertige Website mit bin/console und wird geklont.",
+      "example": "bundle"
+    },
+    {
+      "key": "BUNDLE_PACKAGE",
+      "type": "text",
+      "label": "Composer-Paket des Bundles",
+      "required": false,
+      "hidden": true,
+      "default": "coretecs/core-management-bundle",
+      "hint": "Vom Betreiber vorbelegt.",
+      "help": "Name aus der composer.json des Bundles (vendor/paket); gilt vor dem Wert, den das Skript über die GitHub-API aus dem Repository liest.",
+      "example": "coretecs/core-management-bundle"
+    },
+    {
+      "key": "SYMFONY_VERSION",
+      "type": "text",
+      "label": "Symfony-Version des Projekts",
+      "required": false,
+      "hidden": true,
+      "default": "8.1",
+      "hint": "Vom Betreiber vorbelegt.",
+      "help": "Linie für composer create-project symfony/skeleton (z. B. 8.1 oder 8.*). Der Betreiber setzt sie passend zum Bundle; ist sie leer, liest das Skript die Linie aus der composer.json des Bundles (require symfony/framework-bundle).",
+      "example": "8.1"
     },
     {
       "key": "ADMIN_EMAIL",
@@ -202,5 +235,5 @@
       }
     ]
   },
-  "changelog": "Neue Skripte des KIWI-Teams (Kette core:setup bis core:admin-create), von OpenNexus gehärtet. Das Repository ist das private Bundle: OpenNexus baut eine Symfony-Anwendung drumherum (create-project + require per VCS-Repository). Stack mit Node.js 22 für den Asset-Build."
+  "changelog": "Install-Reihenfolge nach Vorgabe des KIWI-Betreibers: zuerst composer create-project symfony/skeleton, dann das Bundle per VCS-Repository in die composer.json und composer install (kein git clone des Bundles), danach die Kommandos des Bundles (core:setup bis core:admin-create, per bin/console list entdeckt). Datenbank-Host 127.0.0.1 (der Dienstname ist in der Zelle nicht auflösbar), Warten auf die Datenbank bis 60 s. Neue versteckte Eingaben REPO_KIND, BUNDLE_PACKAGE, SYMFONY_VERSION."
 }

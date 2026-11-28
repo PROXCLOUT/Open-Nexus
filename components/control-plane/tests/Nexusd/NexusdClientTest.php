@@ -137,4 +137,23 @@ final class NexusdClientTest extends TestCase
         self::assertArrayNotHasKey('x-nexus-node', $seen[1]['headers']);
         self::assertTrue($this->verifies($seen[1], $seen[1]['body'], null));
     }
+
+    /** Real host 2026-11-28: workload.deploy (php + node install) died at the 120 s default with nexusd.unavailable */
+    public function testProvisioningOpsWaitLongerThanTheDefault(): void
+    {
+        $timeouts = [];
+        $http = new MockHttpClient(function (string $method, string $url, array $options) use (&$timeouts) {
+            $body = json_decode((string) $options['body'], true);
+            $timeouts[$body['op']] = $options['timeout'];
+
+            return new MockResponse(json_encode(['ok' => true, 'result' => ['nodeId' => 'n1']]), ['http_code' => 200]);
+        }, 'http://localhost');
+        $client = new NexusdClient($http, new Signer($this->dir.'/key.pem', $this->dir), new Actor($this->createStub(Security::class), new RequestStack()));
+        foreach (['workload.deploy', 'database.create', 'cell.list'] as $op) {
+            $client->call($op, []);
+        }
+        self::assertGreaterThanOrEqual(600, $timeouts['workload.deploy']);
+        self::assertGreaterThanOrEqual(600, $timeouts['database.create']);
+        self::assertSame(120, (int) $timeouts['cell.list']);
+    }
 }

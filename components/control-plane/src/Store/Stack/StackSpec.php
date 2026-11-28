@@ -18,6 +18,12 @@ final class StackSpec
 {
     public const MAX_REQUIRES = 3;
     /** Placeholders of a `format` (all values are URL-encoded) */
+    /**
+     * Host of the linked database in the connection string. The database and the website of a stack always share one cell and the engine
+     * listens on the loopback address only (ADR-0024); the service name `database.create` returns is no DNS name inside the cell
+     * (real host 2026-11-28: "Datenbank nicht erreichbar"), so the website reaches the engine on the loopback address.
+     */
+    public const LOCAL_HOST = '127.0.0.1';
     public const PLACEHOLDERS = ['user', 'password', 'host', 'port', 'db', 'version'];
     /** Version of a new database service when the entry names none (the Debian 13 package of the cell is MariaDB 11.8, PostgreSQL 17) */
     public const DEFAULT_VERSION = ['mariadb' => '11.8', 'postgres' => '17'];

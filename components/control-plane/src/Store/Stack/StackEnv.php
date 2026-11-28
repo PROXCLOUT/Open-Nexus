@@ -42,7 +42,7 @@ final readonly class StackEnv
             }
             $spec = $database->getSpec();
             $password = $this->secrets->decrypt((string) $database->getSecret());
-            $out['env'][$require['as']] = StackSpec::render($require, $spec['connection'] ?? [], $password, (string) ($spec['version'] ?? ''));
+            $out['env'][$require['as']] = StackSpec::render($require, ['host' => StackSpec::LOCAL_HOST] + ($spec['connection'] ?? []), $password, (string) ($spec['version'] ?? ''));
             $out['secretKeys'][] = $require['as'];
             $out['secretValues'][] = $out['env'][$require['as']];
             $out['secretValues'][] = $password; // the bare password is redacted too

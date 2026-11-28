@@ -117,7 +117,7 @@ final class StackInstallTest extends ApiTestCase
 
         // the script got DATABASE_URL (built from the database credentials) and APP_URL (the temporary address of the website), the token as typed
         $env = $this->nexusd->hosting->scriptEnvs[0];
-        self::assertMatchesRegularExpression('#^mysql://kiwi_db:pw-1@s-[a-z0-9]+:3306/kiwi_db\?serverVersion=11\.8-MariaDB&charset=utf8mb4$#', $env['DATABASE_URL']);
+        self::assertMatchesRegularExpression('#^mysql://kiwi_db:pw-1@127\.0\.0\.1:3306/kiwi_db\?serverVersion=11\.8-MariaDB&charset=utf8mb4$#', $env['DATABASE_URL']);
         self::assertSame('https://', substr($env['APP_URL'], 0, 8));
         self::assertSame('github_pat_TOPSECRET', $env['GITHUB_TOKEN']);
         self::assertSame('https://github.com/example/kiwi', $env['REPO_URL'], 'the operator prefilled value of a hidden input');
@@ -316,7 +316,7 @@ final class StackInstallTest extends ApiTestCase
         $reused = $this->services()['shared-db'];
         $connection = $reused->getSpec()['connection'];
         self::assertSame(1, preg_match('#^mysql://([^:]+):([^@]+)@([^:]+):(\d+)/([^?]+)\?serverVersion=(11[0-9.]*)-MariaDB&charset=utf8mb4$#', $env['DATABASE_URL'], $m), $env['DATABASE_URL']);
-        self::assertSame([(string) $connection['username'], (string) $connection['host'], (string) $connection['port'], (string) $connection['database']], [rawurldecode($m[1]), $m[3], $m[4], $m[5]], 'built from the credentials of the chosen database');
+        self::assertSame([(string) $connection['username'], '127.0.0.1', (string) $connection['port'], (string) $connection['database']], [rawurldecode($m[1]), $m[3], $m[4], $m[5]], 'built from the credentials of the chosen database, host is the loopback address (service name is no DNS name in the cell)');
         $names = array_keys($this->services());
         sort($names);
         self::assertSame(['kiwi', 'kiwi-web', 'shared-db'], $names, 'no second database was created');
@@ -432,5 +432,51 @@ final class StackInstallTest extends ApiTestCase
         }
         self::assertStringContainsString('core:setup', (string) file_get_contents($dir.'/install.sh'));
         self::assertStringContainsString('core:admin-create', (string) file_get_contents($dir.'/install.sh'));
+        self::assertContains('api.github.com:443', $body['egress']);
+        foreach (['REPO_KIND' => 'bundle', 'BUNDLE_PACKAGE' => 'coretecs/core-management-bundle', 'SYMFONY_VERSION' => '8.1'] as $key => $default) {
+            self::assertTrue($byKey[$key]['hidden'] ?? false, $key.' is a hidden operator input');
+            self::assertSame($default, $byKey[$key]['default']);
+        }
+    }
+
+    /** Operator requirement 2026-11-28: no git clone of the bundle first; skeleton, then VCS repository + require, then composer install, then the bundle's own commands */
+    public function testTheKiwiInstallOrderIsSkeletonThenComposerThenBundleCommands(): void
+    {
+        $dir = dirname(__DIR__, 4).'/docs/superpowers/specs/store-scripts/kiwi';
+        foreach (['install', 'update'] as $phase) {
+            $text = (string) file_get_contents("{$dir}/{$phase}.sh");
+            self::assertStringContainsString('repos/$SLUG/contents/composer.json?ref=$REF', $text, 'name and Symfony line come from the bundle composer.json via the API');
+            self::assertStringContainsString('curl -sS -K -', $text, 'the token goes through stdin, never into the arguments');
+            self::assertStringNotContainsString('Authorization: Bearer $', str_replace('%s', '', $text), 'no token in an argument');
+            self::assertLessThan(strpos($text, 'config repositories.opennexus-bundle vcs'), strpos($text, 'create-project "symfony/skeleton'), 'skeleton before the VCS repository');
+            self::assertLessThan(strpos($text, 'require "$BUNDLE_NAME:$CONS"'), strpos($text, 'config repositories.opennexus-bundle vcs'));
+            self::assertStringContainsString('REPO_KIND" = site', $text, 'the clone path is only for a finished website');
+        }
+        $install = (string) file_get_contents($dir.'/install.sh');
+        self::assertStringContainsString('list core --format=json', $install, 'the bundle commands are discovered, not guessed');
+        self::assertGreaterThan(strpos($install, 'build_host_app "$ROOT/www.tmp" install'), strpos($install, 'php bin/console core:install --no-ansi'), 'bundle commands run after the project exists');
+        self::assertStringContainsString('git clone', substr($install, (int) strpos($install, 'REPO_KIND" = site ]; then')), 'clone only inside the site branch');
+        self::assertSame(1, substr_count($install, 'git clone --depth'), 'one clone, in the site branch');
+        self::assertStringContainsString('composer update "$BUNDLE_NAME"', str_replace('php "$COMPOSER_PHAR" update', 'composer update', (string) file_get_contents($dir.'/update.sh')));
+        self::assertStringContainsString('TODO Bundle-Entwickler', $install);
+        self::assertStringNotContainsString('console dbal:run-sql "', (string) file_get_contents($dir.'/healthcheck.sh').$install);
+    }
+
+    /** Real host 2026-11-28: "Datenbank nicht erreichbar": the DB service name is no DNS name in the cell. The script waits for the engine and says why */
+    public function testTheKiwiInstallWaitsForTheDatabaseAndExplainsAnUnresolvableHost(): void
+    {
+        $dir = dirname(__DIR__, 4).'/docs/superpowers/specs/store-scripts/kiwi';
+        $text = (string) file_get_contents($dir.'/install.sh');
+        self::assertStringContainsString('wait_db', $text);
+        self::assertStringContainsString('-ge 30', $text, 'up to 60 s at 2 s per attempt');
+        self::assertStringContainsString('in der Zelle 127.0.0.1 nehmen', $text);
+        // the probe itself, run against a closed port (retryable, rc 2) and an unresolvable name (fatal, rc 3)
+        $probe = substr($text, (int) strpos($text, "db_probe() {\n"), (int) strpos($text, '# Wartet bis zu 60 s') - (int) strpos($text, "db_probe() {\n"));
+        foreach (['mysql://u:p%40ss@127.0.0.1:1/db' => 2, 'mysql://u:p@nexus-no-such-service.invalid:3306/db' => 3] as $url => $expected) {
+            $process = proc_open(['/bin/sh', '-c', $probe."\ndb_probe >/dev/null"], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['DATABASE_URL' => $url, 'PATH' => getenv('PATH')]);
+            stream_get_contents($pipes[1]);
+            stream_get_contents($pipes[2]);
+            self::assertSame($expected, proc_close($process), $url);
+        }
     }
 }

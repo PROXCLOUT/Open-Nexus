@@ -156,7 +156,7 @@ final readonly class StoreItemJobs implements JobAction
             $version = StackSpec::databaseVersion($require);
             $name = 's-'.$suffix.chr(ord('d') + (int) $i); // same shape as a workload name: s- and 26 characters
             $created = $this->log->step($job, 'stack_database', 'database.create', $require['engine'].' '.$version, fn () => $client->call('database.create', ['cell' => $cell, 'service' => $name, 'label' => 'test database', 'engine' => $require['engine'], 'version' => $version, 'database' => 'testdb'], $job->step('stack:database'.$i)));
-            $value = StackSpec::render($require, ['host' => $created['host'], 'port' => $created['port'], 'database' => $created['database'], 'username' => $created['username']], (string) $created['password'], $version);
+            $value = StackSpec::render($require, ['host' => StackSpec::LOCAL_HOST, 'port' => $created['port'], 'database' => $created['database'], 'username' => $created['username']], (string) $created['password'], $version);
             $out['env'][$require['as']] = $value;
             $out['secretKeys'][] = $require['as'];
             $out['secretValues'] = [...$out['secretValues'], $value, (string) $created['password']];

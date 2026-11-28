@@ -78,6 +78,9 @@ final class NexusdClient implements NexusdClientInterface
         return $timestamp."\n".$actor."\n".($nodeId === null ? '' : 'node:'.$nodeId."\n");
     }
 
+    /** Provisioning ops that install packages (apt, Node tarball) and answer when done: real host 2026-11-28, workload.deploy with php + node died at exactly 120 s (nexusd.unavailable) */
+    private const LONG_OPS = ['workload.deploy' => 900, 'runtime.install' => 900, 'database.create' => 600, 'cell.clone' => 600];
+
     private function send(string $op, array $args, string $requestId, ?array $approval, ?string $nodeId): array
     {
         $body = json_encode(
@@ -92,7 +95,7 @@ final class NexusdClient implements NexusdClientInterface
 
         try {
             // nexusd answers when the work is done: ops with a run time of their own (store scripts) wait that long, the client default is 120 s (Host E2E 2026-11-25: Contao/Composer)
-            $wait = max(120, (int) ($args['timeoutSeconds'] ?? 0) + 30);
+            $wait = max(self::LONG_OPS[$op] ?? 120, (int) ($args['timeoutSeconds'] ?? 0) + 30);
             $response = $this->http->request('POST', '/v1/ops', ['body' => $body, 'headers' => $headers, 'timeout' => $wait]);
             $status = $response->getStatusCode(false);
             $data = json_decode($response->getContent(false), true, flags: JSON_THROW_ON_ERROR);

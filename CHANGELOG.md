@@ -7,6 +7,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### KIWI-Vorlage: Datenbank-Host, neue Installationsreihenfolge, lange nexusd-Operationen (2026-11-28)
+
+- Fix: „Datenbank nicht erreichbar“ in der KIWI-Installation. Die `DATABASE_URL` trug den Dienstnamen der Datenbank, der in der Zelle nicht auflösbar ist; sie nutzt jetzt `127.0.0.1` (`StackSpec::LOCAL_HOST`, echte Installation und Testlauf). Das Skript wartet bis 60 s auf die Datenbank und nennt den Grund.
+- Fix: Healthcheck der Vorlage prüft die Datenbank per PDO (`dbal:run-sql` gibt es mit DBAL 4 nicht mehr).
+- Fix: `NexusdClient` wartet bei `workload.deploy`, `runtime.install` (900 s), `database.create`, `cell.clone` (600 s) länger als 120 s (Schritt „Website einrichten“ scheiterte nach 2 min mit `nexusd.unavailable`).
+- Geändert (Betreiberwunsch): `install.sh`/`update.sh` klonen das Bundle nicht mehr. Reihenfolge: `composer create-project symfony/skeleton`, VCS-Repository und Bundle in die `composer.json`, `composer install`, Bundle registrieren, dann die per `bin/console list core` entdeckten Kommandos des Bundles. Neue versteckte Eingaben `REPO_KIND` (`bundle`/`site`), `BUNDLE_PACKAGE`, `SYMFONY_VERSION`. Wünsche an die Bundle-Entwickler als `TODO Bundle-Entwickler` im Skript und in `docs/store/kiwi-entwickler-anleitung.md` 8.6.
+- Tests: `StackInstallTest` (+2, Host, Reihenfolge, Datenbank-Sonde), `NexusdClientTest` (+1).
+
 ### Freigabeseite nur für angemeldete Administratoren: Zugangsticket (2026-11-28)
 
 - Entscheidung (Betreiber): „Diese Seite soll nur als eingeloggter Administrator funktionieren.“ ADR-0017 Nachtrag (3).

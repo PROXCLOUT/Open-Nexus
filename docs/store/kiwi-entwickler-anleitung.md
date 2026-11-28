@@ -186,3 +186,22 @@ Die Website-Zelle bekommt Node.js jetzt über den Stack: `stack.website.node = "
 **Was ihr übernehmen solltet:** alle `OpenNexus:`-Stellen oben; `INSTALL.md` und `ANTWORT-OPENNEXUS.md` nennen noch ein Site-Repository, `BUILD_ASSETS` und eine selbst angelegte Umgebung mit Website und MariaDB: im Store legt OpenNexus beides selbst an. Der Token-Abschnitt lautet jetzt: ein Fine-grained Token nur für `PROXCLOUT/core-management-bundle`, `Contents: Read-only`, Ablaufdatum.
 
 
+
+### 8.6 Dritte Runde: neue Reihenfolge ohne Klon, Befunde, Wünsche an das Bundle (2026-11-28)
+
+**Neue Reihenfolge (Wunsch des Betreibers).** Das Skript klont das Bundle nicht mehr. Es macht: (1) `composer create-project symfony/skeleton:<Linie>` (Linie aus `composer.json` des Bundles, `require symfony/framework-bundle`, per GitHub-API gelesen; Betreiber-Eingabe `SYMFONY_VERSION` geht vor), (2) in der `composer.json` des neuen Projekts das VCS-Repository `REPO_URL` und `require <BUNDLE_PACKAGE>:<Tag oder dev-Zweig aus REPO_REF>` (Paketname aus eurer `composer.json`, Eingabe `BUNDLE_PACKAGE`), (3) `composer install` (Token über `auth.json`, nach dem Lauf gelöscht), (4) Bundle in `config/bundles.php` eintragen, falls Flex es nicht tat, (5) `php bin/console list core --format=json` und dann eure Kommandos: `core:setup` → `core:install` → `core:base-install` → `core:npm-install` → npm install/build → `core:admin-create`. Das Update macht `composer update <Bundle> --with-all-dependencies` in einer Kopie der Live-Anwendung und danach `core:npm-install`, Build und Schema. Nur bei `REPO_KIND=site` (fertige Website mit `bin/console`) wird weiter geklont. Das Token braucht Contents: Read auf das Bundle-Repository und die Egress-Freigabe `api.github.com:443`.
+
+**Befund „Datenbank nicht erreichbar“ (unser Fehler, behoben).** Wir haben der `DATABASE_URL` den Dienstnamen der Datenbank als Host gegeben; in der Zelle ist er nicht auflösbar. Jetzt steht dort `127.0.0.1` (Datenbank und Website teilen die Zelle, die Datenbank lauscht nur lokal). Das Skript wartet bis 60 s auf die Datenbank und nennt den Grund (Zugang, Datenbankname, Host). Nichts zu tun für euch.
+
+**Wünsche an das Bundle** (im Skript als `# TODO Bundle-Entwickler (n)`, jeweils mit funktionierendem Ersatz bis dahin):
+
+| Nr. | Wunsch | Warum / Signatur, die wir aufrufen würden |
+|---|---|---|
+| 1 | `core:admin-create` nicht interaktiv | `core:admin-create --email=<mail> --password-env=ADMIN_PASSWORD --if-not-exists` (Exit 0, wenn der Benutzer existiert). Heute füttern wir stdin und erkennen „schon vorhanden“ am Text. Sobald die Optionen existieren, nutzt das Skript sie selbst (es fragt `help --format=json` ab). |
+| 2 | `core:setup`/`core:install` lesen `DATABASE_URL` aus der Umgebung | Heute zerlegen wir die URL und geben fünf Zeilen per stdin an `core:setup`. |
+| 3 | `core:status` und `core:install --if-not-installed` | `core:status`: Exit 0 installiert, 1 leer, 2 Datenbank nicht erreichbar. Heute prüfen wir die Tabelle `core_option` per PDO. |
+| 4 | `core:health` | Exit 0 = Datenbank, Schema und CoreOptions in Ordnung; für unseren Healthcheck statt Dateien und PDO. |
+| 5 | Flex-Recipe oder Bundle-Konfiguration | Registriert das Bundle und legt Mindestkonfiguration an (doctrine, security, lexik_jwt, nelmio_cors, Routen). Heute tragen wir die Klasse in `config/bundles.php` ein und hoffen, dass `core:base-install` den Rest anlegt. |
+| 6 | `core:build` | `core:npm-install` + `npm install` + `npm run build` in einem Schritt mit Exit-Code. |
+
+Annahmen, bitte bestätigen: Die Kommandos liegen im Namensraum `core`, die Bundle-Klasse in `src/*Bundle.php`, und das Bundle läuft in einem leeren `symfony/skeleton` (ohne weiteres Zutun außer Schritt 4).
