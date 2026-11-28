@@ -62,6 +62,27 @@ final readonly class UrlGuard
         if (strlen($packed) === 4 && ord($packed[0]) === 100 && (ord($packed[1]) & 0xC0) === 64) { // 100.64.0.0/10 carrier-grade NAT
             return false;
         }
+        if (strlen($packed) === 4) {
+            $a = ord($packed[0]);
+            $b = ord($packed[1]);
+            // multicast 224.0.0.0/4, IETF protocol assignments 192.0.0.0/24, benchmarking 198.18.0.0/15, 6to4 relay anycast 192.88.99.0/24
+            if ($a >= 224 && $a <= 239 || $a === 192 && $b === 0 && ord($packed[2]) === 0 || $a === 198 && ($b & 0xFE) === 18 || $a === 192 && $b === 88 && ord($packed[2]) === 99) {
+                return false;
+            }
+        }
+        if (strlen($packed) === 16) {
+            // Addresses that carry an IPv4 address a gateway would connect to: NAT64 (64:ff9b::/96, 64:ff9b:1::/48) and 6to4 (2002::/16) are as public as
+            // the address inside; Teredo (2001::/32) and multicast (ff00::/8) are never a server (checkpoint 2, ST-09).
+            if (str_starts_with($packed, "\x00\x64\xff\x9b")) {
+                return self::isPublic(inet_ntop(substr($packed, 12)));
+            }
+            if (str_starts_with($packed, "\x20\x02")) {
+                return self::isPublic(inet_ntop(substr($packed, 2, 4)));
+            }
+            if (str_starts_with($packed, "\x20\x01\x00\x00") || $packed[0] === "\xff") {
+                return false;
+            }
+        }
 
         return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
     }
