@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, Ellipsis } from 'lucide-vue-next'
@@ -27,6 +27,13 @@ const moreBadge = computed(() => moreItems.value.reduce((n, i) => n + (badges.va
 const open = ref(false)
 watch(inMore, (v) => { if (v) open.value = true }, { immediate: true })
 const shown = computed(() => open.value || (props.collapsed === true && inMore.value))
+// the current page lives under "Mehr": keep it visible in the scrolling sidebar (long operator list)
+const box = ref<HTMLElement | null>(null)
+function revealCurrent() {
+  void nextTick(() => box.value?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' }))
+}
+onMounted(revealCurrent)
+watch(() => route.path, revealCurrent)
 </script>
 
 <template>
@@ -43,7 +50,7 @@ const shown = computed(() => open.value || (props.collapsed === true && inMore.v
         <span v-if="moreBadge && !shown" class="count" :class="{ dot: collapsed }"><span aria-hidden="true">{{ collapsed ? '' : moreBadge > 99 ? '99+' : moreBadge }}</span><span class="sr-only">{{ t('nav.badge', { count: moreBadge }) }}</span></span>
         <ChevronDown v-if="!collapsed" :size="16" aria-hidden="true" class="chev" :class="{ up: shown }" />
       </button>
-      <div v-show="shown" id="nav-more" class="morebox">
+      <div v-show="shown" id="nav-more" ref="box" class="morebox">
         <section v-for="g in layout.more" :key="g.id" class="group">
           <h2 class="gt" :class="{ sr: collapsed }">{{ t(g.label) }}</h2>
           <ul class="plain">

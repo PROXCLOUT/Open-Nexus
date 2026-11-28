@@ -95,7 +95,7 @@
   "php.directive.advanced.zlib.output_compression.hint": "PHP comprime las respuestas por sí mismo.",
   "php.directive.advanced.zlib.output_compression.help": "Normalmente lo hace el servidor web; actívelo solo si hace falta.",
   "php.directive.advanced.zlib.output_compression.example": "Apagado",
-  "nav.php": "PHP",
+  "nav.php": "Versiones de PHP",
   "services.tab.php": "PHP",
   "php.title": "Versiones de PHP y seguridad",
   "php.subtitle": "¿Qué versión de PHP funciona dónde, con qué parche y qué es vulnerable?",
