@@ -2,7 +2,7 @@
 
 Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
 
-> Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11); die Incus-Umsetzung von `php.config.set` ist ein Gerüst.
+> Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11); `php.config.set` im Incus-Backend ist seit 2026-11-28 umgesetzt, auf dem echten Host aber noch nicht geprüft.
 
 ## Worum geht es?
 
@@ -39,14 +39,29 @@ Im Wartungsfenster ([Updates und Wartung](updates-und-wartung.md)) spielt der Wa
 Kunden und Entwickler finden den Reiter **PHP** bei jeder PHP-Website. Kunden in der einfachen Ansicht sehen die Version und drei Einstellungen (Speicherlimit, Upload-Größe, Laufzeit).
 
 - **Version:** nur freigegebene; mit Hinweis bei bald oder nicht mehr unterstützten Versionen. Ein Versionswechsel legt vorher eine **Sicherung** an und zeigt einen Kompatibilitätshinweis.
-- **Direktiven:** Speicherlimit, Upload- und POST-Größe, Laufzeit, Eingabefelder, Fehleranzeige und -stufe, Zeitzone, OPcache, Sitzungsdauer, `allow_url_fopen`. Jedes Feld erklärt sich mit Hinweis, Hilfe und Beispiel.
-- **Erweiterungen** nur aus der Erlaubnisliste.
+- **Tabelle der Einstellungen wie in Plesk,** in zwei Gruppen: **Performance & Sicherheit** (`memory_limit`, `max_execution_time`, `max_input_time`, `max_input_vars`, `post_max_size`, `upload_max_filesize`, `max_file_uploads`, OPcache, Pfad-Cache, `allow_url_fopen`, Sitzungen) und **Allgemein** (`display_errors`, `log_errors`, `error_reporting`, `date.timezone`, `short_open_tag`, Zeichensatz, Ausgabepuffer, Kompression). Jede Zeile zeigt den **Wert, der gerade läuft**, den **Systemstandard** des Betreibers und den Schalter **Standard verwenden**; Hinweis, „Was ist das?“ und Beispiel stehen dabei. `disable_functions` und `open_basedir` erscheinen als Zeilen **nur zur Anzeige**.
+- **Standard verwenden:** Ist der Schalter an, folgt die Einstellung dem Systemstandard (siehe unten) und das Feld ist gesperrt. Schalten Sie ihn aus, bleibt der gezeigte Wert stehen und Sie können ihn ändern. Reihenfolge: **eigener Wert des Services, dann Systemstandard, dann der eingebaute PHP-Wert.**
+- **Erweiterungen** nur aus der Erlaubnisliste (zum Beispiel `imagick`, `intl`, `redis`), ebenfalls mit „Standard verwenden“. Ist `imagick` an, prüft der Server nach dem Speichern, dass die Erweiterung im Terminal (`php -m`) **und** in der Website geladen ist; sonst meldet er einen Fehler und lädt nichts neu.
+- **Zusätzliche Direktiven:** Feld für Zeilen der Form `schlüssel = wert`. Erlaubt sind **nur die Schlüssel der Tabelle**; andere (`open_basedir`, `auto_prepend_file`, `extension`, …) werden zeilenweise abgelehnt. Jede Zeile gilt als eigener Wert.
+- **Wirksame php.ini:** Unter der Tabelle zeigt die Seite schreibgeschützt die Datei, die der Service tatsächlich bekommt (inklusive der Systemstandards).
 - **Gesperrte Funktionen (`disable_functions`):** Die Basisliste legt der Betreiber fest; Kunden können nur ergänzen, nichts entfernen.
 - **`open_basedir`** ist fest auf das Verzeichnis der Umgebung gesetzt und nicht änderbar.
 - **Prozess-Pool (FPM):** Modus, maximale Prozesse (höchstens Speicher der Umgebung geteilt durch 64 MB) und Anfragen je Prozess.
-- **Erweitert:** weitere `php.ini`-Werte, aber nur aus einer festen Liste; andere Direktiven (zum Beispiel `auto_prepend_file`) werden abgelehnt.
+
+> **Kein Reiter „PHP“?** Den Reiter gibt es nur bei **Websites mit PHP**. Statische Websites, Datenbanken, Apps und ältere Skript-Vorlagen (ohne eigene Website) haben keinen Webserver in der Zelle; **Einstellungen → Allgemein** erklärt dann, warum es kein Startverzeichnis und keine PHP-Einstellungen gibt. Bei einer älteren Skript-Vorlage steht dort außerdem der Hinweis, die neue Version mit Stack zu installieren, sobald der Store-Eintrag eine hat. Der Reiter ist unabhängig davon, auf welcher Seite des Services Sie gerade sind (Dateien, Terminal, Übersicht).
 
 Jede Änderung zeigt zuerst einen **Plan** mit Warnungen (zum Beispiel sichtbare Fehlermeldungen oder zu viel Speicherbedarf). Nach der Bestätigung lädt PHP **sanft neu**, ohne Neustart der Website. Besteht die Zustandsprüfung nicht, wird der vorige Stand wiederhergestellt (Ereignis `php.upgrade_failed`).
+
+## Standardwerte für alle PHP-Websites (Betreiber)
+
+Auf der Seite **Einstellungen → PHP** (Karte „Standardwerte für alle PHP-Websites“) legen Sie fest, was „Standard verwenden“ bedeutet:
+
+- **Standardversion** für neue Websites (Karte „Einstellungen“; je Tarif überschreibbar).
+- **Standard-Erweiterungen** und ein **Standardwert für jede erlaubte Direktive** (gleiche Tabelle, gleiche Prüfungen wie beim Service). Ein Wert, der dem PHP-Wert entspricht, wird nicht gespeichert; **Zurücksetzen** stellt ihn wieder her.
+- Neue Websites bekommen alles, was sie nicht selbst festlegen, als „Standard verwenden“.
+- **Auf bestehende Services anwenden:** Gespeicherte Standardwerte wirken in der Zelle eines Services erst, wenn sie angewendet werden. **Vorschau der betroffenen Services** zeigt jeden Service, der etwas vom Standard übernimmt (und ob seine Zelle noch ältere Werte hat). Nach der Bestätigung entsteht ein Auftrag, der **nacheinander mit Pause** `php.config.set` je Service ausführt (sanftes Neuladen, Zustandsprüfung, Rückschritt bei Fehlern; Schrittprotokoll im Auftrag). Services mit eigenen Werten bleiben unberührt.
+
+Jede Änderung wird im Audit-Protokoll geführt (`php.settings.changed`, `php.defaults.apply_started`).
 
 ## Meldungen und Protokoll
 
@@ -57,4 +72,4 @@ Jede Änderung zeigt zuerst einen **Plan** mit Warnungen (zum Beispiel sichtbare
 
 ## Hinweis zum Stand
 
-Die Feed-Daten (Patchstände, Lücken) sind eingebettet, bis der signierte Store-Feed und der CVE-Abgleich angebunden sind. Die Incus-Umsetzung der Operation `php.config.set` ist ein Gerüst; getestet ist sie gegen den Fake.
+Die Feed-Daten (Patchstände, Lücken) sind eingebettet, bis der signierte Store-Feed und der CVE-Abgleich angebunden sind. `php.config.set` ist im Incus-Backend umgesetzt und gegen den Incus-Mock getestet, **auf dem echten Host noch nicht**. Erweiterungen kommen als Debian-Pakete aus dem Debian-Archiv (`php-imagick` hängt auf Debian 13 von `php8.4-imagick` ab, das Modul wird für CLI und FPM aktiviert); ein Fremd-Repository (Sury) ist nicht nötig.

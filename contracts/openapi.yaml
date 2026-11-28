@@ -4827,6 +4827,26 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /system/php/defaults/apply:
+    post:
+      tags: [PHP]
+      summary: 'Geänderte Systemstandards auf alle Services anwenden, die sie nutzen (Plan, dann bestätigen)'
+      description: >
+        Betrifft Services, bei denen mindestens eine Direktive oder die Erweiterungen auf „Standard verwenden“ stehen (`inherit`). Ohne `confirm: true` die Vorschau (`200`): je Service
+        `would_change` (die Zelle läuft noch mit älteren Werten) oder `skipped` (`php.defaults_up_to_date`, `service.not_running`), dazu `planHash` und die Pause zwischen den Services.
+        Mit `confirm: true` und `planHash` (`409 bulk.plan_changed` bei Abweichung, `409 php.nothing_to_upgrade` ohne Änderung) entsteht der Job `php.defaults_apply` (`202`): die Services
+        bekommen **nacheinander** `php.config.set` (sanftes Neuladen, Zustandsprüfung, automatischer Rollback je Service); ein Fehler stoppt die anderen nicht (Job `failed` mit
+        `php.defaults_partial`, Ergebnis je Service unter `result.items`, Schrittprotokoll im Job). Services mit eigenen Werten sind nie betroffen.
+      operationId: applyPhpDefaults
+      x-capability: php.system.manage
+      x-reauth: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PhpDefaultsRequest' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/PhpDefaultsPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /services/{serviceId}/document-root:
     parameters: [ { $ref: '#/components/parameters/serviceId' } ]
     put:
@@ -16958,6 +16978,7 @@ components:
         disableFunctions: { type: array, items: { type: string }, description: 'Eigene Ergänzungen zur Basisliste des Betreibers' }
         fpm: { $ref: '#/components/schemas/PhpFpm' }
         advanced: { type: object, additionalProperties: { type: string }, description: 'Nur Schlüssel der Allowlist' }
+        inherit: { type: array, maxItems: 64, items: { type: string }, description: 'Direktiven (Ids wie `memoryLimit`, `advanced.log_errors`) und `extensions`, die dem **Systemstandard** folgen („Standard verwenden“). Gilt: eigener Wert des Services > Systemstandard (Einstellungen › PHP) > eingebauter PHP-Wert. Bei neuen Websites folgt alles, was die Anfrage nicht selbst setzt.' }
     NodeSettings:
       type: object
       description: 'Node.js-Einstellungen eines `app`-Services mit `runtime: node`'
@@ -17067,6 +17088,8 @@ components:
         autoPatch: { type: boolean, description: 'Automatische Patch-Updates im Wartungsfenster (Standard an)' }
         baseDisabledFunctions: { type: array, items: { type: string }, description: 'Immer gesperrte Funktionen; Kunden können ergänzen' }
         upgradeStaggerSeconds: { type: integer, minimum: 0, maximum: 600, description: 'Pause zwischen Services bei Sammel-Updates' }
+        directiveDefaults: { type: object, additionalProperties: { type: [string, integer, boolean] }, description: 'Systemstandard je Direktive (Id wie `memoryLimit`, `advanced.log_errors`); fehlt eine, gilt der eingebaute PHP-Wert. Wirkt auf jeden Service, der „Standard verwenden“ gewählt hat (Vorrang: Service > Systemstandard > eingebaut).' }
+        defaultExtensions: { type: array, items: { type: string }, description: 'Standard-Erweiterungen für Services, die der Liste folgen (nur Allowlist)' }
     PhpGlobalSettingsInput:
       type: object
       properties:
@@ -17074,6 +17097,8 @@ components:
         autoPatch: { type: boolean }
         baseDisabledFunctions: { type: array, maxItems: 200, items: { type: string, pattern: '^[a-z_][a-z0-9_]{1,63}$' }, example: [exec, system] }
         upgradeStaggerSeconds: { type: integer, minimum: 0, maximum: 600, example: 30 }
+        directiveDefaults: { type: object, additionalProperties: { type: [string, integer, boolean] }, example: { memoryLimit: 512M, maxExecutionTime: 60, advanced.log_errors: true }, description: 'Ersetzt die Liste als Ganzes; nur Direktiven der Allowlist (`422 php.directive_forbidden`), Werte wie bei einem Service (`422 validation.failed`); ein Wert gleich dem eingebauten wird nicht gespeichert' }
+        defaultExtensions: { type: array, maxItems: 64, items: { type: string }, example: [imagick, intl] }
     PhpCatalog:
       type: object
       required: [feedAsOf, handler, cgiAvailable, settings, summary, versions]
@@ -17082,6 +17107,8 @@ components:
         handler: { type: string, enum: [php-fpm] }
         cgiAvailable: { type: boolean, description: 'Immer false: php-cgi wird nie angeboten (CVE-2024-4577-Klasse)' }
         settings: { $ref: '#/components/schemas/PhpGlobalSettings' }
+        directives: { type: array, items: { $ref: '#/components/schemas/PhpDirective' }, description: 'Jede Direktive der Allowlist mit Typ, Bereich und Systemstandard (`value` = `default`, `builtin` = eingebauter Wert): die Zeilen der Standardwert-Tabelle' }
+        extensionsAllowed: { type: array, items: { type: string }, description: 'Erweiterungen der Allowlist (für `defaultExtensions`)' }
         summary:
           type: object
           required: [services, vulnerable, eol, patchAvailable]
@@ -17136,6 +17163,33 @@ components:
         to: { type: [string, 'null'], example: 8.3.28 }
         security: { type: string }
         severity: { type: [string, 'null'] }
+    PhpDefaultsRequest:
+      type: object
+      properties:
+        staggerSeconds: { type: integer, minimum: 0, maximum: 600, example: 30 }
+        confirm: { type: boolean }
+        planHash: { type: string, description: 'Aus dem Plan; Pflicht mit `confirm`' }
+    PhpDefaultsItem:
+      type: object
+      required: [serviceId, status]
+      properties:
+        serviceId: { type: string }
+        name: { type: [string, 'null'] }
+        subscriptionId: { type: [string, 'null'] }
+        status: { type: string, enum: [would_change, skipped] }
+        reason: { type: [string, 'null'], description: '`php.defaults_up_to_date`, `service.not_running`' }
+        directives: { type: integer, description: 'Anzahl der Direktiven mit „Standard verwenden“' }
+        extensions: { type: boolean, description: 'Die Erweiterungen folgen dem Standard' }
+    PhpDefaultsPlan:
+      allOf:
+        - { $ref: '#/components/schemas/Plan' }
+        - type: object
+          required: [items, planHash]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/PhpDefaultsItem' } }
+            planHash: { type: string }
+            staggerSeconds: { type: integer }
+            counts: { type: object, additionalProperties: { type: integer } }
     PhpBulkPlan:
       allOf:
         - { $ref: '#/components/schemas/Plan' }
@@ -17167,6 +17221,7 @@ components:
         disableFunctions: { type: array, maxItems: 200, items: { type: string, pattern: '^[a-z_][a-z0-9_]{1,63}$' }, description: 'Eigene Ergänzungen zur Basisliste des Betreibers' }
         fpm: { $ref: '#/components/schemas/PhpFpm' }
         advanced: { type: object, additionalProperties: { type: [string, integer, boolean] }, description: 'Nur Schlüssel der Allowlist (`422 php.directive_forbidden`)' }
+        inherit: { type: array, maxItems: 64, items: { type: string }, description: 'Direktiven (Ids wie `memoryLimit`, `advanced.log_errors`) und `extensions`, die dem **Systemstandard** folgen („Standard verwenden“). Gilt: eigener Wert des Services > Systemstandard (Einstellungen › PHP) > eingebauter PHP-Wert. Bei neuen Websites folgt alles, was die Anfrage nicht selbst setzt. Beim Ändern ersetzt die Liste die bisherige als Ganzes; gesperrte Direktiven: `422 php.directive_locked`.' }
         confirm: { type: boolean }
     PhpFpm:
       type: object
@@ -17319,8 +17374,10 @@ components:
         ini: { type: string, example: memory_limit }
         group: { type: string, enum: [basic, advanced] }
         type: { type: string, enum: [size, int, bool, enum, timezone, regex] }
-        value: { type: [string, integer, boolean, 'null'] }
-        default: { type: [string, integer, boolean, 'null'] }
+        value: { type: [string, integer, boolean, 'null'], description: 'Wirksamer Wert (bei `inherited` der Systemstandard)' }
+        default: { type: [string, integer, boolean, 'null'], description: 'Systemstandard (Betreiber, sonst der eingebaute Wert)' }
+        builtin: { type: [string, integer, boolean, 'null'], description: 'Eingebauter PHP-/Plattformwert' }
+        inherited: { type: boolean, description: '„Standard verwenden“: `value` ist der aufgelöste Systemstandard' }
         min: { type: integer }
         max: { type: integer }
         options: { type: array, items: { type: string } }
@@ -17357,9 +17414,11 @@ components:
               warning: { type: [string, 'null'], enum: [eol, eol_soon, null] }
               compatibility: { type: [string, 'null'], enum: [upgrade, downgrade, null] }
         directives: { type: array, items: { $ref: '#/components/schemas/PhpDirective' } }
+        iniSnippet: { type: string, description: 'Wirksame php.ini des Services (nur lesend): die Schlüssel, die nexusd schreibt, `disable_functions`, Hinweis auf `open_basedir` und Erweiterungen' }
+        pendingDefaults: { type: boolean, description: 'Der Service folgt Systemstandards, die sich nach dem letzten Anwenden geändert haben' }
         extensions:
           type: object
-          properties: { allowed: { type: array, items: { type: string } }, enabled: { type: array, items: { type: string } }, locked: { type: [string, 'null'] } }
+          properties: { allowed: { type: array, items: { type: string } }, enabled: { type: array, items: { type: string } }, systemDefault: { type: array, items: { type: string } }, inherited: { type: boolean }, locked: { type: [string, 'null'] } }
         disableFunctions:
           type: object
           properties: { base: { type: array, items: { type: string } }, own: { type: array, items: { type: string } }, effective: { type: array, items: { type: string } }, locked: { type: [string, 'null'] } }

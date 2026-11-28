@@ -1226,6 +1226,7 @@
 "document_root.no_change": "The document root is already set to this directory."
 "service.document_root_failed": "The website does not answer correctly after the change; the previous document root was restored."
 "php.upgrade_partial": "{failed} services could not be upgraded, {succeeded} succeeded."
+"php.defaults_partial": "{failed} services could not take over the new PHP defaults (previous state restored), {succeeded} succeeded."
 "notification.php.vulnerable_version.subject": "PHP vulnerability in {service}"
 "notification.php.vulnerable_version.body": "{service} ({subscription}) runs PHP {version}; known: {cve} ({severity}). Fixed from {fixedIn}. Please upgrade."
 "notification.php.upgraded.subject": "PHP upgraded"

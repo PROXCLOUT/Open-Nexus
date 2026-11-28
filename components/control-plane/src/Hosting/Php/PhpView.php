@@ -61,7 +61,9 @@ final readonly class PhpView
             'feedAsOf' => PhpFeed::AS_OF,
             'handler' => 'php-fpm',
             'cgiAvailable' => false,
-            'settings' => $settings,
+            'settings' => PhpStore::out($settings),
+            'directives' => $this->systemDirectives(),
+            'extensionsAllowed' => RuntimeCatalog::PHP_EXTENSIONS,
             'summary' => [
                 'services' => count($rows),
                 'vulnerable' => $vulnerableAll,
@@ -70,6 +72,27 @@ final readonly class PhpView
             ],
             'versions' => $versions,
         ];
+    }
+
+    /**
+     * Every allowlisted directive with its system default (`value` = `default`): the rows of the operator's defaults table.
+     *
+     * @return list<array<string, mixed>> `PhpDirective`
+     */
+    private function systemDirectives(): array
+    {
+        $rows = [];
+        foreach (PhpDirectives::BASIC as $id => [$ini, $type, $constraint, $group]) {
+            $default = $this->store->directiveDefault($id);
+            $rows[] = $this->directive($id, $ini, $type, $constraint, $group, $default, $default, PhpDirectives::builtin($id), false, null, true);
+        }
+        foreach (PhpDirectives::ADVANCED as $key => [$type, $constraint]) {
+            $id = 'advanced.'.$key;
+            $default = $this->store->directiveDefault($id);
+            $rows[] = $this->directive($id, $key, $type, $constraint, 'advanced', $default, $default, PhpDirectives::builtin($id), false, null, true);
+        }
+
+        return $rows;
     }
 
     /**
@@ -94,22 +117,24 @@ final readonly class PhpView
     public function service(Service $service, bool $operator, ?\DateTimeImmutable $now = null): array
     {
         $spec = $service->getSpec();
-        $php = RuntimeSpecs::phpFilled($spec['php'] ?? []);
+        $stored = RuntimeSpecs::phpFilled($spec['php'] ?? []);
+        $php = $this->policy->resolve($stored); // what runs (or will run after the next apply): own value > system default > built-in
         $row = $this->inventory->describe($service, $now);
         $locks = array_column($this->policy->locks($service), 'reason', 'key');
-        $defaults = RuntimeSpecs::php(null, 'php');
         $settings = $this->store->get();
         $current = $php['version'];
+        $follow = $stored['inherit'];
 
         $directives = [];
         foreach (PhpDirectives::BASIC as $id => [$ini, $type, $constraint, $group]) {
-            $directives[] = $this->directive($id, $ini, $type, $constraint, $group, PhpDirectives::value($php, $id), PhpDirectives::value($defaults, $id), $locks[$id] ?? null, $operator);
+            $directives[] = $this->directive($id, $ini, $type, $constraint, $group, PhpDirectives::value($php, $id), $this->store->directiveDefault($id), PhpDirectives::builtin($id), in_array($id, $follow, true), $locks[$id] ?? null, $operator);
         }
         foreach (PhpDirectives::ADVANCED as $key => [$type, $constraint, $default]) {
             $id = 'advanced.'.$key;
             $value = $php['advanced'][$key] ?? $default;
-            $directives[] = $this->directive($id, $key, $type, $constraint, 'advanced', $value, $default, $locks[$id] ?? $locks['advanced'] ?? null, $operator);
+            $directives[] = $this->directive($id, $key, $type, $constraint, 'advanced', $value, $this->store->directiveDefault($id), PhpDirectives::builtin($id), in_array($id, $follow, true), $locks[$id] ?? $locks['advanced'] ?? null, $operator);
         }
+        $disabled = $this->policy->effectiveDisabledFunctions($php);
 
         $versions = [];
         foreach (PhpFeed::minors() as $minor) {
@@ -141,11 +166,13 @@ final readonly class PhpView
             'eolStatus' => $row['eolStatus'],
             'security' => $row['security'],
             'upgrade' => ['patch' => $row['upgrade']['patch'], 'autoPatch' => $row['upgrade']['autoPatch']],
-            'settings' => $php,
+            'settings' => $stored,
             'versions' => $versions,
+            'iniSnippet' => PhpDirectives::snippet($php, $disabled),
+            'pendingDefaults' => $this->policy->pendingDefaults($service),
             'directives' => $directives,
-            'extensions' => ['allowed' => RuntimeCatalog::PHP_EXTENSIONS, 'enabled' => $php['extensions'], 'locked' => $locks['extensions'] ?? null],
-            'disableFunctions' => ['base' => $settings['baseDisabledFunctions'], 'own' => $php['disableFunctions'], 'effective' => $this->policy->effectiveDisabledFunctions($php), 'locked' => $locks['disableFunctions'] ?? null],
+            'extensions' => ['allowed' => RuntimeCatalog::PHP_EXTENSIONS, 'enabled' => $php['extensions'], 'systemDefault' => $settings['defaultExtensions'], 'inherited' => in_array('extensions', $follow, true), 'locked' => $locks['extensions'] ?? null],
+            'disableFunctions' => ['base' => $settings['baseDisabledFunctions'], 'own' => $php['disableFunctions'], 'effective' => $disabled, 'locked' => $locks['disableFunctions'] ?? null],
             'fpm' => ['values' => $php['fpm'], 'maxChildrenAllowed' => max(1, intdiv($memory, PhpPolicy::MB_PER_WORKER)), 'memoryMB' => $memory, 'mbPerWorker' => PhpPolicy::MB_PER_WORKER, 'locked' => $locks['fpm'] ?? null],
             'openBasedir' => ['fixed' => true],
             'locked' => $operator ? [] : array_map(static fn (string $key, string $reason) => ['key' => $key, 'reason' => $reason], array_keys($locks), array_values($locks)),
@@ -157,7 +184,7 @@ final readonly class PhpView
      *
      * @return array<string, mixed> `PhpDirective`
      */
-    private function directive(string $id, string $ini, string $type, mixed $constraint, string $group, mixed $value, mixed $default, ?string $locked, bool $operator): array
+    private function directive(string $id, string $ini, string $type, mixed $constraint, string $group, mixed $value, mixed $default, mixed $builtin, bool $inherited, ?string $locked, bool $operator): array
     {
         $norm = static fn (mixed $v): mixed => match (true) {
             $type === 'bool' => $v === true || $v === '1',
@@ -166,7 +193,7 @@ final readonly class PhpView
         };
         $value = $norm($value);
         $default = $norm($default);
-        $d = ['id' => $id, 'ini' => $ini, 'group' => $group, 'type' => $type, 'value' => $value, 'default' => $default, 'locked' => $operator ? null : $locked, 'lockedByPlan' => $locked];
+        $d = ['id' => $id, 'ini' => $ini, 'group' => $group, 'type' => $type, 'value' => $value, 'default' => $default, 'builtin' => $norm($builtin), 'inherited' => $inherited, 'locked' => $operator ? null : $locked, 'lockedByPlan' => $locked];
         if (in_array($type, ['int', 'size'], true) && is_array($constraint)) {
             $d += ['min' => $constraint[0], 'max' => $constraint[1]];
         }

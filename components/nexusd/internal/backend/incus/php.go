@@ -44,6 +44,9 @@ func (b *Backend) PhpConfigSet(ctx context.Context, a ops.PhpConfigSetArgs) (ops
 			return ops.PhpConfigSetResult{}, err
 		}
 	}
+	if err := b.phpAssertLoaded(ctx, a.Cell, ver, a.Extensions); err != nil {
+		return ops.PhpConfigSetResult{}, err
+	}
 	poolPath := "/etc/php/" + ver + "/fpm/pool.d/opennexus.conf"
 	old, err := b.readFile(ctx, a.Cell, poolPath)
 	if err != nil {
@@ -104,4 +107,45 @@ func phpConfigPool(a ops.PhpConfigSetArgs, old string) string {
 		}
 	}
 	return sb.String()
+}
+
+// phpModules maps the extensions that need an extra Debian package to the module name `php -m` prints (lower case).
+var phpModules = map[string]string{"bcmath": "bcmath", "pgsql": "pgsql", "pdo_pgsql": "pdo_pgsql", "redis": "redis", "imagick": "imagick", "apcu": "apcu"}
+
+// phpAssertLoaded checks that every requested extension that came from an extra package is really loaded by the CLI (`php -m`, cron and
+// build scripts) and by FPM (`php-fpm<ver> -m`, the website): Debian enables a module for all SAPIs when its package is installed, a
+// missing line means the package did not install or the module is disabled. A broken extension is reported instead of a site that
+// only fails at the first image.
+func (b *Backend) phpAssertLoaded(ctx context.Context, cell, ver string, exts []string) error {
+	var want []string
+	for _, e := range exts {
+		if m, ok := phpModules[e]; ok {
+			want = append(want, m)
+		}
+	}
+	if len(want) == 0 {
+		return nil
+	}
+	for _, sapi := range []struct {
+		name string
+		argv []string
+	}{{"php-cli", []string{"/usr/bin/php", "-m"}}, {"php-fpm", []string{"/usr/sbin/php-fpm" + ver, "-m"}}} {
+		r, err := b.exec(ctx, cell, sapi.argv, execOpts{})
+		if err != nil {
+			return err
+		}
+		if r.Code != 0 {
+			return ops.Errorf(ops.CodeBackend, "%s -m failed (exit %d)", sapi.name, r.Code)
+		}
+		loaded := map[string]bool{}
+		for _, line := range strings.Split(string(r.Stdout), "\n") {
+			loaded[strings.ToLower(strings.TrimSpace(line))] = true
+		}
+		for _, m := range want {
+			if !loaded[m] {
+				return ops.Errorf(ops.CodeBackend, "php extension %s is installed but not loaded by %s", m, sapi.name)
+			}
+		}
+	}
+	return nil
 }

@@ -80,6 +80,7 @@ final class RuntimeSpecs
             'disableFunctions' => PhpDirectives::functions($b->optionalList('disableFunctions', 0, 200) ?? [], 'website.php.disableFunctions'),
             'fpm' => ['pm' => $pm, 'maxChildren' => $fpm->optionalInt('maxChildren', 1, 200) ?? 5, 'maxRequests' => $fpm->optionalInt('maxRequests', 0, 10000) ?? 500],
             'advanced' => PhpDirectives::advanced($b->optionalObject('advanced') ?? []),
+            'inherit' => self::inherit($b->optionalList('inherit', 0, 64) ?? []),
         ];
     }
 
@@ -104,7 +105,27 @@ final class RuntimeSpecs
      */
     public static function isDefaultPhp(array $php, string $runtime): bool
     {
-        return $php === self::php(null, $runtime);
+        return array_diff_key($php, ['inherit' => 1]) === array_diff_key(self::php(null, $runtime), ['inherit' => 1]);
+    }
+
+    /**
+     * The directives (and `extensions`) that follow the system default instead of an own value ("Standard verwenden").
+     *
+     * @param list<mixed> $ids
+     *
+     * @return list<string> sorted, unique
+     */
+    private static function inherit(array $ids): array
+    {
+        $out = [];
+        foreach ($ids as $id) {
+            is_string($id) && in_array($id, PhpDirectives::inheritable(), true) || throw ProblemException::invalid('website.php.inherit', 'directive ids like memoryLimit, advanced.log_errors or extensions');
+            $out[$id] = $id;
+        }
+        $list = array_values($out);
+        sort($list);
+
+        return $list;
     }
 
     /**
