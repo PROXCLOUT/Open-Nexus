@@ -7,6 +7,8 @@ namespace App\Support;
 use App\Api\ProblemException;
 use App\Audit\Audit;
 use App\Entity\Backup;
+use App\Entity\Customer;
+use App\Entity\Membership;
 use App\Entity\Environment;
 use App\Entity\Evidence;
 use App\Entity\MailDomain;
@@ -36,7 +38,7 @@ final class ContentAccess
         'rotateDatabasePassword' => 'database', 'setDatabaseExternalAccess' => 'database', 'createDatabaseAdminSession' => 'database',
         'downloadBackup' => 'backups',
         'downloadEvidence' => 'evidence',
-        'createMailWebmailSession' => 'mail',
+        'createMailWebmailSession' => 'mail', 'setMailboxPassword' => 'mail', 'createMailAppPassword' => 'mail', 'setMailForward' => 'mail',
     ];
 
     public function __construct(
@@ -72,7 +74,7 @@ final class ContentAccess
         foreach ($this->em->getRepository(SupportAccess::class)->findBy(['kind' => SupportAccess::GRANT, 'subscription' => $subscription, 'status' => 'active']) as $grant) {
             if ($grant->isActive() && ($grant->getGrantee() === null || $grant->getGrantee()->getId() === $user->getId())
                 && ($grant->getScopeType() === 'subscription' || $grant->getScopeType() === 'project' && $grant->getScopeId() === $projectId || $grant->getScopeType() === 'environment' && $grant->getScopeId() === $environmentId)
-                && ($type === null || in_array($type, $grant->getContentTypes(), true))) {
+                && ($type === null ? self::unrestricted($grant) : in_array($type, $grant->getContentTypes(), true))) {
                 $this->used($grant, $subscription, $operation, $type, $user);
 
                 return;
@@ -83,6 +85,64 @@ final class ContentAccess
             'metadata' => ['operation' => $operation, 'content' => $type],
         ]);
         throw new ProblemException(403, 'support.access_required', ['content' => $type ?? 'any']);
+    }
+
+    /**
+     * Members and their roles (checkpoint 2, ST-03): who can add a user to a customer can read everything the customer has. An operator who is not a
+     * member himself therefore needs what customer content needs: `content.access` (recorded for the customer) or an unrestricted grant of the customer.
+     * The first user of a customer without any user (onboarding by the operator) is the exception: there is nobody to ask and nothing to take over.
+     *
+     * @throws ProblemException 403 support.access_required
+     */
+    public function members(User $user, Customer $customer, ?Subscription $subscription, string $operation): void
+    {
+        if (!$user->isOperator()) {
+            return;
+        }
+        foreach ($user->getMemberships() as $m) {
+            if ($m->isActive() && ($m->getCustomer()?->getId() === $customer->getId() || $subscription !== null && $m->getSubscription()?->getId() === $subscription->getId())) {
+                return;
+            }
+        }
+        $subscriptions = $subscription !== null ? [$subscription] : $this->em->getRepository(Subscription::class)->findBy(['customer' => $customer]);
+        $users = (int) $this->em->createQuery('SELECT COUNT(m.id) FROM '.Membership::class.' m WHERE m.customer = :c OR m.subscription IN (:s)')
+            ->setParameter('c', $customer)->setParameter('s', $this->em->getRepository(Subscription::class)->findBy(['customer' => $customer]) ?: [''])->getSingleScalarResult();
+        if ($users === 0) {
+            return;
+        }
+        if ($user->grants()->has(OperatorRoles::CONTENT)) {
+            $this->audit->log('operator.content_access', [
+                'actor' => ['type' => 'support', 'id' => $user->getId()], 'category' => 'support', 'severity' => 'info',
+                // the customer reads his access log per subscription: an action on the customer itself is filed under his first one
+                'customer_id' => $customer->getId(), 'subscription_id' => ($subscription ?? ($subscriptions[0] ?? null))?->getId(),
+                'metadata' => ['operation' => $operation, 'content_type' => 'members', 'scope' => $subscription !== null ? ['type' => 'subscription', 'id' => $subscription->getId()] : ['type' => 'customer', 'id' => $customer->getId()]],
+            ]);
+
+            return;
+        }
+        foreach ($subscriptions as $candidate) {
+            foreach ($this->em->getRepository(SupportAccess::class)->findBy(['kind' => SupportAccess::GRANT, 'subscription' => $candidate, 'status' => 'active']) as $grant) {
+                if ($grant->isActive() && ($grant->getGrantee() === null || $grant->getGrantee()->getId() === $user->getId()) && $grant->getScopeType() === 'subscription' && self::unrestricted($grant)) {
+                    $this->used($grant, $candidate, $operation, null, $user);
+
+                    return;
+                }
+            }
+        }
+        $this->audit->log('support_access.denied', [
+            'result' => 'denied', 'severity' => 'warning', 'actor' => ['type' => 'user', 'id' => $user->getId()], 'customer_id' => $customer->getId(), 'subscription_id' => $subscription?->getId(),
+            'metadata' => ['operation' => $operation, 'content' => 'members'],
+        ]);
+        throw new ProblemException(403, 'support.access_required', ['content' => 'any']);
+    }
+
+    /**
+     * Operations without a content type of their own (file manager, terminal, SSH logins, cron commands, members: a way to everything in the cell or
+     * the account) need a grant for every content type. A grant the customer restricted to `logs` opens the logs and nothing else (checkpoint 2, ST-04).
+     */
+    private static function unrestricted(SupportAccess $grant): bool
+    {
+        return array_diff(SupportAccessController::CONTENT_TYPES, $grant->getContentTypes()) === [];
     }
 
     private function operatorAccess(Subscription $subscription, ?string $projectId, ?string $environmentId, string $operation, ?string $type, User $user): void

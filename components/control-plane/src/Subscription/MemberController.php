@@ -20,7 +20,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /** Team of a subscription: developer, editor, readonly. Customer owners/admins have implicit access and are not listed. */
 final class MemberController extends ApiController
 {
-    public function __construct(private readonly Access $access, private readonly Members $members)
+    public function __construct(private readonly Access $access, private readonly Members $members, private readonly \App\Support\ContentAccess $content)
     {
     }
 
@@ -34,14 +34,16 @@ final class MemberController extends ApiController
     public function add(string $subscriptionId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $subscription = $this->access->load(Subscription::class, $subscriptionId);
+        $this->content->members($user, $subscription->getCustomer(), $subscription, 'addSubscriptionMember');
 
         return $this->json(Members::view($this->members->invite($subscription, Body::from($request), $user)), 201);
     }
 
     #[Op('PATCH', '/subscriptions/{subscriptionId}/members/{userId}', 'updateSubscriptionMember', 'subscription.members.manage')]
-    public function update(string $subscriptionId, string $userId, Request $request): JsonResponse
+    public function update(string $subscriptionId, string $userId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $subscription = $this->access->load(Subscription::class, $subscriptionId);
+        $this->content->members($user, $subscription->getCustomer(), $subscription, 'updateSubscriptionMember');
         $membership = $this->members->find($subscription, $userId, 'member.not_found');
         $this->members->changeRole($membership, Body::from($request), $subscription);
 

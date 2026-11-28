@@ -35,6 +35,7 @@ final class CustomerController extends ApiController
         private readonly Access $access,
         private readonly Members $members,
         private readonly JobQueue $jobs,
+        private readonly \App\Support\ContentAccess $content,
     ) {
     }
 
@@ -137,14 +138,16 @@ final class CustomerController extends ApiController
     public function invite(string $customerId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $customer = $this->access->load(Customer::class, $customerId);
+        $this->content->members($user, $customer, null, 'inviteCustomerUser');
 
         return $this->json(Members::view($this->members->invite($customer, Body::from($request), $user)), 201);
     }
 
     #[Op('PATCH', '/customers/{customerId}/users/{userId}', 'updateCustomerUser', 'customer.users.manage')]
-    public function updateUser(string $customerId, string $userId, Request $request): JsonResponse
+    public function updateUser(string $customerId, string $userId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $customer = $this->access->load(Customer::class, $customerId);
+        $this->content->members($user, $customer, null, 'updateCustomerUser');
         $membership = $this->members->find($customer, $userId, 'user.not_found');
         $this->members->changeRole($membership, Body::from($request), $customer);
 

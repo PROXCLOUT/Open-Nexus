@@ -7714,6 +7714,7 @@ paths:
       description: >
         `password` (write-only) oder `oneTimePassword: true`. Beendet bestehende Sitzungen nicht automatisch; `revokeSessions: true` tut es. `x-reauth`. Nie im Audit, nie in Logs.
       operationId: setMailboxPassword
+      x-content: true
       x-capability: mail.manage
       x-reauth: true
       parameters:
@@ -7744,6 +7745,7 @@ paths:
       description: >
         Erzeugt ein Passwort für ein Gerät/Programm (`name`, `scope`: `imap_smtp`); der Klartext erscheint **einmal** in der Antwort. Höchstens 10 je Postfach.
       operationId: createMailAppPassword
+      x-content: true
       x-capability: mail.manage
       x-reauth: true
       parameters:
@@ -8026,6 +8028,7 @@ paths:
       summary: 'Weiterleitung des Postfachs setzen'
       description: 'Leitet eingehende Post an andere Adressen weiter (höchstens 5), optional mit Kopie im Postfach. Externe Ziele nur, wenn die Domain `allowExternalForwarding` erlaubt (`422 mail.forwarding_external_forbidden`).'
       operationId: setMailForward
+      x-content: true
       x-capability: mail.manage
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MailForward' } } } }
       responses:
@@ -8110,6 +8113,7 @@ paths:
       description: >
         `username` (`^[a-z][a-z0-9_-]{2,31}$`, eindeutig je Umgebung), `publicKeys` (ed25519, ecdsa oder rsa ≥ 3072 Bit; Schlüsselarten gemäß `settings.ssh.allowedKeyTypes`; höchstens 10), `shell: false` (Standard: **nur SFTP**, eingesperrt ins Wurzelverzeichnis der Umgebung). `shell: true` erlaubt eine Anmeldeshell als unprivilegierter Projektbenutzer in der Zelle (nie auf dem Host) und braucht `x-reauth`; sonst nicht (bedingt). Limit `maxSshUsers` (`limit.exceeded`).
       operationId: createSshUser
+      x-content: true
       x-capability: ssh.manage
       x-reauth: true
       parameters:
@@ -8127,6 +8131,7 @@ paths:
       summary: 'SFTP-/SSH-Passwort neu setzen oder erzeugen'
       description: 'Setzt `passwordAuth: true`. Ohne `password` im Body wird ein starkes Passwort erzeugt und **einmal** zurückgegeben. `403 ssh.password_auth_disabled`, wenn in den Einstellungen abgeschaltet.'
       operationId: setSshUserPassword
+      x-content: true
       x-capability: ssh.manage
       x-reauth: true
       parameters:
@@ -8154,6 +8159,7 @@ paths:
       description: >
         `publicKeys` ersetzen die Liste (Hinzufügen/Entfernen ist je Schlüssel auditiert: `ssh.key_added|removed`), `shell` (Einschalten braucht `x-reauth`, bedingt), `enabled`. Wirkt sofort am Gateway; offene Sitzungen eines entfernten Schlüssels werden beendet.
       operationId: updateSshUser
+      x-content: true
       x-capability: ssh.manage
       x-reauth: true
       parameters:
@@ -8203,6 +8209,7 @@ paths:
       description: >
         Der Befehl läuft **in der Zelle** der Umgebung als unprivilegierter Projektbenutzer (nie auf dem Host); die Control Plane schreibt die Crontab über `cron.set`, der Cron-Dienst der Zelle führt sie aus. `schedule`: fünf Felder (Minute Stunde Tag Monat Wochentag; Zahlen, Listen, Bereiche, Schritte), **mindestens alle 5 Minuten**, in der Zeitzone `timezone` (Standard `Europe/Berlin`). Limit `maxCronJobs` je Umgebung (`409 limit.exceeded`). `422 cron.schedule_invalid`, `422 cron.interval_too_short`.
       operationId: createCronJob
+      x-content: true
       x-capability: cron.manage
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CronJobInput' } } } }
       responses:
@@ -8218,6 +8225,7 @@ paths:
       summary: 'Cron-Job ersetzen'
       description: 'Ersetzt alle Felder (auch `enabled`); die Crontab der Zelle wird neu geschrieben.'
       operationId: updateCronJob
+      x-content: true
       x-capability: cron.manage
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CronJobInput' } } } }
       responses:
@@ -8242,6 +8250,7 @@ paths:
       summary: 'Cron-Job jetzt ausführen'
       description: 'Führt den Job sofort einmal aus (auch wenn `enabled: false`), wartet auf das Ende und liefert den Lauf. `409 environment.not_ready`, wenn die Zelle nicht läuft.'
       operationId: runCronJob
+      x-content: true
       x-capability: cron.manage
       responses:
         '200': { description: 'Lauf beendet', content: { application/json: { schema: { $ref: '#/components/schemas/CronJobRun' } } } }
@@ -8255,6 +8264,7 @@ paths:
       summary: 'Laufverlauf eines Cron-Jobs'
       description: 'Neueste zuerst; aufbewahrt werden die letzten 50 Läufe.'
       operationId: listCronJobRuns
+      x-content: true
       x-capability: cron.read
       parameters:
         - { $ref: '#/components/parameters/page' }
