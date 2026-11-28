@@ -100,7 +100,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.quarantine` | `{name, evidence:{memory:bool}}` | `{snapshotId, memoryDumpRef\|null, quarantinedAt}` |
 | `cell.compare` | `{name, other}` | `{added, removed, modified, truncated, paths:[{path, change}]}` (höchstens 1000 Pfade, nur Metadaten, nie Inhalte) |
 | `cell.release` | `{name, replacement?}` | `{cell:Cell, retired:string\|null}` |
-| `route.set` | `{host, cell, service, port, redirect?:{to:"https://<neuer Host>", status:301, until:RFC3339}, page?:"maintenance"\|"suspended"\|"service-stopped"}` | `Route` (mit `page`: der Edge liefert statt der Weiterleitung an den Service die gleichnamige Standardseite mit ihrem Status, siehe „Standardseiten“; mit `redirect`: der Host antwortet nur noch mit `301` auf `to` bis `until`, danach entfernt ihn die Control Plane per `route.delete`; ältere Edges ohne Weiterleitung antworten `args.invalid`, die Control Plane entfernt dann die alte Route) **Ausnahme (ADR-0022):** `cell: "p-panel"` mit `service: "panel"` routet den Hostnamen der Control Plane an die Plattformzelle `p-panel` (Port 80); ohne `page`, ohne Dienst-Prüfung, die Zelle muss laufen. |
+| `route.set` | `{host, cell, service, port, redirect?:{to:"https://<neuer Host>", status:301, until:RFC3339}, page?:"maintenance"\|"suspended"\|"service-stopped", options?:RouteOptions}` | `Route` (mit `page`: der Edge liefert statt der Weiterleitung an den Service die gleichnamige Standardseite mit ihrem Status, siehe „Standardseiten“; mit `redirect`: der Host antwortet nur noch mit `301` auf `to` bis `until`, danach entfernt ihn die Control Plane per `route.delete`; ältere Edges ohne Weiterleitung antworten `args.invalid`, die Control Plane entfernt dann die alte Route) **Ausnahme (ADR-0022):** `cell: "p-panel"` mit `service: "panel"` routet den Hostnamen der Control Plane an die Plattformzelle `p-panel` (Port 80); ohne `page`, ohne Dienst-Prüfung, die Zelle muss laufen. |
 | `route.delete` | `{host}` | `{}` |
 | `route.list` | – | `{routes:[Route]}` |
 | `snapshot.create` | `{cell, label, quiesce:bool}` | `Snapshot` (mit `consistency:"application"\|"crash"`) |
@@ -276,6 +276,23 @@ nexusd führt ein **eigenes, nur anfügendes, per Prüfsumme verkettetes Protoko
 | Soft-Delete | `cell.undelete` ist bis zum tatsächlichen Purge möglich, nicht nur bis `purgeAfter` |
 | Store-Skripte (ADR-0018) | `store.script.run` trägt den Skriptinhalt im signierten Body (nexusd lädt nichts nach); Prüfsumme, Phase und Größen werden vor jeder Wirkung geprüft; Ausgabe ist geschwärzt (`secretKeys`) und auf 64 KiB je Strom gekürzt; `exitCode ≠ 0` ist ein Ergebnis, kein Fehler; `uninstall` legt zuerst einen geschützten Schnappschuss an; Ereignis-Metadaten enthalten nie `env` oder Skriptinhalt |
 | Compose-Prüfung beim Deploy | prüft die Compose-Datei aus der Quelle (Git) bzw. der Katalog-Vorlage; zusätzlich gelten absolute `devices`-Pfade und `driver_opts.device` als `compose.no_host_mounts`; nicht sicher lesbares YAML (Anker, Aliase, Merge-Keys, Duplikate, Tabs) → `args.invalid`, nie „keine Verstöße“ |
+
+### Webserver-Einstellungen je Route (`route.set` `options`)
+
+Additiv, ohne neue Operation: `options` trägt die **vollständigen** Webserver-Einstellungen des Hosts (ein `route.set` ohne `options` entfernt sie wieder; die Control Plane sendet bei jedem Routen immer den ganzen Satz). Nexusd baut daraus typisierte Caddy-Handler, kein freier Text. Nicht für die Panel-Route (`args.invalid`), bei `page` ersetzt die Standardseite die Route samt Einstellungen.
+
+| Feld | Wert | Wirkung |
+|---|---|---|
+| `redirect` `www` | `none` \| `to_apex` \| `to_www` | `www.<apex>` → `<apex>` bzw. `<apex>` → `www.<apex>` (301, Pfad und Query bleiben); gilt für den Host der Route, der andere Host bleibt unberührt |
+| `redirect` `https` | bool | Klartext-HTTP-Anfragen (Schema `http` ohne `X-Forwarded-Proto: https`) werden mit 301 auf `https://` geschickt |
+| `errorPages` | `{"404"?:"/404.html", "500"?:"/500.html"}` | Pfad einer Datei (`.html`, `.htm`, `.txt`, `[A-Za-z0-9._/-]`, kein `..`) im Startverzeichnis des Services; antwortet der Service mit dem Status, fragt der Edge ihn nach der Datei und liefert sie mit dem ursprünglichen Status |
+| `basicAuth` | `{realm?, users:[{name, hash}]}` (1–50) | HTTP-Basic-Schutz des ganzen Hosts; `hash` ist ein **bcrypt-Hash** (`$2a$`/`$2b$`/`$2y$`, von der Control Plane erzeugt; nexusd bekommt nie ein Passwort) und geht base64-kodiert an Caddy |
+| `ipAllow`, `ipDeny` | je bis 100 IP-Adressen oder CIDR-Bereiche | `ipDeny` zuerst (403, Verbindung geschlossen); mit `ipAllow` kommen nur diese durch. Maßgeblich ist die Adresse der Verbindung; im Tunnel-Modus kommt jede Verbindung von `cloudflared`, die Control Plane bietet die Listen dort nicht an |
+| `headers` | `{Name: Wert}` (bis 20) | werden an jede Antwort gesetzt; verboten: `Host`, `Content-Length`, `Content-Type`, `Set-Cookie`, `Location`, `Transfer-Encoding`, `Connection`, `WWW-Authenticate`, `Authorization` u. ä. sowie `X-Nexus*`; Wert druckbares ASCII ≤ 512 Zeichen, **keine Klammern** (Caddy-Platzhalter) |
+| `staticCacheSeconds` | 0–31536000 | `Cache-Control: public, max-age=N` nur für Bilder, Schriften, CSS und JavaScript |
+| `maxBodyMB` | 0–2048 | größte Anfrage (Upload); 0 = Standard des Edge |
+
+`Route` (Antwort von `route.set`, `route.list`) trägt additiv `options:true`, wenn Einstellungen aktiv sind; die Einstellungen selbst (Hashes) werden nie aufgelistet. **Auf echtem Caddy ungetestet** (Mock-Tests gegen die Admin-API).
 
 ### Standardseiten (Edge und Website-Zellen)
 

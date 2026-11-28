@@ -31,6 +31,7 @@ final readonly class Removal
         foreach ([
             'DELETE '.Deployment::class.' x WHERE x.service IN ('.$services.')',
             'DELETE '.EnvVar::class.' x WHERE x.service IN ('.$services.')',
+            'DELETE '.\App\Entity\EnvironmentVar::class.' x WHERE x.environment = :e',
             'DELETE '.Domain::class.' x WHERE x.environment = :e',
             'DELETE '.Backup::class.' x WHERE x.environment = :e',
             'DELETE '.Service::class.' x WHERE x.environment = :e',

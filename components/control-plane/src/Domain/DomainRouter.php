@@ -7,7 +7,9 @@ namespace App\Domain;
 use App\Entity\Domain;
 use App\Entity\Job;
 use App\Entity\Service;
+use App\Hosting\Ingress\IngressSettings;
 use App\Nexusd\Cells;
+use App\Service\WebSettings;
 use Doctrine\ORM\EntityManagerInterface;
 
 /**
@@ -16,7 +18,7 @@ use Doctrine\ORM\EntityManagerInterface;
  */
 final readonly class DomainRouter
 {
-    public function __construct(private EntityManagerInterface $em, private Cells $cells)
+    public function __construct(private EntityManagerInterface $em, private Cells $cells, private IngressSettings $ingress)
     {
     }
 
@@ -29,7 +31,13 @@ final readonly class DomainRouter
             $this->cells->idempotent($environment, 'route.delete', ['host' => $domain->getHostname()], $job->step('route.delete:'.$domain->getHostname()));
             $domain->setCertificate('pending');
         } elseif ($service->getCurrentDeploymentId() !== null && $service->routePort() !== null) {
-            $route = $this->cells->call($environment, 'route.set', ['host' => $domain->getHostname(), 'service' => $service->getWorkload(), 'port' => $service->routePort()], $job->step('route.set:'.$domain->getHostname()));
+            $args = ['host' => $domain->getHostname(), 'service' => $service->getWorkload(), 'port' => $service->routePort()];
+            if (($service->getSpec()['maintenance'] ?? false) === true) {
+                $args['page'] = 'maintenance'; // the edge answers with the maintenance page instead of forwarding
+            } elseif (($options = WebSettings::routeOptions($service->getSpec(), $this->ingress->mode() === 'tunnel')) !== null) {
+                $args['options'] = $options; // always the complete set: a route.set without options removes them
+            }
+            $route = $this->cells->call($environment, 'route.set', $args, $job->step('route.set:'.$domain->getHostname()));
             $domain->setCertificate(($route['tls'] ?? 'pending') === 'active' ? 'active' : 'pending');
         }
         $this->em->flush();

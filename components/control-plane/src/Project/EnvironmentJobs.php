@@ -47,7 +47,7 @@ final readonly class EnvironmentJobs implements JobAction
 
     public static function types(): array
     {
-        return ['environment.create', 'environment.delete', 'environment.purge', 'environment.purge_now', 'environment.promote'];
+        return ['environment.create', 'environment.delete', 'environment.purge', 'environment.purge_now', 'environment.promote', 'environment.env_apply'];
     }
 
     public function run(Job $job): ?array
@@ -59,10 +59,34 @@ final readonly class EnvironmentJobs implements JobAction
             'environment.delete' => $this->lifecycle->markEnvironment($environment, $job),
             'environment.purge' => $this->purge($environment, $payload['approval'] ?? null, $job),
             'environment.purge_now' => $this->purgeNow($environment, $payload['approval'] ?? null, (string) $payload['reason'], $job),
+            'environment.env_apply' => $this->applyEnv($environment, $payload['serviceIds'] ?? [], $job),
             default => $this->promote($environment, $payload['serviceIds'] ?? [], $job),
         };
 
         return null;
+    }
+
+    /**
+     * Shared variables changed: the affected services restart with the new environment (`workload.restart` + `env`, no build). A service
+     * that is not running picks the values up when it starts; one that fails to restart does not stop the others (the job fails at the end).
+     *
+     * @param list<string> $serviceIds
+     */
+    private function applyEnv(Environment $environment, array $serviceIds, Job $job): void
+    {
+        $failed = [];
+        foreach ($serviceIds as $id) {
+            $service = $this->em->find(Service::class, $id);
+            if ($service === null || $service->getEnvironment()->getId() !== $environment->getId() || $service->getStatus() !== 'online') {
+                continue;
+            }
+            try {
+                $this->runner->restartWithEnv($service, $job);
+            } catch (JobFailure $e) {
+                $failed[] = $service->getName();
+            }
+        }
+        $failed === [] || throw new JobFailure('environment.env_restart_failed', ['services' => implode(',', $failed)]);
     }
 
     public function failed(Job $job): void
@@ -132,6 +156,9 @@ final readonly class EnvironmentJobs implements JobAction
             }
             $original->isDatabase() || $this->em->persist($this->addresses->automatic($copy)); // custom domains are not taken over
             $copies[] = [$original, $copy];
+        }
+        foreach ($this->env->environmentList($source) as $var) { // shared variables: plain values are copied, secrets arrive as `missing`
+            $this->em->persist(new \App\Entity\EnvironmentVar($target, $var->getName(), $var->isSecret() ? '' : $var->getValue(), $var->isSecret(), $var->isSecret()));
         }
         $this->em->flush();
 

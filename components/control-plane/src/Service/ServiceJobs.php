@@ -36,7 +36,7 @@ final readonly class ServiceJobs implements JobAction
 
     public static function types(): array
     {
-        return ['service.create', 'service.start', 'service.stop', 'service.restart', 'service.delete', 'service.document_root', 'database.rotate_password'];
+        return ['service.create', 'service.start', 'service.stop', 'service.restart', 'service.delete', 'service.document_root', 'service.web_settings', 'service.maintenance', 'database.rotate_password'];
     }
 
     public function run(Job $job): ?array
@@ -51,6 +51,8 @@ final readonly class ServiceJobs implements JobAction
             'service.restart' => $this->restart($service, $job),
             'service.delete' => $this->delete($service, $job),
             'service.document_root' => $this->documentRoot($service, $job),
+            'service.web_settings' => $this->webSettings($service, $job),
+            'service.maintenance' => $this->maintenance($service, $job),
             default => $this->rotatePassword($service, $job),
         };
     }
@@ -121,6 +123,28 @@ final readonly class ServiceJobs implements JobAction
         $this->em->flush();
 
         return ['documentRoot' => $new, 'previous' => $old];
+    }
+
+    /** New web server settings: stored, then every domain of the service is routed again with them (`route.set` `options`); no restart. @return array<string, mixed> */
+    private function webSettings(Service $service, Job $job): array
+    {
+        $web = $job->getPayload()['web'] ?? throw new JobFailure('service.kind_invalid');
+        $service->setSpec(['web' => $web] + $service->getSpec());
+        $this->em->flush();
+        $this->router->syncService($service, $job);
+
+        return ['domains' => $this->em->getRepository(Domain::class)->count(['service' => $service])];
+    }
+
+    /** Maintenance mode: the edge answers the service's domains with the maintenance default page instead of forwarding. @return array<string, mixed> */
+    private function maintenance(Service $service, Job $job): array
+    {
+        $enabled = (bool) ($job->getPayload()['enabled'] ?? false);
+        $service->setSpec(['maintenance' => $enabled] + $service->getSpec());
+        $this->em->flush();
+        $this->router->syncService($service, $job);
+
+        return ['enabled' => $enabled];
     }
 
     /** The password is shown once, through `Job.result.secrets`, to the initiating user. @return array<string, mixed>|null */

@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, Pencil, Trash2, Lock, SlidersHorizontal, RotateCw } from 'lucide-vue-next'
-import { api, errorMessage, unwrap, query } from '@/composables/useApi'
+import { api, errorMessage, unwrap, query, useLoad } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
 import { useJobAction } from '@/composables/useJobAction'
@@ -10,6 +10,7 @@ import { useToasts } from '@/composables/useToasts'
 import { formatDate } from '@/utils/format'
 import ListView from '@/components/domain/ListView.vue'
 import Badge from '@/components/ui/Badge.vue'
+import Card from '@/components/ui/Card.vue'
 import Button from '@/components/ui/Button.vue'
 import FormDialog from '@/components/ui/FormDialog.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
@@ -27,6 +28,9 @@ const { run } = useJobAction()
 type Env = S['EnvVar']
 const table = useTable<Env>((p) => unwrap(api.GET('/services/{serviceId}/env', { params: { path: { serviceId: props.service.id }, query: query(p) } })), { sort: 'key', perPage: 50 })
 const writable = computed(() => can('service.env.write'))
+/** What the service really gets: shared variables of the environment, its own (they win) and what the system manages, each with its source. */
+const effective = useLoad(() => unwrap(api.GET('/services/{serviceId}/env/effective', { params: { path: { serviceId: props.service.id } } })))
+const SOURCE_TONE = { environment: 'info', service: 'ok', system: 'neutral' } as const
 const columns = computed(() => [
   { key: 'key', label: t('env.key'), sortable: true },
   { key: 'value', label: t('env.value') },
@@ -55,6 +59,7 @@ async function save() {
     editing.value = null
     push(t('env.saved'))
     void table.reload()
+    void effective.reload()
   } catch (e) { error.value = errorMessage(e) } finally { busy.value = false }
 }
 const remove = (v: Env) => async () => {
@@ -62,6 +67,7 @@ const remove = (v: Env) => async () => {
   restartNeeded.value = restartNeeded.value || res.restartRequired
   push(t('env.removed'))
   void table.reload()
+  void effective.reload()
 }
 function restart() {
   void run(() => unwrap(api.POST('/services/{serviceId}/restart', { params: { path: { serviceId: props.service.id } } })), t('services.done_restart'), () => { restartNeeded.value = false })
@@ -90,6 +96,24 @@ function restart() {
         </div>
       </template>
     </ListView>
+
+    <Card :title="t('envvars.effective_title')">
+      <p class="small muted">{{ t('envvars.effective_intro') }}</p>
+      <p v-if="!effective.data.value?.items.length" class="muted">{{ t('envvars.effective_empty') }}</p>
+      <table v-else class="eff" :aria-label="t('envvars.effective_title')">
+        <thead><tr><th>{{ t('env.key') }}</th><th>{{ t('env.value') }}</th><th>{{ t('envvars.source') }}</th></tr></thead>
+        <tbody>
+          <tr v-for="r in effective.data.value.items" :key="r.key">
+            <td><code>{{ r.key }}</code></td>
+            <td>
+              <span v-if="r.secret" class="masked" :aria-label="t('env.secret_masked')"><Lock :size="12" aria-hidden="true" /> {{ '••••••••' }}</span>
+              <code v-else class="val">{{ r.value }}</code>
+            </td>
+            <td><Badge :tone="SOURCE_TONE[r.source]">{{ t(`envvars.source.${r.source}`) }}</Badge> <span v-if="r.overrides" class="small muted">{{ t('envvars.overrides') }}</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </Card>
   </div>
 
   <FormDialog v-if="editing" :title="editing === 'new' ? t('env.add') : t('env.edit')" :busy="busy" :error="error" @close="editing = null" @submit="save">
@@ -104,4 +128,6 @@ function restart() {
 .banner { display: flex; justify-content: space-between; gap: var(--sp-3); align-items: center; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--warn); border-radius: var(--radius); background: color-mix(in srgb, var(--warn) 10%, var(--surface)); flex-wrap: wrap; }
 .masked { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--text-2); letter-spacing: 0.1em; }
 .val { overflow-wrap: anywhere; }
+.eff { width: 100%; border-collapse: collapse; }
+.eff th, .eff td { text-align: left; padding: var(--sp-1) var(--sp-2); border-bottom: 1px solid var(--border); }
 </style>

@@ -1376,3 +1376,8 @@
 "plan.purge_now_second_signature": "Une seconde signature (passkey) est requise : le serveur l'exige pour toute suppression irréversible, y compris des administrateurs. Elle ne vaut que pour cette suppression."
 "plan.purge_now_second_signature_per_cell": "Seconde signature (passkey), une fois par cellule ({cells} cellules) : le serveur l'exige pour toute suppression irréversible, y compris des administrateurs."
 "plan.purge_now_no_cell": "Le serveur mail est externe : il n'y a ici ni cellule ni seconde signature."
+"web_settings.no_change": "Les paramètres du serveur web sont déjà réglés ainsi."
+"maintenance.no_change": "Le mode maintenance est déjà réglé ainsi."
+"web.ip_rules_unavailable": "Les listes d’IP ne sont pas disponibles en mode tunnel : toutes les requêtes viennent de cloudflared, l’adresse du visiteur n’est pas visible."
+"env.no_change": "Les variables ont déjà ces valeurs."
+"environment.env_restart_failed": "Tous les services n’ont pas pu redémarrer avec les nouvelles variables : {services}."

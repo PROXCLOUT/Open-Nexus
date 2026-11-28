@@ -1655,6 +1655,61 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /services/{serviceId}/env/effective:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    get:
+      tags: [Services]
+      summary: 'Wirksame Umgebung eines Services mit Quelle'
+      description: >
+        Was der Service wirklich erhält: gemeinsame Variablen der Umgebung (`source: environment`), eigene (`service`, überschreiben die der Umgebung: `overrides: true`) und vom System verwaltete
+        (`system`: Datenbankverbindung, Katalogeingaben, `DB_<NAME>_*` der Datenbanken der Umgebung). Geheime Werte nie (`value: null`). Compose-Apps erhalten nichts aus der Umgebung (N7).
+      operationId: getServiceEffectiveEnv
+      x-capability: service.env.read
+      x-content: true
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/EffectiveEnvVar' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /environments/{environmentId}/variables:
+    parameters: [ { $ref: '#/components/parameters/environmentId' } ]
+    get:
+      tags: [Environments]
+      summary: 'Gemeinsame Variablen der Umgebung auflisten'
+      description: >
+        Variablen, die **alle Services der Umgebung** erhalten (Datenbanken und Compose-Apps ausgenommen, N7). Ein Service kann einen Schlüssel mit einer eigenen Variable überschreiben (`GET /services/{serviceId}/env/effective`
+        zeigt den wirksamen Wert und die Quelle). Geheime Werte (`secret: true`) werden nie ausgegeben (`value: null`), `missing: true` = noch ohne Wert (nach Klon). Sortierfelder: `key`.
+      operationId: listEnvironmentVariables
+      x-capability: service.env.read
+      x-content: true
+      parameters:
+        - { $ref: '#/components/parameters/page' }
+        - { $ref: '#/components/parameters/perPage' }
+        - { $ref: '#/components/parameters/q' }
+        - { $ref: '#/components/parameters/sort' }
+      responses:
+        '200': { description: Variablen, content: { application/json: { schema: { $ref: '#/components/schemas/EnvironmentVarList' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Environments]
+      summary: 'Gemeinsame Variablen setzen und entfernen (Plan, dann bestätigen)'
+      description: >
+        `set` (Upsert je `key`) und `unset`. Schlüssel `^[A-Z][A-Z0-9_]{0,127}$`; reserviert und abgelehnt (`422 validation.failed`, `reason: reserved|reserved_prefix`): `DATABASE_URL`, `PATH`, `HOME`, `USER`, `SHELL`, `PWD`,
+        `HOSTNAME`, `PORT`, `IFS`, `PHPRC`, `PHP_INI_SCAN_DIR`, `TERM`, `LANG` und die Präfixe `DB_`, `NEXUS_`, `OPENNEXUS_`, `LD_`. Geheime Werte werden mit dem Geheimnis-Mechanismus verschlüsselt gespeichert, nie ausgegeben und nie im Audit-Protokoll
+        genannt (dort nur Schlüsselnamen). Ohne `confirm: true` der Plan (`200`): `changed` (Schlüssel) und `services` (betroffene Services mit `restart`; ein Service, der **alle** geänderten Schlüssel selbst überschreibt, ist nicht betroffen).
+        Mit `confirm: true` werden die Werte gespeichert und der Job `environment.env_apply` (`202`) startet die laufenden betroffenen Services mit der neuen Umgebung neu (`workload.restart` mit `env`, keine neue Bereitstellung);
+        gestoppte Services übernehmen sie beim Start. Wirksamer Wert: Service überschreibt Umgebung; vom System verwaltete Variablen (`DB_*`) sind nicht überschreibbar. `409 env.no_change`.
+      operationId: patchEnvironmentVariables
+      x-capability: service.env.write
+      x-content: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EnvironmentEnvPatch' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/EnvironmentEnvPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /services/{serviceId}/deployments:
     parameters: [ { $ref: '#/components/parameters/serviceId' } ]
     get:
@@ -4751,6 +4806,60 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentRootInput' } } } }
       responses:
         '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/DocumentRootPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /services/{serviceId}/web-settings:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    get:
+      tags: [Services]
+      summary: 'Webserver-Einstellungen eines Services'
+      description: >
+        Weiterleitungen (`www` ↔ Hauptdomain, HTTP→HTTPS), eigene Fehlerseiten (404/500, Dateien im Startverzeichnis), Zugriffsschutz (Basic-Auth-Benutzer **nur mit Namen**, nie mit Passwort oder Hash;
+        IP-Zulassungs- und Sperrlisten), Antwort-Header (Voreinstellung plus eigene, `effectiveHeaders` zeigt die Summe), Zwischenspeichern statischer Dateien, größte Anfrage (Upload) und `maintenance`
+        (Wartungsmodus). `ipRulesAvailable: false` im Tunnel-Modus (alle Verbindungen kommen von `cloudflared`, Adresslisten wären wirkungslos). Nicht für Datenbanken und lokale Store-Vorlagen (`409 service.kind_invalid`).
+      operationId: getServiceWebSettings
+      x-capability: service.read
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/WebSettings' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    put:
+      tags: [Services]
+      summary: 'Webserver-Einstellungen ändern (Plan, dann bestätigen)'
+      description: >
+        Die angegebenen Gruppen (`redirect`, `errorPages`, `access`, `headers` samt `cacheStaticSeconds`, `maxUploadMB`) ersetzen die gespeicherten als Ganzes; fehlende bleiben. `access.users`: ein Benutzer ohne
+        `password` behält sein Passwort, ein neuer braucht eines (10–128 Zeichen); das Passwort wird nur als bcrypt-Hash gespeichert (write-only), nicht aufgeführte Benutzer werden entfernt.
+        Eigene Header: Namen aus Buchstaben, Ziffern und `-`, nicht `Host`, `Content-Length`, `Content-Type`, `Set-Cookie`, `Location`, `Authorization` u. ä. oder `X-Nexus*`; Wert druckbares ASCII ohne Klammern.
+        Fehlerseiten nur für `website`. Ohne `confirm: true` der Plan (`200`: `changed`, Warnung `web_settings.warning.error_page_missing`); mit `confirm: true` entsteht der Job `service.web_settings` (`202`):
+        alle Domains des Services werden mit den vollständigen Einstellungen neu geroutet (`route.set` `options`, **kein Neustart**, keine neue Bereitstellung). `409 web_settings.no_change`,
+        `409 web.ip_rules_unavailable` (Adresslisten im Tunnel-Modus), `409 service.kind_invalid`.
+      operationId: updateServiceWebSettings
+      x-capability: service.manage
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/WebSettingsInput' } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/WebSettingsPlan' } } } }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /services/{serviceId}/maintenance:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    put:
+      tags: [Services]
+      summary: 'Wartungsmodus ein- oder ausschalten (Plan, dann bestätigen)'
+      description: >
+        Im Wartungsmodus antwortet der Edge für alle Domains des Services mit der Standardseite `maintenance` (503, `Retry-After`) statt den Service zu erreichen; der Service läuft weiter.
+        Ohne `confirm: true` der Plan (`200`), mit `confirm: true` der Job `service.maintenance` (`202`; Domains neu routen, kein Neustart). `409 maintenance.no_change`, `409 service.kind_invalid`.
+      operationId: setServiceMaintenance
+      x-capability: service.manage
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [enabled], properties: { enabled: { type: boolean }, confirm: { type: boolean } } } } } }
+      responses:
+        '200': { description: 'Plan (ohne confirm): nichts wurde geändert', content: { application/json: { schema: { $ref: '#/components/schemas/Plan' } } } }
         '202': { $ref: '#/components/responses/JobAccepted' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -11246,8 +11355,8 @@ components:
       type: object
       description: >
         Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`,
-        `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`,
-        `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`,
+        `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote|env_apply`,
+        `service.create|deploy|rollback|start|stop|restart|delete|document_root|web_settings|maintenance`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`,
         `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`,
         `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`,
         `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13).
@@ -17028,6 +17137,112 @@ components:
             warnings:
               type: array
               items: { type: object, required: [key], properties: { key: { type: string, description: '`document_root.warning.*`' }, params: { type: object, additionalProperties: true } } }
+    WebSettings:
+      type: object
+      required: [redirect, errorPages, access, headers, cacheStaticSeconds, maxUploadMB, effectiveHeaders, ipRulesAvailable, maintenance]
+      properties:
+        redirect:
+          type: object
+          required: [www, https]
+          properties:
+            www: { type: string, enum: [none, to_apex, to_www], description: '`to_apex`: `www.<domain>` → `<domain>`; `to_www`: umgekehrt (je Domain des Services; 301)' }
+            https: { type: boolean, description: 'HTTP → HTTPS (301)' }
+        errorPages:
+          type: object
+          properties:
+            '404': { type: [string, 'null'], example: 404.html, description: 'Datei im Startverzeichnis (`.html`, `.htm`, `.txt`)' }
+            '500': { type: [string, 'null'], example: errors/500.html }
+        access:
+          type: object
+          required: [realm, users, ipAllow, ipDeny]
+          properties:
+            realm: { type: string, maxLength: 60 }
+            users: { type: array, items: { type: object, required: [name], properties: { name: { type: string }, updatedAt: { type: [string, 'null'], format: date-time } } }, description: 'Nur Namen; Passwort und Hash werden nie ausgegeben' }
+            ipAllow: { type: array, items: { type: string }, description: 'IP-Adressen oder CIDR-Bereiche; nur diese kommen durch' }
+            ipDeny: { type: array, items: { type: string } }
+        headers:
+          type: object
+          required: [preset, custom]
+          properties:
+            preset: { type: string, enum: [none, security, security_hsts] }
+            custom: { type: object, additionalProperties: { type: string } }
+        cacheStaticSeconds: { type: integer, enum: [0, 3600, 86400, 604800, 2592000], description: '`Cache-Control: public, max-age=N` für Bilder, Schriften, CSS und JavaScript; 0 = aus' }
+        maxUploadMB: { type: [integer, 'null'], minimum: 1, maximum: 2048 }
+        effectiveHeaders: { type: object, additionalProperties: { type: string }, description: 'Voreinstellung plus eigene Header' }
+        ipRulesAvailable: { type: boolean }
+        maintenance: { type: boolean }
+    WebSettingsInput:
+      type: object
+      properties:
+        redirect: { type: object, properties: { www: { type: string, enum: [none, to_apex, to_www] }, https: { type: boolean } } }
+        errorPages: { type: object, properties: { '404': { type: [string, 'null'], maxLength: 200 }, '500': { type: [string, 'null'], maxLength: 200 } } }
+        access:
+          type: object
+          properties:
+            realm: { type: string, maxLength: 60 }
+            users: { type: array, maxItems: 50, items: { type: object, required: [name], properties: { name: { type: string, pattern: '^[A-Za-z0-9._-]{1,64}$' }, password: { type: string, minLength: 10, maxLength: 128, writeOnly: true } } } }
+            ipAllow: { type: array, maxItems: 100, items: { type: string } }
+            ipDeny: { type: array, maxItems: 100, items: { type: string } }
+        headers: { type: object, properties: { preset: { type: string, enum: [none, security, security_hsts] }, custom: { type: object, maxProperties: 20, additionalProperties: { type: string, maxLength: 512 } } } }
+        cacheStaticSeconds: { type: integer, enum: [0, 3600, 86400, 604800, 2592000] }
+        maxUploadMB: { type: [integer, 'null'], minimum: 1, maximum: 2048 }
+        confirm: { type: boolean }
+    WebSettingsPlan:
+      allOf:
+        - { $ref: '#/components/schemas/Plan' }
+        - type: object
+          properties:
+            changed: { type: array, items: { type: string, enum: [redirect, errorPages, access, headers, upload] } }
+            warnings:
+              type: array
+              items: { type: object, required: [key], properties: { key: { type: string, description: '`web_settings.warning.*`' }, params: { type: object, additionalProperties: true } } }
+    EnvironmentVar:
+      type: object
+      required: [key, value, secret, missing, updatedAt]
+      properties:
+        key: { type: string }
+        value: { type: [string, 'null'], description: 'null bei `secret: true` (write-only)' }
+        secret: { type: boolean }
+        missing: { type: boolean }
+        updatedAt: { type: string, format: date-time }
+    EnvironmentVarList:
+      allOf:
+        - $ref: '#/components/schemas/PageMeta'
+        - type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: '#/components/schemas/EnvironmentVar' } } }
+    EnvironmentEnvPatch:
+      type: object
+      properties:
+        set:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [key, value]
+            properties: { key: { type: string, pattern: '^[A-Z][A-Z0-9_]{0,127}$' }, value: { type: string, maxLength: 8192 }, secret: { type: boolean, default: false } }
+        unset: { type: array, maxItems: 200, items: { type: string } }
+        confirm: { type: boolean }
+    EnvironmentEnvPlan:
+      allOf:
+        - { $ref: '#/components/schemas/Plan' }
+        - type: object
+          required: [changed, services]
+          properties:
+            changed: { type: array, items: { type: string }, description: 'Schlüssel, die sich ändern (nur Namen)' }
+            services:
+              type: array
+              items: { type: object, required: [id, name, status, restart], properties: { id: { type: string }, name: { type: string }, status: { type: string }, restart: { type: boolean, description: 'true = wird neu gestartet' } } }
+    EffectiveEnvVar:
+      type: object
+      required: [key, value, secret, source, overrides, missing]
+      properties:
+        key: { type: string }
+        value: { type: [string, 'null'], description: 'null bei `secret: true`' }
+        secret: { type: boolean }
+        source: { type: string, enum: [environment, service, system] }
+        overrides: { type: boolean, description: 'Überschreibt eine Variable mit gleichem Schlüssel aus einer schwächeren Quelle' }
+        missing: { type: boolean }
     PhpApplyPlan:
       allOf:
         - { $ref: '#/components/schemas/Plan' }

@@ -171,6 +171,8 @@ type Route struct {
 	Port    int    `json:"port"`
 	TLS     string `json:"tls"`            // pending | active
 	Page    string `json:"page,omitempty"` // default page the edge answers with instead of forwarding
+	// Options reports that web server settings are active; the settings themselves (password hashes) are never listed.
+	Options bool `json:"options,omitempty"`
 }
 
 // Snapshot is a point-in-time copy of a cell.
@@ -265,6 +267,9 @@ type RouteSetArgs struct {
 	// Page, if set, makes the edge answer the host with that default page instead of forwarding
 	// (maintenance | suspended | service-stopped; empty = forward as usual).
 	Page string `json:"page,omitempty"`
+	// Options are the web server settings of the route (redirects, error pages, access protection, headers, upload limit);
+	// a route.set without options removes them again, so the caller always sends the complete set.
+	Options *RouteOptions `json:"options,omitempty"`
 }
 
 // PanelCell and PanelService name the one platform route: the hostname of the control plane itself (ADR-0022).
@@ -282,8 +287,8 @@ func (a RouteSetArgs) Validate() error {
 		return err
 	}
 	if a.IsPanel() {
-		if a.Page != "" {
-			return invalid("the panel route has no page")
+		if a.Page != "" || !a.Options.Empty() {
+			return invalid("the panel route has no page and no options")
 		}
 	} else {
 		if err := ValidName(a.Cell); err != nil {
@@ -300,6 +305,9 @@ func (a RouteSetArgs) Validate() error {
 	case "", "maintenance", "suspended", "service-stopped":
 	default:
 		return invalid("page must be maintenance, suspended or service-stopped")
+	}
+	if a.Options != nil {
+		return a.Options.Validate()
 	}
 	return nil
 }

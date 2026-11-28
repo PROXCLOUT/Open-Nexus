@@ -111,12 +111,9 @@ func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs, upstream, tls stri
 		}
 	}
 	route := map[string]any{
-		"@id":   id,
-		"match": []any{map[string]any{"host": []string{a.Host}}},
-		"handle": []any{map[string]any{
-			"handler":   "reverse_proxy",
-			"upstreams": []any{map[string]any{"dial": upstream}},
-		}},
+		"@id":    id,
+		"match":  []any{map[string]any{"host": []string{a.Host}}},
+		"handle": append(optionHandlers(a.Host, a.Options), proxyHandler(upstream, a.Options)),
 	}
 	if a.Page != "" {
 		// the edge answers with the default page (finished HTML in the edge cell) instead of forwarding
@@ -135,7 +132,7 @@ func (c *Client) Set(ctx context.Context, a ops.RouteSetArgs, upstream, tls stri
 	if err != nil {
 		return ops.Route{}, err
 	}
-	return ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: tls, Page: a.Page}, nil
+	return ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: tls, Page: a.Page, Options: !a.Options.Empty()}, nil
 }
 
 // DenyID is the @id of the route that refuses requests from the cell network.
@@ -203,7 +200,13 @@ func (c *Client) List(ctx context.Context, tls string) ([]ops.Route, error) {
 		if !strings.HasPrefix(r.ID, idPrefix) || len(r.Match) == 0 || len(r.Match[0].Host) == 0 || len(r.Handle) == 0 {
 			continue
 		}
-		if len(r.Handle[0].Upstreams) == 0 {
+		proxy := -1
+		for i, h := range r.Handle {
+			if h.Handler == "reverse_proxy" && len(h.Upstreams) > 0 {
+				proxy = i
+			}
+		}
+		if proxy < 0 {
 			// a page route (route.set `page`): the rewrite handler names the page, the port is not kept
 			parts := strings.SplitN(strings.TrimPrefix(r.ID, idPrefix), ".", 3)
 			for _, h := range r.Handle {
@@ -215,12 +218,12 @@ func (c *Client) List(ctx context.Context, tls string) ([]ops.Route, error) {
 		}
 		// cell and service come from the id; the dial address is "<cell>-<service>.incus:<port>"
 		parts := strings.SplitN(strings.TrimPrefix(r.ID, idPrefix), ".", 3)
-		_, port, ok := strings.Cut(r.Handle[0].Upstreams[0].Dial, ":")
+		_, port, ok := strings.Cut(r.Handle[proxy].Upstreams[0].Dial, ":")
 		p, _ := strconv.Atoi(port)
 		if !ok || len(parts) != 3 {
 			continue
 		}
-		out = append(out, ops.Route{Host: r.Match[0].Host[0], Cell: parts[0], Service: parts[1], Port: p, TLS: tls})
+		out = append(out, ops.Route{Host: r.Match[0].Host[0], Cell: parts[0], Service: parts[1], Port: p, TLS: tls, Options: proxy > 0})
 	}
 	return out, nil
 }

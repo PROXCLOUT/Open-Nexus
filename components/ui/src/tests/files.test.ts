@@ -316,7 +316,7 @@ describe('contextual sidebar sections for Umgebung and Service', () => {
   const ids = (t: ContextType, caps: string[], simple: boolean) => visibleSections(t, { can: can(caps), simple }).map((s) => s.id)
 
   it('Umgebung: Dateien, FTP/SFTP and Terminal', () => {
-    expect(ids('environment', owner, false)).toEqual(['overview', 'services', 'domains', 'backups', 'files', 'sftp', 'terminal', 'egress'])
+    expect(ids('environment', owner, false)).toEqual(['overview', 'services', 'domains', 'backups', 'files', 'sftp', 'terminal', 'egress', 'settings'])
   })
   it('Service: Dateien and Terminal (no SFTP section: the access belongs to the environment)', () => {
     const s = ids('service', [...owner, 'service.deploy', 'service.logs', 'service.env.read'], false)
@@ -325,11 +325,11 @@ describe('contextual sidebar sections for Umgebung and Service', () => {
     expect(s).not.toContain('sftp')
   })
   it('simple customer view: Dateien and FTP-Zugang yes, Terminal hidden', () => {
-    expect(ids('environment', owner, true)).toEqual(['overview', 'services', 'domains', 'backups', 'files', 'sftp'])
+    expect(ids('environment', owner, true)).toEqual(['overview', 'services', 'domains', 'backups', 'files', 'sftp', 'settings'])
     expect(ids('service', owner, true)).toEqual(['overview', 'domains', 'files', 'settings'])
   })
   it('sections follow the capabilities', () => {
-    expect(ids('environment', ['files.read'], false)).toEqual(['overview', 'files', 'egress'])
+    expect(ids('environment', ['files.read'], false)).toEqual(['overview', 'files', 'egress', 'settings'])
     expect(ids('environment', [], false)).not.toContain('files')
   })
   it('every new section is a path below the object', () => {

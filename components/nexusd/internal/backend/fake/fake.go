@@ -673,7 +673,7 @@ func (b *Backend) RouteSet(_ context.Context, a ops.RouteSetArgs) (ops.Route, er
 			return ops.Route{}, ops.Errorf(ops.CodeServiceNotFound, "service '%s' not found in cell '%s'", a.Service, a.Cell)
 		}
 	}
-	r := ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: "active", Page: a.Page}
+	r := ops.Route{Host: a.Host, Cell: a.Cell, Service: a.Service, Port: a.Port, TLS: "active", Page: a.Page, Options: !a.Options.Empty()}
 	b.st.Routes[a.Host] = r
 	return r, b.save()
 }
