@@ -174,6 +174,7 @@ func (b *Backend) mailApply(ctx context.Context, st *mailState, first bool) erro
 		{"/etc/postfix/vdomains", renderVDomains(st), "0644"},
 		{"/etc/postfix/vmailbox", renderVMailbox(st), "0644"},
 		{"/etc/postfix/virtual", renderVirtual(st), "0644"},
+		{"/etc/postfix/sender_login", renderSenderLogin(st), "0644"},
 		{"/etc/postfix/relay_passwd", renderRelayPasswd(st), "0600"},
 		{"/etc/dovecot/dovecot.conf", renderDovecot(), "0644"},
 		{"/etc/dovecot/users", renderDovecotUsers(st), "0640"},
@@ -195,7 +196,7 @@ func (b *Backend) mailApply(ctx context.Context, st *mailState, first bool) erro
 	if _, err := b.mailRun(ctx, "/usr/bin/chown", "root:dovecot", "/etc/dovecot/users"); err != nil {
 		return err
 	}
-	for _, m := range []string{"vdomains", "vmailbox", "virtual", "relay_passwd"} {
+	for _, m := range []string{"vdomains", "vmailbox", "virtual", "sender_login", "relay_passwd"} {
 		if _, err := b.mailRun(ctx, "/usr/sbin/postmap", "/etc/postfix/"+m); err != nil {
 			return err
 		}

@@ -127,6 +127,7 @@ func TestSSHGatewayIsNarrow(t *testing.T) {
 	for _, must := range []string{
 		`"project@$ip" "$orig"`, "-o StrictHostKeyChecking=yes", "-o BatchMode=yes", "-o ClearAllForwardings=yes",
 		`-i "$lib/gateway_key"`, "-F /dev/null", `case $mode in shell | sftp) ;; *) exit 2 ;; esac`,
+		"-o EscapeChar=none", // checkpoint 2 (ST-10): no "~" escapes of the inner client (command line, forwardings) for the customer who types into it
 	} {
 		if !strings.Contains(s, must) {
 			t.Errorf("sshforward.sh lost a pinned line: %s", must)

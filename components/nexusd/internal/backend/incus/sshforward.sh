@@ -16,7 +16,7 @@ case $mode in shell | sftp) ;; *) exit 2 ;; esac
 ssh_cell() {
 	exec /usr/bin/ssh -F /dev/null -i "$lib/gateway_key" -o IdentitiesOnly=yes -o BatchMode=yes \
 		-o StrictHostKeyChecking=yes -o UserKnownHostsFile="$lib/known_hosts" -o GlobalKnownHostsFile=/dev/null \
-		-o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no -o LogLevel=ERROR \
+		-o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no -o EscapeChar=none -o LogLevel=ERROR \
 		-o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=3 "$@"
 }
 

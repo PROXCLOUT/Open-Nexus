@@ -66,7 +66,7 @@ function cell(v: string | number | null): string {
   if (v === null || v === undefined) return ''
   const s = String(v)
   // quotes, separators and line breaks; a leading = + - @ would be a formula in a spreadsheet, so it is defused
-  const safe = /^[=+\-@]/.test(s) && Number.isNaN(Number(s)) ? `'${s}` : s
+  const safe = /^[=+\-@\t\r]/.test(s) && Number.isNaN(Number(s)) ? `'${s}` : s
   return /[";\n\r,]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 

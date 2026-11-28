@@ -52,6 +52,8 @@ describe('monitoring helpers', () => {
     expect(lines[2].startsWith("customer,'=SUM(A1),,yes,1,")).toBe(true)
     expect(lines[1].split(',').length).toBeGreaterThanOrEqual(CSV_HEADER.length)
     expect(lines[1].endsWith(',')).toBe(true) // requests: not measured = empty cell, not 0
+    // checkpoint 2: a tab or carriage return in front of the formula sign is skipped by spreadsheets, so it is defused as well
+    expect(toCsv([row('\t=HYPERLINK("https://evil.example","x")', 1)]).split('\n')[1].startsWith(`customer,"'\t=HYPERLINK(""https://evil.example"",""x"")",`)).toBe(true)
   })
 })
 

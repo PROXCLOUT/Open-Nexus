@@ -194,16 +194,17 @@ func TestPeerCheckRefusalStartsNothing(t *testing.T) {
 	started := make(chan struct{}, 1)
 	sock := serveOn(t, func(c, r int) (Process, error) { started <- struct{}{}; return newEcho(c, r), nil },
 		func(net.Conn) error { return errors.New("not nexusd") })
-	p, err := Dial(sock)(80, 24)
-	if err != nil {
-		t.Fatal(err)
+	// The helper hangs up at once. Depending on who is faster, nexusd notices when it sends the window size (Dial fails with a
+	// broken pipe) or at the first read: both are "no shell" (the test was flaky while it accepted only the second).
+	if p, err := Dial(sock)(80, 24); err == nil {
+		defer p.Close()
+		buf := make([]byte, 8)
+		_ = p.(*remote).c.SetReadDeadline(time.Now().Add(3 * time.Second))
+		if _, err := p.Read(buf); err == nil {
+			t.Fatal("expected the helper to hang up")
+		}
 	}
-	defer p.Close()
-	buf := make([]byte, 8)
-	_ = p.(*remote).c.SetReadDeadline(time.Now().Add(3 * time.Second))
-	if _, err := p.Read(buf); err == nil {
-		t.Fatal("expected the helper to hang up")
-	}
+	time.Sleep(50 * time.Millisecond) // a wrongly started shell would have announced itself by now
 	select {
 	case <-started:
 		t.Fatal("shell started for a refused peer")

@@ -48,6 +48,9 @@ func renderRoundcubeConfig(productName string, logo *string, manageSieve bool) s
 	w("$config['smtp_host'] = '127.0.0.1:10587';")
 	w("$config['smtp_user'] = '';")
 	w("$config['smtp_pass'] = '';")
+	// The loopback listener takes mail without a login (only this cell reaches it): the sender must therefore be fixed here. One
+	// address per mailbox, the name is free, the address is not (checkpoint 2, ST-05: no mail in the name of another mailbox or customer).
+	w("$config['identities_level'] = 1;")
 	w("$config['des_key'] = trim((string) @file_get_contents(%s));", phpQuote(webDESKey))
 	w("$config['log_dir'] = '/var/log/roundcube/';")
 	w("$config['temp_dir'] = '/var/lib/roundcube/temp/';")
