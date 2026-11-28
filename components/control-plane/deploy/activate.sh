@@ -31,14 +31,14 @@ put "$DEPLOY/php-fpm-pool.conf" "/etc/php/$PHP/fpm/pool.d/opennexus.conf" 0644 c
 if [ -e "/etc/php/$PHP/fpm/pool.d/www.conf" ]; then rm -f "/etc/php/$PHP/fpm/pool.d/www.conf"; changed_fpm=1; fi
 # PHP-FPM gets the environment of the panel (clear_env = no in the pool)
 fpm_dropin="$(mktemp)"
-printf '[Service]\nEnvironmentFile=/etc/opennexus-panel/panel.env\n' >"$fpm_dropin"
+printf '[Service]\nEnvironmentFile=/etc/opennexus-panel/panel.env\nRestart=on-failure\nRestartSec=3\n' >"$fpm_dropin"
 put "$fpm_dropin" "/etc/systemd/system/php$PHP-fpm.service.d/10-opennexus.conf" 0644 changed_fpm
 rm -f "$fpm_dropin"
 
 # --- Caddy ---------------------------------------------------------------------------------------------------------------
 put "$DEPLOY/Caddyfile" /etc/caddy/Caddyfile 0644 changed_caddy
 caddy_dropin="$(mktemp)"
-printf '[Service]\nEnvironmentFile=/etc/opennexus-panel/caddy.env\n' >"$caddy_dropin"
+printf '[Service]\nEnvironmentFile=/etc/opennexus-panel/caddy.env\nRestart=on-failure\nRestartSec=3\n' >"$caddy_dropin"
 put "$caddy_dropin" /etc/systemd/system/caddy.service.d/10-opennexus.conf 0644 changed_caddy
 rm -f "$caddy_dropin"
 

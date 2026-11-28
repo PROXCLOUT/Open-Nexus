@@ -494,7 +494,7 @@ func (b *Backend) CellImport(ctx context.Context, a ops.ImportArgs) (ops.Cell, e
 	}
 	cfg := clearedConfig(in.Config)
 	for k, v := range map[string]string{
-		keyIsol: a.Isolation, keyCellName: a.Label, keyIP: ip, keyEgress: "", "boot.autostart": "true",
+		keyIsol: a.Isolation, keyCellName: a.Label, keyIP: ip, keyEgress: "", "boot.autostart": "true", keyAutoPrio: "10", keyAutoDelay: "1",
 		"limits.cpu": strconv.Itoa(a.Limits.CPU), "limits.memory": fmt.Sprintf("%dMiB", a.Limits.MemoryMB),
 		"security.idmap.isolated": "true", "security.guestapi": "false",
 	} {
@@ -539,7 +539,7 @@ func (b *Backend) CellClone(ctx context.Context, a ops.CellCloneArgs) (ops.Cell,
 	}
 	cfg := clearedConfig(src.Config)
 	for k, v := range map[string]string{
-		keyCellName: a.Label, keyIP: ip, keyIsol: src.Config[keyIsol], "boot.autostart": "true",
+		keyCellName: a.Label, keyIP: ip, keyIsol: src.Config[keyIsol], "boot.autostart": "true", keyAutoPrio: "10", keyAutoDelay: "1",
 		"limits.cpu": strconv.Itoa(lim.CPU), "limits.memory": fmt.Sprintf("%dMiB", lim.MemoryMB),
 	} {
 		cfg[k] = v

@@ -1,6 +1,6 @@
 # Status und Übergabe – OpenNexus OS
 
-Stand: 2026-11-25 abends · Branch `main` · Zielgruppe: das übernehmende Team.
+Stand: 2026-11-28 · Branch `main` · Zielgruppe: das übernehmende Team.
 Zahlen aus `docs/feature-status.md` (erzeugt mit `node scripts/feature-status.mjs`), Prioritäten aus `docs/versions/1.2.md`.
 
 ## 1. Was OpenNexus OS ist
@@ -34,6 +34,7 @@ Letzte Vollläufe: PHPUnit 699 Tests grün (ca. 41 min, nur einzeln laufen lasse
 - Incus; nexusd als systemd-Dienst (`127.0.0.1:7710`, Socket `/run/nexusd/nexusd.sock`).
 - Eingang über **Cloudflare Tunnel**. Panel: `https://panel.pipercode.dev` → Vite-UI auf `127.0.0.1:18173`. Edge-Caddy in `p-edge` (10.77.0.2), Eingang `127.0.0.1:18080`. Server-Domain `pipercode.dev`, temporäre Adressen `<zufall>.pipercode.dev`.
 - Plattformzellen: `p-edge` .2, `p-ssh` .5, `p-scan` .6, `p-panel` .7, `p-ai` .8 (lokale KI, Ollama, nur über `ai.runtime.set`, [ADR-0026](decisions/adr-0026-lokale-ki-plattformzelle-p-ai.md); ab Werk aus); Projektzellen ab 10.77.0.10.
+- **Autostart (2026-11-28):** nach einem Neustart (die VM ist schon einmal wegen Speichermangel neu gestartet) kam das Panel nicht zurück, weil es als Dev-Stack lief. Neu: nexusd `Restart=always`, Zellen `boot.autostart` mit Priorität (Plattform vor Projekten, nexusd gleicht bei jedem Start nach, absichtlich gestoppte Zellen bleiben aus), Selbstprüfung `sudo opennexus-status`. Das Panel selbst kommt erst mit dem Produktions-Panel in `p-panel` von selbst: Umstieg [betrieb/umstieg-dev-auf-produktion.md](betrieb/umstieg-dev-auf-produktion.md) (**nicht ausgeführt**) oder als Zwischenlösung `scripts/dev-autostart/opennexus-dev.service` (nur Test-VM). Neues nexusd einspielen (siehe unten) und `host-setup.sh` erneut ausführen, damit die Dienst-Einheit `Restart=always` bekommt.
 - Dev-Stack im Echtmodus starten:
   `NEXUS_REAL_NEXUSD=1 NEXUS_UI_PORT=18173 NEXUS_UI_ALLOWED_HOSTS=panel.pipercode.dev setsid scripts/dev.sh`
   Neustart: Prozessgruppe von `scripts/dev.sh` beenden (`kill -- -<pgid>`), **nicht** mit `pkill`-Mustern. Nach jeder Control-Plane-Änderung neu starten (sonst alter Worker).
@@ -54,7 +55,7 @@ Terminal + Stream-Relay, Cron in Zellen, Snapshots/Wiederherstellen, Dateimanage
 | ADR-0024 | Datenbank-Fernzugriff (Port je Datenbank, IP-Liste, TLS) | gebaut, **nur Mock-getestet**; neues nexusd bauen/einspielen und auf dem Host prüfen. Achtung: MariaDB `require_secure_transport` gilt auch für 127.0.0.1 – phpMyAdmin/Apps ohne TLS brechen, solange Fernzugriff an ist |
 | Q22 | Backups mit echtem restic (SFTP/S3) + Wiederherstellungstest, Monitoring/Alarme mit echten Daten, ClamAV-Scan, WAF (Coraza im gebauten Caddy), WordPress, Update-Center | wartet |
 | Q23 | PowerDNS `p-dns` (Port 53), Mail-Zelle Ende-zu-Ende (öffentliche IP, PTR, Port 25 oder Relay), Ollama, Stripe Testmodus, Integrationen | wartet; Mail braucht Hetzner-IP oder Relay (z. B. Brevo 587) |
-| Q24/Q25 | Produktionsinstallation auf Hetzner-VPS (`install-panel.sh`, Control Plane in `p-panel` mit PostgreSQL), Runbook `docs/betrieb/hetzner.md`, `scripts/hetzner/` | Skripte fertig, **nie auf echtem Host gelaufen** |
+| Q24/Q25 | Produktionsinstallation auf Hetzner-VPS (`install-panel.sh`, Control Plane in `p-panel` mit PostgreSQL), Runbook `docs/betrieb/hetzner.md`, `scripts/hetzner/` | Skripte fertig, **nie auf echtem Host gelaufen**. Neu 2026-11-28: Ein-Befehl-Installer `scripts/install.sh` ([betrieb/installation.md](betrieb/installation.md)), `build-release.sh`, `release.yml`, Signatur [release-signieren.md](betrieb/release-signieren.md); offen: Signierschlüssel erzeugen und in `install.sh` eintragen, `GH_ORG`/`GH_REPO` setzen, erster echter Lauf |
 | Q9 | OS-Image (mkosi/UKI) + A/B-Updates | nie gebaut, nie gebootet |
 | UI | Anzeige `usage.pendingDeletion` („in Löschung, zählt nicht“) | erledigt (Abonnement-Seite und Kundenübersicht, de/en/fr/es, Vitest) |
 | Store | Preis & Freischaltung (Stripe) gebaut und getestet gegen simuliertes Stripe; KIWI-Vorlage wartet auf das KIWI-Team (`docs/store/kiwi-entwickler-anleitung.md`) | – |

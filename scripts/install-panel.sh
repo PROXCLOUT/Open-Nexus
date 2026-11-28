@@ -359,7 +359,7 @@ crun ln -sfn "$REL_IN" "$APP_DIR/current.new"
 crun mv -T "$APP_DIR/current.new" "$APP_DIR/current"
 crun nexus-console cache:warmup --no-interaction
 crun nexus-console doctrine:migrations:migrate --no-interaction --allow-no-migration
-crun systemctl enable --now php8.4-fpm caddy opennexus-worker.service \
+crun systemctl enable --now postgresql php8.4-fpm caddy opennexus-worker.service \
   opennexus-tick-fast.timer opennexus-tick-slow.timer opennexus-backup.timer opennexus-digest.timer opennexus-pgdump.timer
 crun systemctl restart php8.4-fpm opennexus-worker.service
 

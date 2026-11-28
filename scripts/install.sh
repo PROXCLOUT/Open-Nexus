@@ -1,0 +1,411 @@
+#!/usr/bin/env bash
+# OpenNexus OS - Installer (ein Befehl). Debian 13, root. Idempotent: ein zweiter Lauf aktualisiert, was neuer ist.
+# OpenNexus OS - one-command installer. Debian 13, root. Idempotent: a second run updates what is newer.
+#
+# Empfohlen / recommended (herunterladen, pruefen, ausfuehren / download, verify, run):
+#   curl -fsSLO "$URL/install.sh" && curl -fsSLO "$URL/install.sh.sha256" && sha256sum -c install.sh.sha256 \
+#     && sudo bash install.sh --domain example.com --email admin@example.com
+# Kurzform (Komfort, nicht empfohlen fuer sensible Server / convenience only):
+#   curl -fsSL "$URL/install.sh" | sudo bash -s -- --domain example.com --email admin@example.com
+#
+# Was es tut: prueft System (Debian 13, Architektur, RAM, Platte, Virtualisierung), installiert Abhaengigkeiten, laedt das
+# signierte Release (nexusd, CLI, Panel), prueft SHA-256 UND die Signatur (ssh-keygen -Y verify, Schluessel unten
+# eingebettet), richtet den Host ein (scripts/host-setup.sh: Incus, Firewall, nexusd, cloudflared), installiert das Panel in
+# der Zelle p-panel (scripts/install-panel.sh, ADR-0022; NICHT der Dev-Stack) und wartet auf die Gesundheitspruefung.
+# Alles startet nach einem Neustart von selbst (systemd-Dienste aktiviert, Zellen mit boot.autostart; `opennexus-status`).
+#
+# Optionen / options:
+#   --domain <domain>         Basis-Domain, z. B. example.com (Panel: panel.<domain>)            [Pflicht / required]
+#   --email <adresse>         erster Betreiber (Erstanmeldung)                                   [Pflicht bei Erstinstallation]
+#   --ingress tunnel|direct   Zugang: Cloudflare Tunnel (Standard) oder oeffentliche IP mit Port 80/443
+#   --tunnel-token-file <f>   Datei mit dem Cloudflare-Tunnel-Token (NIE als Argument; die Datei wird nicht veraendert)
+#   --approval-listen <h:p> --approval-origin <https-url>   Freigabeseite von nexusd (zweite Signatur, ADR-0017)
+#   --version <X.Y.Z>         bestimmte Version statt "latest"
+#   --yes, -y                 keine Rueckfragen
+#   --dry-run                 nur den Plan zeigen; aendert nichts, laedt nichts, braucht kein root
+#   --download-only           laden + pruefen + entpacken, dann stop (Test)
+#   --uninstall [--purge-data]  Rueckbau (scripts/host-uninstall.sh); --purge-data loescht ALLE Zellen und Daten
+#   --lang de|en              Sprache (Standard: aus $LANG)
+#   -h, --help
+# Umgebung / environment: OPENNEXUS_RELEASE_URL  Basis-URL der Release-Dateien (Standard: GitHub Releases, siehe unten)
+set -euo pipefail
+
+# Alles steht in main(): bash liest das Skript bei "curl | bash" von stdin, und kein Kindprozess darf dort mitlesen.
+main() {
+exec 0</dev/null
+
+# --------------------------------------------------------------------------
+# Von den Betreibern des Projekts zu setzen (docs/betrieb/release-signieren.md)
+# --------------------------------------------------------------------------
+# TODO(release): GitHub-Organisation und Repository eintragen (hier ist absichtlich KEINE echte Adresse erfunden).
+GH_ORG="TODO-ORG"
+GH_REPO="TODO-REPO"
+DEFAULT_RELEASE_URL="https://github.com/${GH_ORG}/${GH_REPO}/releases/latest/download"
+# TODO(release): oeffentlicher OpenSSH-Ed25519-Schluessel der Release-Signatur (Inhalt der Datei *.pub, ohne Kommentar):
+#   ssh-keygen -t ed25519 -N '' -C release@opennexus -f release-key   ->   cat release-key.pub
+# Solange er leer ist, verweigert dieser Installer jede echte Installation (nur --dry-run geht).
+RELEASE_PUBKEY=""
+RELEASE_SIGNER="release@opennexus"
+RELEASE_NAMESPACE="opennexus-release"
+
+BASE_URL="${OPENNEXUS_RELEASE_URL:-$DEFAULT_RELEASE_URL}"
+INSTALL_ROOT=/opt/opennexus-os
+STATE_DIR=/var/lib/opennexus
+CP_DIR=/etc/opennexus-cp
+MIN_RAM_MB=3000        # 4-GB-Server melden etwa 3,8 GB; darunter wuerde p-panel (2 GB) mit nexusd und Incus kaum laufen
+REC_RAM_MB=4096
+MIN_DISK_GB=20
+
+DOMAIN=""; EMAIL=""; INGRESS=tunnel; TOKEN_FILE=""; YES=0; DRY=0; UNINSTALL=0; PURGE=0; DOWNLOAD_ONLY=0
+APPROVAL_LISTEN=""; APPROVAL_ORIGIN=""; VERSION=""; LANG_OPT=""
+
+# --------------------------------------------------------------------------
+# Ausgabe (Deutsch, Englisch wenn LANG nicht de*)
+# --------------------------------------------------------------------------
+pick_lang() {
+  case "${LANG_OPT:-${LC_ALL:-${LC_MESSAGES:-${LANG:-de}}}}" in de*|C|POSIX|"") L=de ;; *) L=en ;; esac
+}
+t() { if [ "$L" = de ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
+step() { printf '\n==> %s\n' "$(t "$1" "$2")"; }
+note() { printf '    %s\n' "$(t "$1" "$2")"; }
+warn() { printf '    ! %s\n' "$(t "$1" "$2")" >&2; }
+die()  { printf '\nFEHLER/ERROR: %s\n' "$(t "$1" "$2")" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+# run <befehl...>: zeigt den Befehl, fuehrt ihn aus (nie ueber eine Shell-Zeichenkette), im Trockenlauf nur Anzeige
+run() { printf '    + %s\n' "$*"; [ "$DRY" = 1 ] || "$@"; }
+plan() { printf '    + %s\n' "$*"; }
+
+usage() { if [ -f "$0" ]; then sed -n "2,27p" "$0" | sed "s/^# \{0,1\}//"; else echo "OpenNexus installer: --domain <d> --email <e> [--ingress tunnel|direct] [--tunnel-token-file f] [--yes] [--dry-run] [--uninstall]"; fi; }
+
+L=de
+# --lang vorab auswerten, damit auch Optionsfehler in der gewaehlten Sprache erscheinen
+for a in "$@"; do case "$a" in --lang=*) LANG_OPT="${a#--lang=}" ;; esac; done
+pick_lang
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --domain) DOMAIN="${2:?--domain braucht eine Domain / needs a domain}"; shift ;;
+    --email) EMAIL="${2:?--email braucht eine Adresse / needs an address}"; shift ;;
+    --ingress) INGRESS="${2:?--ingress tunnel|direct}"; shift ;;
+    --tunnel-token-file) TOKEN_FILE="${2:?--tunnel-token-file braucht eine Datei / needs a file}"; shift ;;
+    --approval-listen) APPROVAL_LISTEN="${2:?}"; shift ;;
+    --approval-origin) APPROVAL_ORIGIN="${2:?}"; shift ;;
+    --version) VERSION="${2:?--version braucht X.Y.Z}"; shift ;;
+    --lang) LANG_OPT="${2:?--lang de|en}"; shift; pick_lang ;;
+    --lang=*) ;;
+    --yes|-y) YES=1 ;;
+    --dry-run) DRY=1 ;;
+    --download-only) DOWNLOAD_ONLY=1 ;;
+    --uninstall) UNINSTALL=1 ;;
+    --purge-data) PURGE=1 ;;
+    --tunnel-token|--token) die "Ein Token gehoert nie auf die Befehlszeile (Prozessliste, Shell-Verlauf): --tunnel-token-file <datei> verwenden." "A token never belongs on the command line (process list, shell history): use --tunnel-token-file <file>." ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; die "Unbekannte Option: $1" "Unknown option: $1" ;;
+  esac
+  shift
+done
+
+# --------------------------------------------------------------------------
+# Eingaben pruefen
+# --------------------------------------------------------------------------
+case "$INGRESS" in tunnel|direct) ;; *) die "--ingress: tunnel oder direct" "--ingress: tunnel or direct" ;; esac
+[ "$PURGE" = 0 ] || [ "$UNINSTALL" = 1 ] || die "--purge-data gehoert nur zu --uninstall" "--purge-data only goes with --uninstall"
+if [ "$UNINSTALL" = 0 ]; then
+  [ -n "$DOMAIN" ] || die "--domain <domain> fehlt (z. B. --domain example.com)" "--domain <domain> is missing (e.g. --domain example.com)"
+  [[ "$DOMAIN" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$ ]] || die "--domain: Kleinbuchstaben, Ziffern, Bindestriche, Punkte erwartet" "--domain: lowercase letters, digits, hyphens and dots expected"
+  [ -z "$EMAIL" ] || [[ "$EMAIL" =~ ^[^@[:space:]\"]+@[^@[:space:]\"]+$ ]] || die "--email: ungueltige Adresse" "--email: invalid address"
+  [ -z "$VERSION" ] || [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || die "--version: X.Y.Z erwartet" "--version: X.Y.Z expected"
+  if [ -n "$TOKEN_FILE" ]; then
+    [ "$INGRESS" = tunnel ] || die "--tunnel-token-file gehoert zu --ingress tunnel" "--tunnel-token-file goes with --ingress tunnel"
+    if [ "$DRY" = 0 ] || [ -e "$TOKEN_FILE" ]; then
+      [ -f "$TOKEN_FILE" ] && [ -s "$TOKEN_FILE" ] || die "Tunnel-Token-Datei fehlt oder ist leer: $TOKEN_FILE" "tunnel token file missing or empty: $TOKEN_FILE"
+      [ -z "$(find "$TOKEN_FILE" -perm /077 2>/dev/null)" ] || warn "Die Token-Datei ist fuer andere lesbar: chmod 600 $TOKEN_FILE" "The token file is readable by others: chmod 600 $TOKEN_FILE"
+    fi
+  fi
+  { [ -z "$APPROVAL_LISTEN" ] && [ -z "$APPROVAL_ORIGIN" ]; } || { [ -n "$APPROVAL_LISTEN" ] && [ -n "$APPROVAL_ORIGIN" ]; } || die "--approval-listen und --approval-origin gehoeren zusammen" "--approval-listen and --approval-origin go together"
+fi
+case "$BASE_URL" in https://*|file://*) ;; *) die "OPENNEXUS_RELEASE_URL muss mit https:// beginnen" "OPENNEXUS_RELEASE_URL must start with https://" ;; esac
+BASE_URL="${BASE_URL%/}"
+if [ -n "$VERSION" ] && [ "$BASE_URL" = "$DEFAULT_RELEASE_URL" ]; then BASE_URL="https://github.com/${GH_ORG}/${GH_REPO}/releases/download/v${VERSION}"; fi
+case "$BASE_URL" in *TODO-ORG*) [ "$DRY" = 1 ] || die "In scripts/install.sh sind GH_ORG/GH_REPO noch nicht gesetzt (oder OPENNEXUS_RELEASE_URL angeben)." "GH_ORG/GH_REPO are not set in scripts/install.sh yet (or set OPENNEXUS_RELEASE_URL)." ;; esac
+
+if [ "$DRY" = 1 ]; then printf '%s\n' "$(t 'TROCKENLAUF: es wird nichts veraendert, nichts geladen.' 'DRY RUN: nothing is changed, nothing is downloaded.')"; fi
+
+# --------------------------------------------------------------------------
+# 1. System pruefen
+# --------------------------------------------------------------------------
+step "System pruefen" "Checking the system"
+fatal_or_warn() { # de en
+  if [ "$DRY" = 1 ]; then warn "$1" "$2"; else die "$1" "$2"; fi
+}
+if [ "$(id -u)" != 0 ]; then fatal_or_warn "Als root ausfuehren: sudo bash install.sh ..." "Run as root: sudo bash install.sh ..."; else note "root: ok" "root: ok"; fi
+if [ -r /etc/os-release ]; then
+  # shellcheck disable=SC1091
+  . /etc/os-release
+  if [ "${ID:-}" = debian ] && [ "${VERSION_ID:-}" = 13 ]; then note "Debian 13: ok" "Debian 13: ok"
+  else fatal_or_warn "Nur Debian 13 wird unterstuetzt (gefunden: ${PRETTY_NAME:-unbekannt})." "Only Debian 13 is supported (found: ${PRETTY_NAME:-unknown})."; fi
+else fatal_or_warn "/etc/os-release fehlt: kein Debian?" "/etc/os-release missing: not Debian?"; fi
+case "$(uname -m)" in
+  x86_64) ARCH=amd64 ;; aarch64) ARCH=arm64 ;;
+  *) ARCH=amd64; fatal_or_warn "Architektur $(uname -m) wird nicht unterstuetzt (amd64, arm64)." "Architecture $(uname -m) is not supported (amd64, arm64)." ;;
+esac
+note "Architektur: $ARCH" "Architecture: $ARCH"
+ram_mb="$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
+if [ "$ram_mb" -lt "$MIN_RAM_MB" ]; then fatal_or_warn "Arbeitsspeicher ${ram_mb} MB: mindestens ${MIN_RAM_MB} MB (empfohlen ${REC_RAM_MB} MB)." "Memory ${ram_mb} MB: need at least ${MIN_RAM_MB} MB (recommended ${REC_RAM_MB} MB)."
+elif [ "$ram_mb" -lt "$REC_RAM_MB" ]; then warn "Arbeitsspeicher ${ram_mb} MB: unter der Empfehlung (${REC_RAM_MB} MB), kein Swap-Puffer fuer viele Zellen." "Memory ${ram_mb} MB: below the recommended ${REC_RAM_MB} MB; little headroom for many cells."
+else note "Arbeitsspeicher: ${ram_mb} MB" "Memory: ${ram_mb} MB"; fi
+mkdir -p "$STATE_DIR" 2>/dev/null || true
+disk_dir="$STATE_DIR"; [ -d "$disk_dir" ] || disk_dir=/var
+disk_gb="$(df -Pk "$disk_dir" 2>/dev/null | awk 'NR==2 {print int($4/1024/1024)}' || echo 0)"
+if [ "${disk_gb:-0}" -lt "$MIN_DISK_GB" ]; then fatal_or_warn "Freier Platz unter $disk_dir: ${disk_gb:-0} GB, mindestens ${MIN_DISK_GB} GB (Zellen-Pool, Panel)." "Free space under $disk_dir: ${disk_gb:-0} GB, need at least ${MIN_DISK_GB} GB (cell pool, panel)."; else note "Platz unter $disk_dir: ${disk_gb} GB" "Space under $disk_dir: ${disk_gb} GB"; fi
+virt="$(systemd-detect-virt 2>/dev/null || true)"
+case "$virt" in
+  lxc|lxc-libvirt|openvz|docker|podman|systemd-nspawn|wsl|proot) fatal_or_warn "Laeuft in einem Container ($virt): Incus braucht eine VM oder echte Hardware." "Running inside a container ($virt): Incus needs a VM or bare metal." ;;
+  none) note "Virtualisierung: echte Hardware" "Virtualisation: bare metal" ;;
+  "") note "Virtualisierung: unbekannt" "Virtualisation: unknown" ;;
+  *) note "Virtualisierung: $virt (VM, ok)" "Virtualisation: $virt (VM, ok)" ;;
+esac
+[ -d /run/systemd/system ] || fatal_or_warn "systemd laeuft nicht (PID 1)." "systemd is not running (PID 1)."
+if [ "$UNINSTALL" = 0 ] && [ "$DOMAIN" != "" ]; then
+  if have getent && [ "$DRY" = 0 ]; then getent hosts "$DOMAIN" >/dev/null 2>&1 || warn "Die Domain $DOMAIN loest (noch) nicht auf: DNS spaeter setzen." "The domain $DOMAIN does not resolve (yet): set DNS later."; fi
+fi
+
+# --------------------------------------------------------------------------
+# Rueckbau
+# --------------------------------------------------------------------------
+if [ "$UNINSTALL" = 1 ]; then
+  step "Rueckbau (scripts/host-uninstall.sh)" "Uninstall (scripts/host-uninstall.sh)"
+  UN="$INSTALL_ROOT/current/scripts/host-uninstall.sh"
+  if [ "$DRY" = 1 ]; then plan "bash $UN$([ "$PURGE" = 1 ] && echo ' --purge-data --yes')"; note "Zellen und Daten bleiben, ausser mit --purge-data." "Cells and data stay unless --purge-data is given."; exit 0; fi
+  [ -f "$UN" ] || die "$UN fehlt: kein OpenNexus-Release installiert." "$UN missing: no OpenNexus release installed."
+  if [ "$PURGE" = 1 ] && [ "$YES" = 0 ]; then
+    [ -r /dev/tty ] || die "--purge-data loescht ALLE Zellen und Daten: zusaetzlich --yes angeben." "--purge-data deletes ALL cells and data: add --yes."
+    printf '%s ' "$(t 'ALLE Zellen und Daten unwiderruflich loeschen? Zum Bestaetigen "LOESCHEN" tippen:' 'Irrevocably delete ALL cells and data? Type "DELETE" to confirm:')" >/dev/tty
+    read -r ans </dev/tty; [ "$ans" = LOESCHEN ] || [ "$ans" = DELETE ] || die "Abgebrochen." "Aborted."
+  fi
+  if [ "$PURGE" = 1 ]; then bash "$UN" --purge-data --yes; else bash "$UN"; fi
+  note "Fertig. $INSTALL_ROOT bleibt liegen (rm -rf $INSTALL_ROOT zum Entfernen)." "Done. $INSTALL_ROOT stays (rm -rf $INSTALL_ROOT to remove it)."
+  exit 0
+fi
+
+# --------------------------------------------------------------------------
+# 2. Plan, Rueckfrage
+# --------------------------------------------------------------------------
+step "Plan" "Plan"
+cat <<EOF
+    $(t 'Release-Quelle' 'Release source')   $BASE_URL
+    $(t 'Domain' 'Domain')           $DOMAIN  (Panel: https://panel.$DOMAIN)
+    $(t 'Zugang' 'Ingress')          $INGRESS$([ -n "$TOKEN_FILE" ] && printf ' (%s)' "$(t 'Token aus Datei' 'token from file')")
+    $(t 'Betreiber' 'Operator')        ${EMAIL:-$(t '(nicht angegeben; bei Erstinstallation Pflicht)' '(not given; required for a first install)')}
+    $(t 'Zielordner' 'Target dir')      $INSTALL_ROOT/releases/<version>  ->  $INSTALL_ROOT/current
+EOF
+if [ "$YES" = 0 ] && [ "$DRY" = 0 ]; then
+  if [ -r /dev/tty ]; then
+    printf '%s ' "$(t 'Fortfahren? [j/N]' 'Continue? [y/N]')" >/dev/tty
+    read -r ans </dev/tty || ans=n
+    case "$ans" in j|J|y|Y|ja|yes) ;; *) die "Abgebrochen." "Aborted." ;; esac
+  else
+    die "Keine Eingabe moeglich (kein Terminal): --yes angeben." "No terminal for a question: add --yes."
+  fi
+fi
+
+# --------------------------------------------------------------------------
+# 3. Abhaengigkeiten
+# --------------------------------------------------------------------------
+step "Abhaengigkeiten (apt)" "Dependencies (apt)"
+DEPS="curl ca-certificates openssh-client jq openssl tar gzip coreutils gnupg"
+if [ "$DRY" = 1 ]; then plan "apt-get install -y -q --no-install-recommends $DEPS"
+else
+  missing=""; for p in curl ssh-keygen jq openssl tar gzip sha256sum gpg; do have "$p" || missing=1; done
+  [ -d /etc/ssl/certs ] || missing=1
+  if [ -n "$missing" ]; then
+    export DEBIAN_FRONTEND=noninteractive
+    run apt-get update -q
+    # shellcheck disable=SC2086
+    run apt-get install -y -q --no-install-recommends $DEPS
+  else note "alles vorhanden" "all present"; fi
+fi
+
+# --------------------------------------------------------------------------
+# 4. Herunterladen und pruefen (Signatur ZUERST, dann Hashes)
+# --------------------------------------------------------------------------
+step "Release herunterladen und pruefen" "Downloading and verifying the release"
+if [ "$DRY" = 1 ]; then
+  plan "curl $BASE_URL/SHA256SUMS  +  SHA256SUMS.sig"
+  plan "ssh-keygen -Y verify -n $RELEASE_NAMESPACE (Schluessel in install.sh eingebettet / key embedded in install.sh)  $([ -z "$RELEASE_PUBKEY" ] && t '(ACHTUNG: RELEASE_PUBKEY ist noch leer: echte Installation wird abgelehnt)' '(NOTE: RELEASE_PUBKEY is still empty: a real install is refused)')"
+  plan "curl opennexus-host-<version>-linux-$ARCH.tar.gz, opennexus-panel-<version>.tar.gz(+.entry.json, .entry.json.sig), store-pubkey.pem"
+  plan "sha256sum -c  (jede Datei gegen die signierte SHA256SUMS / every file against the signed SHA256SUMS)"
+else
+  [ -n "$RELEASE_PUBKEY" ] || die "Dieser Installer hat keinen eingebetteten Release-Schluessel (RELEASE_PUBKEY leer): er kann nichts pruefen und installiert deshalb nichts. docs/betrieb/release-signieren.md" "This installer has no embedded release key (RELEASE_PUBKEY empty): it cannot verify anything and therefore installs nothing. docs/betrieb/release-signieren.md"
+  WORK="$(mktemp -d /var/tmp/opennexus-install.XXXXXX)"; chmod 700 "$WORK"
+  trap 'rm -rf "$WORK"' EXIT
+  fetch() { # datei
+    curl -fsSL --proto '=https,file' --tlsv1.2 --retry 3 --connect-timeout 20 --max-time 1800 -o "$WORK/$1" "$BASE_URL/$1" || die "Download fehlgeschlagen: $BASE_URL/$1" "Download failed: $BASE_URL/$1"
+  }
+  fetch SHA256SUMS; fetch SHA256SUMS.sig
+  printf '%s namespaces="%s" %s\n' "$RELEASE_SIGNER" "$RELEASE_NAMESPACE" "$RELEASE_PUBKEY" >"$WORK/allowed_signers"
+  ssh-keygen -Y verify -f "$WORK/allowed_signers" -I "$RELEASE_SIGNER" -n "$RELEASE_NAMESPACE" -s "$WORK/SHA256SUMS.sig" <"$WORK/SHA256SUMS" >/dev/null 2>&1 \
+    || die "SIGNATUR UNGUELTIG: SHA256SUMS ist nicht mit dem Release-Schluessel signiert. Es wird nichts installiert." "INVALID SIGNATURE: SHA256SUMS is not signed with the release key. Nothing is installed."
+  note "Signatur der Pruefsummen: gueltig" "Signature of the checksums: valid"
+  HOST_TGZ="$(awk '{print $2}' "$WORK/SHA256SUMS" | grep -E "^opennexus-host-[0-9][^/ ]*-linux-$ARCH\.tar\.gz$" | head -1 || true)"
+  [ -n "$HOST_TGZ" ] || die "Kein Host-Bundle fuer $ARCH im Release." "No host bundle for $ARCH in the release."
+  REL_VERSION="${HOST_TGZ#opennexus-host-}"; REL_VERSION="${REL_VERSION%-linux-$ARCH.tar.gz}"
+  [ -z "$VERSION" ] || [ "$VERSION" = "$REL_VERSION" ] || die "Release hat die Version $REL_VERSION, verlangt war $VERSION." "Release is version $REL_VERSION, $VERSION was requested."
+  files="$HOST_TGZ"
+  PANEL_TGZ="opennexus-panel-$REL_VERSION.tar.gz"
+  if awk '{print $2}' "$WORK/SHA256SUMS" | grep -qx "$PANEL_TGZ"; then files="$files $PANEL_TGZ ${PANEL_TGZ%.tar.gz}.entry.json ${PANEL_TGZ%.tar.gz}.entry.json.sig store-pubkey.pem"; HAVE_PANEL=1
+  else HAVE_PANEL=0; warn "Release ohne Panel (nur Test)." "Release without panel (test only)."; fi
+  for f in $files; do
+    awk -v f="$f" '$2 == f {found=1} END {exit !found}' "$WORK/SHA256SUMS" || die "$f steht nicht in der signierten SHA256SUMS." "$f is not in the signed SHA256SUMS."
+    fetch "$f"
+  done
+  ( cd "$WORK" && for f in $files; do grep -E "^[0-9a-f]{64}  \*?$f\$" SHA256SUMS; done | sha256sum -c --quiet - ) \
+    || die "PRUEFSUMME STIMMT NICHT: eine Datei wurde veraendert oder beschaedigt. Es wird nichts installiert." "CHECKSUM MISMATCH: a file was changed or damaged. Nothing is installed."
+  note "Release $REL_VERSION: SHA-256 und Signatur ok" "Release $REL_VERSION: SHA-256 and signature ok"
+fi
+
+# --------------------------------------------------------------------------
+# 5. Entpacken (neben dem alten Release, dann umschalten)
+# --------------------------------------------------------------------------
+step "Release ablegen ($INSTALL_ROOT)" "Placing the release ($INSTALL_ROOT)"
+if [ "$DRY" = 1 ]; then
+  plan "tar -xzf opennexus-host-<version>-linux-$ARCH.tar.gz  ->  $INSTALL_ROOT/releases/<version>"
+  plan "ln -sfn $INSTALL_ROOT/releases/<version> $INSTALL_ROOT/current"
+  REL_VERSION="<version>"; HAVE_PANEL=1
+else
+  REL_DIR="$INSTALL_ROOT/releases/$REL_VERSION"
+  run install -d -m 0755 "$INSTALL_ROOT/releases"
+  if [ -d "$REL_DIR" ]; then note "Version $REL_VERSION ist schon abgelegt" "Version $REL_VERSION is already in place"
+  else
+    run mkdir "$REL_DIR.new"
+    run tar -xzf "$WORK/$HOST_TGZ" -C "$REL_DIR.new" --strip-components=1 --no-same-owner
+    run mv -T "$REL_DIR.new" "$REL_DIR"
+  fi
+  run ln -sfn "$REL_DIR" "$INSTALL_ROOT/current.new"
+  run mv -T "$INSTALL_ROOT/current.new" "$INSTALL_ROOT/current"
+  if [ "$HAVE_PANEL" = 1 ]; then
+    run install -d -m 0755 "$INSTALL_ROOT/panel"
+    for f in "$PANEL_TGZ" "${PANEL_TGZ%.tar.gz}.entry.json" "${PANEL_TGZ%.tar.gz}.entry.json.sig" store-pubkey.pem; do run install -m 0644 "$WORK/$f" "$INSTALL_ROOT/panel/$f"; done
+  fi
+  # nur die letzten 3 Versionen behalten
+  # shellcheck disable=SC2012
+  ls -1dt "$INSTALL_ROOT"/releases/*/ 2>/dev/null | tail -n +4 | while read -r old; do [ "$(readlink -f "$INSTALL_ROOT/current")" = "$(readlink -f "$old")" ] || rm -rf "$old"; done
+  if [ "$DOWNLOAD_ONLY" = 1 ]; then note "--download-only: fertig, $REL_DIR" "--download-only: done, $REL_DIR"; exit 0; fi
+fi
+SC="$INSTALL_ROOT/current/scripts"
+PANEL_DIR="$INSTALL_ROOT/panel"
+
+# --------------------------------------------------------------------------
+# 6. Host einrichten (Incus, Firewall, nexusd, cloudflared, Autostart)
+# --------------------------------------------------------------------------
+step "Host einrichten (scripts/host-setup.sh)" "Setting up the host (scripts/host-setup.sh)"
+HS=(bash "$SC/host-setup.sh" --trust-key "$CP_DIR/nexusd-client.pub" --login-origin "https://panel.$DOMAIN" --no-nexusd-tcp)
+[ "$INGRESS" != direct ] || HS+=(--allow-tcp 80 --allow-tcp 443)
+[ -z "$APPROVAL_LISTEN" ] || HS+=(--approval-listen "$APPROVAL_LISTEN" --approval-origin "$APPROVAL_ORIGIN")
+if [ "$DRY" = 1 ]; then
+  plan "bash $SC/install-panel.sh keygen   # $(t 'Schluessel der Control Plane (ueberschreibt nie vorhandene)' 'control plane keys (never overwrites existing ones)')"
+else
+  run bash "$SC/install-panel.sh" keygen
+fi
+run "${HS[@]}"
+if [ "$DRY" = 0 ]; then
+  for u in nexusd.service incus.socket cloudflared.service opennexus-cell-firewall.service opennexus-host-firewall.service; do
+    systemctl is-enabled "$u" >/dev/null 2>&1 || warn "$u ist nicht fuer den Start aktiviert" "$u is not enabled at boot"
+  done
+  sock_ok=0; for _ in $(seq 1 30); do [ -S /run/nexusd/nexusd.sock ] && { sock_ok=1; break; }; sleep 1; done
+  [ "$sock_ok" = 1 ] || die "nexusd-Socket erscheint nicht (journalctl -u nexusd)." "nexusd socket does not appear (journalctl -u nexusd)."
+fi
+
+# --------------------------------------------------------------------------
+# 7. Panel in p-panel (Produktion, ADR-0022): Erstinstallation oder Update
+# --------------------------------------------------------------------------
+step "Control Plane in p-panel (Produktion)" "Control plane in p-panel (production)"
+PANEL_TGZ_PATH="$PANEL_DIR/opennexus-panel-$REL_VERSION.tar.gz"
+PANEL_MODE=install
+if [ "$DRY" = 0 ] && have incus && incus info p-panel >/dev/null 2>&1 && incus exec p-panel -- test -L /opt/opennexus-panel/current 2>/dev/null; then PANEL_MODE=update; fi
+CAPTURE=""
+if [ "$PANEL_MODE" = update ]; then
+  note "Das Panel ist schon installiert: Update statt Neuinstallation (scripts/update-panel.sh)." "The panel is already installed: update instead of a fresh install (scripts/update-panel.sh)."
+  run bash "$SC/update-panel.sh" --release "$PANEL_TGZ_PATH" --pubkey "$PANEL_DIR/store-pubkey.pem"
+else
+  [ "$DRY" = 1 ] || [ -n "$EMAIL" ] || die "--email <adresse> fehlt (erster Betreiber)." "--email <address> is missing (first operator)."
+  IP=(bash "$SC/install-panel.sh" --release "$PANEL_TGZ_PATH" --pubkey "$PANEL_DIR/store-pubkey.pem" --domain "$DOMAIN" --operator-email "${EMAIL:-admin@$DOMAIN}" --ingress "$INGRESS")
+  [ -z "$APPROVAL_ORIGIN" ] || IP+=(--approval-origin "$APPROVAL_ORIGIN")
+  if [ "$DRY" = 1 ]; then run "${IP[@]}"
+  else
+    # die Ausgabe enthaelt das einmalige Passwort: nur in eine 0600-Datei im 0700-Arbeitsordner, am Ende wieder geloescht
+    CAPTURE="$WORK/install-panel.out"; : >"$CAPTURE"; chmod 600 "$CAPTURE"
+    printf '    + %s\n' "${IP[*]}"
+    "${IP[@]}" 2>&1 | tee "$CAPTURE"
+    [ "${PIPESTATUS[0]}" = 0 ] || die "install-panel.sh ist fehlgeschlagen (siehe oben)." "install-panel.sh failed (see above)."
+  fi
+fi
+
+# --------------------------------------------------------------------------
+# 8. Cloudflare Tunnel (Token aus Datei, nie aus der Befehlszeile)
+# --------------------------------------------------------------------------
+if [ "$INGRESS" = tunnel ]; then
+  step "Cloudflare Tunnel" "Cloudflare tunnel"
+  if [ -z "$TOKEN_FILE" ]; then
+    note "Kein --tunnel-token-file: cloudflared bleibt ohne Token inaktiv. Token spaeter im Panel (Einstellungen > Ingress) eintragen oder den Installer mit --tunnel-token-file erneut starten." "No --tunnel-token-file: cloudflared stays inactive without a token. Enter the token in the panel later (Settings > Ingress) or run the installer again with --tunnel-token-file."
+  elif [ "$DRY" = 1 ]; then
+    plan "nexusd ingress.tunnel.set {enabled:true, originUrl:http://127.0.0.1:18080, tunnelToken:<aus $TOKEN_FILE>}"
+  else
+    # shellcheck source=lib/nexusd-call.sh
+    . "$SC/lib/nexusd-call.sh"
+    args="$(jq -cn --rawfile tok "$TOKEN_FILE" '{enabled: true, originUrl: "http://127.0.0.1:18080", tunnelToken: ($tok | rtrimstr("\n") | gsub("[ \t\r]"; ""))}')"
+    if nexusd_call ingress.tunnel.set "$args" >/dev/null; then note "Tunnel-Token gesetzt, cloudflared gestartet (Dienst ist aktiviert)." "Tunnel token set, cloudflared started (the service is enabled)."
+    else warn "ingress.tunnel.set ist fehlgeschlagen: Token im Panel eintragen." "ingress.tunnel.set failed: enter the token in the panel."; fi
+    unset args
+  fi
+fi
+
+# --------------------------------------------------------------------------
+# 9. Gesundheit abwarten, Selbstpruefung
+# --------------------------------------------------------------------------
+step "Gesundheitspruefung" "Health check"
+if [ "$DRY" = 1 ]; then
+  plan "$(t 'warten bis http://127.0.0.1:8081/api/v1/health in p-panel {"ok":true} liefert (bis 3 Minuten)' 'wait until http://127.0.0.1:8081/api/v1/health in p-panel returns {"ok":true} (up to 3 minutes)')"
+  plan "opennexus-status"
+else
+  ok=0
+  for _ in $(seq 1 90); do
+    [ "$(incus exec p-panel -- curl -fsS --max-time 5 http://127.0.0.1:8081/api/v1/health 2>/dev/null || true)" = '{"ok":true}' ] && { ok=1; break; }
+    sleep 2
+  done
+  [ "$ok" = 1 ] || warn "Das Panel antwortet noch nicht: incus exec p-panel -- journalctl -u php8.4-fpm -u caddy -u opennexus-worker -n 50" "The panel does not answer yet: incus exec p-panel -- journalctl -u php8.4-fpm -u caddy -u opennexus-worker -n 50"
+  have opennexus-status && { opennexus-status || true; }
+fi
+
+# --------------------------------------------------------------------------
+# 10. Ergebnis
+# --------------------------------------------------------------------------
+if [ "$DRY" = 1 ]; then
+  printf '\n%s\n' "$(t 'TROCKENLAUF beendet: nichts wurde veraendert. Zum Installieren denselben Befehl ohne --dry-run ausfuehren.' 'DRY RUN finished: nothing was changed. To install, run the same command without --dry-run.')"
+  exit 0
+fi
+cat <<EOF
+
+==========================================================================
+ OpenNexus OS $REL_VERSION - $(t 'installiert' 'installed')
+==========================================================================
+ $(t 'Panel' 'Panel')              https://panel.$DOMAIN
+EOF
+if [ -n "$CAPTURE" ] && [ -f "$CAPTURE" ]; then
+  creds="$(grep -E '^[[:space:]]+(E-Mail|Passwort)[[:space:]]' "$CAPTURE" | head -2 || true)"
+  if [ -n "$creds" ]; then
+    printf ' %s\n%s\n' "$(t 'Erstanmeldung (das Passwort wird NUR JETZT angezeigt; nach der Anmeldung aendern, Passkey registrieren):' 'First login (the password is shown ONLY NOW; change it after logging in, register a passkey):')" "$creds"
+  fi
+fi
+cat <<EOF
+
+ $(t 'Nach jedem Neustart startet alles von selbst. Pruefen:' 'Everything starts by itself after every reboot. Check:')   sudo opennexus-status
+ $(t 'Updates:' 'Updates:')              $(t 'diesen Installer erneut ausfuehren (aktualisiert signiert und mit Rueckfall)' 'run this installer again (updates signed, with rollback)')
+ $(t 'Rueckbau:' 'Uninstall:')            sudo bash install.sh --uninstall   [--purge-data]
+EOF
+case "$INGRESS" in
+  tunnel) printf ' %s\n' "$(t "Cloudflare: im Tunnel (Public Hostnames) panel.$DOMAIN auf http://127.0.0.1:18080 legen." "Cloudflare: in the tunnel (Public Hostnames) point panel.$DOMAIN at http://127.0.0.1:18080.")" ;;
+  direct) printf ' %s\n' "$(t "DNS: A-Eintrag panel.$DOMAIN -> oeffentliche IP dieses Servers (Ports 80/443 sind im Host geoeffnet)." "DNS: A record panel.$DOMAIN -> public IP of this server (ports 80/443 are open on the host).")" ;;
+esac
+[ -n "$APPROVAL_LISTEN" ] || printf ' %s\n' "$(t 'Hinweis: keine Freigabeseite (--approval-listen/--approval-origin): ohne sie gibt es keine zweite Signatur fuer heikle Aktionen (ADR-0017).' 'Note: no approval page (--approval-listen/--approval-origin): without it there is no second signature for sensitive actions (ADR-0017).')"
+}
+main "$@"

@@ -1,0 +1,79 @@
+name: release
+
+# Baut und signiert ein Release, wenn ein Tag v* gepusht wird (scripts/build-release.sh), und haengt dist/ an ein GitHub-Release.
+# Benoetigte Repository-Secrets (Settings > Secrets and variables > Actions); NIE einen Schluessel ins Repository legen:
+#   OPENNEXUS_RELEASE_SIGNING_KEY  OpenSSH-Ed25519-Privatschluessel (Datei-Inhalt) der Release-Signatur
+#   NEXUS_STORE_SIGNING_KEY        Ed25519-PEM (PKCS#8) zum Signieren des Panel-Eintrags
+# Anleitung: docs/betrieb/release-signieren.md
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: components/nexusd/go.mod
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: components/ui/package-lock.json
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+
+      - name: Tests (nexusd, Go)
+        run: make -C components/nexusd test
+
+      - name: UI bauen
+        run: |
+          npm --prefix components/ui ci
+          npm --prefix components/ui run build
+
+      - name: Release bauen und signieren
+        env:
+          OPENNEXUS_RELEASE_SIGNING_KEY_DATA: ${{ secrets.OPENNEXUS_RELEASE_SIGNING_KEY }}
+          NEXUS_STORE_SIGNING_KEY_DATA: ${{ secrets.NEXUS_STORE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" ] || { echo "Secret OPENNEXUS_RELEASE_SIGNING_KEY fehlt"; exit 1; }
+          [ -n "$NEXUS_STORE_SIGNING_KEY_DATA" ] || { echo "Secret NEXUS_STORE_SIGNING_KEY fehlt"; exit 1; }
+          keys="$(mktemp -d)"; chmod 700 "$keys"; umask 077
+          printf '%s\n' "$OPENNEXUS_RELEASE_SIGNING_KEY_DATA" >"$keys/release-key"
+          printf '%s\n' "$NEXUS_STORE_SIGNING_KEY_DATA" >"$keys/store-key.pem"
+          version="${GITHUB_REF_NAME#v}"
+          OPENNEXUS_RELEASE_SIGNING_KEY="$keys/release-key" NEXUS_STORE_SIGNING_KEY="$keys/store-key.pem" \
+            bash scripts/build-release.sh --version "$version" --skip-ui-build --out dist
+          shred -u "$keys/release-key" "$keys/store-key.pem" || rm -f "$keys/release-key" "$keys/store-key.pem"
+
+      - name: Release veroeffentlichen
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+
+      - name: dist/ als Artefakt (auch ohne Tag)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: opennexus-release-dist
+          path: dist/
+          if-no-files-found: error
