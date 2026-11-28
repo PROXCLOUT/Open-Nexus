@@ -147,3 +147,33 @@ func TestStartStoppedRespectsIntentAndOrder(t *testing.T) {
 		t.Errorf("boot.autostart.delay not honoured: %v", slept)
 	}
 }
+
+// Real host: after an OOM crash active customer cells were Stopped without a recorded intent (older nexusd never wrote
+// boot.autostart); the first reconcile marked them "stopped on purpose" and they stayed down after the next reboot.
+// Without a recorded intent a stopped cell must come back; cell.stop/cell.start record the intent.
+func TestReconcileAutostartCrashStoppedCellsComeBack(t *testing.T) {
+	m, b := newMock(t)
+	ctx := context.Background()
+	createCell(t, b, cellA)
+	m.instances[cellA]["status"] = "Stopped"
+	delete(cfgOf(m, cellA), "boot.autostart") // older nexusd: no key at all
+	rep, err := b.ReconcileAutostart(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfgOf(m, cellA)["boot.autostart"] != "true" || !reflect.DeepEqual(rep.Enabled, []string{cellA}) {
+		t.Fatalf("crash-stopped cell without intent must autostart: %v %+v", cfgOf(m, cellA), rep)
+	}
+	if _, err := b.CellStop(ctx, ops.CellRef{Name: cellA}); err != nil {
+		t.Fatal(err)
+	}
+	if cfgOf(m, cellA)["boot.autostart"] != "false" {
+		t.Fatal("cell.stop must record the intent")
+	}
+	if _, err := b.CellStart(ctx, ops.CellRef{Name: cellA}); err != nil {
+		t.Fatal(err)
+	}
+	if cfgOf(m, cellA)["boot.autostart"] != "true" {
+		t.Fatal("cell.start must record the intent")
+	}
+}

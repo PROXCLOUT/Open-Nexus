@@ -102,11 +102,13 @@ func (b *Backend) ReconcileAutostart(ctx context.Context) (AutostartReport, erro
 				patch[keyAutoOn] = "true"
 				rep.Enabled = append(rep.Enabled, in.Name)
 			}
-		default: // stopped: the recorded intent is kept; an unknown intent means "stay stopped"
+		default: // stopped: a recorded intent (cell.stop writes "false") is kept. Without one the cell stopped because the
+			// host went down (found on the first real host: after an OOM crash active customer cells were marked "stopped
+			// on purpose" and stayed down after the next reboot) - it should run.
 			if cur == "" {
-				patch[keyAutoOn] = "false"
-			}
-			if cur != "true" {
+				patch[keyAutoOn] = "true"
+				rep.Enabled = append(rep.Enabled, in.Name)
+			} else if cur != "true" {
 				rep.Skipped = append(rep.Skipped, in.Name)
 			}
 		}

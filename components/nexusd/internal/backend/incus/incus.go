@@ -595,12 +595,20 @@ func (b *Backend) action(ctx context.Context, name, action string) (ops.Cell, er
 }
 
 // CellStart starts an instance.
+// The start/stop operations record the operator's intent in boot.autostart, so a reboot keeps exactly that state.
 func (b *Backend) CellStart(ctx context.Context, a ops.CellRef) (ops.Cell, error) {
-	return b.action(ctx, a.Name, "start")
+	c, err := b.action(ctx, a.Name, "start")
+	if err == nil {
+		_ = b.patchConfig(ctx, a.Name, map[string]string{keyAutoOn: "true"})
+	}
+	return c, err
 }
 
 // CellStop stops an instance.
 func (b *Backend) CellStop(ctx context.Context, a ops.CellRef) (ops.Cell, error) {
+	if err := b.patchConfig(ctx, a.Name, map[string]string{keyAutoOn: "false"}); err != nil {
+		return ops.Cell{}, err
+	}
 	return b.action(ctx, a.Name, "stop")
 }
 
