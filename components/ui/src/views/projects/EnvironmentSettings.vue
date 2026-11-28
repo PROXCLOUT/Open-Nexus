@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Trash2, Undo2, Flame, Skull, ShieldHalf, Hourglass } from 'lucide-vue-next'
+import { Trash2, Undo2, Flame, Skull, ShieldHalf, Hourglass, RotateCcw } from 'lucide-vue-next'
 import { api, errorMessage, unwrap } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useToasts } from '@/composables/useToasts'
@@ -13,18 +13,20 @@ import Button from '@/components/ui/Button.vue'
 import Card from '@/components/ui/Card.vue'
 import TextField from '@/components/ui/TextField.vue'
 import { useEnvironmentActions } from './useEnvironmentActions'
+import EnvironmentResetDialog from './EnvironmentResetDialog.vue'
+import EnvironmentProductionDeleteDialog from './EnvironmentProductionDeleteDialog.vue'
 import type { S } from '@/api/types'
 
 /**
- * Umgebung › Einstellungen: name, read-only facts (server, status), link to the egress rules and the danger zone (delete with retention period,
- * restore, purge now). The production environment is deleted with its project only.
+ * Umgebung › Einstellungen: name, read-only facts (server, status), link to the egress rules and the danger zone (reset, delete with retention
+ * period, restore, purge now). Production can be deleted when another environment takes over; it is the only one: delete the project or reset it.
  */
 const props = defineProps<{ env: S['Environment'] }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const { can, simple } = useAuth()
 const { push } = useToasts()
-const { remove, undelete, purge, purgeNow } = useEnvironmentActions(() => emit('changed'))
+const { remove, reset, removeProduction, undelete, purge, purgeNow } = useEnvironmentActions(() => emit('changed'))
 
 const name = ref(props.env.name)
 const saving = ref(false)
@@ -34,8 +36,16 @@ const manage = computed(() => can('project.manage'))
 const project = ref<S['Project'] | null>(null)
 void unwrap(api.GET('/projects/{projectId}', { params: { path: { projectId: props.env.projectId } } })).then((p) => { project.value = p }).catch(() => { /* the server stays unnamed */ })
 
-// Production cannot be deleted alone (a project always has one): here the whole project is deleted, right from the environment
-// (operator wish: delete from the environment settings, not only from the project).
+const resetting = ref(false)
+const deletingProduction = ref(false)
+// Environments that can take over the production role (active staging or preview); none = production is the only environment
+const candidates = ref<S['Environment'][]>([])
+if (props.env.kind === 'production') {
+  void unwrap(api.GET('/projects/{projectId}/environments', { params: { path: { projectId: props.env.projectId } } }))
+    .then((l) => { candidates.value = l.items.filter((e) => e.kind !== 'production' && e.status === 'active') })
+    .catch(() => { /* without the list production is handled like the only environment */ })
+}
+// The whole project can still be deleted right from the environment (operator wish: not only from the project settings).
 const { confirmPlan } = useDialogs()
 const router = useRouter()
 function removeProject() {
@@ -91,14 +101,25 @@ async function save() {
         <span class="small muted">{{ t('envset.egress_hint') }}</span></p>
     </Card>
 
+    <Card v-if="can('project.delete') && !pending" :title="t('envset.reset')" tone="danger">
+      <p class="muted">{{ t('envset.reset_hint') }}</p>
+      <p class="small muted">{{ t('envset.reset_help') }} {{ t('field.example') }} <code>{{ t('envset.reset_example') }}</code></p>
+      <div class="row"><Button variant="danger" :icon="RotateCcw" :disabled="env.status !== 'active'" data-test="env-reset" @click="resetting = true">{{ t('envset.reset') }}</Button></div>
+    </Card>
+
     <Card v-if="manage && !pending" :title="t('envset.danger')" tone="danger">
       <template v-if="production">
-        <p class="muted">{{ t('envset.production_note') }}</p>
+        <template v-if="candidates.length > 0">
+          <p class="muted">{{ t('envset.production_delete_explain') }}</p>
+          <div class="row"><Button v-if="can('project.delete')" variant="danger" :icon="Trash2" data-test="env-delete-production" @click="deletingProduction = true">{{ t('envset.delete_production') }}</Button></div>
+        </template>
+        <p v-else class="muted" data-test="production-only">{{ t('envset.production_only_explain') }}</p>
         <div class="row">
           <Button v-if="can('project.delete')" variant="danger" :icon="Trash2" data-test="env-delete-project" @click="removeProject">{{ t('envset.delete_with_project', { name: project?.name ?? '' }) }}</Button>
           <RouterLink :to="`/projects/${env.projectId}/settings`">{{ t('envset.to_project_settings') }}</RouterLink>
         </div>
         <p class="small muted">{{ t('envset.delete_with_project_hint') }}</p>
+        <p v-if="can('system.purge')" class="small muted">{{ t('envset.production_purge_hint') }}</p>
       </template>
       <template v-else>
         <p class="muted">{{ t('envset.delete_hint') }}</p>
@@ -110,6 +131,9 @@ async function save() {
         <p v-if="can('system.purge')" class="small muted">{{ t('envset.purge_now_hint') }}</p>
       </template>
     </Card>
+
+    <EnvironmentResetDialog v-if="resetting" :env="env" @close="resetting = false" @submit="(o) => { resetting = false; reset(env, o) }" />
+    <EnvironmentProductionDeleteDialog v-if="deletingProduction" :env="env" :candidates="candidates" @close="deletingProduction = false" @submit="(id) => { deletingProduction = false; removeProduction(env, id) }" />
   </div>
 </template>
 

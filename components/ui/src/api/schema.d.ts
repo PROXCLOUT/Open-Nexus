@@ -1248,7 +1248,7 @@ export interface paths {
         post?: never;
         /**
          * Umgebung löschen markieren (Plan, dann bestätigen)
-         * @description Wie beim Projekt nur Markieren (`pending_deletion`, `purgeAfter`). Die Produktionsumgebung ist nicht löschbar (`409 environment.production_protected`; Projekt löschen). Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+         * @description Wie beim Projekt nur Markieren (`pending_deletion`, `purgeAfter`); Betreiber mit `system.purge` können danach sofort endgültig löschen (`purgeEnvironmentNow`). Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`. **Produktionsumgebung** (zusätzlich Fähigkeit `project.delete`, sonst `403 auth.forbidden`): nur mit Nachfolger. `successorId` (Pflicht, sonst `422 validation.failed`) nennt eine aktive Umgebung `staging` oder `preview` desselben Projekts; sie wird im Auftrag zur Produktion (`kind: production`, eigene Zelle, Daten und Services bleiben, Vorschau-Ablauf entfällt, Zellen-Limits wie Produktion), die alte Produktion wird `staging` und normal zum Löschen markiert (Karenzzeit, danach `purgeEnvironmentNow`, `undeleteEnvironment` möglich). Domains und temporäre Adresse der alten Produktion wandern nicht mit. Gibt es keine solche Umgebung: `409 environment.production_only` (Projekt löschen oder die Umgebung zurücksetzen). Audit `environment.production_changed` (für den Kunden sichtbar). Auftrag `environment.delete_production` mit Schrittprotokoll (`getJobLog`).
          */
         delete: operations["deleteEnvironment"];
         options?: never;
@@ -1258,6 +1258,28 @@ export interface paths {
          * @description Name, Ablaufzeit (Vorschau) und engere Zellen-Limits.
          */
         patch: operations["updateEnvironment"];
+        trace?: never;
+    };
+    "/environments/{environmentId}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Umgebung zurücksetzen: alle Services löschen (Plan, dann bestätigen)
+         * @description Für jede Umgebung, auch die Produktion. Löscht alle Services der Umgebung (Websites, Apps, Datenbanken, Services aus Skript-Vorlagen), die Cron-Jobs und die SSH-Benutzer; Domains werden von den gelöschten Services gelöst, die Domain-Einträge bleiben (ohne Ziel). Optional `deleteVariables` (gemeinsame Umgebungsvariablen löschen, Standard `false`) und `wipeFiles` (Dateien unter `/srv/project` löschen, Standard `false`). Bleibt: die Umgebung, ihre Zelle, die temporäre Adresse, die Domains und alle Sicherungen. Vorher legt der Auftrag einen Schnappschuss der Zelle an (Sicherung `reset: <Name>`, `consistency` wie üblich); dazu legt nexusd vor jedem `workload.delete`, `database.delete` und `files.delete` seinen eigenen geschützten Schnappschuss an (ADR-0017 Nr. 2). Das Zurücksetzen lässt sich damit über `restoreBackup` zurücknehmen (Dateien und Daten der Zelle; die Service-Einträge selbst stehen im Auftragsprotokoll und im Audit). Der Plan nennt, was geht (Zahlen), dass der Schnappschuss zuerst kommt, was bleibt und wie man wiederherstellt. Store-Gebühren entfernter Vorlagen-Services werden freigegeben (wie beim Löschen eines Services). Fähigkeit `project.delete` (Inhaber und Administrator des Projekts; Kunden dürfen ihre eigene Umgebung zurücksetzen). Sensible Aktion: `X-Nexus-Reauth`. `409 environment.not_ready`, wenn die Umgebung nicht `active` ist. Audit `environment.reset` (für den Kunden sichtbar; Metadaten: Namen und Arten der entfernten Services, `wipeFiles`, `deleteVariables`, `backupId`). Auftrag `environment.reset` mit Schrittprotokoll (`getJobLog`).
+         */
+        post: operations["resetEnvironment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/environments/{environmentId}/undelete": {
@@ -11138,6 +11160,22 @@ export interface components {
         Confirm: {
             /** @default false */
             confirm: boolean;
+        };
+        EnvironmentDelete: components["schemas"]["Confirm"] & {
+            /** @description Nur für die Produktionsumgebung (Pflicht dort): aktive Umgebung staging oder preview desselben Projekts, die zur Produktion wird */
+            successorId?: string;
+        };
+        EnvironmentReset: components["schemas"]["Confirm"] & {
+            /**
+             * @description Gemeinsame Umgebungsvariablen der Umgebung mit löschen
+             * @default false
+             */
+            deleteVariables: boolean;
+            /**
+             * @description Dateien unter /srv/project mit löschen (die Wurzel selbst bleibt)
+             * @default false
+             */
+            wipeFiles: boolean;
         };
         Plan: {
             /** @description z. B. backup.restore, subscription.delete (Katalog: contracts/i18n.md) */
@@ -24954,13 +24992,18 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: components["requestBodies"]["Confirm"];
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentDelete"];
+            };
+        };
         responses: {
             200: components["responses"]["PlanResponse"];
             202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     updateEnvironment: {
@@ -24987,6 +25030,32 @@ export interface operations {
                     "application/json": components["schemas"]["Environment"];
                 };
             };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resetEnvironment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentReset"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PlanResponse"];
+            202: components["responses"]["JobAccepted"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];

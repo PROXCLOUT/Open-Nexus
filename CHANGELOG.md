@@ -7,6 +7,15 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Umgebung zurücksetzen, Produktionsumgebung löschen (2026-11-28)
+
+- Anlass (Betreiber): „die Produktionsumgebung soll auch gelöscht werden können bzw. zurückgesetzt werden (alle Services darin löschen)“.
+- Neu (Vertrag, +1 Operation = 681): `POST /environments/{id}/reset` (`resetEnvironment`, Fähigkeit `project.delete`, `X-Nexus-Reauth`, Plan dann Auftrag `environment.reset`). Löscht alle Services (Websites, Apps, Datenbanken, Skript-Vorlagen), Cron-Jobs und SSH-Benutzer, löst die Domains von den Services (Einträge bleiben), optional gemeinsame Umgebungsvariablen (`deleteVariables`) und Dateien unter `/srv/project` (`wipeFiles`), beide Standard aus. Bleibt: Umgebung, Zelle, temporäre Adresse, Domains, Sicherungen. Vorher ein Schnappschuss der Zelle (Sicherung `reset: <Name>`), dazu die geschützten Schnappschüsse von nexusd vor `workload.delete`/`database.delete`/`files.delete` (ADR-0017). Store-Gebühren entfernter Vorlagen-Services werden freigegeben. Schrittprotokoll (`getJobLog`), Audit `environment.reset` (Kunde sieht es), Ergebnis nennt entfernte Services und die Sicherung.
+- Geändert (Vertrag, additiv): `DELETE /environments/{id}` für die **Produktion**: Pflichtfeld `successorId` (aktive Staging-/Vorschau-Umgebung), Fähigkeit zusätzlich `project.delete`. Der Auftrag `environment.delete_production` macht den Nachfolger zur Produktion (eigene Zelle und Daten, Ablaufdatum entfällt, Limits der Produktion), die alte Produktion wird `staging` und normal zum Löschen markiert (Karenzzeit, danach `purgeEnvironmentNow` für `system.purge`). Domains und temporäre Adresse wandern nicht mit (steht im Plan). Gibt es keine andere Umgebung: `409 environment.production_only`. Audit `environment.production_changed`. Hinweis: „Zur Produktion machen“ tauscht die Rolle, es kopiert nicht die Stände wie `promoteEnvironment`.
+- Neu (UI): Umgebung › Einstellungen › Gefahrenbereich: „Umgebung zurücksetzen“ (Dialog mit den beiden Schaltern), „Produktionsumgebung löschen“ (Auswahl der neuen Produktion, Erklärung; ohne weitere Umgebung der Hinweis auf „Projekt löschen“ oder „Zurücksetzen“), Hinweis auf „Sofort endgültig löschen“ für Administratoren; de/en/fr/es mit Hinweis, „Was ist das?“ und Beispiel.
+- Keine neue nexusd-Operation (vorhandene: `workload.delete`, `database.delete`, `ssh.user.delete`, `cron.set`, `files.list`/`files.delete`, `snapshot.create`).
+- Tests: `EnvironmentResetTest` (7: Reset mit Snapshot, Gebührenfreigabe, Bleibendes, Optionen, Rechte 404/403/401, Produktion mit Nachfolger, einzige Umgebung), Vitest `envreset.test.ts`. Handbuch: [Umgebung zurücksetzen und löschen](docs/handbuch/kunden/umgebung-zuruecksetzen-loeschen.md).
+
 ### Service-Einstellungen, gemeinsame Umgebungsvariablen, Umgebungs-Einstellungen (2026-11-28)
 
 - Anlass (Betreiber): „in Einstellungen soll man die Documentroot und andere wichtige Hosting-/Service-Einstellungen vornehmen können; in Umgebung die Variablen bearbeiten; in der Umgebung gibt es keine Einstellungen, also kann ich sie nicht löschen“.

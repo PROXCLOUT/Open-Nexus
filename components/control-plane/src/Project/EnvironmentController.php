@@ -41,6 +41,7 @@ final class EnvironmentController extends ApiController
         private readonly Cells $cells,
         private readonly Audit $audit,
         private readonly Approvals $approvals,
+        private readonly EnvironmentReset $reset,
     ) {
     }
 
@@ -120,14 +121,78 @@ final class EnvironmentController extends ApiController
     public function delete(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $environment = $this->access->load(Environment::class, $environmentId);
-        $environment->isProduction() && throw ProblemException::conflict('environment.production_protected');
         in_array($environment->getStatus(), ['provisioning', 'pending_deletion', 'deleting'], true) && throw Environments::notReady($environment);
         $purgeAfter = (new \DateTimeImmutable('+'.Project::GRACE_DAYS.' days'))->format('Y-m-d\TH:i:s\Z');
+        if ($environment->isProduction()) {
+            return $this->deleteProduction($environment, $request, $user, $purgeAfter);
+        }
 
         return $this->planOrJob(
             $request,
             new Plan('environment.delete', [['plan.delete_environment', ['name' => $environment->getName()]], ['plan.mark_deleted', ['purgeAfter' => $purgeAfter]]], true),
             fn () => $this->job('environment.delete', $user, $environment),
+        );
+    }
+
+    /**
+     * Production alone: only with a successor (an active staging or preview of the project, `successorId`) that takes over the role first;
+     * with no other environment `409 environment.production_only` (delete the project or reset the environment instead). Owner and administrators
+     * of the project (`project.delete`), like deleting the project.
+     */
+    private function deleteProduction(Environment $production, Request $request, User $user, string $purgeAfter): JsonResponse
+    {
+        $this->access->require($production, 'project.delete');
+        $candidates = $this->successors($production);
+        $candidates === [] && throw ProblemException::conflict('environment.production_only');
+        $id = Body::from($request)->string('successorId', 1, 26);
+        $successor = array_values(array_filter($candidates, static fn (Environment $e) => $e->getId() === $id))[0] ?? throw ProblemException::invalid('successorId', 'an active staging or preview environment of this project');
+
+        return $this->planOrJob(
+            $request,
+            new Plan('environment.delete_production', [
+                ['plan.promote_successor', ['successor' => $successor->getName(), 'name' => $production->getName()]],
+                'plan.production_domains_not_moved',
+                ['plan.delete_environment', ['name' => $production->getName()]],
+                ['plan.mark_deleted', ['purgeAfter' => $purgeAfter]],
+            ], true),
+            fn () => $this->job('environment.delete_production', $user, $production, ['successorId' => $successor->getId()]),
+        );
+    }
+
+    /** @return list<Environment> environments that can take over the production role */
+    private function successors(Environment $production): array
+    {
+        return array_values($this->em->getRepository(Environment::class)->findBy(['project' => $production->getProject(), 'kind' => ['staging', 'preview'], 'status' => 'active'], ['createdAt' => 'ASC', 'id' => 'ASC']));
+    }
+
+    /**
+     * "Umgebung zurücksetzen": every service and what hangs on them goes, the environment, its cell, temporary address, domains and backups stay;
+     * one snapshot first, so it can be undone for the retention period. Also for the production environment. Owner and administrators of the project.
+     */
+    #[Op('POST', '/environments/{environmentId}/reset', 'resetEnvironment', 'project.delete')]
+    public function reset(string $environmentId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $environment = $this->access->load(Environment::class, $environmentId);
+        Environments::assertUsable($environment);
+        $body = Body::from($request);
+        $deleteVariables = $body->optionalBool('deleteVariables') ?? false;
+        $wipeFiles = $body->optionalBool('wipeFiles') ?? false;
+        $count = $this->reset->counts($environment);
+        $label = $environment->getName();
+
+        return $this->planOrJob(
+            $request,
+            new Plan('environment.reset', [
+                ['plan.reset_services', ['name' => $label, 'services' => $count['services'], 'databases' => $count['databases'], 'cron' => $count['cron'], 'sshUsers' => $count['sshUsers']]],
+                ['plan.reset_snapshot_first', ['name' => $label]],
+                $deleteVariables ? ['plan.reset_variables_deleted', ['count' => $count['variables']]] : 'plan.reset_variables_kept',
+                $wipeFiles ? 'plan.reset_files_wiped' : 'plan.reset_files_kept',
+                'plan.reset_domains_detached',
+                'plan.reset_charges_released',
+                'plan.reset_keeps',
+                'plan.reset_restore_how',
+            ], true),
+            fn () => $this->job('environment.reset', $user, $environment, ['deleteVariables' => $deleteVariables, 'wipeFiles' => $wipeFiles]),
         );
     }
 

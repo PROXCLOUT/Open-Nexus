@@ -223,11 +223,13 @@ final readonly class ServiceJobs implements JobAction
     }
 
     /**
-     * Removes a service. `$backup: false` skips the safety snapshot: only for the rollback of a failed install, where the service never held data.
+     * Removes a service. `$backup: false` skips the safety snapshot: only for the rollback of a failed install, where the service never held data,
+     * and for the reset of an environment (one snapshot of the whole cell was taken before). `$step` names the nexusd request: a job that removes
+     * several services (reset) passes one per service.
      *
      * @return array<string, mixed>|null
      */
-    public function remove(Service $service, Job $job, bool $backup): ?array
+    public function remove(Service $service, Job $job, bool $backup, string $step = 'delete'): ?array
     {
         $environment = $service->getEnvironment();
         $backup && $this->backups->take($environment, 'pre-delete: '.$service->getName(), 'manual', $job, 'backup', $service);
@@ -236,8 +238,8 @@ final readonly class ServiceJobs implements JobAction
             $this->router->sync($domain, $job);
         }
         $service->isDatabase()
-            ? $this->cells->idempotent($service, 'database.delete', [], $job->step('delete'))
-            : $this->cells->idempotent($service, 'workload.delete', ['purgeData' => true], $job->step('delete'));
+            ? $this->cells->idempotent($service, 'database.delete', [], $job->step($step))
+            : $this->cells->idempotent($service, 'workload.delete', ['purgeData' => true], $job->step($step));
 
         $this->em->createQuery('DELETE '.Deployment::class.' d WHERE d.service = :s')->setParameter('s', $service)->execute();
         $this->em->createQuery('DELETE '.EnvVar::class.' e WHERE e.service = :s')->setParameter('s', $service)->execute();

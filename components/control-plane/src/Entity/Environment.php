@@ -134,6 +134,22 @@ class Environment implements InProject
         return $this->kind === 'production';
     }
 
+    /**
+     * This environment becomes the production of its project (the old production gives the role up with `giveUpProduction`). A preview
+     * that was meant to expire stays for good; the cell limits follow the production rule from the next `project.apply_limits`.
+     */
+    public function becomeProduction(): void
+    {
+        $this->kind = 'production';
+        $this->expiresAt = null;
+    }
+
+    /** The former production: it stays as a `staging` (so that restoring it within the retention period cannot create a second production). */
+    public function giveUpProduction(): void
+    {
+        $this->kind = 'staging';
+    }
+
     public function getName(): string
     {
         return $this->name;

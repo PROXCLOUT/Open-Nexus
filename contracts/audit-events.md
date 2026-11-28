@@ -115,4 +115,6 @@ ADR-0016. `metadata` nur Kennungen, Namen, Zahlen, Modi; **nie**: SecLang-Text d
 
 **Zusätzlich nie protokolliert:** SecLang-Regeltexte (nur `hash`), Dateinamen aus Funden über die letzten zwei Pfadsegmente hinaus, Dateiinhalte und Hashes **nicht** erlaubnislistet übergreifend, restic-Passphrasen, S3/B2/Azure/GCS/SFTP/rclone-Zugangsdaten, CrowdSec-Konsolen-Schlüssel, Prüf-Agent-Token, WordPress-Passwörter, KI-Eingaben und -Ausgaben des Lageberichts.
 
+**Umgebung zurücksetzen und Produktion tauschen:** `environment.reset` (Auftrag `environment.reset`; `metadata`: `environmentId`, `deleteVariables`, `wipeFiles`; Kategorie `resource`, für den Kunden sichtbar; das Auftragsergebnis nennt die entfernten Services und die Sicherung `reset: <Name>`), `environment.production_changed` (neue Produktion `environmentId`/`name`, `previousProductionId`/`previousName`; löst das Löschen der alten Produktion aus, `environment.delete_production`).
+
 **Endgültig gelöscht (ADR-0021 Anhang):** `environment.purged`, `project.purged`, `subscription.purged`, `mail.domain.purged`, `mail.mailbox.purged` (Kategorie `resource`; Betreiber mit `system.purge` löscht sofort, ohne Karenzzeit). `metadata`: `name`, `purge_reason` (Pflicht, Text des Betreibers), `purged_kind`, `immediate: true`. Für den Kunden im Zugriffsprotokoll sichtbar (`purge_reason`, `purged_kind`, `name`).

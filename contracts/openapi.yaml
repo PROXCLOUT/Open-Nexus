@@ -1357,21 +1357,59 @@ paths:
       tags: [Environments]
       summary: 'Umgebung löschen markieren (Plan, dann bestätigen)'
       description: >
-        Wie beim Projekt nur Markieren (`pending_deletion`, `purgeAfter`). Die Produktionsumgebung ist nicht
-        löschbar (`409 environment.production_protected`; Projekt löschen). Sensible Aktion: erfordert den Header
-        `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+        Wie beim Projekt nur Markieren (`pending_deletion`, `purgeAfter`); Betreiber mit `system.purge` können danach sofort endgültig
+        löschen (`purgeEnvironmentNow`). Sensible Aktion: erfordert den Header `X-Nexus-Reauth` (`POST /auth/reauth`); sonst `403 auth.reauth_required`.
+        **Produktionsumgebung** (zusätzlich Fähigkeit `project.delete`, sonst `403 auth.forbidden`): nur mit Nachfolger. `successorId` (Pflicht,
+        sonst `422 validation.failed`) nennt eine aktive Umgebung `staging` oder `preview` desselben Projekts; sie wird im Auftrag zur Produktion
+        (`kind: production`, eigene Zelle, Daten und Services bleiben, Vorschau-Ablauf entfällt, Zellen-Limits wie Produktion), die alte Produktion
+        wird `staging` und normal zum Löschen markiert (Karenzzeit, danach `purgeEnvironmentNow`, `undeleteEnvironment` möglich). Domains und
+        temporäre Adresse der alten Produktion wandern nicht mit. Gibt es keine solche Umgebung: `409 environment.production_only` (Projekt löschen
+        oder die Umgebung zurücksetzen). Audit `environment.production_changed` (für den Kunden sichtbar). Auftrag `environment.delete_production`
+        mit Schrittprotokoll (`getJobLog`).
       operationId: deleteEnvironment
       x-capability: project.manage
       x-reauth: true
       parameters:
         - { $ref: '#/components/parameters/reauth' }
-      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/EnvironmentDelete' } } } }
       responses:
         '200': { $ref: '#/components/responses/PlanResponse' }
         '202': { $ref: '#/components/responses/JobAccepted' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /environments/{environmentId}/reset:
+    parameters: [ { $ref: '#/components/parameters/environmentId' } ]
+    post:
+      tags: [Environments]
+      summary: 'Umgebung zurücksetzen: alle Services löschen (Plan, dann bestätigen)'
+      description: >
+        Für jede Umgebung, auch die Produktion. Löscht alle Services der Umgebung (Websites, Apps, Datenbanken, Services aus Skript-Vorlagen), die
+        Cron-Jobs und die SSH-Benutzer; Domains werden von den gelöschten Services gelöst, die Domain-Einträge bleiben (ohne Ziel). Optional
+        `deleteVariables` (gemeinsame Umgebungsvariablen löschen, Standard `false`) und `wipeFiles` (Dateien unter `/srv/project` löschen, Standard
+        `false`). Bleibt: die Umgebung, ihre Zelle, die temporäre Adresse, die Domains und alle Sicherungen. Vorher legt der Auftrag einen
+        Schnappschuss der Zelle an (Sicherung `reset: <Name>`, `consistency` wie üblich); dazu legt nexusd vor jedem `workload.delete`,
+        `database.delete` und `files.delete` seinen eigenen geschützten Schnappschuss an (ADR-0017 Nr. 2). Das Zurücksetzen lässt sich damit über
+        `restoreBackup` zurücknehmen (Dateien und Daten der Zelle; die Service-Einträge selbst stehen im Auftragsprotokoll und im Audit). Der Plan
+        nennt, was geht (Zahlen), dass der Schnappschuss zuerst kommt, was bleibt und wie man wiederherstellt. Store-Gebühren entfernter Vorlagen-Services
+        werden freigegeben (wie beim Löschen eines Services). Fähigkeit `project.delete` (Inhaber und Administrator des Projekts; Kunden dürfen
+        ihre eigene Umgebung zurücksetzen). Sensible Aktion: `X-Nexus-Reauth`. `409 environment.not_ready`, wenn die Umgebung nicht `active` ist. Audit
+        `environment.reset` (für den Kunden sichtbar; Metadaten: Namen und Arten der entfernten Services, `wipeFiles`, `deleteVariables`, `backupId`).
+        Auftrag `environment.reset` mit Schrittprotokoll (`getJobLog`).
+      operationId: resetEnvironment
+      x-capability: project.delete
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/EnvironmentReset' } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /environments/{environmentId}/undelete:
     parameters: [ { $ref: '#/components/parameters/environmentId' } ]
     post:
@@ -11326,6 +11364,21 @@ components:
     Confirm:
       type: object
       properties: { confirm: { type: boolean, default: false } }
+
+    EnvironmentDelete:
+      allOf:
+        - $ref: '#/components/schemas/Confirm'
+        - type: object
+          properties:
+            successorId: { type: string, description: 'Nur für die Produktionsumgebung (Pflicht dort): aktive Umgebung staging oder preview desselben Projekts, die zur Produktion wird' }
+
+    EnvironmentReset:
+      allOf:
+        - $ref: '#/components/schemas/Confirm'
+        - type: object
+          properties:
+            deleteVariables: { type: boolean, default: false, description: 'Gemeinsame Umgebungsvariablen der Umgebung mit löschen' }
+            wipeFiles: { type: boolean, default: false, description: 'Dateien unter /srv/project mit löschen (die Wurzel selbst bleibt)' }
 
     Plan:
       type: object

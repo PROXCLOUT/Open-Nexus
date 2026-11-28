@@ -90,6 +90,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Software-Updates und Sicherheitslücken](kunden/software-updates-und-sicherheitsluecken.md)
 - [WordPress verwalten](kunden/wordpress-verwalten.md)
 - [Domain verbinden](kunden/domain-verbinden.md)
+- [Umgebung zurücksetzen und löschen](kunden/umgebung-zuruecksetzen-loeschen.md)
 - [E-Mail](kunden/e-mail.md)
 - [Temporäre Adresse ausstellen](kunden/temporaere-adresse.md)
 - [Sicherungen und Zeitreise](kunden/sicherungen-und-zeitreise.md)

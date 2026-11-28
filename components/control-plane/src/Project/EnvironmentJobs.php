@@ -18,6 +18,7 @@ use App\Domain\TemporaryAddresses;
 use App\Nexusd\Cells;
 use App\Nexusd\Label;
 use App\Audit\Audit;
+use App\Job\JobLog;
 use App\Security\PurgeNow;
 use App\Security\Secrets;
 use App\Service\DeployRunner;
@@ -42,19 +43,24 @@ final readonly class EnvironmentJobs implements JobAction
         private Removal $removal,
         private Audit $audit,
         private Events $events,
+        private EnvironmentReset $reset,
+        private JobLog $log,
     ) {
     }
 
     public static function types(): array
     {
-        return ['environment.create', 'environment.delete', 'environment.purge', 'environment.purge_now', 'environment.promote', 'environment.env_apply'];
+        return ['environment.create', 'environment.delete', 'environment.purge', 'environment.purge_now', 'environment.promote', 'environment.env_apply', 'environment.reset', 'environment.delete_production'];
     }
 
     public function run(Job $job): ?array
     {
         $payload = $job->getPayload();
         $environment = $this->em->find(Environment::class, $payload['environmentId']) ?? throw new JobFailure('environment.not_found');
+        $result = null;
         match ($job->getType()) {
+            'environment.reset' => $result = $this->reset->run($environment, (bool) ($payload['deleteVariables'] ?? false), (bool) ($payload['wipeFiles'] ?? false), $job),
+            'environment.delete_production' => $this->deleteProduction($environment, (string) ($payload['successorId'] ?? ''), $job),
             'environment.create' => $this->create($environment, (bool) ($payload['copyData'] ?? false), $job),
             'environment.delete' => $this->lifecycle->markEnvironment($environment, $job),
             'environment.purge' => $this->purge($environment, $payload['approval'] ?? null, $job),
@@ -63,7 +69,34 @@ final readonly class EnvironmentJobs implements JobAction
             default => $this->promote($environment, $payload['serviceIds'] ?? [], $job),
         };
 
-        return null;
+        return $result;
+    }
+
+    /**
+     * Deleting the production environment: the chosen successor takes over the role (its own cell, data and services; a promotion in the
+     * sense of "becomes production", not the copy of deployments of `environment.promote`), then the old production is marked for deletion
+     * like any environment (retention period; operators with `system.purge` may purge it at once, it is a `staging` from now on).
+     * Idempotent: a retry finds the roles swapped and only marks.
+     */
+    private function deleteProduction(Environment $old, string $successorId, Job $job): void
+    {
+        $successor = $this->em->find(Environment::class, $successorId) ?? throw new JobFailure('environment.not_found');
+        $successor->getProject()->getId() === $old->getProject()->getId() || throw new JobFailure('environment.not_found');
+        if ($old->isProduction()) {
+            $successor->isActive() || throw JobFailure::notReady();
+            $this->log->step($job, 'promote', null, $successor->getName().' -> production', function () use ($old, $successor): void {
+                $old->giveUpProduction();
+                $successor->becomeProduction();
+                $this->em->flush();
+            });
+            $this->audit->recordIds($job->getActor(), 'environment.production_changed', $successor->cellId(), ['environmentId' => $successor->getId(), 'name' => $successor->getName(), 'previousProductionId' => $old->getId(), 'previousName' => $old->getName()], $successor->customerId(), (string) $successor->subscriptionId(), $successor->projectId());
+            $this->em->flush();
+        } else {
+            $this->log->skip($job, 'promote', 'done');
+        }
+        $this->log->step($job, 'mark_deleted', 'cell.delete', $old->getName(), fn () => $this->lifecycle->markEnvironment($old, $job));
+        // the new production gets the production limits (a staging cell has half of the project's); also on a retry
+        $this->log->step($job, 'limits', 'cell.update_limits', $successor->getName(), fn () => $this->lifecycle->applyLimits($successor->getProject(), $job));
     }
 
     /**

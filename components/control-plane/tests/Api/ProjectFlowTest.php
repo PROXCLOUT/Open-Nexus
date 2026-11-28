@@ -267,7 +267,7 @@ final class ProjectFlowTest extends ApiTestCase
     {
         $staging = $this->createEnvironment(['kind' => 'staging', 'name' => 'Staging']);
         $this->api('DELETE', "/environments/{$this->production->getId()}", $this->owner, ['confirm' => true]);
-        $this->assertProblem(409, 'environment.production_protected');
+        $this->assertProblem(422, 'validation.failed'); // production only goes with a successor (EnvironmentResetTest)
 
         $plan = $this->api('DELETE', '/environments/'.$staging['id'], $this->owner);
         self::assertSame(['plan.delete_environment', 'plan.mark_deleted'], array_column($plan['steps'], 'key'));
