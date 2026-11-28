@@ -3979,6 +3979,27 @@ paths:
       responses:
         '200': { description: Job, content: { application/json: { schema: { $ref: '#/components/schemas/Job' } } } }
         '404': { $ref: '#/components/responses/NotFound' }
+  /jobs/{jobId}/log:
+    parameters: [ { $ref: '#/components/parameters/jobId' } ]
+    get:
+      tags: [Jobs]
+      summary: Protokoll eines Jobs abrufen
+      description: >
+        Schrittweises Protokoll (Testlauf einer Store-Vorlage, Installation, Update und Stack-Installation): jeder Schritt mit Status, Start, Ende und Dauer;
+        bei einem fehlgeschlagenen nexusd-Aufruf Operation, Fehlercode und die (bereinigte) Meldung von nexusd; bei einem Skript die Ausgabe (höchstens 64 KiB je Strom,
+        Geheimnisse als `***`). Der Eintrag eines laufenden Schritts hat `status: running`; das Protokoll ist schon während des Jobs lesbar und bleibt nach einem
+        Fehlschlag erhalten (feste Größe; bei Überlauf zuerst gekürzte Ausgaben älterer Schritte). Sichtbar wie der Job selbst. `format=text` liefert dasselbe als Textdatei zum Herunterladen.
+      operationId: getJobLog
+      x-capability: authenticated
+      parameters:
+        - { name: format, in: query, required: false, schema: { type: string, enum: [json, text], default: json } }
+      responses:
+        '200':
+          description: Protokoll
+          content:
+            application/json: { schema: { $ref: '#/components/schemas/JobLog' } }
+            text/plain: { schema: { type: string } }
+        '404': { $ref: '#/components/responses/NotFound' }
   /notifications:
     get:
       tags: [Notifications]
@@ -11247,6 +11268,7 @@ components:
         projectId: { type: [string, 'null'] }
         parentJobId: { type: [string, 'null'], description: 'Eltern-Job einer Sammelaktion bzw. eines Software-Stapels' }
         attempts: { type: integer }
+        hasLog: { type: boolean, description: 'true, wenn der Job ein Protokoll hat (`GET /jobs/{jobId}/log`)' }
         error: { type: [object, 'null'], properties: { code: { type: string }, params: { type: object } } }
         diagnosis: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/ErrorDiagnosis' } ] }
         result:
@@ -11256,6 +11278,47 @@ components:
           additionalProperties: true
         createdAt: { type: string, format: date-time }
         finishedAt: { type: [string, 'null'], format: date-time }
+
+    JobLog:
+      type: object
+      required: [jobId, status, truncated, entries]
+      properties:
+        jobId: { type: string }
+        status: { $ref: '#/components/schemas/JobStatus' }
+        truncated: { type: boolean, description: 'true, wenn ältere Einträge fehlen (höchstens 60 Einträge)' }
+        entries: { type: array, items: { $ref: '#/components/schemas/JobLogEntry' } }
+    JobLogEntry:
+      type: object
+      required: [seq, attempt, step, status, startedAt]
+      properties:
+        seq: { type: integer }
+        attempt: { type: integer, description: 'Versuch des Jobs, in dem der Schritt lief (Wiederholungen hängen an)' }
+        step: { type: string, enum: [backup, clone, stack_database, stack_website, stack_service, egress, script_install, script_healthcheck, script_update, script_uninstall, runtime_install, deploy, php_apply_install, php_apply_config, php_rollback_install, php_rollback_config, cleanup] }
+        status: { type: string, enum: [running, ok, failed, skipped] }
+        op: { type: [string, 'null'], description: 'nexusd-Operation des Schritts' }
+        detail: { type: [string, 'null'], description: 'Kurzbeschreibung (Version, Erweiterungen, Ziele); nie Geheimnisse' }
+        startedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+        durationMs: { type: [integer, 'null'] }
+        error:
+          type: [object, 'null']
+          required: [code, httpStatus, message]
+          properties:
+            code: { type: string, description: 'Fehlercode (nexusd oder Job)' }
+            httpStatus: { type: integer, description: '0 bei Übertragungsfehler oder Jobfehler' }
+            message: { type: string, description: 'Meldung von nexusd, bereinigt (Geheimnisse `***`), höchstens 600 Zeichen' }
+        run:
+          type: [object, 'null']
+          description: 'Skriptlauf (nur Skriptschritte)'
+          required: [phase, exitCode, stdout, stderr, truncated, timedOut, durationMs]
+          properties:
+            phase: { type: string }
+            exitCode: { type: integer }
+            stdout: { type: string, description: 'Geschwärzt, höchstens 64 KiB' }
+            stderr: { type: string }
+            truncated: { type: boolean }
+            timedOut: { type: boolean }
+            durationMs: { type: integer }
 
     LogLine:
       type: object

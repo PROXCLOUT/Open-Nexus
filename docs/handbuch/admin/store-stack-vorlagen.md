@@ -46,6 +46,17 @@ Ein Stack gehört zur Version: eine Änderung nach der Veröffentlichung erzeugt
 
 Scheitert die Kette (zum Beispiel das Klonen mit falschem Token), werden die dabei angelegten Dienste samt automatischer Adresse wieder entfernt, eine vorhandene gewählte Datenbank bleibt bestehen, und eine Store-Gebühr wird freigegeben. Der Kunde kann mit korrigierten Angaben sofort neu beginnen. Ist der Server währenddessen nicht erreichbar, bleibt der Dienst mit Status „Fehler“ sichtbar und lässt sich von Hand löschen.
 
+## Das Protokoll eines Testlaufs lesen
+
+Beim Testlauf (Store verwalten, Reiter „Testlauf“) sehen Sie unter dem Fortschritt das **Protokoll**. Es erscheint, sobald der Auftrag läuft, aktualisiert sich alle paar Sekunden und bleibt auch nach einem Fehlschlag erhalten. Dasselbe Protokoll hängt an jedem Auftrag, der Schritte ausführt (Installation und Update einer Erweiterung, Stack-Installation einer Vorlage); im Auftragsfortschritt öffnet es sich bei einem Fehlschlag von selbst („Protokoll anzeigen“).
+
+- **Schritte in der Reihenfolge:** Sicherung (Schnappschuss), Kopie der Umgebung anlegen, Stack: Datenbank, Stack: Website (PHP-Version, Erweiterungen, Node.js, Startverzeichnis), Netzfreigabe, Skript Installation, Skript Gesundheitsprüfung, Aufräumen. Jeder Schritt zeigt Status (läuft, ok, fehlgeschlagen, übersprungen), Start- und Endzeit und die Dauer.
+- **Läuft noch:** Ein Skript meldet seine Ausgabe erst, wenn es beendet ist. Bis dahin steht beim Schritt „läuft … 12.0 s“ mit der vergangenen Zeit; die Ausgabe erscheint, sobald das Skript fertig ist.
+- **Scheitert ein Aufruf an den Server (nexusd):** Der Schritt zeigt die Operation (zum Beispiel `workload.deploy`), den Fehlercode (zum Beispiel `op.invalid`) und die Meldung von nexusd im Wortlaut, ohne Geheimnisse. Das ist meist schon die Ursache. Dieselben Angaben stehen als Beleg im Fehlerzustand „Testlauf abgebrochen“ des Auftrags.
+- **Skriptausgabe:** Ausgabe und Fehlerausgabe des Skripts getrennt, bis 64 KiB je Strom (der Anfang wird bei Überlänge gekürzt, „Ausgabe gekürzt“). Ein Schritt mit Exit-Code ungleich 0 ist „fehlgeschlagen“, der Testlauf selbst gilt dann als „nicht bestanden“, die Gesundheitsprüfung wird übersprungen. Passwörter und Zugangsdaten stehen als `***` im Protokoll, auch dann, wenn das Skript sie ausgibt.
+- **Kopieren und Herunterladen:** „Kopieren“ legt das ganze Protokoll in die Zwischenablage, „Herunterladen“ speichert es als Textdatei (`job-<Nummer>.log`); in der API liefert `GET /jobs/{jobId}/log?format=text` dasselbe. Für den Support genügt diese Datei.
+- **Größe und Aufbewahrung:** Höchstens 60 Einträge und rund 384 KiB je Auftrag; wird es mehr, werden zuerst die Ausgaben älterer Schritte gekürzt. Das Protokoll wird mit dem Auftrag aufbewahrt und gelöscht.
+
 ## Grenzen
 
 - Update- und Deinstallationsskripte einer Vorlage werden mitgespeichert, aber heute nur für Erweiterungen automatisch ausgeführt; für Vorlagen laufen Installation und Gesundheitsprüfung.

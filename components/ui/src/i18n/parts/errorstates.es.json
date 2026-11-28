@@ -44,5 +44,7 @@
   "error_state.package.source_unreachable.cause": "No se puede acceder a la fuente de paquetes.",
   "error_state.package.source_unreachable.next": "Sincronice la fuente de nuevo.",
   "error_state.store.script_failed.cause": "El script de instalación de la plantilla terminó con el error {exitCode} (paso: {phase}). Las últimas líneas del script están en la evidencia.",
-  "error_state.store.script_failed.next": "Lea el mensaje de la evidencia. Causas habituales: token de acceso sin permiso de lectura o caducado, dirección del repositorio incorrecta, falta permiso de red. Después vuelva a iniciar la instalación; los operadores pueden hacer una prueba en Gestionar tienda."
+  "error_state.store.script_failed.next": "Lea el mensaje de la evidencia. Causas habituales: token de acceso sin permiso de lectura o caducado, dirección del repositorio incorrecta, falta permiso de red. Después vuelva a iniciar la instalación; los operadores pueden hacer una prueba en Gestionar tienda.",
+  "error_state.store.test_run_failed.cause": "La prueba se interrumpió en el paso {step} con el error {code}. El paso fallido con el mensaje de nexusd y las últimas líneas del script están en la evidencia.",
+  "error_state.store.test_run_failed.next": "Lea el mensaje de la evidencia y corrija la causa (por ejemplo falta de permiso de red, versión o extensión no disponible, poco espacio). El registro completo está en la prueba bajo Gestionar tienda y en la tarea; después repita la prueba."
 }

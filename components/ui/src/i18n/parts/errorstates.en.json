@@ -44,5 +44,7 @@
   "error_state.package.source_unreachable.cause": "The package source cannot be reached.",
   "error_state.package.source_unreachable.next": "Synchronize the source again.",
   "error_state.store.script_failed.cause": "The template's installation script ended with error {exitCode} (step: {phase}). The script's last lines are in the evidence.",
-  "error_state.store.script_failed.next": "Read the message in the evidence. Common causes: access token without read permission or expired, wrong repository address, missing network permission. Then start the installation again; operators can use a test run under Manage store."
+  "error_state.store.script_failed.next": "Read the message in the evidence. Common causes: access token without read permission or expired, wrong repository address, missing network permission. Then start the installation again; operators can use a test run under Manage store.",
+  "error_state.store.test_run_failed.cause": "The test run broke off in step {step} with error {code}. The failed step with nexusd's message and the last script lines are in the evidence.",
+  "error_state.store.test_run_failed.next": "Read the message in the evidence and fix the cause (for example a missing network permission, an unavailable version or extension, not enough space). The full log is in the test run under Manage store and on the job; then repeat the test run."
 }

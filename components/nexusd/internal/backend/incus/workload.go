@@ -281,20 +281,14 @@ func (b *Backend) deployWebsite(ctx context.Context, in instance, a ops.DeployAr
 	units := []string{websiteUnit}
 	phpVer := ""
 	if a.Runtime == "php" {
-		pkgs = append(pkgs, "php-fpm", "php-cli", "php-mysql", "php-xml", "php-mbstring", "php-curl", "php-gd", "php-zip", "php-intl")
+		pkgs = append(pkgs, phpBasePackages...)
 	}
 	if err := b.apt(ctx, cell, "/var/lib/opennexus/rt-"+a.Runtime, pkgs...); err != nil {
 		return ops.DeployResult{}, err
 	}
 	if a.Php != nil {
-		if a.Php.WorkerMode {
-			return ops.DeployResult{}, notImplemented("php.workerMode (FrankenPHP is not part of the Debian base; php-fpm only)")
-		}
-		// Extensions beyond the base set: one marker per package set, so a repeat deploy does not call apt again.
-		if extra := phpExtraPackages(a.Php.Extensions); len(extra) > 0 {
-			if err := b.apt(ctx, cell, "/var/lib/opennexus/rt-php-ext-"+strings.Join(extra, "+"), extra...); err != nil {
-				return ops.DeployResult{}, err
-			}
+		if err := b.installPhpExtensions(ctx, cell, *a.Php); err != nil {
+			return ops.DeployResult{}, err
 		}
 	}
 	if a.Runtime == "php" {
@@ -407,9 +401,23 @@ func (b *Backend) relink(ctx context.Context, cell, link, target string) error {
 	return err
 }
 
-// phpPool writes the php-fpm pool (user project, socket for Caddy) and
-// returns the PHP version that Debian installed.
-func (b *Backend) phpPool(ctx context.Context, cell string, env ops.Env, php *ops.PhpDeploy) (string, error) {
+// phpBasePackages is the PHP set of every php website (Debian's current PHP; the extensions of the base set are in it).
+var phpBasePackages = []string{"php-fpm", "php-cli", "php-mysql", "php-xml", "php-mbstring", "php-curl", "php-gd", "php-zip", "php-intl"}
+
+// installPhpExtensions refuses what the base cannot do (worker mode) and installs the extensions beyond the base set: one marker per
+// package set, so that a repeat deploy or runtime.install does not call apt again.
+func (b *Backend) installPhpExtensions(ctx context.Context, cell string, php ops.PhpDeploy) error {
+	if php.WorkerMode {
+		return notImplemented("php.workerMode (FrankenPHP is not part of the Debian base; php-fpm only)")
+	}
+	if extra := phpExtraPackages(php.Extensions); len(extra) > 0 {
+		return b.apt(ctx, cell, "/var/lib/opennexus/rt-php-ext-"+strings.Join(extra, "+"), extra...)
+	}
+	return nil
+}
+
+// phpInstalledVersion is the PHP minor version Debian installed in the cell (the directory below /etc/php).
+func (b *Backend) phpInstalledVersion(ctx context.Context, cell string) (string, error) {
 	r, err := b.run(ctx, cell, []string{"/usr/bin/find", "/etc/php", "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-printf", "%f\\n"}, execOpts{})
 	if err != nil {
 		return "", err
@@ -417,6 +425,16 @@ func (b *Backend) phpPool(ctx context.Context, cell string, env ops.Env, php *op
 	ver := strings.TrimSpace(strings.Split(strings.TrimSpace(string(r.Stdout)), "\n")[0])
 	if ver == "" || strings.ContainsAny(ver, "/ \t") {
 		return "", ops.Errorf(ops.CodeBackend, "cannot determine the PHP version")
+	}
+	return ver, nil
+}
+
+// phpPool writes the php-fpm pool (user project, socket for Caddy) and
+// returns the PHP version that Debian installed.
+func (b *Backend) phpPool(ctx context.Context, cell string, env ops.Env, php *ops.PhpDeploy) (string, error) {
+	ver, err := b.phpInstalledVersion(ctx, cell)
+	if err != nil {
+		return "", err
 	}
 	var sb strings.Builder
 	sb.WriteString("[opennexus]\nuser = project\ngroup = project\nlisten = /run/php/opennexus.sock\nlisten.owner = caddy\nlisten.group = caddy\nlisten.mode = 0660\n")

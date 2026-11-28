@@ -3879,6 +3879,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs/{jobId}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["parameters"]["jobId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Protokoll eines Jobs abrufen
+         * @description Schrittweises Protokoll (Testlauf einer Store-Vorlage, Installation, Update und Stack-Installation): jeder Schritt mit Status, Start, Ende und Dauer; bei einem fehlgeschlagenen nexusd-Aufruf Operation, Fehlercode und die (bereinigte) Meldung von nexusd; bei einem Skript die Ausgabe (höchstens 64 KiB je Strom, Geheimnisse als `***`). Der Eintrag eines laufenden Schritts hat `status: running`; das Protokoll ist schon während des Jobs lesbar und bleibt nach einem Fehlschlag erhalten (feste Größe; bei Überlauf zuerst gekürzte Ausgaben älterer Schritte). Sichtbar wie der Job selbst. `format=text` liefert dasselbe als Textdatei zum Herunterladen.
+         */
+        get: operations["getJobLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/notifications": {
         parameters: {
             query?: never;
@@ -11062,6 +11084,8 @@ export interface components {
             /** @description Eltern-Job einer Sammelaktion bzw. eines Software-Stapels */
             parentJobId?: string | null;
             attempts?: number;
+            /** @description true, wenn der Job ein Protokoll hat (`GET /jobs/{jobId}/log`) */
+            hasLog?: boolean;
             error?: {
                 code?: string;
                 params?: Record<string, never>;
@@ -11079,6 +11103,50 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             finishedAt?: string | null;
+        };
+        JobLog: {
+            jobId: string;
+            status: components["schemas"]["JobStatus"];
+            /** @description true, wenn ältere Einträge fehlen (höchstens 60 Einträge) */
+            truncated: boolean;
+            entries: components["schemas"]["JobLogEntry"][];
+        };
+        JobLogEntry: {
+            seq: number;
+            /** @description Versuch des Jobs, in dem der Schritt lief (Wiederholungen hängen an) */
+            attempt: number;
+            /** @enum {string} */
+            step: "backup" | "clone" | "stack_database" | "stack_website" | "stack_service" | "egress" | "script_install" | "script_healthcheck" | "script_update" | "script_uninstall" | "runtime_install" | "deploy" | "php_apply_install" | "php_apply_config" | "php_rollback_install" | "php_rollback_config" | "cleanup";
+            /** @enum {string} */
+            status: "running" | "ok" | "failed" | "skipped";
+            /** @description nexusd-Operation des Schritts */
+            op?: string | null;
+            /** @description Kurzbeschreibung (Version, Erweiterungen, Ziele); nie Geheimnisse */
+            detail?: string | null;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            durationMs?: number | null;
+            error?: {
+                /** @description Fehlercode (nexusd oder Job) */
+                code: string;
+                /** @description 0 bei Übertragungsfehler oder Jobfehler */
+                httpStatus: number;
+                /** @description Meldung von nexusd, bereinigt (Geheimnisse `***`), höchstens 600 Zeichen */
+                message: string;
+            } | null;
+            /** @description Skriptlauf (nur Skriptschritte) */
+            run?: {
+                phase: string;
+                exitCode: number;
+                /** @description Geschwärzt, höchstens 64 KiB */
+                stdout: string;
+                stderr: string;
+                truncated: boolean;
+                timedOut: boolean;
+                durationMs: number;
+            } | null;
         };
         LogLine: {
             /** Format: date-time */
@@ -13168,7 +13236,7 @@ export interface components {
         };
         ApprovalChallengeInput: {
             /**
-             * @description nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md)
+             * @description nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `mail.purge`, `mail.purge_now`
              * @example cell.purge
              */
             op: string;
@@ -28938,6 +29006,32 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Job"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getJobLog: {
+        parameters: {
+            query?: {
+                format?: "json" | "text";
+            };
+            header?: never;
+            path: {
+                jobId: components["parameters"]["jobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Protokoll */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobLog"];
+                    "text/plain": string;
                 };
             };
             404: components["responses"]["NotFound"];

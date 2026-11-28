@@ -6,12 +6,13 @@ namespace App\Hosting\Runtime;
 
 use App\Entity\Job;
 use App\Entity\Service;
+use App\Job\JobLog;
 use App\Nexusd\Cells;
 
 /** Hangs the PHP or Node.js runtime from the node store into the cell before a deployment (`runtime.install`); other services have nothing to install. */
 final readonly class RuntimeInstaller
 {
-    public function __construct(private Cells $cells)
+    public function __construct(private Cells $cells, private JobLog $log)
     {
     }
 
@@ -29,6 +30,6 @@ final readonly class RuntimeInstaller
         }
         $version = $kind === 'php' ? $spec['php']['version'] : $spec['node']['version'];
 
-        return $this->cells->call($service, 'runtime.install', ['kind' => $kind, 'version' => $version, 'settings' => $settings], $job->step('runtime.install'));
+        return $this->log->step($job, 'runtime_install', 'runtime.install', $kind.' '.$version, fn () => $this->cells->call($service, 'runtime.install', ['kind' => $kind, 'version' => $version, 'settings' => $settings], $job->step('runtime.install')));
     }
 }

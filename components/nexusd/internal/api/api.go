@@ -276,6 +276,7 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 		"edge.cert.delete":           bind(b.EdgeCertDelete),
 		"edge.acme.set":              bind(b.EdgeAcmeSet),
 		"php.config.set":             bind(b.PhpConfigSet),
+		"runtime.install":            bind(b.RuntimeInstall),
 		"ssh.user.set":               bind(b.SSHUserSet),
 		"ssh.user.delete":            bind(b.SSHUserDelete),
 		"ssh.gateway.set":            bind(b.SSHGatewaySet),

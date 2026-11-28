@@ -55,6 +55,7 @@ type state struct {
 	BaselineAt    string                         `json:"baselineAt,omitempty"`
 	EdgePages     *edgePages                     `json:"edgePages,omitempty"`
 	PlatformCells map[string]ops.PlatformCell    `json:"platformCells,omitempty"` // by role (only "panel")
+	Runtimes      map[string]map[string]string   `json:"runtimes,omitempty"`      // cell -> kind -> installed version (runtime.install)
 }
 
 // Backend is the fake backend.

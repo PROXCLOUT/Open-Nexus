@@ -15,11 +15,12 @@ use App\Security\Secrets;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 final class JobController extends ApiController
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly Secrets $secrets)
+    public function __construct(private readonly EntityManagerInterface $em, private readonly Secrets $secrets, private readonly JobLog $log)
     {
     }
 
@@ -54,12 +55,7 @@ final class JobController extends ApiController
     #[Op('GET', '/jobs/{jobId}', 'getJob')]
     public function show(string $jobId, #[CurrentUser] User $user): JsonResponse
     {
-        $job = $this->em->find(Job::class, $jobId);
-        $grants = $user->grants();
-        $visible = $job !== null && ($grants->operator
-            || $job->getCustomerId() !== null && isset($grants->customers[$job->getCustomerId()])
-            || $job->getSubscriptionId() !== null && isset($grants->subscriptions[$job->getSubscriptionId()]));
-        $visible || throw ProblemException::notFound('job.not_found');
+        $job = $this->visible($jobId, $user);
 
         // One-time secrets: only the initiating user, only the first read
         $secrets = [];
@@ -70,6 +66,30 @@ final class JobController extends ApiController
         }
 
         return $this->json($job->toArray($secrets, $this->diagnosis($job)));
+    }
+
+    /** The step-by-step log of a job (also while it runs); `?format=text` downloads it as plain text. */
+    #[Op('GET', '/jobs/{jobId}/log', 'getJobLog')]
+    public function log(string $jobId, Request $request, #[CurrentUser] User $user): Response
+    {
+        $job = $this->visible($jobId, $user);
+        if ($request->query->get('format') === 'text') {
+            return new Response($this->log->text($job), 200, ['Content-Type' => 'text/plain; charset=utf-8', 'Content-Disposition' => 'attachment; filename="job-'.$job->getId().'.log"', 'Cache-Control' => 'no-store']);
+        }
+
+        return $this->json($this->log->read($job));
+    }
+
+    private function visible(string $jobId, User $user): Job
+    {
+        $job = $this->em->find(Job::class, $jobId);
+        $grants = $user->grants();
+        $visible = $job !== null && ($grants->operator
+            || $job->getCustomerId() !== null && isset($grants->customers[$job->getCustomerId()])
+            || $job->getSubscriptionId() !== null && isset($grants->subscriptions[$job->getSubscriptionId()]));
+        $visible || throw ProblemException::notFound('job.not_found');
+
+        return $job;
     }
 
     /** Cause, evidence and next step of a failed job (N13); the call of the next step names the resources of the job. @return array<string, mixed>|null */
