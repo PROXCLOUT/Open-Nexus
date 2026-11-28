@@ -1609,13 +1609,20 @@ paths:
     delete:
       tags: [Services]
       summary: Service löschen (Plan, dann bestätigen)
-      description: 'Entfernt Container, Daten und Domain-Routen des Services; Domains bleiben mit `serviceId: null` erhalten. Vorher wird eine Sicherung angelegt.'
+      description: 'Entfernt Container, Daten und Domain-Routen des Services; Domains bleiben mit `serviceId: null` erhalten. Vorher wird eine Sicherung angelegt. Beim Vorlagendienst eines Stacks nennt der Plan Website und Datenbank (`plan.stack_member_kept`); mit `deleteMembers: true` werden die mit dem Stack angelegten Dienste mitgelöscht (`plan.delete_service` je Mitglied).'
       operationId: deleteService
       x-capability: service.manage
       x-reauth: true
       parameters:
         - { $ref: '#/components/parameters/reauth' }
-      requestBody: { $ref: '#/components/requestBodies/Confirm' }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Confirm'
+                - type: object
+                  properties: { deleteMembers: { type: boolean, default: false } }
       responses:
         '200': { $ref: '#/components/responses/PlanResponse' }
         '202': { $ref: '#/components/responses/JobAccepted' }
@@ -12049,8 +12056,28 @@ components:
         app: { $ref: '#/components/schemas/AppSpec' }
         database: { $ref: '#/components/schemas/DatabaseSpec' }
         catalog: { $ref: '#/components/schemas/CatalogSpec' }
+        stack: { $ref: '#/components/schemas/ServiceStack' }
         permissions: { type: array, items: { type: string } }
         createdAt: { type: string, format: date-time }
+    ServiceStack:
+      type: object
+      description: 'Zugehörigkeit zu einem Stack einer Store-Vorlage (ADR-0018, Nachtrag). Nur vorhanden, wenn der Dienst Teil eines Stacks ist. Der Vorlagendienst ist die „App“ (`role: app`) und listet Website und Datenbank; Website und Datenbank, die mit ihm angelegt wurden, verweisen zurück (`role: website|database`, `members` leer).'
+      required: [role, appServiceId, members]
+      properties:
+        role: { type: string, enum: [app, website, database] }
+        appServiceId: { type: string, description: 'Der Vorlagendienst (bei `role: app` der Dienst selbst)' }
+        members:
+          type: array
+          description: 'Nur bei `role: app`; gelöschte Mitglieder fehlen'
+          items:
+            type: object
+            required: [id, name, kind, role, owned]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              kind: { $ref: '#/components/schemas/ServiceKind' }
+              role: { type: string, enum: [website, database] }
+              owned: { type: boolean, description: 'Mit dem Stack angelegt (false: vorhandene Datenbank, die nur verwendet wird; sie wird nie mit gelöscht)' }
     EnvVar:
       type: object
       required: [key, value, secret, managed]

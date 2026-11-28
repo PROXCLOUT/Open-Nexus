@@ -114,6 +114,12 @@ final readonly class StackInstaller
             $this->env->setManaged($carrier, EnvStore::catalogKey($input), $value, true);
         }
         $created[] = $carrier->getId();
+        foreach ([$db ?? null, $web ?? null] as $member) { // members created here (a reused database stays independent) point at the template service
+            $member?->setStackParentId($carrier->getId());
+        }
+        foreach ([$db ?? null, $web ?? null] as $member) { // the members created here (a reused database stays independent) point at the template service
+            $member?->setStackParentId($carrier->getId());
+        }
         $carrier->setSpec(['stack' => ['databaseId' => $databaseId, 'websiteId' => $websiteId, 'createdIds' => $created]] + $parsed['spec']);
         $this->em->flush();
 

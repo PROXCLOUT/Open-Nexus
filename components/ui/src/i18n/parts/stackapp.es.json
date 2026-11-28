@@ -1,0 +1,14 @@
+{
+  "services.tab.database": "Base de datos",
+  "services.stack.app": "Aplicación",
+  "services.stack.app_badge": "Aplicación",
+  "services.stack.member_of": "pertenece a {app}",
+  "services.stack.member_of_generic": "pertenece a una aplicación",
+  "services.stack.members": "Sitio web y base de datos",
+  "services.stack.members_intro": "{name} consta de un sitio web y una base de datos. PHP, el directorio de inicio y la base de datos se editan en las pestañas de esta página.",
+  "services.stack.role_website": "Sitio web (PHP)",
+  "services.stack.role_database": "Base de datos",
+  "services.stack.delete_hint": "Eliminar {name}: puedes eliminar también el sitio web y la base de datos, o quitar solo la aplicación y conservar ambos. El plan muestra antes exactamente qué ocurre.",
+  "services.stack.delete_all": "Eliminar la aplicación con sitio web y base de datos",
+  "services.stack.delete_app_only": "Eliminar solo la aplicación"
+}

@@ -1,0 +1,13 @@
+# Stack-Anwendung (ADR-0018, Nachtrag): der Vorlagendienst („KIWI“) zeigt die Reiter seiner Website und Datenbank; Mitglieder sind in der Liste gruppiert
+services.tab.database|Datenbank|Database|Base de données|Base de datos
+services.stack.app|Anwendung|Application|Application|Aplicación
+services.stack.app_badge|Anwendung|Application|Application|Aplicación
+services.stack.member_of|gehört zu {app}|belongs to {app}|fait partie de {app}|pertenece a {app}
+services.stack.member_of_generic|gehört zu einer Anwendung|belongs to an application|fait partie d'une application|pertenece a una aplicación
+services.stack.members|Website und Datenbank|Website and database|Site web et base de données|Sitio web y base de datos
+services.stack.members_intro|{name} besteht aus einer Website und einer Datenbank. PHP, Startverzeichnis und Datenbank bearbeitest du in den Reitern dieser Seite.|{name} consists of a website and a database. You edit PHP, the start directory and the database in the tabs of this page.|{name} se compose d'un site web et d'une base de données. Vous modifiez PHP, le répertoire de démarrage et la base de données dans les onglets de cette page.|{name} consta de un sitio web y una base de datos. PHP, el directorio de inicio y la base de datos se editan en las pestañas de esta página.
+services.stack.role_website|Website (PHP)|Website (PHP)|Site web (PHP)|Sitio web (PHP)
+services.stack.role_database|Datenbank|Database|Base de données|Base de datos
+services.stack.delete_hint|{name} löschen: Du kannst Website und Datenbank mitlöschen oder nur die Anwendung entfernen und beide behalten. Der Plan zeigt vorher genau, was passiert.|Delete {name}: you can delete the website and database with it, or remove only the application and keep both. The plan shows exactly what happens first.|Supprimer {name} : vous pouvez supprimer aussi le site web et la base de données, ou retirer seulement l'application et garder les deux. Le plan montre d'abord exactement ce qui se passe.|Eliminar {name}: puedes eliminar también el sitio web y la base de datos, o quitar solo la aplicación y conservar ambos. El plan muestra antes exactamente qué ocurre.
+services.stack.delete_all|Anwendung mit Website und Datenbank löschen|Delete application with website and database|Supprimer l'application avec site web et base de données|Eliminar la aplicación con sitio web y base de datos
+services.stack.delete_app_only|Nur die Anwendung löschen|Delete the application only|Supprimer seulement l'application|Eliminar solo la aplicación

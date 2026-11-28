@@ -1,0 +1,14 @@
+{
+  "services.tab.database": "Base de données",
+  "services.stack.app": "Application",
+  "services.stack.app_badge": "Application",
+  "services.stack.member_of": "fait partie de {app}",
+  "services.stack.member_of_generic": "fait partie d'une application",
+  "services.stack.members": "Site web et base de données",
+  "services.stack.members_intro": "{name} se compose d'un site web et d'une base de données. Vous modifiez PHP, le répertoire de démarrage et la base de données dans les onglets de cette page.",
+  "services.stack.role_website": "Site web (PHP)",
+  "services.stack.role_database": "Base de données",
+  "services.stack.delete_hint": "Supprimer {name} : vous pouvez supprimer aussi le site web et la base de données, ou retirer seulement l'application et garder les deux. Le plan montre d'abord exactement ce qui se passe.",
+  "services.stack.delete_all": "Supprimer l'application avec site web et base de données",
+  "services.stack.delete_app_only": "Supprimer seulement l'application"
+}

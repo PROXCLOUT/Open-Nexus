@@ -55,6 +55,10 @@ class Service implements InProject
     #[ORM\Column(length: 28)]
     private string $workload;
 
+    /** The template service ("app") of the stack this website/database was created with; null for everything else (ADR-0018, stack addendum) */
+    #[ORM\Column(length: 26, nullable: true)]
+    private ?string $stackParentId = null;
+
     #[ORM\Id, ORM\Column(length: 26)]
     private string $id;
 
@@ -162,6 +166,16 @@ class Service implements InProject
         return $this->kind === 'catalog' && str_starts_with((string) ($this->spec['catalogId'] ?? ''), 'local.');
     }
 
+    public function getStackParentId(): ?string
+    {
+        return $this->stackParentId;
+    }
+
+    public function setStackParentId(?string $id): void
+    {
+        $this->stackParentId = $id;
+    }
+
     /** @return array<string, mixed> */
     public function getSpec(): array
     {
@@ -265,7 +279,8 @@ class Service implements InProject
     }
 
     /** @param list<string> $permissions */
-    public function toArray(array $permissions, ?string $url, string $urlKind = 'platform', ?string $internalUrl = null): array
+    /** @param array{role: string, appServiceId: string, members: list<array<string, string>>}|null $stack */
+    public function toArray(array $permissions, ?string $url, string $urlKind = 'platform', ?string $internalUrl = null, ?array $stack = null): array
     {
         $spec = $this->spec;
         if ($this->kind === 'catalog') {
@@ -292,6 +307,7 @@ class Service implements InProject
             'currentDeploymentId' => $this->currentDeploymentId,
             'pendingRedeploy' => $this->pendingRedeploy,
             $this->kind => $spec,
+        ] + ($stack === null ? [] : ['stack' => $stack]) + [
             'permissions' => $permissions,
             'createdAt' => Wire::iso($this->createdAt),
         ];

@@ -1,0 +1,14 @@
+{
+  "services.tab.database": "Database",
+  "services.stack.app": "Application",
+  "services.stack.app_badge": "Application",
+  "services.stack.member_of": "belongs to {app}",
+  "services.stack.member_of_generic": "belongs to an application",
+  "services.stack.members": "Website and database",
+  "services.stack.members_intro": "{name} consists of a website and a database. You edit PHP, the start directory and the database in the tabs of this page.",
+  "services.stack.role_website": "Website (PHP)",
+  "services.stack.role_database": "Database",
+  "services.stack.delete_hint": "Delete {name}: you can delete the website and database with it, or remove only the application and keep both. The plan shows exactly what happens first.",
+  "services.stack.delete_all": "Delete application with website and database",
+  "services.stack.delete_app_only": "Delete the application only"
+}

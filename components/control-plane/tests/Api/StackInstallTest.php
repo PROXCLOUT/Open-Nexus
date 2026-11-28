@@ -150,6 +150,78 @@ final class StackInstallTest extends ApiTestCase
         self::assertSame([], array_values(array_filter($this->nexusd->services[$this->environment->cellId()] ?? [], static fn (array $s) => $s['kind'] === 'database')), 'the database is gone in the cell too');
     }
 
+    public function testTheMembershipIsPersistedAndTheViewExposesIt(): void
+    {
+        $this->template();
+        $this->install();
+        $services = $this->services();
+        self::assertSame($services['kiwi']->getId(), $services['kiwi-web']->getStackParentId());
+        self::assertSame($services['kiwi']->getId(), $services['kiwi-db']->getStackParentId());
+        self::assertNull($services['kiwi']->getStackParentId());
+
+        $app = $this->api('GET', '/services/'.$services['kiwi']->getId(), $this->owner);
+        self::assertSame('app', $app['stack']['role']);
+        self::assertSame($services['kiwi']->getId(), $app['stack']['appServiceId']);
+        self::assertSame(
+            [['id' => $services['kiwi-web']->getId(), 'name' => 'kiwi-web', 'kind' => 'website', 'role' => 'website', 'owned' => true], ['id' => $services['kiwi-db']->getId(), 'name' => 'kiwi-db', 'kind' => 'database', 'role' => 'database', 'owned' => true]],
+            $app['stack']['members'],
+        );
+        $web = $this->api('GET', '/services/'.$services['kiwi-web']->getId(), $this->owner);
+        self::assertSame(['role' => 'website', 'appServiceId' => $services['kiwi']->getId(), 'members' => []], $web['stack']);
+        $db = $this->api('GET', '/services/'.$services['kiwi-db']->getId(), $this->owner);
+        self::assertSame('database', $db['stack']['role']);
+
+        // a plain service has no `stack`
+        $plain = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'plain-db', 'kind' => 'database', 'database' => ['engine' => 'mariadb', 'version' => '11']]);
+        self::assertArrayNotHasKey('stack', $this->api('GET', '/services/'.$plain['resource']['id'], $this->owner));
+
+        // rights are unchanged: a user of another customer sees neither the app nor its members
+        $stranger = $this->user('stranger@example.test');
+        foreach (['kiwi', 'kiwi-web', 'kiwi-db'] as $name) {
+            $this->api('GET', '/services/'.$services[$name]->getId(), $stranger);
+            self::assertContains($this->statusCode(), [403, 404], $name);
+        }
+    }
+
+    public function testDeletingTheAppPlansItsMembersAndDeletesThemOnRequest(): void
+    {
+        $this->template();
+        $this->install();
+        $id = $this->services()['kiwi']->getId();
+
+        $plan = $this->api('DELETE', '/services/'.$id, $this->owner, ['confirm' => false]);
+        self::assertSame(200, $this->statusCode(), json_encode($plan));
+        self::assertSame(['plan.backup_before', 'plan.delete_service', 'plan.stack_member_kept', 'plan.stack_member_kept'], array_column($plan['steps'], 'key'));
+        self::assertSame(['kiwi-web', 'kiwi-db'], array_column(array_column(array_slice($plan['steps'], 2), 'params'), 'name'));
+
+        $plan = $this->api('DELETE', '/services/'.$id, $this->owner, ['confirm' => false, 'deleteMembers' => true]);
+        self::assertSame(['plan.backup_before', 'plan.delete_service', 'plan.delete_service', 'plan.delete_service'], array_column($plan['steps'], 'key'));
+        self::assertSame(['kiwi', 'kiwi-web', 'kiwi-db'], array_column(array_column(array_slice($plan['steps'], 1), 'params'), 'name'));
+        self::assertCount(3, $this->services(), 'a plan deletes nothing');
+
+        $this->api('DELETE', '/services/'.$id, $this->owner, ['confirm' => true, 'deleteMembers' => true]);
+        self::assertSame(202, $this->statusCode());
+        self::assertSame([], $this->services(), 'the app, its website and its database are gone');
+    }
+
+    public function testDeletingTheAppAloneKeepsTheMembersAndAReusedDatabaseIsNeverOffered(): void
+    {
+        $this->template();
+        $db = $this->api('POST', "/environments/{$this->environment->getId()}/services", $this->owner, ['name' => 'shared-db', 'kind' => 'database', 'database' => ['engine' => 'mariadb', 'version' => '11']]);
+        $this->install(['stack' => ['reuseDatabaseId' => $db['resource']['id']]]);
+        $services = $this->services();
+        self::assertNull($services['shared-db']->getStackParentId(), 'a reused database stays independent');
+        $app = $this->api('GET', '/services/'.$services['kiwi']->getId(), $this->owner);
+        self::assertSame([true, false], array_column($app['stack']['members'], 'owned'));
+
+        $plan = $this->api('DELETE', '/services/'.$services['kiwi']->getId(), $this->owner, ['confirm' => false, 'deleteMembers' => true]);
+        self::assertSame(['plan.backup_before', 'plan.delete_service', 'plan.delete_service'], array_column($plan['steps'], 'key'), 'only the website; the reused database is not offered');
+
+        $this->api('DELETE', '/services/'.$services['kiwi']->getId(), $this->owner, ['confirm' => true]);
+        self::assertSame(202, $this->statusCode());
+        self::assertEqualsCanonicalizing(['kiwi-web', 'shared-db'], array_keys($this->services()));
+    }
+
     public function testAFailureKeepsAReusedDatabase(): void
     {
         $this->template(install: "exit 1\n");

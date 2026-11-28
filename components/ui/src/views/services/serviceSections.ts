@@ -7,6 +7,23 @@ export interface SectionSubject {
   kind: string
   runtime?: { kind?: string } | null
   catalog?: { catalogId?: string } | null
+  /** Stack membership (ADR-0018, stack addendum): the template service is the `app` and lists its members; a member points back */
+  stack?: { role?: string; appServiceId?: string; members?: { id: string; role: string }[] } | null
+}
+
+/** The template service of a stack ("KIWI" as one application): it shows the tabs of its website and database */
+export function isStackApp(s: SectionSubject | null | undefined): boolean {
+  return s?.stack?.role === 'app'
+}
+
+/** A website or database that was created with a store template's stack: belongs to an app (shown grouped under it) */
+export function isStackMember(s: SectionSubject | null | undefined): boolean {
+  return s?.stack?.role === 'website' || s?.stack?.role === 'database'
+}
+
+/** The member of a stack app with this role, if it still exists */
+export function stackMember(s: SectionSubject | null | undefined, role: 'website' | 'database'): { id: string; role: string } | null {
+  return isStackApp(s) ? (s?.stack?.members ?? []).find((m) => m.role === role) ?? null : null
 }
 
 /** A website that runs PHP (php-fpm): the only kind with PHP settings (version, extensions, php.ini, document root of a PHP app) */
@@ -16,11 +33,13 @@ export function isPhpWebsite(s: SectionSubject | null | undefined): boolean {
 
 /** Sections of the service context that do not apply to this service (the sidebar leaves them out) */
 export function hiddenServiceSections(s: SectionSubject | null | undefined): string[] {
+  if (isStackApp(s)) return ['deployments'] // the app itself runs no workload: its website deploys
   return s?.kind === 'database' ? ['deployments', 'env', 'domains', 'files', 'terminal'] : []
 }
 
 /** Opt-in sections (`optIn` in `navContext.ts`) the loaded service offers */
 export function offeredServiceSections(s: SectionSubject | null | undefined): string[] {
+  if (isStackApp(s)) return [...(stackMember(s, 'website') ? ['php'] : []), ...(stackMember(s, 'database') ? ['database'] : [])]
   return isPhpWebsite(s) ? ['php'] : []
 }
 
@@ -30,6 +49,18 @@ export interface TabContext { can: (...needed: string[]) => boolean; simple: boo
 export function serviceTabs(s: SectionSubject | null | undefined, ctx: TabContext): string[] {
   const technical = !ctx.simple
   const database = s?.kind === 'database'
+  if (isStackApp(s)) {
+    // the app shows what its members offer: PHP and settings of the website, the database panel; the app has no deployments of its own
+    return [
+      'overview',
+      ...(technical && ctx.can('service.logs') && stackMember(s, 'website') ? ['logs'] : []),
+      ...(technical && ctx.can('service.env.read') ? ['env'] : []),
+      'domains',
+      ...(stackMember(s, 'website') && ctx.can('php.read') ? ['php'] : []),
+      ...(stackMember(s, 'database') ? ['database'] : []),
+      'settings',
+    ]
+  }
   return [
     'overview',
     ...(technical && s && !database && ctx.can('service.deploy') ? ['deployments'] : []),
@@ -50,8 +81,25 @@ export type NoWebsiteReason = 'script' | 'database' | 'app'
 export function noWebsiteReason(s: (SectionSubject & { website?: unknown }) | null | undefined): NoWebsiteReason | null {
   if (!s || s.kind === 'website' || s.website) return null
   if (s.kind === 'database') return 'database'
+  if (isStackApp(s)) return null // its website member has the document root
   if (s.kind === 'catalog' && (s.catalog?.catalogId ?? '').startsWith('local.')) return 'script'
   return 'app'
+}
+
+/**
+ * Puts the members of a stack directly under their app within a list page (stable otherwise). Members whose app is not on the page stay where
+ * they are; the server lists by name, so an app and its members are on one page most of the time.
+ */
+export function groupByStack<T extends { id: string; stack?: { role?: string; appServiceId?: string } | null }>(items: readonly T[]): T[] {
+  const ids = new Set(items.filter((i) => i.stack?.role === 'app').map((i) => i.id))
+  const under = (i: T) => (i.stack && i.stack.role !== 'app' && i.stack.appServiceId && ids.has(i.stack.appServiceId) ? i.stack.appServiceId : null)
+  const out: T[] = []
+  for (const item of items) {
+    if (under(item)) continue
+    out.push(item)
+    if (item.stack?.role === 'app') out.push(...items.filter((m) => under(m) === item.id))
+  }
+  return out
 }
 
 /**

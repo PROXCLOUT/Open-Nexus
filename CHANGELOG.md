@@ -7,6 +7,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Stack-Anwendung: KIWI als eine Anwendung mit PHP- und Datenbank-Reiter (2026-11-28)
+
+- Betreiberwunsch: „Bei kiwi service gibt es den Reiter php nicht.“ Der Vorlagendienst eines Stacks hatte keinen Workload und damit keinen PHP-Reiter; Website und Datenbank standen als lose Dienste daneben.
+- Vertrag (additiv): `Service.stack = {role: app|website|database, appServiceId, members[{id,name,kind,role,owned}]}`; `deleteService` nimmt `deleteMembers`. Migration `services.stack_parent_id` (füllt Altinstallationen aus `spec.stack.createdIds` nach). Der Stack-Auftrag setzt die Verknüpfung; eine nur verwendete vorhandene Datenbank bleibt unabhängig (`owned: false`).
+- Löschen: der Plan der Anwendung nennt Website und Datenbank (`plan.stack_member_kept`); mit `deleteMembers: true` werden die mit dem Stack angelegten Dienste mitgelöscht. Rechte unverändert.
+- UI: Die Anwendung zeigt die Reiter PHP (bearbeitet die Website), Datenbank (Verbindung, Passwort neu, phpMyAdmin/Adminer), Domains, Logs und Einstellungen (Startverzeichnis) sowie Dateien/Terminal der Website. In der Liste stehen Mitglieder eingerückt unter der Anwendung („gehört zu …“). Vorlagen ohne Stack (1.0.0) behalten den Hinweis „keine eigene Website, neue Version installieren“. de/en/fr/es.
+- Tests: `StackInstallTest` (+3), Vitest `stackapp.test.ts`, vue-tsc. Handbuch: `kunden/stack-anwendungen.md`.
+
 ### KIWI-Vorlage: Datenbank-Host, neue Installationsreihenfolge, lange nexusd-Operationen (2026-11-28)
 
 - Fix: „Datenbank nicht erreichbar“ in der KIWI-Installation. Die `DATABASE_URL` trug den Dienstnamen der Datenbank, der in der Zelle nicht auflösbar ist; sie nutzt jetzt `127.0.0.1` (`StackSpec::LOCAL_HOST`, echte Installation und Testlauf). Das Skript wartet bis 60 s auf die Datenbank und nennt den Grund.

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Boxes, Plus, Play, Square, RotateCw, Globe, Database, GitBranch, LayoutGrid, ExternalLink } from 'lucide-vue-next'
+import { Boxes, CornerDownRight, Plus, Play, Square, RotateCw, Globe, Database, GitBranch, LayoutGrid, ExternalLink } from 'lucide-vue-next'
 import { api, unwrap } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useAuth } from '@/composables/useAuth'
@@ -9,6 +9,8 @@ import { useJobAction } from '@/composables/useJobAction'
 import { allSubscriptions, listServices, type ServiceRow } from '@/api/lists'
 import ListView from '@/components/domain/ListView.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import Badge from '@/components/ui/Badge.vue'
+import { groupByStack } from './serviceSections'
 import Button from '@/components/ui/Button.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import BulkBar from '@/components/domain/BulkBar.vue'
@@ -28,6 +30,14 @@ const filters = ref<Record<string, string>>({ kind: '', status: '' })
 const subNames = ref(new Map<string, string>())
 if (!props.subscriptionId) void allSubscriptions().then((l) => { subNames.value = new Map(l.map((s) => [s.id, s.name])) }).catch(() => undefined)
 const table = useTable<ServiceRow>((p) => listServices({ ...p, subscriptionId: props.subscriptionId, projectId: props.projectId, environmentId: props.environmentId }), { sort: 'name', filters })
+
+// Members of a stack (website, database) sit directly under their app ("KIWI") with a badge: the person sees ONE application, not three services
+const appNames = computed(() => new Map(table.items.value.filter((r) => r.stack?.role === 'app').map((r) => [r.id, r.name])))
+watch(table.items, (items) => {
+  const grouped = groupByStack(items)
+  if (grouped.some((r, i) => r !== items[i])) table.items.value = grouped
+})
+const memberOf = (r: ServiceRow) => (r.stack && r.stack.role !== 'app' ? (appNames.value.get(r.stack.appServiceId) ?? '') : null)
 
 // Bulk actions: checkbox column + action bar (preview per item, confirm with planHash).
 const selection = useSelection<ServiceRow>((r) => r.id, table.items, table.total)
@@ -67,8 +77,13 @@ defineExpose({ reload: () => table.reload() })
     <template v-if="can('service.manage')" #actions><Button variant="primary" :icon="Plus" :to="newTo">{{ t('services.new') }}</Button></template>
     <template v-if="can('service.manage')" #empty-action><Button variant="primary" :icon="Plus" :to="newTo">{{ t('services.new') }}</Button></template>
     <template #cell-name="{ row }">
-      <div class="stack-s">
-        <RouterLink :to="`/services/${row.id}`" class="entity-link">{{ row.name }}</RouterLink>
+      <div class="stack-s" :class="{ member: row.stack && row.stack.role !== 'app' }">
+        <span class="row name">
+          <CornerDownRight v-if="row.stack && row.stack.role !== 'app'" :size="14" class="faint" aria-hidden="true" />
+          <RouterLink :to="`/services/${row.id}`" class="entity-link">{{ row.name }}</RouterLink>
+          <Badge v-if="row.stack?.role === 'app'" tone="info" data-test="stack-app-badge">{{ t('services.stack.app_badge') }}</Badge>
+          <Badge v-else-if="row.stack" data-test="stack-member-badge">{{ memberOf(row) ? t('services.stack.member_of', { app: memberOf(row) }) : t('services.stack.member_of_generic') }}</Badge>
+        </span>
         <a v-if="url(row.url)" :href="url(row.url)" target="_blank" rel="noopener noreferrer" class="small ext">{{ row.url }} <ExternalLink :size="12" aria-hidden="true" /></a>
         <span v-if="row.internalUrl && can('node.manage')" class="small faint">{{ t('services.address_internal') }}: {{ row.internalUrl.replace(/^https?:\/\//, '') }}</span>
       </div>
@@ -93,6 +108,8 @@ defineExpose({ reload: () => table.reload() })
 
 <style scoped>
 .flt { min-width: 9rem; }
+.member { padding-inline-start: var(--sp-4); }
+.name { gap: var(--sp-2); flex-wrap: wrap; }
 .kind { gap: var(--sp-2); flex-wrap: nowrap; }
 .ext { color: var(--text-2); display: inline-flex; gap: 0.2rem; align-items: center; overflow-wrap: anywhere; }
 </style>
