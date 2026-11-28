@@ -21,6 +21,7 @@
   "purge.option": "Supprimer définitivement tout de suite à la place …",
   "purge.option_hint": "En tant qu'administrateur, vous pouvez ignorer le délai et supprimer définitivement tout de suite. C'est irréversible.",
   "purge.now": "Supprimer définitivement maintenant",
+  "purge.grace_running": "Le délai de grâce court jusqu'au {date}. La suppression définitive est possible ensuite – ou un administrateur supprime immédiatement.",
   "purge.now_direct": "Supprimer définitivement tout de suite",
   "purge.now_hint": "Sans délai et sans restauration. Avec motif, nom saisi et, là où le serveur l'exige, seconde signature.",
   "job.type.environment.purge_now": "Supprimer l'environnement définitivement maintenant",

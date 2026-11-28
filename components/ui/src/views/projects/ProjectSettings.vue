@@ -79,6 +79,7 @@ async function undelete() {
   } catch (e) { push(errorMessage(e), 'danger') }
 }
 function purge() {
+  if (remainingMs.value > 0 && can('system.purge')) return openPurgeNow(purgeSpec()) // admin: no waiting for the grace period
   confirmPlan({
     title: t('project.purge_title', { name: props.project.name }),
     request: (confirm, approval) => api.POST('/projects/{projectId}/purge', { params: pathOf(), body: { confirm, ...(approval ? { approval } : {}) } }),
@@ -97,7 +98,7 @@ function purge() {
       <p v-else class="muted">{{ t('project.countdown_over') }}</p>
       <div class="row">
         <Button v-if="can('project.delete')" variant="primary" :icon="Undo2" @click="undelete">{{ t('project.undelete') }}</Button>
-        <Button v-if="can('project.delete')" variant="danger" :icon="Flame" :disabled="remainingMs > 0" @click="purge">{{ t('project.purge') }}</Button>
+        <Button v-if="can('project.delete')" variant="danger" :icon="Flame" :disabled="remainingMs > 0 && !can('system.purge')" @click="purge">{{ t('project.purge') }}</Button>
         <Button v-if="can('system.purge')" variant="danger" :icon="Skull" @click="openPurgeNow(purgeSpec())">{{ t('purge.now') }}</Button>
       </div>
       <p class="muted small">{{ t('project.purge_hint') }}</p>

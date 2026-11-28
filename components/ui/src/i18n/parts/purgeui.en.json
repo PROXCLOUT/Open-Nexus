@@ -21,6 +21,7 @@
   "purge.option": "Delete permanently right now instead …",
   "purge.option_hint": "As an administrator you can skip the waiting period and delete permanently right now. This cannot be undone.",
   "purge.now": "Delete permanently now",
+  "purge.grace_running": "The grace period runs until {date}. Permanent deletion is possible afterwards – or an administrator deletes immediately.",
   "purge.now_direct": "Delete permanently right now",
   "purge.now_hint": "Without waiting period and without restore. With a reason, the typed name and, where the server demands it, a second signature.",
   "job.type.environment.purge_now": "Delete environment permanently now",

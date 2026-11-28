@@ -21,6 +21,7 @@
   "purge.option": "Stattdessen sofort endgültig löschen …",
   "purge.option_hint": "Als Administrator können Sie die Wartezeit überspringen und sofort endgültig löschen. Das lässt sich nicht rückgängig machen.",
   "purge.now": "Jetzt endgültig löschen",
+  "purge.grace_running": "Die Löschfrist läuft noch bis {date}. Endgültig löschen geht erst danach – oder ein Administrator löscht sofort.",
   "purge.now_direct": "Sofort endgültig löschen",
   "purge.now_hint": "Ohne Wartezeit und ohne Wiederherstellung. Mit Begründung, getipptem Namen und, wo der Server es verlangt, zweiter Signatur.",
   "job.type.environment.purge_now": "Umgebung sofort endgültig löschen",

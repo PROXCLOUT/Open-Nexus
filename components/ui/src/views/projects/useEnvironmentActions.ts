@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import { api, errorMessage, unwrap } from '@/composables/useApi'
 import { useDialogs } from '@/composables/useDialogs'
 import { useToasts } from '@/composables/useToasts'
+import { useAuth } from '@/composables/useAuth'
 import type { PurgeNowSpec } from '@/composables/usePurgeNow'
 import type { S } from '@/api/types'
 
@@ -13,6 +14,7 @@ export function useEnvironmentActions(onChanged: () => void) {
   const { t } = useI18n()
   const { confirmPlan, openPurgeNow } = useDialogs()
   const { push } = useToasts()
+  const { can } = useAuth()
   const promoting = ref<Env | null>(null)
   const checking = ref<Env | null>(null)
   const creating = ref(false)
@@ -37,7 +39,14 @@ export function useEnvironmentActions(onChanged: () => void) {
       onChanged()
     } catch (err) { push(errorMessage(err), 'danger') }
   }
+  // Within the grace period the normal purge is refused (grace_period_active); an administrator who may purge now gets the
+  // purge-now flow instead (operator wish: "als admin will ich alles endgültig löschen können")
   function purge(e: Env) {
+    if (e.purgeAfter && Date.parse(e.purgeAfter) > Date.now()) {
+      if (can('system.purge')) return purgeNow(e)
+      push(t('purge.grace_running', { date: new Date(e.purgeAfter).toLocaleString() }), 'danger')
+      return
+    }
     confirmPlan({
       title: t('environment.purge_title', { name: e.name }),
       request: (confirm, approval) => api.POST('/environments/{environmentId}/purge', { params: path(e), body: { confirm, ...(approval ? { approval } : {}) } }),

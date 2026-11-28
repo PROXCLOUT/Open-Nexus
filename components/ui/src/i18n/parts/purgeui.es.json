@@ -21,6 +21,7 @@
   "purge.option": "Eliminar definitivamente ahora en su lugar …",
   "purge.option_hint": "Como administrador puede omitir el plazo y eliminar definitivamente ahora. No se puede deshacer.",
   "purge.now": "Eliminar definitivamente ahora",
+  "purge.grace_running": "El periodo de gracia dura hasta {date}. La eliminación definitiva es posible después, o un administrador elimina de inmediato.",
   "purge.now_direct": "Eliminar definitivamente ahora mismo",
   "purge.now_hint": "Sin plazo y sin restauración. Con motivo, nombre escrito y, donde el servidor lo exige, segunda firma.",
   "job.type.environment.purge_now": "Eliminar entorno definitivamente ahora",
