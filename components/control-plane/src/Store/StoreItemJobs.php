@@ -145,9 +145,8 @@ final readonly class StoreItemJobs implements JobAction
             $service = new Service($environment, 'testsite', 'website', $parsed['spec']); // never persisted: it only carries the payload
             $service->adoptWorkload('s-'.$suffix.'w');
             $payload = $this->deploy->payload($service, null);
-            if (isset($payload['php'])) { // as `RuntimeInstaller` does for a PHP version or settings the cell does not have yet
-                $client->call('runtime.install', ['cell' => $cell, 'service' => $service->getWorkload(), 'kind' => 'php', 'version' => $php['version'], 'settings' => ['engine' => $payload['php']['engine'], 'workerMode' => $payload['php']['workerMode'], 'extensions' => $payload['php']['extensions']] + $payload['php']['settings']], $job->step('stack:php'));
-            }
+            // no separate runtime.install: workload.deploy carries `php` (version, extensions, settings) and nexusd installs the
+            // packages itself (found on the first real host: nexusd has no runtime.install, the test run died with op.invalid)
             $client->call('workload.deploy', ['cell' => $cell, 'service' => $service->getWorkload()] + $payload, $job->step('stack:website'));
         }
         foreach ($stack['requires'] ?? [] as $i => $require) {
