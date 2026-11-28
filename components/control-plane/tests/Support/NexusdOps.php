@@ -161,7 +161,8 @@ final class NexusdOps
             'files.compress' => ['cell' => 'cell', 'service' => 'svc|null', 'paths' => 'any', 'target' => 'any', 'format' => 'any'],
             'files.download.prepare' => ['cell' => 'cell', 'service' => 'svc|null', 'path' => 'any', 'maxBytes' => 'any'],
             'files.upload.prepare' => ['cell' => 'cell', 'service' => 'svc|null', 'dir' => 'any', 'name' => 'any', 'maxBytes' => 'any', 'overwrite' => 'any'],
-            'terminal.open' => ['cell' => 'cell', 'service' => 'svc|null', 'cols' => 'any', 'rows' => 'any', 'maxMinutes' => 'any', 'idleMinutes' => 'any', 'record' => 'any'],
+            'terminal.open' => ['cell' => 'cell', 'service' => 'svc|null', 'cols' => 'any', 'rows' => 'any', 'maxMinutes' => 'any', 'idleMinutes' => 'any', 'record' => 'any', 'asRoot?' => 'bool'],
+            'host.shell.open' => ['reason' => 'str', 'ttlSeconds' => 'int', 'cols' => 'int', 'rows' => 'int'],
             'dbadmin.start' => $service + ['tool' => 'enum:phpmyadmin|adminer', 'sessionToken' => 'str', 'ttlSeconds' => 'int', 'idleSeconds' => 'int', 'readOnly' => 'bool', 'credentialRef' => 'str'],
             'dbadmin.stop' => $service,
             'edge.pages.set' => ['pages' => 'map', 'branding' => ['productName' => 'str', 'accent' => 'str|null', 'logoSvg' => 'str|null'], 'panelUrl' => 'str|null'],
@@ -175,7 +176,7 @@ final class NexusdOps
     }
 
     /** Operations that need the second signature (`approval`) */
-    public const APPROVAL = ['cell.purge', 'snapshot.delete', 'node.decommission', 'host.keys.rotate', 'mail.purge', 'cell.purge_now', 'mail.purge_now'];
+    public const APPROVAL = ['cell.purge', 'snapshot.delete', 'node.decommission', 'host.keys.rotate', 'mail.purge', 'cell.purge_now', 'mail.purge_now', 'host.shell.open'];
 
     /**
      * @param array<string, mixed> $args

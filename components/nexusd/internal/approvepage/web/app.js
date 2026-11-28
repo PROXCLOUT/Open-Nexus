@@ -19,7 +19,7 @@ const TEXT = {
     register: 'Genehmiger registrieren. Das erzeugt einen neuen Passkey für diese Herkunft; eingetragen wird er erst durch den Befehl unten auf dem Server.',
     create: 'Passkey erzeugen', registered: 'Passkey erzeugt. Speichere den Schlüssel als key.pem und führe den Befehl auf dem Server aus:',
     ops: {
-      'cell.purge': 'Zelle endgültig löschen', 'cell.purge_now': 'Zelle SOFORT endgültig löschen (ohne Karenzzeit)', 'mail.purge_now': 'Postfachdaten SOFORT endgültig löschen (ohne Karenzzeit)', 'snapshot.delete': 'Schnappschuss endgültig löschen', 'node.decommission': 'Server außer Betrieb nehmen',
+      'cell.purge': 'Zelle endgültig löschen', 'cell.purge_now': 'Zelle SOFORT endgültig löschen (ohne Karenzzeit)', 'mail.purge_now': 'Postfachdaten SOFORT endgültig löschen (ohne Karenzzeit)', 'snapshot.delete': 'Schnappschuss endgültig löschen', 'node.decommission': 'Server außer Betrieb nehmen', 'host.shell.open': 'System-Terminal öffnen (Root-Shell auf dem Host, wird aufgezeichnet)',
       'host.keys.rotate': 'Vertrauensschlüssel der Verwaltung ändern', 'mail.purge': 'Postfachdaten endgültig löschen',
     },
     unknownOp: 'Unbekannte Aktion (wird nur angezeigt, nicht erklärt)',
@@ -39,7 +39,7 @@ const TEXT = {
     register: 'Register an approver. This creates a new passkey for this origin; it only counts once the command below has been run on the server.',
     create: 'Create passkey', registered: 'Passkey created. Save the key as key.pem and run the command on the server:',
     ops: {
-      'cell.purge': 'Permanently delete a cell', 'cell.purge_now': 'Permanently delete a cell NOW (no grace period)', 'mail.purge_now': 'Permanently delete mailbox data NOW (no grace period)', 'snapshot.delete': 'Permanently delete a snapshot', 'node.decommission': 'Decommission the server',
+      'cell.purge': 'Permanently delete a cell', 'cell.purge_now': 'Permanently delete a cell NOW (no grace period)', 'mail.purge_now': 'Permanently delete mailbox data NOW (no grace period)', 'snapshot.delete': 'Permanently delete a snapshot', 'node.decommission': 'Decommission the server', 'host.shell.open': 'Open the system terminal (root shell on the host, recorded)',
       'host.keys.rotate': 'Change the trust keys of the management', 'mail.purge': 'Permanently delete mailbox data',
     },
     unknownOp: 'Unknown action (shown, not explained)',

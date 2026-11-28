@@ -7,6 +7,16 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Break-glass System-Terminal und Root in der Zelle (2026-11-28)
+
+- Entscheidung (Betreiber, Inhaber): „ein System-Terminal, wo ich auch in alle Subscriptions kann und das Gleiche machen kann wie per SSH als Admin“. [ADR-0027](docs/decisions/adr-0027-break-glass-system-terminal.md): das Panel darf nie eine dauerhafte Root-Hintertür sein.
+- Neu (nexusd, **dritte und letzte Ausnahme „Shell“**): Operation `host.shell.open {reason, ttlSeconds, cols, rows}` (Vertrag 144, Code 138) startet an genau einer Stelle (`internal/hostshell/pty_linux.go`) `["/bin/bash","-l"]` als root auf einem PTY mit fester Umgebung. Zweite Signatur (Ziel `node`) von nexusd selbst geprüft; aus, solange `--allow-host-shell` fehlt (`hostshell.disabled`, **vor** der Signatur); eine Sitzung (`hostshell.busy`), hartes Ende (≤ 60 min), 15 min Leerlauf, lückenlose Aufzeichnung unter `<state-dir>/host-shell` (0700/0600, 90 Tage; ohne Aufzeichnung keine Sitzung), Ereignisse `nexusd.host.shell.open`/`closed`. `terminal.open` bekommt `asRoot` (root **in der Zelle**).
+- Neu (API, +1 Operation = 684): `POST /system/nodes/{nodeId}/shell-sessions` (`createSystemShellSession`, `system.shell`, `X-Nexus-Reauth` **und** zweite Signatur; Signatur ersetzt die Bestätigung hier nicht). `createTerminalSession` bekommt `asRoot`/`reason` (nur `content.access`, Audit `operator.terminal_root`, für den Kunden sichtbar). Fähigkeit `system.shell`: nur Administrator, nie Tokens, Dienstkonten, „Als Kunde ansehen“. Audit `system.shell.opened|denied`, Ereignis `system_shell.opened` an alle Betreiber.
+- Neu (Oberfläche): Einstellungen › System-Terminal mit rotem Banner „System-Terminal (root auf dem Host) – alles wird aufgezeichnet – endet um HH:MM“, Countdown, Beenden; „Zelle öffnen“ (Kunde → Abonnement → Projekt → Umgebung, optional als root in der Zelle). i18n de/en/fr/es.
+- Betrieb: `host-setup.sh`/`install.sh --allow-host-shell` (verlangt die Freigabeseite; schaltet die systemd-Härtung von nexusd ab, sonst wäre die Shell schreibgeschützt). Handbuch [System-Terminal](docs/handbuch/admin/system-terminal.md).
+- Tests: Go `hostshell` (Ablauf, Leerlauf, Aufzeichnung, Aufbewahrung, ein echter PTY), `api` (ohne/falsche Signatur, Schalter aus, zweite Sitzung, Aufzeichnung, Ticket einmalig), `nosh` (`TestHostShellIsNarrow`), `incus` (`asRoot`); PHPUnit `SystemShellTest`; Vitest `systemshell.test.ts`.
+- **Für den nächsten Fable-Prüfpunkt vorgemerkt:** ADR-0027 (Bedrohungsmodell, Restrisiken a–e).
+
 ### KIWI-Vorlage: Datenbank-Host, neue Installationsreihenfolge, lange nexusd-Operationen (2026-11-28)
 
 - Fix: „Datenbank nicht erreichbar“ in der KIWI-Installation. Die `DATABASE_URL` trug den Dienstnamen der Datenbank, der in der Zelle nicht auflösbar ist; sie nutzt jetzt `127.0.0.1` (`StackSpec::LOCAL_HOST`, echte Installation und Testlauf). Das Skript wartet bis 60 s auf die Datenbank und nennt den Grund.

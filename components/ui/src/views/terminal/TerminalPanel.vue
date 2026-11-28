@@ -16,7 +16,7 @@ import {
  * Web terminal (xterm.js, lazy chunk). The session comes from `POST …/terminal-sessions` (fresh confirmation); the socket
  * speaks `nexus.terminal.v1`: binary frames = PTY data, text frames = JSON control. A missing relay is a calm state, not an error.
  */
-const props = defineProps<{ environmentId: string; serviceId?: string | null; canUse: boolean }>()
+const props = defineProps<{ environmentId: string; serviceId?: string | null; canUse: boolean; /** operator with `content.access`: root INSIDE the cell, with a reason (audited, visible to the customer) */ asRoot?: boolean; reason?: string }>()
 const { t, te } = useI18n()
 
 const host = useTemplateRef<HTMLElement>('host')
@@ -65,7 +65,7 @@ async function start() {
   try {
     session.value = await unwrap(api.POST('/environments/{environmentId}/terminal-sessions', {
       params: { path: { environmentId: props.environmentId } },
-      body: { serviceId: props.serviceId ?? null, cols: 120, rows: 30 },
+      body: { serviceId: props.serviceId ?? null, cols: 120, rows: 30, asRoot: props.asRoot === true, ...(props.asRoot ? { reason: (props.reason ?? '').trim() } : {}) },
     }))
   } catch (e) {
     const status = e instanceof ApiError ? e.problem.status : 0
@@ -157,7 +157,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="term">
-    <p class="notice" role="note"><ShieldAlert :size="18" aria-hidden="true" /> <span>{{ t('terminal.notice') }}</span></p>
+    <p v-if="asRoot" class="notice root" role="alert"><ShieldAlert :size="18" aria-hidden="true" /> <span>{{ t('sysshell.cell_root_banner') }}</span></p>
+    <p v-else class="notice" role="note"><ShieldAlert :size="18" aria-hidden="true" /> <span>{{ t('terminal.notice') }}</span></p>
 
     <Card v-if="disabledByImpersonation" :title="t('terminal.title')">
       <p class="muted"><Info :size="16" aria-hidden="true" /> {{ t('terminal.view_mode') }}</p>
@@ -202,6 +203,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .term { display: grid; gap: var(--sp-3); --term-bg: #0d1117; --term-fg: #e6edf3; }
 .notice { margin: 0; display: flex; gap: var(--sp-2); align-items: flex-start; padding: var(--sp-3) var(--sp-4); border-radius: var(--radius); border: 1px solid var(--info); background: var(--surface-2); }
+.notice.root { border-color: #b00020; background: #b00020; color: #fff; }
 .bar { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
 .grow { flex: 1; }
 .screen { background: var(--term-bg); border-radius: var(--radius); padding: var(--sp-2); min-height: 22rem; height: clamp(22rem, 60vh, 44rem); overflow: hidden; border: 1px solid var(--border-strong); }

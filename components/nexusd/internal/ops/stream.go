@@ -27,6 +27,8 @@ type TerminalOpenArgs struct {
 	MaxMinutes  int  `json:"maxMinutes"`
 	IdleMinutes int  `json:"idleMinutes"`
 	Record      bool `json:"record"`
+	// AsRoot starts the shell as root INSIDE the cell (operators with content.access only; the control plane audits it). Default: the project user.
+	AsRoot bool `json:"asRoot"`
 }
 
 // Validate checks base, size and limits.

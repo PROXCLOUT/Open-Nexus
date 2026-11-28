@@ -8,9 +8,11 @@ use App\Api\ApiController;
 use App\Api\Body;
 use App\Api\Op;
 use App\Api\ProblemException;
+use App\Entity\ApiToken;
 use App\Entity\Environment;
 use App\Entity\Service;
 use App\Entity\TerminalSession;
+use App\Audit\Audit;
 use App\Entity\User;
 use App\Event\Events;
 use App\Hosting\AccessGate;
@@ -43,6 +45,7 @@ final class TerminalController extends ApiController
         private readonly Events $events,
         private readonly Settings $settings,
         private readonly StreamRelay $relay,
+        private readonly Audit $audit,
     ) {
     }
 
@@ -57,13 +60,22 @@ final class TerminalController extends ApiController
         $maxDefault = (int) $this->settings->get('terminal.maxMinutes', '30');
         $maxMinutes = $b->optionalInt('maxMinutes', 1, 60) ?? min(60, max(1, $maxDefault));
         $idle = min($maxMinutes, max(1, (int) $this->settings->get('terminal.idleMinutes', '10')));
+        // an operator may ask for root INSIDE the cell (never on the host): `content.access`, a reason, audited and visible to the customer (ADR-0021, ADR-0027)
+        $asRoot = $b->optionalBool('asRoot') === true;
+        $reason = null;
+        if ($asRoot) {
+            $token = $request->attributes->get('_token');
+            !($token instanceof ApiToken && $token->isPersonal()) && $request->attributes->get('_service_account') === null && $user->isOperator() && $this->access->can('content.access')
+                || throw new ProblemException(403, 'auth.forbidden', ['capability' => 'content.access']);
+            $reason = trim($b->string('reason', 3, 500));
+        }
         $cols = $b->optionalInt('cols', 20, 500) ?? 120;
         $rows = $b->optionalInt('rows', 5, 200) ?? 30;
 
         $open = array_filter($this->em->getRepository(TerminalSession::class)->findBy(['userId' => $user->getId()]), static fn (TerminalSession $s) => $s->isOpen());
         count($open) >= self::MAX_OPEN_PER_USER && throw ProblemException::conflict('terminal.limit');
 
-        $opened = $this->files->call($target, 'terminal.open', ['cols' => $cols, 'rows' => $rows, 'maxMinutes' => $maxMinutes, 'idleMinutes' => $idle, 'record' => false]);
+        $opened = $this->files->call($target, 'terminal.open', ['cols' => $cols, 'rows' => $rows, 'maxMinutes' => $maxMinutes, 'idleMinutes' => $idle, 'record' => false] + ($asRoot ? ['asRoot' => true] : []));
         $session = new TerminalSession($environment, $user->getId(), $target instanceof Service ? $target->getId() : null, $maxMinutes, $idle, false, new \DateTimeImmutable('+'.SignedLinks::TTL.' seconds'));
         $this->em->persist($session);
         $this->em->flush();
@@ -72,7 +84,15 @@ final class TerminalController extends ApiController
         $token = $this->relay->enabled()
             ? $this->relay->register($node, StreamRelay::TERMINAL, (string) ($opened['ticket'] ?? ''))
             : $this->links->make('terminal', ['sid' => $session->getId(), 'uid' => $user->getId(), 'node' => $node->getId()], (string) ($opened['ticket'] ?? ''));
-        $this->events->publish('terminal.session_started', ['environment' => $environment->getName(), 'user' => $user->getEmail(), 'recording' => false], $this->ids($environment));
+        if ($asRoot) {
+            $this->audit->log('operator.terminal_root', [
+                'actor' => ['type' => 'support', 'id' => $user->getId()], 'category' => 'support', 'severity' => 'warning',
+                'customer_id' => $environment->customerId(), 'subscription_id' => $environment->subscriptionId(), 'project_id' => $environment->projectId(), 'environment_id' => $environment->getId(),
+                'resource' => ['type' => 'environment', 'id' => $environment->getId()],
+                'metadata' => ['operation' => 'createTerminalSession', 'content' => 'terminal_root', 'access_reason' => $reason, 'as_root' => true, 'name' => $environment->getName()],
+            ]);
+        }
+        $this->events->publish('terminal.session_started', ['environment' => $environment->getName(), 'user' => $user->getEmail(), 'recording' => false, 'asRoot' => $asRoot], $this->ids($environment));
 
         return $this->json($session->toArray($this->links->url('ws', '/ws/terminal/'.$token)), 201);
     }

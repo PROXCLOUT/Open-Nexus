@@ -28,7 +28,13 @@ var shellLiteralException = filepath.Join("internal", "backend", "incus", "store
 // cell, started through the Incus exec websocket with a fixed argv; contract "Terminal"). TestTerminalIsNarrow pins it.
 var terminalLiteralException = filepath.Join("internal", "backend", "incus", "terminal.go")
 
+// hostShellException is the THIRD reviewed exception (ADR-0027, break-glass system terminal): the one file that starts a
+// root login shell ON THE HOST, on a PTY, with a fixed argument vector and environment. TestHostShellIsNarrow pins it.
+var hostShellException = filepath.Join("internal", "hostshell", "pty_linux.go")
+
 func isException(path string) bool { return strings.HasSuffix(path, execException) }
+
+func isHostShell(path string) bool { return strings.HasSuffix(path, hostShellException) }
 
 // TestNoShellAnywhere parses every Go source of the module (tests included)
 // and fails on os/exec, process-starting calls and shell command strings.
@@ -47,7 +53,7 @@ func TestNoShellAnywhere(t *testing.T) {
 		}
 		for _, imp := range f.Imports {
 			p, _ := strconv.Unquote(imp.Path.Value)
-			if (p == "os/exec" && !isException(path)) || p == "plugin" {
+			if (p == "os/exec" && !isException(path) && !isHostShell(path)) || p == "plugin" {
 				t.Errorf("%s imports %s", path, p)
 			}
 		}
@@ -60,6 +66,9 @@ func TestNoShellAnywhere(t *testing.T) {
 					case "os.StartProcess", "syscall.Exec", "syscall.ForkExec", "syscall.StartProcess", "exec.Command", "exec.CommandContext":
 						if isException(path) && call == "exec.CommandContext" {
 							return true
+						}
+						if isHostShell(path) && call == "exec.Command" {
+							return true // pinned by TestHostShellIsNarrow
 						}
 						t.Errorf("%s: %s", fset.Position(x.Pos()), call)
 					}
@@ -75,6 +84,9 @@ func TestNoShellAnywhere(t *testing.T) {
 							continue
 						}
 						if bad == "/bin/bash" && strings.HasSuffix(path, terminalLiteralException) && s == "/bin/bash" {
+							continue
+						}
+						if bad == "/bin/bash" && isHostShell(path) && s == "/bin/bash" {
 							continue
 						}
 						if strings.Contains(s, bad) {
@@ -189,8 +201,10 @@ func TestTerminalIsNarrow(t *testing.T) {
 	}
 	for _, must := range []string{
 		`"command": []string{terminalShell, "-l"},`,
-		`"environment": map[string]string{"TERM": "xterm-256color", "HOME": "/home/project", "LANG": "C.UTF-8",`,
-		`"user": projectUID, "group": projectUID, "cwd": t.cwd,`,
+		`uid, home := projectUID, "/home/project"`,
+		`uid, home = 0, "/root"`,
+		`"environment": map[string]string{"TERM": "xterm-256color", "HOME": home, "LANG": "C.UTF-8",`,
+		`"user": uid, "group": uid, "cwd": t.cwd,`,
 	} {
 		if !strings.Contains(s, must) {
 			t.Errorf("terminal.go lost a pinned line: %s", must)
@@ -256,5 +270,44 @@ func TestWordpressIsNarrow(t *testing.T) {
 		if strings.Contains(s, bad) {
 			t.Errorf("wordpress.go must not contain %s", bad)
 		}
+	}
+}
+
+// TestHostShellIsNarrow pins ADR-0027: the host shell file starts exactly one process (exec.Command), with the literal
+// argument vector ["/bin/bash","-l"] and a literal environment; nothing of an argument reaches it, and no other file of
+// the module may name the root home or call hostshell.Start.
+func TestHostShellIsNarrow(t *testing.T) {
+	src, err := os.ReadFile(filepath.Join("..", "..", hostShellException))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(src)
+	if strings.Count(s, "exec.Command(") != 1 || !strings.Contains(s, `exec.Command(hostShell, "-l")`) {
+		t.Fatal("pty_linux.go must contain exactly one exec.Command call with the fixed vector (hostShell, \"-l\")")
+	}
+	if !strings.Contains(s, `hostShell = "/bin/bash"`) || !strings.Contains(s, "cmd.Env = []string{") {
+		t.Fatal("fixed shell path and literal environment are pinned")
+	}
+	for _, bad := range []string{"os.Getenv", "os.Environ", "cmd.Args =", "cmd.Path =", "cols)+", "Sprintf"} {
+		if strings.Contains(s, bad) {
+			t.Errorf("pty_linux.go must not contain %q: no caller input may reach the process", bad)
+		}
+	}
+	// Start takes only the window size; no string parameter
+	if !strings.Contains(s, "func Start(cols, rows int) (Process, error)") {
+		t.Error("Start must take nothing but the window size")
+	}
+	err = filepath.WalkDir(filepath.Join("..", ".."), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") || strings.HasSuffix(path, hostShellException) {
+			return err
+		}
+		b, _ := os.ReadFile(path)
+		if strings.Contains(strings.ReplaceAll(string(b), "hostshell.StartFunc", ""), "hostshell.Start") {
+			t.Errorf("%s starts the host shell: only hostshell.New defaults to it", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

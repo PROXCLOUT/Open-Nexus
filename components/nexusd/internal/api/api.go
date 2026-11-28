@@ -24,6 +24,7 @@ import (
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/backend"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/eventlog"
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/hostshell"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/node"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ops"
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/ratelimit"
@@ -98,6 +99,10 @@ type Options struct {
 	// Decommission, if set, removes the node's other join state
 	// (WireGuard configuration) on node.decommission.
 	Decommission func() error
+	// AllowHostShell switches the break-glass system terminal on (host.shell.open, ADR-0027). Off by default.
+	AllowHostShell bool
+	// HostShellStart replaces the real host shell (tests only).
+	HostShellStart hostshell.StartFunc
 }
 
 // Handler serves /v1/ops, /v1/events and /v1/health.
@@ -117,6 +122,7 @@ type Handler struct {
 
 	events *eventlog.Log
 	appr   *approval.Verifier
+	shell  *hostshell.Manager
 	rl     *ratelimit.Limiter
 
 	// started: requests signed before the second of this start are refused, so a
@@ -160,99 +166,103 @@ func New(b backend.Backend, keys []ed25519.PublicKey, log *slog.Logger, opt Opti
 	if h.rl, err = ratelimit.New(filepath.Join(opt.StateDir, RateLimitFile), opt.DestructiveLimit, func() time.Time { return h.now() }); err != nil {
 		return nil, err
 	}
+	h.shell = hostshell.New(hostshell.Config{Enabled: opt.AllowHostShell, Dir: opt.StateDir, Start: opt.HostShellStart, Now: func() time.Time { return h.now() }, OnClose: h.hostShellClosed})
 	h.run = map[string]runFn{
-		"host.info":                  bind(b.HostInfo),
-		"host.health":                bind(b.HostHealth),
-		"node.baseline":              bind(b.NodeBaseline),
-		"node.info":                  bind(b.NodeInfo),
-		"metrics.sample":             bind(b.MetricsSample),
-		"node.isolate":               bind(b.NodeIsolate),
-		"node.release":               bind(b.NodeRelease),
-		"node.decommission":          bind(h.decommission),
-		"host.keys.rotate":           bind(h.rotateKeys),
-		"system.update.apply":        bind(b.SystemUpdateApply),
-		"node.ports.set":             bind(b.NodePortsSet),
-		"inventory.collect":          bind(b.InventoryCollect),
-		"wp.clone":                   bind(b.WpClone),
-		"cell.create":                bind(b.CellCreate),
-		"cell.clone":                 bind(b.CellClone),
-		"cell.update_limits":         bind(b.CellUpdateLimits),
-		"cell.delete":                bind(b.CellDelete),
-		"cell.undelete":              bind(b.CellUndelete),
-		"cell.purge":                 bind(b.CellPurge),
-		"cell.purge_now":             bind(func(ctx context.Context, a ops.CellRef) (ops.Empty, error) { return b.CellPurge(ops.WithGraceWaived(ctx), a) }),
-		"cell.start":                 bind(b.CellStart),
-		"cell.stop":                  bind(b.CellStop),
-		"cell.list":                  bind(b.CellList),
-		"cell.egress.set":            bind(b.CellEgressSet),
-		"cell.quarantine":            bind(b.CellQuarantine),
-		"cell.compare":               bind(b.CellCompare),
-		"cell.release":               bind(b.CellRelease),
-		"cell.export":                bind(b.CellExport),
-		"cell.import":                bind(b.CellImport),
-		"route.set":                  bind(b.RouteSet),
-		"route.delete":               bind(b.RouteDelete),
-		"route.list":                 bind(b.RouteList),
-		"snapshot.create":            bind(b.SnapshotCreate),
-		"snapshot.list":              bind(b.SnapshotList),
-		"snapshot.diff":              bind(b.SnapshotDiff),
-		"snapshot.restore":           bind(b.SnapshotRestore),
-		"snapshot.delete":            bind(b.SnapshotDelete),
-		"build.run":                  bind(b.BuildRun),
-		"compose.check":              bind(h.composeCheck),
-		"workload.deploy":            bind(b.WorkloadDeploy),
-		"workload.logs":              bind(b.WorkloadLogs),
-		"workload.start":             bind(b.WorkloadStart),
-		"workload.stop":              bind(b.WorkloadStop),
-		"workload.restart":           bind(b.WorkloadRestart),
-		"workload.status":            bind(b.WorkloadStatus),
-		"workload.delete":            bind(b.WorkloadDelete),
-		"database.create":            bind(b.DatabaseCreate),
-		"database.delete":            bind(b.DatabaseDelete),
-		"database.rotate_password":   bind(b.DatabaseRotatePassword),
-		"database.access.set":        bind(b.DatabaseAccessSet),
-		"store.script.run":           bind(b.StoreScriptRun),
-		"platform.cell.ensure":       bind(b.PlatformCellEnsure),
-		"platform.cell.status":       bind(b.PlatformCellStatus),
-		"ingress.tunnel.set":         bind(b.IngressTunnelSet),
-		"ingress.tunnel.status":      bind(b.IngressTunnelStatus),
-		"files.list":                 bind(b.FilesList),
-		"files.stat":                 bind(b.FilesStat),
-		"files.read":                 bind(b.FilesRead),
-		"files.write":                bind(b.FilesWrite),
-		"files.mkdir":                bind(b.FilesMkdir),
-		"files.delete":               bind(b.FilesDelete),
-		"files.move":                 bind(b.FilesMove),
-		"files.copy":                 bind(b.FilesCopy),
-		"files.chmod":                bind(b.FilesChmod),
-		"files.extract":              bind(b.FilesExtract),
-		"files.compress":             bind(b.FilesCompress),
-		"cron.set":                   bind(b.CronSet),
-		"cron.run":                   bind(b.CronRun),
-		"dbadmin.start":              bind(b.DbAdminStart),
-		"dbadmin.stop":               bind(b.DbAdminStop),
-		"backup.restic.init":         bind(b.ResticInit),
-		"backup.restic.backup":       bind(b.ResticBackup),
-		"backup.restic.check":        bind(b.ResticCheck),
-		"backup.restic.restore":      bind(b.ResticRestore),
-		"backup.restic.forget":       bind(b.ResticForget),
-		"backup.restic.status":       bind(b.ResticStatus),
-		"backup.restic.snapshots":    bind(b.ResticSnapshots),
-		"backup.restic.ls":           bind(b.ResticLs),
-		"backup.restic.verify":       bind(b.ResticVerify),
-		"backup.target.test":         bind(b.BackupTargetTest),
-		"ai.runtime.set":             bind(b.AiRuntimeSet),
-		"ai.runtime.status":          bind(b.AiRuntimeStatus),
-		"ai.model.pull":              bind(b.AiModelPull),
-		"ai.model.delete":            bind(b.AiModelDelete),
-		"ai.model.list":              bind(b.AiModelList),
-		"mail.webmail.set":           bind(b.MailWebmailSet),
-		"mail.webmail.login.set":     bind(b.MailWebmailLoginSet),
-		"mail.domain.set":            bind(b.MailDomainSet),
-		"mail.domain.delete":         bind(b.MailDomainDelete),
-		"mail.mailbox.set":           bind(b.MailMailboxSet),
-		"mail.mailbox.delete":        bind(b.MailMailboxDelete),
-		"mail.purge":                 bind(b.MailPurge),
+		"host.shell.open":     bind(h.hostShellOpen),
+		"host.info":           bind(b.HostInfo),
+		"host.health":         bind(b.HostHealth),
+		"node.baseline":       bind(b.NodeBaseline),
+		"node.info":           bind(b.NodeInfo),
+		"metrics.sample":      bind(b.MetricsSample),
+		"node.isolate":        bind(b.NodeIsolate),
+		"node.release":        bind(b.NodeRelease),
+		"node.decommission":   bind(h.decommission),
+		"host.keys.rotate":    bind(h.rotateKeys),
+		"system.update.apply": bind(b.SystemUpdateApply),
+		"node.ports.set":      bind(b.NodePortsSet),
+		"inventory.collect":   bind(b.InventoryCollect),
+		"wp.clone":            bind(b.WpClone),
+		"cell.create":         bind(b.CellCreate),
+		"cell.clone":          bind(b.CellClone),
+		"cell.update_limits":  bind(b.CellUpdateLimits),
+		"cell.delete":         bind(b.CellDelete),
+		"cell.undelete":       bind(b.CellUndelete),
+		"cell.purge":          bind(b.CellPurge),
+		"cell.purge_now": bind(func(ctx context.Context, a ops.CellRef) (ops.Empty, error) {
+			return b.CellPurge(ops.WithGraceWaived(ctx), a)
+		}),
+		"cell.start":               bind(b.CellStart),
+		"cell.stop":                bind(b.CellStop),
+		"cell.list":                bind(b.CellList),
+		"cell.egress.set":          bind(b.CellEgressSet),
+		"cell.quarantine":          bind(b.CellQuarantine),
+		"cell.compare":             bind(b.CellCompare),
+		"cell.release":             bind(b.CellRelease),
+		"cell.export":              bind(b.CellExport),
+		"cell.import":              bind(b.CellImport),
+		"route.set":                bind(b.RouteSet),
+		"route.delete":             bind(b.RouteDelete),
+		"route.list":               bind(b.RouteList),
+		"snapshot.create":          bind(b.SnapshotCreate),
+		"snapshot.list":            bind(b.SnapshotList),
+		"snapshot.diff":            bind(b.SnapshotDiff),
+		"snapshot.restore":         bind(b.SnapshotRestore),
+		"snapshot.delete":          bind(b.SnapshotDelete),
+		"build.run":                bind(b.BuildRun),
+		"compose.check":            bind(h.composeCheck),
+		"workload.deploy":          bind(b.WorkloadDeploy),
+		"workload.logs":            bind(b.WorkloadLogs),
+		"workload.start":           bind(b.WorkloadStart),
+		"workload.stop":            bind(b.WorkloadStop),
+		"workload.restart":         bind(b.WorkloadRestart),
+		"workload.status":          bind(b.WorkloadStatus),
+		"workload.delete":          bind(b.WorkloadDelete),
+		"database.create":          bind(b.DatabaseCreate),
+		"database.delete":          bind(b.DatabaseDelete),
+		"database.rotate_password": bind(b.DatabaseRotatePassword),
+		"database.access.set":      bind(b.DatabaseAccessSet),
+		"store.script.run":         bind(b.StoreScriptRun),
+		"platform.cell.ensure":     bind(b.PlatformCellEnsure),
+		"platform.cell.status":     bind(b.PlatformCellStatus),
+		"ingress.tunnel.set":       bind(b.IngressTunnelSet),
+		"ingress.tunnel.status":    bind(b.IngressTunnelStatus),
+		"files.list":               bind(b.FilesList),
+		"files.stat":               bind(b.FilesStat),
+		"files.read":               bind(b.FilesRead),
+		"files.write":              bind(b.FilesWrite),
+		"files.mkdir":              bind(b.FilesMkdir),
+		"files.delete":             bind(b.FilesDelete),
+		"files.move":               bind(b.FilesMove),
+		"files.copy":               bind(b.FilesCopy),
+		"files.chmod":              bind(b.FilesChmod),
+		"files.extract":            bind(b.FilesExtract),
+		"files.compress":           bind(b.FilesCompress),
+		"cron.set":                 bind(b.CronSet),
+		"cron.run":                 bind(b.CronRun),
+		"dbadmin.start":            bind(b.DbAdminStart),
+		"dbadmin.stop":             bind(b.DbAdminStop),
+		"backup.restic.init":       bind(b.ResticInit),
+		"backup.restic.backup":     bind(b.ResticBackup),
+		"backup.restic.check":      bind(b.ResticCheck),
+		"backup.restic.restore":    bind(b.ResticRestore),
+		"backup.restic.forget":     bind(b.ResticForget),
+		"backup.restic.status":     bind(b.ResticStatus),
+		"backup.restic.snapshots":  bind(b.ResticSnapshots),
+		"backup.restic.ls":         bind(b.ResticLs),
+		"backup.restic.verify":     bind(b.ResticVerify),
+		"backup.target.test":       bind(b.BackupTargetTest),
+		"ai.runtime.set":           bind(b.AiRuntimeSet),
+		"ai.runtime.status":        bind(b.AiRuntimeStatus),
+		"ai.model.pull":            bind(b.AiModelPull),
+		"ai.model.delete":          bind(b.AiModelDelete),
+		"ai.model.list":            bind(b.AiModelList),
+		"mail.webmail.set":         bind(b.MailWebmailSet),
+		"mail.webmail.login.set":   bind(b.MailWebmailLoginSet),
+		"mail.domain.set":          bind(b.MailDomainSet),
+		"mail.domain.delete":       bind(b.MailDomainDelete),
+		"mail.mailbox.set":         bind(b.MailMailboxSet),
+		"mail.mailbox.delete":      bind(b.MailMailboxDelete),
+		"mail.purge":               bind(b.MailPurge),
 		"mail.purge_now": bind(func(ctx context.Context, a ops.MailPurgeArgs) (ops.MailPurgeResult, error) {
 			return b.MailPurge(ops.WithGraceWaived(ctx), a)
 		}),
@@ -486,6 +496,10 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		return h.finish(call, nil, derr)
 	}
 	call.args = args
+	if req.Op == "host.shell.open" && !h.shell.Enabled() { // before the approval is consumed: a switched-off host shell must not eat a signature
+		call.denied = true
+		return h.finish(call, nil, ops.Errorf(ops.CodeHostShellDisabled, "the host shell is switched off on this host"))
+	}
 	if tg := approvalTarget(spec, args); tg != "" {
 		ap, aerr := h.appr.Verify(req.Approval, req.Op, tg)
 		if aerr != nil {
@@ -496,6 +510,7 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		}
 		call.meta["approver"] = ap.Name
 		call.meta["credential_id"] = ap.CredentialID
+		ctx = context.WithValue(ctx, approverKey{}, ap.Name)
 	}
 	if spec.Destructive != nil && spec.Destructive(args) {
 		allowed, err := h.rl.Allow()
@@ -623,7 +638,7 @@ func severity(c *call, oe *ops.Error, result string) string {
 		return "warning"
 	}
 	switch c.req.Op {
-	case "cell.quarantine", "cell.release", "node.isolate", "cell.purge", "cell.purge_now", "mail.purge_now", "node.decommission", "host.keys.rotate":
+	case "host.shell.open", "cell.quarantine", "cell.release", "node.isolate", "cell.purge", "cell.purge_now", "mail.purge_now", "node.decommission", "host.keys.rotate":
 		return "warning"
 	}
 	return "info"
@@ -639,7 +654,7 @@ func category(op string) string {
 		return "deployment"
 	case op == "database.rotate_password":
 		return "secret"
-	case op == "cell.quarantine" || op == "cell.release" || op == "compose.check" || op == "host.keys.rotate" ||
+	case op == "cell.quarantine" || op == "cell.release" || op == "compose.check" || op == "host.keys.rotate" || op == "host.shell.open" ||
 		strings.HasPrefix(op, "node."):
 		return "security"
 	case strings.HasPrefix(op, "host.") || op == "system.update.apply":

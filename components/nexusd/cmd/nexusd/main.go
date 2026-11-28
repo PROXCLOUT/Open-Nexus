@@ -100,6 +100,7 @@ func serve(args []string) error {
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
 	protectedGrace := fs.Duration("protected-snapshot-grace", 7*24*time.Hour, "how long the protected snapshots nexusd takes before destroying data live (at least 24h); expired ones are removed without approval")
 	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
+	allowHostShell := fs.Bool("allow-host-shell", envBool("NEXUSD_ALLOW_HOST_SHELL"), "enable the break-glass system terminal (host.shell.open: root login shell on THIS host, second signature, recorded; ADR-0027). Off by default")
 	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")
 	fs.Parse(args)
 	if *mode != "standalone" && *mode != "worker" {
@@ -284,6 +285,7 @@ func serve(args []string) error {
 	}
 	h, err := api.New(b, keys, log, api.Options{
 		RequireNodeBinding: *be == "incus",
+		AllowHostShell:     *allowHostShell,
 		LoginOrigins:       loginOrigins,
 		StateDir:           *stateDir, ApproversPath: *approvers, TrustedKeysPath: *keysPath, DestructiveLimit: *destructiveLimit,
 		NodeID:       func() string { return node.ID(*stateDir) },
@@ -617,4 +619,13 @@ func splitList(s string) []string {
 		}
 	}
 	return out
+}
+
+// envBool reads a switch from the environment (1, true, yes, on).
+func envBool(name string) bool {
+	switch strings.ToLower(os.Getenv(name)) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
 }

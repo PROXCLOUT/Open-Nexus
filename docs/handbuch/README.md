@@ -113,6 +113,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Sammelaktionen](admin/sammelaktionen.md)
 - [Endgültig löschen (ohne Wartezeit)](admin/endgueltig-loeschen.md)
 - [Freigaben einrichten](admin/freigaben-einrichten.md)
+- [System-Terminal (Root-Shell auf dem Server)](admin/system-terminal.md)
 - [Server verbinden](admin/server-verbinden.md)
 - [Domain mit dem Server verbinden](admin/server-domains.md)
 - [DNS und Cloudflare verwalten](admin/dns-cloudflare.md)

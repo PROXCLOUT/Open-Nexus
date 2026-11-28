@@ -220,3 +220,41 @@ func TestTerminalIsAnExecWebsocketWithAFixedVector(t *testing.T) {
 		t.Error("a ticket works once")
 	}
 }
+
+// An operator who asked for root gets root INSIDE the cell (uid 0, HOME /root); the vector and the rest of the environment stay fixed.
+func TestTerminalAsRootStaysInsideTheCell(t *testing.T) {
+	m, b := newMock(t)
+	ctx := context.Background()
+	createCell(t, b, cellA)
+	m.exec = streamExec(nil)
+	m.ws = func(w http.ResponseWriter, r *http.Request) {
+		if c, err := ws.Upgrade(w, r, 1<<20, nil); err == nil {
+			defer c.Close(ws.CloseNormal, "")
+			_, _, _ = c.ReadMessage()
+		}
+	}
+	prep, err := b.TerminalOpen(ctx, ops.TerminalOpenArgs{FilesBase: ops.FilesBase{Cell: cellA}, Cols: 100, Rows: 30, MaxMinutes: 5, IdleMinutes: 2, AsRoot: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _, err := b.TerminalAttach(ctx, prep.Ticket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var req map[string]any
+	for _, o := range m.execOpts {
+		if o["wait-for-websocket"] == true {
+			req = o
+		}
+	}
+	if req == nil || req["user"] != float64(0) || req["group"] != float64(0) {
+		t.Fatalf("root inside the cell: %v", req)
+	}
+	if cmd, _ := json.Marshal(req["command"]); string(cmd) != `["/bin/bash","-l"]` {
+		t.Errorf("argv stays fixed: %s", cmd)
+	}
+	if env, _ := req["environment"].(map[string]any); len(env) != 4 || env["HOME"] != "/root" {
+		t.Errorf("fixed environment: %v", env)
+	}
+}

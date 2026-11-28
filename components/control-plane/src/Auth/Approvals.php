@@ -32,7 +32,7 @@ final class Approvals
 {
     public const LIFETIME_MINUTES = 9;
     /** op => capability the person needs on the target */
-    private const OPS = ['cell.purge' => 'project.delete', 'snapshot.delete' => 'backup.manage', 'node.decommission' => 'node.manage', 'mail.purge' => 'mail.manage', 'cell.purge_now' => 'system.purge', 'mail.purge_now' => 'system.purge'];
+    private const OPS = ['cell.purge' => 'project.delete', 'snapshot.delete' => 'backup.manage', 'node.decommission' => 'node.manage', 'mail.purge' => 'mail.manage', 'cell.purge_now' => 'system.purge', 'mail.purge_now' => 'system.purge', 'host.shell.open' => 'system.shell'];
     private const MIN_REMAINING_SECONDS = 30;
     /** ops that may be signed once for several cells of one server (ADR-0017 addendum 2026-11-28) */
     private const BATCH_OPS = ['cell.purge', 'cell.purge_now'];
@@ -322,6 +322,7 @@ final class Approvals
             'cell.purge_now' => ['environment', 'project'], // immediate: own challenge, so the signature of `cell.purge` never skips the grace period
             'snapshot.delete' => ['backup'],
             'node.decommission' => ['node'],
+            'host.shell.open' => ['node'], // the break-glass system terminal: target is the literal `node`, bound to the node id like every approval (ADR-0027)
             'mail.purge_now' => ['mailDomain', 'mailbox'],
             'mail.purge' => ['mailDomain', 'mailbox'], // `p-mail/<domain>` or `p-mail/<domain>/<localPart>`
         ][$op];

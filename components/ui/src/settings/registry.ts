@@ -71,6 +71,7 @@ export const HUB: HubEntry[] = [
   }),
 
   // Sicherheit
+  E('system-shell', 'security', 'system-shell', ShieldAlert, ['system.shell'], { keywords: ['terminal', 'shell', 'root', 'ssh', 'host', 'system-terminal', 'break glass', 'notfall', 'incus', 'zelle öffnen'] }),
   E('team', 'security', 'system-team', UsersRound, ['operator.team.read'], { keywords: ['team', 'rollen', 'roles', 'administrator', 'berechtigung', 'permission', 'betreiber', 'operator', 'support', 'techniker', 'kundeninhalte', 'content access', 'freigabe'] }),
   E('waf', 'security', 'system-security-waf', ShieldAlert, ['waf.read', 'settings.read'], {
     keywords: ['modsecurity', 'coraza', 'crs', 'firewall', 'paranoia'],

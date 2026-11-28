@@ -3314,6 +3314,31 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /system/nodes/{nodeId}/shell-sessions:
+    parameters: [ { $ref: '#/components/parameters/nodeId' } ]
+    post:
+      tags: [Servers]
+      summary: 'System-Terminal öffnen (Break-glass, Root-Shell auf dem Host)'
+      description: >
+        **ADR-0027.** Öffnet eine Login-Shell als root **auf dem Host** des Nodes, für den Inhaber („wie per SSH als Admin“; von dort auch `incus exec <zelle> -- bash`). Nur Administratoren
+        (`system.shell`; nie Support, Techniker, Nur lesen, Tokens, Dienstkonten oder „Als Kunde ansehen“: `403 auth.forbidden`), mit **frischer Bestätigung** (`X-Nexus-Reauth`, gilt
+        hier **nicht** stellvertretend die Signatur) **und** der **zweiten Signatur** eines Genehmigers über `host.shell.open` mit Ziel `node` (Challenge `POST /auth/approval-challenge`
+        mit `op: host.shell.open`, `target: {type: node, id}`; die Freigabeseite von nexusd mit Zugangsticket). `reason` (10 bis 500 Zeichen) und `durationMinutes` (1 bis 60) sind Pflicht.
+        nexusd prüft die Signatur selbst; die Control Plane allein öffnet nie eine Host-Shell. Ist die Host-Shell auf dem Host nicht eingeschaltet (`--allow-host-shell`): `403 hostshell.disabled`,
+        schon eine Sitzung offen: `409 hostshell.busy`. Antwort: `wsUrl` (wie `TerminalSession`, gleiches Protokoll `nexus.terminal.v1`), `endsAt` (harte Obergrenze), die Sitzung wird auf dem Host
+        vollständig aufgezeichnet (Eingabe und Ausgabe, 90 Tage). Audit `system.shell.opened` / `system.shell.denied` (kritisch, für alle Betreiber sichtbar) und Ereignis `system_shell.opened`.
+      operationId: createSystemShellSession
+      x-capability: system.shell
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SystemShellSessionInput' } } } }
+      responses:
+        '201': { description: Sitzung, content: { application/json: { schema: { $ref: '#/components/schemas/SystemShellSession' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /system/cells:
     get:
       tags: [Servers]
@@ -8246,7 +8271,7 @@ paths:
       tags: [Runtimes]
       summary: 'Web-Terminal öffnen'
       description: >
-        Öffnet eine Shell als unprivilegierter Projektbenutzer **in der Zelle der Umgebung** (nie auf dem Host); `serviceId` wählt den Service, dessen Zelle/Container gemeint ist (Standard: die Umgebungs-Shell). `cols`, `rows`, `maxMinutes` (≤ 60, Standard aus `settings.terminal.maxMinutes`). Antwort: `wsUrl` (kurzlebig signiert, 60 s, einmal nutzbar) und `expiresAt`. **Protokoll** und Regeln siehe `TerminalSession`. `x-reauth`; `x-content`: Betreiber brauchen eine aktive Support-Freigabe, im Modus `view` von „Als Kunde ansehen“ gesperrt (`403 impersonation.forbidden_action`). `403 terminal.disabled`, wenn ausgeschaltet; `409 terminal.limit` (höchstens 3 gleichzeitig je Benutzer).
+        Öffnet eine Shell als unprivilegierter Projektbenutzer **in der Zelle der Umgebung** (nie auf dem Host; Betreiber mit `content.access` können mit `asRoot` root **in der Zelle** verlangen, mit Begründung, auditiert und für den Kunden sichtbar); `serviceId` wählt den Service, dessen Zelle/Container gemeint ist (Standard: die Umgebungs-Shell). `cols`, `rows`, `maxMinutes` (≤ 60, Standard aus `settings.terminal.maxMinutes`). Antwort: `wsUrl` (kurzlebig signiert, 60 s, einmal nutzbar) und `expiresAt`. **Protokoll** und Regeln siehe `TerminalSession`. `x-reauth`; `x-content`: Betreiber brauchen eine aktive Support-Freigabe, im Modus `view` von „Als Kunde ansehen“ gesperrt (`403 impersonation.forbidden_action`). `403 terminal.disabled`, wenn ausgeschaltet; `409 terminal.limit` (höchstens 3 gleichzeitig je Benutzer).
       operationId: createTerminalSession
       x-capability: terminal.use
       x-reauth: true
@@ -13142,7 +13167,7 @@ components:
       description: 'Entweder `target` (eine Signatur für ein Ziel) oder `targets` (Sammelfreigabe: **eine** Signatur für mehrere Zellen desselben Servers; `op` `cell.purge`/`cell.purge_now`, Ziele `environment`). Sammelfreigabe: `422 approval.batch_multi_node` (Zellen auf verschiedenen Servern) und `422 approval.batch_unsupported` (Operation ohne Sammelfreigabe) – die Oberfläche fällt dann auf eine Signatur je Zelle zurück. Mit Freigabeseite von nexusd (`approvalUrl`) ist die Sammelfreigabe möglich: der Link nennt `targets=a,b,c`, die Seite zeigt die Zellenliste und signiert einmal.'
       required: [op]
       properties:
-        op: { type: string, example: cell.purge, description: 'nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `mail.purge`, `mail.purge_now`' }
+        op: { type: string, example: cell.purge, description: 'nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `mail.purge`, `mail.purge_now`, `host.shell.open` (Break-glass System-Terminal, Ziel `node`, `system.shell`)' }
         target: { type: object, required: [type, id], properties: { type: { type: string, enum: [project, environment, backup, node, subscription, mailDomain, mailbox] }, id: { type: string, description: '`mailDomain`: ID der Maildomain (Freigabe-Ziel `<mailCell>/<domain>`); `mailbox`: ID des Postfachs (`<mailCell>/<domain>/<localPart>`), jeweils für `op: mail.purge`' } } }
         targets: { type: array, minItems: 2, maxItems: 64, description: 'Sammelfreigabe: dieselben Zielobjekte wie `target`; die Signatur gilt für genau diese Menge (nexusd-ops.md, „Sammelfreigabe“)', items: { type: object, required: [type, id], properties: { type: { type: string, enum: [environment] }, id: { type: string } } } }
     ApprovalChallenge:
@@ -17756,6 +17781,8 @@ components:
         cols: { type: integer, minimum: 20, maximum: 500, default: 120 }
         rows: { type: integer, minimum: 5, maximum: 200, default: 30 }
         maxMinutes: { type: integer, minimum: 1, maximum: 60 }
+        asRoot: { type: boolean, default: false, description: 'Nur Betreiber mit `content.access`: Shell als root IN der Zelle (nie auf dem Host). Verlangt `reason`; Audit `operator.terminal_root`, im Zugriffsprotokoll des Kunden sichtbar (ADR-0021).' }
+        reason: { type: string, minLength: 3, maxLength: 500, description: 'Pflicht bei `asRoot`' }
     TerminalSession:
       type: object
       description: >
@@ -17774,6 +17801,27 @@ components:
         expiresAt: { type: string, format: date-time }
         recording: { type: boolean, description: 'true: Sitzung wird aufgezeichnet (angekündigt)' }
         idleMinutes: { type: integer }
+    SystemShellSessionInput:
+      type: object
+      required: [reason, durationMinutes, approval]
+      properties:
+        reason: { type: string, minLength: 10, maxLength: 500, description: 'Warum die Host-Shell gebraucht wird (Audit, Aufzeichnung, Benachrichtigung der Betreiber)' }
+        durationMinutes: { type: integer, minimum: 1, maximum: 60, description: 'Harte Obergrenze der Sitzung; danach beendet nexusd sie' }
+        cols: { type: integer, minimum: 20, maximum: 500, default: 120 }
+        rows: { type: integer, minimum: 5, maximum: 200, default: 30 }
+        approval: { $ref: '#/components/schemas/ApprovalAssertion' }
+    SystemShellSession:
+      type: object
+      description: 'Protokoll wie `TerminalSession` (`nexus.terminal.v1`); zusätzlich `endsAt`. Die Sitzung wird immer aufgezeichnet.'
+      required: [id, nodeId, wsUrl, expiresAt, endsAt, reason, recording]
+      properties:
+        id: { type: string, description: 'Sitzungskennung von nexusd (`hs_…`)' }
+        nodeId: { type: string }
+        wsUrl: { type: string }
+        expiresAt: { type: string, format: date-time, description: 'Ende der einmaligen Adresse (60 s)' }
+        endsAt: { type: string, format: date-time, description: 'Harte Obergrenze der Sitzung' }
+        reason: { type: string }
+        recording: { type: boolean, enum: [true] }
     SettingsFiles:
       type: object
       description: 'Dateimanager und Editor'

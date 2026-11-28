@@ -294,3 +294,4 @@ func FuzzArgs_wp_search_replace(f *testing.F) { fuzzOp(f, "wp.search_replace") }
 
 func FuzzArgs_wp_update(f *testing.F) { fuzzOp(f, "wp.update") }
 
+func FuzzArgs_host_shell_open(f *testing.F) { fuzzOp(f, "host.shell.open") }

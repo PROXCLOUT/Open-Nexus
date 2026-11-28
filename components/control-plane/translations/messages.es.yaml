@@ -219,6 +219,8 @@
 "notification.destructive.rate_limited.body": "El servidor {node} ha rechazado la operación {op} por el límite de eliminaciones."
 "notification.approval.denied.subject": "Segunda firma rechazada"
 "notification.approval.denied.body": "Un servidor ha rechazado la segunda firma para {op} ({reason})."
+"notification.system_shell.opened.subject": "Terminal del sistema abierto"
+"notification.system_shell.opened.body": "{operator} abrió el terminal del sistema (shell root en el host) en el servidor {node} durante {minutes} minutos. Motivo: {reason}. La sesión se graba."
 "notification.extension.update_available.subject": "Actualización para {extension}"
 "notification.extension.update_available.body": "Está disponible la versión {version} de la extensión {extension}."
 "notification.extension.security_advisory.subject": "Aviso de seguridad para {extension}"

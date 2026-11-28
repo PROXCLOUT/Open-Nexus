@@ -219,6 +219,8 @@
 "notification.destructive.rate_limited.body": "Server {node} rejected operation {op} because of the deletion rate limit."
 "notification.approval.denied.subject": "Second signature rejected"
 "notification.approval.denied.body": "A server rejected the second signature for {op} ({reason})."
+"notification.system_shell.opened.subject": "System terminal opened"
+"notification.system_shell.opened.body": "{operator} opened the system terminal (root shell on the host) on server {node} for {minutes} minutes. Reason: {reason}. The session is recorded."
 "notification.extension.update_available.subject": "Update for {extension}"
 "notification.extension.update_available.body": "Version {version} of extension {extension} is available."
 "notification.extension.security_advisory.subject": "Security advisory for {extension}"

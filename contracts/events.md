@@ -130,6 +130,7 @@ Zielgruppe `customer` gilt nur für Ereignisse mit Kundenbezug; Schicht-Server-E
 | `node.quarantined` | `node`, `reason` | `critical` | operator | Job `node.quarantine` | `/system/nodes` |
 | `destructive.rate_limited` | `node`, `op` | `critical` | operator | nexusd-Ratenbegrenzung | `/system/nodes` |
 | `approval.denied` | `op`, `reason` | `critical` | operator | nexusd weist zweite Signatur ab | `/system/audit` |
+| `system_shell.opened` | `operator`, `node`, `minutes`, `reason` | `critical` | operator | `POST /system/nodes/{id}/shell-sessions`: das Break-glass-System-Terminal (Root-Shell auf dem Host, ADR-0027) wurde geöffnet | `/system/audit` |
 | `extension.update_available` | `extension`, `version`, `permissionsChanged` | `info` / `warning` | developer (Projekt) | Store-Überwachung | `/projects/{id}/extensions` |
 | `extension.security_advisory` | `extension`, `version` | `critical` | developer | Store-Überwachung | `/projects/{id}/extensions` |
 | `extension.revoked` | `extension`, `digest` | `critical` | developer, operator | zentraler Widerruf; Node schaltet ab | `/projects/{id}/extensions` |

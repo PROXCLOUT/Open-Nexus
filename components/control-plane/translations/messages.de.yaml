@@ -219,6 +219,8 @@
 "notification.destructive.rate_limited.body": "Der Server {node} hat die Operation {op} wegen der Löschbegrenzung abgelehnt."
 "notification.approval.denied.subject": "Zweite Signatur abgewiesen"
 "notification.approval.denied.body": "Ein Server hat die zweite Signatur für {op} abgewiesen ({reason})."
+"notification.system_shell.opened.subject": "System-Terminal geöffnet"
+"notification.system_shell.opened.body": "{operator} hat auf dem Server {node} das System-Terminal (Root-Shell auf dem Host) für {minutes} Minuten geöffnet. Begründung: {reason}. Die Sitzung wird aufgezeichnet."
 "notification.extension.update_available.subject": "Update für {extension}"
 "notification.extension.update_available.body": "Für die Erweiterung {extension} ist Version {version} verfügbar."
 "notification.extension.security_advisory.subject": "Sicherheitshinweis zu {extension}"
