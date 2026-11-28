@@ -141,9 +141,15 @@ build_host_app() {
 	php "$COMPOSER_PHAR" config repositories.opennexus-bundle vcs "$REPO_URL" \
 		|| die "composer config fehlgeschlagen"
 	php "$COMPOSER_PHAR" config --no-plugins allow-plugins.symfony/flex true >/dev/null 2>&1 || true
-	echo "==> composer require $BUNDLE_NAME:$_cons"
-	php "$COMPOSER_PHAR" require "$BUNDLE_NAME:$_cons" --no-interaction --no-progress -W \
-		|| die "composer require $BUNDLE_NAME fehlgeschlagen (GITHUB_TOKEN: Contents:read auf das Bundle-Repository; REPO_REF prüfen)"
+	# Reihenfolge wie vom KIWI-Betreiber vorgegeben: 1. Symfony-Projekt (oben), 2. Bundle per VCS in composer.json eintragen,
+	# 3. composer install
+	echo "==> composer.json: $BUNDLE_NAME:$_cons (VCS $REPO_URL)"
+	php "$COMPOSER_PHAR" require "$BUNDLE_NAME:$_cons" --no-update --no-interaction \
+		|| die "Bundle $BUNDLE_NAME konnte nicht in composer.json eingetragen werden"
+	echo "==> composer install"
+	rm -f composer.lock
+	php "$COMPOSER_PHAR" install --no-interaction --no-progress --optimize-autoloader \
+		|| die "composer install mit $BUNDLE_NAME fehlgeschlagen (GITHUB_TOKEN: Contents:read auf das Bundle-Repository; REPO_REF prüfen)"
 	register_bundle "$_app" "$BUNDLE_NAME"
 }
 
