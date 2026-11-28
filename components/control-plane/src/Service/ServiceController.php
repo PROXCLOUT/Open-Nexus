@@ -141,10 +141,28 @@ final class ServiceController extends ApiController
         $service->getStatus() === 'deleting' && $this->deleteInFlight($service) && throw ProblemException::conflict('service.not_running');
         Environments::assertUsable($service->getEnvironment());
 
+        // the template service of a stack: the plan names its website and database; they stay unless `deleteMembers: true` (a reused database is never deleted)
+        $members = $service->getKind() === 'catalog' ? array_values(array_filter($this->stackMembers($service), static fn (array $m) => $m['owned'])) : [];
+        $withMembers = $members !== [] && Body::from($request)->optionalBool('deleteMembers') === true;
+        $steps = ['plan.backup_before', ['plan.delete_service', ['name' => $service->getName()]]];
+        foreach ($members as $m) {
+            $steps[] = $withMembers ? ['plan.delete_service', ['name' => $m['name']]] : ['plan.stack_member_kept', ['name' => $m['name']]];
+        }
+
         return $this->planOrJob(
             $request,
-            new Plan('service.delete', ['plan.backup_before', ['plan.delete_service', ['name' => $service->getName()]]], true),
-            function () use ($service, $user) {
+            new Plan('service.delete', $steps, true),
+            function () use ($service, $user, $members, $withMembers) {
+                if ($withMembers) {
+                    foreach ($members as $m) {
+                        $member = $this->em->find(Service::class, $m['id']);
+                        if ($member !== null && $member->getStatus() !== 'deleting') {
+                            $member->setStatus('deleting');
+                            $this->em->flush();
+                            $this->job('service.delete', $user, $member);
+                        }
+                    }
+                }
                 $service->setStatus('deleting');
                 $this->em->flush();
 
@@ -332,7 +350,42 @@ final class ServiceController extends ApiController
     {
         [$url, $kind, $internal] = $this->address($service);
 
-        return $service->toArray($this->access->permissions($service, ['service.']), $url, $kind, $internal);
+        return $service->toArray($this->access->permissions($service, ['service.']), $url, $kind, $internal, $this->stackOf($service));
+    }
+
+    /**
+     * Stack membership (ADR-0018, stack addendum): the template service is the `app` and lists its website and database; a website or
+     * database created with it points back. Members the customer deleted meanwhile are left out. Null for every other service.
+     *
+     * @return array{role: string, appServiceId: string, members: list<array{id: string, name: string, kind: string, role: string, owned: bool}>}|null
+     */
+    private function stackOf(Service $service): ?array
+    {
+        $parentId = $service->getStackParentId();
+        if ($parentId !== null) {
+            return ['role' => $service->getKind(), 'appServiceId' => $parentId, 'members' => []];
+        }
+        $link = $service->getKind() === 'catalog' ? ($service->getSpec()['stack'] ?? null) : null;
+        if (!is_array($link)) {
+            return null;
+        }
+
+        return ['role' => 'app', 'appServiceId' => $service->getId(), 'members' => $this->stackMembers($service)];
+    }
+
+    /** @return list<array{id: string, name: string, kind: string, role: string, owned: bool}> */
+    private function stackMembers(Service $app): array
+    {
+        $link = $app->getSpec()['stack'] ?? [];
+        $members = [];
+        foreach (['websiteId' => 'website', 'databaseId' => 'database'] as $key => $role) {
+            $member = is_string($link[$key] ?? null) ? $this->em->find(Service::class, $link[$key]) : null;
+            if ($member !== null && $member->getEnvironment()->getId() === $app->getEnvironment()->getId() && $member->getStatus() !== 'deleting') {
+                $members[] = ['id' => $member->getId(), 'name' => $member->getName(), 'kind' => $member->getKind(), 'role' => $role, 'owned' => $member->getStackParentId() === $app->getId()];
+            }
+        }
+
+        return $members;
     }
 
     /**

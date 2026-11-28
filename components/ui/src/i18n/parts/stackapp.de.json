@@ -1,0 +1,14 @@
+{
+  "services.tab.database": "Datenbank",
+  "services.stack.app": "Anwendung",
+  "services.stack.app_badge": "Anwendung",
+  "services.stack.member_of": "gehört zu {app}",
+  "services.stack.member_of_generic": "gehört zu einer Anwendung",
+  "services.stack.members": "Website und Datenbank",
+  "services.stack.members_intro": "{name} besteht aus einer Website und einer Datenbank. PHP, Startverzeichnis und Datenbank bearbeitest du in den Reitern dieser Seite.",
+  "services.stack.role_website": "Website (PHP)",
+  "services.stack.role_database": "Datenbank",
+  "services.stack.delete_hint": "{name} löschen: Du kannst Website und Datenbank mitlöschen oder nur die Anwendung entfernen und beide behalten. Der Plan zeigt vorher genau, was passiert.",
+  "services.stack.delete_all": "Anwendung mit Website und Datenbank löschen",
+  "services.stack.delete_app_only": "Nur die Anwendung löschen"
+}

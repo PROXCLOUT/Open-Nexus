@@ -28,7 +28,8 @@ import type { Service } from '@/api/types'
  * Einstellungen: grouped like a hosting panel - Allgemein, PHP, Webserver, Domains & Adressen, Ressourcen, Cron. Every change that touches the
  * running site is a plan first, then a job (start directory, PHP, web server settings, maintenance); nothing that is not built is faked.
  */
-const props = defineProps<{ service: Service }>()
+/** `stackApp`: the template service of the stack this website belongs to (its Einstellungen tab shows the website; deleting means deleting the application) */
+const props = defineProps<{ service: Service; stackApp?: Service | null }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t, locale } = useI18n()
 const router = useRouter()
@@ -93,10 +94,11 @@ async function save() {
     emit('changed')
   } catch (e) { error.value = errorMessage(e) } finally { busy.value = false }
 }
-function remove() {
+function remove(withMembers = false) {
+  const target = props.stackApp ?? props.service
   confirmPlan({
-    title: t('services.delete_title', { name: props.service.name }),
-    request: (confirm) => api.DELETE('/services/{serviceId}', { params: { path: { serviceId: props.service.id } }, body: { confirm } }),
+    title: t('services.delete_title', { name: target.name }),
+    request: (confirm) => api.DELETE('/services/{serviceId}', { params: { path: { serviceId: target.id } }, body: { confirm, ...(withMembers ? { deleteMembers: true } : {}) } }),
     onDone: () => { invalidateSubscriptions(); push(t('services.deleted')); void router.push('/services') },
   })
 }
@@ -225,8 +227,17 @@ function jump(id: string) { document.getElementById(`set-${id}`)?.scrollIntoView
     </section>
 
     <Card v-if="can('service.manage')" :title="t('subscriptions.danger')" tone="danger">
-      <p class="muted">{{ simple ? t('services.delete_hint.simple') : t('services.delete_hint') }}</p>
-      <Button variant="danger" :icon="Trash2" @click="remove">{{ t('services.delete') }}</Button>
+      <template v-if="stackApp">
+        <p class="muted">{{ t('services.stack.delete_hint', { name: stackApp.name }) }}</p>
+        <div class="row">
+          <Button variant="danger" :icon="Trash2" @click="remove(true)">{{ t('services.stack.delete_all') }}</Button>
+          <Button :icon="Trash2" @click="remove(false)">{{ t('services.stack.delete_app_only') }}</Button>
+        </div>
+      </template>
+      <template v-else>
+        <p class="muted">{{ simple ? t('services.delete_hint.simple') : t('services.delete_hint') }}</p>
+        <Button variant="danger" :icon="Trash2" @click="remove()">{{ t('services.delete') }}</Button>
+      </template>
     </Card>
 
     <TemporaryAddressDialog v-if="issuing" :service-id="service.id" :project-id="service.projectId" :simple="simple" @close="issuing = false" @issued="emit('changed')" />

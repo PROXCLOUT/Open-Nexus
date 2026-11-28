@@ -1401,3 +1401,4 @@
 "plan.promote_successor": "{successor} becomes the new production (its own cell, data and services stay). The old production {name} gives up the role."
 "plan.production_domains_not_moved": "Domains and the temporary address of the old production do not move along, they are deleted with it. Attach domains to the new production beforehand."
 "environment.production_only": "This is the only environment of the project. Delete the project or reset the environment."
+"plan.stack_member_kept": "The website or database {name} belongs to this application and is kept (it can be deleted on its own)."

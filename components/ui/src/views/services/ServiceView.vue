@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Play, Square, RotateCw } from 'lucide-vue-next'
+import { Play, Square, RotateCw, CornerDownRight } from 'lucide-vue-next'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useObjectContext } from '@/composables/useObjectContext'
@@ -18,7 +18,8 @@ import ServiceLogs from './ServiceLogs.vue'
 import ServiceEnv from './ServiceEnv.vue'
 import ServiceSettings from './ServiceSettings.vue'
 import ServicePhp from './ServicePhp.vue'
-import { hiddenServiceSections, offeredServiceSections, serviceTabs } from './serviceSections'
+import ServiceStackMembers from './ServiceStackMembers.vue'
+import { hiddenServiceSections, isStackApp, offeredServiceSections, serviceTabs, stackMember } from './serviceSections'
 
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
@@ -36,6 +37,13 @@ useObjectContext(computed(() => service.value ? {
   offers: offeredServiceSections(service.value),
   dots: service.value.status === 'error' ? { overview: 'danger' as const } : undefined,
 } : null))
+
+// A stack app ("KIWI") is ONE application for the person: its tabs edit the website and the database it was installed with
+const member = (role: 'website' | 'database') => stackMember(service.value, role)?.id ?? null
+const website = useLoad(() => { const id = member('website'); return id ? unwrap(api.GET('/services/{serviceId}', { params: { path: { serviceId: id } } })) : Promise.resolve(null) })
+const database = useLoad(() => { const id = member('database'); return id ? unwrap(api.GET('/services/{serviceId}', { params: { path: { serviceId: id } } })) : Promise.resolve(null) })
+const appOf = useLoad(() => { const s = service.value; return s?.stack && s.stack.role !== 'app' ? unwrap(api.GET('/services/{serviceId}', { params: { path: { serviceId: s.stack.appServiceId } } })).catch(() => null) : Promise.resolve(null) })
+function changed() { reload(); void website.reload(); void database.reload() }
 
 // Technical tabs only for technical users in the advanced view; databases have no deployments.
 const allowed = computed(() => serviceTabs(service.value, { can, simple: simple.value }))
@@ -65,7 +73,22 @@ function control(action: 'start' | 'stop' | 'restart') {
           <Button :icon="Square" @click="control('stop')">{{ t('services.stop') }}</Button>
         </template>
       </PageHeader>
-      <ServiceOverview v-if="tab === 'overview'" :service="service" @changed="reload" />
+      <p v-if="service.stack && service.stack.role !== 'app'" class="belongs" data-test="stack-member-note">
+        <CornerDownRight :size="14" aria-hidden="true" />
+        <RouterLink :to="`/services/${service.stack.appServiceId}`">{{ t('services.stack.member_of', { app: appOf.data.value?.name ?? t('services.stack.app') }) }}</RouterLink>
+      </p>
+      <ServiceStackMembers v-if="isStackApp(service) && tab === 'overview'" :service="service" :website="website.data.value" :database="database.data.value" />
+      <template v-if="isStackApp(service)">
+        <ServiceOverview v-if="tab === 'overview'" :service="service" @changed="changed" />
+        <ServiceLogs v-else-if="tab === 'logs' && website.data.value" :service="website.data.value" />
+        <ServiceEnv v-else-if="tab === 'env'" :service="service" />
+        <DomainTable v-else-if="tab === 'domains' && website.data.value" :subscription-id="service.subscriptionId" :service-id="website.data.value.id" />
+        <ServicePhp v-else-if="tab === 'php' && website.data.value" :service="website.data.value" @changed="changed" />
+        <ServiceOverview v-else-if="tab === 'database' && database.data.value" :service="database.data.value" @changed="changed" />
+        <ServiceSettings v-else-if="tab === 'settings' && website.data.value" :service="website.data.value" :stack-app="service" @changed="changed" />
+        <ServiceSettings v-else-if="tab === 'settings'" :service="service" @changed="changed" />
+      </template>
+      <ServiceOverview v-else-if="tab === 'overview'" :service="service" @changed="reload" />
       <ServiceDeployments v-else-if="tab === 'deployments'" :service="service" @changed="reload" />
       <ServiceLogs v-else-if="tab === 'logs'" :service="service" />
       <ServiceEnv v-else-if="tab === 'env'" :service="service" />
@@ -75,3 +98,7 @@ function control(action: 'start' | 'stop' | 'restart') {
     </template>
   </LoadState>
 </template>
+
+<style scoped>
+.belongs { display: flex; gap: var(--sp-2); align-items: center; margin: 0; color: var(--text-2); }
+</style>

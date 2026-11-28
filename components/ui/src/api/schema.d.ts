@@ -1470,7 +1470,7 @@ export interface paths {
         post?: never;
         /**
          * Service löschen (Plan, dann bestätigen)
-         * @description Entfernt Container, Daten und Domain-Routen des Services; Domains bleiben mit `serviceId: null` erhalten. Vorher wird eine Sicherung angelegt.
+         * @description Entfernt Container, Daten und Domain-Routen des Services; Domains bleiben mit `serviceId: null` erhalten. Vorher wird eine Sicherung angelegt. Beim Vorlagendienst eines Stacks nennt der Plan Website und Datenbank (`plan.stack_member_kept`); mit `deleteMembers: true` werden die mit dem Stack angelegten Dienste mitgelöscht (`plan.delete_service` je Mitglied).
          */
         delete: operations["deleteService"];
         options?: never;
@@ -11989,9 +11989,27 @@ export interface components {
             app?: components["schemas"]["AppSpec"];
             database?: components["schemas"]["DatabaseSpec"];
             catalog?: components["schemas"]["CatalogSpec"];
+            stack?: components["schemas"]["ServiceStack"];
             permissions: string[];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description Zugehörigkeit zu einem Stack einer Store-Vorlage (ADR-0018, Nachtrag). Nur vorhanden, wenn der Dienst Teil eines Stacks ist. Der Vorlagendienst ist die „App“ (`role: app`) und listet Website und Datenbank; Website und Datenbank, die mit ihm angelegt wurden, verweisen zurück (`role: website|database`, `members` leer). */
+        ServiceStack: {
+            /** @enum {string} */
+            role: "app" | "website" | "database";
+            /** @description Der Vorlagendienst (bei `role: app` der Dienst selbst) */
+            appServiceId: string;
+            /** @description Nur bei `role: app`; gelöschte Mitglieder fehlen */
+            members: {
+                id: string;
+                name: string;
+                kind: components["schemas"]["ServiceKind"];
+                /** @enum {string} */
+                role: "website" | "database";
+                /** @description Mit dem Stack angelegt (false: vorhandene Datenbank, die nur verwendet wird; sie wird nie mit gelöscht) */
+                owned: boolean;
+            }[];
         };
         EnvVar: {
             key: string;
@@ -25472,7 +25490,14 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: components["requestBodies"]["Confirm"];
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Confirm"] & {
+                    /** @default false */
+                    deleteMembers?: boolean;
+                };
+            };
+        };
         responses: {
             200: components["responses"]["PlanResponse"];
             202: components["responses"]["JobAccepted"];

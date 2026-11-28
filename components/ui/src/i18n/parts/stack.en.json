@@ -66,6 +66,7 @@
   "plan.stack_address": "The website {name} gets a temporary address; it is set as the address of the application.",
   "plan.stack_script": "Then the install script for {name} runs, followed by the health check.",
   "plan.stack_rollback": "If anything fails, the services created for this are removed again and no charge is made.",
+  "plan.stack_member_kept": "The website or database {name} belongs to this application and is kept (it can be deleted on its own).",
   "storeadmin.stack.node": "Node.js for build scripts",
   "storeadmin.stack.node_none": "No Node.js",
   "storeadmin.stack.node_hint": "Only needed if the install script builds frontend assets (npm run build).",

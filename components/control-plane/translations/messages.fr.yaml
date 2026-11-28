@@ -1395,3 +1395,4 @@
 "plan.promote_successor": "{successor} devient la nouvelle production (sa cellule, ses données et ses services restent). L'ancienne production {name} abandonne le rôle."
 "plan.production_domains_not_moved": "Les domaines et l'adresse temporaire de l'ancienne production ne suivent pas, ils sont supprimés avec elle. Rattachez les domaines à la nouvelle production au préalable."
 "environment.production_only": "C'est le seul environnement du projet. Supprimez le projet ou réinitialisez l'environnement."
+"plan.stack_member_kept": "Le site web ou la base de données {name} appartient à cette application et est conservé (il peut être supprimé séparément)."
