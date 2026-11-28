@@ -431,6 +431,9 @@ func (b *Backend) createInstance(ctx context.Context, sp instanceSpec) error {
 	if !sp.VM { // limits.processes exists for containers only
 		cfg["limits.processes"] = strconv.Itoa(maxProcesses)
 	}
+	for k, v := range autostartConfig(sp.Role) { // platform cells first at boot, project cells after
+		cfg[k] = v
+	}
 	for k, v := range sp.Extra {
 		cfg[k] = v
 	}

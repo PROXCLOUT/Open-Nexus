@@ -78,10 +78,29 @@ Demo-Zugänge (E-Mail / Passwort, nur Entwicklung):
 | `agentur@example.test` / `agentur` | Inhaber |
 | `dev@example.test` / `dev` | Entwickler |
 
+## Installation auf einem Server (Debian 13)
+
+Ein Befehl richtet Incus, nexusd, Cloudflare Tunnel und das Panel (in der Zelle `p-panel`, Produktion) ein; **alles startet nach jedem Neustart von selbst**. `<url>` ist die Release-Adresse (z. B. GitHub Releases, siehe [Installation](docs/betrieb/installation.md)).
+
+Empfohlen (herunterladen, prüfen, ausführen):
+
+```sh
+curl -fsSLO <url>/install.sh && curl -fsSLO <url>/install.sh.sha256 && sha256sum -c install.sh.sha256 && sudo bash install.sh --domain example.com --email admin@example.com
+```
+
+Kurzform, nur Komfort (führt das Skript ungeprüft aus):
+
+```sh
+curl -fsSL <url>/install.sh | sudo bash -s -- --domain example.com --email admin@example.com --yes
+```
+
+Vorher ansehen: `sudo bash install.sh --domain example.com --email admin@example.com --dry-run`. Der Installer prüft Signatur und SHA-256 jedes Release-Teils; Selbstprüfung nach dem Start: `sudo opennexus-status`. Veröffentlichen und signieren: [release-signieren.md](docs/betrieb/release-signieren.md). **Noch auf keinem echten Server gelaufen.**
+
 ## Dokumentation
 
 | Dokument | Inhalt |
 |---|---|
+| [docs/betrieb/installation.md](docs/betrieb/installation.md) | Ein-Befehl-Installation, Optionen, Autostart, Veröffentlichen |
 | [docs/README.md](docs/README.md) | Dokumentationsindex |
 | [docs/development.md](docs/development.md) | Entwicklungsumgebung, Tests, Arbeitsablauf |
 | [contracts/README.md](contracts/README.md) | Verbindliche Schnittstellen (API, nexusd, Update-Feed, i18n, Sicherheits-Betrieb: [security-ops.md](contracts/security-ops.md)) |

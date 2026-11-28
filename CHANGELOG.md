@@ -7,6 +7,16 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Autostart nach jedem Neustart und Ein-Befehl-Installer (2026-11-28, Q24/Q25)
+
+- Anlass: Die Test-VM startete neu (vermutlich Speichermangel) und das Panel war weg, weil es als Dev-Stack lief und kein Dienst war.
+- Neu (nexusd): Zellen bekommen beim Anlegen `boot.autostart.priority` und `boot.autostart.delay` (Edge 100, Panel 90, DNS 80, SSH 70, Mail 60, Scan 50, KI 40, Projektzellen 10; Plattform vor Projekten). `ReconcileAutostart` gleicht das **bei jedem nexusd-Start** idempotent nach (ältere Zellen, laufende Zelle ohne `boot.autostart=true`, markierte/Quarantäne-Zellen bleiben aus); eine **absichtlich gestoppte Zelle bleibt gestoppt** (`boot.autostart=false` ist die gemerkte Absicht). `StartStopped` startet einmal nach `--autostart-grace` (2 min) Zellen, die laufen sollten, aber gestoppt sind (Plattform zuerst). Tests mit Incus-Mock: Schlüssel beim Anlegen, Abgleich, Absicht, Reihenfolge und Verzögerung. Vertrag: `contracts/nexusd-ops.md` (Zellen-Härtung).
+- Geändert: `host-setup.sh` schreibt `nexusd.service` mit `Restart=always`, `StartLimitIntervalSec=0`, `After/Wants=incus.service`; Relay und cloudflared `Restart=always`; aktiviert `incus.socket`, `incus.service`, `incus-startup.service`; installiert `opennexus-status`. `deploy/activate.sh`: `Restart=on-failure` für PHP-FPM und Caddy in `p-panel`; `install-panel.sh` aktiviert `postgresql` ausdrücklich.
+- Neu: `scripts/opennexus-status.sh` (`sudo opennexus-status`): jede Komponente grün/rot (Host-Dienste enabled+active, nexusd `Restart=always`, Zellen mit Autostart, PostgreSQL/PHP-FPM/Caddy/Worker/Timer in `p-panel`, Gesundheit), Rückgabewert 1 bei Rot.
+- Neu: **`scripts/install.sh`** (Debian 13, root, idempotent, de/en, `--domain --email --ingress --tunnel-token-file --yes --dry-run --download-only --uninstall`): prüft System, lädt das Release, prüft **Signatur (`ssh-keygen -Y verify`, eingebetteter Schlüssel) und SHA-256**, richtet Host und Panel in `p-panel` ein (Produktion, nicht der Dev-Stack), wartet auf die Gesundheit. Token nie als Argument. `scripts/build-release.sh` + `.github/workflows/release.yml` (Tag `v*`, Schlüssel aus Repository-Secrets) bauen `dist/` mit `SHA256SUMS` und Signatur.
+- Neu (Doku): `docs/betrieb/installation.md`, `release-signieren.md`, `umstieg-dev-auf-produktion.md` (nicht ausgeführt); Zwischenlösung `scripts/dev-autostart/opennexus-dev.service` (nur Test-VM).
+- **Nicht** auf einem echten Server gelaufen (nur Trockenlauf, Mock-Tests, Signatur-Selbsttest).
+
 ### Endgültig löschen für Administratoren (2026-11-27, [ADR-0021](docs/decisions/adr-0021-operator-roles-content-access.md) Anhang)
 
 - Neu: Fähigkeit **`system.purge`** (Administrator ja; Support, Techniker, Nur lesen, Kunden, Tokens und Dienstkonten nie; eigene Rollen auf Wunsch). Damit löschen Betreiber **sofort und unwiderruflich**, ohne Wartezeit: Umgebung, Projekt, Abonnement, Mail-Domain, Postfach. Im Löschen-Dialog („Stattdessen sofort endgültig löschen …“) und bei Dingen in Löschung („Jetzt endgültig löschen“), mit Begründung, getipptem Namen, erneuter Anmeldung und einem Plan, der genau nennt, was vernichtet wird (de/en/fr/es).

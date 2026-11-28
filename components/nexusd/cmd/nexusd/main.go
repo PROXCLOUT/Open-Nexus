@@ -96,6 +96,7 @@ func serve(args []string) error {
 	edgeEntry := fs.String("edge-caddy-entry", env("NEXUSD_EDGE_CADDY_ENTRY", ""), "signed entry of the edge Caddy (caddy.entry.json, with caddy.entry.json.sig next to it); default: <binary>.entry.json")
 	edgePubkey := fs.String("edge-caddy-pubkey", env("NEXUSD_EDGE_CADDY_PUBKEY", ""), "Ed25519 public key (PEM) the entry is signed with; required with --edge-caddy-binary")
 	panelEgress := fs.String("panel-egress", env("NEXUSD_PANEL_EGRESS", ""), "extra egress destinations of p-panel (host:port, comma separated), e.g. the SMTP relay smtp.example.com:587; web and DNS are always allowed, port 25 never")
+	autostartGrace := fs.Duration("autostart-grace", 2*time.Minute, "after start-up wait this long, then start cells with boot.autostart=true that are stopped (0 = off)")
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
 	protectedGrace := fs.Duration("protected-snapshot-grace", 7*24*time.Hour, "how long the protected snapshots nexusd takes before destroying data live (at least 24h); expired ones are removed without approval")
 	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
@@ -202,6 +203,21 @@ func serve(args []string) error {
 		}
 		if err := ib.RebuildFirewall(context.Background()); err != nil {
 			slog.Warn("rebuilding the cell firewall from the current cells failed; the restored ruleset stays", "err", err)
+		}
+		if rep, err := ib.ReconcileAutostart(context.Background()); err != nil {
+			slog.Warn("reconciling boot.autostart of the cells failed", "err", err)
+		} else {
+			slog.Info("boot.autostart reconciled", "tuned", rep.Tuned, "enabled", rep.Enabled, "disabled", rep.Disabled, "stopped_on_purpose", rep.Skipped)
+		}
+		if *autostartGrace > 0 {
+			go func() { // once, after Incus' own start-up pass: start cells that should run but do not
+				time.Sleep(*autostartGrace)
+				if started, err := ib.StartStopped(context.Background()); err != nil {
+					slog.Warn("starting stopped autostart cells failed", "started", started, "err", err)
+				} else if len(started) > 0 {
+					slog.Info("started cells that should be running", "cells", started)
+				}
+			}()
 		}
 		if err := ib.RestorePorts(context.Background()); err != nil {
 			slog.Warn("restoring the forwarded ports failed; nothing is forwarded until node.ports.set is called again", "err", err)

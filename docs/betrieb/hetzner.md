@@ -141,6 +141,8 @@ Dann ohne `--dry-run`. Hinweise zu den Optionen:
 - Mail: Ports 25/465/587/993 mit `--allow-tcp` im Host öffnen oder erst über das Panel (`node.ports.set` leitet sie nach `p-mail`; Details [mail.md](../platform/mail.md)).
 - Der Setup-Benutzer kommt in die Gruppe `opennexus`: danach **neu anmelden**. Prüfen: `curl -s --unix-socket /run/nexusd/nexusd.sock http://localhost/v1/health`.
 
+**Abkürzung:** `scripts/install.sh` erledigt Host-Setup und Panel in einem Lauf ([installation.md](installation.md); mit `--dry-run` erst ansehen). Die Einzelschritte hier bleiben der Weg für Sonderfälle (Freigabeseite mit Zertifikat, Mail-Ports, Volume-Optionen).
+
 4. **Control Plane installieren:** `scripts/install-panel.sh` (ADR-0022, Zelle `p-panel`). Das macht der Parallelauftrag; dieses Runbook ändert nichts daran. Reihenfolge: **erst** `host-setup.sh`, **dann** `install-panel.sh`.
 5. **Cloudflare / DNS** (Tunnel-Betrieb): Tunnel im Cloudflare-Dashboard anlegen und das Token nur auf dem Host eintragen, nie im Chat ([entwicklungs-host.md](entwicklungs-host.md), Abschnitt Cloudflare). DNS-Einträge `panel.example.com` und `freigabe.example.com` zeigen auf den Tunnel (Freigabe: ggf. direkt auf die IP, siehe oben). **Direkt-Betrieb:** A/AAAA auf die Primary IPs des Servers.
 6. **Server-Domain** im Panel anlegen ([server-domains.md](../handbuch/admin/server-domains.md), Platzhalter nur eine Ebene).

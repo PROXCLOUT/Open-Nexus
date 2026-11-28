@@ -495,7 +495,7 @@ User=cloudflared
 Group=cloudflared
 # ferngesteuerter Tunnel: Hostnamen/Ursprung stehen im Cloudflare-Konto (Ursprung http://127.0.0.1:<port>)
 ExecStart=/usr/bin/cloudflared --no-autoupdate --metrics 127.0.0.1:20241 tunnel run --token-file /etc/cloudflared/token
-Restart=on-failure
+Restart=always
 RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
@@ -650,8 +650,10 @@ write_file /etc/systemd/system/nexusd.service 0644 root:root <<EOF
 [Unit]
 Description=OpenNexus nexusd (privilegierter Host-Agent)
 Documentation=file://$REPO_DIR/docs/betrieb/entwicklungs-host.md
-After=network.target incus.socket opennexus-host-firewall.service opennexus-cell-firewall.service
-Wants=incus.socket
+After=network.target incus.socket incus.service opennexus-host-firewall.service opennexus-cell-firewall.service
+Wants=incus.socket incus.service
+# nie aufgeben: nach einem Absturz oder OOM kommt nexusd immer wieder (StartLimitIntervalSec=0)
+StartLimitIntervalSec=0
 # Die Zellenregeln lädt opennexus-cell-firewall.service vor Incus, unabhaengig von nexusd (B-01).
 
 [Service]
@@ -664,7 +666,7 @@ ExecStart=$LIBEXEC_DIR/nexusd --backend incus \\
 RuntimeDirectory=nexusd
 RuntimeDirectoryMode=0755
 RuntimeDirectoryPreserve=yes
-Restart=on-failure
+Restart=always
 RestartSec=3
 # Haertung (nexusd bleibt root: er spricht mit Incus, nft, systemctl).
 # $CONF_DIR (approvers.json, host.nft) ist NICHT beschreibbar: nexusd kann seine Genehmiger nie selbst aendern.
@@ -719,7 +721,7 @@ Type=simple
 User=nexus-relay
 Group=opennexus
 ExecStart=$LIBEXEC_DIR/nexus-relay --listen 127.0.0.1:$RELAY_PORT --trusted-keys /etc/nexus-relay/trusted-keys.pem --allowed-origin $LOGIN_ORIGIN
-Restart=on-failure
+Restart=always
 RestartSec=3
 NoNewPrivileges=true
 CapabilityBoundingSet=
@@ -822,6 +824,19 @@ EOF
     note "geschrieben: $SUDOERS"
   fi
   rm -f "$SUDOERS_TMP"
+fi
+
+# --------------------------------------------------------------------------
+# Autostart: alles kommt nach einem Neustart ohne Zutun wieder (Zellen: boot.autostart + Prioritaet, setzt nexusd)
+# --------------------------------------------------------------------------
+step "Autostart: Incus, Dienste und Selbstpruefung"
+for u in incus.socket incus.service incus-startup.service; do
+  if [ "$DRY_RUN" = 1 ] || systemctl cat "$u" >/dev/null 2>&1; then run systemctl enable "$u"; else note "Einheit $u gibt es nicht: uebersprungen"; fi
+done
+STATUS_SRC="$REPO_DIR/scripts/opennexus-status.sh"
+if [ -f "$STATUS_SRC" ]; then
+  run install -m 0755 -o root -g root "$STATUS_SRC" /usr/local/sbin/opennexus-status
+  note "Selbstpruefung: sudo opennexus-status (jede Komponente gruen/rot)"
 fi
 
 # --------------------------------------------------------------------------

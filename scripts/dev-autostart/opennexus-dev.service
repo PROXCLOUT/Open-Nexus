@@ -1,0 +1,45 @@
+# NUR FUER DIE TEST-VM (Dev-Stack mit dem echten nexusd). NICHT fuer Produktion: dort laeuft das Panel in p-panel
+# (scripts/install-panel.sh, ADR-0022). Gedacht als Zwischenloesung, bis die Test-VM auf Produktion umgestiegen ist
+# (docs/betrieb/umstieg-dev-auf-produktion.md).
+#
+# Installation (als root; setzt Benutzer und Pfad ein, siehe install-dev-autostart.sh):
+#   sudo bash scripts/dev-autostart/install-dev-autostart.sh <benutzer> [repo-pfad]
+# Entfernen:  sudo systemctl disable --now opennexus-dev.service && sudo rm /etc/systemd/system/opennexus-dev.service
+#
+# Laeuft als der unprivilegierte Benutzer (nie root). Die Umgebung kommt aus @HOME@/.config/opennexus/dev.env
+# (dev.env.example): NEXUS_REAL_NEXUSD=1, NEXUS_UI_PORT, NEXUS_UI_ALLOWED_HOSTS, ... Zugangsdaten stehen dort NICHT
+# (NEXUSD_URL/NEXUSD_KEY liegen wie bisher in components/control-plane/.env.local).
+[Unit]
+Description=OpenNexus Dev-Stack (nur Test-VM): Control Plane, Worker, Zeitgeber, UI mit echtem nexusd
+After=network-online.target nexusd.service incus.service
+Wants=network-online.target nexusd.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=@USER@
+Group=@USER@
+SupplementaryGroups=opennexus
+WorkingDirectory=@REPO@
+Environment=HOME=@HOME@
+Environment=PATH=@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NEXUS_REAL_NEXUSD=1
+EnvironmentFile=-@HOME@/.config/opennexus/dev.env
+# nexusd (und damit die Zellen) muss laufen, bevor das Panel Anfragen stellt; ein Stoppen der Einheit beendet die ganze
+# Prozessgruppe (dev.sh und alle Kinder: KillMode=control-group).
+ExecStartPre=/bin/sh -c 'n=0; until [ -S /run/nexusd/nexusd.sock ] || [ $n -ge 60 ]; do n=$((n+1)); sleep 1; done'
+ExecStart=/usr/bin/env bash @REPO@/scripts/dev.sh
+Restart=always
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+# Wenig Arbeitsspeicher (VM ohne Swap): bei Knappheit stirbt zuerst der Dev-Stack, nie nexusd oder Incus.
+OOMScoreAdjust=500
+MemoryHigh=1536M
+MemoryMax=2G
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
