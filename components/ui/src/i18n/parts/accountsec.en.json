@@ -187,5 +187,11 @@
   "support.grant.revoke_text": "The access ends immediately.",
   "support.grant.revoked": "Access revoked.",
   "status.supportgrant.pending": "Awaiting approval",
-  "status.supportgrant.active": "Active"
+  "status.supportgrant.active": "Active",
+  "approver.title": "Set up approval passkey",
+  "approver.intro": "For irreversible actions (for example deleting for good) you sign on a separate page of the server. That needs its own approval passkey, which is also entered on the server.",
+  "approver.next": "The approval page of the server opens. After the passkey is created it shows the command for the server console. The page only works through this button and only once.",
+  "approver.setup": "Set up approval passkey",
+  "approver.blocked": "The browser blocked the window.",
+  "approver.open": "Open approval page"
 }

@@ -249,6 +249,26 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /auth/approver-registration:
+    post:
+      tags: [Auth]
+      summary: 'Freigabe-Passkey einrichten (Link zur Freigabeseite, Registrierungsmodus)'
+      description: >
+        Nur Administratoren (`system.purge`), mit frischer Bestätigung (`X-Nexus-Reauth`). Liefert den Link zur Freigabeseite von nexusd
+        im Registrierungsmodus samt **Zugangsticket** (höchstens 5 Minuten, einmalig, im Fragment; ADR-0017, Nachtrag 2026-11-28). Ohne gültiges
+        Ticket zeigt die Seite nichts an und bietet weder Signatur noch Registrierung. Nach dem Erzeugen des Passkeys nennt die Seite den
+        Konsolenbefehl `nexusd approver add …` für diese Installation. `409 approval.page_not_configured`, wenn keine Freigabeseite
+        eingerichtet ist (`NEXUSD_APPROVAL_URL`).
+      operationId: createApproverRegistration
+      x-capability: system.purge
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      responses:
+        '200': { description: Link, content: { application/json: { schema: { $ref: '#/components/schemas/ApproverRegistrationLink' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
 
   # ───────────── Me ─────────────
   /me:
@@ -13135,8 +13155,15 @@ components:
             digest: { type: string, description: 'SHA-256 über Operation, Ziel und Nonce; steckt in der Challenge' }
             nonce: { type: string, description: 'Einmalwert; geht mit der Signatur an nexusd' }
             targets: { type: array, items: { type: string }, description: 'Nur bei Sammelfreigabe: die Zellennamen, die die Signatur abdeckt' }
-            approvalUrl: { type: [string, 'null'], description: 'Link auf die Freigabeseite, die nexusd selbst auf eigener Herkunft ausliefert (B-04, ADR-0017): sie zeigt Aktion, Ziel, Server und Ablauf, berechnet die Challenge selbst und liefert die Freigabe als `ApprovalAssertion.envelope` zurück. `null`, wenn keine Freigabeseite eingerichtet ist (dann Browser-Zeremonie über `publicKey`, die ein nexusd in Produktion ablehnt).' }
+            approvalUrl: { type: [string, 'null'], description: 'Link auf die Freigabeseite (mit Zugangsticket im Fragment; ohne gültiges Ticket zeigt die Seite nichts),die nexusd selbst auf eigener Herkunft ausliefert (B-04, ADR-0017): sie zeigt Aktion, Ziel, Server und Ablauf, berechnet die Challenge selbst und liefert die Freigabe als `ApprovalAssertion.envelope` zurück. `null`, wenn keine Freigabeseite eingerichtet ist (dann Browser-Zeremonie über `publicKey`, die ein nexusd in Produktion ablehnt).' }
             approvalOrigin: { type: [string, 'null'], description: 'Herkunft (Schema, Host, Port) der Freigabeseite: nur von dort nimmt die Oberfläche eine per `postMessage` zurückgegebene Freigabe an. `null` ohne Freigabeseite.' }
+    ApproverRegistrationLink:
+      type: object
+      required: [url, origin, expiresAt]
+      properties:
+        url: { type: string, description: 'Link auf die Freigabeseite im Registrierungsmodus; das Zugangsticket steht im Fragment (einmalig, höchstens 5 Minuten).' }
+        origin: { type: string, description: 'Herkunft der Freigabeseite' }
+        expiresAt: { type: string, format: date-time, description: 'Ablauf des Zugangstickets' }
     ApprovalAssertion:
       type: object
       description: 'Zweite Signatur eines Menschen; wird unverändert an nexusd gereicht, der sie selbst prüft. Entweder `credential` (Browser-Zeremonie des Panels) oder `envelope` (der Text, den die Freigabeseite von nexusd liefert; die Control Plane reicht ihn nur weiter).'

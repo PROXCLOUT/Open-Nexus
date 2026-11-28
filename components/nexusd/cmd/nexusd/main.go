@@ -265,6 +265,17 @@ func serve(args []string) error {
 		}
 		pageCfg.NodeID = func() string { return node.ID(*stateDir) }
 		pageCfg.Approvers = store.List
+		// access ticket (ADR-0017 addendum): signed by the control plane key nexusd trusts; re-read so a key rotation applies
+		pageCfg.Keys = func() ([]ed25519.PublicKey, error) {
+			raw, err := os.ReadFile(*keysPath)
+			if err != nil {
+				return nil, err
+			}
+			return api.ParseKeys(raw)
+		}
+		pageCfg.Replay = &approvepage.FileReplay{Path: filepath.Join(*stateDir, "approve-tickets.json")}
+		exe, _ := os.Executable()
+		pageCfg.Install = approvepage.Install{Binary: exe, ApproversPath: *approvers, StateDir: *stateDir}
 		if *approvalCert == "" {
 			log.Warn("approval page without TLS: it must sit behind a TLS terminator you control, not behind a provider account you do not control (B-12)")
 		}

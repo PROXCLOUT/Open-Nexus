@@ -45,6 +45,7 @@ final class Approvals
         private readonly Access $access,
         private readonly Audit $audit,
         private readonly NexusdClients $clients,
+        private readonly ApprovalTicket $tickets,
         /** Base URL of the approval page of nexusd (own origin, B-04); '' = the browser ceremony of the panel (login origin: nexusd refuses it in production) */
         private readonly string $approvalPageUrl = '',
     ) {
@@ -77,7 +78,7 @@ final class Approvals
             'expiresAt' => $notAfter,
             'digest' => $challenge,
             'nonce' => $nonce,
-            'approvalUrl' => $this->approvalUrl($op, $name, $nonce, $notAfter),
+            'approvalUrl' => $this->approvalUrl($user, $op, $name, $nonce, $notAfter),
             'approvalOrigin' => $this->approvalOrigin(),
         ];
     }
@@ -124,7 +125,7 @@ final class Approvals
             'digest' => $challenge,
             'nonce' => $nonce,
             'targets' => $names,
-            'approvalUrl' => $this->approvalUrl($op, $signed, $nonce, $notAfter, $names),
+            'approvalUrl' => $this->approvalUrl($user, $op, $signed, $nonce, $notAfter, $names),
             'approvalOrigin' => $this->approvalOrigin(),
         ];
     }
@@ -133,7 +134,7 @@ final class Approvals
      * The link to the approval page of nexusd, or null. The data travel in the fragment (never sent to a server); the page shows operation, target, the node
      * (from its own nexusd) and the expiry, and computes the challenge itself. The control plane relays the result (`ApprovalAssertion.envelope`).
      */
-    private function approvalUrl(string $op, string $target, string $nonce, string $notAfter, ?array $batch = null): ?string
+    private function approvalUrl(User $user, string $op, string $target, string $nonce, string $notAfter, ?array $batch = null): ?string
     {
         if ($this->approvalPageUrl === '') {
             return null;
@@ -141,7 +142,27 @@ final class Approvals
         // a batch names its cells: the page shows the list and signs "batch:" + the sorted names itself
         $data = $batch !== null ? ['op' => $op, 'targets' => implode(',', $batch)] : ['op' => $op, 'target' => $target];
 
-        return rtrim($this->approvalPageUrl, '/').'/approve#'.http_build_query($data + ['nonce' => $nonce, 'notAfter' => $notAfter], '', '&', PHP_QUERY_RFC3986);
+        // access ticket: only a signed-in operator who may do this gets a link that opens the page (nexusd checks it, single use, <= 5 minutes)
+        $ticket = $this->tickets->issue($user, ApprovalTicket::APPROVE, (string) $this->approvalOrigin(), $op, $target, $nonce, $notAfter)['ticket'];
+
+        return rtrim($this->approvalPageUrl, '/').'/approve#'.http_build_query($data + ['nonce' => $nonce, 'notAfter' => $notAfter, 'ticket' => $ticket], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /**
+     * "Freigabe-Passkey einrichten": the link to the registration mode of the approval page, with a register ticket. The caller (`ReauthController`) has
+     * already checked capability `system.purge` (Administrator) and the fresh re-authentication.
+     *
+     * @return array{url: string, origin: string, expiresAt: string}
+     *
+     * @throws ProblemException 409 approval.page_not_configured
+     */
+    public function registrationLink(User $user): array
+    {
+        $origin = $this->approvalOrigin() ?? throw new ProblemException(409, 'approval.page_not_configured');
+        $issued = $this->tickets->issue($user, ApprovalTicket::REGISTER, $origin);
+        $this->audit->log('approval.register_link', ['category' => 'security', 'resource' => ['type' => 'user', 'id' => $user->getId()]]);
+
+        return ['url' => rtrim($this->approvalPageUrl, '/').'/approve#register&ticket='.$issued['ticket'], 'origin' => $origin, 'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', $issued['expiresAt'])];
     }
 
     /** Origin (scheme, host, port) of the approval page: the only origin from which the panel accepts an approval handed back by `postMessage`; null without a page. */

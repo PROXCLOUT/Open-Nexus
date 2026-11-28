@@ -187,5 +187,11 @@
   "support.grant.revoke_text": "El acceso termina de inmediato.",
   "support.grant.revoked": "Acceso revocado.",
   "status.supportgrant.pending": "Esperando aprobación",
-  "status.supportgrant.active": "Activo"
+  "status.supportgrant.active": "Activo",
+  "approver.title": "Configurar passkey de aprobación",
+  "approver.intro": "Para acciones irreversibles (por ejemplo, eliminar definitivamente) firma en una página propia del servidor. Para ello necesitas un passkey de aprobación propio, que además se registra en el servidor.",
+  "approver.next": "Se abre la página de aprobación del servidor. Tras crear el passkey muestra el comando para la consola del servidor. La página solo funciona con este botón y una sola vez.",
+  "approver.setup": "Configurar passkey de aprobación",
+  "approver.blocked": "El navegador bloqueó la ventana.",
+  "approver.open": "Abrir la página de aprobación"
 }

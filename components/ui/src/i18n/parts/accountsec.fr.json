@@ -187,5 +187,11 @@
   "support.grant.revoke_text": "L'accès prend fin immédiatement.",
   "support.grant.revoked": "Accès révoqué.",
   "status.supportgrant.pending": "En attente d'approbation",
-  "status.supportgrant.active": "Actif"
+  "status.supportgrant.active": "Actif",
+  "approver.title": "Configurer la clé d'accès d'approbation",
+  "approver.intro": "Pour les actions irréversibles (par exemple supprimer définitivement), vous signez sur une page propre du serveur. Il faut pour cela une clé d'accès d'approbation dédiée, également enregistrée sur le serveur.",
+  "approver.next": "La page d'approbation du serveur s'ouvre. Après la création de la clé, elle affiche la commande pour la console du serveur. La page ne fonctionne que via ce bouton et une seule fois.",
+  "approver.setup": "Configurer la clé d'accès d'approbation",
+  "approver.blocked": "Le navigateur a bloqué la fenêtre.",
+  "approver.open": "Ouvrir la page d'approbation"
 }

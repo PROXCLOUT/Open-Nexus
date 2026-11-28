@@ -187,5 +187,11 @@
   "support.grant.revoke_text": "Der Zugriff endet sofort.",
   "support.grant.revoked": "Zugriff widerrufen.",
   "status.supportgrant.pending": "Wartet auf Freigabe",
-  "status.supportgrant.active": "Aktiv"
+  "status.supportgrant.active": "Aktiv",
+  "approver.title": "Freigabe-Passkey einrichten",
+  "approver.intro": "Für unumkehrbare Aktionen (zum Beispiel endgültig löschen) unterschreiben Sie auf einer eigenen Seite des Servers. Dafür brauchen Sie einen eigenen Freigabe-Passkey, der zusätzlich auf dem Server eingetragen wird.",
+  "approver.next": "Es öffnet sich die Freigabeseite des Servers. Nach dem Erzeugen des Passkeys zeigt sie den Befehl für die Server-Konsole. Die Seite funktioniert nur über diesen Knopf und nur einmal.",
+  "approver.setup": "Freigabe-Passkey einrichten",
+  "approver.blocked": "Das Fenster wurde vom Browser blockiert.",
+  "approver.open": "Freigabeseite öffnen"
 }

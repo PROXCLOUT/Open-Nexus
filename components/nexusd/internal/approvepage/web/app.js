@@ -23,6 +23,9 @@ const TEXT = {
       'host.keys.rotate': 'Vertrauensschlüssel der Verwaltung ändern', 'mail.purge': 'Postfachdaten endgültig löschen',
     },
     unknownOp: 'Unbekannte Aktion (wird nur angezeigt, nicht erklärt)',
+    needPanel: 'Diese Seite ist nur über das Panel erreichbar (als Administrator angemeldet). Öffne sie dort über „Freigabe-Passkey einrichten“ bzw. über die Freigabe-Aufforderung.',
+    ticketUsed: 'Der Zugangslink wurde schon verwendet oder ist abgelaufen. Öffne die Seite erneut aus dem Panel.', tooMany: 'Zu viele Fehlversuche. Warte eine Minute.',
+    regCommand: 'Befehl für diesen Server (als root ausführen, nachdem der Schlüssel als approver-key.pem im aktuellen Ordner liegt):', regKey: 'Öffentlicher Schlüssel (approver-key.pem):', saveKey: 'Als Datei speichern',
     cells: 'Zellen', batchHint: 'Eine Unterschrift gilt für alle aufgeführten Zellen dieses Servers.', sent: 'Genehmigt und an die Verwaltungsoberfläche übergeben. Du kannst dieses Fenster schließen.',
   },
   en: {
@@ -40,6 +43,9 @@ const TEXT = {
       'host.keys.rotate': 'Change the trust keys of the management', 'mail.purge': 'Permanently delete mailbox data',
     },
     unknownOp: 'Unknown action (shown, not explained)',
+    needPanel: 'This page can only be reached through the panel (signed in as administrator). Open it there via "Set up approval passkey" or the approval prompt.',
+    ticketUsed: 'The access link has already been used or has expired. Open the page again from the panel.', tooMany: 'Too many failed attempts. Wait a minute.',
+    regCommand: 'Command for this server (run as root once the key is saved as approver-key.pem in the current folder):', regKey: 'Public key (approver-key.pem):', saveKey: 'Save as file',
     cells: 'Cells', batchHint: 'One signature covers all listed cells of this server.', sent: 'Approved and handed to the management interface. You can close this window.',
   },
 };
@@ -121,6 +127,23 @@ function envelope(req, cred) {
   return e;
 }
 
+// fragmentTicket: the access ticket of the control plane (`ticket=` in the fragment), or ''. Never part of the request the human sees or signs.
+function fragmentTicket(hash) {
+  const p = new URLSearchParams(String(hash).replace(/^#/, ''));
+  const all = p.getAll('ticket');
+  return all.length === 1 && /^[A-Za-z0-9_.-]{20,4096}$/.test(all[0]) ? all[0] : '';
+}
+
+// infoBody: the body of POST /approve/info: ticket plus exactly the values the page will show and sign (nexusd compares them with the ticket).
+function infoBody(ticket, req) {
+  return req ? { ticket, op: req.op, target: req.target, nonce: req.nonce, notAfter: req.notAfter } : { ticket, register: true };
+}
+
+// registerCommand: the command nexusd built for THIS installation (real paths), with the credential id filled in.
+function registerCommand(template, credentialId) {
+  return String(template).split('{{CREDENTIAL_ID}}').join(credentialId);
+}
+
 function normOrigin(o) { return String(o || '').trim().toLowerCase().replace(/\/+$/, ''); }
 
 // returnTarget: the one origin the envelope may be posted to: an origin of the control plane login that nexusd
@@ -145,7 +168,7 @@ function pem(der) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { parseFragment, challengeBytes, envelope, returnTarget, handBack, b64url, fromB64url, MAX_LIFETIME_MS, MSG_TYPE };
+  module.exports = { fragmentTicket, infoBody, registerCommand, parseFragment, challengeBytes, envelope, returnTarget, handBack, b64url, fromB64url, MAX_LIFETIME_MS, MSG_TYPE };
 }
 
 if (typeof document !== 'undefined') {
@@ -160,19 +183,46 @@ if (typeof document !== 'undefined') {
   const labels = { 'l-op': t.op, 'l-target': t.target, 'l-node': t.node, 'l-cells': t.cells, 'l-expiry': t.expiry };
   for (const id of Object.keys(labels)) $(id).textContent = labels[id];
 
-  (async function main() {
-    let info;
-    try {
-      info = await (await fetch('/approve/info', { cache: 'no-store' })).json();
-    } catch (e) { status(t.failed, true); return; }
+  // the ticket leaves the address bar at once (it is single use anyway); the rest of the fragment stays readable
+  const ticket = fragmentTicket(location.hash);
+  const isRegister = new URLSearchParams(location.hash.replace(/^#/, '')).has('register');
+  try {
+    const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+    p.delete('ticket');
+    history.replaceState(null, '', location.pathname + (p.toString() ? '#' + p.toString() : ''));
+  } catch (e) { /* not essential */ }
 
-    if (new URLSearchParams(location.hash.replace(/^#/, '')).has('register')) return registerMode(info);
-    if (!location.hash || location.hash === '#') { status(t.noRequest, true); return; }
-    const req = parseFragment(location.hash);
-    if (!req) { status(t.badRequest, true); return; }
+  async function fetchInfo(body) {
+    let res;
+    try {
+      res = await fetch('/approve/info', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    } catch (e) { status(t.failed, true); return null; }
+    if (res.status === 429) { status(t.tooMany, true); return null; }
+    if (!res.ok) {
+      let reason = '';
+      try { reason = (await res.json()).error || ''; } catch (e) { /* none */ }
+      status(reason === 'ticket_expired' || reason === 'ticket_used' ? t.ticketUsed : t.needPanel, true);
+      return null;
+    }
+    return res.json();
+  }
+
+  (async function main() {
+    if (!ticket) { status(t.needPanel, true); return; }
+    let req = null;
+    if (!isRegister) {
+      if (!location.hash || location.hash === '#') { status(t.noRequest, true); return; }
+      req = parseFragment(location.hash);
+      if (!req) { status(t.badRequest, true); return; }
+      const na0 = Date.parse(req.notAfter);
+      if (na0 <= Date.now()) { status(t.expired, true); return; }
+      if (na0 - Date.now() > MAX_LIFETIME_MS + 60 * 1000) { status(t.tooLong, true); return; }
+    }
+    const info = await fetchInfo(infoBody(ticket, req)); // without a valid ticket nexusd answers 403 and nothing is offered
+    if (!info) return;
+    if (isRegister) return registerMode(info);
+    if (info.purpose !== 'approve') { status(t.needPanel, true); return; }
     const na = Date.parse(req.notAfter);
-    if (na <= Date.now()) { status(t.expired, true); return; }
-    if (na - Date.now() > MAX_LIFETIME_MS + 60 * 1000) { status(t.tooLong, true); return; }
     if (!info.credentials.length) { status(t.noCredential, true); return; }
 
     $('v-op').textContent = req.op + ' – ' + (t.ops[req.op] || t.unknownOp);
@@ -221,6 +271,7 @@ if (typeof document !== 'undefined') {
   })();
 
   function registerMode(info) {
+    if (info.purpose !== 'register') { status(t.needPanel, true); return; }
     status('');
     $('register-text').textContent = t.register;
     $('create').textContent = t.create;
@@ -230,14 +281,30 @@ if (typeof document !== 'undefined') {
         const cred = await navigator.credentials.create({ publicKey: {
           challenge: crypto.getRandomValues(new Uint8Array(32)),
           rp: { id: info.rpId, name: 'OpenNexus approval' },
-          user: { id: crypto.getRandomValues(new Uint8Array(16)), name: 'approver', displayName: 'Approver' },
+          user: { id: crypto.getRandomValues(new Uint8Array(16)), name: info.user || 'approver', displayName: info.user || 'Approver' },
           pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -8 }],
           authenticatorSelection: { userVerification: 'required', residentKey: 'discouraged' }, attestation: 'none', timeout: 120000,
         } });
-        const id = b64url(cred.rawId);
-        $('registered').value = t.registered + '\n\n' + pem(cred.response.getPublicKey()) + '\n' +
-          'nexusd approver add --name "NAME" --credential-id ' + id + ' --public-key key.pem --rp-id ' + info.rpId + ' --origin ' + info.origin + '\n';
+        const key = pem(cred.response.getPublicKey());
+        $('reg-command').value = registerCommand(info.command, b64url(cred.rawId));
+        $('reg-pem').value = key;
+        $('reg-command-label').textContent = t.regCommand;
+        $('reg-pem-label').textContent = t.regKey;
+        $('copy-command').textContent = t.copy;
+        $('save-key').textContent = t.saveKey;
+        $('create').hidden = true;
         $('registered').hidden = false;
+        status('');
+        $('copy-command').addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText($('reg-command').value); status(t.copied); } catch (e) { $('reg-command').select(); document.execCommand('copy'); }
+        });
+        $('save-key').addEventListener('click', () => {
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([key], { type: 'application/x-pem-file' }));
+          a.download = 'approver-key.pem';
+          a.click();
+          URL.revokeObjectURL(a.href);
+        });
       } catch (e) { status(t.failed, true); }
     });
   }

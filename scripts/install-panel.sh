@@ -460,8 +460,9 @@ esac
 cat <<EOF
   2. Melde dich an, aendere das Passwort und registriere einen Passkey (Konto > Sicherheit).
   3. Freigabeseite (zweite Signatur, ADR-0017): ${APPROVAL_ORIGIN:-<nicht eingerichtet: host-setup.sh --approval-listen/--approval-origin>}
-     Dieser Hostname MUSS ein anderer sein als $PANEL_HOST. Den Genehmiger-Passkey auf derselben Seite registrieren
-     (<freigabeseite>/approve#register) und mit dem dort ausgegebenen Befehl eintragen (sudo nexusd approver add ...).
+     Dieser Hostname MUSS ein anderer sein als $PANEL_HOST. Den Genehmiger-Passkey im Panel als Administrator registrieren
+     (Sicherheit > Anmeldung > "Freigabe-Passkey einrichten"; die Seite funktioniert nur vom Panel aus) und mit dem dort
+     ausgegebenen Befehl eintragen (sudo nexusd approver add ...).
   4. Update-Feed: ${UPDATE_FEED:-nicht gesetzt (--update-feed und --update-pubkey bei einem erneuten Lauf angeben)}
   5. Sicherungen: Sicherungsziel und eine Richtlinie mit Umfang "System" anlegen: sie sichert die taeglichen Dumps der
      Panel-Datenbank ($STATE_IN/dumps in $CELL) mit. Erst ein bestandener Restore-Test zaehlt.

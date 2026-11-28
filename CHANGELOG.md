@@ -7,6 +7,16 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Freigabeseite nur für angemeldete Administratoren: Zugangsticket (2026-11-28)
+
+- Entscheidung (Betreiber): „Diese Seite soll nur als eingeloggter Administrator funktionieren.“ ADR-0017 Nachtrag (3).
+- Neu (nexusd, `internal/approvepage/access.go`): Die Freigabeseite verlangt ein **Zugangsticket** der Control Plane (Ed25519 mit dem Schlüssel aus `--trusted-keys`, Domänentrennung `opennexus.approval-ticket.v1`, höchstens 5 Minuten, einmalig, gebunden an Benutzer, Zweck, Herkunft der Seite und bei `approve` an Operation/Ziel/Nonce/Ablauf). Es steht im URL-Fragment. `POST /approve/info` prüft Unterschrift, Ablauf, Übereinstimmung und Einmaligkeit (Wiederholungsspeicher `<state-dir>/approve-tickets.json`, fail closed); `GET /approve/info` und ungültige Tickets: `403` ohne Daten; Fehlversuche begrenzt (`429`). Ohne Ticket zeigt die Seite nur „nur über das Panel erreichbar (als Administrator angemeldet)“. Die Registrierung gibt den fertigen Befehl `nexusd approver add …` mit den echten Pfaden dieser Installation aus (Programm, `--approvers`, `--state-dir`, `--login-origin`), Kopieren-Knopf, Schlüssel „Als Datei speichern“.
+- Neu (Vertrag, additiv, +1 Operation = 683): `POST /auth/approver-registration` (`createApproverRegistration`, `system.purge`, `X-Nexus-Reauth`): Link zur Registrierung mit Ticket; `409 approval.page_not_configured`. `ApprovalChallenge.approvalUrl` trägt das Ticket (ausgestellt erst nach der Rechteprüfung der Operation).
+- Neu (Oberfläche): Karte „Freigabe-Passkey einrichten“ unter Sicherheit › Anmeldung (nur Administratoren), öffnet die Seite mit dem Ticket im Fragment.
+- Handbuch: [Freigaben einrichten](docs/handbuch/admin/freigaben-einrichten.md) (Registrierung aus dem Panel, „Wer die Seite öffnen kann“, optional Cloudflare Access auf `approve.<domain>`). `host-setup.sh`/`install-panel.sh`: Hinweis geändert (kein direktes `#register` mehr).
+- Tests: Go `approvepage` (kein Ticket: 403 ohne Daten; abgelaufen, wiederverwendet, fremder Schlüssel, fremde Herkunft, ohne Domäne, falsche Operation/Ziel/Nonce abgelehnt; gültiges Ticket genau einmal; Speicherfehler fail closed; Begrenzung; Befehl mit den konfigurierten Pfaden und Quoting), `node --test` (Ticket aus dem Fragment, Befehl), PHPUnit `ApprovalTicketTest` (nur berechtigte Benutzer bekommen Tickets, Kunden und Support/Technik 403, Reauth Pflicht, Signatur mit dem vertrauten Schlüssel), vitest `approvalticket` (Ticket im Fragment, nie in einer Query), `ContractTest` (683).
+- **Für den nächsten Fable-Prüfpunkt vorgemerkt:** `access.go` (Prüfreihenfolge, Wiederholungsspeicher, Begrenzung hinter dem Tunnel), `Approvals::registrationLink`, Befehlsausgabe (Quoting).
+
 ### Freigabeseite: automatische Rückgabe, Sammelfreigabe, keine doppelte Reauth (2026-11-28)
 
 - Entscheidung (Betreiber): zweite Signaturen über die eigene Freigabeseite von nexusd auf eigener Herkunft (`approve.<domain>`, B-04) mit eigenem Genehmiger-Passkey, nie mit dem Anmelde-Passkey. Das Kopieren des Umschlags war umständlich.

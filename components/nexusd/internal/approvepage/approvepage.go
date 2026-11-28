@@ -11,9 +11,11 @@
 //     "*"); fallback: the human copies it. The control plane only relays.
 //   - also signs batch approvals (several cells of this server, one signature).
 //
-// The page has no other endpoint than GET: it cannot execute anything, it
-// holds no secret and receives nothing (the data of the link live in the URL
-// fragment, which a browser never sends). A second page mode registers a
+// The page has no other endpoint than GET (plus POST /approve/info, which only
+// redeems the access ticket): it cannot execute anything and holds no secret
+// (the data of the link and the ticket live in the URL fragment, which a
+// browser never sends). Without a valid access ticket of the control plane
+// (signed in operator, access.go) it shows and offers nothing. A second page mode registers a
 // credential and prints the console command for `nexusd approver add`.
 //
 // The page is only as trustworthy as the way it reaches the browser: serve it
@@ -23,13 +25,17 @@
 package approvepage
 
 import (
+	"crypto/ed25519"
 	"embed"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
 )
@@ -49,6 +55,63 @@ type Config struct {
 	LoginOrigins []string
 	// Approvers lists the registered approvers.
 	Approvers func() ([]approval.Approver, error)
+	// Keys returns the trusted control plane keys (--trusted-keys, re-read so a key rotation applies). The access ticket is signed with one of them.
+	// Without Keys (or Replay) no ticket is ever valid: the page then offers nothing (fail closed).
+	Keys func() ([]ed25519.PublicKey, error)
+	// Replay remembers used tickets (single use).
+	Replay Replay
+	// Install is what the console command of the registration names.
+	Install Install
+	// Now is the clock (tests).
+	Now func() time.Time
+}
+
+// Install are the real paths of THIS installation, printed in the `nexusd approver add` command after a registration.
+type Install struct {
+	Binary        string // os.Executable()
+	ApproversPath string // --approvers
+	StateDir      string // --state-dir
+}
+
+// RegisterCommand is the console command that enters the new approver. {{CREDENTIAL_ID}} is filled in by the page.
+func (c Config) RegisterCommand(name string) string {
+	bin := c.Install.Binary
+	if bin == "" {
+		bin = "nexusd"
+	}
+	logins := make([]string, 0, len(c.LoginOrigins))
+	for _, l := range c.LoginOrigins {
+		if l = strings.TrimRight(strings.TrimSpace(l), "/"); l != "" {
+			logins = append(logins, l)
+		}
+	}
+	parts := []string{"sudo", shq(bin), "approver", "add", "--name", dq(name), "--credential-id", "{{CREDENTIAL_ID}}", "--public-key", "./approver-key.pem",
+		"--rp-id", shq(c.RPID()), "--origin", shq(strings.TrimRight(c.Origin, "/"))}
+	if len(logins) > 0 {
+		parts = append(parts, "--login-origin", shq(strings.Join(logins, ",")))
+	}
+	if c.Install.ApproversPath != "" {
+		parts = append(parts, "--approvers", shq(c.Install.ApproversPath))
+	}
+	if c.Install.StateDir != "" {
+		parts = append(parts, "--state-dir", shq(c.Install.StateDir))
+	}
+	return strings.Join(parts, " ")
+}
+
+// shq quotes a shell word only when needed.
+func shq(s string) string {
+	if s != "" && strings.IndexFunc(s, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_./:@+=,-", r))
+	}) < 0 {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// dq quotes a value in double quotes (the name of the approver).
+func dq(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", `\$`, "`", "\\`").Replace(s) + `"`
 }
 
 // RPID is the host of the origin.
@@ -81,7 +144,44 @@ type credential struct {
 func Handler(c Config) http.Handler {
 	sub, _ := fs.Sub(assets, "web")
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /approve/info", func(w http.ResponseWriter, _ *http.Request) {
+	now := c.Now
+	if now == nil {
+		now = time.Now
+	}
+	limiter := &failLimiter{perKey: map[string][]time.Time{}}
+	// GET /approve/info answers nothing: what the page needs comes only with a valid ticket (POST).
+	mux.HandleFunc("GET /approve/info", func(w http.ResponseWriter, _ *http.Request) { deny(w, http.StatusForbidden, ErrTicketRequired) })
+	mux.HandleFunc("POST /approve/info", func(w http.ResponseWriter, r *http.Request) {
+		client := clientKey(r)
+		if limiter.blocked(client, now()) {
+			w.Header().Set("Retry-After", "60")
+			deny(w, http.StatusTooManyRequests, errors.New("rate_limited"))
+			return
+		}
+		var body struct {
+			Ticket   string `json:"ticket"`
+			Register bool   `json:"register"`
+			Op       string `json:"op"`
+			Target   string `json:"target"`
+			Nonce    string `json:"nonce"`
+			NotAfter string `json:"notAfter"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&body); err != nil || body.Ticket == "" {
+			limiter.fail(client, now())
+			deny(w, http.StatusForbidden, ErrTicketRequired)
+			return
+		}
+		claims, err := c.redeem(body.Ticket, body.Register, body.Op, body.Target, body.Nonce, body.NotAfter, now(), true)
+		if err != nil {
+			limiter.fail(client, now())
+			status := http.StatusForbidden
+			if !errors.Is(err, ErrTicketInvalid) && !errors.Is(err, ErrTicketExpired) && !errors.Is(err, ErrTicketUsed) && !errors.Is(err, ErrTicketMismatch) {
+				status = http.StatusServiceUnavailable // the replay store failed: nothing is accepted
+				err = errors.New("ticket_unavailable")
+			}
+			deny(w, status, err)
+			return
+		}
 		list, err := c.Approvers()
 		if err != nil {
 			http.Error(w, "approvers unreadable", http.StatusInternalServerError)
@@ -93,7 +193,10 @@ func Handler(c Config) http.Handler {
 			Origin       string       `json:"origin"`
 			LoginOrigins []string     `json:"loginOrigins"`
 			Credentials  []credential `json:"credentials"`
-		}{NodeID: c.NodeID(), RPID: c.RPID(), Origin: strings.TrimRight(c.Origin, "/"), LoginOrigins: []string{}, Credentials: []credential{}}
+			Purpose      string       `json:"purpose"`
+			User         string       `json:"user"`
+			Command      string       `json:"command,omitempty"`
+		}{NodeID: c.NodeID(), RPID: c.RPID(), Origin: strings.TrimRight(c.Origin, "/"), LoginOrigins: []string{}, Credentials: []credential{}, Purpose: claims.Purpose, User: claims.Email}
 		for _, l := range c.LoginOrigins {
 			if l = strings.TrimRight(strings.TrimSpace(l), "/"); strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "http://") {
 				out.LoginOrigins = append(out.LoginOrigins, l)
@@ -103,6 +206,9 @@ func Handler(c Config) http.Handler {
 			if strings.EqualFold(strings.TrimRight(a.Origin, "/"), out.Origin) {
 				out.Credentials = append(out.Credentials, credential{ID: a.CredentialID, Name: a.Name})
 			}
+		}
+		if claims.Purpose == PurposeRegister {
+			out.Command = c.RegisterCommand(claims.Email)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(out)
@@ -122,6 +228,53 @@ func Handler(c Config) http.Handler {
 	return secure(mux)
 }
 
+// redeem verifies the ticket against the request and, when consume is set, burns it. Any problem with the key list or the replay store is an
+// error that is not a ticket error: the caller refuses (fail closed).
+func (c Config) redeem(ticket string, register bool, op, target, nonce, notAfter string, now time.Time, consume bool) (Claims, error) {
+	if c.Keys == nil || c.Replay == nil {
+		return Claims{}, errors.New("tickets not configured")
+	}
+	keys, err := c.Keys()
+	if err != nil {
+		return Claims{}, err
+	}
+	claims, err := VerifyTicket(ticket, keys, strings.TrimRight(c.Origin, "/"), now)
+	if err != nil {
+		return Claims{}, err
+	}
+	if !claims.Matches(register, op, target, nonce, notAfter) {
+		return Claims{}, ErrTicketMismatch
+	}
+	if consume {
+		if err := c.Replay.Use(claims.JTI, time.Unix(claims.Expires, 0)); err != nil {
+			return Claims{}, err
+		}
+	}
+	return claims, nil
+}
+
+// deny answers a refused ticket: no information beyond a reason code, never the data of the page.
+func deny(w http.ResponseWriter, status int, err error) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+}
+
+// clientKey identifies the caller for the failure limiter: behind the tunnel the connecting address is the connector, so the forwarded address counts.
+func clientKey(r *http.Request) string {
+	if v := strings.TrimSpace(strings.Split(r.Header.Get("CF-Connecting-IP"), ",")[0]); v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]); v != "" {
+		return v
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
 // secure sets the headers that keep the page what it is: no framing, no
 // foreign scripts or connections, no caching, no referrer.
 func secure(next http.Handler) http.Handler {
@@ -136,7 +289,7 @@ func secure(next http.Handler) http.Handler {
 		// approval back. The page posts only to the login origin nexusd knows and never reads the opener.
 		h.Set("Cross-Origin-Opener-Policy", "unsafe-none")
 		h.Set("Strict-Transport-Security", "max-age=31536000")
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && !(r.Method == http.MethodPost && r.URL.Path == "/approve/info") {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			return
 		}

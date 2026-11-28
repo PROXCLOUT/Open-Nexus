@@ -1,18 +1,24 @@
 package approvepage
 
 import (
+	"crypto/ed25519"
 	"encoding/json"
-	"io"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/opennexus/opennexus-os/components/nexusd/internal/approval"
 )
 
-func testHandler() http.Handler {
-	return Handler(Config{
+func testHandler() http.Handler { h, _ := ticketHandler(); return h }
+
+func testHandlerCfg() Config {
+	return Config{
 		Origin: "https://approve.example.com", LoginOrigins: []string{"https://panel.example.org/"},
 		NodeID: func() string { return "node_abc" },
 		Approvers: func() ([]approval.Approver, error) {
@@ -21,7 +27,10 @@ func testHandler() http.Handler {
 				{Name: "Other", CredentialID: "cred-b", Origin: "https://other.example.com"},
 			}, nil
 		},
-	})
+		Keys:    func() ([]ed25519.PublicKey, error) { return []ed25519.PublicKey{testPub}, nil },
+		Replay:  &FileReplay{Path: filepath.Join(os.TempDir(), fmt.Sprintf("approve-replay-%d-%d.json", os.Getpid(), time.Now().UnixNano()))},
+		Install: Install{Binary: "/usr/local/libexec/opennexus/nexusd", ApproversPath: "/etc/nexusd/approvers.json", StateDir: "/var/lib/nexusd"},
+	}
 }
 
 func get(h http.Handler, path string) *httptest.ResponseRecorder {
@@ -58,14 +67,15 @@ func TestPageAndInfo(t *testing.T) {
 		NodeID, RPID, Origin string
 		Credentials          []struct{ ID, Name string }
 	}
-	rec := get(h, "/approve/info")
+	h, mint := ticketHandler()
+	rec := postInfo(h, map[string]any{"ticket": mint(approveClaims()), "op": "cell.purge", "target": "c-a", "nonce": "nonce-1234567890123", "notAfter": "2026-11-28T12:00:00Z"})
 	if err := json.Unmarshal(rec.Body.Bytes(), &info); err != nil {
 		t.Fatal(err)
 	}
 	if info.NodeID != "node_abc" || info.RPID != "approve.example.com" || info.Origin != "https://approve.example.com" {
 		t.Errorf("%+v", info)
 	}
-	if got := get(h, "/approve/info").Body.String(); !strings.Contains(got, `"loginOrigins":["https://panel.example.org"]`) {
+	if got := rec.Body.String(); !strings.Contains(got, `"loginOrigins":["https://panel.example.org"]`) {
 		t.Errorf("the page learns the login origin (the only postMessage target) from nexusd: %s", got)
 	}
 	if page.Header().Get("Cross-Origin-Opener-Policy") == "same-origin" {
@@ -118,5 +128,3 @@ func TestConfigValidate(t *testing.T) {
 		t.Error("rpId is the host without port")
 	}
 }
-
-var _ = io.Discard

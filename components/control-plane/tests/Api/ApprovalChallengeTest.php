@@ -84,6 +84,8 @@ final class ApprovalChallengeTest extends ApiTestCase
         self::assertSame('approve.example.test', $url['host']);
         self::assertSame('/approve', $url['path']);
         parse_str($url['fragment'], $fragment);
+        self::assertNotSame('', $fragment['ticket'] ?? '', 'the access ticket travels in the fragment');
+        unset($fragment['ticket']);
         self::assertSame(['op' => 'cell.purge', 'target' => $environment->cellId(), 'nonce' => $challenge['nonce'], 'notAfter' => $challenge['expiresAt']], $fragment);
         self::assertArrayNotHasKey('query', $url, 'nothing the server could log');
     }
@@ -117,6 +119,7 @@ final class ApprovalChallengeTest extends ApiTestCase
         $url = parse_url($challenge['approvalUrl']);
         self::assertSame('/approve', $url['path']);
         parse_str($url['fragment'], $fragment);
+        unset($fragment['ticket']);
         self::assertSame(['op' => 'cell.purge', 'targets' => implode(',', $cells), 'nonce' => $challenge['nonce'], 'notAfter' => $challenge['expiresAt']], $fragment);
     }
 

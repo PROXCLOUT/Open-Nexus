@@ -9,6 +9,7 @@ import StepIntro from '@/components/ui/StepIntro.vue'
 import Tabs from '@/components/ui/Tabs.vue'
 import MfaPanel from './MfaPanel.vue'
 import PasskeysPanel from './PasskeysPanel.vue'
+import ApproverRegistration from './ApproverRegistration.vue'
 import SessionsPanel from './SessionsPanel.vue'
 import LoginHistoryPanel from './LoginHistoryPanel.vue'
 import TeamReview from './TeamReview.vue'
@@ -24,7 +25,7 @@ const { t } = useI18n()
 const { me, can } = useAuth()
 const Stack = (...parts: unknown[]) => defineComponent({ setup: () => () => h('div', { class: 'stack' }, parts.map((p) => h(p as never))) })
 const TABS = [
-  { id: 'signin', show: () => true, component: Stack(MfaPanel, PasskeysPanel) },
+  { id: 'signin', show: () => true, component: Stack(MfaPanel, PasskeysPanel, ApproverRegistration) },
   { id: 'devices', show: () => true, component: Stack(SessionsPanel, LoginHistoryPanel) },
   { id: 'team', show: () => can('subscription.read'), component: TeamReview },
   { id: 'tokens', show: () => true, component: TokensPanel },

@@ -34,7 +34,14 @@
   <section id="register" hidden>
     <p id="register-text"></p>
     <button id="create" type="button"></button>
-    <textarea id="registered" readonly rows="14" spellcheck="false" hidden></textarea>
+    <div id="registered" hidden>
+      <p id="reg-command-label"></p>
+      <textarea id="reg-command" readonly rows="5" spellcheck="false"></textarea>
+      <button id="copy-command" type="button"></button>
+      <p id="reg-pem-label"></p>
+      <textarea id="reg-pem" readonly rows="6" spellcheck="false"></textarea>
+      <button id="save-key" type="button"></button>
+    </div>
   </section>
 </main>
 <script src="/approve/app.js"></script>

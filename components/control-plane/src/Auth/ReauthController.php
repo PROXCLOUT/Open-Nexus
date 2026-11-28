@@ -83,6 +83,13 @@ final class ReauthController
         return new JsonResponse($this->approvals->challenge($user, $body->string('op', 1, 60), ['type' => $target['type'], 'id' => $target['id']]));
     }
 
+    /** "Freigabe-Passkey einrichten" (Administrator, `system.purge`, fresh re-authentication): the link to the registration mode of the approval page. */
+    #[Op('POST', '/auth/approver-registration', 'createApproverRegistration', 'system.purge')]
+    public function approverRegistration(#[CurrentUser] User $user): JsonResponse
+    {
+        return new JsonResponse($this->approvals->registrationLink($user));
+    }
+
     private function passkey(Body $body, User $user, string $sessionId): bool
     {
         try {

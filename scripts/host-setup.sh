@@ -851,7 +851,7 @@ cat <<EOF
     Pool:        $CHOSEN ($POOL_NAME)
     Bruecke:     $BRIDGE ($BRIDGE_ADDR)
     nexusd:      Unix-Socket /run/nexusd/nexusd.sock (Gruppe opennexus)$([ "$NEXUSD_TCP" = 0 ] || printf ', TCP 127.0.0.1:%s' "$NEXUSD_PORT")
-    Freigabe:    $([ -n "$APPROVAL_LISTEN" ] && echo "$APPROVAL_ORIGIN (Seite auf $APPROVAL_LISTEN; Genehmiger: $APPROVAL_ORIGIN/approve#register)" || echo "KEINE Freigabeseite (--approval-listen/--approval-origin)")
+    Freigabe:    $([ -n "$APPROVAL_LISTEN" ] && echo "$APPROVAL_ORIGIN (Seite auf $APPROVAL_LISTEN; Genehmiger-Passkey: im Panel als Administrator unter Sicherheit > Anmeldung > Freigabe-Passkey einrichten; die Seite funktioniert nur vom Panel aus)" || echo "KEINE Freigabeseite (--approval-listen/--approval-origin)")
     Relay:       $RELAY_DONE
     Edge-Caddy:  $([ -n "$EDGE_CADDY" ] && echo "signierter Build in $EDGE_DIR (nexusd prueft Signatur und Hash beim Start)" || echo "Debians Caddy (kein Coraza-WAF/DNS-01; --edge-caddy)")
     Firewall:    opennexus-cell-firewall.service laedt die Zellenregeln vor Incus (ohne sie startet keine Zelle)

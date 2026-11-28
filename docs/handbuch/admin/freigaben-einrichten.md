@@ -36,16 +36,27 @@ Sie brauchen: root auf dem Server, die Domain `<domain>` mit Cloudflare als DNS,
    NEXUSD_APPROVAL_URL=https://approve.<domain>
    ```
 
-4. **Genehmiger-Passkey registrieren.** Öffnen Sie `https://approve.<domain>/approve#register` im Browser, auf dem Ihr Passkey (Handy, Sicherheitsschlüssel, Passwortmanager) liegt, und wählen Sie „Passkey erzeugen“. Die Seite gibt einen Schlüssel und den Befehl aus. Speichern Sie den Schlüssel als `key.pem` und führen Sie den ausgegebenen Befehl **auf dem Server** aus:
+4. **Genehmiger-Passkey registrieren.** Melden Sie sich in der Verwaltung als **Administrator** an und öffnen Sie **Sicherheit › Anmeldung** (Karte „Freigabe-Passkey einrichten“). Bestätigen Sie Ihre Identität erneut; es öffnet sich die Freigabeseite im Registrierungsmodus. Wählen Sie dort „Passkey erzeugen“ (im Browser, auf dem Ihr Passkey liegt: Handy, Sicherheitsschlüssel, Passwortmanager). Die Seite zeigt danach den **fertigen Befehl für genau diesen Server** (mit dem echten Pfad von nexusd, der Genehmiger-Datei und dem Zustandsordner), eine Schaltfläche „Kopieren“ und den öffentlichen Schlüssel mit „Als Datei speichern“. Speichern Sie den Schlüssel als `approver-key.pem` in den Ordner, aus dem Sie den Befehl ausführen, und führen Sie den Befehl **auf dem Server** aus. Er sieht so aus:
 
    ```sh
-   sudo nexusd approver add --name "NAME" --credential-id <ID> --public-key key.pem \
-     --rp-id approve.<domain> --origin https://approve.<domain> --login-origin https://panel.<domain>
+   sudo /usr/local/libexec/opennexus/nexusd approver add --name "<Ihre E-Mail>" --credential-id <ID> \
+     --public-key ./approver-key.pem --rp-id approve.<domain> --origin https://approve.<domain> \
+     --login-origin https://panel.<domain> --approvers <Pfad der Genehmiger-Datei> --state-dir <Zustandsordner>
    ```
 
    Eingetragen wird der Genehmiger **nur** durch diesen Befehl auf der Konsole, nie über die Oberfläche. Ein Passkey, der auf der Anmelde-Herkunft liegt, wird abgelehnt.
 
 5. **Prüfen.** Legen Sie eine Wegwerf-Umgebung an, wählen Sie „Endgültig löschen“ und bestätigen Sie. Es öffnet sich ein kleines Fenster mit `approve.<domain>`; nach der Passkey-Abfrage schließt es sich und die Aktion läuft.
+
+## Wer die Seite öffnen kann
+
+Die Freigabeseite funktioniert **nur**, wenn sie aus der Verwaltung geöffnet wird, von einem angemeldeten Benutzer mit dem passenden Recht (Administrator beziehungsweise das Recht der Aktion, die freigegeben wird). Wer die Adresse `https://approve.<domain>/approve` einfach im Browser aufruft, sieht nur den Hinweis „Diese Seite ist nur über das Panel erreichbar (als Administrator angemeldet)“. Es wird weder eine Unterschrift noch eine Registrierung angeboten, und nexusd gibt ohne Berechtigung keine Daten heraus.
+
+So geht das: Die Verwaltung stellt beim Öffnen ein **Zugangsticket** aus. Es gilt höchstens 5 Minuten, genau **einmal**, nur für diese eine Aktion (Aktion, Ziel, Nonce und Ablauf sind darin eingetragen) beziehungsweise für die Registrierung, und ist mit dem Schlüssel der Verwaltung unterschrieben, dem nexusd ohnehin vertraut. Es steht im Teil der Adresse nach dem `#`; den bekommt weder Cloudflare noch ein Server zu sehen, er wandert nicht in Protokolle. nexusd prüft das Ticket selbst (Unterschrift, Ablauf, Einmaligkeit, Übereinstimmung mit der Anfrage). Folgen: Laden Sie die Seite nach dem ersten Öffnen neu, oder öffnen Sie dieselbe Adresse noch einmal, ist das Ticket verbraucht; starten Sie dann die Aktion in der Verwaltung neu. Zu viele Fehlversuche (zehn pro Minute von einer Adresse) werden gebremst.
+
+### Zusätzlicher Schutz: Cloudflare Access (empfohlen, optional)
+
+Zusätzlich können Sie den Hostnamen `approve.<domain>` hinter **Cloudflare Access** stellen: Zero Trust, Zugriff, Anwendungen, „Selbst gehostet“, Domain `approve.<domain>`, Richtlinie „Zulassen“ nur für die E-Mail-Adresse(n) der Administratoren (Anmeldung per Einmal-PIN oder Ihr Identitätsanbieter). Dann erreicht auch niemand sonst die Seite selbst, und das Zugangsticket ist die zweite Schicht dahinter. Hinweis: Der Browser des Administrators meldet sich dann einmal zusätzlich bei Cloudflare an; das Zugangsticket bleibt unverändert nötig, weil nexusd Cloudflare nicht vertraut.
 
 ## So läuft eine Freigabe
 
@@ -64,7 +75,8 @@ Wer sich **ohne Anmelde-Passkey** (nur mit Passwort) anmeldet, kann trotzdem fre
 | Die Seite meldet „Genehmigt“ und zeigt einen Text, die Verwaltung wartet weiter | Die automatische Übergabe war nicht möglich (zum Beispiel anderes Browserfenster, nexusd kennt `--login-origin` nicht). | Den Text kopieren und in der Verwaltung ins Feld „Text der Freigabeseite“ einfügen. Das geht immer. |
 | „Auf diesem Server ist kein Genehmiger … eingetragen“ | Schritt 4 fehlt oder gehört zu einer anderen Herkunft. | `sudo nexusd approver list`, Schritt 4 wiederholen. |
 | „Die Anfrage ist abgelaufen“ | Freigaben gelten nur wenige Minuten. | In der Verwaltung neu starten. |
-| Seite nicht erreichbar | Tunnel oder `--approval-listen` falsch. | `curl -s http://127.0.0.1:18730/approve/info` auf dem Server; er muss JSON liefern. Timeout im Tunnel: Port außerhalb 18000-18999, `localhost` statt `127.0.0.1`, oder Wildcard über dem Eintrag. |
+| „Diese Seite ist nur über das Panel erreichbar …“ | Die Adresse wurde direkt aufgerufen, das Ticket fehlt, ist abgelaufen oder schon verbraucht, oder der Benutzer hat das Recht nicht. | Die Aktion beziehungsweise „Freigabe-Passkey einrichten“ in der Verwaltung als Administrator neu starten. |
+| Seite nicht erreichbar | Tunnel oder `--approval-listen` falsch. | `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18730/approve` auf dem Server; er muss `200` liefern (`/approve/info` antwortet ohne Ticket absichtlich mit `403`). Timeout im Tunnel: Port außerhalb 18000-18999, `localhost` statt `127.0.0.1`, oder Wildcard über dem Eintrag. |
 
 ## Siehe auch
 

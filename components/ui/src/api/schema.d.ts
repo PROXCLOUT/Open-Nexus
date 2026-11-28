@@ -198,6 +198,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/approver-registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Freigabe-Passkey einrichten (Link zur Freigabeseite, Registrierungsmodus)
+         * @description Nur Administratoren (`system.purge`), mit frischer Bestätigung (`X-Nexus-Reauth`). Liefert den Link zur Freigabeseite von nexusd im Registrierungsmodus samt **Zugangsticket** (höchstens 5 Minuten, einmalig, im Fragment; ADR-0017, Nachtrag 2026-11-28). Ohne gültiges Ticket zeigt die Seite nichts an und bietet weder Signatur noch Registrierung. Nach dem Erzeugen des Passkeys nennt die Seite den Konsolenbefehl `nexusd approver add …` für diese Installation. `409 approval.page_not_configured`, wenn keine Freigabeseite eingerichtet ist (`NEXUSD_APPROVAL_URL`).
+         */
+        post: operations["createApproverRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -13420,10 +13440,21 @@ export interface components {
             nonce: string;
             /** @description Nur bei Sammelfreigabe: die Zellennamen, die die Signatur abdeckt */
             targets?: string[];
-            /** @description Link auf die Freigabeseite, die nexusd selbst auf eigener Herkunft ausliefert (B-04, ADR-0017): sie zeigt Aktion, Ziel, Server und Ablauf, berechnet die Challenge selbst und liefert die Freigabe als `ApprovalAssertion.envelope` zurück. `null`, wenn keine Freigabeseite eingerichtet ist (dann Browser-Zeremonie über `publicKey`, die ein nexusd in Produktion ablehnt). */
+            /** @description Link auf die Freigabeseite (mit Zugangsticket im Fragment; ohne gültiges Ticket zeigt die Seite nichts),die nexusd selbst auf eigener Herkunft ausliefert (B-04, ADR-0017): sie zeigt Aktion, Ziel, Server und Ablauf, berechnet die Challenge selbst und liefert die Freigabe als `ApprovalAssertion.envelope` zurück. `null`, wenn keine Freigabeseite eingerichtet ist (dann Browser-Zeremonie über `publicKey`, die ein nexusd in Produktion ablehnt). */
             approvalUrl?: string | null;
             /** @description Herkunft (Schema, Host, Port) der Freigabeseite: nur von dort nimmt die Oberfläche eine per `postMessage` zurückgegebene Freigabe an. `null` ohne Freigabeseite. */
             approvalOrigin?: string | null;
+        };
+        ApproverRegistrationLink: {
+            /** @description Link auf die Freigabeseite im Registrierungsmodus; das Zugangsticket steht im Fragment (einmalig, höchstens 5 Minuten). */
+            url: string;
+            /** @description Herkunft der Freigabeseite */
+            origin: string;
+            /**
+             * Format: date-time
+             * @description Ablauf des Zugangstickets
+             */
+            expiresAt: string;
         };
         /** @description Zweite Signatur eines Menschen; wird unverändert an nexusd gereicht, der sie selbst prüft. Entweder `credential` (Browser-Zeremonie des Panels) oder `envelope` (der Text, den die Freigabeseite von nexusd liefert; die Control Plane reicht ihn nur weiter). */
         ApprovalAssertion: {
@@ -23219,6 +23250,32 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    createApproverRegistration: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApproverRegistrationLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
         };
     };
     getMe: {
