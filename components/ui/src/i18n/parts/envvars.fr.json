@@ -66,6 +66,8 @@
   "envset.delete_example": "Supprimer un environnement d’aperçu après le test",
   "envset.purge_now_hint": "« Supprimer définitivement maintenant » ignore le délai de conservation et est irréversible.",
   "envset.production_note": "L’environnement de production ne peut pas être supprimé seul. Il est supprimé avec le projet.",
+  "envset.delete_with_project": "Supprimer le projet « {name} » avec la production",
+  "envset.delete_with_project_hint": "Supprime tout le projet avec tous ses environnements. Il entre dans le délai de conservation et peut être restauré d'ici là ; les administrateurs peuvent le supprimer définitivement à l'étape suivante.",
   "envset.to_project_settings": "Vers les paramètres du projet",
   "envset.pending_title": "Marqué pour suppression",
   "envset.pending_text": "Cet environnement sera supprimé définitivement le {date}. Jusque-là, il peut être restauré.",

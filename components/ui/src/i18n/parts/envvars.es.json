@@ -66,6 +66,8 @@
   "envset.delete_example": "Eliminar un entorno de vista previa tras la prueba",
   "envset.purge_now_hint": "«Eliminar definitivamente ahora» omite el plazo de conservación y no se puede deshacer.",
   "envset.production_note": "El entorno de producción no se puede eliminar por separado. Se elimina junto con el proyecto.",
+  "envset.delete_with_project": "Eliminar el proyecto «{name}» con producción",
+  "envset.delete_with_project_hint": "Elimina todo el proyecto con todos sus entornos. Entra en el periodo de retención y puede restaurarse hasta entonces; los administradores pueden eliminarlo definitivamente en el siguiente paso.",
   "envset.to_project_settings": "Ir a los ajustes del proyecto",
   "envset.pending_title": "Marcado para eliminar",
   "envset.pending_text": "Este entorno se eliminará definitivamente el {date}. Hasta entonces se puede restaurar.",

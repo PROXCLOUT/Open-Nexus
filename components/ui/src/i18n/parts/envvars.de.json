@@ -66,6 +66,8 @@
   "envset.delete_example": "Eine Vorschau-Umgebung nach dem Test löschen",
   "envset.purge_now_hint": "„Sofort endgültig löschen“ überspringt die Aufbewahrungsfrist und kann nicht rückgängig gemacht werden.",
   "envset.production_note": "Die Produktionsumgebung kann nicht einzeln gelöscht werden. Sie wird zusammen mit dem Projekt gelöscht.",
+  "envset.delete_with_project": "Projekt „{name}“ samt Produktionsumgebung löschen",
+  "envset.delete_with_project_hint": "Löscht das ganze Projekt mit allen Umgebungen. Es kommt in die Löschfrist und lässt sich bis dahin wiederherstellen; Administratoren können im nächsten Schritt sofort endgültig löschen.",
   "envset.to_project_settings": "Zu den Projekt-Einstellungen",
   "envset.pending_title": "Zum Löschen vorgemerkt",
   "envset.pending_text": "Diese Umgebung wird am {date} endgültig gelöscht. Bis dahin lässt sie sich wiederherstellen.",

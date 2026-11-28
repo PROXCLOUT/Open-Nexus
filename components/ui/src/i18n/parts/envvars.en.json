@@ -66,6 +66,8 @@
   "envset.delete_example": "Delete a preview environment after testing",
   "envset.purge_now_hint": "\"Delete permanently now\" skips the retention period and cannot be undone.",
   "envset.production_note": "The production environment cannot be deleted on its own. It is deleted together with the project.",
+  "envset.delete_with_project": "Delete project “{name}” including production",
+  "envset.delete_with_project_hint": "Deletes the whole project with all environments. It enters the retention period and can be restored until then; administrators can purge it immediately in the next step.",
   "envset.to_project_settings": "Go to project settings",
   "envset.pending_title": "Marked for deletion",
   "envset.pending_text": "This environment is deleted permanently on {date}. Until then it can be restored.",

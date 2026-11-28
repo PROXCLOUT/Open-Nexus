@@ -5,6 +5,8 @@ import { Trash2, Undo2, Flame, Skull, ShieldHalf, Hourglass } from 'lucide-vue-n
 import { api, errorMessage, unwrap } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useToasts } from '@/composables/useToasts'
+import { useDialogs } from '@/composables/useDialogs'
+import { useRouter } from 'vue-router'
 import { formatDate } from '@/utils/format'
 import Badge from '@/components/ui/Badge.vue'
 import Button from '@/components/ui/Button.vue'
@@ -31,6 +33,21 @@ const production = computed(() => props.env.kind === 'production')
 const manage = computed(() => can('project.manage'))
 const project = ref<S['Project'] | null>(null)
 void unwrap(api.GET('/projects/{projectId}', { params: { path: { projectId: props.env.projectId } } })).then((p) => { project.value = p }).catch(() => { /* the server stays unnamed */ })
+
+// Production cannot be deleted alone (a project always has one): here the whole project is deleted, right from the environment
+// (operator wish: delete from the environment settings, not only from the project).
+const { confirmPlan } = useDialogs()
+const router = useRouter()
+function removeProject() {
+  const projectName = project.value?.name ?? props.env.name
+  const projectId = props.env.projectId
+  confirmPlan({
+    title: t('project.delete_title', { name: projectName }),
+    request: (confirm) => api.DELETE('/projects/{projectId}', { params: { path: { projectId } }, body: { confirm } }),
+    onDone: () => { push(t('project.marked_deleted')); emit('changed') },
+    purgeNow: { kind: 'project', id: projectId, name: projectName, onDone: () => { void router.push('/projects') } },
+  })
+}
 
 async function save() {
   saving.value = true
@@ -77,7 +94,11 @@ async function save() {
     <Card v-if="manage && !pending" :title="t('envset.danger')" tone="danger">
       <template v-if="production">
         <p class="muted">{{ t('envset.production_note') }}</p>
-        <RouterLink :to="`/projects/${env.projectId}/settings`">{{ t('envset.to_project_settings') }}</RouterLink>
+        <div class="row">
+          <Button v-if="can('project.delete')" variant="danger" :icon="Trash2" data-test="env-delete-project" @click="removeProject">{{ t('envset.delete_with_project', { name: project?.name ?? '' }) }}</Button>
+          <RouterLink :to="`/projects/${env.projectId}/settings`">{{ t('envset.to_project_settings') }}</RouterLink>
+        </div>
+        <p class="small muted">{{ t('envset.delete_with_project_hint') }}</p>
       </template>
       <template v-else>
         <p class="muted">{{ t('envset.delete_hint') }}</p>
