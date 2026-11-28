@@ -27,7 +27,7 @@ Vollständig: [docs/vision/gesamtkonzept.md](docs/vision/gesamtkonzept.md).
 | Zugang von außen | Cloudflare Tunnel | `nexusd` / `cloudflared` |
 | DNS | PowerDNS | Plattformzelle `p-dns` (geplant) |
 | Mail | Postfix, Dovecot, Rspamd | Mail-Zelle (in Arbeit) |
-| Sicherungen | restic | Sicherungsziele (nur simuliert) |
+| Sicherungen | restic | SFTP/S3/REST-Ziele; Sicherung und Datei-Wiederherstellung auf echtem Host geprüft |
 | Lokale KI | Ollama | Plattformzelle `p-ai` (ab Werk aus) |
 
 Die Bausteine stehen in den ADRs: [docs/decisions/README.md](docs/decisions/README.md).
@@ -67,9 +67,9 @@ Der Stand je Bereich steht in [docs/feature-status.md](docs/feature-status.md).
 
 **Tests** (letzter Vollauf auf `main`, 2026-11-25): PHPUnit 699 grün, Vitest 402 grün, nexusd `make test` grün, CLI 58 Go-Tests grün.
 
-**Echter Host** (Debian 13 in einer Test-VM, Stand 2026-11-25): Auf dem Host geprüft sind unter anderem Host-Setup, Edge-Zelle mit Caddy, Cloudflare Tunnel, Server-Domain mit temporären Adressen, Projektzellen, Website-Deploys (statisch, PHP), MariaDB, Contao-Vorlage, Dateimanager, Web-Terminal, Cron, Schnappschüsse, phpMyAdmin/Adminer und SSH/SFTP über das Gateway. Protokoll: `docs/qualitaet/host-e2e-2026-11-25.md`.
+**Echter Host** (Debian 13 in einer Test-VM, Stand 2026-11-28): Auf dem Host geprüft sind unter anderem Host-Setup, Edge-Zelle mit Caddy, Cloudflare Tunnel, Server-Domain mit temporären Adressen, Projektzellen, Website-Deploys (statisch, PHP), MariaDB/PostgreSQL, Contao-Vorlage, Dateimanager, Web-Terminal, Cron, Schnappschüsse, phpMyAdmin/Adminer, SSH/SFTP über das Gateway, Mail-Zelle mit Smarthost-Versand, Webmail (Roundcube) mit Kalender/Kontakten (Radicale), restic-Sicherung mit Datei-Wiederherstellung, ClamAV-Scan mit Quarantäne, Alarme, lokale KI-Laufzeit (Ollama in `p-ai`) und Autostart nach Neustart. Protokolle: `docs/qualitaet/host-e2e-*.md`.
 
-**Nur gegen Fake-Backend oder Incus-Mock getestet:** DNS, Zertifikate, Mail, Sicherungen (restic), WAF, Einbruchsabwehr, Monitoring, WordPress-Toolkit, Store-Installation und Erweiterungsbibliothek. Der OS-Image mit A/B-Updates ist konfiguriert, aber **nie gebaut oder gebootet**.
+**Nur gegen Fake-Backend oder Incus-Mock getestet:** PowerDNS, Zertifikate per ACME, Mail-Empfang von außen (braucht öffentliche IP), Wiederherstellung einer ganzen Umgebung, WAF, Einbruchsabwehr, WordPress-Toolkit, Store-Stack-Vorlagen und Erweiterungsbibliothek, Cloudflare-DNS-Verwaltung, Abrechnung. Der OS-Image mit A/B-Updates ist konfiguriert, aber **nie gebaut oder gebootet**.
 
 **Noch offen für Version 1.2** (Abnahme in [docs/versions/1.2.md](docs/versions/1.2.md)): bootfähiges Image mit A/B-Rollback, echte Incus-Zellen, externes Backup mit verifiziertem Restore, Monitoring, DNS + Zertifikate + Mail Ende-zu-Ende, aktiver Security-Stack, Entwickler-Workflow mit CLI.
 
@@ -95,4 +95,4 @@ curl -fsSLO <url>/install.sh && curl -fsSLO <url>/install.sh.sha256 && sha256sum
 
 ## English summary
 
-OpenNexus OS is an open-source hosting distribution shipped as its own server image. It runs websites, apps, mail, databases and VMs for hosting providers, agencies and self-hosters, with one isolated Incus cell per project. The stack is Go (nexusd), Symfony with PHP 8.4 and PostgreSQL, Vue 3 and a Go CLI. Contracts come first. Version 1.2 is in progress and not yet production-ready. Parts run on a real Debian 13 test host; mail, DNS, backups, WAF and the OS image are still tested only against a fake backend or mock, and the OS image has never been built or booted. Installation uses `scripts/install.sh` (not yet run on a fresh server). License: AGPL-3.0-or-later is planned.
+OpenNexus OS is an open-source hosting distribution shipped as its own server image. It runs websites, apps, mail, databases and VMs for hosting providers, agencies and self-hosters, with one isolated Incus cell per project. The stack is Go (nexusd), Symfony with PHP 8.4 and PostgreSQL, Vue 3 and a Go CLI. Contracts come first. Version 1.2 is in progress and not yet production-ready. Parts run on a real Debian 13 test host; mail sending, webmail, backups, malware scanning and the local AI runtime run on the real host; DNS, ACME certificates, WAF and the OS image are still tested only against a fake backend or mock, and the OS image has never been built or booted. Installation uses `scripts/install.sh` (not yet run on a fresh server). License: AGPL-3.0-or-later is planned.

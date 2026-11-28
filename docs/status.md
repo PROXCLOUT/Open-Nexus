@@ -10,7 +10,7 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | Baustein | Pfad | Technik | Rolle |
 |---|---|---|---|
 | nexusd | `components/nexusd` | Go | einziger privilegierter Prozess auf dem Host; signierte Operationen, feste Argumentvektoren, keine Shell (`internal/nosh`-Tests) |
-| Control Plane | `components/control-plane` | Symfony 7 / PHP 8.4, SQLite (dev) / PostgreSQL (prod), Messenger-Worker | API, Jobs, Audit, Rechte |
+| Control Plane | `components/control-plane` | Symfony 8.1 / PHP 8.4, SQLite (dev) / PostgreSQL (prod), Messenger-Worker | API, Jobs, Audit, Rechte |
 | UI | `components/ui` | Vue 3, TypeScript, Vite | Kunden- und Betreiberoberfläche |
 | CLI | `components/cli` | Go | 92 Befehle gegen den Vertrag |
 | Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 681 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
