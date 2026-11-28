@@ -35,16 +35,19 @@ final readonly class ApprovalReauth
 
     /**
      * @param array<string, mixed> $body the decoded request body
+     *
+     * @return string|null the method of the proof (`passkey`: a login passkey signed, verified here; otherwise the method of the re-authentication the
+     *                     challenge of an approval-page envelope was asked with), null without a proof
      */
-    public function proves(array $body, User $user, string $sessionId): bool
+    public function proves(array $body, User $user, string $sessionId): ?string
     {
         $assertions = $body['approvals'] ?? (isset($body['approval']) ? [$body['approval']] : []);
         if (!is_array($assertions) || !array_is_list($assertions)) {
-            return false;
+            return null;
         }
         foreach ($assertions as $assertion) {
-            if (is_array($assertion) && is_array($assertion['envelope'] ?? null) && $this->envelopeBelongsToSession($assertion, $user, $sessionId)) {
-                return true;
+            if (is_array($assertion) && is_array($assertion['envelope'] ?? null) && ($method = $this->envelopeBelongsToSession($assertion, $user, $sessionId)) !== null) {
+                return $method;
             }
             if (!is_array($assertion) || !is_array($assertion['credential'] ?? null) || !is_string($assertion['optionsId'] ?? null) || !is_string($assertion['credential']['id'] ?? null)) {
                 continue;
@@ -66,10 +69,10 @@ final readonly class ApprovalReauth
             $this->em->flush();
             $this->audit->log('reauth.success', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'metadata' => ['method' => 'approval_passkey']]);
 
-            return true;
+            return 'passkey';
         }
 
-        return false;
+        return null;
     }
 
     /**
@@ -78,32 +81,41 @@ final readonly class ApprovalReauth
      * challenge's nonce and expiry (and, for a batch, its cells). The signature itself is verified by nexusd, and `Approvals::fromAssertion` (which the
      * operation calls next) binds it to the exact operation and target and consumes the challenge: a forged envelope still fails there, so it opens nothing.
      *
+     * That binding alone is no proof of the person: whoever holds the session can ask for a challenge and write an envelope around its nonce, and where
+     * an operation reaches no cell (external mail server, a subscription without projects, a backup without a snapshot) nothing would ever check the
+     * signature; where it does, the cells would be stopped before nexusd refuses (checkpoint 2, ST-02). So the envelope only counts for a challenge that
+     * was itself asked with a fresh `X-Nexus-Reauth`: the person proved who they are (password, TOTP or passkey, verified here) when the signing began,
+     * and need not do it again when it ends. The returned method is that of this proof, never "passkey" on the word of an unverified envelope.
+     *
      * @param array<string, mixed> $assertion
      */
-    private function envelopeBelongsToSession(array $assertion, User $user, string $sessionId): bool
+    private function envelopeBelongsToSession(array $assertion, User $user, string $sessionId): ?string
     {
         $envelope = $assertion['envelope'];
         foreach (['credentialId', 'clientDataJSON', 'authenticatorData', 'signature'] as $field) {
             if (!is_string($envelope[$field] ?? null) || $envelope[$field] === '') {
-                return false;
+                return null;
             }
         }
         if (($envelope['type'] ?? 'webauthn') !== 'webauthn' || !is_string($assertion['optionsId'] ?? null)) {
-            return false;
+            return null;
         }
         $stored = $this->em->find(Challenge::class, $assertion['optionsId']);
         if ($stored === null || $stored->getPurpose() !== Challenge::APPROVAL || !$stored->isUsable() || $stored->getUserId() !== $user->getId() || $stored->getSessionId() !== $sessionId) {
-            return false;
+            return null;
         }
         $data = $stored->getData();
         if (($envelope['nonce'] ?? null) !== ($data['nonce'] ?? false) || ($envelope['notAfter'] ?? null) !== ($data['notAfter'] ?? false) || !is_string($data['notAfter']) || strtotime($data['notAfter']) - time() < 30) {
-            return false;
+            return null;
         }
         if (isset($data['targets']) && array_values((array) ($envelope['targets'] ?? $data['targets'])) !== array_values($data['targets'])) {
-            return false;
+            return null;
         }
-        $this->audit->log('reauth.success', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'metadata' => ['method' => 'approval_page']]);
+        if (!is_string($data['reauth'] ?? null) || $data['reauth'] === '') {
+            return null; // the challenge was not asked with a fresh re-authentication: the executing request needs `X-Nexus-Reauth` itself
+        }
+        $this->audit->log('reauth.success', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'metadata' => ['method' => 'approval_page', 'proof' => $data['reauth']]]);
 
-        return true;
+        return $data['reauth'];
     }
 }

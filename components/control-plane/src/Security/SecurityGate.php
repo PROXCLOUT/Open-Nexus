@@ -49,20 +49,19 @@ final readonly class SecurityGate
         }
         $impersonation = $request->attributes->get('_impersonation');
 
-        $passkeyProof = false;
+        $proof = null;
         if ($this->flags->reauth($operation)) {
             $session = $this->auth->currentSession();
             $token = (string) $request->headers->get('X-Nexus-Reauth');
             $valid = $session !== null && $token !== '' && $this->reauth->valid($token, $user->getId(), $session->getId());
-            if (!$valid && !$impersonation instanceof SupportAccess && $session !== null && $this->flags->approval($operation) && $this->approvalStandsIn($request, $user, $session->getId())) {
-                $valid = true; // the passkey signature of the second-signature step is the fresh proof ("one prompt")
-                $passkeyProof = true;
+            if (!$valid && !$impersonation instanceof SupportAccess && $session !== null && $this->flags->approval($operation) && ($proof = $this->approvalStandsIn($request, $user, $session->getId())) !== null) {
+                $valid = true; // the signature of the second-signature step is the fresh proof ("one prompt"); `$proof` is the method the control plane verified itself
             }
             if ($impersonation instanceof SupportAccess || !$valid) {
                 $this->audit->log('reauth.required', ['result' => 'denied', 'metadata' => ['operation' => $operation], 'actor' => ['type' => 'user', 'id' => $user->getId()]]);
                 throw new ProblemException(403, 'auth.reauth_required');
             }
-            $this->deletionPolicy($request, $operation, $user, $token, $passkeyProof);
+            $this->deletionPolicy($request, $operation, $user, $token, $proof);
         }
 
         if ($this->flags->content($operation)) {
@@ -75,12 +74,12 @@ final readonly class SecurityGate
      * and a reason when the action is confirmed. Customers are not affected. The reason is recorded (`operator.destructive.requested`) before the
      * controller runs, so that it stands in the audit trail whatever the action does afterwards.
      */
-    private function deletionPolicy(Request $request, string $operation, User $user, string $token, bool $passkeyProof): void
+    private function deletionPolicy(Request $request, string $operation, User $user, string $token, ?string $proof): void
     {
         if (!$this->deletion->applies($operation, $user)) {
             return;
         }
-        $method = $passkeyProof ? 'passkey' : ($this->reauth->method($token) ?? 'password');
+        $method = $proof ?? ($this->reauth->method($token) ?? 'password');
         if ($this->deletion->confirmMethod() === 'passkey' && $method !== 'passkey') {
             $this->audit->log('reauth.required', ['result' => 'denied', 'metadata' => ['operation' => $operation, 'required_method' => 'passkey', 'method' => $method], 'actor' => ['type' => 'user', 'id' => $user->getId()]]);
             throw new ProblemException(403, 'auth.passkey_required');
@@ -98,12 +97,12 @@ final readonly class SecurityGate
      * Operations with a second signature (`x-approval`): the plan (`confirm` is not true, changes nothing) needs no separate re-authentication for a person
      * who can sign with a passkey, and the executing request is covered by that signature. Everybody else keeps `X-Nexus-Reauth` (ADR-0017 addendum).
      */
-    private function approvalStandsIn(Request $request, User $user, string $sessionId): bool
+    private function approvalStandsIn(Request $request, User $user, string $sessionId): ?string
     {
         $body = json_decode($request->getContent(), true);
         $body = is_array($body) ? $body : [];
         if (($body['confirm'] ?? false) !== true) {
-            return $this->approvalReauth->available($user);
+            return $this->approvalReauth->available($user) ? 'passkey' : null;
         }
 
         return $this->approvalReauth->proves($body, $user, $sessionId);

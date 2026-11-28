@@ -309,7 +309,7 @@ final class ImpersonationTest extends ApiTestCase
                 }
                 ++$sensitive;
                 $heldByCustomers = !str_contains($capability, '|') && ($capability === 'authenticated' || array_filter($customerRoles, static fn (Role $r) => \App\Security\Capabilities::granted($r, $capability)) !== []);
-                self::assertTrue(in_array($id, $forbidden, true) || !$heldByCustomers || in_array($id, ['getPasskeyLoginOptions'], true), "{$id} must be on the deny-list or be out of reach of customer users anyway");
+                self::assertTrue(in_array($id, $forbidden, true) || !$heldByCustomers || in_array($id, ['getPasskeyLoginOptions', 'getDeletionPolicy'], true), "{$id} must be on the deny-list or be out of reach of customer users anyway");
             }
         }
         self::assertGreaterThan(20, $sensitive);

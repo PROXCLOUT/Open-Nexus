@@ -41,12 +41,12 @@ final class ApprovalReauthTest extends ApiTestCase
         return $this->api('GET', '/environments/'.$job['resource']['id'], $this->owner);
     }
 
-    /** @return array<string, mixed> the challenge in this session */
-    private function challenge(string $token, string $op, array $targets): array
+    /** @return array<string, mixed> the challenge in this session; `$fresh`: asked with a valid `X-Nexus-Reauth`, like the panel does after a re-authentication */
+    private function challenge(string $token, string $op, array $targets, bool $fresh = false): array
     {
         $body = count($targets) > 1 ? ['op' => $op, 'targets' => $targets] : ['op' => $op, 'target' => $targets[0]];
 
-        return $this->apiWithToken('POST', '/auth/approval-challenge', $token, $body);
+        return $this->apiWithToken('POST', '/auth/approval-challenge', $token, $body, $fresh ? $this->reauthHeader($token) : []);
     }
 
     private function sign(array $challenge, array $override = []): array
@@ -122,13 +122,24 @@ final class ApprovalReauthTest extends ApiTestCase
         $this->assertProblem(403, 'auth.reauth_required');
     }
 
-    /** an envelope of nexusd's approval page (dedicated approver passkey) for this person's own challenge is the proof too; nexusd checks the signature */
-    public function testAnEnvelopeOfTheApprovalPageStandsInForTheReauthToo(): void
+    /**
+     * An envelope of nexusd's approval page (dedicated approver passkey) cannot be verified by the control plane. It stands in for the re-authentication
+     * only when its challenge was asked with a fresh `X-Nexus-Reauth`: the person proved who they are when the signing began (checkpoint 2, ST-02).
+     */
+    public function testAnEnvelopeOfTheApprovalPageStandsInForTheReauthOnlyForAChallengeAskedWithOne(): void
     {
         $staging = $this->staging();
         $path = "/environments/{$staging['id']}/purge-now";
         $body = ['reason' => 'Vertrag beendet', 'confirmName' => $staging['name'], 'confirm' => true];
-        $challenge = $this->challenge($this->token, 'cell.purge_now', [$this->env($staging['id'])]);
+        $stale = $this->challenge($this->token, 'cell.purge_now', [$this->env($staging['id'])]);
+        $forged = ['type' => 'webauthn', 'credentialId' => 'approver-cred', 'clientDataJSON' => 'Y2Q', 'authenticatorData' => 'YWQ', 'signature' => 'c2ln', 'nonce' => $stale['nonce'], 'notAfter' => $stale['expiresAt']];
+        // a session alone (a stolen token) gets a challenge and can write an envelope around its nonce: that is no proof of the person
+        $this->apiWithToken('POST', $path, $this->token, $body + ['approval' => ['optionsId' => $stale['optionsId'], 'envelope' => $forged]]);
+        $this->assertProblem(403, 'auth.reauth_required');
+        self::assertArrayHasKey($staging['cellId'], $this->nexusd->cells, 'nothing was stopped or deleted');
+        self::assertSame('active', $this->api('GET', '/environments/'.$staging['id'], $this->owner)['status']);
+
+        $challenge = $this->challenge($this->token, 'cell.purge_now', [$this->env($staging['id'])], true);
         $envelope = ['type' => 'webauthn', 'credentialId' => 'approver-cred', 'clientDataJSON' => 'Y2Q', 'authenticatorData' => 'YWQ', 'signature' => 'c2ln', 'nonce' => $challenge['nonce'], 'notAfter' => $challenge['expiresAt']];
 
         // wrong nonce, incomplete, someone else's challenge: still the normal re-authentication
@@ -152,7 +163,10 @@ final class ApprovalReauthTest extends ApiTestCase
         $project = $this->production->getProject();
         $path = "/projects/{$project->getId()}/purge-now";
         $body = ['reason' => 'Kunde ausgezogen', 'confirmName' => $project->getName(), 'confirm' => true];
-        $challenge = $this->challenge($this->token, 'cell.purge_now', [$this->env($staging['id']), $this->env($this->production->getId())]);
+        $stale = $this->challenge($this->token, 'cell.purge_now', [$this->env($staging['id']), $this->env($this->production->getId())]);
+        $this->apiWithToken('POST', $path, $this->token, $body + ['approvals' => [['optionsId' => $stale['optionsId'], 'envelope' => ['type' => 'webauthn', 'credentialId' => 'x', 'clientDataJSON' => 'x', 'authenticatorData' => 'x', 'signature' => 'x', 'nonce' => $stale['nonce'], 'notAfter' => $stale['expiresAt'], 'targets' => $stale['targets']]]]]);
+        $this->assertProblem(403, 'auth.reauth_required');
+        $challenge = $this->challenge($this->token, 'cell.purge_now', [$this->env($staging['id']), $this->env($this->production->getId())], true);
         $envelope = ['type' => 'webauthn', 'credentialId' => 'approver-cred', 'clientDataJSON' => 'Y2Q', 'authenticatorData' => 'YWQ', 'signature' => 'c2ln', 'nonce' => $challenge['nonce'], 'notAfter' => $challenge['expiresAt']];
 
         // an envelope that names other cells than the challenge does not count
@@ -161,6 +175,36 @@ final class ApprovalReauthTest extends ApiTestCase
 
         $this->apiWithToken('POST', $path, $this->token, $body + ['approvals' => [['optionsId' => $challenge['optionsId'], 'envelope' => $envelope + ['targets' => $challenge['targets']]]]]);
         self::assertSame(202, $this->statusCode(), json_encode($this->lastProblem()));
+    }
+
+    /**
+     * Checkpoint 2, ST-02: where an operation with a second signature reaches no cell, nexusd never sees the envelope. A forged one must not be the only
+     * thing between a stolen session and the deletion: a subscription without projects, a backup without a snapshot on the node.
+     */
+    public function testAForgedEnvelopeNeverReplacesTheReauthWhereNoCellChecksIt(): void
+    {
+        $empty = $this->subscription($this->managed($this->production->getProject()->getSubscription()->getCustomer()), 'Leer');
+        $any = $this->challenge($this->token, 'cell.purge_now', [$this->env($this->production->getId())]); // any challenge of this session will do for the attacker
+        $forged = ['optionsId' => $any['optionsId'], 'envelope' => ['type' => 'webauthn', 'credentialId' => 'x', 'clientDataJSON' => 'x', 'authenticatorData' => 'x', 'signature' => 'x', 'nonce' => $any['nonce'], 'notAfter' => $any['expiresAt']]];
+
+        $this->apiWithToken('POST', "/subscriptions/{$empty->getId()}/purge-now", $this->token, ['reason' => 'aufgeräumt', 'confirmName' => 'Leer', 'confirm' => true, 'approval' => $forged]);
+        $this->assertProblem(403, 'auth.reauth_required');
+        self::assertSame('active', $this->api('GET', '/subscriptions/'.$empty->getId(), $this->owner)['status']);
+
+        $backup = new \App\Entity\Backup($this->managed($this->production), 'alt', 'manual');
+        $this->em->persist($backup);
+        $this->em->flush();
+        $this->apiWithToken('DELETE', '/backups/'.$backup->getId(), $this->token, ['reason' => 'aufgeräumt', 'confirm' => true, 'approval' => $forged]);
+        $this->assertProblem(403, 'auth.reauth_required');
+
+        // the deletion policy "passkey" is not met by an envelope either: its method is the one of the re-authentication that was verified here (a password)
+        $this->autoReauth = true;
+        $this->api('PATCH', '/system/settings/deletion', $this->admin, ['version' => $this->api('GET', '/system/settings/deletion', $this->admin)['version'], 'changes' => ['confirmMethod' => 'passkey']]);
+        self::assertSame(200, $this->statusCode(), json_encode($this->lastProblem()));
+        $this->autoReauth = false;
+        $fresh = $this->challenge($this->token, 'cell.purge_now', [$this->env($this->production->getId())], true);
+        $this->apiWithToken('POST', "/subscriptions/{$empty->getId()}/purge-now", $this->token, ['reason' => 'aufgeräumt', 'confirmName' => 'Leer', 'confirm' => true, 'approval' => ['optionsId' => $fresh['optionsId'], 'envelope' => ['nonce' => $fresh['nonce'], 'notAfter' => $fresh['expiresAt']] + $forged['envelope']]]);
+        $this->assertProblem(403, 'auth.passkey_required');
     }
 
     public function testOperationsWithoutASecondSignatureKeepTheReauth(): void

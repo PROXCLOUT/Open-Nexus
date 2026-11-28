@@ -58,7 +58,7 @@ final class Approvals
      *
      * @throws ProblemException 403 approval.no_approver, 404, 409 approval.node_unknown, 422 approval.op_unsupported|approval.target_invalid|approval.one_per_cell
      */
-    public function challenge(User $user, string $op, array $target): array
+    public function challenge(User $user, string $op, array $target, ?string $fresh = null): array
     {
         isset(self::OPS[$op]) || throw new ProblemException(422, 'approval.op_unsupported', ['op' => $op]);
         $passkeys = $this->auth->passkeys($user);
@@ -70,7 +70,7 @@ final class Approvals
         $notAfter = gmdate('Y-m-d\TH:i:s\Z', time() + self::LIFETIME_MINUTES * 60);
         $challenge = self::digest($op, $nodeId, $name, $nonce, $notAfter);
         $session = $this->auth->currentSession();
-        $stored = $this->auth->challenge(Challenge::APPROVAL, $user, ['challenge' => $challenge, 'nonce' => $nonce, 'notAfter' => $notAfter, 'op' => $op, 'target' => $name, 'nodeId' => $nodeId], self::LIFETIME_MINUTES, $session?->getId());
+        $stored = $this->auth->challenge(Challenge::APPROVAL, $user, ['challenge' => $challenge, 'nonce' => $nonce, 'notAfter' => $notAfter, 'op' => $op, 'target' => $name, 'nodeId' => $nodeId] + self::freshness($fresh), self::LIFETIME_MINUTES, $session?->getId());
 
         return [
             'optionsId' => $stored->getId(),
@@ -93,7 +93,7 @@ final class Approvals
      *
      * @throws ProblemException 403 approval.no_approver, 404, 409 approval.node_unknown, 422 approval.op_unsupported|approval.target_invalid|approval.batch_unsupported|approval.batch_multi_node
      */
-    public function challengeBatch(User $user, string $op, array $targets): array
+    public function challengeBatch(User $user, string $op, array $targets, ?string $fresh = null): array
     {
         isset(self::OPS[$op]) || throw new ProblemException(422, 'approval.op_unsupported', ['op' => $op]);
         in_array($op, self::BATCH_OPS, true) && count($targets) <= self::MAX_BATCH || throw new ProblemException(422, 'approval.batch_unsupported', ['op' => $op]);
@@ -116,7 +116,7 @@ final class Approvals
         $nonce = WebAuthn::b64(random_bytes(18));
         $notAfter = gmdate('Y-m-d\TH:i:s\Z', time() + self::LIFETIME_MINUTES * 60);
         $challenge = self::digest($op, $nodeId, $signed, $nonce, $notAfter);
-        $stored = $this->auth->challenge(Challenge::APPROVAL, $user, ['challenge' => $challenge, 'nonce' => $nonce, 'notAfter' => $notAfter, 'op' => $op, 'target' => $signed, 'targets' => $names, 'nodeId' => $nodeId], self::LIFETIME_MINUTES, $this->auth->currentSession()?->getId());
+        $stored = $this->auth->challenge(Challenge::APPROVAL, $user, ['challenge' => $challenge, 'nonce' => $nonce, 'notAfter' => $notAfter, 'op' => $op, 'target' => $signed, 'targets' => $names, 'nodeId' => $nodeId] + self::freshness($fresh), self::LIFETIME_MINUTES, $this->auth->currentSession()?->getId());
 
         return [
             'optionsId' => $stored->getId(),
@@ -128,6 +128,18 @@ final class Approvals
             'approvalUrl' => $this->approvalUrl($user, $op, $signed, $nonce, $notAfter, $names),
             'approvalOrigin' => $this->approvalOrigin(),
         ];
+    }
+
+    /**
+     * `reauth`: the method of the fresh re-authentication (`X-Nexus-Reauth`) the challenge was asked with, if any. Only such a challenge lets an
+     * envelope of the approval page stand in for the re-authentication of the executing request ({@see ApprovalReauth}): the control plane cannot verify
+     * that envelope, so the proof of the person has to be one it can verify (checkpoint 2, ST-02).
+     *
+     * @return array{reauth?: string}
+     */
+    private static function freshness(?string $method): array
+    {
+        return $method === null ? [] : ['reauth' => $method];
     }
 
     /**

@@ -67,6 +67,10 @@ final class ReauthController
     public function approvalChallenge(Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $body = Body::from($request);
+        // asked with a valid `X-Nexus-Reauth` of this person and session (the panel sends a token it still holds along with every call): remembered at the challenge
+        $session = $this->auth->currentSession();
+        $reauth = (string) $request->headers->get('X-Nexus-Reauth');
+        $fresh = $session !== null && $reauth !== '' && !$request->attributes->has('_impersonation') && $this->tokens->valid($reauth, $user->getId(), $session->getId()) ? ($this->tokens->method($reauth) ?? 'password') : null;
         $many = $body->all()['targets'] ?? null;
         if (is_array($many) && array_is_list($many) && count($many) > 1) {
             $list = [];
@@ -75,12 +79,12 @@ final class ReauthController
                 $list[] = ['type' => $t['type'], 'id' => $t['id']];
             }
 
-            return new JsonResponse($this->approvals->challengeBatch($user, $body->string('op', 1, 60), $list));
+            return new JsonResponse($this->approvals->challengeBatch($user, $body->string('op', 1, 60), $list, $fresh));
         }
         $target = $body->object('target');
         is_string($target['type'] ?? null) && is_string($target['id'] ?? null) || throw ProblemException::invalid('target', 'type and id');
 
-        return new JsonResponse($this->approvals->challenge($user, $body->string('op', 1, 60), ['type' => $target['type'], 'id' => $target['id']]));
+        return new JsonResponse($this->approvals->challenge($user, $body->string('op', 1, 60), ['type' => $target['type'], 'id' => $target['id']], $fresh));
     }
 
     /** "Freigabe-Passkey einrichten" (Administrator, `system.purge`, fresh re-authentication): the link to the registration mode of the approval page. */
