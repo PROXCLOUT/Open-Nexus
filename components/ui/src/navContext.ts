@@ -92,7 +92,9 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'cron', icon: Clock, capabilities: ['cron.read'], access: 'cron' },
       { id: 'wordpress', icon: Newspaper, capabilities: ['wordpress.read'] },
       { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true, access: 'terminal' },
+      { id: 'variables', icon: KeyRound, capabilities: ['service.env.read'], advanced: true },
       { id: 'egress', icon: ShieldHalf, advanced: true },
+      { id: 'settings', icon: Settings2 },
     ],
   },
   service: {

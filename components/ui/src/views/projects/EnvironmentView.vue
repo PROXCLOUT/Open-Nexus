@@ -21,6 +21,8 @@ import Button from '@/components/ui/Button.vue'
 import ServiceTable from '@/views/services/ServiceTable.vue'
 import DomainTable from '@/views/domains/DomainTable.vue'
 import BackupsPanel from '@/views/backups/BackupsPanel.vue'
+import EnvironmentVariables from './EnvironmentVariables.vue'
+import EnvironmentSettings from './EnvironmentSettings.vue'
 import { useEnvironmentActions } from './useEnvironmentActions'
 
 const props = defineProps<{ id: string }>()
@@ -44,6 +46,8 @@ const TABS: { id: string; show: () => boolean; component?: Component; props: () 
   { id: 'services', show: () => can('service.read'), component: ServiceTable, props: () => ({ projectId: env.value?.projectId, environmentId: props.id }) },
   { id: 'domains', show: () => can('domain.read'), component: DomainTable, props: () => ({ projectId: env.value?.projectId, environmentId: props.id }) },
   { id: 'backups', show: () => can('backup.read'), component: BackupsPanel, props: () => ({ projectId: env.value?.projectId, environmentId: props.id }) },
+  { id: 'variables', show: () => !simple.value && can('service.env.read'), component: EnvironmentVariables, props: () => ({ environmentId: props.id }) },
+  { id: 'settings', show: () => true, component: EnvironmentSettings, props: () => ({ env: env.value, onChanged: () => { void reload() } }) },
   { id: 'egress', show: () => !simple.value, component: EgressEditor, props: () => ({ scope: 'environment', id: props.id, canManage: manage.value }) },
 ]
 const allowed = computed(() => TABS.filter((x) => x.show()).map((x) => x.id))

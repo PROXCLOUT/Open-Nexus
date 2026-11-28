@@ -7,6 +7,15 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Service-Einstellungen, gemeinsame Umgebungsvariablen, Umgebungs-Einstellungen (2026-11-28)
+
+- Anlass (Betreiber): „in Einstellungen soll man die Documentroot und andere wichtige Hosting-/Service-Einstellungen vornehmen können; in Umgebung die Variablen bearbeiten; in der Umgebung gibt es keine Einstellungen, also kann ich sie nicht löschen“.
+- Bestand geprüft: Startverzeichnis, PHP (`php.config.set`), Neustart, Umgebungs-Limits (`updateEnvironment`) und Domains/Cron waren durchgehend vorhanden. Neu gebaut: Weiterleitungen (www, HTTP→HTTPS), eigene Fehlerseiten 404/500, Zugriffsschutz (Basic-Auth, bcrypt, write-only; IP-Listen), Header-Voreinstellung und eigene Header, Cache statischer Dateien, Upload-Größe, Wartungsmodus.
+- Neu (nexusd, Vertrag zuerst): `route.set` bekommt additiv `options` (typisiert, validiert; Caddy-JSON aus festen Bausteinen, Platzhalter `{…}` in Headern verboten); `Route.options` zeigt nur, dass Einstellungen aktiv sind. Go-Tests mit Caddy-Admin-API-Mock. **Auf echtem Caddy ungetestet; neues nexusd einspielen nötig.**
+- Neu (Control Plane/API, +6 Operationen = 679): `GET/PUT /services/{id}/web-settings` (Plan, dann Auftrag `service.web_settings`, kein Neustart), `PUT /services/{id}/maintenance` (Auftrag `service.maintenance`), `GET/PATCH /environments/{id}/variables` (gemeinsame Variablen; Plan nennt die neu startenden Services, Auftrag `environment.env_apply`), `GET /services/{id}/env/effective` (Wert und Quelle). Neue Tabelle `environment_vars` (Migration), Geheimnisse verschlüsselt, nie in Antworten, Plan oder Audit; Klonen kopiert sie (Geheimnisse ohne Wert). Reservierte Namen abgelehnt. IP-Listen im Tunnel-Modus `409 web.ip_rules_unavailable`.
+- Neu (UI): Service › Einstellungen in Bereichen (Allgemein mit Pfad-Vorschau, PHP, Webserver, Domains und Adressen, Ressourcen und Betrieb, Cron); Umgebung › Variablen (inkl. .env-Import mit Vorschau); Service › Umgebung zeigt wirksame Werte mit Quelle; Umgebung › Einstellungen mit Gefahrenbereich (Löschen mit Frist, Wiederherstellen, sofort endgültig löschen für `system.purge`, Produktion nur mit dem Projekt). Als „kommt“ gesperrt: Beschreibung (Service und Umgebung), eigener Prüfpfad für Websites, IP-Listen im Tunnel-Modus.
+- Handbuch: [Service-Einstellungen](docs/handbuch/kunden/service-einstellungen.md), [Umgebungsvariablen](docs/handbuch/kunden/umgebungsvariablen.md).
+
 ### Dateien, Logs und Terminal bei Services aus lokalen Store-Vorlagen; Composer im Terminal (2026-11-28)
 
 - Anlass (Betreiber, Projekt KIWI, Umgebung production): Dateien und Logs des Services `kiwi` meldeten „Service nicht gefunden“, das Terminal „funktioniert noch nicht“, `php`/`composer` fehlten im Terminal. Ursache: Ein Service aus einer lokalen Store-Vorlage (`local.*`, Installationsskript) hat **keinen Workload** bei nexusd; Dateimanager, Terminal und Logs fragten trotzdem `files.*`/`terminal.open`/`workload.logs` mit seinem Dienstnamen und bekamen `service.not_found`.

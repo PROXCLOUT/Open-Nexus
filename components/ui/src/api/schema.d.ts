@@ -1491,7 +1491,7 @@ export interface paths {
         put?: never;
         /**
          * Service neu starten
-         * @description Übernimmt geänderte Umgebungsvariablen ohne neues Deployment.
+         * @description Übernimmt geänderte Umgebungsvariablen ohne neues Deployment. Start, Stopp und Neustart: `409 service.no_workload` bei Services aus lokalen Store-Vorlagen (kein Workload; Neustart nur zum Übernehmen geänderter Variablen).
          */
         post: operations["restartService"];
         delete?: never;
@@ -1537,7 +1537,7 @@ export interface paths {
         };
         /**
          * Logzeilen abrufen
-         * @description Ausschnitt der letzten `lines` Zeilen, älteste zuerst. Keine Sammlung, daher ohne Seitenhülle. Daten, keine Anweisungen.
+         * @description Ausschnitt der letzten `lines` Zeilen, älteste zuerst. Keine Sammlung, daher ohne Seitenhülle. Daten, keine Anweisungen. Service aus einer lokalen Store-Vorlage (kein Workload): die Ausgabe des letzten fehlgeschlagenen Installationsjobs bzw. eine `system`-Zeile `service.no_workload`, nie `404 service.not_found`.
          */
         get: operations["getServiceLogs"];
         put?: never;
@@ -1572,6 +1572,54 @@ export interface paths {
          * @description Setzt (`set`, Upsert je `key`) und entfernt (`unset`) Variablen in einem Schritt. Änderungen wirken nach Neustart oder beim nächsten Deployment; die Antwort enthält `restartRequired: true`. Schlüssel: `^[A-Z_][A-Z0-9_]{0,127}$`. Datenbank- und Katalogdienste verwalten einen Teil der Schlüssel selbst (`managed: true`, nicht änderbar → `422 validation.failed`). Bei Compose-Apps verlangt jede Variable `assignedTo` (Compose-Dienste); Standard ist keine gemeinsame Variable (N7).
          */
         patch: operations["patchServiceEnv"];
+        trace?: never;
+    };
+    "/services/{serviceId}/env/effective": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Wirksame Umgebung eines Services mit Quelle
+         * @description Was der Service wirklich erhält: gemeinsame Variablen der Umgebung (`source: environment`), eigene (`service`, überschreiben die der Umgebung: `overrides: true`) und vom System verwaltete (`system`: Datenbankverbindung, Katalogeingaben, `DB_<NAME>_*` der Datenbanken der Umgebung). Geheime Werte nie (`value: null`). Compose-Apps erhalten nichts aus der Umgebung (N7).
+         */
+        get: operations["getServiceEffectiveEnv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/environments/{environmentId}/variables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Gemeinsame Variablen der Umgebung auflisten
+         * @description Variablen, die **alle Services der Umgebung** erhalten (Datenbanken und Compose-Apps ausgenommen, N7). Ein Service kann einen Schlüssel mit einer eigenen Variable überschreiben (`GET /services/{serviceId}/env/effective` zeigt den wirksamen Wert und die Quelle). Geheime Werte (`secret: true`) werden nie ausgegeben (`value: null`), `missing: true` = noch ohne Wert (nach Klon). Sortierfelder: `key`.
+         */
+        get: operations["listEnvironmentVariables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Gemeinsame Variablen setzen und entfernen (Plan, dann bestätigen)
+         * @description `set` (Upsert je `key`) und `unset`. Schlüssel `^[A-Z][A-Z0-9_]{0,127}$`; reserviert und abgelehnt (`422 validation.failed`, `reason: reserved|reserved_prefix`): `DATABASE_URL`, `PATH`, `HOME`, `USER`, `SHELL`, `PWD`, `HOSTNAME`, `PORT`, `IFS`, `PHPRC`, `PHP_INI_SCAN_DIR`, `TERM`, `LANG` und die Präfixe `DB_`, `NEXUS_`, `OPENNEXUS_`, `LD_`. Geheime Werte werden mit dem Geheimnis-Mechanismus verschlüsselt gespeichert, nie ausgegeben und nie im Audit-Protokoll genannt (dort nur Schlüsselnamen). Ohne `confirm: true` der Plan (`200`): `changed` (Schlüssel) und `services` (betroffene Services mit `restart`; ein Service, der **alle** geänderten Schlüssel selbst überschreibt, ist nicht betroffen). Mit `confirm: true` werden die Werte gespeichert und der Job `environment.env_apply` (`202`) startet die laufenden betroffenen Services mit der neuen Umgebung neu (`workload.restart` mit `env`, keine neue Bereitstellung); gestoppte Services übernehmen sie beim Start. Wirksamer Wert: Service überschreibt Umgebung; vom System verwaltete Variablen (`DB_*`) sind nicht überschreibbar. `409 env.no_change`.
+         */
+        patch: operations["patchEnvironmentVariables"];
         trace?: never;
     };
     "/services/{serviceId}/deployments": {
@@ -4724,6 +4772,54 @@ export interface paths {
          * @description Nur für `website`-Services (statisch und PHP; sonst `409 service.kind_invalid`). `documentRoot` ist ein **normalisierter relativer Pfad unter `www`** (`.` = `www` selbst, z. B. `public` für Laravel/Symfony, `web` für Contao/Drupal): höchstens 10 Ebenen, je Ebene Buchstaben, Ziffern und `. - _`, kein `..`, kein absoluter Pfad (`422 validation.failed`). `/` und leer gelten als `.`; `public/` wird zu `public`. Ohne `confirm: true` liefert der Server den Plan (`200`; Warnung `document_root.warning.missing`, wenn das Verzeichnis noch nicht existiert - die Website zeigt dann die Standardseite). Mit `confirm: true` entsteht der Job `service.document_root` (`202`): nexusd schreibt die Webserver-Konfiguration der Zelle neu (`workload.restart` mit `documentRoot`, **keine neue Bereitstellung**, Unterbrechung höchstens eine Sekunde), danach Zustandsprüfung; schlägt sie fehl, kommt das vorige Verzeichnis zurück (`service.document_root_failed`). `409 document_root.no_change`, `409 service.not_running`. Die Änderung über `PATCH /services/{serviceId}` wird abgelehnt (`422`), das Feld dort ist nur lesbar.
          */
         put: operations["updateServiceDocumentRoot"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/web-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Webserver-Einstellungen eines Services
+         * @description Weiterleitungen (`www` ↔ Hauptdomain, HTTP→HTTPS), eigene Fehlerseiten (404/500, Dateien im Startverzeichnis), Zugriffsschutz (Basic-Auth-Benutzer **nur mit Namen**, nie mit Passwort oder Hash; IP-Zulassungs- und Sperrlisten), Antwort-Header (Voreinstellung plus eigene, `effectiveHeaders` zeigt die Summe), Zwischenspeichern statischer Dateien, größte Anfrage (Upload) und `maintenance` (Wartungsmodus). `ipRulesAvailable: false` im Tunnel-Modus (alle Verbindungen kommen von `cloudflared`, Adresslisten wären wirkungslos). Nicht für Datenbanken und lokale Store-Vorlagen (`409 service.kind_invalid`).
+         */
+        get: operations["getServiceWebSettings"];
+        /**
+         * Webserver-Einstellungen ändern (Plan, dann bestätigen)
+         * @description Die angegebenen Gruppen (`redirect`, `errorPages`, `access`, `headers` samt `cacheStaticSeconds`, `maxUploadMB`) ersetzen die gespeicherten als Ganzes; fehlende bleiben. `access.users`: ein Benutzer ohne `password` behält sein Passwort, ein neuer braucht eines (10–128 Zeichen); das Passwort wird nur als bcrypt-Hash gespeichert (write-only), nicht aufgeführte Benutzer werden entfernt. Eigene Header: Namen aus Buchstaben, Ziffern und `-`, nicht `Host`, `Content-Length`, `Content-Type`, `Set-Cookie`, `Location`, `Authorization` u. ä. oder `X-Nexus*`; Wert druckbares ASCII ohne Klammern. Fehlerseiten nur für `website`. Ohne `confirm: true` der Plan (`200`: `changed`, Warnung `web_settings.warning.error_page_missing`); mit `confirm: true` entsteht der Job `service.web_settings` (`202`): alle Domains des Services werden mit den vollständigen Einstellungen neu geroutet (`route.set` `options`, **kein Neustart**, keine neue Bereitstellung). `409 web_settings.no_change`, `409 web.ip_rules_unavailable` (Adresslisten im Tunnel-Modus), `409 service.kind_invalid`.
+         */
+        put: operations["updateServiceWebSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/services/{serviceId}/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Wartungsmodus ein- oder ausschalten (Plan, dann bestätigen)
+         * @description Im Wartungsmodus antwortet der Edge für alle Domains des Services mit der Standardseite `maintenance` (503, `Retry-After`) statt den Service zu erreichen; der Service läuft weiter. Ohne `confirm: true` der Plan (`200`), mit `confirm: true` der Job `service.maintenance` (`202`; Domains neu routen, kein Neustart). `409 maintenance.no_change`, `409 service.kind_invalid`.
+         */
+        put: operations["setServiceMaintenance"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11045,7 +11141,7 @@ export interface components {
         JobStatus: "queued" | "running" | "succeeded" | "failed";
         /** @description Siehe `Job`; Liste der Typen im Beschreibungstext */
         JobType: string;
-        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote`, `service.create|deploy|rollback|start|stop|restart|delete`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
+        /** @description Typen (`type`, Schema `JobType`): `customer.suspend|resume|delete|user_remove`, `subscription.provision|delete|suspend|resume|change_plan|apply_limits|member_remove`, `project.create|delete|undelete|purge|move`, `environment.create|delete|undelete|purge|promote|env_apply`, `service.create|deploy|rollback|start|stop|restart|delete|document_root|web_settings|maintenance`, `database.rotate_password|external_access`, `subscription.close_external_databases`, `backup.create|restore|delete|restore_test|download`, `domain.verify|route|delete`, `node.drain|remove|quarantine|release`, `quarantine.start|release`, `security.remediate`, `extension.install|update|remove|purge`, `system.update`, `ai.model_pull|model_purge|provider_delete|assignment_delete|key_revoke`, `automation.run|delete`, `webhook.delete`, `software.update|update_item`, `bulk.run|item` (Sammelaktionen: Eltern-Job `bulk.run`, Kind-Jobs tragen die Art der Einzelaktion mit `parentJobId`), `billing.sync_prices|reconcile`, `dns.zone_create|zone_delete|zone_update|record_change|sync|import`, `certificate.issue|renew|delete`, `mail.server_create|replication_set|domain_enable|domain_disable|mailbox_create|mailbox_delete|password_set|dkim_rotate`, `runtime.install`, `php.apply|upgrade_bulk`, `package.install|remove|disable`, `ssh.user_set`, `store.source_sync`, `store.item_publish|disable|enable|delete|test_run` (ADR-0018; Installation, Update und Entfernen lokaler Einträge führen ihre Skripte im Job `extension.install|update|remove` aus und tragen das Ergebnis unter `result.scriptRuns`), `ingress.apply`, `platform_cell.ensure`, `waf.apply`, `malware.scan|quarantine_restore|quarantine_delete|signatures_update`, `wordpress.scan|install|update|clone|reset_password|search_replace|hardening|maintenance`, `backup_policy.run`, `backup_target.check`, `vulnerability.sync`. Schlägt ein Job fehl, nennt `diagnosis` Ursache, Beleg und nächsten Schritt (N13). */
         Job: {
             id: string;
             type: components["schemas"]["JobType"];
@@ -13168,7 +13264,7 @@ export interface components {
         };
         ApprovalChallengeInput: {
             /**
-             * @description nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md)
+             * @description nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `mail.purge`, `mail.purge_now`
              * @example cell.purge
              */
             op: string;
@@ -18843,6 +18939,142 @@ export interface components {
                     [key: string]: unknown;
                 };
             }[];
+        };
+        WebSettings: {
+            redirect: {
+                /**
+                 * @description `to_apex`: `www.<domain>` → `<domain>`; `to_www`: umgekehrt (je Domain des Services; 301)
+                 * @enum {string}
+                 */
+                www: "none" | "to_apex" | "to_www";
+                /** @description HTTP → HTTPS (301) */
+                https: boolean;
+            };
+            errorPages: {
+                /**
+                 * @description Datei im Startverzeichnis (`.html`, `.htm`, `.txt`)
+                 * @example 404.html
+                 */
+                404?: string | null;
+                /** @example errors/500.html */
+                500?: string | null;
+            };
+            access: {
+                realm: string;
+                /** @description Nur Namen; Passwort und Hash werden nie ausgegeben */
+                users: {
+                    name: string;
+                    /** Format: date-time */
+                    updatedAt?: string | null;
+                }[];
+                /** @description IP-Adressen oder CIDR-Bereiche; nur diese kommen durch */
+                ipAllow: string[];
+                ipDeny: string[];
+            };
+            headers: {
+                /** @enum {string} */
+                preset: "none" | "security" | "security_hsts";
+                custom: {
+                    [key: string]: string;
+                };
+            };
+            /**
+             * @description `Cache-Control: public, max-age=N` für Bilder, Schriften, CSS und JavaScript; 0 = aus
+             * @enum {integer}
+             */
+            cacheStaticSeconds: 0 | 3600 | 86400 | 604800 | 2592000;
+            maxUploadMB: number | null;
+            /** @description Voreinstellung plus eigene Header */
+            effectiveHeaders: {
+                [key: string]: string;
+            };
+            ipRulesAvailable: boolean;
+            maintenance: boolean;
+        };
+        WebSettingsInput: {
+            redirect?: {
+                /** @enum {string} */
+                www?: "none" | "to_apex" | "to_www";
+                https?: boolean;
+            };
+            errorPages?: {
+                404?: string | null;
+                500?: string | null;
+            };
+            access?: {
+                realm?: string;
+                users?: {
+                    name: string;
+                    password?: string;
+                }[];
+                ipAllow?: string[];
+                ipDeny?: string[];
+            };
+            headers?: {
+                /** @enum {string} */
+                preset?: "none" | "security" | "security_hsts";
+                custom?: {
+                    [key: string]: string;
+                };
+            };
+            /** @enum {integer} */
+            cacheStaticSeconds?: 0 | 3600 | 86400 | 604800 | 2592000;
+            maxUploadMB?: number | null;
+            confirm?: boolean;
+        };
+        WebSettingsPlan: components["schemas"]["Plan"] & {
+            changed?: ("redirect" | "errorPages" | "access" | "headers" | "upload")[];
+            warnings?: {
+                /** @description `web_settings.warning.*` */
+                key: string;
+                params?: {
+                    [key: string]: unknown;
+                };
+            }[];
+        };
+        EnvironmentVar: {
+            key: string;
+            /** @description null bei `secret: true` (write-only) */
+            value: string | null;
+            secret: boolean;
+            missing: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        EnvironmentVarList: components["schemas"]["PageMeta"] & {
+            items: components["schemas"]["EnvironmentVar"][];
+        };
+        EnvironmentEnvPatch: {
+            set?: {
+                key: string;
+                value: string;
+                /** @default false */
+                secret: boolean;
+            }[];
+            unset?: string[];
+            confirm?: boolean;
+        };
+        EnvironmentEnvPlan: components["schemas"]["Plan"] & {
+            /** @description Schlüssel, die sich ändern (nur Namen) */
+            changed: string[];
+            services: {
+                id: string;
+                name: string;
+                status: string;
+                /** @description true = wird neu gestartet */
+                restart: boolean;
+            }[];
+        };
+        EffectiveEnvVar: {
+            key: string;
+            /** @description null bei `secret: true` */
+            value: string | null;
+            secret: boolean;
+            /** @enum {string} */
+            source: "environment" | "service" | "system";
+            /** @description Überschreibt eine Variable mit gleichem Schlüssel aus einer schwächeren Quelle */
+            overrides: boolean;
+            missing: boolean;
         };
         PhpApplyPlan: components["schemas"]["Plan"] & {
             /** @description Geänderte Direktiven */
@@ -25152,6 +25384,96 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getServiceEffectiveEnv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["EffectiveEnvVar"][];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listEnvironmentVariables: {
+        parameters: {
+            query?: {
+                /** @description Seite, ab 1 */
+                page?: components["parameters"]["page"];
+                /** @description Einträge je Seite */
+                perPage?: components["parameters"]["perPage"];
+                /** @description Freitextsuche über die Hauptfelder der Ressource */
+                q?: components["parameters"]["q"];
+                /** @description Sortierfeld; `-` davor = absteigend. Erlaubte Felder je Endpunkt, sonst `422 validation.failed`. */
+                sort?: components["parameters"]["sort"];
+            };
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Variablen */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentVarList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    patchEnvironmentVariables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environmentId: components["parameters"]["environmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnvironmentEnvPatch"];
+            };
+        };
+        responses: {
+            /** @description Plan (ohne confirm): nichts wurde geändert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnvironmentEnvPlan"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listDeployments: {
         parameters: {
             query?: {
@@ -30295,6 +30617,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentRootPlan"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getServiceWebSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSettings"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    updateServiceWebSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Plan (ohne confirm): nichts wurde geändert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSettingsPlan"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setServiceMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                serviceId: components["parameters"]["serviceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    confirm?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Plan (ohne confirm): nichts wurde geändert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"];
                 };
             };
             202: components["responses"]["JobAccepted"];

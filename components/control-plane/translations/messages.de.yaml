@@ -1382,3 +1382,8 @@
 "plan.purge_now_second_signature": "Zweite Signatur (Passkey) nötig: der Server verlangt sie für jede unumkehrbare Löschung, auch von Administratoren. Sie gilt nur für genau dieses Löschen."
 "plan.purge_now_second_signature_per_cell": "Zweite Signatur (Passkey), einmal je Zelle ({cells} Zellen): der Server verlangt sie für jede unumkehrbare Löschung, auch von Administratoren."
 "plan.purge_now_no_cell": "Der Mail-Server ist extern: es gibt hier keine Zelle und keine zweite Signatur."
+"web_settings.no_change": "Die Webserver-Einstellungen sind bereits so gesetzt."
+"maintenance.no_change": "Der Wartungsmodus ist bereits so eingestellt."
+"web.ip_rules_unavailable": "IP-Listen sind im Tunnel-Modus nicht verfügbar: alle Anfragen kommen von cloudflared, die Adresse der Besucher ist nicht sichtbar."
+"env.no_change": "Die Variablen haben bereits diese Werte."
+"environment.env_restart_failed": "Nicht alle Services ließen sich mit den neuen Variablen neu starten: {services}."

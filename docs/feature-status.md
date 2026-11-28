@@ -1,6 +1,6 @@
 # Feature-Status OpenNexus OS
 
-> Erzeugt am 2026-11-27 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
+> Erzeugt am 2026-11-28 aus dem Stand von `main` mit `node scripts/feature-status.mjs`. Nicht von Hand ändern: Die Tabellen kommen aus dem Code (Vertrag, Control-Plane-Routen, PHPUnit-Tests, nexusd-Backends, UI-Router, CLI-README). Nur die Testlauf-Zeilen werden nach einem Lauf im Skript nachgetragen.
 
 ## Kurzfazit
 
@@ -12,9 +12,9 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **673** |
-| davon umgesetzt in der Control Plane (nicht 501) | **669** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **665** (99 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **679** |
+| davon umgesetzt in der Control Plane (nicht 501) | **675** (99 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **669** (99 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
 | nexusd-Operationen im Vertrag / im Code | 149 / 142 |
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 868 Testmethoden, nexusd 611 Go-Tests/Fuzz-Ziele, UI 485 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 888 Testmethoden, nexusd 626 Go-Tests/Fuzz-Ziele, UI 494 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -53,8 +53,8 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 29/29 · UI ✓ (17) · nexusd – · CLI ✓ (7) | 29 von 29 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 13/13 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 13 von 13 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
 | Kunden & Abonnements (inkl. Servicepläne) | ✅ umgesetzt + getestet | API 33/33 · UI ✓ (29) · nexusd – · CLI ✓ (9) | 33 von 33 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
-| Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 24/24 · UI ✓ (23) · nexusd cell.*, route.* · CLI ✓ (11) | 24 von 24 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzellen angelegt, Startverzeichnis, Standardseite bei leerer Website, Snapshots anlegen/wiederherstellen |
-| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 22/22 · UI ✓ (19) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 21 von 22 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
+| Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 26/26 · UI ✓ (26) · nexusd cell.*, route.* · CLI ✓ (11) | 24 von 26 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzellen angelegt, Startverzeichnis, Standardseite bei leerer Website, Snapshots anlegen/wiederherstellen |
+| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 26/26 · UI ✓ (23) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 25 von 26 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
 | Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge), Server-Domain pipercode.dev, temporäre Adressen automatisch |
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 43/43 · UI ✓ (23) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 43 von 43 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd edge.cert.*, edge.acme.* (Incus-Mock) · CLI – | 7 von 7 umgesetzten Operationen getestet |
@@ -101,7 +101,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 129 nexusd-Operationen umgesetzt, 10 Stub und 7 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 4 von 673 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+2. 4 von 679 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
 5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (52 von 52 umgesetzte Operationen getestet). DNS (43 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
@@ -315,7 +315,7 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `listEnvironments` | GET `/api/v1/projects/{projectId}/environments` | project.read | ✓ | ✓ | ✓ | ✓ | ✓ | Umgebungen eines Projekts |
 | `createEnvironment` | POST `/api/v1/projects/{projectId}/environments` | project.manage | ✓ | ✓ | – | ✓ | ✓ | Umgebung anlegen (Plan, dann bestätigen) |
 | `getEnvironment` | GET `/api/v1/environments/{environmentId}` | project.read | ✓ | ✓ | – | ✓ | ✓ | Umgebung abrufen |
-| `updateEnvironment` | PATCH `/api/v1/environments/{environmentId}` | project.manage | ✓ | ✓ | – | – | – | Umgebung ändern |
+| `updateEnvironment` | PATCH `/api/v1/environments/{environmentId}` | project.manage | ✓ | ✓ | – | ✓ | – | Umgebung ändern |
 | `deleteEnvironment` | DELETE `/api/v1/environments/{environmentId}` | project.manage | ✓ | ✓ | – | ✓ | ✓ | Umgebung löschen markieren (Plan, dann bestätigen) |
 | `undeleteEnvironment` | POST `/api/v1/environments/{environmentId}/undelete` | project.manage | ✓ | ✓ | – | ✓ | – | Gelöschte Umgebung wiederherstellen |
 | `purgeEnvironment` | POST `/api/v1/environments/{environmentId}/purge` | project.delete | ✓ | ✓ | – | ✓ | ✓ | Umgebung endgültig löschen (Plan, dann bestätigen) |
@@ -323,6 +323,8 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getEnvironmentEgress` | GET `/api/v1/environments/{environmentId}/egress` | project.read | ✓ | ✓ | – | ✓ | – | Ausgangssperre der Umgebung |
 | `setEnvironmentEgress` | PUT `/api/v1/environments/{environmentId}/egress` | project.manage | ✓ | ✓ | – | ✓ | – | Ausgangssperre der Umgebung setzen |
 | `checkCompose` | POST `/api/v1/environments/{environmentId}/compose-check` | service.manage | ✓ | ✓ | – | ✓ | – | Compose-Datei gegen die Regeln prüfen (Trockenlauf) |
+| `listEnvironmentVariables` | GET `/api/v1/environments/{environmentId}/variables` | service.env.read | ✓ | – | – | ✓ | – | Gemeinsame Variablen der Umgebung auflisten |
+| `patchEnvironmentVariables` | PATCH `/api/v1/environments/{environmentId}/variables` | service.env.write | ✓ | – | – | ✓ | – | Gemeinsame Variablen setzen und entfernen (Plan, dann bestätigen) |
 
 ### Services & Deployments (Websites, Apps, Datenbanken)
 
@@ -340,6 +342,7 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getServiceLogs` | GET `/api/v1/services/{serviceId}/logs` | service.logs | ✓ | ✓ | – | ✓ | ✓ | Logzeilen abrufen |
 | `listServiceEnv` | GET `/api/v1/services/{serviceId}/env` | service.env.read | ✓ | ✓ | – | ✓ | ✓ | Umgebungsvariablen auflisten |
 | `patchServiceEnv` | PATCH `/api/v1/services/{serviceId}/env` | service.env.write | ✓ | ✓ | – | ✓ | ✓ | Umgebungsvariablen setzen und entfernen |
+| `getServiceEffectiveEnv` | GET `/api/v1/services/{serviceId}/env/effective` | service.env.read | ✓ | ✓ | – | ✓ | – | Wirksame Umgebung eines Services mit Quelle |
 | `listDeployments` | GET `/api/v1/services/{serviceId}/deployments` | service.read | ✓ | ✓ | ✓ | ✓ | ✓ | Deployment-Historie |
 | `createDeployment` | POST `/api/v1/services/{serviceId}/deployments` | service.deploy | ✓ | ✓ | – | ✓ | ✓ | Deployment starten |
 | `getDeployment` | GET `/api/v1/services/{serviceId}/deployments/{deploymentId}` | service.read | ✓ | – | – | – | – | Deployment abrufen |
@@ -350,6 +353,9 @@ Achtung: 30 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getDatabaseExternalAccess` | GET `/api/v1/services/{serviceId}/database/external-access` | service.read | ✓ | ✓ | – | ✓ | – | Zugriff von außen auf eine Datenbank lesen |
 | `setDatabaseExternalAccess` | PUT `/api/v1/services/{serviceId}/database/external-access` | service.manage | ✓ | ✓ | – | ✓ | – | Zugriff von außen ein- oder ausschalten (Plan, dann bestätigen) |
 | `updateServiceDocumentRoot` | PUT `/api/v1/services/{serviceId}/document-root` | service.manage | ✓ | ✓ | – | ✓ | – | Startverzeichnis einer Website ändern (Plan, dann bestätigen) |
+| `getServiceWebSettings` | GET `/api/v1/services/{serviceId}/web-settings` | service.read | ✓ | ✓ | – | ✓ | – | Webserver-Einstellungen eines Services |
+| `updateServiceWebSettings` | PUT `/api/v1/services/{serviceId}/web-settings` | service.manage | ✓ | ✓ | – | ✓ | – | Webserver-Einstellungen ändern (Plan, dann bestätigen) |
+| `setServiceMaintenance` | PUT `/api/v1/services/{serviceId}/maintenance` | service.manage | ✓ | ✓ | – | ✓ | – | Wartungsmodus ein- oder ausschalten (Plan, dann bestätigen) |
 
 ### Domains
 
@@ -1234,7 +1240,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/projects/:id/:section?` | (Detail) | project.read | 64 | echte Daten |
 | `/environments/:id/cron` | (Detail) | cron.read | 12 | echte Daten |
 | `/environments/:id/wordpress` | (Detail) | wordpress.read | 9 | echte Daten |
-| `/environments/:id/:section?` | (Detail) | project.read | 49 | echte Daten |
+| `/environments/:id/:section?` | (Detail) | project.read | 52 | echte Daten |
 | `/store` | nav.store | extension.read, extension.manage | 1 | echte Daten |
 | `/store/:id` | (Detail) | extension.read, extension.manage | 2 | echte Daten |
 | `/system/store-items/:id` | (Detail) | store.manage | 11 | echte Daten |
@@ -1247,7 +1253,7 @@ Fake: „nicht unterstützt“ = Operation antwortet `backend.error` (eingebette
 | `/billing/return` | nav.billing | billing.read | 2 | echte Daten |
 | `/services` | nav.services | service.read | 12 | echte Daten |
 | `/services/new` | services.new | service.manage | 5 | echte Daten |
-| `/services/:id/:section?` | (Detail) | service.read | 47 | echte Daten |
+| `/services/:id/:section?` | (Detail) | service.read | 52 | echte Daten |
 | `/domains` | nav.domains | domain.read | 22 | echte Daten |
 | `/domains/:id/:section?` | (Detail) | domain.read | 32 | echte Daten |
 | `/backups` | nav.backups | backup.read | 6 | echte Daten |
@@ -1303,7 +1309,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 361 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
+UI ruft 368 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
 
 ## Anhang D: CLI `nexus`
 

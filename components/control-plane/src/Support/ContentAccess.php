@@ -32,7 +32,7 @@ final class ContentAccess
     /** operationId => content type of the grant (`SupportContentType`); operations not listed need a grant of any type */
     private const TYPE = [
         'getServiceLogs' => 'logs', 'diagnoseService' => 'logs', 'listSystemHelpRequests' => 'logs',
-        'listServiceEnv' => 'env', 'patchServiceEnv' => 'env',
+        'listServiceEnv' => 'env', 'patchServiceEnv' => 'env', 'listEnvironmentVariables' => 'env', 'patchEnvironmentVariables' => 'env', 'getServiceEffectiveEnv' => 'env',
         'rotateDatabasePassword' => 'database', 'setDatabaseExternalAccess' => 'database', 'createDatabaseAdminSession' => 'database',
         'downloadBackup' => 'backups',
         'downloadEvidence' => 'evidence',
