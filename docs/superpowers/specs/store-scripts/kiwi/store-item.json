@@ -231,7 +231,7 @@
         "minVersion": "10.11",
         "version": "11.8",
         "as": "DATABASE_URL",
-        "format": "mysql://{user}:{password}@{host}:{port}/{db}?serverVersion={version}-MariaDB&charset=utf8mb4"
+        "format": "mysql://{user}:{password}@{host}:{port}/{db}?serverVersion={serverversion}&charset=utf8mb4"
       }
     ]
   },

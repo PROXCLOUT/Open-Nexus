@@ -24,7 +24,7 @@ final class StackSpec
      * (real host 2026-11-28: "Datenbank nicht erreichbar"), so the website reaches the engine on the loopback address.
      */
     public const LOCAL_HOST = '127.0.0.1';
-    public const PLACEHOLDERS = ['user', 'password', 'host', 'port', 'db', 'version'];
+    public const PLACEHOLDERS = ['user', 'password', 'host', 'port', 'db', 'version', 'serverversion'];
     /** Version of a new database service when the entry names none (the Debian 13 package of the cell is MariaDB 11.8, PostgreSQL 17) */
     public const DEFAULT_VERSION = ['mariadb' => '11.8', 'postgres' => '17'];
     /** Node.js majors nexusd offers for build scripts of the website (`php.node` of `workload.deploy`, pinned releases) */
@@ -139,9 +139,21 @@ final class StackSpec
      * @param array<string, mixed>                                                      $require
      * @param array{host: string, port: int|string, database: string, username: string} $connection
      */
+    /**
+     * `serverVersion` the way Doctrine DBAL 4 wants it: three parts, MariaDB prefixed (`mariadb-11.8.0`). Found on the first
+     * real host: "11.8-MariaDB" made doctrine:database:create fail with "Invalid platform version".
+     */
+    public static function doctrineServerVersion(string $engine, string $version): string
+    {
+        $parts = array_slice(array_pad(explode('.', preg_replace('/[^0-9.]/', '', $version) ?: '0'), 3, '0'), 0, 3);
+        $v = implode('.', array_map(static fn (string $p) => $p === '' ? '0' : $p, $parts));
+
+        return match ($engine) { 'mariadb' => 'mariadb-'.$v, default => $v };
+    }
+
     public static function render(array $require, array $connection, string $password, string $version): string
     {
-        $values = ['user' => $connection['username'], 'password' => $password, 'host' => $connection['host'], 'port' => (string) $connection['port'], 'db' => $connection['database'], 'version' => $version];
+        $values = ['user' => $connection['username'], 'password' => $password, 'host' => $connection['host'], 'port' => (string) $connection['port'], 'db' => $connection['database'], 'version' => $version, 'serverversion' => self::doctrineServerVersion((string) ($require['engine'] ?? ''), $version)];
 
         return (string) preg_replace_callback('/\{([a-z]+)\}/', static fn (array $m) => rawurlencode($values[$m[1]] ?? $m[0]), (string) $require['format']);
     }
