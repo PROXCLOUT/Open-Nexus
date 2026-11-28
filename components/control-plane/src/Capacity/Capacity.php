@@ -147,9 +147,10 @@ final class Capacity
                 $over = $allocated[$resource] + $delta - $allocatable;
                 if ($over > 1e-9 && !$this->excepted($node, $items)) {
                     $operator = $this->access->grants()->operator;
-                    throw new ProblemException(422, 'capacity.exceeded', $operator
-                        ? ['resource' => $resource, 'over' => round($over, 2), 'nodeId' => $node->getId()]
-                        : ['resource' => $resource, 'over' => $allocatable > 0 ? round($over / $allocatable * 100, 1) : 100]);
+                    $pending = $resource === 'disk' ? $this->pendingDisk($node) : 0.0;
+                    throw new ProblemException(422, $operator && $pending > 0 ? 'capacity.exceeded_pending' : 'capacity.exceeded', $operator
+                        ? ['resource' => $resource, 'over' => round($over, 2), 'unit' => self::RESOURCES[$resource][1], 'pending' => round($pending, 1), 'nodeId' => $node->getId()]
+                        : ['resource' => $resource, 'over' => $allocatable > 0 ? round($over / $allocatable * 100, 1) : 100, 'unit' => '%']);
                 }
             }
         }
@@ -214,8 +215,24 @@ final class Capacity
             }
             $limits = $project->effectiveLimits();
             foreach (self::RESOURCES as $resource => [$key]) {
+                // a project in deletion has stopped cells: CPU and memory are free, its data still occupies the disk until
+                // the purge (found on the first real host: new projects were refused although only deleted ones held the room)
+                if ($project->isPendingDeletion() && $resource !== 'disk') {
+                    continue;
+                }
                 $sum[$resource] += (float) ($limits[$key] ?? 0);
             }
+        }
+
+        return $sum;
+    }
+
+    /** Disk (GB) still held by projects in deletion: freed by "endgültig löschen" */
+    private function pendingDisk(Node $node): float
+    {
+        $sum = 0.0;
+        foreach ($this->em->getRepository(Project::class)->findBy(['node' => $node]) as $project) {
+            $project->isPendingDeletion() && $sum += (float) ($project->effectiveLimits()['diskGB'] ?? 0);
         }
 
         return $sum;

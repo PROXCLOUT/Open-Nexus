@@ -178,6 +178,30 @@ final class CapacityTest extends ApiTestCase
         self::assertSame(202, $this->statusCode());
     }
 
+    // Real host: a project in deletion has stopped cells. CPU/memory are free for new projects, its disk is held until the
+    // purge – and the operator learns how much of the overrun that is.
+    public function testProjectsInDeletionFreeCpuAndMemoryButStillHoldTheDisk(): void
+    {
+        $this->settings(['systemReserved' => ['memory' => 65000]]); // 536 MB allocatable, 1024 MB allocated by the project
+        $url = "/subscriptions/{$this->project->getSubscription()->getId()}/projects";
+        $this->api('POST', $url, $this->operator, ['name' => 'Zweites']);
+        $before = $this->lastProblem()['params']['over'];
+        $this->project->markDeleted(new \DateTimeImmutable('+7 days'));
+        $this->em->flush();
+        $this->em->getConnection()->executeStatement("UPDATE projects SET status = 'pending_deletion' WHERE id = ?", [$this->project->getId()]);
+        $this->em->clear();
+        $this->api('POST', $url, $this->operator, ['name' => 'Zweites']);
+        $after = 202 === $this->statusCode() ? 0.0 : (float) $this->lastProblem()['params']['over'];
+        self::assertEqualsWithDelta($before - 1024, $after, 0.01, 'memory of a project in deletion must not count');
+
+        $this->settings(['systemReserved' => ['memory' => 0, 'disk' => 1000]]);
+        $this->api('POST', "/subscriptions/{$this->project->getSubscription()->getId()}/projects", $this->operator, ['name' => 'Drittes']);
+        $this->assertProblem(422, 'capacity.exceeded_pending');
+        $params = $this->lastProblem()['params'];
+        self::assertSame(['disk', 'GB'], [$params['resource'], $params['unit']]);
+        self::assertGreaterThan(0, $params['pending']);
+    }
+
     public function testChangingThePlanAndMovingAreChecked(): void
     {
         $huge = $this->plan('Riesig', limits: ['memoryMB' => 70000]);
