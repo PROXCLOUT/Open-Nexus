@@ -34,6 +34,8 @@ abstract class ApiTestCase extends WebTestCase
     protected string $feedDir;
     /** `api()` sends a fresh `X-Nexus-Reauth` with every change; tests of the re-authentication itself switch it off */
     protected bool $autoReauth = true;
+    /** `api()` gives every confirmed change of an operator a `reason` (policy `settings.deletion.requireReason`, default on); tests of that policy switch it off */
+    protected bool $autoReason = true;
     private \OpenSSLAsymmetricKey $feedKey;
 
     protected function setUp(): void
@@ -244,6 +246,9 @@ abstract class ApiTestCase extends WebTestCase
     public function api(string $method, string $path, ?User $as = null, array $body = [], array $headers = []): array
     {
         $server = $headers;
+        if ($as !== null && $this->autoReason && $as->isOperator() && ($body['confirm'] ?? false) === true && !isset($body['reason'])) {
+            $body['reason'] = 'Test run';
+        }
         if ($as !== null) {
             $server['HTTP_AUTHORIZATION'] = 'Bearer '.$this->login($as);
             if ($this->autoReauth && $method !== 'GET' && !isset($headers['HTTP_X_NEXUS_REAUTH'])) { // changes of consequence need a fresh proof of the person (x-reauth)

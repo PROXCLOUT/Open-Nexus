@@ -18,10 +18,16 @@ final class PurgeNow
 {
     public const CAPABILITY = 'system.purge';
 
-    /** @throws ProblemException 422 validation.failed (reason) */
+    /**
+     * The reason of the operator, if given (3-500 characters; a wrong length is `422 validation.failed`). Whether one is *required* is the policy of the
+     * operator (`settings.deletion.requireReason`, {@see DeletionPolicy}), enforced by the SecurityGate before the controller runs; without a reason the
+     * audit entry carries an empty `purge_reason`.
+     *
+     * @throws ProblemException 422 validation.failed (reason)
+     */
     public static function reason(Body $body): string
     {
-        return trim($body->string('reason', 3, 500));
+        return trim((string) $body->optionalString('reason', 3, 500));
     }
 
     /**

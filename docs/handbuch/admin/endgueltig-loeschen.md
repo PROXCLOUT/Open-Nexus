@@ -21,6 +21,10 @@ Nur wer die Fähigkeit **`system.purge`** hat („endgültig löschen, ohne Kare
 | Eigene Rolle | nur, wenn ein Administrator sie unter **Einstellungen → Team und Rollen** ankreuzt (als „sensibel“ markiert) |
 | Kunden, persönliche Tokens, Dienstkonten | nie |
 
+## Grund und Passkey: die Löschrichtlinie
+
+Standardmäßig müssen Betreiber bei „Jetzt endgültig löschen“ (und bei jeder anderen zerstörerischen Aktion) einen **Grund** angeben; ob das so bleibt und ob die erneute Anmeldung ein **Passkey** sein muss, stellen Sie unter Einstellungen › Löschen & Bestätigung ein: [Löschen und Bestätigung](loeschen-und-bestaetigung.md). Die zweite Signatur von nexusd gilt unabhängig davon immer.
+
 ## Wo finden Sie es
 
 - **Beim Löschen:** Im Löschen-Dialog von Umgebung, Projekt, Abonnement, Mail-Domain und Postfach steht unter dem Plan **„Stattdessen sofort endgültig löschen …“** (nur sichtbar, wenn Sie die Fähigkeit haben).

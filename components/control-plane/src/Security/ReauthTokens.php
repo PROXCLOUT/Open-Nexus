@@ -43,6 +43,15 @@ final readonly class ReauthTokens
             && (int) ($data['e'] ?? 0) > ($now ?? new \DateTimeImmutable())->getTimestamp();
     }
 
+    /** The method of the proof (`password`, `totp`, `passkey`) a token was issued for; null for a token that is not valid (see `valid`) or has none. */
+    public function method(string $token): ?string
+    {
+        [$payload] = array_pad(explode('.', $token, 2), 2, '');
+        $data = json_decode((string) base64_decode(strtr($payload, '-_', '+/'), true), true);
+
+        return is_array($data) && is_string($data['m'] ?? null) ? $data['m'] : null;
+    }
+
     private function sign(string $payload): string
     {
         return rtrim(strtr(base64_encode(hash_hmac('sha256', $payload, $this->key, true)), '+/', '-_'), '=');

@@ -288,7 +288,7 @@ class Service implements InProject
         }
 
         $runtime = \App\Hosting\Runtime\RuntimeCatalog::info($this->kind, $spec);
-        unset($spec['phpState'], $spec['web'], $spec['maintenance']); // server-side state (web settings and maintenance have their own endpoints, hashes never leave) (installed patch level), not part of what a client edits
+        unset($spec['phpState'], $spec['web'], $spec['maintenance'], $spec['updateFailure']); // server-side state (web settings and maintenance have their own endpoints, hashes never leave) (installed patch level), not part of what a client edits
 
         return [
             'id' => $this->id,

@@ -249,6 +249,23 @@ final readonly class EnvStore
         return $env;
     }
 
+    /**
+     * Like `plain`, for a reader that must leave nothing behind in the unit of work: the rows are detached again. A removal deletes the variables with one DQL
+     * statement; rows still managed then point at a service that is being removed and make the flush fail.
+     *
+     * @return array<string, string>
+     */
+    public function read(Service $service): array
+    {
+        $env = [];
+        foreach ($this->list($service) as $var) {
+            $var->isMissing() || $env[$var->getName()] = $var->isSecret() ? $this->secrets->decrypt($var->getValue()) : $var->getValue();
+            $this->em->detach($var);
+        }
+
+        return $env;
+    }
+
     /** @return list<string> secrets that have no value yet (after cloning an environment): the service does not start without them */
     public function missing(Service $service): array
     {

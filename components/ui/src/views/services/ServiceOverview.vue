@@ -15,6 +15,7 @@ import Badge from '@/components/ui/Badge.vue'
 import TemporaryAddressDialog from '@/components/domain/TemporaryAddressDialog.vue'
 import { serviceAddress, temporaryButton } from '@/utils/address'
 import DiagnosisCard from '@/components/domain/DiagnosisCard.vue'
+import StoreUpdateCard from '@/components/store/StoreUpdateCard.vue'
 import DatabaseAdminPanel from '@/components/domain/DatabaseAdminPanel.vue'
 import DatabaseExternalAccess from '@/components/domain/DatabaseExternalAccess.vue'
 import type { Service } from '@/api/types'
@@ -59,6 +60,7 @@ function rotate() {
   <div class="stack">
     <p v-if="simple" class="sentence">{{ sentence }}</p>
     <DiagnosisCard v-if="service.diagnosis && service.status === 'error'" :diagnosis="service.diagnosis" @done="emit('changed')" />
+    <StoreUpdateCard v-if="service.storeUpdate" :service="service" @changed="emit('changed')" />
     <Card v-if="service.kind === 'website' && !service.currentDeploymentId" :title="t('defaultpages.nocontent_title')">
       <p class="muted">{{ t('defaultpages.nocontent') }}</p>
       <p v-if="previewUrl"><a :href="previewUrl" target="_blank" rel="noopener noreferrer"><ExternalLink :size="14" aria-hidden="true" /> {{ t('defaultpages.nocontent_preview') }}</a></p>

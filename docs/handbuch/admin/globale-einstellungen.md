@@ -17,6 +17,7 @@ Als Betreiber legen Sie fest, wie der gesamte Server arbeitet: Adresse, E-Mail, 
 | **Domains und Adressen** | Basis-Domain für Plattform-Adressen, Ziel für eigene Domains | `NEXUS_BASE_DOMAIN`, `NEXUS_EDGE_HOSTNAME`; die öffentliche Adresse des Servers tragen Sie auf der Server-Seite ein (`NEXUS_PUBLIC_IPV4`/`NEXUS_PUBLIC_IPV6` gelten nur noch als Ersatz) |
 | **Updates** | Update-Feed, Kanal, Wartungsfenster, automatische Sicherheitsupdates | `NEXUS_UPDATE_FEED`, `NEXUS_UPDATE_PUBKEY`, `NEXUS_UPDATE_MAX_AGE_DAYS`; Wartung über die API |
 | **Sicherheit** | Standardmodus der Regeln, Ausnahmen, Mindestanforderungen je Sicherheitsstufe | Regelkatalog im Code, Ausnahmen über die API |
+| **Löschen & Bestätigung** | Ob Betreiber für zerstörerische Aktionen einen Grund nennen müssen und ob die erneute Anmeldung ein Passkey sein muss | Einstellungen › Löschen & Bestätigung, siehe [Löschen und Bestätigung](loeschen-und-bestaetigung.md) |
 | **Protokoll** | Aufbewahrung, Kopie außerhalb des Servers | Audit-Export über die API |
 | **KI** | Anbieter, Modelle, Standardeinstellungen | Über die API, Oberfläche folgt |
 | **Netz** | WireGuard-Netz für weitere Server | `NEXUS_WG_NETWORK`, `NEXUS_WG_PUBLIC_KEY`, `NEXUS_WG_ENDPOINT` |

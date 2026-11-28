@@ -165,6 +165,12 @@ class Job
         return $this->payload;
     }
 
+    /** Removes payload keys that must not outlive the work (values the person typed for one run): called when the job is done, whatever the outcome. @param list<string> $keys */
+    public function scrubPayload(array $keys): void
+    {
+        $this->payload = array_diff_key($this->payload, array_flip($keys));
+    }
+
     public function getActor(): string
     {
         return $this->actor;

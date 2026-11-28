@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { PackagePlus, Plus, Store } from 'lucide-vue-next'
+import { ArrowUpCircle, PackagePlus, Plus, Store } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, query } from '@/composables/useApi'
 import { useTable } from '@/composables/useTable'
 import { useToasts } from '@/composables/useToasts'
@@ -54,6 +54,7 @@ async function create() {
 
 <template>
   <PageHeader :title="t('storeadmin.title')" :subtitle="t('storeadmin.subtitle')">
+    <Button variant="secondary" :icon="ArrowUpCircle" to="/system/store-updates" data-test="store-updates-link">{{ t('storeupdate.overview.open') }}</Button>
     <Button variant="primary" :icon="Plus" @click="open">{{ t('storeadmin.new') }}</Button>
     <template #more><RouterLink to="/store">{{ t('storeadmin.to_store') }}</RouterLink></template>
   </PageHeader>

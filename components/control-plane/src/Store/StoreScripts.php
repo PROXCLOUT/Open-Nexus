@@ -195,6 +195,50 @@ final readonly class StoreScripts
     }
 
     /**
+     * Runs one phase of a version in the cell of a template service (update, healthcheck, uninstall) with values that are already resolved. The script
+     * goes to the cell of the service's environment only; secret values are redacted from the output and never reach the log, the audit trail or an
+     * event. The run is audited (`store.script.run`, `store.script.run_failed`) like the one of an installation.
+     *
+     * @param array<string, mixed> $content      content of the version
+     * @param array<string, string> $env
+     * @param list<string>         $secretKeys
+     * @param list<string>         $secretValues
+     *
+     * @return array{phase: string, exitCode: int, stdout: string, stderr: string, truncated: bool, timedOut: bool, durationMs: int}|null null: the version has no script for the phase
+     *
+     * @throws \App\Nexusd\NexusdException
+     */
+    public function runForService(Service $service, string $version, string $phase, array $content, array $env, array $secretKeys, array $secretValues, Job $job): ?array
+    {
+        $script = $content['scripts'][$phase] ?? null;
+        if ($script === null) {
+            return null;
+        }
+        $itemId = (string) ($service->getSpec()['catalogId'] ?? '');
+        $result = $this->log->step($job, 'script_'.$phase, 'store.script.run', $itemId.' '.$version.' · timeout '.(int) $content['timeoutSeconds'].' s', fn () => $this->cells->call($service->getEnvironment(), 'store.script.run', [
+            'service' => null, 'itemId' => $itemId, 'version' => $version, 'phase' => $phase, 'script' => $script, 'scriptSha256' => hash('sha256', $script),
+            'env' => $env === [] ? new \stdClass() : $env, 'secretKeys' => $secretKeys, 'timeoutSeconds' => (int) $content['timeoutSeconds'],
+        ], $job->step('script:'.$phase)), $secretValues, fn (array $r) => $this->outcome($phase, $r, $secretValues));
+        $run = $this->outcome($phase, $result, $secretValues);
+        $this->audit->recordIds(
+            $job->getActor(), 'store.script.run', $itemId,
+            ['version' => $version, 'phase' => $phase, 'environment' => $service->getEnvironment()->getId(), 'service' => $service->getId(), 'scriptSha256' => hash('sha256', $script), 'exitCode' => $run['exitCode'], 'durationMs' => $run['durationMs']],
+            $service->customerId(), $service->subscriptionId(), $service->projectId(),
+        );
+        if ($run['exitCode'] !== 0) {
+            $this->audit->recordIds($job->getActor(), 'store.script.run_failed', $itemId, ['version' => $version, 'phase' => $phase, 'exitCode' => $run['exitCode'], 'service' => $service->getId()], $service->customerId(), $service->subscriptionId(), $service->projectId());
+            $this->events->publish(
+                'store.script.run_failed',
+                ['item' => $service->getName(), 'version' => $version, 'phase' => $phase, 'project' => $service->getEnvironment()->getProject()->getName(), 'exitCode' => $run['exitCode']],
+                ['customerId' => $service->customerId(), 'subscriptionId' => (string) $service->subscriptionId(), 'projectId' => $service->projectId(), 'serviceId' => $service->getId()],
+                'store.script.run_failed:'.$job->getId().':'.$phase,
+            );
+        }
+
+        return $run;
+    }
+
+    /**
      * @param list<array<string, mixed>>                $spec
      * @param array<string, array{v: string, s: bool}> $stored
      *

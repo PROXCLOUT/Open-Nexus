@@ -443,6 +443,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
 - Software-Updates und Sicherheitslücken (siehe kunden/software-updates-und-sicherheitsluecken) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Was Sie tun, wenn Ihre Website ein Update oder eine Sicherheitslücke meldet.
 - Stack-Anwendungen (z. B. KIWI) (siehe kunden/stack-anwendungen) [Stand: verfügbar (Entwicklungsstand)]: Wo: Services. Manche Store-Vorlagen, zum Beispiel KIWI , legen bei der Installation mehr als einen Service an: die Vorlage selbst, eine PHP-Website und eine Datenbank. Im Panel sehen Sie das als eine Anwendung .
+- Einen Service aus dem Store aktualisieren (siehe kunden/store-vorlagen-aktualisieren) [Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11-28)]: Wo: Services › Ihr Service › Übersicht. Wie Sie einen Service, der aus einer Store-Vorlage stammt (zum Beispiel KIWI), auf eine neuere Version bringen, was dabei passiert und was Sie tun, wenn es schiefgeht.
 - Team einladen (siehe kunden/team-einladen) [Stand: verfügbar (Entwicklungsstand)]: So laden Sie Kollegen oder Dienstleister ein, mit einer Rolle, die genau zu ihrer Aufgabe passt.
 - Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse) [Stand: verfügbar (Entwicklungsstand)]: So bekommen Sie in Sekunden eine Adresse wie blue-fox-4f2a.apps.example.com für Ihre Website, zum Testen oder zum Zeigen an Kunden.
 - Übersicht verstehen (siehe kunden/uebersicht-verstehen) [Stand: verfügbar (Entwicklungsstand)]: Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht.
@@ -466,6 +467,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Integrationen und Dienstkonten (siehe admin/integrationen) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie andere Systeme (zum Beispiel Plane oder ein eigenes Kundenportal) ohne Programmcode an OpenNexus anbinden und wie sich Fremdsysteme mit eng begrenztem Zugang bei OpenNexus melden.
 - KI verwalten (siehe admin/ki-verwalten) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
 - Kunden und Abonnements (siehe admin/kunden-und-abonnements) [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]: So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder.
+- Löschen und Bestätigung (Löschrichtlinie) (siehe admin/loeschen-und-bestaetigung) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-28)]: Wo: Einstellungen › Sicherheit › Löschen & Bestätigung . Hier legen Sie fest, ob Betreiber für zerstörerische Aktionen einen Grund nennen müssen und ob die erneute Anmeldung mit einem Passkey erfolgen muss.
 - Mail-Betrieb (siehe admin/mail-betrieb) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So richten Sie den Mailserver ein, betreiben ihn mit Warteschlange, Replikation und Quarantäne und stellen die globalen Mail-Einstellungen ein, einschließlich Webmail, Kalender und Virenprüfung.
 - Monitoring: Auslastung des ganzen Servers (siehe admin/monitoring) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-28)]: Das Monitoring zeigt Ihnen als Betreiber, wie stark der Server ausgelastet ist und wer wie viel verbraucht: nach Kunden, Abonnements, Projekten, Umgebungen und Services.
 - PHP-Versionen, Einstellungen und Sicherheitsupdates (siehe admin/php-versionen-und-sicherheit) [Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11); `php]: Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
@@ -1743,6 +1745,17 @@ Betreiber: „Und diese Seite soll nur als eingeloggter Administrator funktionie
 5. **Grenzen, ehrlich:** Das Ticket schützt vor dem Aufrufen der Seite und ihrer Daten durch Fremde, nicht vor einem Angreifer, der die Sitzung eines Administrators samt frischer Bestätigung hat (der bekommt auch die Challenge); signiert wird weiterhin nur mit dem Genehmiger-Passkey. Der Schlüssel der Control Plane unterschreibt jetzt auch Tickets: die Domänentrennung verhindert, dass eine Anfragesignatur als Ticket gilt (und umgekehrt). Ein Benutzer mit dem Recht einer Aktion (zum Beispiel `project.delete`) bekommt ein Ticket für **diese** Aktion, wie schon die Challenge.
 6. Für den **nächsten Fable-Prüfpunkt** vorgemerkt: `approvepage/access.go` (Prüfreihenfolge, Domänentrennung, Wiederholungsspeicher fail closed, Fehlversuch-Begrenzung hinter dem Tunnel: die Client-Adresse aus `CF-Connecting-IP`/`X-Forwarded-For` ist vom Anrufer wählbar, die Gesamtgrenze begrenzt trotzdem), `Approvals::registrationLink`/`ApprovalTicket` (Rechte, Ticket nur nach Rechteprüfung), Befehlsausgabe (Quoting der E-Mail und Pfade).
 
+## Nachtrag 2026-11-28 (4): Löschrichtlinie der Betreiber (Grund und Passkey), die zweite Signatur bleibt Pflicht
+
+Anlass (Betreiber): „In den Server-Einstellungen soll man einstellen können, ob der Administrator einen Grund fürs Löschen braucht und ob ein Passwort reicht oder ein Passkey nötig ist.“
+
+- **Einstellungen** (Abschnitt `deletion`, nur Betreiber, Änderung mit erneuter Anmeldung, im Audit als `settings.section.changed`): `requireReason` (Standard **an**) und `confirmMethod` (`password` | `passkey`, Standard `password`).
+- **Geltungsbereich:** zerstörerische Betreiberaktionen (`DeletionPolicy::OPERATIONS`: Löschen, Zurücksetzen, Bereinigen, „Jetzt endgültig löschen“ von Kunde, Abonnement, Projekt, Umgebung, Service, Mail-Domain, Postfach, Sicherung, Erweiterung). Kunden bleiben unverändert; ein Betreiber ist, wer `User::isOperator()` ist.
+- **Durchsetzung am Server, in der `SecurityGate`** (hinter der Prüfung von `x-reauth`, vor dem Controller): Bei `passkey` muss der `X-Nexus-Reauth` mit der Methode `passkey` ausgestellt worden sein (der Token trägt die Methode; die Passkey-Signatur der zweiten Freigabe zählt als solcher Nachweis), sonst `403 auth.passkey_required`. Bei `requireReason` verlangt jede bestätigende Anfrage (und der Plan von „Jetzt endgültig löschen“, wie bisher) ein `reason` von 3 bis 500 Zeichen, sonst `422 validation.failed`. Jede bestätigte Aktion schreibt `operator.destructive.requested` (Aktion, Methode, Grund) **vor** der Ausführung.
+- **Bewusst nicht abschaltbar:** die zweite Signatur von nexusd für unumkehrbare Operationen (Nr. 1 und 2 oben). Sie wird von nexusd selbst geprüft; ein Schalter im Panel könnte von dem ausgeschaltet werden, der aufgehalten werden soll. Die Richtlinie verschärft nur das Panel (Nachvollziehbarkeit, stärkerer Nachweis vorab) und kann nichts lockern, was nexusd verlangt.
+- **Risiko, bekannt:** Mit `passkey` und einem Betreiber ohne Passkey kann dieser nicht löschen (gewollt, im Dialog und im Handbuch erklärt). Die Richtlinie schützt nicht gegen eine übernommene Control Plane (das tut allein die Signatur in nexusd).
+- Tests: `DeletionPolicyTest` (Grund beim Bestätigen, nicht im Plan, Kunden unberührt, Passkey statt Passwort, Audit, Schalter), Vitest `deletion.test.ts`. Handbuch: Löschen und Bestätigung (siehe admin/loeschen-und-bestaetigung).
+
 # Seite: adr/adr-0018-store-editor-install-scripts (Quelle: docs/decisions/adr-0018-store-editor-install-scripts.md)
 
 ## ADR-0018: Bearbeitbarer Store mit Installationsskripten
@@ -1807,8 +1820,19 @@ Auslöser: Für KIWI soll die Installation aus dem Store Datenbank und Website a
 - **Eingaben:** `hidden: true` (nur mit Standardwert, nicht bei `password`) blendet ein vom Betreiber vorbelegtes Feld für den Kunden aus (z. B. `REPO_URL`, `REPO_REF`). Der Kunden-Store liefert für Vorlagen `label`, `hint`, `help`, `example`. Das GitHub-Token bleibt eine reine Installationseingabe (`password`), es gibt weiterhin **keine** gespeicherten Geheimnisse je Store-Eintrag. Ein zweites Token (`COMPOSER_GITHUB_TOKEN`) ist ein gewöhnliches optionales Passwortfeld.
 - **Hilfslinks, versteckte Eingaben, `DATABASE_URL` (2026-11-26):** Eingaben haben optional `links` (höchstens 5, `label` ≤ 80 Zeichen, nur `https` ohne Zugangsdaten, serverseitig geprüft; Anzeige im Assistenten in neuem Tab mit `rel="noopener noreferrer"`). Bei `hidden` nimmt der Server **immer** den gespeicherten Standardwert (ein vom Client gesendeter Wert wird ignoriert, auch im Testlauf); der Katalog liefert dafür `default: null` und nicht das Git-Repository der Quelle. **`DATABASE_URL` ist als freie Eingabe für alle Einträge verboten** (`422`): die Verbindungszeichenfolge kommt immer aus `stack.requires`, bei neuer **und** bei gewählter vorhandener Datenbank (Tests). Ältere Vorlagen ohne Stack, die sie als Eingabe führten, müssen für eine neue Version auf `stack.requires` umgestellt werden.
 - **Node.js im Stack (2026-11-26):** `stack.website.node` (`"22"`, `"24"`) wird als `php.node` an `workload.deploy` gereicht; nexusd installiert Node.js aus dem offiziellen nodejs.org-Archiv mit fest hinterlegter SHA-256 als root der Zelle in der Bereitstellungsphase (kein `curl | sh`, kein NodeSource). Die Netzfreigabe `registry.npmjs.org:443` steht weiter im `egress` des Eintrags. Nie auf echtem Host gelaufen.
-- **Grenzen/Offen:** Update- und Deinstallationsskripte laufen bisher nur für Erweiterungen (`kind: extension`); für Vorlagen verdrahtet die Control Plane nur `install` und `healthcheck` (die Skripte werden mitgespeichert und per Prüfsumme gesichert). Eine Datenbank je Stack; der Vorlagendienst zählt als Dienst auf `maxServices`. Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank bestehen (eigene Dienste), es sei denn, er wählt `deleteMembers` (der Plan nennt sie vorher). **Mitgliedschaft (2026-11-28):** `services.stack_parent_id` verweist von Website/Datenbank auf den Vorlagendienst; die API liefert `Service.stack = {role, appServiceId, members}`, die UI zeigt den Vorlagendienst als eine Anwendung mit den Reitern PHP/Datenbank/Einstellungen seiner Mitglieder und gruppiert die Mitglieder in der Liste. Nie auf dem echten Host gelaufen: Node.js-Tarball (`php.node`), Composer-Lauf, `php-imagick` per apt, Egress zu GitHub/Packagist.
+- **Grenzen/Offen:** Update- und Deinstallationsskripte laufen für Erweiterungen (`kind: extension`) und, seit dem Nachtrag „Updates“ (2026-11-28), auch für Vorlagen (`update` beim Aktualisieren, `uninstall` beim Löschen; die Skripte sind per Prüfsumme gesichert). Eine Datenbank je Stack; der Vorlagendienst zählt als Dienst auf `maxServices`. Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank bestehen (eigene Dienste), es sei denn, er wählt `deleteMembers` (der Plan nennt sie vorher). **Mitgliedschaft (2026-11-28):** `services.stack_parent_id` verweist von Website/Datenbank auf den Vorlagendienst; die API liefert `Service.stack = {role, appServiceId, members}`, die UI zeigt den Vorlagendienst als eine Anwendung mit den Reitern PHP/Datenbank/Einstellungen seiner Mitglieder und gruppiert die Mitglieder in der Liste. Nie auf dem echten Host gelaufen: Node.js-Tarball (`php.node`), Composer-Lauf, `php-imagick` per apt, Egress zu GitHub/Packagist.
 - Tests: `StackInstallTest` (Plan ohne Anlegen, Anlage und Verknüpfung, Schwärzung in Auftrag/Audit/API, Rückbau, vorhandene Datenbank bleibt, Grenzen, Validierung, Seed `store-item.json` samt Prüfsummen), Vitest `stack.test.ts`, Go `php_kiwi_test.go`.
+
+## Nachtrag: Updates, geführte Neuinstallation und Deinstallation von Vorlagen (2026-11-28)
+
+Anlass (Betreiber): „Wie update ich einen bestehenden Service?“ Bis hierher verdrahtete die Control Plane für `kind: template` nur `install` und `healthcheck`.
+
+- **Angebot:** Gibt es für den Dienst einer lokalen Vorlage (`spec.catalogId = local.*`) eine **veröffentlichte** neuere Version (Entwurf und deaktivierter Eintrag zählen nicht), trägt der Service `storeUpdate` (`installedVersion`, `latestVersion`, `updateAvailable`, `blocked`, `lastFailure`, `replacedBy`); Liste und Übersicht zeigen die Marke, Betreiber die Übersicht `GET /system/store/updates`.
+- **Aktualisieren** (`POST /services/{id}/store-update`, Plan, dann bestätigen, `x-reauth`): Auftrag `service.store_update` (`StoreUpdateJobs`): geschützter Schnappschuss (`pre-deploy`, Label `pre-update: …`), `store.script.run` Phase `update` **der neuen Version**, dann `healthcheck`. Die Eingaben kommen aus dem Dienst (Klartextwerte aus `spec.inputs`, Geheimnisse aus den verschlüsselten verwalteten Variablen), versteckte Eingaben aus den Standardwerten der neuen Version, im Dialog getippte Werte gewinnen und **werden nie gespeichert**: Sie reisen verschlüsselt (`StoreScripts::pack`) im Auftrag, `Job::scrubPayload` entfernt sie, wenn der Auftrag endet (Erfolg oder endgültiger Fehlschlag), Ausgaben sind geschwärzt. Erst nach beiden Phasen trägt der Dienst die neue Version ein (`store.service.updated`). Schlägt ein Skript fehl, bleibt die alte Version eingetragen (`store.update_failed`, `result.backupId`, `Service.storeUpdate.lastFailure`, `store.service.update_failed`); die Wiederherstellung aus dem Schnappschuss wird angeboten (`restoreBackup`). Wachsende Rechte oder Netzziele verlangen `acceptPermissions`/`acceptEgress`.
+- **Änderung des Stacks:** Unterscheidet sich `stack` zwischen installierter und neuer Version (oder hat die neue Version kein `update`-Skript), geht kein Update an Ort und Stelle: Datenbank und Website legt nur eine Installation an. Der Plan sagt es (`plan.store_update_blocked_stack|script`, Feld `blocked`), `confirm: true` antwortet `409 store.update_requires_reinstall`. **Geführte Migration** (`POST /services/{id}/store-reinstall`): dieselbe Anlage wie `createService` (Plan mit allen Stack-Diensten, Preis, Grenzen), die neue Version **neben** dem alten Dienst, Name `<alt>-2`, Eingaben und gespeicherte Geheimnisse des alten Dienstes als Vorgabe; der neue Dienst trägt `catalog.replaces`, der alte `storeUpdate.replacedBy`. **Der alte Dienst bleibt unberührt, bis der Mensch ihn löscht**; nichts wird automatisch gelöscht oder umgezogen (Daten und Domains überträgt der Mensch, bevor er den alten Dienst löscht).
+- **Deinstallation:** `ServiceJobs::remove` führt vor dem Entfernen eines Dienstes aus einer lokalen Vorlage das `uninstall`-Skript der **installierten** Version aus (nach dem Schnappschuss, mit den Werten der Installation und, solange die Mitglieder noch da sind, der Stack-Verbindung). Ein fehlendes oder fehlschlagendes Skript (auch eine nicht erreichbare Zelle, eine gelöschte Version) hält das Entfernen nie auf (N1); der Schritt steht im Protokoll des Auftrags. Der Rückbau einer gescheiterten Stack-Installation und der Test-Klon laufen ohne `uninstall`.
+- **Grenzen/Offen:** Nie auf einem echten Host gelaufen (Fake-Backend, Incus-Mock). Beim Löschen mit `deleteMembers` löscht der Auftrag die Mitglieder vor dem Vorlagendienst; sein `uninstall` sieht dann die Datenbankverbindung nicht mehr (der Lauf wird dennoch versucht). Updates über Versionssprünge laufen als **ein** Lauf des `update`-Skripts der neuesten Version (kein Durchlaufen aller Zwischenversionen); die Änderungshinweise aller Zwischenversionen stehen im Plan.
+- Tests: `StoreUpdateTest` (Angebot, Plan, Erfolg mit getipptem Geheimnis, Geheimnis nirgends gespeichert, Fehlschlag mit Schnappschuss, Gesundheitsprüfung, Zustimmung, Stack geändert, kein Update-Skript, geführte Neuinstallation, `uninstall` beim Löschen und bei Fehlschlag, Rechte), Vitest `storeupdate.test.ts`.
 
 # Seite: adr/adr-0019-server-domains-temporary-addresses (Quelle: docs/decisions/adr-0019-server-domains-temporary-addresses.md)
 
@@ -2546,7 +2570,7 @@ Aus dem ersten Entwurf bleiben: der Abschnitt **Einstellungen → Lokale KI** (a
 
 | | |
 |---|---|
-| Status | angenommen; **auf einem echten Host nicht erprobt** (gegen Fakes und einen echten PTY im Test getestet); **für den nächsten Fable-Sicherheitsprüfpunkt vorgemerkt** |
+| Status | angenommen (Nachtrag 2026-11-28: Shell in eigener Einheit statt abgeschalteter Härtung von nexusd); **auf einem echten Host nicht erprobt** (gegen Fakes und einen echten PTY im Test getestet); **für den nächsten Fable-Sicherheitsprüfpunkt vorgemerkt** |
 | Datum | 2026-11-28 |
 | Konfidenz | `[Wahrscheinlich]` (Aufbau und Schutzmechanismen stehen; Verhalten der Shell unter systemd, Zusammenspiel mit Tunnel/Relay und das Restrisiko eines kompromittierten Administrators beweist erst die VM) |
 | Baut auf | ADR-0003 (siehe adr/adr-0003-agent-not-ssh) (Agent, nicht SSH), ADR-0004 (siehe adr/adr-0004-tech-stack) (nur nexusd ist privilegiert), ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen) (zweite Signatur, Freigabeseite, Nachträge: Zugangsticket, Sammelfreigabe), ADR-0021 (siehe adr/adr-0021-operator-roles-content-access) (Betreiberrollen, `content.access`) |
@@ -2579,9 +2603,27 @@ nexusd bekommt die Operation `host.shell.open` `{reason, ttlSeconds, cols, rows}
 | **Aufzeichnung ohne Lücke** | Eingabe und Ausgabe mit Zeitstempel als JSON-Zeilen unter `<state-dir>/host-shell/` (Verzeichnis 0700, Dateien 0600, 90 Tage). Kann nicht aufgezeichnet werden, startet die Sitzung nicht bzw. endet sofort (`recording_failed`). Die Aufzeichnung verlässt den Host nie (nicht im Audit, nicht im Export). |
 | **Audit** | nexusd: `nexusd.host.shell.open` (`success`/`denied`/`failure`) und `nexusd.host.shell.closed` (Dauer, Bytes, Grund, Dateiname) in der Hash-Kette. Control Plane: `system.shell.opened`/`system.shell.denied` (kritisch, für alle Betreiber sichtbar) und das Ereignis `system_shell.opened` an alle Betreiber (Benachrichtigung). |
 
-### 3. systemd-Härtung und der Preis dafür
+### 3. systemd-Härtung: nexusd bleibt gehärtet, die Shell läuft in einer eigenen Einheit (Nachtrag 2026-11-28)
 
-Der Dienst `nexusd` läuft gehärtet (`ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `NoNewPrivileges`, `RestrictNamespaces`, …). Ein Kind-Prozess erbt das alles: die Root-Shell hätte ein schreibgeschütztes Dateisystem, ohne `/root`, ohne `/tmp` des Hosts und ohne setuid. Das wäre keine Shell „wie per SSH als Admin“. Deshalb gilt: **mit `--allow-host-shell` schreibt `host-setup.sh` die Unit ohne diese Härtung** (Hinweis im Lauf, im Handbuch und in der Unit). Das ist der ehrliche Preis: nexusd selbst läuft dann ungehärtet; der Schutz verlagert sich vom Sandbox-Mechanismus auf den Schalter, die zweite Signatur und die Aufzeichnung. Wer die Host-Shell nicht braucht, lässt den Schalter aus und behält die Härtung. (Alternativen, die verworfen wurden: eine eigene Unit mit Unix-Socket-Aktivierung, die nexusd über einen weiteren privilegierten Pfad ansprechen müsste, und `systemd-run`, das nexusd freie Kommandozeilen mitgeben müsste. Beides öffnet mehr als der feste Aufruf.)
+**Ursprüngliche Fassung (ersetzt):** `--allow-host-shell` ließ `host-setup.sh` die Unit von nexusd ohne `ProtectSystem=strict`, `PrivateTmp`, `NoNewPrivileges` usw. schreiben, weil ein Kindprozess die Sandbox erbt und die Shell sonst schreibgeschützt wäre. Das war der falsche Preis: wer die Break-glass-Funktion einschaltete, entwaffnete dauerhaft den einzigen privilegierten Dienst, auch zwischen den Sitzungen.
+
+**Jetzt:** nexusd forkt die Shell **nie**. Die Shell startet in einer **eigenen, ungesandboxten Einheit**, die systemd selbst verwaltet:
+
+| Teil | Aufgabe |
+|---|---|
+| `opennexus-hostshell.socket` | lauscht auf `/run/opennexus/hostshell.sock` (Verzeichnis 0700, Socket 0600, nur root), `Accept=yes`, `MaxConnections=1` (eine Sitzung) |
+| `opennexus-hostshell@.service` | pro Verbindung eine Instanz, **ohne** Sandbox-Optionen; einziger Befehl: `nexusd hostshell-helper`; `KillMode=control-group`, `RuntimeMaxSec=3720` als Rückfall |
+| `nexusd hostshell-helper` (`internal/hostshell/helper*.go`) | prüft den Peer per `SO_PEERCRED` (uid 0 **und** `/proc/<pid>/exe` = dieses Binary), liest den ersten Rahmen (Fenstergröße), startet über das unveränderte `Start` in `pty_linux.go` die Login-Shell auf dem PTY und pumpt Bytes |
+| nexusd (`hostshell.Dial`) | verbindet sich mit dem Socket, schickt Rahmen (`r` Fenstergröße, `d` Tastenanschläge), liest die Ausgabe zurück, führt Ticket, Ein-Sitzung-Zustand, Leerlauf/Höchstdauer und die **Aufzeichnung** wie zuvor |
+
+Folgen:
+
+- nexusd läuft **immer** voll gehärtet (`opennexus status` prüft `ProtectSystem=strict` und warnt vor einem alten Drop-in). `host-setup.sh --allow-host-shell` schreibt nur noch Socket und Vorlagen-Einheit und startet den Socket; ohne die Option werden sie entfernt. Ein altes Drop-in `nexusd.service.d/host-shell.conf` wird entfernt.
+- Der Schalter bleibt zweistufig: `--allow-host-shell` in nexusd (sonst `hostshell.disabled` vor der Signatur) **und** der Socket (ohne ihn scheitert der Start mit `start_failed`, der Platz wird frei).
+- Neue Angriffsfläche: der Socket. Er ist nur für root erreichbar und der Helfer akzeptiert nur das nexusd-Binary; ein kompromittierter nexusd (root, gesandboxt) kann ihn trotzdem nutzen, **ohne** die zweite Signatur, weil die Prüfung in nexusd selbst liegt. Das ist kein Rückschritt gegenüber vorher (dort war nexusd ungesandboxt), aber auch kein Gewinn gegen diesen Angreifer: die Sandbox schützt vor Fehlern in nexusd außerhalb der Host-Shell, nicht vor einem vollständig übernommenen nexusd. Die Signaturprüfung im Helfer zu wiederholen würde die Genehmiger-Schlüssel in eine zweite Einheit tragen und wurde verworfen.
+- Verworfene Alternativen: `systemd-run --pty` über D-Bus aus nexusd (braucht eine D-Bus-Bibliothek im Modul, gibt nexusd das Recht, beliebige transiente Units zu starten, und `ProtectSystem` hindert den Zugriff auf den Bus nicht, würde aber die freie Befehlszeile an nexusd binden), und die Shell weiter als Kindprozess mit `ExecStart`-Wechsel der Umgebung (erbt die Sandbox).
+- Tests: `internal/hostshell/helper_test.go` (Dial gegen Serve über einen echten Unix-Socket mit gefälschtem PTY: Rahmen, Größe, Aufhängen beendet die Shell, Ende der Shell = EOF, abgelehnter Peer startet nichts, falscher erster Rahmen, Peer-Prüfung gegen `/proc`, Standardstarter ist der Helfer und nicht ein Fork), `TestHostShellIsNarrow` unverändert (die einzige Startstelle bleibt `pty_linux.go`), `scripts/tests/host-setup-dryrun-test.sh` (Einheiten, keine abgeschaltete Härtung), OS-Image `TestOperationsUnits`.
+- Auf einem echten Host weiterhin **ungetestet**: die Socket-Aktivierung und `SO_PEERCRED` unter systemd, das Verhalten der Shell in der ungesandboxten Einheit (Prüfpunkt-Liste unten gilt weiter).
 
 ### 4. „In alle Subscriptions“
 
@@ -2601,14 +2643,14 @@ Der Dienst `nexusd` läuft gehärtet (`ProtectSystem=strict`, `ProtectHome`, `Pr
 | Angreifer mit Root auf dem Host | irrelevant | hat schon alles; kann aber die Aufzeichnung löschen. Gegenmittel: Audit-Kette der Control Plane (Offsite-Export, ADR zum Audit) hält Öffnen/Schließen fest, nicht den Inhalt. |
 | Eingaben des Aufrufers als Kommando | nein | feste Argumentvektoren, kein Feld erreicht den Prozess; `TestHostShellIsNarrow` |
 
-Restrisiken, die der Prüfpunkt ansehen soll: (a) die Kombination Administratorkonto + Genehmiger-Passkey auf demselben Gerät (die Freigabeseite verlangt eine eigene Herkunft und ein Zugangsticket, ein Gerät kann trotzdem beides halten); (b) die Aufzeichnung liegt auf dem Host, den die Shell kontrolliert (Löschen möglich; das Audit hält Beginn und Ende); (c) fehlender Ausgabefilter: Geheimnisse, die in der Shell getippt oder angezeigt werden (Passwörter, Schlüssel), stehen **im Klartext in der Aufzeichnung** (Datei 0600, 90 Tage); (d) ungehärtetes nexusd, solange der Schalter an ist; (e) Leerlauf zählt auch Ausgabe (ein laufendes `tail -f` hält die Sitzung bis zum harten Ende offen).
+Restrisiken, die der Prüfpunkt ansehen soll: (a) die Kombination Administratorkonto + Genehmiger-Passkey auf demselben Gerät (die Freigabeseite verlangt eine eigene Herkunft und ein Zugangsticket, ein Gerät kann trotzdem beides halten); (b) die Aufzeichnung liegt auf dem Host, den die Shell kontrolliert (Löschen möglich; das Audit hält Beginn und Ende); (c) fehlender Ausgabefilter: Geheimnisse, die in der Shell getippt oder angezeigt werden (Passwörter, Schlüssel), stehen **im Klartext in der Aufzeichnung** (Datei 0600, 90 Tage); (d) der Socket `/run/opennexus/hostshell.sock`: ein übernommenes (gesandboxtes) nexusd erreicht ihn ohne zweite Signatur; (e) Leerlauf zählt auch Ausgabe (ein laufendes `tail -f` hält die Sitzung bis zum harten Ende offen).
 
 ## Folgen
 
 - Neue nexusd-Operation (`host.shell.open`, Vertrag 144, Code 138), Fehlercodes `hostshell.disabled`/`hostshell.busy`, neuer Zweig `internal/hostshell`, Flag `--allow-host-shell`, Option `--allow-host-shell` in `host-setup.sh` und `install.sh` (verlangt die Freigabeseite).
 - Neue API-Operation `createSystemShellSession` (684 Operationen), Fähigkeit `system.shell`, Ereignis `system_shell.opened`, Audit `system.shell.*` und `operator.terminal_root`, UI Einstellungen › System-Terminal mit rotem Banner, Countdown und „Zelle öffnen“.
 - Tests: Go (`hostshell`, `api/hostshell_test.go`, `nosh`, `incus` `asRoot`), PHPUnit `SystemShellTest`, Vitest `systemshell.test.ts`.
-- **Auf echtem Host ungetestet:** Terminalbetrieb unter systemd, Relay-Weg, Verhalten von `incus exec` aus der Shell. Beim nächsten Fable-Prüfpunkt prüfen (siehe `docs/versions/1.2.md`): Reihenfolge Schalter/Signatur in `execute`, Bindung der Signatur an Operation und Node (nicht an Grund und Dauer), Ein-Sitzung-Zustand und Ticket, Aufzeichnungsfehler → Ende, `asRoot`-Pfad (Berechtigung, Kundensichtbarkeit), der Preis der abgeschalteten Härtung.
+- **Auf echtem Host ungetestet:** Terminalbetrieb unter systemd, Relay-Weg, Verhalten von `incus exec` aus der Shell. Beim nächsten Fable-Prüfpunkt prüfen (siehe `docs/versions/1.2.md`): Reihenfolge Schalter/Signatur in `execute`, Bindung der Signatur an Operation und Node (nicht an Grund und Dauer), Ein-Sitzung-Zustand und Ticket, Aufzeichnungsfehler → Ende, `asRoot`-Pfad (Berechtigung, Kundensichtbarkeit), die Socket-Einheit und der Peer-Check des Helfers (der Preis der abgeschalteten Härtung entfällt).
 
 # Seite: adr/open-decisions (Quelle: docs/decisions/open-decisions.md)
 
@@ -3051,6 +3093,10 @@ Nur wer die Fähigkeit **`system.purge`** hat („endgültig löschen, ohne Kare
 | Eigene Rolle | nur, wenn ein Administrator sie unter **Einstellungen → Team und Rollen** ankreuzt (als „sensibel“ markiert) |
 | Kunden, persönliche Tokens, Dienstkonten | nie |
 
+## Grund und Passkey: die Löschrichtlinie
+
+Standardmäßig müssen Betreiber bei „Jetzt endgültig löschen“ (und bei jeder anderen zerstörerischen Aktion) einen **Grund** angeben; ob das so bleibt und ob die erneute Anmeldung ein **Passkey** sein muss, stellen Sie unter Einstellungen › Löschen & Bestätigung ein: Löschen und Bestätigung (siehe admin/loeschen-und-bestaetigung). Die zweite Signatur von nexusd gilt unabhängig davon immer.
+
 ## Wo finden Sie es
 
 - **Beim Löschen:** Im Löschen-Dialog von Umgebung, Projekt, Abonnement, Mail-Domain und Postfach steht unter dem Plan **„Stattdessen sofort endgültig löschen …“** (nur sichtbar, wenn Sie die Fähigkeit haben).
@@ -3378,6 +3424,7 @@ Als Betreiber legen Sie fest, wie der gesamte Server arbeitet: Adresse, E-Mail, 
 | **Domains und Adressen** | Basis-Domain für Plattform-Adressen, Ziel für eigene Domains | `NEXUS_BASE_DOMAIN`, `NEXUS_EDGE_HOSTNAME`; die öffentliche Adresse des Servers tragen Sie auf der Server-Seite ein (`NEXUS_PUBLIC_IPV4`/`NEXUS_PUBLIC_IPV6` gelten nur noch als Ersatz) |
 | **Updates** | Update-Feed, Kanal, Wartungsfenster, automatische Sicherheitsupdates | `NEXUS_UPDATE_FEED`, `NEXUS_UPDATE_PUBKEY`, `NEXUS_UPDATE_MAX_AGE_DAYS`; Wartung über die API |
 | **Sicherheit** | Standardmodus der Regeln, Ausnahmen, Mindestanforderungen je Sicherheitsstufe | Regelkatalog im Code, Ausnahmen über die API |
+| **Löschen & Bestätigung** | Ob Betreiber für zerstörerische Aktionen einen Grund nennen müssen und ob die erneute Anmeldung ein Passkey sein muss | Einstellungen › Löschen & Bestätigung, siehe Löschen und Bestätigung (siehe admin/loeschen-und-bestaetigung) |
 | **Protokoll** | Aufbewahrung, Kopie außerhalb des Servers | Audit-Export über die API |
 | **KI** | Anbieter, Modelle, Standardeinstellungen | Über die API, Oberfläche folgt |
 | **Netz** | WireGuard-Netz für weitere Server | `NEXUS_WG_NETWORK`, `NEXUS_WG_PUBLIC_KEY`, `NEXUS_WG_ENDPOINT` |
@@ -3932,6 +3979,41 @@ Sie möchten mehrere Kunden oder Abonnements gleichzeitig sperren oder einem Pla
 | Limit liegt unter aktueller Nutzung | Die Nutzung passt nicht in das neue Limit. | Reduzieren Sie die Nutzung oder wählen Sie einen größeren Plan. |
 | Kunde hat noch Abonnements | Ein Kunde mit Abonnements lässt sich nicht löschen. | Löschen Sie zuerst die Abonnements. |
 | Letzter Inhaber | Der letzte Inhaber kann nicht entfernt werden. | Benennen Sie zuerst einen zweiten Inhaber. |
+
+# Seite: admin/loeschen-und-bestaetigung (Quelle: docs/handbuch/admin/loeschen-und-bestaetigung.md)
+
+## Löschen und Bestätigung (Löschrichtlinie)
+
+Wo: Einstellungen › Sicherheit › **Löschen & Bestätigung**. Hier legen Sie fest, ob Betreiber für zerstörerische Aktionen einen Grund nennen müssen und ob die erneute Anmeldung mit einem Passkey erfolgen muss.
+
+[Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-28). Auf einem echten Host noch nicht ausprobiert.]
+
+## Was die Richtlinie regelt
+
+Die Richtlinie gilt **nur für Betreiber** (Kunden bleiben unverändert) und für die zerstörerischen Aktionen: Löschen, Zurücksetzen, Bereinigen („Endgültig löschen nach Wartezeit“) und **Jetzt endgültig löschen**. Das sind Kunde, Abonnement, Projekt, Umgebung (Löschen, Zurücksetzen, Bereinigen, Jetzt endgültig löschen), Service, Mail-Domain und Postfach (Löschen, Jetzt endgültig löschen), Sicherung und eine entfernte Erweiterung.
+
+| Einstellung | Standard | Wirkung |
+|---|---|---|
+| **Grund für Löschungen verlangen** (`deletion.requireReason`) | an | Bestätigt ein Betreiber eine solche Aktion ohne Grund (3 bis 500 Zeichen), lehnt der Server mit `422` ab. Der Plan braucht keinen Grund, nur die Bestätigung; bei „Jetzt endgültig löschen“ schon der Plan. Ist die Einstellung aus, ist der Grund freiwillig; wird trotzdem einer angegeben, wird er gespeichert. |
+| **Bestätigung der Betreiber** (`deletion.confirmMethod`) | Passwort | `Passwort`: die erneute Anmeldung mit Passwort, Code oder Passkey genügt. `Nur Passkey`: sie muss mit einem Passkey (WebAuthn) erfolgen, sonst antwortet der Server `403 auth.passkey_required`. Die Passkey-Signatur der zweiten Freigabe zählt als solcher Nachweis. |
+
+Die Prüfung läuft **auf dem Server**, nicht nur im Dialog: Ein Skript, das die API direkt aufruft, wird genauso abgewiesen.
+
+## Was Sie beim Löschen sehen
+
+Der Löschdialog eines Betreibers zeigt **„Ihre Regeln fürs Löschen“**: ob ein Grund verlangt wird, ob die Bestätigung ein Passkey sein muss, und den Hinweis auf die zweite Signatur. Das Feld **Grund** steht direkt darunter und muss bei Pflicht ausgefüllt sein, bevor sich der Bestätigen-Knopf aktivieren lässt. Verlangt die Richtlinie einen Passkey und Sie hatten sich eben mit dem Passwort bestätigt, öffnet sich die erneute Anmeldung **nur mit dem Passkey**.
+
+Betreiber ohne eingerichteten Passkey können bei der Einstellung „Nur Passkey“ nicht löschen. Richten Sie vorher Passkeys ein (Konto › Sicherheit).
+
+## Was die Richtlinie nicht abschalten kann
+
+Für **unumkehrbare** Vorgänge verlangt nexusd (der einzige privilegierte Prozess auf dem Server) **immer** zusätzlich die zweite Signatur mit einem Passkey auf der Freigabeseite (ADR-0017 (siehe adr/adr-0017-pruefpunkt-1-entscheidungen), Freigaben einrichten (siehe admin/freigaben-einrichten)). Das gilt unabhängig von dieser Richtlinie und lässt sich im Panel bewusst nicht ausschalten: Ein Schalter im Panel könnte von genau der Person ausgeschaltet werden, die aufgehalten werden soll. Die Richtlinie ergänzt diese Sperre um Nachvollziehbarkeit (Grund) und einen stärkeren Nachweis vorab (Passkey statt Passwort).
+
+## Protokoll
+
+- Jede bestätigte zerstörerische Aktion eines Betreibers schreibt `operator.destructive.requested` mit der Aktion (`operation`), der Art der Bestätigung (`method`: `password`, `totp`, `passkey`) und dem Grund (`reason`), **bevor** die Aktion läuft. Bei „Jetzt endgültig löschen“ steht der Grund zusätzlich im Ereignis `…purged` (`purge_reason`) und ist für den Kunden sichtbar.
+- Jede Änderung der Richtlinie steht als `settings.section.changed` (Abschnitt `deletion`, Feld, vorher, nachher) im Protokoll und verlangt die erneute Anmeldung.
+- Eine abgelehnte Passkey-Pflicht steht als `reauth.required` (verweigert, `required_method: passkey`).
 
 # Seite: admin/mail-betrieb (Quelle: docs/handbuch/admin/mail-betrieb.md)
 
@@ -4887,6 +4969,16 @@ Ein Stack gehört zur Version: eine Änderung nach der Veröffentlichung erzeugt
 - **`DATABASE_URL` ist nie ein Eingabefeld.** Die Verbindungszeichenfolge baut OpenNexus aus der Datenbank des Stacks, auch wenn der Kunde eine vorhandene Datenbank wählt. Ältere Vorlagen mit `DATABASE_URL` als Eingabe brauchen eine neue Version mit Stack.
 - **Node.js:** Im Reiter Stack (Website) lässt sich Node.js 22 oder 24 für Build-Skripte wählen. Dann `registry.npmjs.org:443` in die Netzfreigaben eintragen.
 
+## Neue Versionen und Updates (Store-Updates)
+
+Veröffentlichen Sie eine neue Version, sehen die Kunden an jedem betroffenen Service **„Update verfügbar: 1.0.0 → 1.0.1“** (Kundensicht: Einen Service aus dem Store aktualisieren (siehe kunden/store-vorlagen-aktualisieren)). Sie selbst haben die Übersicht **Store verwalten › Store-Updates**: alle Services mit neuerer Version, mit dem Stand (bereit, Stack geändert, fehlgeschlagen, Nachfolger läuft).
+
+- **Was „Aktualisieren“ tut** (Auftrag `service.store_update`): Schnappschuss der Umgebung (`pre-deploy`), das `update`-Skript **der neuen Version** mit den Eingaben der Installation (versteckte Felder aus den Standardwerten der neuen Version, Geheimnisse im Dialog neu abgefragt und nie gespeichert), dann `healthcheck`. Erst danach trägt der Service die neue Version ein. Die **Änderungshinweise** (Feld „Änderungshinweise“ der Version) erscheinen im Plan.
+- **Schlägt es fehl:** die alte Version bleibt eingetragen, das Protokoll und der Schnappschuss stehen am Auftrag und an der Karte des Services („Aus Schnappschuss wiederherstellen“).
+- **Rechte und Netzziele:** Wächst beides, verlangt die Bestätigung eine ausdrückliche Zustimmung.
+- **Schreiben Sie das `update`-Skript idempotent.** Es läuft in der Zelle des bestehenden Services mit denselben Variablen wie die Installation (plus `DATABASE_URL`/Adresse des Stacks, falls der Stack unverändert ist).
+- **Hat sich der Stack zwischen den Versionen geändert** (1.0.0 ohne, 1.0.1 mit MariaDB und PHP-Website) **oder fehlt der neuen Version das `update`-Skript**, geht kein Update an Ort und Stelle. Der Plan sagt es, und der Kunde wird durch eine **geführte Migration** geleitet: die neue Version wird mit allen Stack-Diensten **neben** dem alten Service installiert, der alte bleibt, bis der Kunde ihn löscht. Wollen Sie das vermeiden, geben Sie dem Stack in der neuen Version keine Änderung (gleiche Datenbank, gleiche Website-Einstellungen).
+
 ## Wenn etwas fehlschlägt
 
 Scheitert die Kette (zum Beispiel das Klonen mit falschem Token), werden die dabei angelegten Dienste samt automatischer Adresse wieder entfernt, eine vorhandene gewählte Datenbank bleibt bestehen, und eine Store-Gebühr wird freigegeben. Der Kunde kann mit korrigierten Angaben sofort neu beginnen. Ist der Server währenddessen nicht erreichbar, bleibt der Dienst mit Status „Fehler“ sichtbar und lässt sich von Hand löschen.
@@ -4904,7 +4996,7 @@ Beim Testlauf (Store verwalten, Reiter „Testlauf“) sehen Sie unter dem Forts
 
 ## Grenzen
 
-- Update- und Deinstallationsskripte einer Vorlage werden mitgespeichert, aber heute nur für Erweiterungen automatisch ausgeführt; für Vorlagen laufen Installation und Gesundheitsprüfung.
+- Das **Update-Skript** läuft beim Aktualisieren eines Services (siehe unten), das **Deinstallationsskript** beim Löschen eines Services; ein fehlschlagendes Deinstallationsskript hält das Löschen nie auf.
 - Eine Datenbank je Stack. Der Vorlagendienst selbst zählt als Dienst auf dem Limit.
 - Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank als eigene Dienste bestehen.
 - PHP-Erweiterungen außerhalb der Grundausstattung (zum Beispiel `imagick`) werden beim Bereitstellen der Website als Debian-Pakete installiert; die Zelle braucht dafür Zugriff auf die Paketquellen.
@@ -5025,31 +5117,10 @@ Nur Administratoren (Fähigkeit **`system.shell`**). Support, Techniker und Nur 
 Standardmäßig ist die Host-Shell **aus**. Dann meldet das Panel ruhig „Die Host-Shell ist auf diesem Server ausgeschaltet“. Einschalten kann nur, wer sich am Server anmelden kann:
 
 - **Neue Installation:** `sudo scripts/install.sh … --approval-listen <h:p> --approval-origin <https-url> --allow-host-shell` (die Freigabeseite ist Pflicht: ohne zweite Signatur gibt es keine Host-Shell). Oder `scripts/host-setup.sh … --allow-host-shell`.
-- **Bestehender Host** (nur nexusd-Dienst ändern):
+- **Bestehender Host:** `sudo bash scripts/host-setup.sh --trust-key <pfad> --login-origin <url> --approval-listen <h:p> --approval-origin <https-url> --allow-host-shell` mit den bisherigen Optionen erneut ausführen (idempotent). Das schreibt `opennexus-hostshell.socket` und `opennexus-hostshell@.service` und startet nexusd mit `--allow-host-shell` neu.
+- **OS-Image:** `echo NEXUSD_ALLOW_HOST_SHELL=1 | sudo tee -a /etc/opennexus/nexusd.env && sudo systemctl enable --now opennexus-hostshell.socket && sudo systemctl restart nexusd`.
 
-  ```bash
-  sudo mkdir -p /etc/systemd/system/nexusd.service.d
-  sudo tee /etc/systemd/system/nexusd.service.d/host-shell.conf >/dev/null <<'EOF'
-  [Service]
-  Environment=NEXUSD_ALLOW_HOST_SHELL=1
-  NoNewPrivileges=no
-  ProtectHome=no
-  ProtectSystem=no
-  PrivateTmp=no
-  ProtectKernelModules=no
-  ProtectControlGroups=no
-  ProtectKernelTunables=no
-  RestrictNamespaces=no
-  RestrictSUIDSGID=no
-  RestrictRealtime=no
-  LockPersonality=no
-  RestrictAddressFamilies=
-  SystemCallArchitectures=
-  EOF
-  sudo systemctl daemon-reload && sudo systemctl restart nexusd
-  ```
-
-  Ausschalten: die Datei löschen, `daemon-reload`, `restart nexusd`. **Wichtig:** Mit eingeschalteter Host-Shell läuft nexusd bewusst **ohne** systemd-Härtung (sonst wäre die Shell schreibgeschützt und ohne `/root`). Ein Neustart von nexusd beendet laufende Sitzungen.
+Ausschalten: `host-setup.sh` ohne `--allow-host-shell` erneut ausführen (entfernt Socket und Einheit) bzw. `sudo systemctl disable --now opennexus-hostshell.socket`. **Wichtig:** nexusd bleibt dabei **voll gehärtet** (`ProtectSystem=strict` usw.); die Root-Shell läuft in einer eigenen Einheit, nexusd vermittelt nur den Datenstrom und zeichnet auf. Ein Neustart von nexusd beendet laufende Sitzungen. `sudo opennexus status` zeigt den Zustand (gelb: eingeschaltet).
 
 ## Öffnen
 
@@ -6563,6 +6634,52 @@ Eine vorhandene Datenbank, die Sie bei der Installation nur **ausgewählt** habe
 
 Eine ältere Installation hat keine eigene Website und keine Datenbank: Es gibt keinen PHP-Reiter. Einstellungen zeigt dann den Hinweis, dass die Vorlage keine eigene Website hat, mit einem Link zur neuen Version mit Stack. Installieren Sie diese Version, damit PHP, Startverzeichnis und Datenbank vorhanden sind.
 
+# Seite: kunden/store-vorlagen-aktualisieren (Quelle: docs/handbuch/kunden/store-vorlagen-aktualisieren.md)
+
+## Einen Service aus dem Store aktualisieren
+
+Wo: Services › Ihr Service › Übersicht. Wie Sie einen Service, der aus einer Store-Vorlage stammt (zum Beispiel KIWI), auf eine neuere Version bringen, was dabei passiert und was Sie tun, wenn es schiefgeht.
+
+[Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11-28). Auf einem echten Host noch nicht gelaufen.]
+
+## Woran Sie ein Update erkennen
+
+Hat der Betreiber eine neuere **veröffentlichte** Version der Vorlage bereitgestellt, steht in der Service-Liste neben dem Namen die Marke **„Update 1.0.1“**, und die Übersicht des Services zeigt die Karte **„Update aus dem Store“** mit **„Update verfügbar: 1.0.0 → 1.0.1“**. Entwürfe und zurückgezogene (deaktivierte) Vorlagen bieten kein Update an.
+
+Betreiber sehen alle betroffenen Services auf einen Blick unter **Store verwalten › Store-Updates**.
+
+## Aktualisieren
+
+1. **Aktualisieren** wählen. Sie sehen zuerst den **Plan**, es passiert nichts.
+2. Der Plan nennt die Versionen, die **Änderungshinweise** aller Versionen dazwischen („Was ist neu“), den Schnappschuss vorab, das Update-Skript, die Gesundheitsprüfung und die Angaben, die Sie noch einmal machen müssen.
+3. **Geheimnisse** wie ein GitHub-Token werden bei jedem Update erneut abgefragt. Was Sie hier tippen, gilt **nur für diesen Lauf** und wird nirgends gespeichert. Lassen Sie ein Feld leer, nimmt das Update den bei der Installation gespeicherten Wert. Die übrigen Angaben der Installation gelten weiter; vom Betreiber vorbelegte (versteckte) Felder nehmen den Standardwert der neuen Version.
+4. Verlangt die neue Version **mehr Rechte oder neue Netzziele**, steht das im Plan, und Sie müssen es ausdrücklich erlauben. Ohne Ihre Zustimmung ändert sich nichts.
+5. **Bestätigen.** Ablauf: Schnappschuss der Umgebung, Update-Skript der neuen Version, Gesundheitsprüfung. **Erst danach** trägt der Service die neue Version ein.
+
+## Wenn das Update fehlschlägt
+
+- Die **alte Version bleibt eingetragen** und läuft weiter. Die Karte zeigt „Das letzte Update ist fehlgeschlagen“.
+- **Protokoll ansehen** zeigt jeden Schritt und die Ausgabe des Skripts (Geheimnisse stehen als `***`).
+- **Aus Schnappschuss wiederherstellen** bringt die Umgebung auf den Stand vor dem Update (Plan, dann bestätigen). Ein Wiederherstellen ist nur nötig, wenn das Skript halb gelaufen ist und etwas verändert hat.
+- Danach können Sie es erneut versuchen, sobald der Betreiber die Version repariert und veröffentlicht hat.
+
+## Wenn sich der Stack geändert hat
+
+Brachte Version 1.0.0 keinen Stack mit und Version 1.0.1 bringt MariaDB und eine PHP-Website, **kann kein Update an Ort und Stelle** laufen: Datenbank und Website legt nur eine Installation an. Der Plan sagt das ausdrücklich, und statt „Aktualisieren“ steht dort **„Neu installieren mit Stack“** (dasselbe gilt, wenn die neue Version kein Update-Skript hat; dort heißt es „Neu installieren“).
+
+Das ist eine **geführte Migration**:
+
+1. Der Plan listet alle neuen Services (Datenbank, Website, Anwendung) wie bei einer ersten Installation.
+2. Die neue Version wird **neben** dem alten Service installiert, mit dem Namen `<alter Name>-2`. Name, Angaben und die gespeicherten Geheimnisse des alten Services werden übernommen; Sie können sie überschreiben.
+3. Der **alte Service bleibt unangetastet**. Seine Karte sagt: „Die neue Version läuft als kiwi-2. Löschen Sie diesen alten Dienst, wenn alles passt.“ Dort steht auch **„Alten Dienst löschen“** (mit Schnappschuss und dem Skript zum Deinstallieren).
+4. Übertragen Sie Ihre Daten und Domains, prüfen Sie die neue Anwendung und löschen Sie dann den alten Service.
+
+Zu jedem Zeitpunkt gibt es höchstens einen Nachfolger je altem Service.
+
+## Beim Löschen: das Deinstallationsskript
+
+Löschen Sie einen Service aus einer Store-Vorlage, läuft zuerst das **Deinstallationsskript** der installierten Version (nach dem Schnappschuss). Scheitert es oder fehlt es, wird der Service **trotzdem** gelöscht; der Fehler steht im Protokoll des Auftrags.
+
 # Seite: kunden/team-einladen (Quelle: docs/handbuch/kunden/team-einladen.md)
 
 ## Team einladen
@@ -7324,7 +7441,7 @@ ADR-0014/0015. Kategorien wie angegeben; `metadata` enthält nur Kennungen, Name
 - `runtime.version_changed` (Service, von/nach), `runtime.settings_changed` (Feldnamen, Vorher/Nachher der Zahlen/Schalter; Befehle nur Länge und erstes Programm), `sftp`/`ssh`: `ssh.user.created|updated|deleted|enabled|disabled`, `ssh.key_added|removed` (Fingerabdruck, Typ; nie der Schlüsseltext), `ssh.shell_enabled|disabled`, `ssh.gateway.changed` (Kategorie `access_control`);
 - `files.saved` (Pfad, Größe, `snapshot_id`, `ephemeral`; **nie der Inhalt**), `files.uploaded|deleted|moved|copied|extracted|compressed|chmod|downloaded` (Pfade und Zahlen; Kategorie `data_export` bei `downloaded`), `files.listed` wird nicht einzeln protokolliert; Betreiber auf Kundendateien: zusätzlich `support_access.used`;
 - `terminal.session.started|ended|killed` (Umgebung, Service, Grund, Dauer, `recording: bool`; **nie Ein- oder Ausgaben**; Kategorie `access_control`), `terminal.recording.changed` (Einstellung);
-- `store.item.created|updated|published|disabled|enabled|deleted` (Eintrag, Version, bei `updated` die Namen der geänderten Felder, `version_created`; **nie Skripttext oder Eingabewerte**), `store.script.run|run_failed` (Eintrag, Version, Phase, Umgebung, Prüfsumme des Skripts, Exit-Code, Dauer; **nie Ausgabe oder Umgebung**; Kategorie `extension`), `store.item.test_run` (Umgebung, Ergebnis); `store.item.charged|charge_released|charge_release_failed` (Eintrag, Betrag, Währung, Intervall, bzw. Grund; Kunde und Abonnement als Bezug; Kategorie `billing`);
+- `store.item.created|updated|published|disabled|enabled|deleted` (Eintrag, Version, bei `updated` die Namen der geänderten Felder, `version_created`; **nie Skripttext oder Eingabewerte**), `store.script.run|run_failed` (Eintrag, Version, Phase, Umgebung, Prüfsumme des Skripts, Exit-Code, Dauer; **nie Ausgabe oder Umgebung**; Kategorie `extension`; auch für `update` und `uninstall` eines Dienstes aus einer Vorlage, dann mit `service`), `store.service.updated|update_failed` (Eintrag, Dienst, von, nach, `backupId`, bei `updated` die Prüfsumme der Version, bei `update_failed` der Fehlercode; **nie getippte Werte oder Ausgabe**), `store.item.test_run` (Umgebung, Ergebnis); `store.item.charged|charge_released|charge_release_failed` (Eintrag, Betrag, Währung, Intervall, bzw. Grund; Kunde und Abonnement als Bezug; Kategorie `billing`);
 - `package.installed|removed|disabled|enabled|scan_overridden|scripts_allowed` (Quelle, Name, Version, Prüfsumme (gekürzt), Befunde-IDs, Begründung bei Skripten als Text des Benutzers), `store.source.created|updated|deleted|synced` (Typ, URL ohne Zugangsdaten, `trust`; Kategorie `extension`);
 - `server_domain.connect_requested|updated|disconnected` (Hostname, Node, Anbietertyp, `isDefault`, `customerSelectable`, Zahl der entfernten Adressen; Kategorie `network`; **nie ein Anbieter-Token**), `domain.temporary_issued|temporary_extended` (Hostname, Service, `expiresAt`; Kategorie `network`; ADR-0019);
 - `ingress.configured|tested|tunnel_token_set|enabled|disabled` (Modus; **nie Token**; Kategorie `network`), `platform_cell.ensured|updated` (Rolle, Version, Image-Digest; Kategorie `system`).
@@ -7335,7 +7452,7 @@ nexusd-Ereignisse folgen dem Schema `nexusd.<op>` (z. B. `nexusd.dns.record.set`
 
 ## Aktionen von „Als Kunde ansehen“
 
-`operator.content_access` (Kategorie `support`; Operator greift per Rolle mit `content.access` ohne Freigabe auf Kundeninhalt zu; `metadata`: `operation`, `content_type`, `scope`, `operator_role`; **nie der Inhalt**; für den Kunden im Zugriffsprotokoll sichtbar), `operator.role.created|updated|deleted|assigned` (Kategorie `access_control`; `metadata`: Name, hinzugefügte/entfernte Fähigkeiten bzw. von → nach, `content_access`), `support.impersonation.requested|approved|denied|started|ended|expired|revoked` (Kategorie `support`; `metadata`: `impersonation_id`, `mode`, `target_user_id`, `duration_minutes`, `reason` als Text des Betreibers). In `act` trägt **jede Anfrage** der Sitzung `actor: {type: support, id: <operator>, on_behalf_of: <zielbenutzer>}` und `metadata.impersonation_id`; in `view` jede Anfrage auf `x-content`-Daten. Details: support-access.md (siehe contracts/support-access).
+`operator.destructive.requested` (Kategorie `access_control`; ein Betreiber bestätigt Löschen, Zurücksetzen, Bereinigen oder „Jetzt endgültig löschen“, **bevor** die Aktion läuft; `metadata`: `operation` (operationId), `method` (`password`, `totp`, `passkey`), `reason` (Grund, wenn angegeben; Pflicht, solange `settings.deletion.requireReason` gilt); Löschrichtlinie, siehe ADR-0017 Nachtrag 4), `operator.content_access` (Kategorie `support`; Operator greift per Rolle mit `content.access` ohne Freigabe auf Kundeninhalt zu; `metadata`: `operation`, `content_type`, `scope`, `operator_role`; **nie der Inhalt**; für den Kunden im Zugriffsprotokoll sichtbar), `operator.role.created|updated|deleted|assigned` (Kategorie `access_control`; `metadata`: Name, hinzugefügte/entfernte Fähigkeiten bzw. von → nach, `content_access`), `support.impersonation.requested|approved|denied|started|ended|expired|revoked` (Kategorie `support`; `metadata`: `impersonation_id`, `mode`, `target_user_id`, `duration_minutes`, `reason` als Text des Betreibers). In `act` trägt **jede Anfrage** der Sitzung `actor: {type: support, id: <operator>, on_behalf_of: <zielbenutzer>}` und `metadata.impersonation_id`; in `view` jede Anfrage auf `x-content`-Daten. Details: support-access.md (siehe contracts/support-access).
 
 ## Schwärzen an der Quelle („nie protokolliert“)
 
@@ -8060,7 +8177,7 @@ Das Panel ist ein Produkt mit Rollen-Modi (ADR-0007 (siehe adr/adr-0007-panel-st
 | `support.content.<typ>`, `support.grant.*` | Support-Freigaben (`logs`, `env`, `database`, `backups`, `evidence`) | UI |
 | `store.kind.*`, `store.class.*`, `store.trust.*`, `extension.status.*`, `extension.permission.<name>` | Store, Vertrauensstufen, Rechte | UI |
 | `environment.kind.production\|staging\|preview`, `project.status.*` | Projekte und Umgebungen | UI |
-| `settings.<abschnitt>.title` / `.hint` / `.help` | Abschnitt der globalen Einstellungen (`abschnitt` = `general`, `customerDefaults`, `hostingDefaults`, `dns`, `mail`, `backups`, `security`, `notifications`, `updates`, `store`, `legal`, `capacity`, `certificates`, `files`, `terminal`, `ssh`, `waf`, `intrusionPrevention`, `malware`, `vulnerabilities`, `monitoring`) | UI |
+| `settings.<abschnitt>.title` / `.hint` / `.help` | Abschnitt der globalen Einstellungen (`abschnitt` = `general`, `customerDefaults`, `hostingDefaults`, `dns`, `mail`, `backups`, `security`, `notifications`, `updates`, `store`, `legal`, `capacity`, `certificates`, `files`, `terminal`, `ssh`, `waf`, `intrusionPrevention`, `malware`, `vulnerabilities`, `monitoring`, `ai`, `deletion`) | UI |
 | `settings.<abschnitt>.<feldpfad>.label` / `.hint` / `.help` / `.example` | **Jedes** Feld der Einstellungen hat alle vier Schlüssel: Beschriftung, ein Satz unter dem Feld, ausführliche Hilfe, Beispielwert als Text. `feldpfad` = Punktpfad aus `SettingsField.path` (z. B. `settings.general.branding.accentColor.hint`). Auswahlwerte: `settings.<abschnitt>.<feldpfad>.option.<wert>`. Die API liefert die Schlüssel in `GET /system/settings/schema`; ein Test prüft Vollständigkeit in `de` und `en` | UI |
 | `software.kind.<art>`, `software.level.<stufe>`, `software.eol.<status>`, `software.summary.<fall>` (je `.simple`), `software.policy.auto.<stufe>` | Update-Center: Arten (`platform`, `runtime`, `extension`, `template`, `database`, `app_package`), Stufen (`patch`, `minor`, `major`), EOL-Status, kundentaugliche Zusammenfassungen (`security_fix`, `new_version`, `breaking`, `eol`), Richtlinien-Stufen (`off`, `security_only`, `minor`) | UI |
 | `bulk.resource.<ressource>`, `bulk.action.<ressource>.<aktion>`, `bulk.status.<status>`, `bulk.outcome.<ergebnis>`, `bulk.item.<status>` | Sammelaktionen: Ressourcen, Aktionen, Status (`queued`, `running`, `succeeded`, `partial`, `failed`, `canceled`), Plan-Ergebnisse (`would_change`, `skipped`, `forbidden`) | UI |
@@ -8114,7 +8231,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Eingehende Webhooks | `hook.not_found` (404), `hook.signature_invalid` (401), `hook.timestamp_stale` (401), `hook.payload_too_large` (413), `hook.rate_limited` (429) |
 | KI Verwaltung | `aiprovider.not_found`, `aimodel.not_found`, `aiassignment.not_found`, `aikey.not_found` (404), `ai.provider_url_forbidden` (422), `ai.location_invalid` (422), `ai.provider_not_ollama` (422), `ai.model_assigned` (409), `ai.assignment_exists` (409), `ai.provider_unreachable` (502), `ai.provider_auth_failed` (Prüfergebnis und Auftragsfehler), `ai.provider_exists` (409), `ai.model_exists` (409), `ai.runtime_disabled` (409), `ai.runtime_not_ready` (409), Auftragsfehler der lokalen KI: `ai.checksum_mismatch`, `ai.provision_failed`, `ai.version_unknown`, `ai.model_pull_failed`, `ai.runtime_nexusd_failed` |
 | KI Nutzung | `ai.no_model` (409, keine wirksame Zuweisung), `ai.no_model_operator` (409, Betreiber: kein aktives Chat-Modell), `ai.model_not_assigned` (403), `ai.purpose_not_allowed` (403), `ai.consent_required` (403), `ai.quota_exceeded` (429) |
-| Anmeldung und Identität | `auth.reauth_required` (403), `auth.ip_not_allowed` (403), `auth.mfa_required` (403, MFA muss erst eingerichtet werden), `mfa.already_enabled` (409), `mfa.required` (409), `mfa.invalid_code` (401), `passkey.invalid` (422), `passkey.not_found` (404), `session.not_found` (404), `token.not_found` (404), `token.scope_invalid` (422), `approval.required` (403), `approval.invalid` (403), `approval.no_approver` (403) |
+| Anmeldung und Identität | `auth.reauth_required` (403), `auth.passkey_required` (403, die Löschrichtlinie `settings.deletion.confirmMethod: passkey` verlangt einen Passkey als erneute Anmeldung), `auth.ip_not_allowed` (403), `auth.mfa_required` (403, MFA muss erst eingerichtet werden), `mfa.already_enabled` (409), `mfa.required` (409), `mfa.invalid_code` (401), `passkey.invalid` (422), `passkey.not_found` (404), `session.not_found` (404), `token.not_found` (404), `token.scope_invalid` (422), `approval.required` (403), `approval.invalid` (403), `approval.no_approver` (403) |
 | Projekte und Umgebungen | `project.not_found` (404), `project.exists` (409, `slug`), `project.not_ready` (409), `project.same_node` (409), `project.not_pending_deletion` (409), `project.grace_period_active` (409), `environment.not_found` (404), `environment.not_ready` (409), `environment.production_protected` (409; nur `purgeEnvironmentNow` der Produktion), `environment.production_only` (409; die Produktion ist die einzige Umgebung: Projekt löschen oder zurücksetzen), `environment.not_promotable` (409), `environment.grace_period_active` (409), `limit.exceeds_ceiling` (409, `params.limit`), `limit.exceeded` neu mit `maxProjects`, `maxEnvironmentsPerProject` |
 | Sicherheit | `policy.violation` (422, `params.rules` = Regel-IDs), `egress.port25_forbidden` (422), `egress.invalid` (422), `egress.loosening_forbidden` (409), `security.rule_not_found` (404), `security.rule_mode_not_allowed` (422), `security.loosening_forbidden` (409), `security.tier_required` (422), `security.ip_lockout` (422), `exception.not_found` (404), `exception.not_allowed` (422), `exception.expiry_too_far` (422), `finding.not_found` (404), `finding.action_invalid` (409), `quarantine.not_found` (404), `quarantine.already_active` (409), `quarantine.not_awaiting_approval` (409), `quarantine.approver_must_differ` (403), `evidence.not_found` (404), `support.access_required` (403, `params.scope`, `params.content`), `supportgrant.not_found` (404), `supportgrant.not_pending` (409), `supportgrant.too_long` (422) |
 | Audit | `audit.export_not_delete_protected` (422), `audit.export_unreachable` (409), `audit.range_invalid` (422) |
@@ -8134,7 +8251,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Datenbank-Verwaltung im Browser | `dbadmin.disabled` (403), `dbadmin.tool_unsupported` (422, `params.tool`), `database.not_ready` (409) |
 | SSH | `sshuser.not_found` (404), `ssh.username_exists` (409), `ssh.key_invalid` (422, `params.reason`: `type_not_allowed`, `too_short`, `format`, `options_not_allowed`), `ssh.disabled` (409) |
 | Bibliothek und Pakete | `package.not_found` (404), `package.source_not_allowed` (422), `package.vulnerable` (422, `params.ids`), `package.license_forbidden` (422, `params.license`), `package.integrity_mismatch` (409), `package.plan_changed` (409), `package.not_deactivated` (409), `package.scripts_reason_required` (422), `package.too_many_dependencies` (422), `storesource.not_found` (404), `storesource.in_use` (409), `storesource.url_forbidden` (422), `storesource.unreachable` (502) |
-| Store-Verwaltung (ADR-0018) | `storeitem.id_exists` (409), `storeitem.not_editable` (409), `storeitem.invalid_state` (409), `storeitem.in_use` (409, `params.installations`), `storeitem.version_immutable` (409), `storeitem.script_invalid` (422, `params.phase`, `params.rule`), `storeitem.disabled` (409), `store.payment_required` (409, `params.reason`: `billing_disabled`, `no_payment_method`, `subscription_not_billed`), Plan-Schritt `plan.store_charge_once|monthly|yearly` (`name`, `price`), `extension.input_missing` (422, `params.key`), `extension.environment_required` (422), `store.script_failed` (409, Job; `params.phase`, `params.exitCode`), `store.test_run_failed` (Job; `params.code`, `params.step`, `params.op`, `params.message`, `params.output`), `store.script_hash_mismatch` (nexusd, 400), Stack (Nachtrag): `stack.database_incompatible` (422, `params.engine`, `params.minVersion`), Plan-Schritte `plan.stack_database_create|reuse`, `plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, `plan.stack_rollback`, Auftrag `stack.install` (Kindaufträge `service.create`), Befunde `store.finding.*` (`pipe_to_shell`, `too_large`, `not_utf8`, `egress_invalid`, `egress_port25`, `egress_private`, `rm_root`, `no_scripts`, `shellcheck`) |
+| Store-Verwaltung (ADR-0018) | `storeitem.id_exists` (409), `storeitem.not_editable` (409), `storeitem.invalid_state` (409), `storeitem.in_use` (409, `params.installations`), `storeitem.version_immutable` (409), `storeitem.script_invalid` (422, `params.phase`, `params.rule`), `storeitem.disabled` (409), `store.payment_required` (409, `params.reason`: `billing_disabled`, `no_payment_method`, `subscription_not_billed`), Plan-Schritt `plan.store_charge_once|monthly|yearly` (`name`, `price`), `extension.input_missing` (422, `params.key`), `extension.environment_required` (422), `store.script_failed` (409, Job; `params.phase`, `params.exitCode`), `store.test_run_failed` (Job; `params.code`, `params.step`, `params.op`, `params.message`, `params.output`), `store.script_hash_mismatch` (nexusd, 400), Stack (Nachtrag): `stack.database_incompatible` (422, `params.engine`, `params.minVersion`), Plan-Schritte `plan.stack_database_create|reuse`, `plan.stack_website_create`, `plan.stack_address`, `plan.stack_script`, `plan.stack_rollback`, Auftrag `stack.install` (Kindaufträge `service.create`), Updates (Nachtrag 2026-11-28): `store.not_updatable` (409), `store.up_to_date` (409), `store.update_requires_reinstall` (409, `params.reason`: `stack_changed`, `no_update_script`), `store.update_failed` (Job; `params.phase`, `params.exitCode`, `params.backupId`), `store.already_reinstalled` (409, `params.name`), Plan-Schritte `plan.store_update_versions|notes|snapshot|script|healthcheck|inputs|rollback|blocked_stack|blocked_script|reinstall`, `plan.store_reinstall_keep_old|script|then_delete`, Auftrag `service.store_update`, UI `storeupdate.*`, Befunde `store.finding.*` (`pipe_to_shell`, `too_large`, `not_utf8`, `egress_invalid`, `egress_port25`, `egress_private`, `rm_root`, `no_scripts`, `shellcheck`) |
 | Ingress | `ingress.switch_needs_confirm` (409), `ingress.token_invalid` (422), `ingress.api_unreachable` (502), `ingress.mode_invalid` (422) |
 | Updates | `update.postpone_too_long` (422) |
 | Einstellungen | `settings.section_not_found` (404), `settings.version_conflict` (409), `settings.invalid` (422, `params.field`, `params.reason`: u. a. `contrast`, `operator_without_mfa`, `below_floor`, `plan_not_purchasable`), `settings.signup_requires_billing` (409), `settings.mail_test_failed` (502, `params.reason`: `connect`, `auth`, `tls`, `rejected`) |
@@ -9339,8 +9456,9 @@ Die **Schnappschüsse vor dem Speichern** (N3) legt nexusd **selbst** an (ADR-00
 2. **Zweite Signatur von nexusd selbst** (`approval.Verify`, Operation `host.shell.open`, Ziel `node`, an die Node-ID gebunden, höchstens 10 Minuten gültig, Nonce einmalig). Die Control Plane allein kann nie eine Host-Shell öffnen; ein gestohlenes Panel-Konto oder ein gestohlener Signaturschlüssel der Control Plane reicht nicht. Begründung und Dauer stehen im Ereignis (nicht in der Signatur: wer signiert, sieht sie auf der Freigabeseite des Panels nicht; das Ziel ist der ganze Node).
 3. **Eine Sitzung zugleich** (`hostshell.busy`, 409; der Platz ist ab `host.shell.open` bis zum Ende der Sitzung oder dem Ablauf des Tickets belegt). **Harte Obergrenze** `ttlSeconds` (höchstens 60 Minuten) ab dem Öffnen, **15 Minuten ohne Datenverkehr** beenden die Sitzung (`closed`-Frame mit `reason` `max_time` bzw. `idle`).
 4. **Lückenlose Aufzeichnung** (Eingabe **und** Ausgabe mit Zeitstempel in Millisekunden): JSON-Zeilen unter `<state-dir>/host-shell/<UTC-Zeit>-<sessionId>.jsonl`, Verzeichnis 0700, Dateien 0600, Aufbewahrung 90 Tage (älteres entfernt nexusd beim nächsten Öffnen). Die erste Zeile hält Genehmiger, Begründung und Ende, die letzte den Grund des Endes. **Kann die Aufzeichnung nicht geschrieben werden, startet die Sitzung nicht bzw. endet sofort** (`recording_failed`). Das Ereignis `nexusd.host.shell.closed` nennt Sitzung, Dauer, Bytes und Dateinamen; die Aufzeichnung selbst verlässt den Host nicht.
-5. **Fester Prozess:** die einzige Stelle ist `internal/hostshell/pty_linux.go`: `exec.Command("/bin/bash", "-l")` auf einem PTY, `Setsid`, Arbeitsverzeichnis `/root`, **feste** Umgebung (`TERM`, `HOME=/root`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `PATH`). Kein Argument, keine Variable und kein Feld der Operation erreicht Argumentvektor, Umgebung oder Benutzer; `Start` bekommt nur die Fenstergröße. Eingaben der Person werden ausschließlich Tastenanschläge auf dem PTY. Der Build-Test `internal/nosh` (`TestHostShellIsNarrow`) legt Datei, Vektor und Umgebung fest, `TestNoShellAnywhere` lässt `os/exec`, `exec.Command` und das Literal `/bin/bash` nur dort (und in den beiden Zellen-Ausnahmen) zu.
-6. nexusd läuft als root auf dem Host (`nexusd.service`); die Shell ist daher root. Ein nicht privilegierter nexusd würde eine nicht privilegierte Shell öffnen.
+5. **Eigene Einheit statt Kindprozess (Nachtrag 2026-11-28):** nexusd startet die Shell nie selbst und läuft **immer** mit voller systemd-Härtung. Er verbindet sich mit dem Socket `/run/opennexus/hostshell.sock` (`opennexus-hostshell.socket`, 0600, `Accept=yes`, `MaxConnections=1`); systemd startet je Verbindung `opennexus-hostshell@.service` (**ohne** Sandbox, nur `nexusd hostshell-helper`), der Helfer prüft den Peer (`SO_PEERCRED`: uid 0 und Binary = nexusd) und startet die Shell auf einem PTY. Rahmen nexusd → Helfer: 1 Byte Typ (`r` Fenstergröße cols/rows als zwei uint16, immer als erster Rahmen; `d` Tastenanschläge), 4 Byte Länge (Big Endian, höchstens 64 KiB), Nutzlast; Helfer → nexusd: rohe PTY-Ausgabe, Ende der Verbindung = Ende der Shell. nexusd führt Ticket, Ein-Sitzung-Zustand, Grenzen und Aufzeichnung wie zuvor; fehlt der Socket, endet die Sitzung mit `start_failed`. Der Helfer-Aufruf `nexusd hostshell-helper` ist kein Netzwerk- und kein Operations-Pfad (nur über Socket-Aktivierung mit der Verbindung auf stdin).
+6. **Fester Prozess:** die einzige Stelle ist `internal/hostshell/pty_linux.go` (im Helfer, nicht in nexusds Dienstprozess): `exec.Command("/bin/bash", "-l")` auf einem PTY, `Setsid`, Arbeitsverzeichnis `/root`, **feste** Umgebung (`TERM`, `HOME=/root`, `USER`, `LOGNAME`, `SHELL`, `LANG`, `PATH`). Kein Argument, keine Variable und kein Feld der Operation erreicht Argumentvektor, Umgebung oder Benutzer; `Start` bekommt nur die Fenstergröße. Eingaben der Person werden ausschließlich Tastenanschläge auf dem PTY. Der Build-Test `internal/nosh` (`TestHostShellIsNarrow`) legt Datei, Vektor und Umgebung fest, `TestNoShellAnywhere` lässt `os/exec`, `exec.Command` und das Literal `/bin/bash` nur dort (und in den beiden Zellen-Ausnahmen) zu.
+7. Der Helfer läuft als root (die Einheit hat keinen `User=`); die Shell ist daher root. Ein nicht privilegierter nexusd würde eine nicht privilegierte Shell öffnen.
 
 Ereignisse (Kategorie `security`, Schweregrad `warning`; bei Ablehnung `denied`): `nexusd.host.shell.open` (Metadaten `reason`, `ttl_seconds`, `approver`, `credential_id`, `result_session_id`, `result_ends_at`) und `nexusd.host.shell.closed` (`session_id`, `approver`, `reason`, `ended`: `closed_by_user|idle|max_time|disconnected|recording_failed|start_failed`, `duration_s`, `bytes_in`, `bytes_out`, `recording`). Fehlercodes: `hostshell.disabled` (403), `hostshell.busy` (409), dazu `approval.*`.
 
@@ -10738,6 +10856,7 @@ Eigenes Profil, Sitzungen, MFA, Passkeys, API-Tokens, Benachrichtigungen
 | `listPasskeys` | GET | `/me/passkeys` | Eigene Passkeys | `authenticated` |  |
 | `registerPasskey` | POST | `/me/passkeys` | Passkey registrieren (Abschluss) | `authenticated` |  |
 | `getPasskeyRegistrationOptions` | POST | `/me/passkeys/options` | WebAuthn-Optionen für die Registrierung | `authenticated` | reauth |
+| `getDeletionPolicy` | GET | `/me/deletion-policy` | Geltende Löschrichtlinie (Grund, Bestätigungsart) | `authenticated` |  |
 | `deletePasskey` | DELETE | `/me/passkeys/{passkeyId}` | Passkey entfernen | `authenticated` | reauth |
 | `listApiTokens` | GET | `/me/tokens` | Eigene API-Tokens | `authenticated` |  |
 | `createApiToken` | POST | `/me/tokens` | API-Token erzeugen | `authenticated` | reauth |
@@ -10975,6 +11094,8 @@ Websites, Apps, Datenbanken, Katalogdienste einer Umgebung; Deployments, Logs, U
 | `getService` | GET | `/services/{serviceId}` | Service abrufen | `service.read` |  |
 | `updateService` | PATCH | `/services/{serviceId}` | Service-Einstellungen ändern | `service.manage` |  |
 | `deleteService` | DELETE | `/services/{serviceId}` | Service löschen (Plan, dann bestätigen) | `service.manage` | reauth |
+| `updateStoreService` | POST | `/services/{serviceId}/store-update` | Dienst aus einer Store-Vorlage aktualisieren (Plan, dann bestätigen) | `service.manage` | reauth |
+| `reinstallStoreService` | POST | `/services/{serviceId}/store-reinstall` | Neue Version neben dem alten Dienst installieren (geführte Migration, Plan, dann bestätigen) | `service.manage` |  |
 | `startService` | POST | `/services/{serviceId}/start` | Service starten | `service.control` |  |
 | `stopService` | POST | `/services/{serviceId}/stop` | Service stoppen | `service.control` |  |
 | `restartService` | POST | `/services/{serviceId}/restart` | Service neu starten | `service.control` |  |
@@ -11043,6 +11164,7 @@ Store verwalten: eigene Einträge, Versionen und Installationsskripte (Betreiber
 
 | operationId | Methode | Pfad | Zusammenfassung | x-capability | Schutz |
 |---|---|---|---|---|---|
+| `listStoreUpdates` | GET | `/system/store/updates` | Store-Updates: Dienste mit neuerer Vorlagenversion | `store.read` |  |
 | `listStoreItems` | GET | `/system/store/items` | Eigene Store-Einträge auflisten (Betreiber, mit Entwürfen und deaktivierten) | `store.read` |  |
 | `createStoreItem` | POST | `/system/store/items` | Store-Eintrag anlegen (Entwurf) | `store.manage` |  |
 | `getStoreItemAdmin` | GET | `/system/store/items/{storeItemId}` | Store-Eintrag mit Arbeitsversion abrufen | `store.read` |  |

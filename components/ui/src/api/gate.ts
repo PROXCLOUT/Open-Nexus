@@ -64,16 +64,25 @@ export function storeReauthToken(token: string, expiresAt: string) {
 
 export function forgetReauthToken() { reauthToken = null }
 
-export interface ReauthPrompt { settle: (token: string | null) => void }
+export interface ReauthPrompt {
+  settle: (token: string | null) => void
+  /** the deletion policy of the operator demands a passkey: password and code do not count (server: `403 auth.passkey_required`) */
+  passkeyOnly?: boolean
+}
 export const reauthPrompt = shallowRef<ReauthPrompt | null>(null)
 let reauthInFlight: Promise<string | null> | null = null
 
-/** Opens the ReauthDialog (once, concurrent callers share it); resolves with a token or null when dismissed. */
-export function requestReauth(): Promise<string | null> {
+/**
+ * Opens the ReauthDialog (once, concurrent callers share it); resolves with a token or null when dismissed.
+ * `passkeyOnly`: the cached token (a password proof) is not good enough and is dropped, the dialog offers the passkey only.
+ */
+export function requestReauth(opts: { passkeyOnly?: boolean } = {}): Promise<string | null> {
+  if (opts.passkeyOnly) forgetReauthToken()
   const cached = currentReauthToken()
   if (cached) return Promise.resolve(cached)
   reauthInFlight ??= new Promise<string | null>((resolve) => {
     reauthPrompt.value = {
+      passkeyOnly: opts.passkeyOnly === true,
       settle: (token) => { reauthPrompt.value = null; reauthInFlight = null; resolve(token) },
     }
   })

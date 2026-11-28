@@ -29,6 +29,9 @@ use App\Nexusd\NexusdException;
 use App\Security\Access;
 use App\Store\Stack\StackInstaller;
 use App\Store\StoreCatalog;
+use App\Store\LocalStore;
+use App\Store\StoreUpdates;
+use App\Store\TemplateRuns;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -48,6 +51,9 @@ final class ServiceController extends ApiController
         private readonly StoreEntitlements $entitlements,
         private readonly StoreBilling $storeBilling,
         private readonly StackInstaller $stacks,
+        private readonly StoreUpdates $storeUpdates,
+        private readonly LocalStore $local,
+        private readonly TemplateRuns $templateRuns,
     ) {
     }
 
@@ -66,9 +72,72 @@ final class ServiceController extends ApiController
         $environment = $this->access->load(Environment::class, $environmentId);
         Environments::assertUsable($environment);
         $body = Body::from($request);
-        $name = $body->string('name', 2, 41);
 
+        return $this->createFrom($environment, $body->string('name', 2, 41), $body, $user);
+    }
+
+    /**
+     * The guided migration of a template service whose update cannot run in place (the stack changed, no `update` script): the newest published version
+     * is installed NEXT TO the old service (name, inputs and the secrets the old one holds are taken over unless typed again), the old one stays until the
+     * operator or customer deletes it (the new service shows `replaces`, the old one `storeUpdate.replacedBy`). Plan then confirm, like the install.
+     */
+    #[Op('POST', '/services/{serviceId}/store-reinstall', 'reinstallStoreService', 'service.manage')]
+    public function reinstall(string $serviceId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $old = $this->access->load(Service::class, $serviceId);
+        $info = $this->storeUpdates->info($old) ?? throw ProblemException::conflict('store.not_updatable');
+        $info['updateAvailable'] === true || throw ProblemException::conflict('store.up_to_date');
+        $info['replacedBy'] === null || throw ProblemException::conflict('store.already_reinstalled', ['name' => $info['replacedBy']['name']]);
+        $environment = $old->getEnvironment();
+        Environments::assertUsable($environment);
+        $body = Body::from($request);
+        $taken = array_flip(array_map(static fn (Service $s) => $s->getName(), $this->em->getRepository(Service::class)->findBy(['environment' => $environment])));
+        $name = $body->optionalString('name', 2, 41) ?? $this->freeName($taken, $old->getName());
+
+        $this->store->template((string) $info['itemId']) ?? throw ProblemException::notFound('catalog.not_found');
+        // what the old service holds is the default of the new one (plain inputs and stored secrets, hidden inputs from the new version); typed values win
+        $fields = $this->local->version((string) $info['itemId'], (string) $info['latestVersion'])->getContent()['inputs'];
+        $values = [];
+        foreach ($this->templateRuns->resolve($old, $fields, $body->optionalObject('inputs') ?? []) as $key => $row) {
+            $type = array_column($fields, 'type', 'key')[$key] ?? 'text';
+            $values[$key] = match ($type) {
+                'bool' => $row['v'] === 'true' || $row['v'] === '1',
+                'number' => (int) $row['v'],
+                default => $row['v'],
+            };
+        }
+        $catalog = ['catalogId' => $info['itemId'], 'inputs' => $values] + ($body->optionalObject('catalog') ?? []);
+        $create = Body::of(['name' => $name, 'kind' => 'catalog', 'confirm' => $body->confirmed(), 'catalog' => $catalog]);
+        $extra = [['plan.store_reinstall_keep_old', ['name' => $old->getName(), 'new' => $name, 'from' => $info['installedVersion'], 'to' => $info['latestVersion']]]];
+        $after = [['plan.store_reinstall_then_delete', ['name' => $old->getName()]]];
+
+        return $this->createFrom($environment, $name, $create, $user, $extra, $after, ['serviceId' => $old->getId(), 'name' => $old->getName(), 'version' => $info['installedVersion']]);
+    }
+
+    /** @param array<string, int> $taken */
+    private function freeName(array $taken, string $base): string
+    {
+        for ($n = 2; $n < 100; ++$n) {
+            $candidate = rtrim(substr($base, 0, 41 - strlen((string) $n) - 1), '-').'-'.$n;
+            if (!isset($taken[$candidate])) {
+                return $candidate;
+            }
+        }
+
+        throw ProblemException::conflict('service.exists');
+    }
+
+    /**
+     * The create flow shared by `createService` and the guided migration: parse, entitlements and price, stack plan, then confirm.
+     *
+     * @param list<array{string, array<string, scalar|null>}> $before steps put before the plan of the install (migration)
+     * @param list<array{string, array<string, scalar|null>}> $after  steps put after it
+     * @param array<string, string>|null                      $replaces the service this one replaces (migration): recorded as `spec.replaces`; a migration always answers a plan first
+     */
+    private function createFrom(Environment $environment, string $name, Body $body, User $user, array $before = [], array $after = [], ?array $replaces = null): JsonResponse
+    {
         $parsed = $this->phpPolicy->onCreate($environment, ServiceSpec::parse($body, $name, $this->store->template(...)), $body->optionalObject('website') ?? []);
+        $replaces === null || $parsed['spec']['replaces'] = $replaces;
 
         $entity = $parsed['kind'] === 'catalog' ? $this->store->entity((string) ($parsed['spec']['catalogId'] ?? '')) : null;
         $due = $entity === null ? null : $this->entitlements->due($entity, $environment->getSubscription(), $user);
@@ -81,10 +150,11 @@ final class ServiceController extends ApiController
             $prepared = $this->stacks->prepare($environment, $name, $parsed, $stack, is_string($reuse) && $reuse !== '' ? $reuse : null);
         }
         $start = fn (): Job => $prepared === null ? $this->creator->create($environment, $name, $parsed, $user) : $this->stacks->start($environment, $prepared, $user);
+        $planSteps = fn (): array => [...$before, ...($prepared['plan'] ?? ($replaces === null ? [] : [['plan.store_reinstall_script', ['name' => $name]]])), ...$after];
         if ($due !== null) { // a paid local template that is not free for this subscription: price in the plan, charged on confirm
             $this->storeBilling->assertCollectable($due, $environment->getSubscription());
             if (!$body->confirmed()) {
-                return $this->json((new Plan('service.create', [...($prepared['plan'] ?? []), StoreEntitlements::chargeStep($entity->getName(), $due)]))->toArray());
+                return $this->json((new Plan('service.create', [...$planSteps(), StoreEntitlements::chargeStep($entity->getName(), $due)]))->toArray());
             }
             $charge = $this->storeBilling->charge($entity, $environment->getSubscription(), $due, 'service', $user->getEmail());
             try {
@@ -100,8 +170,8 @@ final class ServiceController extends ApiController
 
             return $this->accepted($job);
         }
-        if ($prepared !== null && !$body->confirmed()) {
-            return $this->json((new Plan('service.create', $prepared['plan']))->toArray());
+        if (($prepared !== null || $replaces !== null) && !$body->confirmed()) {
+            return $this->json((new Plan('service.create', $planSteps()))->toArray());
         }
 
         return $this->accepted($start());
@@ -350,7 +420,10 @@ final class ServiceController extends ApiController
     {
         [$url, $kind, $internal] = $this->address($service);
 
-        return $service->toArray($this->access->permissions($service, ['service.']), $url, $kind, $internal, $this->stackOf($service));
+        $view = $service->toArray($this->access->permissions($service, ['service.']), $url, $kind, $internal, $this->stackOf($service));
+        ($update = $this->storeUpdates->info($service)) === null || $view['storeUpdate'] = $update; // installed template: newer version, blocked reason, last failure
+
+        return $view;
     }
 
     /**

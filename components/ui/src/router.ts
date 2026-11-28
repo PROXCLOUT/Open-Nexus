@@ -67,6 +67,7 @@ export const routes: RouteRecordRaw[] = [
       page(() => import('@/views/store/StoreView.vue'), { title: 'nav.store', capabilities: ['extension.read', 'extension.manage'] }, 'store'),
       page(() => import('@/views/store/StoreItemView.vue'), detailOf({ label: 'nav.store', to: '/store' }, ['extension.read', 'extension.manage']), 'store/:id', true),
       named('system-store-items', page(() => import('@/views/store-admin/StoreAdminView.vue'), { title: 'nav.storeadmin', capabilities: ['store.manage'] }, 'system/store-items')),
+      named('system-store-updates', page(() => import('@/views/store-admin/StoreUpdatesView.vue'), { title: 'storeupdate.overview.title', parent: { label: 'nav.storeadmin', to: '/system/store-items' }, capabilities: ['store.read'] }, 'system/store-updates')),
       page(() => import('@/views/store-admin/StoreItemEditView.vue'), detailOf({ label: 'nav.storeadmin', to: '/system/store-items' }, ['store.manage']), 'system/store-items/:id', true),
       page(() => import('@/views/software/SoftwareView.vue'), { title: 'nav.software', capabilities: ['software.read'] }, 'software'),
       page(() => import('@/views/security/SecurityView.vue'), { title: 'nav.security' }, 'security'),

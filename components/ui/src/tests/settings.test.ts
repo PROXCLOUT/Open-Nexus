@@ -38,7 +38,7 @@ function leaves(schema: Node, prefix = ''): { path: string; enum?: string[] }[] 
 
 const SECTIONS: Record<string, string> = {
   general: 'SettingsGeneral', customerDefaults: 'SettingsCustomerDefaults', hostingDefaults: 'SettingsHostingDefaults', dns: 'SettingsDns', mail: 'SettingsMail',
-  backups: 'SettingsBackups', security: 'SettingsSecurity', notifications: 'SettingsNotifications', updates: 'SettingsUpdates', store: 'SettingsStore', legal: 'SettingsLegal',
+  backups: 'SettingsBackups', security: 'SettingsSecurity', notifications: 'SettingsNotifications', updates: 'SettingsUpdates', store: 'SettingsStore', legal: 'SettingsLegal', deletion: 'SettingsDeletion',
 }
 
 describe('settings texts (contracts/i18n.md)', () => {

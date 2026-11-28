@@ -29,6 +29,7 @@ final class MeController
         private readonly Authentication $auth,
         private readonly RequestStack $requests,
         private readonly \App\Billing\BillingConfig $billing,
+        private readonly \App\Security\DeletionPolicy $deletion,
     ) {
     }
 
@@ -36,6 +37,13 @@ final class MeController
     public function show(#[CurrentUser] User $user): JsonResponse
     {
         return new JsonResponse($this->profile($user));
+    }
+
+    /** The deletion policy for the dialogs: operators see the settings, customers always the plain default. */
+    #[Op('GET', '/me/deletion-policy', 'getDeletionPolicy')]
+    public function deletionPolicy(#[CurrentUser] User $user): JsonResponse
+    {
+        return new JsonResponse($this->deletion->forUser($user));
     }
 
     #[Op('PATCH', '/me', 'updateMe')]

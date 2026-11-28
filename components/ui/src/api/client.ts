@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch'
 import type { paths } from './schema'
 import { currentReauthToken, requestReauth } from './gate'
+import { addReason } from './deletionReason'
 import { useToasts } from '@/composables/useToasts'
 import { i18n } from '@/i18n'
 
@@ -34,6 +35,15 @@ export async function isReauthRequired(response: Response): Promise<boolean> {
   } catch { return false }
 }
 
+/** True for the problem a destructive operator action answers when the deletion policy wants a passkey and the proof was a password or code. */
+export async function isPasskeyRequired(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false
+  try {
+    const body = (await response.clone().json()) as { code?: string }
+    return body.code === 'auth.passkey_required'
+  } catch { return false }
+}
+
 type FetchFn = (request: Request) => Promise<Response>
 
 /**
@@ -41,14 +51,16 @@ type FetchFn = (request: Request) => Promise<Response>
  * TOTP or passkey; the call is repeated once with `X-Nexus-Reauth`. A still valid token is sent along proactively,
  * so one confirmation covers the next 5 minutes.
  */
-export function withReauth(base: FetchFn, ask: () => Promise<string | null> = requestReauth, valid: () => string | null = currentReauthToken): FetchFn {
+export function withReauth(base: FetchFn, ask: (opts?: { passkeyOnly?: boolean }) => Promise<string | null> = requestReauth, valid: () => string | null = currentReauthToken): FetchFn {
   return async (request) => {
     const retry = request.clone()
     const token = valid()
     if (token && !request.headers.has(REAUTH_HEADER)) request.headers.set(REAUTH_HEADER, token)
     const response = await base(request)
-    if (!(await isReauthRequired(response))) return response
-    const fresh = await ask()
+    // the deletion policy wants a passkey: the cached password proof is dropped and the dialog offers the passkey only
+    const passkey = !(await isReauthRequired(response)) && (await isPasskeyRequired(response))
+    if (!passkey && !(await isReauthRequired(response))) return response
+    const fresh = await ask(passkey ? { passkeyOnly: true } : undefined)
     if (!fresh) return response
     retry.headers.set(REAUTH_HEADER, fresh)
     return base(retry)
@@ -58,10 +70,10 @@ export function withReauth(base: FetchFn, ask: () => Promise<string | null> = re
 export const api = createClient<paths>({ baseUrl: BASE, fetch: withReauth((r) => globalThis.fetch(r)) })
 
 api.use({
-  onRequest({ request }) {
+  async onRequest({ request }) {
     const token = getToken()
     if (token) request.headers.set('Authorization', `Bearer ${token}`)
-    return request
+    return addReason(request) // the reason of an operator's destructive action (deletion policy)
   },
   onResponse({ request, response }) {
     if (response.status === 401 && !CREDENTIAL_CALLS.test(new URL(request.url, 'http://x').pathname)) onUnauthorized()

@@ -12,9 +12,9 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 
 | Kennzahl | Wert |
 |---|---|
-| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **685** |
-| davon umgesetzt in der Control Plane (nicht 501) | **681** (99 %) |
-| davon getestet (PHPUnit fragt den Pfad an) | **674** (99 % der umgesetzten) |
+| Operationen im API-Vertrag (`contracts/openapi.yaml`) | **689** |
+| davon umgesetzt in der Control Plane (nicht 501) | **685** (99 %) |
+| davon getestet (PHPUnit fragt den Pfad an) | **678** (99 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
 | nexusd-Operationen im Vertrag / im Code | 146 / 143 |
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 952 Testmethoden, nexusd 671 Go-Tests/Fuzz-Ziele, UI 564 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 975 Testmethoden, nexusd 679 Go-Tests/Fuzz-Ziele, UI 581 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -50,11 +50,11 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 
 | Bereich / Feature | Status | Ebenen (API · UI · nexusd · CLI) | Hinweis |
 |---|---|---|---|
-| Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 30/30 · UI ✓ (18) · nexusd – · CLI ✓ (7) | 30 von 30 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
+| Anmeldung, MFA, Passkeys, Sitzungen, Tokens | ✅ umgesetzt + getestet | API 31/31 · UI ✓ (19) · nexusd – · CLI ✓ (7) | 31 von 31 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Grundlagen: Übersicht, Suche, Jobs, Benachrichtigungen, Hilfeanfragen | ✅ umgesetzt + getestet | API 14/14 · UI ✓ (9) · nexusd – · CLI ✓ (7) | 14 von 14 umgesetzten Operationen getestet; 2 mit echter nexusd (Fake-Backend) |
 | Kunden & Abonnements (inkl. Servicepläne) | ✅ umgesetzt + getestet | API 33/33 · UI ✓ (29) · nexusd – · CLI ✓ (9) | 33 von 33 umgesetzten Operationen getestet; 1 mit echter nexusd (Fake-Backend) |
 | Projekte & Umgebungen | 🧪 simuliert, teils auf echtem Host geprüft | API 27/27 · UI ✓ (27) · nexusd cell.*, route.* · CLI ✓ (11) | 25 von 27 umgesetzten Operationen getestet; 6 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Projektzellen angelegt, Startverzeichnis, Standardseite bei leerer Website, Snapshots anlegen/wiederherstellen |
-| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 26/26 · UI ✓ (23) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 25 von 26 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
+| Services & Deployments (Websites, Apps, Datenbanken) | 🧪 simuliert, teils auf echtem Host geprüft | API 28/28 · UI ✓ (23) · nexusd workload.*, database.*, build.run, compose.check · CLI ✓ (13) | 27 von 28 umgesetzten Operationen getestet; 4 mit echter nexusd (Fake-Backend); auf echtem Host geprüft: Website-Deploys (statisch, PHP), MariaDB inkl. Passwortwechsel, Contao-Vorlage installiert und erreichbar |
 | Domains | 🧪 simuliert, teils auf echtem Host geprüft | API 9/9 · UI ✓ (9) · nexusd route.*, ingress.tunnel.*, edge.route.set · CLI ✓ (7) | 9 von 9 umgesetzten Operationen getestet; auf echtem Host geprüft: Cloudflare Tunnel, Edge-Route (p-edge), Server-Domain pipercode.dev, temporäre Adressen automatisch |
 | DNS (Zonen, Anbieter, Einträge) | 🧪 nur simuliert (Fake-Backend) | API 43/43 · UI ✓ (23) · nexusd dns.* (Fake und Incus-Mock) · CLI ✓ (4) | 43 von 43 umgesetzten Operationen getestet |
 | Zertifikate (Let's Encrypt, eigene) | 🧪 nur simuliert (Fake-Backend) | API 7/7 · UI ✓ (1) · nexusd edge.cert.*, edge.acme.* (Incus-Mock) · CLI – | 7 von 7 umgesetzten Operationen getestet |
@@ -93,7 +93,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 | Docs (Handbuch, ADRs, Verträge) | ✅ umgesetzt | UI ✓ (/docs) · `scripts/build-docs.mjs` baut Index/Volltext | Ein Inhaltsprüfer der Stand-Kennzeichnung im Handbuch fehlt. |
 | Welt / Lagezentrale (Topologie, Live-Karte) | ✅ umgesetzt | UI ✓ (/world): echte Daten | Jedes Widget nutzt echte Daten, sobald der Endpunkt antwortet; sonst „Daten folgen“ (501) oder, nur mit `?demo=1`, synthetische Daten. |
 | CLI `nexus` | ✅ umgesetzt + getestet | CLI: 92 Befehle in der README, 89 davon passen auf den aktuellen Vertrag | Die Befehlstabelle in `internal/cli/spec.go` wird in `make test` gegen `openapi.yaml` geprüft (operationId, Methode, Pfad); jede Anfrage der CLI-Tests löst auf den Vertrag auf. Passkey-Anmeldung und zweite Signatur gehen nur im Panel (siehe Anhang D). |
-| Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (44 weitere Dateien). |
+| Plattform-Image (OS) | 🗺️ Konzept/Roadmap | – | Nur README in `components/os-image` (51 weitere Dateien). |
 | Fachsystem-Connectoren | 🗺️ Konzept/Roadmap | – | Nur README in `components/connectors` (0 weitere Dateien). |
 
 ## Größte Lücken (Kurzliste)
@@ -101,7 +101,7 @@ Weitere Bereiche ohne eigene API-Operationen:
 Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echten Einsatz.
 
 1. Nur die im Kurzfazit genannten Pfade sind auf dem echten Host gelaufen. Im Incus-Backend sind 129 nexusd-Operationen umgesetzt, 10 Stub und 3 nur im Vertrag; der Rest ist nur gegen Fake oder Incus-Mock getestet.
-2. 4 von 685 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
+2. 4 von 689 API-Operationen (1 %) antworten noch 501 (Selbstregistrierung, Beta, Backlog B1).
 3. Bereiche ohne eine einzige umgesetzte Operation: keine.
 4. OS-Image (Debian 13, mkosi, A/B-Updates) ist im Repo, aber auf dem Host nicht als Update- und Rollback-Lauf dokumentiert; dm-verity ist nicht umgesetzt (Stufe 0 der Roadmap).
 5. Mail (Stufe 3): Postfächer, Queue und Spam sind nur im Vertrag bzw. gegen Fake getestet (52 von 52 umgesetzte Operationen getestet). DNS (43 von 43) und Zertifikate sind umgesetzt, auf dem Host nicht verifiziert.
@@ -128,9 +128,9 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 
 | Punkt | Stufe | Befund im Code | Quelle |
 |---|---|---|---|
-| OS-Image (Debian 13, mkosi, UKI) | Stufe 0 | Dateien außer README in components/os-image: 44; Treffer „mkosi“ im Code: 21 | docs/architecture/os-image.md |
-| A/B-Updates mit Rollback (systemd-sysupdate) | Stufe 0 | Treffer „sysupdate“ im Code: 35; nexusd-Op system.update.apply ist im Incus-Backend ein Stub | ADR-0001 |
-| dm-verity / unveränderliches Root-Dateisystem | Stufe 0 | Treffer „dm-verity“ im Code: 1 | Konzept Kap. 5 |
+| OS-Image (Debian 13, mkosi, UKI) | Stufe 0 | Dateien außer README in components/os-image: 51; Treffer „mkosi“ im Code: 23 | docs/architecture/os-image.md |
+| A/B-Updates mit Rollback (systemd-sysupdate) | Stufe 0 | Treffer „sysupdate“ im Code: 36; nexusd-Op system.update.apply ist im Incus-Backend ein Stub | ADR-0001 |
+| dm-verity / unveränderliches Root-Dateisystem | Stufe 0 | Treffer „dm-verity“ im Code: 2 | Konzept Kap. 5 |
 | TUF-artige signierte Update-Kanäle (stable/candidate/edge) | Stufe 0–1 | Treffer „tuf“ als Wort im Code: 0; vorhanden ist ein Ed25519-signierter Feed (SignFeedCommand, UpdateChecker) | contracts/update-feed.md |
 | sysext-Rollen / Erweiterungen als Systemabbilder | Stufe 1–4 | Treffer „sysext“ im Code: 2 | ADR-0015 |
 | Dichte-Test mit 100 Zellen (Messbericht) | Stufe 0 | Kein Messbericht im Repository; nichts lief auf echter Hardware | docs/roadmap/first-30-days.md |
@@ -203,7 +203,7 @@ Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt
 
 Spalten: **Impl.** ✓ = umgesetzt (nicht 501), 501 = Platzhalter, ? = nicht geroutet; **Test** ✓ = PHPUnit fragt den Pfad an; **Echt** ✓ = in `RealNexusdTest`; **UI** ✓ = eine UI-Seite ruft sie auf; **CLI** ✓ = ein CLI-Befehl ruft sie auf.
 
-Achtung: 31 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, applyPhpDefaults, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreItems, createStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts, listOperatorCapabilities, listOperatorRoles, createOperatorRole, updateOperatorRole, deleteOperatorRole, listOperators, assignOperatorRole).
+Achtung: 32 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhpSettings, setPhpVersionEnabled, listPhpPlanPolicies, setPhpPlanPolicy, checkPhpSecurity, upgradePhpServices, applyPhpDefaults, getServicePhp, updateServicePhp, upgradeServicePhp, listStoreUpdates, listStoreItems, createStoreItem, getStoreItemAdmin, updateStoreItem, deleteStoreItem, publishStoreItem, disableStoreItem, enableStoreItem, listStoreItemVersions, getStoreItemVersion, testRunStoreItem, listStoreItemInstallations, checkStoreScripts, listOperatorCapabilities, listOperatorRoles, createOperatorRole, updateOperatorRole, deleteOperatorRole, listOperators, assignOperatorRole).
 
 ### Anmeldung, MFA, Passkeys, Sitzungen, Tokens
 
@@ -235,6 +235,7 @@ Achtung: 31 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `listPasskeys` | GET `/api/v1/me/passkeys` | authenticated | ✓ | ✓ | – | ✓ | – | Eigene Passkeys |
 | `registerPasskey` | POST `/api/v1/me/passkeys` | authenticated | ✓ | ✓ | – | ✓ | – | Passkey registrieren (Abschluss) |
 | `getPasskeyRegistrationOptions` | POST `/api/v1/me/passkeys/options` | authenticated | ✓ | ✓ | – | ✓ | – | WebAuthn-Optionen für die Registrierung |
+| `getDeletionPolicy` | GET `/api/v1/me/deletion-policy` | authenticated | ✓ | ✓ | – | ✓ | – | Geltende Löschrichtlinie (Grund, Bestätigungsart) |
 | `deletePasskey` | DELETE `/api/v1/me/passkeys/{passkeyId}` | authenticated | ✓ | ✓ | – | ✓ | – | Passkey entfernen |
 | `listApiTokens` | GET `/api/v1/me/tokens` | authenticated | ✓ | ✓ | – | ✓ | ✓ | Eigene API-Tokens |
 | `createApiToken` | POST `/api/v1/me/tokens` | authenticated | ✓ | ✓ | – | ✓ | ✓ | API-Token erzeugen |
@@ -338,6 +339,8 @@ Achtung: 31 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getService` | GET `/api/v1/services/{serviceId}` | service.read | ✓ | ✓ | ✓ | ✓ | ✓ | Service abrufen |
 | `updateService` | PATCH `/api/v1/services/{serviceId}` | service.manage | ✓ | ✓ | ✓ | ✓ | – | Service-Einstellungen ändern |
 | `deleteService` | DELETE `/api/v1/services/{serviceId}` | service.manage | ✓ | ✓ | – | ✓ | ✓ | Service löschen (Plan, dann bestätigen) |
+| `updateStoreService` | POST `/api/v1/services/{serviceId}/store-update` | service.manage | ✓ | ✓ | – | – | – | Dienst aus einer Store-Vorlage aktualisieren (Plan, dann bestätigen) |
+| `reinstallStoreService` | POST `/api/v1/services/{serviceId}/store-reinstall` | service.manage | ✓ | ✓ | – | – | – | Neue Version neben dem alten Dienst installieren (geführte Migration, Plan, dann bestätigen) |
 | `startService` | POST `/api/v1/services/{serviceId}/start` | service.control | ✓ | ✓ | – | – | ✓ | Service starten |
 | `stopService` | POST `/api/v1/services/{serviceId}/stop` | service.control | ✓ | ✓ | – | – | ✓ | Service stoppen |
 | `restartService` | POST `/api/v1/services/{serviceId}/restart` | service.control | ✓ | ✓ | – | ✓ | ✓ | Service neu starten |
@@ -1049,6 +1052,7 @@ Achtung: 31 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `getServicePhp` | GET `/api/v1/services/{serviceId}/php` | php.read | ✓ | ✓ | – | ✓ | ✓ | PHP-Einstellungen eines Services |
 | `updateServicePhp` | PUT `/api/v1/services/{serviceId}/php` | php.manage | ✓ | ✓ | – | ✓ | ✓ | PHP-Einstellungen ändern (Plan, dann bestätigen) |
 | `upgradeServicePhp` | POST `/api/v1/services/{serviceId}/php/upgrade` | php.manage | ✓ | ✓ | – | ✓ | – | PHP-Version aktualisieren (Plan, dann bestätigen) |
+| `listStoreUpdates` | GET `/api/v1/system/store/updates` | store.read | ✓ | ✓ | – | – | – | Store-Updates: Dienste mit neuerer Vorlagenversion |
 | `listStoreItems` | GET `/api/v1/system/store/items` | store.read | ✓ | ✓ | – | – | – | Eigene Store-Einträge auflisten (Betreiber, mit Entwürfen und deaktivierten) |
 | `createStoreItem` | POST `/api/v1/system/store/items` | store.manage | ✓ | ✓ | – | – | – | Store-Eintrag anlegen (Entwurf) |
 | `getStoreItemAdmin` | GET `/api/v1/system/store/items/{storeItemId}` | store.read | ✓ | ✓ | – | ✓ | – | Store-Eintrag mit Arbeitsversion abrufen |
@@ -1276,7 +1280,7 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 | `/help` | nav.help | help.read | 4 | echte Daten |
 | `/mail` | nav.mail | mail.read | 5 | echte Daten |
 | `/mail/domains/:id/:section?` | (Detail) | mail.read | 39 | echte Daten |
-| `/world` | nav.world | system.read | 22 | echte Daten |
+| `/world` | nav.world | system.read | 23 | echte Daten |
 | `/signup` | nav.signup | – | 2 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/verify` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
 | `/signup/:token` | nav.signup | – | 1 | nur Platzhalter (501): „Bald verfügbar“/Demo |
@@ -1316,7 +1320,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 370 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
+UI ruft 371 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
 
 ## Anhang D: CLI `nexus`
 

@@ -42,6 +42,16 @@ Ein Stack gehört zur Version: eine Änderung nach der Veröffentlichung erzeugt
 - **`DATABASE_URL` ist nie ein Eingabefeld.** Die Verbindungszeichenfolge baut OpenNexus aus der Datenbank des Stacks, auch wenn der Kunde eine vorhandene Datenbank wählt. Ältere Vorlagen mit `DATABASE_URL` als Eingabe brauchen eine neue Version mit Stack.
 - **Node.js:** Im Reiter Stack (Website) lässt sich Node.js 22 oder 24 für Build-Skripte wählen. Dann `registry.npmjs.org:443` in die Netzfreigaben eintragen.
 
+## Neue Versionen und Updates (Store-Updates)
+
+Veröffentlichen Sie eine neue Version, sehen die Kunden an jedem betroffenen Service **„Update verfügbar: 1.0.0 → 1.0.1“** (Kundensicht: [Einen Service aus dem Store aktualisieren](../kunden/store-vorlagen-aktualisieren.md)). Sie selbst haben die Übersicht **Store verwalten › Store-Updates**: alle Services mit neuerer Version, mit dem Stand (bereit, Stack geändert, fehlgeschlagen, Nachfolger läuft).
+
+- **Was „Aktualisieren“ tut** (Auftrag `service.store_update`): Schnappschuss der Umgebung (`pre-deploy`), das `update`-Skript **der neuen Version** mit den Eingaben der Installation (versteckte Felder aus den Standardwerten der neuen Version, Geheimnisse im Dialog neu abgefragt und nie gespeichert), dann `healthcheck`. Erst danach trägt der Service die neue Version ein. Die **Änderungshinweise** (Feld „Änderungshinweise“ der Version) erscheinen im Plan.
+- **Schlägt es fehl:** die alte Version bleibt eingetragen, das Protokoll und der Schnappschuss stehen am Auftrag und an der Karte des Services („Aus Schnappschuss wiederherstellen“).
+- **Rechte und Netzziele:** Wächst beides, verlangt die Bestätigung eine ausdrückliche Zustimmung.
+- **Schreiben Sie das `update`-Skript idempotent.** Es läuft in der Zelle des bestehenden Services mit denselben Variablen wie die Installation (plus `DATABASE_URL`/Adresse des Stacks, falls der Stack unverändert ist).
+- **Hat sich der Stack zwischen den Versionen geändert** (1.0.0 ohne, 1.0.1 mit MariaDB und PHP-Website) **oder fehlt der neuen Version das `update`-Skript**, geht kein Update an Ort und Stelle. Der Plan sagt es, und der Kunde wird durch eine **geführte Migration** geleitet: die neue Version wird mit allen Stack-Diensten **neben** dem alten Service installiert, der alte bleibt, bis der Kunde ihn löscht. Wollen Sie das vermeiden, geben Sie dem Stack in der neuen Version keine Änderung (gleiche Datenbank, gleiche Website-Einstellungen).
+
 ## Wenn etwas fehlschlägt
 
 Scheitert die Kette (zum Beispiel das Klonen mit falschem Token), werden die dabei angelegten Dienste samt automatischer Adresse wieder entfernt, eine vorhandene gewählte Datenbank bleibt bestehen, und eine Store-Gebühr wird freigegeben. Der Kunde kann mit korrigierten Angaben sofort neu beginnen. Ist der Server währenddessen nicht erreichbar, bleibt der Dienst mit Status „Fehler“ sichtbar und lässt sich von Hand löschen.
@@ -59,7 +69,7 @@ Beim Testlauf (Store verwalten, Reiter „Testlauf“) sehen Sie unter dem Forts
 
 ## Grenzen
 
-- Update- und Deinstallationsskripte einer Vorlage werden mitgespeichert, aber heute nur für Erweiterungen automatisch ausgeführt; für Vorlagen laufen Installation und Gesundheitsprüfung.
+- Das **Update-Skript** läuft beim Aktualisieren eines Services (siehe unten), das **Deinstallationsskript** beim Löschen eines Services; ein fehlschlagendes Deinstallationsskript hält das Löschen nie auf.
 - Eine Datenbank je Stack. Der Vorlagendienst selbst zählt als Dienst auf dem Limit.
 - Löscht der Kunde den Vorlagendienst später, bleiben Website und Datenbank als eigene Dienste bestehen.
 - PHP-Erweiterungen außerhalb der Grundausstattung (zum Beispiel `imagick`) werden beim Bereitstellen der Website als Debian-Pakete installiert; die Zelle braucht dafür Zugriff auf die Paketquellen.

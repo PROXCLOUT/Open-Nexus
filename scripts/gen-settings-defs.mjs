@@ -16,11 +16,11 @@ const SECTIONS = {
   general: 'SettingsGeneral', customerDefaults: 'SettingsCustomerDefaults', hostingDefaults: 'SettingsHostingDefaults', dns: 'SettingsDns', mail: 'SettingsMail',
   backups: 'SettingsBackups', security: 'SettingsSecurity', notifications: 'SettingsNotifications', updates: 'SettingsUpdates', store: 'SettingsStore', legal: 'SettingsLegal',
   capacity: 'SettingsCapacity', monitoring: 'SettingsMonitoring', waf: 'SettingsWaf', intrusionPrevention: 'SettingsIntrusionPrevention', malware: 'SettingsMalware',
-  ai: 'SettingsAi',
+  ai: 'SettingsAi', deletion: 'SettingsDeletion',
 }
 const KEYS = { capacity: 'settings.capacity', monitoring: 'monitoring' }
 /** Changes of these fields need the re-authentication (contract: panel hostname, SMTP, security, signup, store, retention) */
-const REAUTH = [/^general\.panelHostname$/, /^mail\./, /^security\./, /^customerDefaults\.selfServiceSignup$/, /^store\./, /^legal\./, /^capacity\./]
+const REAUTH = [/^general\.panelHostname$/, /^mail\./, /^security\./, /^customerDefaults\.selfServiceSignup$/, /^store\./, /^legal\./, /^capacity\./, /^deletion\./]
 const NEW_ONLY = [/^hostingDefaults\./, /^customerDefaults\.default/, /^backups\./, /^legal\.pendingDeletionGraceDays$/, /^notifications\.default/]
 
 const deref = (n) => (n && typeof n.$ref === 'string' ? deref(schemas[n.$ref.split('/').pop()]) : n)

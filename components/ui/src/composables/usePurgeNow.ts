@@ -19,7 +19,7 @@ interface Reasoned { reason: string; confirmName: string }
 /** The plan-and-confirm call of the operation of this kind (additive operations `purge*Now`). */
 export function purgeNowRequest(spec: PurgeNowSpec, extra: Reasoned): ConfirmRequest {
   return (confirm, approval, approvals) => {
-    const body = { confirm, reason: extra.reason, confirmName: extra.confirmName, ...(approval ? { approval } : {}), ...(approvals ? { approvals } : {}) }
+    const body = { confirm, ...(extra.reason ? { reason: extra.reason } : {}), confirmName: extra.confirmName, ...(approval ? { approval } : {}), ...(approvals ? { approvals } : {}) }
     switch (spec.kind) {
       case 'environment': return api.POST('/environments/{environmentId}/purge-now', { params: { path: { environmentId: spec.id } }, body })
       case 'project': return api.POST('/projects/{projectId}/purge-now', { params: { path: { projectId: spec.id } }, body })
