@@ -355,6 +355,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Software-Updates und Sicherheitslücken (siehe kunden/software-updates-und-sicherheitsluecken)
 - WordPress verwalten (siehe kunden/wordpress-verwalten)
 - Domain verbinden (siehe kunden/domain-verbinden)
+- Umgebung zurücksetzen und löschen (siehe kunden/umgebung-zuruecksetzen-loeschen)
 - E-Mail (siehe kunden/e-mail)
 - Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse)
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise)
@@ -435,12 +436,15 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Hilfe anfordern (siehe kunden/hilfe-anfordern) [Stand: verfügbar (Entwicklungsstand)]: So schicken Sie eine Anfrage an den Betreiber, die den technischen Kontext gleich mitliefert.
 - KI nutzen (siehe kunden/ki-nutzen) [Stand: verfügbar (Entwicklungsstand)]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
 - Rechnungen und Zahlung (siehe kunden/rechnungen-und-zahlung) [Stand: umgesetzt, bisher nur gegen simulierte Antworten des Zahlungsdienstes getestet (Entwicklungsstand 2026-11)]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
+- Service-Einstellungen (siehe kunden/service-einstellungen) [Stand: verfügbar (Entwicklungsstand)]: Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Services ein: Service › Einstellungen.
 - Sicherheit (siehe kunden/sicherheit) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
 - Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
 - Software-Updates und Sicherheitslücken (siehe kunden/software-updates-und-sicherheitsluecken) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Was Sie tun, wenn Ihre Website ein Update oder eine Sicherheitslücke meldet.
 - Team einladen (siehe kunden/team-einladen) [Stand: verfügbar (Entwicklungsstand)]: So laden Sie Kollegen oder Dienstleister ein, mit einer Rolle, die genau zu ihrer Aufgabe passt.
 - Temporäre Adresse ausstellen (siehe kunden/temporaere-adresse) [Stand: verfügbar (Entwicklungsstand)]: So bekommen Sie in Sekunden eine Adresse wie blue-fox-4f2a.apps.example.com für Ihre Website, zum Testen oder zum Zeigen an Kunden.
 - Übersicht verstehen (siehe kunden/uebersicht-verstehen) [Stand: verfügbar (Entwicklungsstand)]: Die Übersicht zeigt Ihnen auf einen Blick, ob alles läuft, was Sie haben und was Aufmerksamkeit braucht.
+- Umgebung zurücksetzen und löschen (siehe kunden/umgebung-zuruecksetzen-loeschen) [Stand: verfügbar (Entwicklungsstand)]: Wo: Umgebung › Einstellungen › Gefahrenbereich. Beides ist eine sensible Aktion: Sie sehen zuerst einen Plan , bestätigen ihn und geben dafür Ihr Passwort noch einmal ein.
+- Umgebungsvariablen (siehe kunden/umgebungsvariablen) [Stand: verfügbar (Entwicklungsstand)]: Variablen, die alle Services einer Umgebung erhalten: Umgebung › Variablen. Einzelne Services können sie überschreiben.
 - Website anlegen (siehe kunden/website-anlegen) [Stand: verfügbar (Entwicklungsstand)]: So legen Sie eine Website an, die sofort unter einer Plattform-Adresse erreichbar ist.
 - WordPress verwalten (siehe kunden/wordpress-verwalten) [Stand: umgesetzt, bisher nur gegen das Fake-Backend und den Incus-Mock getestet (Entwicklungsstand 2026-11); auf echter Hardware noch nicht erprobt]: Wie Sie WordPress-Websites finden, aktualisieren, absichern und im Notfall zurücksetzen. Das Werkzeug ist für Kunden und Betreiber gleich; Betreiber sehen es in jeder Umgebung, Kunden in ihren eigenen.
 
@@ -459,7 +463,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - KI verwalten (siehe admin/ki-verwalten) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie KI-Anbieter einrichten, Modelle freigeben, Kunden zuweisen und den Verbrauch überwachen.
 - Kunden und Abonnements (siehe admin/kunden-und-abonnements) [Stand: verfügbar (Entwicklungsstand) für Kunden, Abonnements, Sperren, Plan wechseln und Team]: So legen Sie Kunden an, buchen Abonnements, sperren und entsperren sie und verwalten Mitglieder.
 - Mail-Betrieb (siehe admin/mail-betrieb) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So richten Sie den Mailserver ein, betreiben ihn mit Warteschlange, Replikation und Quarantäne und stellen die globalen Mail-Einstellungen ein, einschließlich Webmail, Kalender und Virenprüfung.
-- PHP-Versionen, Einstellungen und Sicherheitsupdates (siehe admin/php-versionen-und-sicherheit) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11); die Incus-Umsetzung von `php]: Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
+- PHP-Versionen, Einstellungen und Sicherheitsupdates (siehe admin/php-versionen-und-sicherheit) [Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11); `php]: Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
 - Protokoll und Audit (siehe admin/protokoll-und-audit) [Stand: verfügbar (Entwicklungsstand) für das Anzeigen des Protokolls]: Was im Protokoll steht, was niemals hineinkommt, wie die Prüfsummen-Kette funktioniert und wie Sie eine Kopie außerhalb des Servers einrichten.
 - Sammelaktionen (siehe admin/sammelaktionen) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Wie Sie viele Abonnements, Services, Domains oder Kunden auf einmal ändern: mit Vorschau je Element, gestaffelter Ausführung, Ergebnis je Element und Abbruch.
 - Schwachstellen (CVE) erkennen und beheben (siehe admin/schwachstellen-und-cve) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Wie Sie sehen, welche bekannten Sicherheitslücken auf Ihrem Server und bei Ihren Kunden vorkommen, wie Sie sie beheben, abschwächen oder befristet akzeptieren und wie Sie regelmäßig davon erfahren.
@@ -3907,7 +3911,7 @@ Die Statistik hilft beim Einstellen des Spam-Filters: Steigt der Spam-Anteil deu
 
 Wie Sie sehen, welche PHP-Version mit welchem Patchstand auf Ihrem Server läuft, bekannte Sicherheitslücken erkennen und Websites schnell aktualisieren.
 
-[Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11); die Incus-Umsetzung von `php.config.set` ist ein Gerüst.]
+[Stand: umgesetzt gegen das Fake-Backend und den Incus-Mock (Entwicklungsstand 2026-11); `php.config.set` im Incus-Backend ist seit 2026-11-28 umgesetzt, auf dem echten Host aber noch nicht geprüft.]
 
 ## Worum geht es?
 
@@ -3944,14 +3948,29 @@ Im Wartungsfenster (Updates und Wartung (siehe admin/updates-und-wartung)) spiel
 Kunden und Entwickler finden den Reiter **PHP** bei jeder PHP-Website. Kunden in der einfachen Ansicht sehen die Version und drei Einstellungen (Speicherlimit, Upload-Größe, Laufzeit).
 
 - **Version:** nur freigegebene; mit Hinweis bei bald oder nicht mehr unterstützten Versionen. Ein Versionswechsel legt vorher eine **Sicherung** an und zeigt einen Kompatibilitätshinweis.
-- **Direktiven:** Speicherlimit, Upload- und POST-Größe, Laufzeit, Eingabefelder, Fehleranzeige und -stufe, Zeitzone, OPcache, Sitzungsdauer, `allow_url_fopen`. Jedes Feld erklärt sich mit Hinweis, Hilfe und Beispiel.
-- **Erweiterungen** nur aus der Erlaubnisliste.
+- **Tabelle der Einstellungen wie in Plesk,** in zwei Gruppen: **Performance & Sicherheit** (`memory_limit`, `max_execution_time`, `max_input_time`, `max_input_vars`, `post_max_size`, `upload_max_filesize`, `max_file_uploads`, OPcache, Pfad-Cache, `allow_url_fopen`, Sitzungen) und **Allgemein** (`display_errors`, `log_errors`, `error_reporting`, `date.timezone`, `short_open_tag`, Zeichensatz, Ausgabepuffer, Kompression). Jede Zeile zeigt den **Wert, der gerade läuft**, den **Systemstandard** des Betreibers und den Schalter **Standard verwenden**; Hinweis, „Was ist das?“ und Beispiel stehen dabei. `disable_functions` und `open_basedir` erscheinen als Zeilen **nur zur Anzeige**.
+- **Standard verwenden:** Ist der Schalter an, folgt die Einstellung dem Systemstandard (siehe unten) und das Feld ist gesperrt. Schalten Sie ihn aus, bleibt der gezeigte Wert stehen und Sie können ihn ändern. Reihenfolge: **eigener Wert des Services, dann Systemstandard, dann der eingebaute PHP-Wert.**
+- **Erweiterungen** nur aus der Erlaubnisliste (zum Beispiel `imagick`, `intl`, `redis`), ebenfalls mit „Standard verwenden“. Ist `imagick` an, prüft der Server nach dem Speichern, dass die Erweiterung im Terminal (`php -m`) **und** in der Website geladen ist; sonst meldet er einen Fehler und lädt nichts neu.
+- **Zusätzliche Direktiven:** Feld für Zeilen der Form `schlüssel = wert`. Erlaubt sind **nur die Schlüssel der Tabelle**; andere (`open_basedir`, `auto_prepend_file`, `extension`, …) werden zeilenweise abgelehnt. Jede Zeile gilt als eigener Wert.
+- **Wirksame php.ini:** Unter der Tabelle zeigt die Seite schreibgeschützt die Datei, die der Service tatsächlich bekommt (inklusive der Systemstandards).
 - **Gesperrte Funktionen (`disable_functions`):** Die Basisliste legt der Betreiber fest; Kunden können nur ergänzen, nichts entfernen.
 - **`open_basedir`** ist fest auf das Verzeichnis der Umgebung gesetzt und nicht änderbar.
 - **Prozess-Pool (FPM):** Modus, maximale Prozesse (höchstens Speicher der Umgebung geteilt durch 64 MB) und Anfragen je Prozess.
-- **Erweitert:** weitere `php.ini`-Werte, aber nur aus einer festen Liste; andere Direktiven (zum Beispiel `auto_prepend_file`) werden abgelehnt.
+
+> **Kein Reiter „PHP“?** Den Reiter gibt es nur bei **Websites mit PHP**. Statische Websites, Datenbanken, Apps und ältere Skript-Vorlagen (ohne eigene Website) haben keinen Webserver in der Zelle; **Einstellungen → Allgemein** erklärt dann, warum es kein Startverzeichnis und keine PHP-Einstellungen gibt. Bei einer älteren Skript-Vorlage steht dort außerdem der Hinweis, die neue Version mit Stack zu installieren, sobald der Store-Eintrag eine hat. Der Reiter ist unabhängig davon, auf welcher Seite des Services Sie gerade sind (Dateien, Terminal, Übersicht).
 
 Jede Änderung zeigt zuerst einen **Plan** mit Warnungen (zum Beispiel sichtbare Fehlermeldungen oder zu viel Speicherbedarf). Nach der Bestätigung lädt PHP **sanft neu**, ohne Neustart der Website. Besteht die Zustandsprüfung nicht, wird der vorige Stand wiederhergestellt (Ereignis `php.upgrade_failed`).
+
+## Standardwerte für alle PHP-Websites (Betreiber)
+
+Auf der Seite **Einstellungen → PHP** (Karte „Standardwerte für alle PHP-Websites“) legen Sie fest, was „Standard verwenden“ bedeutet:
+
+- **Standardversion** für neue Websites (Karte „Einstellungen“; je Tarif überschreibbar).
+- **Standard-Erweiterungen** und ein **Standardwert für jede erlaubte Direktive** (gleiche Tabelle, gleiche Prüfungen wie beim Service). Ein Wert, der dem PHP-Wert entspricht, wird nicht gespeichert; **Zurücksetzen** stellt ihn wieder her.
+- Neue Websites bekommen alles, was sie nicht selbst festlegen, als „Standard verwenden“.
+- **Auf bestehende Services anwenden:** Gespeicherte Standardwerte wirken in der Zelle eines Services erst, wenn sie angewendet werden. **Vorschau der betroffenen Services** zeigt jeden Service, der etwas vom Standard übernimmt (und ob seine Zelle noch ältere Werte hat). Nach der Bestätigung entsteht ein Auftrag, der **nacheinander mit Pause** `php.config.set` je Service ausführt (sanftes Neuladen, Zustandsprüfung, Rückschritt bei Fehlern; Schrittprotokoll im Auftrag). Services mit eigenen Werten bleiben unberührt.
+
+Jede Änderung wird im Audit-Protokoll geführt (`php.settings.changed`, `php.defaults.apply_started`).
 
 ## Meldungen und Protokoll
 
@@ -3962,7 +3981,7 @@ Jede Änderung zeigt zuerst einen **Plan** mit Warnungen (zum Beispiel sichtbare
 
 ## Hinweis zum Stand
 
-Die Feed-Daten (Patchstände, Lücken) sind eingebettet, bis der signierte Store-Feed und der CVE-Abgleich angebunden sind. Die Incus-Umsetzung der Operation `php.config.set` ist ein Gerüst; getestet ist sie gegen den Fake.
+Die Feed-Daten (Patchstände, Lücken) sind eingebettet, bis der signierte Store-Feed und der CVE-Abgleich angebunden sind. `php.config.set` ist im Incus-Backend umgesetzt und gegen den Incus-Mock getestet, **auf dem echten Host noch nicht**. Erweiterungen kommen als Debian-Pakete aus dem Debian-Archiv (`php-imagick` hängt auf Debian 13 von `php8.4-imagick` ab, das Modul wird für CLI und FPM aktiviert); ein Fremd-Repository (Sury) ist nicht nötig.
 
 # Seite: admin/protokoll-und-audit (Quelle: docs/handbuch/admin/protokoll-und-audit.md)
 
@@ -5972,6 +5991,51 @@ Eine ausbleibende Zahlung führt nie zu Datenverlust. Eine Löschung braucht imm
 
 Für Betreiber: Abrechnung mit Stripe (siehe admin/abrechnung-stripe).
 
+# Seite: kunden/service-einstellungen (Quelle: docs/handbuch/kunden/service-einstellungen.md)
+
+## Service-Einstellungen
+
+Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Services ein: Service › Einstellungen.
+
+[Stand: verfügbar (Entwicklungsstand). Webserver-Einstellungen sind gegen den Caddy-Mock getestet, auf einem echten Edge noch nicht.]
+
+## Aufbau
+
+Die Seite ist in Bereiche gegliedert; oben springen Sie mit einem Klick dorthin. Jedes Feld hat einen Hinweis, „Was ist das?“ und ein Beispiel. Änderungen, die die laufende Website betreffen, zeigen zuerst einen **Plan**; erst nach Ihrer Bestätigung passiert etwas.
+
+| Bereich | Inhalt |
+|---|---|
+| Allgemein | Name (nicht änderbar), Startverzeichnis mit Vorschau des Pfads `/srv/project/www/<Ordner>` und Hinweis auf die Standardseite für leere Websites, Laufzeit, Pfad der Zustandsprüfung (Apps). Beschreibung und eigener Prüfpfad für Websites: **kommt**. |
+| PHP | Version, Erweiterungen, php.ini-Werte (wie im PHP-Bereich). |
+| Webserver | Weiterleitungen, Fehlerseiten, Zugriffsschutz, Header, Zwischenspeicher, Upload-Größe. |
+| Domains und Adressen | Aktuelle Adresse, Link zur Domain-Verwaltung, temporäre Adresse. |
+| Ressourcen und Betrieb | CPU, Arbeitsspeicher, Speicher der Umgebung im Vergleich zum Abonnement, Neustart, Wartungsmodus. |
+| Cron-Jobs | Link zu den geplanten Aufgaben der Umgebung. |
+
+## Webserver
+
+- **www und Hauptadresse:** leitet `www.beispiel.de` auf `beispiel.de` um (oder umgekehrt), Status 301. Beide Adressen müssen zum Service zeigen.
+- **HTTP auf HTTPS:** Besucher von `http://` landen auf `https://`.
+- **Eigene Fehlerseiten (404, 500):** eine Datei in Ihrem Startverzeichnis (`404.html`, `fehler/500.html`). Der Webserver zeigt sie mit dem ursprünglichen Status. Fehlt die Datei, warnt der Plan.
+- **Zugriffsschutz:** Benutzer mit Passwort (HTTP-Anmeldung) für die ganze Website. Passwörter werden nur geschrieben, nie angezeigt; leer lassen behält das alte. Dazu Listen mit IP-Adressen oder Bereichen (Zulassen/Sperren). Hinter dem Cloudflare Tunnel sind IP-Listen nicht verfügbar, weil alle Anfragen von `cloudflared` kommen (im Formular als „kommt“ markiert).
+- **Header:** eine fertige Auswahl (Sicherheit, Sicherheit mit HSTS) plus eigene Header (`Name: Wert`, bis 20). Verboten sind u. a. `Host`, `Content-Type`, `Set-Cookie`, `Location`, `Authorization`; Werte ohne geschweifte Klammern.
+- **Statische Dateien zwischenspeichern:** nur Bilder, Schriften, CSS und JavaScript.
+- **Größte Anfrage:** 1 bis 2048 MB. PHP hat zusätzlich eigene Grenzen (`upload_max_filesize`, `post_max_size`).
+
+Das Anwenden ist ein Auftrag „Webserver-Einstellungen anwenden“: die Adressen des Services werden am Eingang neu eingerichtet, **ohne Neustart und ohne neue Bereitstellung**.
+
+## Wartungsmodus
+
+Der Schalter unter „Ressourcen und Betrieb“ lässt Besucher die Wartungsseite sehen (Status 503); der Service läuft weiter. Ausschalten stellt die Website wieder her.
+
+## Ressourcen
+
+Die Balken zeigen die Zelle der Umgebung im Vergleich zu Ihrem Abonnement. Die Grenzen gelten für die **ganze Umgebung**. Kleinere Werte können einen kurzen Neustart der Zelle auslösen; vorher fragt das Panel nach.
+
+## Siehe auch
+
+Umgebungsvariablen (siehe kunden/umgebungsvariablen) · Website anlegen (siehe kunden/website-anlegen) · Temporäre Adresse (siehe kunden/temporaere-adresse)
+
 # Seite: kunden/sicherheit (Quelle: docs/handbuch/kunden/sicherheit.md)
 
 ## Sicherheit
@@ -6258,6 +6322,104 @@ Die Übersicht fasst Ihren Zustand in ganzen Sätzen zusammen, zum Beispiel „I
 
 - Die Übersicht zeigt einen Hinweis, den Sie nicht verstehen: Öffnen Sie den Hinweis und wählen Sie **Hilfe**. Die Anfrage enthält den technischen Kontext automatisch. Siehe Hilfe anfordern (siehe kunden/hilfe-anfordern).
 - Die Übersicht lädt nicht: Aktualisieren Sie die Seite. Bleibt das Problem, prüfen Sie Ihre Verbindung und melden Sie sich neu an.
+
+# Seite: kunden/umgebung-zuruecksetzen-loeschen (Quelle: docs/handbuch/kunden/umgebung-zuruecksetzen-loeschen.md)
+
+## Umgebung zurücksetzen und löschen
+
+Wo: Umgebung › Einstellungen › Gefahrenbereich. Beides ist eine sensible Aktion: Sie sehen zuerst einen **Plan**, bestätigen ihn und geben dafür Ihr Passwort noch einmal ein.
+
+[Stand: verfügbar (Entwicklungsstand). Auf einem echten Host noch nicht ausprobiert.]
+
+## Wer darf das?
+
+Das Zurücksetzen und das Löschen der **Produktionsumgebung** braucht dieselbe Berechtigung wie das Löschen eines Projekts (`project.delete`: Inhaber des Abonnements). Sie dürfen also Ihre eigene Umgebung zurücksetzen. Rollen darunter (Admin, Entwickler, Redakteur, Nur lesen) sehen die Knöpfe nicht, die API antwortet `403`. Andere Kunden sehen Ihre Umgebung gar nicht (`404`).
+
+## Umgebung zurücksetzen
+
+Für **jede** Umgebung, auch die Produktion. Das Zurücksetzen löscht alles, was in der Umgebung läuft, und lässt die Umgebung leer zurück:
+
+| Wird gelöscht | Bleibt erhalten |
+|---|---|
+| alle Services: Websites, Apps, Datenbanken, Services aus Store-Vorlagen | die Umgebung selbst und ihre Zelle (Limits, Ausgangssperre) |
+| Cron-Jobs und SSH-Benutzer | die temporäre Adresse |
+| auf Wunsch: gemeinsame Umgebungsvariablen (Schalter, standardmäßig **aus**) | die Domains: sie werden von den gelöschten Services gelöst, der Eintrag bleibt, ohne Ziel |
+| auf Wunsch: alle Dateien unter `/srv/project` (Schalter, standardmäßig **aus**) | alle Sicherungen |
+
+Die Variablen einzelner Services verschwinden immer mit dem Service. Gebühren für entfernte Store-Vorlagen werden freigegeben, wie beim Löschen eines einzelnen Services.
+
+### Schritt für Schritt
+
+1. Öffnen Sie die Umgebung › **Einstellungen** und im Gefahrenbereich **Umgebung zurücksetzen**.
+2. Wählen Sie die beiden Schalter (beide aus = nur die Services gehen).
+3. Prüfen Sie den Plan: Er nennt die Zahlen (Services, Datenbanken, Cron-Jobs, SSH-Benutzer), dass **zuerst ein Schnappschuss** angelegt wird, was bleibt und wie Sie zurückgehen.
+4. Bestätigen Sie. Der Auftrag zeigt jeden Schritt im Protokoll (Schnappschuss, Cron, SSH-Benutzer, jeder Service, Variablen, Dateien).
+
+### Rückgängig machen
+
+Vor dem Löschen legt das Panel einen Schnappschuss der ganzen Zelle an (Sicherung „reset: <Umgebung>“). Zusätzlich legt nexusd vor jedem Löschen eines Services, einer Datenbank oder von Dateien einen eigenen **geschützten** Schnappschuss an: Er lässt sich nur mit einer zweiten Signatur (Passkey) löschen und läuft nach **7 Tagen** von selbst ab.
+
+Zurückholen: Sicherungen › Sicherung „reset: …“ › **Wiederherstellen** (siehe Sicherungen (siehe kunden/sicherungen-und-zeitreise)). Das stellt Dateien und Daten der Zelle wieder her. Welche Services es gab, steht im Protokoll des Reset-Auftrags (Name und Art); Services legen Sie danach neu an oder stellen sie aus der Sicherung wieder her.
+
+Das Zurücksetzen erscheint für Sie sichtbar im Audit-Protokoll (`environment.reset`).
+
+## Umgebung löschen
+
+Eine Staging- oder Vorschau-Umgebung löschen Sie wie bisher: Sie wird zum Löschen **markiert**, bleibt während der Löschfrist wiederherstellbar, danach wird sie endgültig entfernt. Administratoren des Betreibers (`system.purge`) können sie sofort endgültig löschen („Sofort endgültig löschen“).
+
+### Die Produktionsumgebung löschen
+
+Ein Projekt braucht immer eine Produktion. Deshalb gilt:
+
+- **Es gibt eine andere aktive Umgebung** (Staging oder Vorschau): Sie wählen im Dialog die **neue Produktion**. Der Auftrag macht diese Umgebung zur Produktion (eigene Zelle, Daten und Services bleiben; ein Ablaufdatum einer Vorschau entfällt; sie bekommt die Limits der Produktion), danach wird die **alte Produktion** wie jede Umgebung zum Löschen markiert (normale Löschfrist, wiederherstellbar; sie ist ab jetzt eine Staging-Umgebung). Administratoren des Betreibers können sie danach auf ihrer Einstellungsseite sofort endgültig löschen.
+- **Domains und die temporäre Adresse der alten Produktion wandern nicht mit.** Hängen Sie Ihre Domains vorher an die neue Produktion.
+- **Es ist die einzige Umgebung:** Die Oberfläche erklärt das und bietet **Projekt löschen** oder **Umgebung zurücksetzen** an. Die API antwortet `409 environment.production_only`.
+
+Das Löschen der Produktion erscheint im Audit-Protokoll als `environment.production_changed` (neue Produktion) und als Löschauftrag.
+
+## Siehe auch
+
+- Sicherungen und Zeitreise (siehe kunden/sicherungen-und-zeitreise)
+- Umgebungsvariablen (siehe kunden/umgebungsvariablen)
+- Sicherheit (siehe kunden/sicherheit) (erneute Bestätigung)
+
+# Seite: kunden/umgebungsvariablen (Quelle: docs/handbuch/kunden/umgebungsvariablen.md)
+
+## Umgebungsvariablen
+
+Variablen, die **alle Services einer Umgebung** erhalten: Umgebung › Variablen. Einzelne Services können sie überschreiben.
+
+[Stand: verfügbar (Entwicklungsstand).]
+
+## Wirksamer Wert und Quelle
+
+Ein Service erhält die Summe aus drei Quellen, in dieser Rangfolge:
+
+1. **System:** vom Panel verwaltet (Datenbankverbindung, `DB_<NAME>_*`, Katalogeingaben). Nicht überschreibbar.
+2. **Service:** eigene Variablen unter Service › Umgebung. Sie gewinnen gegen die Umgebung.
+3. **Umgebung:** gemeinsame Variablen.
+
+Service › Umgebung zeigt unter „Wirksame Umgebung“ jeden Wert mit seiner Quelle. Datenbanken und Compose-Apps erhalten keine gemeinsamen Variablen.
+
+## Namen
+
+`A-Z`, `0-9` und `_`, beginnt mit einem Buchstaben, höchstens 128 Zeichen. Gesperrt sind `DATABASE_URL`, `PATH`, `HOME`, `USER`, `SHELL`, `PWD`, `HOSTNAME`, `PORT`, `IFS`, `PHPRC`, `PHP_INI_SCAN_DIR`, `TERM`, `LANG` und die Anfänge `DB_`, `NEXUS_`, `OPENNEXUS_`, `LD_`.
+
+## Geheime Werte
+
+Als „geheim“ markierte Werte werden verschlüsselt gespeichert, **nie angezeigt** (auch nicht in Antworten oder im Audit-Protokoll, dort steht nur der Name) und nur geschrieben bzw. ersetzt.
+
+## Ändern: erst der Plan
+
+Jede Änderung zeigt zuerst einen Plan mit den **Services, die neu starten**. Nach der Bestätigung werden die Werte gespeichert und die laufenden betroffenen Services mit der neuen Umgebung neu gestartet (kein neuer Build). Gestoppte Services übernehmen die Werte beim Start. Ein Service, der alle geänderten Schlüssel selbst überschreibt, ist nicht betroffen.
+
+## .env importieren
+
+„.env importieren“ nimmt den Inhalt einer `.env`-Datei (Kommentare, `export`, Anführungszeichen erlaubt). Eine Vorschau zeigt je Zeile: neu, wird geändert, unverändert oder Fehler (ungültiger oder gesperrter Name, doppelt). Bei Fehlern ist der Import gesperrt. Optional werden alle Werte als geheim gespeichert.
+
+## Klonen
+
+Beim Klonen einer Umgebung (Staging) werden gemeinsame Variablen kopiert; geheime Werte kommen **ohne Wert** an und müssen neu gesetzt werden.
 
 # Seite: kunden/website-anlegen (Quelle: docs/handbuch/kunden/website-anlegen.md)
 
@@ -6841,6 +7003,8 @@ ADR-0016. `metadata` nur Kennungen, Namen, Zahlen, Modi; **nie**: SecLang-Text d
 - nexusd: `nexusd.waf.config.set`, `nexusd.ips.*`, `nexusd.malware.*`, `nexusd.wp.*`, `nexusd.backup.restic.*`, `nexusd.inventory.collect` (`metadata`: Kennungen, Zähler, Prüfsummen; für `backup.restic.*` nie Repository-Pfad mit Zugangsdaten, nie Passphrase).
 
 **Zusätzlich nie protokolliert:** SecLang-Regeltexte (nur `hash`), Dateinamen aus Funden über die letzten zwei Pfadsegmente hinaus, Dateiinhalte und Hashes **nicht** erlaubnislistet übergreifend, restic-Passphrasen, S3/B2/Azure/GCS/SFTP/rclone-Zugangsdaten, CrowdSec-Konsolen-Schlüssel, Prüf-Agent-Token, WordPress-Passwörter, KI-Eingaben und -Ausgaben des Lageberichts.
+
+**Umgebung zurücksetzen und Produktion tauschen:** `environment.reset` (Auftrag `environment.reset`; `metadata`: `environmentId`, `deleteVariables`, `wipeFiles`; Kategorie `resource`, für den Kunden sichtbar; das Auftragsergebnis nennt die entfernten Services und die Sicherung `reset: <Name>`), `environment.production_changed` (neue Produktion `environmentId`/`name`, `previousProductionId`/`previousName`; löst das Löschen der alten Produktion aus, `environment.delete_production`).
 
 **Endgültig gelöscht (ADR-0021 Anhang):** `environment.purged`, `project.purged`, `subscription.purged`, `mail.domain.purged`, `mail.mailbox.purged` (Kategorie `resource`; Betreiber mit `system.purge` löscht sofort, ohne Karenzzeit). `metadata`: `name`, `purge_reason` (Pflicht, Text des Betreibers), `purged_kind`, `immediate: true`. Für den Kunden im Zugriffsprotokoll sichtbar (`purge_reason`, `purged_kind`, `name`).
 
@@ -7565,7 +7729,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | KI Verwaltung | `aiprovider.not_found`, `aimodel.not_found`, `aiassignment.not_found`, `aikey.not_found` (404), `ai.provider_url_forbidden` (422), `ai.location_invalid` (422), `ai.provider_not_ollama` (422), `ai.model_assigned` (409), `ai.assignment_exists` (409), `ai.provider_unreachable` (502), `ai.provider_auth_failed` (Prüfergebnis und Auftragsfehler), `ai.provider_exists` (409), `ai.model_exists` (409), `ai.runtime_disabled` (409), `ai.runtime_not_ready` (409), Auftragsfehler der lokalen KI: `ai.checksum_mismatch`, `ai.provision_failed`, `ai.version_unknown`, `ai.model_pull_failed`, `ai.runtime_nexusd_failed` |
 | KI Nutzung | `ai.no_model` (409, keine wirksame Zuweisung), `ai.no_model_operator` (409, Betreiber: kein aktives Chat-Modell), `ai.model_not_assigned` (403), `ai.purpose_not_allowed` (403), `ai.consent_required` (403), `ai.quota_exceeded` (429) |
 | Anmeldung und Identität | `auth.reauth_required` (403), `auth.ip_not_allowed` (403), `auth.mfa_required` (403, MFA muss erst eingerichtet werden), `mfa.already_enabled` (409), `mfa.required` (409), `mfa.invalid_code` (401), `passkey.invalid` (422), `passkey.not_found` (404), `session.not_found` (404), `token.not_found` (404), `token.scope_invalid` (422), `approval.required` (403), `approval.invalid` (403), `approval.no_approver` (403) |
-| Projekte und Umgebungen | `project.not_found` (404), `project.exists` (409, `slug`), `project.not_ready` (409), `project.same_node` (409), `project.not_pending_deletion` (409), `project.grace_period_active` (409), `environment.not_found` (404), `environment.not_ready` (409), `environment.production_protected` (409), `environment.not_promotable` (409), `environment.grace_period_active` (409), `limit.exceeds_ceiling` (409, `params.limit`), `limit.exceeded` neu mit `maxProjects`, `maxEnvironmentsPerProject` |
+| Projekte und Umgebungen | `project.not_found` (404), `project.exists` (409, `slug`), `project.not_ready` (409), `project.same_node` (409), `project.not_pending_deletion` (409), `project.grace_period_active` (409), `environment.not_found` (404), `environment.not_ready` (409), `environment.production_protected` (409; nur `purgeEnvironmentNow` der Produktion), `environment.production_only` (409; die Produktion ist die einzige Umgebung: Projekt löschen oder zurücksetzen), `environment.not_promotable` (409), `environment.grace_period_active` (409), `limit.exceeds_ceiling` (409, `params.limit`), `limit.exceeded` neu mit `maxProjects`, `maxEnvironmentsPerProject` |
 | Sicherheit | `policy.violation` (422, `params.rules` = Regel-IDs), `egress.port25_forbidden` (422), `egress.invalid` (422), `egress.loosening_forbidden` (409), `security.rule_not_found` (404), `security.rule_mode_not_allowed` (422), `security.loosening_forbidden` (409), `security.tier_required` (422), `security.ip_lockout` (422), `exception.not_found` (404), `exception.not_allowed` (422), `exception.expiry_too_far` (422), `finding.not_found` (404), `finding.action_invalid` (409), `quarantine.not_found` (404), `quarantine.already_active` (409), `quarantine.not_awaiting_approval` (409), `quarantine.approver_must_differ` (403), `evidence.not_found` (404), `support.access_required` (403, `params.scope`, `params.content`), `supportgrant.not_found` (404), `supportgrant.not_pending` (409), `supportgrant.too_long` (422) |
 | Audit | `audit.export_not_delete_protected` (422), `audit.export_unreachable` (409), `audit.range_invalid` (422) |
 | Erweiterungen | `extension.not_found` (404), `extension.permissions_mismatch` (422), `extension.class_not_allowed` (422), `extension.permission_change_requires_consent` (409), `extension.not_removed` (409), `extension.revoked` (409) |
@@ -8352,7 +8516,7 @@ Pro Projekt gibt es **eine Zelle je Umgebung** (Produktion, Staging, Vorschau); 
 | `cell.quarantine` | `{name, evidence:{memory:bool}}` | `{snapshotId, memoryDumpRef\|null, quarantinedAt}` |
 | `cell.compare` | `{name, other}` | `{added, removed, modified, truncated, paths:[{path, change}]}` (höchstens 1000 Pfade, nur Metadaten, nie Inhalte) |
 | `cell.release` | `{name, replacement?}` | `{cell:Cell, retired:string\|null}` |
-| `route.set` | `{host, cell, service, port, redirect?:{to:"https://<neuer Host>", status:301, until:RFC3339}, page?:"maintenance"\|"suspended"\|"service-stopped"}` | `Route` (mit `page`: der Edge liefert statt der Weiterleitung an den Service die gleichnamige Standardseite mit ihrem Status, siehe „Standardseiten“; mit `redirect`: der Host antwortet nur noch mit `301` auf `to` bis `until`, danach entfernt ihn die Control Plane per `route.delete`; ältere Edges ohne Weiterleitung antworten `args.invalid`, die Control Plane entfernt dann die alte Route) **Ausnahme (ADR-0022):** `cell: "p-panel"` mit `service: "panel"` routet den Hostnamen der Control Plane an die Plattformzelle `p-panel` (Port 80); ohne `page`, ohne Dienst-Prüfung, die Zelle muss laufen. |
+| `route.set` | `{host, cell, service, port, redirect?:{to:"https://<neuer Host>", status:301, until:RFC3339}, page?:"maintenance"\|"suspended"\|"service-stopped", options?:RouteOptions}` | `Route` (mit `page`: der Edge liefert statt der Weiterleitung an den Service die gleichnamige Standardseite mit ihrem Status, siehe „Standardseiten“; mit `redirect`: der Host antwortet nur noch mit `301` auf `to` bis `until`, danach entfernt ihn die Control Plane per `route.delete`; ältere Edges ohne Weiterleitung antworten `args.invalid`, die Control Plane entfernt dann die alte Route) **Ausnahme (ADR-0022):** `cell: "p-panel"` mit `service: "panel"` routet den Hostnamen der Control Plane an die Plattformzelle `p-panel` (Port 80); ohne `page`, ohne Dienst-Prüfung, die Zelle muss laufen. |
 | `route.delete` | `{host}` | `{}` |
 | `route.list` | – | `{routes:[Route]}` |
 | `snapshot.create` | `{cell, label, quiesce:bool}` | `Snapshot` (mit `consistency:"application"\|"crash"`) |
@@ -8529,6 +8693,23 @@ nexusd führt ein **eigenes, nur anfügendes, per Prüfsumme verkettetes Protoko
 | Store-Skripte (ADR-0018) | `store.script.run` trägt den Skriptinhalt im signierten Body (nexusd lädt nichts nach); Prüfsumme, Phase und Größen werden vor jeder Wirkung geprüft; Ausgabe ist geschwärzt (`secretKeys`) und auf 64 KiB je Strom gekürzt; `exitCode ≠ 0` ist ein Ergebnis, kein Fehler; `uninstall` legt zuerst einen geschützten Schnappschuss an; Ereignis-Metadaten enthalten nie `env` oder Skriptinhalt |
 | Compose-Prüfung beim Deploy | prüft die Compose-Datei aus der Quelle (Git) bzw. der Katalog-Vorlage; zusätzlich gelten absolute `devices`-Pfade und `driver_opts.device` als `compose.no_host_mounts`; nicht sicher lesbares YAML (Anker, Aliase, Merge-Keys, Duplikate, Tabs) → `args.invalid`, nie „keine Verstöße“ |
 
+### Webserver-Einstellungen je Route (`route.set` `options`)
+
+Additiv, ohne neue Operation: `options` trägt die **vollständigen** Webserver-Einstellungen des Hosts (ein `route.set` ohne `options` entfernt sie wieder; die Control Plane sendet bei jedem Routen immer den ganzen Satz). Nexusd baut daraus typisierte Caddy-Handler, kein freier Text. Nicht für die Panel-Route (`args.invalid`), bei `page` ersetzt die Standardseite die Route samt Einstellungen.
+
+| Feld | Wert | Wirkung |
+|---|---|---|
+| `redirect` `www` | `none` \| `to_apex` \| `to_www` | `www.<apex>` → `<apex>` bzw. `<apex>` → `www.<apex>` (301, Pfad und Query bleiben); gilt für den Host der Route, der andere Host bleibt unberührt |
+| `redirect` `https` | bool | Klartext-HTTP-Anfragen (Schema `http` ohne `X-Forwarded-Proto: https`) werden mit 301 auf `https://` geschickt |
+| `errorPages` | `{"404"?:"/404.html", "500"?:"/500.html"}` | Pfad einer Datei (`.html`, `.htm`, `.txt`, `[A-Za-z0-9._/-]`, kein `..`) im Startverzeichnis des Services; antwortet der Service mit dem Status, fragt der Edge ihn nach der Datei und liefert sie mit dem ursprünglichen Status |
+| `basicAuth` | `{realm?, users:[{name, hash}]}` (1–50) | HTTP-Basic-Schutz des ganzen Hosts; `hash` ist ein **bcrypt-Hash** (`$2a$`/`$2b$`/`$2y$`, von der Control Plane erzeugt; nexusd bekommt nie ein Passwort) und geht base64-kodiert an Caddy |
+| `ipAllow`, `ipDeny` | je bis 100 IP-Adressen oder CIDR-Bereiche | `ipDeny` zuerst (403, Verbindung geschlossen); mit `ipAllow` kommen nur diese durch. Maßgeblich ist die Adresse der Verbindung; im Tunnel-Modus kommt jede Verbindung von `cloudflared`, die Control Plane bietet die Listen dort nicht an |
+| `headers` | `{Name: Wert}` (bis 20) | werden an jede Antwort gesetzt; verboten: `Host`, `Content-Length`, `Content-Type`, `Set-Cookie`, `Location`, `Transfer-Encoding`, `Connection`, `WWW-Authenticate`, `Authorization` u. ä. sowie `X-Nexus*`; Wert druckbares ASCII ≤ 512 Zeichen, **keine Klammern** (Caddy-Platzhalter) |
+| `staticCacheSeconds` | 0–31536000 | `Cache-Control: public, max-age=N` nur für Bilder, Schriften, CSS und JavaScript |
+| `maxBodyMB` | 0–2048 | größte Anfrage (Upload); 0 = Standard des Edge |
+
+`Route` (Antwort von `route.set`, `route.list`) trägt additiv `options:true`, wenn Einstellungen aktiv sind; die Einstellungen selbst (Hashes) werden nie aufgelistet. **Auf echtem Caddy ungetestet** (Mock-Tests gegen die Admin-API).
+
 ### Standardseiten (Edge und Website-Zellen)
 
 Mit nexusd werden **eingebaute Standardseiten** ausgeliefert (Quelle `components/default-pages`, gebaut von `scripts/build-default-pages.mjs`: eine Vorlage, je Seite und Sprache eine Datei, reines HTML mit eingebettetem CSS, ohne Skript und ohne externe Anfragen, unter 30 KB, hell/dunkel per `prefers-color-scheme`). Die Control Plane kann sie mit `edge.pages.set` durch gebrandete Fassungen ersetzen; ohne diesen Aufruf gelten die eingebauten Seiten mit der Marke „OpenNexus“.
@@ -8623,6 +8804,7 @@ Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einste
 | `mail.mailbox.set` | `{domain, localPart, passwordHash?:string, quotaMB, enabled:bool, sendLimitPerHour\|null, displayName?, forward?:[address], forwardKeepCopy?:bool, autoresponder?:{enabled, subject, body, from?, until?}}` | `{address, usedMB, state}` (`passwordHash` im Dovecot-Format `{ARGON2ID}$…`; fehlt er, bleibt das Passwort unverändert; **nexusd erhält nie ein Klartextpasswort und loggt den Hash nie**: `mail.password_hash_invalid` (400) bei fremdem Schema; Konten ohne Hash können sich nicht anmelden) |
 | `mail.mailbox.delete` | `{domain, localPart}` | `{state:"pending_deletion", purgeAfter}` (zerstörend; Maildir wird in den Papierkorb verschoben) |
 | `mail.purge` | `{domain, localPart?}` | `{purged}` (**2. Signatur**, zerstörend; löscht Papierkorb einer Domain oder eines Postfachs endgültig, erst nach `purgeAfter`, sonst `mail.grace_period_active` (409); Freigabe-Ziel `<mailCell>/<domain>` bzw. `<mailCell>/<domain>/<localPart>`, siehe „Klarstellungen“) |
+| `mail.purge_now` | `{domain, localPart?}` | `{purged}` (**2. Signatur über genau diese Operation**, zerstörend; wie `mail.purge`, aber ohne Karenzzeit; Administratorwunsch „Endgültig löschen“, ADR-0021 Anhang; Freigabe-Ziel wie `mail.purge`) |
 | `mail.alias.set` | `{domain, source:localPart\|"*", destinations:[address], keepCopy:bool}` | `{address}` |
 | `mail.alias.delete` | `{domain, source}` | `{}` |
 | `mail.dkim.rotate` | `{domain, selector}` | `{selector, publicKey, dnsName, dnsValue}` (neuer Schlüssel; **alter Selektor bleibt aktiv**, bis die Control Plane `mail.domain.set` mit dem neuen `selector` schickt; kein automatisches Umschalten) |
@@ -8687,7 +8869,7 @@ Die lokale KI-Runtime läuft in der Plattformzelle **`p-ai`** (Adresse **`.8`** 
 | `package.remove` | `{cell, service, source, name}` | `{removed:[name]}` (zerstörend; nur für deaktivierte Pakete zulässig: `package.not_deactivated` (409)) |
 | `package.list` | `{cell, service, source?}` | `{packages:[{source, name, version, integrity\|sha256, enabled, scriptsAllowed}]}` (lesend) |
 
-`php.config.set`: Die ini-Schlüssel stammen aus einer **festen Allowlist** (`memory_limit`, `upload_max_filesize`, `post_max_size`, `max_execution_time`, `max_input_vars`, `max_input_time`, `max_file_uploads`, `display_errors`, `log_errors`, `error_reporting`, `date.timezone`, `opcache.enable`, `opcache.validate_timestamps`, `opcache.memory_consumption`, `session.gc_maxlifetime`, `session.cookie_samesite`, `session.use_strict_mode`, `allow_url_fopen`, `short_open_tag`, `default_charset`, `realpath_cache_size`, `realpath_cache_ttl`, `output_buffering`, `zlib.output_compression`); Werte werden je Schlüssel geprüft (Größen `^[0-9]{1,5}M$`, Zahlenbereiche, Wahrheitswerte `"0"`/`"1"`), Zeilenumbrüche und alles andere sind `args.invalid`. **Nie angeboten:** `php-cgi` (Klasse CVE-2024-4577: Argument-Einschleusung über CGI; nur php-fpm und FrankenPHP), freie ini-Zeilen, `open_basedir` (fest auf das Web-Wurzelverzeichnis der Umgebung) und `disable_functions` als ini-Wert (eigene Liste `disableFunctions`; die Basisliste der Plattform kommt immer dazu). Der Aufruf ist idempotent (gleiche Werte → gleiche Dateien); Versionswechsel innerhalb der Nebenversion ziehen den neuesten Patchstand aus dem Node-Store (`runtime.install` zuvor).
+`php.config.set`: Die ini-Schlüssel stammen aus einer **festen Allowlist** (`memory_limit`, `upload_max_filesize`, `post_max_size`, `max_execution_time`, `max_input_vars`, `max_input_time`, `max_file_uploads`, `display_errors`, `log_errors`, `error_reporting`, `date.timezone`, `opcache.enable`, `opcache.validate_timestamps`, `opcache.memory_consumption`, `session.gc_maxlifetime`, `session.cookie_samesite`, `session.use_strict_mode`, `allow_url_fopen`, `short_open_tag`, `default_charset`, `realpath_cache_size`, `realpath_cache_ttl`, `output_buffering`, `zlib.output_compression`); Werte werden je Schlüssel geprüft (Größen `^[0-9]{1,5}M$`, Zahlenbereiche, Wahrheitswerte `"0"`/`"1"`), Zeilenumbrüche und alles andere sind `args.invalid`. **Nie angeboten:** `php-cgi` (Klasse CVE-2024-4577: Argument-Einschleusung über CGI; nur php-fpm und FrankenPHP), freie ini-Zeilen, `open_basedir` (fest auf das Web-Wurzelverzeichnis der Umgebung) und `disable_functions` als ini-Wert (eigene Liste `disableFunctions`; die Basisliste der Plattform kommt immer dazu). **Erweiterungen:** Pakete aus dem Debian-Archiv (`imagick` → `php-imagick`, Metapaket mit Abhängigkeit auf `php<ver>-imagick`; auf Debian 13 PHP 8.4 ohne Fremd-Repository). Danach prüft nexusd für jede Erweiterung mit Zusatzpaket (`bcmath`, `pgsql`, `pdo_pgsql`, `redis`, `imagick`, `apcu`), dass `php -m` (CLI) **und** `php-fpm<ver> -m` (FPM) das Modul listen; fehlt es, endet der Aufruf mit `backend.error` („php extension imagick is installed but not loaded by php-cli“), **bevor** Pool-Datei geschrieben oder nachgeladen wird. Der Aufruf ist idempotent (gleiche Werte → gleiche Dateien); Versionswechsel innerhalb der Nebenversion ziehen den neuesten Patchstand aus dem Node-Store (`runtime.install` zuvor).
 
 `runtime.install` und `package.*` sind **Zellen-Operationen**: sie wirken nur im Dataset und Dateisystem der angegebenen Zelle. Es gibt keine Operation, die `apt`/`npm` auf dem Host oder in einer Plattformzelle ausführt (`platform.cell_protected`). Regeln:
 
@@ -9887,12 +10069,15 @@ Umgebungen eines Projekts (Produktion, Staging, Vorschau); je eine eigene Zelle
 | `getEnvironment` | GET | `/environments/{environmentId}` | Umgebung abrufen | `project.read` |  |
 | `updateEnvironment` | PATCH | `/environments/{environmentId}` | Umgebung ändern | `project.manage` |  |
 | `deleteEnvironment` | DELETE | `/environments/{environmentId}` | Umgebung löschen markieren (Plan, dann bestätigen) | `project.manage` | reauth |
+| `resetEnvironment` | POST | `/environments/{environmentId}/reset` | Umgebung zurücksetzen: alle Services löschen (Plan, dann bestätigen) | `project.delete` | reauth |
 | `undeleteEnvironment` | POST | `/environments/{environmentId}/undelete` | Gelöschte Umgebung wiederherstellen | `project.manage` |  |
 | `purgeEnvironment` | POST | `/environments/{environmentId}/purge` | Umgebung endgültig löschen (Plan, dann bestätigen) | `project.delete` | reauth, approval |
 | `promoteEnvironment` | POST | `/environments/{environmentId}/promote` | Stand auf Produktion übernehmen (Plan, dann bestätigen) | `project.manage` |  |
 | `getEnvironmentEgress` | GET | `/environments/{environmentId}/egress` | Ausgangssperre der Umgebung | `project.read` |  |
 | `setEnvironmentEgress` | PUT | `/environments/{environmentId}/egress` | Ausgangssperre der Umgebung setzen | `project.manage` |  |
 | `checkCompose` | POST | `/environments/{environmentId}/compose-check` | Compose-Datei gegen die Regeln prüfen (Trockenlauf) | `service.manage` |  |
+| `listEnvironmentVariables` | GET | `/environments/{environmentId}/variables` | Gemeinsame Variablen der Umgebung auflisten | `service.env.read` | content |
+| `patchEnvironmentVariables` | PATCH | `/environments/{environmentId}/variables` | Gemeinsame Variablen setzen und entfernen (Plan, dann bestätigen) | `service.env.write` | content |
 
 ## Extensions
 
@@ -10207,6 +10392,7 @@ PHP-Versionen mit Patchstand und Sicherheitslage, PHP-Einstellungen je Service, 
 | `setPhpPlanPolicy` | PUT | `/system/php/plans/{planId}` | PHP-Richtlinie eines Tarifs setzen (Betreiber) | `php.system.manage` |  |
 | `checkPhpSecurity` | POST | `/system/php/check` | PHP-Sicherheitslage jetzt prüfen (Betreiber) | `php.system.manage` |  |
 | `upgradePhpServices` | POST | `/system/php/upgrades` | Betroffene Services auf den neuesten Patchstand bringen (Plan, dann bestätigen) | `php.system.manage` | reauth |
+| `applyPhpDefaults` | POST | `/system/php/defaults/apply` | Geänderte Systemstandards auf alle Services anwenden, die sie nutzen (Plan, dann bestätigen) | `php.system.manage` | reauth |
 | `getServicePhp` | GET | `/services/{serviceId}/php` | PHP-Einstellungen eines Services | `php.read` |  |
 | `updateServicePhp` | PUT | `/services/{serviceId}/php` | PHP-Einstellungen ändern (Plan, dann bestätigen) | `php.manage` |  |
 | `upgradeServicePhp` | POST | `/services/{serviceId}/php/upgrade` | PHP-Version aktualisieren (Plan, dann bestätigen) | `php.manage` |  |
@@ -10371,6 +10557,7 @@ Websites, Apps, Datenbanken, Katalogdienste einer Umgebung; Deployments, Logs, U
 | `getServiceLogs` | GET | `/services/{serviceId}/logs` | Logzeilen abrufen | `service.logs` | content |
 | `listServiceEnv` | GET | `/services/{serviceId}/env` | Umgebungsvariablen auflisten | `service.env.read` | content |
 | `patchServiceEnv` | PATCH | `/services/{serviceId}/env` | Umgebungsvariablen setzen und entfernen | `service.env.write` | content |
+| `getServiceEffectiveEnv` | GET | `/services/{serviceId}/env/effective` | Wirksame Umgebung eines Services mit Quelle | `service.env.read` | content |
 | `listDeployments` | GET | `/services/{serviceId}/deployments` | Deployment-Historie | `service.read` |  |
 | `createDeployment` | POST | `/services/{serviceId}/deployments` | Deployment starten | `service.deploy` |  |
 | `getDeployment` | GET | `/services/{serviceId}/deployments/{deploymentId}` | Deployment abrufen | `service.read` |  |
@@ -10381,6 +10568,9 @@ Websites, Apps, Datenbanken, Katalogdienste einer Umgebung; Deployments, Logs, U
 | `getDatabaseExternalAccess` | GET | `/services/{serviceId}/database/external-access` | Zugriff von außen auf eine Datenbank lesen | `service.read` |  |
 | `setDatabaseExternalAccess` | PUT | `/services/{serviceId}/database/external-access` | Zugriff von außen ein- oder ausschalten (Plan, dann bestätigen) | `service.manage` | content |
 | `updateServiceDocumentRoot` | PUT | `/services/{serviceId}/document-root` | Startverzeichnis einer Website ändern (Plan, dann bestätigen) | `service.manage` |  |
+| `getServiceWebSettings` | GET | `/services/{serviceId}/web-settings` | Webserver-Einstellungen eines Services | `service.read` |  |
+| `updateServiceWebSettings` | PUT | `/services/{serviceId}/web-settings` | Webserver-Einstellungen ändern (Plan, dann bestätigen) | `service.manage` |  |
+| `setServiceMaintenance` | PUT | `/services/{serviceId}/maintenance` | Wartungsmodus ein- oder ausschalten (Plan, dann bestätigen) | `service.manage` |  |
 
 ## Settings
 

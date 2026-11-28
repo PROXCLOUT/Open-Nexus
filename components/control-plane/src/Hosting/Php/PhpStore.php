@@ -20,7 +20,7 @@ final readonly class PhpStore
     }
 
     /**
-     * @return array{enabledVersions: array<string, bool>, defaultVersion: string, autoPatch: bool, baseDisabledFunctions: list<string>, upgradeStaggerSeconds: int}
+     * @return array{enabledVersions: array<string, bool>, defaultVersion: string, autoPatch: bool, baseDisabledFunctions: list<string>, upgradeStaggerSeconds: int, directiveDefaults: array<string, string|int|bool>, defaultExtensions: list<string>}
      */
     public function get(): array
     {
@@ -37,7 +37,23 @@ final readonly class PhpStore
             'autoPatch' => $stored['autoPatch'] ?? true,
             'baseDisabledFunctions' => $stored['baseDisabledFunctions'] ?? PhpDirectives::BASE_DISABLED,
             'upgradeStaggerSeconds' => $stored['upgradeStaggerSeconds'] ?? 30,
+            'directiveDefaults' => $stored['directiveDefaults'] ?? [],
+            'defaultExtensions' => $stored['defaultExtensions'] ?? [],
         ];
+    }
+
+    /** The settings as the API returns them (`directiveDefaults` is always a JSON object) */
+    public static function out(array $settings): array
+    {
+        $settings['directiveDefaults'] = (object) ($settings['directiveDefaults'] ?? []);
+
+        return $settings;
+    }
+
+    /** System default of a directive: what the operator set, else the built-in value (precedence: service > system default > built-in) */
+    public function directiveDefault(string $id): string|int|bool
+    {
+        return $this->get()['directiveDefaults'][$id] ?? PhpDirectives::builtin($id);
     }
 
     /**
@@ -60,10 +76,48 @@ final readonly class PhpStore
             'autoPatch' => $b->optionalBool('autoPatch') ?? $current['autoPatch'],
             'baseDisabledFunctions' => $functions === null ? $current['baseDisabledFunctions'] : PhpDirectives::functions($functions, 'baseDisabledFunctions'),
             'upgradeStaggerSeconds' => $b->optionalInt('upgradeStaggerSeconds', 0, 600) ?? $current['upgradeStaggerSeconds'],
+            'directiveDefaults' => $b->has('directiveDefaults') ? $this->directiveDefaults($b->optionalObject('directiveDefaults') ?? []) : $current['directiveDefaults'],
+            'defaultExtensions' => $b->has('defaultExtensions') ? $this->extensions($b->optionalList('defaultExtensions', 0, 64) ?? []) : $current['defaultExtensions'],
         ];
         $this->settings->setJson(self::KEY, $next);
 
         return $next;
+    }
+
+    /**
+     * @param array<string, mixed> $raw directive id => value; only ids of the allowlist, a value equal to the built-in one is not stored
+     *
+     * @return array<string, string|int|bool>
+     */
+    private function directiveDefaults(array $raw): array
+    {
+        $out = [];
+        foreach ($raw as $id => $value) {
+            in_array($id, PhpDirectives::ids(), true) || throw new ProblemException(422, 'php.directive_forbidden', ['directive' => mb_substr((string) $id, 0, 60)]);
+            $normalized = PhpDirectives::normalizeDefault($id, $value, 'directiveDefaults.'.$id);
+            $normalized === PhpDirectives::builtin($id) || $out[$id] = $normalized;
+        }
+        ksort($out);
+
+        return $out;
+    }
+
+    /**
+     * @param list<mixed> $raw
+     *
+     * @return list<string>
+     */
+    private function extensions(array $raw): array
+    {
+        $out = [];
+        foreach ($raw as $extension) {
+            is_string($extension) && in_array($extension, RuntimeCatalog::PHP_EXTENSIONS, true) || throw new ProblemException(422, 'runtime.extension_forbidden', ['extension' => is_string($extension) ? mb_substr($extension, 0, 40) : '']);
+            $out[$extension] = $extension;
+        }
+        $list = array_values($out);
+        sort($list);
+
+        return $list;
     }
 
     public function isEnabled(string $version): bool

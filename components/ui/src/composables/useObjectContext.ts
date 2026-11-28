@@ -16,6 +16,8 @@ export interface ObjectState {
   counts?: Record<string, number>
   /** Section ids that do not apply to this object (e.g. no Deployments for a database): the sidebar leaves them out */
   hidden?: string[]
+  /** Opt-in section ids this object offers (`ContextSection.optIn`, e.g. `php` for a PHP website): shown only once the object is loaded and says so */
+  offers?: string[]
   /** Status dot per section id (e.g. backups: warn) */
   dots?: Record<string, DotTone>
   /** Subscription the object belongs to: its access switches (`ssh`, `files`, `terminal`, `cron`) hide sections of the sidebar */

@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useObjectContext } from '@/composables/useObjectContext'
+import { hiddenServiceSections, offeredServiceSections } from '@/views/services/serviceSections'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import LoadState from '@/components/domain/LoadState.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -23,10 +24,10 @@ const TerminalPanel = defineAsyncComponent(() => import('@/views/terminal/Termin
 const { data: env, loading, error, reload } = useLoad(async () => {
   if (props.scope === 'environment') {
     const e = await unwrap(api.GET('/environments/{environmentId}', { params: { path: { environmentId: props.id } } }))
-    return { name: e.name, subscriptionId: e.subscriptionId, projectId: e.projectId, environmentId: e.id, serviceId: null as string | null, status: { badge: 'project' as const, kind: 'environment', value: e.status }, database: false }
+    return { name: e.name, subscriptionId: e.subscriptionId, projectId: e.projectId, environmentId: e.id, serviceId: null as string | null, status: { badge: 'project' as const, kind: 'environment', value: e.status }, database: false, hidden: [] as string[], offers: [] as string[] }
   }
   const s = await unwrap(api.GET('/services/{serviceId}', { params: { path: { serviceId: props.id } } }))
-  return { name: s.name, subscriptionId: s.subscriptionId, projectId: s.projectId, environmentId: s.environmentId, serviceId: s.id as string | null, status: { badge: 'status' as const, kind: 'service', value: s.status }, database: s.kind === 'database' }
+  return { name: s.name, subscriptionId: s.subscriptionId, projectId: s.projectId, environmentId: s.environmentId, serviceId: s.id as string | null, status: { badge: 'status' as const, kind: 'service', value: s.status }, database: s.kind === 'database', hidden: hiddenServiceSections(s), offers: offeredServiceSections(s) }
 })
 
 useObjectContext(computed(() => env.value ? {
@@ -38,6 +39,8 @@ useObjectContext(computed(() => env.value ? {
     : [{ type: 'subscription' as const, id: env.value.subscriptionId }, { type: 'project' as const, id: env.value.projectId }, { type: 'environment' as const, id: env.value.environmentId }],
   crumbSection: `${props.scope === 'environment' ? 'environment' : 'services'}.tab.${props.section}`,
   parent: { type: 'project' as const, id: env.value.projectId },
+  hidden: env.value.hidden,
+  offers: env.value.offers,
 } : null))
 
 const fileScope = computed(() => ({ environmentId: env.value?.environmentId ?? '', serviceId: env.value?.serviceId }))

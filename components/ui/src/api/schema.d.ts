@@ -4801,6 +4801,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/php/defaults/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Geänderte Systemstandards auf alle Services anwenden, die sie nutzen (Plan, dann bestätigen)
+         * @description Betrifft Services, bei denen mindestens eine Direktive oder die Erweiterungen auf „Standard verwenden“ stehen (`inherit`). Ohne `confirm: true` die Vorschau (`200`): je Service `would_change` (die Zelle läuft noch mit älteren Werten) oder `skipped` (`php.defaults_up_to_date`, `service.not_running`), dazu `planHash` und die Pause zwischen den Services. Mit `confirm: true` und `planHash` (`409 bulk.plan_changed` bei Abweichung, `409 php.nothing_to_upgrade` ohne Änderung) entsteht der Job `php.defaults_apply` (`202`): die Services bekommen **nacheinander** `php.config.set` (sanftes Neuladen, Zustandsprüfung, automatischer Rollback je Service); ein Fehler stoppt die anderen nicht (Job `failed` mit `php.defaults_partial`, Ergebnis je Service unter `result.items`, Schrittprotokoll im Job). Services mit eigenen Werten sind nie betroffen.
+         */
+        post: operations["applyPhpDefaults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/services/{serviceId}/document-root": {
         parameters: {
             query?: never;
@@ -18715,6 +18735,8 @@ export interface components {
             advanced?: {
                 [key: string]: string;
             };
+            /** @description Direktiven (Ids wie `memoryLimit`, `advanced.log_errors`) und `extensions`, die dem **Systemstandard** folgen („Standard verwenden“). Gilt: eigener Wert des Services > Systemstandard (Einstellungen › PHP) > eingebauter PHP-Wert. Bei neuen Websites folgt alles, was die Anfrage nicht selbst setzt. */
+            inherit?: string[];
         };
         /** @description Node.js-Einstellungen eines `app`-Services mit `runtime: node` */
         NodeSettings: {
@@ -18874,6 +18896,12 @@ export interface components {
             baseDisabledFunctions: string[];
             /** @description Pause zwischen Services bei Sammel-Updates */
             upgradeStaggerSeconds: number;
+            /** @description Systemstandard je Direktive (Id wie `memoryLimit`, `advanced.log_errors`); fehlt eine, gilt der eingebaute PHP-Wert. Wirkt auf jeden Service, der „Standard verwenden“ gewählt hat (Vorrang: Service > Systemstandard > eingebaut). */
+            directiveDefaults?: {
+                [key: string]: string | number | boolean;
+            };
+            /** @description Standard-Erweiterungen für Services, die der Liste folgen (nur Allowlist) */
+            defaultExtensions?: string[];
         };
         PhpGlobalSettingsInput: {
             /** @example 8.4 */
@@ -18888,6 +18916,24 @@ export interface components {
             baseDisabledFunctions?: string[];
             /** @example 30 */
             upgradeStaggerSeconds?: number;
+            /**
+             * @description Ersetzt die Liste als Ganzes; nur Direktiven der Allowlist (`422 php.directive_forbidden`), Werte wie bei einem Service (`422 validation.failed`); ein Wert gleich dem eingebauten wird nicht gespeichert
+             * @example {
+             *       "memoryLimit": "512M",
+             *       "maxExecutionTime": 60,
+             *       "advanced.log_errors": true
+             *     }
+             */
+            directiveDefaults?: {
+                [key: string]: string | number | boolean;
+            };
+            /**
+             * @example [
+             *       "imagick",
+             *       "intl"
+             *     ]
+             */
+            defaultExtensions?: string[];
         };
         PhpCatalog: {
             /** Format: date */
@@ -18897,6 +18943,10 @@ export interface components {
             /** @description Immer false: php-cgi wird nie angeboten (CVE-2024-4577-Klasse) */
             cgiAvailable: boolean;
             settings: components["schemas"]["PhpGlobalSettings"];
+            /** @description Jede Direktive der Allowlist mit Typ, Bereich und Systemstandard (`value` = `default`, `builtin` = eingebauter Wert): die Zeilen der Standardwert-Tabelle */
+            directives?: components["schemas"]["PhpDirective"][];
+            /** @description Erweiterungen der Allowlist (für `defaultExtensions`) */
+            extensionsAllowed?: string[];
             summary: {
                 services: number;
                 vulnerable: number;
@@ -18965,6 +19015,34 @@ export interface components {
             security?: string;
             severity?: string | null;
         };
+        PhpDefaultsRequest: {
+            /** @example 30 */
+            staggerSeconds?: number;
+            confirm?: boolean;
+            /** @description Aus dem Plan; Pflicht mit `confirm` */
+            planHash?: string;
+        };
+        PhpDefaultsItem: {
+            serviceId: string;
+            name?: string | null;
+            subscriptionId?: string | null;
+            /** @enum {string} */
+            status: "would_change" | "skipped";
+            /** @description `php.defaults_up_to_date`, `service.not_running` */
+            reason?: string | null;
+            /** @description Anzahl der Direktiven mit „Standard verwenden“ */
+            directives?: number;
+            /** @description Die Erweiterungen folgen dem Standard */
+            extensions?: boolean;
+        };
+        PhpDefaultsPlan: components["schemas"]["Plan"] & {
+            items: components["schemas"]["PhpDefaultsItem"][];
+            planHash: string;
+            staggerSeconds?: number;
+            counts?: {
+                [key: string]: number;
+            };
+        };
         PhpBulkPlan: components["schemas"]["Plan"] & {
             items: components["schemas"]["PhpBulkItem"][];
             planHash: string;
@@ -19010,6 +19088,8 @@ export interface components {
             advanced?: {
                 [key: string]: string | number | boolean;
             };
+            /** @description Direktiven (Ids wie `memoryLimit`, `advanced.log_errors`) und `extensions`, die dem **Systemstandard** folgen („Standard verwenden“). Gilt: eigener Wert des Services > Systemstandard (Einstellungen › PHP) > eingebauter PHP-Wert. Bei neuen Websites folgt alles, was die Anfrage nicht selbst setzt. Beim Ändern ersetzt die Liste die bisherige als Ganzes; gesperrte Direktiven: `422 php.directive_locked`. */
+            inherit?: string[];
             confirm?: boolean;
         };
         PhpFpm: {
@@ -19210,8 +19290,14 @@ export interface components {
             group: "basic" | "advanced";
             /** @enum {string} */
             type: "size" | "int" | "bool" | "enum" | "timezone" | "regex";
+            /** @description Wirksamer Wert (bei `inherited` der Systemstandard) */
             value: string | number | boolean | null;
+            /** @description Systemstandard (Betreiber, sonst der eingebaute Wert) */
             default: string | number | boolean | null;
+            /** @description Eingebauter PHP-/Plattformwert */
+            builtin?: string | number | boolean | null;
+            /** @description „Standard verwenden“: `value` ist der aufgelöste Systemstandard */
+            inherited?: boolean;
             min?: number;
             max?: number;
             options?: string[];
@@ -19252,9 +19338,15 @@ export interface components {
                 compatibility?: "upgrade" | "downgrade" | null;
             }[];
             directives: components["schemas"]["PhpDirective"][];
+            /** @description Wirksame php.ini des Services (nur lesend): die Schlüssel, die nexusd schreibt, `disable_functions`, Hinweis auf `open_basedir` und Erweiterungen */
+            iniSnippet?: string;
+            /** @description Der Service folgt Systemstandards, die sich nach dem letzten Anwenden geändert haben */
+            pendingDefaults?: boolean;
             extensions?: {
                 allowed?: string[];
                 enabled?: string[];
+                systemDefault?: string[];
+                inherited?: boolean;
                 locked?: string | null;
             };
             disableFunctions?: {
@@ -30750,6 +30842,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PhpBulkPlan"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyPhpDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhpDefaultsRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan (ohne confirm): nichts wurde geändert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhpDefaultsPlan"];
                 };
             };
             202: components["responses"]["JobAccepted"];

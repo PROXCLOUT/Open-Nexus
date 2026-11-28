@@ -58,7 +58,7 @@ Der Stand je Bereich steht in [docs/feature-status.md](docs/feature-status.md).
 
 | Kennzahl | Wert |
 |---|---|
-| API-Operationen im Vertrag | 681 |
+| API-Operationen im Vertrag | 682 |
 | davon umgesetzt (nicht 501) | 676 |
 | davon durch PHPUnit getestet | 670 |
 | im Vertrag, aber noch 501 | 4 (Selbstregistrierung) |

@@ -25,6 +25,8 @@ export interface ContextSection {
   advanced?: boolean
   /** Hidden when the access switch of the subscription is off (operators always see it) */
   access?: AccessKey
+  /** Only shown when the loaded object offers it (`ObjectState.offers`): e.g. PHP only for a website that runs PHP. Hidden while the object loads, so the entry never flaps. */
+  optIn?: boolean
 }
 
 export interface ContextConfig {
@@ -105,7 +107,7 @@ export const CONTEXTS: Record<ContextType, ContextConfig> = {
       { id: 'logs', icon: ScrollText, capabilities: ['service.logs'], advanced: true },
       { id: 'env', icon: KeyRound, capabilities: ['service.env.read'], advanced: true },
       { id: 'domains', icon: Globe },
-      { id: 'php', icon: FileCode2, capabilities: ['php.read'] },
+      { id: 'php', icon: FileCode2, capabilities: ['php.read'], optIn: true },
       { id: 'files', icon: FolderOpen, capabilities: ['files.read'], access: 'files' },
       { id: 'terminal', icon: SquareTerminal, capabilities: ['terminal.use'], advanced: true, access: 'terminal' },
       { id: 'settings', icon: Settings2 },
@@ -152,10 +154,10 @@ export function activeSection(
   return typeof id === 'string' && allowed.includes(id) ? id : (allowed[0] ?? '')
 }
 
-export interface VisibleCtx { can: (...needed: string[]) => boolean; simple: boolean; access?: AccessSwitches | null; operator?: boolean }
+export interface VisibleCtx { can: (...needed: string[]) => boolean; simple: boolean; access?: AccessSwitches | null; operator?: boolean; offers?: readonly string[] | null }
 
 export function visibleSections(type: ContextType, ctx: VisibleCtx): ContextSection[] {
-  return CONTEXTS[type].sections.filter((s) => (!s.advanced || !ctx.simple) && (!s.capabilities || ctx.can(...s.capabilities)) && (!s.access || accessAllowed(ctx.access, s.access, ctx.operator)))
+  return CONTEXTS[type].sections.filter((s) => (!s.optIn || !!ctx.offers?.includes(s.id)) && (!s.advanced || !ctx.simple) && (!s.capabilities || ctx.can(...s.capabilities)) && (!s.access || accessAllowed(ctx.access, s.access, ctx.operator)))
 }
 
 export function sectionPath(type: ContextType, id: string, section: string): string {

@@ -73,9 +73,67 @@ final readonly class PhpPolicy
         $raw = is_array($website['php'] ?? null) ? $website['php'] : [];
         isset($raw['version']) || $raw['version'] = $this->store->defaultVersion($environment->getSubscription()->getPlan()->getId());
         $this->assertSelectable((string) $raw['version']);
-        $parsed['spec']['php'] = RuntimeSpecs::php($raw, $parsed['spec']['runtime']);
+        $follow = array_values(array_filter(PhpDirectives::inheritable(), static fn (string $id) => !self::given($raw, $id)));
+        $parsed['spec']['php'] = RuntimeSpecs::php($raw + ['inherit' => $raw['inherit'] ?? $follow], $parsed['spec']['runtime']);
 
         return $parsed;
+    }
+
+    /** Did the request choose this directive itself? (Everything it leaves out follows the system default.) */
+    private static function given(array $raw, string $id): bool
+    {
+        return match (true) {
+            str_starts_with($id, 'advanced.') => isset($raw['advanced'][substr($id, 9)]),
+            str_starts_with($id, 'opcache.') => isset($raw['opcache'][lcfirst(substr($id, 8))]),
+            default => isset($raw[$id]),
+        };
+    }
+
+    /**
+     * The settings that really run: every directive the service lets follow the system default gets that value (the operator's default, else the
+     * built-in one). Precedence: own value of the service > system default > PHP built-in.
+     *
+     * @param array<string, mixed> $php normalized `PhpSettings` as stored
+     *
+     * @return array<string, mixed> same shape, `inherit` kept
+     */
+    public function resolve(array $php): array
+    {
+        $follow = $php['inherit'] ?? [];
+        if ($follow === []) {
+            return $php;
+        }
+        $system = $this->store->get();
+        foreach ($follow as $id) {
+            if ($id === 'extensions') {
+                $php['extensions'] = $system['defaultExtensions'];
+            } elseif (str_starts_with($id, 'advanced.')) {
+                array_key_exists($id, $system['directiveDefaults']) ? $php['advanced'][substr($id, 9)] = $system['directiveDefaults'][$id] : $php['advanced'] = array_diff_key($php['advanced'], [substr($id, 9) => 1]);
+            } elseif ($id === 'opcache.enabled' || $id === 'opcache.validateTimestamps') {
+                $php['opcache'][lcfirst(substr($id, 8))] = $system['directiveDefaults'][$id] ?? PhpDirectives::builtin($id);
+            } else {
+                $php[$id] = $system['directiveDefaults'][$id] ?? PhpDirectives::builtin($id);
+            }
+        }
+        ksort($php['advanced']);
+
+        return $php;
+    }
+
+    /**
+     * Does the service follow system defaults that differ from what its cell runs? (The system defaults were changed after the last apply.)
+     * Only directives with "Standard verwenden" count; a service with own values never is pending.
+     */
+    public function pendingDefaults(Service $service): bool
+    {
+        $spec = $service->getSpec();
+        $stored = RuntimeSpecs::phpFilled($spec['php'] ?? []);
+        if ($stored['inherit'] === []) {
+            return false;
+        }
+        $php = $this->resolve($stored);
+
+        return PhpDirectives::ini($php) !== ($spec['phpState']['ini'] ?? PhpDirectives::ini($stored)) || $php['extensions'] !== ($spec['phpState']['extensions'] ?? $stored['extensions']);
     }
 
     /** @return list<string> the base list of the operator plus the service's own: what `disable_functions` really is */

@@ -15,7 +15,7 @@ export function useContextNav(pinned?: () => ObjectRef) {
   // `pinned`: the sidebar keeps showing its own object while it animates out after the route has moved on.
   const context = computed(() => pinned?.() ?? contextOfRoute(route))
   const config = computed(() => (context.value ? CONTEXTS[context.value.type] : null))
-  const sections = computed(() => (context.value ? visibleSections(context.value.type, { can, simple: simple.value, access: access.value, operator: isOperator.value }).filter((s) => !object.value?.hidden?.includes(s.id)) : []))
+  const sections = computed(() => (context.value ? visibleSections(context.value.type, { can, simple: simple.value, access: access.value, operator: isOperator.value, offers: object.value?.offers }).filter((s) => !object.value?.hidden?.includes(s.id)) : []))
   const current = computed(() => activeSection(route, sections.value.map((s) => s.id)))
   const back = computed(() => (context.value ? backTarget(context.value.type, object.value?.parent, capabilities.value) : null))
   const backLabel = computed(() => {

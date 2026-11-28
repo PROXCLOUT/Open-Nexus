@@ -30,7 +30,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final class PhpController extends ApiController
 {
     /** Fields of `PhpSettingsInput` (the same names as `PhpSettings`) */
-    private const FIELDS = ['version', 'engine', 'workerMode', 'memoryLimit', 'uploadMaxFilesize', 'postMaxSize', 'maxExecutionTime', 'maxInputVars', 'displayErrors', 'errorReporting', 'dateTimezone', 'opcacheMemoryConsumption', 'sessionGcMaxlifetime', 'allowUrlFopen', 'extensions', 'disableFunctions', 'advanced', 'opcache', 'fpm', 'confirm'];
+    private const FIELDS = ['version', 'engine', 'workerMode', 'memoryLimit', 'uploadMaxFilesize', 'postMaxSize', 'maxExecutionTime', 'maxInputVars', 'displayErrors', 'errorReporting', 'dateTimezone', 'opcacheMemoryConsumption', 'sessionGcMaxlifetime', 'allowUrlFopen', 'extensions', 'disableFunctions', 'advanced', 'opcache', 'fpm', 'inherit', 'confirm'];
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -57,9 +57,9 @@ final class PhpController extends ApiController
     public function settings(Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $saved = $this->store->save(Body::from($request)->all());
-        $this->audit->record($user->getEmail(), 'php.settings.changed', 'php', ['defaultVersion' => $saved['defaultVersion'], 'autoPatch' => $saved['autoPatch'], 'baseDisabledFunctions' => count($saved['baseDisabledFunctions'])]);
+        $this->audit->record($user->getEmail(), 'php.settings.changed', 'php', ['defaultVersion' => $saved['defaultVersion'], 'autoPatch' => $saved['autoPatch'], 'baseDisabledFunctions' => count($saved['baseDisabledFunctions']), 'directiveDefaults' => count($saved['directiveDefaults']), 'defaultExtensions' => count($saved['defaultExtensions'])]);
 
-        return $this->json($saved);
+        return $this->json(PhpStore::out($saved));
     }
 
     #[Op('PATCH', '/system/php/versions/{version}', 'setPhpVersionEnabled', 'php.system.manage')]
@@ -128,6 +128,46 @@ final class PhpController extends ApiController
         return $this->accepted($this->jobs->enqueue('php.upgrade_bulk', $user, 'php', ['serviceIds' => array_column($change, 'serviceId'), 'staggerSeconds' => $stagger, 'scope' => $scope], null, ['type' => 'system', 'id' => 'php']));
     }
 
+    /**
+     * "Apply to all existing services that use the default": the plan lists every service that follows the system default (`would_change` when
+     * its cell still runs older values), the confirmation is bound to it with `planHash`; the job `php.defaults_apply` applies `php.config.set` per service.
+     */
+    #[Op('POST', '/system/php/defaults/apply', 'applyPhpDefaults', 'php.system.manage')]
+    public function applyDefaults(Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $b = Body::from($request);
+        $items = [];
+        foreach ($this->inventory->services() as $service) {
+            $php = RuntimeSpecs::phpFilled($service->getSpec()['php'] ?? []);
+            if ($php['inherit'] === []) {
+                continue; // own values only: the system default does not concern this service
+            }
+            $change = $service->getStatus() === 'online' && $this->policy->pendingDefaults($service);
+            $items[] = [
+                'serviceId' => $service->getId(), 'name' => $service->getName(), 'subscriptionId' => $service->subscriptionId(), 'status' => $change ? 'would_change' : 'skipped',
+                'reason' => $change ? null : ($service->getStatus() === 'online' ? 'php.defaults_up_to_date' : 'service.not_running'),
+                'directives' => count(array_filter($php['inherit'], static fn (string $id) => $id !== 'extensions')), 'extensions' => in_array('extensions', $php['inherit'], true),
+            ];
+        }
+        usort($items, static fn (array $a, array $c) => [$a['status'] === 'would_change' ? 0 : 1, $a['name']] <=> [$c['status'] === 'would_change' ? 0 : 1, $c['name']]);
+        $change = array_values(array_filter($items, static fn (array $i) => $i['status'] === 'would_change'));
+        $ini = $this->store->get();
+        $hash = hash('sha256', json_encode([array_column($change, 'serviceId'), $ini['directiveDefaults'], $ini['defaultExtensions']], JSON_THROW_ON_ERROR));
+        $stagger = $b->optionalInt('staggerSeconds', 0, 600) ?? $ini['upgradeStaggerSeconds'];
+
+        if (!$b->confirmed()) {
+            $plan = new Plan('php.defaults_apply', [['plan.php_defaults_apply', ['count' => count($change)]], 'plan.php_bulk_staggered', 'plan.php_graceful_reload', 'plan.php_health_check_rollback']);
+
+            return $this->json($plan->toArray() + ['items' => $items, 'planHash' => $hash, 'staggerSeconds' => $stagger, 'counts' => ['would_change' => count($change), 'skipped' => count($items) - count($change)]]);
+        }
+        $given = $b->optionalString('planHash', 64, 64) ?? throw ProblemException::invalid('planHash', 'required with confirm');
+        hash_equals($hash, $given) || throw ProblemException::conflict('bulk.plan_changed');
+        $change === [] && throw ProblemException::conflict('php.nothing_to_upgrade');
+        $this->audit->record($user->getEmail(), 'php.defaults.apply_started', 'php', ['count' => count($change)]);
+
+        return $this->accepted($this->jobs->enqueue('php.defaults_apply', $user, 'php', ['serviceIds' => array_column($change, 'serviceId'), 'staggerSeconds' => $stagger], null, ['type' => 'system', 'id' => 'php']));
+    }
+
     // ───────── one service ─────────
 
     #[Op('GET', '/services/{serviceId}/php', 'getServicePhp', 'php.read')]
@@ -178,9 +218,10 @@ final class PhpController extends ApiController
 
         $input = $body->all();
         array_diff(array_keys($input), self::FIELDS) === [] || throw ProblemException::invalid((string) array_values(array_diff(array_keys($input), self::FIELDS))[0], 'unknown field');
-        $new = RuntimeSpecs::php(self::merge($current, $input), $spec['runtime'], null, $current['version']);
+        $base = $this->policy->resolve($current); // what runs now; the request is applied on top of it
+        $new = RuntimeSpecs::php(self::merge($base, $input), $spec['runtime'], null, $current['version']);
         $operator = $user->operatorCan('php.system.manage');
-        $changed = $this->policy->assertChange($service, $current, $new, $operator);
+        $changed = $this->policy->assertChange($service, $base, $this->policy->resolve($new), $operator);
         if ($patchOnly) {
             $row['upgrade']['patch'] === null && throw ProblemException::conflict('php.already_current');
         } elseif ($changed === []) {
@@ -196,7 +237,7 @@ final class PhpController extends ApiController
             $patchOnly && $steps[] = ['plan.php_patch_update', ['from' => $row['patchVersion'], 'to' => (string) $row['upgrade']['patch']]];
             array_push($steps, 'plan.php_graceful_reload', 'plan.php_health_check_rollback');
 
-            $warnings = $this->warnings($service, $row, $current, $new, $patchOnly);
+            $warnings = $this->warnings($service, $row, $base, $this->policy->resolve($new), $patchOnly);
             foreach ($warnings as $w) {
                 $steps[] = [$w['key'], $w['params']]; // shown in the confirmation dialog like the other steps
             }
@@ -211,8 +252,10 @@ final class PhpController extends ApiController
 
     /**
      * Fields of the request replace the current ones; `opcache` and `fpm` merge per field; lists and `advanced` are replaced as a whole.
+     * A directive that follows the system default keeps doing so unless the request gives it another value or lists `inherit` itself
+     * (setting a value is an override, "Standard verwenden" is `inherit`).
      *
-     * @param array<string, mixed> $current
+     * @param array<string, mixed> $current the settings that run now (system defaults resolved)
      * @param array<string, mixed> $input
      *
      * @return array<string, mixed>
@@ -226,6 +269,21 @@ final class PhpController extends ApiController
                 is_array($input[$key]) && ($input[$key] === [] || !array_is_list($input[$key])) || throw ProblemException::invalid($key, 'object');
                 $out[$key] = array_replace($current[$key], $input[$key]);
             }
+        }
+
+        if (!array_key_exists('inherit', $input)) {
+            $out['inherit'] = array_values(array_filter($current['inherit'], static function (string $id) use ($out, $current, $input): bool {
+                if ($id === 'extensions') {
+                    return !isset($input['extensions']) || $out['extensions'] === $current['extensions'];
+                }
+                if (str_starts_with($id, 'advanced.')) {
+                    $key = substr($id, 9);
+
+                    return !is_array($input['advanced'] ?? null) || !array_key_exists($key, $input['advanced']) || (string) $input['advanced'][$key] === (string) ($current['advanced'][$key] ?? '');
+                }
+
+                return PhpDirectives::value($out, $id) === PhpDirectives::value($current, $id);
+            }));
         }
 
         return $out;

@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Trash2, ExternalLink, Hourglass, Globe, Clock } from 'lucide-vue-next'
+import { Trash2, ExternalLink, Hourglass, Globe, Clock, Info } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useDialogs } from '@/composables/useDialogs'
@@ -19,6 +19,7 @@ import ServicePhp from './ServicePhp.vue'
 import ServiceWebSettings from './ServiceWebSettings.vue'
 import ServiceResources from './ServiceResources.vue'
 import { normalizeDocumentRoot } from './documentRoot'
+import { isPhpWebsite, newerStackVersion, noWebsiteReason } from './serviceSections'
 import { documentRootPath } from './webSettings'
 import { serviceAddress, temporaryButton } from '@/utils/address'
 import type { Service } from '@/api/types'
@@ -38,7 +39,11 @@ const { push } = useToasts()
 const isDatabase = computed(() => props.service.kind === 'database')
 const noWorkload = computed(() => props.service.kind === 'catalog' && (props.service.catalog?.catalogId ?? '').startsWith('local.'))
 const routed = computed(() => !isDatabase.value && !noWorkload.value)
-const hasPhp = computed(() => ['php', 'php-legacy'].includes(props.service.runtime?.kind ?? '') && can('php.read'))
+const hasPhp = computed(() => isPhpWebsite(props.service) && can('php.read'))
+// no web server: say why instead of leaving the document root and PHP out silently
+const noWebsite = computed(() => noWebsiteReason(props.service))
+const storeItem = useLoad(() => (noWebsite.value === 'script' ? unwrap(api.GET('/store/{storeItemId}', { params: { path: { storeItemId: props.service.catalog?.catalogId ?? '' } } })).catch(() => null) : Promise.resolve(null)))
+const newStack = computed(() => newerStackVersion(props.service, storeItem.data.value))
 
 // the maintenance flag lives with the web settings; the resources section shows and switches it
 const web = useLoad(() => (routed.value ? unwrap(api.GET('/services/{serviceId}/web-settings', { params: { path: { serviceId: props.service.id } } })) : Promise.resolve(null)))
@@ -167,6 +172,21 @@ function jump(id: string) { document.getElementById(`set-${id}`)?.scrollIntoView
           <p class="small muted">{{ t('services.document_root.no_redeploy') }}</p>
         </form>
       </Card>
+
+      <Card v-else-if="noWebsite" :title="t('services.document_root.title')">
+        <p class="note" data-test="no-website"><Info :size="16" aria-hidden="true" /> {{ t(`svcset.nowebsite.${noWebsite}`) }}</p>
+        <p v-if="newStack" class="note" data-test="stack-hint">
+          <Info :size="16" aria-hidden="true" /> {{ t('svcset.nowebsite.stack_hint') }}
+          <RouterLink :to="`/store/${service.catalog?.catalogId}`">{{ t('svcset.nowebsite.stack_link') }}</RouterLink>
+        </p>
+        <p class="small muted">{{ t('svcset.nowebsite.php_none') }}</p>
+      </Card>
+    </section>
+
+    <section v-if="!hasPhp && service.kind === 'website' && service.runtime?.kind === 'static'" id="set-php-none" class="stack">
+      <Card :title="t('svcset.section.php')">
+        <p class="note" data-test="no-php"><Info :size="16" aria-hidden="true" /> {{ t('svcset.php_none_static') }}</p>
+      </Card>
     </section>
 
     <section v-if="hasPhp" id="set-php" class="stack">
@@ -221,5 +241,6 @@ function jump(id: string) { document.getElementById(`set-${id}`)?.scrollIntoView
 .row { display: flex; gap: var(--sp-3); align-items: center; flex-wrap: wrap; }
 .btn-link { display: inline-flex; gap: var(--sp-2); align-items: center; }
 .err { color: var(--danger); margin: 0; }
+.note { display: flex; gap: var(--sp-2); align-items: flex-start; margin: 0 0 var(--sp-2); }
 section { scroll-margin-top: var(--sp-4); }
 </style>

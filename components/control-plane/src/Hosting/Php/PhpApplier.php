@@ -67,7 +67,7 @@ final readonly class PhpApplier
         }
 
         $spec['php'] = $new;
-        $spec['phpState'] = ['patch' => $patch, 'appliedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+        $spec['phpState'] = $this->state($patch, $new);
         $service->setSpec($spec);
         $service->setDiagnosis(null);
         $this->em->flush();
@@ -88,19 +88,35 @@ final readonly class PhpApplier
     public function configure(Service $service, Job $job): void
     {
         $spec = $service->getSpec();
-        if (!PhpInventory::isPhp($service) || !isset($spec['php']) || RuntimeSpecs::isDefaultPhp($spec['php'], $spec['runtime'])) {
+        if (!PhpInventory::isPhp($service) || !isset($spec['php']) || RuntimeSpecs::isDefaultPhp($this->policy->resolve($spec['php']), $spec['runtime'])) {
             return;
         }
         $php = RuntimeSpecs::phpFilled($spec['php']);
         $patch = $this->push($service, $php, $job, 'deploy', false);
-        $spec['phpState'] = ['patch' => $patch, 'appliedAt' => gmdate('Y-m-d\TH:i:s\Z')];
+        $spec['phpState'] = $this->state($patch, $php);
         $service->setSpec($spec);
         $this->em->flush();
+    }
+
+    /**
+     * What is live now: the patch level and what was sent (the resolved ini and extensions), so a later change of the system defaults can tell
+     * which services still run the old values.
+     *
+     * @param array<string, mixed> $php normalized settings as stored (with `inherit`)
+     *
+     * @return array<string, mixed>
+     */
+    private function state(string $patch, array $php): array
+    {
+        $resolved = $this->policy->resolve($php);
+
+        return ['patch' => $patch, 'appliedAt' => gmdate('Y-m-d\TH:i:s\Z'), 'ini' => PhpDirectives::ini($resolved), 'extensions' => $resolved['extensions']];
     }
 
     /** @return string the exact patch version that is active now */
     private function push(Service $service, array $php, Job $job, string $step, bool $install = true): string
     {
+        $php = $this->policy->resolve($php);
         $install && $this->log->step($job, 'php_'.$step.'_install', 'runtime.install', 'php '.$php['version'], fn () => $this->cells->call($service, 'runtime.install', [
             'kind' => 'php', 'version' => $php['version'],
             'settings' => ['engine' => $php['engine'], 'workerMode' => $php['workerMode'], 'extensions' => $php['extensions']] + RuntimeSpecs::phpPayload($php)['settings'],

@@ -18,6 +18,7 @@ import ServiceLogs from './ServiceLogs.vue'
 import ServiceEnv from './ServiceEnv.vue'
 import ServiceSettings from './ServiceSettings.vue'
 import ServicePhp from './ServicePhp.vue'
+import { hiddenServiceSections, offeredServiceSections, serviceTabs } from './serviceSections'
 
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
@@ -31,24 +32,13 @@ useObjectContext(computed(() => service.value ? {
   trail: [{ type: 'subscription' as const, id: service.value.subscriptionId }, { type: 'project' as const, id: service.value.projectId }, { type: 'environment' as const, id: service.value.environmentId }],
   status: { badge: 'status' as const, kind: 'service', value: service.value.status },
   parent: { type: 'project' as const, id: service.value.projectId },
-  hidden: [...(service.value.kind === 'database' ? ['deployments', 'env', 'domains', 'php', 'files', 'terminal'] : []), ...(['php', 'php-legacy'].includes(service.value.runtime?.kind ?? '') ? [] : ['php'])],
+  hidden: hiddenServiceSections(service.value),
+  offers: offeredServiceSections(service.value),
   dots: service.value.status === 'error' ? { overview: 'danger' as const } : undefined,
 } : null))
 
 // Technical tabs only for technical users in the advanced view; databases have no deployments.
-const allowed = computed(() => {
-  const s = service.value
-  const technical = !simple.value
-  return [
-    'overview',
-    ...(technical && s && s.kind !== 'database' && can('service.deploy') ? ['deployments'] : []),
-    ...(technical && can('service.logs') ? ['logs'] : []),
-    ...(technical && can('service.env.read') && s?.kind !== 'database' ? ['env'] : []),
-    ...(s?.kind !== 'database' ? ['domains'] : []),
-    ...(s?.runtime && ['php', 'php-legacy'].includes(s.runtime.kind) && can('php.read') ? ['php'] : []),
-    'settings',
-  ]
-})
+const allowed = computed(() => serviceTabs(service.value, { can, simple: simple.value }))
 const tab = useTabQuery(allowed)
 
 /** A service of a local store template runs no workload: no start/stop/restart (the API answers 409 service.no_workload) */

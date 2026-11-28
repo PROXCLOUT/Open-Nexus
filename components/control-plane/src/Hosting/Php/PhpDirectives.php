@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Hosting\Php;
 
 use App\Api\ProblemException;
+use App\Hosting\Runtime\RuntimeSpecs;
 
 /**
  * The php.ini directives a service may set: the ONE table behind validation, the form schema (`GET /services/{id}/php`) and the
@@ -60,6 +61,103 @@ final class PhpDirectives
     public static function lockable(): array
     {
         return [...array_keys(self::BASIC), ...self::LOCKABLE_AREAS, ...array_map(static fn (string $k) => 'advanced.'.$k, array_keys(self::ADVANCED))];
+    }
+
+    /** @return list<string> every directive id (the ones with an ini key): the rows of the settings table */
+    public static function ids(): array
+    {
+        return [...array_keys(self::BASIC), ...array_map(static fn (string $k) => 'advanced.'.$k, array_keys(self::ADVANCED))];
+    }
+
+    /** @return list<string> what a service may let follow the system default: every directive and the extension list */
+    public static function inheritable(): array
+    {
+        return [...self::ids(), 'extensions'];
+    }
+
+    /** ini key of a directive id (`memoryLimit` => `memory_limit`, `advanced.log_errors` => `log_errors`) */
+    public static function iniKey(string $id): string
+    {
+        return str_starts_with($id, 'advanced.') ? substr($id, 9) : (self::BASIC[$id][0] ?? $id);
+    }
+
+    /** @return string|null directive id of an ini key of the allowlist (the reverse of `iniKey`) */
+    public static function idOfIni(string $ini): ?string
+    {
+        foreach (self::BASIC as $id => $spec) {
+            if ($spec[0] === $ini) {
+                return $id;
+            }
+        }
+
+        return isset(self::ADVANCED[$ini]) ? 'advanced.'.$ini : null;
+    }
+
+    /** What PHP (and the platform) uses when neither the service nor the operator chose a value */
+    public static function builtin(string $id): string|int|bool
+    {
+        if (str_starts_with($id, 'advanced.')) {
+            $spec = self::ADVANCED[substr($id, 9)] ?? throw new \InvalidArgumentException($id);
+
+            return $spec[0] === 'int' ? (int) $spec[2] : ($spec[0] === 'bool' ? $spec[2] === '1' : $spec[2]);
+        }
+        $defaults = RuntimeSpecs::php(null, 'php');
+
+        return match ($id) {
+            'opcache.enabled' => $defaults['opcache']['enabled'],
+            'opcache.validateTimestamps' => $defaults['opcache']['validateTimestamps'],
+            default => $defaults[$id] ?? throw new \InvalidArgumentException($id),
+        };
+    }
+
+    /**
+     * Validates the system default of one directive (same ranges as for a service) and returns it in the stored form.
+     *
+     * @return string|int|bool `advanced.*` ids are stored as strings like in a service, the others typed
+     *
+     * @throws ProblemException 422 validation.failed
+     */
+    public static function normalizeDefault(string $id, mixed $value, string $field): string|int|bool
+    {
+        if (str_starts_with($id, 'advanced.')) {
+            $spec = self::ADVANCED[substr($id, 9)];
+            $string = is_bool($value) ? ($value ? '1' : '0') : (is_int($value) || is_string($value) ? (string) $value : throw ProblemException::invalid($field, 'string, number or boolean'));
+            self::check($spec[0], $spec[1], $string) || throw ProblemException::invalid($field, self::describe($spec[0], $spec[1]));
+
+            return $string;
+        }
+        [, $type, $constraint] = self::BASIC[$id];
+        $bad = static fn (string $what): ProblemException => ProblemException::invalid($field, $what);
+
+        return match ($type) {
+            'size' => is_string($value) && preg_match('/^([0-9]{1,5})M$/', $value, $m) === 1 && (int) $m[1] >= $constraint[0] && (int) $m[1] <= $constraint[1] ? $value : throw $bad("size like 256M ({$constraint[0]}M to {$constraint[1]}M)"),
+            'int' => (is_int($value) || (is_string($value) && preg_match('/^-?[0-9]{1,6}$/', $value) === 1)) && (int) $value >= $constraint[0] && (int) $value <= $constraint[1] ? (int) $value : throw $bad(self::describe('int', $constraint)),
+            'bool' => is_bool($value) ? $value : throw $bad('true or false'),
+            'enum' => is_string($value) && in_array($value, $constraint, true) ? $value : throw $bad(self::describe('enum', $constraint)),
+            'timezone' => is_string($value) && in_array($value, \DateTimeZone::listIdentifiers(), true) ? $value : throw $bad('IANA time zone like Europe/Berlin'),
+            default => throw $bad('valid value'),
+        };
+    }
+
+    /**
+     * The effective php.ini of a service as text (read only in the UI): the ini keys nexusd writes, the disabled functions and a note on what is fixed.
+     *
+     * @param array<string, mixed> $php              normalized, already resolved `PhpSettings`
+     * @param list<string>         $disableFunctions
+     */
+    public static function snippet(array $php, array $disableFunctions): string
+    {
+        $lines = ['; effective php.ini of this service (read only; written by OpenNexus OS)', '[PHP]'];
+        $ini = self::ini($php);
+        ksort($ini);
+        foreach ($ini as $key => $value) {
+            $lines[] = $key.' = '.$value;
+        }
+        $lines[] = 'disable_functions = '.implode(',', $disableFunctions);
+        $lines[] = '; open_basedir: fixed to the web root of the environment';
+        $lines[] = '; extensions: '.($php['extensions'] === [] ? '(none beyond the base set)' : implode(', ', $php['extensions']));
+
+        return implode("\n", $lines)."\n";
     }
 
     /** @param list<string> $names @return list<string> sorted, unique, valid function names */
@@ -180,8 +278,11 @@ final class PhpDirectives
         foreach (array_keys(self::ADVANCED) as $key) {
             ($old['advanced'][$key] ?? null) === ($new['advanced'][$key] ?? null) || $changed[] = 'advanced.'.$key;
         }
+        foreach (array_merge(array_diff($old['inherit'] ?? [], $new['inherit'] ?? []), array_diff($new['inherit'] ?? [], $old['inherit'] ?? [])) as $id) {
+            in_array($id, $changed, true) || $changed[] = $id; // switching "Standard verwenden" changes what runs even if the stored value stays
+        }
         $old['version'] === $new['version'] || $changed[] = 'version';
-        $old['extensions'] === $new['extensions'] || $changed[] = 'extensions';
+        $old['extensions'] === $new['extensions'] || in_array('extensions', $changed, true) || $changed[] = 'extensions';
         $old['fpm'] === $new['fpm'] || $changed[] = 'fpm';
         $old['disableFunctions'] === $new['disableFunctions'] || $changed[] = 'disableFunctions';
 

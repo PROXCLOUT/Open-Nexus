@@ -26,6 +26,8 @@ func phpExec(version string) func([]string) (int, string) {
 			return 1, ""
 		case argv[0] == "/usr/bin/find":
 			return 0, version + "\n"
+		case len(argv) == 2 && argv[1] == "-m": // `php -m` and `php-fpm<ver> -m`: every module of the extension allowlist is there
+			return 0, "[PHP Modules]\nbcmath\nimagick\napcu\npgsql\npdo_pgsql\nredis\n"
 		}
 		return 0, ""
 	}
