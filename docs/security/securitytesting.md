@@ -2,6 +2,8 @@
 
 Stand: 2026-11-25. Zweck: strukturierte Tests (manuell und automatisiert), um Sicherheitslücken in OpenNexus OS zu finden, bevor echte Kundendaten auf einen Server kommen. Ergänzt das Bedrohungsmodell und die Befundliste in [reviews/2026-11-pruefpunkt-1.md](reviews/2026-11-pruefpunkt-1.md).
 
+> **Stand 2026-11-29:** Die Abschnitte 2.1–2.4 und 2.6–2.10 wurden auf Code-Ebene geprüft ([Prüfpunkt 2](reviews/2026-11-29-pruefpunkt-2.md)); der IDOR-Durchlauf und die Rollenmatrix laufen als `TenantIsolationContractTest` mit PHPUnit. Abschnitt 2.5 und alle Messungen am laufenden System (T-01 … T-35) stehen aus. Offene Risiken: [Risikoliste](risikoliste.md).
+
 ## 0. Regeln für Tester
 
 - **Nur auf eigenen Test-Servern** mit Wegwerfdaten (Test-VM, eigener Hetzner-VPS). Nie gegen fremde Systeme, nie gegen Cloudflare-/Stripe-/GitHub-Infrastruktur selbst.

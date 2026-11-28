@@ -7,6 +7,18 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Sicherheit: Prüfpunkt 2 (Code-Tests, vorgemerkte Punkte, Risikoliste) (2026-11-29)
+
+- Auftrag des Betreibers: „security test durchführen und lücken dokumentieren sowie schließen und risiko liste“. Bericht: [docs/security/reviews/2026-11-29-pruefpunkt-2.md](docs/security/reviews/2026-11-29-pruefpunkt-2.md) (0 Kritisch, 3 Hoch, 9 Mittel, 11 Niedrig), Risikoliste: [docs/security/risikoliste.md](docs/security/risikoliste.md).
+- **Neu:** `TenantIsolationContractTest` erzeugt den IDOR-Durchlauf und die Rollenmatrix aus `contracts/openapi.yaml` (299 Operationen mit fremden Kennungen, 1778 Rollenfälle): kein Treffer.
+- **Behoben, Hoch:** ungeprüfter Freigabe-Umschlag ersetzte die erneute Anmeldung (ST-02); Kundeninhalt über SSH-Benutzer, Cron, Postfach-Zugang und Mitgliedschaft ohne Freigabe und ohne Kundenprotokoll (ST-03); Postfächer konnten im Namen fremder Kundendomains mit deren DKIM-Signatur senden, auch über den Webmail-Loopback (ST-05, nexusd).
+- **Behoben, Mittel/Niedrig:** Freigabe „nur Logs“ öffnete Dateien und Terminal (ST-04); Freigabeseite durch Müllanfragen sperrbar (ST-06); Sammelfreigabe für beliebige Operationen (ST-07); Schwärzung von Store-Skript-Ausgaben nur wörtlich (ST-08); SSRF-Sonderbereiche (ST-09); Escape-Zeichen im SSH-Gateway (ST-10); Symfony 8.1.11 → 8.1.12/13 wegen 15 Sicherheitshinweisen (ST-11); CSV-Formel mit führendem Tabulator (ST-17).
+- **Verhaltensänderungen:** (1) Support, Techniker und eigene Rollen ohne `content.access` brauchen für SSH-Benutzer, Cron, Postfach-Passwort/App-Passwort/Weiterleitung und für Mitglieder eines Kunden die Freigabe des Kunden (`403 support.access_required`); Administratoren unverändert, aber jeder dieser Schritte steht jetzt im Zugriffsprotokoll des Kunden. (2) Eine auf Inhaltstypen beschränkte Freigabe öffnet Dateien/Terminal/SSH/Cron nicht mehr. (3) Mit der Freigabeseite fragt das Panel beim Ausführen einmal nach Passwort/Passkey, wenn die letzte Bestätigung älter als 5 Minuten ist; die Löschrichtlinie „Passkey“ verlangt einen Anmelde-Passkey. (4) Mail: Absender nur aus der eigenen Mail-Domain, im Webmail die Adresse des Postfachs. (5) Sammelfreigaben nur für Zellen.
+- **Vertrag (additiv):** `x-content` an 10 weiteren Operationen; keine neue Operation (689).
+- **Einspielen:** neues nexusd (`make nexusd-install`) für ST-05 bis ST-08 und ST-10; `composer install` für ST-11.
+- Nebenbei: `ImpersonationTest` (auf `main` rot wegen `getDeletionPolicy`) und der wackelige `hostshell`-Test repariert.
+- **Offen** (Risikoliste): Client-Adresse hinter dem Tunnel, CSP für das Panel, Webmail-Master-Geheimnis, SSH-Gateway-Schlüssel, System-Terminal über die Control Plane, Abnahme auf dem Host (T-30 … T-35).
+
 ### Betrieb: Befehl `opennexus`, Dev-Makefile, Systemd-Feinschliff, System-Terminal ohne abgeschaltete Härtung (2026-11-28)
 
 - Betreiberwunsch: „optimise the linux build (custom commands), make it dev friendly and running smoothly and optimized“.

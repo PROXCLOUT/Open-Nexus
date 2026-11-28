@@ -30,3 +30,10 @@ Plattform sichert System und Isolation. Veraltete App in der Zelle bleibt unsich
 - Selbstheilung: Health-Check → Neustart → Rollback → Alarm
 - WCAG 2.2 AA; Kundensicht mobil zuerst; DE/EN
 - Bot-Prüfungen brauchen barrierefreien Ausweg
+
+## Prüfungen und Risiken
+
+- Testplan: [securitytesting.md](securitytesting.md)
+- Unabhängige Prüfungen: [Prüfpunkt 1](reviews/2026-11-pruefpunkt-1.md) (nexusd, Host, Netz), [Prüfpunkt 2](reviews/2026-11-29-pruefpunkt-2.md) (Control Plane, Rollen, Freigaben, Mail, vorgemerkte Punkte)
+- [Risikoliste](risikoliste.md): offene Risiken und die Entscheidungen, die der Betreiber treffen muss
+

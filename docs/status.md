@@ -69,6 +69,8 @@ Terminal + Stream-Relay, Cron in Zellen, Snapshots/Wiederherstellen, Dateimanage
 
 ## 6. Sicherheit
 
+**Prüfpunkt 2 (2026-11-29) ist gelaufen:** [Bericht](security/reviews/2026-11-29-pruefpunkt-2.md) (0 Kritisch, 3 Hoch, 9 Mittel, 11 Niedrig; die hohen und die billigen mittleren sind im Code behoben), [Risikoliste](security/risikoliste.md) mit den Entscheidungen für den Betreiber. Vor echten Kundendaten: neues nexusd einspielen, `composer install`, Abnahme auf der VM (T-01 … T-35), Entscheidungen 1–5 des Berichts, Umstieg auf die Produktionsinstallation. Der folgende Absatz ist der Stand **vor** Prüfpunkt 2 (die dort vorgemerkten Punkte sind im Bericht einzeln bewertet).
+
 Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerkt: ADR-0017 Nachtrag 2026-11-28 (Sammelfreigabe in nexusd, Passkey-Freigabe als erneute Anmeldung in `SecurityGate`), ADR-0021 (Administratoren sehen Kundeninhalte ohne Freigabe), ADR-0023 (SSH-Gateway-Schlüssel gruppenlesbar), ADR-0024 (Datenbank-Fernzugriff), **ADR-0027 (Break-glass System-Terminal: Schalter-vor-Signatur-Reihenfolge, Ein-Sitzung-Zustand, Aufzeichnung, `asRoot`, Socket der Host-Shell-Einheit `opennexus-hostshell.socket`, nexusd bleibt gehärtet)**, Webmail-Loopback-Postfix ohne Anmeldung, `isOperator()`-Prüfungen (aufgeräumt, Zuordnung im Anhang von ADR-0021; übrig sind bewusste Betreiber-Identitätsprüfungen). Testplan: [security/securitytesting.md](security/securitytesting.md). Feste Regeln: nie Klartext-FTP (auch nicht für Backups), Geheimnisse nur write-only, Host-Setup nur mit Wegwerfdaten, kein `--dev-redeploy` auf Hosts mit echten Daten, cloudflared-Schlüssel-Fingerabdruck prüfen (`CC94B39C77AE7342A68B89628A682D308D4E5E73`).
 
 ## 7. Arbeitsweise

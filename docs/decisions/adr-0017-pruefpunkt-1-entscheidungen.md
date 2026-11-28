@@ -61,3 +61,14 @@ Anlass (Betreiber): „In den Server-Einstellungen soll man einstellen können, 
 - **Bewusst nicht abschaltbar:** die zweite Signatur von nexusd für unumkehrbare Operationen (Nr. 1 und 2 oben). Sie wird von nexusd selbst geprüft; ein Schalter im Panel könnte von dem ausgeschaltet werden, der aufgehalten werden soll. Die Richtlinie verschärft nur das Panel (Nachvollziehbarkeit, stärkerer Nachweis vorab) und kann nichts lockern, was nexusd verlangt.
 - **Risiko, bekannt:** Mit `passkey` und einem Betreiber ohne Passkey kann dieser nicht löschen (gewollt, im Dialog und im Handbuch erklärt). Die Richtlinie schützt nicht gegen eine übernommene Control Plane (das tut allein die Signatur in nexusd).
 - Tests: `DeletionPolicyTest` (Grund beim Bestätigen, nicht im Plan, Kunden unberührt, Passkey statt Passwort, Audit, Schalter), Vitest `deletion.test.ts`. Handbuch: [Löschen und Bestätigung](../handbuch/admin/loeschen-und-bestaetigung.md).
+
+## Nachtrag 2026-11-29 (5): Ergebnis des Prüfpunkts 2 zu den Nachträgen 1–4
+
+[Prüfbericht Prüfpunkt 2](../security/reviews/2026-11-29-pruefpunkt-2.md), Abschnitt 3. Geändert wurde:
+
+- **Reauth durch Umschlag (Nachtrag 2 Nr. 3) reichte nicht (ST-02, Hoch).** Die Bindung an Sitzung und Challenge ist kein Nachweis der Person: Wer die Sitzung hat, bekommt eine Challenge und schreibt einen Umschlag um deren Nonce. Wo die Operation keine Zelle erreicht (Abonnement ohne Projekte, Sicherung ohne Schnappschuss, externer Mail-Server), prüfte niemand die Signatur; sonst wurden die Zellen gestoppt, bevor nexusd ablehnte. **Neu:** Ein Umschlag ersetzt die erneute Anmeldung nur, wenn seine Challenge selbst mit gültigem `X-Nexus-Reauth` angefordert wurde (die Oberfläche schickt ein gültiges Token mit jeder Anfrage mit). Die Methode für die Löschrichtlinie (Nachtrag 4) ist die dort geprüfte; ein Umschlag gilt nie auf Zuruf als „Passkey“. Der Weg über den Anmelde-Passkey (von der Control Plane verifiziert) bleibt.
+- **Sammelfreigabe (Nachtrag 1)** gilt in nexusd nur noch für `cell.purge` und `cell.purge_now` (ST-07); alles andere wurde bestätigt.
+- **Zugangsticket (Nachtrag 3):** Die Fehlversuch-Grenze der Freigabeseite sperrt kein gültig signiertes Ticket mehr aus (ST-06); Prüfreihenfolge, Domänentrennung, Wiederholungsspeicher und Befehlsausgabe wurden bestätigt.
+- **`postMessage`-Rückgabe und COOP (Nachtrag 2 Nr. 1):** bestätigt, keine Änderung.
+- Offen für den Betreiber: „eine Abfrage statt zwei“ auf der Freigabeseite nur mit einer nexusd-Operation, die Umschläge prüft, ohne sie zu verbrauchen ([Risikoliste](../security/risikoliste.md) R-25).
+
