@@ -210,6 +210,10 @@ func Challenge(op, nodeID, target, nonce, notAfter string) string {
 // MaxBatch bounds the number of targets of one batch approval.
 const MaxBatch = 64
 
+// BatchOps are the operations one signature may cover for several targets (contract: "Sammelfreigabe"). Every other operation with a second
+// signature (node.decommission, host.shell.open, host.keys.rotate, snapshot.delete, mail.purge…) is signed for exactly one target.
+var BatchOps = map[string]bool{"cell.purge": true, "cell.purge_now": true}
+
 // BatchTarget is the target part of the challenge of a batch approval:
 // "batch:" and the sorted, comma separated target names. Single targets never
 // contain ':' (cell names, "cell/id", "node"), so the two forms cannot collide.
@@ -305,6 +309,9 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 	challengeTarget := target
 	batch := len(env.Targets) > 0
 	if batch {
+		if !BatchOps[op] { // a list of targets is for deleting several cells; nothing else is ever signed "for all of these" (checkpoint 2, ST-07)
+			return nil, fail(ops.CodeApprovalInvalid, "%s takes no batch approval", op)
+		}
 		if !validBatch(env.Targets) {
 			return nil, fail(ops.CodeApprovalInvalid, "malformed batch target list")
 		}

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -230,5 +231,31 @@ func TestCommandQuoting(t *testing.T) {
 		if !strings.Contains(cmd, want) {
 			t.Errorf("lacks %q: %s", want, cmd)
 		}
+	}
+}
+
+// Checkpoint 2 (ST-06): the limit is for failures. Junk from the internet (any client address, it comes from a header) must not lock the
+// administrator out of the page: a ticket with a valid signature is served even while the limit is reached.
+func TestAValidTicketIsServedWhileFailuresAreLimited(t *testing.T) {
+	h, mint := ticketHandler()
+	for i := 0; i < failsOverall+5; i++ {
+		raw, _ := json.Marshal(map[string]any{"ticket": "bad.ticket"})
+		req := httptest.NewRequest("POST", "/approve/info", strings.NewReader(string(raw)))
+		req.RemoteAddr = "198.51.100.9:1"
+		req.Header.Set("CF-Connecting-IP", "192.0.2."+strconv.Itoa(i%250)) // the attacker picks a new address each time
+		h.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	if rec := postInfo(h, map[string]any{"ticket": "bad.ticket"}); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("junk while limited: %d", rec.Code)
+	}
+	if rec := postInfo(h, map[string]any{"ticket": "bad.ticket", "register": true}); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("junk while limited: %d", rec.Code)
+	}
+	if rec := postInfo(h, approveBody(mint(approveClaims()))); rec.Code != 200 {
+		t.Fatalf("valid ticket while limited: %d %s", rec.Code, rec.Body)
+	}
+	// a signed ticket for another request is still refused (and stays single use)
+	if rec := postInfo(h, map[string]any{"ticket": mint(approveClaims()), "op": "cell.purge", "target": "c-other", "nonce": "nonce-1234567890123", "notAfter": "2026-11-28T12:00:00Z"}); rec.Code != http.StatusForbidden {
+		t.Fatalf("mismatch while limited: %d", rec.Code)
 	}
 }

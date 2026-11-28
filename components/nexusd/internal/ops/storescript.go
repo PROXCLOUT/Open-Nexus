@@ -3,7 +3,9 @@ package ops
 import (
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
+	"net/url"
 	"regexp"
 	"sort"
 	"strings"
@@ -122,6 +124,24 @@ func (a StoreScriptRunArgs) SecretValues() []string {
 	return out
 }
 
+// secretForms are the usual encodings of a secret value (only those that differ from it and are long enough not to hit ordinary text).
+func secretForms(v string) []string {
+	b := []byte(v)
+	forms := []string{
+		base64.StdEncoding.EncodeToString(b), base64.RawStdEncoding.EncodeToString(b), base64.URLEncoding.EncodeToString(b), base64.RawURLEncoding.EncodeToString(b),
+		hex.EncodeToString(b), strings.ToUpper(hex.EncodeToString(b)), url.QueryEscape(v), url.PathEscape(v),
+	}
+	var out []string
+	seen := map[string]bool{v: true}
+	for _, f := range forms {
+		if len(f) >= 8 && !seen[f] {
+			seen[f] = true
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // StoreScriptResult is the result of store.script.run. The output is
 // redacted for the secret env values and truncated to MaxStoreOutput.
 type StoreScriptResult struct {
@@ -140,6 +160,14 @@ func Redact(s string, secrets []string) (out string, truncated bool) {
 	for _, v := range secrets {
 		s = strings.ReplaceAll(s, v, "***")
 	}
+	// The forms tools print a secret in without being asked: `curl -v` and git show it base64-coded in a header, a URL carries it
+	// percent-encoded, a debug dump as hex (checkpoint 2, ST-08). A script that wants to leak a value still can; this is about accidents.
+	for _, v := range secrets {
+		for _, form := range secretForms(v) {
+			s = strings.ReplaceAll(s, form, "***")
+		}
+	}
+	s = ScrubTransport(s) // Authorization headers and URL credentials: "user:secret" in base64 is none of the forms above
 	if len(s) > MaxStoreOutput {
 		return strings.ToValidUTF8(s[len(s)-MaxStoreOutput:], ""), true
 	}

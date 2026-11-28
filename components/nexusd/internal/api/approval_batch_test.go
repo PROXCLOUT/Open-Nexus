@@ -82,3 +82,20 @@ func TestApprovalBatchExpiredAndMalformed(t *testing.T) {
 		t.Fatalf("classic per-cell approval: %+v", r)
 	}
 }
+
+// Checkpoint 2 (ST-07): a list of targets is only for deleting cells. A correctly signed batch for any other operation with a second
+// signature is refused, so "for all of these" can never be attached to the node, the host shell or snapshots.
+func TestApprovalBatchOnlyForCellPurge(t *testing.T) {
+	a := newApprovalEnv(t, false)
+	na := a.now.Add(5 * time.Minute)
+	signed := a.key.assertion(asrt{op: "node.decommission", targets: []string{"node"}, notAfter: na, nonce: "batch-nonce-node-0123456789"})
+	r := a.callA("node.decommission", `{}`, signed)
+	if r.Status != 403 || r.Error.Code != "approval.invalid" {
+		t.Fatalf("batch approval for node.decommission: %+v", r)
+	}
+	// the single approval for the same operation still works
+	single := a.key.assertion(asrt{op: "node.decommission", target: "node", notAfter: na, nonce: "single-nonce-node-0123456789"})
+	if r := a.callA("node.decommission", `{}`, single); !r.OK {
+		t.Fatalf("single approval: %+v", r)
+	}
+}

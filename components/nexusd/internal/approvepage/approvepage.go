@@ -153,11 +153,7 @@ func Handler(c Config) http.Handler {
 	mux.HandleFunc("GET /approve/info", func(w http.ResponseWriter, _ *http.Request) { deny(w, http.StatusForbidden, ErrTicketRequired) })
 	mux.HandleFunc("POST /approve/info", func(w http.ResponseWriter, r *http.Request) {
 		client := clientKey(r)
-		if limiter.blocked(client, now()) {
-			w.Header().Set("Retry-After", "60")
-			deny(w, http.StatusTooManyRequests, errors.New("rate_limited"))
-			return
-		}
+		blocked := limiter.blocked(client, now())
 		var body struct {
 			Ticket   string `json:"ticket"`
 			Register bool   `json:"register"`
@@ -166,7 +162,17 @@ func Handler(c Config) http.Handler {
 			Nonce    string `json:"nonce"`
 			NotAfter string `json:"notAfter"`
 		}
-		if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&body); err != nil || body.Ticket == "" {
+		derr := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&body)
+		// The limit is for failures only. The client address comes from a header the caller chooses (behind the tunnel) and the
+		// overall limit is shared by the whole internet: without this, 100 junk requests a minute would lock the administrator out
+		// of every approval, the break-glass shell included (checkpoint 2, ST-06). A ticket whose signature verifies is always served;
+		// a signature cannot be guessed, so the limit protects nothing against it.
+		if blocked && (derr != nil || !c.signed(body.Ticket, now())) {
+			w.Header().Set("Retry-After", "60")
+			deny(w, http.StatusTooManyRequests, errors.New("rate_limited"))
+			return
+		}
+		if derr != nil || body.Ticket == "" {
 			limiter.fail(client, now())
 			deny(w, http.StatusForbidden, ErrTicketRequired)
 			return
@@ -254,6 +260,19 @@ func (c Config) redeem(ticket string, register bool, op, target, nonce, notAfter
 }
 
 // deny answers a refused ticket: no information beyond a reason code, never the data of the page.
+// signed reports whether the ticket carries a valid signature of the control plane for this page and is not expired (nothing is consumed).
+func (c Config) signed(ticket string, now time.Time) bool {
+	if c.Keys == nil || ticket == "" {
+		return false
+	}
+	keys, err := c.Keys()
+	if err != nil {
+		return false
+	}
+	_, err = VerifyTicket(ticket, keys, strings.TrimRight(c.Origin, "/"), now)
+	return err == nil
+}
+
 func deny(w http.ResponseWriter, status int, err error) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

@@ -29,3 +29,12 @@ func Scrub(s string) string {
 	}
 	return s
 }
+
+// ScrubTransport removes only what never belongs into an output a person reads: credentials in URLs and Authorization headers. Unlike Scrub
+// it leaves "password: ..." lines alone, which an installation script may print on purpose (a generated first password for the customer).
+func ScrubTransport(s string) string {
+	for _, r := range scrubRes[:2] {
+		s = r.re.ReplaceAllString(s, r.with)
+	}
+	return s
+}
