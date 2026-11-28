@@ -13,14 +13,14 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | Control Plane | `components/control-plane` | Symfony 8.1 / PHP 8.4, SQLite (dev) / PostgreSQL (prod), Messenger-Worker | API, Jobs, Audit, Rechte |
 | UI | `components/ui` | Vue 3, TypeScript, Vite | Kunden- und Betreiberoberfläche |
 | CLI | `components/cli` | Go | 92 Befehle gegen den Vertrag |
-| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 684 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
+| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 688 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
 | Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0027 | verbindlich |
 
 ## 2. Zahlen
 
 | Kennzahl | Wert |
 |---|---|
-| API-Operationen im Vertrag | 684 (davon neu 2026-11-28: `createSystemShellSession`, `createApproverRegistration`, `applyPhpDefaults`, `resetEnvironment`, `getJobLog`; 2026-11-27: 5 × `purge*Now`) |
+| API-Operationen im Vertrag | 688 (davon neu 2026-11-28: `getDeletionPolicy`, `listStoreUpdates`, `updateStoreService`, `reinstallStoreService`, `createSystemShellSession`, `createApproverRegistration`, `applyPhpDefaults`, `resetEnvironment`, `getJobLog`; 2026-11-27: 5 × `purge*Now`) |
 | davon umgesetzt | 639 (4 offen: Selbstregistrierung, Backlog B1 – bewusst nicht bauen) |
 | davon durch PHPUnit abgedeckt | 660 (von 664; Skript zählt seit 2026-11-26 auch Pfade aus Variablen) |
 | nexusd-Operationen Vertrag / Code | 144 / 138 |
@@ -59,6 +59,8 @@ Terminal + Stream-Relay, Cron in Zellen, Snapshots/Wiederherstellen, Dateimanage
 | Q24/Q25 | Produktionsinstallation auf Hetzner-VPS (`install-panel.sh`, Control Plane in `p-panel` mit PostgreSQL), Runbook `docs/betrieb/hetzner.md`, `scripts/hetzner/` | Skripte fertig, **nie auf echtem Host gelaufen**. Neu 2026-11-28: Ein-Befehl-Installer `scripts/install.sh` ([betrieb/installation.md](betrieb/installation.md)), `build-release.sh`, `release.yml`, Signatur [release-signieren.md](betrieb/release-signieren.md); offen: Signierschlüssel erzeugen und in `install.sh` eintragen, `GH_ORG`/`GH_REPO` setzen, erster echter Lauf |
 | Q9 | OS-Image (mkosi/UKI) + A/B-Updates | nie gebaut, nie gebootet |
 | UI | Anzeige `usage.pendingDeletion` („in Löschung, zählt nicht“) | erledigt (Abonnement-Seite und Kundenübersicht, de/en/fr/es, Vitest) |
+| Store-Updates | Dienste aus lokalen Vorlagen aktualisieren (Plan, Schnappschuss, `update`-Skript der neuen Version, Gesundheitsprüfung, bei Fehlschlag alte Version + Wiederherstellung), geführte Neuinstallation bei geändertem Stack, `uninstall` beim Löschen ([ADR-0018](decisions/adr-0018-store-editor-install-scripts.md) Nachtrag „Updates“) | gebaut, **nur Fake-/Mock-getestet**; auf dem Test-Server prüfen (KIWI 1.0.0 → 1.0.1) |
+| Löschrichtlinie | Einstellungen › Löschen & Bestätigung: Grund Pflicht (Standard an), Passwort oder nur Passkey; zweite Signatur von nexusd bleibt immer ([ADR-0017](decisions/adr-0017-pruefpunkt-1-entscheidungen.md) Nachtrag 4) | gebaut und getestet (Fake-Backend); **Betreiber-Skripte müssen `reason` mitsenden** |
 | Store | Preis & Freischaltung (Stripe) gebaut und getestet gegen simuliertes Stripe; KIWI-Vorlage wartet auf das KIWI-Team (`docs/store/kiwi-entwickler-anleitung.md`) | – |
 | Bewusst gestoppt | Geheimnisse/GitHub-Token je Store-Eintrag | **nicht bauen** (Entscheidung Betreiber) |
 
@@ -70,7 +72,7 @@ Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerk
 
 ## 7. Arbeitsweise
 
-- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 684) – bei neuen Operationen anpassen.
+- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 688) – bei neuen Operationen anpassen.
 - Jede Änderung mit Tests: PHPUnit gezielt (`--filter`), Go `make test` in `components/nexusd`, Vitest + `vue-tsc`. Nie zwei PHPUnit-Läufe gleichzeitig (gemeinsame SQLite).
 - Echte Host-Fehler bekommen einen Regressionstest, der die Wirklichkeit nachbildet (Incus-Mock).
 - UI: jedes Feld mit Hinweis, „Was ist das?“ und Beispiel; i18n de/en/fr/es; Lucide-Icons; Tabellen für große Datenmengen.

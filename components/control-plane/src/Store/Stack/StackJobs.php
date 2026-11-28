@@ -108,7 +108,7 @@ final readonly class StackJobs implements JobAction
     private function rollback(Service $service, Job $job): void
     {
         $domains = $this->em->getRepository(Domain::class)->findBy(['service' => $service]);
-        $this->services->remove($service, $job, false);
+        $this->services->remove($service, $job, false, uninstall: false);
         foreach ($domains as $domain) {
             $domain->kind() === 'custom' || $this->em->remove($domain);
         }

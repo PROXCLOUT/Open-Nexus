@@ -19,7 +19,10 @@ const { t } = useI18n()
 const { me } = useAuth()
 
 type Method = 'password' | 'totp' | 'passkey'
+const passkeyOnly = computed(() => props.prompt.passkeyOnly === true)
+const hasPasskey = computed(() => (me.value?.security?.passkeys ?? 0) > 0 && webauthnSupported())
 const methods = computed<Method[]>(() => {
+  if (passkeyOnly.value) return ['passkey'] // the deletion policy: password and code do not count
   const list: Method[] = ['password']
   if (me.value?.security?.mfaEnabled) list.push('totp')
   if ((me.value?.security?.passkeys ?? 0) > 0 && webauthnSupported()) list.push('passkey')
@@ -67,6 +70,7 @@ function dismiss() {
   <Dialog :title="t('reauth.title')" size="s" @close="dismiss">
     <form id="reauth-form" class="form" @submit.prevent="submit">
       <StepIntro :what="t('reauth.what')" :next="t('reauth.next')" />
+      <p v-if="passkeyOnly" class="muted" data-test="reauth-passkey-only">{{ hasPasskey ? t('reauth.passkey_only') : t('reauth.passkey_missing') }}</p>
       <div v-if="methods.length > 1" class="seg" role="group" :aria-label="t('reauth.method')">
         <button v-for="m in methods" :key="m" type="button" :aria-pressed="method === m" @click="method = m">
           <component :is="icons[m]" :size="14" aria-hidden="true" /> {{ t(`auth.method.${m}`) }}
@@ -86,7 +90,7 @@ function dismiss() {
     </form>
     <template #footer>
       <Button variant="ghost" @click="dismiss">{{ t('common.cancel') }}</Button>
-      <Button variant="primary" type="submit" form="reauth-form" :busy="busy || passkey.pending.value">{{ method === 'passkey' ? (passkey.failed.value ? t('approval.retry') : t('reauth.use_passkey')) : t('reauth.confirm') }}</Button>
+      <Button variant="primary" type="submit" form="reauth-form" :disabled="passkeyOnly && !hasPasskey" :busy="busy || passkey.pending.value">{{ method === 'passkey' ? (passkey.failed.value ? t('approval.retry') : t('reauth.use_passkey')) : t('reauth.confirm') }}</Button>
     </template>
   </Dialog>
 </template>

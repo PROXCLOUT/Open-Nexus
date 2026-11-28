@@ -17,6 +17,9 @@ use App\Job\JobAction;
 use App\Job\JobFailure;
 use App\Nexusd\Cells;
 use App\Security\Secrets;
+use App\Store\LocalStore;
+use App\Store\StoreScripts;
+use App\Store\TemplateRuns;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Job types of a single service: create (first deployment or database setup), start, stop, restart, delete, document root of a website, password rotation. */
@@ -31,6 +34,9 @@ final readonly class ServiceJobs implements JobAction
         private EnvStore $env,
         private Secrets $secrets,
         private StoreBilling $storeBilling,
+        private StoreScripts $scripts,
+        private TemplateRuns $templateRuns,
+        private LocalStore $local,
     ) {
     }
 
@@ -227,12 +233,16 @@ final readonly class ServiceJobs implements JobAction
      * and for the reset of an environment (one snapshot of the whole cell was taken before). `$step` names the nexusd request: a job that removes
      * several services (reset) passes one per service.
      *
+     * A service of a store template first runs the `uninstall` script of its installed version in the cell (ADR-0018; `$uninstall: false` only for the
+     * rollback of an install that failed, where there is nothing to take apart). A failing or missing script never blocks the removal.
+     *
      * @return array<string, mixed>|null
      */
-    public function remove(Service $service, Job $job, bool $backup, string $step = 'delete'): ?array
+    public function remove(Service $service, Job $job, bool $backup, string $step = 'delete', bool $uninstall = true): ?array
     {
         $environment = $service->getEnvironment();
         $backup && $this->backups->take($environment, 'pre-delete: '.$service->getName(), 'manual', $job, 'backup', $service);
+        $uninstall && $service->isScriptTemplate() && $this->uninstall($service, $job);
         foreach ($this->em->getRepository(Domain::class)->findBy(['service' => $service]) as $domain) {
             $domain->routeTo(null); // domains stay, without a route
             $this->router->sync($domain, $job);
@@ -254,5 +264,28 @@ final readonly class ServiceJobs implements JobAction
         $this->storeBilling->releaseFor('service', $serviceId, $job->getActor());
 
         return null;
+    }
+
+    /**
+     * The `uninstall` script of the installed version, with the values of the install (and the stack's connection while the members still exist). The
+     * data of the service is protected by the snapshot taken before; the script only takes the application apart. Whatever goes wrong here stands on
+     * the job log (a failing script, an unreachable cell) or is ignored (an entry or version that is gone): the removal goes on (N1).
+     */
+    private function uninstall(Service $service, Job $job): void
+    {
+        if (!$service->getEnvironment()->isActive()) {
+            return;
+        }
+        try {
+            $version = (string) ($service->getSpec()['version'] ?? '');
+            $content = $this->local->version((string) $service->getSpec()['catalogId'], $version)->getContent();
+            if (($content['scripts']['uninstall'] ?? null) === null) {
+                return;
+            }
+            $values = $this->templateRuns->environment($service, $content, $this->templateRuns->resolve($service, $content['inputs'], []));
+            $this->scripts->runForService($service, $version, 'uninstall', $content, $values['env'], $values['secretKeys'], $values['secretValues'], $job);
+        } catch (\Throwable) {
+            // the failure of a step stands in the job log (JobLog::step); the removal is never held back by a script
+        }
     }
 }

@@ -3,7 +3,7 @@ import type { RouteLocationRaw, Router } from 'vue-router'
 import {
   Palette, Languages, ShieldAlert, ShieldBan, ScanSearch, KeyRound, UserCog, Code2, Globe2, TerminalSquare, Clock, Database, Network, Globe, BadgeCheck, Mail, Inbox, Filter, AppWindow,
   DatabaseBackup, Target, ListChecks, Gauge, BellRing, Bell, RefreshCw, Store, Plug, Sparkles, Server, Wrench, FolderOpen, Siren, PanelTop,
- Cable, UsersRound, Cloud,
+ Cable, UsersRound, Cloud, Trash2,
 } from 'lucide-vue-next'
 
 /**
@@ -88,6 +88,15 @@ export const HUB: HubEntry[] = [
   E('login', 'security', 'system-settings-section', KeyRound, ['settings.read'], {
     ...generic('security', 'mfaPolicy.operator'), keywords: ['mfa', 'passwort', 'sitzung', 'anmeldung', 'ip', 'allowlist', 'zwei-faktor', 'passkey'],
     status: (s, t) => (s.security ? t('hub.status.login', { mfa: t(`hub.mfa.${String(get(s.security, 'mfaPolicy.operator') ?? 'required')}`), hours: Number(get(s.security, 'sessionMaxAgeHours') ?? 168) }) : null),
+  }),
+  E('deletion', 'security', 'system-settings-section', Trash2, ['settings.read'], {
+    ...generic('deletion', 'requireReason'), keywords: ['löschen', 'delete', 'grund', 'reason', 'passkey', 'bestätigung', 'confirmation', 'purge', 'endgültig', 'zurücksetzen', 'reset', 'zweite signatur'],
+    status: (s, t) => (s.deletion
+      ? t('hub.status.deletion', {
+        reason: t(get(s.deletion, 'requireReason') === false ? 'hub.status.deletion_reason_off' : 'hub.status.deletion_reason_on'),
+        method: t(get(s.deletion, 'confirmMethod') === 'passkey' ? 'hub.status.deletion_method_passkey' : 'hub.status.deletion_method_password'),
+      })
+      : null),
   }),
   E('support', 'security', 'system-settings-section', UserCog, ['settings.read'], {
     ...generic('security', 'impersonation.enabled'), keywords: ['support', 'impersonation', 'als kunde ansehen', 'zugriff'],

@@ -357,7 +357,7 @@ final class SectionDefinitions
                     'path' => 'mailRole.hosting.webmail.url',
                     'type' => 'url',
                     'maxLength' => 253,
-                    'pattern' => '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+(<domain>|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)$',
+                    'pattern' => '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$',
                     'default' => null,
                     'reauth' => true,
                     'nullable' => true,
@@ -1454,6 +1454,24 @@ final class SectionDefinitions
                     'maxLength' => 16,
                     'pattern' => '^(0|[1-9][0-9]*[smh])$',
                     'default' => '5m',
+                ],
+            ],
+        ],
+        'deletion' => [
+            'key' => 'settings.deletion',
+            'fields' => [
+                [
+                    'path' => 'requireReason',
+                    'type' => 'boolean',
+                    'default' => true,
+                    'reauth' => true,
+                ],
+                [
+                    'path' => 'confirmMethod',
+                    'type' => 'enum',
+                    'options' => ['password', 'passkey'],
+                    'default' => 'password',
+                    'reauth' => true,
                 ],
             ],
         ],

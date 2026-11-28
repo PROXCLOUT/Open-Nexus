@@ -83,6 +83,7 @@ defineExpose({ reload: () => table.reload() })
           <RouterLink :to="`/services/${row.id}`" class="entity-link">{{ row.name }}</RouterLink>
           <Badge v-if="row.stack?.role === 'app'" tone="info" data-test="stack-app-badge">{{ t('services.stack.app_badge') }}</Badge>
           <Badge v-else-if="row.stack" data-test="stack-member-badge">{{ memberOf(row) ? t('services.stack.member_of', { app: memberOf(row) }) : t('services.stack.member_of_generic') }}</Badge>
+          <Badge v-if="row.storeUpdate?.updateAvailable && !row.storeUpdate.replacedBy" tone="info" data-test="store-update-badge">{{ t('storeupdate.badge_short', { to: row.storeUpdate.latestVersion ?? '' }) }}</Badge>
         </span>
         <a v-if="url(row.url)" :href="url(row.url)" target="_blank" rel="noopener noreferrer" class="small ext">{{ row.url }} <ExternalLink :size="12" aria-hidden="true" /></a>
         <span v-if="row.internalUrl && can('node.manage')" class="small faint">{{ t('services.address_internal') }}: {{ row.internalUrl.replace(/^https?:\/\//, '') }}</span>

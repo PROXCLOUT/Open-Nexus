@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Security;
 
+use App\Api\Body;
 use App\Api\ProblemException;
 use App\Audit\Audit;
 use App\Auth\ApprovalReauth;
@@ -34,6 +35,7 @@ final readonly class SecurityGate
         private ContentAccess $content,
         private Audit $audit,
         private ApprovalReauth $approvalReauth,
+        private DeletionPolicy $deletion,
     ) {
     }
 
@@ -47,21 +49,48 @@ final readonly class SecurityGate
         }
         $impersonation = $request->attributes->get('_impersonation');
 
+        $passkeyProof = false;
         if ($this->flags->reauth($operation)) {
             $session = $this->auth->currentSession();
             $token = (string) $request->headers->get('X-Nexus-Reauth');
             $valid = $session !== null && $token !== '' && $this->reauth->valid($token, $user->getId(), $session->getId());
             if (!$valid && !$impersonation instanceof SupportAccess && $session !== null && $this->flags->approval($operation) && $this->approvalStandsIn($request, $user, $session->getId())) {
                 $valid = true; // the passkey signature of the second-signature step is the fresh proof ("one prompt")
+                $passkeyProof = true;
             }
             if ($impersonation instanceof SupportAccess || !$valid) {
                 $this->audit->log('reauth.required', ['result' => 'denied', 'metadata' => ['operation' => $operation], 'actor' => ['type' => 'user', 'id' => $user->getId()]]);
                 throw new ProblemException(403, 'auth.reauth_required');
             }
+            $this->deletionPolicy($request, $operation, $user, $token, $passkeyProof);
         }
 
         if ($this->flags->content($operation)) {
             $this->content->authorize($request, $user, $operation, $impersonation instanceof SupportAccess ? $impersonation : null);
+        }
+    }
+
+    /**
+     * The deletion policy of the operator (`settings.deletion`) for destructive actions: a passkey as the re-authentication when the policy says so,
+     * and a reason when the action is confirmed. Customers are not affected. The reason is recorded (`operator.destructive.requested`) before the
+     * controller runs, so that it stands in the audit trail whatever the action does afterwards.
+     */
+    private function deletionPolicy(Request $request, string $operation, User $user, string $token, bool $passkeyProof): void
+    {
+        if (!$this->deletion->applies($operation, $user)) {
+            return;
+        }
+        $method = $passkeyProof ? 'passkey' : ($this->reauth->method($token) ?? 'password');
+        if ($this->deletion->confirmMethod() === 'passkey' && $method !== 'passkey') {
+            $this->audit->log('reauth.required', ['result' => 'denied', 'metadata' => ['operation' => $operation, 'required_method' => 'passkey', 'method' => $method], 'actor' => ['type' => 'user', 'id' => $user->getId()]]);
+            throw new ProblemException(403, 'auth.passkey_required');
+        }
+        $body = json_decode($request->getContent(), true);
+        $body = is_array($body) && !array_is_list($body) ? $body : [];
+        // the plan of "Jetzt endgültig löschen" already shows the reason (it always asked for it); every other plan needs none
+        if (($body['confirm'] ?? false) === true || str_ends_with($operation, 'Now')) {
+            $reason = $this->deletion->reason(Body::of($body), $user);
+            ($body['confirm'] ?? false) === true && $this->audit->log('operator.destructive.requested', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'metadata' => ['operation' => $operation, 'method' => $method] + ($reason === null ? [] : ['reason' => $reason])]);
         }
     }
 

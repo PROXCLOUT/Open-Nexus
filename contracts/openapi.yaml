@@ -480,6 +480,19 @@ paths:
         '200': { description: 'Optionen', content: { application/json: { schema: { $ref: '#/components/schemas/PasskeyCreationOptions' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /me/deletion-policy:
+    get:
+      tags: [Me]
+      summary: 'Geltende Löschrichtlinie (Grund, Bestätigungsart)'
+      description: >
+        Für die Löschdialoge: ob der Benutzer als Betreiber bei zerstörerischen Aktionen einen Grund angeben muss und ob die erneute Anmeldung mit einem
+        Passkey erfolgen muss (`settings.deletion`, Abschnitt „Löschen & Bestätigung“). Kunden erhalten `operator: false`, `requireReason: false`,
+        `confirmMethod: password`. Die zweite Signatur von nexusd für unumkehrbare Vorgänge gilt unabhängig davon (ADR-0017).
+      operationId: getDeletionPolicy
+      x-capability: authenticated
+      responses:
+        '200': { description: Richtlinie, content: { application/json: { schema: { $ref: '#/components/schemas/DeletionPolicy' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /me/passkeys/{passkeyId}:
     parameters: [ { $ref: '#/components/parameters/passkeyId' } ]
     delete:
@@ -1629,6 +1642,82 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /services/{serviceId}/store-update:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    post:
+      tags: [Services]
+      summary: 'Dienst aus einer Store-Vorlage aktualisieren (Plan, dann bestätigen)'
+      description: >
+        Gibt es für den Dienst einer lokalen Store-Vorlage (`kind: catalog`, `trust: local`) eine neuere **veröffentlichte** Version (`Service.storeUpdate.updateAvailable`),
+        aktualisiert dieser Aufruf ihn an Ort und Stelle (ADR-0018, Nachtrag „Updates“). Der Plan nennt die Versionen, die Änderungshinweise (Changelog) aller Versionen
+        dazwischen, den geschützten Schnappschuss vorab, das `update`-Skript der neuen Version, die Gesundheitsprüfung und die Eingaben, die nochmals getippt werden
+        müssen (`Service.storeUpdate.askFor`: Geheimnisse wie ein GitHub-Token und neue Pflichtfelder). Mit `confirm: true` entsteht der Auftrag `service.store_update`:
+        Schnappschuss (`kind: pre-deploy`), `update`-Skript, `healthcheck`; erst danach trägt der Dienst die neue Version ein. Die Eingaben der Installation gelten weiter,
+        versteckte Eingaben nehmen den Standardwert der neuen Version; **Geheimnisse, die hier getippt werden, gelten nur für diesen Lauf** und werden nie gespeichert
+        (sie reisen verschlüsselt im Auftrag, der Eintrag wird nach dem Lauf entfernt). Fehlt ein Geheimnis, nutzt der Lauf den bei der Installation gespeicherten Wert.
+        **Schlägt ein Skript fehl**, bleibt die alte Version eingetragen, der Auftrag trägt das Protokoll (`getJobLog`) und den Schnappschuss (`result.backupId`),
+        `Service.storeUpdate.lastFailure` zeigt ihn an; wiederherstellen mit `restoreBackup`. Wachsen Rechte oder Netzziele, verlangt die Bestätigung `acceptPermissions` /
+        `acceptEgress` (`409 extension.permission_change_requires_consent`). **Nicht an Ort und Stelle möglich** (`blocked`): hat sich der Stack zwischen den Versionen
+        geändert (z. B. 1.0.0 ohne, 1.0.1 mit MariaDB und PHP-Website) oder hat die neue Version kein `update`-Skript, nennt der Plan das (`plan.store_update_blocked_*`,
+        Feld `blocked`), `confirm: true` antwortet `409 store.update_requires_reinstall`; dann führt `reinstallStoreService` durch die Migration. Sensible Aktion:
+        `X-Nexus-Reauth`. Fehler: `409 store.not_updatable` (kein Dienst einer lokalen Vorlage), `409 store.up_to_date`, `409 service.not_running` (nur `online`),
+        `422` bei unbekannten oder fehlenden Eingaben.
+      operationId: updateStoreService
+      x-capability: service.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Confirm'
+                - type: object
+                  properties:
+                    inputs: { type: object, additionalProperties: true, description: 'Nur für diesen Lauf (Geheimnisse werden nie gespeichert); Schlüssel = `askFor[].key`' }
+                    acceptPermissions: { type: array, items: { type: string }, description: 'Neu hinzugekommene Rechte, die bestätigt werden' }
+                    acceptEgress: { type: array, items: { type: string }, description: 'Neu hinzugekommene Netzziele, die bestätigt werden' }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /services/{serviceId}/store-reinstall:
+    parameters: [ { $ref: '#/components/parameters/serviceId' } ]
+    post:
+      tags: [Services]
+      summary: 'Neue Version neben dem alten Dienst installieren (geführte Migration, Plan, dann bestätigen)'
+      description: >
+        Der Weg, wenn `updateStoreService` nicht an Ort und Stelle geht (`Service.storeUpdate.blocked`: Stack geändert oder kein `update`-Skript). Installiert die neueste
+        veröffentlichte Version **neben** dem alten Dienst, mit allen Diensten ihres Stacks (Datenbank, Website; Plan wie bei `createService`), und führt deren `install`-Skript
+        und Gesundheitsprüfung aus. Name (Vorgabe: `<alter Name>-2`), Eingaben und gespeicherte Geheimnisse des alten Dienstes werden übernommen, getippte Werte gewinnen;
+        `catalog.stack.reuseDatabaseId` wie bei `createService`. Der alte Dienst **bleibt unangetastet**, bis er gelöscht wird: der neue trägt `catalog.replaces`
+        (`serviceId`, `name`, `version`), der alte `Service.storeUpdate.replacedBy`; danach den alten Dienst über `deleteService` entfernen (der Plan nennt es:
+        `plan.store_reinstall_then_delete`). Preis und Freischaltung wie bei der Installation. Fehler: `409 store.not_updatable`, `409 store.up_to_date`,
+        `409 store.already_reinstalled` (es gibt schon einen Nachfolger), sonst wie `createService`.
+      operationId: reinstallStoreService
+      x-capability: service.manage
+      requestBody:
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Confirm'
+                - type: object
+                  properties:
+                    name: { type: string, minLength: 2, maxLength: 41, description: 'Name des neuen Dienstes' }
+                    inputs: { type: object, additionalProperties: true }
+                    catalog: { type: object, properties: { stack: { type: object, properties: { reuseDatabaseId: { type: string } } } } }
+      responses:
+        '200': { $ref: '#/components/responses/PlanResponse' }
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /services/{serviceId}/start:
     parameters: [ { $ref: '#/components/parameters/serviceId' } ]
     post:
@@ -8492,6 +8581,18 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
   # ───────────── Store-Verwaltung (ADR-0018) ─────────────
+  /system/store/updates:
+    get:
+      tags: [StoreAdmin]
+      summary: 'Store-Updates: Dienste mit neuerer Vorlagenversion'
+      description: >
+        Alle Dienste lokaler Store-Vorlagen, für die eine neuere veröffentlichte Version existiert (Übersicht „Store-Updates“ der Betreiber). Aktualisiert wird je Dienst
+        mit `updateStoreService` oder, wenn `blocked` gesetzt ist, mit `reinstallStoreService`.
+      operationId: listStoreUpdates
+      x-capability: store.read
+      responses:
+        '200': { description: Liste, content: { application/json: { schema: { type: object, required: [items, total], properties: { items: { type: array, items: { $ref: '#/components/schemas/StoreUpdateItem' } }, total: { type: integer } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /system/store/items:
     get:
       tags: [StoreAdmin]
@@ -11439,7 +11540,9 @@ components:
 
     Confirm:
       type: object
-      properties: { confirm: { type: boolean, default: false } }
+      properties:
+        confirm: { type: boolean, default: false }
+        reason: { type: string, minLength: 3, maxLength: 500, description: 'Grund einer zerstörerischen Betreiberaktion; Pflicht für Betreiber, solange `settings.deletion.requireReason` gilt (Kunden: ignoriert)' }
 
     EnvironmentDelete:
       allOf:
@@ -11469,6 +11572,9 @@ components:
             properties: { key: { type: string, description: 'i18n-Schlüssel `plan.*`' }, params: { type: object, additionalProperties: true } }
         destructive: { type: boolean }
         impact: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/PlanImpact' } ], description: 'Nur bei Wiederherstellung/Rollback: was verloren geht (N2)' }
+        blocked: { type: object, description: 'Nur bei `updateStoreService`: der Plan lässt sich nicht bestätigen (`409 store.update_requires_reinstall`); `reinstall` nennt den Weg', properties: { code: { type: string }, reason: { type: string, enum: [stack_changed, no_update_script] }, reinstall: { type: object, properties: { serviceId: { type: string }, version: { type: string } } } } }
+        askFor: { type: array, description: 'Nur bei `updateStoreService`: die Eingaben, die der Dialog nochmals abfragt (`Service.storeUpdate.askFor`); beim blockierten Plan die für die Neuinstallation', items: { type: object, additionalProperties: true } }
+        added: { type: object, description: 'Nur bei `updateStoreService`: neu hinzukommende Rechte und Netzziele (brauchen `acceptPermissions` / `acceptEgress`)', properties: { permissions: { type: array, items: { type: string } }, egress: { type: array, items: { type: string } } } }
 
     PageMeta:
       type: object
@@ -12031,6 +12137,8 @@ components:
             databaseId: { type: string }
             websiteId: { type: [string, 'null'] }
             createdIds: { type: array, items: { type: string }, description: 'Dienste, die die Installation angelegt hat (nur diese werden bei einem Fehlschlag zurückgebaut)' }
+        updatedAt: { type: string, format: date-time, description: 'Zeitpunkt des letzten Updates auf `version` (`updateStoreService`)' }
+        replaces: { type: object, description: 'Geführte Migration (`reinstallStoreService`): der alte Dienst, den dieser ersetzt (er bleibt, bis er gelöscht wird)', properties: { serviceId: { type: string }, name: { type: string }, version: { type: string } } }
     ServiceHealth:
       type: object
       required: [status, checkedAt]
@@ -12082,8 +12190,69 @@ components:
         database: { $ref: '#/components/schemas/DatabaseSpec' }
         catalog: { $ref: '#/components/schemas/CatalogSpec' }
         stack: { $ref: '#/components/schemas/ServiceStack' }
+        storeUpdate: { $ref: '#/components/schemas/StoreServiceUpdate' }
         permissions: { type: array, items: { type: string } }
         createdAt: { type: string, format: date-time }
+    StoreServiceUpdate:
+      type: object
+      description: 'Updatestand eines Dienstes aus einer lokalen Store-Vorlage (`Service.storeUpdate`); fehlt bei allen anderen Diensten'
+      required: [itemId, itemName, installedVersion, latestVersion, updateAvailable]
+      properties:
+        itemId: { type: string }
+        itemName: { type: string }
+        installedVersion: { type: string }
+        latestVersion: { type: [string, 'null'], description: 'Neueste veröffentlichte Version; null bei deaktiviertem oder nie veröffentlichtem Eintrag' }
+        updateAvailable: { type: boolean }
+        blocked: { type: [string, 'null'], enum: [stack_changed, no_update_script, null], description: 'Warum das Update nicht an Ort und Stelle läuft; dann `reinstallStoreService`' }
+        lastFailure:
+          oneOf:
+            - { type: 'null' }
+            - type: object
+              description: 'Letztes fehlgeschlagenes Update (die alte Version blieb); der Schnappschuss lässt sich mit `restoreBackup` zurückspielen'
+              properties:
+                toVersion: { type: string }
+                jobId: { type: string }
+                backupId: { type: [string, 'null'] }
+                code: { type: [string, 'null'] }
+                phase: { type: [string, 'null'] }
+                at: { type: string, format: date-time }
+        replacedBy: { oneOf: [ { type: 'null' }, { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } } ], description: 'Der Dienst, der als Nachfolger neben diesem installiert wurde (geführte Migration)' }
+        releaseNotes: { type: array, items: { type: object, required: [version, changelog], properties: { version: { type: string }, changelog: { type: string } } }, description: 'Nur bei einem verfügbaren Update und im Plan: Änderungshinweise der Versionen dazwischen' }
+        askFor:
+          type: array
+          description: 'Eingaben, die der Update-Dialog nochmals abfragt (Geheimnisse, neue Pflichtfelder)'
+          items:
+            type: object
+            required: [key, type, label, required, stored]
+            properties:
+              key: { type: string }
+              type: { type: string }
+              label: { type: string }
+              hint: { type: [string, 'null'] }
+              help: { type: [string, 'null'] }
+              example: { type: [string, 'null'] }
+              required: { type: boolean, description: 'Muss getippt werden (nicht gespeichert und Pflicht)' }
+              stored: { type: boolean, description: 'Die Installation hält schon einen Wert; leer lassen = den nehmen' }
+              links: { type: array, items: { $ref: '#/components/schemas/InputHelpLink' } }
+    StoreUpdateItem:
+      type: object
+      required: [serviceId, name, status, environmentId, projectId, projectName, subscriptionId, subscriptionName, itemId, itemName, installedVersion, latestVersion]
+      properties:
+        serviceId: { type: string }
+        name: { type: string }
+        status: { type: string }
+        environmentId: { type: string }
+        projectId: { type: string }
+        projectName: { type: string }
+        subscriptionId: { type: [string, 'null'] }
+        subscriptionName: { type: string }
+        itemId: { type: string }
+        itemName: { type: string }
+        installedVersion: { type: string }
+        latestVersion: { type: string }
+        blocked: { type: [string, 'null'], enum: [stack_changed, no_update_script, null] }
+        lastFailure: { type: [object, 'null'], additionalProperties: true }
+        replacedBy: { type: [object, 'null'], additionalProperties: true }
     ServiceStack:
       type: object
       description: 'Zugehörigkeit zu einem Stack einer Store-Vorlage (ADR-0018, Nachtrag). Nur vorhanden, wenn der Dienst Teil eines Stacks ist. Der Vorlagendienst ist die „App“ (`role: app`) und listet Website und Datenbank; Website und Datenbank, die mit ihm angelegt wurden, verweisen zurück (`role: website|database`, `members` leer).'
@@ -13252,11 +13421,10 @@ components:
             approval: { $ref: '#/components/schemas/ApprovalAssertion' }
             approvals: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ApprovalAssertion' } }
     PurgeNowConfirm:
-      description: 'Endgültig löschen: wie `ConfirmApproval`, dazu Pflicht `reason`; bei `confirm: true` auch `confirmName`'
+      description: 'Endgültig löschen: wie `ConfirmApproval`, dazu `reason` (Pflicht, solange `settings.deletion.requireReason` gilt, Standard an: sonst `422 validation.failed`, auch schon im Plan; sonst freiwillig); bei `confirm: true` auch `confirmName`'
       allOf:
         - $ref: '#/components/schemas/ConfirmApproval'
         - type: object
-          required: [reason]
           properties:
             reason: { type: string, minLength: 3, maxLength: 500, description: 'Begründung; im Audit und im Zugriffsprotokoll des Kunden sichtbar (`purge_reason`)' }
             confirmName: { type: string, description: 'Name der Ressource, erneut getippt (Pflicht bei `confirm: true`; Mail: Domain bzw. Adresse)' }
@@ -13265,7 +13433,6 @@ components:
       allOf:
         - $ref: '#/components/schemas/ConfirmApprovals'
         - type: object
-          required: [reason]
           properties:
             reason: { type: string, minLength: 3, maxLength: 500 }
             confirmName: { type: string }
@@ -14578,7 +14745,7 @@ components:
         runs: { type: array, items: { $ref: '#/components/schemas/StoreScriptRunResult' } }
 
     # ───────── Globale Einstellungen ─────────
-    SettingsSectionId: { type: string, enum: [general, customerDefaults, hostingDefaults, dns, mail, backups, security, notifications, updates, store, legal, capacity, certificates, files, terminal, ssh, waf, intrusionPrevention, malware, vulnerabilities, monitoring, ai] }
+    SettingsSectionId: { type: string, enum: [general, customerDefaults, hostingDefaults, dns, mail, backups, security, notifications, updates, store, legal, capacity, certificates, files, terminal, ssh, waf, intrusionPrevention, malware, vulnerabilities, monitoring, ai, deletion] }
     Hostname: { type: string, maxLength: 253, pattern: '^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$' }
     WebmailAddress: { type: string, maxLength: 253, pattern: '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+(<[dD][oO][mM][aA][iI][nN]>|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)$', description: 'Hostname oder Muster mit dem einzigen Platzhalter `<DOMAIN>` (Maildomain) als letztem Teil; der Server löst auf und speichert klein geschrieben' }
     PublicBranding:
@@ -14809,6 +14976,7 @@ components:
         vulnerabilities: { $ref: '#/components/schemas/SettingsVulnerabilities' }
         monitoring: { $ref: '#/components/schemas/SettingsMonitoring' }
         ai: { $ref: '#/components/schemas/SettingsAi' }
+        deletion: { $ref: '#/components/schemas/SettingsDeletion' }
     SettingsSection:
       description: 'Ein Abschnitt; Form je `{section}` (siehe `SystemSettings`)'
       oneOf:
@@ -14834,6 +15002,7 @@ components:
         - $ref: '#/components/schemas/SettingsVulnerabilities'
         - $ref: '#/components/schemas/SettingsMonitoring'
         - $ref: '#/components/schemas/SettingsAi'
+        - $ref: '#/components/schemas/SettingsDeletion'
     DefaultPageName: { type: string, enum: [empty-site, not-connected, service-stopped, maintenance, suspended, error-502] }
     DefaultPageInfo:
       type: object
@@ -19159,6 +19328,27 @@ components:
         diskGB: { type: integer, minimum: 8, maximum: 500, default: 12, description: 'Plattenlimit der Zelle in GiB (Wurzel-Datenträger; Ollama-Software etwa 5 GiB, der Rest für Modelle)' }
         cpu: { type: number, minimum: 0.5, maximum: 64, default: 2, description: 'CPU-Kerne der Zelle (`limits.cpu`, an nexusd aufgerundet auf ganze Kerne)' }
         keepAlive: { type: string, maxLength: 16, default: '5m', pattern: '^(0|[1-9][0-9]*[smh])$', description: 'OLLAMA_KEEP_ALIVE (Idle-Freigabe der Gewichte); an nexusd in Minuten aufgerundet' }
+    SettingsDeletion:
+      type: object
+      description: >
+        Löschen und Bestätigung (nur Betreiber; Kunden bleiben unverändert). Gilt für zerstörerische Betreiberaktionen: Löschen, Zurücksetzen, endgültiges
+        Löschen und „Jetzt endgültig löschen“ (`deleteCustomer`, `deleteSubscription`, `deleteProject`, `deleteEnvironment`, `resetEnvironment`, `deleteService`,
+        `deleteMailDomain`, `deleteMailbox`, `deleteBackup`, `purgeExtension`, `purgeProject`, `purgeEnvironment`, `purgeSubscriptionNow`, `purgeProjectNow`,
+        `purgeEnvironmentNow`, `purgeMailDomainNow`, `purgeMailboxNow`). Die zweite Signatur von nexusd (Passkey auf der Freigabeseite) für unumkehrbare
+        Vorgänge (ADR-0017) bleibt immer Pflicht und lässt sich hier nicht abschalten. Änderungen verlangen die erneute Anmeldung und werden protokolliert
+        (`settings.section.changed`).
+      properties:
+        version: { type: integer, readOnly: true }
+        requireReason: { type: boolean, default: true, description: 'Betreiber müssen bei zerstörerischen Aktionen einen Grund (3–500 Zeichen, Feld `reason` im bestätigenden Aufruf) angeben; fehlt er: `422 validation.failed` (`reason`). Der Grund steht im Protokoll (`operator.destructive.confirmed`).' }
+        confirmMethod: { type: string, enum: [password, passkey], default: password, description: '`password`: die erneute Anmeldung mit Passwort (oder Passkey) genügt. `passkey`: sie muss mit einem Passkey (WebAuthn) erfolgen, sonst `403 auth.passkey_required`; die Passkey-Freigabe der zweiten Signatur zählt als solcher Nachweis.' }
+    DeletionPolicy:
+      type: object
+      required: [requireReason, confirmMethod]
+      description: 'Die geltende Löschrichtlinie für den angemeldeten Benutzer (Kunden: immer `requireReason: false`, `confirmMethod: password`); die Oberfläche zeigt sie in den Löschdialogen'
+      properties:
+        requireReason: { type: boolean }
+        confirmMethod: { type: string, enum: [password, passkey] }
+        operator: { type: boolean, description: 'Die Richtlinie gilt für diesen Benutzer (Betreiber)' }
     AiRuntimeStatus: { type: string, enum: [absent, installing, ready, stopped, error, stopping] }
     AiRuntime:
       type: object

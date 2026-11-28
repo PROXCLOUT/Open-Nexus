@@ -102,6 +102,12 @@ describe('"Endgültig löschen" (system.purge)', () => {
     }
   })
 
+  it('without a reason (policy: optional) no `reason` is sent at all, the server would refuse an empty one', async () => {
+    post.mockResolvedValue(ok(200, plan('plan.purge_now_irreversible')))
+    await purgeNowRequest({ kind: 'project', id: 'p1', name: 'Shop' }, { reason: '', confirmName: 'Shop' })(true)
+    expect(post.mock.calls[0]![1].body).toEqual({ confirm: true, confirmName: 'Shop' })
+  })
+
   it('the signatures of a subscription are one per environment of all its projects', async () => {
     get.mockImplementation(async (path: string, opts: { params: { path: Record<string, string> } }) => {
       if (path === '/subscriptions/{subscriptionId}/projects') return ok(200, { items: [{ id: 'p1' }, { id: 'p2' }] })

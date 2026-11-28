@@ -34,7 +34,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 final class SettingsController extends ApiController
 {
     /** Sections named by the contract; the ones without a provider answer 501 until their owners arrive */
-    private const KNOWN = ['general', 'customerDefaults', 'hostingDefaults', 'dns', 'mail', 'backups', 'security', 'notifications', 'updates', 'store', 'legal', 'capacity', 'certificates', 'files', 'terminal', 'ssh', 'waf', 'intrusionPrevention', 'malware', 'vulnerabilities', 'monitoring', 'ai'];
+    private const KNOWN = ['general', 'customerDefaults', 'hostingDefaults', 'dns', 'mail', 'backups', 'security', 'notifications', 'updates', 'store', 'legal', 'capacity', 'certificates', 'files', 'terminal', 'ssh', 'waf', 'intrusionPrevention', 'malware', 'vulnerabilities', 'monitoring', 'ai', 'deletion'];
 
     public function __construct(
         private readonly SettingsEngine $engine,
