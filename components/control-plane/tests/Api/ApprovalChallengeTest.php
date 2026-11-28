@@ -88,6 +88,48 @@ final class ApprovalChallengeTest extends ApiTestCase
         self::assertArrayNotHasKey('query', $url, 'nothing the server could log');
     }
 
+    /** Batch with the approval page: ONE link that lists the cells (no `approval.batch_unsupported`), and the origin the panel accepts the hand-back from */
+    public function testABatchChallengeCarriesTheApprovalPageLinkAndOrigin(): void
+    {
+        $_ENV['NEXUSD_APPROVAL_URL'] = $_SERVER['NEXUSD_APPROVAL_URL'] = 'https://approve.example.test:8443/';
+        putenv('NEXUSD_APPROVAL_URL=https://approve.example.test:8443/');
+        try {
+            static::ensureKernelShutdown();
+            $this->setUp();
+            $owner = $this->user('owner@example.test');
+            $customer = $this->customer('Node GmbH', $owner);
+            $one = $this->environment($customer, 'one');
+            $two = $this->environment($customer, 'two');
+            $this->authenticator($owner);
+            $challenge = $this->api('POST', '/auth/approval-challenge', $owner, ['op' => 'cell.purge', 'targets' => [['type' => 'environment', 'id' => $one->getId()], ['type' => 'environment', 'id' => $two->getId()]]]);
+            self::assertSame(200, $this->statusCode(), json_encode($challenge));
+            $single = $this->api('POST', '/auth/approval-challenge', $owner, ['op' => 'cell.purge', 'target' => ['type' => 'environment', 'id' => $one->getId()]]);
+        } finally {
+            unset($_ENV['NEXUSD_APPROVAL_URL'], $_SERVER['NEXUSD_APPROVAL_URL']);
+            putenv('NEXUSD_APPROVAL_URL');
+        }
+
+        $cells = [$one->cellId(), $two->cellId()];
+        sort($cells, SORT_STRING);
+        self::assertSame($cells, $challenge['targets']);
+        self::assertSame('https://approve.example.test:8443', $challenge['approvalOrigin']);
+        self::assertSame('https://approve.example.test:8443', $single['approvalOrigin']);
+        $url = parse_url($challenge['approvalUrl']);
+        self::assertSame('/approve', $url['path']);
+        parse_str($url['fragment'], $fragment);
+        self::assertSame(['op' => 'cell.purge', 'targets' => implode(',', $cells), 'nonce' => $challenge['nonce'], 'notAfter' => $challenge['expiresAt']], $fragment);
+    }
+
+    public function testNoApprovalOriginWithoutAPage(): void
+    {
+        $owner = $this->user('owner@example.test');
+        $environment = $this->environment($this->customer('Node GmbH', $owner), 'one');
+        $this->authenticator($owner);
+        $challenge = $this->api('POST', '/auth/approval-challenge', $owner, ['op' => 'cell.purge', 'target' => ['type' => 'environment', 'id' => $environment->getId()]]);
+        self::assertArrayHasKey('approvalOrigin', $challenge);
+        self::assertNull($challenge['approvalOrigin']);
+    }
+
     /** B-04: what the page of nexusd hands back is relayed unchanged; nexusd verifies it, the control plane only checks that it belongs to its own challenge */
     public function testTheEnvelopeOfTheNexusdPageIsRelayedUnchanged(): void
     {

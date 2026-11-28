@@ -11,7 +11,8 @@ import StepIntro from '@/components/ui/StepIntro.vue'
 /**
  * Second signature (N5, `x-approval`). Two ways, the server decides by `approvalUrl` of the challenge:
  *  - with `approvalUrl`: the approval page of nexusd (own origin) shows what is signed and does the passkey ceremony;
- *    the person pastes the text it gives back, which goes unchanged into `approval.envelope` (the panel only relays, B-04);
+ *    it opens as a popup and hands the result back by postMessage (accepted only from the approval origin), which goes unchanged
+ *    into `approval.envelope` (the panel only relays, B-04); blocked popup: button; fallback: paste the text it shows;
  *  - without: the passkey of this browser signs a challenge bound to operation and target (`credential`).
  * With several cells of one server (`request.batch`) one signature covers all of them (batch approval, ADR-0017).
  * The passkey prompt starts by itself when the dialog opens (one click less); it shows what it waits for, why it failed and can be repeated.
@@ -19,7 +20,7 @@ import StepIntro from '@/components/ui/StepIntro.vue'
  */
 const props = defineProps<{ request: ApprovalRequestState }>()
 const { t } = useI18n()
-const { busy, waiting, error, retry, page, pasted, sign, submitEnvelope, dismiss, cancel } = useApprovalStep(props.request)
+const { busy, waiting, error, retry, page, pasted, popupBlocked, sign, openPage, submitEnvelope, dismiss, cancel } = useApprovalStep(props.request)
 
 onMounted(() => { void sign() })
 onBeforeUnmount(cancel)
@@ -34,7 +35,9 @@ onBeforeUnmount(cancel)
     <p v-else-if="request.step" class="step" role="status" data-test="approval-step">{{ t('approval.step_hint', { n: request.step.n, of: request.step.of }) }}</p>
     <template v-if="page">
       <StepIntro :what="t('approval.page.what')" :next="t('approval.page.next')" />
-      <p><a :href="page.url" target="_blank" rel="noopener noreferrer"><ExternalLink :size="14" aria-hidden="true" /> {{ t('approval.page.open') }}</a></p>
+      <p v-if="popupBlocked" class="muted" role="status" data-test="approval-popup-blocked">{{ t('approval.page.blocked') }}</p>
+      <p v-else class="waiting" role="status" data-test="approval-page-waiting"><Loader :size="16" class="spin" aria-hidden="true" /> {{ t('approval.page.waiting') }}</p>
+      <p><Button variant="secondary" :icon="ExternalLink" data-test="approval-open-page" @click="openPage">{{ t('approval.page.open') }}</Button></p>
       <label class="field">
         <span>{{ t('approval.page.paste') }}</span>
         <textarea v-model="pasted" rows="5" spellcheck="false" autocomplete="off" />

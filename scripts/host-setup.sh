@@ -78,7 +78,7 @@ Optionen:
   --nexusd-port <p>       lokaler TCP-Port des echten nexusd (Standard 7710; nur 127.0.0.1)
   --no-nexusd-tcp         nexusd lauscht nur auf dem Unix-Socket (kein TCP-Port). Empfohlen, sobald die Control
                           Plane den Socket nutzt (NEXUSD_URL=unix:///run/nexusd/nexusd.sock) (B-12).
-  --approval-listen <h:p> Freigabeseite von nexusd (B-04): Adresse, z. B. 0.0.0.0:7720. Mit --approval-origin.
+  --approval-listen <h:p> Freigabeseite von nexusd (B-04): Adresse, z. B. 127.0.0.1:18730 (hinter Cloudflare-Tunnel: Loopback-Port 18000-18999). Mit --approval-origin.
   --approval-origin <url> https-Herkunft der Freigabeseite, EIGENER Hostname (nicht die Herkunft der Anmeldung)
   --approval-tls-cert <f> TLS-Zertifikat der Freigabeseite (PEM) und --approval-tls-key <f> (Schluessel)
   --panel-egress <h:p,..> weitere Ziele der Zelle p-panel (Control Plane), z. B. smtp.example.com:587 fuer MAILER_DSN.
@@ -212,6 +212,10 @@ fi
 if [ -n "$APPROVAL_LISTEN" ] || [ -n "$APPROVAL_ORIGIN" ]; then
   [ -n "$APPROVAL_LISTEN" ] && [ -n "$APPROVAL_ORIGIN" ] || die "--approval-listen und --approval-origin gehoeren zusammen"
   [[ "$APPROVAL_LISTEN" =~ ^[A-Za-z0-9.:\[\]-]+:[0-9]+$ ]] || die "--approval-listen: host:port erwartet"
+  # Die Firewall (B-12) laesst cloudflared nur Loopback-Ports 18000-18999 erreichen: ein Tunnel zur Freigabeseite liefe sonst in einen Timeout.
+  if [[ "$APPROVAL_LISTEN" == 127.0.0.1:* || "$APPROVAL_LISTEN" == localhost:* ]]; then
+    { [ "${APPROVAL_LISTEN##*:}" -ge 18000 ] && [ "${APPROVAL_LISTEN##*:}" -le 18999 ]; } || die "--approval-listen $APPROVAL_LISTEN: hinter dem Cloudflare-Tunnel muss der Port in 18000-18999 liegen (z. B. 127.0.0.1:18730); cloudflared erreicht sonst nichts (Firewall, B-12)"
+  fi
   [[ "$APPROVAL_ORIGIN" =~ ^https://[a-z0-9.-]*[a-z][a-z0-9.-]*(:[0-9]+)?$ ]] || die "--approval-origin: https://hostname[:port] erwartet (ein Hostname, keine IP-Adresse, kein Pfad)"
   [ "${APPROVAL_ORIGIN%%:[0-9]*}" != "${LOGIN_ORIGIN%%:[0-9]*}" ] || die "--approval-origin darf nicht die Herkunft der Anmeldung sein (ADR-0017): eigener Hostname noetig"
   [ -z "$APPROVAL_CERT" ] || [ -r "$APPROVAL_CERT" ] || die "--approval-tls-cert nicht lesbar: $APPROVAL_CERT"

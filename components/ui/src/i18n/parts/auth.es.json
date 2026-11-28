@@ -56,6 +56,8 @@
   "approval.page.what": "Esta acción no se puede deshacer. La aprueba en una página aparte del servidor, que le muestra la acción, el destino y el servidor. Esta interfaz solo transmite el resultado.",
   "approval.page.next": "Tras pegar, la acción se inicia de inmediato. El servidor comprueba la aprobación por sí mismo.",
   "approval.page.open": "Abrir la página de aprobación",
+  "approval.page.waiting": "Esperando la aprobación en la ventana abierta …",
+  "approval.page.blocked": "El navegador bloqueó la ventana. Abra la página de aprobación con el botón.",
   "approval.page.paste": "Pegue aquí el texto de la página de aprobación",
   "approval.page.submit": "Usar la aprobación",
   "approval.page.invalid": "El texto pegado no es una aprobación válida. Cópielo completo desde la página de aprobación.",

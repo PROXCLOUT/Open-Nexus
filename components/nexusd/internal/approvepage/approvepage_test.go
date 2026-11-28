@@ -13,7 +13,7 @@ import (
 
 func testHandler() http.Handler {
 	return Handler(Config{
-		Origin: "https://approve.example.com",
+		Origin: "https://approve.example.com", LoginOrigins: []string{"https://panel.example.org/"},
 		NodeID: func() string { return "node_abc" },
 		Approvers: func() ([]approval.Approver, error) {
 			return []approval.Approver{
@@ -64,6 +64,22 @@ func TestPageAndInfo(t *testing.T) {
 	}
 	if info.NodeID != "node_abc" || info.RPID != "approve.example.com" || info.Origin != "https://approve.example.com" {
 		t.Errorf("%+v", info)
+	}
+	if got := get(h, "/approve/info").Body.String(); !strings.Contains(got, `"loginOrigins":["https://panel.example.org"]`) {
+		t.Errorf("the page learns the login origin (the only postMessage target) from nexusd: %s", got)
+	}
+	if page.Header().Get("Cross-Origin-Opener-Policy") == "same-origin" {
+		t.Error("COOP same-origin would cut window.opener: no hand-back to the panel")
+	}
+	// the page code: batch support, postMessage only to a known origin, never "*"
+	js := get(h, "/approve/app.js").Body.String()
+	for _, want := range []string{"targets", "batch:", "opener.postMessage", "returnTarget"} {
+		if !strings.Contains(js, want) {
+			t.Errorf("app.js lacks %q", want)
+		}
+	}
+	if strings.Contains(js, ", '*')") || strings.Contains(js, ", \"*\")") {
+		t.Error("never post to '*'")
 	}
 	if len(info.Credentials) != 1 || info.Credentials[0].ID != "cred-a" {
 		t.Errorf("only approvers of this origin: %+v", info.Credentials)

@@ -86,7 +86,7 @@ Die Cloud Firewall ist die **äußere** Schicht; die Host-Firewall (`inet openne
 |---|---|---|---|---|
 | 22/tcp | SSH Administration | ja | ja | **nur Admin-IPs** |
 | ICMP | Diagnose | ja | ja | nur Admin-IPs |
-| Freigabeseite (z. B. 7730/tcp) | nexusd-Freigabeseite (zweite Signatur), `host-setup.sh --approval-listen` | ja | ja | **nur Admin-IPs**, nie öffentlich |
+| Freigabeseite (z. B. 18730/tcp) | nexusd-Freigabeseite (zweite Signatur), `host-setup.sh --approval-listen` | ja | ja | **nur Admin-IPs**, nie öffentlich |
 | 80/tcp, 443/tcp, 443/udp | Web (Edge) | **nein** | ja | alle |
 | 25, 465, 587, 993/tcp | Mail (`p-mail`) | nur mit Mail | nur mit Mail | alle |
 | 53/tcp+udp | Nameserver (`p-dns`, `--public-dns`) | nur wenn öffentlich | nur wenn öffentlich | alle |
@@ -96,8 +96,8 @@ Anlegen mit [`scripts/hetzner/hcloud-firewall.sh`](../../scripts/hetzner/hcloud-
 
 ```bash
 export ADMIN_IPS=203.0.113.7/32                     # eure feste Admin-Adresse(n), kommagetrennt
-bash scripts/hetzner/hcloud-firewall.sh --mode tunnel --mail --approval-port 7730 --dry-run
-bash scripts/hetzner/hcloud-firewall.sh --mode tunnel --mail --approval-port 7730 --server <servername>
+bash scripts/hetzner/hcloud-firewall.sh --mode tunnel --mail --approval-port 18730 --dry-run
+bash scripts/hetzner/hcloud-firewall.sh --mode tunnel --mail --approval-port 18730 --server <servername>
 ```
 
 Das Skript hat keine Entsprechung für Regeländerungen: später in der Console oder mit `hcloud firewall add-rule/delete-rule` ändern. Die `hcloud`-Flags vor dem ersten echten Lauf mit `--help` abgleichen (nicht auf einem Hetzner-Konto getestet).
@@ -124,7 +124,7 @@ sudo bash /opt/opennexus-os/scripts/host-setup.sh --dry-run \
   --login-origin https://panel.example.com \
   --pool-driver btrfs --pool-size 80 \
   --no-nexusd-tcp \
-  --approval-listen 0.0.0.0:7730 --approval-origin https://freigabe.example.com \
+  --approval-listen 0.0.0.0:18730 --approval-origin https://freigabe.example.com \
   --approval-tls-cert /etc/opennexus/approval.crt --approval-tls-key /etc/opennexus/approval.key \
   --image-fingerprint <sha256 von images:debian/13> \
   --ssh-gateway-port 2222
@@ -134,7 +134,7 @@ sudo bash /opt/opennexus-os/scripts/host-setup.sh --dry-run \
 Dann ohne `--dry-run`. Hinweise zu den Optionen:
 
 - `--login-origin` ist Pflicht; die **Genehmiger-Passkeys** müssen eine andere Herkunft haben (`--approval-origin`, eigener Hostname, ein Name, keine IP).
-- Die Freigabeseite lauscht auf `0.0.0.0:7730` und **host-setup.sh öffnet den Port im Host** (nicht in der Hetzner-Firewall). Dort nur für Admin-IPs freigeben (Abschnitt 5). Zertifikat: ein von Browsern vertrautes (z. B. DNS-01-Zertifikat für `freigabe.…`); ohne Zertifikat nur hinter einem Terminator, den ihr selbst betreibt. Port **nicht 7720**: den belegt der Relay (Loopback).
+- Die Freigabeseite lauscht auf `0.0.0.0:18730` und **host-setup.sh öffnet den Port im Host** (nicht in der Hetzner-Firewall). Dort nur für Admin-IPs freigeben (Abschnitt 5). Zertifikat: ein von Browsern vertrautes (z. B. DNS-01-Zertifikat für `freigabe.…`); ohne Zertifikat nur hinter einem Terminator, den ihr selbst betreibt. Port **nicht 7720**: den belegt der Relay (Loopback).
 - `--no-nexusd-tcp`: nexusd nur auf dem Unix-Socket (B-12). Die Control Plane muss dann `NEXUSD_URL=unix:///run/nexusd/nexusd.sock` nutzen (das richtet `install-panel.sh` ein; siehe unten).
 - `--image-fingerprint`: erwarteter Fingerabdruck von `images:debian/13` (B-15). **Bewusst ermitteln**, nicht blind vom ersten Abruf übernehmen. Ohne Angabe pinnt nexusd beim ersten Abruf, die Baseline meldet `image.verified` rot.
 - `--pool-driver btrfs --pool-size`: siehe Abschnitt 4.

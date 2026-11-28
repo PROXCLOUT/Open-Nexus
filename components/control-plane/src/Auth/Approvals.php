@@ -78,6 +78,7 @@ final class Approvals
             'digest' => $challenge,
             'nonce' => $nonce,
             'approvalUrl' => $this->approvalUrl($op, $name, $nonce, $notAfter),
+            'approvalOrigin' => $this->approvalOrigin(),
         ];
     }
 
@@ -94,9 +95,9 @@ final class Approvals
     public function challengeBatch(User $user, string $op, array $targets): array
     {
         isset(self::OPS[$op]) || throw new ProblemException(422, 'approval.op_unsupported', ['op' => $op]);
-        in_array($op, self::BATCH_OPS, true) && $this->approvalPageUrl === '' && count($targets) <= self::MAX_BATCH || throw new ProblemException(422, 'approval.batch_unsupported', ['op' => $op]);
+        in_array($op, self::BATCH_OPS, true) && count($targets) <= self::MAX_BATCH || throw new ProblemException(422, 'approval.batch_unsupported', ['op' => $op]);
         $passkeys = $this->auth->passkeys($user);
-        $passkeys === [] && throw new ProblemException(403, 'approval.no_approver');
+        $passkeys === [] && $this->approvalPageUrl === '' && throw new ProblemException(403, 'approval.no_approver');
         $cells = [];
         $nodeIds = [];
         foreach ($targets as $target) {
@@ -123,7 +124,8 @@ final class Approvals
             'digest' => $challenge,
             'nonce' => $nonce,
             'targets' => $names,
-            'approvalUrl' => null,
+            'approvalUrl' => $this->approvalUrl($op, $signed, $nonce, $notAfter, $names),
+            'approvalOrigin' => $this->approvalOrigin(),
         ];
     }
 
@@ -131,13 +133,26 @@ final class Approvals
      * The link to the approval page of nexusd, or null. The data travel in the fragment (never sent to a server); the page shows operation, target, the node
      * (from its own nexusd) and the expiry, and computes the challenge itself. The control plane relays the result (`ApprovalAssertion.envelope`).
      */
-    private function approvalUrl(string $op, string $target, string $nonce, string $notAfter): ?string
+    private function approvalUrl(string $op, string $target, string $nonce, string $notAfter, ?array $batch = null): ?string
     {
         if ($this->approvalPageUrl === '') {
             return null;
         }
+        // a batch names its cells: the page shows the list and signs "batch:" + the sorted names itself
+        $data = $batch !== null ? ['op' => $op, 'targets' => implode(',', $batch)] : ['op' => $op, 'target' => $target];
 
-        return rtrim($this->approvalPageUrl, '/').'/approve#'.http_build_query(['op' => $op, 'target' => $target, 'nonce' => $nonce, 'notAfter' => $notAfter], '', '&', PHP_QUERY_RFC3986);
+        return rtrim($this->approvalPageUrl, '/').'/approve#'.http_build_query($data + ['nonce' => $nonce, 'notAfter' => $notAfter], '', '&', PHP_QUERY_RFC3986);
+    }
+
+    /** Origin (scheme, host, port) of the approval page: the only origin from which the panel accepts an approval handed back by `postMessage`; null without a page. */
+    private function approvalOrigin(): ?string
+    {
+        $u = $this->approvalPageUrl === '' ? false : parse_url($this->approvalPageUrl);
+        if (!is_array($u) || !isset($u['scheme'], $u['host'])) {
+            return null;
+        }
+
+        return strtolower($u['scheme']).'://'.strtolower($u['host']).(isset($u['port']) ? ':'.$u['port'] : '');
     }
 
     /** The challenge nexusd expects (`approval.Challenge` in nexusd): Base64url(SHA-256(op "\n" nodeId "\n" target "\n" nonce "\n" notAfter)) */

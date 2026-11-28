@@ -12,3 +12,4 @@ button { font: inherit; padding: .6rem 1.2rem; border-radius: .4rem; border: 0; 
 button:disabled { opacity: .5; cursor: default; }
 textarea { width: 100%; box-sizing: border-box; font: .85rem ui-monospace, monospace; background: transparent; color: inherit; border: 1px solid var(--line); border-radius: .4rem; padding: .5rem; }
 [hidden] { display: none !important; }
+ul{margin:0;padding-left:1.2rem}

@@ -56,6 +56,8 @@
   "approval.page.what": "This action cannot be undone. You approve it on a separate page of the server, which shows you the action, target and server. This interface only relays the result.",
   "approval.page.next": "After pasting, the action starts immediately. The server verifies the approval itself.",
   "approval.page.open": "Open approval page",
+  "approval.page.waiting": "Waiting for the approval in the opened window …",
+  "approval.page.blocked": "The browser blocked the window. Open the approval page with the button.",
   "approval.page.paste": "Paste the text of the approval page here",
   "approval.page.submit": "Use approval",
   "approval.page.invalid": "The pasted text is not a valid approval. Please copy it completely from the approval page.",

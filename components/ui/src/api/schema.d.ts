@@ -13388,7 +13388,7 @@ export interface components {
             /** @enum {string} */
             method: "password" | "totp" | "passkey";
         };
-        /** @description Entweder `target` (eine Signatur für ein Ziel) oder `targets` (Sammelfreigabe: **eine** Signatur für mehrere Zellen desselben Servers; `op` `cell.purge`/`cell.purge_now`, Ziele `environment`). Sammelfreigabe: `422 approval.batch_multi_node` (Zellen auf verschiedenen Servern) und `422 approval.batch_unsupported` (Freigabeseite von nexusd in Gebrauch, kennt keine Sammelfreigabe) – die Oberfläche fällt dann auf eine Signatur je Zelle zurück. */
+        /** @description Entweder `target` (eine Signatur für ein Ziel) oder `targets` (Sammelfreigabe: **eine** Signatur für mehrere Zellen desselben Servers; `op` `cell.purge`/`cell.purge_now`, Ziele `environment`). Sammelfreigabe: `422 approval.batch_multi_node` (Zellen auf verschiedenen Servern) und `422 approval.batch_unsupported` (Operation ohne Sammelfreigabe) – die Oberfläche fällt dann auf eine Signatur je Zelle zurück. Mit Freigabeseite von nexusd (`approvalUrl`) ist die Sammelfreigabe möglich: der Link nennt `targets=a,b,c`, die Seite zeigt die Zellenliste und signiert einmal. */
         ApprovalChallengeInput: {
             /**
              * @description nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `mail.purge`, `mail.purge_now`
@@ -13422,6 +13422,8 @@ export interface components {
             targets?: string[];
             /** @description Link auf die Freigabeseite, die nexusd selbst auf eigener Herkunft ausliefert (B-04, ADR-0017): sie zeigt Aktion, Ziel, Server und Ablauf, berechnet die Challenge selbst und liefert die Freigabe als `ApprovalAssertion.envelope` zurück. `null`, wenn keine Freigabeseite eingerichtet ist (dann Browser-Zeremonie über `publicKey`, die ein nexusd in Produktion ablehnt). */
             approvalUrl?: string | null;
+            /** @description Herkunft (Schema, Host, Port) der Freigabeseite: nur von dort nimmt die Oberfläche eine per `postMessage` zurückgegebene Freigabe an. `null` ohne Freigabeseite. */
+            approvalOrigin?: string | null;
         };
         /** @description Zweite Signatur eines Menschen; wird unverändert an nexusd gereicht, der sie selbst prüft. Entweder `credential` (Browser-Zeremonie des Panels) oder `envelope` (der Text, den die Freigabeseite von nexusd liefert; die Control Plane reicht ihn nur weiter). */
         ApprovalAssertion: {

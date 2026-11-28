@@ -146,7 +146,7 @@ if [ "$MODE" = keygen ]; then
 
 Weiter:
   sudo bash scripts/host-setup.sh --trust-key $CP_DIR/nexusd-client.pub --login-origin https://panel.<domain> \\
-    --approval-listen 0.0.0.0:7730 --approval-origin https://freigabe.<domain> --no-nexusd-tcp [--panel-egress smtp.example.com:587] ...
+    --approval-listen 0.0.0.0:18730 --approval-origin https://freigabe.<domain> --no-nexusd-tcp [--panel-egress smtp.example.com:587] ...
   sudo bash scripts/install-panel.sh --release <release.tar.gz> --pubkey <store-pubkey.pem> --domain <domain> --operator-email <e-mail>
 
 Sichere $CP_DIR/audit.key und nexusd-client.key ausserhalb dieses Servers (Passwortmanager): ohne sie ist die Kette der

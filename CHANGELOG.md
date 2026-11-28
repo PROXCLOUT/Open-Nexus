@@ -7,6 +7,15 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Freigabeseite: automatische Rückgabe, Sammelfreigabe, keine doppelte Reauth (2026-11-28)
+
+- Entscheidung (Betreiber): zweite Signaturen über die eigene Freigabeseite von nexusd auf eigener Herkunft (`approve.<domain>`, B-04) mit eigenem Genehmiger-Passkey, nie mit dem Anmelde-Passkey. Das Kopieren des Umschlags war umständlich.
+- Neu (nexusd): Die Seite sendet den Umschlag per `window.opener.postMessage` an die Verwaltung, **nur** an eine Anmelde-Herkunft, die nexusd kennt (`--login-origin`, `/approve/info` → `loginOrigins`), nie `*`. COOP `unsafe-none` statt `same-origin` (sonst kein Opener). Die Seite zeigt und signiert Sammelfreigaben (`#…&targets=a,b,c`: Operation, Server, Zellenliste, Ablauf; Challenge `batch:`+sortierte Liste, Umschlag mit `targets`).
+- Neu (Control Plane/Vertrag, additiv): `ApprovalChallenge.approvalOrigin`; Sammel-Challenge auch mit `NEXUSD_APPROVAL_URL` (kein `approval.batch_unsupported` mehr dafür; Link mit `targets`); `ApprovalReauth` akzeptiert einen Umschlag der Freigabeseite für die eigene, unverbrauchte Challenge von Person und Sitzung anstelle der Passwort-Reauth (Benutzer ohne Anmelde-Passkey).
+- Neu (UI): Die Freigabeseite öffnet sich als Pop-up und die Freigabe wird bei Eingang der Nachricht (nur von der Freigabe-Herkunft, nur vom geöffneten Fenster, nur in der erwarteten Form) selbst übernommen; blockiertes Pop-up: Knopf „Freigabeseite öffnen“; Einfügen bleibt als Rückfall.
+- Docs: Handbuch „Freigaben einrichten“ (Flags, Cloudflare-Tunnel, `NEXUSD_APPROVAL_URL`, Registrierung), nexusd-ops.md, ADR-0017 Nachtrag (2). **Für den nächsten Fable-Prüfpunkt vorgemerkt:** postMessage-Rückgabe, Sammelseite, Reauth durch Umschlag.
+- Tests: Go `TestBatchChallengeVector`, `TestPageAndInfo` (loginOrigins, COOP, kein `*`); Node `app.test.mjs` (Sammel-Fragment/-Challenge, Rückgabeziel); PHPUnit `ApprovalChallengeTest`, `ApprovalReauthTest` (Umschlag, Sammelumschlag); Vitest `passkeyflow.test.ts` (Herkunftsprüfung, Auto-Übernahme, Pop-up blockiert, Einfügen, Sammelfreigabe).
+
 ### Eine Passkey-Abfrage statt zwei, eine Unterschrift für mehrere Zellen (2026-11-28)
 
 - Anlass (Betreiber, echter Host, „Endgültig löschen“ eines Projekts mit drei Umgebungen): erst Bestätigung per Passwort/Passkey/Handy, dann „Mit Passkey unterschreiben“, PIN eingegeben und „nichts passiert“; im Protokoll der Control Plane nach `createApprovalChallenge` nichts mehr (kein zweiter Aufruf, kein `confirm`).

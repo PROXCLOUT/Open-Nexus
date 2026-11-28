@@ -255,7 +255,7 @@ func serve(args []string) error {
 		if (*approvalCert == "") != (*approvalKey == "") {
 			return errors.New("--approval-tls-cert and --approval-tls-key belong together")
 		}
-		pageCfg = &approvepage.Config{Origin: *approvalOrigin}
+		pageCfg = &approvepage.Config{Origin: *approvalOrigin, LoginOrigins: loginOrigins}
 		if err := pageCfg.Validate(); err != nil {
 			return err
 		}

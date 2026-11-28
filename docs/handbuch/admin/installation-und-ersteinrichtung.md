@@ -77,7 +77,7 @@ Die Control Plane läuft **nicht** auf dem Host, sondern unprivilegiert in einer
    ```sh
    sudo bash scripts/host-setup.sh --trust-key /etc/opennexus-cp/nexusd-client.pub \
      --login-origin https://panel.<domain> --no-nexusd-tcp \
-     --approval-listen 0.0.0.0:7730 --approval-origin https://freigabe.<domain> \
+     --approval-listen 0.0.0.0:18730 --approval-origin https://freigabe.<domain> \
      --panel-egress smtp.<anbieter>:587
    ```
 

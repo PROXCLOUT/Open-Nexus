@@ -112,6 +112,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Schwachstellen (CVE)](admin/schwachstellen-und-cve.md)
 - [Sammelaktionen](admin/sammelaktionen.md)
 - [Endgültig löschen (ohne Wartezeit)](admin/endgueltig-loeschen.md)
+- [Freigaben einrichten](admin/freigaben-einrichten.md)
 - [Server verbinden](admin/server-verbinden.md)
 - [Domain mit dem Server verbinden](admin/server-domains.md)
 - [DNS und Cloudflare verwalten](admin/dns-cloudflare.md)

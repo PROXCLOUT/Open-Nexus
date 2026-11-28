@@ -56,6 +56,8 @@
   "approval.page.what": "Cette action est irréversible. Vous l'approuvez sur une page distincte du serveur, qui vous montre l'action, la cible et le serveur. Cette interface ne fait que transmettre le résultat.",
   "approval.page.next": "Après le collage, l'action démarre immédiatement. Le serveur vérifie lui-même l'approbation.",
   "approval.page.open": "Ouvrir la page d'approbation",
+  "approval.page.waiting": "En attente de l'approbation dans la fenêtre ouverte …",
+  "approval.page.blocked": "Le navigateur a bloqué la fenêtre. Ouvrez la page d'approbation avec le bouton.",
   "approval.page.paste": "Collez ici le texte de la page d'approbation",
   "approval.page.submit": "Utiliser l'approbation",
   "approval.page.invalid": "Le texte collé n'est pas une approbation valide. Veuillez le copier en entier depuis la page d'approbation.",

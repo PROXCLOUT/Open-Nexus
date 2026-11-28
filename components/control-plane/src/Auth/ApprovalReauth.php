@@ -13,9 +13,10 @@ use Doctrine\ORM\EntityManagerInterface;
 /**
  * "One prompt instead of two" (ADR-0017 addendum 2026-11-28): a valid second-signature assertion of the signed-in person is also a fresh re-authentication.
  * It proves the same human, just now, with user verification (passkey, UV flag), over a challenge that was made for this session and is still unused.
- * Only the browser ceremony counts (`credential`, a login passkey the control plane can check itself); an envelope from the approval page of nexusd
- * is not checkable here and still needs the normal `X-Nexus-Reauth`. This only stands in for the re-authentication; nexusd verifies the assertion
- * as second signature independently, and `Approvals` consumes the challenge when it relays it.
+ * The browser ceremony (`credential`, a login passkey the control plane can check itself) is verified here. An envelope from the approval page of nexusd
+ * (dedicated approver passkey, so a person without a login passkey can sign too, 2026-11-28) cannot be verified here; it counts when it belongs to this
+ * person's and session's own unused challenge (see `envelopeBelongsToSession`). This only stands in for the re-authentication; nexusd verifies the
+ * assertion as second signature independently, and `Approvals` binds it to operation and target and consumes the challenge when it relays it.
  */
 final readonly class ApprovalReauth
 {
@@ -42,6 +43,9 @@ final readonly class ApprovalReauth
             return false;
         }
         foreach ($assertions as $assertion) {
+            if (is_array($assertion) && is_array($assertion['envelope'] ?? null) && $this->envelopeBelongsToSession($assertion, $user, $sessionId)) {
+                return true;
+            }
             if (!is_array($assertion) || !is_array($assertion['credential'] ?? null) || !is_string($assertion['optionsId'] ?? null) || !is_string($assertion['credential']['id'] ?? null)) {
                 continue;
             }
@@ -66,5 +70,40 @@ final readonly class ApprovalReauth
         }
 
         return false;
+    }
+
+    /**
+     * An envelope of the approval page of nexusd (dedicated approver passkey, other origin) cannot be checked here: its key is not ours. What is checked
+     * is that it was made for a challenge of THIS person and session (unused, long enough valid), that it is complete and names exactly that
+     * challenge's nonce and expiry (and, for a batch, its cells). The signature itself is verified by nexusd, and `Approvals::fromAssertion` (which the
+     * operation calls next) binds it to the exact operation and target and consumes the challenge: a forged envelope still fails there, so it opens nothing.
+     *
+     * @param array<string, mixed> $assertion
+     */
+    private function envelopeBelongsToSession(array $assertion, User $user, string $sessionId): bool
+    {
+        $envelope = $assertion['envelope'];
+        foreach (['credentialId', 'clientDataJSON', 'authenticatorData', 'signature'] as $field) {
+            if (!is_string($envelope[$field] ?? null) || $envelope[$field] === '') {
+                return false;
+            }
+        }
+        if (($envelope['type'] ?? 'webauthn') !== 'webauthn' || !is_string($assertion['optionsId'] ?? null)) {
+            return false;
+        }
+        $stored = $this->em->find(Challenge::class, $assertion['optionsId']);
+        if ($stored === null || $stored->getPurpose() !== Challenge::APPROVAL || !$stored->isUsable() || $stored->getUserId() !== $user->getId() || $stored->getSessionId() !== $sessionId) {
+            return false;
+        }
+        $data = $stored->getData();
+        if (($envelope['nonce'] ?? null) !== ($data['nonce'] ?? false) || ($envelope['notAfter'] ?? null) !== ($data['notAfter'] ?? false) || !is_string($data['notAfter']) || strtotime($data['notAfter']) - time() < 30) {
+            return false;
+        }
+        if (isset($data['targets']) && array_values((array) ($envelope['targets'] ?? $data['targets'])) !== array_values($data['targets'])) {
+            return false;
+        }
+        $this->audit->log('reauth.success', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'metadata' => ['method' => 'approval_page']]);
+
+        return true;
     }
 }

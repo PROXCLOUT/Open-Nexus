@@ -6,8 +6,10 @@
 //     nexusd itself, never from the link) and expiry,
 //   - computes the challenge itself from exactly these values,
 //   - performs the WebAuthn assertion with a registered approver credential,
-//   - hands the result (the "approval" envelope of nexusd) to the human, who
-//     passes it to the control plane. The control plane only relays.
+//   - hands the result (the "approval" envelope of nexusd) to the panel window
+//     that opened it (postMessage, only to the login origin nexusd knows, never
+//     "*"); fallback: the human copies it. The control plane only relays.
+//   - also signs batch approvals (several cells of this server, one signature).
 //
 // The page has no other endpoint than GET: it cannot execute anything, it
 // holds no secret and receives nothing (the data of the link live in the URL
@@ -42,6 +44,9 @@ type Config struct {
 	Origin string
 	// NodeID returns the id of this node (part of the challenge).
 	NodeID func() string
+	// LoginOrigins are the origins of the control plane login (--login-origin): the only
+	// origins the page posts a finished approval to (window.opener.postMessage).
+	LoginOrigins []string
 	// Approvers lists the registered approvers.
 	Approvers func() ([]approval.Approver, error)
 }
@@ -83,11 +88,17 @@ func Handler(c Config) http.Handler {
 			return
 		}
 		out := struct {
-			NodeID      string       `json:"nodeId"`
-			RPID        string       `json:"rpId"`
-			Origin      string       `json:"origin"`
-			Credentials []credential `json:"credentials"`
-		}{NodeID: c.NodeID(), RPID: c.RPID(), Origin: strings.TrimRight(c.Origin, "/"), Credentials: []credential{}}
+			NodeID       string       `json:"nodeId"`
+			RPID         string       `json:"rpId"`
+			Origin       string       `json:"origin"`
+			LoginOrigins []string     `json:"loginOrigins"`
+			Credentials  []credential `json:"credentials"`
+		}{NodeID: c.NodeID(), RPID: c.RPID(), Origin: strings.TrimRight(c.Origin, "/"), LoginOrigins: []string{}, Credentials: []credential{}}
+		for _, l := range c.LoginOrigins {
+			if l = strings.TrimRight(strings.TrimSpace(l), "/"); strings.HasPrefix(l, "https://") || strings.HasPrefix(l, "http://") {
+				out.LoginOrigins = append(out.LoginOrigins, l)
+			}
+		}
 		for _, a := range list {
 			if strings.EqualFold(strings.TrimRight(a.Origin, "/"), out.Origin) {
 				out.Credentials = append(out.Credentials, credential{ID: a.CredentialID, Name: a.Name})
@@ -121,7 +132,9 @@ func secure(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
-		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		// no COOP "same-origin": the page is opened by the panel (another origin) and must keep window.opener to hand the
+		// approval back. The page posts only to the login origin nexusd knows and never reads the opener.
+		h.Set("Cross-Origin-Opener-Policy", "unsafe-none")
 		h.Set("Strict-Transport-Security", "max-age=31536000")
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)

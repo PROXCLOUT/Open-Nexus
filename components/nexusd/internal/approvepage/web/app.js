@@ -23,6 +23,7 @@ const TEXT = {
       'host.keys.rotate': 'Vertrauensschlüssel der Verwaltung ändern', 'mail.purge': 'Postfachdaten endgültig löschen',
     },
     unknownOp: 'Unbekannte Aktion (wird nur angezeigt, nicht erklärt)',
+    cells: 'Zellen', batchHint: 'Eine Unterschrift gilt für alle aufgeführten Zellen dieses Servers.', sent: 'Genehmigt und an die Verwaltungsoberfläche übergeben. Du kannst dieses Fenster schließen.',
   },
   en: {
     title: 'Approval', loading: 'Loading …', noRequest: 'Open this page with an approval request from the management interface. There is no request.',
@@ -39,6 +40,7 @@ const TEXT = {
       'host.keys.rotate': 'Change the trust keys of the management', 'mail.purge': 'Permanently delete mailbox data',
     },
     unknownOp: 'Unknown action (shown, not explained)',
+    cells: 'Cells', batchHint: 'One signature covers all listed cells of this server.', sent: 'Approved and handed to the management interface. You can close this window.',
   },
 };
 
@@ -48,6 +50,9 @@ const RE = {
   nonce: /^[A-Za-z0-9_-]{16,128}$/,
   notAfter: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/,
 };
+const CELL_RE = /^[A-Za-z0-9._\/=@+-]{1,200}$/; // one target of a batch: no ',' ':' (they delimit the signed string)
+const MAX_BATCH = 64; // approval.MaxBatch
+const MSG_TYPE = 'opennexus.approval';
 
 function b64url(bytes) {
   let s = '';
@@ -65,14 +70,36 @@ function fromB64url(s) {
   return out;
 }
 
-// parseFragment: "#op=..&target=..&nonce=..&notAfter=.." -> {op,target,nonce,notAfter} or null.
+// parseFragment: "#op=..&target=..&nonce=..&notAfter=.." (one target) or
+// "#op=..&targets=a,b,c&nonce=..&notAfter=.." (batch approval) -> {op,target,targets,nonce,notAfter,returnOrigin}
+// or null. For a batch `target` is the signed string "batch:" + sorted names (approval.BatchTarget in nexusd),
+// `targets` the sorted list. `return` is the origin of the panel that opened the page (checked later against nexusd's list).
 function parseFragment(hash) {
   const p = new URLSearchParams(String(hash).replace(/^#/, ''));
-  const req = { op: p.get('op'), target: p.get('target'), nonce: p.get('nonce'), notAfter: p.get('notAfter') };
-  for (const k of Object.keys(RE)) {
-    if (p.getAll(k).length !== 1 || typeof req[k] !== 'string' || !RE[k].test(req[k])) return null; // a repeated parameter is ambiguous: refuse
+  const isBatch = p.has('targets');
+  if (isBatch && p.has('target')) return null; // ambiguous
+  const keys = ['op', isBatch ? 'targets' : 'target', 'nonce', 'notAfter'];
+  const raw = {};
+  for (const k of keys) {
+    if (p.getAll(k).length !== 1) return null; // a repeated or missing parameter is ambiguous: refuse
+    raw[k] = p.get(k);
   }
-  if (Number.isNaN(Date.parse(req.notAfter))) return null;
+  if (p.getAll('return').length > 1) return null;
+  for (const k of ['op', 'nonce', 'notAfter']) if (!RE[k].test(raw[k])) return null;
+  if (Number.isNaN(Date.parse(raw.notAfter))) return null;
+  const returnOrigin = p.get('return') || '';
+  if (returnOrigin.length > 255) return null;
+  const req = { op: raw.op, nonce: raw.nonce, notAfter: raw.notAfter, returnOrigin };
+  if (isBatch) {
+    const list = raw.targets.split(',');
+    if (list.length < 1 || list.length > MAX_BATCH || new Set(list).size !== list.length || !list.every((c) => CELL_RE.test(c))) return null;
+    list.sort(); // byte order of ASCII, like sort.Strings
+    req.targets = list;
+    req.target = 'batch:' + list.join(',');
+  } else {
+    if (!RE.target.test(raw.target) || raw.target.startsWith('batch:')) return null; // a batch is only accepted as a visible list
+    req.target = raw.target;
+  }
   return req;
 }
 
@@ -83,13 +110,33 @@ async function challengeBytes(op, nodeId, target, nonce, notAfter, subtle) {
   return new Uint8Array(await (subtle || crypto.subtle).digest('SHA-256', data));
 }
 
-// envelope: the "approval" field of a nexusd request.
+// envelope: the "approval" field of a nexusd request (batch: with the signed target list).
 function envelope(req, cred) {
-  return {
+  const e = {
     type: 'webauthn', credentialId: b64url(cred.rawId), clientDataJSON: b64url(cred.response.clientDataJSON),
     authenticatorData: b64url(cred.response.authenticatorData), signature: b64url(cred.response.signature),
     nonce: req.nonce, notAfter: req.notAfter,
   };
+  if (req.targets) e.targets = req.targets;
+  return e;
+}
+
+function normOrigin(o) { return String(o || '').trim().toLowerCase().replace(/\/+$/, ''); }
+
+// returnTarget: the one origin the envelope may be posted to: an origin of the control plane login that nexusd
+// itself knows (info.loginOrigins, --login-origin). The link may only choose among them (`return`); with exactly
+// one known origin it is that one. Never '*', never an origin from the link alone. '' = no automatic hand-over.
+function returnTarget(info, req) {
+  const known = (info.loginOrigins || []).map(normOrigin).filter(Boolean);
+  const wanted = normOrigin(req.returnOrigin);
+  if (wanted) return known.includes(wanted) ? wanted : '';
+  return known.length === 1 ? known[0] : '';
+}
+
+// handBack: posts the envelope to the opening panel window. True if a message was sent.
+function handBack(opener, origin, env) {
+  if (!opener || !origin || origin === '*') return false;
+  try { opener.postMessage({ type: MSG_TYPE, envelope: env }, origin); return true; } catch (e) { return false; }
 }
 
 function pem(der) {
@@ -98,7 +145,7 @@ function pem(der) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { parseFragment, challengeBytes, envelope, b64url, fromB64url, MAX_LIFETIME_MS };
+  module.exports = { parseFragment, challengeBytes, envelope, returnTarget, handBack, b64url, fromB64url, MAX_LIFETIME_MS, MSG_TYPE };
 }
 
 if (typeof document !== 'undefined') {
@@ -110,7 +157,7 @@ if (typeof document !== 'undefined') {
   document.title = 'OpenNexus ' + t.title;
   status(t.loading);
 
-  const labels = { 'l-op': t.op, 'l-target': t.target, 'l-node': t.node, 'l-expiry': t.expiry };
+  const labels = { 'l-op': t.op, 'l-target': t.target, 'l-node': t.node, 'l-cells': t.cells, 'l-expiry': t.expiry };
   for (const id of Object.keys(labels)) $(id).textContent = labels[id];
 
   (async function main() {
@@ -129,7 +176,14 @@ if (typeof document !== 'undefined') {
     if (!info.credentials.length) { status(t.noCredential, true); return; }
 
     $('v-op').textContent = req.op + ' – ' + (t.ops[req.op] || t.unknownOp);
-    $('v-target').textContent = req.target;
+    if (req.targets) {
+      $('l-target').hidden = $('v-target').hidden = true;
+      $('l-cells').hidden = $('d-cells').hidden = false;
+      $('v-cells').replaceChildren(...req.targets.map((c) => { const li = document.createElement('li'); li.textContent = c; return li; }));
+      $('batch-hint').textContent = t.batchHint;
+    } else {
+      $('v-target').textContent = req.target;
+    }
     $('v-node').textContent = info.nodeId; // from nexusd itself, not from the link
     $('v-expiry').textContent = new Date(na).toLocaleString() + ' (' + req.notAfter + ')';
     $('warn').textContent = t.warn;
@@ -146,8 +200,11 @@ if (typeof document !== 'undefined') {
           challenge, rpId: info.rpId, userVerification: 'required', timeout: 120000,
           allowCredentials: info.credentials.map((c) => ({ type: 'public-key', id: fromB64url(c.id) })),
         } });
-        $('envelope').value = JSON.stringify(envelope(req, cred));
-        $('result-text').textContent = t.done;
+        const env = envelope(req, cred);
+        $('envelope').value = JSON.stringify(env);
+        // hand the result to the panel window that opened this page (only to the login origin nexusd knows); copy/paste stays as fallback
+        const sent = handBack(window.opener, returnTarget(info, req), env);
+        $('result-text').textContent = sent ? t.sent : t.done;
         $('copy').textContent = t.copy;
         $('result').hidden = false;
         $('request').hidden = true;

@@ -122,6 +122,47 @@ final class ApprovalReauthTest extends ApiTestCase
         $this->assertProblem(403, 'auth.reauth_required');
     }
 
+    /** an envelope of nexusd's approval page (dedicated approver passkey) for this person's own challenge is the proof too; nexusd checks the signature */
+    public function testAnEnvelopeOfTheApprovalPageStandsInForTheReauthToo(): void
+    {
+        $staging = $this->staging();
+        $path = "/environments/{$staging['id']}/purge-now";
+        $body = ['reason' => 'Vertrag beendet', 'confirmName' => $staging['name'], 'confirm' => true];
+        $challenge = $this->challenge($this->token, 'cell.purge_now', [$this->env($staging['id'])]);
+        $envelope = ['type' => 'webauthn', 'credentialId' => 'approver-cred', 'clientDataJSON' => 'Y2Q', 'authenticatorData' => 'YWQ', 'signature' => 'c2ln', 'nonce' => $challenge['nonce'], 'notAfter' => $challenge['expiresAt']];
+
+        // wrong nonce, incomplete, someone else's challenge: still the normal re-authentication
+        $this->apiWithToken('POST', $path, $this->token, $body + ['approval' => ['optionsId' => $challenge['optionsId'], 'envelope' => ['nonce' => 'AAAAAAAAAAAAAAAAAAAAAAAA'] + $envelope]]);
+        $this->assertProblem(403, 'auth.reauth_required');
+        $this->apiWithToken('POST', $path, $this->token, $body + ['approval' => ['optionsId' => $challenge['optionsId'], 'envelope' => array_diff_key($envelope, ['signature' => 1])]]);
+        $this->assertProblem(403, 'auth.reauth_required');
+        $foreign = $this->challenge($this->login($this->admin), 'cell.purge_now', [$this->env($staging['id'])]);
+        $this->apiWithToken('POST', $path, $this->token, $body + ['approval' => ['optionsId' => $foreign['optionsId'], 'envelope' => ['nonce' => $foreign['nonce']] + $envelope]]);
+        $this->assertProblem(403, 'auth.reauth_required');
+
+        // the envelope for this very challenge: no password/passkey re-authentication on top
+        $this->apiWithToken('POST', $path, $this->token, $body + ['approval' => ['optionsId' => $challenge['optionsId'], 'envelope' => $envelope]]);
+        self::assertSame(202, $this->statusCode(), json_encode($this->lastProblem()));
+        self::assertArrayNotHasKey($staging['cellId'], $this->nexusd->cells);
+    }
+
+    public function testABatchEnvelopeOfTheApprovalPageStandsInForTheReauth(): void
+    {
+        $staging = $this->staging();
+        $project = $this->production->getProject();
+        $path = "/projects/{$project->getId()}/purge-now";
+        $body = ['reason' => 'Kunde ausgezogen', 'confirmName' => $project->getName(), 'confirm' => true];
+        $challenge = $this->challenge($this->token, 'cell.purge_now', [$this->env($staging['id']), $this->env($this->production->getId())]);
+        $envelope = ['type' => 'webauthn', 'credentialId' => 'approver-cred', 'clientDataJSON' => 'Y2Q', 'authenticatorData' => 'YWQ', 'signature' => 'c2ln', 'nonce' => $challenge['nonce'], 'notAfter' => $challenge['expiresAt']];
+
+        // an envelope that names other cells than the challenge does not count
+        $this->apiWithToken('POST', $path, $this->token, $body + ['approvals' => [['optionsId' => $challenge['optionsId'], 'envelope' => $envelope + ['targets' => ['c-other']]]]]);
+        $this->assertProblem(403, 'auth.reauth_required');
+
+        $this->apiWithToken('POST', $path, $this->token, $body + ['approvals' => [['optionsId' => $challenge['optionsId'], 'envelope' => $envelope + ['targets' => $challenge['targets']]]]]);
+        self::assertSame(202, $this->statusCode(), json_encode($this->lastProblem()));
+    }
+
     public function testOperationsWithoutASecondSignatureKeepTheReauth(): void
     {
         $env = $this->production;

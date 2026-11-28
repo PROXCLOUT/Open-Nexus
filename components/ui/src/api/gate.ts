@@ -18,6 +18,25 @@ export type ApprovalEnvelope = components['schemas']['ApprovalEnvelope']
 export function envelopeFromPage(text: string, nonce: string, notAfter: string): ApprovalEnvelope | null {
   let env: unknown
   try { env = JSON.parse(text.trim()) } catch { return null }
+  return envelopeFromObject(env, nonce, notAfter)
+}
+
+/** Type of the message the approval page of nexusd posts to its opener (`window.opener.postMessage`). */
+export const APPROVAL_MESSAGE_TYPE = 'opennexus.approval'
+
+/**
+ * The envelope of a `message` event from the approval page, or null. Accepts only the configured approval origin (and, when we know the
+ * window we opened, only that window), exactly the message shape `{ type, envelope }` and a complete envelope; nonce and notAfter come from OUR challenge.
+ */
+export function envelopeFromMessage(ev: { origin: string; source?: unknown; data: unknown }, approvalOrigin: string, nonce: string, notAfter: string, opened?: unknown): ApprovalEnvelope | null {
+  if (!approvalOrigin || ev.origin !== approvalOrigin) return null
+  if (opened && ev.source !== opened) return null
+  const d = ev.data
+  if (typeof d !== 'object' || d === null || (d as Record<string, unknown>).type !== APPROVAL_MESSAGE_TYPE) return null
+  return envelopeFromObject((d as Record<string, unknown>).envelope, nonce, notAfter)
+}
+
+function envelopeFromObject(env: unknown, nonce: string, notAfter: string): ApprovalEnvelope | null {
   if (typeof env !== 'object' || env === null) return null
   const e = env as Record<string, unknown>
   const fields = ['credentialId', 'clientDataJSON', 'authenticatorData', 'signature'] as const

@@ -205,3 +205,134 @@ describe('useApprovalStep (dialog logic)', () => {
     expect(s.error.value).toBe('')
   })
 })
+
+describe('useApprovalStep with the approval page of nexusd (popup, postMessage, fallback)', () => {
+  const ORIGIN = 'https://approve.example.test'
+  const envelope = { type: 'webauthn', credentialId: 'cid', clientDataJSON: 'Y2Q', authenticatorData: 'YWQ', signature: 'c2ln' }
+  const pageReply = (more: Record<string, unknown> = {}) => reply(200, { ...challengeReply, approvalUrl: `${ORIGIN}/approve#op=cell.purge_now&target=c-1&nonce=n1&notAfter=x`, approvalOrigin: ORIGIN, ...more })
+
+  /** a window with the parts the composable uses: open, location and a registry of message listeners */
+  function fakeWindow(open: () => unknown) {
+    const listeners = new Set<(e: unknown) => void>()
+    const win = {
+      PublicKeyCredential: class {}, location: { origin: 'https://panel.example.test' }, open: vi.fn(open),
+      addEventListener: (type: string, fn: (e: unknown) => void) => { if (type === 'message') listeners.add(fn) },
+      removeEventListener: (type: string, fn: (e: unknown) => void) => { if (type === 'message') listeners.delete(fn) },
+    }
+    vi.stubGlobal('window', win)
+    vi.stubGlobal('navigator', { credentials: { get: vi.fn() } })
+    return { win, listeners, send: (ev: { origin: string; source?: unknown; data: unknown }) => listeners.forEach((l) => l(ev)) }
+  }
+  const request = (more: Partial<ApprovalRequestState> = {}) => {
+    const settle = vi.fn()
+    return { settle, req: { id: 1, op: 'cell.purge_now', target: { type: 'environment', id: 'e1' }, settle, ...more } as ApprovalRequestState }
+  }
+
+  it('opens the page as popup (with the opener kept and the panel origin as return) and settles by itself on the message', async () => {
+    const popup = { close: vi.fn() }
+    const w = fakeWindow(() => popup)
+    post.mockResolvedValueOnce(pageReply())
+    const { req, settle } = request()
+    const s = useApprovalStep(req)
+    await s.sign()
+    expect(w.win.open).toHaveBeenCalledTimes(1)
+    const [url, , features] = w.win.open.mock.calls[0] as unknown as [string, string, string]
+    expect(url).toContain(`${ORIGIN}/approve#`)
+    expect(url).toContain('&return=' + encodeURIComponent('https://panel.example.test'))
+    expect(features).not.toContain('noopener')
+    expect(s.popupBlocked.value).toBe(false)
+
+    w.send({ origin: ORIGIN, source: popup, data: { type: 'opennexus.approval', envelope: { ...envelope, nonce: 'EVIL', notAfter: 'EVIL' } } })
+    expect(settle).toHaveBeenCalledTimes(1)
+    // nonce and notAfter are those of OUR challenge, whatever the message says
+    expect(settle.mock.calls[0]![0]).toEqual({ optionsId: 'opt1', nonce: 'n1', notAfter: '2026-11-28T12:00:00Z', envelope: { ...envelope, nonce: 'n1', notAfter: '2026-11-28T12:00:00Z' } })
+    expect(popup.close).toHaveBeenCalled()
+    expect(w.listeners.size).toBe(0)
+    w.send({ origin: ORIGIN, source: popup, data: { type: 'opennexus.approval', envelope } }) // a second message does nothing
+    expect(settle).toHaveBeenCalledTimes(1)
+  })
+
+  it('accepts messages only from the approval origin, from the opened window, with the exact shape', async () => {
+    const popup = { close: vi.fn() }
+    const w = fakeWindow(() => popup)
+    post.mockResolvedValueOnce(pageReply())
+    const { req, settle } = request()
+    const s = useApprovalStep(req)
+    await s.sign()
+    const good = { type: 'opennexus.approval', envelope }
+    w.send({ origin: 'https://evil.example', source: popup, data: good }) // foreign origin
+    w.send({ origin: 'https://panel.example.test', source: popup, data: good }) // the panel's own origin is no approver
+    w.send({ origin: ORIGIN + '.evil.example', source: popup, data: good })
+    w.send({ origin: ORIGIN, source: {}, data: good }) // another window
+    w.send({ origin: ORIGIN, source: popup, data: { type: 'other', envelope } })
+    w.send({ origin: ORIGIN, source: popup, data: envelope }) // no wrapper
+    w.send({ origin: ORIGIN, source: popup, data: 'text' })
+    w.send({ origin: ORIGIN, source: popup, data: null })
+    w.send({ origin: ORIGIN, source: popup, data: { type: 'opennexus.approval', envelope: { ...envelope, signature: '' } } }) // incomplete
+    w.send({ origin: ORIGIN, source: popup, data: { type: 'opennexus.approval', envelope: { ...envelope, signature: 5 } } })
+    expect(settle).not.toHaveBeenCalled()
+    w.send({ origin: ORIGIN, source: popup, data: good })
+    expect(settle).toHaveBeenCalledTimes(1)
+  })
+
+  it('a blocked popup shows the button state; the button opens the page and the message still settles', async () => {
+    const popup = { close: vi.fn() }
+    let allow = false
+    const w = fakeWindow(() => (allow ? popup : null))
+    post.mockResolvedValueOnce(pageReply())
+    const { req, settle } = request()
+    const s = useApprovalStep(req)
+    await s.sign()
+    expect(s.popupBlocked.value).toBe(true)
+    expect(s.page.value?.origin).toBe(ORIGIN)
+    allow = true
+    expect(s.openPage()).toBe(true) // "Freigabeseite öffnen"
+    expect(s.popupBlocked.value).toBe(false)
+    w.send({ origin: ORIGIN, source: popup, data: { type: 'opennexus.approval', envelope } })
+    expect(settle).toHaveBeenCalledTimes(1)
+  })
+
+  it('fallback: the pasted text still settles (and stops listening)', async () => {
+    const w = fakeWindow(() => null)
+    post.mockResolvedValueOnce(pageReply())
+    const { req, settle } = request()
+    const s = useApprovalStep(req)
+    await s.sign()
+    s.pasted.value = 'not json'
+    s.submitEnvelope()
+    expect(settle).not.toHaveBeenCalled()
+    expect(s.error.value).toContain('keine gültige Freigabe')
+    s.pasted.value = JSON.stringify(envelope)
+    s.submitEnvelope()
+    expect(settle).toHaveBeenCalledWith({ optionsId: 'opt1', nonce: 'n1', notAfter: '2026-11-28T12:00:00Z', envelope: { ...envelope, nonce: 'n1', notAfter: '2026-11-28T12:00:00Z' } })
+    expect(w.listeners.size).toBe(0)
+  })
+
+  it('batch with the approval page: ONE challenge, one page, one settled assertion (no fallback to per cell)', async () => {
+    const popup = { close: vi.fn() }
+    const w = fakeWindow(() => popup)
+    post.mockResolvedValueOnce(pageReply({ targets: ['c-1', 'c-2'], approvalUrl: `${ORIGIN}/approve#op=cell.purge_now&targets=c-1%2Cc-2&nonce=n1&notAfter=x` }))
+    const batch = [{ type: 'environment' as const, id: 'e1' }, { type: 'environment' as const, id: 'e2' }]
+    const { req, settle } = request({ batch })
+    const s = useApprovalStep(req)
+    await s.sign()
+    expect(settle).not.toHaveBeenCalled()
+    expect(post).toHaveBeenCalledTimes(1)
+    w.send({ origin: ORIGIN, source: popup, data: { type: 'opennexus.approval', envelope } })
+    expect(settle).toHaveBeenCalledTimes(1)
+    expect(settle.mock.calls[0]![0]).toMatchObject({ optionsId: 'opt1', envelope: { credentialId: 'cid' } })
+  })
+
+  it('closing the dialog stops listening and closes the popup', async () => {
+    const popup = { close: vi.fn() }
+    const w = fakeWindow(() => popup)
+    post.mockResolvedValueOnce(pageReply())
+    const { req, settle } = request()
+    const s = useApprovalStep(req)
+    await s.sign()
+    s.dismiss()
+    expect(settle).toHaveBeenCalledWith(null)
+    expect(popup.close).toHaveBeenCalled()
+    expect(w.listeners.size).toBe(0)
+  })
+})

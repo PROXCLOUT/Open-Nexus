@@ -96,7 +96,7 @@ Sie als Betreiber verwalten Server und Abonnements. Kundeninhalte sehen Sie nur 
 
 ## Zweite Signatur
 
-Unumkehrbare Aktionen verlangen zusätzlich eine Freigabe mit Passkey eines registrierten Genehmigers. Der Server führt diese Aktionen nur aus, wenn die Signatur gültig ist. Diese Prüfung macht nexusd selbst, nicht die Verwaltung. Betroffen sind endgültiges Löschen von Zellen, Schnappschüssen und Servern sowie das Erneuern von Host-Schlüsseln.
+Unumkehrbare Aktionen verlangen zusätzlich eine Freigabe mit Passkey eines registrierten Genehmigers. Einrichtung Schritt für Schritt: [Freigaben einrichten](freigaben-einrichten.md). Der Server führt diese Aktionen nur aus, wenn die Signatur gültig ist. Diese Prüfung macht nexusd selbst, nicht die Verwaltung. Betroffen sind endgültiges Löschen von Zellen, Schnappschüssen und Servern sowie das Erneuern von Host-Schlüsseln.
 
 Löschen ist grundsätzlich zweistufig: Zuerst wird markiert, mit Karenzzeit (Standard 7 Tage, nie unter 24 Stunden). Erst danach kann endgültig gelöscht werden.
 
