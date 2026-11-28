@@ -62,7 +62,8 @@ function submitEnvelope() {
 </script>
 
 <template>
-  <Dialog :title="t('approval.title')" size="s" @close="request.settle(null)">
+  <Dialog :key="`${request.target.type}:${request.target.id}`" :title="request.step ? t('approval.title_step', { n: request.step.n, of: request.step.of }) : t('approval.title')" size="s" @close="request.settle(null)">
+    <p v-if="request.step" class="step" role="status" data-test="approval-step">{{ t('approval.step_hint', { n: request.step.n, of: request.step.of }) }}</p>
     <template v-if="page">
       <StepIntro :what="t('approval.page.what')" :next="t('approval.page.next')" />
       <p><a :href="page.url" target="_blank" rel="noopener noreferrer"><ExternalLink :size="14" aria-hidden="true" /> {{ t('approval.page.open') }}</a></p>

@@ -35,6 +35,8 @@
   "reauth.use_passkey": "Mit Passkey bestätigen",
   "reauth.confirm": "Bestätigen",
   "approval.title": "Zweite Unterschrift nötig",
+  "approval.title_step": "Zweite Unterschrift {n} von {of}",
+  "approval.step_hint": "Für jede Umgebung (Zelle) ist eine eigene Passkey-Unterschrift nötig. Dies ist Unterschrift {n} von {of} – danach geht es automatisch weiter.",
   "approval.what": "Diese Aktion lässt sich nicht rückgängig machen. Deshalb unterschreiben Sie sie zusätzlich mit Ihrem Passkey. Der Server prüft die Unterschrift selbst.",
   "approval.next": "Nach der Unterschrift startet die Aktion sofort.",
   "approval.sign": "Mit Passkey unterschreiben",

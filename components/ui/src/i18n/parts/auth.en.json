@@ -35,6 +35,8 @@
   "reauth.use_passkey": "Confirm with passkey",
   "reauth.confirm": "Confirm",
   "approval.title": "Second signature required",
+  "approval.title_step": "Second signature {n} of {of}",
+  "approval.step_hint": "Each environment (cell) needs its own passkey signature. This is signature {n} of {of} – it continues automatically afterwards.",
   "approval.what": "This action cannot be undone. You therefore sign it additionally with your passkey. The server verifies the signature itself.",
   "approval.next": "After the signature the action starts immediately.",
   "approval.sign": "Sign with passkey",

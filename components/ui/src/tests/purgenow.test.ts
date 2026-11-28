@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const requestApproval = vi.fn()
-vi.mock('../api/gate', () => ({ requestApproval: (op: string, target: unknown) => requestApproval(op, target) }))
+vi.mock('../api/gate', () => ({ requestApproval: (op: string, target: unknown, step?: unknown) => (step === undefined ? requestApproval(op, target) : requestApproval(op, target, step)) }))
 
 const post = vi.fn()
 const get = vi.fn()
@@ -25,7 +25,7 @@ describe('"Endgültig löschen" (system.purge)', () => {
     const c = usePlanConfirm(request, undefined, spec)
     await c.load()
     await c.confirm()
-    expect(requestApproval.mock.calls).toEqual([['cell.purge_now', { type: 'environment', id: 'e1' }], ['cell.purge_now', { type: 'environment', id: 'e2' }]])
+    expect(requestApproval.mock.calls).toEqual([['cell.purge_now', { type: 'environment', id: 'e1' }, { n: 1, of: 2 }], ['cell.purge_now', { type: 'environment', id: 'e2' }, { n: 2, of: 2 }]])
     expect(request).toHaveBeenLastCalledWith(true, undefined, [{ optionsId: 'o-e1' }, { optionsId: 'o-e2' }])
     expect(c.jobId.value).toBe('01JOB')
   })

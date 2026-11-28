@@ -35,6 +35,8 @@
   "reauth.use_passkey": "Confirmer avec la clé d'accès",
   "reauth.confirm": "Confirmer",
   "approval.title": "Seconde signature requise",
+  "approval.title_step": "Deuxième signature {n} sur {of}",
+  "approval.step_hint": "Chaque environnement (cellule) nécessite sa propre signature par passkey. Ceci est la signature {n} sur {of} – la suite est automatique.",
   "approval.what": "Cette action est irréversible. Vous la signez donc en plus avec votre clé d'accès. Le serveur vérifie lui-même la signature.",
   "approval.next": "Après la signature, l'action démarre immédiatement.",
   "approval.sign": "Signer avec la clé d'accès",

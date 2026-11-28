@@ -43,8 +43,10 @@ export function usePlanConfirm(request: ConfirmRequest, initialPlan?: Plan, appr
         if (!approval) return // dismissed: nothing happens
       } else if (targets.length > 1) {
         approvals = [] // one signature per cell: each has its own challenge
-        for (const target of targets) {
-          const a = await requestApproval(approvalSpec.op, target)
+        // several cells: "Unterschrift n von m" in the dialog (found on the real host: after two of three signatures the
+        // third dialog looked like "nothing happens")
+        for (const [i, target] of targets.entries()) {
+          const a = await requestApproval(approvalSpec.op, target, { n: i + 1, of: targets.length })
           if (!a) return
           approvals.push(a)
         }

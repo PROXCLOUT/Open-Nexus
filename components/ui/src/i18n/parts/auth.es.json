@@ -35,6 +35,8 @@
   "reauth.use_passkey": "Confirmar con passkey",
   "reauth.confirm": "Confirmar",
   "approval.title": "Se necesita una segunda firma",
+  "approval.title_step": "Segunda firma {n} de {of}",
+  "approval.step_hint": "Cada entorno (celda) necesita su propia firma con passkey. Esta es la firma {n} de {of}; después continúa automáticamente.",
   "approval.what": "Esta acción no se puede deshacer. Por eso la firma además con su passkey. El servidor comprueba la firma por sí mismo.",
   "approval.next": "Tras la firma, la acción se inicia de inmediato.",
   "approval.sign": "Firmar con passkey",

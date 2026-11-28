@@ -63,12 +63,12 @@ export function requestReauth(): Promise<string | null> {
 
 // ── Approval (second signature) ──────────────────────────────────────────────────────────────────
 
-export interface ApprovalRequestState { op: string; target: ApprovalTarget; settle: (a: ApprovalAssertion | null) => void }
+export interface ApprovalRequestState { op: string; target: ApprovalTarget; step?: { n: number; of: number }; settle: (a: ApprovalAssertion | null) => void }
 export const approvalPrompt = shallowRef<ApprovalRequestState | null>(null)
 
 /** Opens the ApprovalDialog; resolves with the assertion for `approval` in the confirm body, or null when dismissed. */
-export function requestApproval(op: string, target: ApprovalTarget): Promise<ApprovalAssertion | null> {
+export function requestApproval(op: string, target: ApprovalTarget, step?: { n: number; of: number }): Promise<ApprovalAssertion | null> {
   return new Promise((resolve) => {
-    approvalPrompt.value = { op, target, settle: (a) => { approvalPrompt.value = null; resolve(a) } }
+    approvalPrompt.value = { op, target, step, settle: (a) => { approvalPrompt.value = null; resolve(a) } }
   })
 }
