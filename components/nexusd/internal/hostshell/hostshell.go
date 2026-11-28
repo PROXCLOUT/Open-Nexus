@@ -124,6 +124,18 @@ func (m *Manager) Enabled() bool { return m.cfg.Enabled }
 // RecordingsPath is the directory of the recordings.
 func (m *Manager) RecordingsPath() string { return filepath.Join(m.cfg.Dir, RecordingsDir) }
 
+// Busy reports whether a session is running or reserved (a ticket that can still be redeemed). The API asks before it verifies
+// the second signature: a refusal for "busy" must not use up an approval (checkpoint 2, ST-18).
+func (m *Manager) Busy() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.busy(m.cfg.Now())
+}
+
+func (m *Manager) busy(now time.Time) bool {
+	return m.cur != nil && !m.cur.released && (m.cur.attached || now.Before(m.cur.ticketAt))
+}
+
 // Open reserves the single session slot, creates the recording and issues the ticket. actor is the approver name
 // (for the recording header).
 func (m *Manager) Open(a ops.HostShellOpenArgs, actor string) (ops.HostShellOpenResult, error) {
@@ -133,8 +145,12 @@ func (m *Manager) Open(a ops.HostShellOpenArgs, actor string) (ops.HostShellOpen
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	now := m.cfg.Now()
-	if m.cur != nil && !m.cur.released && (m.cur.attached || now.Before(m.cur.ticketAt)) {
+	if m.busy(now) {
 		return ops.HostShellOpenResult{}, ops.Errorf(ops.CodeHostShellBusy, "a host shell session is already open")
+	}
+	if m.cur != nil && !m.cur.released { // a reservation whose ticket was never used: its recording gets its end line and is closed
+		m.cur.released = true
+		m.cur.rec.end("ticket_expired", now)
 	}
 	m.cur = nil
 	m.prune(now)

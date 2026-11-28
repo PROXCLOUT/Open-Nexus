@@ -195,3 +195,30 @@ func TestHostShellTicketIsOneUse(t *testing.T) {
 		t.Error("a used ticket must not open a second shell")
 	}
 }
+
+// Checkpoint 2 (ST-18): a refusal because a session is open keeps the approval, like the refusal because the shell is switched off.
+func TestHostShellBusyKeepsTheSignature(t *testing.T) {
+	e, k, _ := hostShellEnv(t, true)
+	if r := e.openHostShell(k); !r.OK {
+		t.Fatalf("%+v", r)
+	}
+	asr := k.assertion(asrt{op: "host.shell.open", target: "node", notAfter: e.now.Add(5 * time.Minute), nonce: "nonce-hostshell-busy-0123"})
+	if r := e.callA("host.shell.open", hsArgs, asr); r.Status != 409 || r.Error.Code != "hostshell.busy" || r.Event == nil || r.Event.Result != "denied" {
+		t.Fatalf("busy: %+v", r)
+	}
+	e.now = e.now.Add(2 * time.Minute) // the unused ticket of the first reservation (60 s) is gone
+	if r := e.callA("host.shell.open", hsArgs, asr); !r.OK {
+		t.Fatalf("the approval refused while busy must still be good: %+v", r)
+	}
+	// the abandoned reservation left a closed recording with an end line
+	files, _ := filepath.Glob(filepath.Join(e.dir, hostshell.RecordingsDir, "*.jsonl"))
+	ended := 0
+	for _, f := range files {
+		if b, _ := os.ReadFile(f); strings.Contains(string(b), `"reason":"ticket_expired"`) {
+			ended++
+		}
+	}
+	if len(files) != 2 || ended != 1 {
+		t.Fatalf("recordings: %d files, %d ended as ticket_expired", len(files), ended)
+	}
+}

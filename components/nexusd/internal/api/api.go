@@ -502,6 +502,10 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		call.denied = true
 		return h.finish(call, nil, ops.Errorf(ops.CodeHostShellDisabled, "the host shell is switched off on this host"))
 	}
+	if req.Op == "host.shell.open" && h.shell.Busy() { // likewise: "one session at a time" must not eat a signature
+		call.denied = true
+		return h.finish(call, nil, ops.Errorf(ops.CodeHostShellBusy, "a host shell session is already open"))
+	}
 	if tg := approvalTarget(spec, args); tg != "" {
 		ap, aerr := h.appr.Verify(req.Approval, req.Op, tg)
 		if aerr != nil {
