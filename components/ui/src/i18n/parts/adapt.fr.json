@@ -153,8 +153,8 @@
   "error_state.ai.provider_unreachable.cause.simple": "L'assistant IA est actuellement injoignable.",
   "error_state.ai.provider_unreachable.next": "Vérifier la connexion au fournisseur.",
   "error_state.ai.provider_unreachable.next.simple": "Veuillez réessayer plus tard.",
-  "error_state.unknown.cause": "Une erreur inconnue s'est produite.",
+  "error_state.unknown.cause": "La cause n'est pas encore connue.",
   "error_state.unknown.cause.simple": "Quelque chose s'est mal passé.",
-  "error_state.unknown.next": "Demander de l'aide. Le contexte est joint.",
+  "error_state.unknown.next": "Consultez les détails ou demandez de l'aide. Le contexte est joint.",
   "error_state.unknown.next.simple": "Contactez-nous, nous vous aiderons."
 }

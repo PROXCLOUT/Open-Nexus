@@ -153,8 +153,8 @@
   "error_state.ai.provider_unreachable.cause.simple": "The AI assistant is currently not reachable.",
   "error_state.ai.provider_unreachable.next": "Check the connection to the provider.",
   "error_state.ai.provider_unreachable.next.simple": "Please try again later.",
-  "error_state.unknown.cause": "An unknown error occurred.",
+  "error_state.unknown.cause": "The cause is not known yet.",
   "error_state.unknown.cause.simple": "Something went wrong.",
-  "error_state.unknown.next": "Ask for help. The context is attached.",
+  "error_state.unknown.next": "Check the details or ask for help. The context is attached.",
   "error_state.unknown.next.simple": "Please get in touch, we will help you."
 }

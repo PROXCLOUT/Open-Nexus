@@ -153,8 +153,8 @@
   "error_state.ai.provider_unreachable.cause.simple": "Der KI-Assistent ist gerade nicht erreichbar.",
   "error_state.ai.provider_unreachable.next": "Verbindung zum Anbieter prüfen.",
   "error_state.ai.provider_unreachable.next.simple": "Bitte versuchen Sie es später noch einmal.",
-  "error_state.unknown.cause": "Es ist ein unbekannter Fehler aufgetreten.",
+  "error_state.unknown.cause": "Die Ursache ist noch nicht bekannt.",
   "error_state.unknown.cause.simple": "Es ist etwas schiefgelaufen.",
-  "error_state.unknown.next": "Hilfe anfordern. Der Kontext wird beigelegt.",
+  "error_state.unknown.next": "Details ansehen oder Hilfe anfordern. Der Kontext wird beigelegt.",
   "error_state.unknown.next.simple": "Bitte melden Sie sich bei uns, wir helfen Ihnen."
 }

@@ -153,8 +153,8 @@
   "error_state.ai.provider_unreachable.cause.simple": "El asistente de IA no está disponible ahora.",
   "error_state.ai.provider_unreachable.next": "Revisar la conexión con el proveedor.",
   "error_state.ai.provider_unreachable.next.simple": "Inténtelo de nuevo más tarde.",
-  "error_state.unknown.cause": "Se produjo un error desconocido.",
+  "error_state.unknown.cause": "La causa aún no se conoce.",
   "error_state.unknown.cause.simple": "Algo salió mal.",
-  "error_state.unknown.next": "Pedir ayuda. Se adjunta el contexto.",
+  "error_state.unknown.next": "Consulte los detalles o pida ayuda. Se adjunta el contexto.",
   "error_state.unknown.next.simple": "Póngase en contacto con nosotros, le ayudaremos."
 }
