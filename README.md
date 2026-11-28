@@ -2,6 +2,8 @@
 
 **Die Open-Source-Hosting-Distribution für Menschen, Entwickler und deren Kunden.**
 
+Projektbericht (Vision, Stack, Funktionen, Stand): [docs/github-bericht.md](docs/github-bericht.md)
+
 Ein Image booten, Domain eintragen, fertig: ein Server, der Websites, Apps, E-Mail, Datenbanken und VMs sicher betreibt.
 
 | | |
