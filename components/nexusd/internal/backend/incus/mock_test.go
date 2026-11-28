@@ -40,6 +40,7 @@ type mockIncus struct {
 	// exists only if listed here or created with `install -d` (key cell + "\x00" + dir)
 	strictDirs map[string]bool
 	fileHdr    map[string]http.Header
+	busy       map[string]bool // cell+"\x00"+path of files that answer "text file busy" to a write until they are deleted
 	execs      [][]string
 	execOpts   []map[string]any
 	snaps      map[string][]string
@@ -311,6 +312,7 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 	case sub == "files":
 		key := name + "\x00" + r.URL.Query().Get("path")
 		if r.Method == "DELETE" {
+			delete(m.busy, key) // unlinking a running binary works
 			delete(m.files, key)
 			delete(m.fileHdr, key)
 			sync_(w, nil)
@@ -322,6 +324,10 @@ func (m *mockIncus) instancePath(w http.ResponseWriter, r *http.Request, rest st
 				return
 			}
 			data, _ := io.ReadAll(r.Body)
+			if m.busy[key] && r.Header.Get("X-Incus-type") == "file" {
+				fail(w, 500, `sftp: "open `+r.URL.Query().Get("path")+`: text file busy" (SSH_FX_FAILURE)`) // a running binary
+				return
+			}
 			if _, exists := m.files[key]; exists && r.Header.Get("X-Incus-type") == "symlink" {
 				fail(w, 500, `sftp: "symlink `+string(data)+" "+r.URL.Query().Get("path")+`: file exists" (SSH_FX_FAILURE)`) // like the real file API
 				return

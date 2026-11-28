@@ -716,6 +716,17 @@ func (b *Backend) placeTree(ctx context.Context, cell, tree string, srcBase int,
 			}
 			err = b.pushNode(ctx, cell, dst, "file", fi.Mode(), uid, gid, f)
 			f.Close()
+			if err != nil && strings.Contains(err.Error(), "text file busy") {
+				// a running program of the cell (found on the real host: /usr/bin/dbus-daemon): unlink it (the running process keeps
+				// its inode) and write the new file
+				_, _ = b.request(ctx, http.MethodDelete, "/1.0/instances/"+url.PathEscape(cell)+"/files?path="+url.QueryEscape(dst), nil, nil)
+				f2, oerr := os.OpenFile(p, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+				if oerr != nil {
+					return oerr
+				}
+				err = b.pushNode(ctx, cell, dst, "file", fi.Mode(), uid, gid, f2)
+				f2.Close()
+			}
 			if err != nil {
 				return wrap(err)
 			}

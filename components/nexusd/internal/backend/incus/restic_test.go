@@ -610,3 +610,28 @@ func TestResticRestoreReplacesAnExistingSymlink(t *testing.T) {
 		t.Errorf("symlink not replaced: %q", m.files[cellA+"\x00/awk"])
 	}
 }
+
+func TestResticRestoreReplacesARunningBinary(t *testing.T) {
+	m, b, f, _ := resticFixture(t)
+	snaps := `[{"id":"1a2b3c4d5e6f","short_id":"1a2b3c4d","time":"t","paths":["/p/rootfs"],"tags":[]}]`
+	f.Script = func(args []string) ([]byte, error) {
+		for i, a := range args {
+			if a == "snapshots" {
+				return []byte(snaps), nil
+			}
+			if a == "--target" {
+				_ = os.WriteFile(filepath.Join(args[i+1], "dbus-daemon"), []byte("new binary"), 0o755)
+			}
+		}
+		return nil, nil
+	}
+	m.busy = map[string]bool{cellA + "\x00/dbus-daemon": true}
+	m.files[cellA+"\x00/dbus-daemon"] = []byte("old binary")
+	a := ops.ResticRestoreArgs{Target: localTarget(t.TempDir()), Passphrase: testPass, ResticSnapshotID: "1a2b3c4d", To: ops.ResticRestoreTo{Cell: cellA, Mode: "new_cell", Overwrite: true}}
+	if _, err := b.ResticRestore(context.Background(), a); err != nil {
+		t.Fatalf("text file busy must be handled: %v", err)
+	}
+	if string(m.files[cellA+"\x00/dbus-daemon"]) != "new binary" {
+		t.Errorf("binary not replaced: %q", m.files[cellA+"\x00/dbus-daemon"])
+	}
+}
