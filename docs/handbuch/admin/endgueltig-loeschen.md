@@ -34,15 +34,15 @@ Die Produktionsumgebung eines Projekts lässt sich nur über das Projekt endgül
 1. **Begründung** eintippen (Pflicht, mindestens 3 Zeichen). Sie steht im Protokoll und ist für den Kunden sichtbar.
 2. **Namen tippen:** Den Namen der Ressource (bei Mail die Domain bzw. die Adresse) erneut eintippen, damit nichts Falsches gelöscht wird.
 3. **Plan lesen.** Er nennt genau, was vernichtet wird (Zellen mit Daten, Services, Domains, Sicherungsverweise, Postfächer samt Nachrichten, Ende der Abrechnung) und dass es nicht rückgängig zu machen ist. Es ist noch nichts passiert.
-4. **Bestätigen**, dann fragt das Panel erneut nach Ihrem Passwort (erneute Anmeldung).
-5. **Zweite Signatur (Passkey)**, wenn der Plan sie nennt (siehe unten).
+4. **Bestätigen.** Wenn der Plan eine zweite Signatur nennt und Sie einen Passkey haben, folgt **genau eine** Passkey-Abfrage: Sie bestätigen am Gerät (PIN oder Fingerabdruck), fertig. Diese Unterschrift gilt zugleich als erneute Anmeldung, das Panel fragt nicht noch einmal nach Passwort oder Handy-Code. Der Passkey-Dialog startet von selbst; bis Sie am Gerät bestätigt haben, steht dort „Warte auf Ihren Passkey …“. Klappt es nicht (Abbruch, Zeitüberschreitung nach 90 Sekunden, falsche Adresse), sagt der Dialog warum und bietet „Erneut versuchen“ an.
+5. Ohne Passkey (nur Passwort oder Handy-Code) bleibt es bei der erneuten Anmeldung, und die zweite Signatur gibt es über die Freigabeseite des Servers (siehe unten).
 
 ## Warum trotzdem eine zweite Signatur
 
 Der Server (nexusd) verlangt für **jede unumkehrbare Löschung einer Zelle oder von Mail-Postfachdaten** eine zweite Signatur mit einem eigenen Genehmiger-Passkey, auch von Administratoren. Das ist die Schutzschicht aus [ADR-0017](../../decisions/adr-0017-pruefpunkt-1-entscheidungen.md): Eine übernommene Verwaltung (Control Plane) soll nichts Endgültiges vernichten können. Beim sofortigen Löschen **entfällt nur die Wartezeit, nicht diese Schicht**.
 
 - Die Signatur gilt für **diese eine Operation** (`cell.purge_now`, `mail.purge_now`), nicht für das normale Löschen. Eine Signatur fürs normale Löschen reicht nicht, um die Wartezeit zu überspringen.
-- Bei einem Projekt oder Abonnement mit mehreren Zellen unterschreiben Sie **einmal je Zelle**.
+- Bei einem Projekt oder Abonnement mit mehreren Zellen auf demselben Server unterschreiben Sie **nur einmal**: Die Unterschrift gilt für genau diese Aktion und genau die aufgelisteten Zellen, der Server nimmt sie für jede dieser Zellen genau einmal an. Liegen die Zellen auf mehreren Servern oder nutzen Sie die Freigabeseite des Servers, unterschreiben Sie einmal je Zelle („Unterschrift n von m“).
 - Bei einem **externen Mail-Server** gibt es keine Zelle, der Plan sagt es („keine zweite Signatur“).
 - Vor dem Löschen legt nexusd bei Dateioperationen automatisch geschützte Schnappschüsse an. Beim Entfernen einer ganzen Zelle gehen diese mit der Zelle.
 

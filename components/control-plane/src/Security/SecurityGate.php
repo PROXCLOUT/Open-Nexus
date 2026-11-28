@@ -6,11 +6,13 @@ namespace App\Security;
 
 use App\Api\ProblemException;
 use App\Audit\Audit;
+use App\Auth\ApprovalReauth;
 use App\Auth\Authentication;
 use App\Entity\SupportAccess;
 use App\Entity\User;
 use App\Support\ContentAccess;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 
@@ -31,6 +33,7 @@ final readonly class SecurityGate
         private Authentication $auth,
         private ContentAccess $content,
         private Audit $audit,
+        private ApprovalReauth $approvalReauth,
     ) {
     }
 
@@ -47,7 +50,11 @@ final readonly class SecurityGate
         if ($this->flags->reauth($operation)) {
             $session = $this->auth->currentSession();
             $token = (string) $request->headers->get('X-Nexus-Reauth');
-            if ($impersonation instanceof SupportAccess || $session === null || $token === '' || !$this->reauth->valid($token, $user->getId(), $session->getId())) {
+            $valid = $session !== null && $token !== '' && $this->reauth->valid($token, $user->getId(), $session->getId());
+            if (!$valid && !$impersonation instanceof SupportAccess && $session !== null && $this->flags->approval($operation) && $this->approvalStandsIn($request, $user, $session->getId())) {
+                $valid = true; // the passkey signature of the second-signature step is the fresh proof ("one prompt")
+            }
+            if ($impersonation instanceof SupportAccess || !$valid) {
                 $this->audit->log('reauth.required', ['result' => 'denied', 'metadata' => ['operation' => $operation], 'actor' => ['type' => 'user', 'id' => $user->getId()]]);
                 throw new ProblemException(403, 'auth.reauth_required');
             }
@@ -56,5 +63,20 @@ final readonly class SecurityGate
         if ($this->flags->content($operation)) {
             $this->content->authorize($request, $user, $operation, $impersonation instanceof SupportAccess ? $impersonation : null);
         }
+    }
+
+    /**
+     * Operations with a second signature (`x-approval`): the plan (`confirm` is not true, changes nothing) needs no separate re-authentication for a person
+     * who can sign with a passkey, and the executing request is covered by that signature. Everybody else keeps `X-Nexus-Reauth` (ADR-0017 addendum).
+     */
+    private function approvalStandsIn(Request $request, User $user, string $sessionId): bool
+    {
+        $body = json_decode($request->getContent(), true);
+        $body = is_array($body) ? $body : [];
+        if (($body['confirm'] ?? false) !== true) {
+            return $this->approvalReauth->available($user);
+        }
+
+        return $this->approvalReauth->proves($body, $user, $sessionId);
     }
 }

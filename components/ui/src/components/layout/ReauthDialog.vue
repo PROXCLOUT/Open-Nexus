@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { KeyRound, Smartphone, Fingerprint } from 'lucide-vue-next'
+import { KeyRound, Smartphone, Fingerprint, Loader } from 'lucide-vue-next'
 import { api } from '@/api/client'
 import { storeReauthToken, type ReauthPrompt } from '@/api/gate'
 import { errorMessage, unwrap } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
+import { usePasskeyStep } from '@/composables/usePasskeyStep'
 import { getAssertion, webauthnSupported } from '@/utils/webauthn'
 import Dialog from '@/components/ui/Dialog.vue'
 import TextField from '@/components/ui/TextField.vue'
@@ -29,6 +30,8 @@ const password = ref('')
 const code = ref('')
 const busy = ref(false)
 const error = ref('')
+const passkey = usePasskeyStep()
+onBeforeUnmount(passkey.cancel)
 const icons = { password: KeyRound, totp: Smartphone, passkey: Fingerprint }
 
 async function submit() {
@@ -40,21 +43,28 @@ async function submit() {
     else if (method.value === 'totp') body = { method: 'totp', code: code.value.trim() }
     else {
       const options = await unwrap(api.POST('/auth/reauth/passkey-options'))
-      body = { method: 'passkey', optionsId: options.optionsId, credential: await getAssertion(options.publicKey) }
+      const credential = await passkey.run((signal) => getAssertion(options.publicKey, { signal }))
+      if (!credential) return // the reason is shown by the passkey step
+      body = { method: 'passkey', optionsId: options.optionsId, credential }
     }
     const res = await unwrap(api.POST('/auth/reauth', { body }))
     storeReauthToken(res.reauthToken, res.expiresAt)
     props.prompt.settle(res.reauthToken)
   } catch (e) {
-    error.value = e instanceof DOMException ? t('reauth.passkey_failed') : errorMessage(e)
+    error.value = errorMessage(e)
   } finally {
     busy.value = false
   }
 }
+
+function dismiss() {
+  passkey.cancel()
+  props.prompt.settle(null)
+}
 </script>
 
 <template>
-  <Dialog :title="t('reauth.title')" size="s" @close="prompt.settle(null)">
+  <Dialog :title="t('reauth.title')" size="s" @close="dismiss">
     <form id="reauth-form" class="form" @submit.prevent="submit">
       <StepIntro :what="t('reauth.what')" :next="t('reauth.next')" />
       <div v-if="methods.length > 1" class="seg" role="group" :aria-label="t('reauth.method')">
@@ -71,16 +81,21 @@ async function submit() {
         :hint="t('reauth.code_hint')" :help="t('reauth.code_help')" :example="t('reauth.code_example')"
       />
       <p v-else class="muted">{{ t('reauth.passkey_hint') }}</p>
-      <p v-if="error" class="err" role="alert">{{ error }}</p>
+      <p v-if="passkey.pending.value" class="waiting" role="status" data-test="reauth-waiting"><Loader :size="16" class="spin" aria-hidden="true" /> {{ t('approval.waiting') }}</p>
+      <p v-if="error || passkey.error.value" class="err" role="alert">{{ error || passkey.error.value }}</p>
     </form>
     <template #footer>
-      <Button variant="ghost" @click="prompt.settle(null)">{{ t('common.cancel') }}</Button>
-      <Button variant="primary" type="submit" form="reauth-form" :busy="busy">{{ method === 'passkey' ? t('reauth.use_passkey') : t('reauth.confirm') }}</Button>
+      <Button variant="ghost" @click="dismiss">{{ t('common.cancel') }}</Button>
+      <Button variant="primary" type="submit" form="reauth-form" :busy="busy || passkey.pending.value">{{ method === 'passkey' ? (passkey.failed.value ? t('approval.retry') : t('reauth.use_passkey')) : t('reauth.confirm') }}</Button>
     </template>
   </Dialog>
 </template>
 
 <style scoped>
+.waiting { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-weight: 600; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
 .seg { display: flex; gap: var(--sp-1); flex-wrap: wrap; }
 .seg button { display: inline-flex; align-items: center; gap: var(--sp-1); min-height: 2.25rem; padding: 0 var(--sp-3); border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text-2); font: inherit; cursor: pointer; }
 .seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: transparent; font-weight: 600; }

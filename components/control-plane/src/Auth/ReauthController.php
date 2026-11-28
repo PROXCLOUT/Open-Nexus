@@ -67,6 +67,16 @@ final class ReauthController
     public function approvalChallenge(Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $body = Body::from($request);
+        $many = $body->all()['targets'] ?? null;
+        if (is_array($many) && array_is_list($many) && count($many) > 1) {
+            $list = [];
+            foreach ($many as $t) {
+                is_array($t) && is_string($t['type'] ?? null) && is_string($t['id'] ?? null) || throw ProblemException::invalid('targets', 'list of type and id');
+                $list[] = ['type' => $t['type'], 'id' => $t['id']];
+            }
+
+            return new JsonResponse($this->approvals->challengeBatch($user, $body->string('op', 1, 60), $list));
+        }
         $target = $body->object('target');
         is_string($target['type'] ?? null) && is_string($target['id'] ?? null) || throw ProblemException::invalid('target', 'type and id');
 

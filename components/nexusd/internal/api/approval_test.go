@@ -82,6 +82,7 @@ type asrt struct {
 	signWith    *passkey // sign with another key
 	envType     string
 	crossOrigin bool
+	targets     []string // batch approval over this set (challenge target = approval.BatchTarget)
 }
 
 func (p *passkey) assertion(a asrt) string {
@@ -105,8 +106,12 @@ func (p *passkey) assertion(a asrt) string {
 	if a.node == "" {
 		a.node = "node_unknown"
 	}
+	signedTarget := a.target
+	if len(a.targets) > 0 {
+		signedTarget = approval.BatchTarget(a.targets)
+	}
 	if a.challenge == "" {
-		a.challenge = approval.Challenge(a.op, a.node, a.target, a.nonce, a.notAfter.UTC().Format(time.RFC3339))
+		a.challenge = approval.Challenge(a.op, a.node, signedTarget, a.nonce, a.notAfter.UTC().Format(time.RFC3339))
 	}
 	if a.envType == "" {
 		a.envType = "webauthn"
@@ -142,10 +147,14 @@ func (p *passkey) assertion(a asrt) string {
 		envNotAfter = a.envNotAfter // simulates a relay that rewrites the envelope after signing
 	}
 	b := base64.RawURLEncoding.EncodeToString
-	out, _ := json.Marshal(map[string]string{
+	env := map[string]any{
 		"type": a.envType, "credentialId": p.cred, "clientDataJSON": b(cdj), "authenticatorData": b(ad), "signature": b(sig),
 		"nonce": a.nonce, "notAfter": envNotAfter.UTC().Format(time.RFC3339),
-	})
+	}
+	if len(a.targets) > 0 {
+		env["targets"] = a.targets
+	}
+	out, _ := json.Marshal(env)
 	return string(out)
 }
 

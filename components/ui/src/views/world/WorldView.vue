@@ -174,7 +174,7 @@ void viewIcon
     <PurgeNowDialog v-if="purgeDialog" :spec="purgeDialog" @close="closePurge" />
     <PlanConfirm v-if="planDialog" :title="planDialog.title" :request="planDialog.request" :initial-plan="planDialog.initialPlan" :approval="planDialog.approval" :purge-now="planDialog.purgeNow" @purge-now="startPurge" @close="closePlan" @done="(j) => planDialog?.onDone?.(j)" />
     <ReauthDialog v-if="reauthPrompt" :prompt="reauthPrompt" />
-    <ApprovalDialog v-if="approvalPrompt" :request="approvalPrompt" />
+    <ApprovalDialog v-if="approvalPrompt" :key="approvalPrompt.id" :request="approvalPrompt" />
     <ToastHost />
   </div>
 </template>

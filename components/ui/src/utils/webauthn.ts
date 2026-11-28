@@ -29,17 +29,61 @@ function descriptors(list: RequestOptions['allowCredentials']): PublicKeyCredent
   return list?.map((c) => ({ type: 'public-key', id: b64urlToBytes(c.id), transports: c.transports as AuthenticatorTransport[] | undefined }))
 }
 
-/** `navigator.credentials.get()` with the options of the API; returns the `AuthenticationResponseJSON`. */
-export async function getAssertion(options: RequestOptions): Promise<S['AuthenticationResponseJSON']> {
-  const cred = (await navigator.credentials.get({
-    publicKey: {
-      challenge: b64urlToBytes(options.challenge),
-      timeout: options.timeout,
-      rpId: options.rpId,
-      allowCredentials: descriptors(options.allowCredentials),
-      userVerification: options.userVerification ?? 'required',
-    },
-  })) as PublicKeyCredential | null
+/** How long the person has for the passkey prompt before we stop waiting (the browser's own limit is 5 minutes and easy to miss). */
+export const PASSKEY_TIMEOUT_MS = 90_000
+
+export interface AssertionOptions {
+  /** abort from outside (dialog closed) */
+  signal?: AbortSignal
+  timeoutMs?: number
+}
+
+export type PasskeyErrorKind = 'timeout' | 'aborted' | 'notAllowed' | 'security' | 'invalidState' | 'unsupported' | 'unknown'
+
+/** Sorts a failure of the passkey ceremony into the cases the dialogs explain (the texts live in i18n `passkey.error.*`). */
+export function passkeyErrorKind(e: unknown): PasskeyErrorKind {
+  const name = (e as { name?: string } | null)?.name
+  switch (name) {
+    case 'TimeoutError': return 'timeout'
+    case 'AbortError': return 'aborted'
+    case 'NotAllowedError': return 'notAllowed'
+    case 'SecurityError': return 'security'
+    case 'InvalidStateError': return 'invalidState'
+    case 'NotSupportedError': return 'unsupported'
+    default: return 'unknown'
+  }
+}
+
+/**
+ * `navigator.credentials.get()` with the options of the API; returns the `AuthenticationResponseJSON`.
+ * Never waits forever: after `timeoutMs` (90 s) the ceremony is aborted and a `TimeoutError` is thrown.
+ */
+export async function getAssertion(options: RequestOptions, opts: AssertionOptions = {}): Promise<S['AuthenticationResponseJSON']> {
+  const controller = new AbortController()
+  let timedOut = false
+  const onAbort = () => controller.abort()
+  if (opts.signal?.aborted) controller.abort()
+  else opts.signal?.addEventListener('abort', onAbort, { once: true })
+  const timer = setTimeout(() => { timedOut = true; controller.abort() }, opts.timeoutMs ?? PASSKEY_TIMEOUT_MS)
+  let cred: PublicKeyCredential | null
+  try {
+    cred = (await navigator.credentials.get({
+      publicKey: {
+        challenge: b64urlToBytes(options.challenge),
+        timeout: options.timeout,
+        rpId: options.rpId,
+        allowCredentials: descriptors(options.allowCredentials),
+        userVerification: options.userVerification ?? 'required',
+      },
+      signal: controller.signal,
+    })) as PublicKeyCredential | null
+  } catch (e) {
+    if (timedOut) throw new DOMException('passkey prompt timed out', 'TimeoutError')
+    throw e
+  } finally {
+    clearTimeout(timer)
+    opts.signal?.removeEventListener('abort', onAbort)
+  }
   if (!cred) throw new Error('webauthn cancelled')
   const r = cred.response as AuthenticatorAssertionResponse
   return {

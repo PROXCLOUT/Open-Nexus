@@ -7,6 +7,14 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Eine Passkey-Abfrage statt zwei, eine Unterschrift für mehrere Zellen (2026-11-28)
+
+- Anlass (Betreiber, echter Host, „Endgültig löschen“ eines Projekts mit drei Umgebungen): erst Bestätigung per Passwort/Passkey/Handy, dann „Mit Passkey unterschreiben“, PIN eingegeben und „nichts passiert“; im Protokoll der Control Plane nach `createApprovalChallenge` nichts mehr (kein zweiter Aufruf, kein `confirm`).
+- Neu (Vertrag, additiv): `POST /auth/approval-challenge` nimmt `targets` (Sammelfreigabe), Antwort `targets`; `422 approval.batch_multi_node`/`approval.batch_unsupported`. nexusd-Umschlag `approval.targets`; Challenge = `SHA-256(op "\n" nodeId "\n" "batch:" + sortierte Zellen "\n" nonce "\n" notAfter)`, jede gelistete Zelle genau einmal (Zustand `batches` in `approval-state.json`), andere Zelle/Operation/Server, Ablauf, Wiederverwendung = `approval.invalid`. [nexusd-ops.md](contracts/nexusd-ops.md) „Sammelfreigabe“, [ADR-0017](docs/decisions/adr-0017-pruefpunkt-1-entscheidungen.md) Nachtrag. **Neues nexusd einspielen.** Die Einzelfreigabe je Zelle bleibt (Rückfall, Freigabeseite Stufe B).
+- Neu (Control Plane): `Approvals::challengeBatch`/`forCells` (ein Umschlag für alle Zellen, einmal verbraucht); die gültige Passkey-Freigabe des angemeldeten Benutzers gilt bei `x-approval`-Operationen als frische Bestätigung (`ApprovalReauth`, `SecurityGate`), der Plan verlangt bei Benutzern mit Passkey keine erneute Anmeldung; ohne Passkey und für alle anderen Operationen bleibt `X-Nexus-Reauth`.
+- Neu (UI): ein Dialog mit einer Passkey-Abfrage („Eine Unterschrift für n Umgebungen“), startet von selbst, 90-Sekunden-Abbruch (`AbortController`), „Warte auf Ihren Passkey …“, eigene Texte für Abbruch/Zeitüberschreitung, falsche Domain (RP-ID), ungültigen Zustand und Unbekanntes (Name und Meldung), „Erneut versuchen“; gleiches im Re-Auth-Dialog. de/en/fr/es.
+- Tests: Go `TestApprovalBatch*` (gültig, Zelle nicht in der Liste, Wiederverwendung, andere Operation, abgelaufen, verlängerte Liste, nach Neustart); PHPUnit `ApprovalReauthTest`; Vitest `passkeyflow.test.ts`, `purgenow.test.ts`. Zur Prüfung beim nächsten Fable-Sicherheitsprüfpunkt vorgemerkt (`docs/versions/1.2.md`).
+
 ### Weiße Seite bei temporären Adressen: Catch-all am Edge, Routen-Abgleich (2026-11-28)
 
 - Anlass (Betreiber): „ich sehe bei allen temporären Domains nur eine weiße Seite.“ Ursache: Caddy antwortet auf Hosts ohne Route `200` mit leerem Körper; es gab keinen Catch-all, Skript-Vorlagen ohne Webserver wurden nie geroutet, und nichts glich die Routen mit den Domains ab.

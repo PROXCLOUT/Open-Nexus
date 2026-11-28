@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -39,6 +40,10 @@ type Envelope struct {
 	Signature         string `json:"signature"`
 	Nonce             string `json:"nonce"`
 	NotAfter          string `json:"notAfter"`
+	// Targets makes this a batch approval (ADR-0017 addendum): one signature
+	// over operation, node and the whole set of targets, accepted once for
+	// each listed target. Empty = the classic approval for exactly one target.
+	Targets []string `json:"targets,omitempty"`
 }
 
 // Approver is a registered approver (approvers.json).
@@ -202,9 +207,53 @@ func Challenge(op, nodeID, target, nonce, notAfter string) string {
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
+// MaxBatch bounds the number of targets of one batch approval.
+const MaxBatch = 64
+
+// BatchTarget is the target part of the challenge of a batch approval:
+// "batch:" and the sorted, comma separated target names. Single targets never
+// contain ':' (cell names, "cell/id", "node"), so the two forms cannot collide.
+func BatchTarget(targets []string) string {
+	s := append([]string(nil), targets...)
+	sort.Strings(s)
+	return "batch:" + strings.Join(s, ",")
+}
+
+// validBatch checks a target list: 1..MaxBatch distinct, plain names.
+func validBatch(targets []string) bool {
+	if len(targets) == 0 || len(targets) > MaxBatch {
+		return false
+	}
+	seen := map[string]bool{}
+	for _, t := range targets {
+		if t == "" || len(t) > 200 || strings.ContainsAny(t, ", \t\r\n:") || seen[t] {
+			return false
+		}
+		seen[t] = true
+	}
+	return true
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// batchState remembers which targets of a batch approval were already used.
+type batchState struct {
+	Key   string   `json:"key"` // BatchTarget of the signed set
+	Count uint32   `json:"count"`
+	Used  []string `json:"used"`
+}
+
 type persisted struct {
-	SignCounts map[string]uint32 `json:"signCounts"`
-	Nonces     map[string]int64  `json:"nonces"` // nonce -> unix expiry
+	SignCounts map[string]uint32     `json:"signCounts"`
+	Nonces     map[string]int64      `json:"nonces"` // nonce -> unix expiry
+	Batches    map[string]batchState `json:"batches,omitempty"`
 }
 
 // Verifier checks approvals and remembers used nonces and sign counters
@@ -252,6 +301,19 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 	}
 	now := v.Now()
 
+	// batch: the signature covers the whole set, this request names one of it
+	challengeTarget := target
+	batch := len(env.Targets) > 0
+	if batch {
+		if !validBatch(env.Targets) {
+			return nil, fail(ops.CodeApprovalInvalid, "malformed batch target list")
+		}
+		if !contains(env.Targets, target) {
+			return nil, fail(ops.CodeApprovalInvalid, "target is not part of this batch approval")
+		}
+		challengeTarget = BatchTarget(env.Targets)
+	}
+
 	// notAfter and nonce
 	na, err := time.Parse(time.RFC3339, env.NotAfter)
 	if err != nil || !now.Before(na) {
@@ -294,7 +356,7 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 	if v.NodeID != nil {
 		nodeID = v.NodeID()
 	}
-	want := Challenge(op, nodeID, target, env.Nonce, env.NotAfter)
+	want := Challenge(op, nodeID, challengeTarget, env.Nonce, env.NotAfter)
 	if subtle.ConstantTimeCompare([]byte(strings.TrimRight(cd.Challenge, "=")), []byte(want)) != 1 {
 		return nil, fail(ops.CodeApprovalInvalid, "challenge does not bind this operation and target")
 	}
@@ -345,10 +407,22 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 	for n, exp := range st.Nonces {
 		if exp < now.Unix() {
 			delete(st.Nonces, n)
+			delete(st.Batches, n)
 		}
 	}
 	if _, used := st.Nonces[env.Nonce]; used {
-		return nil, fail(ops.CodeApprovalInvalid, "nonce already used")
+		// the only legitimate second use: another target of the same batch
+		// approval, with the very same assertion (same counter), once per target
+		b, ok := st.Batches[env.Nonce]
+		if !batch || !ok || b.Key != challengeTarget || b.Count != count || contains(b.Used, target) {
+			return nil, fail(ops.CodeApprovalInvalid, "nonce already used")
+		}
+		b.Used = append(b.Used, target)
+		st.Batches[env.Nonce] = b
+		if err := v.save(st); err != nil {
+			return nil, fail(ops.CodeBackend, "cannot persist approval state")
+		}
+		return ap, nil
 	}
 	if len(st.Nonces) >= maxNonces { // only validly signed approvals get here
 		return nil, fail(ops.CodeApprovalInvalid, "too many outstanding approval nonces")
@@ -358,6 +432,9 @@ func (v *Verifier) Verify(env *Envelope, op, target string) (*Approver, *ops.Err
 		return nil, fail(ops.CodeApprovalInvalid, "signCount did not increase (cloned credential?)")
 	}
 	st.Nonces[env.Nonce] = na.Add(time.Minute).Unix()
+	if batch {
+		st.Batches[env.Nonce] = batchState{Key: challengeTarget, Count: count, Used: []string{target}}
+	}
 	st.SignCounts[ap.CredentialID] = count
 	if err := v.save(st); err != nil {
 		return nil, fail(ops.CodeBackend, "cannot persist approval state")
@@ -371,7 +448,7 @@ const maxNonces = 4096
 // load reads the state. A missing file is an empty state (fresh node); an
 // unreadable or corrupt file is an error and the approval is refused (B-19).
 func (v *Verifier) load() (persisted, error) {
-	st := persisted{SignCounts: map[string]uint32{}, Nonces: map[string]int64{}}
+	st := persisted{SignCounts: map[string]uint32{}, Nonces: map[string]int64{}, Batches: map[string]batchState{}}
 	data, err := os.ReadFile(v.StatePath)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
@@ -387,6 +464,9 @@ func (v *Verifier) load() (persisted, error) {
 	}
 	if st.Nonces == nil {
 		st.Nonces = map[string]int64{}
+	}
+	if st.Batches == nil {
+		st.Batches = map[string]batchState{}
 	}
 	return st, nil
 }

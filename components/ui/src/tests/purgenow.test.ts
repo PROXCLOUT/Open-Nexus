@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const requestApproval = vi.fn()
-vi.mock('../api/gate', () => ({ requestApproval: (op: string, target: unknown, step?: unknown) => (step === undefined ? requestApproval(op, target) : requestApproval(op, target, step)) }))
+const requestBatchApproval = vi.fn()
+vi.mock('../api/gate', () => ({
+  requestApproval: (op: string, target: unknown, step?: unknown) => (step === undefined ? requestApproval(op, target) : requestApproval(op, target, step)),
+  requestBatchApproval: (op: string, targets: unknown) => requestBatchApproval(op, targets),
+}))
 
 const post = vi.fn()
 const get = vi.fn()
@@ -16,9 +20,36 @@ const job = { id: '01JOB', type: 'project.purge_now', status: 'queued', createdA
 const ok = (status: number, data: unknown) => ({ data, response: new Response(null, { status }) })
 
 describe('"Endgültig löschen" (system.purge)', () => {
-  beforeEach(() => { vi.clearAllMocks() })
+  beforeEach(() => { vi.clearAllMocks(); requestBatchApproval.mockReset(); requestApproval.mockReset() })
 
-  it('signs the own operation once per cell and sends the assertions in `approvals`', async () => {
+  const cells = [{ type: 'environment' as const, id: 'e1' }, { type: 'environment' as const, id: 'e2' }, { type: 'environment' as const, id: 'e3' }]
+  const projectSpec = { op: 'cell.purge_now', target: { type: 'project' as const, id: 'p1' }, targets: async () => cells }
+
+  it('several cells: ONE signature for all of them, sent as the only entry of `approvals`', async () => {
+    requestBatchApproval.mockResolvedValueOnce({ optionsId: 'batch-1' })
+    const request = vi.fn(async (confirm: boolean) => (confirm ? ok(202, job) : ok(200, plan('plan.purge_now_second_signature_per_cell'))))
+    const c = usePlanConfirm(request, undefined, projectSpec)
+    await c.load()
+    await c.confirm()
+    expect(requestBatchApproval).toHaveBeenCalledTimes(1)
+    expect(requestBatchApproval).toHaveBeenCalledWith('cell.purge_now', cells)
+    expect(requestApproval).not.toHaveBeenCalled() // no second, third prompt
+    expect(request).toHaveBeenLastCalledWith(true, undefined, [{ optionsId: 'batch-1' }])
+    expect(c.jobId.value).toBe('01JOB')
+  })
+
+  it('nothing is sent when the one signature is dismissed', async () => {
+    requestBatchApproval.mockResolvedValueOnce(null)
+    const request = vi.fn(async (confirm: boolean) => (confirm ? ok(202, job) : ok(200, plan('plan.purge_now_second_signature_per_cell'))))
+    const c = usePlanConfirm(request, undefined, projectSpec)
+    await c.load()
+    await c.confirm()
+    expect(request).toHaveBeenCalledTimes(1) // only the plan
+    expect(requestApproval).not.toHaveBeenCalled()
+  })
+
+  it('signs the own operation once per cell (fallback: cells on several servers or approval page) and sends the assertions in `approvals`', async () => {
+    requestBatchApproval.mockResolvedValueOnce('unsupported')
     requestApproval.mockImplementation(async (_op: string, target: { id: string }) => ({ optionsId: `o-${target.id}` }))
     const request = vi.fn(async (confirm: boolean) => (confirm ? ok(202, job) : ok(200, plan('plan.purge_now_second_signature_per_cell'))))
     const spec = { op: 'cell.purge_now', target: { type: 'project' as const, id: 'p1' }, targets: async () => [{ type: 'environment' as const, id: 'e1' }, { type: 'environment' as const, id: 'e2' }] }

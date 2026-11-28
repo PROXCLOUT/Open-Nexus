@@ -65,7 +65,7 @@ Terminal + Stream-Relay, Cron in Zellen, Snapshots/Wiederherstellen, Dateimanage
 
 ## 6. Sicherheit
 
-Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerkt: ADR-0021 (Administratoren sehen Kundeninhalte ohne Freigabe), ADR-0023 (SSH-Gateway-Schlüssel gruppenlesbar), ADR-0024 (Datenbank-Fernzugriff), Webmail-Loopback-Postfix ohne Anmeldung, `isOperator()`-Prüfungen (aufgeräumt, Zuordnung im Anhang von ADR-0021; übrig sind bewusste Betreiber-Identitätsprüfungen). Testplan: [security/securitytesting.md](security/securitytesting.md). Feste Regeln: nie Klartext-FTP (auch nicht für Backups), Geheimnisse nur write-only, Host-Setup nur mit Wegwerfdaten, kein `--dev-redeploy` auf Hosts mit echten Daten, cloudflared-Schlüssel-Fingerabdruck prüfen (`CC94B39C77AE7342A68B89628A682D308D4E5E73`).
+Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerkt: ADR-0017 Nachtrag 2026-11-28 (Sammelfreigabe in nexusd, Passkey-Freigabe als erneute Anmeldung in `SecurityGate`), ADR-0021 (Administratoren sehen Kundeninhalte ohne Freigabe), ADR-0023 (SSH-Gateway-Schlüssel gruppenlesbar), ADR-0024 (Datenbank-Fernzugriff), Webmail-Loopback-Postfix ohne Anmeldung, `isOperator()`-Prüfungen (aufgeräumt, Zuordnung im Anhang von ADR-0021; übrig sind bewusste Betreiber-Identitätsprüfungen). Testplan: [security/securitytesting.md](security/securitytesting.md). Feste Regeln: nie Klartext-FTP (auch nicht für Backups), Geheimnisse nur write-only, Host-Setup nur mit Wegwerfdaten, kein `--dev-redeploy` auf Hosts mit echten Daten, cloudflared-Schlüssel-Fingerabdruck prüfen (`CC94B39C77AE7342A68B89628A682D308D4E5E73`).
 
 ## 7. Arbeitsweise
 

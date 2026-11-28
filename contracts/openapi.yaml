@@ -32,7 +32,7 @@ info:
       Header `Retry-After`).
     - **Fähigkeiten:** `x-capability` an jeder Operation nennt die nötige Fähigkeit; die Zuordnung Rolle → Fähigkeit steht in
       docs/architecture/control-plane.md. Ressourcen liefern `permissions` (Fähigkeiten des aktuellen Benutzers an dieser Ressource).
-    - **Fortress-Erweiterungen:** `x-reauth: true` = sensible Aktion; verlangt den Header `X-Nexus-Reauth` aus `POST /auth/reauth` (`403 auth.reauth_required`).
+    - **Fortress-Erweiterungen:** `x-reauth: true` = sensible Aktion; verlangt den Header `X-Nexus-Reauth` aus `POST /auth/reauth` (`403 auth.reauth_required`). Ausnahme bei `x-approval: true` (ADR-0017, Nachtrag 2026-11-28): die Passkey-Freigabe des Benutzers im `confirm`-Body gilt als frische Bestätigung, der Plan (`confirm: false`) verlangt sie bei Benutzern mit Passkey nicht.
       `x-content: true` = Kundeninhalt; Betreiber ohne Mitgliedschaft brauchen eine aktive Support-Freigabe (`403 support.access_required`) oder eine Rolle mit `content.access` (ADR-0021); jede Nutzung wird auditiert und ist für den Kunden sichtbar.
       `x-approval: true` = unumkehrbar; `confirm: true` braucht zusätzlich eine zweite Signatur (`approval`), die nexusd selbst prüft (`403 approval.required`).
     - **Löschen:** Wo etwas Unumkehrbares oder Weitreichendes passiert (Projekt, Umgebung, Sicherung, Node, Mitglied, Schlüssel, Webhook, Zuweisung, Automatisierung), gilt „Planen, dann bestätigen“. Schutzaktionen, die nur Zugriff beenden und nichts zerstören (Sitzung beenden, API-Token widerrufen, Support-Freigabe widerrufen, Join-Token widerrufen), wirken sofort ohne Plan. Projekte und Umgebungen werden zuerst nur markiert (`pending_deletion`, Karenzzeit).
@@ -236,7 +236,11 @@ paths:
         Für Operationen mit `x-approval: true`. Die Challenge bindet Aktion und Ziel (`op`, `target`); der Passkey
         signiert sie, die Antwort geht als `approval` in den `confirm`-Body. Die Control Plane reicht die Signatur
         unverändert an nexusd weiter, der sie selbst prüft ([nexusd-ops.md](nexusd-ops.md), „Zweite Signatur“). Nur
-        Benutzer mit als Genehmiger registriertem Passkey (`403 approval.no_approver`).
+        Benutzer mit als Genehmiger registriertem Passkey (`403 approval.no_approver`). Bei mehreren Zellen
+        desselben Servers genügt **eine** Challenge mit `targets` (Sammelfreigabe).
+        **Eine Abfrage statt zwei:** Eine gültige Freigabe-Assertion des angemeldeten Benutzers (Browser-Zeremonie)
+        ersetzt bei `x-approval`-Operationen den Header `X-Nexus-Reauth` (ADR-0017, Nachtrag 2026-11-28); der Plan
+        (`confirm: false`) braucht bei Benutzern mit Passkey keine erneute Anmeldung.
       operationId: createApprovalChallenge
       x-capability: authenticated
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ApprovalChallengeInput' } } } }
@@ -13115,10 +13119,12 @@ components:
       properties: { reauthToken: { type: string, description: 'Als Header `X-Nexus-Reauth` senden' }, expiresAt: { type: string, format: date-time, description: '5 Minuten' }, method: { type: string, enum: [password, totp, passkey] } }
     ApprovalChallengeInput:
       type: object
-      required: [op, target]
+      description: 'Entweder `target` (eine Signatur für ein Ziel) oder `targets` (Sammelfreigabe: **eine** Signatur für mehrere Zellen desselben Servers; `op` `cell.purge`/`cell.purge_now`, Ziele `environment`). Sammelfreigabe: `422 approval.batch_multi_node` (Zellen auf verschiedenen Servern) und `422 approval.batch_unsupported` (Freigabeseite von nexusd in Gebrauch, kennt keine Sammelfreigabe) – die Oberfläche fällt dann auf eine Signatur je Zelle zurück.'
+      required: [op]
       properties:
         op: { type: string, example: cell.purge, description: 'nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `mail.purge`, `mail.purge_now`' }
         target: { type: object, required: [type, id], properties: { type: { type: string, enum: [project, environment, backup, node, subscription, mailDomain, mailbox] }, id: { type: string, description: '`mailDomain`: ID der Maildomain (Freigabe-Ziel `<mailCell>/<domain>`); `mailbox`: ID des Postfachs (`<mailCell>/<domain>/<localPart>`), jeweils für `op: mail.purge`' } } }
+        targets: { type: array, minItems: 2, maxItems: 64, description: 'Sammelfreigabe: dieselben Zielobjekte wie `target`; die Signatur gilt für genau diese Menge (nexusd-ops.md, „Sammelfreigabe“)', items: { type: object, required: [type, id], properties: { type: { type: string, enum: [environment] }, id: { type: string } } } }
     ApprovalChallenge:
       allOf:
         - $ref: '#/components/schemas/PasskeyRequestOptions'
@@ -13128,6 +13134,7 @@ components:
             expiresAt: { type: string, format: date-time, description: 'Entspricht `notAfter` der zweiten Signatur (höchstens 10 Minuten)' }
             digest: { type: string, description: 'SHA-256 über Operation, Ziel und Nonce; steckt in der Challenge' }
             nonce: { type: string, description: 'Einmalwert; geht mit der Signatur an nexusd' }
+            targets: { type: array, items: { type: string }, description: 'Nur bei Sammelfreigabe: die Zellennamen, die die Signatur abdeckt' }
             approvalUrl: { type: [string, 'null'], description: 'Link auf die Freigabeseite, die nexusd selbst auf eigener Herkunft ausliefert (B-04, ADR-0017): sie zeigt Aktion, Ziel, Server und Ablauf, berechnet die Challenge selbst und liefert die Freigabe als `ApprovalAssertion.envelope` zurück. `null`, wenn keine Freigabeseite eingerichtet ist (dann Browser-Zeremonie über `publicKey`, die ein nexusd in Produktion ablehnt).' }
     ApprovalAssertion:
       type: object

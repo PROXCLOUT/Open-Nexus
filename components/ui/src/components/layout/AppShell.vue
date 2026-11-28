@@ -152,7 +152,7 @@ const showAssistantDrawer = computed(() => assistantOpen.value && medium.value)
     <SecretDialog v-if="secretDialog" :title="secretDialog.title" :secrets="secretDialog.secrets" :text="secretDialog.text" @close="closeSecrets" />
     <ImpersonateDialog v-if="impersonateRequest" :customer-id="impersonateRequest" @close="impersonateRequest = null" />
     <ReauthDialog v-if="reauthPrompt" :prompt="reauthPrompt" />
-    <ApprovalDialog v-if="approvalPrompt" :request="approvalPrompt" />
+    <ApprovalDialog v-if="approvalPrompt" :key="approvalPrompt.id" :request="approvalPrompt" />
     <ToastHost />
   </div>
 </template>

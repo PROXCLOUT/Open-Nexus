@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import { errorMessage, unwrap, type ApprovalSpec, type ConfirmRequest } from './useApi'
-import { requestApproval, type ApprovalAssertion } from '@/api/gate'
+import { requestApproval, requestBatchApproval, type ApprovalAssertion } from '@/api/gate'
 import type { Job, Plan } from '@/api/types'
 
 /**
@@ -42,6 +42,12 @@ export function usePlanConfirm(request: ConfirmRequest, initialPlan?: Plan, appr
         approval = (await requestApproval(approvalSpec.op, targets[0]!)) ?? undefined
         if (!approval) return // dismissed: nothing happens
       } else if (targets.length > 1) {
+        // one signature for all cells of the server (batch approval); if the server cannot (cells on several servers, approval page), one per cell
+        const batch = await requestBatchApproval(approvalSpec.op, targets)
+        if (batch === null) return // dismissed: nothing happens
+        if (batch !== 'unsupported') approvals = [batch]
+      }
+      if (targets.length > 1 && !approvals) {
         approvals = [] // one signature per cell: each has its own challenge
         // several cells: "Unterschrift n von m" in the dialog (found on the real host: after two of three signatures the
         // third dialog looked like "nothing happens")

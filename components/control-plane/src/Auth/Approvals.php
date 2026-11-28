@@ -34,6 +34,9 @@ final class Approvals
     /** op => capability the person needs on the target */
     private const OPS = ['cell.purge' => 'project.delete', 'snapshot.delete' => 'backup.manage', 'node.decommission' => 'node.manage', 'mail.purge' => 'mail.manage', 'cell.purge_now' => 'system.purge', 'mail.purge_now' => 'system.purge'];
     private const MIN_REMAINING_SECONDS = 30;
+    /** ops that may be signed once for several cells of one server (ADR-0017 addendum 2026-11-28) */
+    private const BATCH_OPS = ['cell.purge', 'cell.purge_now'];
+    private const MAX_BATCH = 64;
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -75,6 +78,52 @@ final class Approvals
             'digest' => $challenge,
             'nonce' => $nonce,
             'approvalUrl' => $this->approvalUrl($op, $name, $nonce, $notAfter),
+        ];
+    }
+
+    /**
+     * One challenge for several cells of the same server (batch approval): the person signs once, nexusd accepts the assertion once per listed cell.
+     * The signed target is `batch:<sorted cell names, comma separated>` (`approval.BatchTarget` in nexusd).
+     *
+     * @param list<array{type: string, id: string}> $targets environments
+     *
+     * @return array<string, mixed> `ApprovalChallenge` with `targets`
+     *
+     * @throws ProblemException 403 approval.no_approver, 404, 409 approval.node_unknown, 422 approval.op_unsupported|approval.target_invalid|approval.batch_unsupported|approval.batch_multi_node
+     */
+    public function challengeBatch(User $user, string $op, array $targets): array
+    {
+        isset(self::OPS[$op]) || throw new ProblemException(422, 'approval.op_unsupported', ['op' => $op]);
+        in_array($op, self::BATCH_OPS, true) && $this->approvalPageUrl === '' && count($targets) <= self::MAX_BATCH || throw new ProblemException(422, 'approval.batch_unsupported', ['op' => $op]);
+        $passkeys = $this->auth->passkeys($user);
+        $passkeys === [] && throw new ProblemException(403, 'approval.no_approver');
+        $cells = [];
+        $nodeIds = [];
+        foreach ($targets as $target) {
+            $target['type'] === 'environment' || throw new ProblemException(422, 'approval.target_invalid', ['op' => $op, 'type' => $target['type']]);
+            [$name, $node] = $this->resolve($op, 'environment', $target['id']);
+            $cells[$name] = true;
+            $nodeIds[$node->getId()] = $node;
+        }
+        count($nodeIds) === 1 || throw new ProblemException(422, 'approval.batch_multi_node');
+        $names = array_map('strval', array_keys($cells));
+        sort($names, SORT_STRING);
+        $nodeId = $this->nodeId(reset($nodeIds));
+
+        $signed = 'batch:'.implode(',', $names);
+        $nonce = WebAuthn::b64(random_bytes(18));
+        $notAfter = gmdate('Y-m-d\TH:i:s\Z', time() + self::LIFETIME_MINUTES * 60);
+        $challenge = self::digest($op, $nodeId, $signed, $nonce, $notAfter);
+        $stored = $this->auth->challenge(Challenge::APPROVAL, $user, ['challenge' => $challenge, 'nonce' => $nonce, 'notAfter' => $notAfter, 'op' => $op, 'target' => $signed, 'targets' => $names, 'nodeId' => $nodeId], self::LIFETIME_MINUTES, $this->auth->currentSession()?->getId());
+
+        return [
+            'optionsId' => $stored->getId(),
+            'publicKey' => $this->webauthn->requestOptions($challenge, array_map(static fn ($p) => $p->getCredentialId(), $passkeys)),
+            'expiresAt' => $notAfter,
+            'digest' => $challenge,
+            'nonce' => $nonce,
+            'targets' => $names,
+            'approvalUrl' => null,
         ];
     }
 
@@ -128,16 +177,34 @@ final class Approvals
         $assertions = $body->all()['approvals'] ?? (isset($body->all()['approval']) ? [$body->all()['approval']] : null);
         is_array($assertions) && array_is_list($assertions) && $assertions !== [] || throw new ProblemException(403, 'approval.required');
         $byCell = [];
+        $batches = [];
         foreach ($assertions as $assertion) {
             $stored = is_array($assertion) && is_string($assertion['optionsId'] ?? null) ? $this->em->find(Challenge::class, $assertion['optionsId']) : null;
-            $target = $stored?->getData()['target'] ?? null;
+            $data = $stored?->getData() ?? [];
+            if (isset($data['targets']) && is_array($data['targets'])) {
+                $batches[] = [$assertion, array_map('strval', $data['targets'])];
+                continue;
+            }
+            $target = $data['target'] ?? null;
             is_string($target) || throw new ProblemException(403, 'approval.invalid');
             $byCell[$target] = $assertion;
         }
         $envelopes = [];
+        $batchEnvelopes = [];
         foreach ($cells as $cell) {
-            isset($byCell[$cell]) || throw new ProblemException(403, 'approval.required', ['cell' => $cell]);
-            $envelopes[$cell] = $this->fromAssertion($byCell[$cell], $user, $op, $cell);
+            if (isset($byCell[$cell])) {
+                $envelopes[$cell] = $this->fromAssertion($byCell[$cell], $user, $op, $cell);
+                continue;
+            }
+            foreach ($batches as $k => [$assertion, $targets]) {
+                if (in_array($cell, $targets, true)) {
+                    // one signature, relayed once per cell: validated and consumed once, for all cells of this request that it covers
+                    $batchEnvelopes[$k] ??= $this->fromAssertion($assertion, $user, $op, array_values(array_intersect($cells, $targets)));
+                    $envelopes[$cell] = $batchEnvelopes[$k];
+                    continue 2;
+                }
+            }
+            throw new ProblemException(403, 'approval.required', ['cell' => $cell]);
         }
 
         return $envelopes;
@@ -145,10 +212,11 @@ final class Approvals
 
     /**
      * @param array<string, mixed> $approval
+     * @param string|list<string>  $target   one cell/target, or the cells a batch approval must cover
      *
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
-    public function fromAssertion(array $approval, User $user, string $op, string $target): array
+    public function fromAssertion(array $approval, User $user, string $op, string|array $target): array
     {
         // two forms: the assertion of the panel's own browser ceremony (`credential`) or the envelope the approval page of nexusd produced (`envelope`)
         $envelope = $approval['envelope'] ?? null;
@@ -174,15 +242,15 @@ final class Approvals
         $stored = $this->em->find(Challenge::class, $approval['optionsId']);
         $data = $stored?->getData() ?? [];
         if ($stored === null || $stored->getPurpose() !== Challenge::APPROVAL || !$stored->isUsable() || $stored->getUserId() !== $user->getId()
-            || ($data['op'] ?? null) !== $op || ($data['target'] ?? null) !== $target
+            || ($data['op'] ?? null) !== $op || !self::covers($data, $target)
             || isset($approval['nonce']) && $approval['nonce'] !== $data['nonce'] || isset($approval['notAfter']) && $approval['notAfter'] !== $data['notAfter']
             || strtotime((string) $data['notAfter']) - time() < self::MIN_REMAINING_SECONDS) {
-            $this->audit->log('approval.rejected', ['result' => 'denied', 'severity' => 'warning', 'category' => 'security', 'metadata' => ['op' => $op, 'target' => $target], 'resource' => ['type' => 'approval', 'id' => (string) $approval['optionsId']]]);
+            $this->audit->log('approval.rejected', ['result' => 'denied', 'severity' => 'warning', 'category' => 'security', 'metadata' => ['op' => $op, 'target' => is_array($target) ? implode(',', $target) : $target], 'resource' => ['type' => 'approval', 'id' => (string) $approval['optionsId']]]);
             throw new ProblemException(403, 'approval.invalid');
         }
         $stored->consume();
         $this->em->flush();
-        $this->audit->log('approval.relayed', ['category' => 'security', 'metadata' => ['op' => $op, 'target' => $target, 'credential_id' => $credential['id']], 'resource' => ['type' => 'approval', 'id' => $stored->getId()]]);
+        $this->audit->log('approval.relayed', ['category' => 'security', 'metadata' => ['op' => $op, 'target' => is_array($target) ? implode(',', $target) : $target, 'batch' => is_array($target), 'credential_id' => $credential['id']], 'resource' => ['type' => 'approval', 'id' => $stored->getId()]]);
 
         return [
             'type' => 'webauthn',
@@ -192,7 +260,17 @@ final class Approvals
             'signature' => $response['signature'],
             'nonce' => $data['nonce'],
             'notAfter' => $data['notAfter'],
-        ];
+        ] + (isset($data['targets']) ? ['targets' => array_values($data['targets'])] : []);
+    }
+
+    /** A single target must match a single challenge; a list of cells must all be covered by a batch challenge (a batch is never accepted for one named target) */
+    private static function covers(array $data, string|array $target): bool
+    {
+        if (is_array($target)) {
+            return isset($data['targets']) && is_array($data['targets']) && array_diff($target, $data['targets']) === [];
+        }
+
+        return !isset($data['targets']) && ($data['target'] ?? null) === $target;
     }
 
     /**

@@ -8,7 +8,7 @@ import type { components } from './schema'
  */
 
 export type ApprovalAssertion = components['schemas']['ApprovalAssertion']
-export type ApprovalTarget = components['schemas']['ApprovalChallengeInput']['target']
+export type ApprovalTarget = NonNullable<components['schemas']['ApprovalChallengeInput']['target']>
 export type ApprovalEnvelope = components['schemas']['ApprovalEnvelope']
 
 /**
@@ -63,12 +63,32 @@ export function requestReauth(): Promise<string | null> {
 
 // ── Approval (second signature) ──────────────────────────────────────────────────────────────────
 
-export interface ApprovalRequestState { op: string; target: ApprovalTarget; step?: { n: number; of: number }; settle: (a: ApprovalAssertion | null) => void }
+/** `unsupported`: the server cannot make one signature for these cells (several servers, approval page of nexusd): sign per cell instead. */
+export type ApprovalOutcome = ApprovalAssertion | null | 'unsupported'
+
+export interface ApprovalRequestState {
+  /** changes with every request: the dialog is recreated for each (several signatures in a row) */
+  id: number
+  op: string
+  target: ApprovalTarget
+  /** one signature for all of these cells (batch approval) */
+  batch?: ApprovalTarget[]
+  step?: { n: number; of: number }
+  settle: (a: ApprovalOutcome) => void
+}
+let approvalSeq = 0
 export const approvalPrompt = shallowRef<ApprovalRequestState | null>(null)
 
 /** Opens the ApprovalDialog; resolves with the assertion for `approval` in the confirm body, or null when dismissed. */
 export function requestApproval(op: string, target: ApprovalTarget, step?: { n: number; of: number }): Promise<ApprovalAssertion | null> {
   return new Promise((resolve) => {
-    approvalPrompt.value = { op, target, step, settle: (a) => { approvalPrompt.value = null; resolve(a) } }
+    approvalPrompt.value = { id: ++approvalSeq, op, target, step, settle: (a) => { approvalPrompt.value = null; resolve(a === 'unsupported' ? null : a) } }
+  })
+}
+
+/** One signature for several cells of one server: the assertion for `approvals: [..]`, null when dismissed, 'unsupported' when it must be done per cell. */
+export function requestBatchApproval(op: string, targets: ApprovalTarget[]): Promise<ApprovalOutcome> {
+  return new Promise((resolve) => {
+    approvalPrompt.value = { id: ++approvalSeq, op, target: targets[0]!, batch: targets, settle: (a) => { approvalPrompt.value = null; resolve(a) } }
   })
 }

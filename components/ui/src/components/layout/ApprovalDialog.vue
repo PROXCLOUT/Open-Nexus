@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Fingerprint, ExternalLink } from 'lucide-vue-next'
-import { api } from '@/api/client'
-import { envelopeFromPage, type ApprovalRequestState } from '@/api/gate'
-import { errorMessage, unwrap } from '@/composables/useApi'
-import { getAssertion, webauthnSupported } from '@/utils/webauthn'
+import { Fingerprint, ExternalLink, Loader } from 'lucide-vue-next'
+import type { ApprovalRequestState } from '@/api/gate'
+import { useApprovalStep } from '@/composables/useApprovalStep'
 import Dialog from '@/components/ui/Dialog.vue'
 import Button from '@/components/ui/Button.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
@@ -15,55 +13,25 @@ import StepIntro from '@/components/ui/StepIntro.vue'
  *  - with `approvalUrl`: the approval page of nexusd (own origin) shows what is signed and does the passkey ceremony;
  *    the person pastes the text it gives back, which goes unchanged into `approval.envelope` (the panel only relays, B-04);
  *  - without: the passkey of this browser signs a challenge bound to operation and target (`credential`).
+ * With several cells of one server (`request.batch`) one signature covers all of them (batch approval, ADR-0017).
+ * The passkey prompt starts by itself when the dialog opens (one click less); it shows what it waits for, why it failed and can be repeated.
  * nexusd verifies everything itself.
  */
 const props = defineProps<{ request: ApprovalRequestState }>()
 const { t } = useI18n()
-const busy = ref(false)
-const error = ref('')
-const supported = webauthnSupported()
-const page = ref<{ url: string; optionsId: string; nonce: string; notAfter: string } | null>(null)
-const pasted = ref('')
+const { busy, waiting, error, retry, page, pasted, sign, submitEnvelope, dismiss, cancel } = useApprovalStep(props.request)
 
-async function sign() {
-  busy.value = true
-  error.value = ''
-  try {
-    const ch = await unwrap(api.POST('/auth/approval-challenge', { body: { op: props.request.op, target: props.request.target } }))
-    if (ch.approvalUrl) {
-      page.value = { url: ch.approvalUrl, optionsId: ch.optionsId, nonce: ch.nonce, notAfter: ch.expiresAt }
-      return
-    }
-    if (!supported) {
-      error.value = t('approval.unsupported')
-      return
-    }
-    const credential = await getAssertion(ch.publicKey)
-    props.request.settle({ optionsId: ch.optionsId, credential, nonce: ch.nonce, notAfter: ch.expiresAt })
-  } catch (e) {
-    error.value = e instanceof DOMException ? t('approval.failed') : errorMessage(e)
-  } finally {
-    busy.value = false
-  }
-}
-
-/** The text of the approval page is JSON with exactly the fields nexusd expects; anything else is refused here already. */
-function submitEnvelope() {
-  error.value = ''
-  const p = page.value
-  if (!p) return
-  const envelope = envelopeFromPage(pasted.value, p.nonce, p.notAfter)
-  if (!envelope) {
-    error.value = t('approval.page.invalid')
-    return
-  }
-  props.request.settle({ optionsId: p.optionsId, envelope, nonce: p.nonce, notAfter: p.notAfter })
-}
+onMounted(() => { void sign() })
+onBeforeUnmount(cancel)
 </script>
 
 <template>
-  <Dialog :key="`${request.target.type}:${request.target.id}`" :title="request.step ? t('approval.title_step', { n: request.step.n, of: request.step.of }) : t('approval.title')" size="s" @close="request.settle(null)">
-    <p v-if="request.step" class="step" role="status" data-test="approval-step">{{ t('approval.step_hint', { n: request.step.n, of: request.step.of }) }}</p>
+  <Dialog
+    :title="request.batch ? t('approval.title_batch', { n: request.batch.length }) : request.step ? t('approval.title_step', { n: request.step.n, of: request.step.of }) : t('approval.title')"
+    size="s" @close="dismiss"
+  >
+    <p v-if="request.batch" class="step" role="status" data-test="approval-batch">{{ t('approval.batch_hint', { n: request.batch.length }) }}</p>
+    <p v-else-if="request.step" class="step" role="status" data-test="approval-step">{{ t('approval.step_hint', { n: request.step.n, of: request.step.of }) }}</p>
     <template v-if="page">
       <StepIntro :what="t('approval.page.what')" :next="t('approval.page.next')" />
       <p><a :href="page.url" target="_blank" rel="noopener noreferrer"><ExternalLink :size="14" aria-hidden="true" /> {{ t('approval.page.open') }}</a></p>
@@ -74,13 +42,21 @@ function submitEnvelope() {
     </template>
     <template v-else>
       <StepIntro :what="t('approval.what')" :next="t('approval.next')" />
-      <p class="muted">{{ t(`approval.target.${request.target.type}`) }}</p>
+      <p v-if="!request.batch" class="muted">{{ t(`approval.target.${request.target.type}`) }}</p>
+      <p v-if="waiting" class="waiting" role="status" data-test="approval-waiting"><Loader :size="16" class="spin" aria-hidden="true" /> {{ t('approval.waiting') }}</p>
     </template>
-    <p v-if="error" class="err" role="alert">{{ error }}</p>
+    <p v-if="error" class="err" role="alert" data-test="approval-error">{{ error }}</p>
     <template #footer>
-      <Button variant="ghost" @click="request.settle(null)">{{ t('common.cancel') }}</Button>
+      <Button variant="ghost" @click="dismiss">{{ t('common.cancel') }}</Button>
       <Button v-if="page" variant="primary" :icon="Fingerprint" :disabled="!pasted.trim()" @click="submitEnvelope">{{ t('approval.page.submit') }}</Button>
-      <Button v-else variant="primary" :icon="Fingerprint" :busy="busy" @click="sign">{{ t('approval.sign') }}</Button>
+      <Button v-else variant="primary" :icon="Fingerprint" :busy="busy || waiting" data-test="approval-sign" @click="sign">{{ retry ? t('approval.retry') : t('approval.sign') }}</Button>
     </template>
   </Dialog>
 </template>
+
+<style scoped>
+.waiting { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-weight: 600; }
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+</style>

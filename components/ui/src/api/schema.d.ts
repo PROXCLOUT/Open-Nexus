@@ -189,7 +189,7 @@ export interface paths {
         put?: never;
         /**
          * Challenge für eine zweite Signatur (unumkehrbare Aktion)
-         * @description Für Operationen mit `x-approval: true`. Die Challenge bindet Aktion und Ziel (`op`, `target`); der Passkey signiert sie, die Antwort geht als `approval` in den `confirm`-Body. Die Control Plane reicht die Signatur unverändert an nexusd weiter, der sie selbst prüft ([nexusd-ops.md](nexusd-ops.md), „Zweite Signatur“). Nur Benutzer mit als Genehmiger registriertem Passkey (`403 approval.no_approver`).
+         * @description Für Operationen mit `x-approval: true`. Die Challenge bindet Aktion und Ziel (`op`, `target`); der Passkey signiert sie, die Antwort geht als `approval` in den `confirm`-Body. Die Control Plane reicht die Signatur unverändert an nexusd weiter, der sie selbst prüft ([nexusd-ops.md](nexusd-ops.md), „Zweite Signatur“). Nur Benutzer mit als Genehmiger registriertem Passkey (`403 approval.no_approver`). Bei mehreren Zellen desselben Servers genügt **eine** Challenge mit `targets` (Sammelfreigabe). **Eine Abfrage statt zwei:** Eine gültige Freigabe-Assertion des angemeldeten Benutzers (Browser-Zeremonie) ersetzt bei `x-approval`-Operationen den Header `X-Nexus-Reauth` (ADR-0017, Nachtrag 2026-11-28); der Plan (`confirm: false`) braucht bei Benutzern mit Passkey keine erneute Anmeldung.
          */
         post: operations["createApprovalChallenge"];
         delete?: never;
@@ -13388,18 +13388,25 @@ export interface components {
             /** @enum {string} */
             method: "password" | "totp" | "passkey";
         };
+        /** @description Entweder `target` (eine Signatur für ein Ziel) oder `targets` (Sammelfreigabe: **eine** Signatur für mehrere Zellen desselben Servers; `op` `cell.purge`/`cell.purge_now`, Ziele `environment`). Sammelfreigabe: `422 approval.batch_multi_node` (Zellen auf verschiedenen Servern) und `422 approval.batch_unsupported` (Freigabeseite von nexusd in Gebrauch, kennt keine Sammelfreigabe) – die Oberfläche fällt dann auf eine Signatur je Zelle zurück. */
         ApprovalChallengeInput: {
             /**
              * @description nexusd-Operation mit zweiter Signatur (contracts/nexusd-ops.md): `cell.purge`, `cell.purge_now` (sofort, ohne Karenzzeit, `system.purge`), `snapshot.delete`, `node.decommission`, `mail.purge`, `mail.purge_now`
              * @example cell.purge
              */
             op: string;
-            target: {
+            target?: {
                 /** @enum {string} */
                 type: "project" | "environment" | "backup" | "node" | "subscription" | "mailDomain" | "mailbox";
                 /** @description `mailDomain`: ID der Maildomain (Freigabe-Ziel `<mailCell>/<domain>`); `mailbox`: ID des Postfachs (`<mailCell>/<domain>/<localPart>`), jeweils für `op: mail.purge` */
                 id: string;
             };
+            /** @description Sammelfreigabe: dieselben Zielobjekte wie `target`; die Signatur gilt für genau diese Menge (nexusd-ops.md, „Sammelfreigabe“) */
+            targets?: {
+                /** @enum {string} */
+                type: "environment";
+                id: string;
+            }[];
         };
         ApprovalChallenge: components["schemas"]["PasskeyRequestOptions"] & {
             /**
@@ -13411,6 +13418,8 @@ export interface components {
             digest: string;
             /** @description Einmalwert; geht mit der Signatur an nexusd */
             nonce: string;
+            /** @description Nur bei Sammelfreigabe: die Zellennamen, die die Signatur abdeckt */
+            targets?: string[];
             /** @description Link auf die Freigabeseite, die nexusd selbst auf eigener Herkunft ausliefert (B-04, ADR-0017): sie zeigt Aktion, Ziel, Server und Ablauf, berechnet die Challenge selbst und liefert die Freigabe als `ApprovalAssertion.envelope` zurück. `null`, wenn keine Freigabeseite eingerichtet ist (dann Browser-Zeremonie über `publicKey`, die ein nexusd in Produktion ablehnt). */
             approvalUrl?: string | null;
         };
