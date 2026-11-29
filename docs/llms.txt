@@ -14,6 +14,7 @@ Für Agenten: Zuerst das Glossar und die Konzepte lesen, dann die Anleitungen zu
 ## Kunden
 
 - [Benachrichtigungen](handbuch/kunden/benachrichtigungen.md): Welche Meldungen Sie bekommen, wie Sie sie einstellen und wann Sie nachts in Ruhe gelassen werden. [Stand: verfügbar (Entwicklungsstand) für E-Mail, Benachrichtigungen im Panel und Ruhezeiten]
+- [Betreiberzugriff: Was der Betreiber sehen und tun kann](handbuch/kunden/betreiberzugriff.md): Eine offene Erklärung, welche Betreiberrollen was sehen und ausführen können, was wir bewusst in Kauf nehmen und wie Sie jeden Zugriff nachvollziehen. [Stand: verfügbar (Entwicklungsstand)]
 - [DNS-Einträge Ihrer Domain verwalten](handbuch/kunden/dns-verwalten.md): Unter Domains › Ihre Domain › DNS sehen Sie alle Einträge der Zone und ändern sie. [Stand: verfügbar (Entwicklungsstand)]
 - [Domain verbinden](handbuch/kunden/domain-verbinden.md): So verbinden Sie eine eigene Adresse wie www.ihre-firma.de mit Ihrer Website. [Stand: verfügbar (Entwicklungsstand)]
 - [E-Mail](handbuch/kunden/e-mail.md): So aktivieren Sie E-Mail für Ihre Domain, richten Postfächer ein und lesen Ihre Post im Mailprogramm, im Browser oder auf dem Handy. [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]

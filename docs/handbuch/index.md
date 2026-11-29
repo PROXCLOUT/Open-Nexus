@@ -7,6 +7,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 ## Kunden
 
 - [Benachrichtigungen](kunden/benachrichtigungen.md) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Benachrichtigungen im Panel und Ruhezeiten]: Welche Meldungen Sie bekommen, wie Sie sie einstellen und wann Sie nachts in Ruhe gelassen werden.
+- [Betreiberzugriff: Was der Betreiber sehen und tun kann](kunden/betreiberzugriff.md) [Stand: verfügbar (Entwicklungsstand)]: Eine offene Erklärung, welche Betreiberrollen was sehen und ausführen können, was wir bewusst in Kauf nehmen und wie Sie jeden Zugriff nachvollziehen.
 - [DNS-Einträge Ihrer Domain verwalten](kunden/dns-verwalten.md) [Stand: verfügbar (Entwicklungsstand)]: Unter Domains › Ihre Domain › DNS sehen Sie alle Einträge der Zone und ändern sie.
 - [Domain verbinden](kunden/domain-verbinden.md) [Stand: verfügbar (Entwicklungsstand)]: So verbinden Sie eine eigene Adresse wie www.ihre-firma.de mit Ihrer Website.
 - [E-Mail](kunden/e-mail.md) [Stand: in Umsetzung (Entwicklungsstand, gegen ein simuliertes Backend)]: So aktivieren Sie E-Mail für Ihre Domain, richten Postfächer ein und lesen Ihre Post im Mailprogramm, im Browser oder auf dem Handy.
@@ -15,7 +16,6 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - [KI nutzen](kunden/ki-nutzen.md) [Stand: verfügbar (Entwicklungsstand)]: So nutzen Sie die KI-Modelle, die Ihnen zugewiesen sind, und verstehen, wo Ihre Daten bleiben.
 - [Rechnungen und Zahlung](kunden/rechnungen-und-zahlung.md) [Stand: umgesetzt, bisher nur gegen simulierte Antworten des Zahlungsdienstes getestet (Entwicklungsstand 2026-11)]: Wie Ihr Abonnement bezahlt wird, wo Sie Rechnungen finden und was bei einer ausbleibenden Zahlung passiert.
 - [Service-Einstellungen](kunden/service-einstellungen.md) [Stand: verfügbar (Entwicklungsstand)]: Hier stellen Sie Startverzeichnis, PHP, Webserver, Adressen und Ressourcen eines Services ein: Service › Einstellungen.
-- [Betreiberzugriff](kunden/betreiberzugriff.md) [Stand: verfügbar (Entwicklungsstand)]: Was der Betreiber je nach Rolle sehen und tun kann, was wir bewusst in Kauf nehmen und wie Sie jeden Zugriff nachvollziehen.
 - [Sicherheit](kunden/sicherheit.md) [Stand: in Umsetzung]: So schützen Sie Ihr Konto, sehen Ihre Anmeldungen und beenden Zugriffe, die Sie nicht mehr wollen.
 - [Sicherungen und Zeitreise](kunden/sicherungen-und-zeitreise.md) [Stand: verfügbar (Entwicklungsstand) für Sicherungen, Wiederherstellung und Restore-Test]: So sichern Sie Ihre Daten, prüfen die Sicherung und stellen einen früheren Stand wieder her.
 - [Software-Updates und Sicherheitslücken](kunden/software-updates-und-sicherheitsluecken.md) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11)]: Was Sie tun, wenn Ihre Website ein Update oder eine Sicherheitslücke meldet.

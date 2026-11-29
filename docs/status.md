@@ -21,9 +21,9 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | Kennzahl | Wert |
 |---|---|
 | API-Operationen im Vertrag | 692 (davon neu 2026-11-29: `bulkDeleteItems`, `getSingleOwnerMode`, `createOwnerProject`; neu 2026-11-28: `getDeletionPolicy`, `listStoreUpdates`, `updateStoreService`, `reinstallStoreService`, `createSystemShellSession`, `createApproverRegistration`, `applyPhpDefaults`, `resetEnvironment`, `getJobLog`; 2026-11-27: 5 × `purge*Now`) |
-| davon umgesetzt | 687 (4 offen: Selbstregistrierung, Backlog B1 – bewusst nicht bauen) |
+| davon umgesetzt | 688 (4 offen: Selbstregistrierung, Backlog B1 – bewusst nicht bauen) |
 | davon durch PHPUnit abgedeckt | 680 (von 687); Mandantentrennung zusätzlich generiert über alle Pfad-IDs (`TenantIsolationContractTest`) |
-| nexusd-Operationen Vertrag / Code | 144 / 138 |
+| nexusd-Operationen Vertrag / Code | 146 / 143 |
 | UI-Routen / mit echten Daten | 45 / 39 |
 
 Letzte Vollläufe: PHPUnit 1069 Tests (2026-11-29, ca. 59 min, einzeln laufen lassen; der eine rote Test ist seitdem behoben), Vitest 655 grün, `make test` (nexusd) grün. Gezielt testen: `make test-fast`.
