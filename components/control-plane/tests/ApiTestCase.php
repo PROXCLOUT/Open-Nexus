@@ -246,7 +246,9 @@ abstract class ApiTestCase extends WebTestCase
     public function api(string $method, string $path, ?User $as = null, array $body = [], array $headers = []): array
     {
         $server = $headers;
-        if ($as !== null && $this->autoReason && $as->isOperator() && ($body['confirm'] ?? false) === true && !isset($body['reason'])) {
+        // only destructive operator confirmations carry a reason (deletion policy); other strict bodies refuse unknown fields
+        $destructive = $method === 'DELETE' || preg_match('#/(purge|purge-now|reset|delete)(\?|$)#', $path) === 1;
+        if ($as !== null && $this->autoReason && $destructive && $as->isOperator() && ($body['confirm'] ?? false) === true && !isset($body['reason'])) {
             $body['reason'] = 'Test run';
         }
         if ($as !== null) {
