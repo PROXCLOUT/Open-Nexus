@@ -28,7 +28,7 @@ use Doctrine\ORM\EntityManagerInterface;
  * `snapshot.delete` `<cell>/<snapshot id>`, `node.decommission` the literal `node`. One challenge covers exactly one cell: a project with several cells
  * needs one challenge (and one assertion) per environment.
  */
-final class Approvals
+final class Approvals implements \Symfony\Contracts\Service\ResetInterface
 {
     public const LIFETIME_MINUTES = 9;
     /** op => capability the person needs on the target */
@@ -37,6 +37,16 @@ final class Approvals
     /** ops that may be signed once for several cells of one server (ADR-0017 addendum 2026-11-28) */
     private const BATCH_OPS = ['cell.purge', 'cell.purge_now'];
     private const MAX_BATCH = 64;
+    public const MAX_PER_BATCH = self::MAX_BATCH;
+
+    /**
+     * Batch envelopes already relayed in this request: a bulk deletion runs one single action per item (each asking for its own cells), but the person signed
+     * once per server. The first item validates and consumes the challenge; the others (same request, same person, same operation, cells covered by the
+     * signed list) get the same envelope, which nexusd accepts once per listed cell. Cleared after every request.
+     *
+     * @var array<string, array{user: string, op: string, targets: list<string>, envelope: array<string, mixed>}>
+     */
+    private array $relayed = [];
 
     public function __construct(
         private readonly EntityManagerInterface $em,
@@ -266,6 +276,10 @@ final class Approvals
      */
     public function fromAssertion(array $approval, User $user, string $op, string|array $target): array
     {
+        $again = is_array($target) && is_string($approval['optionsId'] ?? null) ? ($this->relayed[$approval['optionsId']] ?? null) : null;
+        if ($again !== null && $again['user'] === $user->getId() && $again['op'] === $op && array_diff($target, $again['targets']) === []) {
+            return $again['envelope'];
+        }
         // two forms: the assertion of the panel's own browser ceremony (`credential`) or the envelope the approval page of nexusd produced (`envelope`)
         $envelope = $approval['envelope'] ?? null;
         $credential = $approval['credential'] ?? null;
@@ -300,7 +314,7 @@ final class Approvals
         $this->em->flush();
         $this->audit->log('approval.relayed', ['category' => 'security', 'metadata' => ['op' => $op, 'target' => is_array($target) ? implode(',', $target) : $target, 'batch' => is_array($target), 'credential_id' => $credential['id']], 'resource' => ['type' => 'approval', 'id' => $stored->getId()]]);
 
-        return [
+        $envelope = [
             'type' => 'webauthn',
             'credentialId' => $credential['id'],
             'clientDataJSON' => $response['clientDataJSON'],
@@ -309,6 +323,39 @@ final class Approvals
             'nonce' => $data['nonce'],
             'notAfter' => $data['notAfter'],
         ] + (isset($data['targets']) ? ['targets' => array_values($data['targets'])] : []);
+        is_array($target) && isset($data['targets']) && $this->relayed[$stored->getId()] = ['user' => $user->getId(), 'op' => $op, 'targets' => array_map('strval', $data['targets']), 'envelope' => $envelope];
+
+        return $envelope;
+    }
+
+    public function reset(): void
+    {
+        $this->relayed = [];
+    }
+
+    /**
+     * Whether the signatures of the body (`approvals`, unconsumed, not checked yet) name every one of these cells: a bulk deletion asks before it starts, so that a
+     * missing signature does not surface as many failing items. Nothing is consumed or verified here; `forCells` does that for every item.
+     *
+     * @param list<string> $cells cell names
+     *
+     * @throws ProblemException 403 approval.required (`cell`)
+     */
+    public function assertCovered(Body $body, array $cells): void
+    {
+        $assertions = $body->all()['approvals'] ?? (isset($body->all()['approval']) ? [$body->all()['approval']] : null);
+        is_array($assertions) && array_is_list($assertions) && $assertions !== [] || throw new ProblemException(403, 'approval.required');
+        $covered = [];
+        foreach ($assertions as $assertion) {
+            $stored = is_array($assertion) && is_string($assertion['optionsId'] ?? null) ? $this->em->find(Challenge::class, $assertion['optionsId']) : null;
+            $data = $stored?->getData() ?? [];
+            foreach (isset($data['targets']) && is_array($data['targets']) ? $data['targets'] : [$data['target'] ?? null] as $name) {
+                is_string($name) && $covered[$name] = true;
+            }
+        }
+        foreach ($cells as $cell) {
+            isset($covered[$cell]) || throw new ProblemException(403, 'approval.required', ['cell' => $cell]);
+        }
     }
 
     /** A single target must match a single challenge; a list of cells must all be covered by a batch challenge (a batch is never accepted for one named target) */

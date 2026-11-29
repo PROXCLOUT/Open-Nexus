@@ -7,6 +7,17 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Mehrfachauswahl löschen, auch sofort endgültig, mit einer Unterschrift je Server (2026-11-29)
+
+- Betreiberwunsch: „Ich will auch mehrere Services / Projekte / Abos gleichzeitig löschen können als Inhaber (also auch sofort mit diesem Signing).“ Handbuch: [Endgültig löschen › Mehrfachauswahl](docs/handbuch/admin/endgueltig-loeschen.md).
+- **Neu: „Auswahl löschen“ und „Sofort endgültig löschen“** in den Listen Services, Projekte, Abonnements, Kunden und bei den Umgebungen eines Projekts (Kästchen je Zeile, Leiste, Dialog). Ein gemeinsamer Plan (was geht: Zellen, Services, Datenbanken, Domains, Sicherungen; Übersprungenes mit Grund: Produktion allein, von einem anderen gewählten Eintrag mitgelöscht, Kunde mit Abonnements; Dinge in Löschung sind beim sofortigen Löschen dabei), ein Grund (Löschrichtlinie), eine erneute Anmeldung.
+- **Eine Unterschrift je Server:** Sammelfreigabe (`cell.purge_now`) über alle betroffenen Zellen eines Servers, mehr als 64 Zellen werden in Gruppen zu 64 geteilt; mehrere Server: „Unterschrift n von m (Server X)“. Vor dem Start prüft der Server, dass alle Zellen gedeckt sind (`403 approval.required`); die getippte Zahl der Einträge ist zusätzlich Pflicht.
+- **Ausführung:** Eltern-Job mit Kind-Job je Eintrag (bestehende Sammelaktionen, Ressource `deletions`), Schrittprotokoll am Eltern-Job, Teilfehler je Eintrag ohne Abbruch der übrigen; Audit je Eintrag (`*.purged` bzw. `<art>.deleted` mit `delete_reason`, für den Kunden sichtbar).
+- **Vertrag (additiv):** `bulkDeleteItems` (`POST /system/bulk-delete`, höchstens 200 Elemente, Fähigkeit je Element auf dem Server, ein fremdes Element antwortet wie ein fehlendes): 692 Operationen; `BulkResource` kennt `deletions`.
+- **Server:** `Approvals` reicht eine Sammelsignatur innerhalb einer Anfrage für alle Einzelaktionen weiter (nexusd nimmt sie je Zelle einmal an); `purgeEnvironmentNow` nimmt jetzt auch eine Sammelsignatur an.
+- **Behoben (nexusd-Freigabeseite):** Der angezeigte Befehl `nexusd approver add` nennt `--public-key` mit **absolutem Pfad** (`/home/<benutzer>/approver-key.pem`, Hinweis „Pfad anpassen, falls woanders gespeichert“); vorher `./approver-key.pem` und unter `sudo` „no such file“. **Neues nexusd einspielen** (`make nexusd-install`).
+- Tests: PHPUnit `BulkDeleteTest` (gemischte Auswahl, Fähigkeit je Element, fremdes Element = fehlendes, Gruppierung je Server und 64er-Teilung, Teilfehler, Grund/Löschrichtlinie, eine Unterschrift für viele Zellen); Vitest `bulkdelete.test.ts`; Go-Test für den absoluten Pfad.
+
 ### Sicherheit: Entscheidungen des Betreibers zu Prüfpunkt 2, SSH-Port-Begrenzung, CSP (2026-11-29)
 
 - Der Betreiber hat die fünf Empfehlungen aus Prüfpunkt 2 mit „Ja“ entschieden ([Risikoliste](docs/security/risikoliste.md), R-03, R-14, R-15, R-16, R-22).

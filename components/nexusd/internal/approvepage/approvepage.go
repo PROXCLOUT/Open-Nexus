@@ -73,6 +73,10 @@ type Install struct {
 	StateDir      string // --state-dir
 }
 
+// PublicKeyPlaceholder is the path of the saved key in the printed command: ABSOLUTE (sudo and the shell of the operator do not share a working
+// directory, "open ./approver-key.pem: no such file"). `<benutzer>` is to be replaced; the page says so.
+const PublicKeyPlaceholder = "/home/<benutzer>/approver-key.pem"
+
 // RegisterCommand is the console command that enters the new approver. {{CREDENTIAL_ID}} is filled in by the page.
 func (c Config) RegisterCommand(name string) string {
 	bin := c.Install.Binary
@@ -85,7 +89,7 @@ func (c Config) RegisterCommand(name string) string {
 			logins = append(logins, l)
 		}
 	}
-	parts := []string{"sudo", shq(bin), "approver", "add", "--name", dq(name), "--credential-id", "{{CREDENTIAL_ID}}", "--public-key", "./approver-key.pem",
+	parts := []string{"sudo", shq(bin), "approver", "add", "--name", dq(name), "--credential-id", "{{CREDENTIAL_ID}}", "--public-key", PublicKeyPlaceholder,
 		"--rp-id", shq(c.RPID()), "--origin", shq(strings.TrimRight(c.Origin, "/"))}
 	if len(logins) > 0 {
 		parts = append(parts, "--login-origin", shq(strings.Join(logins, ",")))

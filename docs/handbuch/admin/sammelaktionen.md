@@ -24,7 +24,7 @@ Einstellbar: **Bei Fehler weitermachen** (Standard) oder **anhalten** (die übri
 | Kunden (Betreiber) | anhalten, fortsetzen |
 | Software-Updates | siehe [Software-Update-Center](software-update-center.md) |
 
-Noch nicht freigeschaltet (Antwort `bulk.action_not_allowed`): Abonnements auf anderen Server verschieben, Sicherheitsstufe setzen, Mitglied hinzufügen, Einstellungen anwenden, Löschen markieren; Kunden: Standardtarif setzen. Aktionen mit zweiter Signatur (endgültiges Löschen) sind grundsätzlich nicht stapelbar.
+Noch nicht freigeschaltet (Antwort `bulk.action_not_allowed`): Abonnements auf anderen Server verschieben, Sicherheitsstufe setzen, Mitglied hinzufügen, Einstellungen anwenden, Löschen markieren; Kunden: Standardtarif setzen. Das Löschen mehrerer Dinge (auch „sofort endgültig“, mit einer Unterschrift je Server) ist eine eigene Sammelaktion mit eigenem Plan: [Endgültig löschen › Mehrfachauswahl](endgueltig-loeschen.md).
 
 ## Grenzen und Schutz
 

@@ -19,6 +19,7 @@ import CustomerFormDialog from './CustomerFormDialog.vue'
 import BulkBar from '@/components/domain/BulkBar.vue'
 import { useSelection } from '@/composables/useSelection'
 import { availableActions } from '@/views/bulk/actions'
+import { canBulkDelete } from '@/views/bulk/deleteKinds'
 import type { Customer } from '@/api/types'
 
 const { t } = useI18n()
@@ -34,7 +35,7 @@ const creating = ref(route.query.new === '1')
 
 // Bulk actions: checkbox column + action bar (preview per item, confirm with planHash).
 const selection = useSelection<Customer>((r) => r.id, table.items, table.total)
-const bulkOn = computed(() => availableActions('customers', can).length > 0)
+const bulkOn = computed(() => availableActions('customers', can).length > 0 || canBulkDelete('customer', can))
 const bulkFilter = computed(() => ({ ...filters.value, q: table.q.value }))
 
 const columns = computed(() => [
@@ -66,7 +67,7 @@ function created(c: Customer) {
   <PageHeader :title="t('customers.title')" :subtitle="t('customers.subtitle')">
     <Button variant="primary" :icon="Plus" @click="creating = true">{{ t('customers.new') }}</Button>
   </PageHeader>
-  <BulkBar v-if="bulkOn" resource="customers" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
+  <BulkBar v-if="bulkOn" resource="customers" delete-kind="customer" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
   <ListView :selection="bulkOn ? selection : undefined" :row-to="(r) => `/customers/${r.id}`" :table="table" :columns="columns" :row-key="(c) => c.id" :caption="t('customers.title')" :empty-title="t('customers.empty')" :empty-text="t('customers.empty_hint')" :empty-icon="Users" :filtered="!!filters.status">
     <template #filters>
       <SelectField v-model="filters.status" class="flt" :label="t('common.status')" :empty="t('common.all')" :options="[{ value: 'active', label: t('status.customer.active') }, { value: 'suspended', label: t('status.customer.suspended') }]" />

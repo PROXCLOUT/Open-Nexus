@@ -36,11 +36,11 @@ Sie brauchen: root auf dem Server, die Domain `<domain>` mit Cloudflare als DNS,
    NEXUSD_APPROVAL_URL=https://approve.<domain>
    ```
 
-4. **Genehmiger-Passkey registrieren.** Melden Sie sich in der Verwaltung als **Administrator** an und öffnen Sie **Sicherheit › Anmeldung** (Karte „Freigabe-Passkey einrichten“). Bestätigen Sie Ihre Identität erneut; es öffnet sich die Freigabeseite im Registrierungsmodus. Wählen Sie dort „Passkey erzeugen“ (im Browser, auf dem Ihr Passkey liegt: Handy, Sicherheitsschlüssel, Passwortmanager). Die Seite zeigt danach den **fertigen Befehl für genau diesen Server** (mit dem echten Pfad von nexusd, der Genehmiger-Datei und dem Zustandsordner), eine Schaltfläche „Kopieren“ und den öffentlichen Schlüssel mit „Als Datei speichern“. Speichern Sie den Schlüssel als `approver-key.pem` in den Ordner, aus dem Sie den Befehl ausführen, und führen Sie den Befehl **auf dem Server** aus. Er sieht so aus:
+4. **Genehmiger-Passkey registrieren.** Melden Sie sich in der Verwaltung als **Administrator** an und öffnen Sie **Sicherheit › Anmeldung** (Karte „Freigabe-Passkey einrichten“). Bestätigen Sie Ihre Identität erneut; es öffnet sich die Freigabeseite im Registrierungsmodus. Wählen Sie dort „Passkey erzeugen“ (im Browser, auf dem Ihr Passkey liegt: Handy, Sicherheitsschlüssel, Passwortmanager). Die Seite zeigt danach den **fertigen Befehl für genau diesen Server** (mit dem echten Pfad von nexusd, der Genehmiger-Datei und dem Zustandsordner), eine Schaltfläche „Kopieren“ und den öffentlichen Schlüssel mit „Als Datei speichern“. Speichern Sie den Schlüssel als `approver-key.pem` (die Schaltfläche schlägt genau diesen Namen vor) und führen Sie den Befehl **auf dem Server** aus. Der Befehl nennt einen **absoluten Pfad** (`--public-key /home/<benutzer>/approver-key.pem`): ersetzen Sie `<benutzer>` durch Ihren Benutzernamen bzw. passen Sie den Pfad an, falls Sie die Datei woanders gespeichert haben (ein relativer Pfad wie `./approver-key.pem` führt unter `sudo` zu „open ./approver-key.pem: no such file“). Er sieht so aus:
 
    ```sh
    sudo /usr/local/libexec/opennexus/nexusd approver add --name "<Ihre E-Mail>" --credential-id <ID> \
-     --public-key ./approver-key.pem --rp-id approve.<domain> --origin https://approve.<domain> \
+     --public-key /home/<benutzer>/approver-key.pem --rp-id approve.<domain> --origin https://approve.<domain> \
      --login-origin https://panel.<domain> --approvers <Pfad der Genehmiger-Datei> --state-dir <Zustandsordner>
    ```
 

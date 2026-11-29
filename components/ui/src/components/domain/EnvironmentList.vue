@@ -11,6 +11,9 @@ import ProjectBadge from './ProjectBadge.vue'
 import EnvironmentCreateDialog from './EnvironmentCreateDialog.vue'
 import EnvironmentPromoteDialog from './EnvironmentPromoteDialog.vue'
 import ComposeCheckDialog from './ComposeCheckDialog.vue'
+import { useSelection } from '@/composables/useSelection'
+import { canBulkDelete } from '@/views/bulk/deleteKinds'
+import BulkBar from './BulkBar.vue'
 import Button from '@/components/ui/Button.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
@@ -23,16 +26,22 @@ const { data, loading, error, reload } = useLoad(() => unwrap(api.GET('/projects
 const { promoting, checking, creating, remove, undelete, purge, purgeNow } = useEnvironmentActions(() => { void reload() })
 const manage = computed(() => can('project.manage') && !props.projectDeleted)
 const items = computed(() => data.value?.items ?? [])
+// Multi-selection ("Auswahl löschen"): the production environment can be ticked too, the plan explains why it stays
+const total = computed(() => items.value.length)
+const selection = useSelection<(typeof items.value)[number]>((e) => e.id, items as never, total as never)
+const bulkOn = computed(() => canBulkDelete('environment', can) && !props.projectDeleted)
 </script>
 
 <template>
   <LoadState :loading="loading" :error="error" :ready="!!data" :lines="4" @retry="reload">
     <StepIntro :what="simple ? t('environment.intro.simple') : t('environment.intro')" :next="t('environment.intro_next')" />
+    <BulkBar v-if="bulkOn" delete-kind="environment" :selection="selection" :total="total" @done="reload()" />
     <div class="bar"><Button v-if="manage" variant="primary" :icon="Plus" @click="creating = true">{{ t('environment.create') }}</Button></div>
     <EmptyState v-if="!items.length" :icon="Layers" :title="t('environment.empty')" :text="t('environment.empty_hint')" />
     <ul v-else class="plain envs">
       <li v-for="e in items" :key="e.id" class="env">
         <div class="head">
+          <input v-if="bulkOn" type="checkbox" class="pick" :checked="selection.isSelected(e)" :aria-label="t('bulkdelete.select_row', { name: e.name })" data-test="env-pick" @change="selection.toggle(e)">
           <RouterLink :to="`/environments/${e.id}`" class="entity-link">{{ e.name }}</RouterLink>
           <ProjectBadge family="kind" :value="e.kind" />
           <ProjectBadge family="environment" :value="e.status" />
@@ -67,5 +76,6 @@ const items = computed(() => data.value?.items ?? [])
 .env { padding: var(--sp-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-l); display: grid; gap: var(--sp-2); }
 .head { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; font-weight: 650; }
 .env p { margin: 0; }
+.pick { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 .acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 </style>

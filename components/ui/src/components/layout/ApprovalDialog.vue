@@ -28,10 +28,10 @@ onBeforeUnmount(cancel)
 
 <template>
   <Dialog
-    :title="request.batch ? t('approval.title_batch', { n: request.batch.length }) : request.step ? t('approval.title_step', { n: request.step.n, of: request.step.of }) : t('approval.title')"
+    :title="request.batch && request.step?.server ? t('approval.title_batch_server', { n: request.step.n, of: request.step.of, server: request.step.server }) : request.batch ? t('approval.title_batch', { n: request.batch.length }) : request.step ? t('approval.title_step', { n: request.step.n, of: request.step.of }) : t('approval.title')"
     size="s" @close="dismiss"
   >
-    <p v-if="request.batch" class="step" role="status" data-test="approval-batch">{{ t('approval.batch_hint', { n: request.batch.length }) }}</p>
+    <p v-if="request.batch" class="step" role="status" data-test="approval-batch">{{ request.step?.server ? t('approval.batch_server_hint', { n: request.batch.length, server: request.step.server, step: request.step.n, of: request.step.of }) : t('approval.batch_hint', { n: request.batch.length }) }}</p>
     <p v-else-if="request.step" class="step" role="status" data-test="approval-step">{{ t('approval.step_hint', { n: request.step.n, of: request.step.of }) }}</p>
     <template v-if="page">
       <StepIntro :what="t('approval.page.what')" :next="t('approval.page.next')" />

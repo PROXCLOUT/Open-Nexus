@@ -18,6 +18,7 @@ import DatabaseAdminRowButton from '@/components/domain/DatabaseAdminRowButton.v
 import { canOpenDbAdmin } from '@/utils/dbadmin'
 import { useSelection } from '@/composables/useSelection'
 import { availableActions } from '@/views/bulk/actions'
+import { canBulkDelete } from '@/views/bulk/deleteKinds'
 import type { Service } from '@/api/types'
 
 /** Services via `GET /services`, optionally narrowed to a subscription, project or environment (server paging and filters). */
@@ -41,7 +42,7 @@ const memberOf = (r: ServiceRow) => (r.stack && r.stack.role !== 'app' ? (appNam
 
 // Bulk actions: checkbox column + action bar (preview per item, confirm with planHash).
 const selection = useSelection<ServiceRow>((r) => r.id, table.items, table.total)
-const bulkOn = computed(() => availableActions('services', can).length > 0)
+const bulkOn = computed(() => availableActions('services', can).length > 0 || canBulkDelete('service', can))
 const bulkFilter = computed(() => ({ ...filters.value, subscriptionId: props.subscriptionId, projectId: props.projectId, environmentId: props.environmentId, q: table.q.value }))
 
 const columns = computed(() => [
@@ -68,7 +69,7 @@ defineExpose({ reload: () => table.reload() })
 </script>
 
 <template>
-  <BulkBar v-if="bulkOn" resource="services" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
+  <BulkBar v-if="bulkOn" resource="services" delete-kind="service" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
   <ListView :selection="bulkOn ? selection : undefined" :row-to="(r) => `/services/${r.id}`" :table="table" :columns="columns" :row-key="(s) => s.id" :caption="t('services.title')" :empty-title="simple ? t('services.empty.simple') : t('services.empty')" :empty-text="simple ? t('services.empty_hint.simple') : t('services.empty_hint')" :empty-icon="Boxes" :filtered="!!filters.kind || !!filters.status">
     <template #filters>
       <SelectField v-model="filters.kind" class="flt" :label="t('services.kind')" :empty="t('common.all')" :options="kinds.map((k) => ({ value: k, label: t(`services.kind_${k}`) }))" />

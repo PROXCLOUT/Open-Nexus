@@ -11,6 +11,9 @@ import ListView from '@/components/domain/ListView.vue'
 import ProjectBadge from '@/components/domain/ProjectBadge.vue'
 import Button from '@/components/ui/Button.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import BulkBar from '@/components/domain/BulkBar.vue'
+import { useSelection } from '@/composables/useSelection'
+import { canBulkDelete } from '@/views/bulk/deleteKinds'
 import ProjectCreateDialog from './ProjectCreateDialog.vue'
 import type { S } from '@/api/types'
 
@@ -27,6 +30,10 @@ const creating = ref(false)
 const statuses = ['provisioning', 'active', 'suspended', 'quarantined', 'pending_deletion', 'error']
 
 const table = useTable<S['Project']>((p) => unwrap(api.GET('/projects', { params: { query: query({ ...p, subscriptionId: subscriptionFilter.value, customerId: props.customerId }) } })), { sort: 'name', filters })
+// Multi-selection: checkbox column + "Auswahl löschen" (one plan, one reason, one signature per server)
+const selection = useSelection<S['Project']>((r) => r.id, table.items, table.total)
+const bulkOn = computed(() => canBulkDelete('project', can))
+const bulkFilter = computed(() => ({ ...filters.value, subscriptionId: subscriptionFilter.value, customerId: props.customerId }))
 const columns = computed(() => [
   { key: 'name', label: t('common.name'), sortable: true },
   ...(singleOwner.value ? [] : [{ key: 'subscriptionName', label: t('projects.subscription'), hideSmall: true }]),
@@ -39,8 +46,9 @@ const columns = computed(() => [
 
 <template>
   <PageHeader v-if="!embedded" :title="t('projects.title')" :subtitle="simple ? t('projects.subtitle.simple') : t('projects.subtitle')" />
+  <BulkBar v-if="bulkOn" delete-kind="project" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
   <ListView
-    :table="table" :columns="columns" :row-key="(r) => r.id" :row-to="(r) => `/projects/${r.id}`" :caption="t('projects.title')" :empty-icon="FolderKanban" :filtered="!!filters.status"
+    :selection="bulkOn ? selection : undefined" :table="table" :columns="columns" :row-key="(r) => r.id" :row-to="(r) => `/projects/${r.id}`" :caption="t('projects.title')" :empty-icon="FolderKanban" :filtered="!!filters.status"
     :empty-title="simple ? t('projects.empty.simple') : t('projects.empty')" :empty-text="simple ? t('projects.empty_hint.simple') : t('projects.empty_hint')"
   >
     <template #filters>

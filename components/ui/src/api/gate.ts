@@ -101,22 +101,23 @@ export interface ApprovalRequestState {
   target: ApprovalTarget
   /** one signature for all of these cells (batch approval) */
   batch?: ApprovalTarget[]
-  step?: { n: number; of: number }
+  /** `server`: the node a batch signature is for ("Unterschrift n von m (Server X)") */
+  step?: { n: number; of: number; server?: string }
   settle: (a: ApprovalOutcome) => void
 }
 let approvalSeq = 0
 export const approvalPrompt = shallowRef<ApprovalRequestState | null>(null)
 
 /** Opens the ApprovalDialog; resolves with the assertion for `approval` in the confirm body, or null when dismissed. */
-export function requestApproval(op: string, target: ApprovalTarget, step?: { n: number; of: number }): Promise<ApprovalAssertion | null> {
+export function requestApproval(op: string, target: ApprovalTarget, step?: { n: number; of: number; server?: string }): Promise<ApprovalAssertion | null> {
   return new Promise((resolve) => {
     approvalPrompt.value = { id: ++approvalSeq, op, target, step, settle: (a) => { approvalPrompt.value = null; resolve(a === 'unsupported' ? null : a) } }
   })
 }
 
 /** One signature for several cells of one server: the assertion for `approvals: [..]`, null when dismissed, 'unsupported' when it must be done per cell. */
-export function requestBatchApproval(op: string, targets: ApprovalTarget[]): Promise<ApprovalOutcome> {
+export function requestBatchApproval(op: string, targets: ApprovalTarget[], step?: { n: number; of: number; server?: string }): Promise<ApprovalOutcome> {
   return new Promise((resolve) => {
-    approvalPrompt.value = { id: ++approvalSeq, op, target: targets[0]!, batch: targets, settle: (a) => { approvalPrompt.value = null; resolve(a) } }
+    approvalPrompt.value = { id: ++approvalSeq, op, target: targets[0]!, batch: targets, step, settle: (a) => { approvalPrompt.value = null; resolve(a) } }
   })
 }

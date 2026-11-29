@@ -209,13 +209,16 @@ func TestRegistrationInfoPrintsTheCommandOfThisInstallation(t *testing.T) {
 		t.Errorf("%+v", info)
 	}
 	for _, want := range []string{
-		"sudo /usr/local/libexec/opennexus/nexusd approver add", `--name "admin@example.org"`, "--credential-id {{CREDENTIAL_ID}}", "--public-key ./approver-key.pem",
+		"sudo /usr/local/libexec/opennexus/nexusd approver add", `--name "admin@example.org"`, "--credential-id {{CREDENTIAL_ID}}", "--public-key /home/<benutzer>/approver-key.pem",
 		"--rp-id approve.example.com", "--origin https://approve.example.com", "--login-origin https://panel.example.org",
 		"--approvers /etc/nexusd/approvers.json", "--state-dir /var/lib/nexusd",
 	} {
 		if !strings.Contains(info.Command, want) {
 			t.Errorf("command lacks %q: %s", want, info.Command)
 		}
+	}
+	if strings.Contains(info.Command, "./approver-key.pem") || strings.Contains(info.Command, " approver-key.pem") {
+		t.Errorf("the key path must be absolute (sudo runs elsewhere): %s", info.Command)
 	}
 	// an approver registration lists no credentials of other origins and a ticket for it is single use as well
 	if again := postInfo(h, map[string]any{"ticket": mint(registerClaims()), "register": true}); again.Code != 200 {

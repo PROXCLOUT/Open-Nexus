@@ -245,7 +245,7 @@ final class EnvironmentController extends ApiController
                 'plan.purge_now_irreversible',
                 'plan.purge_now_second_signature',
             ], true),
-            fn () => $this->job('environment.purge_now', $user, $environment, ['reason' => $reason, 'name' => $environment->getName(), 'approval' => $this->approvals->envelope($body, $user, 'cell.purge_now', $environment->cellId())]),
+            fn () => $this->job('environment.purge_now', $user, $environment, ['reason' => $reason, 'name' => $environment->getName(), 'approval' => $this->approvals->forCells($body, $user, [$environment->cellId()], 'cell.purge_now')[$environment->cellId()]]), // a signature for this cell alone or one batch signature that covers it (bulk deletion)
         );
     }
 

@@ -22,7 +22,7 @@ final readonly class DeletionPolicy
     /** Destructive operator actions: delete, reset, purge, purge-now (operationIds of the contract, all `x-reauth`). */
     public const OPERATIONS = [
         'deleteCustomer', 'deleteSubscription', 'deleteProject', 'deleteEnvironment', 'resetEnvironment', 'deleteService', 'deleteMailDomain', 'deleteMailbox', 'deleteBackup',
-        'purgeExtension', 'purgeProject', 'purgeEnvironment', 'purgeSubscriptionNow', 'purgeProjectNow', 'purgeEnvironmentNow', 'purgeMailDomainNow', 'purgeMailboxNow',
+        'purgeExtension', 'purgeProject', 'purgeEnvironment', 'purgeSubscriptionNow', 'purgeProjectNow', 'purgeEnvironmentNow', 'purgeMailDomainNow', 'purgeMailboxNow', 'bulkDeleteItems',
     ];
 
     public const METHODS = ['password', 'passkey'];

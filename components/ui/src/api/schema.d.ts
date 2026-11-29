@@ -5278,6 +5278,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/bulk-delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mehrere Dinge gleichzeitig löschen (Plan, dann bestätigen; auch „Endgültig löschen“)
+         * @description Mehrfachauswahl in den Listen (Services, Umgebungen, Projekte, Abonnements, Kunden). `mode: delete` löscht mit Wartezeit und Wiederherstellung (wie die Einzelaktionen `deleteService`, `deleteEnvironment`, `deleteProject`, `deleteSubscription`, `deleteCustomer`); `mode: purge_now` löscht sofort und unwiderruflich (wie `purge*Now`, Fähigkeit `system.purge`; Dinge, die schon zum Löschen markiert sind, gehören dazu; Services und Kunden haben keine Wartezeit und werden wie sonst gelöscht). Höchstens 200 Elemente (`422`). **Die Fähigkeit wird je Element auf dem Server geprüft** (die Einzelaktion läuft mit ihrer eigenen Fähigkeit): ein Element ohne Recht ist `forbidden`, ein unbekanntes oder fremdes Element erhält dieselbe Antwort (`skipped`, `<typ>.not_found`), niemand erfährt, ob es existiert. Ohne `confirm: true` liefert der Server **einen** Plan für die ganze Auswahl: je Element `would_change`, `skipped` (mit Grund, etwa `environment.production_protected` für die Produktion allein, `bulk.covered_by_selection` für ein Element, das ein anderes gewähltes mit löscht, `customer.not_empty`, `project.not_ready`) oder `forbidden`; `deletion.totals` (Zellen, Services, Datenbanken, Domains, Sicherungen) und `deletion.approvals`: bei `purge_now` die **Signatur-Gruppen** (`batches`): eine Sammelfreigabe (`cell.purge_now`, `POST /auth/approval-challenge` mit `targets`) je Server, bei mehr als 64 Zellen eines Servers in Gruppen zu 64 geteilt, nummeriert über alle Server (`index` von `of`: „Unterschrift n von m“). Mit `confirm: true` und `planHash` (`409 bulk.plan_changed`) entsteht der Eltern-Job `bulk.run` (`202`, Auswertung unter `GET /bulk/operations/{id}`) mit einem Kind-Job je Element (Schrittprotokoll unter `GET /jobs/{id}/log`); ein Fehler bei einem Element stoppt die übrigen nicht (`partial`). Pflicht bei `confirm`: `reason` (Löschrichtlinie, `422 validation.failed`), bei `purge_now` `confirmCount` (die getippte Zahl der Elemente, die gelöscht werden) und `approvals` mit allen Gruppen (`403 approval.required` mit `params.cell`, ehe etwas geschieht). Sensible Aktion: `X-Nexus-Reauth` (eine Abfrage für alles; die Freigabe ersetzt sie bei Betreibern mit Passkey). Audit je Element: `environment.purged`, `project.purged`, `subscription.purged` bzw. `<art>.deleted` mit `delete_reason`, für den Kunden sichtbar.
+         */
+        post: operations["bulkDeleteItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bulk/operations": {
         parameters: {
             query?: never;
@@ -16081,7 +16101,7 @@ export interface components {
             ceiling: components["schemas"]["SoftwareAutoLevel"];
         };
         /** @enum {string} */
-        BulkResource: "subscriptions" | "services" | "domains" | "customers" | "software";
+        BulkResource: "subscriptions" | "services" | "domains" | "customers" | "software" | "deletions";
         /** @enum {string} */
         BulkStatus: "queued" | "running" | "succeeded" | "partial" | "failed" | "canceled";
         /** @enum {string} */
@@ -16174,6 +16194,69 @@ export interface components {
             items: components["schemas"]["BulkPlanItem"][];
             /** @example 200 */
             maxBatch?: number;
+        };
+        BulkDeleteItem: {
+            /** @enum {string} */
+            type: "environment" | "project" | "subscription" | "service" | "customer";
+            id: string;
+        };
+        BulkDeleteRequest: {
+            items: components["schemas"]["BulkDeleteItem"][];
+            /**
+             * @description `delete`: mit Wartezeit; `purge_now`: sofort und unwiderruflich (`system.purge`)
+             * @enum {string}
+             */
+            mode: "delete" | "purge_now";
+            /** @description Ein Grund für die ganze Auswahl (Pflicht bei `confirm`, wenn die Löschrichtlinie es verlangt); steht in jedem Audit-Eintrag */
+            reason?: string;
+            confirm?: boolean;
+            /** @description Aus dem Plan; mit `confirm` mitsenden */
+            planHash?: string;
+            /** @description Bei `purge_now` und `confirm`: die getippte Anzahl der Elemente, die gelöscht werden (`totals.wouldChange`) */
+            confirmCount?: number;
+            /** @description Bei `purge_now`: je Signatur-Gruppe des Plans (`deletion.approvals.batches`) eine Freigabe über `cell.purge_now` */
+            approvals?: components["schemas"]["ApprovalAssertion"][];
+            idempotencyKey?: string;
+            onError?: components["schemas"]["BulkOnError"];
+        };
+        BulkDeletePlan: components["schemas"]["BulkPlan"] & {
+            items?: (components["schemas"]["BulkPlanItem"] & {
+                /** @enum {string} */
+                type?: "environment" | "project" | "subscription" | "service" | "customer";
+                refId?: string;
+            })[];
+            deletion: {
+                /** @enum {string} */
+                mode: "delete" | "purge_now";
+                reason?: string;
+                retentionDays?: number;
+                totals: {
+                    items: number;
+                    cells: number;
+                    services: number;
+                    databases: number;
+                    domains: number;
+                    backups: number;
+                };
+                approvals: {
+                    /** @example cell.purge_now */
+                    op: string;
+                    /** @description Leer bei `delete` und wenn keine Zelle betroffen ist. Je Eintrag eine Signatur (Sammelfreigabe `targets` bzw. bei einer Zelle `target`), höchstens 64 Zellen, alle auf einem Server. */
+                    batches: {
+                        /** @description n von `of` */
+                        index: number;
+                        of: number;
+                        nodeId: string;
+                        nodeName: string;
+                        cells: string[];
+                        targets: {
+                            /** @enum {string} */
+                            type: "environment";
+                            id: string;
+                        }[];
+                    }[];
+                };
+            };
         };
         BulkItemResult: {
             id: string;
@@ -22281,7 +22364,7 @@ export interface components {
              */
             keepAlive: string;
         };
-        /** @description Löschen und Bestätigung (nur Betreiber; Kunden bleiben unverändert). Gilt für zerstörerische Betreiberaktionen: Löschen, Zurücksetzen, endgültiges Löschen und „Jetzt endgültig löschen“ (`deleteCustomer`, `deleteSubscription`, `deleteProject`, `deleteEnvironment`, `resetEnvironment`, `deleteService`, `deleteMailDomain`, `deleteMailbox`, `deleteBackup`, `purgeExtension`, `purgeProject`, `purgeEnvironment`, `purgeSubscriptionNow`, `purgeProjectNow`, `purgeEnvironmentNow`, `purgeMailDomainNow`, `purgeMailboxNow`). Die zweite Signatur von nexusd (Passkey auf der Freigabeseite) für unumkehrbare Vorgänge (ADR-0017) bleibt immer Pflicht und lässt sich hier nicht abschalten. Änderungen verlangen die erneute Anmeldung und werden protokolliert (`settings.section.changed`). */
+        /** @description Löschen und Bestätigung (nur Betreiber; Kunden bleiben unverändert). Gilt für zerstörerische Betreiberaktionen: Löschen, Zurücksetzen, endgültiges Löschen und „Jetzt endgültig löschen“ (`deleteCustomer`, `deleteSubscription`, `deleteProject`, `deleteEnvironment`, `resetEnvironment`, `deleteService`, `deleteMailDomain`, `deleteMailbox`, `deleteBackup`, `purgeExtension`, `purgeProject`, `purgeEnvironment`, `purgeSubscriptionNow`, `purgeProjectNow`, `purgeEnvironmentNow`, `purgeMailDomainNow`, `purgeMailboxNow`, `bulkDeleteItems`). Die zweite Signatur von nexusd (Passkey auf der Freigabeseite) für unumkehrbare Vorgänge (ADR-0017) bleibt immer Pflicht und lässt sich hier nicht abschalten. Änderungen verlangen die erneute Anmeldung und werden protokolliert (`settings.section.changed`). */
         SettingsDeletion: {
             readonly version?: number;
             /**
@@ -32090,6 +32173,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BulkPlan"];
+                };
+            };
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    bulkDeleteItems: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkDeleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Plan (ohne confirm): nichts wurde geändert */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkDeletePlan"];
                 };
             };
             202: components["responses"]["JobAccepted"];

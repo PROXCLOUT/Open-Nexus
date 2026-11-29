@@ -18,6 +18,7 @@ import SubscriptionCreateDialog from './SubscriptionCreateDialog.vue'
 import BulkBar from '@/components/domain/BulkBar.vue'
 import { useSelection } from '@/composables/useSelection'
 import { availableActions } from '@/views/bulk/actions'
+import { canBulkDelete } from '@/views/bulk/deleteKinds'
 import type { Subscription } from '@/api/types'
 
 /** Subscription list; `customerId` narrows it to one customer (customer detail tab). */
@@ -35,7 +36,7 @@ const creating = ref(!!props.openCreate)
 
 // Bulk actions: checkbox column + action bar (preview per item, confirm with planHash).
 const selection = useSelection<Subscription>((r) => r.id, table.items, table.total)
-const bulkOn = computed(() => availableActions('subscriptions', can).length > 0)
+const bulkOn = computed(() => availableActions('subscriptions', can).length > 0 || canBulkDelete('subscription', can))
 const bulkFilter = computed(() => ({ ...filters.value, customerId: props.customerId, q: table.q.value }))
 
 const columns = computed(() => [
@@ -69,7 +70,7 @@ defineExpose({ reload: () => table.reload() })
 </script>
 
 <template>
-  <BulkBar v-if="bulkOn" resource="subscriptions" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
+  <BulkBar v-if="bulkOn" resource="subscriptions" delete-kind="subscription" :selection="selection" :total="table.total.value" :filter="bulkFilter" @done="table.reload()" />
   <ListView :selection="bulkOn ? selection : undefined" :row-to="(r) => `/subscriptions/${r.id}`" :table="table" :columns="columns" :row-key="(s) => s.id" :caption="t('subscriptions.title')" :empty-title="t('subscriptions.empty')" :empty-text="t('subscriptions.empty_hint')" :empty-icon="Package" :filtered="!!filters.status">
     <template #filters>
       <SelectField v-model="filters.status" class="flt" :label="t('common.status')" :empty="t('common.all')" :options="statuses.map((s) => ({ value: s, label: t(`status.subscription.${s}`) }))" />

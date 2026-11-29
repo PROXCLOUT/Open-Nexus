@@ -119,6 +119,8 @@ ADR-0016. `metadata` nur Kennungen, Namen, Zahlen, Modi; **nie**: SecLang-Text d
 
 **Endgültig gelöscht (ADR-0021 Anhang):** `environment.purged`, `project.purged`, `subscription.purged`, `mail.domain.purged`, `mail.mailbox.purged` (Kategorie `resource`; Betreiber mit `system.purge` löscht sofort, ohne Karenzzeit). `metadata`: `name`, `purge_reason` (Pflicht, Text des Betreibers), `purged_kind`, `immediate: true`. Für den Kunden im Zugriffsprotokoll sichtbar (`purge_reason`, `purged_kind`, `name`).
 
+**Mehrfachauswahl (`bulkDeleteItems`):** je Eintrag `environment.purged`/`project.purged`/`subscription.purged` (sofort, wie oben) bzw. `<art>.deleted` (`environment`, `project`, `subscription`, `service`, `customer`; Kategorie `resource`) mit `metadata`: `name`, `delete_reason`, `deleted_kind`, `immediate`, `bulk: true`; `delete_reason` und `deleted_kind` sind für den Kunden sichtbar. Dazu `bulk.started` (Sammelauftrag) und `operator.destructive.requested` (ein Eintrag mit dem Grund für die ganze Auswahl).
+
 ## Break-glass System-Terminal und Root in der Zelle (ADR-0027)
 
 - `system.shell.opened` / `system.shell.denied` (Kategorie `security`, Schweregrad `critical`, Ressource `node`; Control Plane; `metadata`: `reason`, `duration_minutes`, `session_id`, `ends_at`, `credential_id` bzw. `error`). Für **alle Betreiber** im Audit sichtbar, nie für Kunden (kein Kundenbezug).

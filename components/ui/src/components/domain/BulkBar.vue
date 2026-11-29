@@ -1,33 +1,42 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { X } from 'lucide-vue-next'
+import { Flame, Trash2, X } from 'lucide-vue-next'
 import { useAuth } from '@/composables/useAuth'
 import { availableActions } from '@/views/bulk/actions'
 import type { BulkResource } from '@/composables/useBulk'
 import type { Selection } from '@/composables/useSelection'
 import { BULK_MAX } from '@/composables/useSelection'
 import Button from '@/components/ui/Button.vue'
+import { canBulkDelete, canBulkPurgeNow, type DeleteKind, type DeleteMode } from '@/views/bulk/deleteKinds'
 import BulkFlow from './BulkFlow.vue'
+import BulkDeleteDialog from './BulkDeleteDialog.vue'
 
 /**
  * Action bar of a list with checkboxes. Appears as soon as something is selected; offers "alle N passenden" and the
  * actions the person may hold. `filter` is the current list filter (used for "alle passenden Filter").
+ * `deleteKind`: the list also offers "Auswahl löschen" (with retention) and, with `system.purge`, "Sofort endgültig löschen" for its rows (`POST /system/bulk-delete`);
+ * that needs an explicit selection (never "alle passenden").
  */
-const props = defineProps<{ resource: BulkResource; selection: Selection<never>; total: number; filter?: Record<string, string | number | boolean | undefined> }>()
+const props = defineProps<{ resource?: BulkResource; deleteKind?: DeleteKind; selection: Selection<never>; total: number; filter?: Record<string, string | number | boolean | undefined> }>()
 const emit = defineEmits<{ done: [] }>()
 const { t } = useI18n()
 const { can } = useAuth()
 
-const actions = computed(() => availableActions(props.resource, can))
+const actions = computed(() => (props.resource ? availableActions(props.resource, can) : []))
 const running = ref<string>()
+const deleting = ref<DeleteMode>()
+const deletable = computed(() => props.deleteKind !== undefined && canBulkDelete(props.deleteKind, can))
+const purgeable = computed(() => props.deleteKind !== undefined && canBulkPurgeNow(can))
+const explicit = computed(() => !sel.value.allMatching.value && !sel.value.tooMany.value)
+const ids = computed(() => [...sel.value.picked.value])
 const sel = computed(() => props.selection)
 
-function finish() { running.value = undefined; sel.value.clear(); emit('done') }
+function finish() { running.value = undefined; deleting.value = undefined; sel.value.clear(); emit('done') }
 </script>
 
 <template>
-  <div v-if="sel.count.value > 0 && actions.length" class="bar" role="region" :aria-label="t('bulk.bar_label')">
+  <div v-if="sel.count.value > 0 && (actions.length || deletable)" class="bar" role="region" :aria-label="t('bulk.bar_label')">
     <div class="lead">
       <strong role="status">{{ sel.allMatching.value ? t('bulk.all_matching_active', { total }) : t('bulk.selected', { count: sel.count.value }) }}</strong>
       <button v-if="sel.canSelectAllMatching.value" type="button" class="link" @click="sel.selectAllMatching()">{{ t('bulk.select_all_matching', { total }) }}</button>
@@ -36,9 +45,12 @@ function finish() { running.value = undefined; sel.value.clear(); emit('done') }
     <p v-if="sel.tooMany.value" class="err small" role="alert">{{ t('bulk.too_many', { max: BULK_MAX }) }}</p>
     <div class="acts">
       <Button v-for="a in actions" :key="a.id" size="s" :variant="a.destructive ? 'danger' : 'secondary'" :disabled="sel.tooMany.value" @click="running = a.id">{{ t(`bulk.action.${resource}.${a.id}`) }}</Button>
+      <Button v-if="deletable" size="s" variant="danger" :icon="Trash2" :disabled="!explicit" :title="explicit ? undefined : t('bulkdelete.needs_explicit')" data-test="bulk-delete" @click="deleting = 'delete'">{{ t('bulkdelete.action_delete') }}</Button>
+      <Button v-if="purgeable" size="s" variant="danger" :icon="Flame" :disabled="!explicit" :title="explicit ? undefined : t('bulkdelete.needs_explicit')" data-test="bulk-purge-now" @click="deleting = 'purge_now'">{{ t('bulkdelete.action_purge') }}</Button>
     </div>
+    <BulkDeleteDialog v-if="deleting && deleteKind" :items="ids.map((id) => ({ type: deleteKind!, id }))" :mode="deleting" @close="deleting = undefined" @done="finish" />
     <BulkFlow
-      v-if="running" :resource="resource" :action="running" :target="sel.target(filter)" :count="sel.count.value" @close="running = undefined" @done="finish"
+      v-if="running && resource" :resource="resource" :action="running" :target="sel.target(filter)" :count="sel.count.value" @close="running = undefined" @done="finish"
     />
   </div>
 </template>

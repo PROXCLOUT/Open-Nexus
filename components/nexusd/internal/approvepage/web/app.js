@@ -25,7 +25,7 @@ const TEXT = {
     unknownOp: 'Unbekannte Aktion (wird nur angezeigt, nicht erklärt)',
     needPanel: 'Diese Seite ist nur über das Panel erreichbar (als Administrator angemeldet). Öffne sie dort über „Freigabe-Passkey einrichten“ bzw. über die Freigabe-Aufforderung.',
     ticketUsed: 'Der Zugangslink wurde schon verwendet oder ist abgelaufen. Öffne die Seite erneut aus dem Panel.', tooMany: 'Zu viele Fehlversuche. Warte eine Minute.',
-    regCommand: 'Befehl für diesen Server (als root ausführen, nachdem der Schlüssel als approver-key.pem im aktuellen Ordner liegt):', regKey: 'Öffentlicher Schlüssel (approver-key.pem):', saveKey: 'Als Datei speichern',
+    regCommand: 'Befehl für diesen Server (als root ausführen, nachdem der Schlüssel als approver-key.pem gespeichert ist). Pfad anpassen, falls die Datei woanders gespeichert ist: ersetzen Sie <benutzer> durch Ihren Benutzernamen bzw. den vollständigen Pfad der Datei (absoluter Pfad, nicht ./):', regKey: 'Öffentlicher Schlüssel (approver-key.pem):', saveKey: 'Als Datei speichern',
     cells: 'Zellen', batchHint: 'Eine Unterschrift gilt für alle aufgeführten Zellen dieses Servers.', sent: 'Genehmigt und an die Verwaltungsoberfläche übergeben. Du kannst dieses Fenster schließen.',
   },
   en: {
@@ -45,7 +45,7 @@ const TEXT = {
     unknownOp: 'Unknown action (shown, not explained)',
     needPanel: 'This page can only be reached through the panel (signed in as administrator). Open it there via "Set up approval passkey" or the approval prompt.',
     ticketUsed: 'The access link has already been used or has expired. Open the page again from the panel.', tooMany: 'Too many failed attempts. Wait a minute.',
-    regCommand: 'Command for this server (run as root once the key is saved as approver-key.pem in the current folder):', regKey: 'Public key (approver-key.pem):', saveKey: 'Save as file',
+    regCommand: 'Command for this server (run as root once the key is saved as approver-key.pem). Adjust the path if you saved it elsewhere: replace <benutzer> with your user name or the full path of the file (absolute path, not ./):', regKey: 'Public key (approver-key.pem):', saveKey: 'Save as file',
     cells: 'Cells', batchHint: 'One signature covers all listed cells of this server.', sent: 'Approved and handed to the management interface. You can close this window.',
   },
 };
