@@ -164,7 +164,7 @@ describe('docs UI', () => {
 
   it('DocsNav for customers has no operator sections', async () => {
     const html = await renderToString(app(DocsNav, { pages: visiblePages(index.pages, false), activeId: 'start' }))
-    expect(html).not.toContain('Betreiber')
+    expect(html).not.toMatch(/>\s*Betreiber\s*</) // the operator SECTION heading; customer pages like "Betreiberzugriff" may use the word
     expect(html).not.toContain('Verträge')
     expect(html).toContain('Glossar')
   })
