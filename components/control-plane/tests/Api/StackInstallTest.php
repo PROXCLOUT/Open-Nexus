@@ -111,6 +111,8 @@ final class StackInstallTest extends ApiTestCase
         self::assertSame('public', $web['documentRoot']);
         self::assertSame('8.4', $web['php']['version']);
         self::assertContains('imagick', $web['php']['extensions']);
+        // real host: the stack website is checked at the web server's liveness path, not at "/" (leftovers answered 500)
+        self::assertSame(\App\Service\ServiceSpec::LIVENESS_PATH, $web['healthCheck']['path']);
         $link = $services['kiwi']->getSpec()['stack'];
         self::assertSame($services['kiwi-db']->getId(), $link['databaseId']);
         self::assertSame($services['kiwi-web']->getId(), $link['websiteId']);

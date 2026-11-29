@@ -65,6 +65,8 @@ func WebsiteCaddyfile(docroot string, php bool) string {
 	sb.WriteString("{\n\tadmin off\n\tauto_https off\n}\n:80 {\n")
 	fmt.Fprintf(&sb, "\troot * %s\n", docroot)
 	sb.WriteString("\tmap {http.request.header.Accept-Language} {nx_lang} {\n\t\t~(?i)^\\s*en en\n\t\t~(?i)^\\s*fr fr\n\t\t~(?i)^\\s*es es\n\t\tdefault de\n\t}\n")
+	// liveness of the web server itself (stack websites are checked here before their application is installed)
+	sb.WriteString("\thandle /.well-known/opennexus-live {\n\t\trespond \"ok\" 200\n\t}\n")
 	sb.WriteString("\t@hidden path /.env* /.ht*\n\thandle @hidden {\n\t\trespond 404\n\t}\n")
 	sb.WriteString("\t@noindex {\n\t\tpath */\n\t\tnot file {\n\t\t\ttry_files {path}index.html {path}index.htm {path}index.php\n\t\t}\n\t}\n")
 	fmt.Fprintf(&sb, "\thandle @noindex {\n\t\troot * %s\n\t\trewrite * /empty-site.{nx_lang}.html\n", PagesDir)

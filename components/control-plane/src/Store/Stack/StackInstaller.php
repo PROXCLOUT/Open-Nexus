@@ -148,6 +148,10 @@ final readonly class StackInstaller
         $parsed = ServiceSpec::parse(Body::of(['kind' => 'website', 'website' => ['runtime' => 'php', 'documentRoot' => $config['documentRoot'], 'php' => $php]]), $name);
         $parsed = $this->phpPolicy->onCreate($environment, $parsed, ['php' => $php]);
         isset($config['node']) && $parsed['spec']['nodeTools'] = $config['node']; // Node.js for the build scripts of the template (nexusd: `php.node`)
+        // The website of a stack is checked at the web server's own liveness path, not at "/": before the template's install
+        // script ran, "/" can be anything (found on the real host: leftovers of an older install answered 500 and the stack
+        // rolled back). Whether the APPLICATION works is the template's healthcheck phase.
+        $parsed['spec']['healthCheck'] = ServiceSpec::healthCheck(['path' => ServiceSpec::LIVENESS_PATH]);
 
         return $parsed;
     }

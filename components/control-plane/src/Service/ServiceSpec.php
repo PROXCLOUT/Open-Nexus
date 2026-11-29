@@ -122,6 +122,9 @@ final class ServiceSpec
         ] + $node;
     }
 
+    /** Answered by the web server of every website cell (nexusd Caddyfile), independent of the application */
+    public const LIVENESS_PATH = '/.well-known/opennexus-live';
+
     /**
      * Health check of a deployment (N10): defaults are the main route answering 2xx and 60 seconds of observation.
      *
