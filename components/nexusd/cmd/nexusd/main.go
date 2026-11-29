@@ -107,7 +107,7 @@ func serve(args []string) error {
 	autostartGrace := fs.Duration("autostart-grace", 2*time.Minute, "after start-up wait this long, then start cells with boot.autostart=true that are stopped (0 = off)")
 	purgeGrace := fs.Duration("purge-grace", 7*24*time.Hour, "grace period of cell.delete before cell.purge (at least 24h)")
 	protectedGrace := fs.Duration("protected-snapshot-grace", 7*24*time.Hour, "how long the protected snapshots nexusd takes before destroying data live (at least 24h); expired ones are removed without approval")
-	destructiveLimit := fs.Int("destructive-limit", 10, "destructive operations per hour and node (can only lower the limit of 10)")
+	destructiveLimit := fs.Int("destructive-limit", 10, "unsigned destructive operations per hour and node (default 10, max 200; operations signed by an approver do not count)")
 	allowHostShell := fs.Bool("allow-host-shell", envBool("NEXUSD_ALLOW_HOST_SHELL"), "enable the break-glass system terminal (host.shell.open: root login shell on THIS host, second signature, recorded; ADR-0027). Off by default")
 	hostShellSocket := fs.String("host-shell-socket", env("NEXUSD_HOST_SHELL_SOCKET", hostshell.DefaultSocket), "socket of opennexus-hostshell.socket: the host shell runs in that unsandboxed unit, never inside nexusd (ADR-0027)")
 	mode := fs.String("mode", env("NEXUSD_MODE", "standalone"), "standalone | worker (worker: ops are refused with node.not_joined until `nexusd join` ran)")

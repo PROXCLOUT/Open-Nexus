@@ -221,10 +221,17 @@ func TestDestructiveRateLimit(t *testing.T) {
 	}
 }
 
-func TestRateLimitCanOnlyBeLowered(t *testing.T) {
-	e := newEnvIn(t, t.TempDir(), Options{DestructiveLimit: 100})
-	if e.h.rl.Limit() != 10 {
+// The limit is host config (root), never set by the control plane: default 10, root may raise it up to 200.
+func TestRateLimitIsHostConfigCapped(t *testing.T) {
+	if e := newEnvIn(t, t.TempDir(), Options{}); e.h.rl.Limit() != 10 {
+		t.Fatalf("default %d", e.h.rl.Limit())
+	}
+	if e := newEnvIn(t, t.TempDir(), Options{DestructiveLimit: 100}); e.h.rl.Limit() != 100 {
 		t.Fatalf("limit %d", e.h.rl.Limit())
+	}
+	e := newEnvIn(t, t.TempDir(), Options{DestructiveLimit: 1000})
+	if e.h.rl.Limit() != 200 {
+		t.Fatalf("cap %d", e.h.rl.Limit())
 	}
 	e = newEnvIn(t, t.TempDir(), Options{DestructiveLimit: 2})
 	if e.h.rl.Limit() != 2 {

@@ -259,6 +259,8 @@ Die Seite ist nur so vertrauenswürdig wie ihr Weg zum Browser: nicht über ein 
 
 **Ratenbegrenzung (von nexusd selbst durchgesetzt):** zerstörende Operationen (`cell.delete`, `cell.purge`, `snapshot.delete`, `database.delete`, `workload.delete` mit `purgeData`, `node.decommission`, `host.keys.rotate`) höchstens 10 je Stunde und Node (Konfiguration, nur herabsetzbar ohne Neustart-Freigabe); darüber `destructive.rate_limited` (429), Ereignis mit Schwere `critical` und Alarm. Die Control Plane kann das Limit nicht per Operation ändern.
 
+**Nachtrag 2026-11-29:** Operationen mit gültiger Freigabe eines Genehmigers (2. Signatur, auch Sammelfreigabe) zählen **nicht** zur Ratenbegrenzung – die menschliche Unterschrift begrenzt sie bereits; die Grenze schützt vor einer Control Plane, die allein handelt. Die Grenze für unsignierte zerstörende Operationen setzt nur root auf dem Host (`--destructive-limit`, Standard 10, höchstens 200 pro Stunde und Node); die Control Plane kann sie nicht ändern.
+
 **Sicherungsziele:** Die Zugangsdaten zum externen Sicherungsziel liegen auf dem Node und erlauben **nur Schreiben und Lesen, nie Löschen** (write-only gegenüber der Löschfunktion des Ziels, z. B. S3-Object-Lock im Compliance-Modus). Die Control Plane kennt sie nicht und kann Offsite-Sicherungen nicht vernichten; deren Ablauf regelt die Aufbewahrungsregel des Ziels.
 
 ### Ereignisstrom und lokales Protokoll

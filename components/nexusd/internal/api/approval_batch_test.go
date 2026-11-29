@@ -1,9 +1,12 @@
 package api
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/opennexus/opennexus-os/components/nexusd/internal/ratelimit"
 )
 
 // Batch approval (ADR-0017 addendum): one signature over the whole set of
@@ -97,5 +100,35 @@ func TestApprovalBatchOnlyForCellPurge(t *testing.T) {
 	single := a.key.assertion(asrt{op: "node.decommission", target: "node", notAfter: na, nonce: "single-nonce-node-0123456789"})
 	if r := a.callA("node.decommission", `{}`, single); !r.OK {
 		t.Fatalf("single approval: %+v", r)
+	}
+}
+
+// Real host: an owner's purge-now of several cells hit destructive.rate_limited. Operations signed by an approver are
+// bounded by the human signature and do not count against the limit for a control plane acting alone.
+func TestSignedDestructiveOpsDoNotCountAgainstTheLimit(t *testing.T) {
+	a := newApprovalEnv(t, false)
+	a.must("cell.create", `{"name":"@cellB","isolation":"standard","limits":{"cpu":1,"memoryMB":512,"diskGB":5}}`)
+	for _, c := range []string{"@cellA", "@cellB"} {
+		a.must("cell.delete", `{"name":"`+c+`"}`)
+	}
+	rl, err := ratelimit.New(filepath.Join(t.TempDir(), "rl.json"), 1, func() time.Time { return a.now })
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.h.rl = rl
+	if ok, _ := rl.Allow(); !ok { // use up the single unsigned slot
+		t.Fatal("first slot")
+	}
+	set := []string{names.Replace("@cellA"), names.Replace("@cellB")}
+	batch := a.key.assertion(asrt{op: "cell.purge_now", targets: set, notAfter: a.now.Add(5 * time.Minute), nonce: "batch-nonce-limit-0123456"})
+	for _, c := range []string{"@cellA", "@cellB"} {
+		if r := a.callA("cell.purge_now", `{"name":"`+c+`"}`, batch); !r.OK {
+			t.Fatalf("%s signed purge must not be rate limited: %+v", c, r)
+		}
+	}
+	// unsigned destructive operations are still limited
+	a.must("cell.create", `{"name":"@cellC","isolation":"standard","limits":{"cpu":1,"memoryMB":512,"diskGB":5}}`)
+	if r := a.call("cell.delete", `{"name":"@cellC"}`); r.OK || r.Error.Code != "destructive.rate_limited" {
+		t.Fatalf("unsigned delete must stay limited: %+v", r)
 	}
 }

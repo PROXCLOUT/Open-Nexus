@@ -14,6 +14,7 @@ import (
 // Default limits of the contract.
 const (
 	DefaultLimit  = 10
+	MaxLimit      = 200
 	DefaultWindow = time.Hour
 )
 
@@ -31,8 +32,12 @@ type Limiter struct {
 // New loads (or creates) the limiter. The configured limit can only lower
 // the contract default: values above DefaultLimit are clamped.
 func New(path string, limit int, now func() time.Time) (*Limiter, error) {
-	if limit <= 0 || limit > DefaultLimit {
+	// root sets it on the host (--destructive-limit); the control plane cannot change it. Capped at MaxLimit.
+	if limit <= 0 {
 		limit = DefaultLimit
+	}
+	if limit > MaxLimit {
+		limit = MaxLimit
 	}
 	if now == nil {
 		now = time.Now

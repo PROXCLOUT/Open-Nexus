@@ -85,7 +85,7 @@ type Options struct {
 	// TrustedKeysPath, if set, is rewritten by host.keys.rotate and removed
 	// by node.decommission.
 	TrustedKeysPath string
-	// DestructiveLimit lowers the 10 per hour limit (never raises it).
+	// DestructiveLimit sets the per-hour limit of unsigned destructive operations (host config, root only; 1–200, default 10).
 	DestructiveLimit int
 	// LoginOrigins are the origins of the control plane login; approvers on
 	// the same origin/rpId are refused (ADR-0017 #1).
@@ -518,7 +518,11 @@ func (h *Handler) execute(ctx context.Context, req request, act actor) (int, []b
 		call.meta["credential_id"] = ap.CredentialID
 		ctx = context.WithValue(ctx, approverKey{}, ap.Name)
 	}
-	if spec.Destructive != nil && spec.Destructive(args) {
+	// The limit protects against a control plane acting ALONE. An operation a human signed with an approver passkey
+	// (verified above) is already bounded by that signature – it does not count (operator wish: bulk/purge-now as owner
+	// hit destructive.rate_limited on the first real host).
+	humanSigned := approvalTarget(spec, args) != ""
+	if spec.Destructive != nil && spec.Destructive(args) && !humanSigned {
 		allowed, err := h.rl.Allow()
 		if err != nil {
 			h.log.Error("rate limit state", "err", err)
