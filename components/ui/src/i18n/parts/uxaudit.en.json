@@ -1,0 +1,7 @@
+{
+  "common.reload": "Reload",
+  "security.own_login": "Your own sign-in & passkeys",
+  "security.own_login_hint": "Passkeys, two-factor sign-in and sessions of your own account are not here but in the account security.",
+  "storeadmin.save_first_line": "Save first, then publish.",
+  "security.own_login_open": "Open account security"
+}

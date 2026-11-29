@@ -1080,7 +1080,11 @@ export interface paths {
          */
         get: operations["listProjects"];
         put?: never;
-        post?: never;
+        /**
+         * Projekt im Einzelbetrieb anlegen
+         * @description Nur im Einzelbetrieb: legt das Projekt direkt im internen Abonnement des Eigentümers an (ohne Abonnement-Auswahl), sonst wie `createProject`. Ohne Einzelbetrieb `409 system.single_owner_mode_off`. `202` mit Job. Grenzen und Kapazität des Servers gelten weiter.
+         */
+        post: operations["createOwnerProject"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4615,6 +4619,26 @@ export interface paths {
          * @description Liefert je Abschnitt und Feld Typ, Grenzen, Standardwert und die i18n-Schlüssel `labelKey`, `hintKey`, `helpKey`, `exampleKey` (Muster `settings.<abschnitt>.<feld>.label|hint|help|example`, siehe contracts/i18n.md). Die UI zeigt zu **jedem** Feld Hinweis und Hilfe. Vollständigkeit ist ein Test: jedes Feld der Abschnittsschemas kommt hier genau einmal vor.
          */
         get: operations["getSystemSettingsSchema"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system/single-owner-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Einzelbetrieb: Zustand und Hindernisse
+         * @description Ob der Einzelbetrieb (Einstellungen › Allgemein › `singleOwnerMode`) an ist, die Kennungen des internen Eigentümer-Kunden und -Abonnements (nach dem ersten Einschalten) und die Kunden, die das Einschalten verhindern (nicht interne Kunden mit aktiven Abonnements). Grundlage der Plan-Anzeige vor dem Einschalten.
+         */
+        get: operations["getSingleOwnerMode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11505,6 +11529,8 @@ export interface components {
             };
             /** @description Nur gesetzt, wenn die Anfrage mit einem Impersonationstoken kommt; Fähigkeiten und Mitgliedschaften sind dann genau die des Zielbenutzers. */
             impersonation?: null | components["schemas"]["MeImpersonation"];
+            /** @description Einzelbetrieb ist an: die Oberfläche blendet Kunden, Abonnements, Servicepläne und Abrechnung aus und legt Projekte direkt an (`createOwnerProject`) */
+            singleOwnerMode?: boolean;
             /** @description Der Abrechnungs-Connector ist aktiv (die Oberfläche fragt `/customers/{id}/billing` sonst nicht ab; ohne Connector antwortet es `409 billing.not_enabled`) */
             billingEnabled?: boolean;
             /** @description Rolle des Betreibers (ADR-0021), sonst null */
@@ -13730,7 +13756,7 @@ export interface components {
             approval?: components["schemas"]["ApprovalAssertion"];
             approvals?: components["schemas"]["ApprovalAssertion"][];
         };
-        /** @description Endgültig löschen: wie `ConfirmApproval`, dazu `reason` (Pflicht beim Bestätigen, solange `settings.deletion.requireReason` gilt, Standard an: sonst `422 validation.failed`; sonst freiwillig); bei `confirm: true` auch `confirmName` */
+        /** @description Endgültig löschen: wie `ConfirmApproval`, dazu `reason` (Pflicht, solange `settings.deletion.requireReason` gilt, Standard an: sonst `422 validation.failed`, auch schon im Plan; sonst freiwillig); bei `confirm: true` auch `confirmName` */
         PurgeNowConfirm: components["schemas"]["ConfirmApproval"] & {
             /** @description Begründung; im Audit und im Zugriffsprotokoll des Kunden sichtbar (`purge_reason`) */
             reason?: string;
@@ -13883,6 +13909,19 @@ export interface components {
             cpu: number;
             memoryMB: number;
             diskGB: number;
+        };
+        SingleOwnerStatus: {
+            enabled: boolean;
+            /** @description Interner Eigentümer-Kunde (nach dem ersten Einschalten) */
+            ownerCustomerId?: string | null;
+            /** @description Internes, unbegrenztes, nie abgerechnetes Abonnement */
+            subscriptionId?: string | null;
+            /** @description Nicht interne Kunden mit aktiven Abonnements; solange welche existieren, ist Einschalten `409 system.single_owner_blocked` */
+            blockers: {
+                customerId: string;
+                name: string;
+                subscriptions: number;
+            }[];
         };
         ProjectInput: {
             name: string;
@@ -15390,6 +15429,11 @@ export interface components {
              * @example Europe/Berlin
              */
             timezone?: string;
+            /**
+             * @description Einzelbetrieb: ein Server ohne Kunden. Blendet Kunden, Abonnements, Servicepläne, Abrechnung und Store-Preise aus; das Panel nutzt einen internen Eigentümer-Kunden mit einem unbegrenzten internen Abonnement (nie abgerechnet). Anlegen von Kunden, Abonnements, Plänen und Abrechnungsaktionen antwortet `409 system.single_owner_mode`, Lesen bleibt möglich. Einschalten nur ohne andere Kunden mit aktiven Abonnements (`409 system.single_owner_blocked`, `params.customers`); Ausschalten stellt alles wieder her (der interne Kunde heißt „Eigene Projekte“). Änderung nur mit erneuter Anmeldung.
+             * @default false
+             */
+            singleOwnerMode: boolean;
             branding?: {
                 /** @default OpenNexus */
                 productName: string;
@@ -25206,6 +25250,25 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    createOwnerProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectInput"];
+            };
+        };
+        responses: {
+            202: components["responses"]["JobAccepted"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getProject: {
         parameters: {
             query?: never;
@@ -30999,6 +31062,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsSchema"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSingleOwnerMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Zustand */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SingleOwnerStatus"];
                 };
             };
             403: components["responses"]["Forbidden"];

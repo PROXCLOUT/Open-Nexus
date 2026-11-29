@@ -7,6 +7,15 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Einzelbetrieb (nur mein Server, keine Kunden) und UX-Audit Folge (2026-11-29)
+
+- Betreiberwunsch: „Ich will in den Einstellungen Abos (also Kunden und Zahlung) deaktivieren können falls das nur mein Server ist ohne Kunden drauf“. Handbuch: [Einzelbetrieb](docs/handbuch/admin/einzelbetrieb.md).
+- **Neu: Einzelbetrieb** (Einstellungen › Allgemein › `singleOwnerMode`, erneute Anmeldung, Plan und Bestätigung in der Oberfläche). Blendet Kunden, Abonnements, Servicepläne, Abrechnung, Store-Preise und Kundenstandards in Navigation, Übersicht und Befehlspalette aus. Das Panel legt einmal einen internen Kunden „Eigene Projekte“ mit einem unbegrenzten, nie abgerechneten Abonnement an (idempotent); „Neues Projekt“ legt direkt an (`POST /projects`, ohne Abonnement-Auswahl); Grenzen und Kapazität des Servers gelten weiter. Kunde, Abonnement, Serviceplan anlegen und Abrechnungsaktionen antworten `409 system.single_owner_mode` (Lesen bleibt). Einschalten mit anderen Kunden mit aktiven Abonnements: `409 system.single_owner_blocked` mit Liste. Ausschalten stellt alles wieder her, der interne Kunde bleibt als normaler Kunde „Eigene Projekte“.
+- **Vertrag (additiv):** `SettingsGeneral.singleOwnerMode`, `Me.singleOwnerMode`, `getSingleOwnerMode` (`GET /system/single-owner-mode`), `createOwnerProject` (`POST /projects`): 691 Operationen.
+- **Navigation (UX-Audit, Betreiberentscheidung „Ja“):** Gruppe „System“ geteilt in **Betrieb** (Welt, Server, Monitoring, PHP-Versionen, Sicherungsspeicher, Plattform-Updates, Protokoll) und **Verwaltung** (Servicepläne, Abrechnung, Store-Katalog, Einstellungen, Sicherheit) unter der Überschrift „Betreiber“; Kunden sehen ihre Kontosicherheit weiter unter „System“. Umbenannt (de/en/fr/es, Seitentitel = Navigationsname): Store-Katalog, App-Updates, Plattform-Updates, Sicherungsspeicher.
+- **UX-Audit, weitere Punkte:** Sicherheitszentrale mit fester Zeile „Eigene Anmeldung & Passkeys“ (`/account/security`); sichtbare Zeile „Erst speichern“ neben dem gesperrten Veröffentlichen-Knopf; Beispiele von Textfeldern stehen im Platzhalter (Hilfe „Was ist das?“ bleibt); Ladefehler-Karten (Auslastung, Meldungen) mit „Erneut laden“; unbekannte Meldungsschlüssel als lesbarer Text statt Rohtext; PHP-Warnkarte mit nur einer primären Aktion.
+- **Offen aus dem Audit:** Überlaufmenü in den Karten der Abo-Einstellungen und der Automatisierung, Tabellen mit vielen Spalten.
+
 ### Sicherheit: Prüfpunkt 2 (Code-Tests, vorgemerkte Punkte, Risikoliste) (2026-11-29)
 
 - Auftrag des Betreibers: „security test durchführen und lücken dokumentieren sowie schließen und risiko liste“. Bericht: [docs/security/reviews/2026-11-29-pruefpunkt-2.md](docs/security/reviews/2026-11-29-pruefpunkt-2.md) (0 Kritisch, 3 Hoch, 9 Mittel, 11 Niedrig), Risikoliste: [docs/security/risikoliste.md](docs/security/risikoliste.md).

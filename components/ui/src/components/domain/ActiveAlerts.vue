@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AlertTriangle, XCircle, Info, Check, ChevronRight, ShieldCheck } from 'lucide-vue-next'
+import { AlertTriangle, XCircle, Info, Check, ChevronRight, ShieldCheck, RefreshCw } from 'lucide-vue-next'
 import { useNotifications } from '@/composables/useNotifications'
 import { usePolling } from '@/composables/usePolling'
 import { useToasts } from '@/composables/useToasts'
@@ -20,9 +20,10 @@ const { items, refresh, markRead } = useNotifications()
 const { push } = useToasts()
 const failed = ref(false)
 const filter = ref<'all' | 'critical' | 'monitoring' | 'security' | 'updates'>('all')
+async function reload() { try { await refresh(); failed.value = false } catch { failed.value = true } }
 usePolling(async () => {
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-  try { await refresh(); failed.value = false } catch { failed.value = true }
+  await reload()
 }, 15_000)
 
 const icon = { critical: XCircle, warning: AlertTriangle, info: Info } as const
@@ -66,7 +67,10 @@ async function ack(n: Notification) {
         {{ t(`mon.filter.${c.id}`) }}<span v-if="c.count" class="n mono">{{ c.count }}</span>
       </button>
     </div>
-    <p v-if="failed && !items.length" class="err" role="alert">{{ t('mon.error') }}</p>
+    <div v-if="failed && !items.length" class="loaderr" role="alert">
+      <p class="err">{{ t('mon.error') }}</p>
+      <Button size="s" :icon="RefreshCw" data-test="alerts-retry" @click="reload">{{ t('common.reload') }}</Button>
+    </div>
     <div v-else-if="!shown.length" class="calm">
       <ShieldCheck :size="22" aria-hidden="true" />
       <strong>{{ t('mon.calm') }}</strong>
@@ -90,6 +94,8 @@ async function ack(n: Notification) {
 </template>
 
 <style scoped>
+.loaderr { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.loaderr p { margin: 0; }
 .alerts { display: grid; gap: var(--sp-3); align-content: start; padding: var(--sp-4); border: 1px solid var(--border); border-radius: var(--radius-l); background: var(--surface); box-shadow: var(--hl), var(--shadow-1); min-width: 0; }
 .head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

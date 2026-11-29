@@ -1,0 +1,7 @@
+{
+  "common.reload": "Volver a cargar",
+  "security.own_login": "Su inicio de sesión y passkeys",
+  "security.own_login_hint": "Las passkeys, el inicio de sesión en dos pasos y las sesiones de su propia cuenta no están aquí, sino en la seguridad de la cuenta.",
+  "storeadmin.save_first_line": "Guarde primero y luego publique.",
+  "security.own_login_open": "Abrir la seguridad de la cuenta"
+}

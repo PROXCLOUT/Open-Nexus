@@ -1,6 +1,6 @@
 {
-  "nav.backuptargets": "Backup targets",
-  "backuptargets.title": "Backup targets",
+  "nav.backuptargets": "Backup storage",
+  "backuptargets.title": "Backup storage",
   "backuptargets.subtitle": "Where your backups are stored outside this server. All data is encrypted before it is sent.",
   "backuptargets.add": "Add target",
   "backuptargets.empty": "No backup target yet",

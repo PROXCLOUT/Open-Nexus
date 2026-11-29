@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import { AlertTriangle, XCircle, Server } from 'lucide-vue-next'
+import { AlertTriangle, XCircle, Server, RefreshCw } from 'lucide-vue-next'
+import Button from '@/components/ui/Button.vue'
 import { useLiveMetrics, levelOf, type MetricId } from '@/composables/useLiveMetrics'
 import Sparkline from '@/components/ui/Sparkline.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
@@ -11,7 +12,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
  * (warning) and 95 % (critical), icon + word + colour. One series per sparkline, so no legend: the row label names it.
  */
 const { t } = useI18n()
-const { nodes, source, error, loaded } = useLiveMetrics()
+const { nodes, source, error, loaded, retry } = useLiveMetrics()
 const METRICS: MetricId[] = ['cpu', 'memory', 'disk']
 </script>
 
@@ -21,7 +22,10 @@ const METRICS: MetricId[] = ['cpu', 'memory', 'disk']
       <h2>{{ t('live.title') }}</h2>
       <span class="mode small"><span class="pulse" aria-hidden="true" /> {{ t(`live.mode.${source}`) }}</span>
     </header>
-    <p v-if="error && !nodes.length" class="err" role="alert">{{ t('live.error') }}</p>
+    <div v-if="error && !nodes.length" class="loaderr" role="alert">
+      <p class="err">{{ t('live.error') }}</p>
+      <Button size="s" :icon="RefreshCw" data-test="live-retry" @click="retry">{{ t('common.reload') }}</Button>
+    </div>
     <EmptyState v-else-if="loaded && !nodes.length" :icon="Server" :title="t('live.empty')" />
     <ul v-else class="plain tiles">
       <li v-for="n in nodes" :key="n.id" class="tile" :class="{ off: !n.online }">
@@ -50,6 +54,8 @@ const METRICS: MetricId[] = ['cpu', 'memory', 'disk']
 </template>
 
 <style scoped>
+.loaderr { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.loaderr p { margin: 0; }
 .live { display: grid; gap: var(--sp-3); min-width: 0; }
 .head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); }
 .mode { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--text-2); font-family: var(--mono-accent); }

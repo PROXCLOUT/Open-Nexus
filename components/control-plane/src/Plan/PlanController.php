@@ -26,7 +26,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /** Service plans: templates for limits and isolation. Operators manage them; customers see self-service plans and their own. */
 final class PlanController extends ApiController
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly Access $access, private readonly Usage $usage, private readonly JobQueue $jobs)
+    public function __construct(private readonly EntityManagerInterface $em, private readonly Access $access, private readonly Usage $usage, private readonly JobQueue $jobs, private readonly \App\System\SingleOwner $singleOwner)
     {
     }
 
@@ -46,6 +46,7 @@ final class PlanController extends ApiController
     #[Op('POST', '/plans', 'createPlan', 'serviceplan.manage')]
     public function create(Request $request): JsonResponse
     {
+        $this->singleOwner->forbidWhenOn('serviceplan.create');
         $plan = new ServicePlan('x', [], Isolation::Standard);
         $this->fill($plan, Body::from($request));
         $this->em->persist($plan);

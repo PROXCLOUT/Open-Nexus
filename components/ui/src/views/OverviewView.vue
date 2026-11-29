@@ -21,7 +21,7 @@ import DashboardUtilization from '@/components/domain/DashboardUtilization.vue'
 import type { S } from '@/api/types'
 
 const { t } = useI18n()
-const { me, can, simple } = useAuth()
+const { me, can, simple, singleOwner } = useAuth()
 
 const { data, loading, error, reload } = useLoad(() => unwrap(api.GET('/overview')))
 usePolling(async () => { await reload() }, 30_000)
@@ -85,8 +85,8 @@ const attention = computed<Todo[]>(() => {
         </Card>
 
         <div class="grid tiles">
-          <StatTile :label="t('nav.customers')" :value="counts.customers ?? 0" :icon="Users" to="/customers" />
-          <StatTile :label="t('nav.subscriptions')" :value="counts.subscriptions ?? 0" :icon="Package" to="/subscriptions" />
+          <StatTile v-if="!singleOwner" :label="t('nav.customers')" :value="counts.customers ?? 0" :icon="Users" to="/customers" />
+          <StatTile v-if="!singleOwner" :label="t('nav.subscriptions')" :value="counts.subscriptions ?? 0" :icon="Package" to="/subscriptions" />
           <StatTile :label="t('nav.services')" :value="counts.services ?? 0" :icon="Boxes" to="/services" />
           <StatTile :label="t('nav.domains')" :value="counts.domains ?? 0" :icon="Globe" to="/domains" />
           <StatTile

@@ -64,7 +64,7 @@
   "hub.entry.mail-webmail.desc": "Webmail-Oberfläche für Postfächer ein- und ausschalten.",
   "hub.entry.mail-smtp.title": "SMTP-Versand des Panels",
   "hub.entry.mail-smtp.desc": "Über welchen Server das Panel eigene E-Mails sendet; mit Testmail.",
-  "hub.entry.backup-targets.title": "Sicherungsziele",
+  "hub.entry.backup-targets.title": "Sicherungsspeicher",
   "hub.entry.backup-targets.desc": "Wohin gesichert wird: eigener Speicher oder extern.",
   "hub.entry.backup-policy.title": "Sicherungsrichtlinien",
   "hub.entry.backup-policy.desc": "Zeitplan, Aufbewahrung und Restore-Test als Standard.",

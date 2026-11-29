@@ -1,6 +1,6 @@
 {
-  "nav.backuptargets": "Sicherungsziele",
-  "backuptargets.title": "Sicherungsziele",
+  "nav.backuptargets": "Sicherungsspeicher",
+  "backuptargets.title": "Sicherungsspeicher",
   "backuptargets.subtitle": "Wohin Ihre Sicherungen außerhalb dieses Servers gelegt werden. Alle Daten werden vor dem Versand verschlüsselt.",
   "backuptargets.add": "Ziel hinzufügen",
   "backuptargets.empty": "Noch kein Sicherungsziel",

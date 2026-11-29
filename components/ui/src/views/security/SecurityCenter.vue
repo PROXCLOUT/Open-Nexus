@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAuth } from '@/composables/useAuth'
 import { useTabQuery } from '@/composables/useTabQuery'
+import { ArrowRight, KeyRound } from 'lucide-vue-next'
+import Button from '@/components/ui/Button.vue'
 import PageHeader from '@/components/domain/PageHeader.vue'
 import Tabs from '@/components/ui/Tabs.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
@@ -35,10 +37,17 @@ const active = computed(() => TABS.find((x) => x.id === tab.value))
 <template>
   <PageHeader :title="t('security.title')" :subtitle="t('security.subtitle')" />
   <StepIntro class="intro" :what="t('security.intro_what')" :next="t('security.intro_next')" />
-  <Tabs v-model="tab" :items="tabs" :label="t('security.title')" />
+  <p class="own" data-test="own-login">
+    <KeyRound :size="16" aria-hidden="true" />
+    <span><strong>{{ t('security.own_login') }}</strong> · {{ t('security.own_login_hint') }}</span>
+    <Button to="/account/security" size="s" :icon="ArrowRight">{{ t('security.own_login_open') }}</Button>
+  </p>
+  <Tabs v-model="tab":items="tabs" :label="t('security.title')" />
   <component :is="active?.component" v-if="active" :key="active.id" />
 </template>
 
 <style scoped>
-.intro { margin-bottom: var(--sp-4); }
+.intro { margin-bottom: var(--sp-3); }
+.own { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin: 0 0 var(--sp-4); padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); font-size: var(--fs-s); }
+.own span { flex: 1; min-width: 14rem; }
 </style>

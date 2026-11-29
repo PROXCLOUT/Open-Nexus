@@ -1,0 +1,7 @@
+{
+  "common.reload": "Recharger",
+  "security.own_login": "Votre connexion et passkeys",
+  "security.own_login_hint": "Les passkeys, la double authentification et les sessions de votre propre compte se trouvent dans la sécurité du compte.",
+  "storeadmin.save_first_line": "Enregistrez d'abord, puis publiez.",
+  "security.own_login_open": "Ouvrir la sécurité du compte"
+}

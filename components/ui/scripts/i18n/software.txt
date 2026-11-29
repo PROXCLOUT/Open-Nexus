@@ -1,5 +1,5 @@
 # Update-Center (Software) und Plattform-Verschiebung
-software.title|Software-Updates|Software updates|Mises à jour logicielles|Actualizaciones de software
+software.title|App-Updates|App updates|Mises à jour des apps|Actualizaciones de apps
 software.subtitle|Verfügbare Updates für Laufzeiten, Datenbanken, Erweiterungen und Apps.|Available updates for runtimes, databases, extensions and apps.|Mises à jour disponibles pour environnements d'exécution, bases de données, extensions et applications.|Actualizaciones disponibles para entornos de ejecución, bases de datos, extensiones y aplicaciones.
 software.subtitle.simple|Hier sehen Sie, was für Ihre Website oder Anwendung aktualisiert werden kann.|Here you see what can be updated for your website or application.|Vous voyez ici ce qui peut être mis à jour pour votre site ou application.|Aquí ve lo que se puede actualizar para su sitio web o aplicación.
 software.intro.what|Hier sind alle Updates, die Sie einspielen dürfen. Sie wählen aus, sehen vorher einen Plan und bestätigen erst dann.|These are all updates you may apply. You select, see a plan first and only then confirm.|Voici toutes les mises à jour que vous pouvez appliquer. Vous choisissez, voyez d'abord un plan et ne confirmez qu'ensuite.|Estas son todas las actualizaciones que puede aplicar. Elige, ve antes un plan y solo entonces confirma.

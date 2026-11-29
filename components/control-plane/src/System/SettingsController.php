@@ -44,6 +44,7 @@ final class SettingsController extends ApiController
         private readonly MailerInterface $mailer,
         private readonly MailRelayTester $relayTester,
         private readonly SystemMailer $systemMailer,
+        private readonly SingleOwner $singleOwner,
     ) {
     }
 
@@ -57,6 +58,12 @@ final class SettingsController extends ApiController
     public function schema(): JsonResponse
     {
         return $this->json($this->engine->schema());
+    }
+
+    #[Op('GET', '/system/single-owner-mode', 'getSingleOwnerMode', 'settings.read')]
+    public function singleOwner(): JsonResponse
+    {
+        return $this->json($this->singleOwner->status());
     }
 
     #[Op('POST', '/system/settings/mail/test', 'testSystemMail', 'settings.manage')]
@@ -108,7 +115,10 @@ final class SettingsController extends ApiController
         $body = Body::from($request);
         $changes = $body->object('changes');
         $this->guardLockout($section, $changes, $request);
+        $owner = $section === 'general' && array_key_exists('singleOwnerMode', $changes) ? ($changes['singleOwnerMode'] ?? false) : null;
+        $owner === true && !$this->singleOwner->enabled() && $this->singleOwner->assertCanEnable(); // 409 system.single_owner_blocked before anything is stored
         $result = $this->engine->patch($section, $body->int('version', 0), $changes);
+        $owner === true && $this->singleOwner->ensureInternal($user);
         if ($result['fields'] !== []) {
             $this->audit->log('settings.section.changed', [
                 'category' => 'configuration', 'actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'settings', 'id' => $section],

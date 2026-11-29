@@ -30,6 +30,7 @@ final class MeController
         private readonly RequestStack $requests,
         private readonly \App\Billing\BillingConfig $billing,
         private readonly \App\Security\DeletionPolicy $deletion,
+        private readonly \App\System\SingleOwner $singleOwner,
     ) {
     }
 
@@ -77,6 +78,7 @@ final class MeController
             } + ['capabilities' => $m->getRole() === Role::Operator ? $this->operatorCapabilities($user) : Capabilities::forRole($m->getRole())];
         }
 
+        $single = $this->singleOwner->enabled();
         $required = $this->settings->mfaRequirementFor($user);
         $impersonation = $this->requests->getCurrentRequest()?->attributes->get('_impersonation');
 
@@ -86,7 +88,8 @@ final class MeController
             'name' => $user->getName(),
             'locale' => $user->getLocale(),
             'memberships' => $memberships,
-            'billingEnabled' => $this->billing->isEnabled(),
+            'billingEnabled' => $this->billing->isEnabled() && !$single,
+            'singleOwnerMode' => $single,
             'security' => ['mfaEnabled' => $this->auth->hasSecondFactor($user), 'mfaRequired' => $required['required'], 'passkeys' => count($this->auth->passkeys($user))],
             'impersonation' => $impersonation instanceof SupportAccess ? [
                 'id' => $impersonation->getId(),

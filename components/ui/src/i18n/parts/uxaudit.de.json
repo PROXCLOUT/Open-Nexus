@@ -1,0 +1,7 @@
+{
+  "common.reload": "Erneut laden",
+  "security.own_login": "Eigene Anmeldung & Passkeys",
+  "security.own_login_hint": "Passkeys, Zwei-Faktor-Anmeldung und Sitzungen Ihres eigenen Kontos stehen nicht hier, sondern in der Kontosicherheit.",
+  "storeadmin.save_first_line": "Erst speichern, dann veröffentlichen.",
+  "security.own_login_open": "Kontosicherheit öffnen"
+}

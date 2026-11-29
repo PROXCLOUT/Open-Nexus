@@ -64,7 +64,7 @@
   "hub.entry.mail-webmail.desc": "Switch the webmail interface for mailboxes on or off.",
   "hub.entry.mail-smtp.title": "SMTP sending of the panel",
   "hub.entry.mail-smtp.desc": "Which server the panel uses to send its own e-mails; with test mail.",
-  "hub.entry.backup-targets.title": "Backup targets",
+  "hub.entry.backup-targets.title": "Backup storage",
   "hub.entry.backup-targets.desc": "Where backups go: own storage or external.",
   "hub.entry.backup-policy.title": "Backup policies",
   "hub.entry.backup-policy.desc": "Schedule, retention and restore test as defaults.",

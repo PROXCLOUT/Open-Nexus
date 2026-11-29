@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { Ban, CheckCircle2, FileText, FlaskConical, History, Network, Rocket, Save, Terminal, Trash2, Undo2, Package, ListChecks, Tag, Layers } from 'lucide-vue-next'
 import { api, errorMessage, unwrap, useLoad } from '@/composables/useApi'
+import { useAuth } from '@/composables/useAuth'
 import { useCrumbTitle } from '@/composables/useCrumbs'
 import { useDialogs } from '@/composables/useDialogs'
 import { useTabQuery } from '@/composables/useTabQuery'
@@ -31,6 +32,7 @@ import type { S } from '@/api/types'
  */
 const props = defineProps<{ id: string }>()
 const { t } = useI18n()
+const { singleOwner } = useAuth()
 const router = useRouter()
 const { confirmPlan } = useDialogs()
 const { push } = useToasts()
@@ -62,7 +64,7 @@ const tabs = computed<TabItem[]>(() => [
   { id: 'scripts', label: t('storeadmin.tab.scripts'), icon: Terminal },
   ...(detail.value?.kind === 'template' ? [{ id: 'stack', label: t('storeadmin.tab.stack'), icon: Layers, badge: draft.value?.stack.enabled ? 1 : undefined }] : []),
   { id: 'rights', label: t('storeadmin.tab.rights'), icon: Network },
-  { id: 'pricing', label: t('storeadmin.tab.pricing'), icon: Tag },
+  ...(singleOwner.value ? [] : [{ id: 'pricing', label: t('storeadmin.tab.pricing'), icon: Tag }]), // Einzelbetrieb: no store prices
   { id: 'versions', label: t('storeadmin.tab.versions'), icon: History, badge: detail.value?.versions },
   { id: 'test', label: t('storeadmin.tab.test'), icon: FlaskConical },
 ])
@@ -123,7 +125,8 @@ const testVersion = computed(() => detail.value?.headVersion ?? '1.0.0')
           <Badge>{{ t('storeadmin.working', { version: detail.headVersion }) }}</Badge>
           <Badge v-if="detail.publishedVersion" tone="info">{{ t('storeadmin.published_version', { version: detail.publishedVersion }) }}</Badge>
         </template>
-        <Button v-if="detail.status !== 'disabled'" variant="primary" :icon="Rocket" :disabled="!canPublish" :title="dirty ? t('storeadmin.save_first') : undefined" @click="act('publish')">{{ t('storeadmin.publish') }}</Button>
+        <span v-if="dirty && detail.status !== 'disabled' && !detail.head.sealed" class="small muted" data-test="save-first" role="status">{{ t('storeadmin.save_first_line') }}</span>
+        <Button v-if="detail.status !== 'disabled'" variant="primary" :icon="Rocket":disabled="!canPublish" :title="dirty ? t('storeadmin.save_first') : undefined" @click="act('publish')">{{ t('storeadmin.publish') }}</Button>
         <Button v-else variant="primary" :icon="CheckCircle2" @click="act('enable')">{{ t('storeadmin.enable') }}</Button>
         <template #more>
           <Button v-if="detail.status === 'published'" variant="ghost" :icon="Ban" @click="act('disable')">{{ t('storeadmin.disable') }}</Button>

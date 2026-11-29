@@ -52,6 +52,7 @@ final class ProjectController extends ApiController
         private readonly PurgeNowPlan $purgePlan,
         private readonly Capacity $capacity,
         private readonly Nodes $nodes,
+        private readonly \App\System\SingleOwner $singleOwner,
     ) {
     }
 
@@ -72,7 +73,20 @@ final class ProjectController extends ApiController
     #[Op('POST', '/subscriptions/{subscriptionId}/projects', 'createProject', 'project.create')]
     public function create(string $subscriptionId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
-        $subscription = $this->access->load(Subscription::class, $subscriptionId);
+        return $this->createIn($this->access->load(Subscription::class, $subscriptionId), $request, $user, false);
+    }
+
+    /** Single-owner mode: the project goes straight into the internal subscription of the owner (no subscription to pick). */
+    #[Op('POST', '/projects', 'createOwnerProject', 'project.create')]
+    public function createOwned(Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $subscription = $this->singleOwner->subscription($user);
+
+        return $this->createIn($this->access->load(Subscription::class, $subscription->getId()), $request, $user, true);
+    }
+
+    private function createIn(Subscription $subscription, Request $request, User $user, bool $owned): JsonResponse
+    {
         $body = Body::from($request);
         $node = null;
         if ($body->has('nodeId')) {
@@ -81,6 +95,7 @@ final class ProjectController extends ApiController
         }
 
         $overrides = Limits::parseOverrides($body->optionalObject('limitOverrides') ?? []);
+        $owned && $overrides = $this->singleOwner->defaultOverrides($overrides);
         $this->capacity->assertRoom([['node' => $node ?? $this->nodes->place(), 'before' => null, 'after' => $this->limitsOfNew($subscription, $overrides), 'subscription' => $subscription]]);
 
         return $this->accepted($this->projects->create(

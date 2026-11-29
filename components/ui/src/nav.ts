@@ -3,7 +3,13 @@ import {
   Users, Package, ShieldCheck, Globe, Boxes, DatabaseBackup, Workflow, Sparkles, Layers, Server, RefreshCw, ScrollText, LifeBuoy, LayoutDashboard, Orbit, FolderKanban, Store, Settings2, Receipt, PackageCheck, BookOpen, PackagePlus, FolderTree, FileCode2, Mail, Activity,
 } from 'lucide-vue-next'
 
-export type NavGroupId = 'hosting' | 'automation' | 'system'
+export type NavGroupId = 'hosting' | 'automation' | 'operations' | 'admin' | 'system'
+
+/** Operator-only groups: shown under their own heading "Betreiber", apart from the customer areas. */
+export const OPERATOR_GROUPS: readonly NavGroupId[] = ['operations', 'admin']
+/** Areas that disappear in single-owner mode (Einzelbetrieb): no customers, subscriptions, service plans or billing. */
+export const SINGLE_OWNER_HIDDEN: readonly string[] = ['customers', 'subscriptions', 'plans', 'billing']
+export interface NavOptions { singleOwner?: boolean }
 
 export interface NavItem {
   id: string
@@ -42,20 +48,21 @@ export const NAV: NavItem[] = [
   { id: 'software', to: '/software', icon: PackageCheck, label: 'nav.software', group: 'hosting', capabilities: ['software.read'], shortcut: 'f', tier: 'more' },
   { id: 'automations', to: '/automations', icon: Workflow, label: 'nav.automations', group: 'automation', capabilities: ['automation.read'], shortcut: 'w', tier: 'more' },
   { id: 'ai', to: '/ai', icon: Sparkles, label: 'nav.ai', group: 'automation', capabilities: ['ai.use', 'ai.manage'], shortcut: 'k', tier: 'more' },
-  // Operators: security center; everyone else: their own account security (MFA, sessions, support access).
-  { id: 'security', to: '/security', icon: ShieldCheck, label: 'nav.security', group: 'system', capabilities: ['authenticated'], shortcut: 'y', tier: 'more' },
-  { id: 'world', to: '/world', icon: Orbit, label: 'nav.world', group: 'system', capabilities: ['system.read'], shortcut: 'e', tier: 'more' },
-  { id: 'storeadmin', to: '/system/store-items', icon: PackagePlus, label: 'nav.storeadmin', group: 'system', capabilities: ['store.manage'], shortcut: 'x', tier: 'more' },
-  { id: 'plans', to: '/plans', icon: Layers, label: 'nav.plans', group: 'system', capabilities: ['serviceplan.manage'], shortcut: 'p', tier: 'more' },
-  { id: 'servers', to: '/system/nodes', icon: Server, label: 'nav.servers', group: 'system', capabilities: ['node.manage'], shortcut: 'v', tier: 'more' },
+  // Betrieb (operators): what runs.
+  { id: 'world', to: '/world', icon: Orbit, label: 'nav.world', group: 'operations', capabilities: ['system.read'], shortcut: 'e', tier: 'more' },
+  { id: 'servers', to: '/system/nodes', icon: Server, label: 'nav.servers', group: 'operations', capabilities: ['node.manage'], shortcut: 'v', tier: 'more' },
   // Operators: utilisation of the whole server by customer, subscription, project, environment, service. Shortcut `g 1` (all letters are taken).
-  { id: 'monitoring', to: '/monitoring', icon: Activity, label: 'nav.monitoring', group: 'system', capabilities: ['metrics.system.read'], shortcut: '1', tier: 'more' },
-  { id: 'php', to: '/system/php', icon: FileCode2, label: 'nav.php', group: 'system', capabilities: ['php.system.read'], shortcut: 'q', tier: 'more' },
-  { id: 'backuptargets', to: '/system/backup-targets', icon: DatabaseBackup, label: 'nav.backuptargets', group: 'system', capabilities: ['backuptarget.read'], shortcut: 'z', tier: 'more' },
-  { id: 'updates', to: '/system/updates', icon: RefreshCw, label: 'nav.updates', group: 'system', capabilities: ['system.update'], shortcut: 'u', tier: 'more' },
-  { id: 'billing', to: '/billing', icon: Receipt, label: 'nav.billing', group: 'system', capabilities: ['billing.read'], shortcut: 'r', tier: 'more' },
-  { id: 'settings', to: '/system/settings', icon: Settings2, label: 'nav.settings', group: 'system', capabilities: ['settings.read'], shortcut: 'i', tier: 'more' },
-  { id: 'audit', to: '/system/audit', icon: ScrollText, label: 'nav.audit', group: 'system', capabilities: ['system.read'], shortcut: 'l', tier: 'more' },
+  { id: 'monitoring', to: '/monitoring', icon: Activity, label: 'nav.monitoring', group: 'operations', capabilities: ['metrics.system.read'], shortcut: '1', tier: 'more' },
+  { id: 'php', to: '/system/php', icon: FileCode2, label: 'nav.php', group: 'operations', capabilities: ['php.system.read'], shortcut: 'q', tier: 'more' },
+  { id: 'backuptargets', to: '/system/backup-targets', icon: DatabaseBackup, label: 'nav.backuptargets', group: 'operations', capabilities: ['backuptarget.read'], shortcut: 'z', tier: 'more' },
+  { id: 'updates', to: '/system/updates', icon: RefreshCw, label: 'nav.updates', group: 'operations', capabilities: ['system.update'], shortcut: 'u', tier: 'more' },
+  { id: 'audit', to: '/system/audit', icon: ScrollText, label: 'nav.audit', group: 'operations', capabilities: ['system.read'], shortcut: 'l', tier: 'more' },
+  // Verwaltung (operators): what is configured. Security: operators get the security center, everyone else their own account security (see `groupOf`).
+  { id: 'plans', to: '/plans', icon: Layers, label: 'nav.plans', group: 'admin', capabilities: ['serviceplan.manage'], shortcut: 'p', tier: 'more' },
+  { id: 'billing', to: '/billing', icon: Receipt, label: 'nav.billing', group: 'admin', capabilities: ['billing.read'], shortcut: 'r', tier: 'more' },
+  { id: 'storeadmin', to: '/system/store-items', icon: PackagePlus, label: 'nav.storeadmin', group: 'admin', capabilities: ['store.manage'], shortcut: 'x', tier: 'more' },
+  { id: 'settings', to: '/system/settings', icon: Settings2, label: 'nav.settings', group: 'admin', capabilities: ['settings.read'], shortcut: 'i', tier: 'more' },
+  { id: 'security', to: '/security', icon: ShieldCheck, label: 'nav.security', group: 'admin', capabilities: ['authenticated'], shortcut: 'y', tier: 'more' },
   { id: 'help', to: '/help', icon: LifeBuoy, label: 'nav.help', group: 'system', capabilities: ['help.read'], shortcut: 'h', tier: 'footer' },
   // Operators and developers (advanced view only, see SidebarNav): documentation at /docs.
   { id: 'docs', to: '/docs', icon: BookOpen, label: 'nav.docs', group: 'system', capabilities: ['system.read', 'service.env.read'], shortcut: 'n', tier: 'footer' },
@@ -64,7 +71,16 @@ export const NAV: NavItem[] = [
 export const GROUP_LABEL: Record<NavGroupId, string> = {
   hosting: 'nav.group.hosting',
   automation: 'nav.group.automation',
+  operations: 'nav.group.operations',
+  admin: 'nav.group.admin',
   system: 'nav.group.system',
+}
+
+const GROUP_ORDER = ['hosting', 'automation', 'operations', 'admin', 'system'] as const
+
+/** Group of an item for this user: the operator-only groups only exist for operators; everyone else finds their own account security under "System". */
+export function groupOf(item: NavItem, capabilities: readonly string[]): NavGroupId {
+  return item.group === 'admin' && !hasCapability(capabilities, 'system.read') ? 'system' : item.group
 }
 
 export function hasCapability(capabilities: readonly string[], needed: string): boolean {
@@ -76,17 +92,20 @@ export function hasAnyCapability(capabilities: readonly string[], needed: readon
 }
 
 /** Items the user may see, in table order. */
-export function visibleNav(capabilities: readonly string[]): NavItem[] {
-  return NAV.filter((item) => hasAnyCapability(capabilities, item.capabilities))
+export function visibleNav(capabilities: readonly string[], opts: NavOptions = {}): NavItem[] {
+  return NAV.filter((item) => hasAnyCapability(capabilities, item.capabilities) && !(opts.singleOwner && SINGLE_OWNER_HIDDEN.includes(item.id)))
 }
 
-export interface NavGroup { id: NavGroupId; label: string; items: NavItem[] }
+export interface NavGroup { id: NavGroupId; label: string; items: NavItem[]; /** operator-only group (Betrieb, Verwaltung) */ operator?: boolean }
 
 /** Visible items grouped for the sidebar; empty groups disappear. */
-export function groupedNav(capabilities: readonly string[]): NavGroup[] {
-  const items = visibleNav(capabilities)
-  return (['hosting', 'automation', 'system'] as const)
-    .map((id) => ({ id, label: GROUP_LABEL[id], items: items.filter((i) => i.group === id) }))
+export function groupedNav(capabilities: readonly string[], opts: NavOptions = {}): NavGroup[] {
+  return groups(visibleNav(capabilities, opts), capabilities)
+}
+
+function groups(items: NavItem[], capabilities: readonly string[]): NavGroup[] {
+  return GROUP_ORDER
+    .map((id) => ({ id, label: GROUP_LABEL[id], items: items.filter((i) => groupOf(i, capabilities) === id), operator: OPERATOR_GROUPS.includes(id) }))
     .filter((g) => g.items.length > 0)
 }
 
@@ -100,14 +119,11 @@ export interface NavLayout {
 }
 
 /** Sidebar layout of the global level: a short main list, the rest under "Mehr". `simple` hides the docs entry. */
-export function navLayout(capabilities: readonly string[], simple = false): NavLayout {
-  const items = visibleNav(capabilities).filter((i) => !(simple && i.id === 'docs'))
-  const moreItems = items.filter((i) => i.tier === 'more')
+export function navLayout(capabilities: readonly string[], simple = false, opts: NavOptions = {}): NavLayout {
+  const items = visibleNav(capabilities, opts).filter((i) => !(simple && i.id === 'docs'))
   return {
     main: items.filter((i) => i.tier === 'main'),
-    more: (['hosting', 'automation', 'system'] as const)
-      .map((id) => ({ id, label: GROUP_LABEL[id], items: moreItems.filter((i) => i.group === id) }))
-      .filter((g) => g.items.length > 0),
+    more: groups(items.filter((i) => i.tier === 'more'), capabilities),
     footer: items.filter((i) => i.tier === 'footer'),
   }
 }

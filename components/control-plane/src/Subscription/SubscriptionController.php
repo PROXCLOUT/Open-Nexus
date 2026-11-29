@@ -48,6 +48,7 @@ final class SubscriptionController extends ApiController
         private readonly Audit $audit,
         private readonly Approvals $approvals,
         private readonly PurgeNowPlan $purgePlan,
+        private readonly \App\System\SingleOwner $singleOwner,
     ) {
     }
 
@@ -67,6 +68,7 @@ final class SubscriptionController extends ApiController
     #[Op('POST', '/subscriptions', 'createSubscription', 'subscription.create')]
     public function create(Request $request, #[CurrentUser] User $user): JsonResponse
     {
+        $this->singleOwner->forbidWhenOn('subscription.create');
         $body = Body::from($request);
         $customer = $this->access->load(Customer::class, $body->string('customerId', 1, 26), 'subscription.create');
         $plan = $this->em->find(ServicePlan::class, $body->string('planId', 1, 26));

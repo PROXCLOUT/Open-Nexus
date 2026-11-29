@@ -106,6 +106,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [Installation und Ersteinrichtung](admin/installation-und-ersteinrichtung.md)
 - [Globale Einstellungen](admin/globale-einstellungen.md)
 - [Kunden und Abonnements](admin/kunden-und-abonnements.md)
+- [Einzelbetrieb (nur mein Server)](admin/einzelbetrieb.md)
 - [Servicepläne und Limits](admin/serviceplaene-und-limits.md)
 - [PHP-Versionen und Sicherheit](admin/php-versionen-und-sicherheit.md)
 - [Software-Update-Center](admin/software-update-center.md)

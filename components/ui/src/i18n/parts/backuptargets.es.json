@@ -1,6 +1,6 @@
 {
-  "nav.backuptargets": "Destinos de copia",
-  "backuptargets.title": "Destinos de copia",
+  "nav.backuptargets": "Almacenamiento de copias",
+  "backuptargets.title": "Almacenamiento de copias",
   "backuptargets.subtitle": "Dónde se guardan sus copias fuera de este servidor. Todos los datos se cifran antes de enviarse.",
   "backuptargets.add": "Añadir destino",
   "backuptargets.empty": "Aún no hay destino de copia",
