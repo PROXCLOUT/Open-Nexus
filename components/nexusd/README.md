@@ -4,7 +4,7 @@ Host-Agent — einziger privilegierter Prozess. Eine statische Go-Binärdatei, n
 
 | | |
 |---|---|
-| Status | Stufe 0 — `fake`-Backend lauffähig; `incus`-Backend für den Entwicklungs-Host umgesetzt (gegen Mock getestet, noch nicht auf echtem Incus) |
+| Status | Stufe 0 — `fake`-Backend lauffähig (Entwicklung); `incus`-Backend läuft auf der Test-VM (Debian 13), Abnahme der einzelnen Bausteine laut [docs/status.md](../../docs/status.md) |
 | Vertrag | [contracts/nexusd-ops.md](../../contracts/nexusd-ops.md) (verbindlich) |
 | Architektur | [docs/architecture/agent-nexusd.md](../../docs/architecture/agent-nexusd.md) |
 
@@ -38,7 +38,7 @@ Neue Fehlercodes: `service.not_found` (404), `database.not_found` (404), `export
 
 ## Festung (Phase 3)
 
-Alles Folgende ist im `fake`-Backend vollständig umgesetzt und getestet; `incus`/`caddy` haben nur ungetestete Gerüste (die meisten Festungs-Operationen antworten dort `backend.error`).
+Alles Folgende ist im `fake`-Backend vollständig umgesetzt und getestet; `incus` läuft auf der Test-VM; nicht alle Operationen sind dort gleich weit (offener Stand: [docs/status.md](../../docs/status.md), Abschnitt 5).
 
 | Thema | Umsetzung |
 |---|---|

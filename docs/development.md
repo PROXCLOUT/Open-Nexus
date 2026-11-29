@@ -61,11 +61,14 @@ contracts/                  verbindliche Schnittstellen (zuerst ändern)
   update-feed.md            signierter Update-Feed
   i18n.md                   Mehrsprachigkeit
 components/
-  nexusd/                   Host-Agent (Go, nur Standardbibliothek)
+  nexusd/                   Host-Agent (Go, nur Standardbibliothek; Backends fake, incus)
   control-plane/            API, Rechte, Jobs, Audit, Reconciler (Symfony 8.1, PHP 8.4)
   ui/                       Studio, Workbench, Operator (Vue 3 + TypeScript)
-  os-image/, connectors/    noch Platzhalter
-scripts/dev.sh              startet den gesamten Entwicklungsstack
+  cli/                      CLI `nexus` (Go, gegen den Vertrag)
+  edge-caddy/, default-pages/  Caddy-Build für die Edge-Zelle, Standardseiten
+  os-image/, connectors/    noch Platzhalter (Image nie gebaut)
+scripts/dev.sh              startet den gesamten Entwicklungsstack (Vordergrund)
+scripts/opennexus.sh        Betriebsbefehl `opennexus` (siehe docs/betrieb/opennexus-befehl.md)
 docs/                       Konzept, ADRs, Roadmap
 .dev/                       Laufzeitdaten des Entwicklungsstacks (Logs, nicht versioniert)
 ```
@@ -82,27 +85,28 @@ Die Datenbank (`components/control-plane/var/data.db`) legt `scripts/dev.sh` bei
 
 ## Make-Ziele (Einstieg)
 
-Im Wurzelverzeichnis: `make help` listet alles. Gedacht für eine Dev-VM mit **8–16 GB RAM**: alles läuft nacheinander (`.NOTPARALLEL`) und mit wenig Parallelität.
+Im Wurzelverzeichnis: `make help` listet alles. Alles läuft nacheinander (`.NOTPARALLEL`) und mit wenig Parallelität; die Test-VM hat 10,6 GB RAM und 4 GB Swap, trotzdem keine zwei schweren Läufe gleichzeitig.
 
 | Ziel | Wirkung |
 |---|---|
-| `make dev` | Dev-Stack (`scripts/dev.sh`) |
+| `make dev` | Dev-Stack im Vordergrund (`scripts/dev.sh`); auf der Test-VM stattdessen die Systemd-Einheit, siehe unten |
 | `make build` | nexusd + nexus-relay (`-trimpath`, Versionsstempel `-X main.version`), CLI `nexus`, UI (`vue-tsc` + `vite build`, ohne Source-Maps) |
 | `make test-fast` | **nur geänderte Dateien** (gegen `main`, plus nicht eingecheckte): `go vet`/`go test -p 2` der betroffenen Pakete, `vitest related --maxWorkers=2`, `phpunit --filter <Testklassen>` (geänderte Tests und Tests, die den Klassennamen einer geänderten Quelldatei nennen), `ContractTest` bei Vertragsänderung, `bash -n` + Skript-Tests. `bash scripts/test-fast.sh --dry-run` zeigt nur, was liefe; `--base <ref>` ändert den Vergleich |
 | `make test-all` | Skript-Tests, Go (nexusd + CLI), UI (Vitest + `vue-tsc`), PHPUnit komplett nacheinander. PHPUnit allein ca. 40 Minuten: nur auf einer ruhigen VM |
-| `make test-go` / `test-ui` / `test-php` / `test-scripts` | einzeln |
+| `make test-go` / `test-ui` / `test-php` / `test-scripts` | einzeln; `test-scripts`: `bash -n` aller Skripte, Tests von `opennexus` und `host-setup.sh --dry-run` |
 | `make lint` | `bash -n` (+ `shellcheck`, wenn installiert), `go vet` + `gofmt -l`, `vue-tsc`, `php -l` und `lint:container`/`lint:yaml` |
+| `make build-nexusd` / `build-cli` / `build-ui` | einzelne Bausteine bauen |
 | `make nexusd-install` | baut nexusd und **zeigt** den Einspiel-Befehl (`sudo opennexus update nexusd --from … --sha256 …`); mit `NEXUSD_INSTALL=1` führt er ihn aus (nur der Betreiber hat sudo) |
 | `make worker-reload` | lädt den Dev-Worker neu (siehe unten) |
 | `make clean-logs` | kürzt Dev-Logs |
 
-**Geschwindigkeit.** Go nutzt den Build-Cache von selbst (`go env GOCACHE`); bleib beim selben Checkout/Pfad, dann sind Neubauten inkrementell. `GO_P=2` und `VITEST_W=2` begrenzen die Parallelität (`make test-go GO_P=1` auf 8 GB, wenn nebenbei andere Arbeit läuft). Composer in Produktion: `--no-dev --classmap-authoritative` (`scripts/build-panel-release.sh`); lokal reicht `composer install` (der Autoloader wird bei Bedarf mit `composer dump-autoload -o` optimiert). Vite: Source-Maps und Größenbericht sind im Build ausgeschaltet, Monaco ist bewusst ein großer, träge geladener Chunk.
+**Geschwindigkeit.** Go nutzt den Build-Cache von selbst (`go env GOCACHE`); bleib beim selben Checkout/Pfad, dann sind Neubauten inkrementell. `GO_P=2` und `VITEST_W=2` begrenzen die Parallelität (`make test-go GO_P=1`, wenn nebenbei andere Arbeit läuft). Composer in Produktion: `--no-dev --classmap-authoritative` (`scripts/build-panel-release.sh`); lokal reicht `composer install` (der Autoloader wird bei Bedarf mit `composer dump-autoload -o` optimiert). Vite: Source-Maps und Größenbericht sind im Build ausgeschaltet, Monaco ist bewusst ein großer, träge geladener Chunk.
 
-**PHPUnit.** `components/control-plane/phpunit.dist.xml` setzt 512 MB `memory_limit`; `make test-php` ruft `php -d memory_limit=512M vendor/bin/phpunit --no-coverage`. PHPUnit hat keine eigene Parallelität und die Tests teilen sich **eine SQLite-Datei**: nie zwei PHPUnit-Läufe gleichzeitig (auch nicht aus zwei Terminals oder zwei Worktrees mit demselben `var/`). Gezielt: `vendor/bin/phpunit --filter KlasseTest` oder `--filter 'KlasseA|KlasseB'`; ohne Coverage (`--no-coverage`), das spart Speicher. Nie PHPUnit, Go-Vollbuild und Vite-Build zugleich auf einer 8-GB-VM ohne Swap.
+**PHPUnit.** `components/control-plane/phpunit.dist.xml` setzt 512 MB `memory_limit`; `make test-php` ruft `php -d memory_limit=512M vendor/bin/phpunit --no-coverage`. PHPUnit hat keine eigene Parallelität und die Tests teilen sich **eine SQLite-Datei**: nie zwei PHPUnit-Läufe gleichzeitig (auch nicht aus zwei Terminals oder zwei Worktrees mit demselben `var/`). Gezielt: `vendor/bin/phpunit --filter KlasseTest` oder `--filter 'KlasseA|KlasseB'`; ohne Coverage (`--no-coverage`), das spart Speicher. Nie PHPUnit, Go-Vollbuild und Vite-Build zugleich auf der Test-VM.
 
 ## Die Dev-VM (opennexus-dev.service)
 
-Auf der Test-VM läuft der Dev-Stack mit dem **echten** nexusd als Dienst, damit er einen Neustart überlebt:
+Auf der Test-VM (Debian 13, 10,6 GB RAM, 4 GB Swap) läuft der Dev-Stack mit dem **echten** nexusd als Dienst, damit er einen Neustart überlebt. Die Einheit ist der übliche Weg dort; `scripts/dev.sh` von Hand ist nur für den Entwicklungsrechner gedacht. Ob das Panel öffentlich läuft und was noch fehlt: [status.md](status.md).
 
 1. Einmalig (root): `sudo bash scripts/dev-autostart/install-dev-autostart.sh <benutzer> [repo-pfad] [--now]` schreibt `/etc/systemd/system/opennexus-dev.service` (Benutzer, Pfad eingesetzt) und legt `~/.config/opennexus/dev.env` aus `scripts/dev-autostart/dev.env.example` an.
 2. `~/.config/opennexus/dev.env` (systemd-`EnvironmentFile`, `KEY=wert`, **keine Geheimnisse**): `NEXUS_REAL_NEXUSD=1`, `NEXUS_UI_PORT=18173`, `NEXUS_UI_ALLOWED_HOSTS=panel.example.com`, optional `NEXUS_UI_HOST`, `NEXUS_DEV_LOG_MAX_MB`. `NEXUSD_URL`/`NEXUSD_KEY` bleiben wie bisher in `components/control-plane/.env.local`.
@@ -117,17 +121,21 @@ Auf der Test-VM läuft der Dev-Stack mit dem **echten** nexusd als Dienst, damit
 
 ## Starten und Stoppen
 
+Auf dem Entwicklungsrechner im Vordergrund:
+
 ```sh
-scripts/dev.sh
+make dev        # oder: scripts/dev.sh
 ```
 
-Das Skript startet nexusd (Fake-Backend), die PHP-API, den Worker (`messenger:consume async delivery`) und den Vite-Dev-Server. Beim ersten Lauf werden Migrationen ausgeführt und `nexus:dev:seed` aufgerufen. Logs liegen unter `.dev/logs/`.
+Auf der Test-VM läuft der Dev-Stack als Dienst `opennexus-dev` (siehe unten). Ihn **nicht** zusätzlich von Hand starten: die Ports sind dann belegt.
+
+Das Skript startet nexusd (Fake-Backend, außer mit `NEXUS_REAL_NEXUSD=1`), die PHP-API, den Worker (`messenger:consume async delivery`), die Zeitgeber (`nexus:reconcile`, Metriken, Backups, Updates …) und den Vite-Dev-Server. Beim ersten Lauf werden Migrationen ausgeführt und `nexus:dev:seed` aufgerufen. Logs liegen unter `.dev/logs/`.
 
 | Dienst | Adresse |
 |---|---|
-| UI | http://localhost:5173 |
+| UI | http://localhost:5173 (Port `NEXUS_UI_PORT`; auf der Test-VM 18173) |
 | Control Plane (API) | http://127.0.0.1:8080 (Health: `/api/v1/health`) |
-| nexusd (fake) | http://127.0.0.1:7701 |
+| nexusd (fake) | http://127.0.0.1:7701 (echter nexusd auf dem Host: `127.0.0.1:7710`, Socket `/run/nexusd/nexusd.sock`) |
 
 Demo-Zugänge (nur Entwicklung): `admin@example.test` / `admin` (Operator), `kunde@example.test` / `kunde` (Inhaber), `agentur@example.test` / `agentur` (Inhaber), `dev@example.test` / `dev` (Entwickler).
 
@@ -144,9 +152,9 @@ Zurücksetzen: Stack stoppen, `components/control-plane/var/data.db` löschen, `
 | CLI | `make -C components/cli test` | `go vet` und `go test ./...` gegen `httptest`-Server |
 | UI | `cd components/ui && npm test` | Vitest: Sprachdateien, Schlüsselgleichheit, keine festen Texte in Templates |
 
-Die Control-Plane-Tests decken unter anderem Login, Rechte, Projekt → Job → Zelle, Deploy mit `pre-deploy`-Snapshot, Plan-und-Bestätigen, Update-Prüfung und Reconciler ab. Es gibt noch keine Browser-End-to-End-Tests.
+Die Control-Plane-Tests decken unter anderem Login, Rechte, Projekt → Job → Zelle, Deploy mit `pre-deploy`-Snapshot, Plan-und-Bestätigen, Update-Prüfung und Reconciler ab. Die Vertragsprüfung `ContractTest` zählt die Operationen aus `contracts/openapi.yaml` (aktuell 692). Browser-Tests sind Playwright (`playwright-core`, `@axe-core/playwright` in `components/ui`); sie sind kein `make`-Ziel.
 
-Vor einem Commit: alle Befehle der betroffenen Komponenten ausführen. `npm run build` prüft zusätzlich die Typen (`vue-tsc`).
+Vor einem Commit: die Befehle der betroffenen Komponenten ausführen, oder `make test-fast` (nur geänderte Dateien). `npm run build` prüft zusätzlich die Typen (`vue-tsc`).
 
 ## CLI `nexus` gegen den Entwicklungsstack
 
@@ -211,6 +219,6 @@ Regeln: [contracts/i18n.md](../contracts/i18n.md). Ablauf für z. B. `it`:
 
 ## Bekannte Grenzen
 
-- Die Backends `incus` und Caddy in nexusd sind ungetestete Gerüste; lauffähig ist nur `fake`.
-- PostgreSQL ist als Zielsystem vorgesehen, getestet wird auf SQLite.
-- Passkeys und Push-Benachrichtigungen fehlen (E-Mail, Webhooks, Ruhezeiten und automatische Sicherheitsupdates im Wartungsfenster sind umgesetzt, siehe [contracts/webhooks.md](../contracts/webhooks.md)). Vollständige Liste: [components/control-plane/README.md](../components/control-plane/README.md).
+- `fake` ist das Entwicklungs-Backend von nexusd. Das Backend `incus` läuft auf der Test-VM; was dort getestet ist und was nicht, steht in [status.md](status.md) (Abschnitte 4 und 5).
+- In der Entwicklung läuft die Control Plane auf SQLite. Produktion ist PostgreSQL in der Zelle `p-panel` (ADR-0022); diese Installation ist noch nicht auf einem echten Host gelaufen.
+- Push-Benachrichtigungen fehlen. E-Mail und Webhooks sind umgesetzt, siehe [contracts/webhooks.md](../contracts/webhooks.md). Vollständige Liste: [components/control-plane/README.md](../components/control-plane/README.md).

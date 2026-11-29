@@ -22,11 +22,16 @@ Kurz und verbindlich: Kontext → Entscheidung → Konsequenzen. Status: vorgesc
 | [0015](adr-0015-extension-library.md) | Erweiterungsbibliothek: Compose, npm, apt, sysext; nur in Zellen, geprüfte Lieferkette | angenommen |
 | [0016](adr-0016-security-ops-stack.md) | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
 | [0017](adr-0017-pruefpunkt-1-entscheidungen.md) | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
+| [0018](adr-0018-store-editor-install-scripts.md) | Bearbeitbarer Store mit Installationsskripten (inkl. Nachtrag Updates) | angenommen |
 | [0019](adr-0019-server-domains-temporary-addresses.md) | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
 | [0021](adr-0021-operator-roles-content-access.md) | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | [0020](adr-0020-webmail-calendar.md) | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
 | [0022](adr-0022-control-plane-production.md) | Control Plane in Produktion: eigene Plattformzelle `p-panel` (Caddy, PHP-FPM, Worker, Timer), PostgreSQL in derselben Zelle (Unix-Socket, Peer), signiertes Release, Installation und Update mit Rückfall | angenommen, auf echtem Host ungetestet |
 | [0023](adr-0023-ssh-gateway-reverse-proxy.md) | SSH/SFTP-Gateway als Reverse-Proxy: Anmeldung (Schlüssel/Passwort) in `p-ssh`, Sitzung in einem sshd der Projektzelle (nur `project`, nur Gateway-Schlüssel); kein Dateizugriff zwischen Zellen, kein chroot | angenommen, auf echtem Host ungetestet |
+| [0024](adr-0024-database-local-only-external-optin.md) | Datenbanken nur lokal erreichbar; Fernzugriff nur mit ausdrücklicher Freigabe je Abonnement | angenommen, auf echtem Host nicht erprobt |
+| [0025](adr-0025-dns-management-cloudflare.md) | DNS-Management mit Cloudflare-Anbieter, Vorlagen und Tunnel-Hostnamen | angenommen (Phasen 1–4 umgesetzt) |
+| [0026](adr-0026-lokale-ki-plattformzelle-p-ai.md) | Lokale KI in der Plattformzelle `p-ai` (Ollama nie auf dem Host) | angenommen, auf echtem Host nicht erprobt |
+| [0027](adr-0027-break-glass-system-terminal.md) | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | angenommen, auf echtem Host nicht erprobt |
 | [0009](adr-0009-ai-adapter.md) | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Offene Produktfragen (noch keine ADR): [open-decisions.md](open-decisions.md).

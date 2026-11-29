@@ -42,6 +42,8 @@ Das Skript startet nexusd mit dem Fake-Backend, die PHP-API, den Worker und den 
 | Control Plane | `http://127.0.0.1:8080` (Health: `/api/v1/health`) |
 | nexusd (Fake) | `http://127.0.0.1:7701` |
 
+Auf der Test-VM läuft derselbe Stack als Dienst `opennexus-dev` (`sudo systemctl start opennexus-dev`); den Ablauf dort beschreibt [development.md](../../development.md).
+
 Demo-Zugänge (nur Entwicklung):
 
 | E-Mail | Passwort | Rolle |
@@ -84,10 +86,10 @@ Die Oberflächen-Tests prüfen unter anderem, dass alle Sprachen dieselben Schl�
 
 ## Bekannte Grenzen
 
-- Die Backends `incus` und Caddy in nexusd sind ungetestete Gerüste. Lauffähig ist nur `fake`.
+- Der Agent nexusd hat die Backends `fake` (Entwicklung) und `incus` (Test-VM). Was auf dem Test-Server geprüft ist, steht in [status.md](../../status.md).
 - PostgreSQL ist das Zielsystem, getestet wird auf SQLite.
-- Passkeys und Push-Nachrichten fehlen.
-- Es gibt keine automatisierten Ende-zu-Ende-Tests im Browser.
+- Push-Nachrichten fehlen.
+- Browser-Ende-zu-Ende-Tests gehören nicht zu `make test-all`.
 
 ## Wenn etwas nicht klappt
 

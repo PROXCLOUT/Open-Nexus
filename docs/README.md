@@ -14,6 +14,9 @@ Einstieg und Landkarte aller Projektdokumente.
 | Dokument | Inhalt |
 |---|---|
 | [development.md](development.md) | Lokaler Start, Toolchain, `make`-Ziele, Dev-VM, Tests, Arbeitsablauf |
+| [status.md](status.md) | Übergabe-Stand: was auf dem Test-Server grün ist, was offen ist, Zahlen |
+| [betrieb/installation.md](betrieb/installation.md) | Ein-Befehl-Installation auf einem Server (Debian 13) |
+| [betrieb/entwicklungs-host.md](betrieb/entwicklungs-host.md) | Test-VM als Entwicklungs-Host einrichten |
 | [betrieb/opennexus-befehl.md](betrieb/opennexus-befehl.md) | Der Betriebsbefehl `opennexus` (status, logs, update, diag, …) |
 | [../contracts/README.md](../contracts/README.md) | Verbindliche Schnittstellen (OpenAPI, nexusd, Update-Feed, i18n) |
 | [decisions/adr-0006-frontend-vue-i18n.md](decisions/adr-0006-frontend-vue-i18n.md) | ADR-0006: Vue 3 + TypeScript, Mehrsprachigkeit per Schlüssel |

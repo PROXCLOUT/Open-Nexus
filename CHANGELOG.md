@@ -7,6 +7,15 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Doku aktualisiert (2026-11-29)
+
+- **Entwicklungsleitfaden** ([development.md](docs/development.md)): Test-VM mit 10,6 GB RAM und 4 GB Swap statt „8 GB ohne Swap“; der Dev-Stack läuft auf der VM als Dienst `opennexus-dev` (statt `setsid scripts/dev.sh`); Ports (UI per `NEXUS_UI_PORT`, echter nexusd `127.0.0.1:7710`); Make-Ziele `test-scripts` und `build-*`; Repo-Aufbau um CLI und Edge-Caddy ergänzt; „Bekannte Grenzen“ auf den Stand der Test-VM gebracht (Backend `incus` läuft, Passkeys sind umgesetzt).
+- **README, CONTRIBUTING, Handbuch Entwicklungsumgebung, nexusd-README:** Status „nur Fake-Backend“ korrigiert, Verweis auf [status.md](docs/status.md).
+- **Umstieg-Doku:** RAM-Angaben und den Start mit `setsid` durch den Dienst ersetzt.
+- **ADR-Index:** fehlende Einträge 0018 und 0024–0027 ergänzt (alle 27 ADRs gelistet).
+- **Plattformdienste:** Tabelle der Plattformzellen (`p-edge` .2, `p-ssh` .5, `p-scan` .6, `p-panel` .7, `p-ai` .8) mit Stand der Test-VM.
+- **Feature-Status** neu erzeugt (`node scripts/feature-status.mjs`): 692 Operationen, 688 umgesetzt.
+
 ### Mehrfachauswahl löschen, auch sofort endgültig, mit einer Unterschrift je Server (2026-11-29)
 
 - Betreiberwunsch: „Ich will auch mehrere Services / Projekte / Abos gleichzeitig löschen können als Inhaber (also auch sofort mit diesem Signing).“ Handbuch: [Endgültig löschen › Mehrfachauswahl](docs/handbuch/admin/endgueltig-loeschen.md).

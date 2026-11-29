@@ -37,13 +37,13 @@ Kopie auf eine andere Maschine (`scp -r "$D" …`). Ohne diese Sicherung nicht w
 
 ## Phase 1: Release beschaffen (nicht auf dieser VM bauen)
 
-Das Panel bauen braucht PHP 8.4 + composer + Node und einige GB RAM: **nicht** auf der 4,8-GB-VM. Entweder das Release aus CI/GitHub nehmen ([release-signieren.md](release-signieren.md)) oder auf einer Build-Maschine `bash scripts/build-release.sh …` bzw. `scripts/build-panel-release.sh build` ausführen und diese Dateien auf die VM kopieren: `opennexus-panel-<v>.tar.gz`, `.entry.json`, `.entry.json.sig`, `store-pubkey.pem`.
+Das Panel bauen braucht PHP 8.4 + composer + Node und einige GB RAM: **nicht** auf der Test-VM (10,6 GB RAM, 4 GB Swap). Entweder das Release aus CI/GitHub nehmen ([release-signieren.md](release-signieren.md)) oder auf einer Build-Maschine `bash scripts/build-release.sh …` bzw. `scripts/build-panel-release.sh build` ausführen und diese Dateien auf die VM kopieren: `opennexus-panel-<v>.tar.gz`, `.entry.json`, `.entry.json.sig`, `store-pubkey.pem`.
 
 Zum Ausprobieren ohne Installation: `sudo bash scripts/install-panel.sh --dry-run --release … --pubkey … --domain <domain> --operator-email <mail>` (liest nichts vom Host und ändert nichts).
 
 ## Phase 2: Produktions-Panel daneben aufbauen (Dev-Stack läuft weiter)
 
-Der Dev-Stack belegt `8080`/`18173` auf dem Host; `p-panel` liegt im Zellennetz und stört nicht. Wegen des Arbeitsspeichers (4,8 GB, kein Swap) vorher unnötige Zellen/Prozesse beenden; `p-panel` begrenzt sich auf 2 GB.
+Der Dev-Stack belegt `8080`/`18173` auf dem Host; `p-panel` liegt im Zellennetz und stört nicht. Wegen des Arbeitsspeichers (10,6 GB RAM, 4 GB Swap) vorher unnötige Zellen/Prozesse beenden; `p-panel` begrenzt sich auf 2 GB.
 
 1. **Schlüssel übernehmen** statt neu erzeugen (nexusd vertraut genau diesem öffentlichen Schlüssel; Dateien müssen der uid 2000 gehören):
 
@@ -78,8 +78,9 @@ Der Dev-Stack belegt `8080`/`18173` auf dem Host; `p-panel` liegt im Zellennetz 
 SQLite → PostgreSQL. Das Schema legt Doctrine an (Phase 2); die **Daten** kommen mit `pgloader` (Debian-Paket, **in `p-panel`**, nicht auf dem Host). Booleans, JSON und Zeitstempel müssen umgesetzt werden: **Erst an einer Kopie proben** und die Zählungen vergleichen.
 
 ```bash
-# Dev-Stack anhalten, damit sich nichts mehr aendert (Prozessgruppe von dev.sh beenden, kein pkill-Muster)
-#   kill -- -<pgid>      oder: sudo systemctl stop opennexus-dev   (falls dessen Zwischenloesung aktiv ist)
+# Dev-Stack anhalten, damit sich nichts mehr aendert (kein pkill-Muster)
+#   sudo systemctl stop opennexus-dev   (Dev-Dienst auf der Test-VM)
+#   kill -- -<pgid>                      (nur, wenn scripts/dev.sh von Hand gestartet wurde)
 sqlite3 components/control-plane/var/data.db ".backup '$D/final.db'"
 sudo incus file push "$D/final.db" p-panel/root/final.db
 sudo incus exec p-panel -- apt-get install -y pgloader
@@ -127,7 +128,7 @@ Alles muss grün sein (nexusd, Incus, Zellen, PostgreSQL, PHP-FPM, Caddy, Worker
 ## Zurück (jederzeit bis zur Phase 5, danach mit Datenverlust seit dem Umstieg)
 
 1. Cloudflare: `panel.<domain>` wieder auf `http://localhost:18173`.
-2. Dev-Stack starten wie bisher (`NEXUS_REAL_NEXUSD=1 NEXUS_UI_PORT=18173 NEXUS_UI_ALLOWED_HOSTS=panel.<domain> setsid scripts/dev.sh`) bzw. `sudo systemctl start opennexus-dev`. Er nutzt weiter `var/data.db` und `.env.local`; Änderungen, die zwischenzeitlich nur in PostgreSQL entstanden, gehen dabei verloren (der Dev-Stack kennt sie nicht).
+2. Dev-Stack starten: `sudo systemctl start opennexus-dev` (Einstellungen in `~/.config/opennexus/dev.env`, nicht von Hand mit `setsid`). Er nutzt weiter `var/data.db` und `.env.local`; Änderungen, die zwischenzeitlich nur in PostgreSQL entstanden, gehen dabei verloren (der Dev-Stack kennt sie nicht).
 3. Produktions-Panel anhalten, damit es nicht doppelt arbeitet: `incus exec p-panel -- systemctl disable --now opennexus-worker opennexus-tick-fast.timer opennexus-tick-slow.timer` und `incus stop p-panel` (`cell.stop` setzt `boot.autostart=false`, die Zelle bleibt aus).
 4. Vollständiger Rückbau: `sudo bash scripts/host-uninstall.sh` entfernt Dienste (Zellen bleiben ohne `--purge-data`); die Sicherung aus Phase 0 stellt Schlüssel und `data.db` wieder her.
 

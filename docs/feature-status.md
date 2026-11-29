@@ -13,7 +13,7 @@ Alles andere läuft weiterhin nur gegen das *Fake*-Backend von nexusd oder gegen
 | Kennzahl | Wert |
 |---|---|
 | Operationen im API-Vertrag (`contracts/openapi.yaml`) | **692** |
-| davon umgesetzt in der Control Plane (nicht 501) | **687** (99 %) |
+| davon umgesetzt in der Control Plane (nicht 501) | **688** (99 %) |
 | davon getestet (PHPUnit fragt den Pfad an) | **680** (99 % der umgesetzten) |
 | davon mit echter nexusd getestet (`RealNexusdTest`, nexusd mit Fake-Backend als echter Prozess) | **17** |
 | im Vertrag geplant, antwortet 501 `feature.not_available` | **4** |
@@ -30,7 +30,7 @@ Testläufe auf `main` (2026-11-25):
 | nexusd (Go) | `make test` | go vet ohne Befund, 16 Pakete mit Tests grün |
 | CLI (Go) | `make test` | go vet + 58 Go-Tests grün (inkl. Vertragsprüfung; Lauf 2026-11-24) |
 
-Statisch gezählte Testfälle im Quelltext: Control Plane 999 Testmethoden, nexusd 685 Go-Tests/Fuzz-Ziele, UI 586 `it/test`-Blöcke, CLI 58 Go-Tests.
+Statisch gezählte Testfälle im Quelltext: Control Plane 1006 Testmethoden, nexusd 687 Go-Tests/Fuzz-Ziele, UI 595 `it/test`-Blöcke, CLI 58 Go-Tests.
 
 **Wie „getestet“ gezählt wird:** Eine Operation gilt als getestet, wenn ein PHPUnit-Test (außer `ContractTest`) ihren Pfad mit passender Methode anfragt. Tests, die nur die 501-Antwort prüfen, zählen nicht, weil 501-Operationen ohnehin nicht als umgesetzt gelten. Das Skript erkennt Pfade aus `api(...)`-Aufrufen inklusive zusammengesetzter Pfade; dynamisch aufgebaute Pfade können übersehen werden (dann wird eher zu wenig als zu viel gezählt). „Getestet“ heißt: der Pfad wird angesprochen und seine Antwort geprüft, nicht, dass jeder Fehlerfall abgedeckt ist.
 
@@ -74,7 +74,7 @@ Die Spalte „Ebenen“ nennt je Ebene den Stand: **API** = umgesetzte von allen
 | Updates & Wartung (Plattform) | 🧪 nur simuliert (Fake-Backend) | API 12/12 · UI ✓ (1) · nexusd system.update.apply (Fake; Incus: Stub) · CLI ✓ (6) | 12 von 12 umgesetzten Operationen getestet |
 | Software-Update-Center (Bestand, Richtlinien) | 🧪 nur simuliert (Fake-Backend) | API 8/8 · UI ✓ (6) · nexusd workload.* · CLI – | 8 von 8 umgesetzten Operationen getestet |
 | Einstellungen (global, Branding) | ✅ umgesetzt + getestet | API 10/10 · UI ✓ (2) · nexusd – · CLI ✓ (3) | 10 von 10 umgesetzten Operationen getestet |
-| Massenaktionen | ✅ umgesetzt + getestet | API 8/8 · UI ✓ (8) · nexusd – · CLI – | 8 von 8 umgesetzten Operationen getestet |
+| Massenaktionen | ✅ umgesetzt + getestet | API 9/9 · UI ✓ (9) · nexusd – · CLI – | 8 von 9 umgesetzten Operationen getestet |
 | Abrechnung (Stripe-Connector, Selbstregistrierung) | ✅ umgesetzt + getestet (15/19) | API 15/19 · UI ✓ (14) · nexusd – · CLI – | 15 von 15 umgesetzten Operationen getestet; 4 noch 501 |
 | Integrationen & Dienstkonten | ✅ umgesetzt + getestet | API 50/50 · UI ✓ (23) · nexusd – · CLI – | 50 von 50 umgesetzten Operationen getestet |
 | Webhooks (ausgehend/eingehend) | ✅ umgesetzt + getestet | API 7/7 · UI ✓ (6) · nexusd – · CLI – | 7 von 7 umgesetzten Operationen getestet |
@@ -190,11 +190,16 @@ Aus den Zahlen abgeleitet; Reihenfolge nach Gewicht für den Weg zum ersten echt
 | 0015 | Erweiterungsbibliothek: Compose, npm, apt, sysext; nur in Zellen, geprüfte Lieferkette | angenommen |
 | 0016 | Sicherheits- und Betriebs-Stack: Coraza-WAF (CRS 4), CrowdSec/Fail2Ban hinter einem Adapter, ClamAV+YARA, WP-CLI, restic-Ziele (S3 u. a.), Überwachung, CVE-Feeds, Lagezentrum | angenommen |
 | 0017 | Prüfpunkt 1: eigene Genehmiger-Passkeys je Node, Auto-Snapshot vor Datenvernichtung, Firewall unabhängig von nexusd | angenommen |
+| 0018 | Bearbeitbarer Store mit Installationsskripten (inkl. Nachtrag Updates) | angenommen |
 | 0019 | Server-Domains und temporäre Adressen: einstufig `<name>.<Server-Domain>`, Platzhalter-Eintrag und -Zertifikat, Zufallsnamen, Ablauf | angenommen |
 | 0021 | Betreiberrollen (Administrator, Support, Techniker, Nur lesen, eigene) und `content.access`: Kundeninhalte ohne Support-Freigabe, jeder Zugriff protokolliert und für den Kunden sichtbar | angenommen, Prüfpunkt ausstehend |
 | 0020 | Webmail (Roundcube, nur in `p-mail`, Anmeldung per Einmal-Token ohne Passwort), Kalender und Kontakte (Radicale), Spam- und Virenprüfung (Rspamd + ClamAV) | angenommen |
 | 0022 | Control Plane in Produktion: eigene Plattformzelle `p-panel` (Caddy, PHP-FPM, Worker, Timer), PostgreSQL in derselben Zelle (Unix-Socket, Peer), signiertes Release, Installation und Update mit Rückfall | angenommen, auf echtem Host ungetestet |
 | 0023 | SSH/SFTP-Gateway als Reverse-Proxy: Anmeldung (Schlüssel/Passwort) in `p-ssh`, Sitzung in einem sshd der Projektzelle (nur `project`, nur Gateway-Schlüssel); kein Dateizugriff zwischen Zellen, kein chroot | angenommen, auf echtem Host ungetestet |
+| 0024 | Datenbanken nur lokal erreichbar; Fernzugriff nur mit ausdrücklicher Freigabe je Abonnement | angenommen, auf echtem Host nicht erprobt |
+| 0025 | DNS-Management mit Cloudflare-Anbieter, Vorlagen und Tunnel-Hostnamen | angenommen (Phasen 1–4 umgesetzt) |
+| 0026 | Lokale KI in der Plattformzelle `p-ai` (Ollama nie auf dem Host) | angenommen, auf echtem Host nicht erprobt |
+| 0027 | Break-glass System-Terminal: Root-Shell auf dem Host nur mit zweiter Signatur, aufgezeichnet und befristet | angenommen, auf echtem Host nicht erprobt |
 | 0009 | KI-Anbieter (Claude, OpenAI, Ollama lokal/extern), Modellzuweisung an Kunden | angenommen |
 
 Alle ADRs sind Entscheidungen, keine Umsetzungsnachweise. Welche Teile umgesetzt sind, zeigt die Bereichstabelle.
@@ -785,6 +790,7 @@ Achtung: 32 Operationen sind keinem Bereich zugeordnet (getPhpCatalog, updatePhp
 | `bulkServices` | POST `/api/v1/bulk/services` | authenticated | ✓ | ✓ | – | ✓ | – | Sammelaktion auf Services (Plan, dann bestätigen) |
 | `bulkDomains` | POST `/api/v1/bulk/domains` | authenticated | ✓ | ✓ | – | ✓ | – | Sammelaktion auf Domains (Plan, dann bestätigen) |
 | `bulkCustomers` | POST `/api/v1/bulk/customers` | authenticated | ✓ | ✓ | – | ✓ | – | Sammelaktion auf Kunden (Plan, dann bestätigen) |
+| `bulkDeleteItems` | POST `/api/v1/system/bulk-delete` | authenticated | ✓ | – | – | ✓ | – | Mehrere Dinge gleichzeitig löschen (Plan, dann bestätigen; auch „Endgültig löschen“) |
 | `listBulkOperations` | GET `/api/v1/bulk/operations` | authenticated | ✓ | ✓ | – | ✓ | – | Sammelaktionen auflisten (Eltern-Jobs) |
 | `getBulkOperation` | GET `/api/v1/bulk/operations/{bulkId}` | authenticated | ✓ | ✓ | – | ✓ | – | Fortschritt und Ergebnis je Element |
 | `retryBulkOperation` | POST `/api/v1/bulk/operations/{bulkId}/retry-failed` | authenticated | ✓ | ✓ | – | ✓ | – | Fehlgeschlagene Elemente erneut versuchen |
@@ -1243,15 +1249,15 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 |---|---|---|---|---|
 | `/login` |  | – | 1 | echte Daten |
 | `/` | nav.overview | – | 9 | echte Daten |
-| `/customers` | nav.customers | customer.create | 15 | echte Daten |
-| `/customers/:id/:section?` | (Detail) | customer.create | 35 | echte Daten |
-| `/subscriptions` | nav.subscriptions | subscription.read | 13 | echte Daten |
-| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 82 | echte Daten |
-| `/projects` | nav.projects | project.read | 4 | echte Daten |
-| `/projects/:id/:section?` | (Detail) | project.read | 65 | echte Daten |
+| `/customers` | nav.customers | customer.create | 17 | echte Daten |
+| `/customers/:id/:section?` | (Detail) | customer.create | 37 | echte Daten |
+| `/subscriptions` | nav.subscriptions | subscription.read | 15 | echte Daten |
+| `/subscriptions/:id/:section?` | (Detail) | subscription.read | 84 | echte Daten |
+| `/projects` | nav.projects | project.read | 14 | echte Daten |
+| `/projects/:id/:section?` | (Detail) | project.read | 67 | echte Daten |
 | `/environments/:id/cron` | (Detail) | cron.read | 12 | echte Daten |
 | `/environments/:id/wordpress` | (Detail) | wordpress.read | 9 | echte Daten |
-| `/environments/:id/:section?` | (Detail) | project.read | 54 | echte Daten |
+| `/environments/:id/:section?` | (Detail) | project.read | 56 | echte Daten |
 | `/store` | nav.store | extension.read, extension.manage | 1 | echte Daten |
 | `/store/:id` | (Detail) | extension.read, extension.manage | 2 | echte Daten |
 | `/system/store-items/:id` | (Detail) | store.manage | 11 | echte Daten |
@@ -1263,10 +1269,10 @@ Im Code, aber nicht in der Operationstabelle des Vertrags: `php.config.set`.
 | `/bulk/:id` | (Detail) | – | 7 | echte Daten |
 | `/billing` | nav.billing | billing.read | 15 | echte Daten |
 | `/billing/return` | nav.billing | billing.read | 2 | echte Daten |
-| `/services` | nav.services | service.read | 12 | echte Daten |
+| `/services` | nav.services | service.read | 14 | echte Daten |
 | `/services/new` | services.new | service.manage | 5 | echte Daten |
-| `/services/:id/:section?` | (Detail) | service.read | 53 | echte Daten |
-| `/domains` | nav.domains | domain.read | 22 | echte Daten |
+| `/services/:id/:section?` | (Detail) | service.read | 55 | echte Daten |
+| `/domains` | nav.domains | domain.read | 24 | echte Daten |
 | `/domains/:id/:section?` | (Detail) | domain.read | 32 | echte Daten |
 | `/backups` | nav.backups | backup.read | 6 | echte Daten |
 | `/automations` | nav.automations | automation.read | 7 | echte Daten |
@@ -1322,7 +1328,7 @@ Seiten, die nur 501-Operationen aufrufen, zeigen „Bald verfügbar“ bzw. Demo
 | help | `/help` | system | help.read | footer |
 | docs | `/docs` | system | system.read, service.env.read | footer |
 
-UI ruft 372 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
+UI ruft 373 verschiedene Operationen auf, davon 4 noch 501: `listSignupPlans`, `startSignup`, `verifySignup`, `getSignupStatus`.
 
 ## Anhang D: CLI `nexus`
 

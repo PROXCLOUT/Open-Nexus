@@ -18,3 +18,17 @@ Jeder Dienst läuft in einer **eigenen Plattformzelle** und wird ausschließlich
 | KI | [ai.md](ai.md) | 4 (A/B), 5 (C) |
 
 Regel: Bausteine hinter **Adaptern**, Rückfallebene benannt (siehe Gesamtkonzept Risiken „Junge Bausteine“).
+
+## Plattformzellen auf der Test-VM
+
+Adressen aus der Zellenbrücke `10.77.0.0/24` (Gateway `.1`, Plattformzellen `.2` bis `.9`, Projektzellen ab `.10`; Stand 2026-11-29, Details in [status.md](../status.md)):
+
+| Zelle | Adresse | Aufgabe | Stand auf der Test-VM |
+|---|---|---|---|
+| `p-edge` | .2 | Caddy, Eingang über Cloudflare Tunnel | läuft |
+| `p-ssh` | .5 | SSH/SFTP-Gateway ([ADR-0023](../decisions/adr-0023-ssh-gateway-reverse-proxy.md)) | Gateway neu gebaut, auf dem Host noch nicht abgenommen |
+| `p-scan` | .6 | ClamAV und YARA | läuft, Signatur-Update geprüft |
+| `p-panel` | .7 | Produktions-Panel (Caddy, PHP-FPM, Worker, PostgreSQL, [ADR-0022](../decisions/adr-0022-control-plane-production.md)) | nicht installiert; auf der Test-VM läuft der Dev-Stack |
+| `p-ai` | .8 | lokale KI, Ollama ([ADR-0026](../decisions/adr-0026-lokale-ki-plattformzelle-p-ai.md)) | ab Werk aus; auf dem Host eingerichtet, Modell geladen |
+
+`p-dns` (.3, PowerDNS, [dns.md](dns.md)) und `p-mail` (Postfix, Dovecot, Rspamd, [mail.md](mail.md)) sind weitere Plattformzellen; `p-mail` hat keine feste Adresse in den Unterlagen.

@@ -8,12 +8,12 @@ Ein Image booten, Domain eintragen, fertig: ein Server, der Websites, Apps, E-Ma
 
 | | |
 |---|---|
-| Status | Konzept + lauffähiger Kern (Entwicklung) |
+| Status | Lauffähig auf einer Test-VM (Debian 13, Incus, Cloudflare Tunnel); Betrieb mit echten Kundendaten noch nicht freigegeben, siehe [docs/status.md](docs/status.md) |
 | Version | Konzept 2.1 |
 | Lizenz | AGPL-3.0 (geplant) |
 | Arbeitsname | OpenNexus OS (Distribution) / OpenNexus (Plattform) |
 
-Der Kern läuft lokal mit einem Fake-Backend. Echte Hosts (Incus, ZFS, Caddy), das OS-Image und Stufe-0-Messungen stehen noch aus. Details: [CONTRIBUTING.md](CONTRIBUTING.md#aktueller-stand).
+Der Kern läuft lokal mit einem Fake-Backend und auf einer Test-VM mit Incus. Das OS-Image, die Produktionsinstallation auf einem Hetzner-Server und die Stufe-0-Messungen stehen noch aus. Stand und offene Punkte: [docs/status.md](docs/status.md), Details: [CONTRIBUTING.md](CONTRIBUTING.md#aktueller-stand).
 
 ## Versprechen
 
@@ -50,7 +50,7 @@ nexusd · Incus · ZFS · nftables · WireGuard
 Unveränderliches Basis-Image (Debian 13) · A/B-Updates
 ```
 
-Im Kern sichtbar sind bisher Control Plane (Symfony), nexusd (Fake-Backend) und UI (Vue 3). Plattformzellen, Incus/ZFS und das Image sind Konzept.
+Auf der Test-VM laufen Incus, nexusd als Dienst, die Edge-Zelle `p-edge` und die Plattformzellen `p-ssh`, `p-scan`, `p-ai` und `p-mail` (Stand: [docs/status.md](docs/status.md)). ZFS und das OS-Image sind noch Konzept.
 
 ## Schnellstart
 
@@ -63,11 +63,11 @@ export PATH="$HOME/.local/bin:$PATH"
 scripts/dev.sh
 ```
 
-`scripts/dev.sh` startet nexusd (Fake-Backend), API, Worker und die UI. Beim ersten Lauf werden Datenbank und Demodaten angelegt. Stoppen mit `Ctrl+C`.
+`scripts/dev.sh` (oder `make dev`) startet nexusd (Fake-Backend), API, Worker und die UI im Vordergrund. Beim ersten Lauf werden Datenbank und Demodaten angelegt. Stoppen mit `Ctrl+C`. Auf der Test-VM läuft derselbe Stack als Dienst `opennexus-dev`, siehe [docs/development.md](docs/development.md).
 
 | Dienst | Adresse |
 |---|---|
-| UI | http://localhost:5173 |
+| UI | http://localhost:5173 (Port per `NEXUS_UI_PORT`) |
 | Control Plane (API) | http://127.0.0.1:8080 |
 | nexusd (fake) | http://127.0.0.1:7701 |
 
@@ -96,7 +96,7 @@ Kurzform, nur Komfort (führt das Skript ungeprüft aus):
 curl -fsSL <url>/install.sh | sudo bash -s -- --domain example.com --email admin@example.com --yes
 ```
 
-Vorher ansehen: `sudo bash install.sh --domain example.com --email admin@example.com --dry-run`. Der Installer prüft Signatur und SHA-256 jedes Release-Teils; Selbstprüfung nach dem Start: `sudo opennexus-status`. Veröffentlichen und signieren: [release-signieren.md](docs/betrieb/release-signieren.md). **Noch auf keinem echten Server gelaufen.**
+Vorher ansehen: `sudo bash install.sh --domain example.com --email admin@example.com --dry-run`. Der Installer prüft Signatur und SHA-256 jedes Release-Teils; Selbstprüfung nach dem Start: `sudo opennexus-status`. Veröffentlichen und signieren: [release-signieren.md](docs/betrieb/release-signieren.md). Der Ein-Befehl-Installer ist **noch nicht auf einem echten Server gelaufen**; die Einzelschritte (`host-setup.sh`) laufen auf der Test-VM.
 
 ## Dokumentation
 
@@ -117,10 +117,10 @@ Vorher ansehen: `sudo bash install.sh --domain example.com --email admin@example
 | Pfad | Rolle | Stand |
 |---|---|---|
 | [contracts](contracts/README.md) | Verbindliche Schnittstellen | verbindlich; Änderungen zuerst hier |
-| [components/nexusd](components/nexusd/README.md) | Host-Agent (Go) | Fake-Backend lauffähig; Incus/Caddy ungetestet |
+| [components/nexusd](components/nexusd/README.md) | Host-Agent (Go) | Backends `fake` (Entwicklung) und `incus` (Test-VM) |
 | [components/control-plane](components/control-plane/README.md) | API, Rechte, Soll-Zustand (Symfony) | Lauffähig (SQLite in Entwicklung) |
 | [components/ui](components/ui/README.md) | Studio · Workbench · Operator (Vue 3) | Lauffähig, vier Sprachen |
-| [components/cli](components/cli/README.md) | CLI `nexus` (Go, nur Standardbibliothek) | Lauffähig, vier Sprachen |
+| [components/cli](components/cli/README.md) | CLI `nexus` (Go, nur Standardbibliothek) | Lauffähig gegen den Vertrag, vier Sprachen |
 | [components/os-image](components/os-image/README.md) | Unveränderliches OS-Image (mkosi, A/B) | geplant |
 | [components/connectors](components/connectors/README.md) | Fachsystem-Connectoren | geplant |
 | [scripts/dev.sh](scripts/dev.sh) | Startet den gesamten Entwicklungsstack | lauffähig |

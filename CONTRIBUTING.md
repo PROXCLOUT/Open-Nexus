@@ -4,18 +4,14 @@ Danke für dein Interesse. Dieses Dokument beschreibt, wie Beiträge willkommen 
 
 ## Aktueller Stand
 
-Es gibt **einen lauffähigen Kern für die Entwicklung**: nexusd mit Fake-Backend, Control Plane (API, Rechte, Jobs, Audit, Update-Benachrichtigung) und UI (Studio, Workbench, Operator) laufen lokal über `scripts/dev.sh`. Einrichtung und Tests: [docs/development.md](docs/development.md).
+Es gibt einen **lauffähigen Kern**: nexusd (Backends `fake` und `incus`), Control Plane (API, Rechte, Jobs, Audit, Update-Benachrichtigung, Mail, DNS, Backups) und UI (Studio, Workbench, Operator). Entwicklung: `make dev` bzw. `scripts/dev.sh`; auf der Test-VM läuft der Stack als Dienst `opennexus-dev`. Einrichtung und Tests: [docs/development.md](docs/development.md). Was auf dem Test-Server bereits grün ist und was offen bleibt: [docs/status.md](docs/status.md).
 
-**Noch nicht umgesetzt:**
+**Noch nicht umgesetzt bzw. offen:**
 
-- Echte Hosts: Incus, ZFS, Caddy (nexusd-Backends sind ungetestete Gerüste); Stufe-0-Messungen
+- Produktionsinstallation: Control Plane in `p-panel` mit PostgreSQL und Ein-Befehl-Installer auf einem echten Server (noch nie gelaufen); Stufe-0-Messungen
 - OS-Image (mkosi, A/B-Updates)
-- Passkeys, Rate-Limit beim Login
-- Zustellung von Benachrichtigungen per E-Mail, Push oder Webhook
-- Automatisches Einspielen von Sicherheitsupdates im Wartungsfenster
+- Push-Benachrichtigungen; Selbstregistrierung (4 Operationen antworten 501)
 - Hilfe-Anfrage-Endpunkt, Restore-Vorschau unter temporärer Adresse
-- Bereiche Mail, DNS, Dateien, Rechnungen; CLI, MCP
-- Browser-End-to-End-Tests
 
 Hilfreiche Beiträge jetzt:
 
