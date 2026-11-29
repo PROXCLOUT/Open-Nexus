@@ -153,3 +153,22 @@ func TestNodePortsSetDatabaseForward(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// ST-15: the SSH gateway reaches the cell network on TCP 22 only; the edge keeps every port (it proxies to any service port).
+func TestSSHGatewayReachesCellsOnPort22Only(t *testing.T) {
+	_, b := newMock(t)
+	createCell(t, b, cellA)
+	rs := string(nftFake(b).Stdin[len(nftFake(b).Stdin)-1])
+	sub := b.Subnet.Masked().String()
+	if !strings.Contains(rs, "ip saddr "+b.platformIP("ssh")+" ip daddr "+sub+" tcp dport 22 accept") {
+		t.Errorf("p-ssh must be admitted on tcp 22:\n%s", rs)
+	}
+	if !strings.Contains(rs, "ip saddr "+b.platformIP("edge")+" ip daddr "+sub+" accept") {
+		t.Errorf("p-edge must keep reaching every port:\n%s", rs)
+	}
+	for _, line := range strings.Split(rs, "\n") {
+		if strings.Contains(line, "saddr "+b.platformIP("ssh")) && strings.Contains(line, "daddr "+sub) && !strings.Contains(line, "tcp dport 22 accept") {
+			t.Errorf("p-ssh rule without the port limit: %s", line)
+		}
+	}
+}

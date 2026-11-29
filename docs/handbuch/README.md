@@ -98,6 +98,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - [KI nutzen](kunden/ki-nutzen.md)
 - [Team einladen](kunden/team-einladen.md)
 - [Sicherheit](kunden/sicherheit.md)
+- [Betreiberzugriff](kunden/betreiberzugriff.md)
 - [Rechnungen und Zahlung](kunden/rechnungen-und-zahlung.md)
 - [Benachrichtigungen](kunden/benachrichtigungen.md)
 

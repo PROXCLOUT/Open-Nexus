@@ -10,7 +10,7 @@ Alle Unterbefehle außer `version`, `help` und `completion` verlangen root. Die 
 
 | Befehl | Wirkung |
 |---|---|
-| `opennexus status [--quiet]` | die Selbstprüfung `opennexus-status`: Host-Dienste, Zellen, Panel, **Betrieb** (sysctl, Swap, Haertung von nexusd, OOM-Schutz, Platte, Journal). Rückgabewert 1 bei rotem Ergebnis |
+| `opennexus status [--quiet]` | die Selbstprüfung `opennexus-status`: Host-Dienste, Zellen, Panel, **Betrieb** (sysctl, Swap, Haertung von nexusd, OOM-Schutz, Platte, Journal). Rückgabewert 1 bei rotem Ergebnis. Warnt (gelb) bei eingeschalteter Host-Shell und wenn der Dev-Stack den öffentlichen Panel-Hostnamen bedient (keine echten Kundendaten) |
 | `opennexus logs [Ziel] [-f] [-n 200]` | Ziel: `nexusd` (Standard), `relay`, `cloudflared`, `incus`, `dev` (opennexus-dev), `panel` (Worker, PHP-FPM, Caddy in `p-panel`), `cell <name>` (Journal der Zelle) |
 | `opennexus restart [nexusd\|relay\|cloudflared\|panel\|all]` | Dienste neu starten (Standard `all`). Ein Neustart von nexusd beendet laufende System-Terminal-Sitzungen |
 | `opennexus update nexusd --from <datei\|verzeichnis\|tar.gz> [--sha256 <hex>] [--no-restart]` | neues nexusd (und aus einem Host-Bundle auch `nexus-relay`) einspielen. **Prüfsumme ist Pflicht**: `--sha256`, eine Seitendatei `<datei>.sha256` oder eine `SHA256SUMS` im selben Verzeichnis (aus `scripts/build-release.sh`). Danach: ELF-Prüfung, vorheriges Binary als `nexusd.prev`, atomar ersetzen, neu starten, bis zu 30 s auf `/v1/health` warten, sonst **automatisch zurück** |

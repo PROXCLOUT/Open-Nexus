@@ -1,0 +1,8 @@
+{
+  "support.transparency.title": "Was Betreiber sehen und tun können",
+  "support.transparency.access": "Ohne Ihre Freigabe sehen Betreiber keine Inhalte Ihrer Projekte (Dateien, Datenbanken, Postfächer, Protokolle). Mit einer Support-Freigabe darf die Support-Rolle genau das ansehen, was Sie freigeben, für die gewählte Zeit.",
+  "support.transparency.deploy": "Wichtig: Betreiber mit dem Recht, Dienste zu ändern oder auszurollen, können Programme in Ihrer Zelle ausführen und damit grundsätzlich auch Inhalte lesen. Das ist technisch nicht zu trennen. Wir nehmen dieses Risiko offen in Kauf und begrenzen es durch Rollen, Anmeldeschutz und das Protokoll.",
+  "support.transparency.log": "Jeder Zugriff auf Inhalte wird protokolliert und ist für Sie sichtbar (Zugriffsprotokoll, auf Wunsch mit Benachrichtigung). Eine Beschreibung aller Rollen steht im Handbuch unter Betreiberzugriff.",
+  "mailadmin.settings.wm_host_test_notice": "Webmail erst nach dem Host-Test T-30 einschalten (Absenderbindung der Mail-Zelle). Bis dahin bleibt Webmail aus. Testschritte: docs/qualitaet/host-tests-pruefpunkt-2.md.",
+  "sysshell.disabled_notice": "Die Host-Shell ist ausgeschaltet. Das ist der Normalzustand: Das System-Terminal ist nur für Notfälle. Wer sich am Server anmelden kann, schaltet sie vorübergehend ein: host-setup.sh mit der Option allow-host-shell erneut ausführen oder systemctl enable --now opennexus-hostshell.socket, danach nexusd neu starten. Nach dem Notfall wieder ausschalten (host-setup.sh ohne die Option oder systemctl disable --now opennexus-hostshell.socket). Das Kommando opennexus status warnt, solange sie eingeschaltet ist."
+}

@@ -321,7 +321,9 @@ else
   rm -rf "$TMP"; trap - EXIT
 fi
 CADDY_ENV="$(mktemp)"
-printf 'PANEL_EDGE_IP=%s\n' "$edge_ip" >"$CADDY_ENV"
+# CSP des Panels (ST-13): Standard report-only; PANEL_CSP_HEADER=Content-Security-Policy in der Umgebung des Aufrufs schaltet auf "scharf" (docs/betrieb/csp-umschalten.md)
+case "${PANEL_CSP_HEADER:-Content-Security-Policy-Report-Only}" in Content-Security-Policy | Content-Security-Policy-Report-Only) ;; *) die "PANEL_CSP_HEADER: Content-Security-Policy oder Content-Security-Policy-Report-Only" ;; esac
+printf 'PANEL_EDGE_IP=%s\nPANEL_CSP_HEADER=%s\n' "$edge_ip" "${PANEL_CSP_HEADER:-Content-Security-Policy-Report-Only}" >"$CADDY_ENV"
 if [ "$DRY_RUN" = 1 ]; then note "wuerde $ENV_IN/caddy.env schreiben: PANEL_EDGE_IP=$edge_ip"; else
   run incus file push --mode 0644 --uid 0 --gid 0 "$CADDY_ENV" "$CELL$ENV_IN/caddy.env"
 fi

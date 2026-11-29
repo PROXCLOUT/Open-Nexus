@@ -7,6 +7,16 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Sicherheit: Entscheidungen des Betreibers zu Prüfpunkt 2, SSH-Port-Begrenzung, CSP (2026-11-29)
+
+- Der Betreiber hat die fünf Empfehlungen aus Prüfpunkt 2 mit „Ja“ entschieden ([Risikoliste](docs/security/risikoliste.md), R-03, R-14, R-15, R-16, R-22).
+- **Support-Rolle und Kundeninhalt (R-03): angenommen und offen gesagt.** Neue Kundenseite [Betreiberzugriff](docs/handbuch/kunden/betreiberzugriff.md) und Textblock unter „Sicherheit › Support-Zugriff“ (vier Sprachen): welche Rolle was sieht, dass Ausroll-Rechte Code in der Zelle bedeuten, dass jeder Zugriff protokolliert und sichtbar ist.
+- **Mail ohne Webmail starten (R-14):** Webmail ist ab Werk aus (war schon so); Hinweis in den Mail-Einstellungen „erst nach Host-Test T-30 einschalten“; genaue Host-Testschritte für die Absenderbindung (T-30) in [docs/qualitaet/host-tests-pruefpunkt-2.md](docs/qualitaet/host-tests-pruefpunkt-2.md).
+- **System-Terminal nur im Notfall (R-16):** `--allow-host-shell` bleibt aus; Hinweis in Einstellungen › System-Terminal, wenn die Host-Shell aus ist (zeitweise einschalten, danach wieder ausschalten); `opennexus status` warnt, solange sie an ist, und nennt den Befehl zum Ausschalten.
+- **SSH-Gateway (ST-15, R-15): `p-ssh` erreicht Projektzellen nur noch auf TCP 22** (nftables in nexusd, `egress.go`: Plattformzellen tragen jetzt optional einen Port; die Edge bleibt ohne Begrenzung). Go-Tests (`TestSSHGatewayReachesCellsOnPort22Only`, `TestRulesetMailCell`) prüfen das erzeugte Regelwerk; Host-Test T-35 mit Schritten im Host-Test-Dokument. `sshpiperd` bleibt die spätere Option. **Neues nexusd einspielen** (`make nexusd-install`); die Regeln gelten nach der nächsten Zellenänderung bzw. dem Abgleich.
+- **Produktion (R-22):** „keine echten Kundendaten vor dem Umstieg auf `p-panel`“ in Risikoliste und [status.md](docs/status.md); `opennexus status` warnt, wenn der Dev-Stack (`opennexus-dev.service`) läuft und ein Tunnel (cloudflared mit Token) das Panel öffentlich macht.
+- **CSP (ST-13, R-13):** konservative Content-Security-Policy, zuerst **nur meldend**: Caddy von `p-panel` für die Oberfläche (`PANEL_CSP_HEADER`, installierbar über `install-panel.sh`), `App\Security\PanelCsp` für API-Antworten (`NEXUS_CSP=report-only|enforce|off`), Vite-Dev-Server. Umschalten auf scharf: [docs/betrieb/csp-umschalten.md](docs/betrieb/csp-umschalten.md). Folgearbeit: Sitzungstoken aus `localStorage`, HSTS.
+
 ### Sicherheit: Prüfpunkt 2 (Code-Tests, vorgemerkte Punkte, Risikoliste) (2026-11-29)
 
 - Auftrag des Betreibers: „security test durchführen und lücken dokumentieren sowie schließen und risiko liste“. Bericht: [docs/security/reviews/2026-11-29-pruefpunkt-2.md](docs/security/reviews/2026-11-29-pruefpunkt-2.md) (0 Kritisch, 3 Hoch, 9 Mittel, 11 Niedrig), Risikoliste: [docs/security/risikoliste.md](docs/security/risikoliste.md).

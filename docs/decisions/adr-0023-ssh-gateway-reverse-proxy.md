@@ -94,3 +94,7 @@ Der private Gateway-Schlüssel muss für das Konto lesbar sein, unter dem das Sk
 - Positiv: keine Dateizugriffe zwischen Zellen, die Sitzung hat dieselben Rechte und dieselbe Umgebung wie das Web-Terminal; SFTP, SCP, Shell und Befehle funktionieren mit Standardwerkzeugen; die Kundenanmeldung (Schlüssel, Passwort-Hash) wird tatsächlich ausgewertet.
 - Negativ: ein zweiter sshd je Zelle mit SSH-Anmeldung (Speicher), Restrisiko aus 7, ein `ForceCommand`-Skript, das bei Fehlern in der Zelle (sshd tot, Adresse geändert) die Anmeldung mit einem allgemeinen Fehler beendet.
 - Neu zu beweisen auf dem Host: siehe [host-e2e-2026-11-25.md](../qualitaet/host-e2e-2026-11-25.md), Abschnitt SSH.
+
+## Nachtrag 2026-11-29 (Prüfpunkt 2, ST-15)
+
+`p-ssh` darf neue Verbindungen in das Zellennetz nur noch auf **TCP 22** öffnen (nftables, `egress.go`: `nftPlatform` mit Port; die Edge bleibt ohne Begrenzung). Ein Ausbruch aus `ForceCommand` erreicht damit nur die sshd der Zellen. Entscheidung des Betreibers: so starten; `sshpiperd` (Schlüssel nie in Reichweite eines Kundenkontos) bleibt die spätere Option vor dem ersten nicht vertrauten Kunden mit Shell-Zugang. Host-Test: T-35 in [host-tests-pruefpunkt-2.md](../qualitaet/host-tests-pruefpunkt-2.md).

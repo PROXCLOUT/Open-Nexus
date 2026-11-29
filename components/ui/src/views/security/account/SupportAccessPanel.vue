@@ -87,6 +87,12 @@ const revoke = (g: S['SupportAccessGrant']) => async () => {
         </li>
       </ul>
     </LoadState>
+      <section class="transparency" data-test="operator-transparency">
+      <h4>{{ t('support.transparency.title') }}</h4>
+      <p class="small muted">{{ t('support.transparency.access') }}</p>
+      <p class="small muted">{{ t('support.transparency.deploy') }}</p>
+      <p class="small muted">{{ t('support.transparency.log') }}</p>
+    </section>
   </Card>
 
   <FormDialog v-if="creating" :title="t('support.grant.create')" :busy="busy" :error="formError" :disabled="!valid" :submit-label="t('support.grant.create')" size="l" @close="creating = false" @submit="create">
@@ -111,6 +117,8 @@ const revoke = (g: S['SupportAccessGrant']) => async () => {
 </template>
 
 <style scoped>
+.transparency { margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--border); display: grid; gap: var(--sp-2); }
+.transparency h4 { margin: 0; }
 .list { display: grid; gap: var(--sp-2); margin-top: var(--sp-3); }
 .list li { display: flex; gap: var(--sp-3); align-items: center; padding: var(--sp-2) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius); flex-wrap: wrap; }
 .grow { flex: 1; min-width: 14rem; display: grid; gap: 2px; }

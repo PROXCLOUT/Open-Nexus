@@ -110,6 +110,7 @@ const tone = (s?: string) => (s === 'online' ? 'ok' : s === 'off' || !s ? 'neutr
       </Card>
 
       <Card v-if="draft.webmail" :title="t('mailadmin.settings.webmail')">
+        <p v-if="!original?.webmail?.enabled" class="small" role="note" data-test="wm-host-test-notice"><strong>{{ t('mailadmin.settings.wm_host_test_notice') }}</strong></p>
         <p class="row small muted"><Badge :tone="tone(wmStatus)">{{ t(`mailadmin.status.webmail.${wmStatus ?? 'off'}`) }}</Badge></p>
         <Switch v-model="draft.webmail.enabled" :label="t('mailadmin.settings.wm_enabled')" :hint="t('mailadmin.settings.wm_enabled_hint')" :example="t('mailadmin.settings.wm_enabled_example')" />
         <TextField :model-value="draft.webmail.url ?? ''" :label="t('mailadmin.settings.wm_url')" :hint="t('mailadmin.settings.wm_url_hint')" :example="t('mailadmin.settings.wm_url_example')" mono @update:model-value="emptyToNull(draft.webmail as never, 'url')($event)" />

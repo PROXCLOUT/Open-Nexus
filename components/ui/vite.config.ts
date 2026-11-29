@@ -15,6 +15,8 @@ export default defineConfig({
     host: '127.0.0.1',
     port: Number(process.env.NEXUS_UI_PORT ?? 5173),
     // Panel über den Cloudflare-Tunnel (z. B. panel.beispiel.de): erlaubte Host-Namen kommagetrennt in NEXUS_UI_ALLOWED_HOSTS
+    // CSP in development: report-only and looser than production (Vite injects inline scripts and a WebSocket for hot reload); the real policy is App\\Security\\PanelCsp::UI
+    headers: { 'Content-Security-Policy-Report-Only': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
     allowedHosts: process.env.NEXUS_UI_ALLOWED_HOSTS ? process.env.NEXUS_UI_ALLOWED_HOSTS.split(',') : undefined,
     // /dbadmin: in development the control plane shows a notice instead of the tool (in production the edge forwards into the cell)
     // /ws and /stream: the stream relay (nexus-relay: terminal WebSocket, binary file up-/download). The Host header stays that of the dev server,

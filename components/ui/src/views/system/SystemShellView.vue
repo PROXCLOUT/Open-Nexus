@@ -34,6 +34,7 @@ const mayShell = computed(() => can('system.shell'))
 const dialog = ref(false)
 const busy = ref(false)
 const error = ref('')
+const hostShellOff = ref(false) // nexusd answered hostshell.disabled: show how to switch it on temporarily (and off again)
 const session = ref<S['SystemShellSession'] | null>(null)
 const endedReason = ref('')
 const form = reactive<ShellForm>({ nodeId: '', reason: '', durationMinutes: 15 })
@@ -67,6 +68,7 @@ async function start() {
     form.reason = ''
   } catch (e) {
     const code = e instanceof ApiError ? e.problem.code : undefined
+    if (code === 'hostshell.disabled') hostShellOff.value = true
     const key = problemKey(code)
     error.value = key ? t(key) : errorMessage(e)
   } finally { busy.value = false }
@@ -93,6 +95,7 @@ function ended(reason: string) {
           <li>{{ t('sysshell.rule_incus') }}</li>
           <li>{{ t('sysshell.rule_enable') }}</li>
         </ul>
+        <p v-if="hostShellOff" class="warn" role="note" data-test="hostshell-disabled-notice">{{ t('sysshell.disabled_notice') }}</p>
         <p v-if="endedReason" class="muted" role="status">{{ t('sysshell.ended_note') }}</p>
         <div class="actions"><Button variant="danger" :icon="SquareTerminal" :disabled="!nodeOptions.length" @click="openDialog">{{ t('sysshell.open') }}</Button></div>
       </Card>

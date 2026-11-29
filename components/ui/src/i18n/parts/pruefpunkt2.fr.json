@@ -1,0 +1,8 @@
+{
+  "support.transparency.title": "Ce que les opérateurs peuvent voir et faire",
+  "support.transparency.access": "Sans votre accord, les opérateurs ne voient aucun contenu de vos projets (fichiers, bases de données, boîtes mail, journaux). Avec une autorisation de support, le rôle support voit exactement ce que vous libérez, pendant la durée choisie.",
+  "support.transparency.deploy": "Important : les opérateurs autorisés à modifier ou déployer des services peuvent exécuter des programmes dans votre cellule et donc, en principe, lire des contenus. Techniquement, on ne peut pas les séparer. Nous acceptons ce risque ouvertement et le limitons par les rôles, la protection de connexion et le journal.",
+  "support.transparency.log": "Chaque accès à un contenu est consigné et visible pour vous (journal d'accès, avec notification si vous le souhaitez). Une description de tous les rôles figure dans le manuel sous accès opérateur.",
+  "mailadmin.settings.wm_host_test_notice": "N'activez le webmail qu'après le test hôte T-30 (liaison de l'expéditeur de la cellule mail). D'ici là, laissez-le désactivé. Étapes : docs/qualitaet/host-tests-pruefpunkt-2.md.",
+  "sysshell.disabled_notice": "Le shell hôte est désactivé. C'est l'état normal : le terminal système est réservé aux urgences. Quiconque peut se connecter au serveur l'active temporairement : relancer host-setup.sh avec l'option allow-host-shell ou systemctl enable --now opennexus-hostshell.socket, puis redémarrer nexusd. Le désactiver après l urgence (host-setup.sh sans l'option ou systemctl disable --now opennexus-hostshell.socket). La commande opennexus status avertit tant qu'il est actif."
+}

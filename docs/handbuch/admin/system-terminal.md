@@ -20,6 +20,8 @@ Standardmäßig ist die Host-Shell **aus**. Dann meldet das Panel ruhig „Die H
 - **Bestehender Host:** `sudo bash scripts/host-setup.sh --trust-key <pfad> --login-origin <url> --approval-listen <h:p> --approval-origin <https-url> --allow-host-shell` mit den bisherigen Optionen erneut ausführen (idempotent). Das schreibt `opennexus-hostshell.socket` und `opennexus-hostshell@.service` und startet nexusd mit `--allow-host-shell` neu.
 - **OS-Image:** `echo NEXUSD_ALLOW_HOST_SHELL=1 | sudo tee -a /etc/opennexus/nexusd.env && sudo systemctl enable --now opennexus-hostshell.socket && sudo systemctl restart nexusd`.
 
+**Nur für den Notfall (Entscheidung Betreiber 2026-11-29):** Schalter nur für den Anlass einschalten und danach sofort wieder aus. Ist die Host-Shell aus, zeigt die Seite Einstellungen › System-Terminal beim Versuch, sie zu öffnen, diese Anleitung. `sudo opennexus status` warnt, solange sie eingeschaltet ist.
+
 Ausschalten: `host-setup.sh` ohne `--allow-host-shell` erneut ausführen (entfernt Socket und Einheit) bzw. `sudo systemctl disable --now opennexus-hostshell.socket`. **Wichtig:** nexusd bleibt dabei **voll gehärtet** (`ProtectSystem=strict` usw.); die Root-Shell läuft in einer eigenen Einheit, nexusd vermittelt nur den Datenstrom und zeichnet auf. Ein Neustart von nexusd beendet laufende Sitzungen. `sudo opennexus status` zeigt den Zustand (gelb: eingeschaltet).
 
 ## Öffnen

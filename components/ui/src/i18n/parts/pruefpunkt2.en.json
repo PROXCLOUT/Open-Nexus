@@ -1,0 +1,8 @@
+{
+  "support.transparency.title": "What operators can see and do",
+  "support.transparency.access": "Without your approval operators cannot see the content of your projects (files, databases, mailboxes, logs). With a support grant the support role may look at exactly what you release, for the time you choose.",
+  "support.transparency.deploy": "Important: operators who may change or deploy services can run programs in your cell and therefore can in principle read content. This cannot be separated technically. We accept this risk openly and limit it through roles, sign-in protection and the log.",
+  "support.transparency.log": "Every access to content is logged and visible to you (access log, with notification if you wish). A description of all roles is in the manual under operator access.",
+  "mailadmin.settings.wm_host_test_notice": "Switch webmail on only after host test T-30 (sender binding of the mail cell). Until then keep webmail off. Test steps: docs/qualitaet/host-tests-pruefpunkt-2.md.",
+  "sysshell.disabled_notice": "The host shell is switched off. This is the normal state: the system terminal is for emergencies only. Whoever can log in to the server switches it on temporarily: run host-setup.sh again with the allow-host-shell option or systemctl enable --now opennexus-hostshell.socket, then restart nexusd. Switch it off again after the emergency (host-setup.sh without the option or systemctl disable --now opennexus-hostshell.socket). The command opennexus status warns while it is on."
+}

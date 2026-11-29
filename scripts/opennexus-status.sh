@@ -54,6 +54,13 @@ if [ "$(systemctl show -p Restart --value nexusd.service 2>/dev/null)" = always 
 systemctl cat nexus-relay.service >/dev/null 2>&1 && unit_check nexus-relay.service 1 "nexus-relay"
 if [ -s /etc/cloudflared/token ]; then unit_check cloudflared.service 1 "cloudflared (Tunnel)"
 else unit_check cloudflared.service 0 "cloudflared ($(tr_ 'noch kein Token: ingress.tunnel.set' 'no token yet: ingress.tunnel.set'))"; fi
+# Dev-Stack bedient den oeffentlichen Panel-Hostnamen (Pruefpunkt 2, R-22): Vite-Dev-Server + Symfony dev hinter dem Tunnel/der Edge.
+# Kriterium: opennexus-dev.service laeuft UND ein Zugang von aussen ist eingerichtet (cloudflared mit Token).
+if [ "$(systemctl is-active opennexus-dev.service 2>/dev/null || true)" = active ]; then
+  pub=""
+  [ -s /etc/cloudflared/token ] && [ "$(systemctl is-active cloudflared.service 2>/dev/null || true)" = active ] && pub="cloudflared"
+  if [ -n "$pub" ]; then warn "$(tr_ "Der DEV-STACK (opennexus-dev.service) bedient den oeffentlichen Panel-Hostnamen (${pub# }): KEINE echten Kundendaten, bis das Panel in p-panel laeuft (docs/betrieb/umstieg-dev-auf-produktion.md)" "the DEV STACK (opennexus-dev.service) serves the public panel hostname (${pub# }): NO real customer data until the panel runs in p-panel (docs/betrieb/umstieg-dev-auf-produktion.md)")"; fi
+fi
 if systemctl is-enabled opennexus-dev.service >/dev/null 2>&1; then warn "opennexus-dev.service $(tr_ 'ist aktiv geschaltet (nur Test-VM, nicht fuer Produktion)' 'is enabled (test VM only, not for production)')"; fi
 
 head_ "$(tr_ '== Betrieb (Kernel, Speicher, Haertung) ==' '== Operations (kernel, memory, hardening) ==')"
@@ -80,7 +87,7 @@ if systemctl cat nexusd.service >/dev/null 2>&1; then
   oom="$(systemctl show -p OOMScoreAdjust --value nexusd.service 2>/dev/null || true)"
   if [ "${oom:-0}" -le -500 ] 2>/dev/null; then ok "nexusd OOMScoreAdjust=$oom"; else warn "nexusd OOMScoreAdjust=${oom:-0} ($(tr_ 'erwartet <= -500: host-setup.sh erneut ausfuehren' 'expected <= -500: re-run host-setup.sh'))"; fi
   if systemctl cat opennexus-hostshell.socket >/dev/null 2>&1; then
-    if [ "$(systemctl is-active opennexus-hostshell.socket 2>/dev/null)" = active ]; then warn "$(tr_ 'System-Terminal ist EINGESCHALTET (opennexus-hostshell.socket aktiv, Root-Shell nur mit zweiter Signatur)' 'system terminal is ON (opennexus-hostshell.socket active, root shell only with second signature)')"
+    if [ "$(systemctl is-active opennexus-hostshell.socket 2>/dev/null)" = active ]; then warn "$(tr_ 'System-Terminal ist EINGESCHALTET (opennexus-hostshell.socket aktiv, Root-Shell nur mit zweiter Signatur) - nur fuer Notfaelle, danach wieder ausschalten: sudo systemctl disable --now opennexus-hostshell.socket' 'system terminal is ON (opennexus-hostshell.socket active, root shell only with second signature) - emergencies only, switch off afterwards: sudo systemctl disable --now opennexus-hostshell.socket')"
     else bad "opennexus-hostshell.socket $(tr_ 'ist installiert, aber nicht aktiv' 'is installed but not active')"; fi
   fi
   [ ! -e /etc/systemd/system/nexusd.service.d/host-shell.conf ] || bad "$(tr_ 'veraltetes Drop-in nexusd.service.d/host-shell.conf schaltet die Haertung ab: entfernen (host-setup.sh erneut ausfuehren)' 'obsolete drop-in nexusd.service.d/host-shell.conf disables hardening: remove it (re-run host-setup.sh)')"
