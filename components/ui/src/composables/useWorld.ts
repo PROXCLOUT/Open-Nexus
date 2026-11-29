@@ -5,6 +5,7 @@ import type { S } from '@/api/types'
 import { loadTopology, useTopology, type Topology } from './useTopology'
 import { useWidget } from './useWorldData'
 import { useLiveFeed } from './useLiveFeed'
+import { demoModeAllowed } from '@/utils/demoMode'
 import { demoTopology } from '@/views/world/demo'
 import { aggregateOrigins, flowLines, type ServerOf } from '@/components/world/data/flows'
 import {
@@ -27,7 +28,7 @@ export function createWorld() {
   const router = useRouter()
 
   // ---- demo mode: development builds only (`?demo=1`; `?demo=2` = about 300 topology nodes). Production always shows the real API. ----
-  const demoAllowed = import.meta.env.DEV
+  const demoAllowed = demoModeAllowed()
   const demoScale = computed(() => (!demoAllowed ? 0 : route.query.demo === '2' ? 2 : route.query.demo === '1' ? 1 : 0))
   const demoOn = computed(() => demoScale.value > 0)
   function setDemo(on: boolean) { void router.replace({ query: { ...route.query, demo: on ? '1' : undefined } }) }

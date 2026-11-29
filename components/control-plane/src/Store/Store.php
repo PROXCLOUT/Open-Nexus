@@ -98,7 +98,7 @@ final class Store
     /** @return array<string, mixed> the public representation (`StoreItem`) */
     public static function view(array $item): array
     {
-        unset($item['compose'], $item['port'], $item['releases']);
+        unset($item['compose'], $item['port'], $item['releases'], $item['demo']);
         // operator presets never leave the server: not the default of a hidden input, not the repository the install script clones
         foreach ($item['inputs'] ?? [] as $n => $field) {
             ($field['hidden'] ?? false) === true && $item['inputs'][$n]['default'] = null;
@@ -154,6 +154,8 @@ final class Store
             'descriptionKey' => 'extension.'.str_replace('.', '_', $id).'.description',
             'version' => $latest['version'],
             'icon' => null,
+            // invented entries (made-up publishers, repository on example.org): shown only in tests and on the fake dev stack, see StoreCatalog
+            'demo' => true,
             'trust' => $trust,
             'publisher' => $publisher,
             'channel' => 'stable',

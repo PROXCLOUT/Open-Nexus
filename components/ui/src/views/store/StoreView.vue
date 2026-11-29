@@ -52,6 +52,7 @@ const description = (i: S['StoreItem']) => (i.description ? i.description.slice(
       </RouterLink>
     </li>
   </ul>
+  <EmptyState v-else-if="!table.loading.value && filters.kind === 'extension' && !filters.category" :icon="Store" :title="t('store.empty_extensions')" :text="can('store.manage') ? t('store.empty_extensions_hint_op') : t('store.empty_extensions_hint')" />
   <EmptyState v-else-if="!table.loading.value" :icon="Store" :title="t('store.empty')" :text="t('store.empty_hint')" />
 </template>
 

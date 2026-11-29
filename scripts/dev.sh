@@ -53,6 +53,8 @@ start worker bash -c 'while true; do php -d memory_limit=512M bin/console messen
 start timers bash -c 'n=0; while true; do php bin/console nexus:reconcile -q || true; php bin/console nexus:metrics:sample -q || true; php bin/console nexus:monitors:run -q || true; php bin/console nexus:alerts:evaluate -q || true; php bin/console nexus:cron:tick -q || true; php bin/console nexus:automations:tick -q || true; php bin/console nexus:integrations:tick -q || true; if [ $((n % 10)) -eq 0 ]; then php bin/console nexus:updates:check -q || true; php bin/console nexus:maintenance:run -q || true; php bin/console nexus:vulnerabilities:check -q || true; php bin/console nexus:geoip:update -q || true; php bin/console nexus:billing:run -q || true; fi; if [ $((n % 2)) -eq 0 ]; then php bin/console nexus:backup:run -q || true; fi; if [ $((n % 30)) -eq 0 ]; then php bin/console nexus:notifications:digest -q || true; fi; n=$((n + 1)); sleep 30; done'
 # UI listens on 127.0.0.1 by default; NEXUS_UI_HOST=0.0.0.0 makes it reachable from other machines
 # (e.g. the Windows host of a VM). The API stays on 127.0.0.1 and is reached through the UI's /api proxy.
+# Demo data in the UI (world view toggle) only on the fake nexusd; against a real nexusd the panel never shows invented data
+[ "${NEXUS_REAL_NEXUSD:-0}" = 1 ] || export VITE_NEXUS_DEMO=1
 start ui npm --prefix "$ROOT/components/ui" run dev -- --host "${NEXUS_UI_HOST:-127.0.0.1}"
 
 cat <<MSG

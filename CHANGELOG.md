@@ -7,6 +7,13 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Keine erfundenen Daten im Produkt (2026-11-30)
+
+- **Audit** [dummy-daten-audit-2026-11-30.md](docs/qualitaet/dummy-daten-audit-2026-11-30.md): alle Stellen mit Demo-/Dummy-Daten, ob im Real-Modus erreichbar, und was daraus wurde.
+- **`FakeBackendGuard`**: Demo-Daten und Simulatoren nur in `APP_ENV=test` und im Dev-Stack auf dem Fake-nexusd. `nexus:dev:seed` (Demo-Konten mit Trivialpasswörtern), `nexus:waf:simulate` und `nexus:ips:simulate` verweigern, sobald ein echter nexusd konfiguriert ist (`NEXUSD_URL` ≠ Fake, `NEXUS_REAL_NEXUSD=1`) oder in Produktion.
+- **Store:** die erfundenen Erweiterungen (u. a. „Acme GmbH“, Quell-Repo `example.org`) erscheinen nur noch in Test/Fake-Dev; auf einem echten Host zeigt Store › Erweiterungen den Leerzustand „Noch keine Erweiterungen im Store“ (de/en/fr/es).
+- **UI:** die Demo-Daten der Weltansicht (`?demo=1`) brauchen zusätzlich `VITE_NEXUS_DEMO=1`, das nur `scripts/dev.sh` ohne `NEXUS_REAL_NEXUSD=1` setzt.
+
 ### Doku aktualisiert (2026-11-29)
 
 - **Entwicklungsleitfaden** ([development.md](docs/development.md)): Test-VM mit 10,6 GB RAM und 4 GB Swap statt „8 GB ohne Swap“; der Dev-Stack läuft auf der VM als Dienst `opennexus-dev` (statt `setsid scripts/dev.sh`); Ports (UI per `NEXUS_UI_PORT`, echter nexusd `127.0.0.1:7710`); Make-Ziele `test-scripts` und `build-*`; Repo-Aufbau um CLI und Edge-Caddy ergänzt; „Bekannte Grenzen“ auf den Stand der Test-VM gebracht (Backend `incus` läuft, Passkeys sind umgesetzt).

@@ -6,6 +6,7 @@ namespace App\Store;
 
 use App\Entity\StoreItem;
 use App\Entity\User;
+use App\Support\FakeBackendGuard;
 
 /**
  * The Store as customers and installation jobs see it: the signed catalog of the image (`Store`, static) plus the entries of the
@@ -13,14 +14,14 @@ use App\Entity\User;
  */
 final readonly class StoreCatalog
 {
-    public function __construct(private LocalStore $local)
+    public function __construct(private LocalStore $local, private FakeBackendGuard $guard)
     {
     }
 
     /** @return list<array<string, mixed>> */
     public function all(User $user): array
     {
-        return [...Store::all(), ...$this->local->catalogFor($user)];
+        return [...array_values(array_filter(Store::all(), $this->visible(...))), ...$this->local->catalogFor($user)];
     }
 
     /**
@@ -32,6 +33,7 @@ final readonly class StoreCatalog
     public function find(string $id): ?array
     {
         $static = Store::find($id);
+        $static = $static !== null && $this->visible($static) ? $static : null;
         if ($static !== null || !str_starts_with($id, 'local.')) {
             return $static;
         }
@@ -66,6 +68,12 @@ final readonly class StoreCatalog
         $entity = $this->local->entity($id);
 
         return $entity !== null && $entity->getStatus() === 'published' && $this->local->visibleTo($entity, $user) ? $this->local->catalogItem($entity, $user) : null;
+    }
+
+    /** Invented sample entries (`demo`) never reach a real host: there the Store shows only real templates and the operator's own entries. @param array<string, mixed> $item */
+    private function visible(array $item): bool
+    {
+        return ($item['demo'] ?? false) !== true || $this->guard->allowsDemoData();
     }
 
     public function entity(string $id): ?StoreItem

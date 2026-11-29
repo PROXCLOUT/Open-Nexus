@@ -18,6 +18,7 @@ use App\Entity\User;
 use App\Node\Nodes;
 use App\Security\Role;
 use App\Security\UserFactory;
+use App\Support\FakeBackendGuard;
 use App\Job\JobQueue;
 use App\Project\Projects;
 use App\Service\ServiceCreator;
@@ -45,8 +46,7 @@ final readonly class SeedCommand
         private \App\SecurityOps\Waf\WafEventSimulator $wafSimulator,
         private \App\SecurityOps\Ips\IpsSimulator $ipsSimulator,
         private SettingsEngine $settingsEngine,
-        #[Autowire('%kernel.environment%')]
-        private string $environment,
+        private FakeBackendGuard $guard,
         /** Optional second (fake) node for trying out placement and moves */
         #[Autowire('%env(NEXUSD_URL_2)%')]
         private string $secondNodeUrl,
@@ -55,8 +55,9 @@ final readonly class SeedCommand
 
     public function __invoke(SymfonyStyle $io): int
     {
-        if ($this->environment === 'prod') {
-            $io->error('Demo data with known passwords must not be created in production.');
+        // demo accounts with trivial passwords and demo cells: only on the fake nexusd (dev stack) or in tests, never next to a real nexusd or in production
+        if (!$this->guard->allowsDemoData()) {
+            $io->error($this->guard->refusal());
 
             return 1;
         }
