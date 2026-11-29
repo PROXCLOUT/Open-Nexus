@@ -16,7 +16,7 @@ import EmptyState from '@/components/ui/EmptyState.vue'
  * Search covers titles, descriptions and the individual setting keys of the schema; `/` focuses it.
  */
 const { t, te } = useI18n()
-const { can } = useAuth()
+const { can, singleOwner } = useAuth()
 const router = useRouter()
 
 const settings = useLoad(() => unwrap(api.GET('/system/settings')).catch(() => null))
@@ -24,7 +24,7 @@ const schema = useLoad(() => unwrap(api.GET('/system/settings/schema')).catch(()
 const snapshot = computed(() => (settings.data.value ?? {}) as SettingsSnapshot)
 
 const text = (key: string) => (te(key) ? t(key) : '')
-const entries = computed(() => visibleEntries((c) => can(c)))
+const entries = computed(() => visibleEntries((c) => can(c), { singleOwner: singleOwner.value }))
 const query = ref('')
 const input = ref<HTMLInputElement | null>(null)
 

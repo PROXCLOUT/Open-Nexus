@@ -1143,6 +1143,20 @@ paths:
       responses:
         '200': { description: 'Projekte', content: { application/json: { schema: { $ref: '#/components/schemas/ProjectList' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Projects]
+      summary: 'Projekt im Einzelbetrieb anlegen'
+      description: >
+        Nur im Einzelbetrieb: legt das Projekt direkt im internen Abonnement des Eigentümers an (ohne Abonnement-Auswahl), sonst wie
+        `createProject`. Ohne Einzelbetrieb `409 system.single_owner_mode_off`. `202` mit Job. Grenzen und Kapazität des Servers gelten weiter.
+      operationId: createOwnerProject
+      x-capability: project.create
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ProjectInput' } } } }
+      responses:
+        '202': { $ref: '#/components/responses/JobAccepted' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /projects/{projectId}:
     parameters: [ { $ref: '#/components/parameters/projectId' } ]
     get:
@@ -4734,6 +4748,19 @@ paths:
       x-capability: settings.read
       responses:
         '200': { description: Schema, content: { application/json: { schema: { $ref: '#/components/schemas/SettingsSchema' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /system/single-owner-mode:
+    get:
+      tags: [Settings]
+      summary: 'Einzelbetrieb: Zustand und Hindernisse'
+      description: >
+        Ob der Einzelbetrieb (Einstellungen › Allgemein › `singleOwnerMode`) an ist, die Kennungen des internen Eigentümer-Kunden und
+        -Abonnements (nach dem ersten Einschalten) und die Kunden, die das Einschalten verhindern (nicht interne Kunden mit aktiven Abonnements).
+        Grundlage der Plan-Anzeige vor dem Einschalten.
+      operationId: getSingleOwnerMode
+      x-capability: settings.read
+      responses:
+        '200': { description: Zustand, content: { application/json: { schema: { $ref: '#/components/schemas/SingleOwnerStatus' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
   /system/settings/mail/test:
     post:
@@ -11732,6 +11759,7 @@ components:
         memberships: { type: array, items: { $ref: '#/components/schemas/Membership' } }
         security: { type: object, properties: { mfaEnabled: { type: boolean }, mfaRequired: { type: boolean }, passkeys: { type: integer } } }
         impersonation: { oneOf: [ { type: 'null' }, { $ref: '#/components/schemas/MeImpersonation' } ], description: 'Nur gesetzt, wenn die Anfrage mit einem Impersonationstoken kommt; Fähigkeiten und Mitgliedschaften sind dann genau die des Zielbenutzers.' }
+        singleOwnerMode: { type: boolean, description: 'Einzelbetrieb ist an: die Oberfläche blendet Kunden, Abonnements, Servicepläne und Abrechnung aus und legt Projekte direkt an (`createOwnerProject`)' }
         billingEnabled: { type: boolean, description: 'Der Abrechnungs-Connector ist aktiv (die Oberfläche fragt `/customers/{id}/billing` sonst nicht ab; ohne Connector antwortet es `409 billing.not_enabled`)' }
         operatorRole: { type: [object, 'null'], description: 'Rolle des Betreibers (ADR-0021), sonst null', properties: { id: { type: string }, name: { type: string }, builtin: { type: boolean } } }
         capabilities: { type: array, items: { type: string }, description: 'Plattformweite Fähigkeiten (z. B. system.read, system.update, customer.create); bei Betreibern nach ihrer Rolle (ADR-0021). Fähigkeiten in Kunden-/Abonnement-Bereichen stehen in `memberships[].capabilities`, an einzelnen Ressourcen in deren `permissions`.' }
@@ -13574,6 +13602,17 @@ components:
       type: object
       required: [cpu, memoryMB, diskGB]
       properties: { cpu: { type: number, minimum: 0.1 }, memoryMB: { type: integer, minimum: 128 }, diskGB: { type: integer, minimum: 1 } }
+    SingleOwnerStatus:
+      type: object
+      required: [enabled, blockers]
+      properties:
+        enabled: { type: boolean }
+        ownerCustomerId: { type: [string, 'null'], description: 'Interner Eigentümer-Kunde (nach dem ersten Einschalten)' }
+        subscriptionId: { type: [string, 'null'], description: 'Internes, unbegrenztes, nie abgerechnetes Abonnement' }
+        blockers:
+          type: array
+          description: 'Nicht interne Kunden mit aktiven Abonnements; solange welche existieren, ist Einschalten `409 system.single_owner_blocked`'
+          items: { type: object, required: [customerId, name, subscriptions], properties: { customerId: { type: string }, name: { type: string }, subscriptions: { type: integer } } }
     ProjectInput:
       type: object
       required: [name]
@@ -14811,6 +14850,7 @@ components:
         panelHostname: { $ref: '#/components/schemas/Hostname' }
         defaultLocale: { $ref: '#/components/schemas/Locale' }
         timezone: { type: string, example: Europe/Berlin, description: 'IANA-Zeitzone; Grundlage für Wartungsfenster, Sicherungen, Tagesübersicht' }
+        singleOwnerMode: { type: boolean, default: false, description: 'Einzelbetrieb: ein Server ohne Kunden. Blendet Kunden, Abonnements, Servicepläne, Abrechnung und Store-Preise aus; das Panel nutzt einen internen Eigentümer-Kunden mit einem unbegrenzten internen Abonnement (nie abgerechnet). Anlegen von Kunden, Abonnements, Plänen und Abrechnungsaktionen antwortet `409 system.single_owner_mode`, Lesen bleibt möglich. Einschalten nur ohne andere Kunden mit aktiven Abonnements (`409 system.single_owner_blocked`, `params.customers`); Ausschalten stellt alles wieder her (der interne Kunde heißt „Eigene Projekte“). Änderung nur mit erneuter Anmeldung.' }
         branding:
           type: object
           properties:

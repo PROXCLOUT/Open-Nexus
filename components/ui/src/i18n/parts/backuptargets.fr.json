@@ -1,6 +1,6 @@
 {
-  "nav.backuptargets": "Cibles de sauvegarde",
-  "backuptargets.title": "Cibles de sauvegarde",
+  "nav.backuptargets": "Stockage des sauvegardes",
+  "backuptargets.title": "Stockage des sauvegardes",
   "backuptargets.subtitle": "Où vos sauvegardes sont stockées en dehors de ce serveur. Toutes les données sont chiffrées avant l’envoi.",
   "backuptargets.add": "Ajouter une cible",
   "backuptargets.empty": "Aucune cible de sauvegarde",

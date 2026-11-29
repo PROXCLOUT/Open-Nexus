@@ -13,10 +13,10 @@ const props = defineProps<{ collapsed?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
 const { t } = useI18n()
 const route = useRoute()
-const { capabilities, simple } = useAuth()
+const { capabilities, simple, singleOwner } = useAuth()
 const { badges } = useNavCounts()
 
-const layout = computed(() => navLayout(capabilities.value, simple.value))
+const layout = computed(() => navLayout(capabilities.value, simple.value, { singleOwner: singleOwner.value }))
 const moreItems = computed(() => layout.value.more.flatMap((g) => g.items))
 
 function active(to: string) {
@@ -51,8 +51,9 @@ watch(() => route.path, revealCurrent)
         <ChevronDown v-if="!collapsed" :size="16" aria-hidden="true" class="chev" :class="{ up: shown }" />
       </button>
       <div v-show="shown" id="nav-more" ref="box" class="morebox">
-        <section v-for="g in layout.more" :key="g.id" class="group">
-          <h2 class="gt" :class="{ sr: collapsed }">{{ t(g.label) }}</h2>
+        <section v-for="(g, i) in layout.more" :key="g.id" class="group" :class="{ op: g.operator }">
+          <h2 v-if="g.operator && !layout.more[i - 1]?.operator" class="gt operator" :class="{ sr: collapsed }">{{ t('nav.operator') }}</h2>
+          <h3 class="gt sub" :class="{ sr: collapsed }">{{ t(g.label) }}</h3>
           <ul class="plain">
             <li v-for="item in g.items" :key="item.id">
               <NavLink :to="item.to" :icon="item.icon" :label="t(item.label)" :active="active(item.to)" :collapsed="collapsed" :count="badges[item.id]" @navigate="emit('navigate')" />
@@ -78,5 +79,8 @@ ul { display: grid; gap: 2px; }
 .more.collapsed .count.dot { position: absolute; top: 0.55rem; right: 0.7rem; min-width: 0.6rem; width: 0.6rem; height: 0.6rem; padding: 0; line-height: 0; }
 .morebox { display: grid; gap: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--border); margin-top: var(--sp-1); }
 .gt { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); font-weight: 650; padding: 0 var(--sp-3) var(--sp-1); margin: 0; }
+.gt.operator { color: var(--accent); border-top: 1px solid var(--border); padding-top: var(--sp-3); }
+.gt.sub { font-weight: 600; text-transform: none; letter-spacing: 0; font-size: var(--fs-sm); }
+.group.op .gt.sub { padding-left: var(--sp-3); }
 .gt.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

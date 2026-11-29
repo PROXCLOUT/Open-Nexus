@@ -34,6 +34,12 @@ final class SectionDefinitions
                     'default' => null,
                 ],
                 [
+                    'path' => 'singleOwnerMode',
+                    'type' => 'boolean',
+                    'default' => false,
+                    'reauth' => true,
+                ],
+                [
                     'path' => 'branding.productName',
                     'type' => 'string',
                     'maxLength' => 60,

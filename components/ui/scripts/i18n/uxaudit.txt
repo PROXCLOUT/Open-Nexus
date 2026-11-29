@@ -1,0 +1,6 @@
+# UX audit follow-up 2026-11-29: reload action on load errors, link to the own sign-in in the security center
+common.reload|Erneut laden|Reload|Recharger|Volver a cargar
+security.own_login|Eigene Anmeldung & Passkeys|Your own sign-in & passkeys|Votre connexion et passkeys|Su inicio de sesión y passkeys
+security.own_login_hint|Passkeys, Zwei-Faktor-Anmeldung und Sitzungen Ihres eigenen Kontos stehen nicht hier, sondern in der Kontosicherheit.|Passkeys, two-factor sign-in and sessions of your own account are not here but in the account security.|Les passkeys, la double authentification et les sessions de votre propre compte se trouvent dans la sécurité du compte.|Las passkeys, el inicio de sesión en dos pasos y las sesiones de su propia cuenta no están aquí, sino en la seguridad de la cuenta.
+storeadmin.save_first_line|Erst speichern, dann veröffentlichen.|Save first, then publish.|Enregistrez d'abord, puis publiez.|Guarde primero y luego publique.
+security.own_login_open|Kontosicherheit öffnen|Open account security|Ouvrir la sécurité du compte|Abrir la seguridad de la cuenta

@@ -149,7 +149,7 @@ async function savePlan(r: Row) {
       <Card v-if="catalog.data.value.summary.vulnerable > 0" tone="danger" :title="t('php.banner_title')">
         <p class="banner"><ShieldAlert :size="18" aria-hidden="true" /> {{ t('php.banner', { n: catalog.data.value.summary.vulnerable }) }}</p>
         <div class="row">
-          <Button variant="primary" :icon="Eye" :busy="previewBusy" @click="loadPreview">{{ t('php.upgrade_all') }}</Button>
+          <Button :variant="preview ? undefined : 'primary'" :icon="Eye" :busy="previewBusy" @click="loadPreview">{{ t('php.upgrade_all') }}</Button>
         </div>
         <div v-if="preview" class="stack-s preview">
           <h3>{{ t('php.preview_title', { n: preview.counts?.would_change ?? 0 }) }}</h3>

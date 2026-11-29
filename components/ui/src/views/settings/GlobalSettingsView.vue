@@ -14,6 +14,7 @@ import SettingsFieldInput from '@/components/domain/SettingsFieldInput.vue'
 import SettingsBrandingPreview from '@/components/domain/SettingsBrandingPreview.vue'
 import AiRuntimeCard from '@/views/settings/AiRuntimeCard.vue'
 import Card from '@/components/ui/Card.vue'
+import Dialog from '@/components/ui/Dialog.vue'
 import Button from '@/components/ui/Button.vue'
 import HelpDisclosure from '@/components/ui/HelpDisclosure.vue'
 import StepIntro from '@/components/ui/StepIntro.vue'
@@ -24,11 +25,11 @@ type SectionId = S['SettingsSectionId']
 type Values = Record<string, unknown>
 
 const { t, te } = useI18n()
-const { can, me } = useAuth()
+const { can, me, singleOwner, fetchMe } = useAuth()
 const { push } = useToasts()
 
 const schema = useLoad(() => unwrap(api.GET('/system/settings/schema')))
-const sections = computed(() => schema.data.value?.sections ?? [])
+const sections = computed(() => (schema.data.value?.sections ?? []).filter((s) => !(singleOwner.value && s.id === 'customerDefaults')))
 const route = useRoute()
 const router = useRouter()
 const active = computed({
@@ -91,7 +92,22 @@ const secretSet = (path: string) => !!getPath(original.value, path.replace(/[^.]
 
 const reasonText = (reason: unknown) => (typeof reason === 'string' && te(`settings.invalid.reason.${reason}`) ? t(`settings.invalid.reason.${reason}`) : '')
 
+// Einzelbetrieb: plan -> confirm. Before the mode flips, show what happens (and which customers stand in the way).
+const ownerPlan = ref<S['SingleOwnerStatus'] | null>(null)
+const ownerTarget = ref(false)
 async function save() {
+  const sec = current.value
+  if (!sec || !dirty.value) return
+  const flip = sec.id === 'general' ? (changes.value as Record<string, unknown>).singleOwnerMode : undefined
+  if (typeof flip === 'boolean') {
+    try { ownerPlan.value = await unwrap(api.GET('/system/single-owner-mode')); ownerTarget.value = flip } catch (e) { formError.value = errorMessage(e) }
+    return
+  }
+  await persist()
+}
+async function confirmOwner() { ownerPlan.value = null; await persist() }
+
+async function persist() {
   const sec = current.value
   if (!sec || !dirty.value) return
   saving.value = true
@@ -104,6 +120,7 @@ async function save() {
     draft.value = JSON.parse(JSON.stringify(res))
     version.value = Number(res.version ?? version.value + 1)
     push(t('settings.saved', { section: tx(sec.titleKey, sec.id) }))
+    if (sec.id === 'general') void fetchMe() // the navigation follows the single-owner mode
   } catch (e) {
     if (e instanceof ApiError && e.problem.code === 'settings.version_conflict') conflict.value = true
     else if (e instanceof ApiError && e.problem.code === 'settings.invalid' && typeof e.problem.params?.field === 'string') {
@@ -145,7 +162,7 @@ async function testMail() {
 <template>
   <PageHeader :title="t('settings.page_title')" :subtitle="t('settings.page_subtitle')">
     <Button to="/system/settings" :icon="LayoutGrid">{{ t('hub.all_settings') }}</Button>
-    <Button v-if="can('billing.read')" to="/billing" :icon="Receipt">{{ t('settings.billing_link') }}</Button>
+    <Button v-if="can('billing.read') && !singleOwner" to="/billing" :icon="Receipt">{{ t('settings.billing_link') }}</Button>
   </PageHeader>
   <LoadState :loading="schema.loading.value" :error="schema.error.value" :ready="!!schema.data.value" :lines="6" @retry="schema.reload()">
     <div class="wrap">
@@ -204,6 +221,22 @@ async function testMail() {
       </div>
     </div>
   </LoadState>
+  <Dialog v-if="ownerPlan" :title="t(ownerTarget ? 'singleowner.confirm_on_title' : 'singleowner.confirm_off_title')" size="s" @close="ownerPlan = null">
+    <p>{{ t(ownerTarget ? 'singleowner.confirm_on_text' : 'singleowner.confirm_off_text') }}</p>
+    <ul v-if="ownerTarget" class="plain steps">
+      <li v-for="k in ['hide', 'internal', 'projects', 'api']" :key="k">{{ t(`singleowner.step.${k}`) }}</li>
+    </ul>
+    <div v-if="ownerTarget && ownerPlan.blockers.length" class="conflict" role="alert" data-test="single-owner-blockers">
+      <div>
+        <strong>{{ t('singleowner.blocked', { count: ownerPlan.blockers.length }) }}</strong>
+        <ul class="plain"><li v-for="b in ownerPlan.blockers" :key="b.customerId">{{ b.name }} ({{ t('singleowner.subscriptions', { count: b.subscriptions }) }})</li></ul>
+      </div>
+    </div>
+    <template #footer>
+      <Button variant="ghost" @click="ownerPlan = null">{{ t('common.cancel') }}</Button>
+      <Button variant="primary" :busy="saving" :disabled="ownerTarget && ownerPlan.blockers.length > 0" data-test="single-owner-confirm" @click="confirmOwner">{{ t(ownerTarget ? 'singleowner.confirm_on' : 'singleowner.confirm_off') }}</Button>
+    </template>
+  </Dialog>
 </template>
 
 <style scoped>

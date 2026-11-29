@@ -64,7 +64,7 @@
   "hub.entry.mail-webmail.desc": "Activar o desactivar la interfaz de webmail de los buzones.",
   "hub.entry.mail-smtp.title": "Envío SMTP del panel",
   "hub.entry.mail-smtp.desc": "Servidor con el que el panel envía sus propios correos; con correo de prueba.",
-  "hub.entry.backup-targets.title": "Destinos de copia",
+  "hub.entry.backup-targets.title": "Almacenamiento de copias",
   "hub.entry.backup-targets.desc": "Dónde se guardan las copias: almacenamiento propio o externo.",
   "hub.entry.backup-policy.title": "Políticas de copia",
   "hub.entry.backup-policy.desc": "Horario, conservación y prueba de restauración como valores predeterminados.",

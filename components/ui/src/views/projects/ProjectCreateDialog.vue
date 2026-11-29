@@ -15,7 +15,9 @@ import type { Job, S } from '@/api/types'
 const props = defineProps<{ subscriptionId?: string }>()
 const emit = defineEmits<{ close: []; created: [projectId: string] }>()
 const { t } = useI18n()
-const { isOperator } = useAuth()
+const { isOperator, singleOwner } = useAuth()
+/** Single-owner mode: no subscription to pick, the project goes straight into the internal one (`POST /projects`). */
+const direct = computed(() => singleOwner.value && !props.subscriptionId)
 
 const nodes = ref<Option[]>([])
 const form = reactive({ subscriptionId: props.subscriptionId ?? '', name: '', slug: '', nodeId: '' })
@@ -37,7 +39,7 @@ const subscriptionOk = (x: S['Subscription']) => x.permissions.includes('project
 const slugOk = computed(() => !form.slug || /^[a-z][a-z0-9-]{0,39}[a-z0-9]$/.test(form.slug))
 // Why the submit button is disabled – shown under the form instead of a silently greyed-out button (found by the operator)
 const blocker = computed(() => {
-  if (!form.subscriptionId) return t('projects.blocked_subscription')
+  if (!direct.value && !form.subscriptionId) return t('projects.blocked_subscription')
   if (form.name.trim().length < 2) return t('projects.blocked_name')
   if (!slugOk.value) return t('projects.blocked_slug')
   return ''
@@ -49,7 +51,7 @@ async function submit() {
   error.value = ''
   try {
     const body = { name: form.name.trim(), ...(form.slug ? { slug: form.slug } : {}), ...(form.nodeId ? { nodeId: form.nodeId } : {}) }
-    const job = (await unwrap(api.POST('/subscriptions/{subscriptionId}/projects', { params: { path: { subscriptionId: form.subscriptionId } }, body }))) as Job
+    const job = (await unwrap(direct.value ? api.POST('/projects', { body }) : api.POST('/subscriptions/{subscriptionId}/projects', { params: { path: { subscriptionId: form.subscriptionId } }, body }))) as Job
     jobId.value = job.id
     projectId.value = job.resource?.id ?? ''
   } catch (e) { error.value = errorMessage(e) } finally { busy.value = false }
@@ -62,7 +64,7 @@ function done(job: Job) { if (job.status === 'succeeded') emit('created', job.re
     <template v-if="!jobId">
       <StepIntro :what="t('projects.create_what')" :next="t('projects.create_next')" />
       <EntityPicker
-        v-if="!subscriptionId" v-model="form.subscriptionId" kind="subscription" required :label="t('projects.subscription')" :empty="t('common.choose')" :filter="subscriptionOk"
+        v-if="!subscriptionId && !direct" v-model="form.subscriptionId" kind="subscription" required :label="t('projects.subscription')" :empty="t('common.choose')" :filter="subscriptionOk"
         :hint="t('projects.subscription_hint')" :help="t('projects.subscription_help')" :example="t('projects.subscription_example')"
         @loaded="(l) => { if (!form.subscriptionId && l.length === 1) form.subscriptionId = (l[0] as { id: string }).id }"
       />

@@ -42,6 +42,7 @@ final class BillingController extends ApiController
         private readonly BillingService $service,
         private readonly JobQueue $jobs,
         private readonly Audit $audit,
+        private readonly \App\System\SingleOwner $singleOwner,
         #[Autowire(service: 'limiter.billing_refresh')]
         private readonly RateLimiterFactory $refreshLimiter,
     ) {
@@ -58,6 +59,7 @@ final class BillingController extends ApiController
     #[Op('PUT', '/system/billing', 'setSystemBilling', 'billing.manage')]
     public function saveSettings(Request $request, #[CurrentUser] User $user): JsonResponse
     {
+        $this->singleOwner->forbidWhenOn('billing.settings');
         $b = Body::from($request);
         $raw = $this->config->raw();
         $old = $this->config->view();
@@ -128,6 +130,7 @@ final class BillingController extends ApiController
     #[Op('POST', '/system/billing/test-connection', 'testBillingConnection', 'billing.manage')]
     public function test(): JsonResponse
     {
+        $this->singleOwner->forbidWhenOn('billing.test');
         $key = $this->config->secretKey() ?? throw ProblemException::conflict('billing.not_enabled');
         $state = ['state' => 'ok', 'checkedAt' => gmdate('Y-m-d\TH:i:s\Z'), 'accountName' => null, 'livemode' => BillingConfig::keyMode($key) === 'live'];
         if (BillingConfig::keyMode($key) !== $this->config->get('mode')) {
@@ -159,6 +162,7 @@ final class BillingController extends ApiController
     #[Op('PUT', '/system/billing/prices/{planId}', 'setBillingPriceMapping', 'billing.manage')]
     public function setPrices(string $planId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
+        $this->singleOwner->forbidWhenOn('billing.prices');
         $plan = $this->em->find(ServicePlan::class, $planId) ?? throw ProblemException::notFound('serviceplan.not_found');
         $entries = Body::from($request)->all()['prices'] ?? throw ProblemException::invalid('prices', 'required');
         is_array($entries) && count($entries) <= 2 || throw ProblemException::invalid('prices', 'at most 2 entries');
@@ -171,6 +175,7 @@ final class BillingController extends ApiController
     #[Op('POST', '/system/billing/prices/sync', 'syncBillingPrices', 'billing.manage')]
     public function syncPrices(#[CurrentUser] User $user): JsonResponse
     {
+        $this->singleOwner->forbidWhenOn('billing.prices');
         $this->config->requireEnabled();
 
         return $this->accepted($this->jobs->enqueue('billing.sync_prices', $user, 'billing', []));
@@ -179,6 +184,7 @@ final class BillingController extends ApiController
     #[Op('POST', '/system/billing/reconcile', 'reconcileBilling', 'billing.manage')]
     public function reconcile(#[CurrentUser] User $user): JsonResponse
     {
+        $this->singleOwner->forbidWhenOn('billing.reconcile');
         $this->config->requireEnabled();
 
         return $this->accepted($this->jobs->enqueue('billing.reconcile', $user, 'billing', []));
@@ -250,6 +256,7 @@ final class BillingController extends ApiController
     public function refresh(string $customerId): JsonResponse
     {
         $customer = $this->access->load(Customer::class, $customerId);
+        $this->singleOwner->forbidWhenOn('billing.refresh');
         $this->config->requireEnabled();
         $limit = $this->refreshLimiter->create($customerId)->consume();
         $limit->isAccepted() || throw new ProblemException(429, 'rate_limit.exceeded', ['retryAfter' => max(1, $limit->getRetryAfter()->getTimestamp() - time())]);
@@ -262,6 +269,7 @@ final class BillingController extends ApiController
     public function checkout(string $customerId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $customer = $this->payer($customerId);
+        $this->singleOwner->forbidWhenOn('billing.checkout');
         $b = Body::from($request);
         $subscriptionId = $b->has('subscriptionId') ? $b->optionalString('subscriptionId', 1, 26) : null;
 
@@ -271,7 +279,10 @@ final class BillingController extends ApiController
     #[Op('POST', '/customers/{customerId}/billing/portal', 'createBillingPortalSession', 'billing.checkout')]
     public function portal(string $customerId, #[CurrentUser] User $user): JsonResponse
     {
-        return $this->json($this->service->portal($this->payer($customerId), $user->getEmail()));
+        $customer = $this->payer($customerId);
+        $this->singleOwner->forbidWhenOn('billing.portal');
+
+        return $this->json($this->service->portal($customer, $user->getEmail()));
     }
 
     #[Op('GET', '/customers/{customerId}/invoices', 'listCustomerInvoices', 'billing.read')]

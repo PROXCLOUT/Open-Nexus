@@ -371,6 +371,7 @@ Die Produktbeschreibung stützt sich auf verbindliche Verträge. Wenn Sie ein De
 - Installation und Ersteinrichtung (siehe admin/installation-und-ersteinrichtung)
 - Globale Einstellungen (siehe admin/globale-einstellungen)
 - Kunden und Abonnements (siehe admin/kunden-und-abonnements)
+- Einzelbetrieb (nur mein Server) (siehe admin/einzelbetrieb)
 - Servicepläne und Limits (siehe admin/serviceplaene-und-limits)
 - PHP-Versionen und Sicherheit (siehe admin/php-versionen-und-sicherheit)
 - Software-Update-Center (siehe admin/software-update-center)
@@ -458,6 +459,7 @@ Alle Seiten des Handbuchs nach Zielgruppe, jeweils mit einer Zeile Zusammenfassu
 - Automatisierungen (siehe admin/automatisierungen) [Stand: verfügbar (Entwicklungsstand)]: Wie Sie Abläufe automatisieren, die auf Ereignisse, Webhooks oder einen Zeitplan reagieren, und wie Freigaben dabei funktionieren.
 - Benachrichtigungen und Webhooks (siehe admin/benachrichtigungen-und-webhooks) [Stand: verfügbar (Entwicklungsstand) für E-Mail, Webhooks, Ruhezeiten und die Wiederholung von Zustellungen]: Wie Meldungen an Personen und Fremdsysteme verteilt werden, welche Empfänger es gibt und wie Sie einen Webhook sicher prüfen.
 - DNS und Cloudflare verwalten (siehe admin/dns-cloudflare) [Stand: verfügbar (Entwicklungsstand), nur gegen einen nachgebauten Cloudflare-Server getestet]: Dieses Kapitel richtet sich an Betreiber. Hintergrund und Entscheidungen: ADR-0025 .
+- Einzelbetrieb (nur mein Server, keine Kunden) (siehe admin/einzelbetrieb) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-29): Einstellung, Sperren der ausgeblendeten Bereiche, direkte Projektanlage und Wiederherstellung sind getestet]: Wie Sie Kunden, Abonnements und Zahlung ausschalten, wenn der Server nur Ihnen gehört.
 - Endgültig löschen (ohne Wartezeit) (siehe admin/endgueltig-loeschen) [Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-27)]: Wie Administratoren etwas sofort und unwiderruflich löschen, statt die Wartezeit abzuwarten, und warum dafür trotzdem eine zweite Signatur mit dem Passkey nötig sein kann.
 - Externe Sicherungen: Ziele, Richtlinien und Wiederherstellung (siehe admin/externe-sicherungen) [Stand: verfügbar (Entwicklungsstand) mit simuliertem nexusd]: So sichern Sie Ihre Server und Kundenprojekte auf einen anderen Ort (zum Beispiel einen FTPS-, SFTP- oder S3-Server) und stellen sie bei Bedarf wieder her.
 - Fehlerbehebung (siehe admin/fehlerbehebung) [Stand: verfügbar (Entwicklungsstand) für die Fehlerzustände der Dienste, Domains, Sicherungen und Server]: Die wichtigsten Fehlerzustände in einfachen Worten: Was ist passiert, woran erkennen Sie es, und was tun Sie als Nächstes.
@@ -1756,6 +1758,16 @@ Anlass (Betreiber): „In den Server-Einstellungen soll man einstellen können, 
 - **Risiko, bekannt:** Mit `passkey` und einem Betreiber ohne Passkey kann dieser nicht löschen (gewollt, im Dialog und im Handbuch erklärt). Die Richtlinie schützt nicht gegen eine übernommene Control Plane (das tut allein die Signatur in nexusd).
 - Tests: `DeletionPolicyTest` (Grund beim Bestätigen, nicht im Plan, Kunden unberührt, Passkey statt Passwort, Audit, Schalter), Vitest `deletion.test.ts`. Handbuch: Löschen und Bestätigung (siehe admin/loeschen-und-bestaetigung).
 
+## Nachtrag 2026-11-29 (5): Ergebnis des Prüfpunkts 2 zu den Nachträgen 1–4
+
+Prüfbericht Prüfpunkt 2, Abschnitt 3. Geändert wurde:
+
+- **Reauth durch Umschlag (Nachtrag 2 Nr. 3) reichte nicht (ST-02, Hoch).** Die Bindung an Sitzung und Challenge ist kein Nachweis der Person: Wer die Sitzung hat, bekommt eine Challenge und schreibt einen Umschlag um deren Nonce. Wo die Operation keine Zelle erreicht (Abonnement ohne Projekte, Sicherung ohne Schnappschuss, externer Mail-Server), prüfte niemand die Signatur; sonst wurden die Zellen gestoppt, bevor nexusd ablehnte. **Neu:** Ein Umschlag ersetzt die erneute Anmeldung nur, wenn seine Challenge selbst mit gültigem `X-Nexus-Reauth` angefordert wurde (die Oberfläche schickt ein gültiges Token mit jeder Anfrage mit). Die Methode für die Löschrichtlinie (Nachtrag 4) ist die dort geprüfte; ein Umschlag gilt nie auf Zuruf als „Passkey“. Der Weg über den Anmelde-Passkey (von der Control Plane verifiziert) bleibt.
+- **Sammelfreigabe (Nachtrag 1)** gilt in nexusd nur noch für `cell.purge` und `cell.purge_now` (ST-07); alles andere wurde bestätigt.
+- **Zugangsticket (Nachtrag 3):** Die Fehlversuch-Grenze der Freigabeseite sperrt kein gültig signiertes Ticket mehr aus (ST-06); Prüfreihenfolge, Domänentrennung, Wiederholungsspeicher und Befehlsausgabe wurden bestätigt.
+- **`postMessage`-Rückgabe und COOP (Nachtrag 2 Nr. 1):** bestätigt, keine Änderung.
+- Offen für den Betreiber: „eine Abfrage statt zwei“ auf der Freigabeseite nur mit einer nexusd-Operation, die Umschläge prüft, ohne sie zu verbrauchen (Risikoliste R-25).
+
 # Seite: adr/adr-0018-store-editor-install-scripts (Quelle: docs/decisions/adr-0018-store-editor-install-scripts.md)
 
 ## ADR-0018: Bearbeitbarer Store mit Installationsskripten
@@ -2112,6 +2124,15 @@ Wunsch des Betreibers: „als admin will ich immer die option haben etwas endgü
 6. **Sichtbarkeit für den Kunden.** Audit `environment.purged`, `project.purged`, `subscription.purged`, `mail.domain.purged`, `mail.mailbox.purged` mit Akteur und `metadata`: `name`, `purge_reason`, `purged_kind`, `immediate: true`. `purge_reason` und `purged_kind` stehen auf der Liste der kundentauglichen Metadaten: Der Kunde sieht im Zugriffsprotokoll des Abonnements, wer wann was mit welcher Begründung vernichtet hat (Sichtbarkeitsregel aus Nr. 3).
 
 Restrisiko: Ein kompromittiertes Administratorkonto kann Kundendaten sofort vernichten, braucht dafür aber Passwort (erneute Bestätigung), den eigenen Genehmiger-Passkey auf dem Node und hinterlässt Begründung und Protokoll. Beim nächsten Prüfpunkt prüfen: Umgehung der Signaturbindung (`cell.purge` gegen `cell.purge_now`), Kundensicht auf `purge_reason`, Mail-Löschung bei externem Server (ohne Signatur).
+
+## Anhang (2026-11-29): Ergebnis des Prüfpunkts 2
+
+Prüfbericht Prüfpunkt 2, ST-03, ST-04, ST-19, ST-23.
+
+- **Umwege zum Inhalt geschlossen (ST-03, Hoch).** `ContentAccess` griff nur bei Operationen, die Inhalt zurückgeben. Ein Betreiber ohne `content.access` konnte sich ohne Freigabe einen Weg schaffen (SSH-Benutzer mit eigenem Schlüssel, Cron-Befehl, Postfach-Passwort, sich selbst als Mitglied), und bei Administratoren fehlten diese Schritte im Zugriffsprotokoll des Kunden. Jetzt tragen `createSshUser`, `updateSshUser`, `setSshUserPassword`, `createCronJob`, `updateCronJob`, `runCronJob`, `listCronJobRuns`, `setMailboxPassword`, `createMailAppPassword`, `setMailForward` das Kennzeichen `x-content`; Mitglieder und Rollen eines Kunden (`inviteCustomerUser`, `updateCustomerUser`, `addSubscriptionMember`, `updateSubscriptionMember`) verlangen von Betreibern, die dort nicht selbst Mitglied sind, `content.access` (protokolliert als `operator.content_access`, Inhaltstyp `members`) oder eine uneingeschränkte Freigabe. Ausnahme: der erste Benutzer eines Kunden ohne Benutzer.
+- **Inhaltstyp der Freigabe (ST-04).** Operationen ohne eigenen Inhaltstyp (Dateien, Terminal, SSH, Cron, Mitglieder, Malware-Berichte) brauchen eine Freigabe für **alle** Inhaltstypen; eine auf `logs` beschränkte Freigabe öffnet nur noch Logs.
+- **Bleibt (Entscheidung Betreiber, Risikoliste R-03):** Wer Dienste ändern und ausrollen darf, kann Code in der Zelle ausführen; Auftrags- und Build-Protokolle sind ohne Freigabe lesbar. „Kundeninhalte nur mit Freigabe“ gilt für die direkten Wege, nicht als harte Grenze gegen böswilliges Betriebspersonal mit Ausroll-Rechten.
+- Rollen-Eskalation: kein Weg gefunden. „Letzter Administrator“ ist ohne Sperre gezählt (ST-19, Wettlauf möglich).
 
 # Seite: adr/adr-0022-control-plane-production (Quelle: docs/decisions/adr-0022-control-plane-production.md)
 
@@ -3067,6 +3088,54 @@ Cloudflare-Fehler erscheinen als Code (`dns.provider_auth_failed`, `dns.provider
 ## Noch nicht auf einem echten Konto geprüft
 
 Alles ist gegen einen nachgebauten Cloudflare-Server getestet (Seiten, 429, 5xx, Doppelte). Beim ersten Lauf auf einem echten Konto prüfen: Seitenumbruch großer Zonen, Fehlerformen, TXT-Anführungszeichen, SRV/CAA, Tunnel-Konfiguration.
+
+# Seite: admin/einzelbetrieb (Quelle: docs/handbuch/admin/einzelbetrieb.md)
+
+## Einzelbetrieb (nur mein Server, keine Kunden)
+
+Wie Sie Kunden, Abonnements und Zahlung ausschalten, wenn der Server nur Ihnen gehört.
+
+[Stand: umgesetzt gegen das Fake-Backend (Entwicklungsstand 2026-11-29): Einstellung, Sperren der ausgeblendeten Bereiche, direkte Projektanlage und Wiederherstellung sind getestet.]
+
+## Worum geht es?
+
+OpenNexus OS ist ein Panel für Kunden, Abonnements und Zahlung. Läuft auf dem Server nur Ihr eigenes Hosting, brauchen Sie davon nichts. Im **Einzelbetrieb** verschwinden diese Bereiche, und Sie legen Projekte direkt an.
+
+## Einschalten
+
+1. Öffnen Sie **Einstellungen › Allgemein** (Betreiber).
+2. Schalten Sie **Einzelbetrieb (nur mein Server, keine Kunden)** ein und speichern Sie.
+3. Das Panel zeigt zuerst, was passiert, und fragt nach. Danach bestätigen Sie mit Ihrem Passwort oder Passkey (erneute Anmeldung).
+
+Was dann geschieht:
+
+- **Ausgeblendet** sind Kunden, Abonnements, Servicepläne, Abrechnung (Stripe), Store-Preise und die Kundenstandards in den Einstellungen. Auch aus der Übersicht und der Befehlspalette (`Strg K`) verschwinden sie.
+- Das Panel legt **einmal** einen internen Kunden „Eigene Projekte“ mit einem **unbegrenzten, nie abgerechneten Abonnement** an. Sie sehen es nicht und müssen nichts auswählen.
+- **Neues Projekt** legt das Projekt direkt an, ohne Abonnement-Auswahl.
+- **Grenzen und Kapazität des Servers gelten weiter.** Ein neues Projekt bekommt, wenn Sie nichts anderes angeben, 2 CPU-Kerne, 2 GB Arbeitsspeicher und 20 GB Speicher; Sie ändern das später in den Projekteinstellungen. Reicht der Platz auf dem Server nicht, lehnt das Panel die Anlage ab (`capacity.exceeded`).
+
+## Wann das Einschalten abgelehnt wird
+
+Gibt es andere Kunden mit aktiven Abonnements, bleibt der Schalter aus. Das Panel nennt die Kunden mit der Zahl ihrer Abonnements (Fehler `system.single_owner_blocked`). Beenden Sie die Abonnements oder löschen Sie die Kunden, dann geht es. Es wird nichts gelöscht, nur weil Sie den Schalter drücken.
+
+## Schnittstellen im Einzelbetrieb
+
+Die Schnittstellen der ausgeblendeten Bereiche bleiben zum **Lesen** offen (zum Beispiel `GET /customers`, `GET /subscriptions`, `GET /plans`, `GET /system/billing`). Diese Aktionen antworten mit `409 system.single_owner_mode`:
+
+- Kunde anlegen, Abonnement anlegen, Serviceplan anlegen
+- Abrechnung: Einstellungen speichern, Verbindung prüfen, Preise zuordnen und abgleichen, Zahlungsseiten, Kundenportal
+
+`GET /me` meldet `singleOwnerMode`, `GET /system/single-owner-mode` den Zustand mit den Kunden, die das Einschalten verhindern. Projekte entstehen mit `POST /projects` (nur im Einzelbetrieb; sonst `409 system.single_owner_mode_off`).
+
+## Wieder ausschalten
+
+Schalter aus, speichern, erneut anmelden. Alles ist wieder da. Der interne Kunde bleibt als **normaler, sichtbarer Kunde „Eigene Projekte“** erhalten, samt seinen Projekten; Sie können ihn umbenennen oder, wenn er leer ist, löschen. Wieder einschalten verwendet denselben Kunden (es wird nichts doppelt angelegt).
+
+## Gut zu wissen
+
+- Die Änderung ist im Protokoll (`settings.section.changed`, Feld `singleOwnerMode`).
+- Der Einzelbetrieb ist keine Sicherheitsgrenze zwischen Kunden: Es gibt keine. Wollen Sie später Kunden aufnehmen, schalten Sie ihn aus.
+- Siehe auch Globale Einstellungen (siehe admin/globale-einstellungen), Kunden und Abonnements (siehe admin/kunden-und-abonnements) und Abrechnung mit Stripe (siehe admin/abrechnung-stripe).
 
 # Seite: admin/endgueltig-loeschen (Quelle: docs/handbuch/admin/endgueltig-loeschen.md)
 
@@ -9159,7 +9228,7 @@ Fehler: `approval.required` (fehlt), `approval.invalid` (Prüfung fehlgeschlagen
 3. **Jedes Ziel höchstens einmal:** nexusd merkt je Nonce die verbrauchten Ziele und den `signCount` der Assertion (`approval-state.json`, Feld `batches`; fail-closed wie die Nonces). Dieselbe Assertion darf für jedes gelistete Ziel genau einmal erscheinen (gleicher `signCount`); ein zweites Mal für dasselbe Ziel, für ein Ziel außerhalb der Liste oder als Einzelfreigabe mit derselben Nonce ist `approval.invalid` („nonce already used“). Ablauf und Aufräumen wie bei Nonces (`notAfter` + 1 Minute).
 4. Der erste Gebrauch erhöht den `signCount` des Genehmigers wie eine Einzelfreigabe; die Folgeanfragen derselben Sammelfreigabe verlangen genau diesen Wert.
 
-Zellen auf verschiedenen Servern brauchen je Server eine Sammelfreigabe (die Control Plane lehnt gemischte Listen mit `422 approval.batch_multi_node` ab). Die Freigabeseite von nexusd (Stufe B) signiert die Sammelfreigabe selbst: der Link trägt `targets=<Zellen, kommagetrennt>`, die Seite zeigt Operation, Server, Zellenliste und Ablauf, sortiert die Zellen und berechnet die Challenge als `approval.Challenge(op, nodeId, "batch:"+sortierte Zellen, nonce, notAfter)`; der Umschlag enthält `targets`. `422 approval.batch_unsupported` bleibt für Operationen ohne Sammelfreigabe.
+**Nur `cell.purge` und `cell.purge_now` nehmen eine Sammelfreigabe an** (seit 2026-11-29); ein Umschlag mit `targets` an jeder anderen Operation mit zweiter Signatur ist `approval.invalid`. Zellen auf verschiedenen Servern brauchen je Server eine Sammelfreigabe (die Control Plane lehnt gemischte Listen mit `422 approval.batch_multi_node` ab). Die Freigabeseite von nexusd (Stufe B) signiert die Sammelfreigabe selbst: der Link trägt `targets=<Zellen, kommagetrennt>`, die Seite zeigt Operation, Server, Zellenliste und Ablauf, sortiert die Zellen und berechnet die Challenge als `approval.Challenge(op, nodeId, "batch:"+sortierte Zellen, nonce, notAfter)`; der Umschlag enthält `targets`. `422 approval.batch_unsupported` bleibt für Operationen ohne Sammelfreigabe.
 
 Die Control Plane vermittelt nur: `POST /auth/approval-challenge` erzeugt die Challenge, der Passkey des Menschen signiert, die Antwort wandert unverändert in `approval`.
 
@@ -9342,6 +9411,8 @@ Konfigurationsdateien (Postfix-Maps, Dovecot-Benutzerdatei, Sieve, Rspamd-Einste
 | `mail.webmail.login.set` | `{tokenHash, address, expiresInSeconds}` | `{}` (hinterlegt den **SHA-256 (Hex) eines Einmal-Tokens** für das `nexus_sso`-Plugin; `expiresInSeconds` 30 bis 300; das Plugin löst ihn genau einmal ein und meldet per Dovecot-Master-Benutzer an, **das Postfach-Passwort kommt nie vor**; der Master-Schlüssel liegt nur in der Zelle; abgelaufene Einträge räumt nexusd auf; `mail.mailbox_not_found` (404)) |
 
 **Umsetzung (Q10, Backend `incus`, nur gegen den Incus-Mock getestet, auf echtem Host ungetestet):** nexusd hält den Sollzustand (Domains, Postfächer, Aliase, Relay, Hashes; **nie** Klartextpasswörter, `<NodeDir>/mail/state.json`, 0600) und rendert daraus die **gesamte** Konfiguration der Zelle neu (`main.cf`, `master.cf`, `vdomains`, `vmailbox`, `virtual`, `relay_passwd` 0600, Dovecot-Konfiguration für Dovecot 2.4 und `users`, Rspamd `local.d/*`); Argumentvektoren fest, Pfade nur aus geprüften Werten. `mail.domain.set` erzeugt den DKIM-Schlüssel **in der Zelle** (`rspamadm dkim_keygen`), die öffentliche Hälfte liest `openssl rsa -pubout` aus. `mail.cert.sync` benennt den Mail-Hostnamen und legt vorerst ein **selbstsigniertes** Zertifikat an (Ergebnis zusätzlich `selfSigned: true`; `mail.selftest` meldet `tls_valid` dann mit `detail: "self_signed"`); das Kopieren des ACME-Zertifikats aus dem Caddy-Speicher von `p-edge` ist der nächste Schritt. **Quarantäne:** Rspamd lässt Postfix die Nachricht über das Milter-Verfahren in die **Hold-Queue** legen (Aktion `quarantine`); `mail.quarantine.list` zeigt gehaltene Nachrichten, deren Kopfzeilen ein `X-Spamd-Result` tragen (`postcat -hq`, nur Kopfzeilen), `release` ist `postsuper -H` plus `postqueue -i` (keine erneute Prüfung), `delete` ist `postsuper -d`; eine von Hand angehaltene Nachricht (`mail.queue.action hold`) erscheint nicht in der Quarantäne; Nachrichten über `quarantineRetentionDays` räumt nexusd beim Listen ab. **Statistik:** Rspamd zählt je Zelle, nicht je Domain; `mail.spam.stats` liefert den Zuwachs der kumulierten Zähler seit dem letzten Aufruf (`rspamc stat`, `counters`) auf den heutigen Tag, Tage ohne Aufruf fehlen (`mail.queue.status` tastet mit ab), ein Domainfilter liefert die Zahlen der ganzen Zelle. `mail.queue.list` liefert `attempts: 0` (`postqueue -j` kennt sie nicht). Versandlimits je Postfach werden gespeichert, Rspamd erzwingt den höchsten eingestellten Wert als gemeinsame Grenze. Allow-/Blocklisten wirken über Rspamd-Einstellungen je Domain. **Webmail (Q10 Teil 2, Mock-getestet):** `mail.webmail.set` und `mail.webmail.login.set` sind umgesetzt (Details in docs/platform/mail.md); der Master-Schlüssel entsteht in nexusd und steht nur in zwei Dateien der Zelle, der Token-Hash liegt als Datei `/var/lib/nexus-sso/tokens/<sha256>`; Edge-Route `/webmail/*` (Präfix, ohne Token) und Hostroute des `hostname`. **Noch nicht umgesetzt (antwortet `backend.error`):** `mail.replication.set` mit Rolle `primary`/`standby` (Rolle `none` geht). Zusätzliche Argumentvektoren dieser Umsetzung (alle in `p-mail`): `["postfix","check"]`, `["postcat","-hq","<queueId>"]`, `["postqueue","-i","<queueId>"]`, `["postqueue","-f"]`, `["postsuper","-h\|-H\|-d","<queueId>"]`, `["doveconf","-n"]`, `["rspamc","-h","127.0.0.1:11334","-j","stat\|counters"]`, `["openssl","req\|rsa\|x509",…]` mit festen Pfaden, `["systemctl","enable\|reload\|restart","postfix\|dovecot\|rspamd"]`, `["mv","--",…]` und `["rm","-rf","--",…]` nur unter `/var/vmail/.trash/`, `["ss","-H","-ltn"]`, `["timeout","6","nc","-z","-w","5","<MX aus fester Liste>","25"]`. Fehlercodes: `mail.domain_not_found`, `mail.mailbox_not_found`, `mail.quarantine_not_found` (404), `mail.password_hash_invalid` (400, nur `{ARGON2ID}`, `{ARGON2I}`, `{BLF-CRYPT}`, `{SHA512-CRYPT}`), `mail.grace_period_active` (409). Der Papierkorb liegt unter `/var/vmail/.trash/`, die Frist ist 30 Tage.
+
+**Absender sind an die eigene Mail-Domain gebunden (seit 2026-11-29, Prüfpunkt 2 ST-05).** nexusd rendert zusätzlich `/etc/postfix/sender_login` (`smtpd_sender_login_maps`: jede Adresse einer Mail-Domain gehört den anmeldefähigen Postfächern genau dieser Domain; eine Domain ohne solches Postfach hat keinen Eintrag) und setzt auf `submission` und `smtps` `smtpd_sender_restrictions=reject_sender_login_mismatch` (nicht auf Port 25). Rspamd signiert mit `allow_username_mismatch = false` nur für die Domain des angemeldeten Postfachs. Roundcube läuft mit `identities_level = 1` (Adresse fest, Name frei), weil der Loopback-Sender `127.0.0.1:10587` keine Anmeldung verlangt. Auf echtem Host ungetestet (Abnahme T-30).
 
 ### Lokale KI (Ollama in `p-ai`, ADR-0026)
 
@@ -10024,6 +10095,8 @@ Befristete (≤ 24 h), begründete, widerrufbare `SupportAccessGrant` je Bereich
 ## Betreiberrollen und `content.access` (ADR-0021)
 
 Betreiber haben eine Rolle (`Administrator`, `Support`, `Techniker`, `Nur lesen` oder eine eigene). Hält die Rolle die Fähigkeit **`content.access`** (Administrator immer), entfällt die Support-Freigabe für Operationen mit `x-content`; **jeder** solche Zugriff wird trotzdem festgehalten:
+
+**Was als Kundeninhalt zählt (Stand 2026-11-29, Prüfpunkt 2):** nicht nur Operationen, die Inhalt zurückgeben, sondern auch die, die einen Weg zum Inhalt schaffen: SSH-Benutzer anlegen/ändern/Passwort setzen, Cron-Aufträge anlegen/ändern/ausführen samt Läufen, Postfach-Passwort, App-Passwort und Weiterleitung. Mitglieder und Rollen eines Kunden (`inviteCustomerUser`, `updateCustomerUser`, `addSubscriptionMember`, `updateSubscriptionMember`) verlangen von einem Betreiber, der dort nicht selbst Mitglied ist, `content.access` (Audit `operator.content_access`, `content_type: members`) oder eine uneingeschränkte Freigabe (`403 support.access_required`); der erste Benutzer eines Kunden ohne Benutzer ist frei. **Inhaltstyp:** Operationen mit eigenem Typ (`logs`, `env`, `database`, `backups`, `evidence`, `mail`) brauchen eine Freigabe, die diesen Typ nennt; alle anderen `x-content`-Operationen (Dateien, Terminal, SSH, Cron, Mitglieder, Malware-Berichte, WordPress-Passwort) brauchen eine Freigabe für **alle** Typen (der Standard, wenn `contentTypes` fehlt).
 
 - Audit `operator.content_access` (Kategorie `support`; `metadata`: `operation`, `content_type`, `scope {type, id}`, `operator_role`), mit `customer_id` und `subscription_id`; im Zugriffsprotokoll des Kunden (`GET /subscriptions/{id}/audit`) mit den Kunden-Metadaten `operation`, `content_type`, `scope`.
 - Ereignis `operator.content_access` an Inhaber und Admins des Kunden, solange `security.notifyCustomerOnOperatorAccess` (Standard `true`, erneute Bestätigung bei Änderung) gesetzt ist. Abschalten verhindert nur die Benachrichtigung, nie den Audit-Eintrag.
@@ -10775,9 +10848,9 @@ Mail-Server (Zelle, anderer Node, extern), Mail-Domains, Postfächer, Aliase, Sp
 | `updateMailbox` | PATCH | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}` | Postfach ändern | `mail.manage` |  |
 | `deleteMailbox` | DELETE | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}` | Postfach löschen (Plan, dann bestätigen) | `mail.manage` | reauth |
 | `purgeMailboxNow` | POST | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/purge-now` | Postfach sofort endgültig löschen (Plan, dann bestätigen) | `system.purge` | reauth, approval |
-| `setMailboxPassword` | POST | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/password` | Passwort setzen oder Einmalpasswort erzeugen | `mail.manage` | reauth |
+| `setMailboxPassword` | POST | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/password` | Passwort setzen oder Einmalpasswort erzeugen | `mail.manage` | reauth, content |
 | `listMailAppPasswords` | GET | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords` | App-Passwörter auflisten | `mail.read` |  |
-| `createMailAppPassword` | POST | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords` | App-Passwort erzeugen | `mail.manage` | reauth |
+| `createMailAppPassword` | POST | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords` | App-Passwort erzeugen | `mail.manage` | reauth, content |
 | `revokeMailAppPassword` | DELETE | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/app-passwords/{appPasswordId}` | App-Passwort widerrufen | `mail.manage` |  |
 | `getMailAutoresponder` | GET | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/autoresponder` | Abwesenheitsnotiz lesen | `mail.read` |  |
 | `setMailAutoresponder` | PUT | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/autoresponder` | Abwesenheitsnotiz setzen | `mail.manage` |  |
@@ -10797,7 +10870,7 @@ Mail-Server (Zelle, anderer Node, extern), Mail-Domains, Postfächer, Aliase, Sp
 | `releaseMailQuarantine` | POST | `/mail/domains/{mailDomainId}/quarantine/{quarantineId}/release` | Nachricht aus der Quarantäne freigeben | `mail.manage` |  |
 | `deleteMailQuarantine` | DELETE | `/mail/domains/{mailDomainId}/quarantine/{quarantineId}` | Nachricht aus der Quarantäne löschen | `mail.manage` |  |
 | `getMailForward` | GET | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward` | Weiterleitung des Postfachs lesen | `mail.read` |  |
-| `setMailForward` | PUT | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward` | Weiterleitung des Postfachs setzen | `mail.manage` |  |
+| `setMailForward` | PUT | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/forward` | Weiterleitung des Postfachs setzen | `mail.manage` | content |
 | `createMailWebmailSession` | POST | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/webmail-session` | Webmail öffnen (Einmal-Anmeldung) | `mail.manage` | content |
 | `getMailGroupwareSetup` | GET | `/mail/domains/{mailDomainId}/mailboxes/{mailboxId}/groupware` | Kalender und Kontakte: Daten für Handy und Thunderbird | `mail.read` |  |
 
@@ -10961,6 +11034,7 @@ Projekte = harte Isolationsgrenze, Platzierung auf einem Node, Ausgangssperre (A
 | `listSubscriptionProjects` | GET | `/subscriptions/{subscriptionId}/projects` | Projekte eines Abonnements | `project.read` |  |
 | `createProject` | POST | `/subscriptions/{subscriptionId}/projects` | Projekt anlegen | `project.create` |  |
 | `listProjects` | GET | `/projects` | Projekte auflisten | `project.read` |  |
+| `createOwnerProject` | POST | `/projects` | Projekt im Einzelbetrieb anlegen | `project.create` |  |
 | `getProject` | GET | `/projects/{projectId}` | Projekt abrufen | `project.read` |  |
 | `updateProject` | PATCH | `/projects/{projectId}` | Projekt ändern | `project.manage` |  |
 | `deleteProject` | DELETE | `/projects/{projectId}` | Projekt löschen markieren (Plan, dann bestätigen) | `project.delete` | reauth |
@@ -10982,17 +11056,17 @@ Laufzeiten (PHP, Node.js), Dateimanager, Web-Terminal, SSH/SFTP je Umgebung
 | `listRuntimes` | GET | `/runtimes` | Verfügbare Laufzeiten und Versionen | `authenticated` |  |
 | `getEnvironmentSsh` | GET | `/environments/{environmentId}/ssh` | SSH/SFTP-Zugang der Umgebung lesen | `ssh.read` |  |
 | `listSshUsers` | GET | `/environments/{environmentId}/ssh-users` | SSH-Benutzer der Umgebung auflisten | `ssh.read` |  |
-| `createSshUser` | POST | `/environments/{environmentId}/ssh-users` | SSH-Benutzer anlegen | `ssh.manage` | reauth |
-| `setSshUserPassword` | POST | `/environments/{environmentId}/ssh-users/{sshUserId}/password` | SFTP-/SSH-Passwort neu setzen oder erzeugen | `ssh.manage` | reauth |
+| `createSshUser` | POST | `/environments/{environmentId}/ssh-users` | SSH-Benutzer anlegen | `ssh.manage` | reauth, content |
+| `setSshUserPassword` | POST | `/environments/{environmentId}/ssh-users/{sshUserId}/password` | SFTP-/SSH-Passwort neu setzen oder erzeugen | `ssh.manage` | reauth, content |
 | `getSshUser` | GET | `/environments/{environmentId}/ssh-users/{sshUserId}` | SSH-Benutzer abrufen | `ssh.read` |  |
-| `updateSshUser` | PATCH | `/environments/{environmentId}/ssh-users/{sshUserId}` | SSH-Benutzer ändern (Schlüssel, Shell, sperren) | `ssh.manage` | reauth |
+| `updateSshUser` | PATCH | `/environments/{environmentId}/ssh-users/{sshUserId}` | SSH-Benutzer ändern (Schlüssel, Shell, sperren) | `ssh.manage` | reauth, content |
 | `deleteSshUser` | DELETE | `/environments/{environmentId}/ssh-users/{sshUserId}` | SSH-Benutzer löschen (Plan, dann bestätigen) | `ssh.manage` |  |
 | `listCronJobs` | GET | `/environments/{environmentId}/cron-jobs` | Cron-Jobs der Umgebung auflisten | `cron.read` |  |
-| `createCronJob` | POST | `/environments/{environmentId}/cron-jobs` | Cron-Job anlegen | `cron.manage` |  |
-| `updateCronJob` | PUT | `/environments/{environmentId}/cron-jobs/{cronJobId}` | Cron-Job ersetzen | `cron.manage` |  |
+| `createCronJob` | POST | `/environments/{environmentId}/cron-jobs` | Cron-Job anlegen | `cron.manage` | content |
+| `updateCronJob` | PUT | `/environments/{environmentId}/cron-jobs/{cronJobId}` | Cron-Job ersetzen | `cron.manage` | content |
 | `deleteCronJob` | DELETE | `/environments/{environmentId}/cron-jobs/{cronJobId}` | Cron-Job löschen | `cron.manage` |  |
-| `runCronJob` | POST | `/environments/{environmentId}/cron-jobs/{cronJobId}/run` | Cron-Job jetzt ausführen | `cron.manage` |  |
-| `listCronJobRuns` | GET | `/environments/{environmentId}/cron-jobs/{cronJobId}/runs` | Laufverlauf eines Cron-Jobs | `cron.read` |  |
+| `runCronJob` | POST | `/environments/{environmentId}/cron-jobs/{cronJobId}/run` | Cron-Job jetzt ausführen | `cron.manage` | content |
+| `listCronJobRuns` | GET | `/environments/{environmentId}/cron-jobs/{cronJobId}/runs` | Laufverlauf eines Cron-Jobs | `cron.read` | content |
 | `listEnvironmentFiles` | GET | `/environments/{environmentId}/files` | Verzeichnis auflisten (Dateimanager) | `files.read` | content |
 | `getEnvironmentFileContent` | GET | `/environments/{environmentId}/files/content` | Textdatei lesen | `files.read` | content |
 | `putEnvironmentFileContent` | PUT | `/environments/{environmentId}/files/content` | Textdatei speichern | `files.write` | content |
@@ -11127,6 +11201,7 @@ Globale Einstellungen (Betreiber), generisch renderbar über /system/settings/sc
 | `getPublicBranding` | GET | `/branding` | Öffentliche Marken- und Rechtsangaben (Anmeldeseite, Registrierung) | `public` |  |
 | `getSystemSettings` | GET | `/system/settings` | Alle globalen Einstellungen (Betreiber) | `settings.read` |  |
 | `getSystemSettingsSchema` | GET | `/system/settings/schema` | Beschreibung aller Abschnitte und Felder für generische Formulare | `settings.read` |  |
+| `getSingleOwnerMode` | GET | `/system/single-owner-mode` | Einzelbetrieb: Zustand und Hindernisse | `settings.read` |  |
 | `testSystemMail` | POST | `/system/settings/mail/test` | Testmail über das SMTP-Relay senden | `settings.manage` |  |
 | `getSystemSettingsSection` | GET | `/system/settings/{section}` | Einen Abschnitt der Einstellungen lesen | `settings.read` |  |
 | `updateSystemSettingsSection` | PATCH | `/system/settings/{section}` | Einen Abschnitt der Einstellungen ändern (Teiländerung) | `settings.manage` | reauth |

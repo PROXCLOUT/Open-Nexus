@@ -21,7 +21,7 @@ const router = useRouter()
 const route = useRoute()
 const embedded = computed(() => !!props.subscriptionId || !!props.customerId)
 const subscriptionFilter = computed(() => props.subscriptionId ?? (typeof route.query.subscriptionId === 'string' ? route.query.subscriptionId : undefined))
-const { can, simple, isOperator } = useAuth()
+const { can, simple, isOperator, singleOwner } = useAuth()
 const filters = ref<Record<string, string>>({ status: '' })
 const creating = ref(false)
 const statuses = ['provisioning', 'active', 'suspended', 'quarantined', 'pending_deletion', 'error']
@@ -29,8 +29,8 @@ const statuses = ['provisioning', 'active', 'suspended', 'quarantined', 'pending
 const table = useTable<S['Project']>((p) => unwrap(api.GET('/projects', { params: { query: query({ ...p, subscriptionId: subscriptionFilter.value, customerId: props.customerId }) } })), { sort: 'name', filters })
 const columns = computed(() => [
   { key: 'name', label: t('common.name'), sortable: true },
-  { key: 'subscriptionName', label: t('projects.subscription'), hideSmall: true },
-  ...(isOperator.value ? [{ key: 'customerName', label: t('projects.customer'), hideSmall: true }] : []),
+  ...(singleOwner.value ? [] : [{ key: 'subscriptionName', label: t('projects.subscription'), hideSmall: true }]),
+  ...(isOperator.value && !singleOwner.value ? [{ key: 'customerName', label: t('projects.customer'), hideSmall: true }] : []),
   ...(!simple.value ? [{ key: 'nodeName', label: t('projects.server'), hideSmall: true }] : []),
   { key: 'environmentCount', label: t('projects.environments'), hideSmall: true, align: 'end' as const },
   { key: 'status', label: t('common.status'), sortable: true },

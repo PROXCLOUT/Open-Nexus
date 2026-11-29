@@ -38,6 +38,8 @@ export interface HubEntry {
   section?: string
   /** Extra search words (all languages) */
   keywords?: string[]
+  /** Hidden in single-owner mode (Einzelbetrieb): customers, subscriptions, plans, billing */
+  singleOwnerHidden?: boolean
   /** Cheap status line from the loaded settings (null = nothing to say) */
   status?: (s: SettingsSnapshot, t: Translate) => string | null
 }
@@ -62,7 +64,7 @@ export const HUB: HubEntry[] = [
     status: (s, t) => (s.general ? t('hub.status.region', { locale: String(get(s.general, 'defaultLocale') ?? ''), tz: String(get(s.general, 'timezone') ?? 'UTC') }) : null),
   }),
   E('customers', 'general', 'system-settings-section', UserCog, ['settings.read'], {
-    ...generic('customerDefaults'), keywords: ['registrierung', 'signup', 'standard', 'kunden', 'isolation'],
+    ...generic('customerDefaults'), singleOwnerHidden: true, keywords: ['registrierung', 'signup', 'standard', 'kunden', 'isolation'],
     status: (s, t) => (s.customerDefaults ? t(get(s.customerDefaults, 'selfServiceSignup') ? 'hub.status.signup_on' : 'hub.status.signup_off') : null),
   }),
   E('legal', 'general', 'system-settings-section', ListChecks, ['settings.read'], {
@@ -182,7 +184,8 @@ export const entryTo = (e: HubEntry): RouteLocationRaw => ({ name: e.route, para
 export const entryAvailable = (e: HubEntry, router: Pick<Router, 'hasRoute'>): boolean => router.hasRoute(e.route)
 
 /** Entries a user with `has` may see (at least one capability; `authenticated` is always held). */
-export const visibleEntries = (has: (c: string) => boolean): HubEntry[] => HUB.filter((e) => e.capabilities.some((c) => c === 'authenticated' || has(c)))
+export const visibleEntries = (has: (c: string) => boolean, opts: { singleOwner?: boolean } = {}): HubEntry[] =>
+  HUB.filter((e) => e.capabilities.some((c) => c === 'authenticated' || has(c)) && !(opts.singleOwner && e.singleOwnerHidden))
 
 export interface FieldHit { entry: HubEntry; path: string; labelKey: string }
 export interface SearchableField { section: string; path: string; labelKey: string; hintKey: string }

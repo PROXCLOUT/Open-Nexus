@@ -1,7 +1,7 @@
 {
-  "nav.storeadmin": "Manage Store",
+  "nav.storeadmin": "Store catalogue",
   "store.trust.local": "Own entry",
-  "storeadmin.title": "Manage Store",
+  "storeadmin.title": "Store catalogue",
   "storeadmin.subtitle": "Your own Store entries: add, edit, disable, delete and attach install scripts.",
   "storeadmin.intro": "An entry has versions. A published version never changes; every change to source, scripts, rights or inputs becomes the next version. Installations stay on their version until someone updates on purpose.",
   "storeadmin.intro_next": "Scripts run only in the cell of the project they are installed in, as the normal project user, never on the host.",

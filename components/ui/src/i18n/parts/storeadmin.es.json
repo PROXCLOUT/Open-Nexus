@@ -1,7 +1,7 @@
 {
-  "nav.storeadmin": "Gestionar la tienda",
+  "nav.storeadmin": "Catálogo del Store",
   "store.trust.local": "Entrada propia",
-  "storeadmin.title": "Gestionar la tienda",
+  "storeadmin.title": "Catálogo del Store",
   "storeadmin.subtitle": "Sus propias entradas de la tienda: añadir, editar, desactivar, eliminar y adjuntar scripts de instalación.",
   "storeadmin.intro": "Una entrada tiene versiones. Una versión publicada nunca cambia; cada cambio en origen, scripts, permisos o entradas pasa a ser la versión siguiente. Las instalaciones se quedan en su versión hasta que alguien actualiza a propósito.",
   "storeadmin.intro_next": "Los scripts se ejecutan solo en la celda del proyecto, como usuario normal del proyecto, nunca en el servidor.",

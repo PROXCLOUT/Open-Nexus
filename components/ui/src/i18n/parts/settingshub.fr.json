@@ -64,7 +64,7 @@
   "hub.entry.mail-webmail.desc": "Activer ou désactiver l’interface webmail des boîtes aux lettres.",
   "hub.entry.mail-smtp.title": "Envoi SMTP du panneau",
   "hub.entry.mail-smtp.desc": "Serveur utilisé par le panneau pour ses propres e-mails ; avec e-mail de test.",
-  "hub.entry.backup-targets.title": "Cibles de sauvegarde",
+  "hub.entry.backup-targets.title": "Stockage des sauvegardes",
   "hub.entry.backup-targets.desc": "Destination des sauvegardes : stockage propre ou externe.",
   "hub.entry.backup-policy.title": "Politiques de sauvegarde",
   "hub.entry.backup-policy.desc": "Planning, conservation et test de restauration par défaut.",

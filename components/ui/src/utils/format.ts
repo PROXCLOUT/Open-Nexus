@@ -41,7 +41,14 @@ export function eventText(key: string, params: Record<string, unknown> = {}): st
   if (typeof p.start === 'string' && !Number.isNaN(Date.parse(p.start))) p.start = d(new Date(p.start), 'long')
   if (te(`events.${key}`)) return t(`events.${key}`, p)
   if (te(key)) return t(key, p)
-  return key.split('.').pop()?.replace(/_/g, ' ') ?? key // never show a raw key
+  return humaniseKey(key) // never show a raw key
+}
+
+/** "cert.renewal_failed" -> "Cert: renewal failed": readable text for an event key nobody has translated yet (UX audit 2026-11-29). */
+export function humaniseKey(key: string): string {
+  const parts = key.split(/[.:/]/).filter(Boolean).slice(-2).map((s) => s.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').trim().toLowerCase())
+  const text = parts.join(': ')
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : key
 }
 
 /** Translated label for a job type (`service.deploy`), raw type if unknown. */

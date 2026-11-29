@@ -1,7 +1,7 @@
 # Navigation, Auswirkung (N2) und Plan-Schritte der Phase 3
 nav.projects|Projekte|Projects|Projets|Proyectos
 nav.store|Store|Store|Store|Store
-nav.software|Software-Updates|Software updates|Mises à jour logicielles|Actualizaciones de software
+nav.software|App-Updates|App updates|Mises à jour des apps|Actualizaciones de apps
 nav.settings|Einstellungen|Settings|Paramètres|Ajustes
 nav.billing|Abrechnung|Billing|Facturation|Facturación
 nav.bulk|Sammelaktionen|Bulk actions|Actions groupées|Acciones masivas

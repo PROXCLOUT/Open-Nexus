@@ -36,6 +36,7 @@ final class CustomerController extends ApiController
         private readonly Members $members,
         private readonly JobQueue $jobs,
         private readonly \App\Support\ContentAccess $content,
+        private readonly \App\System\SingleOwner $singleOwner,
     ) {
     }
 
@@ -53,6 +54,7 @@ final class CustomerController extends ApiController
     #[Op('POST', '/customers', 'createCustomer', 'customer.create')]
     public function create(Request $request, #[CurrentUser] User $user): JsonResponse
     {
+        $this->singleOwner->forbidWhenOn('customer.create');
         $body = Body::from($request);
         $customer = new Customer(
             $body->string('name', 2, 120),

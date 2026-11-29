@@ -18,7 +18,7 @@ interface Entry { id: string; label: string; hint: string; icon: Component; run:
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 const router = useRouter()
-const { capabilities, can, isOperator, isTechnical } = useAuth()
+const { capabilities, singleOwner, can, isOperator, isTechnical } = useAuth()
 const { theme, assistantOpen } = usePrefs()
 
 const text = ref('')
@@ -32,12 +32,12 @@ function safe(link: string) { return link.startsWith('/') && !link.startsWith('/
 function go(to: string) { emit('close'); void router.push(to) }
 
 const actions = computed<Entry[]>(() => {
-  const list: Entry[] = visibleNav(capabilities.value).map((n) => ({
+  const list: Entry[] = visibleNav(capabilities.value, { singleOwner: singleOwner.value }).map((n) => ({
     id: `nav-${n.id}`, label: t(n.label), hint: t('palette.go'), icon: n.icon, group: 'actions' as const, run: () => go(n.to),
   }))
-  if (can('subscription.update')) list.push({ id: 'new-sub', label: t('palette.new_subscription'), hint: t('palette.create'), icon: Plus, group: 'actions', run: () => go('/subscriptions?new=1') })
+  if (!singleOwner.value && can('subscription.update')) list.push({ id: 'new-sub', label: t('palette.new_subscription'), hint: t('palette.create'), icon: Plus, group: 'actions', run: () => go('/subscriptions?new=1') })
   if (can('service.manage')) list.push({ id: 'new-svc', label: t('palette.new_service'), hint: t('palette.create'), icon: Plus, group: 'actions', run: () => go('/services/new') })
-  if (can('customer.create')) list.push({ id: 'new-cust', label: t('palette.new_customer'), hint: t('palette.create'), icon: Plus, group: 'actions', run: () => go('/customers?new=1') })
+  if (!singleOwner.value && can('customer.create')) list.push({ id: 'new-cust', label: t('palette.new_customer'), hint: t('palette.create'), icon: Plus, group: 'actions', run: () => go('/customers?new=1') })
   if (can('domain.manage')) list.push({ id: 'new-dom', label: t('palette.add_domain'), hint: t('palette.create'), icon: Plus, group: 'actions', run: () => go('/domains?new=1') })
   list.push({ id: 'assistant', label: t('palette.open_assistant'), hint: t('palette.action'), icon: Sparkles, group: 'actions', run: () => { emit('close'); assistantOpen.value = true } })
   list.push({ id: 'theme', label: t('palette.toggle_theme'), hint: t('palette.action'), icon: Sun, group: 'actions', run: () => { theme.value = theme.value === 'dark' ? 'light' : 'dark'; emit('close') } })

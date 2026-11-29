@@ -1,7 +1,7 @@
 {
-  "nav.storeadmin": "Store verwalten",
+  "nav.storeadmin": "Store-Katalog",
   "store.trust.local": "Eigener Eintrag",
-  "storeadmin.title": "Store verwalten",
+  "storeadmin.title": "Store-Katalog",
   "storeadmin.subtitle": "Eigene Einträge für den Store: hinzufügen, bearbeiten, deaktivieren, löschen und Installationsskripte hinterlegen.",
   "storeadmin.intro": "Ein Eintrag hat Versionen. Eine veröffentlichte Version ändert sich nie; jede Änderung an Quelle, Skripten, Rechten oder Eingaben wird zur nächsten Version. Installationen bleiben auf ihrer Version, bis jemand bewusst aktualisiert.",
   "storeadmin.intro_next": "Skripte laufen nur in der Zelle des Projekts, in dem installiert wird, als normaler Projektbenutzer, nie auf dem Server.",

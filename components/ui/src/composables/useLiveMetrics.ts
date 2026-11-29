@@ -128,5 +128,7 @@ export function useLiveMetrics() {
   onBeforeUnmount(() => { stopped = true; clearInterval(timer); abort?.abort() })
 
   const sorted = computed(() => [...nodes.value].sort((a, b) => a.name.localeCompare(b.name)))
-  return { nodes: sorted, source, error, loaded }
+  /** "Erneut laden" of the error card */
+  const retry = () => { error.value = ''; void poll() }
+  return { nodes: sorted, source, error, loaded, retry }
 }

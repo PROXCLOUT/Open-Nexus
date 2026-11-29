@@ -1,7 +1,7 @@
 {
-  "nav.storeadmin": "Gérer le Store",
+  "nav.storeadmin": "Catalogue du Store",
   "store.trust.local": "Entrée propre",
-  "storeadmin.title": "Gérer le Store",
+  "storeadmin.title": "Catalogue du Store",
   "storeadmin.subtitle": "Vos propres entrées du Store : ajouter, modifier, désactiver, supprimer et joindre des scripts d'installation.",
   "storeadmin.intro": "Une entrée a des versions. Une version publiée ne change jamais ; toute modification de la source, des scripts, des droits ou des entrées devient la version suivante. Les installations restent sur leur version jusqu'à une mise à jour volontaire.",
   "storeadmin.intro_next": "Les scripts s'exécutent uniquement dans la cellule du projet, comme utilisateur du projet, jamais sur le serveur.",

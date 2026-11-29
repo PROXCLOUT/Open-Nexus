@@ -16,7 +16,9 @@ const { simpleMode, simpleDefault } = usePrefs()
 
 /** Union of platform capabilities and the capabilities of every membership: customers and developers navigate by these. */
 const capabilities = computed(() => effectiveCapabilities(me.value))
-const navGroups = computed(() => groupedNav(capabilities.value))
+/** Single-owner mode (Einzelbetrieb): no customers, subscriptions, plans or billing in the interface */
+const singleOwner = computed(() => me.value?.singleOwnerMode === true)
+const navGroups = computed(() => groupedNav(capabilities.value, { singleOwner: singleOwner.value }))
 const isOperator = computed(() => capabilities.value.includes('system.read'))
 /** Technical users may see deployments, logs and environment; others get plain-language pages. */
 const isTechnical = computed(() => isOperator.value || capabilities.value.includes('service.env.read'))
@@ -90,5 +92,5 @@ setUnauthorizedHandler(() => {
 export { hasCapability }
 
 export function useAuth() {
-  return { me, token, capabilities, navGroups, isOperator, isTechnical, simple, can, fetchMe, login, verifyMfa, loginWithPasskey, logout, clearSession, changeLocale }
+  return { me, token, capabilities, navGroups, singleOwner, isOperator, isTechnical, simple, can, fetchMe, login, verifyMfa, loginWithPasskey, logout, clearSession, changeLocale }
 }
