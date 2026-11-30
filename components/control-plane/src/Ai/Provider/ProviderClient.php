@@ -264,8 +264,8 @@ final class ProviderClient
         $system = implode("\n\n", array_column(array_filter($messages, static fn (array $m) => $m['role'] === 'system'), 'content'));
         $body = ['model' => $model, 'max_tokens' => (int) ($options['max_tokens'] ?? 1024), 'stream' => $stream, 'messages' => array_values(array_filter($messages, static fn (array $m) => $m['role'] !== 'system'))];
         $system !== '' && $body['system'] = $system;
-        isset($options['temperature']) && $body['temperature'] = min(1.0, (float) $options['temperature']);
-        isset($options['top_p']) && $body['top_p'] = (float) $options['top_p'];
+        // Current Claude models refuse sampling parameters ("`temperature` is deprecated for this model", found on the real
+        // host): they are not sent to Anthropic; the model's defaults apply.
         isset($options['stop']) && $body['stop_sequences'] = array_values((array) $options['stop']);
 
         return $body;
