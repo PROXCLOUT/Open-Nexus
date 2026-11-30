@@ -97,25 +97,25 @@ final class SubscriptionFlowTest extends ApiTestCase
         self::assertContains('customer.delete', $customer['permissions']);
         self::assertCount(1, $mailer->mails);
         self::assertSame('chef@baeckerei.example', $mailer->mails[0]->getTo()[0]->getAddress());
-        preg_match('/token=([a-f0-9]+)/', $mailer->mails[0]->getTextBody(), $m);
+        preg_match('~/set-password#token=([a-f0-9]+)~', $mailer->mails[0]->getTextBody(), $m);
 
         $users = $this->items("/customers/{$customer['id']}/users", $operator);
         self::assertSame([['email' => 'chef@baeckerei.example', 'role' => 'owner', 'status' => 'invited']], array_map(static fn (array $u) => array_intersect_key($u, array_flip(['email', 'role', 'status'])), $users));
         $this->api('POST', '/auth/login', null, ['email' => 'chef@baeckerei.example', 'password' => '']);
         self::assertSame(422, $this->statusCode()); // an invited account has no password: no login
 
-        $this->api('POST', '/auth/accept-invitation', null, ['token' => $m[1], 'password' => 'short']);
+        $this->api('POST', '/auth/set-password', null, ['token' => $m[1], 'password' => 'short']);
         self::assertSame(422, $this->statusCode());
-        $login = $this->api('POST', '/auth/accept-invitation', null, ['token' => $m[1], 'password' => 'a-long-password-1', 'name' => 'Der Chef']);
+        $login = $this->api('POST', '/auth/set-password', null, ['token' => $m[1], 'password' => 'a-long-password-1', 'name' => 'Der Chef']);
         self::assertSame(200, $this->statusCode());
         $me = $this->api('GET', '/me', null, [], ['HTTP_AUTHORIZATION' => 'Bearer '.$login['token']]);
         self::assertSame('Der Chef', $me['name']);
         self::assertSame('customer', $me['memberships'][0]['scope']);
 
-        $this->api('POST', '/auth/accept-invitation', null, ['token' => $m[1], 'password' => 'a-long-password-1']);
-        $this->assertProblem(404, 'invitation.invalid'); // one-time
-        $this->api('POST', '/auth/accept-invitation', null, ['token' => 'nope', 'password' => 'a-long-password-1']);
-        $this->assertProblem(404, 'invitation.invalid');
+        $this->api('POST', '/auth/set-password', null, ['token' => $m[1], 'password' => 'a-long-password-1']);
+        $this->assertProblem(404, 'password_link.invalid'); // one-time
+        $this->api('POST', '/auth/set-password', null, ['token' => 'nope', 'password' => 'a-long-password-1']);
+        $this->assertProblem(404, 'password_link.invalid');
     }
 
     public function testCustomerUsersRolesAndLastOwner(): void

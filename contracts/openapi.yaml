@@ -193,6 +193,57 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/set-password/check:
+    post:
+      tags: [Auth]
+      summary: 'Link zum Passwort-Setzen ansehen (ohne ihn zu verbrauchen)'
+      description: >
+        Die Seite `/set-password#token=…` fragt, ob der Link noch gilt, und zeigt Zweck (`invite` Einladung, `reset` Zurücksetzen), Namen und
+        E-Mail-Adresse des Kontos. Unbekannt, abgelaufen, ersetzt, schon verwendet: gleichermaßen `404 password_link.invalid`. Pro Adresse begrenzt (`429`).
+      operationId: checkPasswordLink
+      security: []
+      x-capability: public
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token], properties: { token: { type: string, maxLength: 200 } } } } } }
+      responses:
+        '200': { description: 'Der Link gilt', content: { application/json: { schema: { $ref: '#/components/schemas/PasswordLinkInfo' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/set-password:
+    post:
+      tags: [Auth]
+      summary: 'Passwort mit einem Einmal-Link setzen und anmelden'
+      description: >
+        Setzt das Passwort (mindestens 12 Zeichen, wie überall), verbraucht den Link (einmalig, an Benutzer und Zweck gebunden, nur der Hash des Tokens ist gespeichert)
+        und beendet alle anderen Links des Kontos. Eine Einladung (`invite`) aktiviert zudem die eingeladenen Rollen. Das neue Passwort beendet alle bisherigen
+        Sitzungen des Kontos. Hat das Konto einen zweiten Faktor, antwortet der Server wie `login` mit einer `MfaChallenge`; die IP-Freigabeliste gilt.
+        Ungültiger Link: `404 password_link.invalid`. Audit: `invite.link.used` bzw. `password.reset.used`.
+      operationId: setPassword
+      security: []
+      x-capability: public
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [token, password], properties: { token: { type: string, maxLength: 200 }, password: { type: string, minLength: 12, maxLength: 1000 }, name: { type: string, description: 'Nur beim ersten Passwort eines neuen Kontos' } } } } } }
+      responses:
+        '200': { description: 'Token oder MFA-Challenge', content: { application/json: { schema: { $ref: '#/components/schemas/LoginResult' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/password-reset:
+    post:
+      tags: [Auth]
+      summary: 'Passwort vergessen: Link per E-Mail anfordern'
+      description: >
+        Antwortet immer gleich (`202`), ob die Adresse zu einem Konto gehört oder nicht (keine Benutzer-Aufzählung, auch nicht über die Antwortzeit: die E-Mail
+        wird nach der Antwort gesendet). Bei einem Konto geht ein Link mit 1 Stunde Gültigkeit an die Adresse; innerhalb von 2 Minuten wird keine zweite E-Mail
+        gesendet, und ein Link, den eine Person (Betreiber, Inhaber) in der letzten Stunde angelegt hat, wird nicht ersetzt. Begrenzt je IP und Adresse (`429`).
+        Audit: `password.reset.requested|sent`.
+      operationId: requestPasswordReset
+      security: []
+      x-capability: public
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email], properties: { email: { type: string } } } } } }
+      responses:
+        '202': { description: Angenommen, content: { application/json: { schema: { type: object, required: [accepted], properties: { accepted: { type: boolean } } } } } }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
   /auth/logout:
     post:
       tags: [Auth]
@@ -704,18 +755,46 @@ paths:
     post:
       tags: [Customers]
       summary: Benutzer einladen
-      description: 'Legt eine Einladung an und sendet eine E-Mail mit Einmal-Link (`POST /auth/accept-invitation`). Existiert der Benutzer schon, wird nur die Mitgliedschaft angelegt (`status: invited` bis zur Annahme). Doppelt: `409 user.exists`.'
+      description: >
+        Legt eine Einladung an. Der Einmal-Link (`/set-password#token=…`, Standard 72 Stunden, 1 Stunde bis 14 Tage) geht per E-Mail (`sendEmail`, Standard an)
+        und/oder wird in der Antwort mitgegeben (`returnLink`), falls kein Mail-Versand eingerichtet ist; schlägt der Versand fehl, enthält die Antwort den Link
+        ebenfalls (`passwordLink.emailSent: false`). Existiert der Benutzer schon, wird nur die Mitgliedschaft angelegt (`status: invited` bis zur Annahme).
+        Doppelt: `409 user.exists`. Ein Inhaber/Administrator kann den Link nur für Benutzer anzeigen, die nur zu diesem Kunden gehören (`403 password_link.shared_user`,
+        per E-Mail geht es immer). Audit: `invite.link.created|sent`, für den Kunden sichtbar.
       operationId: inviteCustomerUser
       x-capability: customer.users.manage
       x-reauth: true
       parameters:
         - { $ref: '#/components/parameters/reauth' }
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, role], properties: { email: { type: string, format: email }, name: { type: string }, role: { $ref: '#/components/schemas/CustomerRole' } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/PasswordLinkOptions' }, { type: object, required: [email, role], properties: { email: { type: string, format: email }, name: { type: string }, role: { $ref: '#/components/schemas/CustomerRole' } } } ] } } } }
       responses:
         '201': { description: Eingeladen, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerUser' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /customers/{customerId}/users/{userId}/password-link:
+    parameters: [ { $ref: '#/components/parameters/customerId' }, { $ref: '#/components/parameters/userId' } ]
+    post:
+      tags: [Customers]
+      summary: 'Passwort-Link für einen Kundenbenutzer senden oder kopieren'
+      description: >
+        Erzeugt einen Einmal-Link zum Passwort-Setzen: `invite` (Konto ohne Passwort) oder `reset` (Standard, wenn schon ein Passwort besteht). Ein neuer Link beendet
+        alle älteren Links des Benutzers; nach dem Setzen enden alle bisherigen Sitzungen. Per E-Mail (`sendEmail`) und/oder in der Antwort (`returnLink`, für den Fall ohne
+        Mail-Versand). Nur für Benutzer des Kunden (fremder Kunde oder Benutzer: `404`), nie für Betreiber (`403 password_link.operator_target`); ein Inhaber/Administrator
+        zeigt den Link nur für Benutzer, die ausschließlich zu diesem Kunden gehören (`403 password_link.shared_user`), und für einen Inhaber nur als Inhaber
+        (`403 password_link.owner_only`). Betreiber brauchen `customer.users.manage` und, wie bei allen Kundenbenutzern, die Support-Freigabe oder `content.access`.
+        Audit: `invite.link.created|sent|send_failed` bzw. `password.reset.created|sent|send_failed`, für den Kunden sichtbar. Für Tests der Kundensicht: „Als Kunde ansehen“.
+      operationId: createCustomerUserPasswordLink
+      x-capability: customer.users.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/PasswordLinkOptions' } } } }
+      responses:
+        '201': { description: 'Link angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/PasswordLinkResult' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /customers/{customerId}/users/{userId}:
     parameters: [ { $ref: '#/components/parameters/customerId' }, { $ref: '#/components/parameters/userId' } ]
@@ -1010,18 +1089,35 @@ paths:
     post:
       tags: [Subscriptions]
       summary: Mitglied hinzufügen oder einladen
-      description: 'Bei unbekannter E-Mail wird eine Einladung versandt (wie bei Kundenbenutzern). Doppelt: `409 user.exists`.'
+      description: 'Bei unbekannter E-Mail wird eine Einladung angelegt (wie bei Kundenbenutzern: Einmal-Link per E-Mail und/oder in der Antwort, `sendEmail`, `returnLink`, `expiresInHours`). Doppelt: `409 user.exists`.'
       operationId: addSubscriptionMember
       x-capability: subscription.members.manage
       x-reauth: true
       parameters:
         - { $ref: '#/components/parameters/reauth' }
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [email, role], properties: { email: { type: string, format: email }, name: { type: string }, role: { $ref: '#/components/schemas/SubscriptionRole' } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { allOf: [ { $ref: '#/components/schemas/PasswordLinkOptions' }, { type: object, required: [email, role], properties: { email: { type: string, format: email }, name: { type: string }, role: { $ref: '#/components/schemas/SubscriptionRole' } } } ] } } } }
       responses:
         '201': { description: Hinzugefügt, content: { application/json: { schema: { $ref: '#/components/schemas/SubscriptionMember' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /subscriptions/{subscriptionId}/members/{userId}/password-link:
+    parameters: [ { $ref: '#/components/parameters/subscriptionId' }, { $ref: '#/components/parameters/userId' } ]
+    post:
+      tags: [Subscriptions]
+      summary: 'Passwort-Link für ein Teammitglied senden oder kopieren'
+      description: 'Wie `createCustomerUserPasswordLink`, für ein Mitglied des Abonnements (fremdes Abonnement oder Mitglied: `404`). Gleiche Regeln, gleicher Audit.'
+      operationId: createSubscriptionMemberPasswordLink
+      x-capability: subscription.members.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/PasswordLinkOptions' } } } }
+      responses:
+        '201': { description: 'Link angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/PasswordLinkResult' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /subscriptions/{subscriptionId}/members/{userId}:
     parameters: [ { $ref: '#/components/parameters/subscriptionId' }, { $ref: '#/components/parameters/userId' } ]
@@ -11469,6 +11565,26 @@ paths:
       responses:
         '200': { description: 'Betreiber', content: { application/json: { schema: { $ref: '#/components/schemas/OperatorList' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /system/operators/{userId}/password-link:
+    parameters: [ { $ref: '#/components/parameters/userId' } ]
+    post:
+      tags: [Team]
+      summary: 'Passwort-Link für einen Betreiber senden oder kopieren (nur Administratoren)'
+      description: >
+        Einmal-Link zum Passwort-Setzen für einen Betreiber (Neuanlage oder vergessenes Passwort), per E-Mail und/oder in der Antwort. Ein neuer Link beendet die älteren; nach dem
+        Setzen enden alle Sitzungen des Betreibers, und die Anmeldung verlangt weiterhin den zweiten Faktor. Unbekannter Betreiber: `404 operator.not_found`.
+        Audit: `password.reset.created|sent|send_failed` (bzw. `invite.link.*`).
+      operationId: createOperatorPasswordLink
+      x-capability: operator.team.manage
+      x-reauth: true
+      parameters:
+        - { $ref: '#/components/parameters/reauth' }
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/PasswordLinkOptions' } } } }
+      responses:
+        '201': { description: 'Link angelegt', content: { application/json: { schema: { $ref: '#/components/schemas/PasswordLinkResult' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /system/operators/{userId}/role:
     parameters: [ { $ref: '#/components/parameters/userId' } ]
     put:
@@ -11952,6 +12068,7 @@ components:
           type: object
           description: 'Optional beim Anlegen: lädt den ersten Inhaber ein'
           required: [email]
+          allOf: [ { $ref: '#/components/schemas/PasswordLinkOptions' } ]
           properties: { email: { type: string, format: email }, name: { type: string } }
     CustomerUpdate:
       type: object
@@ -11974,6 +12091,7 @@ components:
         locale: { $ref: '#/components/schemas/Locale' }
         status: { $ref: '#/components/schemas/CustomerStatus' }
         notes: { type: [string, 'null'], description: 'Nur für Betreiber gefüllt' }
+        ownerPasswordLink: { $ref: '#/components/schemas/PasswordLinkResult', description: 'Nur in der Antwort auf das Anlegen mit `owner`' }
         defaultPlanId: { type: [string, 'null'] }
         summary:
           type: object
@@ -11991,6 +12109,32 @@ components:
         role: { $ref: '#/components/schemas/CustomerRole' }
         status: { type: string, enum: [active, invited] }
         createdAt: { type: string, format: date-time }
+        passwordLink: { $ref: '#/components/schemas/PasswordLinkResult', description: 'Nur in der Antwort auf das Einladen' }
+    PasswordLinkOptions:
+      type: object
+      description: 'Wie der Link zum Passwort-Setzen zugestellt wird. Mindestens eines von `sendEmail` und `returnLink` muss an sein (`422`).'
+      properties:
+        sendEmail: { type: boolean, default: true, description: 'Link per E-Mail an den Benutzer senden (über die SMTP-Einstellungen des Panels)' }
+        returnLink: { type: boolean, default: false, description: 'Link in der Antwort mitgeben (zum Kopieren, falls kein Mail-Versand eingerichtet ist). Erscheint genau einmal; gespeichert wird nur der Hash.' }
+        expiresInHours: { type: integer, minimum: 1, maximum: 336, default: 72, description: 'Gültigkeit in Stunden (1 Stunde bis 14 Tage)' }
+        purpose: { type: string, enum: [invite, reset], description: 'Standard: `invite` bei Konten ohne Passwort, sonst `reset`. Bei der Einladung immer `invite`.' }
+    PasswordLinkResult:
+      type: object
+      required: [purpose, expiresAt, emailSent, url]
+      properties:
+        purpose: { type: string, enum: [invite, reset] }
+        expiresAt: { type: string, format: date-time }
+        emailSent: { type: boolean, description: '`false`: nicht angefordert oder nicht zustellbar (SMTP nicht eingerichtet); dann liegt `url` bei' }
+        url: { type: [string, 'null'], description: '`https://<Panel>/set-password#token=…` (Token im Fragment, nie in Server-Protokollen); nur bei `returnLink` oder wenn der E-Mail-Versand scheiterte' }
+    PasswordLinkInfo:
+      type: object
+      required: [purpose, name, email, hasPassword, expiresAt]
+      properties:
+        purpose: { type: string, enum: [invite, reset] }
+        name: { type: string }
+        email: { type: string }
+        hasPassword: { type: boolean }
+        expiresAt: { type: string, format: date-time }
 
     # ───────── Servicepläne ─────────
     Limits:
@@ -12170,6 +12314,7 @@ components:
         role: { $ref: '#/components/schemas/SubscriptionRole' }
         status: { type: string, enum: [active, invited] }
         createdAt: { type: string, format: date-time }
+        passwordLink: { $ref: '#/components/schemas/PasswordLinkResult', description: 'Nur in der Antwort auf das Einladen' }
 
     # ───────── Services ─────────
     ServiceKind: { type: string, enum: [website, app, database, catalog] }

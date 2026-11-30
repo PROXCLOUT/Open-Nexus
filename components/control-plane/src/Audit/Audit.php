@@ -23,7 +23,7 @@ final class Audit
     public const CATEGORIES = ['authentication', 'access_control', 'configuration', 'resource', 'deployment', 'secret', 'backup', 'extension', 'ai', 'support', 'data_export', 'security', 'network', 'system', 'audit'];
     /** First segment of an action => category (anything else: `resource`) */
     private const CATEGORY_OF = [
-        'login' => 'authentication', 'session' => 'authentication', 'mfa' => 'authentication', 'passkey' => 'authentication', 'reauth' => 'authentication', 'token' => 'secret',
+        'login' => 'authentication', 'invite' => 'access_control', 'password' => 'authentication', 'session' => 'authentication', 'mfa' => 'authentication', 'passkey' => 'authentication', 'reauth' => 'authentication', 'token' => 'secret',
         'support' => 'support', 'operator' => 'access_control', 'support_access' => 'support', 'impersonation' => 'support',
         'approval' => 'security', 'quarantine' => 'security', 'finding' => 'security', 'policy' => 'security', 'evidence' => 'security',
         'audit' => 'audit', 'billing' => 'configuration', 'settings' => 'configuration', 'webhook' => 'configuration', 'domain' => 'configuration', 'egress' => 'network',

@@ -8,7 +8,7 @@ use App\Api\Body;
 use App\Api\Page;
 use App\Api\ProblemException;
 use App\Entity\Customer;
-use App\Entity\Invitation;
+use App\Entity\PasswordLink;
 use App\Entity\Membership;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -16,15 +16,10 @@ use App\Entity\Wire;
 use App\Security\Role;
 use App\Security\UserFactory;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Mime\Address;
-use Symfony\Component\Mime\Email;
-use Symfony\Contracts\Translation\TranslatorInterface;
 
 /**
  * Users with a role on a customer (owner, admin) or on a subscription (developer, editor, readonly): list, invite by
- * e-mail (one-time link, `POST /auth/accept-invitation`), change role, remove.
+ * e-mail or link (single use, `POST /auth/set-password`, see `PasswordLinks`), change role, remove.
  */
 final readonly class Members
 {
@@ -34,12 +29,7 @@ final readonly class Members
     public function __construct(
         private EntityManagerInterface $em,
         private UserFactory $users,
-        private MailerInterface $mailer,
-        private TranslatorInterface $translator,
-        #[Autowire('%env(MAILER_FROM)%')]
-        private string $from,
-        #[Autowire('%env(DEFAULT_URI)%')]
-        private string $baseUri,
+        private PasswordLinks $links,
     ) {
     }
 
@@ -58,27 +48,49 @@ final readonly class Members
         );
     }
 
-    /** @throws ProblemException 409 user.exists, 422 validation.failed */
-    public function invite(Customer|Subscription $scope, Body $body, User $inviter): Membership
+    /**
+     * Invites by e-mail and/or link (`sendEmail`, `returnLink`, `expiresInHours`).
+     *
+     * @return array{membership: Membership, passwordLink: array<string, mixed>}
+     *
+     * @throws ProblemException 409 user.exists, 422 validation.failed, 403 password_link.*
+     */
+    public function invite(Customer|Subscription $scope, Body $body, User $inviter): array
     {
         $email = $body->email('email');
         $role = $this->role($body, $scope);
         $customer = $scope instanceof Customer ? $scope : $scope->getCustomer();
+        $options = $this->links->options($body, null, PasswordLink::INVITE); // validate everything before an account is created
 
         $user = $this->em->getRepository(User::class)->findOneBy(['email' => $email]);
         if ($user !== null && $this->membership($scope, $user) !== null) {
             throw ProblemException::conflict('user.exists');
         }
+        $user !== null && $this->links->assertMayLink($inviter, $user, $customer, $options['return']);
         $user ??= $this->users->create($email, $body->optionalString('name', 1, 255) ?? $email, null, $customer->getLocale());
 
         $membership = new Membership($user, $role, $scope instanceof Customer ? $scope : null, $scope instanceof Subscription ? $scope : null, true);
-        $token = bin2hex(random_bytes(24));
         $this->em->persist($membership);
-        $this->em->persist(new Invitation($membership, hash('sha256', $token)));
         $this->em->flush();
-        $this->mail($user, $inviter, $scope, $token);
 
-        return $membership;
+        return ['membership' => $membership, 'passwordLink' => $this->link($user, $inviter, $scope, $body, PasswordLink::INVITE)];
+    }
+
+    /**
+     * A link to set the password of a member (invitation again, or reset), by e-mail and/or to copy. Ends every older link of the user.
+     *
+     * @return array<string, mixed> `PasswordLinkResult`
+     *
+     * @throws ProblemException 403 password_link.*, 422 validation.failed
+     */
+    public function link(User $target, User $actor, Customer|Subscription $scope, Body $body, ?string $forcePurpose = null): array
+    {
+        $o = $this->links->options($body, $target, $forcePurpose);
+        $customer = $scope instanceof Customer ? $scope : $scope->getCustomer();
+        $subscription = $scope instanceof Subscription ? $scope : null;
+        $this->links->assertMayLink($actor, $target, $customer, $o['return']);
+
+        return $this->links->deliver($target, $actor, $o, $customer, $subscription, ['inviter' => $actor->getName(), 'customer' => $customer->getName(), 'subscription' => $subscription?->getName() ?? '']);
     }
 
     public function find(Customer|Subscription $scope, string $userId, string $notFound): Membership
@@ -145,21 +157,5 @@ final readonly class Members
     {
         $owners = $this->em->getRepository(Membership::class)->count(['customer' => $membership->getCustomer(), 'role' => Role::Owner, 'subscription' => null]);
         $owners > 1 || throw ProblemException::conflict('customer.last_owner');
-    }
-
-    private function mail(User $user, User $inviter, Customer|Subscription $scope, string $token): void
-    {
-        $locale = $user->getLocale();
-        $params = [
-            '{inviter}' => $inviter->getName(),
-            '{customer}' => $scope instanceof Customer ? $scope->getName() : $scope->getCustomer()->getName(),
-            '{subscription}' => $scope instanceof Subscription ? $scope->getName() : '',
-            '{link}' => rtrim($this->baseUri, '/').'/accept-invitation?token='.$token,
-        ];
-        $this->mailer->send((new Email())
-            ->from(new Address($this->from, 'OpenNexus'))
-            ->to(new Address($user->getEmail(), $user->getName()))
-            ->subject($this->translator->trans('mail.invitation.subject', $params, 'messages', $locale))
-            ->text($this->translator->trans('mail.invitation.body', $params, 'messages', $locale)));
     }
 }

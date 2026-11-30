@@ -36,7 +36,19 @@ final class MemberController extends ApiController
         $subscription = $this->access->load(Subscription::class, $subscriptionId);
         $this->content->members($user, $subscription->getCustomer(), $subscription, 'addSubscriptionMember');
 
-        return $this->json(Members::view($this->members->invite($subscription, Body::from($request), $user)), 201);
+        $invited = $this->members->invite($subscription, Body::from($request), $user);
+
+        return $this->json(Members::view($invited['membership']) + ['passwordLink' => $invited['passwordLink']], 201);
+    }
+
+    #[Op('POST', '/subscriptions/{subscriptionId}/members/{userId}/password-link', 'createSubscriptionMemberPasswordLink', 'subscription.members.manage')]
+    public function passwordLink(string $subscriptionId, string $userId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $subscription = $this->access->load(Subscription::class, $subscriptionId);
+        $this->content->members($user, $subscription->getCustomer(), $subscription, 'createSubscriptionMemberPasswordLink');
+        $membership = $this->members->find($subscription, $userId, 'member.not_found');
+
+        return $this->json($this->members->link($membership->getUser(), $user, $subscription, Body::from($request)), 201);
     }
 
     #[Op('PATCH', '/subscriptions/{subscriptionId}/members/{userId}', 'updateSubscriptionMember', 'subscription.members.manage')]

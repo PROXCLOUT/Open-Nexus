@@ -21,7 +21,7 @@ final class ImpersonationPolicy
         // payment methods, payment page, customer portal
         'createCheckoutSession', 'createBillingPortalSession',
         // account and customer deletion, members and owners
-        'deleteCustomer', 'removeCustomerUser', 'updateCustomerUser', 'inviteCustomerUser', 'removeSubscriptionMember', 'updateSubscriptionMember', 'addSubscriptionMember', 'acceptInvitation',
+        'deleteCustomer', 'removeCustomerUser', 'updateCustomerUser', 'inviteCustomerUser', 'removeSubscriptionMember', 'updateSubscriptionMember', 'addSubscriptionMember', 'acceptInvitation', 'createCustomerUserPasswordLink', 'createSubscriptionMemberPasswordLink', 'createOperatorPasswordLink',
         // no second impersonation, no support grants on behalf of the customer
         'createImpersonation', 'approveSupportAccessGrant', 'revokeSupportAccessGrant', 'createSupportAccessGrant',
     ];

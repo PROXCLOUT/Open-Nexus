@@ -65,11 +65,12 @@ final class CustomerController extends ApiController
         );
         $this->em->persist($customer);
         $this->em->flush();
+        $ownerLink = null;
         if (($owner = $body->optionalObject('owner')) !== null) {
-            $this->members->invite($customer, Body::of($owner + ['role' => 'owner']), $user);
+            $ownerLink = $this->members->invite($customer, Body::of($owner + ['role' => 'owner']), $user)['passwordLink'];
         }
 
-        return $this->json($this->view($customer), 201);
+        return $this->json($this->view($customer) + ($ownerLink === null ? [] : ['ownerPasswordLink' => $ownerLink]), 201);
     }
 
     #[Op('GET', '/customers/{customerId}', 'getCustomer', 'customer.read')]
@@ -142,7 +143,19 @@ final class CustomerController extends ApiController
         $customer = $this->access->load(Customer::class, $customerId);
         $this->content->members($user, $customer, null, 'inviteCustomerUser');
 
-        return $this->json(Members::view($this->members->invite($customer, Body::from($request), $user)), 201);
+        $invited = $this->members->invite($customer, Body::from($request), $user);
+
+        return $this->json(Members::view($invited['membership']) + ['passwordLink' => $invited['passwordLink']], 201);
+    }
+
+    #[Op('POST', '/customers/{customerId}/users/{userId}/password-link', 'createCustomerUserPasswordLink', 'customer.users.manage')]
+    public function passwordLink(string $customerId, string $userId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $customer = $this->access->load(Customer::class, $customerId);
+        $this->content->members($user, $customer, null, 'createCustomerUserPasswordLink');
+        $membership = $this->members->find($customer, $userId, 'user.not_found');
+
+        return $this->json($this->members->link($membership->getUser(), $user, $customer, Body::from($request)), 201);
     }
 
     #[Op('PATCH', '/customers/{customerId}/users/{userId}', 'updateCustomerUser', 'customer.users.manage')]
