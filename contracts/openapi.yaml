@@ -12141,9 +12141,9 @@ components:
       type: object
       description: 'Wie der Link zum Passwort-Setzen zugestellt wird. Mindestens eines von `sendEmail` und `returnLink` muss an sein (`422`).'
       properties:
-        sendEmail: { type: boolean, default: true, description: 'Link per E-Mail an den Benutzer senden (über die SMTP-Einstellungen des Panels)' }
-        returnLink: { type: boolean, default: false, description: 'Link in der Antwort mitgeben (zum Kopieren, falls kein Mail-Versand eingerichtet ist). Erscheint genau einmal; gespeichert wird nur der Hash.' }
-        expiresInHours: { type: integer, minimum: 1, maximum: 336, default: 72, description: 'Gültigkeit in Stunden (1 Stunde bis 14 Tage)' }
+        sendEmail: { type: boolean, description: 'Standard: an. Link per E-Mail an den Benutzer senden (über die SMTP-Einstellungen des Panels)' }
+        returnLink: { type: boolean, description: 'Standard: aus. Link in der Antwort mitgeben (zum Kopieren, falls kein Mail-Versand eingerichtet ist). Erscheint genau einmal; gespeichert wird nur der Hash.' }
+        expiresInHours: { type: integer, minimum: 1, maximum: 336, description: 'Standard: 72. Gültigkeit in Stunden (1 Stunde bis 14 Tage)' }
         purpose: { type: string, enum: [invite, reset], description: 'Standard: `invite` bei Konten ohne Passwort, sonst `reset`. Bei der Einladung immer `invite`.' }
     PasswordLinkResult:
       type: object

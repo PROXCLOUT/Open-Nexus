@@ -13,7 +13,7 @@ Ein **Kunde** ist eine Firma oder eine Person. Ein Kunde hat ein oder mehrere **
 1. Öffnen Sie **Kunden** und legen Sie einen neuen Kunden an.
 2. Geben Sie Name, Art (Firma oder Person), Kontakt-E-Mail und Sprache an.
 3. Speichern Sie. Der Kunde ist aktiv.
-4. Laden Sie den Inhaber ein. Der Inhaber erhält eine Einladung und legt sein Passwort fest.
+4. Laden Sie den Inhaber ein: **Einladung per E-Mail senden** oder **Link kopieren** (wenn noch kein Mail-Versand eingerichtet ist). Der Inhaber öffnet den Link und legt sein Passwort fest. Sie können sich danach mit dem Kundenkonto anmelden oder ohne Anmeldung **Als Kunde ansehen** nutzen.
 
 Interne Notizen sehen nur Betreiber. Der Kunde sieht sie nicht.
 
@@ -71,3 +71,7 @@ Sie möchten mehrere Kunden oder Abonnements gleichzeitig sperren oder einem Pla
 | Limit liegt unter aktueller Nutzung | Die Nutzung passt nicht in das neue Limit. | Reduzieren Sie die Nutzung oder wählen Sie einen größeren Plan. |
 | Kunde hat noch Abonnements | Ein Kunde mit Abonnements lässt sich nicht löschen. | Löschen Sie zuerst die Abonnements. |
 | Letzter Inhaber | Der letzte Inhaber kann nicht entfernt werden. | Benennen Sie zuerst einen zweiten Inhaber. |
+
+## Personen eines Kunden
+
+Unter **Kunden › Benutzer** sehen Sie die Personen eines Kunden. Ein Klick auf die Zeile öffnet die Person (Rolle, Status, zweiter Faktor, letzte Anmeldung) mit Namen und Rolle ändern, deaktivieren/reaktivieren, **Passwort-Link senden/kopieren** und entfernen; mit den Häkchen bearbeiten Sie mehrere zugleich. Wie bei allen Kundenbenutzern brauchen Betreiber ohne Kundeninhalts-Recht die Support-Freigabe; der Vorgang steht im Protokoll und ist für den Kunden sichtbar. Für Betreiber selbst gibt es **Passwort-Link** in Einstellungen › Team und Rollen (nur Administratoren). Den Link erzeugt, wer das Recht zur Benutzerverwaltung hat; er nützt nur der Person, die ihn öffnet, und ersetzt keinen zweiten Faktor.

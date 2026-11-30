@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Hexagon, Globe, ShieldCheck, LifeBuoy, Fingerprint } from 'lucide-vue-next'
+import { Hexagon, Globe, ShieldCheck, LifeBuoy, Fingerprint, Mail } from 'lucide-vue-next'
 import { useAuth } from '@/composables/useAuth'
 import { api } from '@/api/client'
 import { errorMessage, unwrap } from '@/composables/useApi'
@@ -21,6 +21,15 @@ const email = ref('')
 const password = ref('')
 const error = ref('')
 const busy = ref(false)
+
+const notice = computed(() => (route.query.notice === 'password_set' ? t('auth.notice_password_set') : ''))
+const forgot = ref(false)
+const forgotSent = ref(false)
+const sendForgot = () => run(async () => {
+  // the answer is always the same, whether the address belongs to an account or not
+  await unwrap(api.POST('/auth/password-reset', { body: { email: email.value.trim() } }))
+  forgotSent.value = true
+})
 
 const challenge = ref<MfaChallenge | null>(null)
 const method = ref<'totp' | 'recovery' | 'passkey'>('totp')
@@ -76,14 +85,27 @@ const passkeyLogin = () => run(async () => {
         <li><LifeBuoy :size="20" aria-hidden="true" /> {{ t('cust.login.point_3') }}</li>
       </ul>
     </aside>
-    <form v-if="!challenge" class="card form" @submit.prevent="submit">
+    <form v-if="forgot && !challenge" class="card form" @submit.prevent="sendForgot">
+      <h2>{{ t('auth.forgot.title') }}</h2>
+      <template v-if="!forgotSent">
+        <p class="muted">{{ t('auth.forgot.intro') }}</p>
+        <TextField v-model="email" :label="t('auth.email')" type="email" autocomplete="username" required :hint="t('auth.forgot.hint')" :help="t('auth.forgot.help')" />
+        <p v-if="error" class="err" role="alert">{{ error }}</p>
+        <Button variant="primary" type="submit" :icon="Mail" :busy="busy" class="go">{{ t('auth.forgot.send') }}</Button>
+      </template>
+      <p v-else class="muted" role="status">{{ t('auth.forgot.sent') }}</p>
+      <Button variant="ghost" @click="forgot = false; forgotSent = false; error = ''">{{ t('common.back') }}</Button>
+    </form>
+    <form v-else-if="!challenge" class="card form" @submit.prevent="submit">
       <h2>{{ t('cust.login.welcome') }}</h2>
       <p class="muted">{{ t('auth.intro') }}</p>
+      <p v-if="notice" class="muted" role="status">{{ notice }}</p>
       <TextField v-model="email" :label="t('auth.email')" type="email" autocomplete="username webauthn" required />
       <TextField v-model="password" :label="t('auth.password')" type="password" autocomplete="current-password" required />
       <p v-if="error" class="err" role="alert">{{ error }}</p>
       <Button variant="primary" type="submit" :busy="busy" class="go">{{ t('auth.login') }}</Button>
       <Button v-if="passkeyOk" :icon="Fingerprint" :busy="busy" class="go" @click="passkeyLogin">{{ t('auth.login_passkey') }}</Button>
+      <Button variant="ghost" @click="forgot = true; error = ''">{{ t('auth.forgot.link') }}</Button>
       <label class="lang">
         <span class="sr-only">{{ t('common.language') }}</span>
         <select class="control" :value="locale" @change="setLocale(($event.target as HTMLSelectElement).value as (typeof LOCALES)[number])">

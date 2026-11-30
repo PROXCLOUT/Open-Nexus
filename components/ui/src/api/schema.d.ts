@@ -121,6 +121,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/set-password/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link zum Passwort-Setzen ansehen (ohne ihn zu verbrauchen)
+         * @description Die Seite `/set-password#token=…` fragt, ob der Link noch gilt, und zeigt Zweck (`invite` Einladung, `reset` Zurücksetzen), Namen und E-Mail-Adresse des Kontos. Unbekannt, abgelaufen, ersetzt, schon verwendet: gleichermaßen `404 password_link.invalid`. Pro Adresse begrenzt (`429`).
+         */
+        post: operations["checkPasswordLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/set-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Passwort mit einem Einmal-Link setzen und anmelden
+         * @description Setzt das Passwort (mindestens 12 Zeichen, wie überall), verbraucht den Link (einmalig, an Benutzer und Zweck gebunden, nur der Hash des Tokens ist gespeichert) und beendet alle anderen Links des Kontos. Eine Einladung (`invite`) aktiviert zudem die eingeladenen Rollen. Das neue Passwort beendet alle bisherigen Sitzungen des Kontos. Hat das Konto einen zweiten Faktor, antwortet der Server wie `login` mit einer `MfaChallenge`; die IP-Freigabeliste gilt. Ungültiger Link: `404 password_link.invalid`. Audit: `invite.link.used` bzw. `password.reset.used`.
+         */
+        post: operations["setPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Passwort vergessen: Link per E-Mail anfordern
+         * @description Antwortet immer gleich (`202`), ob die Adresse zu einem Konto gehört oder nicht (keine Benutzer-Aufzählung, auch nicht über die Antwortzeit: die E-Mail wird nach der Antwort gesendet). Bei einem Konto geht ein Link mit 1 Stunde Gültigkeit an die Adresse; innerhalb von 2 Minuten wird keine zweite E-Mail gesendet, und ein Link, den eine Person (Betreiber, Inhaber) in der letzten Stunde angelegt hat, wird nicht ersetzt. Begrenzt je IP und Adresse (`429`). Audit: `password.reset.requested|sent`.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -701,9 +761,32 @@ export interface paths {
         put?: never;
         /**
          * Benutzer einladen
-         * @description Legt eine Einladung an und sendet eine E-Mail mit Einmal-Link (`POST /auth/accept-invitation`). Existiert der Benutzer schon, wird nur die Mitgliedschaft angelegt (`status: invited` bis zur Annahme). Doppelt: `409 user.exists`.
+         * @description Legt eine Einladung an. Der Einmal-Link (`/set-password#token=…`, Standard 72 Stunden, 1 Stunde bis 14 Tage) geht per E-Mail (`sendEmail`, Standard an) und/oder wird in der Antwort mitgegeben (`returnLink`), falls kein Mail-Versand eingerichtet ist; schlägt der Versand fehl, enthält die Antwort den Link ebenfalls (`passwordLink.emailSent: false`). Existiert der Benutzer schon, wird nur die Mitgliedschaft angelegt (`status: invited` bis zur Annahme). Doppelt: `409 user.exists`. Ein Inhaber/Administrator kann den Link nur für Benutzer anzeigen, die nur zu diesem Kunden gehören (`403 password_link.shared_user`, per E-Mail geht es immer). Audit: `invite.link.created|sent`, für den Kunden sichtbar.
          */
         post: operations["inviteCustomerUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/customers/{customerId}/users/{userId}/password-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Passwort-Link für einen Kundenbenutzer senden oder kopieren
+         * @description Erzeugt einen Einmal-Link zum Passwort-Setzen: `invite` (Konto ohne Passwort) oder `reset` (Standard, wenn schon ein Passwort besteht). Ein neuer Link beendet alle älteren Links des Benutzers; nach dem Setzen enden alle bisherigen Sitzungen. Per E-Mail (`sendEmail`) und/oder in der Antwort (`returnLink`, für den Fall ohne Mail-Versand). Nur für Benutzer des Kunden (fremder Kunde oder Benutzer: `404`), nie für Betreiber (`403 password_link.operator_target`); ein Inhaber/Administrator zeigt den Link nur für Benutzer, die ausschließlich zu diesem Kunden gehören (`403 password_link.shared_user`), und für einen Inhaber nur als Inhaber (`403 password_link.owner_only`). Betreiber brauchen `customer.users.manage` und, wie bei allen Kundenbenutzern, die Support-Freigabe oder `content.access`. Audit: `invite.link.created|sent|send_failed` bzw. `password.reset.created|sent|send_failed`, für den Kunden sichtbar. Für Tests der Kundensicht: „Als Kunde ansehen“.
+         */
+        post: operations["createCustomerUserPasswordLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -720,7 +803,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Einen Kundenbenutzer ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung)
+         * @description Für die Personenliste: Rolle und Status der Person beim Kunden und `security` (TOTP, Anzahl Passkeys, letzte erfolgreiche Anmeldung). Fremder Kunde oder Benutzer: `404`.
+         */
+        get: operations["getCustomerUser"];
         put?: never;
         post?: never;
         /**
@@ -731,8 +818,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Rolle eines Kundenbenutzers ändern
-         * @description Der letzte Inhaber kann nicht herabgestuft werden (`409 customer.last_owner`).
+         * Kundenbenutzer ändern: Rolle, Name, deaktivieren / reaktivieren
+         * @description Jedes Feld ist optional. `status: disabled` schaltet den Zugang zu diesem Kunden ab (Rolle und Konto bleiben, nichts wird gelöscht), `active` schaltet ihn wieder ein; eine offene Einladung bleibt unberührt. Der letzte aktive Inhaber kann nicht herabgestuft oder deaktiviert werden (`409 customer.last_owner`). Der Name gehört zum Konto: nur für Benutzer, die nichts außerhalb dieses Kunden haben (`403 password_link.shared_user`), Betreiber ausgenommen. Audit: `member.updated`.
          */
         patch: operations["updateCustomerUser"];
         trace?: never;
@@ -985,9 +1072,32 @@ export interface paths {
         put?: never;
         /**
          * Mitglied hinzufügen oder einladen
-         * @description Bei unbekannter E-Mail wird eine Einladung versandt (wie bei Kundenbenutzern). Doppelt: `409 user.exists`.
+         * @description Bei unbekannter E-Mail wird eine Einladung angelegt (wie bei Kundenbenutzern: Einmal-Link per E-Mail und/oder in der Antwort, `sendEmail`, `returnLink`, `expiresInHours`). Doppelt: `409 user.exists`.
          */
         post: operations["addSubscriptionMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/subscriptions/{subscriptionId}/members/{userId}/password-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Passwort-Link für ein Teammitglied senden oder kopieren
+         * @description Wie `createCustomerUserPasswordLink`, für ein Mitglied des Abonnements (fremdes Abonnement oder Mitglied: `404`). Gleiche Regeln, gleicher Audit.
+         */
+        post: operations["createSubscriptionMemberPasswordLink"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11321,6 +11431,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system/operators/{userId}/password-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Passwort-Link für einen Betreiber senden oder kopieren (nur Administratoren)
+         * @description Einmal-Link zum Passwort-Setzen für einen Betreiber (Neuanlage oder vergessenes Passwort), per E-Mail und/oder in der Antwort. Ein neuer Link beendet die älteren; nach dem Setzen enden alle Sitzungen des Betreibers, und die Anmeldung verlangt weiterhin den zweiten Faktor. Unbekannter Betreiber: `404 operator.not_found`. Audit: `password.reset.created|sent|send_failed` (bzw. `invite.link.*`).
+         */
+        post: operations["createOperatorPasswordLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/system/operators/{userId}/role": {
         parameters: {
             query?: never;
@@ -11735,7 +11867,7 @@ export interface components {
                 /** Format: email */
                 email: string;
                 name?: string;
-            };
+            } & components["schemas"]["PasswordLinkOptions"];
         };
         CustomerUpdate: {
             name?: string;
@@ -11757,6 +11889,8 @@ export interface components {
             status: components["schemas"]["CustomerStatus"];
             /** @description Nur für Betreiber gefüllt */
             notes?: string | null;
+            /** @description Nur in der Antwort auf das Anlegen mit `owner` */
+            ownerPasswordLink?: components["schemas"]["PasswordLinkResult"];
             defaultPlanId?: string | null;
             summary: {
                 subscriptions: number;
@@ -11774,9 +11908,52 @@ export interface components {
             name: string | null;
             role: components["schemas"]["CustomerRole"];
             /** @enum {string} */
-            status: "active" | "invited";
+            status: "active" | "invited" | "disabled";
             /** Format: date-time */
             createdAt: string;
+            /** @description Nur in der Antwort auf das Einladen */
+            passwordLink?: components["schemas"]["PasswordLinkResult"];
+        };
+        CustomerUserDetail: components["schemas"]["CustomerUser"] & {
+            security: {
+                totp: boolean;
+                passkeys: number;
+                /** Format: date-time */
+                lastLoginAt: string | null;
+            };
+        };
+        /** @description Wie der Link zum Passwort-Setzen zugestellt wird. Mindestens eines von `sendEmail` und `returnLink` muss an sein (`422`). */
+        PasswordLinkOptions: {
+            /** @description Standard: an. Link per E-Mail an den Benutzer senden (über die SMTP-Einstellungen des Panels) */
+            sendEmail?: boolean;
+            /** @description Standard: aus. Link in der Antwort mitgeben (zum Kopieren, falls kein Mail-Versand eingerichtet ist). Erscheint genau einmal; gespeichert wird nur der Hash. */
+            returnLink?: boolean;
+            /** @description Standard: 72. Gültigkeit in Stunden (1 Stunde bis 14 Tage) */
+            expiresInHours?: number;
+            /**
+             * @description Standard: `invite` bei Konten ohne Passwort, sonst `reset`. Bei der Einladung immer `invite`.
+             * @enum {string}
+             */
+            purpose?: "invite" | "reset";
+        };
+        PasswordLinkResult: {
+            /** @enum {string} */
+            purpose: "invite" | "reset";
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description `false`: nicht angefordert oder nicht zustellbar (SMTP nicht eingerichtet); dann liegt `url` bei */
+            emailSent: boolean;
+            /** @description `https://<Panel>/set-password#token=…` (Token im Fragment, nie in Server-Protokollen); nur bei `returnLink` oder wenn der E-Mail-Versand scheiterte */
+            url: string | null;
+        };
+        PasswordLinkInfo: {
+            /** @enum {string} */
+            purpose: "invite" | "reset";
+            name: string;
+            email: string;
+            hasPassword: boolean;
+            /** Format: date-time */
+            expiresAt: string;
         };
         /** @description Obergrenze (Decke) des Abonnements, gilt summiert über alle Projekte und Umgebungen; Projekte und Umgebungen dürfen nur enger sein. */
         Limits: {
@@ -11999,6 +12176,8 @@ export interface components {
             status: "active" | "invited";
             /** Format: date-time */
             createdAt: string;
+            /** @description Nur in der Antwort auf das Einladen */
+            passwordLink?: components["schemas"]["PasswordLinkResult"];
         };
         /** @enum {string} */
         ServiceKind: "website" | "app" | "database" | "catalog";
@@ -23701,6 +23880,97 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    checkPasswordLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Der Link gilt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordLinkInfo"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    password: string;
+                    /** @description Nur beim ersten Passwort eines neuen Kontos */
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Token oder MFA-Challenge */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Angenommen */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        accepted: boolean;
+                    };
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     logout: {
         parameters: {
             query?: never;
@@ -24618,7 +24888,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
+                "application/json": components["schemas"]["PasswordLinkOptions"] & {
                     /** Format: email */
                     email: string;
                     name?: string;
@@ -24640,6 +24910,64 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    createCustomerUserPasswordLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                customerId: components["parameters"]["customerId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PasswordLinkOptions"];
+            };
+        };
+        responses: {
+            /** @description Link angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordLinkResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getCustomerUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: components["parameters"]["customerId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Benutzer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerUserDetail"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     removeCustomerUser: {
@@ -24680,7 +25008,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    role: components["schemas"]["CustomerRole"];
+                    role?: components["schemas"]["CustomerRole"];
+                    /** @enum {string} */
+                    status?: "active" | "disabled";
+                    name?: string;
                 };
             };
         };
@@ -24697,6 +25028,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listPlans: {
@@ -25149,7 +25481,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
+                "application/json": components["schemas"]["PasswordLinkOptions"] & {
                     /** Format: email */
                     email: string;
                     name?: string;
@@ -25170,6 +25502,39 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createSubscriptionMemberPasswordLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                subscriptionId: components["parameters"]["subscriptionId"];
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PasswordLinkOptions"];
+            };
+        };
+        responses: {
+            /** @description Link angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordLinkResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -42309,6 +42674,38 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
+        };
+    };
+    createOperatorPasswordLink: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Token aus `POST /auth/reauth`; Pflicht bei Operationen mit `x-reauth: true` (`403 auth.reauth_required`) */
+                "X-Nexus-Reauth"?: components["parameters"]["reauth"];
+            };
+            path: {
+                userId: components["parameters"]["userId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PasswordLinkOptions"];
+            };
+        };
+        responses: {
+            /** @description Link angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordLinkResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     assignOperatorRole: {

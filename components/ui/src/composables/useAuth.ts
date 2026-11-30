@@ -92,5 +92,5 @@ setUnauthorizedHandler(() => {
 export { hasCapability }
 
 export function useAuth() {
-  return { me, token, capabilities, navGroups, singleOwner, isOperator, isTechnical, simple, can, fetchMe, login, verifyMfa, loginWithPasskey, logout, clearSession, changeLocale }
+  return { me, token, capabilities, navGroups, singleOwner, isOperator, isTechnical, simple, can, fetchMe, startSession, login, verifyMfa, loginWithPasskey, logout, clearSession, changeLocale }
 }

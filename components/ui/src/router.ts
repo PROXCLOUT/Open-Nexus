@@ -131,6 +131,7 @@ export const routes: RouteRecordRaw[] = [
   },
   // Standalone command center: its own layout (no AppShell: no sidebar, no top bar) and its own lazy chunk
   { path: '/world', component: () => import('@/views/world/WorldView.vue'), meta: { title: 'nav.world', capabilities: ['system.read'] } },
+  { path: '/set-password', component: () => import('@/views/SetPasswordView.vue'), meta: { public: true, title: 'setpw.title_invite' } },
   { path: '/signup', component: () => import('@/views/signup/SignupView.vue'), meta: { public: true, title: 'nav.signup' } },
   { path: '/signup/verify', component: () => import('@/views/signup/SignupVerify.vue'), meta: { public: true, title: 'nav.signup' } },
   { path: '/signup/:token', component: () => import('@/views/signup/SignupStatus.vue'), meta: { public: true, title: 'nav.signup' }, props: true },

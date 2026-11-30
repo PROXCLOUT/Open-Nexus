@@ -13,14 +13,14 @@ Open-Source-Hosting-Distribution: Panel wie Plesk (Kunden, Abos, Servicepläne, 
 | Control Plane | `components/control-plane` | Symfony 8.1 / PHP 8.4, SQLite (dev) / PostgreSQL (prod), Messenger-Worker | API, Jobs, Audit, Rechte |
 | UI | `components/ui` | Vue 3, TypeScript, Vite | Kunden- und Betreiberoberfläche |
 | CLI | `components/cli` | Go | 92 Befehle gegen den Vertrag |
-| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 693 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
+| Verträge | `contracts/` | OpenAPI (`openapi.yaml`, 700 Operationen), `nexusd-ops.md`, `i18n.md`, `audit-events.md` | **contract-first**: erst Vertrag, dann Code |
 | Entscheidungen | `docs/decisions/` | ADR-0001 … ADR-0027 | verbindlich |
 
 ## 2. Zahlen
 
 | Kennzahl | Wert |
 |---|---|
-| API-Operationen im Vertrag | 693 (davon neu 2026-11-30: `askAssistantStream`; neu 2026-11-29: `bulkDeleteItems`, `getSingleOwnerMode`, `createOwnerProject`; neu 2026-11-28: `getDeletionPolicy`, `listStoreUpdates`, `updateStoreService`, `reinstallStoreService`, `createSystemShellSession`, `createApproverRegistration`, `applyPhpDefaults`, `resetEnvironment`, `getJobLog`; 2026-11-27: 5 × `purge*Now`) |
+| API-Operationen im Vertrag | 700 (davon neu 2026-11-30: `askAssistantStream`, `checkPasswordLink`, `setPassword`, `requestPasswordReset`, `createCustomerUserPasswordLink`, `createSubscriptionMemberPasswordLink`, `createOperatorPasswordLink`, `getCustomerUser`; neu 2026-11-29: `bulkDeleteItems`, `getSingleOwnerMode`, `createOwnerProject`; neu 2026-11-28: `getDeletionPolicy`, `listStoreUpdates`, `updateStoreService`, `reinstallStoreService`, `createSystemShellSession`, `createApproverRegistration`, `applyPhpDefaults`, `resetEnvironment`, `getJobLog`; 2026-11-27: 5 × `purge*Now`) |
 | davon umgesetzt | 688 (4 offen: Selbstregistrierung, Backlog B1 – bewusst nicht bauen) |
 | davon durch PHPUnit abgedeckt | 680 (von 687); Mandantentrennung zusätzlich generiert über alle Pfad-IDs (`TenantIsolationContractTest`) |
 | nexusd-Operationen Vertrag / Code | 146 / 143 |
@@ -81,7 +81,7 @@ Vor echten Kundendaten: nächster unabhängiger Sicherheitsprüfpunkt. Vorgemerk
 
 ## 7. Arbeitsweise
 
-- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 693) – bei neuen Operationen anpassen.
+- Verträge zuerst (`contracts/`), ContractTest zählt die Operationen (aktuell 700) – bei neuen Operationen anpassen.
 - Jede Änderung mit Tests: PHPUnit gezielt (`--filter`), Go `make test` in `components/nexusd`, Vitest + `vue-tsc`. Nie zwei PHPUnit-Läufe gleichzeitig (gemeinsame SQLite).
 - Echte Host-Fehler bekommen einen Regressionstest, der die Wirklichkeit nachbildet (Incus-Mock).
 - UI: jedes Feld mit Hinweis, „Was ist das?“ und Beispiel; i18n de/en/fr/es; Lucide-Icons; Tabellen für große Datenmengen.
