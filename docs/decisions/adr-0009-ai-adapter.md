@@ -58,3 +58,21 @@ Nutzung                  pro Anfrage: Kunde, Abonnement, Modell, Tokens ein/aus,
 - Der Assistent fordert strukturierte Ausgabe an (`response_format: json_object` bei `openai` und `ollama`; Anthropic und generische kompatible Server per Prompt) und liest Antworten großzügig (`AnswerParser`). Ein Schema-Echo gilt nicht als Antwort; es folgt eine Nachfrage in Klartext. Rohes JSON wird nie angezeigt.
 - `POST /assistant/ask/stream` streamt die Antwort als SSE aus `ProviderClient::stream()` (Klartext plus Nachspann `@@EVIDENCE`/`@@SUGGEST`, vom Server in Belege und Plan übersetzt). Rechte, Kontext und Modell werden vor dem Stromstart geprüft.
 - `mentions` (Projekt, Umgebung, Service, Datenbank, Domain) laden Daten nur mit Leserecht der Person; Unsichtbares wird übergangen. Der Assistent hat weiterhin keine Werkzeuge und handelt nie selbst.
+
+## Nachtrag 2026-11-30: Wissen aus dem Handbuch und Rechte-Matrix (Prüfpunkt für Fable vormerken)
+
+**Wissen:** Das Handbuch (und für Betreiber vier Vertragsseiten) wird nach Überschriften zerlegt (`nexus:ai:docs-index`, Cache-Aufwärmen), je Abschnitt mit Zielgruppe, Seite, Überschrift und Anker. Pro Frage wählt ein lexikalischer Bewerter (BM25-artig, ohne externen Dienst) höchstens 4 Abschnitte (höchstens 4800 Zeichen); der Zielgruppenfilter greift vor dem Bewerten. Die Antwort darf nur gegebene Abschnitte zitieren (`[D1]` und `/docs/…`-Links werden umgeschrieben oder entfernt); zitierte Abschnitte sind Belege `{source: "docs", text, link}`.
+
+**Rechte (eine Stelle):** `AssistantScope` (aus den Grants der fragenden Person) entscheidet, was der Assistent überhaupt laden darf; `Assistant::prepare()` fragt dort zuerst, `ContextBuilder` lädt nur. Der Assistent weiß nie mehr, als die Person über die API lesen dürfte.
+
+| Rolle | Übersicht und @-Erwähnungen | Service-Logs / Job | Sicherheitszentrale (`view: world`) | Handbuch |
+|---|---|---|---|---|
+| Betreiber `administrator` (Inhaber) | alle Kunden, Projekte, Services | ja (`content.access`, Zugriff wird protokolliert) | ja | alles |
+| Betreiber `support`, `technician` | alle (nur Status und Namen) | Logs nur mit Support-Freigabe (`support.access_required`), Jobs ja | ja (`security.read`) | alles |
+| Betreiber `readonly` | – (kein `ai.use`: 403, Anbieter wird nie aufgerufen) | – | – | – |
+| Betreiber mit eigener Rolle | nur was die Rechte des Katalogs erlauben | wie `support`, plus `content.access` falls vergeben | nur mit `security.read` | alles |
+| Kunde Inhaber/Admin | nur die eigenen Kunden-/Abo-Ressourcen | eigene Services; fremde IDs → 404 | nein (403), auch wenn `security.read` für die eigenen Ressourcen gilt | nur `kunden` |
+| Kunde Entwickler/Redakteur (Abo-Mitglied) | nur das eigene Abo, nicht andere Abos desselben Kunden | eigene Services (Redakteur: `service.logs` ja) | nein | nur `kunden` |
+| Kunde nur lesend / ohne Zugriff | – (403/409, Anbieter wird nie aufgerufen) | – | – | – |
+
+Fremde IDs in `mentions` werden stillschweigend übersprungen (nie ein Fehler, der ihr Dasein bestätigt); fremde `serviceId`/`jobId`/`subscriptionId` im Kontext antworten 404. Behoben beim Prüfen: Die Sicherheitsansicht (`view: world`) lieferte Kunden mit `security.read` die plattformweiten offenen Befunde; jetzt nur noch Betreiber. Test: `AiAssistantScopeTest` (je Rolle, liest den Prompt am Fake-Anbieter).

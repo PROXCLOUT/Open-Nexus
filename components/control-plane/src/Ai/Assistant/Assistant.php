@@ -126,7 +126,8 @@ final readonly class Assistant
      */
     public function prepare(User $user, Request $request, string $question, array $scope, ?string $modelId, bool $diagnose, int $lines = 200, bool $contentChecked = false, string $purpose = 'assistant'): Prepared
     {
-        $operator = $user->grants()->operator;
+        $access = new AssistantScope($user);
+        $operator = $access->operator;
         $context = new Context();
         $service = $subscription = null;
 
@@ -138,7 +139,7 @@ final readonly class Assistant
             $this->builder->forService($context, $service, max(10, min($lines, ContextBuilder::MAX_LINES)), $operator);
         }
         if (is_string($scope['jobId'] ?? null)) {
-            $job = $this->job($user, $scope['jobId']);
+            $job = $this->job($access, $scope['jobId']);
             $this->builder->forJob($context, $job);
             $subscription ??= $job->getSubscriptionId() === null ? null : $this->em->find(Subscription::class, $job->getSubscriptionId());
         }
@@ -148,7 +149,7 @@ final readonly class Assistant
             $subscription ??= $explicit;
         }
         if (($scope['view'] ?? null) === 'world') {
-            $this->access->require(null, 'security.read');
+            $access->requireWorld();
             $this->builder->forWorld($context, is_array($scope['filters'] ?? null) ? $scope['filters'] : null);
         }
         // what the person pointed at with @: only what they may read (hidden or foreign ids are skipped, never answered with an error that would confirm they exist)
@@ -156,14 +157,14 @@ final readonly class Assistant
             $this->builder->forMention($context, $type, $entity, $operator);
             $subscription ??= $entity->getSubscription();
         }
-        if ($service === null && !isset($scope['jobId']) && ($scope['view'] ?? null) !== 'world') {
+        if ($service === null && !isset($scope['jobId']) && ($scope['view'] ?? null) !== 'world' && $access->mayOverview()) {
             $this->builder->forOverview($context, $user);
         }
 
         [$caller, $model] = $this->pick($user, $subscription, $modelId);
         $this->completion->allow($caller, $model, $purpose);
         // the documentation the person may read (customers: handbook for customers only), found by the question: bounded, cited by number
-        $diagnose || $context->docs($this->docs->lookup($question, $operator));
+        $diagnose || $context->docs($this->docs->lookup($question, $access->docsAudience() === 'all'));
 
         return new Prepared($caller, $model, $context, $service, LogScrubber::scrub($question, !$operator), $request->getLocale(), $operator, $diagnose, $purpose);
     }
@@ -294,15 +295,11 @@ final readonly class Assistant
         return null;
     }
 
-    private function job(User $user, string $id): Job
+    private function job(AssistantScope $access, string $id): Job
     {
         $job = $this->em->find(Job::class, $id);
-        $grants = $user->grants();
-        $visible = $job !== null && ($grants->operator
-            || $job->getCustomerId() !== null && isset($grants->customers[$job->getCustomerId()])
-            || $job->getSubscriptionId() !== null && isset($grants->subscriptions[$job->getSubscriptionId()]));
 
-        return $visible ? $job : throw ProblemException::notFound('job.not_found');
+        return $job !== null && $access->mayJob($job) ? $job : throw ProblemException::notFound('job.not_found');
     }
 
     private function system(string $locale, bool $operator, bool $diagnose, string $mode): string
