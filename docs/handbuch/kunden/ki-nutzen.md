@@ -34,10 +34,17 @@ Sie können die Einwilligung jederzeit widerrufen. Danach nutzt Ihr Abonnement k
 
 ## Schritt für Schritt: Assistent fragen
 
-1. Öffnen Sie den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Seite eines Services oder Abonnements kennt er diesen Kontext.
-2. Stellen Sie Ihre Frage, zum Beispiel: „Warum startet meine Website neu?“
-3. Der Assistent antwortet und nennt die Belege, auf die er sich stützt, etwa Logzeilen. Die Belege sind echte Zeilen aus Ihren Logs, nicht vom Modell erfunden.
-4. Schlägt der Assistent eine Aktion vor (zum Beispiel „Service neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
+1. Öffnen Sie den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Seite eines Services, Projekts, einer Umgebung, Domain oder eines Abonnements kennt er diesen Kontext (steht unter den Fragevorschlägen).
+2. Wählen Sie einen **Fragevorschlag** über dem Eingabefeld (er hängt von der Seite ab, z. B. „Warum ist der Service langsam?“ auf einem Service, „Wie viele Projekte gibt es?“ überall) oder tippen Sie Ihre eigene Frage. **Enter** sendet, **Umschalt+Enter** macht eine neue Zeile, **Esc** schließt das Fenster.
+3. Mit **@** (oder dem @-Knopf) erwähnen Sie Projekte, Umgebungen, Services, Datenbanken und Domains, die Sie sehen dürfen: Die Liste lässt sich nach Art filtern und durchsuchen, Pfeiltasten und Enter wählen. Der Assistent bekommt dann deren Status und Aufbau mit. Fremde oder nicht sichtbare Einträge werden ignoriert.
+4. Die Antwort erscheint **Wort für Wort**, während das Modell schreibt; **Stopp** bricht ab. Lokale Modelle auf der CPU brauchen bis zu einer Minute, die Verbindung bleibt dabei offen. Danach folgen die **Belege** (einklappbar), das Modell mit der Kennzeichnung lokal/extern und ein Kopieren-Knopf. Schlägt etwas fehl, steht der echte Grund da, mit **Nochmal versuchen**.
+5. Schlägt der Assistent eine Aktion vor (zum Beispiel „Service neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
+
+### Was der Assistent kann (Knopf „Tools“)
+
+Er hat keine eigenen Werkzeuge: Der Server liest die Daten mit Ihren Rechten und gibt sie ihm mit der Frage mit. Das sind: eine **Übersicht** (Anzahl und Namen Ihrer Projekte, Umgebungen, Services; was Aufmerksamkeit braucht), die mit **@** gewählten Dinge, auf der Seite eines **Services** zusätzlich Status, Gesundheit, letzte Deployments und die letzten Logzeilen (Zugangsdaten geschwärzt), und ein Neustart-Vorschlag. Messwerte, Verläufe und Ereignisse liest er nicht, Daten anderer Kunden sieht er nie.
+
+Kleine lokale Modelle halten sich manchmal nicht an das Antwortformat. Die Plattform fordert strukturierte Ausgabe an, liest Antworten großzügig und fragt notfalls einmal in Klartext nach; rohes JSON sehen Sie nie.
 
 Eine schnelle Einschätzung bekommen Sie auch auf der Log-Seite eines Services (**Was ist hier los?**) und bei einem fehlgeschlagenen Auftrag (ebenfalls **Was ist hier los?**).
 

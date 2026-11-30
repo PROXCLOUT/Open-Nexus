@@ -152,7 +152,7 @@ Zurücksetzen: Stack stoppen, `components/control-plane/var/data.db` löschen, `
 | CLI | `make -C components/cli test` | `go vet` und `go test ./...` gegen `httptest`-Server |
 | UI | `cd components/ui && npm test` | Vitest: Sprachdateien, Schlüsselgleichheit, keine festen Texte in Templates |
 
-Die Control-Plane-Tests decken unter anderem Login, Rechte, Projekt → Job → Zelle, Deploy mit `pre-deploy`-Snapshot, Plan-und-Bestätigen, Update-Prüfung und Reconciler ab. Die Vertragsprüfung `ContractTest` zählt die Operationen aus `contracts/openapi.yaml` (aktuell 692). Browser-Tests sind Playwright (`playwright-core`, `@axe-core/playwright` in `components/ui`); sie sind kein `make`-Ziel.
+Die Control-Plane-Tests decken unter anderem Login, Rechte, Projekt → Job → Zelle, Deploy mit `pre-deploy`-Snapshot, Plan-und-Bestätigen, Update-Prüfung und Reconciler ab. Die Vertragsprüfung `ContractTest` zählt die Operationen aus `contracts/openapi.yaml` (aktuell 693). Browser-Tests sind Playwright (`playwright-core`, `@axe-core/playwright` in `components/ui`); sie sind kein `make`-Ziel.
 
 Vor einem Commit: die Befehle der betroffenen Komponenten ausführen, oder `make test-fast` (nur geänderte Dateien). `npm run build` prüft zusätzlich die Typen (`vue-tsc`).
 

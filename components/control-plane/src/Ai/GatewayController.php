@@ -87,7 +87,9 @@ final class GatewayController
                 try {
                     for (; $events->valid(); $events->next()) {
                         $event = $events->current();
-                        if (isset($event['delta'])) {
+                        if (isset($event['ping'])) {
+                            echo ": keep-alive\n\n";
+                        } elseif (isset($event['delta'])) {
                             echo $chunk(['content' => $event['delta']]);
                         } else {
                             echo $chunk([], $event['finish'], ['prompt_tokens' => $event['tokensIn'], 'completion_tokens' => $event['tokensOut'], 'total_tokens' => $event['tokensIn'] + $event['tokensOut']]);

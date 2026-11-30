@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace App\Ai\Assistant;
 
 use App\Entity\Deployment;
+use App\Entity\Domain;
+use App\Entity\Environment;
+use App\Entity\Project;
+use App\Entity\User;
+use App\Security\Visibility;
+use Doctrine\ORM\QueryBuilder;
 use App\Entity\Finding;
 use App\Entity\Job;
 use App\Entity\Service;
@@ -49,6 +55,44 @@ final readonly class ContextBuilder
         }
         foreach (array_slice((array) ($result['lines'] ?? []), -$lines) as $line) {
             is_array($line) && is_string($line['text'] ?? null) && $context->line('service:logs', is_string($line['time'] ?? null) ? $line['time'] : null, LogScrubber::scrub($line['text'], $mask));
+        }
+    }
+
+    /** What a person pointed at with `@`: facts only (no logs, never a secret); the caller has already checked that they may read it */
+    public function forMention(Context $context, string $type, Project|Environment|Service|Domain $entity, bool $operator): void
+    {
+        $name = static fn (string $s): string => LogScrubber::scrub($s, false);
+        if ($entity instanceof Project) {
+            $context->fact('Project '.$name($entity->getName()).': status '.$entity->getStatus());
+            foreach ($this->em->getRepository(Environment::class)->findBy(['project' => $entity], ['createdAt' => 'ASC'], 10) as $environment) {
+                $context->fact('Environment '.$name($environment->getName()).' of project '.$name($entity->getName()).': '.$environment->getKind().', '.$environment->getStatus());
+            }
+        } elseif ($entity instanceof Environment) {
+            $context->fact('Environment '.$name($entity->getName()).' (project '.$name($entity->getProject()->getName()).', kind '.$entity->getKind().', status '.$entity->getStatus().')');
+            foreach ($this->em->getRepository(Service::class)->findBy(['environment' => $entity], ['name' => 'ASC'], 20) as $service) {
+                $context->fact('Service '.$name($service->getName()).': '.$service->getKind().', '.$service->getStatus().', health '.($service->healthArray()['status'] ?? 'unknown'));
+            }
+        } elseif ($entity instanceof Domain) {
+            $context->fact('Domain '.$name($entity->getHostname()).': verification '.$entity->getVerificationStatus().', certificate '.$entity->getCertificate().($entity->getService() === null ? '' : ', points to service '.$name($entity->getService()->getName())));
+        } else {
+            $this->forService($context, $entity, 10, $operator, false);
+            $type === 'database' && $context->fact('This service is a database.');
+        }
+    }
+
+    /** The person's own landscape in numbers (only what they may see): counts and the names of what is not running; bounded */
+    public function forOverview(Context $context, User $user): void
+    {
+        $count = static fn (QueryBuilder $qb): int => (int) $qb->getQuery()->getSingleScalarResult();
+        $context->fact('Your projects: '.$count(Visibility::projects($this->em->createQueryBuilder()->select('COUNT(p.id)')->from(Project::class, 'p'), 'p', $user)));
+        $context->fact('Your environments: '.$count(Visibility::environments($this->em->createQueryBuilder()->select('COUNT(e.id)')->from(Environment::class, 'e'), 'e', $user)));
+        $states = Visibility::environments($this->em->createQueryBuilder()->select('s.status AS status, COUNT(s.id) AS n')->from(Service::class, 's')->join('s.environment', 'e'), 'e', $user)->groupBy('s.status')->getQuery()->getArrayResult();
+        $context->fact('Your services: '.($states === [] ? 'none' : implode(', ', array_map(static fn (array $r) => $r['status'].' '.$r['n'], $states))));
+        $projects = Visibility::projects($this->em->createQueryBuilder()->select('p')->from(Project::class, 'p'), 'p', $user)->orderBy('p.name')->setMaxResults(15)->getQuery()->getResult();
+        $projects === [] || $context->fact('Project names: '.implode(', ', array_map(static fn (Project $p) => LogScrubber::scrub($p->getName(), false), $projects)));
+        $attention = Visibility::environments($this->em->createQueryBuilder()->select('s')->from(Service::class, 's')->join('s.environment', 'e'), 'e', $user)->andWhere('s.status IN (:bad)')->setParameter('bad', ['error', 'failed', 'crashed', 'degraded', 'unhealthy'])->orderBy('s.name')->setMaxResults(10)->getQuery()->getResult();
+        foreach ($attention as $service) {
+            $context->fact('Service '.LogScrubber::scrub($service->getName(), false).' needs attention: '.$service->getStatus().', health '.($service->healthArray()['status'] ?? 'unknown'));
         }
     }
 

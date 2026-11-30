@@ -4155,6 +4155,31 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/BadGateway' }
+  /assistant/ask/stream:
+    post:
+      tags: [Ai]
+      summary: Den Assistenten fragen (Strom)
+      description: >
+        Wie `askAssistant`, aber die Antwort kommt als Server-Sent Events (`text/event-stream`), Zeile für Zeile `data: {"type": …}`:
+        `delta` (`text`: das nächste Stück Antwort), `ping` (Lebenszeichen alle ~10 s, solange das Modell rechnet; ein Tunnel wie Cloudflare trennt
+        sonst nach ~100 s), am Ende `done` (`answer`: das vollständige `AssistantAnswer` mit Belegen und Plan; sein `answer` ersetzt den gestreamten Text)
+        oder `error` (`status`, `code`, `params`: der echte Fehler, z. B. `ai.provider_unreachable`). Alles, was abgelehnt werden kann (Rechte, Kontext,
+        Modell, Einwilligung, Kontingent), wird vor Beginn des Stroms als gewöhnliche Fehlerantwort abgelehnt. Anbieter ohne Streaming: eine
+        gewöhnliche Anfrage, als ein einziges `delta`.
+      operationId: askAssistantStream
+      x-capability: ai.use
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AssistantQuestion' } } } }
+      responses:
+        '200':
+          description: Strom von Ereignissen
+          content:
+            text/event-stream: { schema: { type: string, description: 'Zeilen `data: <AssistantStreamEvent-JSON>`, getrennt durch eine Leerzeile' } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
 
   # ───────────── AI gateway (outside /api/v1) ─────────────
   /ai/v1/models:
@@ -13098,7 +13123,29 @@ components:
         context:
           type: object
           properties: { serviceId: { type: [string, 'null'] }, subscriptionId: { type: [string, 'null'] }, jobId: { type: [string, 'null'] }, view: { type: [string, 'null'], enum: [world, null], description: '`world`: Lagezentrum-Ansicht; nur mit `security.read`; Kontext sind aggregierte Daten der Filter in `filters`' }, filters: { type: [object, 'null'], description: 'Aktuelle Filter der Ansicht (`range`, `nodeId`, `customerId`, `kinds`, `focus`)', additionalProperties: true } }
+        mentions:
+          type: array
+          maxItems: 10
+          description: 'Mit `@` genannte Dinge. Der Server lädt ihre Daten nur, wenn die Person sie lesen darf; fremde oder unbekannte IDs werden übergangen (keine Fehlerantwort, die ihre Existenz verriete).'
+          items: { $ref: '#/components/schemas/AssistantMention' }
         modelId: { type: string, description: AiModel-ID }
+    AssistantMention:
+      type: object
+      required: [type, id]
+      properties:
+        type: { type: string, enum: [project, environment, service, database, domain] }
+        id: { type: string }
+    AssistantStreamEvent:
+      type: object
+      required: [type]
+      description: 'Ein Ereignis des Stroms von `askAssistantStream`'
+      properties:
+        type: { type: string, enum: [delta, ping, done, error] }
+        text: { type: string, description: 'nur `delta`' }
+        answer: { $ref: '#/components/schemas/AssistantAnswer' }
+        status: { type: integer, description: 'nur `error`: HTTP-Status, den die gewöhnliche Antwort hätte' }
+        code: { type: string, description: 'nur `error`' }
+        params: { type: object, additionalProperties: true }
     AssistantAnswer:
       type: object
       required: [answer, evidence, plan, model]

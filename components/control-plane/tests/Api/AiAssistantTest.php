@@ -103,7 +103,7 @@ final class AiAssistantTest extends AiTestCase
         $this->openAiAnswer('Ich kann das nicht beurteilen.');
         $r = $this->api('POST', '/assistant/ask', $this->owner, ['question' => 'Was ist los?']);
         self::assertSame(['Ich kann das nicht beurteilen.', [], null], [$r['answer'], $r['evidence'], $r['plan']]);
-        self::assertStringContainsString('(no context)', $this->prompt());
+        self::assertStringContainsString('Your projects: 1', $this->prompt(), 'without a scope the person\'s own overview is the context');
     }
 
     public function testDiagnoseReturnsFindingsWithEvidenceAndBoundsTheLogs(): void

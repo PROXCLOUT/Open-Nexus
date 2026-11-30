@@ -62,7 +62,7 @@ final class ProviderClient
 
     /**
      * @param list<array{role: string, content: string}> $messages
-     * @param array{temperature?: float|int, top_p?: float|int, max_tokens?: int, stop?: list<string>|string} $options
+     * @param array{temperature?: float|int, top_p?: float|int, max_tokens?: int, stop?: list<string>|string, json?: bool} $options
      *
      * @return array{content: string, tokensIn: int, tokensOut: int, finish: string}
      *
@@ -80,7 +80,7 @@ final class ProviderClient
 
             return ['content' => $text, 'tokensIn' => (int) ($usage['input_tokens'] ?? self::estimate($messages)), 'tokensOut' => (int) ($usage['output_tokens'] ?? self::estimateText($text)), 'finish' => ($data['stop_reason'] ?? '') === 'max_tokens' ? 'length' : 'stop'];
         }
-        $data = $this->json($this->request($provider, 'POST', $this->chatPath($provider), ['json' => $this->openAiBody($model, $messages, $options, false)], 120));
+        $data = $this->json($this->request($provider, 'POST', $this->chatPath($provider), ['json' => $this->openAiBody($provider, $model, $messages, $options, false)], 120));
         $choice = (array) (((array) ($data['choices'] ?? []))[0] ?? []);
         $content = (string) ($choice['message']['content'] ?? '');
         $usage = (array) ($data['usage'] ?? []);
@@ -105,15 +105,26 @@ final class ProviderClient
             $provider,
             'POST',
             $anthropic ? '/v1/messages' : $this->chatPath($provider),
-            ['json' => $anthropic ? $this->anthropicBody($model, $messages, $options, true) : $this->openAiBody($model, $messages, $options, true)],
+            ['json' => $anthropic ? $this->anthropicBody($model, $messages, $options, true) : $this->openAiBody($provider, $model, $messages, $options, true)],
             300,
             self::MAX_STREAM_BYTES,
+            true,
         );
         $out = ['tokensIn' => 0, 'tokensOut' => 0, 'finish' => 'stop'];
         $text = '';
         $buffer = '';
+        $checked = false;
         try {
-            foreach ($this->http->stream($response) as $chunk) {
+            // every 10 s without data a `ping` goes out, so the caller can keep its own connection (Cloudflare cuts after ~100 s) alive
+            foreach ($this->http->stream($response, 10) as $chunk) {
+                if ($chunk->isTimeout()) {
+                    yield ['ping' => true];
+                    continue;
+                }
+                if (!$checked) { // the status is checked lazily: a slow local model sends its headers only with the first token
+                    $checked = true;
+                    $this->assertStatus($response->getStatusCode());
+                }
                 $buffer .= $chunk->getContent();
                 while (($pos = strpos($buffer, "\n")) !== false) {
                     $line = trim(substr($buffer, 0, $pos));
@@ -175,7 +186,7 @@ final class ProviderClient
      *
      * @throws ProviderException
      */
-    private function request(AiProvider $provider, string $method, string $path, array $options, int $timeout, int $maxBytes = self::MAX_BYTES): ResponseInterface
+    private function request(AiProvider $provider, string $method, string $path, array $options, int $timeout, int $maxBytes = self::MAX_BYTES, bool $lazy = false): ResponseInterface
     {
         $base = $this->baseUrl($provider->getType(), $provider->getBaseUrl()) ?? throw new ProviderException('ai.provider_url_forbidden');
         try {
@@ -203,18 +214,24 @@ final class ProviderClient
                     $downloaded > $maxBytes && throw new \RuntimeException('response too large');
                 },
             ]);
-            $status = $response->getStatusCode();
+            $status = $lazy ? 200 : $response->getStatusCode();
         } catch (\Throwable) {
             throw new ProviderException('ai.provider_unreachable');
         }
+        $this->assertStatus($status);
+
+        return $response;
+    }
+
+    /** @throws ProviderException */
+    private function assertStatus(int $status): void
+    {
         if ($status === 401 || $status === 403) {
             throw new ProviderException('ai.provider_auth_failed');
         }
         if ($status < 200 || $status >= 300) {
             throw new ProviderException('ai.provider_unreachable');
         }
-
-        return $response;
     }
 
     /** @return array<string, mixed> */
@@ -235,9 +252,12 @@ final class ProviderClient
      *
      * @return array<string, mixed>
      */
-    private function openAiBody(string $model, array $messages, array $options, bool $stream): array
+    private function openAiBody(AiProvider $provider, string $model, array $messages, array $options, bool $stream): array
     {
         $body = ['model' => $model, 'messages' => $messages, 'stream' => $stream] + array_intersect_key($options, array_flip(['temperature', 'top_p', 'max_tokens', 'stop']));
+        // structured output (the option `json` is ours, the gateway never passes it on): OpenAI and Ollama's OpenAI-compatible endpoint know `response_format`;
+        // generic compatible servers may reject it, Anthropic is told in the prompt
+        !empty($options['json']) && in_array($provider->getType(), ['openai', 'ollama'], true) && $body['response_format'] = ['type' => 'json_object'];
         $stream && $body['stream_options'] = ['include_usage' => true];
 
         return $body;
