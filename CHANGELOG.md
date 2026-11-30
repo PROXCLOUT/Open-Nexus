@@ -7,6 +7,12 @@ Versionierung geplant nach [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### KI-Assistent: Chat-Reiter und strenge Rechte (2026-11-30)
+
+- **Chat-Reiter** oben im Assistenten: neu (+, höchstens 10), umbenennen, schließen, jeder Reiter mit eigenem Verlauf, Entwurf, Kontext und Erwähnungen. Auf dem Server je Benutzer gespeichert (`AssistantConversation`, 30 Tage, höchstens 50 Nachrichten), nur für den Besitzer lesbar, fremde ID = 404 (auch für Betreiber). Vertrag: 5 neue Operationen (698), `conversationId` in `AssistantQuestion`, `label` in `AssistantMention`.
+- **Rechte an einer Stelle:** `AssistantScope` (aus den Grants): Übersicht, @-Erwähnungen, Service-/Job-/Abo-Kontext, Sicherheitsansicht und Handbuch laufen alle durch ihn. **Fehler behoben:** die Sicherheitsansicht (`view: world`) lieferte Kunden mit `security.read` die plattformweiten offenen Befunde; sie ist jetzt Betreibern vorbehalten. Matrix im ADR-0009-Nachtrag (Fable-Prüfpunkt vorgemerkt).
+- Tests: `AiAssistantScopeTest` (je Rolle: Inhaber/Administrator, Support, Techniker, Betreiber nur lesend, Kunde Inhaber, Entwickler, nur lesend, ohne Zugriff), `AiAssistantConversationTest`, `assistantchats.test.ts`.
+
 ### KI-Assistent: Wissen aus dem Handbuch (2026-11-30)
 
 - **Wissensbasis:** `docs/handbuch/**` plus Vertragsseiten (Fehlerzustände, Sicherheitsregeln, Ereignisse, Audit-Ereignisse; nur Betreiber). `nexus:ai:docs-index` (auch beim Cache-Aufwärmen) zerlegt sie nach Überschriften in Abschnitte mit Zielgruppe, Seite, Überschrift und Anker (gleicher Anker wie der Docs-Bau).

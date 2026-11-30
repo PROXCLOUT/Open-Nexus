@@ -37,6 +37,12 @@
   "assistant.mention_type.database": "Datenbank",
   "assistant.mention_type.domain": "Domain",
   "assistant.remove_mention": "Erwähnung {name} entfernen",
+  "assistant.tabs": "Chats",
+  "assistant.new_chat": "Neuer Chat",
+  "assistant.tab_new": "Neuer Chat",
+  "assistant.tab_max": "Höchstens {n} Chats offen. Schließen Sie zuerst einen.",
+  "assistant.tab_close": "Chat {name} schließen (löscht seinen Verlauf)",
+  "assistant.tab_rename": "Chat umbenennen",
   "assistant.stop": "Stopp",
   "assistant.stopped": "Angehalten.",
   "assistant.retry": "Nochmal versuchen",
@@ -44,6 +50,8 @@
   "assistant.evidence_n": "Belege ({n})",
   "assistant.thinking_hint": "Lokale Modelle brauchen bis zu einer Minute.",
   "assistant.keys": "Enter sendet, Umschalt+Enter macht eine neue Zeile, {at} erwähnt etwas, Esc schließt.",
+  "assistant.conversation_not_found": "Chat nicht gefunden.",
+  "assistant.conversation_limit": "Es sind höchstens {max} Chats gleichzeitig offen. Schließen Sie zuerst einen.",
   "ai.stream_cut": "Die Antwort wurde unterbrochen, bevor sie vollständig war.",
   "ai.empty_answer": "Das Modell hat keine lesbare Antwort geliefert."
 }

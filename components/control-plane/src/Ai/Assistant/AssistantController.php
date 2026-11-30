@@ -8,6 +8,7 @@ use App\Api\ApiController;
 use App\Api\Body;
 use App\Api\Op;
 use App\Api\ProblemException;
+use App\Entity\AssistantConversation;
 use App\Entity\User;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,7 +19,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 /** `POST /assistant/ask` and `POST /services/{id}/diagnose`: the assistant answers with evidence and proposes at most a plan; it never acts. */
 final class AssistantController extends ApiController
 {
-    public function __construct(private readonly Assistant $assistant)
+    public function __construct(private readonly Assistant $assistant, private readonly Conversations $conversations)
     {
     }
 
@@ -26,8 +27,11 @@ final class AssistantController extends ApiController
     public function ask(Request $request, #[CurrentUser] User $user): JsonResponse
     {
         [$question, $scope, $modelId] = $this->input($request);
+        $conversation = $this->conversation($request, $user);
+        $answer = $this->assistant->run($user, $request, $question, $scope, $modelId, false);
+        $conversation === null || $this->conversations->append($conversation, LogScrubber::scrub($question, !$user->grants()->operator), $scope, $answer);
 
-        return $this->json($this->assistant->run($user, $request, $question, $scope, $modelId, false));
+        return $this->json($answer);
     }
 
     /**
@@ -39,9 +43,10 @@ final class AssistantController extends ApiController
     public function askStream(Request $request, #[CurrentUser] User $user): Response
     {
         [$question, $scope, $modelId] = $this->input($request);
+        $conversation = $this->conversation($request, $user); // a foreign or unknown tab is a plain 404 before the stream starts
         $prepared = $this->assistant->prepare($user, $request, $question, $scope, $modelId, false);
 
-        return new StreamedResponse(function () use ($prepared): void {
+        return new StreamedResponse(function () use ($prepared, $conversation, $scope): void {
             $send = static function (array $event): void {
                 echo 'data: '.json_encode($event, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n\n";
                 @ob_flush();
@@ -52,7 +57,7 @@ final class AssistantController extends ApiController
                 foreach ($this->assistant->stream($prepared) as $event) {
                     match (true) {
                         isset($event['delta']) => $send(['type' => 'delta', 'text' => $event['delta']]),
-                        isset($event['done']) => $send(['type' => 'done', 'answer' => $event['done']]),
+                        isset($event['done']) => $send(['type' => 'done', 'answer' => $this->remember($conversation, $prepared->question, $scope, $event['done'])]),
                         default => $send(['type' => 'ping']),
                     };
                 }
@@ -60,6 +65,26 @@ final class AssistantController extends ApiController
                 $send(['type' => 'error', 'status' => $e->status, 'code' => $e->errorCode, 'params' => (object) $e->params]);
             }
         }, 200, ['Content-Type' => 'text/event-stream', 'Cache-Control' => 'no-cache', 'X-Accel-Buffering' => 'no']);
+    }
+
+    private function conversation(Request $request, User $user): ?AssistantConversation
+    {
+        $id = Body::from($request)->optionalString('conversationId', 1, 26);
+
+        return $id === null ? null : $this->conversations->own($user, $id);
+    }
+
+    /**
+     * @param array<string, mixed> $scope
+     * @param array<string, mixed> $answer
+     *
+     * @return array<string, mixed> the answer, unchanged
+     */
+    private function remember(?AssistantConversation $conversation, string $question, array $scope, array $answer): array
+    {
+        $conversation === null || $this->conversations->append($conversation, $question, $scope, $answer);
+
+        return $answer;
     }
 
     /** @return array{string, array<string, mixed>, ?string} question, scope (context + mentions), model id */

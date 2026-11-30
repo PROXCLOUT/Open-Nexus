@@ -40,11 +40,15 @@ Sie können die Einwilligung jederzeit widerrufen. Danach nutzt Ihr Abonnement k
 4. Die Antwort erscheint **Wort für Wort**, während das Modell schreibt; **Stopp** bricht ab. Lokale Modelle auf der CPU brauchen bis zu einer Minute, die Verbindung bleibt dabei offen. Danach folgen die **Belege** (einklappbar), das Modell mit der Kennzeichnung lokal/extern und ein Kopieren-Knopf. Schlägt etwas fehl, steht der echte Grund da, mit **Nochmal versuchen**.
 5. Schlägt der Assistent eine Aktion vor (zum Beispiel „Service neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
 
+### Chats (Reiter oben)
+
+Oben im Assistenten stehen Ihre offenen Chats als Reiter. **+** legt einen neuen Chat an (höchstens 10 gleichzeitig), ein Doppelklick oder der Stift benennt den Reiter um, **×** schließt ihn und löscht seinen Verlauf. Ohne eigenen Namen heißt der Chat wie Ihre erste Frage. Jeder Reiter behält seinen eigenen Verlauf, seinen Entwurf und seine @-Erwähnungen. Die Chats liegen auf dem Server, also auch nach dem Neuladen und auf einem anderen Gerät da. Sie gehören nur Ihnen: Kein anderer Benutzer und kein Betreiber kann sie lesen. Chats ohne neue Nachricht werden nach 30 Tagen gelöscht.
+
 ### Was der Assistent kann (Knopf „Tools“)
 
 Er hat keine eigenen Werkzeuge: Der Server liest die Daten mit Ihren Rechten und gibt sie ihm mit der Frage mit. Das sind: eine **Übersicht** (Anzahl und Namen Ihrer Projekte, Umgebungen, Services; was Aufmerksamkeit braucht), die mit **@** gewählten Dinge, auf der Seite eines **Services** zusätzlich Status, Gesundheit, letzte Deployments und die letzten Logzeilen (Zugangsdaten geschwärzt), und ein Neustart-Vorschlag. Messwerte, Verläufe und Ereignisse liest er nicht, Daten anderer Kunden sieht er nie.
 
-**Handbuch durchsuchen:** Zu Fragen wie „Wie richte ich eine Domain ein?“ sucht der Server die passenden Abschnitte im Kundenhandbuch (höchstens vier, gekürzt) und gibt sie dem Assistenten mit. Er zitiert sie als Link in der Antwort; die zitierten Abschnitte stehen auch unter **Belege** und führen zur Handbuchseite. Er zitiert nur, was er bekommen hat. Steht die Antwort nicht im Handbuch, sagt er das. Betreiberseiten des Handbuchs bekommen Kunden nie.
+**Handbuch durchsuchen:** Zu Fragen wie „Wie richte ich eine Domain ein?“ sucht der Server die passenden Abschnitte im Kundenhandbuch (höchstens vier, gekürzt) und gibt sie dem Assistenten mit. Er zitiert sie als Link in der Antwort; die zitierten Abschnitte stehen auch unter **Belege** und führen zur Handbuchseite. Er zitiert nur, was er bekommen hat. Steht die Antwort nicht im Handbuch, sagt er das. Betreiberseiten des Handbuchs bekommen Kunden nie. Der Assistent kennt grundsätzlich nur, was Sie selbst sehen dürfen: Ihre Abonnements, Projekte, Umgebungen und Services, nie Daten anderer Kunden und nie Daten des Servers oder der Sicherheitszentrale.
 
 Kleine lokale Modelle halten sich manchmal nicht an das Antwortformat. Die Plattform fordert strukturierte Ausgabe an, liest Antworten großzügig und fragt notfalls einmal in Klartext nach; rohes JSON sehen Sie nie.
 

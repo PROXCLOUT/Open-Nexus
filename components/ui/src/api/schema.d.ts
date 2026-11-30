@@ -3997,6 +3997,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eigene Chats des Assistenten auflisten
+         * @description Die offenen Chat-Reiter der angemeldeten Person, zuletzt benutzte zuerst (höchstens 10). Ein Chat gehört genau einer Person; niemand sonst sieht ihn, auch kein Betreiber. Chats ohne Nachricht seit 30 Tagen werden gelöscht.
+         */
+        get: operations["listAssistantConversations"];
+        put?: never;
+        /**
+         * Neuen Chat anlegen
+         * @description Höchstens 10 offene Chats je Person (`409 assistant.conversation_limit`). Ohne `title` benennt der Server den Chat nach der ersten Frage.
+         */
+        post: operations["createAssistantConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/assistant/conversations/{conversationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["parameters"]["conversationId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Einen Chat mit allen Nachrichten lesen
+         * @description Fremde und unbekannte IDs antworten gleich mit `404 assistant.conversation_not_found`.
+         */
+        get: operations["getAssistantConversation"];
+        put?: never;
+        post?: never;
+        /** Chat schließen (löscht ihn samt Nachrichten) */
+        delete: operations["deleteAssistantConversation"];
+        options?: never;
+        head?: never;
+        /** Chat umbenennen */
+        patch: operations["renameAssistantConversation"];
+        trace?: never;
+    };
     "/ai/v1/models": {
         parameters: {
             query?: never;
@@ -13284,11 +13332,35 @@ export interface components {
             mentions?: components["schemas"]["AssistantMention"][];
             /** @description AiModel-ID */
             modelId?: string;
+            /** @description Chat-Reiter, an den Frage und Antwort angehängt werden (nur eigene; sonst `404 assistant.conversation_not_found`, vor jeder Antwort) */
+            conversationId?: string;
         };
         AssistantMention: {
             /** @enum {string} */
             type: "project" | "environment" | "service" | "database" | "domain";
             id: string;
+            /** @description Anzeigename; wird nur im Chat-Verlauf gespeichert, nie ans Modell gesendet */
+            label?: string;
+        };
+        AssistantConversation: {
+            id: string;
+            title: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            turnCount: number;
+        };
+        AssistantConversationFull: components["schemas"]["AssistantConversation"] & {
+            /** @description Höchstens 50, älteste zuerst */
+            turns: {
+                question: string;
+                mentions: components["schemas"]["AssistantMention"][];
+                context: {
+                    [key: string]: unknown;
+                };
+                answer: components["schemas"]["AssistantAnswer"];
+            }[];
         };
         /** @description Ein Ereignis des Stroms von `askAssistantStream` */
         AssistantStreamEvent: {
@@ -23463,6 +23535,7 @@ export interface components {
         assignmentId: string;
         keyId: string;
         jobId: string;
+        conversationId: string;
         notificationId: string;
         helpRequestId: string;
         webhookId: string;
@@ -30177,6 +30250,135 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    listAssistantConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chats */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AssistantConversation"][];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAssistantConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    title?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Angelegt */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConversationFull"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAssistantConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["parameters"]["conversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chat */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConversationFull"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteAssistantConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["parameters"]["conversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gelöscht */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    renameAssistantConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversationId: components["parameters"]["conversationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Umbenannt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantConversation"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     gatewayListModels: {

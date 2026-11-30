@@ -1376,6 +1376,26 @@ Nutzung                  pro Anfrage: Kunde, Abonnement, Modell, Tokens ein/aus,
 - `POST /assistant/ask/stream` streamt die Antwort als SSE aus `ProviderClient::stream()` (Klartext plus Nachspann `@@EVIDENCE`/`@@SUGGEST`, vom Server in Belege und Plan übersetzt). Rechte, Kontext und Modell werden vor dem Stromstart geprüft.
 - `mentions` (Projekt, Umgebung, Service, Datenbank, Domain) laden Daten nur mit Leserecht der Person; Unsichtbares wird übergangen. Der Assistent hat weiterhin keine Werkzeuge und handelt nie selbst.
 
+## Nachtrag 2026-11-30: Wissen aus dem Handbuch und Rechte-Matrix (Prüfpunkt für Fable vormerken)
+
+**Wissen:** Das Handbuch (und für Betreiber vier Vertragsseiten) wird nach Überschriften zerlegt (`nexus:ai:docs-index`, Cache-Aufwärmen), je Abschnitt mit Zielgruppe, Seite, Überschrift und Anker. Pro Frage wählt ein lexikalischer Bewerter (BM25-artig, ohne externen Dienst) höchstens 4 Abschnitte (höchstens 4800 Zeichen); der Zielgruppenfilter greift vor dem Bewerten. Die Antwort darf nur gegebene Abschnitte zitieren (`[D1]` und `/docs/…`-Links werden umgeschrieben oder entfernt); zitierte Abschnitte sind Belege `{source: "docs", text, link}`.
+
+**Rechte (eine Stelle):** `AssistantScope` (aus den Grants der fragenden Person) entscheidet, was der Assistent überhaupt laden darf; `Assistant::prepare()` fragt dort zuerst, `ContextBuilder` lädt nur. Der Assistent weiß nie mehr, als die Person über die API lesen dürfte.
+
+| Rolle | Übersicht und @-Erwähnungen | Service-Logs / Job | Sicherheitszentrale (`view: world`) | Handbuch |
+|---|---|---|---|---|
+| Betreiber `administrator` (Inhaber) | alle Kunden, Projekte, Services | ja (`content.access`, Zugriff wird protokolliert) | ja | alles |
+| Betreiber `support`, `technician` | alle (nur Status und Namen) | Logs nur mit Support-Freigabe (`support.access_required`), Jobs ja | ja (`security.read`) | alles |
+| Betreiber `readonly` | – (kein `ai.use`: 403, Anbieter wird nie aufgerufen) | – | – | – |
+| Betreiber mit eigener Rolle | nur was die Rechte des Katalogs erlauben | wie `support`, plus `content.access` falls vergeben | nur mit `security.read` | alles |
+| Kunde Inhaber/Admin | nur die eigenen Kunden-/Abo-Ressourcen | eigene Services; fremde IDs → 404 | nein (403), auch wenn `security.read` für die eigenen Ressourcen gilt | nur `kunden` |
+| Kunde Entwickler/Redakteur (Abo-Mitglied) | nur das eigene Abo, nicht andere Abos desselben Kunden | eigene Services (Redakteur: `service.logs` ja) | nein | nur `kunden` |
+| Kunde nur lesend / ohne Zugriff | – (403/409, Anbieter wird nie aufgerufen) | – | – | – |
+
+Fremde IDs in `mentions` werden stillschweigend übersprungen (nie ein Fehler, der ihr Dasein bestätigt); fremde `serviceId`/`jobId`/`subscriptionId` im Kontext antworten 404. Behoben beim Prüfen: Die Sicherheitsansicht (`view: world`) lieferte Kunden mit `security.read` die plattformweiten offenen Befunde; jetzt nur noch Betreiber. Test: `AiAssistantScopeTest` (je Rolle, liest den Prompt am Fake-Anbieter).
+
+**Chats (Reiter):** `AssistantConversation` (`/assistant/conversations`: listAssistantConversations, createAssistantConversation, getAssistantConversation, renameAssistantConversation, deleteAssistantConversation). Ein Chat gehört genau einer Person, Zugriff nur über `id` und `userId` (fremde ID = 404 wie unbekannt, auch für Betreiber, kein Betreiber-Zugriff); höchstens 10 je Person, höchstens 50 Nachrichten je Chat, 30 Tage nach der letzten Nachricht gelöscht. Der Server hängt Frage (geschwärzt wie beim Modell) und Antwort an, wenn `askAssistant`/`askAssistantStream` ein `conversationId` tragen; ein fremdes `conversationId` wird vor jeder Antwort mit 404 abgelehnt. **Für den nächsten Fable-Prüfpunkt vormerken:** `AssistantScope` und die Rechte-Matrix (`AiAssistantScopeTest`), Chat-Privatsphäre (`AiAssistantConversationTest`), Abruf der Doku nach Zielgruppe.
+
 # Seite: adr/adr-0010-project-layer-fortress (Quelle: docs/decisions/adr-0010-project-layer-fortress.md; Zielgruppe: referenz)
 
 ## ADR-0010: Projekt-Ebene unter dem Abonnement; Festung vor KI und Automatisierungen
@@ -3985,6 +4005,10 @@ Kunden fragen den Assistenten über den Stern-Knopf in der Kopfzeile. Auf der Lo
 5. Der Assistent führt nie etwas aus. Er kann höchstens einen Plan „Service neu starten“ vorschlagen, den die Person über die normale Schnittstelle bestätigt, und nur, wenn sie das Recht dazu hat.
 6. Das Audit-Log enthält nur Modell, Zweck, Größen, Token-Zahlen und Kosten, nie Fragen, Antworten oder Logzeilen.
 
+### Rechte des Assistenten
+
+Eine Stelle (`AssistantScope`) entscheidet, was der Assistent laden darf; die Matrix steht im Nachtrag von ADR-0009 (siehe adr/adr-0009-ai-adapter). Kurz: Der Administrator (Inhaber) bekommt alles bis hin zu Betreiberdaten; andere Betreiberrollen nur, was ihre Rechte erlauben (ohne `content.access` keine Kundenlogs, nur mit Support-Freigabe); Kunden nur ihre eigenen Abonnements, Projekte, Umgebungen und Services und nur das Kundenhandbuch, nie Betreiber- oder Systemdaten (auch nicht die Sicherheitszentrale). Chats (Reiter) sind privat: Auch Betreiber können die Chats von Kunden nicht lesen.
+
 ### Wissen aus dem Handbuch
 
 Der Assistent kennt das Handbuch (`docs/handbuch/**`, dazu die Vertragsseiten Fehlerzustände, Sicherheitsregeln und Ereignisse). Beim Bauen und beim Cache-Aufwärmen zerlegt `bin/console nexus:ai:docs-index` es nach Überschriften in Abschnitte (etwa 400 bis 800 Token) und speichert Zielgruppe (`kunden`, `admin`, `betrieb`, `entwickler`), Seite, Überschrift und Anker im Cache-Verzeichnis. Bei einer Frage wählt ein lexikalischer Bewerter (BM25, deutsch/englisch, ohne externen Dienst) bis zu vier Abschnitte aus: für Kunden nur `kunden`, für Betreiber alle. Sie stehen unter „Wissen aus der Dokumentation“ im Prompt (höchstens etwa 4800 Zeichen) und sind als `[D1]`, `[D2]` nummeriert. Die Antwort darf nur diese zitieren: erfundene Nummern und Links werden entfernt, zitierte Abschnitte erscheinen als Beleg `docs` mit Link `/docs/<seite>#<anker>`. Die Log-Diagnose nutzt das Handbuch nicht. Liegt das Repository nicht neben der Control Plane, zeigt `NEXUS_DOCS_DIR` auf das `docs`-Verzeichnis; ohne Handbuch antwortet der Assistent wie zuvor, nur ohne Doku. Nach einer Handbuchänderung auf dem Host: `nexus-console nexus:ai:docs-index`. Dieselben Seiten bilden die Wissensdateien `docs/llms.txt`/`docs/llms-full.txt` und den Claude-Skill (`npm run docs:repo`).
@@ -6457,11 +6481,15 @@ Sie können die Einwilligung jederzeit widerrufen. Danach nutzt Ihr Abonnement k
 4. Die Antwort erscheint **Wort für Wort**, während das Modell schreibt; **Stopp** bricht ab. Lokale Modelle auf der CPU brauchen bis zu einer Minute, die Verbindung bleibt dabei offen. Danach folgen die **Belege** (einklappbar), das Modell mit der Kennzeichnung lokal/extern und ein Kopieren-Knopf. Schlägt etwas fehl, steht der echte Grund da, mit **Nochmal versuchen**.
 5. Schlägt der Assistent eine Aktion vor (zum Beispiel „Service neu starten“), führt er sie nie selbst aus. Sie prüfen und bestätigen den Plan, wie bei jeder anderen Aktion.
 
+### Chats (Reiter oben)
+
+Oben im Assistenten stehen Ihre offenen Chats als Reiter. **+** legt einen neuen Chat an (höchstens 10 gleichzeitig), ein Doppelklick oder der Stift benennt den Reiter um, **×** schließt ihn und löscht seinen Verlauf. Ohne eigenen Namen heißt der Chat wie Ihre erste Frage. Jeder Reiter behält seinen eigenen Verlauf, seinen Entwurf und seine @-Erwähnungen. Die Chats liegen auf dem Server, also auch nach dem Neuladen und auf einem anderen Gerät da. Sie gehören nur Ihnen: Kein anderer Benutzer und kein Betreiber kann sie lesen. Chats ohne neue Nachricht werden nach 30 Tagen gelöscht.
+
 ### Was der Assistent kann (Knopf „Tools“)
 
 Er hat keine eigenen Werkzeuge: Der Server liest die Daten mit Ihren Rechten und gibt sie ihm mit der Frage mit. Das sind: eine **Übersicht** (Anzahl und Namen Ihrer Projekte, Umgebungen, Services; was Aufmerksamkeit braucht), die mit **@** gewählten Dinge, auf der Seite eines **Services** zusätzlich Status, Gesundheit, letzte Deployments und die letzten Logzeilen (Zugangsdaten geschwärzt), und ein Neustart-Vorschlag. Messwerte, Verläufe und Ereignisse liest er nicht, Daten anderer Kunden sieht er nie.
 
-**Handbuch durchsuchen:** Zu Fragen wie „Wie richte ich eine Domain ein?“ sucht der Server die passenden Abschnitte im Kundenhandbuch (höchstens vier, gekürzt) und gibt sie dem Assistenten mit. Er zitiert sie als Link in der Antwort; die zitierten Abschnitte stehen auch unter **Belege** und führen zur Handbuchseite. Er zitiert nur, was er bekommen hat. Steht die Antwort nicht im Handbuch, sagt er das. Betreiberseiten des Handbuchs bekommen Kunden nie.
+**Handbuch durchsuchen:** Zu Fragen wie „Wie richte ich eine Domain ein?“ sucht der Server die passenden Abschnitte im Kundenhandbuch (höchstens vier, gekürzt) und gibt sie dem Assistenten mit. Er zitiert sie als Link in der Antwort; die zitierten Abschnitte stehen auch unter **Belege** und führen zur Handbuchseite. Er zitiert nur, was er bekommen hat. Steht die Antwort nicht im Handbuch, sagt er das. Betreiberseiten des Handbuchs bekommen Kunden nie. Der Assistent kennt grundsätzlich nur, was Sie selbst sehen dürfen: Ihre Abonnements, Projekte, Umgebungen und Services, nie Daten anderer Kunden und nie Daten des Servers oder der Sicherheitszentrale.
 
 Kleine lokale Modelle halten sich manchmal nicht an das Antwortformat. Die Plattform fordert strukturierte Ausgabe an, liest Antworten großzügig und fragt notfalls einmal in Klartext nach; rohes JSON sehen Sie nie.
 
@@ -10499,6 +10527,11 @@ KI aus Kundensicht: zugewiesene Modelle, Schlüssel, Einwilligung, Assistent, Di
 | `revokeAiKey` | DELETE | `/subscriptions/{subscriptionId}/ai/keys/{keyId}` | KI-Schlüssel widerrufen (Plan, dann bestätigen) | `ai.keys.manage` |  |
 | `askAssistant` | POST | `/assistant/ask` | Den Assistenten fragen | `ai.use` |  |
 | `askAssistantStream` | POST | `/assistant/ask/stream` | Den Assistenten fragen (Strom) | `ai.use` |  |
+| `listAssistantConversations` | GET | `/assistant/conversations` | Eigene Chats des Assistenten auflisten | `ai.use` |  |
+| `createAssistantConversation` | POST | `/assistant/conversations` | Neuen Chat anlegen | `ai.use` |  |
+| `getAssistantConversation` | GET | `/assistant/conversations/{conversationId}` | Einen Chat mit allen Nachrichten lesen | `ai.use` |  |
+| `renameAssistantConversation` | PATCH | `/assistant/conversations/{conversationId}` | Chat umbenennen | `ai.use` |  |
+| `deleteAssistantConversation` | DELETE | `/assistant/conversations/{conversationId}` | Chat schließen (löscht ihn samt Nachrichten) | `ai.use` |  |
 
 ## AiAdmin
 

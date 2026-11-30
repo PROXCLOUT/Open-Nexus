@@ -4,7 +4,7 @@ import type { S } from '@/api/types'
 
 /** A `mentions` entry of the question (the server loads its data only if the person may read it). */
 export type AssistantMention = S['AssistantMention']
-export interface AskBody { question: string; context?: { serviceId?: string; subscriptionId?: string; view?: 'world'; filters?: Record<string, unknown> }; mentions?: AssistantMention[] }
+export interface AskBody { question: string; conversationId?: string; context?: { serviceId?: string; subscriptionId?: string; view?: 'world'; filters?: Record<string, unknown> }; mentions?: AssistantMention[] }
 type StreamEvent = { type: 'delta'; text: string } | { type: 'ping' } | { type: 'done'; answer: S['AssistantAnswer'] } | { type: 'error'; status?: number; code?: string; params?: Record<string, never> }
 
 /** Splits an SSE buffer into complete `data:` events; the unfinished rest is returned for the next chunk. */

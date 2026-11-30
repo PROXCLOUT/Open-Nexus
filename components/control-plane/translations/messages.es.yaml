@@ -1270,6 +1270,8 @@
 "ai.provider_exists": "Ya existe un proveedor de IA con este nombre."
 "ai.model_exists": "Este modelo o nombre corto ya está registrado."
 "ai.no_model": "No hay ningún modelo de IA asignado a esta suscripción."
+"assistant.conversation_not_found": "Chat no encontrado."
+"assistant.conversation_limit": "Solo puede haber {max} chats abiertos a la vez. Cierre uno primero."
 "ai.model_not_assigned": "Este modelo no le está asignado o está desactivado actualmente."
 "ai.purpose_not_allowed": "La asignación de IA no permite este uso."
 "ai.consent_required": "Los modelos externos requieren el consentimiento para transferir datos."

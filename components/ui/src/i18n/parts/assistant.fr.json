@@ -37,6 +37,12 @@
   "assistant.mention_type.database": "Base de données",
   "assistant.mention_type.domain": "Domaine",
   "assistant.remove_mention": "Retirer la mention {name}",
+  "assistant.tabs": "Conversations",
+  "assistant.new_chat": "Nouvelle conversation",
+  "assistant.tab_new": "Nouvelle conversation",
+  "assistant.tab_max": "{n} conversations ouvertes au maximum. Fermez-en une d'abord.",
+  "assistant.tab_close": "Fermer la conversation {name} (supprime son historique)",
+  "assistant.tab_rename": "Renommer la conversation",
   "assistant.stop": "Arrêter",
   "assistant.stopped": "Arrêté.",
   "assistant.retry": "Réessayer",
@@ -44,6 +50,8 @@
   "assistant.evidence_n": "Preuves ({n})",
   "assistant.thinking_hint": "Les modèles locaux peuvent prendre jusqu'à une minute.",
   "assistant.keys": "Entrée envoie, Maj+Entrée ajoute une ligne, {at} mentionne quelque chose, Échap ferme.",
+  "assistant.conversation_not_found": "Conversation introuvable.",
+  "assistant.conversation_limit": "{max} conversations au maximum peuvent être ouvertes en même temps. Fermez-en une d'abord.",
   "ai.stream_cut": "La réponse a été interrompue avant d'être complète.",
   "ai.empty_answer": "Le modèle n'a pas fourni de réponse lisible."
 }

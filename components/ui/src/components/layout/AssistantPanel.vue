@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { Sparkles, SendHorizontal, Square, X, ListChecks, Copy, RotateCcw, AtSign, User } from 'lucide-vue-next'
+import { Sparkles, SendHorizontal, Square, X, ListChecks, Copy, RotateCcw, AtSign, User, Plus, Pencil } from 'lucide-vue-next'
 import { errorMessage, ApiError } from '@/composables/useApi'
 import { rawCall } from '@/api/client'
 import { useDialogs } from '@/composables/useDialogs'
@@ -13,6 +13,7 @@ import { streamAsk, type AskBody } from '@/composables/assistantStream'
 import { implicitMention, insertMention, mentionAt, searchMentions, stillMentioned, type Mention, type MentionType } from '@/composables/assistantMentions'
 import { suggestionKeys } from '@/composables/assistantSuggestions'
 import { splitCitations } from '@/composables/docCitations'
+import { chats, MAX_TABS, tabTitle, turnsOf, type Conversation } from '@/composables/assistantChats'
 import type { S } from '@/api/types'
 import Button from '@/components/ui/Button.vue'
 import IconButton from '@/components/ui/IconButton.vue'
@@ -34,9 +35,18 @@ const { confirmPlan } = useDialogs()
 const { assistantOpen } = usePrefs()
 const toasts = useToasts()
 
+// --- chat tabs: every tab keeps its own history, draft and mentions; the server stores them per user -----------------
+interface Tab { id: string; title: string | null; updatedAt: string; turns: Turn[]; loaded: boolean; draft: string; picked: Mention[] }
+const LOCAL = 'local' // the tabs could not be loaded: the chat still works, it is just not kept
+const tabs = ref<Tab[]>([])
+const activeId = ref<string | null>(null)
+const current = computed(() => tabs.value.find((x) => x.id === activeId.value) ?? null)
+const turns = computed(() => current.value?.turns ?? [])
 const question = ref('')
 const picked = ref<Mention[]>([])
-const turns = ref<Turn[]>([])
+const renamingId = ref<string | null>(null)
+const renameText = ref('')
+const tabsBusy = ref(false)
 const scroller = useTemplateRef<HTMLElement>('scroller')
 const input = useTemplateRef<HTMLTextAreaElement>('input')
 let seq = 0
@@ -79,7 +89,84 @@ function schedule() {
     loadingResults.value = false
   }, 180)
 }
-onBeforeUnmount(() => { clearTimeout(timer); turns.value.forEach((x) => x.controller?.abort()) })
+onBeforeUnmount(() => { clearTimeout(timer); tabs.value.forEach((tb) => tb.turns.forEach((x) => x.controller?.abort())) })
+
+const toTab = (c: Conversation): Tab => ({ id: c.id, title: c.title ?? null, updatedAt: c.updatedAt, turns: [], loaded: c.turnCount === 0, draft: '', picked: [] })
+
+onMounted(async () => {
+  try {
+    tabs.value = (await chats.list()).map(toTab)
+    if (!tabs.value.length) tabs.value = [toTab(await chats.create())]
+  } catch {
+    tabs.value = [{ id: LOCAL, title: null, updatedAt: new Date().toISOString(), turns: [], loaded: true, draft: '', picked: [] }]
+  }
+  await select(tabs.value[0]!.id)
+})
+
+async function select(id: string) {
+  const old = current.value
+  if (old) { old.draft = question.value; old.picked = picked.value }
+  activeId.value = id
+  const tab = current.value
+  if (!tab) return
+  question.value = tab.draft
+  picked.value = tab.picked
+  pickerOpen.value = false
+  if (!tab.loaded) {
+    tab.loaded = true
+    try {
+      tab.turns = turnsOf(await chats.get(tab.id)).map((x) => reactive<Turn>({ id: ++seq, question: x.question, mentions: x.mentions, body: { ...x.body, conversationId: tab.id }, text: x.text, answer: x.answer, pending: false }))
+    } catch (e) {
+      tab.loaded = false
+      toasts.push(errorMessage(e), 'danger')
+    }
+  }
+  await scroll()
+}
+
+async function newTab() {
+  if (tabs.value.length >= MAX_TABS || tabsBusy.value) return
+  tabsBusy.value = true
+  try {
+    const tab = toTab(await chats.create())
+    tabs.value.unshift(tab)
+    await select(tab.id)
+    void nextTick(() => input.value?.focus())
+  } catch (e) {
+    toasts.push(errorMessage(e), 'danger')
+  } finally { tabsBusy.value = false }
+}
+
+async function closeTab(tab: Tab) {
+  tab.turns.forEach((x) => x.controller?.abort())
+  if (tab.id !== LOCAL) {
+    try { await chats.remove(tab.id) } catch (e) { toasts.push(errorMessage(e), 'danger'); return }
+  }
+  const wasActive = tab.id === activeId.value
+  tabs.value = tabs.value.filter((x) => x !== tab)
+  if (!tabs.value.length) { activeId.value = null; await newTab(); return }
+  if (wasActive) { activeId.value = null; question.value = ''; picked.value = []; await select(tabs.value[0]!.id) }
+}
+
+function startRename(tab: Tab) {
+  if (tab.id === LOCAL) return
+  renamingId.value = tab.id
+  renameText.value = tab.title ?? ''
+}
+async function commitRename() {
+  const tab = tabs.value.find((x) => x.id === renamingId.value)
+  const title = renameText.value.trim().slice(0, 60)
+  renamingId.value = null
+  if (!tab || !title || title === tab.title) return
+  try { tab.title = (await chats.rename(tab.id, title)).title } catch (e) { toasts.push(errorMessage(e), 'danger') }
+}
+
+/** The tab was used: it gets its name from the first question (as the server does) and moves to the front */
+function touched(tab: Tab, q: string) {
+  tab.title ??= q.trim().slice(0, 40)
+  tab.updatedAt = new Date().toISOString()
+  tabs.value = [tab, ...tabs.value.filter((x) => x !== tab)]
+}
 
 function pick(m: Mention) {
   const tr = trigger.value
@@ -133,18 +220,21 @@ function bodyFor(q: string): AskBody {
   const mentions: AskBody['mentions'] = []
   const imp = implicit.value
   if (imp?.mention) mentions.push(imp.mention)
-  for (const m of stillMentioned(q, picked.value)) mentions.push({ type: m.type, id: m.id })
-  return { question: q, ...(imp?.scope ? { context: imp.scope } : {}), ...(mentions.length ? { mentions } : {}) }
+  for (const m of stillMentioned(q, picked.value)) mentions.push({ type: m.type, id: m.id, label: m.label })
+  return { question: q, ...(current.value && current.value.id !== LOCAL ? { conversationId: current.value.id } : {}), ...(imp?.scope ? { context: imp.scope } : {}), ...(mentions.length ? { mentions } : {}) }
 }
 
 async function ask(text?: string) {
   const q = (text ?? question.value).trim()
   if (!q || busy.value) return
   const mentions = text ? [] : stillMentioned(q, picked.value)
+  const tab = current.value
+  if (!tab) return
   const turn = reactive<Turn>({ id: ++seq, question: q, mentions, body: bodyFor(q), text: '', pending: true })
-  turns.value.push(turn)
+  tab.turns.push(turn)
   if (!text) { question.value = ''; picked.value = []; pickerOpen.value = false }
   await run(turn)
+  if (turn.answer) touched(tab, q)
 }
 
 async function run(turn: Turn) {
@@ -198,6 +288,19 @@ defineExpose({ ask, turns })
       <AssistantTools :on-service="pageContext?.type === 'service'" />
       <IconButton v-if="!drawer" class="close" :icon="X" :label="t('common.close')" @click="assistantOpen = false" />
     </header>
+
+    <div class="tabs" role="tablist" :aria-label="t('assistant.tabs')">
+      <div v-for="tab in tabs" :key="tab.id" class="tab" :class="{ on: tab.id === activeId }">
+        <input
+          v-if="renamingId === tab.id" v-model="renameText" class="control rename" maxlength="60" :aria-label="t('assistant.tab_rename')"
+          @keydown.enter.prevent="commitRename" @keydown.esc.stop.prevent="renamingId = null" @blur="commitRename"
+        />
+        <button v-else type="button" role="tab" class="name" :aria-selected="tab.id === activeId" :title="tabTitle(tab, t('assistant.new_chat'))" @click="select(tab.id)" @dblclick="startRename(tab)">{{ tabTitle(tab, t('assistant.new_chat')) }}</button>
+        <button v-if="tab.id === activeId && renamingId !== tab.id && tab.id !== 'local'" type="button" class="mini" :aria-label="t('assistant.tab_rename')" @click="startRename(tab)"><Pencil :size="12" aria-hidden="true" /></button>
+        <button type="button" class="mini" :aria-label="t('assistant.tab_close', { name: tabTitle(tab, t('assistant.new_chat')) })" @click="closeTab(tab)"><X :size="12" aria-hidden="true" /></button>
+      </div>
+      <IconButton class="plus" :icon="Plus" :label="tabs.length >= MAX_TABS ? t('assistant.tab_max', { n: MAX_TABS }) : t('assistant.tab_new')" :disabled="tabs.length >= MAX_TABS || tabsBusy" @click="newTab" />
+    </div>
 
     <div ref="scroller" class="log" aria-live="polite">
       <div v-if="!turns.length" class="intro">
@@ -277,6 +380,15 @@ defineExpose({ ask, turns })
 .head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border); }
 .head h2 { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs); margin-right: auto; }
 .close { margin-left: auto; }
+.tabs { display: flex; align-items: center; gap: var(--sp-1); overflow-x: auto; padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--border); scrollbar-width: thin; }
+.tab { display: inline-flex; align-items: center; flex: none; max-width: 11rem; border: 1px solid var(--border); border-radius: var(--radius); background: transparent; }
+.tab.on { background: var(--accent-soft); border-color: var(--accent); }
+.name { font: inherit; font-size: 0.85rem; color: var(--text-2); background: transparent; border: 0; padding: 0.2rem 0.5rem; min-height: 1.8rem; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 8rem; }
+.tab.on .name { color: var(--text); }
+.mini { display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--text-3); cursor: pointer; padding: 0.25rem; min-height: 1.8rem; }
+.mini:hover { color: var(--text); }
+.rename { width: 8rem; padding: 0.15rem 0.4rem; font-size: 0.85rem; }
+.plus { flex: none; }
 .log { flex: 1; overflow: auto; padding: var(--sp-4); display: grid; gap: var(--sp-5); align-content: start; }
 .turn { display: grid; gap: var(--sp-3); }
 .msg { display: flex; gap: var(--sp-2); min-width: 0; }

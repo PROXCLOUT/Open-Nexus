@@ -145,8 +145,11 @@ final class AiAssistantTest extends AiTestCase
         $this->member($editor, $this->em->find(Subscription::class, $this->subscriptionId()), Role::Editor);
         $this->api('POST', '/assistant/ask', $editor, ['question' => 'x', 'context' => ['view' => 'world']]);
         $this->assertProblem(403, 'auth.forbidden'); // the Lagezentrum needs security.read
+        // the world view is platform-wide data: not even the customer owner (who holds security.read for their own things) gets it (AssistantScope)
+        $this->api('POST', '/assistant/ask', $this->owner, ['question' => 'Lage?', 'context' => ['view' => 'world']]);
+        $this->assertProblem(403, 'auth.forbidden');
         $this->openAiAnswer('{"answer":"Ruhig.","findings":[],"evidence":[],"suggestion":"none"}');
-        $this->api('POST', '/assistant/ask', $this->owner, ['question' => 'Lage?', 'context' => ['view' => 'world', 'filters' => ['range' => '24h']]]);
+        $this->api('POST', '/assistant/ask', $this->operator, ['question' => 'Lage?', 'context' => ['view' => 'world', 'filters' => ['range' => '24h']]]);
         self::assertSame(200, $this->statusCode());
         self::assertStringContainsString('Open findings: none', $this->prompt());
         self::assertStringContainsString('View filter range: 24h', $this->prompt());

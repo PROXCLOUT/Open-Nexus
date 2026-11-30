@@ -1276,6 +1276,8 @@
 "ai.provider_exists": "An AI provider with this name already exists."
 "ai.model_exists": "This model or short name is already registered."
 "ai.no_model": "No AI model is assigned to this subscription."
+"assistant.conversation_not_found": "Chat not found."
+"assistant.conversation_limit": "At most {max} chats can be open at once. Close one first."
 "ai.model_not_assigned": "This model is not assigned to you or is currently disabled."
 "ai.purpose_not_allowed": "The AI assignment does not allow this purpose."
 "ai.consent_required": "External models need the consent to transfer data."

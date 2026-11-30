@@ -1270,6 +1270,8 @@
 "ai.provider_exists": "Un fournisseur d'IA portant ce nom existe déjà."
 "ai.model_exists": "Ce modèle ou ce nom court est déjà enregistré."
 "ai.no_model": "Aucun modèle d'IA n'est attribué à cet abonnement."
+"assistant.conversation_not_found": "Conversation introuvable."
+"assistant.conversation_limit": "{max} conversations au maximum peuvent être ouvertes en même temps. Fermez-en une d'abord."
 "ai.model_not_assigned": "Ce modèle ne vous est pas attribué ou est actuellement désactivé."
 "ai.purpose_not_allowed": "L'attribution d'IA n'autorise pas cet usage."
 "ai.consent_required": "Les modèles externes nécessitent le consentement au transfert de données."

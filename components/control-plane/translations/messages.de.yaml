@@ -1276,6 +1276,8 @@
 "ai.provider_exists": "Es gibt schon einen KI-Anbieter mit diesem Namen."
 "ai.model_exists": "Dieses Modell oder dieser Kurzname ist schon registriert."
 "ai.no_model": "Für dieses Abonnement ist kein KI-Modell zugewiesen."
+"assistant.conversation_not_found": "Chat nicht gefunden."
+"assistant.conversation_limit": "Es sind höchstens {max} Chats gleichzeitig offen. Schließen Sie zuerst einen."
 "ai.model_not_assigned": "Dieses Modell ist Ihnen nicht zugewiesen oder derzeit deaktiviert."
 "ai.purpose_not_allowed": "Die KI-Zuweisung erlaubt diesen Zweck nicht."
 "ai.consent_required": "Für externe Modelle fehlt die Einwilligung zur Datenübermittlung."

@@ -4180,6 +4180,62 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/BadGateway' }
+  /assistant/conversations:
+    get:
+      tags: [Ai]
+      summary: Eigene Chats des Assistenten auflisten
+      description: >
+        Die offenen Chat-Reiter der angemeldeten Person, zuletzt benutzte zuerst (höchstens 10). Ein Chat gehört genau einer Person; niemand sonst
+        sieht ihn, auch kein Betreiber. Chats ohne Nachricht seit 30 Tagen werden gelöscht.
+      operationId: listAssistantConversations
+      x-capability: ai.use
+      responses:
+        '200': { description: Chats, content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/AssistantConversation' } } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Ai]
+      summary: Neuen Chat anlegen
+      description: 'Höchstens 10 offene Chats je Person (`409 assistant.conversation_limit`). Ohne `title` benennt der Server den Chat nach der ersten Frage.'
+      operationId: createAssistantConversation
+      x-capability: ai.use
+      requestBody: { required: false, content: { application/json: { schema: { type: object, properties: { title: { type: string, minLength: 1, maxLength: 60 } } } } } }
+      responses:
+        '201': { description: Angelegt, content: { application/json: { schema: { $ref: '#/components/schemas/AssistantConversationFull' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /assistant/conversations/{conversationId}:
+    parameters: [ { $ref: '#/components/parameters/conversationId' } ]
+    get:
+      tags: [Ai]
+      summary: Einen Chat mit allen Nachrichten lesen
+      description: 'Fremde und unbekannte IDs antworten gleich mit `404 assistant.conversation_not_found`.'
+      operationId: getAssistantConversation
+      x-capability: ai.use
+      responses:
+        '200': { description: Chat, content: { application/json: { schema: { $ref: '#/components/schemas/AssistantConversationFull' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Ai]
+      summary: Chat umbenennen
+      operationId: renameAssistantConversation
+      x-capability: ai.use
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [title], properties: { title: { type: string, minLength: 1, maxLength: 60 } } } } } }
+      responses:
+        '200': { description: Umbenannt, content: { application/json: { schema: { $ref: '#/components/schemas/AssistantConversation' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [Ai]
+      summary: Chat schließen (löscht ihn samt Nachrichten)
+      operationId: deleteAssistantConversation
+      x-capability: ai.use
+      responses:
+        '204': { description: Gelöscht }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   # ───────────── AI gateway (outside /api/v1) ─────────────
   /ai/v1/models:
@@ -11535,6 +11591,7 @@ components:
     assignmentId: { name: assignmentId, in: path, required: true, schema: { type: string } }
     keyId: { name: keyId, in: path, required: true, schema: { type: string } }
     jobId: { name: jobId, in: path, required: true, schema: { type: string } }
+    conversationId: { name: conversationId, in: path, required: true, schema: { type: string } }
     notificationId: { name: notificationId, in: path, required: true, schema: { type: string } }
     helpRequestId: { name: helpRequestId, in: path, required: true, schema: { type: string } }
     webhookId: { name: webhookId, in: path, required: true, schema: { type: string } }
@@ -13130,12 +13187,40 @@ components:
           description: 'Mit `@` genannte Dinge. Der Server lädt ihre Daten nur, wenn die Person sie lesen darf; fremde oder unbekannte IDs werden übergangen (keine Fehlerantwort, die ihre Existenz verriete).'
           items: { $ref: '#/components/schemas/AssistantMention' }
         modelId: { type: string, description: AiModel-ID }
+        conversationId: { type: string, description: 'Chat-Reiter, an den Frage und Antwort angehängt werden (nur eigene; sonst `404 assistant.conversation_not_found`, vor jeder Antwort)' }
     AssistantMention:
       type: object
       required: [type, id]
       properties:
         type: { type: string, enum: [project, environment, service, database, domain] }
         id: { type: string }
+        label: { type: string, maxLength: 80, description: 'Anzeigename; wird nur im Chat-Verlauf gespeichert, nie ans Modell gesendet' }
+    AssistantConversation:
+      type: object
+      required: [id, title, createdAt, updatedAt, turnCount]
+      properties:
+        id: { type: string }
+        title: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        turnCount: { type: integer }
+    AssistantConversationFull:
+      allOf:
+        - $ref: '#/components/schemas/AssistantConversation'
+        - type: object
+          required: [turns]
+          properties:
+            turns:
+              type: array
+              description: 'Höchstens 50, älteste zuerst'
+              items:
+                type: object
+                required: [question, mentions, context, answer]
+                properties:
+                  question: { type: string }
+                  mentions: { type: array, items: { $ref: '#/components/schemas/AssistantMention' } }
+                  context: { type: object, additionalProperties: true }
+                  answer: { $ref: '#/components/schemas/AssistantAnswer' }
     AssistantStreamEvent:
       type: object
       required: [type]

@@ -37,6 +37,12 @@
   "assistant.mention_type.database": "Database",
   "assistant.mention_type.domain": "Domain",
   "assistant.remove_mention": "Remove mention {name}",
+  "assistant.tabs": "Chats",
+  "assistant.new_chat": "New chat",
+  "assistant.tab_new": "New chat",
+  "assistant.tab_max": "At most {n} chats open. Close one first.",
+  "assistant.tab_close": "Close chat {name} (deletes its history)",
+  "assistant.tab_rename": "Rename chat",
   "assistant.stop": "Stop",
   "assistant.stopped": "Stopped.",
   "assistant.retry": "Try again",
@@ -44,6 +50,8 @@
   "assistant.evidence_n": "Evidence ({n})",
   "assistant.thinking_hint": "Local models take up to a minute.",
   "assistant.keys": "Enter sends, Shift+Enter starts a new line, {at} mentions something, Esc closes.",
+  "assistant.conversation_not_found": "Chat not found.",
+  "assistant.conversation_limit": "At most {max} chats can be open at once. Close one first.",
   "ai.stream_cut": "The answer was cut off before it was complete.",
   "ai.empty_answer": "The model did not return a readable answer."
 }
