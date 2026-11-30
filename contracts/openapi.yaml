@@ -798,21 +798,35 @@ paths:
         '422': { $ref: '#/components/responses/Unprocessable' }
   /customers/{customerId}/users/{userId}:
     parameters: [ { $ref: '#/components/parameters/customerId' }, { $ref: '#/components/parameters/userId' } ]
+    get:
+      tags: [Customers]
+      summary: 'Einen Kundenbenutzer ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung)'
+      description: 'Für die Personenliste: Rolle und Status der Person beim Kunden und `security` (TOTP, Anzahl Passkeys, letzte erfolgreiche Anmeldung). Fremder Kunde oder Benutzer: `404`.'
+      operationId: getCustomerUser
+      x-capability: customer.users.manage
+      responses:
+        '200': { description: Benutzer, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerUserDetail' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Customers]
-      summary: Rolle eines Kundenbenutzers ändern
-      description: 'Der letzte Inhaber kann nicht herabgestuft werden (`409 customer.last_owner`).'
+      summary: 'Kundenbenutzer ändern: Rolle, Name, deaktivieren / reaktivieren'
+      description: >
+        Jedes Feld ist optional. `status: disabled` schaltet den Zugang zu diesem Kunden ab (Rolle und Konto bleiben, nichts wird gelöscht), `active` schaltet ihn wieder ein;
+        eine offene Einladung bleibt unberührt. Der letzte aktive Inhaber kann nicht herabgestuft oder deaktiviert werden (`409 customer.last_owner`). Der Name gehört zum Konto:
+        nur für Benutzer, die nichts außerhalb dieses Kunden haben (`403 password_link.shared_user`), Betreiber ausgenommen. Audit: `member.updated`.
       operationId: updateCustomerUser
       x-capability: customer.users.manage
       x-reauth: true
       parameters:
         - { $ref: '#/components/parameters/reauth' }
-      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [role], properties: { role: { $ref: '#/components/schemas/CustomerRole' } } } } } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { role: { $ref: '#/components/schemas/CustomerRole' }, status: { type: string, enum: [active, disabled] }, name: { type: string, minLength: 1, maxLength: 255 } } } } } }
       responses:
         '200': { description: Aktualisiert, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerUser' } } } }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
     delete:
       tags: [Customers]
       summary: 'Benutzer vom Kunden entfernen (Plan, dann bestätigen)'
@@ -12107,9 +12121,22 @@ components:
         email: { type: string }
         name: { type: [string, 'null'] }
         role: { $ref: '#/components/schemas/CustomerRole' }
-        status: { type: string, enum: [active, invited] }
+        status: { type: string, enum: [active, invited, disabled] }
         createdAt: { type: string, format: date-time }
         passwordLink: { $ref: '#/components/schemas/PasswordLinkResult', description: 'Nur in der Antwort auf das Einladen' }
+    CustomerUserDetail:
+      allOf:
+        - $ref: '#/components/schemas/CustomerUser'
+        - type: object
+          required: [security]
+          properties:
+            security:
+              type: object
+              required: [totp, passkeys, lastLoginAt]
+              properties:
+                totp: { type: boolean }
+                passkeys: { type: integer }
+                lastLoginAt: { type: [string, 'null'], format: date-time }
     PasswordLinkOptions:
       type: object
       description: 'Wie der Link zum Passwort-Setzen zugestellt wird. Mindestens eines von `sendEmail` und `returnLink` muss an sein (`422`).'

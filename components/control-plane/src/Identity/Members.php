@@ -100,6 +100,45 @@ final readonly class Members
         return ($user === null ? null : $this->membership($scope, $user)) ?? throw ProblemException::notFound($notFound);
     }
 
+    /**
+     * Role, status (`active`/`disabled`: deactivate and reactivate, an invitation is not touched) and name of a member; every part optional.
+     * The name belongs to the account: only for users that have nothing outside this customer (or for an operator).
+     *
+     * @return list<string> what changed (`role`, `status`, `name`)
+     *
+     * @throws ProblemException 409 customer.last_owner, 403 password_link.shared_user, 422 validation.failed
+     */
+    public function update(Membership $membership, Body $body, Customer|Subscription $scope, User $actor): array
+    {
+        $changed = [];
+        if ($body->has('role') && ($role = $this->role($body, $scope)) !== $membership->getRole()) {
+            $membership->getRole() === Role::Owner && $role !== Role::Owner && $this->assertNotLastOwner($membership);
+            $membership->setRole($role);
+            $changed[] = 'role';
+        }
+        $status = $body->optionalString('status', 1, 10);
+        $status === null || in_array($status, ['active', 'disabled'], true) || throw ProblemException::invalid('status', 'active or disabled');
+        if ($status !== null && $status !== $membership->getStatus() && $membership->getStatus() !== 'invited') {
+            if ($status === 'disabled') {
+                $membership->getRole() === Role::Owner && $this->assertAnotherActiveOwner($membership);
+                $membership->disable();
+            } else {
+                $membership->activate();
+            }
+            $changed[] = 'status';
+        }
+        $name = $body->optionalString('name', 1, 255);
+        if ($name !== null && $name !== $membership->getUser()->getName()) {
+            $customer = $scope instanceof Customer ? $scope : $scope->getCustomer();
+            $actor->isOperator() || $this->onlyIn($membership->getUser(), $customer) || throw new ProblemException(403, 'password_link.shared_user');
+            $membership->getUser()->setName($name);
+            $changed[] = 'name';
+        }
+        $this->em->flush();
+
+        return $changed;
+    }
+
     /** @throws ProblemException 409 customer.last_owner */
     public function changeRole(Membership $membership, Body $body, Customer|Subscription $scope): void
     {
@@ -107,6 +146,18 @@ final readonly class Members
         $membership->getRole() === Role::Owner && $role !== Role::Owner && $this->assertNotLastOwner($membership);
         $membership->setRole($role);
         $this->em->flush();
+    }
+
+    /** What a person's sign-in looks like to the customer: second factors and the last successful sign-in @return array{totp: bool, passkeys: int, lastLoginAt: string|null} */
+    public function security(User $user): array
+    {
+        $last = $this->em->createQuery('SELECT MAX(e.at) FROM '.\App\Entity\LoginEvent::class.' e WHERE e.userId = :u AND e.result = :r')->setParameter('u', $user->getId())->setParameter('r', 'success')->getSingleScalarResult();
+
+        return [
+            'totp' => $this->em->getRepository(\App\Entity\TotpCredential::class)->findOneBy(['user' => $user])?->isConfirmed() === true,
+            'passkeys' => $this->em->getRepository(\App\Entity\Passkey::class)->count(['user' => $user]),
+            'lastLoginAt' => $last === null ? null : Wire::iso(new \DateTimeImmutable((string) $last, new \DateTimeZone('UTC'))),
+        ];
     }
 
     /** Removing a customer user also removes their subscription roles within that customer. @throws ProblemException 409 customer.last_owner */
@@ -151,6 +202,23 @@ final readonly class Members
         }
 
         return null;
+    }
+
+    private function onlyIn(User $user, Customer $customer): bool
+    {
+        foreach ($user->getMemberships() as $m) {
+            if (($m->getCustomer() ?? $m->getSubscription()?->getCustomer())?->getId() !== $customer->getId()) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private function assertAnotherActiveOwner(Membership $membership): void
+    {
+        $others = array_filter($this->em->getRepository(Membership::class)->findBy(['customer' => $membership->getCustomer(), 'role' => Role::Owner, 'subscription' => null, 'status' => 'active']), static fn (Membership $m) => $m->getId() !== $membership->getId());
+        $others !== [] || throw ProblemException::conflict('customer.last_owner');
     }
 
     private function assertNotLastOwner(Membership $membership): void

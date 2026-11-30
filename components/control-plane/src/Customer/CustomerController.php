@@ -37,6 +37,7 @@ final class CustomerController extends ApiController
         private readonly JobQueue $jobs,
         private readonly \App\Support\ContentAccess $content,
         private readonly \App\System\SingleOwner $singleOwner,
+        private readonly \App\Audit\Audit $audit,
     ) {
     }
 
@@ -158,13 +159,27 @@ final class CustomerController extends ApiController
         return $this->json($this->members->link($membership->getUser(), $user, $customer, Body::from($request)), 201);
     }
 
+    #[Op('GET', '/customers/{customerId}/users/{userId}', 'getCustomerUser', 'customer.users.manage')]
+    public function showUser(string $customerId, string $userId): JsonResponse
+    {
+        $customer = $this->access->load(Customer::class, $customerId);
+        $membership = $this->members->find($customer, $userId, 'user.not_found');
+
+        return $this->json(Members::view($membership) + ['security' => $this->members->security($membership->getUser())]);
+    }
+
     #[Op('PATCH', '/customers/{customerId}/users/{userId}', 'updateCustomerUser', 'customer.users.manage')]
     public function updateUser(string $customerId, string $userId, Request $request, #[CurrentUser] User $user): JsonResponse
     {
         $customer = $this->access->load(Customer::class, $customerId);
         $this->content->members($user, $customer, null, 'updateCustomerUser');
         $membership = $this->members->find($customer, $userId, 'user.not_found');
-        $this->members->changeRole($membership, Body::from($request), $customer);
+        $before = $membership->getRole()->value;
+        $changed = $this->members->update($membership, Body::from($request), $customer, $user);
+        $changed === [] || $this->audit->log('member.updated', [
+            'actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'user', 'id' => $userId], 'customer_id' => $customer->getId(),
+            'metadata' => ['previous_role' => $before, 'new_role' => $membership->getRole()->value, 'status' => $membership->getStatus(), 'name' => $membership->getUser()->getName()],
+        ]);
 
         return $this->json(Members::view($membership));
     }
