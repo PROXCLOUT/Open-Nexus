@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Plus, Pencil, Trash2, Eye, ShieldCheck, Lock } from 'lucide-vue-next'
+import { Plus, Pencil, Trash2, Eye, ShieldCheck, Lock, KeyRound } from 'lucide-vue-next'
 import { api, unwrap, errorMessage, useLoad, query } from '@/composables/useApi'
 import { useAuth } from '@/composables/useAuth'
 import { useToasts } from '@/composables/useToasts'
@@ -15,6 +15,7 @@ import FormDialog from '@/components/ui/FormDialog.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
 import SelectField from '@/components/ui/SelectField.vue'
 import TextField from '@/components/ui/TextField.vue'
+import PasswordLinkDialog from '@/components/domain/PasswordLinkDialog.vue'
 import { areaState, assignable, escalation, groupCatalog, roleDiff, toggleArea, toggleCap, CONTENT_ACCESS, type Cap } from '@/utils/operatorRoles'
 import type { components } from '@/api/schema'
 
@@ -41,7 +42,12 @@ const roleOptions = (current: string) => (roles.data.value?.items ?? [])
 const opColumns = computed<Column[]>(() => [
   { key: 'name', label: t('team.col.name') }, { key: 'email', label: t('team.col.email'), hideSmall: true },
   { key: 'role', label: t('team.col.role') }, { key: 'status', label: t('team.col.status'), hideSmall: true },
+  ...(canManage.value ? [{ key: 'actions', label: t('common.actions'), align: 'end' as const }] : []),
 ])
+
+const linking = ref<Operator | null>(null)
+const requestLink = (op: Operator) => (options: { sendEmail: boolean; returnLink: boolean; expiresInHours: number }) =>
+  unwrap(api.POST('/system/operators/{userId}/password-link', { params: { path: { userId: op.id } }, body: options }))
 
 const failure = ref('')
 const assigning = ref('')
@@ -127,6 +133,7 @@ const remove = async () => {
             />
           </template>
           <template #cell-status="{ row }"><Badge :tone="row.status === 'active' ? 'ok' : 'neutral'">{{ t(`team.status.${row.status}`) }}</Badge></template>
+          <template #cell-actions="{ row }"><Button size="s" variant="ghost" :icon="KeyRound" @click="linking = row">{{ t('pwlink.action') }}</Button></template>
         </DataTable>
         <p v-if="(operators.data.value?.items ?? []).length === 0" class="muted">{{ t('team.operators.empty') }}</p>
       </Card>
@@ -185,6 +192,8 @@ const remove = async () => {
         <p v-if="diff && !readOnly && (diff.added.length || diff.removed.length)" class="muted small">+{{ diff.added.length }} / −{{ diff.removed.length }}</p>
       </fieldset>
     </FormDialog>
+
+    <PasswordLinkDialog v-if="linking" :name="linking.name" :request="requestLink(linking)" @close="linking = null" />
 
     <ConfirmDialog
       v-if="removing" :title="t('team.delete.title', { name: removing.name })" :text="t('team.delete.text')" :confirm-label="t('team.delete.confirm')" danger

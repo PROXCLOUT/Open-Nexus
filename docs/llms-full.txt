@@ -4053,7 +4053,7 @@ Ein **Kunde** ist eine Firma oder eine Person. Ein Kunde hat ein oder mehrere **
 1. Öffnen Sie **Kunden** und legen Sie einen neuen Kunden an.
 2. Geben Sie Name, Art (Firma oder Person), Kontakt-E-Mail und Sprache an.
 3. Speichern Sie. Der Kunde ist aktiv.
-4. Laden Sie den Inhaber ein. Der Inhaber erhält eine Einladung und legt sein Passwort fest.
+4. Laden Sie den Inhaber ein: **Einladung per E-Mail senden** oder **Link kopieren** (wenn noch kein Mail-Versand eingerichtet ist). Der Inhaber öffnet den Link und legt sein Passwort fest. Sie können sich danach mit dem Kundenkonto anmelden oder ohne Anmeldung **Als Kunde ansehen** nutzen.
 
 Interne Notizen sehen nur Betreiber. Der Kunde sieht sie nicht.
 
@@ -4111,6 +4111,10 @@ Sie möchten mehrere Kunden oder Abonnements gleichzeitig sperren oder einem Pla
 | Limit liegt unter aktueller Nutzung | Die Nutzung passt nicht in das neue Limit. | Reduzieren Sie die Nutzung oder wählen Sie einen größeren Plan. |
 | Kunde hat noch Abonnements | Ein Kunde mit Abonnements lässt sich nicht löschen. | Löschen Sie zuerst die Abonnements. |
 | Letzter Inhaber | Der letzte Inhaber kann nicht entfernt werden. | Benennen Sie zuerst einen zweiten Inhaber. |
+
+## Personen eines Kunden
+
+Unter **Kunden › Benutzer** sehen Sie die Personen eines Kunden. Ein Klick auf die Zeile öffnet die Person (Rolle, Status, zweiter Faktor, letzte Anmeldung) mit Namen und Rolle ändern, deaktivieren/reaktivieren, **Passwort-Link senden/kopieren** und entfernen; mit den Häkchen bearbeiten Sie mehrere zugleich. Wie bei allen Kundenbenutzern brauchen Betreiber ohne Kundeninhalts-Recht die Support-Freigabe; der Vorgang steht im Protokoll und ist für den Kunden sichtbar. Für Betreiber selbst gibt es **Passwort-Link** in Einstellungen › Team und Rollen (nur Administratoren). Den Link erzeugt, wer das Recht zur Benutzerverwaltung hat; er nützt nur der Person, die ihn öffnet, und ersetzt keinen zweiten Faktor.
 
 # Seite: admin/loeschen-und-bestaetigung (Quelle: docs/handbuch/admin/loeschen-und-bestaetigung.md; Zielgruppe: admin)
 
@@ -6907,8 +6911,28 @@ Die genauen Rechte je Rolle legt die Matrix in Vertrag und Architektur fest.
 1. Öffnen Sie **Abonnements** und wählen Sie Ihr Abonnement.
 2. Öffnen Sie den Bereich für das Team.
 3. Geben Sie die E-Mail-Adresse der Person und die Rolle an.
-4. Senden Sie die Einladung ab. Die Person erhält eine E-Mail mit einem einmaligen Link.
-5. Die Person öffnet den Link, setzt ein Passwort und ist danach Mitglied.
+4. Wählen Sie, wie lange der Link gelten soll (Standard 3 Tage, von 1 Stunde bis 14 Tage).
+5. Klicken Sie **Einladung per E-Mail senden**. Die Person erhält eine E-Mail mit einem einmaligen Link. Ist noch kein Mail-Versand eingerichtet, klicken Sie stattdessen **Link kopieren**: Das Panel zeigt den Link einmal an, und Sie geben ihn selbst weiter (Chat, Telefon).
+6. Die Person öffnet den Link (`https://<Ihr-Panel>/set-password#token=…`), legt ein Passwort fest (mindestens 12 Zeichen), kann optional gleich einen Passkey einrichten und ist danach angemeldet. Ein Passkey ist nicht nötig.
+
+Schlägt der E-Mail-Versand fehl, zeigt das Panel den Link sofort zum Kopieren.
+
+## Passwort-Link später senden oder kopieren
+
+Vergessenes Passwort, neues Gerät, Einladung verloren: Öffnen Sie die **Personen**-Liste und dort **Passwort-Link** bei der Person (oder klicken Sie die Zeile an und dann **Passwort-Link**). Auch hier gibt es beide Wege: per E-Mail senden oder Link kopieren.
+
+- Ein neuer Link macht alle älteren Links der Person ungültig. Setzt die Person damit ein Passwort, enden alle bisherigen Anmeldungen. Hat sie einen zweiten Faktor, wird er bei der Anmeldung weiterhin verlangt.
+- Der Link gilt genau einmal und läuft ab. Das Panel speichert nur eine Prüfsumme davon.
+- Nicht erlaubt: Der Link für eine Person, die auch anderen Kunden angehört, kann nur per E-Mail gesendet, nicht angezeigt werden; für einen Inhaber kann ihn nur ein Inhaber erzeugen.
+- Jeder dieser Schritte steht im Protokoll (`invite.link.*`, `password.reset.*`). Hat ein Betreiber den Link für Ihre Personen erzeugt, sehen Sie das im Protokoll Ihres Abonnements.
+
+## Die Personenliste
+
+Klicken Sie eine Zeile an, sehen Sie die Person im Seitenfenster: Rolle, Status, zweiter Faktor (Authenticator-App, Passkeys), letzte Anmeldung. Dort ändern Sie Namen und Rolle, **deaktivieren** und reaktivieren die Person (sie verliert den Zugang sofort, nichts wird gelöscht), senden einen Passwort-Link oder entfernen sie. Mit den Häkchen wählen Sie mehrere Personen und deaktivieren, aktivieren oder entfernen sie gemeinsam. Der letzte aktive Inhaber kann weder deaktiviert noch herabgestuft noch entfernt werden.
+
+## Passwort vergessen
+
+Auf der Anmeldeseite genügt **Passwort vergessen?**. Das Panel antwortet immer gleich, ob die Adresse bekannt ist oder nicht, und sendet bei einem Konto einen Link, der 1 Stunde gilt.
 
 ## Rolle ändern oder Person entfernen
 
@@ -6921,7 +6945,7 @@ Beim Entfernen beendet das System die Zugänge der Person. Hat sie geteilte Zuga
 ## Gut zu wissen
 
 - Eine Einladung gewährt nichts, bis sie angenommen ist. Bis dahin hat die Person keinen Zugang.
-- Einladungen laufen nach einiger Zeit ab und sind nur einmal verwendbar.
+- Einladungs- und Passwort-Links laufen ab (Standard 72 Stunden) und sind nur einmal verwendbar.
 - Der Inhaber sollte immer mindestens einmal vorhanden sein. Das System verhindert, dass der letzte Inhaber entfernt wird.
 - Die Änderung von Rollen ist eine sensible Aktion. Sie müssen sich dafür erneut bestätigen. Siehe Sicherheit (siehe kunden/sicherheit).
 
@@ -8415,7 +8439,7 @@ Neu oder umbenannt (ersetzt `project.*`, `site.*`, `snapshot.*`):
 | Bereich | Codes |
 |---|---|
 | Kunden | `customer.not_found` (404), `customer.not_empty` (409, hat Abonnements), `customer.suspended` (409), `customer.not_suspended` (409), `customer.last_owner` (409) |
-| Benutzer und Einladung | `user.not_found` (404), `user.exists` (409), `invitation.invalid` (404, abgelaufen oder unbekannt) |
+| Benutzer und Einladung | `user.not_found` (404), `user.exists` (409), `invitation.invalid` (404, abgelaufen oder unbekannt), `password_link.invalid` (404, Link unbekannt, abgelaufen, ersetzt oder verwendet), `password_link.operator_target` (403), `password_link.owner_only` (403), `password_link.shared_user` (403) |
 | Servicepläne | `serviceplan.not_found` (404), `serviceplan.exists` (409), `serviceplan.in_use` (409) |
 | Abonnements | `subscription.not_found` (404), `subscription.exists` (409, `slug` vergeben), `subscription.not_ready` (409, nicht `active`), `subscription.suspended` (409), `subscription.limits_below_usage` (409, `params.resource`), `subscription.same_node` (409) |
 | Limits | `limit.exceeded` (409, `params.limit` = `maxServices`\|`maxDomains`\|`maxDatabases`, `params.max`) |
@@ -10595,6 +10619,9 @@ Anmelden (MFA, Passkey), erneute Bestätigung, zweite Signatur
 | `getPasskeyLoginOptions` | POST | `/auth/passkey/options` | WebAuthn-Optionen für die Anmeldung mit Passkey | `public` |  |
 | `verifyPasskeyLogin` | POST | `/auth/passkey/verify` | Mit Passkey anmelden | `public` |  |
 | `acceptInvitation` | POST | `/auth/accept-invitation` | Einladung annehmen (Passwort setzen) | `` |  |
+| `checkPasswordLink` | POST | `/auth/set-password/check` | Link zum Passwort-Setzen ansehen (ohne ihn zu verbrauchen) | `public` |  |
+| `setPassword` | POST | `/auth/set-password` | Passwort mit einem Einmal-Link setzen und anmelden | `public` |  |
+| `requestPasswordReset` | POST | `/auth/password-reset` | Passwort vergessen: Link per E-Mail anfordern | `public` |  |
 | `logout` | POST | `/auth/logout` | Abmelden, aktuelles Token widerrufen | `` |  |
 | `reauth` | POST | `/auth/reauth` | Erneut bestätigen (für sensible Aktionen) | `authenticated` |  |
 | `getReauthPasskeyOptions` | POST | `/auth/reauth/passkey-options` | WebAuthn-Optionen für die erneute Bestätigung | `authenticated` |  |
@@ -10741,7 +10768,9 @@ Kunden und ihre Benutzer (Betreiber; Kunden sehen sich selbst)
 | `resumeCustomer` | POST | `/customers/{customerId}/resume` | Kunden entsperren (Plan, dann bestätigen) | `customer.suspend` |  |
 | `listCustomerUsers` | GET | `/customers/{customerId}/users` | Benutzer des Kunden auflisten | `customer.users.manage` |  |
 | `inviteCustomerUser` | POST | `/customers/{customerId}/users` | Benutzer einladen | `customer.users.manage` | reauth |
-| `updateCustomerUser` | PATCH | `/customers/{customerId}/users/{userId}` | Rolle eines Kundenbenutzers ändern | `customer.users.manage` | reauth |
+| `createCustomerUserPasswordLink` | POST | `/customers/{customerId}/users/{userId}/password-link` | Passwort-Link für einen Kundenbenutzer senden oder kopieren | `customer.users.manage` | reauth |
+| `getCustomerUser` | GET | `/customers/{customerId}/users/{userId}` | Einen Kundenbenutzer ansehen (Rolle, Status, zweiter Faktor, letzte Anmeldung) | `customer.users.manage` |  |
+| `updateCustomerUser` | PATCH | `/customers/{customerId}/users/{userId}` | Kundenbenutzer ändern: Rolle, Name, deaktivieren / reaktivieren | `customer.users.manage` | reauth |
 | `removeCustomerUser` | DELETE | `/customers/{customerId}/users/{userId}` | Benutzer vom Kunden entfernen (Plan, dann bestätigen) | `customer.users.manage` | reauth |
 
 ## DNS
@@ -11431,6 +11460,7 @@ Abonnements = Berechtigungs-, Kontingent- und Abrechnungsgrenze (Decke); Team, S
 | `resumeSubscription` | POST | `/subscriptions/{subscriptionId}/resume` | Abonnement entsperren (Plan, dann bestätigen) | `subscription.suspend` |  |
 | `listSubscriptionMembers` | GET | `/subscriptions/{subscriptionId}/members` | Team des Abonnements auflisten | `subscription.members.manage` |  |
 | `addSubscriptionMember` | POST | `/subscriptions/{subscriptionId}/members` | Mitglied hinzufügen oder einladen | `subscription.members.manage` | reauth |
+| `createSubscriptionMemberPasswordLink` | POST | `/subscriptions/{subscriptionId}/members/{userId}/password-link` | Passwort-Link für ein Teammitglied senden oder kopieren | `subscription.members.manage` | reauth |
 | `updateSubscriptionMember` | PATCH | `/subscriptions/{subscriptionId}/members/{userId}` | Rolle eines Mitglieds ändern | `subscription.members.manage` | reauth |
 | `removeSubscriptionMember` | DELETE | `/subscriptions/{subscriptionId}/members/{userId}` | Mitglied entfernen (Plan, dann bestätigen) | `subscription.members.manage` | reauth |
 | `getSubscriptionSecuritySettings` | GET | `/subscriptions/{subscriptionId}/security-settings` | Sicherheitseinstellungen des Abonnements | `subscription.security.manage` |  |
@@ -11467,6 +11497,7 @@ Betreiber-Team und Rollen (ADR-0021): Rollen, Fähigkeitenkatalog, Rollenzuweisu
 | `updateOperatorRole` | PATCH | `/system/operator-roles/{roleId}` | Eigene Betreiberrolle ändern (nur Administratoren) | `operator.team.manage` | reauth |
 | `deleteOperatorRole` | DELETE | `/system/operator-roles/{roleId}` | Eigene Betreiberrolle löschen (nur Administratoren) | `operator.team.manage` | reauth |
 | `listOperators` | GET | `/system/operators` | Betreiber mit ihrer Rolle | `operator.team.read` |  |
+| `createOperatorPasswordLink` | POST | `/system/operators/{userId}/password-link` | Passwort-Link für einen Betreiber senden oder kopieren (nur Administratoren) | `operator.team.manage` | reauth |
 | `assignOperatorRole` | PUT | `/system/operators/{userId}/role` | Rolle eines Betreibers setzen (nur Administratoren) | `operator.team.manage` | reauth |
 
 ## Vulnerabilities

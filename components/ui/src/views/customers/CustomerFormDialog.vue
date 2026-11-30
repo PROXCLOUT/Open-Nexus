@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
+import { Copy } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { api, errorMessage, unwrap } from '@/composables/useApi'
 import { LOCALES } from '@/i18n'
 import FormDialog from '@/components/ui/FormDialog.vue'
 import TextField from '@/components/ui/TextField.vue'
 import SelectField from '@/components/ui/SelectField.vue'
+import Button from '@/components/ui/Button.vue'
+import PasswordLinkResultDialog from '@/components/domain/PasswordLinkResultDialog.vue'
+import { DEFAULT_LIFETIME, linkOptions, type PasswordLinkMode, type PasswordLinkResult } from '@/utils/passwordLink'
 import type { Customer, Locale } from '@/api/types'
 
 /** Create (no `customer`) or edit a customer. */
@@ -24,6 +28,10 @@ const form = reactive({
 const busy = ref(false)
 const error = ref('')
 
+const linkResult = ref<{ result: PasswordLinkResult; name: string; mailRequested: boolean; saved: Customer } | null>(null)
+const mode = ref<PasswordLinkMode>('email')
+const submitLink = () => { mode.value = 'link'; void submit() }
+
 async function submit() {
   busy.value = true
   error.value = ''
@@ -31,20 +39,23 @@ async function submit() {
     const saved = props.customer
       ? await unwrap(api.PATCH('/customers/{customerId}', { params: { path: { customerId: props.customer.id } }, body: { name: form.name, kind: form.kind, contactEmail: form.contactEmail, locale: form.locale } }))
       : await unwrap(api.POST('/customers', {
-        body: { name: form.name, kind: form.kind, contactEmail: form.contactEmail, locale: form.locale, ...(form.ownerEmail ? { owner: { email: form.ownerEmail, name: form.ownerName || undefined } } : {}) },
+        body: { name: form.name, kind: form.kind, contactEmail: form.contactEmail, locale: form.locale, ...(form.ownerEmail ? { owner: { email: form.ownerEmail, name: form.ownerName || undefined, ...linkOptions(mode.value, DEFAULT_LIFETIME) } } : {}) },
       }))
     emit('saved', saved)
+    const link = (saved as { ownerPasswordLink?: PasswordLinkResult }).ownerPasswordLink
+    if (link && (link.url || !link.emailSent)) { linkResult.value = { result: link, name: form.ownerName || form.ownerEmail, mailRequested: mode.value === 'email', saved }; return }
     emit('close')
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
     busy.value = false
+    mode.value = 'email'
   }
 }
 </script>
 
 <template>
-  <FormDialog :title="customer ? t('customers.edit') : t('customers.new')" :busy="busy" :error="error" :submit-label="customer ? t('common.save') : t('customers.create')" @close="emit('close')" @submit="submit">
+  <FormDialog v-if="!linkResult" :title="customer ? t('customers.edit') : t('customers.new')" :busy="busy" :error="error" :submit-label="customer ? t('common.save') : t('customers.create')" @close="emit('close')" @submit="submit">
     <TextField v-model="form.name" :label="t('customers.name')" :hint="t('customers.name_hint')" :example="t('customers.name_example')" required />
     <div class="form-row">
       <SelectField v-model="form.kind" :label="t('customers.kind')" :hint="t('customers.kind_hint')" :options="[{ value: 'company', label: t('customers.kind_company') }, { value: 'person', label: t('customers.kind_person') }]" />
@@ -55,5 +66,9 @@ async function submit() {
       <TextField v-model="form.ownerEmail" type="email" :label="t('customers.owner_email')" :hint="t('customers.owner_hint')" />
       <TextField v-if="form.ownerEmail" v-model="form.ownerName" :label="t('customers.owner_name')" />
     </template>
+    <template v-if="!customer && form.ownerEmail" #footer-extra>
+      <Button :icon="Copy" :disabled="busy || !form.name || !form.contactEmail" @click="submitLink">{{ t('pwlink.copy') }}</Button>
+    </template>
   </FormDialog>
+  <PasswordLinkResultDialog v-if="linkResult" :result="linkResult.result" :name="linkResult.name" :mail-requested="linkResult.mailRequested" customer-scope @close="emit('close')" />
 </template>

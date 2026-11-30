@@ -27,8 +27,28 @@ Die genauen Rechte je Rolle legt die Matrix in [Vertrag und Architektur](../../.
 1. Öffnen Sie **Abonnements** und wählen Sie Ihr Abonnement.
 2. Öffnen Sie den Bereich für das Team.
 3. Geben Sie die E-Mail-Adresse der Person und die Rolle an.
-4. Senden Sie die Einladung ab. Die Person erhält eine E-Mail mit einem einmaligen Link.
-5. Die Person öffnet den Link, setzt ein Passwort und ist danach Mitglied.
+4. Wählen Sie, wie lange der Link gelten soll (Standard 3 Tage, von 1 Stunde bis 14 Tage).
+5. Klicken Sie **Einladung per E-Mail senden**. Die Person erhält eine E-Mail mit einem einmaligen Link. Ist noch kein Mail-Versand eingerichtet, klicken Sie stattdessen **Link kopieren**: Das Panel zeigt den Link einmal an, und Sie geben ihn selbst weiter (Chat, Telefon).
+6. Die Person öffnet den Link (`https://<Ihr-Panel>/set-password#token=…`), legt ein Passwort fest (mindestens 12 Zeichen), kann optional gleich einen Passkey einrichten und ist danach angemeldet. Ein Passkey ist nicht nötig.
+
+Schlägt der E-Mail-Versand fehl, zeigt das Panel den Link sofort zum Kopieren.
+
+## Passwort-Link später senden oder kopieren
+
+Vergessenes Passwort, neues Gerät, Einladung verloren: Öffnen Sie die **Personen**-Liste und dort **Passwort-Link** bei der Person (oder klicken Sie die Zeile an und dann **Passwort-Link**). Auch hier gibt es beide Wege: per E-Mail senden oder Link kopieren.
+
+- Ein neuer Link macht alle älteren Links der Person ungültig. Setzt die Person damit ein Passwort, enden alle bisherigen Anmeldungen. Hat sie einen zweiten Faktor, wird er bei der Anmeldung weiterhin verlangt.
+- Der Link gilt genau einmal und läuft ab. Das Panel speichert nur eine Prüfsumme davon.
+- Nicht erlaubt: Der Link für eine Person, die auch anderen Kunden angehört, kann nur per E-Mail gesendet, nicht angezeigt werden; für einen Inhaber kann ihn nur ein Inhaber erzeugen.
+- Jeder dieser Schritte steht im Protokoll (`invite.link.*`, `password.reset.*`). Hat ein Betreiber den Link für Ihre Personen erzeugt, sehen Sie das im Protokoll Ihres Abonnements.
+
+## Die Personenliste
+
+Klicken Sie eine Zeile an, sehen Sie die Person im Seitenfenster: Rolle, Status, zweiter Faktor (Authenticator-App, Passkeys), letzte Anmeldung. Dort ändern Sie Namen und Rolle, **deaktivieren** und reaktivieren die Person (sie verliert den Zugang sofort, nichts wird gelöscht), senden einen Passwort-Link oder entfernen sie. Mit den Häkchen wählen Sie mehrere Personen und deaktivieren, aktivieren oder entfernen sie gemeinsam. Der letzte aktive Inhaber kann weder deaktiviert noch herabgestuft noch entfernt werden.
+
+## Passwort vergessen
+
+Auf der Anmeldeseite genügt **Passwort vergessen?**. Das Panel antwortet immer gleich, ob die Adresse bekannt ist oder nicht, und sendet bei einem Konto einen Link, der 1 Stunde gilt.
 
 ## Rolle ändern oder Person entfernen
 
@@ -41,7 +61,7 @@ Beim Entfernen beendet das System die Zugänge der Person. Hat sie geteilte Zuga
 ## Gut zu wissen
 
 - Eine Einladung gewährt nichts, bis sie angenommen ist. Bis dahin hat die Person keinen Zugang.
-- Einladungen laufen nach einiger Zeit ab und sind nur einmal verwendbar.
+- Einladungs- und Passwort-Links laufen ab (Standard 72 Stunden) und sind nur einmal verwendbar.
 - Der Inhaber sollte immer mindestens einmal vorhanden sein. Das System verhindert, dass der letzte Inhaber entfernt wird.
 - Die Änderung von Rollen ist eine sensible Aktion. Sie müssen sich dafür erneut bestätigen. Siehe [Sicherheit](sicherheit.md).
 

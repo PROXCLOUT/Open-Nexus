@@ -11,6 +11,7 @@ use App\Api\Page;
 use App\Api\ProblemException;
 use App\Audit\Audit;
 use App\Entity\Membership;
+use App\Identity\PasswordLinks;
 use App\Entity\OperatorRole;
 use App\Entity\User;
 use App\Security\OperatorRoles;
@@ -28,7 +29,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
  */
 final class OperatorTeamController extends ApiController
 {
-    public function __construct(private readonly EntityManagerInterface $em, private readonly Audit $audit)
+    public function __construct(private readonly EntityManagerInterface $em, private readonly Audit $audit, private readonly PasswordLinks $links)
     {
     }
 
@@ -125,6 +126,18 @@ final class OperatorTeamController extends ApiController
         $this->audit->log('operator.role.assigned', ['actor' => ['type' => 'user', 'id' => $user->getId()], 'resource' => ['type' => 'user', 'id' => $userId], 'metadata' => ['from' => $from, 'to' => $roleId, 'content_access' => $capabilities === null || in_array(OperatorRoles::CONTENT, $capabilities, true)]]);
 
         return $this->json($this->operatorView($membership));
+    }
+
+    /** A link to set the password of an operator (new password, forgotten password): by e-mail and/or to copy. Administrators only; the link ends all older ones and the sign-in with it still asks for the second factor. */
+    #[Op('POST', '/system/operators/{userId}/password-link', 'createOperatorPasswordLink', 'operator.team.manage')]
+    public function passwordLink(string $userId, Request $request, #[CurrentUser] User $user): JsonResponse
+    {
+        $this->administrator($user);
+        $membership = $this->em->getRepository(Membership::class)->findOneBy(['user' => $userId, 'role' => Role::Operator]) ?? throw ProblemException::notFound('operator.not_found');
+        $target = $membership->getUser();
+        $options = $this->links->options(Body::from($request), $target);
+
+        return $this->json($this->links->deliver($target, $user, $options, null, null, ['inviter' => $user->getName()]), 201);
     }
 
     /** Roles, assignments and their audit are for administrators of the platform (the full role) */

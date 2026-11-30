@@ -115,6 +115,12 @@ class Membership
         $this->status = 'active';
     }
 
+    /** Switched off by the customer (or an operator): grants nothing, but the user and the role stay */
+    public function disable(): void
+    {
+        $this->status = 'disabled';
+    }
+
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
