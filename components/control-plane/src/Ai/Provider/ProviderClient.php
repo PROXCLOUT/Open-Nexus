@@ -22,6 +22,7 @@ final class ProviderClient
     private const ANTHROPIC_URL = 'https://api.anthropic.com';
     private const OPENAI_URL = 'https://api.openai.com/v1';
     private const MAX_BYTES = 4 * 1024 * 1024;
+    private const LOCAL_TIMEOUT = 300;
     private const MAX_STREAM_BYTES = 8 * 1024 * 1024;
 
     public function __construct(
@@ -192,8 +193,10 @@ final class ProviderClient
         try {
             $response = $this->http->request($method, $target['url'].$path, $options + [
                 'headers' => $headers,
-                'timeout' => min($timeout, 30),
-                'max_duration' => $timeout,
+                // A local model on CPU (Ollama in p-ai) sends nothing until the whole answer is ready – 30 s idle cut it off
+                // on the first real host. Local providers get the full duration as idle timeout (and up to 300 s).
+                'timeout' => $provider->getLocation() === 'local' ? max($timeout, self::LOCAL_TIMEOUT) : min($timeout, 30),
+                'max_duration' => $provider->getLocation() === 'local' ? max($timeout, self::LOCAL_TIMEOUT) : $timeout,
                 'max_redirects' => 0,
                 'resolve' => [$target['host'] => $target['ips'][0]],
                 'on_progress' => static function (int $downloaded) use ($maxBytes): void {
