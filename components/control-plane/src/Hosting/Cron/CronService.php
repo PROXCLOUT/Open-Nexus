@@ -70,7 +70,18 @@ final class CronService
         $minute = $now->setTimezone(new \DateTimeZone('UTC'))->format('YmdHi');
         $runs = 0;
         foreach ($this->em->getRepository(CronJob::class)->findBy(['enabled' => true]) as $job) {
-            if ($job->getLastTick() === $minute || !$job->getEnvironment()->isActive() || !$job->getEnvironment()->getSubscription()->isActive()) {
+            // a job whose environment was purged (SQLite keeps no cascade) must not stop the whole tick (found on the real
+            // host: "Entity Environment … was not found" every minute); it is removed
+            try {
+                $environment = $job->getEnvironment();
+                $environment->isActive();
+            } catch (\Doctrine\ORM\EntityNotFoundException) {
+                $this->em->getConnection()->executeStatement('DELETE FROM cron_runs WHERE job_id = ?', [$job->getId()]);
+                $this->em->getConnection()->executeStatement('DELETE FROM cron_jobs WHERE id = ?', [$job->getId()]);
+                $this->em->detach($job);
+                continue;
+            }
+            if ($job->getLastTick() === $minute || !$environment->isActive() || !$environment->getSubscription()->isActive()) {
                 continue;
             }
             try {
